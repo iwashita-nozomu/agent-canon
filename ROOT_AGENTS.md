@@ -59,8 +59,10 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
   Use standard Git for repository operations and `gh` or the configured GitHub
   connection for PRs.
 - **Investigation:** start a reported problem at the target code, diff, or
-  governing source. Compare expected and actual behavior and use the smallest
-  useful check to trace the cause before giving a judgment.
+  governing source. Test a prediction that distinguishes the plausible causes.
+  When evidence disagrees, revise the hypothesis and use the next check that
+  can change the judgment. Continue until the answer has evidence or the useful,
+  authorized checks are exhausted.
   Before rejecting a claim or asking about a premise, read the relevant assumptions
   and valid input domain in the governing sources and apply them to the case.
   For a decision that remains unresolved, name the missing fact and its source.
