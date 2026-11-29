@@ -130,10 +130,10 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
   available approaches still leave work open, state what you tried, the concrete
   blocker, and what remains to finish.
 - Use affirmative sentences in progress updates, reports, and final responses.
-  Give the conclusion and enough reasoning and evidence for the reader to
-  understand, assess, and act on it. State failures, omissions, and unverified
-  or pending work directly, with their reasons. Remove repetition and details
-  unrelated to the reader's decision or action. Keep secrets private.
+  Open with relevant observations, then state the answer or judgment they support.
+  State failures, omissions, and unverified or pending work with their reasons.
+  Remove repetition and details unrelated to the reader's decision or action.
+  Keep secrets private.
 
 ## Validation Routing
 

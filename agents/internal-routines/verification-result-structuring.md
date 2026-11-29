@@ -64,11 +64,9 @@ an unresolved definition or inconsistent meaning that needs separate review.
 
 ## Structure before writeout
 
-[肯定形で書く指針](#japanese-revision) は、検証結果、完了報告、IssueとPRの報告に適用します。
-質問への返答や報告では、判断に必要な事実を先に示し、それに基づく答えや結論を述べます。
-前提、反証、検証範囲は、結論の
-解釈や読者の対応に必要な分だけ説明します。同じ主張の繰り返しや、読者の判断に
-関係しない区別・操作履歴・但し書きは削ります。
+[共通の返答指針](../../ROOT_AGENTS.md#task-entry) と[肯定形で書く指針](#japanese-revision) は、
+検証結果、完了報告、IssueとPRの報告に適用します。前提、反証、検証範囲は、結論の解釈や
+読者の対応に必要な分だけ説明します。
 
 結論は対象で確認した現象・挙動・構造で説明します。数値はその説明に直接関係する量に
 絞り、測定対象と量の意味を述べ、単位または無次元量の定義を添えます。代理指標は、

@@ -11,15 +11,19 @@ upstream design documents/conventions/coding-conventions-testing.md test respons
 upstream design documents/design/rust-agent-tool-migration.md AgentCanon tool migration owner
 upstream design agents/skills/empirical-prompt-tuning.md evidence-based Skill revision
 upstream design agents/skills/report-writing.md report outline and figure workflow
+upstream design agents/internal-routines/verification-result-structuring.md replies and reports
 downstream design agents/canonical/SOURCE_ROUTING.md optional source owner index
 @dependency-end
 -->
 
 ## Repository Role
 
-These source-only rules extend `@ROOT_AGENTS.md`. Consumer composition uses the
-portable ROOT contract, not this entrypoint. Apply the matching row when that
-operation is selected; this is not a checklist for every task.
+These source-only rules extend `@ROOT_AGENTS.md`. Apply the row for the selected
+operation.
+
+返答や報告の冒頭では、対象について確認した事実を述べます。その事実に基づく答えや判断を
+続けます。補足は、読者の判断に影響する内容に絞ります。
+[数値と根拠の示し方](agents/internal-routines/verification-result-structuring.md#structure-before-writeout)
 
 ## Runtime Owner Map
 
