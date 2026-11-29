@@ -40,9 +40,9 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/dependenc
 
 ## Numerical and runtime results
 
-数値結果を対象全体について先にまとめ、その後に実行時・アーキテクチャの結果を示します。
+数値結果が結論に必要な場合は、対象全体の数値結果を先にまとめ、その後に実行時・アーキテクチャの結果を示します。
 同じrunやcaseを対応づけ、処理時間は観測値として示します。
-数値結果が未取得または失敗の場合も、数値結果の節で状態を示します。
+必要な数値が未取得、または測定が失敗した場合は、同じ節で状態と理由を示します。
 
 ## Output
 
