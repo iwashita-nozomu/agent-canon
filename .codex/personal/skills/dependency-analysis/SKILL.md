@@ -1,8 +1,8 @@
 ---
 name: dependency-analysis
-description: "Use when checking, validating, or diagnosing repository dependency manifests, expanding code/header/search dependencies into a change-impact packet, or preparing repair-planning and subagent handoff context before editing, review, or closeout."
+description: "Use to trace the cause of a reported repository problem, assess code and manifest dependencies, or resolve change impact before repair or review."
 ---
-<!-- materialization-record: {"schema":"agent_canon.skill_runtime_shim.materialization_record","version":3,"record_digest":"41f373fb39b9535440c966736c8c0342a2edf5b44a526d2b82a57a1bc4cf171c"} -->
+<!-- materialization-record: {"schema":"agent_canon.skill_runtime_shim.materialization_record","version":3,"record_digest":"3914887987bb65f320675308e6e1c2cbc29a3f4c8e594ff261d6a81a9e09c8e2"} -->
 
 <!--
 @dependency-start

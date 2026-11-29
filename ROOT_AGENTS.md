@@ -58,7 +58,9 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
   needs a concrete requirement, responsibility, or contract gap extension cannot fill.
   Use standard Git for repository operations and `gh` or the configured GitHub
   connection for PRs.
-- **Investigation:** start local repair at the target code, diff, and contract.
+- **Investigation:** start a reported problem at the target code, diff, or
+  governing source. Compare expected and actual behavior and use the smallest
+  useful check to trace the cause before giving a judgment.
   Before rejecting a claim or asking about a premise, read the relevant assumptions
   and valid input domain in the governing sources and apply them to the case.
   For a decision that remains unresolved, name the missing fact and its source.
@@ -112,8 +114,9 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
   objective and acceptance. After answering a question, reporting status, or
   updating guidance, continue the next unfinished authorized step. Change or
   pause the task for an explicit stop, cancellation, or incompatible new objective.
-- The selected workflow owns execution, delegation, and validation; activate
-  specialists only when applicable. AgentCanon maintenance does not authorize
+- Use relevant skills and existing tools based on the request's intent. The
+  selected workflow owns execution, delegation, and validation; activate
+  specialists when applicable. AgentCanon maintenance does not authorize
   edits to consumers' generated instructions.
 - Prefer the current agent. Delegate when explicit requirements, needed independent
   judgment, or separable parallel work justify transfer/integration cost.
