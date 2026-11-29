@@ -6,6 +6,7 @@ responsibility Documents long-form-writing for this repository.
 upstream design ../canonical/skills.md skill canon registry
 upstream design structure-planning.md reusable document structure contract
 upstream design ../../ROOT_AGENTS.md general documentation boundary
+upstream design ../internal-routines/verification-result-structuring.md interpretation of measured quantities
 upstream design prose-reasoning-graph.md prose graph diagnostics and rewrite handoff overlay
 upstream design formal-proof-workflow.md mathematical claim proof-obligation routing
 upstream design code-visualization.md visualization selection and native renderer delegation
@@ -27,8 +28,10 @@ and source support before drafting. A bounded wording edit can retain the
 existing structure; use `md-style-check` for a wording-independent typo, link,
 or formatting fix.
 
-Write from established facts and their sources. In explanatory prose, link to
-the relevant runbook or execution record for commands, setup, and conditions.
+Write from established facts and their sources. Use the
+[evidence guidance](../internal-routines/verification-result-structuring.md#structure-before-writeout)
+to explain what reported numbers measure. In explanatory prose, link to the
+relevant runbook or execution record for commands, setup, and conditions.
 Put the steps for a requested how-to in its procedure.
 
 設計文書では、節ごとに異なる内容を書きます。
