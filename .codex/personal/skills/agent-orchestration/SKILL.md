@@ -2,7 +2,7 @@
 name: agent-orchestration
 description: "Use at repository-task intake to select the workflow, Skills, roles, and execution route."
 ---
-<!-- materialization-record: {"schema":"agent_canon.skill_runtime_shim.materialization_record","version":3,"record_digest":"53c7283dea34c4574072e0ff6ba646b1d925a63156e4d2eebc879899e947d72a"} -->
+<!-- materialization-record: {"schema":"agent_canon.skill_runtime_shim.materialization_record","version":3,"record_digest":"c546c5ac304ca077c3150aa88786fcac826aa48bcce35549d66573bb1c23c0b8"} -->
 
 <!--
 @dependency-start
