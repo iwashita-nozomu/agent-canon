@@ -189,7 +189,7 @@ skill_families:
     shim: .codex/personal/skills/change-review/SKILL.md
     discovery:
       name: change-review
-      description: "Use for code review, doc review, or AI-generated diff review when you need findings-first output focused on bugs, regressions, missing tests, and broken assumptions."
+      description: "Use for code or doc reviews, source comparisons such as changes in code complexity, and AI-generated diffs to assess regressions, missing tests, or broken assumptions."
     routing:
       stage_policy: active
       reason: review findings or implementation changes need findings-first review
@@ -252,7 +252,7 @@ skill_families:
     shim: .codex/personal/skills/oop-readability-check/SKILL.md
     discovery:
       name: oop-readability-check
-      description: "Use when the user asks to run the OOP readability checker, SOLID check, OOP check, readability check, produce a mechanical OOP report table, or interpret/prioritize OOP readability results; keep mechanical tool output separate from agent analysis."
+      description: "Use to run or interpret the Python or C++ OOP readability and SOLID checker when mechanical evidence is requested."
     routing:
       stage_policy: active
       reason: OOP readability or readability guard evidence is in scope

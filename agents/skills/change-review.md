@@ -7,12 +7,15 @@ responsibility Reviews changed contracts, source/generated ownership, and missed
 upstream design ../../documents/design/responsibility-cleanup.md retirement and consumer migration
 upstream design ../../documents/conventions/software-engineering-principles.md contract precedence
 upstream design ../../documents/runtime/private-feedback-knowledge.md private evidence and Issue route
+upstream design ../internal-routines/verification-result-structuring.md common writing guidance
 @dependency-end
 -->
 
 ## Purpose
 
 Review the actual diff, resulting owning unit, and existing validation evidence.
+Use the [common writing guidance](../internal-routines/verification-result-structuring.md#structure-before-writeout)
+for the review response.
 Use the host's ordinary review capability where available; this owner adds the
 AgentCanon-specific source, generated-surface, and retirement boundaries.
 Repeat a completed review only after new diff, evidence, or a decision-relevant

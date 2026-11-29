@@ -25,8 +25,7 @@ downstream design ../../.codex/personal/skills/oop-readability-check/SKILL.md Co
 ## Purpose
 
 Run the OOP readability checker and, when requested, interpret its result.
-This skill exists so a user can request OOP checking through one trigger while
-still keeping mechanical tool output separate from agent judgment.
+Use [change-review](change-review.md) for source-based code complexity comparisons.
 
 ## Use When
 
@@ -37,7 +36,7 @@ still keeping mechanical tool output separate from agent judgment.
   substitution, Interface segregation, Dependency inversion, class
   responsibility, public API width, `Protocol`, inheritance, or dependency
   inversion signals.
-- The user wants tool output, tables, status, counts, or hotspot rows.
+- The user wants OOP checker output, such as results, counts, or hotspots.
 - The user asks to interpret, prioritize, or review false positives in OOP
   readability output.
 

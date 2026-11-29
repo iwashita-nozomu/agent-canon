@@ -1,8 +1,8 @@
 ---
 name: oop-readability-check
-description: "Use when the user asks to run the OOP readability checker, SOLID check, OOP check, readability check, produce a mechanical OOP report table, or interpret/prioritize OOP readability results; keep mechanical tool output separate from agent analysis."
+description: "Use to run or interpret the Python or C++ OOP readability and SOLID checker when mechanical evidence is requested."
 ---
-<!-- materialization-record: {"schema":"agent_canon.skill_runtime_shim.materialization_record","version":3,"record_digest":"e4465979066f4c27c61d65a080396f17b00aa84fe2c6af5fc1dfa84114474443"} -->
+<!-- materialization-record: {"schema":"agent_canon.skill_runtime_shim.materialization_record","version":3,"record_digest":"f283770501186d9aa19a157b75ec12e1b82ab60b670320290ae3b07acdf37a08"} -->
 
 <!--
 @dependency-start
