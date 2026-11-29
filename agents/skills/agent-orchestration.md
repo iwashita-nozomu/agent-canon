@@ -32,7 +32,8 @@ and route when evidence conflicts with them or leaves the expected result unveri
 Ask before changing agreed scope, result, required properties, or major approach.
 Give the checked facts and the decision's effect. Continue independent authorized work.
 
-Use the known Skill. Consult the [task catalog](../task_catalog.yaml),
+Select the Skill from the requested task and use the existing tool that can
+answer the open question. Consult the [task catalog](../task_catalog.yaml),
 [Skill catalog](catalog.yaml), or [dependency map](skill-dependencies.yaml) for an
 unresolved route. Activate specialists for a decision or guarantee they own.
 Route mathematical work to

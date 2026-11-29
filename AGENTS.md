@@ -11,6 +11,7 @@ upstream design documents/conventions/coding-conventions-testing.md test respons
 upstream design documents/design/rust-agent-tool-migration.md AgentCanon tool migration owner
 upstream design agents/skills/empirical-prompt-tuning.md evidence-based Skill revision
 upstream design agents/skills/report-writing.md report outline and figure workflow
+upstream design agents/skills/dependency-analysis.md reported problem diagnosis
 upstream design agents/internal-routines/verification-result-structuring.md replies and reports
 downstream design agents/canonical/SOURCE_ROUTING.md optional source owner index
 @dependency-end
@@ -20,6 +21,9 @@ downstream design agents/canonical/SOURCE_ROUTING.md optional source owner index
 
 These source-only rules extend `@ROOT_AGENTS.md`. Apply the row for the selected
 operation.
+
+不具合が示されたら、期待動作と実際の挙動を照合し、[原因調査](agents/skills/dependency-analysis.md#method)
+を進めてから判断します。依頼内容に合うスキルを使い、判断に必要な確認は既存のツールで行います。
 
 返答や報告の冒頭では、対象について確認した事実を述べます。その事実に基づく答えや判断を
 続けます。補足は、読者の判断に影響する内容に絞ります。

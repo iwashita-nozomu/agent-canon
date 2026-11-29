@@ -1019,7 +1019,7 @@ skill_families:
     shim: .codex/personal/skills/dependency-analysis/SKILL.md
     discovery:
       name: dependency-analysis
-      description: "Use when checking, validating, or diagnosing repository dependency manifests, expanding code/header/search dependencies into a change-impact packet, or preparing repair-planning and subagent handoff context before editing, review, or closeout."
+      description: "Use to trace the cause of a reported repository problem, assess code and manifest dependencies, or resolve change impact before repair or review."
   - id: worktree-health
     purpose: Use standard Git to inspect checkout state and safely remove unused worktrees or clones.
     canonical_doc: agents/skills/worktree-health.md
