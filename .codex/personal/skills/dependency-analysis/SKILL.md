@@ -2,7 +2,7 @@
 name: dependency-analysis
 description: "Use to trace the cause of a reported repository problem, assess code and manifest dependencies, or resolve change impact before repair or review."
 ---
-<!-- materialization-record: {"schema":"agent_canon.skill_runtime_shim.materialization_record","version":3,"record_digest":"3914887987bb65f320675308e6e1c2cbc29a3f4c8e594ff261d6a81a9e09c8e2"} -->
+<!-- materialization-record: {"schema":"agent_canon.skill_runtime_shim.materialization_record","version":3,"record_digest":"42118681f4a2358ddc24b272631f20a5d782face000274985ce12c4f9d010b53"} -->
 
 <!--
 @dependency-start
