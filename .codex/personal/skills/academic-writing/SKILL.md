@@ -2,7 +2,7 @@
 name: academic-writing
 description: "Use when drafting a paper, thesis chapter, scholarly note, or other academic document that needs mandatory multi-agent review for notation, logic, and reader flow."
 ---
-<!-- materialization-record: {"schema":"agent_canon.skill_runtime_shim.materialization_record","version":3,"record_digest":"39637b15ba24def057da4e047be2dd542677dd513c8539e5e88fe14f143f54a3"} -->
+<!-- materialization-record: {"schema":"agent_canon.skill_runtime_shim.materialization_record","version":3,"record_digest":"f6e1041a4de6b462a09cc7b70034d5f83e500738b747799d76ab0833d4793d66"} -->
 
 <!--
 @dependency-start

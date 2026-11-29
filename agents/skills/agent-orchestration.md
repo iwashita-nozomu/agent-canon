@@ -25,8 +25,9 @@ Use at intake or when new evidence changes that choice.
 ## Decision Order
 
 Use the agreed outcome, target, and governing sources to choose the owner and
-route. Read the relevant assumptions before assessing an approach. Reconsider the
-route when evidence is missing or contradicts the expected result.
+route. Check premises that could change that choice against the governing
+sources. Treat unresolved premises as provisional. Revisit the relevant premises
+and route when evidence conflicts with them or leaves the expected result unverified.
 
 Ask before changing agreed scope, result, required properties, or major approach.
 Give the checked facts and the decision's effect. Continue independent authorized work.

@@ -24,12 +24,12 @@ downstream design adaptive-improvement-loop.md backlog-driven iteration owner
 
 - 外部調査を伴う実装または設計を行う
 - benchmark、性能改善、method comparison を claim の根拠にする
-- 数式、仮定、比較対象、適用範囲を明示してから実装したい
+- 数式、仮定、比較対象、適用範囲を資料や結果に照らして確かめる
 - 実験結果から claim、limitation、次の変更を更新する
 
 ## Procedure
 
-研究上の問いと、結果から支えたい claim を特定します。比較 claim には同じ protocol
+研究上の問いを起点に、仮説や適用条件を判断できる観測を選びます。比較 claim には同じ protocol
 を適用した baseline/current evidence が必要です。数値問題では、結果を読むために必要な
 problem setting、assumptions、stopping semantics と実装 path の対応を残します。
 run の再現に必要な protocol、source、command、environment、seed、identity を記録し、
