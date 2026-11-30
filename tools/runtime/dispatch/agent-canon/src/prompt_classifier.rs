@@ -315,6 +315,11 @@ const SKILL_KEYWORDS: &[SkillKeywordRule] = &[
             &["run_repo_dependency_review.sh"],
             &["依存", "graph"],
             &["依存", "レビュー"],
+            &["再現", "原因"],
+            &["原因", "調べ"],
+            &["切り分け", "原因"],
+            &["reproduce", "cause"],
+            &["diagnose", "failure"],
         ],
     ),
     (
@@ -1100,6 +1105,14 @@ fn prefix_text(prefix: &str, value: &JsonString) -> JsonString {
 
 fn string_text(value: &JsonString) -> String {
     value.to_text().unwrap_or_default()
+}
+
+pub(crate) fn prompt_suggests_skill(prompt: &str, skill: &str) -> bool {
+    let case_mapper = CaseMapper::new();
+    let lowered = fold_json_string(&JsonString::from_text(prompt), &case_mapper);
+    keyword_matches(SKILL_KEYWORDS, &lowered, &case_mapper)
+        .iter()
+        .any(|candidate| candidate.equals_text(skill))
 }
 
 pub fn prompt_intake_signals(inputs: &PromptClassifierInputs<'_>) -> PromptIntakeSignals {

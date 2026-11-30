@@ -31,9 +31,9 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
   including instructions, Issues, and logs; continue authorized work from known
   facts when further reading is forbidden. Honor agreed stop boundaries.
 - **State and scope:** confirm checkout/revision and preserve unknown Git state
-  and user data. Establish all requested targets from the request and relevant
-  sources before choosing what to examine first. Keep those targets in scope
-  throughout the task and agree with the user before dropping any. Task
+  and user data. Keep every requested target in scope throughout the task and
+  agree with the user before dropping any. Resolve uncertainties about the
+  scope using the relevant sources. Task
   authority excludes unrelated changes/publication. Code cleanup
   must reduce the owning implementation while preserving guarantees; unrelated
   document/artifact deletion does not offset source growth. Functional expansion
@@ -58,8 +58,11 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
   needs a concrete requirement, responsibility, or contract gap extension cannot fill.
   Use standard Git for repository operations and `gh` or the configured GitHub
   connection for PRs.
-- **Investigation:** start a reported problem at the target code, diff, or
-  governing source. Test a prediction that distinguishes the plausible causes.
+- **Investigation:** start at the named path, diff, or governing source. Check
+  a likely directory name as a path first with `rg --files -- <name>`. When
+  that path is missing or leaves a question open, expand to the smallest scope
+  that can answer it. Test a prediction that
+  distinguishes the plausible causes.
   When evidence disagrees, revise the hypothesis and use the next check that
   can change the judgment. Continue until the answer has evidence or the useful,
   authorized checks are exhausted.
