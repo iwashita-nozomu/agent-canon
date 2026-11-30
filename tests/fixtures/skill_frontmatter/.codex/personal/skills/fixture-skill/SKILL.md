@@ -2,7 +2,6 @@
 name: fixture-skill
 description: "Fixture discovery description"
 ---
-<!-- materialization-record: {"schema":"agent_canon.skill_runtime_shim.materialization_record","version":3,"record_digest":"938b347131a9c962c4688da840f32d8da9739bcc39248f5cb9614d0f868adb43"} -->
 
 <!--
 @dependency-start

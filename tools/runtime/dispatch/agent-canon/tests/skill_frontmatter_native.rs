@@ -40,7 +40,7 @@ fn copy_tree(source: &Path, destination: &Path) {
 }
 
 #[test]
-fn v3_projection_matches_the_independent_fixture_bytes() {
+fn projection_matches_the_independent_fixture_bytes() {
     let check = skill_materialization::check(&fixture_root()).expect("check fixture projection");
     assert!(check.content_delta_paths.is_empty());
 }
@@ -73,18 +73,20 @@ fn readback_reports_a_missing_catalog_projection_path() {
 }
 
 #[test]
-fn owner_source_changes_invalidate_the_projection_record() {
+fn owner_source_changes_update_evidence_without_adapter_drift() {
     let temp = tempfile::tempdir().expect("create temporary fixture root");
     copy_tree(&fixture_root(), temp.path());
+    let before =
+        skill_materialization::check_payload(temp.path(), None).expect("check original fixture");
     fs::write(
         temp.path().join("agents/skills/fixture-skill.md"),
         "changed canonical source\n",
     )
     .expect("change copied canonical owner");
 
-    let check = skill_materialization::check(temp.path()).expect("check changed owner");
-    assert_eq!(
-        check.content_delta_paths,
-        [SHIM_RELATIVE.to_owned()].into_iter().collect::<Vec<_>>()
-    );
+    let after =
+        skill_materialization::check_payload(temp.path(), None).expect("check changed owner");
+    assert_eq!(after["status"], "pass");
+    assert_ne!(before["record_digests"], after["record_digests"]);
+    assert_eq!(before["projection_digests"], after["projection_digests"]);
 }
