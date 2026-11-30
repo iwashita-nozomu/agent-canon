@@ -4,8 +4,8 @@
 // upstream design ../../../../../documents/experiments/gpu-admission-r5-source-packet.md owns the existing transaction contract
 // upstream implementation runtime_boundary.rs owns external artifact paths and stable files
 // upstream implementation execution_resource_projection.rs owns the coarse Hook projection
-// downstream test ../tests/direct_gpu_native.rs preserves direct admission properties
-// downstream test ../tests/managed_experiment_native.rs preserves managed transaction properties
+// downstream implementation ../tests/direct_gpu_native.rs preserves direct admission properties
+// downstream implementation ../tests/managed_experiment_native.rs preserves managed transaction properties
 // @dependency-end
 
 use regex::Regex;

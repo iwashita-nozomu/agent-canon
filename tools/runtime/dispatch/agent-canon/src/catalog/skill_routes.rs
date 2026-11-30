@@ -8,7 +8,7 @@
 // upstream implementation ../path_resolution.rs shared non-strict filesystem resolution
 // upstream implementation ../python_text.rs Python-compatible route text normalization
 // downstream implementation ../main.rs native capability-route command
-// downstream test ../../../../../../tests/agent_tools/test_route.py native route and capability contract tests
+// downstream implementation ../../../../../../tests/agent_tools/test_route.py native route and capability contract tests
 // @dependency-end
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};

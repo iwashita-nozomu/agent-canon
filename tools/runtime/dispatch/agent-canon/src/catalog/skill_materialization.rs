@@ -5,7 +5,7 @@
 // upstream design ../../../../../../documents/design/skill-runtime-shim-materialization.md owns the v3 record and projection contract
 // upstream implementation ../source_mutation.rs owns exact source paths and atomic materialization
 // downstream implementation ../skill_frontmatter.rs reports generated shim drift
-// downstream test ../../../../../../tests/agent_tools/test_skill_shim_materializer.py exercises the native CLI and independent migration/readback oracles
+// downstream implementation ../../../../../../tests/agent_tools/test_skill_shim_materializer.py exercises the native CLI and independent migration/readback oracles
 // @dependency-end
 
 use super::skill_routes::{

@@ -8,7 +8,7 @@ upstream implementation ../../agents/model_profiles.toml canonical role/profile 
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/codex_agent_role_eval/model_profiles.rs native role materializer
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/template_bundle.rs exact-byte exporter
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/docs.rs source-free docs check-bootstrap checker
-downstream implementation ../../eval/producers/evaluate_codex_agent_roles.py committed-role evaluator
+downstream implementation ../../tools/runtime/dispatch/agent-canon/src/codex_agent_role_eval/mod.rs evaluates committed role settings
 @dependency-end
 -->
 

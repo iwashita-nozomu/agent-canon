@@ -2,7 +2,7 @@
 // contract implementation
 // responsibility Renders the existing full and compact runtime dashboard summaries as Markdown.
 // upstream implementation agent_runtime_dashboard.rs owns evidence collection and problem/action decisions
-// downstream test ../../../../../tests/agent_tools/test_generate_agent_runtime_dashboard.py preserves reader-facing report contracts
+// downstream implementation ../../../../../tests/agent_tools/test_generate_agent_runtime_dashboard.py preserves reader-facing report contracts
 // @dependency-end
 
 use rustpython_ast::bigint::BigInt;

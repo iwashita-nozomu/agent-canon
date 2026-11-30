@@ -3,8 +3,8 @@
 // responsibility Compares native design similarity CLI outputs with frozen CPython oracles.
 // upstream implementation ../src/docs.rs owns native design similarity CLI and external report admission
 // upstream implementation ../src/python_sequence_matcher.rs owns CPython-compatible matching and ratio
-// upstream evidence ../../../../../tests/fixtures/design_similarity/python_golden.json freezes the original CLI oracle
-// upstream evidence ../../../../../tests/fixtures/design_similarity/float_python_golden.json freezes Unicode float parsing observations
+// upstream reference ../../../../../tests/fixtures/design_similarity/python_golden.json freezes the original CLI oracle
+// upstream reference ../../../../../tests/fixtures/design_similarity/float_python_golden.json freezes Unicode float parsing observations
 // @dependency-end
 
 use serde_json::Value;

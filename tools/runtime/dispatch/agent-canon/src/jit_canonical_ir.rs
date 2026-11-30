@@ -2,7 +2,7 @@
 // contract implementation
 // responsibility Lowers consumer-selected JAX roots into StableHLO and assembles JIT-canonical operational IR evidence.
 // upstream implementation stablehlo_value_closure.rs owns the shared typed operational IR reader
-// upstream implementation python-provider/src/jit_runtime.rs owns safe calls into consumer Python/JAX functions
+// upstream implementation ../../../python-provider/src/jit_runtime.rs owns safe calls into consumer Python/JAX functions
 // upstream design ../../../../../documents/tools/jit_canonical_ir.md owns the extraction and backend evidence contract
 // downstream implementation jit_ir_to_lean.rs consumes the generated JIT-canonical record
 // downstream implementation main.rs exposes jit-canonical-ir

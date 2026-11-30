@@ -5,7 +5,7 @@
 // upstream implementation lsp_code_analysis.rs owns the native source-language suffix map
 // upstream implementation runtime_boundary.rs owns external report paths and root capabilities
 // downstream implementation main.rs exposes the existing git-dependency-diff-summary command
-// downstream test ../tests/git_dependency_diff_summary_native.rs preserves Git parsing and CLI behavior
+// downstream implementation ../tests/git_dependency_diff_summary_native.rs preserves Git parsing and CLI behavior
 // @dependency-end
 
 use crate::lsp_code_analysis::language_for_path;

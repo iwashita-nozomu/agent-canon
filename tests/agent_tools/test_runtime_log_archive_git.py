@@ -4,7 +4,7 @@
 # contract test
 # responsibility Exercises the native archive CLI, local Git publication, and spool retention contract.
 # upstream implementation ../../tools/runtime/dispatch/agent-canon/src/runtime_log_archive.rs owns archive commands
-# upstream test ../../tools/runtime/dispatch/agent-canon/tests/runtime_log_archive_native.rs exercises event byte contracts
+# upstream implementation ../../tools/runtime/dispatch/agent-canon/tests/runtime_log_archive_native.rs exercises event byte contracts
 # upstream design ../../documents/runtime/runtime-log-archive.md archive branch and publication policy
 # @dependency-end
 

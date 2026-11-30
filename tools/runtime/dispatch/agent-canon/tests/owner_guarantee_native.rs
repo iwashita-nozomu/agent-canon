@@ -3,7 +3,7 @@
 // responsibility Verifies native owner-guarantee packet APIs and closeout projection against frozen CPython outputs.
 // upstream implementation ../src/owner_guarantee.rs owns native packet and projection behavior.
 // upstream implementation ../src/python_json.rs owns Python-compatible code-point strings and canonical ASCII bytes.
-// upstream test ../../../../../tests/fixtures/owner_guarantee/python_golden.json freezes actual CPython 3.12.3 outputs and errors.
+// upstream implementation ../../../../../tests/fixtures/owner_guarantee/python_golden.json freezes actual CPython 3.12.3 outputs and errors.
 // @dependency-end
 
 use agent_canon::owner_guarantee::{

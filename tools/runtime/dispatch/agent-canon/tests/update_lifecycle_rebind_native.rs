@@ -3,7 +3,7 @@
 // responsibility Verifies source-main rebind receipt validation and materialization against frozen CPython outputs.
 // upstream implementation ../src/update_lifecycle_contract.rs owns native rebind APIs.
 // upstream implementation ../src/artifacts/artifact_identity.rs owns canonical compact JSON bytes.
-// upstream test ../../../../../tests/fixtures/update_lifecycle/rebind_python_golden.json freezes CPython 3.12.3 outputs and errors.
+// upstream implementation ../../../../../tests/fixtures/update_lifecycle/rebind_python_golden.json freezes CPython 3.12.3 outputs and errors.
 // @dependency-end
 
 use agent_canon::artifacts::artifact_identity::canonical_json_bytes;

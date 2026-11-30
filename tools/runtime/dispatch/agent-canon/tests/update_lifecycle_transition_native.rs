@@ -2,7 +2,7 @@
 // contract test
 // responsibility Verifies lifecycle transition guards against frozen CPython outputs, errors, and unit-result bytes.
 // upstream implementation ../src/update_lifecycle_contract.rs owns the pure lifecycle transition guard.
-// upstream test ../../../../../tests/fixtures/update_lifecycle/transition_python_golden.json freezes the old Python oracle.
+// upstream implementation ../../../../../tests/fixtures/update_lifecycle/transition_python_golden.json freezes the old Python oracle.
 // @dependency-end
 
 use agent_canon::artifacts::artifact_identity::canonical_json_bytes;

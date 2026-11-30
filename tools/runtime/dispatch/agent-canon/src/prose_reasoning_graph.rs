@@ -5,7 +5,7 @@
 // upstream implementation structured_analysis.rs owns shared graph storage and the canonical prose lexicon
 // upstream implementation graph_client.rs owns canonical dependency facts imported as evidence
 // upstream implementation runtime_boundary.rs owns external graph DB and report paths
-// downstream test ../../../../../tests/agent_tools/test_prose_reasoning_graph.py validates CLI behavior and external artifact identity
+// downstream implementation ../../../../../tests/agent_tools/test_prose_reasoning_graph.py validates CLI behavior and external artifact identity
 // @dependency-end
 
 use agent_canon::runtime_boundary as runtime_artifacts;

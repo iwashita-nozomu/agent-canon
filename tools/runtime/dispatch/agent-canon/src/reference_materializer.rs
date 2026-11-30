@@ -3,7 +3,7 @@
 // responsibility Materializes consulted HTML and PDF references as Markdown.
 // upstream design ../../../../../references/README.md external reference capture contract
 // upstream implementation ../../../python-provider/src/main.rs optional PDF runtime connection
-// downstream test ../../../../../tests/agent_tools/test_reference_materializer.py public CLI oracles
+// downstream implementation ../../../../../tests/agent_tools/test_reference_materializer.py public CLI oracles
 // @dependency-end
 
 use crate::authority::{AttestationRequest, NonEmptyTrimmedString, Nonce128, ParentRootAttestor};

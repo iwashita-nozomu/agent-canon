@@ -6,7 +6,7 @@
 // downstream design ../../../../../ROOT_AGENTS.md common consumer base
 // downstream implementation lib.rs shared native Template library
 // downstream implementation main.rs compose-consumer-entrypoint CLI route
-// downstream test template_tests.rs native composition oracles
+// downstream implementation template_tests.rs native composition oracles
 // @dependency-end
 
 use sha2::{Digest, Sha256};

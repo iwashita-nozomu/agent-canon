@@ -3,7 +3,7 @@
 // responsibility Verifies candidate-stage receipts, transitions, and CAS materialization against frozen CPython outputs.
 // upstream implementation ../src/update_lifecycle_contract.rs owns the lifecycle APIs.
 // upstream implementation ../src/artifacts/artifact_identity.rs owns canonical compact JSON bytes.
-// upstream test ../../../../../tests/fixtures/update_lifecycle/candidate_python_golden.json freezes CPython inputs, outputs, and errors.
+// upstream implementation ../../../../../tests/fixtures/update_lifecycle/candidate_python_golden.json freezes CPython inputs, outputs, and errors.
 // @dependency-end
 
 use agent_canon::artifacts::artifact_identity::canonical_json_bytes;

@@ -4,16 +4,15 @@
 // upstream design ../../../../../documents/agent-canon/agent-canon-update-route.md owns update lifecycle meaning
 // upstream implementation artifacts/artifact_identity.rs owns canonical JSON bytes and body hashes
 // upstream implementation ../src/python_json.rs owns Python-compatible DSV text and byte payload parsing
-// downstream implementation ../../../../../tests/agent_tools/test_publication_integrator.py checks gate identity replay stability
-// downstream implementation ../../../../../tests/agent_tools/test_bootstrap_and_close.py consumes gate chains at closeout
-// downstream test ../tests/update_lifecycle_dsv_native.rs freezes DSV envelope values, bytes, and errors
-// downstream test ../tests/update_lifecycle_records_native.rs freezes snapshot, evidence, and checkpoint record validation
-// downstream test ../tests/update_lifecycle_transaction_native.rs freezes update transaction validation
-// downstream test ../tests/update_lifecycle_pr_native.rs freezes the native PR lifecycle APIs against CPython outputs
-// downstream test ../tests/update_lifecycle_publication_native.rs freezes publication readback receipts and transitions
-// downstream test ../tests/update_lifecycle_queue_native.rs freezes queue keys, receipts, and replay behavior
-// downstream test ../tests/update_lifecycle_frontier_native.rs freezes ordered frontier validation and transitions
-// downstream test ../tests/update_lifecycle_terminal_native.rs freezes closeout receipts, cleanup, and token hashes
+// downstream implementation ../tests/update_lifecycle_native.rs checks gate identity replay stability
+// downstream implementation ../tests/update_lifecycle_dsv_native.rs freezes DSV envelope values, bytes, and errors
+// downstream implementation ../tests/update_lifecycle_records_native.rs freezes snapshot, evidence, and checkpoint record validation
+// downstream implementation ../tests/update_lifecycle_transaction_native.rs freezes update transaction validation
+// downstream implementation ../tests/update_lifecycle_pr_native.rs freezes the native PR lifecycle APIs against CPython outputs
+// downstream implementation ../tests/update_lifecycle_publication_native.rs freezes publication readback receipts and transitions
+// downstream implementation ../tests/update_lifecycle_queue_native.rs freezes queue keys, receipts, and replay behavior
+// downstream implementation ../tests/update_lifecycle_frontier_native.rs freezes ordered frontier validation and transitions
+// downstream implementation ../tests/update_lifecycle_terminal_native.rs freezes closeout receipts, cleanup, and token hashes
 // @dependency-end
 
 use crate::artifacts::artifact_identity::{

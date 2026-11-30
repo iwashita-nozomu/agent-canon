@@ -3,7 +3,8 @@
 // responsibility Checks the native read-only Skill shim renderer against independent fixed-point and drift fixtures.
 // upstream implementation ../src/catalog/skill_materialization.rs owns v3 projection reconstruction and readback
 // upstream design ../../../../../documents/design/skill-runtime-shim-materialization.md defines the fixed-point contract
-// upstream test ../../../../../tests/fixtures/skill_frontmatter contains independent canonical and projection bytes
+// upstream reference ../../../../../tests/fixtures/skill_frontmatter/agents/skills/fixture-skill.md provides independent canonical bytes
+// upstream reference ../../../../../tests/fixtures/skill_frontmatter/.codex/personal/skills/fixture-skill/SKILL.md provides independent projection bytes
 // @dependency-end
 
 use agent_canon::catalog::skill_materialization;

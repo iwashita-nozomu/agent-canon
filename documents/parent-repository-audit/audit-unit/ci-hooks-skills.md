@@ -6,7 +6,8 @@ responsibility Audits CI, hooks, public skills, catalog routing, adapters, and r
 upstream design ../README.md owns unit closure and semantic routing boundary
 upstream design ../../design/parent-repository-audit.md owns capability and dependency edge design
 upstream implementation ../../../agents/skills/agent-orchestration.md owns orchestrator and delegation contract
-downstream implementation ../../../tools/agent/skills/skill_shim_materializer.py and ../../../tools/runtime/dispatch/agent-canon/src/catalog/skill_dependency_graph.rs own projections
+downstream implementation ../../../tools/runtime/dispatch/agent-canon/src/catalog/skill_materialization.rs owns skill shim projection
+downstream implementation ../../../tools/runtime/dispatch/agent-canon/src/catalog/skill_dependency_graph.rs owns dependency graph projection
 @dependency-end
 -->
 

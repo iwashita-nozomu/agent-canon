@@ -5,7 +5,7 @@
 // upstream design ../../../../../eval/definitions/README.md owns the Eval family and accumulation contract
 // upstream implementation ./codex_agent_role_eval/mod.rs owns the Codex role Eval producer
 // upstream implementation ./workflow_selection_eval.rs owns the workflow selection Eval producer
-// downstream test ../../../../../tests/agent_tools/test_run_accumulated_agent_evals.py checks the native Shell route and capture semantics
+// downstream implementation ../../../../../tests/agent_tools/test_run_accumulated_agent_evals.py checks the native Shell route and capture semantics
 // @dependency-end
 
 use crate::path_resolution::resolve_non_strict;

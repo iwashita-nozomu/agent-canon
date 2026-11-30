@@ -3,7 +3,7 @@
 // responsibility Owns native Python and C++ OOP readability observations and their mechanical reports.
 // upstream design ../../../../../../documents/conventions/object-oriented-design.md owns the boundary policy
 // upstream implementation ../python_ast.rs shares Python source and AST operations
-// downstream test ../../../../../../tests/agent_tools/test_analyze_oop_readability.py preserves public analyzer behavior
+// downstream implementation ../../../../../../tests/agent_tools/test_analyze_oop_readability.py preserves public analyzer behavior
 // @dependency-end
 
 use rustpython_ast::bigint::BigInt;

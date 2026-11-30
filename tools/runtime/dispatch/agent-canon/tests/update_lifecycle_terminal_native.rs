@@ -3,7 +3,7 @@
 // responsibility Verifies terminal lifecycle receipts, cleanup evidence, and close-agent tokens against frozen CPython outputs.
 // upstream implementation ../src/update_lifecycle_contract.rs owns terminal lifecycle APIs.
 // upstream implementation ../src/artifacts/artifact_identity.rs owns canonical token bytes and body hashes.
-// upstream test ../../../../../tests/fixtures/update_lifecycle/terminal_python_golden.json freezes the old Python oracle.
+// upstream implementation ../../../../../tests/fixtures/update_lifecycle/terminal_python_golden.json freezes the old Python oracle.
 // @dependency-end
 
 use agent_canon::artifacts::artifact_identity::canonical_json_bytes;

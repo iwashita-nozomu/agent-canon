@@ -3,7 +3,7 @@
 // responsibility Verifies fresh-clone projection aggregation, owner callback forwarding, callback failure order, and frozen packet identity.
 // upstream implementation ../src/update_lifecycle_contract.rs owns the native lifecycle aggregate and callback boundary.
 // upstream implementation ../src/artifacts/artifact_identity.rs owns canonical packet bytes.
-// upstream test ../../../../../tests/fixtures/update_lifecycle/freshclone_python_golden.json freezes the actual old-owner callback outputs and replay oracle.
+// upstream implementation ../../../../../tests/fixtures/update_lifecycle/freshclone_python_golden.json freezes the actual old-owner callback outputs and replay oracle.
 // @dependency-end
 
 #[cfg(unix)]

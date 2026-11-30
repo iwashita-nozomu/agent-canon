@@ -5,7 +5,7 @@
 # responsibility Tests native search CLI input precedence, provider routing, and failure semantics.
 # upstream implementation ../../tools/runtime/dispatch/agent-canon/src/agent_search.rs routes providers
 # upstream design ../../documents/tools/search-coordination.md staged search owner contract
-# downstream test ../../tools/runtime/dispatch/agent-canon/src/agent_search_tests.rs checks owner composition
+# downstream implementation ../../tools/runtime/dispatch/agent-canon/src/agent_search_tests.rs checks owner composition
 # @dependency-end
 
 from __future__ import annotations

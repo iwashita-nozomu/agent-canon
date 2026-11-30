@@ -4,7 +4,7 @@
 // upstream implementation codex_agent_role_eval/mod.rs validates model/profile, generated role, and task-routing contracts
 // upstream implementation catalog/skill_routes.rs owns the skill catalog and dependency route loader
 // downstream implementation main.rs registers the native runtime-alignment command
-// downstream test ../../../../../tests/agent_tools/test_check_agent_runtime_alignment.py exercises native source and documentation closure
+// downstream implementation ../../../../../tests/agent_tools/test_check_agent_runtime_alignment.py exercises native source and documentation closure
 // @dependency-end
 
 use crate::codex_agent_role_eval;

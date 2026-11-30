@@ -4,7 +4,7 @@
 @dependency-start
 contract template
 responsibility Documents Agent Evaluation for this repository.
-upstream design ../../documents/runtime/task-contract-observation.md defines contract coverage and archive routing
+upstream design ../../eval/definitions/README.md defines evaluation coverage and archive routing
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/run_evaluation.rs generates concrete evaluations
 @dependency-end
 -->

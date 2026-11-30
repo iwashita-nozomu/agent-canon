@@ -2,7 +2,7 @@
 // contract test
 // responsibility Verifies matching-block boundaries and binary64 ratios against frozen CPython difflib.SequenceMatcher results.
 // upstream implementation ../src/python_sequence_matcher.rs owns Unicode-scalar matching semantics.
-// upstream test ../../../../../tests/fixtures/python_sequence_matcher/python_golden.json freezes the independent oracle.
+// upstream implementation ../../../../../tests/fixtures/python_sequence_matcher/python_golden.json freezes the independent oracle.
 // @dependency-end
 
 use agent_canon::python_sequence_matcher::{MatchBlock, SequenceMatcher};

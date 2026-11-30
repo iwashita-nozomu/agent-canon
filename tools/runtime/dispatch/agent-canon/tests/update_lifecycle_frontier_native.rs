@@ -2,7 +2,7 @@
 // contract test
 // responsibility Verifies dependency frontiers, ordered transitions, and frontier identities against frozen CPython outputs.
 // upstream implementation ../src/update_lifecycle_contract.rs owns lifecycle frontier APIs.
-// upstream test ../../../../../tests/fixtures/update_lifecycle/frontier_python_golden.json freezes the old Python oracle.
+// upstream implementation ../../../../../tests/fixtures/update_lifecycle/frontier_python_golden.json freezes the old Python oracle.
 // @dependency-end
 
 use agent_canon::artifacts::artifact_identity::canonical_json_bytes;

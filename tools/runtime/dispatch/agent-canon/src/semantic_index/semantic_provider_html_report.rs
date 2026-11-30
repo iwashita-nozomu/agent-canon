@@ -3,7 +3,7 @@
 // responsibility Projects existing provider comparison JSON through Quarto and offline Lychee.
 // upstream design ../../../../../../documents/tools/semantic_provider_html_report.md owns report inputs and provider boundaries
 // upstream implementation ../runtime_boundary.rs owns external output and no-follow publication
-// downstream test ../../../../../../tests/agent_tools/test_semantic_provider_html_report.py verifies provider argv and failure stages
+// downstream implementation ../../../../../../tests/agent_tools/test_semantic_provider_html_report.py verifies provider argv and failure stages
 // @dependency-end
 
 use serde_json::{json, Value};

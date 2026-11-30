@@ -5,7 +5,7 @@
 # upstream design ../../../CONTAINER_OPERATIONS.md canonical shared image and mounted-target separation
 # upstream design ../../../documents/design/agent-canon-bootstrap-tool-runtime.md bootstrap dependency contract
 # downstream implementation ../../runtime/dispatch/agent-canon/src/environment_dependencies.rs parses, merges, and orders the plan
-# downstream test ../../../tests/agent_tools/test_environment_dependencies_cli.py exercises the native validator route
+# downstream implementation ../../../tests/agent_tools/test_environment_dependencies_cli.py exercises the native validator route
 # @dependency-end
 
 set -euo pipefail

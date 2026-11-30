@@ -6,7 +6,7 @@
 // upstream implementation ./workflow_selection_eval.rs owns the frozen 525-case manifest loader
 // upstream implementation ./catalog/skill_routes.rs owns native public-skill routing decisions
 // upstream implementation ./runtime_boundary.rs owns external report output
-// downstream test ../../../../../tests/agent_tools/test_skill_shim_evaluation.py exercises the native producer CLI and frozen host fixtures
+// downstream implementation ../../../../../tests/agent_tools/test_skill_shim_evaluation.py exercises the native producer CLI and frozen host fixtures
 // @dependency-end
 
 use crate::catalog::skill_materialization::{self, SkillShimProjection, MATERIALIZER_ID};

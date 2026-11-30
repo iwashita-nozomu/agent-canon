@@ -5,7 +5,7 @@
 // upstream implementation ./skill_routes.rs supplies catalog, route, dependency, and invocation-order values
 // upstream implementation ../source_mutation.rs owns capability-bound tracked-pair writes
 // downstream implementation ../main.rs exposes the native graph and readback selectors
-// downstream test ../../tests/skill_dependency_graph_native.rs qualifies graph and Mermaid readback
+// downstream implementation ../../tests/skill_dependency_graph_native.rs qualifies graph and Mermaid readback
 // @dependency-end
 
 use super::skill_routes::{

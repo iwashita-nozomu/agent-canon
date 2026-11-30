@@ -3,7 +3,7 @@
 // responsibility Verifies pure source projection packet validation and materialization against frozen CPython inputs, canonical bytes, hashes, and errors.
 // upstream implementation ../src/update_lifecycle_contract.rs owns source projection packet lifecycle APIs.
 // upstream implementation ../src/artifacts/artifact_identity.rs owns canonical compact JSON bytes.
-// upstream test ../../../../../tests/fixtures/update_lifecycle/projection_python_golden.json freezes the independent oracle.
+// upstream implementation ../../../../../tests/fixtures/update_lifecycle/projection_python_golden.json freezes the independent oracle.
 // @dependency-end
 
 use agent_canon::artifacts::artifact_identity::canonical_json_bytes;

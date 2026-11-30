@@ -1,11 +1,11 @@
 // @dependency-start
 // contract implementation
 // responsibility Reports Lean proof-obligation coverage for cataloged AgentCanon tools.
-// upstream implementation catalog::tool_catalog reuses canonical catalog validation and path resolution
-// upstream design ../../../../../../agents/skills/formal-proof-workflow.md formal proof status policy
-// upstream design ../../../../../../documents/tools/lean_capability_matrix.md Lean capability routing policy
-// downstream design ../../../../../../documents/tools/tool_proof_coverage.md proof coverage report contract
-// downstream implementation ../../../../../../tests/agent_tools/test_tool_proof_coverage.py native CLI oracle
+// upstream implementation catalog/tool_catalog.rs owns canonical catalog validation and path resolution
+// upstream design ../../../../../agents/skills/formal-proof-workflow.md formal proof status policy
+// upstream design ../../../../../documents/tools/lean_capability_matrix.md Lean capability routing policy
+// downstream design ../../../../../documents/tools/tool_proof_coverage.md proof coverage report contract
+// downstream implementation ../../../../../tests/agent_tools/test_tool_proof_coverage.py native CLI oracle
 // @dependency-end
 
 use std::collections::{BTreeMap, BTreeSet};

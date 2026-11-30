@@ -2,7 +2,7 @@
 // contract implementation
 // responsibility Builds and executes project-owned container pack commands through configured Docker or Podman CLIs.
 // upstream implementation path_resolution.rs owns physical path resolution
-// downstream test ../tests/container_runtime_native.rs checks command construction and external process behavior
+// downstream implementation ../tests/container_runtime_native.rs checks command construction and external process behavior
 // @dependency-end
 
 use crate::path_resolution::resolve_non_strict;

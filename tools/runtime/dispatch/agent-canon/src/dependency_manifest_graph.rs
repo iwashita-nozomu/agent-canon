@@ -5,7 +5,7 @@
 // upstream implementation template_bundle.rs owns the selected committed Git tree reader
 // upstream implementation source_mutation.rs owns explicit path-bound report writes
 // upstream design ../../../../../documents/design/dependency-manifest-design.md owns graph semantics
-// downstream test ../../../../../tests/agent_tools/test_render_dependency_manifest_graph.py verifies CLI, identity, publication, and projections
+// downstream implementation ../../../../../tests/agent_tools/test_render_dependency_manifest_graph.py verifies CLI, identity, publication, and projections
 // @dependency-end
 
 use serde_json::{json, Value};

@@ -3,7 +3,7 @@
 // responsibility Checks the native skill/dependency graph against the independently generated JSON and Mermaid artifacts.
 // upstream implementation ../src/catalog/skill_dependency_graph.rs owns graph identity and actual Mermaid readback
 // upstream design ../../../../../documents/design/skill-tool-invocation-graph.md defines the graph and checker contract
-// upstream test ../../../../../tests/fixtures/skill_dependency_graph/expected.json records the frozen summary oracle
+// upstream implementation ../../../../../tests/fixtures/skill_dependency_graph/expected.json records the frozen summary oracle
 // @dependency-end
 
 use agent_canon::catalog::skill_dependency_graph::{

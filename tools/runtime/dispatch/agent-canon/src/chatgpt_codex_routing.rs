@@ -5,7 +5,7 @@
 // upstream design ../../../../../agents/internal-routines/chatgpt-codex-routing.md owns the finite decision relation
 // upstream implementation python_json.rs preserves Python JSON and ASCII output
 // upstream implementation python_text.rs preserves Python whitespace
-// downstream test ../tests/chatgpt_codex_routing_native.rs retains the original decision oracles
+// downstream implementation ../tests/chatgpt_codex_routing_native.rs retains the original decision oracles
 // @dependency-end
 
 use crate::python_cli_options::resolve_long_option_prefix;

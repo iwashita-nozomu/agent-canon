@@ -3,7 +3,7 @@
 // responsibility Publishes source-bound wiki page sets through Git and Pandoc.
 // upstream design ../../../../../agents/skills/wiki-publication.md owns publication and reviewer authority
 // upstream implementation ./runtime_boundary.rs owns external staging and atomic output
-// downstream test ../../../../../tests/agent_tools/test_wiki_publish.py verifies native CLI behavior
+// downstream implementation ../../../../../tests/agent_tools/test_wiki_publish.py verifies native CLI behavior
 // @dependency-end
 
 use crate::path_resolution::resolve_non_strict;

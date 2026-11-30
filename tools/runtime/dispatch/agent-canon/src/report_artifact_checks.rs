@@ -10,11 +10,11 @@
 // upstream design ../../../../../tools/catalog.yaml existing generated artifact guard entry
 // downstream implementation main.rs routes the generated-artifact-guard CLI
 // downstream implementation ../../../../validation/ci/checks/check_agent_canon_pr.sh runs the guard for PR checks
-// downstream test ../../../../../tests/agent_tools/test_generated_artifact_guard.py checks CLI and retained Python helper contracts
-// downstream test ../tests/generated_artifact_guard_native.rs checks the frozen Python CLI oracle
-// downstream test ../../../../../tests/agent_tools/test_tool_drift.py checks caller closure
+// downstream implementation ../../../../../tests/agent_tools/test_generated_artifact_guard.py checks CLI and retained Python helper contracts
+// downstream implementation ../tests/generated_artifact_guard_native.rs checks the frozen Python CLI oracle
+// downstream implementation ../../../../../tests/agent_tools/test_tool_drift.py checks caller closure
 // downstream implementation run_evaluation.rs scores selected run artifacts
-// downstream test ../tests/run_evaluation_native.rs establishes selected-file check behavior
+// downstream implementation ../tests/run_evaluation_native.rs establishes selected-file check behavior
 // @dependency-end
 
 use regex::Regex;

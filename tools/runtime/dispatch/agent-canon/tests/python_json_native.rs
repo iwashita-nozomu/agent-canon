@@ -2,7 +2,7 @@
 // contract test
 // responsibility Checks the shared Python JSON value and canonical byte API against independent CPython goldens.
 // upstream implementation ../src/python_json.rs owns Python-compatible parsing and canonicalization.
-// upstream test ../../../../../tests/fixtures/python_json/ledger_golden.json freezes CPython 3.12.3 bytes and digests.
+// upstream implementation ../../../../../tests/fixtures/python_json/ledger_golden.json freezes CPython 3.12.3 bytes and digests.
 // @dependency-end
 
 use agent_canon::python_json::{canonical_json_ascii_bytes, parse_json};

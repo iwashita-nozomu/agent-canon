@@ -5,7 +5,7 @@
 // upstream design ../../../../../documents/tools/operational_ir_to_lean.md defines the renderer contract
 // downstream implementation cpp_template_to_lean.rs composes this renderer with the native C++ source reader
 // downstream implementation main.rs exposes operational-ir-to-lean
-// downstream test ../../../../../tests/agent_tools/test_operational_ir_to_lean.py validates the renderer contract
+// downstream implementation ../../../../../tests/agent_tools/test_operational_ir_to_lean.py validates the renderer contract
 // @dependency-end
 
 //! Generic thin-operational-IR to Lean evidence rendering.

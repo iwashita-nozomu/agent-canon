@@ -3,11 +3,10 @@
 // contract implementation
 // responsibility Validates complete environment dependency plans and resolves receipt-bound executable capabilities.
 // upstream implementation artifacts/artifact_identity.rs owns canonical ASCII JSON bytes
-// upstream implementation ../artifacts/artifact_identity.rs provides SHA-256-compatible JSON bytes
 // upstream design ../../../../../documents/design/rust-agent-tool-migration.md requires native ownership of AgentCanon tools
-// upstream input ../../../../../bootstrap/container/image/dependencies.toml declares the shared dependency plan
-// downstream implementation ../main.rs dispatches the environment-dependencies command
-// downstream test ../../tests/environment_dependencies_native.rs validates plan and executable receipt behavior
+// upstream environment ../../../../../bootstrap/container/image/dependencies.toml declares the shared dependency plan
+// downstream implementation main.rs dispatches the environment-dependencies command
+// downstream implementation ../tests/environment_dependencies_native.rs validates plan and executable receipt behavior
 // @dependency-end
 
 use crate::artifacts::artifact_identity::canonical_json_ascii_bytes;

@@ -4,7 +4,7 @@
 # responsibility Seeds writable Cargo archives and index from the shared image.
 # upstream design ../../../documents/design/agent-canon-bootstrap-tool-runtime.md offline Rust dependency support
 # downstream implementation ../../../bootstrap/container/lifecycle/entrypoint.sh activation route
-# downstream test ../../../tests/tools/test_seed_cargo_cache.py verifies the seeded registry-index merge
+# downstream implementation ../../../tests/tools/test_seed_cargo_cache.py verifies the seeded registry-index merge
 # @dependency-end
 
 _refresh_seeded_registry_index() (

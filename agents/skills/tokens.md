@@ -8,7 +8,7 @@ upstream design ../canonical/CODEX_SUBAGENTS.md subagent routing and role contra
 upstream design ../COMMUNICATION_PROTOCOL.md bounded context and handoff contract
 upstream implementation ../../.codex/config.toml shared runtime limits and defaults
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/token_footprints.rs equivalent session comparison
-upstream implementation ../../eval/producers/evaluate_codex_agent_roles.py observed role evidence
+upstream implementation ../../tools/runtime/dispatch/agent-canon/src/codex_agent_role_eval/mod.rs produces role configuration and runtime evidence
 downstream design ./structure-refactor.md repairs independently activated responsibilities coupled into one read
 downstream design ./agent-log-analysis.md structured token evidence routing
 downstream design ./agent-eval-accumulation.md accumulated eval evidence route

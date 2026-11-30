@@ -4,7 +4,7 @@
 // upstream implementation ../src/update_lifecycle_contract.rs owns lifecycle queue and replay APIs.
 // upstream implementation ../src/python_json.rs owns recursive Python-compatible integer/bool equality after float rejection.
 // upstream implementation ../src/artifacts/artifact_identity.rs owns canonical bytes and float refusal.
-// upstream test ../../../../../tests/fixtures/update_lifecycle/queue_python_golden.json freezes the old Python oracle.
+// upstream implementation ../../../../../tests/fixtures/update_lifecycle/queue_python_golden.json freezes the old Python oracle.
 // @dependency-end
 
 use agent_canon::artifacts::artifact_identity::canonical_json_bytes;

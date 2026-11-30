@@ -4,7 +4,7 @@
 // upstream design ../../../../../agents/skills/formal-proof-workflow.md owns proof workflow selection
 // upstream implementation path_resolution.rs resolves selected environment and Lean file paths
 // downstream design ../../../../../documents/tools/lean_proof_env.md documents the CLI and native configuration boundary
-// downstream test ../tests/lean_proof_env_native.rs validates the shared API
+// downstream implementation ../tests/lean_proof_env_native.rs validates the shared API
 // downstream implementation ../../../../../tests/agent_tools/test_lean_proof_env.py validates the selected native CLI
 // @dependency-end
 

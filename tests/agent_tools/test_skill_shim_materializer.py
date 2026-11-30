@@ -5,7 +5,7 @@
 # responsibility Verifies catalog-derived materializer fixed-point, readback, and fail-closed legacy evidence.
 # upstream design ../../documents/design/skill-runtime-shim-materialization.md owns the v3 schema and migration contract
 # upstream implementation ../../tools/runtime/dispatch/agent-canon/src/catalog/skill_materialization.rs owns rendering and materialization
-# downstream reference ../../tests/fixtures/skill-runtime-shim/host-evaluations freezes measured host scenarios
+# downstream reference ../fixtures/skill-runtime-shim/host-evaluations/shim-discovery-selection-current.json freezes the current discovery evidence
 # @dependency-end
 
 from __future__ import annotations
