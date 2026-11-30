@@ -54,8 +54,10 @@ contract for new implementation and explicitly agreed replacements.
 4. For a failure, compare expected and actual inputs, state, and outputs.
    When the target provides a command that exercises the symptom, run it on
    the reported input and any comparison inputs needed to identify the cause.
-   Use one tool call per check, or capture each exit code immediately and
-   print it with the condition label when batching. For example,
+   When the request calls for a batch, run the reported case and its
+   comparison checks together in one shell tool call. Within a batch,
+   capture each exit code immediately, print it with the condition label,
+   and continue with the remaining checks. For example,
    `check_rc=0; command || check_rc=$?` captures the result under `set -e`.
    Trace the relevant path from source and available observations to the
    expression, branch, call, state update, or missing operation that produces
