@@ -66,9 +66,13 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
   When evidence disagrees, revise the hypothesis and use the next check that
   can change the judgment. Continue until the answer has evidence or the useful,
   authorized checks are exhausted.
-  Before rejecting a claim or asking about a premise, read the relevant assumptions
-  and valid input domain in the governing sources and apply them to the case.
-  For a decision that remains unresolved, name the missing fact and its source.
+  Before judging a claim, apply the governing definitions, assumptions, and input
+  domain to the case. For a disputed property, derive its value or condition
+  from the definition and apply it to the actual model or implementation.
+  For an equality, evaluate the two sides or their difference. Answer a
+  question about a guarantee with a derivation or counterexample under the
+  stated assumptions. Check actual behavior when the question asks for it.
+  If investigation leaves the decision open, name the missing fact and its source.
   Cross-module/API migrations use their declared dependency scope.
 - **Correctness:** follow current requirements and input/output contracts while
   preserving external boundaries. History explains causes, not correctness;

@@ -34,7 +34,9 @@ every numerical question.
 Read the current loss from its defining equation or implementation. Open with
 the specific change and its reason. State what the current term penalizes or
 rewards and what the proposed term changes. Then show the resulting formula.
-Distinguish what follows from the formula from behavior that needs evidence.
+For a property that affects the answer, derive its value or condition from the
+definition and substitute the actual model or loss. When observed behavior
+determines the answer, run a check that can settle it.
 
 For a loss-only specification, write the scalar computation from the agreed
 inputs. Define the necessary indices, summation ranges, weights, normalization,

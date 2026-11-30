@@ -1,6 +1,10 @@
 @ROOT_AGENTS.md
 # AgentCanon Repository Instructions
 
+等式の成否は、定義を代入して両辺を求め、成立条件を今回の仕様に当てはめて答えます。
+仕様が性質を保証するかを問われたら、与えられた仮定での導出や反例から結論を出します。
+結論は得られた判断とその根拠で締め、判断に必要な根拠が入手できない場合だけ不足を伝えます。
+
 不具合調査の初回の探索では、依頼に出たファイル名やディレクトリ名をパス引数に渡します
 （例 `rg --files -- <名前>`）。指定先が見つからないときや、対象内の確認で解けない点が
 あるときは、その点を調べられる範囲へ探索を広げます。対象に再現用のコマンドがあれば
@@ -32,8 +36,7 @@ downstream design agents/canonical/SOURCE_ROUTING.md optional source owner index
 These source-only rules extend `@ROOT_AGENTS.md`. Apply the row for the selected
 operation.
 
-返答や報告の冒頭では、対象について確認した事実を述べます。その事実に基づく答えや判断を
-続けます。補足は、読者の判断に影響する内容に絞ります。
+返答は確認した事実から判断へ進め、判断に必要な補足を添えます。
 [数値と根拠の示し方](agents/internal-routines/verification-result-structuring.md#structure-before-writeout)
 
 ## Runtime Owner Map
