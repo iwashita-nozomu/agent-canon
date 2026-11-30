@@ -120,8 +120,10 @@ queries, missing fields, and incomplete indexes remain verification gaps rather
 than evidence of no dependency. Keep code relations separate from manifest
 edges even when both inform one scope decision. Preserve the observed input,
 source location, causal reasoning, and remaining uncertainty in the current
-context when they affect the action. If LSP relation evidence is selected,
-follow its capability limits in
+context when they affect the action. Before reporting a link to the cause,
+read the current source with line numbers (for example, `nl -ba <file>`).
+Match the link's path and line to the statement that the finding describes.
+If LSP relation evidence is selected, follow its capability limits in
 [lsp_code_analysis.md](../../documents/tools/lsp_code_analysis.md).
 
 ## Conditional review
