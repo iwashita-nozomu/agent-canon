@@ -41,8 +41,10 @@ When the cause is open, use the following investigation to support a judgment
 or choose a repair. Reuse current cause evidence and follow the governing
 contract for new implementation and explicitly agreed replacements.
 
-1. Read the target, current diff, and governing contract. Use the requested
-   path, source location, or finding as the starting point.
+1. Start with the requested path and its contract or relevant diff. Check a
+   likely directory name as a path with `rg --files -- <name>`. Use it as the
+   path argument for searches within that target. If the path is missing or
+   leaves a question open, widen to the smallest scope that can answer it.
 2. Identify the question that remains open. A filename, search hit, stack frame,
    or error-reporting site alone does not establish ownership or cause.
 3. Select only evidence that can resolve it. Keep manifest edges, code-symbol
@@ -50,6 +52,11 @@ contract for new implementation and explicitly agreed replacements.
    graph, a symbol reference does not prove runtime reachability, and a text
    match does not establish that a file owns the behavior.
 4. For a failure, compare expected and actual inputs, state, and outputs.
+   When the target provides a command that exercises the symptom, run it on
+   the reported input and any comparison inputs needed to identify the cause.
+   Use one tool call per check, or capture each exit code immediately and
+   print it with the condition label when batching. For example,
+   `check_rc=0; command || check_rc=$?` captures the result under `set -e`.
    Trace the relevant path from source and available observations to the
    expression, branch, call, state update, or missing operation that produces
    the difference, rather than stopping where the error becomes visible.
@@ -69,10 +76,8 @@ contract for new implementation and explicitly agreed replacements.
    Do not turn an unresolved cause into a symptom-level fix or require inspecting
    all related code before the located repair.
 
-Inspect additional or historical assets only when a concrete question about
-reuse, continuity, or a suspected missing predecessor could change the repair.
-Do not make a packet, repository-wide scan, index, or history search a default
-entry condition.
+Inspect historical assets when a concrete question about reuse, continuity,
+or a suspected missing predecessor could change the repair.
 
 ## Conditional evidence routes
 
