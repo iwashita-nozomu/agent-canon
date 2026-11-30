@@ -1529,6 +1529,27 @@ class RouteToolTest(unittest.TestCase):
         self.assertNotIn("agent-log-analysis", decision["skills"])
         self.assertNotIn("agent-log-analysis", decision["matched_skills"])
 
+    def test_diagnosis_prompt_returns_a_read_only_candidate(self) -> None:
+        cases = (
+            (
+                "eval-case の夜間出力でタブの代わりにカンマが出ます。再現して、原因と直す箇所を確認してください。",
+                ["dependency-analysis"],
+            ),
+            ("eval-case の出力形式を説明してください。", []),
+        )
+        for prompt, candidates in cases:
+            with self.subTest(prompt=prompt):
+                result = self.run_route(
+                    "--prompt", prompt, "--mode", "routing-only", "--format", "json"
+                )
+
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                decision = json.loads(result.stdout)
+                self.assertEqual(decision["mode"], "routing-only")
+                self.assertEqual(decision["matched_skills"], [])
+                self.assertNotIn("dependency-analysis", decision["active_skills"])
+                self.assertEqual(decision["related_skill_candidates"], candidates)
+
     def test_prompt_routes_plain_public_skill_names(self) -> None:
         """Plain public skill ids in user text should count as explicit skill routing."""
         result = self.run_route(

@@ -1,5 +1,15 @@
 @ROOT_AGENTS.md
 # AgentCanon Repository Instructions
+
+不具合調査の初回の探索では、依頼に出たファイル名やディレクトリ名をパス引数に渡します
+（例 `rg --files -- <名前>`）。指定先が見つからないときや、対象内の確認で解けない点が
+あるときは、その点を調べられる範囲へ探索を広げます。対象に再現用のコマンドがあれば
+実行します。依頼でまとめ実行が指定されたら、比較する確認を一度のシェル呼び出しで実行します。
+一括実行では各確認の直後に条件名と終了コードを出力し、失敗しても次の確認を続けます。
+原因を指すリンクは、報告前に `nl -ba` などで現在のソースを行番号付きで読み、
+説明した処理とリンク先のファイル・行番号を照合します。
+[原因調査の手順](agents/skills/dependency-analysis.md#method)
+
 <!--
 @dependency-start
 contract agent-runtime
@@ -21,10 +31,6 @@ downstream design agents/canonical/SOURCE_ROUTING.md optional source owner index
 
 These source-only rules extend `@ROOT_AGENTS.md`. Apply the row for the selected
 operation.
-
-不具合が示されたら、仮説が影響すると予測する条件に絞って[原因調査](agents/skills/dependency-analysis.md#method)
-を進めます。観測が予測と合わなければ仮説を更新し、判断を進める次の確認を実行します。
-依頼内容に合うスキルを使い、必要な確認は既存のツールで行います。
 
 返答や報告の冒頭では、対象について確認した事実を述べます。その事実に基づく答えや判断を
 続けます。補足は、読者の判断に影響する内容に絞ります。

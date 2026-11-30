@@ -33,9 +33,10 @@ Ask before changing agreed scope, result, required properties, or major approach
 Give the checked facts and the decision's effect. Continue independent authorized work.
 
 Select the Skill from the requested task and use the existing tool that can
-answer the open question. Consult the [task catalog](../task_catalog.yaml),
-[Skill catalog](catalog.yaml), or [dependency map](skill-dependencies.yaml) for an
-unresolved route. Activate specialists for a decision or guarantee they own.
+answer the open question. For an unresolved read-only route, use
+[`route --prompt`](../../documents/tools/route.md) and check its candidates
+against the request before use. Activate specialists for a decision or
+guarantee they own.
 Route mathematical work to
 [computational-optimization](computational-optimization.md) for
 [loss definitions and term changes](computational-optimization.md#loss-changes)

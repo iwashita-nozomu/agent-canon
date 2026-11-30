@@ -4,6 +4,7 @@
 // upstream design ../../../../../../agents/skills/catalog.yaml canonical public skill-route inputs
 // upstream design ../../../../../../agents/skills/skill-dependencies.yaml ordered dependency inputs
 // upstream implementation ../path_expansion.rs shared user-home expansion
+// upstream implementation ../prompt_classifier.rs suggests a read-only diagnosis candidate
 // upstream implementation ../path_resolution.rs shared non-strict filesystem resolution
 // upstream implementation ../python_text.rs Python-compatible route text normalization
 // downstream implementation ../main.rs native capability-route command
@@ -20,6 +21,7 @@ use std::process::{Command, Output};
 use std::sync::LazyLock;
 
 use crate::agent_canon_source_root::{has_catalog, resolve_source_roots};
+use crate::prompt_classifier::prompt_suggests_skill;
 use crate::python_cli_options::{resolve_long_option_prefix, LongOptionError};
 use regex::Regex;
 use serde::ser::SerializeMap;
@@ -1355,12 +1357,24 @@ fn decide_task_route_skills_projection(
         .filter(|skill| !active_set.contains(skill.as_str()))
         .cloned()
         .collect::<Vec<_>>();
-    let (related_skills, related_skill_candidates) =
+    let (related_skills, mut related_skill_candidates) =
         related_skill_candidates(&matched_skills, &rules_by_skill, &matched_skills);
-    let reasons = matches
+    let mut reasons = matches
         .iter()
         .map(|(skill, reason)| format!("{skill}:{reason}"))
         .collect::<Vec<_>>();
+    let diagnosis = "dependency-analysis";
+    if mode == "routing-only"
+        && rules.iter().any(|rule| rule.skill == diagnosis)
+        && !skills.iter().any(|skill| skill == diagnosis)
+        && !related_skill_candidates
+            .iter()
+            .any(|skill| skill == diagnosis)
+        && prompt_suggests_skill(&public_prompt, diagnosis)
+    {
+        related_skill_candidates.push(diagnosis.to_owned());
+        reasons.push(format!("{diagnosis}:prompt suggests repository diagnosis"));
+    }
     let evidence = format!(
         "mode={mode};matched={};active={};deferred={};related={}",
         if matched_skills.is_empty() {
