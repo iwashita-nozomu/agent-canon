@@ -9,7 +9,7 @@ downstream implementation ./agents/README.md reusable agent artifact template so
 downstream implementation ./documents/README.md reader-facing document template source
 downstream implementation ./code/README.md materializable code and Docstring template source
 downstream implementation ./experiments/_template/run.py runnable experiment scaffold source
-downstream implementation ./experiments/_cpp_template C++-first experiment package source
+downstream design ./experiments/_cpp_template/README.md describes the C++ experiment package
 downstream implementation ../tools/runtime/dispatch/agent-canon/src/template_bundle.rs produces the exact default-consumer seed
 downstream implementation ../tools/runtime/dispatch/agent-canon/src/code_template_rendering.rs renders AgentCanon-internal code templates through the native CLI
 downstream implementation ../tools/runtime/dispatch/agent-canon/src/experiment_registry/create_experiment_topic.rs copies AgentCanon-internal experiment templates

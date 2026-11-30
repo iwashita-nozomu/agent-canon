@@ -5,8 +5,8 @@
 // upstream implementation template_bundle.rs packages and verifies source-bound native artifacts
 // downstream implementation lib.rs exposes the native release owner
 // downstream implementation main.rs preserves the native release CLI selector
-// downstream implementation ../../../.github/workflows/agent-canon-native-release.yml invokes current-source release operations
-// downstream test ../tests/native_release_native.rs verifies release integrity and recovery
+// downstream implementation ../../../../../.github/workflows/agent-canon-native-release.yml invokes current-source release operations
+// downstream implementation ../tests/native_release_native.rs verifies release integrity and recovery
 // @dependency-end
 
 use crate::template_bundle::{self, TemplateBundleError};

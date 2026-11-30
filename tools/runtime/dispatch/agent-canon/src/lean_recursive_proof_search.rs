@@ -4,7 +4,7 @@
 // upstream design ../../../../../documents/tools/lean_recursive_proof_search.md owns the CLI and report contract
 // upstream implementation lean_proof_env.rs owns Lean process capture, exit normalization, and timeout execution
 // downstream implementation main.rs exposes the recursive proof-search selector
-// downstream test ../../../../../tests/agent_tools/test_lean_recursive_proof_search.py preserves CLI behavior
+// downstream implementation ../../../../../tests/agent_tools/test_lean_recursive_proof_search.py preserves CLI behavior
 // @dependency-end
 
 //! Native implementation of the configured recursive Lean proof-search CLI.

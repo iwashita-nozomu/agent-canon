@@ -3,7 +3,7 @@
 // responsibility Reports main server host readiness from the native CLI and an optional layout.
 // upstream design ../../../../../documents/contracts/server-host-contract.md current server host requirements
 // downstream implementation ../../../../../tools/bin/agent-canon exposes the native command
-// downstream test ../tests/server_readiness_native.rs checks controlled host snapshots
+// downstream implementation ../tests/server_readiness_native.rs checks controlled host snapshots
 // @dependency-end
 
 use serde::Deserialize;

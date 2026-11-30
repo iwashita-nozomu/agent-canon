@@ -3,8 +3,8 @@
 // responsibility Verifies G6 close-agent owner composition against the frozen old Python API oracle.
 // upstream implementation ../src/agent_tool_calls.rs owns native G6 lifecycle policy.
 // upstream implementation ../src/update_lifecycle_contract.rs owns terminal receipt and token primitives.
-// upstream test ../../../../../tests/fixtures/update_lifecycle/g6_python_golden.json freezes the original direct old API oracle.
-// upstream test ../../../../../tests/fixtures/update_lifecycle/g6_portable_python_golden.json freezes portable direct old API premises and outputs.
+// upstream implementation ../../../../../tests/fixtures/update_lifecycle/g6_python_golden.json freezes the original direct old API oracle.
+// upstream implementation ../../../../../tests/fixtures/update_lifecycle/g6_portable_python_golden.json freezes portable direct old API premises and outputs.
 // @dependency-end
 
 use agent_canon::agent_tool_calls::{

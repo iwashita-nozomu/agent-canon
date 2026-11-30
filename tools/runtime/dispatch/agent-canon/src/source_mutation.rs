@@ -5,7 +5,7 @@
 // upstream implementation runtime_boundary.rs owns external runtime artifacts and intentionally rejects source writes
 // upstream design ../../../../../documents/tools/agent-canon.md defines the explicit source mutation capability contract
 // downstream implementation docs.rs uses this capability for link rewrites, duplicate deletion, and organizer copies
-// downstream test ../tests/source_mutation_native.rs validates exact scope and no-follow writes/removals
+// downstream implementation ../tests/source_mutation_native.rs validates exact scope and no-follow writes/removals
 // @dependency-end
 
 use cap_fs_ext::{DirExt, FollowSymlinks, MetadataExt, OpenOptionsFollowExt, SystemTimeSpec};

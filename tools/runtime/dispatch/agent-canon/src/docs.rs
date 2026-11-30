@@ -19,10 +19,10 @@
 // upstream implementation docs/source_independence.rs checks consumer Git source boundaries
 // downstream implementation ../../../../../tests/agent_tools/test_export_static_seed.py invokes source-free validation on native-exported seeds
 // downstream implementation ../../../../../tests/tools/test_fix_mermaid.py tests native Mermaid syntax validation
-// downstream test ../tests/source_mutation_native.rs validates source mutation capability behavior
-// downstream test ../tests/design_duplicates_native.rs compares duplicate-design CLI behavior with its frozen oracle
-// downstream test ../tests/design_similarity_native.rs compares similarity CLI behavior with frozen Python oracles
-// downstream test ../tests/design_organizer_native.rs compares organizer CLI behavior with its frozen Python oracle
+// downstream implementation ../tests/source_mutation_native.rs validates source mutation capability behavior
+// downstream implementation ../tests/design_duplicates_native.rs compares duplicate-design CLI behavior with its frozen oracle
+// downstream implementation ../tests/design_similarity_native.rs compares similarity CLI behavior with frozen Python oracles
+// downstream implementation ../tests/design_organizer_native.rs compares organizer CLI behavior with its frozen Python oracle
 // @dependency-end
 
 use crate::python_cli_options::{resolve_long_option_prefix, LongOptionError};

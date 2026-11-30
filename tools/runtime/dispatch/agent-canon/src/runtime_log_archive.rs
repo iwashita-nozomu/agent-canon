@@ -15,7 +15,7 @@ mod runtime_event;
 // upstream implementation ../../../../../tools/runtime/dispatch/agent-canon/src/report_artifact_checks.rs owns generated report and review checks
 // downstream implementation main.rs exposes the native runtime-log-archive-git CLI
 // downstream implementation ../../../../../bootstrap/host/lifecycle/entrypoint.sh invokes archive-eval on the host adapter
-// downstream test ../tests/runtime_log_archive_native.rs validates archive command/output behavior
+// downstream implementation ../tests/runtime_log_archive_native.rs validates archive command/output behavior
 // @dependency-end
 
 use agent_canon::authority::{

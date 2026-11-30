@@ -4,7 +4,7 @@
 // upstream implementation catalog/skill_materialization.rs renders and checks v3 Skill projections
 // upstream implementation catalog/skill_routes.rs owns catalog schema validation
 // downstream implementation main.rs registers the native command selector
-// downstream test ../tests/skill_frontmatter_native.rs checks materialization readback
+// downstream implementation ../tests/skill_frontmatter_native.rs checks materialization readback
 // @dependency-end
 
 use crate::catalog::skill_materialization;

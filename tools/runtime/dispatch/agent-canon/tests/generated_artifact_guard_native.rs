@@ -3,7 +3,7 @@
 // responsibility Preserves generated artifact classification and CLI output against the frozen old Python oracle.
 // upstream implementation ../src/report_artifact_checks.rs owns native generated artifact scanning and rendering
 // upstream design ../../../../../documents/design/request-intent-and-update-relation.md generated artifact guard contract
-// upstream test ../../../../../tests/fixtures/generated_artifact_guard/python_golden.json stores old CLI output and fixture declarations
+// upstream implementation ../../../../../tests/fixtures/generated_artifact_guard/python_golden.json stores old CLI output and fixture declarations
 // @dependency-end
 
 use serde_json::Value;

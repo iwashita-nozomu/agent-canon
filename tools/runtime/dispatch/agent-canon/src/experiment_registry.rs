@@ -7,7 +7,7 @@
 // upstream implementation experiment_registry/cmake.rs validates the consumer CMake registry profile
 // upstream implementation python_cli_options.rs owns argparse-compatible option prefixes
 // downstream implementation main.rs exposes the native experiment-registry command
-// downstream test ../tests/experiment_registry_native.rs preserves registry and CLI oracles
+// downstream implementation ../tests/experiment_registry_native.rs preserves registry and CLI oracles
 // @dependency-end
 
 use crate::experiment_identity::validate_segment;

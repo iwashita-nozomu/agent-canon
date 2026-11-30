@@ -5,7 +5,7 @@
 // downstream implementation operational_ir_to_lean.rs renders complete records as Lean evidence
 // downstream implementation cpp_template_to_lean.rs owns the canonical C++ source-to-Lean route
 // downstream implementation main.rs exposes cpp-source-canonical-ir
-// downstream test ../../../../../tests/agent_tools/test_cpp_source_canonical_ir.py preserves source IR oracles
+// downstream implementation ../../../../../tests/agent_tools/test_cpp_source_canonical_ir.py preserves source IR oracles
 // @dependency-end
 
 //! Native source-only C++ canonical IR extraction.

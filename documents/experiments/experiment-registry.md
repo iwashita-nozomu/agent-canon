@@ -6,7 +6,7 @@ responsibility Documents Experiment Registry for this repository.
 upstream design README.md durable document index
 upstream design ./gpu-admission-r5-source-packet.md exact registry closure and frozen topic adapter contract
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/experiment_registry.rs validates registry schema
-downstream test ../../tools/runtime/dispatch/agent-canon/tests/experiment_registry_native.rs exercises the native command and controlled registry fixtures
+downstream implementation ../../tools/runtime/dispatch/agent-canon/tests/experiment_registry_native.rs exercises the native command and controlled registry fixtures
 downstream implementation ../../tools/bin/agent-canon exposes the native command
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/tool_rejection_preflight.rs predicts managed execution surface guardrails
 @dependency-end

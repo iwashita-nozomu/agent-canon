@@ -11,7 +11,7 @@
 // upstream implementation skill_frontmatter.rs validates skill frontmatter
 // upstream implementation tool_drift.rs validates tool and convention trace contracts
 // downstream implementation ../../../../validation/ci/runners/run_all_checks.sh runs the convention gate
-// downstream test ../../../../../tests/agent_tools/test_check_convention_compliance.py checks independent source fixtures and missing contracts
+// downstream implementation ../../../../../tests/agent_tools/test_check_convention_compliance.py checks independent source fixtures and missing contracts
 // @dependency-end
 
 use regex::Regex;

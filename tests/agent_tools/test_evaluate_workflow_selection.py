@@ -106,7 +106,8 @@ class EvaluateWorkflowSelectionTest(unittest.TestCase):
         self.assertIn("selected skills", report_text)
         self.assertIn("candidate skills", report_text)
         self.assertIn("expected tools", report_text)
-        self.assertIn("observed tools", report_text)
+        self.assertIn("candidate tools", report_text)
+        self.assertIn("Evidence: prompt-classifier labels", report_text)
         self.assertNotIn("実装しないで相談だけ", report_text)
 
     def test_missing_expected_workflow_fails(self) -> None:

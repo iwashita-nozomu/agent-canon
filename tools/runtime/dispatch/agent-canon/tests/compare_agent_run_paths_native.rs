@@ -3,7 +3,7 @@
 // responsibility Verifies native run-path comparison, machine status, report rendering, exit codes, and Unicode boundaries against the frozen CPython CLI oracle.
 // upstream implementation ../src/compare_agent_run_paths.rs owns run-path token parsing and report semantics.
 // upstream implementation ../src/path_resolution.rs owns non-strict physical path resolution.
-// upstream test ../../../../../tests/fixtures/compare_agent_run_paths/python_golden.json freezes the independent oracle.
+// upstream implementation ../../../../../tests/fixtures/compare_agent_run_paths/python_golden.json freezes the independent oracle.
 // @dependency-end
 
 use agent_canon::compare_agent_run_paths::{

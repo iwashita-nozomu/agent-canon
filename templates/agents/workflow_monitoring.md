@@ -8,7 +8,7 @@ contract workflow
 responsibility Documents historical monitoring fields consumed by explicit run evaluation.
 upstream design ../../agents/canonical/CODEX_WORKFLOW.md defines staged workflow and closeout gates
 upstream design ../../agents/skills/agent-learning.md defines feedback and self-improvement capture
-upstream design ../../documents/runtime/task-contract-observation.md defines task contract observation schema and terminal coverage
+upstream design ../../eval/definitions/README.md defines observable behavior evidence
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/run_evaluation.rs evaluates monitoring evidence
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/tool_rejection_preflight.rs predicts pre-edit rejection gates
 @dependency-end

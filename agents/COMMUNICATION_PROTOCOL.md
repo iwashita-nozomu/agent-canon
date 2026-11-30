@@ -10,7 +10,6 @@ downstream design skills/codex-task-workflow.md consumes pre-edit investigation 
 downstream design skills/subagent-bootstrap.md consumes fresh subagent context capsules
 downstream design TASK_WORKFLOWS.md routes active design packet ownership
 downstream design skills/codex-task-workflow.md consumes the active design packet contract
-downstream implementation ../tools/runtime/dispatch/agent-canon/src/waterfall_gate.rs validates persisted active design packets
 downstream implementation ../tools/runtime/dispatch/agent-canon/src/tool_rejection_preflight.rs predicts edit-time tool rejection gates
 @dependency-end
 -->

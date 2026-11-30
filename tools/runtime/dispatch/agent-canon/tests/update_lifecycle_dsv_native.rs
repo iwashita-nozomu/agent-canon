@@ -4,7 +4,7 @@
 // upstream implementation ../src/update_lifecycle_contract.rs owns DSV envelope schema and APIs.
 // upstream implementation ../src/python_json.rs owns Python JSON values, duplicate-key behavior, and raw-byte decoding.
 // upstream implementation ../src/artifacts/artifact_identity.rs owns canonical UTF-8 JSON bytes and float refusal.
-// upstream test ../../../../../tests/fixtures/update_lifecycle/dsv_python_golden.json freezes the independent old-Python oracle.
+// upstream implementation ../../../../../tests/fixtures/update_lifecycle/dsv_python_golden.json freezes the independent old-Python oracle.
 // @dependency-end
 
 use agent_canon::python_json::{parse_json, JsonString, JsonValue};

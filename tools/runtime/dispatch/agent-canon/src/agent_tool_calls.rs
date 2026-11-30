@@ -4,7 +4,7 @@
 // responsibility Owns G6 close-agent lifecycle policy while composing existing lifecycle receipt and terminal-token APIs.
 // upstream implementation update_lifecycle_contract.rs owns lifecycle receipt, gate, and terminal-token primitives
 // upstream design ../../../../../documents/agent-canon/agent-canon-update-route.md owns lifecycle identity meaning
-// downstream test ../tests/update_lifecycle_g6_native.rs freezes the old Python G6 owner output and errors
+// downstream implementation ../tests/update_lifecycle_g6_native.rs freezes the old Python G6 owner output and errors
 // @dependency-end
 
 use crate::artifacts::artifact_identity::canonical_json_bytes;

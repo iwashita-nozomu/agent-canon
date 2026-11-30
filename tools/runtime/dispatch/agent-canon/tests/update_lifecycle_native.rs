@@ -4,8 +4,7 @@
 // upstream implementation ../src/update_lifecycle_contract.rs owns the native pure API
 // upstream implementation ../src/artifacts/artifact_identity.rs owns canonical JSON bytes
 // upstream design ../../../../../documents/agent-canon/agent-canon-update-route.md owns lifecycle identity semantics
-// downstream implementation ../../../../../tests/agent_tools/test_publication_integrator.py preserves gate replay and distinctness oracle purpose
-// downstream test ../../../../../tests/fixtures/update_lifecycle/gates_python_golden.json preserves frozen Python bytes, digests, and failure codes
+// downstream implementation ../../../../../tests/fixtures/update_lifecycle/gates_python_golden.json preserves frozen Python bytes, digests, and failure codes
 // @dependency-end
 
 use agent_canon::artifacts::artifact_identity::canonical_json_bytes;

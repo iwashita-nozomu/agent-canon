@@ -8,9 +8,9 @@
 // upstream implementation ../path_resolution.rs resolves repository and template paths
 // upstream implementation ../template_bundle.rs owns shared staged template-file publication
 // upstream implementation store.rs owns registry values and deterministic serialization
-// downstream implementation ../../../../../../templates/experiments/_template preserves the consumer Python/JAX package
-// downstream implementation ../../../../../../templates/experiments/_cpp_template preserves the C++ package profiles
-// downstream test ../../tests/experiment_registry_native.rs covers the public native registry CLI
+// upstream design ../../../../../../templates/experiments/_template/README.md describes the consumer Python/JAX package
+// upstream design ../../../../../../templates/experiments/_cpp_template/README.md describes the C++ package profiles
+// downstream implementation ../../tests/experiment_registry_native.rs covers the public native registry CLI
 // @dependency-end
 
 use super::{python_repr, source_root, store, RegistryValue};

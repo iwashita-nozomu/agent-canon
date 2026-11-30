@@ -3,7 +3,7 @@
 // responsibility Reconciles Issue lifecycle labels using native comment identities and single GitHub operations.
 // upstream design ../../../../../agents/internal-routines/github-status-lifecycle.md owns lifecycle facts and publication authority
 // upstream design ../../../../../documents/operations/issue-label-taxonomy.toml owns canonical labels and aliases
-// downstream test ../../../../../tests/agent_tools/test_github_status_lifecycle.py verifies the native CLI
+// downstream implementation ../../../../../tests/agent_tools/test_github_status_lifecycle.py verifies the native CLI
 // @dependency-end
 
 use serde_json::{json, Value};

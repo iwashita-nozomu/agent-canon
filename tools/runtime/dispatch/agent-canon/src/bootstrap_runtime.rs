@@ -7,7 +7,7 @@
 // upstream implementation eval_archive_paths.rs resolves the producer archive within the runtime
 // upstream implementation ../../../../../tools/runtime/dispatch/agent-canon/src/tool_dispatch.rs owns catalog command execution
 // upstream implementation ../../../../../tools/runtime/dispatch/agent-canon/src/log_repository_identity.rs owns canonical source identity
-// downstream test ../tests/bootstrap_runtime_native.rs validates native controller lifecycle and command behavior
+// downstream implementation ../tests/bootstrap_runtime_native.rs validates native controller lifecycle and command behavior
 // @dependency-end
 
 use crate::log_repository_identity::{normalize_remote, stable_source_repository_id};

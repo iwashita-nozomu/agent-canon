@@ -3,10 +3,10 @@
 # responsibility Verifies design-document analyzers keep reports external and source mutation explicit.
 # upstream implementation ../../tools/runtime/dispatch/agent-canon/src/source_mutation.rs explicit source mutation boundary
 # upstream implementation ../../tools/runtime/dispatch/agent-canon/src/docs.rs native exact duplicate analyzer
-# upstream evidence ../../tests/fixtures/design_duplicates/python_golden.json frozen Python duplicate CLI oracle
+# upstream reference ../../tests/fixtures/design_duplicates/python_golden.json frozen Python duplicate CLI oracle
 # upstream implementation ../../tools/runtime/dispatch/agent-canon/src/docs.rs native similarity analyzer
-# upstream evidence ../../tests/fixtures/design_similarity/python_golden.json frozen similarity CLI oracle
-# upstream evidence ../../tools/runtime/dispatch/agent-canon/tests/design_organizer_native.rs frozen organizer CLI oracle
+# upstream reference ../../tests/fixtures/design_similarity/python_golden.json frozen similarity CLI oracle
+# upstream reference ../../tools/runtime/dispatch/agent-canon/tests/design_organizer_native.rs frozen organizer CLI oracle
 # upstream implementation ../../tools/runtime/dispatch/agent-canon/src/docs.rs native organizer CLI
 # downstream implementation ../../tests/agent_tools/test_source_runtime_side_effects.py source side-effect regression suite
 # @dependency-end

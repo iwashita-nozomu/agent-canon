@@ -2,7 +2,7 @@
 // contract implementation
 // responsibility Reads and validates the existing fixed legacy log inventory without changing its data.
 // upstream design ../../../../../documents/design/runtime-log-repository-lifecycle.md owns RL-009..RL-012 evidence
-// downstream test ../../../../../tests/agent_tools/test_agent_canon_log_policy.py exercises deterministic fixtures
+// downstream implementation ../../../../../tests/agent_tools/test_agent_canon_log_policy.py exercises deterministic fixtures
 // @dependency-end
 
 use serde_json::{json, Value};

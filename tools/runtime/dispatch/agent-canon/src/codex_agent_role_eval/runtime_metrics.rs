@@ -176,7 +176,12 @@ pub(super) fn aggregate(
                 bool_integer(object_value(&entry, "output_used").is_some_and(python_truthy));
         }
     }
-    Ok(("observed".to_owned(), summaries, findings))
+    let status = if summaries.is_empty() {
+        "missing"
+    } else {
+        "observed"
+    };
+    Ok((status.to_owned(), summaries, findings))
 }
 
 fn bool_integer(value: bool) -> BigInt {

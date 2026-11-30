@@ -3,7 +3,7 @@
 # responsibility Exercises the native docs link route and its exact source-mutation capability behavior.
 # upstream implementation ../../tools/runtime/dispatch/agent-canon/src/docs.rs native links command
 # upstream implementation ../../tools/runtime/dispatch/agent-canon/src/source_mutation.rs exact source mutation capability
-# downstream test ../../tools/runtime/dispatch/agent-canon/tests/source_mutation_native.rs capability boundary regressions
+# downstream implementation ../../tools/runtime/dispatch/agent-canon/tests/source_mutation_native.rs capability boundary regressions
 # @dependency-end
 """Native docs link route and source-mutation CLI regressions."""
 

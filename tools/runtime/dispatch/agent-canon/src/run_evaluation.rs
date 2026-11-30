@@ -8,7 +8,7 @@
 // upstream implementation report_artifact_checks.rs owns pure report artifact checks
 // upstream implementation runtime_boundary.rs owns the external output capability
 // downstream implementation ../../../../../tools/catalog.yaml registers the native CLI route
-// downstream test ../tests/run_evaluation_native.rs verifies native scoring and CLI behavior
+// downstream implementation ../tests/run_evaluation_native.rs verifies native scoring and CLI behavior
 // @dependency-end
 
 use crate::eval_manifest_paths::{eval_manifest_path, resolve_eval_manifest};

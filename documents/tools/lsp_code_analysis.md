@@ -7,7 +7,7 @@ upstream design ../design/dependency-manifest-design.md dependency evidence sepa
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/lsp_code_analysis.rs owns the native API, process lifecycle, and report
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/agent_search.rs consumes selected native facts for code-deps
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/git_dependency_diff_summary.rs reuses the native language mapper
-downstream test ../../tools/runtime/dispatch/agent-canon/tests/lsp_code_analysis_native.rs verifies the native provider
+downstream implementation ../../tools/runtime/dispatch/agent-canon/tests/lsp_code_analysis_native.rs verifies the native provider
 @dependency-end
 -->
 

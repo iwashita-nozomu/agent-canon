@@ -1,7 +1,7 @@
 // @dependency-start
 // contract implementation
 // responsibility Invokes caller-selected Python/JAX roots through safe CPython APIs and returns lowered runtime observations.
-// downstream implementation ../dispatch/agent-canon/src/jit_canonical_ir.rs owns StableHLO and evidence extraction
+// downstream implementation ../../dispatch/agent-canon/src/jit_canonical_ir.rs owns StableHLO and evidence extraction
 // @dependency-end
 
 use pyo3::exceptions::PyValueError;

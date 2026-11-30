@@ -3,7 +3,7 @@
 // responsibility Verifies snapshot, evidence identity, and checkpoint receipt validation against frozen CPython records.
 // upstream implementation ../src/update_lifecycle_contract.rs owns the native lifecycle validators.
 // upstream implementation ../src/artifacts/artifact_identity.rs owns canonical compact JSON bytes.
-// upstream test ../../../../../tests/fixtures/update_lifecycle/records_python_golden.json freezes CPython 3.12.3 inputs, outputs, and errors.
+// upstream implementation ../../../../../tests/fixtures/update_lifecycle/records_python_golden.json freezes CPython 3.12.3 inputs, outputs, and errors.
 // @dependency-end
 
 #[cfg(unix)]

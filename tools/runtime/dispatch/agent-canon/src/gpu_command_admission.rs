@@ -3,7 +3,7 @@
 // responsibility Composes the existing strict NVIDIA and lock owners for direct GPU commands.
 // upstream implementation execution_resource_plan.rs owns NVIDIA observations and reservations
 // upstream design ../../../../../documents/experiments/gpu-direct-command.md owns the opt-in direct command contract
-// downstream test ../tests/direct_gpu_native.rs verifies public admission and execution behavior
+// downstream implementation ../tests/direct_gpu_native.rs verifies public admission and execution behavior
 // @dependency-end
 
 use crate::execution_resource_plan::{Failure, NvidiaListEvidence};

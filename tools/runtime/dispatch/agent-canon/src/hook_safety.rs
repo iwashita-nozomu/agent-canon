@@ -2,7 +2,7 @@
 // contract implementation
 // responsibility Owns prompt secret matching and redacted secret payloads.
 // upstream design ../../../../../documents/codex/codex-configuration-reference.md prompt safety behavior
-// downstream test ../tests/hook_safety_native.rs retained secret and prompt parsing oracles
+// downstream implementation ../tests/hook_safety_native.rs retained secret and prompt parsing oracles
 // @dependency-end
 //! Pure prompt safety used by the native hook dispatcher.
 

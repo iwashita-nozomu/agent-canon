@@ -3,7 +3,6 @@
 # responsibility Defines deterministic run-bundle evals for observable agent behavior.
 # upstream design README.md eval directory contract
 # upstream design ../../templates/agents/workflow_monitoring.md stores behavior events during a run
-# upstream design ../../documents/runtime/task-contract-observation.md defines task contract observation coverage
 # downstream implementation ../../tools/runtime/dispatch/agent-canon/src/run_evaluation.rs consumes these criteria
 # downstream implementation ../../tests/agent_tools/test_evaluate_agent_run.py verifies behavior scoring
 # @dependency-end

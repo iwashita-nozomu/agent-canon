@@ -152,7 +152,7 @@ are transient producer output and are not an alternate oracle.
 
 | Eval surface | Command | Accumulated evidence and privacy rule |
 | --- | --- | --- |
-| Workflow selection | included in `bootstrap.sh ... eval collect --root <project-root> --run-id <run-id>` | reports list case IDs, expected workflow labels, and observed workflow labels; they do not store raw prompt text. |
+| Workflow selection | included in `bootstrap.sh ... eval collect --root <project-root> --run-id <run-id>` | reports list case IDs, expected labels, classifier output, and candidate skills and tools. Raw prompts stay in the source manifest. |
 | Codex subagent roles | included in `bootstrap.sh ... eval collect --root <project-root> --run-id <run-id>` | accumulated reports use `codex-agent-role-eval-<YYYYMMDDTHHMMSSffffffZ>-<10-char-sha256-prefix>-<status>.md` and record `CODEX_AGENT_ROLE_EVAL_RUN_ID=<eval_run_id>`. |
 
 `workflow_selection_eval.toml` may define reusable `[[case_groups]]`.
@@ -160,9 +160,9 @@ Each group supplies prompt templates, subjects, expected workflow labels, and
 optional expected skill / tool labels. The workflow-selection producer expands
 those groups before evaluation and fails closed when `expected_case_count` or
 `expected_generated_case_count` does not match the expanded corpus. The
-canonical manifest intentionally expands to 500 realistic user-task prompts
-across 20 route families, while reports preserve only case IDs, route labels,
-skills, tools, count checks, and the optional source `--run-id`.
+[workflow selection manifest](workflow_selection_eval.toml) owns these counts.
+The producer checks static classification, including skills and tools proposed
+as candidates. Use session logs to verify actual invocations.
 
 The role eval fails when a role TOML violates this contract:
 
@@ -173,7 +173,7 @@ The role eval fails when a role TOML violates this contract:
 | Prohibitions | read-only and findings-first prohibitions are present where required. |
 | Routing order | broad reviewers are not routed before boundary-relevant language or diff-triage reviewers. |
 | Runtime metrics | optional `--runtime-log <path>` uses bounded fields such as `agent`, `tokens`, `latency_ms`, `retry_count`, `parent_intervention`, `format_violation`, and `output_used`. |
-| Missing metrics | `ROLE_RUNTIME_METRICS_STATUS=missing` is reported without failing the eval. |
+| Missing metrics | Role configuration results stay available with `ROLE_RUNTIME_METRICS_STATUS=missing`. The compact report uses `null` for missing runtime totals. |
 
 ## Improvement guide evidence
 

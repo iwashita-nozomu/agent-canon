@@ -3,7 +3,7 @@
 // responsibility Verifies update transaction validation against frozen CPython records, canonical bytes, and errors.
 // upstream implementation ../src/update_lifecycle_contract.rs owns the native transaction validator.
 // upstream implementation ../src/artifacts/artifact_identity.rs owns canonical compact JSON bytes.
-// upstream test ../../../../../tests/fixtures/update_lifecycle/transaction_python_golden.json freezes CPython 3.12.3 inputs, outputs, and errors.
+// upstream implementation ../../../../../tests/fixtures/update_lifecycle/transaction_python_golden.json freezes CPython 3.12.3 inputs, outputs, and errors.
 // @dependency-end
 
 use agent_canon::artifacts::artifact_identity::canonical_json_bytes;

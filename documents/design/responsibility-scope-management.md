@@ -9,7 +9,6 @@ upstream design ../../responsibility-scope.toml machine-readable repo-local owne
 downstream design ../../templates/documents/responsibility-scope.template.toml starter manifest for template-derived repositories
 upstream design ../../tools/catalog.yaml structured tool ownership
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/responsibility_scope.rs validates total single ownership
-downstream implementation ../../tools/runtime/authority/task_authority.py owns protected external dependency authority
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/tool_drift.rs validates scope/tool trace links
 @dependency-end
 -->

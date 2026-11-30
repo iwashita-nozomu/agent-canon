@@ -2,7 +2,7 @@
 // contract implementation
 // responsibility Checks retained proof claims and implementation anchors through existing CPython trace and AST APIs.
 // upstream design ../../../../documents/tools/check_proof_trace_alignment.md proof trace contract
-// downstream test ../../../../tests/agent_tools/test_check_proof_trace_alignment.py independent CLI oracles
+// downstream implementation ../../../../tests/agent_tools/test_check_proof_trace_alignment.py independent CLI oracles
 // @dependency-end
 
 use pyo3::basic::CompareOp;

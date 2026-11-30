@@ -2,8 +2,8 @@
 // contract implementation
 // responsibility Calls existing external Python providers through PyO3's safe object APIs.
 // upstream design ../../../../documents/design/rust-agent-tool-migration.md preserves consumer Python/JAX execution
-// upstream reference https://github.com/PyO3/pyo3/blob/main/guide/src/python-from-rust.md Python object lifetime contract
 // @dependency-end
+// PyO3 object lifetime reference: https://github.com/PyO3/pyo3/blob/main/guide/src/python-from-rust.md
 
 use pyo3::prelude::*;
 use pyo3::types::PyBytes;

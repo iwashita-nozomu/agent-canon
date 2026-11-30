@@ -2,11 +2,11 @@
 // contract implementation
 // responsibility Builds formal-proof scaffold plans and writes their retained runtime artifacts.
 // upstream implementation python_ast.rs owns native source parsing utilities
-// upstream implementation python-provider/src/proof_trace_alignment.rs owns safe CPython AST-unparse access
+// upstream implementation ../../../python-provider/src/proof_trace_alignment.rs owns safe CPython AST-unparse access
 // upstream implementation lean_proof_env.rs owns the native Lean environment command contract
 // upstream implementation runtime_boundary.rs owns external artifact writes
 // downstream implementation main.rs exposes the formal-proof selector
-// downstream test ../../../../../tests/agent_tools/test_formal_proof.py preserves the CLI and artifact contract
+// downstream implementation ../../../../../tests/agent_tools/test_formal_proof.py preserves the CLI and artifact contract
 // @dependency-end
 
 //! Native implementation of the formal-proof planning scaffold CLI.

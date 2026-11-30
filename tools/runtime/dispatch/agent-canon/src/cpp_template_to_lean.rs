@@ -4,7 +4,7 @@
 // upstream implementation cpp_source_canonical_ir.rs extracts the C++ source envelope
 // upstream implementation operational_ir_to_lean.rs enforces complete coverage and renders Lean evidence
 // downstream implementation main.rs exposes cpp-template-to-lean
-// downstream test ../../../../../tests/agent_tools/test_cpp_template_to_lean.py preserves the full-expansion route
+// downstream implementation ../../../../../tests/agent_tools/test_cpp_template_to_lean.py preserves the full-expansion route
 // @dependency-end
 
 //! Canonical C++ source-to-Lean composition command.

@@ -5,7 +5,7 @@ responsibility Defines the implementation-ready AgentCanon Wave 3 hook simplific
 upstream design ../../.codex/README.md owns the project-scoped hook design and reader route.
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/hook_dispatcher.rs owns the active lifecycle dispatch contract.
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/hook_event_log.rs owns no-replace per-event spool transport for canonical hook telemetry.
-upstream implementation ../../tools/runtime/archive/log_surface_inventory.py emits telemetry field inventory on demand.
+upstream implementation ../../tools/runtime/dispatch/agent-canon/src/log_surface_inventory.rs emits telemetry field inventory on demand.
 upstream design ../../tools/catalog.yaml owns canonical tool registration.
 upstream design ../../responsibility-scope.toml owns top-level responsibility coverage.
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/hook_dispatcher.rs implements the selected active contract.

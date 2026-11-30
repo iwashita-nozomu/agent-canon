@@ -7,7 +7,7 @@
 // upstream implementation theorem_graph_circularity_check.rs theorem-edge reachability policy
 // downstream implementation lib.rs exposes the theorem-board API
 // downstream implementation main.rs dispatches the native theorem-board command
-// downstream test ../tests/theorem_graph_board_native.rs preserves theorem-board input/output contracts
+// downstream implementation ../tests/theorem_graph_board_native.rs preserves theorem-board input/output contracts
 // @dependency-end
 
 use serde::Serialize;
