@@ -25,11 +25,9 @@ downstream implementation ../../tests/tools/test_fix_mermaid.py tests native Mer
 
 ## Procedure
 
-Use [Pandoc formatting](../../documents/design/formatting.md#markdown-execution)
-for each Markdown file in the requested work. For GitHub publication, use
+Use the [Markdown execution procedure](../../documents/design/formatting.md#markdown-execution)
+for formatting and checks. For GitHub publication, use
 [GitHub rendering](../../documents/design/formatting.md#github-rendering).
-Run `agent-canon docs check --root . <edited paths...>` in the
-[shared tool runtime](agent-canon-bootstrap.md) for the selected Markdown checks.
 
 For a requested equation preview, render the expressions with an available
 renderer that supports the source syntax. If Pandoc's MathML writer cannot
