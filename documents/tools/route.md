@@ -47,6 +47,10 @@ triggers. It also returns `RELATED_SKILL_CANDIDATES` and `RELATED_SKILLS` from
 the public skill catalog; use those as next-stage candidates after matching
 evidence appears, not as extra initial reads.
 
+For a read-only failure investigation, the prompt classifier can suggest
+`dependency-analysis` in `RELATED_SKILL_CANDIDATES`. The caller checks the
+candidate against the task and reads its guidance before use.
+
 The caller owns the typed mode. Pass `--mode routing-only` for observation or
 skill selection and pass `--mode repo-changing` only when an edit is explicitly
 authorized. If `--mode` is omitted, routing remains in the non-write
