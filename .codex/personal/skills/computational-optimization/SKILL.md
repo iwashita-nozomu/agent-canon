@@ -2,7 +2,6 @@
 name: computational-optimization
 description: "Use for loss functions and changes to their terms, numerical optimization, solvers, preconditioners, convergence, gradients, Jacobians, Hessians, KKT conditions, tolerances, and optimization benchmarks."
 ---
-<!-- materialization-record: {"schema":"agent_canon.skill_runtime_shim.materialization_record","version":3,"record_digest":"4ceef0c723a47c6d832f18e6115415101c51eafa9ca1e41ecf596ca324f74066"} -->
 
 <!--
 @dependency-start

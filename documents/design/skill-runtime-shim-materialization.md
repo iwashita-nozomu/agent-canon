@@ -117,7 +117,7 @@ materializer はその target だけを生成し、`.codex/config.toml` に skil
 | --- | --- | --- | --- |
 | skill identity / purpose | agents/skills/catalog.yaml | skill_id への参照 | 別の skill 一覧 |
 | host discovery | `~/.agents/skills/*/SKILL.md` の Codex 自動探索 | name、description | 列挙 config、独自 discovery lane |
-| canonical prose | agents/skills/<skill>.md | 相対 link と digest | canonical rules のコピー |
+| canonical prose | agents/skills/<skill>.md | 相対 link | canonical rules のコピー |
 | trigger / route identity | catalog.yaml#skill:<id>.routing と agent-canon route | route locator と route digest | trigger 配列、keyword matcher、route decision |
 | dependencies | skill-dependencies.yaml | invocation locator と digest | prerequisite/successor の再掲 |
 | graph identity / edge | skill_dependency_map.py の source universe | 参照用 graph locator | graph edge の再 materialize |
@@ -167,7 +167,7 @@ field の値は次のように固定します。
 | discovery.method | `managed-global-agents-skills-discovery`。bootstrap の固定 directory link 経由で Codex の global skill 自動探索を使い、config 配列は作らない |
 | identity.* | catalog、dependency、route owner の identity digest。shim は payload を複製しない |
 | render.mode | 常に adapter_only。canonical prose は materialize 対象外 |
-| render.template_id | skill-runtime-shim-md-v3 |
+| render.template_id | skill-runtime-shim-md-v4 |
 | provenance.* | repository-relative source digest、materializer identity、record digest。absolute execution path は入れない |
 
 ### Canonical serialization and digest
@@ -184,18 +184,11 @@ record digest は、digest field を除いた canonical JSON bytes `P` に対し
 digest は catalog、dependency、route owner の canonical bytes から計算します。
 shim record は owner payload を複製せず、各 owner の identity digest を参照します。
 
-rendered shim は source、canonical、route、dependency、discovery config、
-materializer を個別 comment として複製しません。materializer は
-`SkillRuntimeShimRecord` 全体を owner source から再構成し、次の単一 comment だけを
-render/readback します。
-
-~~~text
-<!-- materialization-record: {"schema":"agent_canon.skill_runtime_shim.materialization_record","version":3,"record_digest":"<hex64>"} -->
-~~~
-
-record_digest の preimage は canonical doc、route/dependency identity、shim path/discovery method、materializer/template identity を含みます。
-comment 自体は owner payload を再掲せず、readback は comment の exact
-schema/version/digest と owner sources から再構成した record digest を照合します。
+materializer は owner source から `SkillRuntimeShimRecord` を組み立て、
+実行結果に record digest を返します。canonical doc、route/dependency identity、
+discovery、materializer/template の変更はこの record に反映されます。
+起動用のファイルは discovery metadata と canonical doc への相対リンクから生成します。
+readback は実ファイルを生成した内容と比較し、projection digest は skill ID と生成内容から計算します。
 
 ### Determinism and idempotent fixed point
 
@@ -268,7 +261,7 @@ discovery の値は現行 frontmatter の readback から一度だけ移しま�
 
 各 SKILL.md は次の順序・節だけを持ちます。実装時の template は placeholder を
 出力しません。例えば `agent-orchestration` の canonical path は
-`../../../agents/skills/agent-orchestration.md` と具体化されます。
+`../../../../agents/skills/agent-orchestration.md` と具体化されます。
 各 skill では `posixpath.relpath(owner.canonical_doc, ".codex/personal/skills/<id>")` で
 同じ相対 link を計算します。
 
@@ -277,13 +270,12 @@ discovery の値は現行 frontmatter の readback から一度だけ移しま�
 name: <discovery.name>
 description: <discovery.description>
 ---
-<!-- materialization-record: {"schema":"agent_canon.skill_runtime_shim.materialization_record","version":3,"record_digest":"<provenance.record_digest>"} -->
 
 <!--
 @dependency-start
 contract skill
 responsibility Exposes <skill-id> for runtime discovery.
-upstream design ../../../agents/skills/<skill-id>.md owner
+upstream design ../../../../agents/skills/<skill-id>.md owner
 @dependency-end
 -->
 
@@ -291,17 +283,12 @@ upstream design ../../../agents/skills/<skill-id>.md owner
 
 ## Canonical Skill
 
-Canonical workflow and policy: [agent-orchestration](../../agents/skills/agent-orchestration.md).
-Read that owner before applying the skill. This file is only the Codex discovery
-adapter; it does not restate the canonical skill prose.
+Canonical workflow and policy: [agent-orchestration](../../../../agents/skills/agent-orchestration.md).
 
-
+1. Read the canonical owner before applying this skill.
 ~~~
 
-dependency headerの具体的な field は source record の owner links から生成し、
-canonical document の dependency header をコピーしません。固定の responsibility は
-「Exposes <skill-id> for runtime discovery.」とし、upstream は catalog、dependency
-とします。これで owner link は残りますが、個別 skill の policy は二重管理になりません。
+dependency header は discovery の責務と canonical doc への upstream を示します。
 
 native entrypoint owner is responsible for argv, process status, output, and permission/environment semantics.
 materializer 以外の writer が SKILL.md を変更したら writer-inventory failure とします。
@@ -313,17 +300,14 @@ materializer 以外の writer が SKILL.md を変更したら writer-inventory f
 
 | 状態 | canonical owner | runtime file | 処理 |
 | --- | --- | --- | --- |
-| canonical_prose | agents/skills/<id>.md | adapter_only shim | 正常な v3。canonical link と単一 materialization-record comment だけを生成 |
-| generated_prior_schema | 直前 generated schema の完全な bytes | adapter 節 | frontmatter と安定本文が一致し、record version/digest だけが旧値なら再生成 |
+| canonical_prose | agents/skills/<id>.md | adapter_only shim | discovery metadata、canonical link、生成された案内を保持 |
+| generated_prior_schema | 以前の generated schema | adapter 節 | skill 名と生成された本文が一致する場合、旧 record comment を外した形へ再生成 |
 | legacy_canonical_prose | canonical doc と重複する既存 shim prose | 生成停止 | canonical prose を adapter 節へ推測で縮退しない |
 | legacy_mixed_or_unknown | 未確定 | 生成停止 | shim-only の意味を自動で canonical policy に昇格せず、blocking finding として修正 |
 
 移行は current shim body を正規表現で keyword routing するものではありません。
-旧 generated schema は frontmatter、canonical owner link、dependency manifest、
-command invocation、全 section が現行 template と一致し、version/digest のみが
-旧値の場合だけ受理します。
-field digest mismatch はすべて fail closed です。canonical doc の first heading、
-semantic similarity、keyword、近接 path、section membership へ fallback しません。
+旧 generated schema の判定には frontmatter の skill 名と、
+旧 record comment を除いた本文の一致を使います。
 受理できない block は全件 locator/digest 付き receipt に出し、一件でも存在すれば
 per-file replace の前に generation を停止します。canonical prose については semantic
 similarity を oracle にせず、次の `LegacyResolutionRecord` を全 block に対して作ります。
@@ -455,7 +439,7 @@ catalog-derived row readback は各 row で次を検査します。
 
 1. name、description、shim path、automatic discovery method が catalog-derived
    record と完全一致する。
-2. canonical doc link が存在し、その digest が record と一致する。
+2. canonical doc への相対リンクが生成内容と一致し、参照先がある。
 3. native execution owner の route と process guarantees を shim metadata に複製しない。
 6. canonical numbered rule、trigger array、dependency array、絶対 path、未承認の
    ToolID、二つ目の policy source が shim にない。keyword-only route decision は
@@ -891,7 +875,7 @@ graph checker の pass output と source artifact を使います。
 | --- | --- | --- | --- |
 | SHIM-001 one schema and fixed field order | shim materializer | tools/runtime/dispatch/agent-canon/src/catalog/skill_materialization.rs / v3 record types | schema/version/field order and canonical JSON digest |
 | SHIM-002 catalog-owned discovery metadata | catalog reader | agents/skills/catalog.yaml / skill_families[].discovery | catalog-sized frontmatter pairs equal generated records |
-| SHIM-003 canonical prose stays out of runtime adapter | human skill canon | agents/skills/<skill>.md and generated template | adapter contains link/digest only; duplicate-policy scan=0 |
+| SHIM-003 canonical prose stays out of runtime adapter | human skill canon | agents/skills/<skill>.md and generated template | adapter links to the canonical doc and stays byte-stable across prose-only changes |
 | SHIM-004 owner/dependency/route identity | route/dependency readers | `agents/skills/catalog.yaml`、`tools/runtime/dispatch/agent-canon/src/catalog/skill_routes.rs`、`documents/runtime/skill-dependency-graph.json`、`tools/runtime/dispatch/agent-canon/src/catalog/skill_dependency_graph.rs` | catalog-derived route/dependency digests and semantic edge golden |
 | SHIM-005b native owner preservation | graph/native-route owner | native CLI/API/script owner and [skill-tool-invocation-graph.md](skill-tool-invocation-graph.md) | native route and process guarantees remain owner-owned; no private command schema in shim |
 | SHIM-006 host discovery preservation | runtime alignment | `.codex/personal/skills/*/SKILL.md`, `agent-canon check-agent-runtime-alignment` | catalog-sized shim paths、frontmatter pass、project config skill registry absent |
