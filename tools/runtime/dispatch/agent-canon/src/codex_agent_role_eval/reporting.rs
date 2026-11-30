@@ -78,7 +78,8 @@ pub(super) fn compact(report: &EvalReport) -> Value {
     }
     json!({"status": report.status, "finding_count": report.findings.len(), "findings_by_check": checks,
         "model_counts": models, "runtime_metrics_status": report.runtime_metrics_status,
-        "runtime_totals": totals, "finding_samples": report.findings.iter().take(25).collect::<Vec<_>>()})
+        "runtime_totals": (!report.runtime_metrics.is_empty()).then_some(totals),
+        "finding_samples": report.findings.iter().take(25).collect::<Vec<_>>()})
 }
 
 pub(super) fn markdown(report: &EvalReport) -> Result<String, String> {
@@ -96,7 +97,7 @@ pub(super) fn markdown(report: &EvalReport) -> Result<String, String> {
     lines.extend(report.model_matrix.iter().map(|row| format!("- `{row}`")));
     lines.extend(["".into(), "## Runtime Metrics".into(), "".into()]);
     if report.runtime_metrics.is_empty() {
-        lines.push("- `missing`: no role runtime metric JSONL was provided".into());
+        lines.push("- `missing`: no role runtime observations were available".into());
     } else {
         for (id, summary) in &report.runtime_metrics {
             lines.push(format!("- `{id}`: `{{'calls': {}, 'tokens': {}, 'latency_ms': {}, 'retries': {}, 'parent_interventions': {}, 'format_violations': {}, 'output_used': {}}}`", summary.calls, summary.tokens, summary.latency_ms, summary.retries, summary.parent_interventions, summary.format_violations, summary.output_used));

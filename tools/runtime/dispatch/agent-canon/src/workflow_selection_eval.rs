@@ -8,7 +8,7 @@
 // upstream implementation eval_archive_paths.rs owns accumulated Eval destinations
 // upstream implementation runtime_boundary.rs owns external report publication
 // downstream implementation main.rs exposes the evaluate-workflow-selection selector
-// downstream test ../../../../../tests/agent_tools/test_evaluate_workflow_selection.py preserves CLI oracles
+// downstream implementation ../../../../../tests/agent_tools/test_evaluate_workflow_selection.py preserves CLI oracles
 // @dependency-end
 
 use crate::eval_archive_paths::eval_results_dir;
@@ -1004,7 +1004,9 @@ fn render_report(bundle: &WorkflowSelectionBundle) -> String {
             MARKDOWN_TICK
         ),
         String::new(),
-        "| group | case | status | expected workflows | observed workflows | selected skills | candidate skills | expected tools | observed tools | missing workflows | forbidden workflows | missing skills | missing tools |".to_owned(),
+        "Evidence: prompt-classifier labels, including candidate skills and tools.".to_owned(),
+        String::new(),
+        "| group | case | status | expected workflows | classified workflows | selected skills | candidate skills | expected tools | candidate tools | missing workflows | forbidden workflows | missing skills | missing tools |".to_owned(),
         "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |".to_owned(),
     ];
     for result in &bundle.results {

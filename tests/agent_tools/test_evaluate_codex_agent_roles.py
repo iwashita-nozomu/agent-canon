@@ -834,10 +834,25 @@ class CodexAgentRoleEvalTest(unittest.TestCase):
             payload = json.loads(compact.read_text(encoding="utf-8"))
             self.assertEqual(payload["status"], "pass")
             self.assertEqual(payload["finding_count"], 0)
+            self.assertEqual(payload["runtime_metrics_status"], "missing")
+            self.assertIsNone(payload["runtime_totals"])
             self.assertEqual(
                 payload["model_counts"],
                 {"gpt-6-astra": 1, "gpt-6-luna": 36},
             )
+
+    def test_empty_runtime_log_reports_missing_metrics(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            runtime = external_runtime(Path(tmp_dir) / "source")
+            empty_log = runtime / "empty.jsonl"
+            empty_log.write_text("\n", encoding="utf-8")
+            result = run_eval(
+                "--runtime-root", str(runtime), "--runtime-log", str(empty_log)
+            )
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("ROLE_RUNTIME_METRICS_STATUS=missing", result.stdout)
+        self.assertNotIn("ROLE_RUNTIME_METRIC=", result.stdout)
 
     def test_accumulate_writes_role_eval_report(self) -> None:
         """Role evals should accumulate through the shared eval result contract."""
