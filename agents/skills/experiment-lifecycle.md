@@ -32,9 +32,9 @@ requires a request for that outcome.
 ## Method
 
 1. Start with the requested outcome and all requested models, conditions, and
-   update counts. Work backward to the decisions and evidence they require. Use
-   existing results that cover those requirements. When a gap matters, explain
-   why and choose a run with the coverage and stopping condition needed to close it.
+   update counts. Use [Validation Routing](../../ROOT_AGENTS.md#validation-routing)
+   to decide whether a new run is needed. Choose its coverage and stopping
+   condition from the decision the experiment must support.
    For tuning, use [Hyperparameter selection](computational-optimization.md#hyperparameter-selection)
    to select one grounded setting. A user request for hyperparameter comparison
    activates the comparison protocol.

@@ -2,7 +2,6 @@
 name: agent-canon-update
 description: "Use when updating standalone AgentCanon source, its bootstrap/runtime, skills, eval/archive route, or publishing a qualified AgentCanon branch and PR."
 ---
-<!-- materialization-record: {"schema":"agent_canon.skill_runtime_shim.materialization_record","version":3,"record_digest":"8e862b04d877c85cba13927117fef991655324ee571d487702581c45ed7038ad"} -->
 
 <!--
 @dependency-start

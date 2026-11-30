@@ -35,9 +35,9 @@ const CATALOG_REF: &str = "agents/skills/catalog.yaml";
 const DEPENDENCY_REF: &str = "agents/skills/skill-dependencies.yaml";
 const GRAPH_REF: &str = "documents/runtime/skill-dependency-graph.json";
 pub const MATERIALIZER_ID: &str = "skill_shim_materializer.v3";
-const TEMPLATE_ID: &str = "skill-runtime-shim-md-v3";
+const TEMPLATE_ID: &str = "skill-runtime-shim-md-v4";
 const SCHEMA_ID: &str = "agent_canon.skill_runtime_shim";
-const RECORD_SCHEMA_ID: &str = "agent_canon.skill_runtime_shim.materialization_record";
+const LEGACY_RECORD_SCHEMA_ID: &str = "agent_canon.skill_runtime_shim.materialization_record";
 pub const SELECTOR: &str = "skill-shim-materializer";
 const MATERIALIZER_USAGE: &str = "usage: agent-canon skill-shim-materializer {check,materialize,readback} [--root ROOT] --all [--output-root ROOT] [--format text|json] [--source-mutation-capability-json JSON]";
 
@@ -145,7 +145,6 @@ struct RenderedShim {
 #[derive(Serialize)]
 struct ProjectionIdentity {
     skill_id: String,
-    record_digest: String,
     content_sha256: String,
 }
 
@@ -297,13 +296,6 @@ struct RecordProvenance {
     dependency_source_digest: String,
     canonical_doc_digest: String,
     materializer_id: String,
-}
-
-#[derive(Serialize)]
-struct MaterializationRecordComment {
-    schema: String,
-    version: u8,
-    record_digest: String,
 }
 
 /// Render and compare every catalog-defined runtime Skill projection without writing files.
@@ -748,12 +740,6 @@ fn staged_readback(plan: &MaterializationPlan) -> Result<(), SkillMaterializatio
                 skill.skill
             )));
         }
-        if text.matches("<!-- materialization-record:").count() != 1 {
-            return Err(SkillMaterializationError::new(format!(
-                "materialization_record_count:{}",
-                skill.skill
-            )));
-        }
     }
     Ok(())
 }
@@ -771,23 +757,6 @@ fn readback_digest(plan: &MaterializationPlan) -> Result<String, SkillMaterializ
             )));
         }
         let content = fs::read(&path).map_err(io_error)?;
-        let text = std::str::from_utf8(&content).map_err(|_| {
-            SkillMaterializationError::new(format!("readback_invalid_utf8:{}", skill.skill))
-        })?;
-        let expected_record = json_compact(&MaterializationRecordComment {
-            schema: RECORD_SCHEMA_ID.to_owned(),
-            version: 3,
-            record_digest: skill.record_digest.clone(),
-        })?;
-        let expected_comment = format!("<!-- materialization-record: {expected_record} -->");
-        if text.matches("<!-- materialization-record:").count() != 1
-            || text.matches(&expected_comment).count() != 1
-        {
-            return Err(SkillMaterializationError::new(format!(
-                "materialization_record_mismatch:{}",
-                skill.skill
-            )));
-        }
         if content != skill.content.as_bytes() {
             return Err(SkillMaterializationError::new(format!(
                 "readback_mismatch:{}",
@@ -860,10 +829,9 @@ fn build_plan(
             &dependency_source_digest,
         )?;
         let projection_digest = domain_digest(
-            "agent-canon.skill-runtime-shim.projection.v1",
+            "agent-canon.skill-runtime-shim.projection.v2",
             &ProjectionIdentity {
                 skill_id: entry.skill.clone(),
-                record_digest: rendered.record_digest.clone(),
                 content_sha256: sha256_hex(rendered.content.as_bytes()),
             },
         )?;
@@ -1056,22 +1024,6 @@ fn read_target_nofollow(
 }
 
 fn legacy_generated_schema_matches(candidate: &str, expected: &str) -> bool {
-    let digest_pattern =
-        regex::Regex::new(r"[0-9a-f]{64}").expect("static digest matcher compiles");
-    let mut pattern = String::new();
-    let mut cursor = 0;
-    for digest in digest_pattern.find_iter(expected) {
-        pattern.push_str(&regex::escape(&expected[cursor..digest.start()]));
-        pattern.push_str(r"[0-9a-f]{64}");
-        cursor = digest.end();
-    }
-    pattern.push_str(&regex::escape(&expected[cursor..]));
-    if regex::Regex::new(&format!("\\A(?:{pattern})\\z"))
-        .expect("generated legacy matcher compiles")
-        .is_match(candidate)
-    {
-        return true;
-    }
     let Some((candidate_metadata, candidate_body)) = frontmatter_and_body(candidate) else {
         return false;
     };
@@ -1095,14 +1047,15 @@ fn legacy_generated_schema_matches(candidate: &str, expected: &str) -> bool {
     if !same_name {
         return false;
     }
-    let record_digest = regex::Regex::new(r#"("record_digest":")[0-9a-f]{64}"#)
-        .expect("static record digest matcher compiles");
-    let version = regex::Regex::new(r#"("version":)\d+"#).expect("static version matcher compiles");
-    let stable_body = |body: &str| {
-        let body = record_digest.replace_all(body, "$1<record-digest>");
-        version.replace_all(&body, "$1<version>").into_owned()
-    };
-    stable_body(candidate_body) == stable_body(expected_body)
+    let adapter_body = candidate_body
+        .strip_prefix("<!-- materialization-record: ")
+        .and_then(|body| body.split_once(" -->\n"))
+        .filter(|(comment, _)| {
+            serde_json::from_str::<serde_json::Value>(comment)
+                .is_ok_and(|record| record["schema"] == LEGACY_RECORD_SCHEMA_ID)
+        })
+        .map_or(candidate_body, |(_, body)| body);
+    adapter_body == expected_body
 }
 
 fn frontmatter_and_body(text: &str) -> Option<(&str, &str)> {
@@ -1358,12 +1311,6 @@ fn render_shim(
         },
     };
     let record_digest = domain_digest("agent-canon.skill-runtime-shim.record.v3", &record)?;
-    let record_comment = json_compact(&MaterializationRecordComment {
-        schema: RECORD_SCHEMA_ID.to_owned(),
-        version: 3,
-        record_digest: record_digest.clone(),
-    })?;
-    let metadata_comment = format!("<!-- materialization-record: {record_comment} -->");
     let canonical_link = format!("../../../../{}", entry.canonical_doc);
     let description = json_compact(&normalize(&entry.discovery_description))?;
     let lines = [
@@ -1371,7 +1318,6 @@ fn render_shim(
         format!("name: {}", normalize(&entry.discovery_name)),
         format!("description: {description}"),
         "---".to_owned(),
-        metadata_comment,
         String::new(),
         "<!--".to_owned(),
         "@dependency-start".to_owned(),

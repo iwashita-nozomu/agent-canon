@@ -173,15 +173,30 @@ class SkillShimMaterializerTest(unittest.TestCase):
             set(readback["record_digests"]), set(readback["projection_digests"])
         )
 
-    def test_record_digest_drift_is_detected_from_generated_bytes(self) -> None:
+    def test_canonical_prose_updates_evidence_without_changing_adapter(self) -> None:
         with source_fixture() as source:
             initial = report(materialize(source))
             skill = "agent-orchestration"
-            digest = initial["record_digests"][skill]
+            canonical = source / "agents/skills" / f"{skill}.md"
+            with canonical.open("a", encoding="utf-8") as document:
+                document.write("\nAdditional canonical guidance.\n")
+            updated = report(materialize(source))
+        self.assertNotEqual(
+            initial["record_digests"][skill], updated["record_digests"][skill]
+        )
+        self.assertEqual(initial["projection_digests"], updated["projection_digests"])
+        self.assertEqual(updated["content_delta_paths"], [])
+
+    def test_adapter_drift_is_detected_from_generated_bytes(self) -> None:
+        with source_fixture() as source:
+            materialize(source)
+            skill = "agent-orchestration"
             path = source / ".codex/personal/skills" / skill / "SKILL.md"
             original = path.read_text(encoding="utf-8")
-            self.assertIn(f'"record_digest":"{digest}"', original)
-            path.write_text(original.replace(digest, "0" * 64, 1), encoding="utf-8")
+            path.write_text(
+                original.replace("name: agent-orchestration", "name: modified"),
+                encoding="utf-8",
+            )
             result = report(
                 run_materializer(source, "check", "--all", "--format", "json")
             )

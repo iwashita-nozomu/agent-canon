@@ -2,7 +2,6 @@
 name: issue-finding-report
 description: "Use to record AgentCanon defect evidence or reorganize related Issues by owner and completion responsibility."
 ---
-<!-- materialization-record: {"schema":"agent_canon.skill_runtime_shim.materialization_record","version":3,"record_digest":"f9703b62482a6e8c7aa321b487761b4b01980fbfaaf115311201026bbe0da7d0"} -->
 
 <!--
 @dependency-start

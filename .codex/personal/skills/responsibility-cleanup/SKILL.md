@@ -2,7 +2,6 @@
 name: responsibility-cleanup
 description: "Use when cleanup requires tree observation, source/view/generated/project/personal boundary classification, dependency closure, responsibility-unit dispatch, integration, or re-review."
 ---
-<!-- materialization-record: {"schema":"agent_canon.skill_runtime_shim.materialization_record","version":3,"record_digest":"85df5544a8ee14e5ee37fddb22404eb951fed42e71c92953051d53ef783451d9"} -->
 
 <!--
 @dependency-start
