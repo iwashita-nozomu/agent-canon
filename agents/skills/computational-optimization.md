@@ -6,6 +6,7 @@ contract skill
 responsibility Documents computational optimization workflow for numerical algorithms.
 upstream design ../canonical/skills.md skill canon registry
 upstream design research-workflow.md research-backed change boundary
+upstream design literature-survey.md primary-source search and applicability
 upstream design experiment-lifecycle.md experiment execution and rerun boundary
 upstream design test-design.md adversarial test design boundary
 upstream design ../../documents/design/semantic-responsibility-contract.md semantic obligation and verification-owner contract
@@ -75,7 +76,8 @@ use [their comparison](#performance-claims). Read those branches when selected.
    established causes distinct from unconfirmed hypotheses.
 2. **Decide the complete repair and verification before editing.** Reuse the
    existing numerical provider, data producer and independent oracle. Select the
-   owning mechanism, necessary caller changes and code/support to retire. Settle
+   owning mechanism, necessary caller changes and code/support to retire. Use
+   [Method choice](#method-choice) when the appropriate method is still open. Settle
    a method/domain/acceptance change through [Decision Order](agent-orchestration.md#decision-order)
    before dependent edits; a repair derived from the agreed mathematics proceeds.
 3. **Implement and remove by responsibility unit.** Complete the API and caller
@@ -96,6 +98,22 @@ The convergence of an iterative method is a property of its implemented update
 and stopping rule under stated assumptions. Do not add proof-only state, runtime
 proof checks, or diagnostic gates to make a convergence claim pass. Preserve the
 public numerical contract unless the task authorizes a contract change.
+
+## Method choice
+
+Start with the actual problem, valid inputs, and the result the method must
+achieve. Compare the current method and plausible alternatives against that
+criterion. Use applicable primary sources and check the hypotheses against the
+governing equations and inputs. Use [literature-survey](literature-survey.md)
+to fill consequential source gaps. Prefer a direct derivation, a counterexample,
+or existing comparable results when they can settle the choice.
+
+Before implementing the chosen method, state why it is preferable for this
+problem, the evidence for that comparison, and its scope. If the evidence leaves
+the choice open, identify the smallest check that can distinguish the candidates
+and pursue it before committing to a method. Apply method comparisons to open
+choices. A specified method or a repair established by the governing equations
+can proceed directly.
 
 ## Before optional changes
 
@@ -118,8 +136,9 @@ or execution of a theory-only request.
 
 ## Hyperparameter selection
 
-Start with the numerical outcome the setting must support and work backward to
-what determines the choice. Propose one initial setting grounded in the agreed
+If the evidence calls the method into question, use [Method choice](#method-choice)
+first. Once the method is grounded, work backward from the numerical outcome
+the setting must support. Propose one initial setting grounded in the agreed
 setting, the method's equations or bounds, a relevant measured scale, or a
 documented setting under matching conditions. For example, use the update size
 relative to parameter scale when it determines the learning-rate choice. When
