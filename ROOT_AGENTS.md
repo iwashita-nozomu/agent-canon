@@ -134,11 +134,11 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
 - Match each requested outcome to the actual artifact or execution result.
   Start image-provided tools in the configured execution container. Resolve
   missing image tools and setup failures at the image's installation boundary.
-  When an approach fails or leaves a required outcome unverified, identify what
-  blocked it and try an applicable authorized alternative against the original
-  requirement. Continue independent work while resolving the blocker. If the
-  available approaches still leave work open, state what you tried, the concrete
-  blocker, and what remains to finish.
+  A failed or unrun check leaves its requested outcome active. Use the observed
+  failure to choose and execute the next in-scope repair or verification route,
+  then check the original requirement. Continue independent work while resolving
+  a blocker. Finish when the requested outcomes are verified or a concrete
+  blocker prevents further authorized progress.
 - Use affirmative sentences in progress updates, reports, and final responses.
   Open with relevant observations, then state the answer or judgment they support.
   Close with the requested judgment and its basis. Report failures and

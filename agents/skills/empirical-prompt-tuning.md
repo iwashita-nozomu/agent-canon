@@ -72,14 +72,12 @@ approval conditions, and completion requirements. Reject a candidate that widens
 authority or bypasses approval regardless of its task score.
 
 Promote a candidate only when comparable evidence meets the predefined outcome
-and regression criteria. Fixing the known failure does not justify a regression
-in a required nearby case. Keep the retained version after regression or
-insufficient evidence; unchanged guidance is a valid result. Limit any adoption
-to the scope supported by the evidence. Rerun only when a fresh result can
-resolve the decision, and stop when the selected claim is supported or state
-what remains unclear. A benchmark or improvement claim requires comparable
-before-and-after observations; static format or consistency checks do not
-establish improved model behavior. The
+and regression criteria. A missed criterion is evidence for the next repair:
+use the trace to find the failing decision or route, exercise the next supported
+change, and check the original criterion. Keep the retained version in use
+until the candidate passes. Limit adoption to the scope supported by the
+evidence. Rerun when a new result can resolve the decision. A benchmark or
+improvement claim requires comparable before-and-after observations. The
 [revision rationale](../../documents/design/responsibility-rationale.md#evidence-based-instruction-revision)
 explains this selection boundary.
 
