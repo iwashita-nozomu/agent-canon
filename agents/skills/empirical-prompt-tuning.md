@@ -42,7 +42,8 @@ affected behavior. Use an unused final evaluation set appropriate to a claim
 about unseen tasks; otherwise limit the claim to the selected cases. Identify
 the retained instruction and candidate separately, and define
 the required outcome and unacceptable regressions before seeing fresh results.
-Keep model, tools, inputs, and verification conditions comparable; record material
+Keep the request and reference materials fixed when comparing agent instructions.
+Keep model, tools, and verification conditions comparable; record material
 differences that limit attribution. Freeze the scenario and criteria, and give
 the evaluator the target and dependencies it needs without supplying the expected
 answer. For repeated selection and claims about unseen tasks, use

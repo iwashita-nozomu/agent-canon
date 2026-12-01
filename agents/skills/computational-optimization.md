@@ -44,6 +44,11 @@ and assumptions so the reader can implement the formula.
 
 ## Mathematical fidelity
 
+For a question about a mathematical guarantee, apply the stated assumptions and
+derive the conclusion or find a counterexample within the model's domain. End
+with that judgment and its evidence. If the user asks for a measured result,
+inspect the actual run or perform the needed calculation before answering.
+
 Implement the agreed equations, relevant assumptions, valid inputs, derivatives
 and update/stopping rules. Carry only premises needed for this change; refer to
 the existing mathematical owner for the rest. Trace each correction to that

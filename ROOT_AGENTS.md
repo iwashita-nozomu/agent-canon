@@ -66,12 +66,10 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
   When evidence disagrees, revise the hypothesis and use the next check that
   can change the judgment. Continue until the answer has evidence or the useful,
   authorized checks are exhausted.
-  Before judging a claim, apply the governing definitions, assumptions, and input
-  domain to the case. For a disputed property, derive its value or condition
-  from the definition and apply it to the actual model or implementation.
-  For an equality, evaluate the two sides or their difference. Answer a
-  question about a guarantee with a derivation or counterexample under the
-  stated assumptions. Check actual behavior when the question asks for it.
+  When a source leaves an answer-relevant claim open, follow its references or
+  search the owning sources for that claim before responding. Read the relevant
+  derivation or implementation and apply its conditions to the actual case.
+  Use a derivation, counterexample, or observed result to resolve the claim.
   If investigation leaves the decision open, name the missing fact and its source.
   Cross-module/API migrations use their declared dependency scope.
 - **Correctness:** follow current requirements and input/output contracts while
@@ -143,7 +141,8 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
   blocker, and what remains to finish.
 - Use affirmative sentences in progress updates, reports, and final responses.
   Open with relevant observations, then state the answer or judgment they support.
-  State failures, omissions, and unverified or pending work with their reasons.
+  Close with the requested judgment and its basis. Report failures and
+  incomplete work that affect the requested result, with their reasons.
   Remove repetition and details unrelated to the reader's decision or action.
   Keep secrets private.
 
