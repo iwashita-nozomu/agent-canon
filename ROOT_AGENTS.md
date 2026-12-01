@@ -68,8 +68,9 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
   authorized checks are exhausted.
   When a source leaves an answer-relevant claim open, follow its references or
   search the owning sources for that claim before responding. Read the relevant
-  derivation or implementation and apply its conditions to the actual case.
-  Use a derivation, counterexample, or observed result to resolve the claim.
+  derivation or implementation and check the premises against the actual case.
+  Resolve the requested claim by tracing what follows from those premises.
+  A counterexample must satisfy the premises and violate the conclusion.
   If investigation leaves the decision open, name the missing fact and its source.
   Cross-module/API migrations use their declared dependency scope.
 - **Correctness:** follow current requirements and input/output contracts while
