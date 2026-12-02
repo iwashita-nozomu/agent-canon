@@ -2489,7 +2489,7 @@ entries:
 
   - id: code-complexity
     public: true
-    summary: Measures gzip description length for committed code and compares candidate snapshots.
+    summary: Bounds the description length of committed code and shows source diffs for independent readability review.
     path: tools/runtime/dispatch/agent-canon/src/code_complexity.rs
     family: validation
     role: helper

@@ -257,7 +257,7 @@ fn show_review(options: &Options<'_>) -> Result<(), String> {
     let to_root = git_stdout(&options.root, &["rev-parse".into(), "--show-cdup".into()])?;
     writeln!(
         io::stdout().lock(),
-        "Independent readability review: {base} -> {target}"
+        "Source diff: {base} -> {target}\nReview names and units, control flow, and caller obligations against the required behavior."
     )
     .map_err(|error| error.to_string())?;
     let status = Command::new("git")

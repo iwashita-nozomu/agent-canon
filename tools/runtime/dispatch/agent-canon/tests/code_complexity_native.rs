@@ -164,6 +164,7 @@ fn shorter_names_and_packed_lines_cannot_earn_a_quality_verdict() {
     );
     assert!(view.status.success(), "{view:?}");
     let diff = String::from_utf8(view.stdout).unwrap();
+    assert!(diff.contains("Review names and units"));
     assert!(diff.contains("-    unit_price * quantity"));
     assert!(diff.contains(&format!("+{}", packed.trim_end())));
     assert!(!diff.contains("upper_bound_bits"));
