@@ -38,10 +38,12 @@ Lean 上の計算と対応させる場合は、公開出力に `answer`、`state
 証明状態の表示には、同じ実装を参照する定理グラフの辺、記録された状態、根拠を使います。
 証明との対応が得られた範囲を示すと、読者は実行経路と個々の保証をたどれます。
 
-共有ツール環境の Mermaid CLI で図を描画できます。
+Markdown 内の図は `agent-canon docs check` で描画検査できます。SVG を成果物にする場合は、
+共有コンテナ内で Mermaid CLI に入力と出力を渡します。以下の `puppeteer.json` は
+同コンテナの Chromium 用の設定 `{"args":["--no-sandbox"]}` です。
 
 ```sh
-mmdc -i algorithm.mmd -o algorithm.svg
+mmdc -p puppeteer.json -i algorithm.mmd -o algorithm.svg
 ```
 
 描画した図のノード名、辺、公開出力を元の IR と照合します。図を引用する文書には、
