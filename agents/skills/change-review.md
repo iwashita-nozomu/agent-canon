@@ -46,6 +46,10 @@ requirement; Skill selection alone does not require a second review.
    candidates, not speculative test triggers.
    Apply the [naming convention](../../documents/rule/naming.md) when names
    need to convey a distinction such as a variable's role or unit.
+   For generated-code comparisons, establish behavior and supported-input
+   equivalence, then inspect the changed identifiers, control flow, and caller
+   responsibilities. The [code-complexity review view](../../documents/tools/code_complexity.md#生成コードのレビュー)
+   shows the source diff without a score. Base acceptance on concrete findings.
 5. Check generated views against their source. Reuse applicable validation;
    select a language, numerical, or
    document specialist only for unresolved risk in that changed surface.

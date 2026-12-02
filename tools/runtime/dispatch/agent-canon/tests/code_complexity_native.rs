@@ -99,6 +99,17 @@ fn compares_the_same_scope_using_paths_modes_and_committed_bytes() {
     assert_eq!(report["target"]["source_bytes"], original.len());
     assert_eq!(report["base"]["gzip_bytes"], base_gzip);
     assert_eq!(report["target"]["gzip_bytes"], target_gzip);
+    assert_eq!(report["bound_machine"], "plain-literal-gzip-universal-v1");
+    let target_raw = 17 + b"src/file with spaces.rs".len() + original.len();
+    assert_eq!(report["target"]["encoded_bytes"], target_raw);
+    let base_bound = 2 + 8 * base_gzip;
+    let target_bound = (1 + 8 * target_raw).min(2 + 8 * target_gzip);
+    assert_eq!(report["base"]["upper_bound_bits"], base_bound);
+    assert_eq!(report["target"]["upper_bound_bits"], target_bound);
+    assert_eq!(
+        report["delta"]["bound_difference_bits"],
+        target_bound as i64 - base_bound as i64
+    );
     assert_eq!(report["delta"]["files"], -1);
     assert_eq!(report["delta"]["source_bytes"], -(repeated.len() as i64));
     assert_eq!(
@@ -113,11 +124,50 @@ fn compares_the_same_scope_using_paths_modes_and_committed_bytes() {
     );
     let report: Value = serde_json::from_slice(&added_or_removed_path.stdout).unwrap();
     assert_eq!(report["target"]["files"], 0);
+    assert_eq!(report["target"]["encoded_bytes"], 0);
+    assert_eq!(report["target"]["upper_bound_bits"], 1);
     assert_eq!(report["target"]["gzip_bytes"], reference_size(&[]));
 
     let bad_revision = tool(root, &["--target", "missing-revision"]);
     assert_eq!(bad_revision.status.code(), Some(2));
     assert!(bad_revision.stdout.is_empty());
+}
+
+#[test]
+fn shorter_names_and_packed_lines_cannot_earn_a_quality_verdict() {
+    let repo = tempfile::tempdir().unwrap();
+    let root = repo.path();
+    git(root, &["init", "-q"]);
+    fs::create_dir(root.join("src")).unwrap();
+    let path = root.join("src/total.rs");
+    let original =
+        "fn total(unit_price: u32, quantity: u32) -> u32 {\n    unit_price * quantity\n}\n";
+    let packed = "fn total(a:u32,b:u32)->u32{a*b}\n";
+    fs::write(&path, original).unwrap();
+    git(root, &["add", "."]);
+    git(root, &["commit", "-qm", "base"]);
+    fs::write(&path, packed).unwrap();
+    git(
+        root,
+        &["commit", "-qam", "shorten identifiers and pack lines"],
+    );
+    let args = ["--base", "HEAD^", "--", "src/total.rs"];
+    let measurement = tool(root, &args);
+    assert!(measurement.status.success());
+    let json: Value = serde_json::from_slice(&measurement.stdout).unwrap();
+    assert!(json["delta"]["bound_difference_bits"].as_i64().unwrap() < 0);
+    assert_eq!(json["code_quality"], "unassessed");
+
+    let view = tool(
+        &root.join("src"),
+        &["--review", "--base", "HEAD^", "--", "src/total.rs"],
+    );
+    assert!(view.status.success(), "{view:?}");
+    let diff = String::from_utf8(view.stdout).unwrap();
+    assert!(diff.contains("-    unit_price * quantity"));
+    assert!(diff.contains(&format!("+{}", packed.trim_end())));
+    assert!(!diff.contains("upper_bound_bits"));
+    assert!(!tool(root, &["--review"]).status.success());
 }
 
 #[cfg(unix)]

@@ -141,7 +141,7 @@ Commands:
   codex-config --source-config <path>
   test-design <check> [paths...]
   run-evaluation (--run-id ID|--report-dir PATH) [options]
-  code-complexity [--root ROOT] [--base REV] [--target REV] [-- PATH ...]
+  code-complexity [--root ROOT] [--base REV] [--target REV] [--review] [-- PATH ...]
   codex-hook [EVENT|--group EVENT] [--contract|--list]
   notebook-quality [paths...] [--root <repo-root>] [--changed|--all] [--format text|json]
   generated-artifact-guard [--root <repo-root>]
