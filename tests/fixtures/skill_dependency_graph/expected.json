@@ -5,8 +5,8 @@
   "command_count": 0,
   "tool_count": 0,
   "edge_count": 306,
-  "graph_digest": "2d055b1151f152a06bc62ae87c87b2f18ca0964562d82eec8a58cb882241b471",
-  "json_digest": "de0b6ab23b80c5567eb9a7c8268807581c55d6f2406cac729a073dabc29714fb",
-  "mermaid_digest": "fcfa6971b668e1f925fa6a352a03fbc303205a08bbd8fdf031cb57c3884e84f6",
-  "json_sha256": "da3cd7a30a36050eb68bc28799b08a86c2cbe3db6813afbe0b90545e215693a8"
+  "graph_digest": "ddab3770967638ebdc8cb10ae29fb20754a98bab48d9740a91b94fbd977cf884",
+  "json_digest": "782ad45b3350f626b7c1424a471f96eb737de368d3311819f6ec8d7c336cc801",
+  "mermaid_digest": "33fc5b34ab4fc2753edb21be809e7edd634be515454e421a99cce31c50e9c3d8",
+  "json_sha256": "bf1eeb2139c207693068c741a9c614d0017e380ce0d69b6a5ca57e126acc6f31"
 }
