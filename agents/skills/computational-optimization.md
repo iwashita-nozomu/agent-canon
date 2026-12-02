@@ -101,19 +101,19 @@ public numerical contract unless the task authorizes a contract change.
 
 ## Method choice
 
-Start with the actual problem, valid inputs, and the result the method must
-achieve. Compare the current method and plausible alternatives against that
-criterion. Use applicable primary sources and check the hypotheses against the
-governing equations and inputs. Use [literature-survey](literature-survey.md)
-to fill consequential source gaps. Prefer a direct derivation, a counterexample,
-or existing comparable results when they can settle the choice.
+Start the argument from the governing equations, valid inputs, and the criterion
+the method must satisfy. Derive what the current method and plausible alternatives
+guarantee under those premises. A derivation or an admissible counterexample can
+settle applicability. When using a result from the literature, identify which
+premises of that result hold here and what follows. Use
+[literature-survey](literature-survey.md) when a missing result matters.
 
-Before implementing the chosen method, state why it is preferable for this
-problem, the evidence for that comparison, and its scope. If the evidence leaves
-the choice open, identify the smallest check that can distinguish the candidates
-and pursue it before committing to a method. Apply method comparisons to open
-choices. A specified method or a repair established by the governing equations
-can proceed directly.
+State the preferred method, the reasoning for its advantage under the chosen
+criterion, and the scope of the conclusion before implementing. If the premises
+leave the choice open, state what follows under each relevant condition and
+identify the unresolved premise that could change the decision. Use comparable
+observations for empirical premises such as runtime. A specified method or a
+repair established by the governing equations can proceed directly.
 
 ## Before optional changes
 
@@ -142,8 +142,9 @@ the setting must support. Propose one initial setting grounded in the agreed
 setting, the method's equations or bounds, a relevant measured scale, or a
 documented setting under matching conditions. For example, use the update size
 relative to parameter scale when it determines the learning-rate choice. When
-the choice depends on an unknown quantity, state why it matters and measure it
-with a representative input or a short run with the single baseline setting.
+the choice depends on an unknown quantity, derive how it constrains the setting.
+Use existing evidence or measure that quantity on a representative input or a
+short run with the single baseline setting when its value determines the choice.
 If that run fails, trace the cause before adjusting the setting.
 
 Present and run hyperparameter comparisons only when the user explicitly
