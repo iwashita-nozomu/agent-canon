@@ -2,6 +2,7 @@
 // @dependency-start
 // contract implementation
 // responsibility Owns resident lifecycle state, registered target control, bounded tool execution, template export, and eval spool operations after the Host performs Docker changes.
+// upstream design ../../../../../documents/design/agent-canon-bootstrap-tool-runtime.md shared runtime and controller contract
 // upstream implementation ../../../../../bootstrap/host/lifecycle/entrypoint.sh dispatches native controller operations
 // upstream implementation ../../../../../tools/runtime/dispatch/agent-canon/src/runtime_boundary.rs owns no-follow external runtime boundaries
 // upstream implementation eval_archive_paths.rs resolves the producer archive within the runtime

@@ -92,7 +92,9 @@ class CheckToolConventionDriftTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp_dir:
             root = Path(tmp_dir)
             self.write_convention_contract(root)
-            tool = root / "tools/runtime/dispatch/agent-canon/src/convention_compliance.rs"
+            tool = (
+                root / "tools/runtime/dispatch/agent-canon/src/convention_compliance.rs"
+            )
             tool.write_text(
                 tool.read_text(encoding="utf-8").replace(
                     "// upstream design ../../../../../agents/canonical/CODEX_COMPLETION.md completion evidence\n",
@@ -138,6 +140,39 @@ class CheckToolConventionDriftTest(unittest.TestCase):
                 "missing-responsibility-scope-preflight-protocol",
                 result.stdout,
             )
+
+    def test_responsibility_scope_contract_uses_native_owner(self) -> None:
+        """The scope contract follows the current Rust CLI owner, not the retired script."""
+        source_path = "tools/runtime/dispatch/agent-canon/src/responsibility_scope.rs"
+        source = (PROJECT_ROOT / source_path).read_text(encoding="utf-8")
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            self.write_file(root, source_path, source)
+            for relative in (
+                "responsibility-scope.toml",
+                "templates/documents/responsibility-scope.template.toml",
+                "documents/design/responsibility-scope-management.md",
+                "documents/structure/repo-structure-contract.toml",
+                "tools/catalog.yaml",
+                "tools/README.md",
+                "documents/tools/README.md",
+                "tools/runtime/dispatch/agent-canon/src/main.rs",
+                "tests/agent_tools/test_responsibility_scope.py",
+            ):
+                self.write_file(root, relative, "fixture\n")
+
+            result = self.run_checker(
+                root, "--contract", "responsibility_scope", "--format", "json"
+            )
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(json.loads(result.stdout)["findings"], [])
+        self.assertFalse(
+            (
+                root
+                / "tools/validation/semantic/responsibility/responsibility_scope.py"
+            ).exists()
+        )
 
     def test_kind_mismatch_is_reported(self) -> None:
         """Reverse manifest edges must not contradict the direct edge kind."""
@@ -203,9 +238,9 @@ class CheckToolConventionDriftTest(unittest.TestCase):
         gates = [
             (
                 "generated_artifact_guard",
-                'run_agent_canon generated-artifact-guard --root "${WORKSPACE_ROOT}"',
+                '"${cli}" generated-artifact-guard --root "${WORKSPACE_ROOT}"',
                 "missing-generated-artifact-pr-guard",
-                "run_agent_canon generated-artifact-guard",
+                '"${cli}" generated-artifact-guard',
                 '--root "${WORKSPACE_ROOT}"',
             ),
         ]
@@ -250,8 +285,8 @@ class CheckToolConventionDriftTest(unittest.TestCase):
                             result.stdout,
                         )
 
-    def test_pr_check_must_run_agent_runtime_alignment(self) -> None:
-        """The PR check retains its runtime role-alignment command."""
+    def test_pr_check_must_run_github_workflow_checker(self) -> None:
+        """The PR script retains its native GitHub workflow check."""
         with tempfile.TemporaryDirectory() as tmp_dir:
             root = Path(tmp_dir)
             self.write_agent_canon_pr_contract(root)
@@ -264,7 +299,49 @@ class CheckToolConventionDriftTest(unittest.TestCase):
                 / "check_agent_canon_pr.sh"
             )
             text = script.read_text(encoding="utf-8").replace(
-                'run_agent_canon check-agent-runtime-alignment --root "${WORKSPACE_ROOT}"\n',
+                '"${cli}" check-github-workflows --root "${WORKSPACE_ROOT}"\n',
+                "",
+            )
+            script.write_text(text, encoding="utf-8")
+
+            result = self.run_checker(root, "--contract", "github_pr_flow")
+
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertIn(
+                "missing-required-text:github_pr_flow:"
+                "tools/validation/ci/checks/check_agent_canon_pr.sh:"
+                "missing-github-workflow-check",
+                result.stdout,
+            )
+
+    def test_pr_script_does_not_require_moved_runtime_alignment(self) -> None:
+        """Runtime alignment belongs to the static-gate runner, not this script."""
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            self.write_agent_canon_pr_contract(root)
+
+            result = self.run_checker(
+                root, "--contract", "github_pr_flow", "--format", "json"
+            )
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(json.loads(result.stdout)["findings"], [])
+
+    def test_static_gate_runner_must_run_agent_runtime_alignment(self) -> None:
+        """The standalone PR gate retains runtime alignment in its current owner."""
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            self.write_standalone_static_gate_contract(root)
+            script = (
+                root
+                / "tools"
+                / "validation"
+                / "ci"
+                / "runners"
+                / "run_standalone_static_gate_unit.sh"
+            )
+            text = script.read_text(encoding="utf-8").replace(
+                '  "${AGENT_CANON_CLI}" check-agent-runtime-alignment --root "${ROOT}"\n',
                 "",
             )
             script.write_text(text, encoding="utf-8")
@@ -274,8 +351,38 @@ class CheckToolConventionDriftTest(unittest.TestCase):
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
             self.assertIn(
                 "missing-required-text:agent_canon_pr_check:"
-                "tools/validation/ci/checks/check_agent_canon_pr.sh:"
-                "missing-agent-runtime-alignment-check",
+                "tools/validation/ci/runners/run_standalone_static_gate_unit.sh:"
+                "missing-agent-runtime-alignment-static-gate",
+                result.stdout,
+            )
+
+    def test_static_gate_runner_must_run_convention_checker(self) -> None:
+        """The standalone unit keeps convention checks in its current owner."""
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            self.write_standalone_static_gate_contract(root)
+            script = (
+                root
+                / "tools"
+                / "validation"
+                / "ci"
+                / "runners"
+                / "run_standalone_static_gate_unit.sh"
+            )
+            text = script.read_text(encoding="utf-8").replace(
+                '  "${AGENT_CANON_CLI}" check-convention-compliance \\\n'
+                '    --root "${ROOT}" --format json\n',
+                "",
+            )
+            script.write_text(text, encoding="utf-8")
+
+            result = self.run_checker(root, "--contract", "agent_canon_pr_check")
+
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertIn(
+                "missing-required-text:agent_canon_pr_check:"
+                "tools/validation/ci/runners/run_standalone_static_gate_unit.sh:"
+                "missing-convention-compliance-static-gate",
                 result.stdout,
             )
 
@@ -293,7 +400,7 @@ class CheckToolConventionDriftTest(unittest.TestCase):
                 / "check_agent_canon_pr.sh"
             )
             text = script.read_text(encoding="utf-8").replace(
-                'run_agent_canon generated-artifact-guard --root "${WORKSPACE_ROOT}"\n',
+                '"${cli}" generated-artifact-guard --root "${WORKSPACE_ROOT}"\n',
                 "",
             )
             script.write_text(text, encoding="utf-8")
@@ -567,7 +674,7 @@ class CheckToolConventionDriftTest(unittest.TestCase):
                 self.write_plain_manifest(root, relative)
 
     def write_agent_canon_pr_contract(self, root: Path) -> None:
-        """Write fixtures for the AgentCanon PR check contract."""
+        """Write fixtures for the native AgentCanon PR script contract."""
         self.write_file(root, "README.md", "# Fixture\n")
         self.write_file(
             root,
@@ -575,21 +682,19 @@ class CheckToolConventionDriftTest(unittest.TestCase):
             "\n".join(
                 [
                     "# @dependency-start",
-                    "# responsibility Checks AgentCanon PR readiness.",
-                    "# upstream design ../../../../agents/skills/agent-canon-update.md workflow",
-                    "# upstream design ../../../../.github/PULL_REQUEST_TEMPLATE.md standalone template",
-                    "# upstream implementation ../../../runtime/dispatch/agent-canon/src/runtime_paths.rs control/runtime path operations",
-                    "# upstream implementation ../../../runtime/dispatch/agent-canon/src/runtime_boundary.rs runtime output boundary",
-                    "# upstream implementation ../../../runtime/dispatch/agent-canon/src/report_artifact_checks.rs generated artifact guard",
-                    "# upstream implementation ../../../runtime/dispatch/agent-canon/src/runtime_alignment.rs runtime alignment",
-                    "# upstream implementation ../../semantic/convention/check_convention_compliance.py convention gate",
-                    "# upstream implementation ../../../runtime/dispatch/agent-canon/src/update_lifecycle_contract.rs lifecycle receipt",
-                    "# upstream implementation ../../../runtime/dispatch/agent-canon/src/main.rs CLI build gate",
-                    "# upstream implementation ../../../runtime/dispatch/agent-canon/src/github_workflow_check.rs github checks",
-                    "# upstream implementation ./run_python_quality_checks.sh python quality",
+                    "# responsibility Checks AgentCanon PR workflow and artifact readiness.",
+                    "# upstream design ../../../README.md shared automation index",
+                    "# upstream design ../../../../agents/skills/agent-canon-update.md source PR workflow",
+                    "# upstream design ../../../../.github/PULL_REQUEST_TEMPLATE.md standalone PR checklist",
+                    "# upstream implementation ../../../runtime/dispatch/agent-canon/src/runtime_paths.rs runtime path validation",
+                    "# upstream implementation ../../../runtime/dispatch/agent-canon/src/runtime_boundary.rs output boundary",
+                    "# upstream implementation ../../../runtime/dispatch/agent-canon/src/report_artifact_checks.rs artifact guard",
+                    "# upstream implementation ../../../runtime/dispatch/agent-canon/src/github_workflow_check.rs workflow checks",
                     "# @dependency-end",
-                    'run_agent_canon generated-artifact-guard --root "${WORKSPACE_ROOT}"',
-                    'run_agent_canon check-agent-runtime-alignment --root "${WORKSPACE_ROOT}"',
+                    'cli="${CANON_TOOLS_ROOT}/bin/agent-canon"',
+                    '"${cli}" check-github-workflows --root "${WORKSPACE_ROOT}"',
+                    '"${cli}" docs check',
+                    '"${cli}" generated-artifact-guard --root "${WORKSPACE_ROOT}"',
                     "",
                 ]
             ),
@@ -600,14 +705,41 @@ class CheckToolConventionDriftTest(unittest.TestCase):
             "tools/runtime/dispatch/agent-canon/src/runtime_paths.rs",
             "tools/runtime/dispatch/agent-canon/src/runtime_boundary.rs",
             "tools/runtime/dispatch/agent-canon/src/report_artifact_checks.rs",
-            "tools/runtime/dispatch/agent-canon/src/runtime_alignment.rs",
-            "tools/runtime/dispatch/agent-canon/src/convention_compliance.rs",
-            "tools/runtime/dispatch/agent-canon/src/update_lifecycle_contract.rs",
-            "tools/runtime/dispatch/agent-canon/src/main.rs",
             "tools/runtime/dispatch/agent-canon/src/github_workflow_check.rs",
-            "tools/validation/ci/checks/run_python_quality_checks.sh",
         ]:
             self.write_plain_manifest(root, relative)
+
+    def write_standalone_static_gate_contract(self, root: Path) -> None:
+        """Write fixtures for the current standalone static-gate unit owner."""
+        self.write_agent_canon_pr_contract(root)
+        self.write_file(
+            root,
+            "tools/validation/ci/runners/run_standalone_static_gate_unit.sh",
+            "\n".join(
+                [
+                    "# @dependency-start",
+                    "# responsibility Runs one standalone static-gate execution unit.",
+                    "# upstream design ../../../../documents/runtime/runtime-profiles-and-check-matrix.md validation routing",
+                    "# upstream implementation ./run_all_checks.sh full-check body",
+                    "# downstream implementation ../checks/check_agent_canon_pr.sh manual full route",
+                    "# downstream implementation ../../../../.github/workflows/agent-canon-static-gates.yml CI route",
+                    "# @dependency-end",
+                    "run_contracts() {",
+                    '  "${AGENT_CANON_CLI}" check-agent-runtime-alignment --root "${ROOT}"',
+                    '  "${AGENT_CANON_CLI}" check-convention-compliance \\',
+                    '    --root "${ROOT}" --format json',
+                    "}",
+                    "",
+                ]
+            ),
+        )
+        for relative in [
+            "documents/runtime/runtime-profiles-and-check-matrix.md",
+            "tools/validation/ci/runners/run_all_checks.sh",
+            "tools/validation/ci/checks/check_agent_canon_pr.sh",
+            ".github/workflows/agent-canon-static-gates.yml",
+        ]:
+            self.write_file(root, relative, "fixture\n")
 
     def write_tool_catalog_contract(self, root: Path) -> None:
         """Write fixtures for the tool catalog contract."""
