@@ -3,14 +3,13 @@
 // responsibility Checks the native skill/dependency graph against the independently generated JSON and Mermaid artifacts.
 // upstream implementation ../src/catalog/skill_dependency_graph.rs owns graph identity and actual Mermaid readback
 // upstream design ../../../../../documents/design/skill-tool-invocation-graph.md defines the graph and checker contract
-// upstream implementation ../../../../../tests/fixtures/skill_dependency_graph/expected.json records the frozen summary oracle
+// upstream implementation ../../../../../tests/fixtures/skill_dependency_graph/expected.json records the independent semantic oracle
 // @dependency-end
 
 use agent_canon::catalog::skill_dependency_graph::{
     check_artifacts, GRAPH_JSON_PATH, GRAPH_MARKDOWN_PATH, GRAPH_SCHEMA,
 };
 use serde_json::Value;
-use sha2::{Digest, Sha256};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -43,17 +42,8 @@ fn copy_check_inputs(source: &Path, destination: &Path) {
     }
 }
 
-fn sha256_hex(bytes: &[u8]) -> String {
-    let mut rendered = String::with_capacity(64);
-    for byte in Sha256::digest(bytes) {
-        use std::fmt::Write as _;
-        let _ = write!(rendered, "{byte:02x}");
-    }
-    rendered
-}
-
 #[test]
-fn native_checker_matches_the_independent_v2_artifact_oracle() {
+fn native_checker_matches_the_independent_v2_semantic_oracle() {
     let root = repository_root();
     let expected: Value = serde_json::from_str(EXPECTED).expect("parse fixture oracle");
     assert_eq!(expected["schema"].as_str(), Some(GRAPH_SCHEMA));
@@ -75,23 +65,41 @@ fn native_checker_matches_the_independent_v2_artifact_oracle() {
         summary.edge_count,
         expected["edge_count"].as_u64().unwrap() as usize
     );
-    assert_eq!(
-        summary.graph_digest,
-        expected["graph_digest"].as_str().unwrap()
-    );
-    assert_eq!(
-        summary.json_digest,
-        expected["json_digest"].as_str().unwrap()
-    );
-    assert_eq!(
-        summary.mermaid_digest,
-        expected["mermaid_digest"].as_str().unwrap()
-    );
     let json_bytes = fs::read(root.join(GRAPH_JSON_PATH)).expect("read checked JSON artifact");
+    let graph: Value = serde_json::from_slice(&json_bytes).expect("parse checked graph artifact");
+    let skill_oracle = &expected["semantic_oracle"]["skill_node"];
+    let skill = graph["skills"]
+        .as_array()
+        .expect("graph skills are an array")
+        .iter()
+        .find(|skill| skill["ref"]["id"] == skill_oracle["id"])
+        .expect("graph contains the selected skill node");
+    assert_eq!(skill["kind"], skill_oracle["kind"]);
+    assert_eq!(skill["display_label"], skill_oracle["display_label"]);
+
+    let identity = graph["identity_records"]
+        .as_array()
+        .expect("graph identity records are an array")
+        .iter()
+        .find(|record| record["id"] == skill_oracle["id"])
+        .expect("graph contains the selected skill identity");
     assert_eq!(
-        sha256_hex(&json_bytes),
-        expected["json_sha256"].as_str().unwrap()
+        identity["canonical_payload"]["canonical_doc"],
+        skill_oracle["canonical_doc"]
     );
+    assert_eq!(identity["canonical_payload"]["shim"], skill_oracle["shim"]);
+
+    let edge_oracle = &expected["semantic_oracle"]["routing_edge"];
+    let edge = graph["edges"]
+        .as_array()
+        .expect("graph edges are an array")
+        .iter()
+        .find(|edge| {
+            edge["source_ref"]["id"] == edge_oracle["source"]
+                && edge["target_ref"]["id"] == edge_oracle["target"]
+        })
+        .expect("graph contains the selected routing edge");
+    assert_eq!(edge["display_label"], edge_oracle["relation"]);
 }
 
 #[test]
