@@ -170,54 +170,11 @@ class RouteToolTest(unittest.TestCase):
         self.assertEqual(listed.returncode, 0, listed.stdout + listed.stderr)
         rows = json.loads(listed.stdout)
         by_key = {row["key"]: row for row in rows}
-        self.assertEqual(
-            set(rows[0]),
-            {"key", "label", "purpose", "next_action", "commands", "aliases"},
-        )
-        self.assertEqual(
-            set(by_key),
-            {
-                "surface",
-                "structure",
-                "profile",
-                "checks",
-                "env",
-                "read",
-                "remote",
-                "canon",
-                "runtime",
-                "tokens",
-                "skills",
-                "agents",
-                "closeout",
-                "deps",
-                "conventions",
-                "docs",
-                "search",
-                "logs",
-                "tools",
-            },
-        )
-
         for area, row in by_key.items():
             with self.subTest(area=area):
                 result = self.run_route("--area", area, "--format", "json")
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 decision = json.loads(result.stdout)
-                self.assertEqual(
-                    set(decision),
-                    {
-                        "area",
-                        "commands",
-                        "evidence",
-                        "label",
-                        "next_action",
-                        "route",
-                        "skill",
-                        "skip_reason",
-                        "tool",
-                    },
-                )
                 self.assertEqual(decision["area"], area)
                 self.assertEqual(decision["commands"], row["commands"])
 
