@@ -33,8 +33,9 @@ every numerical question.
 ## Loss changes
 
 Read the current loss from its defining equation or implementation. Open with
-the specific change and its reason. State what the current term penalizes or
-rewards and what the proposed term changes. Then show the resulting formula.
+the specific change and its reason. Explain what the old and new terms penalize
+or reward, and which existing terms the revised formulation makes unnecessary.
+Show the resulting formula.
 Distinguish what follows from the formula from behavior that needs evidence.
 
 For a loss-only specification, write the scalar computation from the agreed
@@ -76,15 +77,17 @@ use [their comparison](#performance-claims). Read those branches when selected.
    established causes distinct from unconfirmed hypotheses.
 2. **Decide the complete repair and verification before editing.** Reuse the
    existing numerical provider, data producer and independent oracle. Select the
-   owning mechanism, necessary caller changes and code/support to retire. Use
+   owning mechanism and necessary caller changes. Derive which old terms,
+   constraints, corrections, or state the revised method can remove while
+   preserving its required guarantees. Include those removals in the repair. Use
    [Method choice](#method-choice) when the appropriate method is still open. Settle
    a method/domain/acceptance change through [Decision Order](agent-orchestration.md#decision-order)
    before dependent edits; a repair derived from the agreed mathematics proceeds.
 3. **Implement and remove by responsibility unit.** Complete the API and caller
-   changes, delete superseded corrections and exclusive helpers/flags/fallbacks,
-   and move tests of retained guarantees to the retained API. Keep required method
-   components, valid inputs and safety boundaries. Complete the planned units
-   before their final validation; edits and commits are not separate test gates.
+   changes, remove the redundant parts and their exclusive helpers, flags, and
+   fallback paths, and move tests of retained guarantees to the retained API.
+   Keep required method components, valid inputs and safety boundaries.
+   Complete the planned units before their final validation.
 4. **Review the final state, then validate.** Compare the resulting computation
    and references with the formulation; repair remaining old paths or missing
    callers first. Format and run the selected product-API checks with independent
