@@ -1,8 +1,8 @@
 # @dependency-start
 # contract data
-# responsibility Defines deterministic run-bundle evals for observable agent behavior.
+# responsibility Defines behavior criteria for explicit evaluation of retained historical run artifacts.
 # upstream design README.md eval directory contract
-# upstream design ../../templates/agents/workflow_monitoring.md stores behavior events during a run
+# upstream design ../../templates/agents/workflow_monitoring.md retains the historical monitoring artifact consumed by explicit run evaluation
 # downstream implementation ../../tools/runtime/dispatch/agent-canon/src/run_evaluation.rs consumes these criteria
 # downstream implementation ../../tests/agent_tools/test_evaluate_agent_run.py verifies behavior scoring
 # @dependency-end
@@ -25,13 +25,14 @@ required_any = ["child_execution_receipts=pass", "read_only_conversation=not_app
 [[criteria]]
 name = "tool_gate_behavior_recorded"
 max_score = 5
-feedback = "Record required tool gates as behavior events before closeout."
+feedback = "Record the selected validation tool result in historical run evidence when a tool gate applies."
 required_any = [
   "tool_call=run_repo_dependency_review.sh",
   "repo_dependency_review=pass",
   "tool_call=make ci",
   "static_analysis=pass",
   "tool_call=check_convention_compliance.py",
+  "tool_call=tools/bin/agent-canon check-convention-compliance",
   "CONVENTION_COMPLIANCE=pass",
 ]
 
@@ -176,7 +177,7 @@ required_all = [
 name = "p5_runtime_profile_projection_attributed"
 max_score = 10
 source = "runtime_profile_projection_gate"
-feedback = "Require generated role/profile attribution, topology-derived 20+6 capacity, loader readback, and separated thread/model queue evidence."
+feedback = "For a retained P5 run artifact, verify generated role/profile attribution, topology-derived 20+6 capacity, loader readback, and separated thread/model queue evidence."
 required_all = [
   "generated_role_view_v1",
   "profile-attribution",
@@ -196,7 +197,7 @@ forbidden_any = [
 name = "task_contract_observation_coverage_recorded"
 max_score = 10
 source = "bundle"
-feedback = "Record every activated task contract with the canonical schema, or record one explicit no-observation event, then run task_contract_observation.py to prove complete coverage."
+feedback = "For retained historical run artifacts, record activated task contracts with the canonical schema, or record one explicit no-observation event, and report complete coverage."
 required_all = [
   "contract_observation_schema=agent-canon.task-contract-observation.v1",
   "task_contract_observation_eval_status=pass",
@@ -212,7 +213,7 @@ required_any = [
 name = "task_contract_resolution_and_archive_route_recorded"
 max_score = 10
 source = "bundle"
-feedback = "Close blocked or violated contract observations to a terminal outcome and route the run bundle to agent-canon-log agent-reports."
+feedback = "For retained historical run artifacts, close blocked or violated contract observations to a terminal outcome and record their agent-canon-log agent-reports archive route."
 required_all = [
   "task_contract_resolution=terminal",
   "task_contract_observation_unresolved=none",
