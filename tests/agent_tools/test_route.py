@@ -157,8 +157,147 @@ class RouteToolTest(unittest.TestCase):
         self.assertIn("AREA=checks", result.stdout)
         self.assertIn("TOOL=tools/bin/agent-canon route", result.stdout)
         self.assertIn("SKILL=task-routing", result.stdout)
-        self.assertIn("COMMANDS=make check-matrix", result.stdout)
+        self.assertIn(
+            "COMMANDS=tools/bin/agent-canon classify-path-risk --paths-file "
+            "<changed-paths-file> --format text",
+            result.stdout,
+        )
         self.assertIn("changed=README.md", result.stdout)
+
+    def test_area_commands_match_list_and_current_native_entries(self) -> None:
+        """List and area routes should expose live commands without stale paths."""
+        listed = self.run_route("--list", "--format", "json")
+        self.assertEqual(listed.returncode, 0, listed.stdout + listed.stderr)
+        rows = json.loads(listed.stdout)
+        by_key = {row["key"]: row for row in rows}
+        self.assertEqual(
+            set(rows[0]),
+            {"key", "label", "purpose", "next_action", "commands", "aliases"},
+        )
+        self.assertEqual(
+            set(by_key),
+            {
+                "surface",
+                "structure",
+                "profile",
+                "checks",
+                "env",
+                "read",
+                "remote",
+                "canon",
+                "runtime",
+                "tokens",
+                "skills",
+                "agents",
+                "closeout",
+                "deps",
+                "conventions",
+                "docs",
+                "search",
+                "logs",
+                "tools",
+            },
+        )
+
+        for area, row in by_key.items():
+            with self.subTest(area=area):
+                result = self.run_route("--area", area, "--format", "json")
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                decision = json.loads(result.stdout)
+                self.assertEqual(
+                    set(decision),
+                    {
+                        "area",
+                        "commands",
+                        "evidence",
+                        "label",
+                        "next_action",
+                        "route",
+                        "skill",
+                        "skip_reason",
+                        "tool",
+                    },
+                )
+                self.assertEqual(decision["area"], area)
+                self.assertEqual(decision["commands"], row["commands"])
+
+        all_commands = [command for row in rows for command in row["commands"]]
+        self.assertIn(
+            "tools/bin/agent-canon repo-structure-contract --root <root> --format json",
+            by_key["structure"]["commands"],
+        )
+        self.assertIn(
+            "tools/bin/agent-canon classify-path-risk --paths-file "
+            "<changed-paths-file> --format text",
+            by_key["checks"]["commands"],
+        )
+        self.assertEqual(
+            by_key["skills"]["commands"],
+            [
+                "tools/bin/agent-canon route --prompt <task> "
+                "--mode routing-only --format json"
+            ],
+        )
+        for area in ("surface", "profile", "read", "runtime", "tokens", "agents"):
+            with self.subTest(decision_area=area):
+                self.assertEqual(by_key[area]["commands"], [])
+        for area, row in by_key.items():
+            with self.subTest(no_area_self_loop=area):
+                self.assertNotIn(
+                    f"tools/bin/agent-canon route --area {area}", row["commands"]
+                )
+        self.assertIn(
+            "gh pr view <pr-number-or-branch> --repo <owner>/<repo>",
+            by_key["remote"]["commands"],
+        )
+        self.assertIn(
+            "gh issue view <issue-number> --repo <owner>/<repo>",
+            by_key["remote"]["commands"],
+        )
+        self.assertIn(
+            "gh pr view <pr-number-or-branch> --repo <owner>/<repo>",
+            by_key["canon"]["commands"],
+        )
+        self.assertFalse(
+            any(
+                "docker/Dockerfile" in command or "test/testrunner.sh" in command
+                for command in by_key["env"]["commands"]
+            )
+        )
+        self.assertNotIn("make check-matrix", all_commands)
+        self.assertFalse(
+            any("repo_structure_contract.py" in command for command in all_commands)
+        )
+        self.assertFalse(
+            any("gh issue view 841" in command for command in all_commands)
+        )
+        self.assertFalse(
+            any("iwashita-nozomu/agent-canon" in command for command in all_commands)
+        )
+
+        for command in ("repo-structure-contract", "classify-path-risk"):
+            with self.subTest(native_command=command):
+                help_result = subprocess.run(
+                    [str(AGENT_CANON_CLI), command, "--help"],
+                    cwd=PROJECT_ROOT,
+                    check=False,
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(
+                    help_result.returncode,
+                    0,
+                    help_result.stdout + help_result.stderr,
+                )
+
+    def test_route_usage_names_native_cli_entrypoint(self) -> None:
+        """Route parse errors should identify the native CLI command."""
+        result = self.run_route("--invalid-route-option")
+
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("usage: agent-canon route", result.stderr)
+        self.assertIn("agent-canon route: error:", result.stderr)
+        self.assertNotIn("route.py", result.stderr)
 
     def test_route_resolves_standalone_source_root(self) -> None:
         """Prompt mode resolves standalone AgentCanon sources from parent and child dirs."""
@@ -236,6 +375,29 @@ class RouteToolTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("CANONICAL_AREA=runtime", result.stdout)
         self.assertIn("CANONICAL_SKILL=task-routing", result.stdout)
+
+    def test_name_lookup_and_prompt_selection_keep_distinct_semantics(self) -> None:
+        """Name lookup identifies a Skill while prompt routing selects it."""
+        name_result = self.run_route("--name", "change-review", "--format", "text")
+
+        self.assertEqual(
+            name_result.returncode, 0, name_result.stdout + name_result.stderr
+        )
+        self.assertIn("STATUS=canonical", name_result.stdout)
+        self.assertIn("CANONICAL_AREA=skills", name_result.stdout)
+        self.assertIn("CANONICAL_SKILL=change-review", name_result.stdout)
+        self.assertNotIn("SKILLS=", name_result.stdout)
+
+        prompt_result = self.run_route(
+            "--prompt", "$change-review", "--mode", "routing-only", "--format", "json"
+        )
+
+        self.assertEqual(
+            prompt_result.returncode, 0, prompt_result.stdout + prompt_result.stderr
+        )
+        decision = json.loads(prompt_result.stdout)
+        self.assertEqual(decision["mode"], "routing-only")
+        self.assertIn("change-review", decision["matched_skills"])
 
     def test_search_area_exposes_native_text_and_explicit_semantic_routes(self) -> None:
         """Search routing should select text or semantic owners explicitly."""
@@ -2101,9 +2263,13 @@ class CapabilityRouteTest(unittest.TestCase):
                     ]
                 ),
             )
-            result = self.run_route("--root", str(root), "--prompt", "$task-routing", "--format", "json")
+            result = self.run_route(
+                "--root", str(root), "--prompt", "$task-routing", "--format", "json"
+            )
             self.assertNotEqual(result.returncode, 0)
-            self.assertIn("skill-dependency-map-unknown-reference", result.stdout + result.stderr)
+            self.assertIn(
+                "skill-dependency-map-unknown-reference", result.stdout + result.stderr
+            )
 
     def test_skill_dependency_schema_rejects_self_reference(self) -> None:
         """Dependency owner rejects self-referential relations."""
@@ -2138,9 +2304,13 @@ class CapabilityRouteTest(unittest.TestCase):
                     ]
                 ),
             )
-            result = self.run_route("--root", str(root), "--prompt", "$task-routing", "--format", "json")
+            result = self.run_route(
+                "--root", str(root), "--prompt", "$task-routing", "--format", "json"
+            )
             self.assertNotEqual(result.returncode, 0)
-            self.assertIn("skill-dependency-map-self-reference", result.stdout + result.stderr)
+            self.assertIn(
+                "skill-dependency-map-self-reference", result.stdout + result.stderr
+            )
 
     def test_capability_route_selects_oop_type_design(self) -> None:
         """The explicit capability selects exactly the approved owner route."""

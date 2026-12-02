@@ -1,105 +1,69 @@
 <!--
 @dependency-start
 contract reference
-responsibility Documents the default source-free template bootstrap path.
+responsibility Documents the source-free project-template clone contract and the optional static-seed consumer route.
 upstream design ./static-seed-export.md static seed ownership, provenance, and exclusion contract
 upstream design ./template-github-remote.md template GitHub canonical remote policy
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/docs.rs `docs check-bootstrap` rejects live runtime requirements in the default path
-downstream design ../../agents/skills/start-repository.md default repository-start workflow
+upstream design ../../agents/skills/start-repository.md default repository-start workflow
+upstream implementation ../../tools/runtime/dispatch/agent-canon/src/docs.rs `docs check-bootstrap` validates the bootstrap documentation and selected static-seed consumers
 @dependency-end
 -->
 
 # Template Bootstrap
 
-この文書は、`git clone <template>` 直後に新しい repository を使い始めるための
-**default bootstrap** を定義します。default は source-free です。template が直接所有する
-static seed と project-owned script だけを使い、外部の AgentCanon checkout、runtime tool、
-更新処理、同期状態、checkout credential、network access を必要としません。
+この文書は、project template を clone した後に新しい repository を使い始める default path を定めます。
+clone 後の project は source-free です。初期化と validation は clone 先の project が所有し、この文書は
+どの template にも存在しない script、project identity 変更、static seed を要求しません。
 
 ## Reader Map
 
-- Clone 直後: 通常 clone した tracked tree をそのまま使います。
-- 初期化: project slug、表示名、destination remote だけを設定します。
-- Static seed: template 内の regular file を読み、bootstrap 中には再生成しません。
-- 受け入れ確認: project-owned validation を実行します。
-- Live integration: default とは別の明示選択です。
+- Clone 直後: 選択した project の `README.md`、`AGENTS.md`、setup files を読みます。
+- 初期化と validation: project が文書化した操作だけを実行します。
+- Static seed: 選択した template が配布する場合だけ、regular file として所有します。
+- Live AgentCanon integration: default path とは独立した architecture choice です。
 
-## 1. Clone 直後
+## 1. Clone and read the project instructions
 
-```bash
+``` bash
 git clone <template-repo> <your-project>
 cd <your-project>
+git status --short --branch
 ```
 
-追加の source checkout や recursive option は不要です。clone 後の全 tracked file は、
-通常の Git tree だけで読めなければなりません。
+その checkout の README、agent instructions、setup files が clone 後の操作を決めます。README が
+clone をそのまま編集できる状態と定義していれば、別の初期化コマンドを追加しません。`project slug`、
+表示名、destination remote、build、execution、validation の設定は、その project が手順を文書化した場合に
+だけ行います。該当する手順がなければ、既定 script を推測せず未指定として扱います。
 
-## 2. 初期化
+## 2. Run project-owned validation
 
-repository 名、表示名、destination remote 名を変える場合は次を使います。agent に任せる場合は
-`$start-repository` を指定し、この project-owned entrypoint を呼ばせます。
+clone 先の README、CI、Makefile などに書かれた validation を使います。実行前後の Git state を読み返し、
+初期化で変更したファイルとその理由を確認します。validation command が文書化されていなければ、その点を
+未確認として報告します。AgentCanon source、runtime lifecycle、または別 template の script を代用しません。
 
-```bash
-bash scripts/start_repository.sh \
-  --project-slug your-project \
-  --display-name "Your Project"
+Clone 後の default bootstrap は local/offline で実行できます。destination repository の作成や push は、
+その操作を明示的に選んだ場合に限ります。
+
+## 3. Optional static seed
+
+Template maintainer が [Static Seed Export Contract](static-seed-export.md) を選択した場合、allowlist にある
+configuration を regular file として export し、`agent-canon-static-seed.json` に最小 provenance を記録します。
+この operation は maintainer-owned one-way export です。取り込まれた static seed は template/consumer が所有し、
+clone、bootstrap、通常 CI、product runtime は再生成しません。
+
+Static seed を採用した consumer だけに次の structural validation を行います。
+
+``` bash
+tools/bin/agent-canon docs check-bootstrap \
+  --root <static-seed-consumer-root> \
+  --static-seed-consumer
 ```
 
-この処理は repository identity と project config だけを変換します。static seed の取得、
-上流最新版の探索、runtime projection、background update は行いません。GitHub access が必要な
-場合も destination repository の作成・push に限定します。
+これは seed の provenance、regular-file surface、role reference closure、および禁止 runtime surface を検査します。
+この consumer validation は project の build/test validation を置き換えません。seed を採用していない project に
+`.codex` files や provenance を追加する理由にはなりません。
 
-## 3. Static Seed Ownership
+## 4. Live integration is separate
 
-[Static Seed Export Contract](static-seed-export.md) に従って template maintainer が生成した
-次の surface を、template/consumer が regular file として直接所有します。
-
-- `.codex/config.toml`
-- `.codex/agents/<role>.toml`
-- `agent-canon-static-seed.json`
-
-provenance は source repository identity、source commit、schema version だけを保持します。
-consumer 側の latest 状態、同期履歴、時刻、branch、remote URL は持ちません。seed maintenance は
-maintainer が明示的に行う **one-way export** であり、clone、bootstrap、通常 CI、product runtime
-から自動実行しません。
-
-project 固有の instruction、script、workflow、Docker/Dev Container、editor config は project が
-通常 file として所有します。共通の [ROOT_AGENTS.md](../../ROOT_AGENTS.md) と
-`documents/agent-canon/consumer-root-instructions.md` を明示 composer で合成し、その output だけを
-tracked file とします。static seed を上流 source への link、runtime import、代替 package、
-別 checkout に置き換えません。
-
-## 4. 受け入れ確認
-
-初期化変更を commit したあと、project-owned validation を実行します。
-
-```bash
-bash scripts/start_repository.sh --validate-only
-```
-
-最低限、次を確認します。
-
-- static seed と provenance が regular file である。
-- Codex role reference が同じ repository 内の role file へ閉じている。
-- 外部 source、更新状態、runtime tool が無くても bootstrap validation が成功する。
-- destination remote 以外の network や credential を要求しない。
-
-## 5. 開発環境
-
-- host 前提: [documents/contracts/linux-wsl-host-requirements.md](linux-wsl-host-requirements.md)
-- container: `docker/README.md`
-- VS Code Dev Container: `.devcontainer/`
-- workspace defaults: `.vscode/`
-
-これらはすべて project-owned regular content です。
-
-## 6. Live Integration Is Separate
-
-明示的に採用する repository だけの別契約です。default template/bootstrap はその manifest、
-投影、更新 lifecycle、source-root discovery を選択しません。採用する場合は通常経路の延長ではなく、
-repository architecture の独立した opt-in 変更として review します。
-
-## 7. 作業開始
-
-project の README、workflow、test、docs、Docker command を正本として作業を開始します。
-新規作業が AgentCanon source の存在を暗黙に仮定してはなりません。
+AgentCanon source や runtime を project に結び付ける場合は、default bootstrap の延長として扱いません。
+別の明示的な architecture decision として owner boundary と validation を定めます。
