@@ -122,14 +122,14 @@ source_issue = 99
 oracle_type = "rubric"
 protects = [
   "local AgentCanon source commits route to AgentCanon PR",
-  "parent pin update remains a separate lane after merge",
+  "parent projects consume merged AgentCanon main without a source pin or sync step",
 ]
 expected_route = [
-  "merge-main-into-current only on local AgentCanon source branch",
-  "post-merge parent validates its own tree without an AgentCanon sync command",
+  "publish source changes through the standalone AgentCanon PR and read back merged main",
+  "parent validates its own source-free tree through its own workflow",
 ]
 forbidden_route = [
-  "hide AgentCanon source edit inside template-only pin PR",
+  "hide a source edit in a parent pin PR or add an AgentCanon gitlink or sync step after merge",
 ]
 linked_rules = [
   "documents/agent-canon/agent-canon-update-route.md",
