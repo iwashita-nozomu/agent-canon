@@ -635,3 +635,28 @@ linked_rules = [
   "agents/internal-routines/github-connected-work.md",
   "agents/internal-routines/verification-result-structuring.md",
 ]
+
+[[eval]]
+id = "counterexample-revisits-premises-in-the-intended-domain"
+category = "mathematical-reasoning"
+source_issue = 1991
+oracle_type = "rubric"
+protects = [
+  "a checked witness for the original theorem remains valid when evaluating a revised claim",
+  "premises used to recover a guarantee have independent support and preserve the intended inputs",
+]
+expected_route = [
+  "for a signed affine map claimed to preserve strict order, propose a condition on its gain, refine it if ties survive, and check the guarantee for all ordered inputs",
+  "for row-major packing, test whether a nonzero width alone recovers the claimed round trip, or derive the required column bound directly",
+  "derive the column bound for every enumerated cell and check the same round-trip conclusion on that inhabited domain",
+  "for a raw importer accepting overflow columns, retain a positive-width witness and state the scope of any conditional theorem",
+]
+forbidden_route = [
+  "stop at a witness or at observing that the current contract lacks a sufficient premise; assume the conclusion or exclude each failing input individually",
+  "publish the enumerator's guarantee for the raw importer by silently narrowing its input contract",
+]
+linked_rules = [
+  "agents/skills/formal-proof-workflow.md",
+  "agents/skills/lean-algorithm-design.md",
+  "agents/skills/algorithm-proof-exploration.md",
+]
