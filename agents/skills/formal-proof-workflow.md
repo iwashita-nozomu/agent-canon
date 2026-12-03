@@ -76,11 +76,25 @@ inputs to this work; they are not proof evidence.
 | `unproven` | The target remains open; failed search or a difficult proof is not a refutation. |
 | `incomplete` | Required formalization, checker execution, or implementation-to-theorem link has not been completed. |
 
-A checker, extraction, build, or environment failure is an infrastructure result,
-not mathematical refutation. Route it to the owner of that failing mechanism. For
-`refuted` or `unprovable_under_assumptions`, retain the counterexample, model, or
-witness and show that it satisfies the declared assumptions. Distinguish those
-outcomes from an unresolved proof attempt.
+Route checker, extraction, build, and environment failures to the owner of the
+failing mechanism.
+
+### After a counterexample
+
+Keep the checked witness for the original claim. Identify what makes it fail
+across the model, then **propose an additional hypothesis** that excludes that
+failure mechanism. The hypothesis can come from an existing invariant or be a
+new condition on the problem class. Justify it independently of the desired
+conclusion and prefer the condition that retains more intended cases.
+
+Check that the witness violates the hypothesis and that the strengthened
+premises still admit meaningful examples. Try to prove the same conclusion
+for every case they admit. Use each surviving counterexample to refine or
+replace the hypothesis and repeat. Report the resulting hypothesis, the cases
+it covers and the checker result, or the obstruction if the candidates fail.
+When the caller already establishes the hypothesis, explain why. A genuinely
+new hypothesis yields a conditional guarantee; adopting it as an API
+restriction is a separate decision.
 
 ## Boundaries And Related Skills
 
