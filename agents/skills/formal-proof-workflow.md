@@ -81,20 +81,21 @@ failing mechanism.
 
 ### After a counterexample
 
-Keep the checked witness for the original claim. Identify what makes it fail
-across the model, then **propose an additional hypothesis** that excludes that
-failure mechanism. The hypothesis can come from an existing invariant or be a
-new condition on the problem class. Justify it independently of the desired
-conclusion and prefer the condition that retains more intended cases.
+Keep the witness for the formal statement and check whether it can occur in
+the full setting of the intended claim. Values that are possible separately
+may be incompatible together. Trace the witness through the applicable
+definitions, relations between components, boundary conditions or allowed
+histories. When realizability is open, investigate the missing link. Only a
+violation compatible with the full setting refutes the intended claim.
 
-Check that the witness violates the hypothesis and that the strengthened
-premises still admit meaningful examples. Try to prove the same conclusion
-for every case they admit. Use each surviving counterexample to refine or
-replace the hypothesis and repeat. Report the resulting hypothesis, the cases
-it covers and the checker result, or the obstruction if the candidates fail.
-When the caller already establishes the hypothesis, explain why. A genuinely
-new hypothesis yields a conditional guarantee; adopting it as an API
-restriction is a separate decision.
+If the abstraction admitted an impossible case, identify the missing relation
+and justify it from the full setting. For a new modeling assumption, explain
+why the subject of the study supports it and which failure mechanism it
+excludes. Check that meaningful intended cases remain and verify the original
+property under the strengthened premises. Repeat for each surviving witness.
+Distinguish a guarantee derived for the intended domain from one conditional
+on a proposed restriction. A probability-zero event can still be a witness
+against a claim about every case.
 
 ## Boundaries And Related Skills
 
