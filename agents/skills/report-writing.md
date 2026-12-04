@@ -42,6 +42,9 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/dependenc
 
 ## Numerical and runtime results
 
+数理的に無効な実験結果が確認されたら、[実験結果の削除規約](../../documents/experiments/result-log-retention-and-visualization.md#remove-mathematically-invalid-experiment-results)
+を使い、依存する図表や主張を報告から取り除きます。
+
 数値結果が結論に必要な場合は、対象全体の数値結果を先にまとめ、その後に実行時・アーキテクチャの結果を示します。
 同じrunやcaseを対応づけ、処理時間は観測値として示します。
 必要な数値が未取得、または測定が失敗した場合は、同じ節で状態と理由を示します。

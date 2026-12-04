@@ -53,6 +53,10 @@ GPU/JAX 環境の所有境界、artifact / visualization.py renderer / README �
 - toy-only、単一 difficulty 帯、baseline 未比較から scalability、superiority、広い theorem
   を主張していない
 
+対象範囲・比較条件・実装に数理的な誤りが確認されたら、その時点で影響する結果を削除します。
+集計・図表・報告の主張・最新版の参照も見直します。
+[無効な実験結果の削除規約](../../documents/experiments/result-log-retention-and-visualization.md#remove-mathematically-invalid-experiment-results)
+
 正式な report をレビューする場合は、`report-writing` が選んだ本文構成と
 [documents/experiments/experiment-report-style.md](../../documents/experiments/experiment-report-style.md) を参照します。ここでは reader-facing
 文章を再作成せず、結果と claim の対応だけを判定します。

@@ -40,6 +40,11 @@ lists missing summary paths.
 - Delete only after required copies are retrievable and the preservation condition holds.
 - Archive execution remains with the existing archive owner.
 
+For a confirmed mathematical error, apply the
+[result removal policy](../../documents/experiments/result-log-retention-and-visualization.md#remove-mathematically-invalid-experiment-results)
+as soon as the affected evidence is identified. Apply the preservation rules
+above to valid results.
+
 ## Handoff
 
 Return recommendations and unresolved decisions in the requested form. Use
