@@ -29,15 +29,18 @@ downstream design adaptive-improvement-loop.md backlog-driven iteration owner
 
 ## Procedure
 
-研究上の問いを起点に、仮説や適用条件を判断できる観測を選びます。比較 claim には同じ protocol
-を適用した baseline/current evidence が必要です。数値問題では、結果を読むために必要な
+研究上の問いを起点に、前提と、その前提から導ける結論を組み立てます。観測が判断に関わる場合は、
+論証のどの前提を観測が支えるかを明示します。実測に基づく比較では同じ protocol を適用した
+baseline/current evidence を使います。数値問題では、結果を読むために必要な
 problem setting、assumptions、stopping semantics と実装 path の対応を残します。
 run の再現に必要な protocol、source、command、environment、seed、identity を記録し、
 結論を plan-time の成功条件にせず runtime success や parity と同一視しません。
 
-数値手法の任意の改良案は、[最初の数値を先に確認する手順](computational-optimization.md#before-optional-changes)
-に従い、基本の要求実装による結果・失敗と仮説を結び付けてから選びます。要求された手法や、
-仕様・数式から必要性が分かる処理の実装は妨げず、結果未取得を推測の工夫で埋めません。
+数値手法の選択が残る場合は、[手法の選択](computational-optimization.md#method-choice) に沿って
+問題の仮定から各候補の保証を導き、文献の結果を使う場合はその仮定との対応を示します。
+選択の論証を実装前に示します。任意の改良案は、
+[既存手法の結果・失敗と仮説を結び付ける手順](computational-optimization.md#before-optional-changes)
+を使います。
 
 `literature-survey`、`experiment-lifecycle`、`experiment-review`、および
 `report-writing` を、実際に外部資料、run、比較判断、または reader-facing report が
