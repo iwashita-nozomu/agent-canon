@@ -1,208 +1,125 @@
 <!--
 @dependency-start
 contract data
-responsibility Documents active AgentCanon eval definitions and accumulation.
-upstream design ../../agents/canonical/skills.md skill canon registry
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/run_evaluation.rs runs behavior evals
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/agent_runtime_dashboard.rs summarizes observations without creating task obligations
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/eval_accumulation_check.rs validates accumulated result evidence
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/workflow_selection_eval.rs runs workflow selection evals
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/codex_agent_role_eval/mod.rs runs Codex subagent role evals
+responsibility Documents tracked Eval definitions, producer routes, and their evidence limits.
+upstream design ../../documents/codex/prompt-skill-evaluation-checklist.md issue-derived eval case contract
+upstream design ../../documents/runtime/runtime-log-archive.md external collection and archive contract
+downstream implementation ../../tools/runtime/dispatch/agent-canon/src/main.rs routes the native Eval commands
+downstream implementation ../../tools/runtime/dispatch/agent-canon/src/workflow_selection_eval.rs evaluates workflow selection
+downstream implementation ../../tools/runtime/dispatch/agent-canon/src/codex_agent_role_eval/mod.rs evaluates Codex roles
+downstream implementation ../../tools/runtime/dispatch/agent-canon/src/skill_shim_evaluation.rs produces shim evidence
+downstream implementation ../../tools/runtime/dispatch/agent-canon/src/eval_accumulation.rs runs the accumulated producer set
+downstream implementation ../../tools/runtime/dispatch/agent-canon/src/eval_accumulation_check.rs checks archived families
 @dependency-end
 -->
 
 # Eval Definitions
 
-This directory stores eval definitions for observable run-bundle behavior,
-workflow routing, and Codex role behavior.
-
-Definitions, producers, checkers, and static fixtures are the eval source
-contract. These manifests stay in `eval/definitions/`; runtime outputs do not.
-All measurements, reports, packets, and logs are written to an explicit
-external bootstrap runtime spool and, when retained, the separate
-`agent-canon-log` archive (`<install-root-parent>/agent-canon-log/`).
-[agents/evals/](../../agents/evals/README.md) documents legacy manifest-path resolution only.
+This page routes the tracked Eval manifests and producers. The source/result
+boundary is documented in [eval/README.md](../README.md), and the external
+archive contract is documented in
+[runtime-log-archive.md](../../documents/runtime/runtime-log-archive.md).
+The old [`agents/evals/`](../../agents/evals/README.md) path is a compatibility
+stub.
 
 ## Reader Map
 
-Use this README to answer which source-controlled eval manifests live under
-`eval/definitions/`, which producer owns each eval family, and how closeout
-uses behavior, workflow, and role evidence. Read the manifest table first, then the
-extension order before adding a new eval domain. The closeout and protocol
-sections explain how source manifests connect to accumulated runtime evidence
-without storing run outputs here.
+Choose the route for the evidence needed. The accumulated `eval collect` route
+covers only the Codex role and workflow-selection producers; other routes are
+separate and are not implied by collection.
 
-| Manifest or producer | Scope |
-| --- | --- |
-| `agent_behavior_eval.toml` | observable run-bundle behavior evidence. |
-| `workflow_selection_eval.toml` | prompt-intake routing from user wording to workflow labels. |
-| `agent-canon evaluate-codex-agent-roles` | `.codex/agents/*.toml` role behavior, prohibitions, model / reasoning bucket, routing defaults, runtime metrics, and output-use evidence. |
+| Source | Evidence | Route |
+| --- | --- | --- |
+| [`agent_behavior_eval.toml`](agent_behavior_eval.toml) | Scores recorded behavior and closeout evidence for one selected run. It checks the evidence in the report or run bundle, not unrecorded actions. | `tools/bin/agent-canon run-evaluation` with one of `--run-id` or `--report-dir`; see the native [CLI entrypoint](../../tools/runtime/dispatch/agent-canon/src/main.rs) for options. |
+| [`workflow_selection_eval.toml`](workflow_selection_eval.toml) | Deterministic prompt-intake cases for expected workflow, skill, and tool labels; the manifest fixes 525 generated cases. Classification output does not prove that a live session invoked the selected skill or tool. | Included in bootstrap `eval collect`; the direct producer is `tools/bin/agent-canon evaluate-workflow-selection`. Use session evidence for actual invocations. |
+| [`evaluate-codex-agent-roles`](../../tools/runtime/dispatch/agent-canon/src/codex_agent_role_eval/mod.rs) | Registered role TOMLs, cost buckets, required prohibitions, routing order, and optional bounded runtime metrics. | Included in bootstrap `eval collect`; the direct producer is `tools/bin/agent-canon evaluate-codex-agent-roles`. |
+| [`skill_runtime_shim_eval.toml`](skill_runtime_shim_eval.toml) | Six answer-free packets for route-golden and fresh-packet evaluation. The checked-in [measurement JSON](../fixtures/skill-runtime-shim/measurements/fixture-measurement.json) is a static fixture, not a generated measurement. | `tools/bin/agent-canon skill-shim-evaluation` supports `route-golden`, `packets`, and `tokens`; see the [shim materialization contract](../../documents/design/skill-runtime-shim-materialization.md) for inputs and outputs. |
+| [`issue_eval_manifest.toml`](issue_eval_manifest.toml) | Issue-derived expected and forbidden routes, oracle types, and linked rules. This is a regression-case registry, not a runtime producer. | Follow the [issue-feedback route](#protocol-feedback-boundary); `eval collect` does not execute these cases. |
+| [`eval_result_families.toml`](eval_result_families.toml) | Filename, run-ID, and checker contracts for accumulated reports. Its two families are workflow-selection and Codex-role reports. | Validated by native `eval-accumulation-check`; this registry defines archive evidence, not evaluation scenarios. |
 
-Reader-facing report artifacts follow `report-writing` and
-`result-artifact-writeout`; when selected, `report_reviewer` owns the report
-review artifact.
+## Evidence limits
 
-Because the table fixes manifest ownership, the following commands are the
-execution contract for those source manifests.
-
-Because future evidence domains use the same registry, extend manifests in this
-order:
-
-1. Add more specific eval entries when an existing workflow, role, or observable
-   behavior owner needs stronger evidence.
-1. Declare accumulated eval result families in `eval_result_families.toml`.
-1. Treat that registry as the abstract contract between eval producers, archive
-   paths, filename / run-id checks, and consumers such as
-   the native `eval-accumulation-check` command and dashboards.
-1. Keep the checker branch-free for future eval domains.
-1. Add a registry family for structural analysis, writing-flow analysis,
-   routing analysis, role behavior, deterministic responsibility, or other non-code
-   evidence, then have the producer emit reports that satisfy the declared
-   filename and run-id contract.
-
-Use the bootstrap-owned collection route when selected validation requires
-accumulated eval evidence. `eval collect` runs the registered producers and creates
-`collection.json` in the runtime spool; `eval sync` publishes that collection
-to the external `agent-canon-log` archive:
-
-```bash
-BOOTSTRAP=<agent-canon-source>/bootstrap.sh
-ROOT=<authorized-parent-root>
-"$BOOTSTRAP" --control-parent-root "$ROOT" \
-  eval collect --root <project-root> --run-id <run-id>
-"$BOOTSTRAP" --control-parent-root "$ROOT" \
-  eval sync --run-id <run-id>
-```
-
-The collection and sync commands are the canonical user flow. Agent-facing eval
-runs write bounded statistics and `collection.json` before the agent reads
-details:
-
-```bash
-"$BOOTSTRAP" --control-parent-root "$ROOT" \
-  eval collect --root <project-root> --run-id <run-id>
-```
+- **Workflow selection:** the producer checks static classification against
+  manifest labels. Use session evidence to establish which skills and tools
+  were actually invoked.
+- **Codex roles:** the role producer checks registered configuration,
+  model/reasoning cost buckets, prohibitions, and routing order. Optional
+  `--runtime-log <path>` metrics are limited to recorded fields such as
+  `agent`, `tokens`, `latency_ms`, `retry_count`, `parent_intervention`,
+  `format_violation`, and `output_used`. Without runtime metrics the
+  configuration result remains available with
+  `ROLE_RUNTIME_METRICS_STATUS=missing`; compact runtime totals are `null`.
+  `eval collect` does not pass `--runtime-log`, so it does not supply those
+  optional metrics by itself.
+- **Recorded behavior:** `agent_behavior_eval.toml` scores evidence present in
+  the selected run. It cannot establish actions omitted from that evidence.
+  New behavior-event rows use `agent-canon.behavior-event.v1`; the accumulation
+  checker requires `workflow_attribution_kind` to match its owner/context lists
+  and `prompt_capture_status` to match redacted excerpt, digest, character-count,
+  and truncation fields. Legacy behavior-shaped rows remain migration warnings,
+  not canonical evidence. See the [workflow monitoring event fields](../../templates/agents/workflow_monitoring.md).
+- **Shim and issue cases:** the checked-in shim measurement JSON is a fixture;
+  generated measurements are external artifacts. The `packets` route keeps the
+  expected-route oracle separate from evaluator-facing prompts, and `tokens`
+  requires supplied host-evaluation observations. Issue-manifest rows capture
+  reusable expectations but are not executed by `eval collect`.
 
 ## Behavior Eval Closeout Gate
 
+Use bootstrap collection when accumulated role and workflow-selection reports
+are required. The command writes producer logs and `collection.json` to the
+external runtime spool.
+
+Set `BOOTSTRAP` to the installed source's absolute `bootstrap.sh` path, and set
+`ROOT`, `TARGET`, and a unique `RUN_ID` to the authorized control root, target
+repository, and run identity:
+
 ```bash
 "$BOOTSTRAP" --control-parent-root "$ROOT" \
-  eval collect --root <project-root> --run-id <run-id>
+  eval collect --root "$TARGET" --run-id "$RUN_ID"
 "$BOOTSTRAP" --control-parent-root "$ROOT" \
-  eval sync --run-id <run-id>
+  eval sync --run-id "$RUN_ID"
 ```
 
-Behavior evals inspect `workflow_monitoring.md`, `agent_evaluation.md`, review artifacts,
-closeout evidence, and validation logs. `agent_behavior_eval.toml` and
-[templates/agents/workflow_monitoring.md](../../templates/agents/workflow_monitoring.md) are the source packet for the
-required behavior-event fields.
+Run `eval sync` when the selected work requires archive publication. It hands
+the collection to the host archive adapter; successful publication requires
+remote readback. For the checker, failure handling, and publication status,
+follow the [Eval accumulation Skill](../../agents/skills/agent-eval-accumulation.md).
+`eval-accumulation-check` validates the declared report families and their
+artifact identity; it does not prove that a route was followed in a live task.
 
-| Behavior event family | Required evidence |
-| --- | --- |
-| Skill and subagent routing | skill invocation, subagent routing, tool gates, and subagent lifecycle closeout. |
-| Feedback resolution | structured user/reviewer feedback and static-analysis feedback when present. |
-| Code checker results | `tool_call=pyright code_checker=pass`, `tool_call=ruff code_checker=pass`, `tool_call=oop-readability-check code_checker=pass`, or `code_checker_not_required`. |
-| Run comparison | execution path comparison and token footprint comparison when the task makes those comparisons relevant. |
-
-New behavior-event rows use the namespaced `agent-canon.behavior-event.v1`
-schema. The native `eval-accumulation-check` command validates the bounded fields structurally:
-`workflow_attribution_kind` is `owner`, `context`, or `missing` with matching
-owner/context lists, and `prompt_capture_status` is `present` or `missing` with
-coherent redacted excerpt, fingerprint, character-count, and truncation fields.
-Legacy behavior-shaped rows remain readable as non-blocking migration warnings;
-they are not promoted to canonical evidence.
+The CI route follows the same boundary: [static gates](../../.github/workflows/agent-canon-static-gates.yml)
+collect on `push` to `main`, while pull requests run the selected static `eval`
+unit. The [runtime dashboard workflow](../../.github/workflows/agent-runtime-dashboard.yml)
+collects on scheduled or manual runs and skips pull requests. CI collection is
+not remote publication; the host archive adapter owns that step. See the
+[main-change collection contract](../../documents/runtime/runtime-log-archive.md#main-change-eval-collection).
 
 ## Protocol Feedback Boundary
 
-| Protocol boundary | Required record |
+Protocol observations remain distinct from the registered Eval report families.
+
+| Boundary | Record or owner |
 | --- | --- |
-| Hook/tool review | `hook_tool_feedback=reviewed` and `protocol_feedback_reason=...`. |
-| Parent update | `parent_protocol_update=<applied|recorded|not_required>`. |
-| Subagent update | `subagent_protocol_update=<applied|recorded|not_required>`. |
-| Archive identity | unique `hook_run_id` values under the external `agent-canon-log` archive's `hook-runs/<repo-key>/<runtime-namespace>/<hook-name>.jsonl`. |
-| Legacy source-tree result path | `agents/evals/results/` is not a normal read or write location; old results must be imported into the external archive and deleted from source. |
+| Hook/tool review | Record `hook_tool_feedback=reviewed` and `protocol_feedback_reason=...` in the applicable run evidence. |
+| Parent/subagent update | Record `parent_protocol_update=<applied|recorded|not_required>` and `subagent_protocol_update=<applied|recorded|not_required>`. |
+| Hook archive identity | Use unique `hook_run_id` values under the external archive's `hook-runs/<repo-key>/<runtime-namespace>/<hook-name>.jsonl`. |
+| Legacy result paths | `agents/evals/results/` is only a migration input for old results; new results use the external runtime spool and archive. |
 
-The archive boundary is documented in [documents/runtime/runtime-log-archive.md](../../documents/runtime/runtime-log-archive.md).
-When a selected evaluation requires fresh archived results, use the bootstrap
-collection and archive sync. Reading an existing guide does not activate them:
-
-```bash
-"$BOOTSTRAP" --control-parent-root "$ROOT" \
-  eval collect --root <project-root> --run-id <run-id>
-"$BOOTSTRAP" --control-parent-root "$ROOT" \
-  eval sync --run-id <run-id>
-```
-
-The collection command runs the registered role, skill/workflow prompt, and
-workflow-selection evals; stdout/stderr and
-`collection.json` go to the explicit `<install-root>/.runtime/spool/<run-id>/`
-path. The sync command is the only archive publication step. Agents do not
-hand-generate these reports. The gate validates directory mounted JSONL readability when available,
-every family declared in `eval_result_families.toml`, unique run ids,
-non-ignored tracked evidence paths, and intentionally ignored archive paths,
-without compacting or deleting archive results.
-
-Specialized evals share the same source/result boundary: definitions, producers,
-checkers, and fixtures live under `eval/`; accumulated reports and logs live in
-the external runtime spool and `agent-canon-log` archive.
-The checked-in shim measurement fixture is a static source fixture at
-`eval/fixtures/skill-runtime-shim/measurements/fixture-measurement.json`;
-generated measurements are external runtime artifacts. Runtime spool copies
-are transient producer output and are not an alternate oracle.
-
-| Eval surface | Command | Accumulated evidence and privacy rule |
-| --- | --- | --- |
-| Workflow selection | included in `bootstrap.sh ... eval collect --root <project-root> --run-id <run-id>` | reports list case IDs, expected labels, classifier output, and candidate skills and tools. Raw prompts stay in the source manifest. |
-| Codex subagent roles | included in `bootstrap.sh ... eval collect --root <project-root> --run-id <run-id>` | accumulated reports use `codex-agent-role-eval-<YYYYMMDDTHHMMSSffffffZ>-<10-char-sha256-prefix>-<status>.md` and record `CODEX_AGENT_ROLE_EVAL_RUN_ID=<eval_run_id>`. |
-
-`workflow_selection_eval.toml` may define reusable `[[case_groups]]`.
-Each group supplies prompt templates, subjects, expected workflow labels, and
-optional expected skill / tool labels. The workflow-selection producer expands
-those groups before evaluation and fails closed when `expected_case_count` or
-`expected_generated_case_count` does not match the expanded corpus. The
-[workflow selection manifest](workflow_selection_eval.toml) owns these counts.
-The producer checks static classification, including skills and tools proposed
-as candidates. Use session logs to verify actual invocations.
-
-The role eval fails when a role TOML violates this contract:
-
-| Role eval concern | Contract |
-| --- | --- |
-| Registration | every role TOML is registered. |
-| Cost bucket | model and reasoning bucket are not over-costed for the role. |
-| Prohibitions | read-only and findings-first prohibitions are present where required. |
-| Routing order | broad reviewers are not routed before boundary-relevant language or diff-triage reviewers. |
-| Runtime metrics | optional `--runtime-log <path>` uses bounded fields such as `agent`, `tokens`, `latency_ms`, `retry_count`, `parent_intervention`, `format_violation`, and `output_used`. |
-| Missing metrics | Role configuration results stay available with `ROLE_RUNTIME_METRICS_STATUS=missing`. The compact report uses `null` for missing runtime totals. |
+For a new issue-derived case, use the [Eval issue form](../../.github/ISSUE_TEMPLATE/eval-capture.yml),
+which is sourced from the [canonical template](../../templates/documents/github/issue/eval-capture.yml).
+Follow the [prompt and skill evaluation checklist](../../documents/codex/prompt-skill-evaluation-checklist.md)
+and [issue label taxonomy](../../documents/operations/issue-label-taxonomy.md), then add a reusable
+case to `issue_eval_manifest.toml`. The [manifest coverage test](../../tests/agent_tools/test_issue_eval_manifest.py)
+checks issue coverage and unique IDs; it does not execute rubric cases.
 
 ## Improvement guide evidence
 
-The [guide command](../../tools/runtime/dispatch/agent-canon/src/agent_runtime_dashboard.rs) reads
-existing private Issue references, knowledge, eval reports, and archived hook
-observations. Its [workflow](../../.github/workflows/agent-improvement-guide.yml)
-runs on its selected producer/test paths or manual dispatch, not ordinary PRs
-or every branch push. It does not mutate those inputs or authorize a repair.
-
-| Input | Interpretation |
-| --- | --- |
-| Candidate skills, workflows, and tools | Observed possibilities, not required selections. |
-| Selected skills and human feedback | Separate counters; feedback does not establish a missed selection. |
-| Failed eval reports and hook fingerprints | Evidence to inspect against the active contract before identifying the cause and repair owner. |
-| Checker and failure targets | Affected inputs, not necessarily the code that caused the failure. |
-| Missing or historical log fields | Observability limits until the producing contract establishes a violation. |
-
-Candidate, feedback, and selection counts overlap and do not share a required
-selection denominator. For example, one candidate, one feedback observation,
-and one successful selection give `candidate + feedback - selected = 1`,
-despite no established omission. This difference is not a routing-gap metric.
-Keep the original counters rather than introducing another score or threshold;
-repetition of a candidate alone must not create a repair obligation.
-
-The guide preserves report paths, failure fingerprints, targets, counts, and
-source cutover filtering for investigation. A failed report alone does not
-identify a prompt defect, and absent evidence does not establish broken
-instrumentation. Confirm the violated contract and concrete cause before
-selecting an in-scope change under the existing owner. The guide does not require
-protocol tokens, negative receipts, new checks, broad eval reruns, or skill edits.
-Recording and validation remain with the already selected workflow and task;
-reading this diagnostic report does not activate them.
+The [improvement guide](../../tools/runtime/dispatch/agent-canon/src/agent_runtime_dashboard.rs)
+reads existing private Issue references, knowledge, Eval reports, and archived
+hook observations. Its [workflow](../../.github/workflows/agent-improvement-guide.yml)
+runs on selected producer/test paths or manual dispatch; it does not create
+Issues or authorize repairs. Candidate, feedback, and selection counts overlap
+and have no shared required-selection denominator, so the guide is a diagnostic
+index rather than a routing-gap score. Confirm a violated contract and its
+cause before choosing a repair owner.
