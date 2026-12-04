@@ -81,6 +81,7 @@ skill_dependencies:
     - result-artifact-writeout
     - change-review
     - integration
+    - code-decomposition
     successors: []
     order_constraints: []
     parallel_independent:
@@ -476,6 +477,13 @@ skill_dependencies:
     - gpu-execution
     - computational-optimization
     - algorithm-proof-exploration
+  code-decomposition:
+    responsibility_group: design
+    required_prerequisites: []
+    routing_candidates: []
+    successors: []
+    order_constraints: []
+    parallel_independent: []
   refactor-loop:
     responsibility_group: design
     required_prerequisites:
@@ -483,6 +491,7 @@ skill_dependencies:
     routing_candidates:
     - dependency-analysis
     - structure-refactor
+    - code-decomposition
     - change-review
     successors: []
     order_constraints: []

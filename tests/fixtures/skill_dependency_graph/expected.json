@@ -1,10 +1,10 @@
 {
   "schema": "agent_canon.skill_tool_invocation_graph.v2",
   "version": 2,
-  "skill_count": 70,
+  "skill_count": 71,
   "command_count": 0,
   "tool_count": 0,
-  "edge_count": 306,
+  "edge_count": 308,
   "semantic_oracle": {
     "skill_node": {
       "id": "skill:start-repository",

@@ -742,6 +742,13 @@ skill_families:
         - ["test oracle"]
         - ["oracle", "mismatch"]
         - ["spec mismatch", "test"]
+  - id: code-decomposition
+    purpose: Choose coherent boundaries for functions, types, files, and modules.
+    canonical_doc: agents/skills/code-decomposition.md
+    shim: .codex/personal/skills/code-decomposition/SKILL.md
+    discovery:
+      name: code-decomposition
+      description: "Use to decide where code belongs and whether functions, types, files, or modules should be split, combined, or kept together."
   - id: refactor-loop
     purpose: Run large refactors as behavior-preserving looped structural change with explicit safety contracts and repair slices.
     canonical_doc: agents/skills/refactor-loop.md
