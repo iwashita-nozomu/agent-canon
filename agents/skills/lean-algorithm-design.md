@@ -74,8 +74,9 @@ implementation or implementation-derived proof workflows.
    - theorem is too strong
    - inner-solver contract is insufficient
    - Lean model is missing a required algorithm component
-1. Iterate on the algorithm, not production code, until the design target is
-   proved, refuted, or restricted to a checked problem class.
+1. For a counterexample, [revisit the model and its premises](formal-proof-workflow.md#after-a-counterexample).
+   Revise the algorithm design when the witness exposes a mechanism failure
+   within the intended problem class.
 1. Only after Lean design checks pass, write an implementation handoff:
    - Lean definitions that are the source design
    - checked theorem names and `lake build` command

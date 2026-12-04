@@ -76,11 +76,26 @@ inputs to this work; they are not proof evidence.
 | `unproven` | The target remains open; failed search or a difficult proof is not a refutation. |
 | `incomplete` | Required formalization, checker execution, or implementation-to-theorem link has not been completed. |
 
-A checker, extraction, build, or environment failure is an infrastructure result,
-not mathematical refutation. Route it to the owner of that failing mechanism. For
-`refuted` or `unprovable_under_assumptions`, retain the counterexample, model, or
-witness and show that it satisfies the declared assumptions. Distinguish those
-outcomes from an unresolved proof attempt.
+Route checker, extraction, build, and environment failures to the owner of the
+failing mechanism.
+
+### After a counterexample
+
+Keep the witness for the formal statement and check whether it can occur in
+the full setting of the intended claim. Values that are possible separately
+may be incompatible together. Trace the witness through the applicable
+definitions, relations between components, boundary conditions or allowed
+histories. When realizability is open, investigate the missing link. Only a
+violation compatible with the full setting refutes the intended claim.
+
+If the abstraction admitted an impossible case, identify the missing relation
+and justify it from the full setting. For a new modeling assumption, explain
+why the subject of the study supports it and which failure mechanism it
+excludes. Check that meaningful intended cases remain and verify the original
+property under the strengthened premises. Repeat for each surviving witness.
+Distinguish a guarantee derived for the intended domain from one conditional
+on a proposed restriction. A probability-zero event can still be a witness
+against a claim about every case.
 
 ## Boundaries And Related Skills
 
