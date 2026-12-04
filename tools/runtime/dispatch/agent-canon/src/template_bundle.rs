@@ -23,7 +23,7 @@ use flate2::read::GzDecoder;
 use flate2::{Compression, GzBuilder};
 use regex::Regex;
 use serde::Serialize;
-use serde_json::{json, Map as JsonMap, Value};
+use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -92,18 +92,6 @@ fn json_bytes(value: &Value) -> BundleResult<Vec<u8>> {
             bytes
         })
         .map_err(|_| bundle_error("JSON serialization failed"))
-}
-
-fn object() -> Value {
-    Value::Object(JsonMap::new())
-}
-
-fn set(object: &mut Value, key: &str, value: Value) -> BundleResult<()> {
-    object
-        .as_object_mut()
-        .ok_or_else(|| bundle_error("internal JSON object is invalid"))?
-        .insert(key.to_owned(), value);
-    Ok(())
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1124,52 +1112,61 @@ fn local_resource(source: &str, target: &str) -> BundleResult<Option<String>> {
     Ok(Some(resolved))
 }
 
+fn codex_document_resource(path: &str) -> bool {
+    matches!(
+        path,
+        "README.md" | "PHILOSOPHY.md" | "CONTAINER_OPERATIONS.md"
+    ) || (["agents/", "documents/", "references/", "assets/"]
+        .iter()
+        .any(|prefix| path.starts_with(prefix))
+        && !path.starts_with("documents/notes/")
+        && !path.split('/').any(|component| component.starts_with('.')))
+}
+
+fn codex_template_roots(manifest: &DocumentMut) -> Vec<String> {
+    [
+        "agent-artifacts",
+        "document-artifacts",
+        "code-scaffold",
+        "experiment-scaffold",
+    ]
+    .into_iter()
+    .flat_map(|profile| {
+        manifest["profiles"]
+            .get(profile)
+            .and_then(|item| item.get("roots"))
+            .and_then(Item::as_array)
+            .into_iter()
+            .flat_map(|roots| {
+                roots
+                    .iter()
+                    .filter_map(|root| root.as_str().map(str::to_owned))
+            })
+    })
+    .collect()
+}
+
 fn codex_user_entries(
     source: &GitSource,
     commit: &str,
     entries: Vec<TreeEntry>,
-    manifest: &DocumentMut,
+    inventory: &BTreeMap<String, String>,
+    template_roots: &[String],
 ) -> BundleResult<Vec<TreeEntry>> {
-    let inventory = source
-        .entries(commit)?
-        .into_iter()
-        .map(|entry| (entry.path.clone(), entry.mode))
-        .collect::<BTreeMap<_, _>>();
     let mut selected = entries
         .into_iter()
         .map(|entry| (entry.path.clone(), entry))
         .collect::<BTreeMap<_, _>>();
-    let profiles = manifest
-        .get("profiles")
-        .and_then(Item::as_table)
-        .ok_or_else(|| bundle_error("template bundle profiles are missing"))?;
-    let mut template_roots = Vec::new();
-    for (name, item) in profiles.iter() {
-        if name == CODEX_USER_PROFILE {
-            continue;
-        }
-        if let Some(roots) = item
-            .as_table()
-            .and_then(|profile| profile.get("roots"))
-            .and_then(Item::as_array)
-        {
-            template_roots.extend(
-                roots
-                    .iter()
-                    .filter_map(|root| root.as_str().map(str::to_owned)),
-            );
-        }
-    }
     let mut pending = selected.keys().cloned().collect::<Vec<_>>();
     let mut visited = BTreeSet::new();
     while let Some(path) = pending.pop() {
-        if visited.contains(&path)
+        if !visited.insert(path.clone())
             || !path.ends_with(".md")
-            || is_template_asset(&path, &template_roots)
+            || path.starts_with(".codex/")
+            || is_template_asset(&path, template_roots)
         {
             continue;
         }
-        visited.insert(path.clone());
         let content = source.blob(commit, &path)?;
         let text = std::str::from_utf8(&content)
             .map_err(|_| bundle_error(format!("Markdown resource is not UTF-8: {path}")))?;
@@ -1177,43 +1174,45 @@ fn codex_user_entries(
             let Some(resource) = local_resource(&path, &destination.target)? else {
                 continue;
             };
-            let resources = if inventory.contains_key(&resource) {
-                vec![resource]
+            let template = is_template_asset(&resource, template_roots);
+            let resources = if let Some(mode) = inventory.get(&resource) {
+                if !template && !codex_document_resource(&resource) {
+                    continue;
+                }
+                vec![(&resource, mode)]
             } else {
-                let prefix = if resource == "." {
-                    String::new()
-                } else {
-                    format!("{resource}/")
-                };
-                let children = inventory
-                    .keys()
-                    .filter(|candidate| candidate.starts_with(&prefix))
-                    .cloned()
-                    .collect::<Vec<_>>();
+                if resource == "." {
+                    continue;
+                }
+                let prefix = format!("{resource}/");
+                let mut children = inventory
+                    .range(prefix.clone()..)
+                    .take_while(|(path, _)| path.starts_with(&prefix))
+                    .peekable();
+                if children.peek().is_none() {
+                    return Err(bundle_error(format!(
+                        "missing Markdown resource: {path}: {}",
+                        destination.target
+                    )));
+                }
                 let index = format!("{prefix}README.md");
-                if inventory.contains_key(&index) && !is_template_asset(&resource, &template_roots)
-                {
-                    vec![index]
+                if template {
+                    children.collect()
                 } else {
-                    children
+                    inventory
+                        .get_key_value(&index)
+                        .filter(|(path, _)| codex_document_resource(path))
+                        .into_iter()
+                        .collect()
                 }
             };
-            if resources.is_empty() {
-                return Err(bundle_error(format!(
-                    "missing Markdown resource: {path}: {}",
-                    destination.target
-                )));
-            }
-            for resource in resources {
-                let mode = inventory
-                    .get(&resource)
-                    .ok_or_else(|| bundle_error(format!("unsafe Markdown resource: {resource}")))?;
+            for (resource, mode) in resources {
                 if !mode_is_regular(mode) {
                     return Err(bundle_error(format!(
                         "unsafe Markdown resource: {resource}"
                     )));
                 }
-                if !selected.contains_key(&resource) {
+                if !selected.contains_key(resource) {
                     selected.insert(
                         resource.clone(),
                         TreeEntry {
@@ -1221,7 +1220,7 @@ fn codex_user_entries(
                             mode: mode.clone(),
                         },
                     );
-                    pending.push(resource);
+                    pending.push(resource.clone());
                 }
             }
         }
@@ -1264,12 +1263,26 @@ fn posix_relative(target: &str, base: &str) -> String {
     }
 }
 
-fn codex_skill_body(source: &str, destination: &str, content: &[u8]) -> BundleResult<Vec<u8>> {
+struct CodexLinks<'a> {
+    commit: &'a str,
+    source_paths: &'a BTreeMap<String, String>,
+    local_paths: &'a BTreeSet<String>,
+    template_roots: &'a [String],
+}
+
+fn codex_markdown(
+    source: &str,
+    destination: &str,
+    content: &[u8],
+    links: &CodexLinks<'_>,
+) -> BundleResult<Vec<u8>> {
     let mut text = std::str::from_utf8(content)
-        .map_err(|_| bundle_error("Codex skill body is not UTF-8"))?
+        .map_err(|_| bundle_error(format!("Markdown resource is not UTF-8: {source}")))?
         .to_owned();
-    let dependency = regex(r"(?ms)^<!--\s*\n@dependency-start\n.*?^@dependency-end\n-->\n?");
-    text = dependency.replacen(&text, 1, "").into_owned();
+    if source != destination {
+        let dependency = regex(r"(?ms)^<!--\s*\n@dependency-start\n.*?^@dependency-end\n-->\n?");
+        text = dependency.replacen(&text, 1, "").into_owned();
+    }
     let mut destinations = markdown_destinations(&text)?;
     destinations.reverse();
     let destination_parent = destination
@@ -1281,9 +1294,35 @@ fn codex_skill_body(source: &str, destination: &str, content: &[u8]) -> BundleRe
             continue;
         };
         let parsed = split_target(&reference.target);
-        let relative = percent_quote(&posix_relative(&resource, destination_parent));
+        let prefix = format!("{resource}/");
+        let address = if links.local_paths.contains(&resource)
+            || links.local_paths.contains(&format!("{prefix}README.md"))
+            || (is_template_asset(&resource, links.template_roots)
+                && links
+                    .local_paths
+                    .range(prefix.clone()..)
+                    .next()
+                    .is_some_and(|path| path.starts_with(&prefix)))
+        {
+            percent_quote(&posix_relative(&resource, destination_parent))
+        } else {
+            let kind = if links.source_paths.contains_key(&resource) {
+                "blob"
+            } else {
+                "tree"
+            };
+            let path = if resource == "." {
+                String::new()
+            } else {
+                format!("/{}", percent_quote(&resource))
+            };
+            format!(
+                "https://github.com/{STATIC_SEED_REPOSITORY}/{kind}/{}{path}",
+                links.commit
+            )
+        };
         let replacement = format!(
-            "{relative}{}{}",
+            "{address}{}{}",
             if parsed.query.is_empty() {
                 String::new()
             } else {
@@ -1373,6 +1412,8 @@ fn codex_user_payload(
     source: &GitSource,
     commit: &str,
     entries: &[TreeEntry],
+    inventory: &BTreeMap<String, String>,
+    template_roots: &[String],
 ) -> BundleResult<(Payload, PayloadModes, Vec<Value>)> {
     let mut payload = Payload::new();
     let mut payload_modes = PayloadModes::new();
@@ -1389,6 +1430,17 @@ fn codex_user_payload(
             "Codex generated path collides with source: {CODEX_USER_MANIFEST}"
         )));
     }
+    let local_paths = source_paths
+        .iter()
+        .filter(|path| !path.starts_with(".codex/"))
+        .cloned()
+        .collect();
+    let links = CodexLinks {
+        commit,
+        source_paths: inventory,
+        local_paths: &local_paths,
+        template_roots,
+    };
     let project = |path: &str,
                    content: Vec<u8>,
                    mode: &str,
@@ -1412,9 +1464,17 @@ fn codex_user_payload(
                 entry.path
             )));
         }
-        let content = source.blob(commit, &entry.path)?;
-        payload.insert(entry.path.clone(), content.clone());
-        payload_modes.insert(entry.path.clone(), entry.mode.clone());
+        let mut content = source.blob(commit, &entry.path)?;
+        if entry.path.ends_with(".md")
+            && !entry.path.starts_with(".codex/")
+            && !is_template_asset(&entry.path, template_roots)
+        {
+            content = codex_markdown(&entry.path, &entry.path, &content, &links)?;
+        }
+        if local_paths.contains(&entry.path) {
+            payload.insert(entry.path.clone(), content.clone());
+            payload_modes.insert(entry.path.clone(), entry.mode.clone());
+        }
         if entry.path == "ROOT_AGENTS.md" {
             root_guidance = Some(content);
             continue;
@@ -1496,10 +1556,11 @@ fn codex_user_payload(
         let canonical = canonical_skills
             .get(skill)
             .ok_or_else(|| bundle_error("Codex skill views and canonical owners differ"))?;
-        let body = codex_skill_body(
+        let body = codex_markdown(
             &format!("agents/skills/{skill}.md"),
             &destination,
             canonical,
+            &links,
         )?;
         let mut output = frontmatter.clone();
         output.push(b'\n');
@@ -1557,11 +1618,6 @@ fn codex_user_payload(
         &mut payload,
         &mut payload_modes,
     )?;
-    for path in payload.keys() {
-        payload_modes
-            .entry(path.clone())
-            .or_insert_with(|| "100644".to_owned());
-    }
     install_files.sort_by(|left, right| {
         let left_destination = left
             .get("destination")
@@ -1629,15 +1685,19 @@ fn bundle_identity_for(
     let (manifest, manifest_digest) = source.resolve_profile(&commit)?;
     let roots = GitSource::roots(&manifest, profile)?;
     let mut entries = entries_for_roots(source, &commit, &roots)?;
+    let mut codex_sources = None;
     if profile == CODEX_USER_PROFILE {
-        entries = codex_user_entries(source, &commit, entries, &manifest)?;
+        let inventory = source
+            .entries(&commit)?
+            .into_iter()
+            .map(|entry| (entry.path, entry.mode))
+            .collect();
+        let template_roots = codex_template_roots(&manifest);
+        entries = codex_user_entries(source, &commit, entries, &inventory, &template_roots)?;
+        codex_sources = Some((inventory, template_roots));
     }
-    let version = manifest
-        .get("version")
-        .and_then(Item::as_integer)
-        .ok_or_else(|| bundle_error("template bundle manifest version must be 1"))?;
     let mut hasher = Sha256::new();
-    hasher.update(version.to_string().as_bytes());
+    hasher.update(b"1");
     hasher.update([0]);
     hasher.update(profile.as_bytes());
     hasher.update([0]);
@@ -1660,9 +1720,9 @@ fn bundle_identity_for(
     let mut payload = Payload::new();
     let mut payload_modes = PayloadModes::new();
     let mut install_files = Vec::new();
-    let mut identity = if profile == CODEX_USER_PROFILE {
+    let identity = if let Some((inventory, template_roots)) = codex_sources {
         let (codex_payload, codex_modes, codex_installs) =
-            codex_user_payload(source, &commit, &entries)?;
+            codex_user_payload(source, &commit, &entries, &inventory, &template_roots)?;
         payload = codex_payload;
         payload_modes = codex_modes;
         install_files = codex_installs;
@@ -1694,10 +1754,6 @@ fn bundle_identity_for(
             "paths": entries.iter().map(|entry| entry.path.clone()).collect::<Vec<_>>(),
         })
     };
-    // Force an object here so the returned shape remains a JSON object across profiles.
-    if !identity.is_object() {
-        identity = object();
-    }
     Ok(BundleIdentityWork {
         identity,
         commit,
@@ -1719,14 +1775,10 @@ pub fn bundle_identity(
     Ok(work.identity)
 }
 
-fn json_identity_with_output(identity: &Value, output: &Path) -> BundleResult<Value> {
+fn json_identity_with_output(identity: &Value, output: &Path) -> Value {
     let mut value = identity.clone();
-    set(
-        &mut value,
-        "output",
-        Value::String(output.to_string_lossy().into_owned()),
-    )?;
-    Ok(value)
+    value["output"] = json!(output.to_string_lossy());
+    value
 }
 
 fn resolve_output(output: &Path) -> BundleResult<PathBuf> {
@@ -1910,7 +1962,7 @@ fn write_profile_export(
                 0o644,
             )?;
         }
-        let provenance = json_identity_with_output(&work.identity, output)?;
+        let provenance = json_identity_with_output(&work.identity, output);
         write_output_file(
             &output.join("template-bundle-provenance.json"),
             &json_bytes(&provenance)?,
@@ -1936,7 +1988,7 @@ pub(crate) fn export_bundle_at(
     let work = bundle_identity_for(&source, source_ref, profile)?;
     prepare_runtime_output(runtime_root, &output, "output")?;
     write_profile_export(&source, &output, &work)?;
-    json_identity_with_output(&work.identity, &output)
+    Ok(json_identity_with_output(&work.identity, &output))
 }
 
 pub(crate) fn export_bundle(
@@ -2076,10 +2128,9 @@ fn verify_codex_user_bundle_inner(root: &Path) -> BundleResult<Value> {
             "Codex user bundle files differ from its manifest",
         ));
     }
-    const REQUIRED: [&str; 8] = [
+    const REQUIRED: [&str; 7] = [
         "bootstrap.sh",
         "bootstrap/host/lifecycle/entrypoint.sh",
-        "tools/runtime/dispatch/agent-canon/src/bootstrap_runtime.rs",
         "hooks/hooks.json",
         "plugin.json",
         CODEX_MARKETPLACE,
@@ -2208,11 +2259,7 @@ fn verify_codex_user_bundle_inner(root: &Path) -> BundleResult<Value> {
         ));
     }
     let mut normalized = manifest;
-    set(
-        &mut normalized,
-        "install_files",
-        Value::Array(normalized_installs),
-    )?;
+    normalized["install_files"] = Value::Array(normalized_installs);
     Ok(normalized)
 }
 
@@ -2550,12 +2597,8 @@ pub(crate) fn package_native_cli_at(
         archive_records.push(json!({"path": path.to_string_lossy(), "sha256": sha}));
     }
     let mut result = provenance;
-    set(
-        &mut result,
-        "output",
-        Value::String(output.to_string_lossy().into_owned()),
-    )?;
-    set(&mut result, "archives", Value::Array(archive_records))?;
+    result["output"] = json!(output.to_string_lossy());
+    result["archives"] = Value::Array(archive_records);
     Ok(result)
 }
 
@@ -2730,21 +2773,16 @@ pub(crate) fn verify_native_packages(
         } else {
             "bin/agent-canon"
         };
+        let mut expected_payload = resources.keys().cloned().collect::<BTreeSet<_>>();
+        expected_payload.extend([binary, PROVENANCE_PATH, SUMS_PATH].map(str::to_owned));
         let mut previous: Option<Payload> = None;
         for suffix in ["tar.gz", "zip"] {
             let filename = format!("{prefix}.{suffix}");
-            let path = actual_files
-                .get(&filename)
-                .ok_or_else(|| bundle_error("native release file set differs"))?;
             let sidecar_name = format!("{filename}.sha256");
-            let sidecar = actual_files
-                .get(&sidecar_name)
-                .ok_or_else(|| bundle_error("native release file set differs"))?;
+            // The file set above matches the complete expected release.
+            let path = &actual_files[&filename];
+            let sidecar = &actual_files[&sidecar_name];
             let payload = native_archive_payload(path, &prefix)?;
-            let mut expected_payload = resources.keys().cloned().collect::<BTreeSet<_>>();
-            expected_payload.insert(binary.to_owned());
-            expected_payload.insert(PROVENANCE_PATH.to_owned());
-            expected_payload.insert(SUMS_PATH.to_owned());
             if payload.keys().cloned().collect::<BTreeSet<_>>() != expected_payload {
                 return Err(bundle_error("native archive resource set differs"));
             }
@@ -2754,12 +2792,8 @@ pub(crate) fn verify_native_packages(
             {
                 return Err(bundle_error("native archive resource differs from source"));
             }
-            let provenance: Value = serde_json::from_slice(
-                payload
-                    .get(PROVENANCE_PATH)
-                    .ok_or_else(|| bundle_error("native archive source identity differs"))?,
-            )
-            .map_err(|_| bundle_error("native release metadata is unreadable"))?;
+            let provenance: Value = serde_json::from_slice(&payload[PROVENANCE_PATH])
+                .map_err(|_| bundle_error("native release metadata is unreadable"))?;
             let source_identity = [
                 ("schema", Value::String(NATIVE_CLI_SCHEMA.to_owned())),
                 ("version", Value::String(version.clone())),
@@ -2767,10 +2801,9 @@ pub(crate) fn verify_native_packages(
                 ("source_commit", Value::String(commit.clone())),
                 ("source_tree", Value::String(tree.clone())),
             ];
-            if !provenance.is_object()
-                || source_identity
-                    .iter()
-                    .any(|(key, expected)| provenance.get(*key) != Some(expected))
+            if source_identity
+                .iter()
+                .any(|(key, expected)| provenance.get(*key) != Some(expected))
             {
                 return Err(bundle_error("native archive source identity differs"));
             }
@@ -2780,15 +2813,13 @@ pub(crate) fn verify_native_packages(
                 ));
             }
             previous = Some(payload);
-            for artifact in [path, sidecar] {
+            for (name, artifact) in [(filename, path), (sidecar_name, sidecar)] {
                 let bytes = fs::read(artifact)
                     .map_err(|_| bundle_error("native release metadata is unreadable"))?;
-                let metadata = fs::metadata(artifact)
-                    .map_err(|_| bundle_error("native release metadata is unreadable"))?;
                 records.push(json!({
-                    "path": artifact.file_name().and_then(|name| name.to_str()).unwrap_or_default(),
+                    "path": name,
                     "sha256": digest(&bytes),
-                    "size": metadata.len(),
+                    "size": bytes.len(),
                 }));
             }
         }

@@ -161,7 +161,7 @@ Commands:
   compare-codex-token-footprints [--baseline-session <path> --candidate-session <path>] | [--session-glob <pattern>...]
   export-codex-runtime-summary [options]
   tool-catalog [--root <repo-root>] [--format text|json|markdown]
-  tool <run|inventory|rust-cli> [options]
+  tool <run|inventory> [options]
   capability-route [--capability ID] [--mode routing-only|repo-changing] [--format text|json|markdown] [--root PATH]
   route [--area AREA] [--prompt TEXT|--prompt-file PATH] [options]
   tool-drift [--root <repo-root>] [--contract NAME]... [--format text|json]
@@ -186,7 +186,6 @@ Commands:
   lean-recursive-proof-search --config PATH [options]
   check-semantic-responsibility-contract [paths...] [--root ROOT] [--template TEMPLATE] [--instance INSTANCE] [--artifact-root ARTIFACT_ROOT] [--format text|json]
   check-solid-evidence [paths...] [--root ROOT] [--changed] [--base-ref BASE_REF] [--evidence EVIDENCE] [--exclude EXCLUDE] [--verbose] [--format text|json]
-  rust-migration-audit --root <repo-root>
   save-experiment-result-annex --raw-dir PATH [--annex-repo PATH] [options]
   github-status-lifecycle --repo OWNER/REPO --issue NUMBER --facts-json PATH [options]
   semantic-provider-html-report --compare-json PATH --output PATH [options]
@@ -206,10 +205,8 @@ Commands:
   create-experiment-topic <topic> [options]
   server-readiness [--layout <layout.toml>]
   environment-dependencies <validate|dry-run|install|boundary|project-install|image-install|image-verify> [options]
-  bootstrap-runtime --repository-root ROOT --control-parent-root ROOT --runtime-root ROOT <command> [options]
   check-skill-frontmatter [--root ROOT] [--format text|json]
   chatgpt-codex-route --input <packet.json|->
-  rust-migration-plan --root <repo-root> [--limit N] [--format text|json]
   surface-manifest [--root PATH] [--prefix PREFIX] [--manifest PATH] <normalized-snapshot|check-doc|projection-forbidden-roots>
   file-surface-inventory --root <repo-root> [--root-only|--agentcanon-only] [--json-out <path>] [--markdown-out <path>] [--max-markdown-entries N]
   extract-docx <input.docx> --output-dir <directory>
@@ -224,8 +221,7 @@ Commands:
   helper-function-inventory [paths...] [--root <repo-root>] [--format text|json|markdown]
   python-module-groups-check --root <repo-root> [--contract path]
   compose-consumer-entrypoint --base <path> --specific <path> --output <path> [--source-root <path>]
-  template-bundle <export|committed-tree|verify|native-package|native-verify|native-version> [options]
-  native-release <prepare|select-artifacts|publish|compare-reproducible> [options]
+  template-bundle <export|committed-tree|verify> [options]
   runtime-log-archive-git <archive command> [options]
 
 Options:

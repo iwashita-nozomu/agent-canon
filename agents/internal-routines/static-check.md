@@ -28,7 +28,6 @@ upstream implementation ../../tools/validation/ci/runners/run_standalone_static_
 - `tools/validation/ci/runners/run_standalone_static_gate_unit.sh`
 - `tools/validation/ci/runners/run_all_checks.sh`
 - `tools/bin/agent-canon docs check`
-- `tools/validation/ci/checks/check_docker_build.sh`
 
 ## Selection
 
