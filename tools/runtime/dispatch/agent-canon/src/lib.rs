@@ -14,7 +14,6 @@
 // downstream implementation authority/mod.rs owns authenticated parent-root and child-handoff APIs
 // upstream implementation environment_dependencies.rs owns complete environment dependency plans and executable receipts
 // downstream implementation owner_guarantee.rs owns native owner-guarantee and invalidation packet APIs
-// downstream implementation agent_tool_calls.rs owns native G6 close-agent lifecycle composition
 // downstream implementation historical_skill_usage.rs reads archived skill-use history without writes
 // upstream implementation docs.rs owns Markdown checks, formatting, and link repair
 // downstream implementation entrypoint_owner_map.rs owns the entrypoint grammar used by shared docs
@@ -36,7 +35,6 @@
 // downstream implementation report_artifact_checks.rs owns pure report artifact checks
 // downstream implementation active_design_packet.rs owns native persisted active-design packet normalization
 // downstream implementation run_evaluation.rs evaluates one selected run bundle
-// downstream implementation update_lifecycle_contract.rs validates immutable lifecycle records and gate verdicts
 // downstream implementation work_log.rs reads historical work-log snapshots for explicit Eval
 // downstream implementation python_sequence_matcher.rs owns CPython-compatible sequence similarity
 // downstream implementation python_json.rs owns shared Python-compatible JSON values and canonical bytes
@@ -60,7 +58,6 @@
 
 pub mod active_design_packet;
 pub mod agent_runtime_dashboard;
-pub mod agent_tool_calls;
 pub mod artifacts;
 pub mod authority;
 pub mod catalog;
@@ -160,7 +157,6 @@ pub mod theorem_graph_circularity_check;
 pub mod tool_dispatch;
 pub mod tool_proof_coverage;
 pub mod tool_selection;
-pub mod update_lifecycle_contract;
 pub mod wiki_publish;
 pub mod work_log;
 pub mod workflow_context;

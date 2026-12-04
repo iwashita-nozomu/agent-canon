@@ -336,9 +336,6 @@ path: tools/runtime/dispatch/agent-canon/src/github_workflow_check.rs
         "`agents/task_catalog.yaml` | `tools/bin/agent-canon check-agent-runtime-alignment` |\n"
         "| public skill registry | `agents/skills/catalog.yaml` | "
         "`tools/bin/agent-canon check-agent-runtime-alignment` |\n"
-        "| AgentCanon update transaction | "
-        "`documents/agent-canon/agent-canon-update-route.md` | "
-        "`update_lifecycle_contract.rs` |\n"
     ),
 }
 
