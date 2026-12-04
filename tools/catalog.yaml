@@ -1376,7 +1376,6 @@ entries:
       - tests/agent_tools/test_semantic_provider_html_report.py
 
   - id: quarto
-    public: true
     summary: Runs Quarto's native CLI in the shared tool container for registered project inputs and external artifacts.
     path: tools/runtime/dispatch/agent-canon/src/tool_dispatch.rs
     family: agent_tools
@@ -1412,7 +1411,6 @@ entries:
       - tests/agent_tools/test_paper_writing_citeproc.py
 
   - id: vl-convert
-    public: true
     summary: Converts a selected native Vega-Lite specification to a static artifact with the official shared CLI.
     path: tools/runtime/dispatch/agent-canon/src/tool_dispatch.rs
     family: agent_tools

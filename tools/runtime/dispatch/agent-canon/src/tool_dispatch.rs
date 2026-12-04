@@ -185,12 +185,14 @@ pub(crate) struct ToolCatalog {
 }
 
 impl ToolCatalog {
+    fn public_specs(&self) -> impl Iterator<Item = &ToolSpec> {
+        self.specs.values().filter(|spec| spec.public)
+    }
+
     /// Return the versioned, deterministically ordered JSON inventory.
     fn inventory(&self) -> JsonValue {
         let entries = self
-            .specs
-            .values()
-            .filter(|spec| spec.public)
+            .public_specs()
             .map(ToolSpec::inventory_row)
             .collect::<Vec<_>>();
         json!({
@@ -289,11 +291,6 @@ pub(crate) fn load_tool_catalog(root: &Path) -> Result<ToolCatalog, DispatchErro
         ));
     }
     Ok(ToolCatalog { specs })
-}
-
-/// Build the public inventory projection for one repository root.
-fn inventory(root: &Path) -> Result<JsonValue, DispatchError> {
-    Ok(load_tool_catalog(root)?.inventory())
 }
 
 struct GeneratedDispatch {
@@ -1567,25 +1564,15 @@ fn run_cli_with_target_namespace(
             Ok(parsed) => parsed,
             Err(error) => return print_error(error),
         };
-        let inventory = match inventory(&root) {
+        let catalog = match load_tool_catalog(&root) {
             Ok(value) => value,
             Err(error) => return print_error(error),
         };
         if as_json {
-            match serde_json::to_string(&inventory) {
-                Ok(value) => println!("{value}"),
-                Err(error) => {
-                    return print_error(DispatchError::new(
-                        "inventory-serialization-failed",
-                        error.to_string(),
-                    ))
-                }
-            }
-        } else if let Some(entries) = inventory.get("entries").and_then(JsonValue::as_array) {
-            for entry in entries {
-                if let Some(tool_id) = entry.get("id").and_then(JsonValue::as_str) {
-                    println!("{tool_id}");
-                }
+            println!("{}", catalog.inventory());
+        } else {
+            for spec in catalog.public_specs() {
+                println!("{}", spec.tool_id);
             }
         }
         return 0;

@@ -45,7 +45,6 @@ roots = [
   ".codex/personal/skills",
   "agents/skills",
   "tools/catalog.yaml",
-  "tools/runtime/dispatch/agent-canon/src/bootstrap_runtime.rs",
 ]
 
 [profiles.native-cli]

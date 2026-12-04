@@ -271,15 +271,19 @@ class NativeToolDispatchTests(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         entries = {entry["id"]: entry for entry in json.loads(result.stdout)["entries"]}
-        self.assertEqual(entries["quarto"]["runtime"], "native")
-        self.assertEqual(entries["quarto"]["argv"], ["quarto"])
         self.assertEqual(
-            entries["quarto"]["path"],
-            "tools/runtime/dispatch/agent-canon/src/tool_dispatch.rs",
+            entries["code-complexity"]["argv"],
+            ["tools/bin/agent-canon", "code-complexity"],
         )
-        catalog = yaml.safe_load((PROJECT_ROOT / "tools/catalog.yaml").read_text())
-        registered = catalog["entries"] + catalog["runtime_schema"]["rust_public_commands"]
-        self.assertEqual(set(entries), {row["id"] for row in registered if row.get("public")})
+        catalog = yaml.safe_load(
+            (PROJECT_ROOT / "tools/catalog.yaml").read_text(encoding="utf-8")
+        )
+        registered = (
+            catalog["entries"] + catalog["runtime_schema"]["rust_public_commands"]
+        )
+        self.assertEqual(
+            set(entries), {row["id"] for row in registered if row.get("public")}
+        )
         for entry in entries.values():
             self.assertIn(entry["runtime"], {"python", "rust", "native"})
             self.assertTrue(entry["argv"])

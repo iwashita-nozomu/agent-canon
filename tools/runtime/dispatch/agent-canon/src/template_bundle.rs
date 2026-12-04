@@ -2140,10 +2140,9 @@ fn verify_codex_user_bundle_inner(root: &Path) -> BundleResult<Value> {
             "Codex user bundle files differ from its manifest",
         ));
     }
-    const REQUIRED: [&str; 8] = [
+    const REQUIRED: [&str; 7] = [
         "bootstrap.sh",
         "bootstrap/host/lifecycle/entrypoint.sh",
-        "tools/runtime/dispatch/agent-canon/src/bootstrap_runtime.rs",
         "hooks/hooks.json",
         "plugin.json",
         CODEX_MARKETPLACE,
