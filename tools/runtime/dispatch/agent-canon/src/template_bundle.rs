@@ -94,14 +94,6 @@ fn json_bytes(value: &Value) -> BundleResult<Vec<u8>> {
         .map_err(|_| bundle_error("JSON serialization failed"))
 }
 
-fn set(object: &mut Value, key: &str, value: Value) -> BundleResult<()> {
-    object
-        .as_object_mut()
-        .ok_or_else(|| bundle_error("internal JSON object is invalid"))?
-        .insert(key.to_owned(), value);
-    Ok(())
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct TreeEntry {
     path: String,
@@ -1783,14 +1775,10 @@ pub fn bundle_identity(
     Ok(work.identity)
 }
 
-fn json_identity_with_output(identity: &Value, output: &Path) -> BundleResult<Value> {
+fn json_identity_with_output(identity: &Value, output: &Path) -> Value {
     let mut value = identity.clone();
-    set(
-        &mut value,
-        "output",
-        Value::String(output.to_string_lossy().into_owned()),
-    )?;
-    Ok(value)
+    value["output"] = json!(output.to_string_lossy());
+    value
 }
 
 fn resolve_output(output: &Path) -> BundleResult<PathBuf> {
@@ -1974,7 +1962,7 @@ fn write_profile_export(
                 0o644,
             )?;
         }
-        let provenance = json_identity_with_output(&work.identity, output)?;
+        let provenance = json_identity_with_output(&work.identity, output);
         write_output_file(
             &output.join("template-bundle-provenance.json"),
             &json_bytes(&provenance)?,
@@ -2000,7 +1988,7 @@ pub(crate) fn export_bundle_at(
     let work = bundle_identity_for(&source, source_ref, profile)?;
     prepare_runtime_output(runtime_root, &output, "output")?;
     write_profile_export(&source, &output, &work)?;
-    json_identity_with_output(&work.identity, &output)
+    Ok(json_identity_with_output(&work.identity, &output))
 }
 
 pub(crate) fn export_bundle(
@@ -2271,11 +2259,7 @@ fn verify_codex_user_bundle_inner(root: &Path) -> BundleResult<Value> {
         ));
     }
     let mut normalized = manifest;
-    set(
-        &mut normalized,
-        "install_files",
-        Value::Array(normalized_installs),
-    )?;
+    normalized["install_files"] = Value::Array(normalized_installs);
     Ok(normalized)
 }
 
@@ -2613,12 +2597,8 @@ pub(crate) fn package_native_cli_at(
         archive_records.push(json!({"path": path.to_string_lossy(), "sha256": sha}));
     }
     let mut result = provenance;
-    set(
-        &mut result,
-        "output",
-        Value::String(output.to_string_lossy().into_owned()),
-    )?;
-    set(&mut result, "archives", Value::Array(archive_records))?;
+    result["output"] = json!(output.to_string_lossy());
+    result["archives"] = Value::Array(archive_records);
     Ok(result)
 }
 
