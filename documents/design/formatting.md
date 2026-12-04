@@ -51,7 +51,9 @@ quarto pandoc "$source" --from=gfm+tex_math_dollars+yaml_metadata_block \
 Inspect the candidate's diff for changes to content or document metadata before
 applying it to the work checkout. Update generated Markdown through its owning
 generator. Run `agent-canon docs check --root . <edited paths...>` in the shared
-tool runtime for the selected Markdown checks.
+tool runtime for the selected Markdown checks. The checks take the files and
+their relative link targets as inputs. A copy with the same relative paths in
+the runtime task directory is a valid input.
 
 ### GitHub rendering
 

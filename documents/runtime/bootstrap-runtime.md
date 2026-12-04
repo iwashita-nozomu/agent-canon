@@ -210,10 +210,11 @@ including runs whose source is already current. Native update and source/runtime
 update results remain separate from archive delivery results.
 
 After a successful source transition, sync selects the `:env-<key>` image and reuses the
-resident when its environment and source/cache mounts are current. Image
-unavailability is reported before the old resident is stopped; later resident
-failure uses the existing runtime rollback only. Git is never rolled back by
-sync. Foreign or unlabeled Docker resources remain untouched.
+resident when its environment and source/cache mounts are current. When a
+candidate image pull fails, sync keeps the active resident, records
+`source_image_deferred`, and continues archive delivery. The next sync retries
+image preparation. A failure during resident replacement uses runtime rollback.
+Foreign or unlabeled Docker resources remain outside this lifecycle.
 
 ## What is installed and where
 
@@ -299,6 +300,11 @@ the complete global skills directory link, role links, and personal config link
 described above. Uninstall removes only the skills directory link and restores
 the regular personal config. Foreign Codex entries are not scanned or removed.
 Start a new Codex session after an install or update.
+
+When the resident is unavailable, a source-backed `UserPromptSubmit` hook
+uses the installed native prompt checker on the host. It preserves secret
+blocking without adding project mounts or writing telemetry. `PostToolUse`
+records an availability warning and skips the resident projection.
 
 ## Targets, generations, and failure recovery
 

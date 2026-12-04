@@ -417,11 +417,10 @@ _agent_canon_sync_operation() (
   _agent_canon_update_native_cli
   native_rc=$?
   if ((source_rc == 0)); then
+    local image_rc=0
     unset AGENT_CANON_LOCAL_BUILD
     unset AGENT_CANON_ALLOW_BUILD
-    _agent_canon_image_reference ""
-    candidate_image_ref=$AGENT_CANON_IMAGE_REF
-    if _agent_canon_image ""; then
+    if _agent_canon_image "" --defer-pull; then
       candidate_image_ref=$AGENT_CANON_IMAGE_REF
       if _agent_canon_replace_resident_locked "$candidate_image_ref" update; then
         :
@@ -432,12 +431,17 @@ _agent_canon_sync_operation() (
           "source advanced but resident replacement failed"
       fi
     else
-      source_rc=$?
-      ((source_rc != 0)) || source_rc=2
-      _agent_canon_source_sync_failure source_image_unavailable \
-        "source advanced but the exact GHCR image could not be pulled"
+      image_rc=$?
+      if ((image_rc == 75)); then
+        _agent_canon_json_warning source_image_deferred \
+          "candidate image unavailable; keeping the active resident and retrying on the next sync"
+      else
+        source_rc=$image_rc
+        _agent_canon_source_sync_failure source_image_unavailable \
+          "source advanced but the exact GHCR image could not be prepared"
+      fi
     fi
-    if ((source_rc == 0)); then
+    if ((source_rc == 0 && image_rc == 0)); then
       # Scheduler rendering is a warning-only source phase; pending archive
       # delivery below remains part of every timer-triggered sync.
       if ! _agent_canon_scheduler_locked enable; then
@@ -1853,6 +1857,9 @@ _agent_canon_image() {
       return 0
     fi
     if [[ "${AGENT_CANON_ALLOW_BUILD:-0}" != 1 ]]; then
+      if [[ "${2:-}" == --defer-pull ]]; then
+        return 75
+      fi
       _agent_canon_json_error candidate_image_pull_failed "candidate image could not be pulled"
       return 2
     fi
@@ -3870,9 +3877,28 @@ _agent_canon_codex_target_remove() {
     target remove --root "$target_root" --mode read-only >/dev/null
 }
 
+_agent_canon_codex_hook_without_resident() {
+  local event=$1 payload=$2 native_cli
+  if [[ "$event" == PostToolUse ]]; then
+    _agent_canon_json_warning runtime_unavailable "resident hook unavailable; skipping the post-tool projection"
+    return 0
+  fi
+  native_cli=$(_agent_canon_host_native_cli)
+  [[ -x "$native_cli" ]] || {
+    _agent_canon_json_error codex_hook_safety_unavailable "host prompt checker is unavailable"
+    return 2
+  }
+  _agent_canon_json_warning runtime_unavailable "resident hook unavailable; running the host prompt checker"
+  # The host check uses the same native matcher without admitting project
+  # mounts or writing hook telemetry during replacement.
+  printf '%s' "$payload" |
+    AGENT_CANON_HOOK_SOURCE_ROOT="$AGENT_CANON_REPOSITORY_ROOT" \
+      AGENT_CANON_RUNTIME_ROOT= AGENT_CANON_HOOK_RESULTS_DIR= AGENT_CANON_PARENT_ROOT= \
+      "$native_cli" codex-hook UserPromptSubmit
+}
+
 _agent_canon_codex_hook() {
-  local event=$1 payload= codex_home codex_config container admission admission_rc=0
-  local project_root project_digest project_container_root
+  local event=$1 payload=
   [[ -f "$AGENT_CANON_REPOSITORY_ROOT/bootstrap.sh" &&
      ! -L "$AGENT_CANON_REPOSITORY_ROOT/bootstrap.sh" ]] || {
     _agent_canon_json_error codex_hook_source_missing \
@@ -3888,6 +3914,30 @@ _agent_canon_codex_hook() {
   # temporary file.
   IFS= read -r -d '' payload || :
 
+  if [[ "${AGENT_CANON_SOURCE_FREE_BUNDLE:-0}" == 1 ]]; then
+    _agent_canon_codex_resident_hook "$event" "$payload"
+    return $?
+  fi
+
+  local output resident_rc
+  # A replacement can interrupt the route after its first Docker read.
+  # Keep errexit inside the resident route and publish only a complete result.
+  set +e
+  output=$(set -e; _agent_canon_codex_resident_hook "$event" "$payload")
+  resident_rc=$?
+  set -e
+  if ((resident_rc != 0)); then
+    _agent_canon_codex_hook_without_resident "$event" "$payload"
+    return $?
+  fi
+  if [[ -n "$output" ]]; then
+    printf '%s\n' "$output"
+  fi
+}
+
+_agent_canon_codex_resident_hook() {
+  local event=$1 payload=$2 codex_home codex_config container admission admission_rc=0
+  local project_root project_digest project_container_root
   unset AGENT_CANON_TARGET_HOST_ROOT AGENT_CANON_TARGET_CONTAINER_ROOT \
     AGENT_CANON_TARGET_DIGEST AGENT_CANON_TARGET_PENDING_SOURCE \
     AGENT_CANON_TARGET_PENDING_DIGEST
@@ -3913,16 +3963,14 @@ _agent_canon_codex_hook() {
     # read-only trust admission; the trusted target transaction switches the
     # source mount to the hook's current worktree only afterward.
     container=$(_agent_canon_container_name)
-    _agent_canon_use_active_image "$container" || return $?
-    _agent_canon_classify_existing_container "$container" || return $?
     local resident_running
     resident_running=$("$AGENT_CANON_DOCKER_CMD" container inspect \
       --format '{{.State.Running}}' "$container" 2>/dev/null || printf false)
     if [[ "$resident_running" != true ]]; then
-      _agent_canon_json_error runtime_unavailable \
-        "source-backed Codex hooks require the existing resident to be running"
-      return 2
+      return 75
     fi
+    _agent_canon_use_active_image "$container" || return $?
+    _agent_canon_classify_existing_container "$container" || return $?
   fi
 
   codex_home=${CODEX_HOME:-$HOME/.codex}
@@ -4564,6 +4612,11 @@ bootstrap_host_entrypoint() {
     AGENT_CANON_CONTROL_ROOT AGENT_CANON_RUNTIME_ROOT
   if ! command -v "$AGENT_CANON_DOCKER_CMD" >/dev/null 2>&1 &&
      [[ ! -x "$AGENT_CANON_DOCKER_CMD" ]]; then
+    if [[ "$operation" == codex && "${command_args[1]:-}" == hook &&
+          "${AGENT_CANON_SOURCE_FREE_BUNDLE:-0}" != 1 && ${#command_args[@]} -eq 3 ]]; then
+      _agent_canon_codex_hook "${command_args[2]}"
+      return $?
+    fi
     _agent_canon_json_error runtime_unavailable "Docker executable is unavailable"
   fi
   if [[ "$operation" == gc && "${command_args[1]:-}" == --dry-run ]]; then
