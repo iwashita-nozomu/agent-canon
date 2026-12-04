@@ -26,7 +26,8 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/dependenc
 
 1. 章立てを決めます。使える構成は再利用し、不足する構成は
    [structure-planning](structure-planning.md#before-prose) で決めます。
-2. 図が必要かを判断し、伝える結果と配置を決めます。
+2. 伝える結果と配置を決めます。単発・低頻度で提示する結果は、
+   [図表の選び方](result-visualize.md#chart-families) に従って本文で図・グラフを優先します。
 3. 必要な図を再利用するか、[result-visualize](result-visualize.md) や
    [code-visualization](code-visualization.md) で作ります。
 4. [long-form-writing](long-form-writing.md)、[paper-writing](paper-writing.md)、
