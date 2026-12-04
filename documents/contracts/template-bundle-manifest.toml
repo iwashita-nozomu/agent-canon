@@ -24,8 +24,9 @@ roots = ["templates/experiments"]
 # This is a bounded source-free Codex consumer package, not a source checkout.
 # The exporter maps tracked role views into the plugin's agents/ root, pairs
 # materialized skill discovery metadata with canonical skill bodies, and
-# composes guidance/AGENTS.md from ROOT_AGENTS.md. Local Markdown references
-# close over commit-bound resources; template assets retain consumer-relative links.
+# composes guidance/AGENTS.md from ROOT_AGENTS.md. Public documentation and
+# template resources can follow local links. Other references point to the
+# source commit.
 producer = "tools/runtime/dispatch/agent-canon/src/template_bundle.rs"
 roots = [
   "LICENSE",
@@ -43,17 +44,8 @@ roots = [
   ".codex/hooks.json",
   ".codex/personal/skills",
   "agents/skills",
-  "tools/runtime/dispatch/agent-canon/src/catalog/skill_routes.rs",
-  "tools/runtime/dispatch/agent-canon/src/catalog/skill_dependency_graph.rs",
   "tools/catalog.yaml",
-  "tools/runtime/dispatch/agent-canon/src/log_repository_identity.rs",
-  "tools/runtime/dispatch/agent-canon/src/eval_archive_paths.rs",
-  "tools/runtime/dispatch/agent-canon/src/artifacts/artifact_identity.rs",
-  "tools/runtime/dispatch/agent-canon/src/runtime_boundary.rs",
-  "tools/runtime/dispatch/agent-canon/src/hook_safety.rs",
   "tools/runtime/dispatch/agent-canon/src/bootstrap_runtime.rs",
-  "tools/runtime/dispatch/agent-canon/src/execution_resource_projection.rs",
-  "tools/runtime/dispatch/agent-canon/src/agent_canon_source_root.rs",
 ]
 
 [profiles.native-cli]

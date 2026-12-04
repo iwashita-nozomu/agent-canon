@@ -145,8 +145,10 @@ codex plugin add agent-canon@agent-canon-user-bundle
 
 The output must be missing or an empty regular directory. The package uses
 `.agents/plugins/marketplace.json`; registered skill names have the
-`agent-canon:` prefix. Export reads the selected commit, including referenced
-resources, so uncommitted changes are not shipped. Plugin installation manages
+`agent-canon:` prefix. Export reads the selected commit. The plugin carries
+its projected skills, roles, guidance, hooks, and linked documentation and
+templates. Links to development resources point to the original commit.
+Plugin installation manages
 skills and hooks; optional agent/guidance projection remains separate. The
 current hook integration still uses the shared runtime described below.
 

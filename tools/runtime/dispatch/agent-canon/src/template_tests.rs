@@ -176,7 +176,7 @@ roots = ["templates/experiments"]
     write(
         &source,
         "references/guide.md",
-        b"# Guide\n[child](nested.md)\n[template](../templates/experiments/example)\n",
+        b"# Guide\n[child](nested.md)\n[template](../templates/experiments/example)\n[maintainer fixture](../tests/unrelated.py#example)\n[private workspace](../.codex/personal/config.toml)\n",
     );
     write(&source, "references/nested.md", b"# Nested\n");
     write(
@@ -203,6 +203,11 @@ roots = ["templates/experiments"]
         &source,
         "tests/unrelated.py",
         b"# Not a profile resource.\n",
+    );
+    write(
+        &source,
+        ".codex/personal/config.toml",
+        b"# Local settings\n",
     );
     write(&source, "tools/agent/templates/__init__.py", b"");
     write(
@@ -552,6 +557,14 @@ fn profile_and_codex_exports_are_commit_bound_source_free_and_verifiable() {
     );
     assert!(!paths.contains(&"references/unrelated.md"));
     assert!(!paths.contains(&"tests/unrelated.py"));
+    assert!(!paths.contains(&".codex/personal/config.toml"));
+    assert!(!paths.contains(&".codex/personal/skills/demo/SKILL.md"));
+    assert!(!paths.contains(&".codex/hooks.json"));
+    let guide = fs::read_to_string(first.join("references/guide.md")).unwrap();
+    assert!(guide.contains(&format!(
+        "https://github.com/iwashita-nozomu/agent-canon/blob/{}/tests/unrelated.py#example",
+        source_commit(&source)
+    )));
     let hook: serde_json::Value =
         serde_json::from_slice(&fs::read(first.join("hooks/hooks.json")).unwrap()).unwrap();
     for event in ["UserPromptSubmit", "PostToolUse"] {
@@ -807,10 +820,18 @@ fn codex_export_rejects_resources_at_each_generated_path() {
     ] {
         let temporary = TemporaryDirectory::new("generated-collision");
         let source = source_fixture(temporary.path());
+        let manifest_path = "documents/contracts/template-bundle-manifest.toml";
+        let manifest = fs::read_to_string(source.join(manifest_path)).unwrap();
         write(
             &source,
-            "agents/skills/demo.md",
-            format!("# Demo\n[resource](../../{relative})\n").as_bytes(),
+            manifest_path,
+            manifest
+                .replacen(
+                    "[profiles.codex-user]\nroots = [",
+                    &format!("[profiles.codex-user]\nroots = [\"{relative}\", "),
+                    1,
+                )
+                .as_bytes(),
         );
         write(&source, relative, b"Source resource.\n");
         git(&source, &["add", "--all"]);
