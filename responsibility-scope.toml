@@ -146,7 +146,6 @@ paths = [
   "responsibility-scope.toml",
   "ruff.toml",
   "rustfmt.toml",
-  "codex-cli-guide/**",
   "documents/**",
   "memory/**",
   "references/**",

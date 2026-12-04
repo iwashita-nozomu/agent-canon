@@ -3040,48 +3040,9 @@ impl BootstrapRuntime {
         if !args.options.contains_key("--request-json")
             && !args.options.contains_key("--env-AGENT_CANON_OUTPUT_ROOT")
         {
-            let cli = env::var("AGENT_CANON_NATIVE_BIN")
-                .unwrap_or_else(|_| NATIVE_CLI_DESTINATION.to_string());
-            let inventory = Command::new(cli)
-                .args([
-                    "tool",
-                    "inventory",
-                    "--root",
-                    self.paths.repository_root.to_string_lossy().as_ref(),
-                    "--json",
-                ])
-                .current_dir(&self.paths.repository_root)
-                .env_clear()
-                .output()
-                .map_err(|_| {
-                    BootstrapError::new(
-                        "tool_catalog_invalid",
-                        "cannot resolve tool output capability",
-                    )
-                })?;
-            if !inventory.status.success() {
-                return Err(BootstrapError::new(
-                    "tool_catalog_invalid",
-                    "cannot resolve tool output capability",
-                ));
-            }
-            let payload: Value = serde_json::from_slice(&inventory.stdout).map_err(|_| {
-                BootstrapError::new("tool_catalog_invalid", "native tool inventory is invalid")
-            })?;
-            let entries = payload
-                .get("entries")
-                .and_then(Value::as_array)
-                .ok_or_else(|| {
-                    BootstrapError::new(
-                        "tool_catalog_invalid",
-                        "native tool inventory entries are invalid",
-                    )
-                })?;
-            let output_root = entries
-                .iter()
-                .find(|entry| entry.get("id").and_then(Value::as_str) == Some(catalog_id))
-                .and_then(|entry| entry.get("output_root"))
-                .and_then(Value::as_str);
+            let catalog = crate::tool_dispatch::load_tool_catalog(&self.paths.repository_root)
+                .map_err(|error| BootstrapError::new("tool_catalog_invalid", error.to_string()))?;
+            let output_root = catalog.output_root(catalog_id);
             match output_root {
                 Some("external-runtime") => {
                     nested.options.insert(

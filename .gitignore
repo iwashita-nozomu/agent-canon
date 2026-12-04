@@ -45,3 +45,4 @@ venv/
 # OS/editor noise
 .DS_Store
 .ipynb_checkpoints/
+/.obsidian/workspace.json
