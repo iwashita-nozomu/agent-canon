@@ -51,9 +51,8 @@ must be designed and checked before it is implemented.
    capability as a wrapper, dispatcher, runner, or schema.
 4. Compare candidate mechanisms against the theorem obligation. Keep a proposed
    algorithm change distinct from a checked theorem or refutation. A checked
-   mathematical counterexample or theorem mismatch can justify returning to the
-   algorithm owner; a failed extractor, generated artifact, checker, or runtime
-   environment cannot.
+   counterexample calls for [revisiting the model and its premises](formal-proof-workflow.md#after-a-counterexample)
+   before proposing an algorithm change. Route a tooling failure to its owner.
 5. After an authorized algorithm change, derive evidence from the current
    implementation and recheck the same requested property. Do not carry forward
    stale extracted facts or treat a changed runtime contract, proof-only field,
