@@ -1,61 +1,42 @@
 # start-repository
+
 <!--
 @dependency-start
 contract skill
-responsibility Starts a template-derived repository through the default source-free static-seed bootstrap.
+responsibility Routes a fresh template clone through its selected project's documented setup and validation.
 upstream design ../canonical/skills.md skill canon registry
-upstream design ../../documents/contracts/template-bootstrap.md default bootstrap contract
-upstream design ../../documents/contracts/static-seed-export.md static seed ownership and provenance
+upstream design ../../documents/contracts/template-bootstrap.md default source-free template clone contract
+upstream design ../../documents/contracts/static-seed-export.md optional static-seed ownership and provenance
 @dependency-end
 -->
 
 ## Purpose
 
-`git clone <template>` 直後に、新しい repository として使い始めるための初期化手順を固定します。
-project slug、display name、destination remote の登録を同じ入口で扱います。default path は
-static seed を通常 file として所有し、AgentCanon source や runtime lifecycle を必要としません。
+`git clone <template>` 後に repository を使い始める入口です。初期化と validation は選択した project の
+README、instructions、setup files が所有します。clone がそのまま編集可能なら追加の初期化は必要ありません。
 
 ## Use When
 
-- template clone を新 repository として初期化する
-- project slug、display name、destination remote を設定する
-- clone 済みの static seed を保持したまま local/offline bootstrap を行う
-- 初期化後の tree が外部 AgentCanon source なしで検証できることを確認する
+- template clone から新しい repository を開始する
+- project が文書化した identity、remote、setup、validation の手順を実行する
+- project が static seed を提供する場合、その source-free boundary を確認する
 
-## Core References
+## Read the selected project's instructions
 
-- [documents/contracts/template-bootstrap.md](../../documents/contracts/template-bootstrap.md)
-- [documents/contracts/template-github-remote.md](../../documents/contracts/template-github-remote.md)
-- [documents/contracts/static-seed-export.md](../../documents/contracts/static-seed-export.md)
-- `scripts/README.md`
-- `scripts/start_repository.sh`
-- `scripts/init_from_template.sh`
+1. Template を clone し、project root へ移動します。
+2. `git status --short --branch` で初期状態を確認します。
+3. その checkout の `README.md`、`AGENTS.md`、setup files を読み、記載された手順に従います。
+4. Identity や remote を設定する場合は、documented command だけを使い、変更 diff を確認します。
+5. Project-owned validation を実行し、未定義の validation は未確認として記録します。
 
-## Default Sequence
+存在しない script や別 template の command を推測して実行しません。
 
-Run this sequence from the root of the new template-derived repository. The
-initializer and project config paths are project-owned and resolve relative to
-that checkout.
+## Static seed and runtime boundary
 
-1. `git status --short --branch` で clone 直後の状態を確認します。
-1. repository identity と project config を初期化します。
+Static seed は template が選択して提供した場合に限り通常の tracked file として所有します。clone/bootstrap 中に
+再生成せず、その consumer validation は
+[template-bootstrap contract](../../documents/contracts/template-bootstrap.md#3-optional-static-seed) に従います。
 
-```bash
-bash scripts/start_repository.sh \
-  --project-slug your-project \
-  --display-name "Your Project"
-```
-
-1. 初期化変更を commit したあとに project-owned validation を実行します。
-
-```bash
-bash scripts/start_repository.sh --validate-only
-```
-
-## Safety Rules
-
-- bootstrap は既に tracked されている static seed を再取得・再生成しません。
-- AgentCanon checkout、runtime projection、latest 判定、update state、checkout secret を追加しません。
-- network access は destination repository の作成・push を明示的に行う場合だけです。
-- live AgentCanon integration は default bootstrap へ混ぜず、独立した opt-in architecture change として扱います。
-- template 固有の clone bootstrap は `scripts/` に置き、shared automation の `tools/` へ移しません。
+Clone 後の default bootstrap は source-free です。AgentCanon source checkout、runtime lifecycle、update state を
+追加せず、destination repository の作成・push はその操作を明示的に選んだ場合に限ります。Live integration は
+独立した architecture decision です。

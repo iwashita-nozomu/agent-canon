@@ -1,27 +1,32 @@
 <!--
 @dependency-start
 contract agent-runtime
-responsibility Documents legacy eval manifest path compatibility for this repository.
-upstream design ../../eval/README.md evidence directory ownership
-upstream design ../../eval/definitions/README.md canonical eval manifest source
+responsibility Documents legacy Eval path compatibility and points to canonical owners.
+upstream design ../../eval/README.md source and result boundary
+upstream design ../../eval/definitions/README.md manifest and producer routes
+upstream design ../../documents/operations/issue-label-taxonomy.md defines eval labels and routing.
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/eval_manifest_paths.rs resolves legacy manifest paths
 downstream implementation ../../templates/documents/github/issue/eval-capture.yml captures eval issues.
-downstream implementation ../../documents/operations/issue-label-taxonomy.md defines eval labels and routing.
 @dependency-end
 -->
 
 # Legacy Eval Manifest Path
 
-`agents/evals/` is a compatibility stub, and the canonical tracked eval manifest
-source directory is now [../../eval/definitions/](../../eval/definitions/).
-This directory must remain empty except for this stub because the source
-contract moved to `eval/definitions/`, and the dependency header above
-records the only active downstream resolver.
+The canonical source and route index are [eval/](../../eval/README.md) and
+[eval/definitions/](../../eval/definitions/README.md). Keep this directory
+empty except for this compatibility note.
 
-Do not add TOML manifests or result artifacts here. Tools accept old
-`agents/evals/*.toml` manifest paths only to print a migration warning and
-resolve them to `eval/definitions/*.toml`.
+The native [manifest path resolver](../../tools/runtime/dispatch/agent-canon/src/eval_manifest_paths.rs)
+treats paths rooted at `agents/evals/`, except `agents/evals/results/`, as
+legacy manifest inputs. It warns and forwards the remaining path under
+`eval/definitions/`. An absolute path is forwarded only when it is inside the
+supplied repository root and has that same legacy shape. Paths under
+`agents/evals/results/` and absolute paths outside the root are not forwarded.
 
-Legacy `agents/evals/results/` paths remain migration inputs for old accumulated
-run artifacts. New accumulated run output belongs in the mounted runtime log
-archive documented by [documents/runtime/runtime-log-archive.md](../../documents/runtime/runtime-log-archive.md).
+Do not add manifests or generated results here. Old `agents/evals/results/`
+data is a migration input; new results belong in the external runtime spool and
+archive described by the [archive contract](../../documents/runtime/runtime-log-archive.md).
+
+For new issue-derived cases, use the [Eval issue form](../../.github/ISSUE_TEMPLATE/eval-capture.yml),
+its [canonical template](../../templates/documents/github/issue/eval-capture.yml), and the
+[prompt and skill evaluation checklist](../../documents/codex/prompt-skill-evaluation-checklist.md).

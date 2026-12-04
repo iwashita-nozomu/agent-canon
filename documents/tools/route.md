@@ -18,16 +18,40 @@ would otherwise become many long one-off tools. It maps long proposal names
 such as `profile_surface_resolver.py` or `$runtime-capability-routing` to one
 small command surface:
 
+`--name` performs exact-name lookup. It resolves an area key, legacy alias, or
+canonical public Skill ID and reports the canonical route; it does not classify
+task prose or select a Skill for execution. For example, `profile_surface_resolver.py`
+is an alias label for the `surface` area, not a Python command, while
+`change-review` is a canonical Skill name. Use `--prompt` with task text or an
+explicit `$skill-id` to select Skills. Prompt routing returns a skill decision
+and preserves the caller's `--mode`; the prompt itself does not grant write
+authority.
+
 Explicit `--capability` selection delegates preflight and decision-making to
 the native `agent-canon capability-route` command.
 
 ```bash
 tools/bin/agent-canon route --area checks --changed README.md
 tools/bin/agent-canon route --name profile_surface_resolver.py
+tools/bin/agent-canon route --name change-review
 tools/bin/agent-canon route --name repo_refactor_skill.py
+tools/bin/agent-canon route --prompt '$change-review' --mode routing-only --format json
 tools/bin/agent-canon route --prompt "fix skill routing with multi-agent evidence" --mode repo-changing --format json
 tools/bin/agent-canon route --list --format markdown
 ```
+
+Use `--list --format json` to inspect every area, alias, and command. `--area`
+returns the command list for one area. The commands are data; the route does not
+execute them. Run each command from the repository that owns its paths. Some
+areas are decisions rather than commands: their command list is empty and the
+`NEXT_ACTION` field names the decision owned by `task-routing`. Do not rerun
+`route --area <same-area>` as the next command. The `skills` area uses
+`--prompt <task>` for skill selection. Generic routes omit project-specific
+Dockerfile and test-runner commands; follow the target project's test owner.
+
+Remote read commands require explicit repository and object identifiers. Fill
+`<owner>/<repo>` and the PR branch/number or issue number from the current task
+before using them.
 
 Text output is machine-readable and compact:
 
@@ -37,8 +61,12 @@ AREA=checks
 TOOL=tools/bin/agent-canon route
 SKILL=task-routing
 NEXT_ACTION=run_selected_checks
-COMMANDS=make check-matrix
+COMMANDS=tools/bin/agent-canon classify-path-risk --paths-file <changed-paths-file> --format text
 ```
+
+The checks area uses the native `classify-path-risk` selector. Supply a
+newline-delimited changed-path file, or use that CLI's repeatable `--path`
+option. The old `make check-matrix` target is no longer part of this route.
 
 Prompt skill routing is owned by the native route
 `tools/bin/agent-canon route --prompt`. It returns the full selected `SKILLS` list plus

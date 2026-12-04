@@ -13,16 +13,19 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 const HELP: &str = "Usage: agent-canon code-complexity [--root ROOT] [--base REV] \
-[--target REV] [-- PATH ...]\n\n\
+[--target REV] [--review] [-- PATH ...]\n\n\
 Measure the gzip description length of selected committed files, including paths and modes.\n\
 The target defaults to HEAD.\n\
 Supply --base to compare two snapshots with the same repository-relative paths.\n\
-Output is JSON. The delta is a difference of measured lengths in bytes.";
+For code review use --review with --base: inspect the committed diff without a numeric reward.\n\
+Measurement output is JSON. upper_bound_bits bounds plain Kolmogorov complexity on the documented tagged machine.\n\
+The delta compares description lengths; the exact shortest program is uncomputable in general.";
 
 struct Options<'a> {
     root: PathBuf,
     base: Option<&'a str>,
     target: &'a str,
+    review: bool,
     paths: &'a [String],
 }
 
@@ -32,6 +35,7 @@ impl<'a> Options<'a> {
             root: PathBuf::from("."),
             base: None,
             target: "HEAD",
+            review: false,
             paths: &[],
         };
         let mut remaining = args.iter();
@@ -45,6 +49,7 @@ impl<'a> Options<'a> {
                 "--root" => options.root = PathBuf::from(remaining.next().ok_or_else(value)?),
                 "--base" => options.base = Some(remaining.next().ok_or_else(value)?),
                 "--target" => options.target = remaining.next().ok_or_else(value)?,
+                "--review" => options.review = true,
                 _ => return Err(format!("unexpected argument {argument:?}")),
             }
         }
@@ -58,6 +63,8 @@ struct Snapshot {
     files: u64,
     source_bytes: u64,
     gzip_bytes: u64,
+    encoded_bytes: u128,
+    upper_bound_bits: u128,
 }
 
 #[derive(Serialize)]
@@ -65,12 +72,15 @@ struct Delta {
     files: i128,
     source_bytes: i128,
     gzip_bytes: i128,
+    bound_difference_bits: i128,
 }
 
 #[derive(Serialize)]
 struct Report<'a> {
     schema: &'static str,
     method: &'static str,
+    bound_machine: &'static str,
+    code_quality: &'static str,
     paths: &'a [String],
     target: Snapshot,
     base: Option<Snapshot>,
@@ -97,8 +107,8 @@ impl Write for ByteCount {
     }
 }
 
-fn measure(root: &Path, revision: &str, paths: &[String]) -> Result<Snapshot, String> {
-    let commit = git_stdout(
+fn resolve_commit(root: &Path, revision: &str) -> Result<String, String> {
+    git_stdout(
         root,
         &[
             "--no-replace-objects".into(),
@@ -107,9 +117,12 @@ fn measure(root: &Path, revision: &str, paths: &[String]) -> Result<Snapshot, St
             "--end-of-options".into(),
             format!("{revision}^{{commit}}"),
         ],
-    )?
-    .trim()
-    .to_owned();
+    )
+    .map(|commit| commit.trim().to_owned())
+}
+
+fn measure(root: &Path, revision: &str, paths: &[String]) -> Result<Snapshot, String> {
+    let commit = resolve_commit(root, revision)?;
     let mut args = vec![
         "--no-replace-objects".into(),
         "--literal-pathspecs".into(),
@@ -144,32 +157,29 @@ fn measure(root: &Path, revision: &str, paths: &[String]) -> Result<Snapshot, St
         .map_err(|error| format!("unable to start git cat-file: {error}"))?;
     let stdin = child.stdin.take().expect("piped child stdin");
     let stdout = child.stdout.take().expect("piped child stdout");
-    let result = compress_tree(stdin, BufReader::new(stdout), files);
+    let result = compress_tree(commit, stdin, BufReader::new(stdout), files);
     if result.is_err() {
         let _ = child.kill();
     }
     let status = child.wait();
-    let (files, source_bytes, gzip_bytes) = result.map_err(|error| error.to_string())?;
+    let snapshot = result.map_err(|error| error.to_string())?;
     if !status.map_err(|error| error.to_string())?.success() {
         return Err("git cat-file failed".into());
     }
-    Ok(Snapshot {
-        commit,
-        files,
-        source_bytes,
-        gzip_bytes,
-    })
+    Ok(snapshot)
 }
 
 fn compress_tree<'a>(
+    commit: String,
     mut requests: impl Write,
     mut responses: impl BufRead,
     tree: impl Iterator<Item = TreeFile<'a>>,
-) -> io::Result<(u64, u64, u64)> {
+) -> io::Result<Snapshot> {
     let mut encoder = GzEncoder::new(ByteCount::default(), Compression::new(6));
     let mut header = String::new();
     let mut files = 0;
     let mut source_bytes = 0;
+    let mut encoded_bytes = 0u128;
     for file in tree {
         requests.write_all(file.object)?;
         requests.write_all(b"\n")?;
@@ -200,9 +210,20 @@ fn compress_tree<'a>(
             )));
         }
         source_bytes += size;
+        // Two u64 lengths and one mode byte frame each path and blob.
+        encoded_bytes += 17 + file.path.len() as u128 + u128::from(size);
         files += 1;
     }
-    Ok((files, source_bytes, encoder.finish()?.0))
+    let gzip_bytes = encoder.finish()?.0;
+    let upper_bound_bits = (1 + 8 * encoded_bytes).min(2 + 8 * u128::from(gzip_bytes));
+    Ok(Snapshot {
+        commit,
+        files,
+        source_bytes,
+        gzip_bytes,
+        encoded_bytes,
+        upper_bound_bits,
+    })
 }
 
 fn report(options: Options<'_>) -> Result<Report<'_>, String> {
@@ -215,10 +236,13 @@ fn report(options: Options<'_>) -> Result<Report<'_>, String> {
         files: i128::from(target.files) - i128::from(base.files),
         source_bytes: i128::from(target.source_bytes) - i128::from(base.source_bytes),
         gzip_bytes: i128::from(target.gzip_bytes) - i128::from(base.gzip_bytes),
+        bound_difference_bits: target.upper_bound_bits as i128 - base.upper_bound_bits as i128,
     });
     Ok(Report {
         schema: "agent_canon.code_complexity.v2",
         method: "gzip-level-6-git-file-tree-v2",
+        bound_machine: "plain-literal-gzip-universal-v1",
+        code_quality: "unassessed",
         paths: options.paths,
         target,
         base,
@@ -226,12 +250,54 @@ fn report(options: Options<'_>) -> Result<Report<'_>, String> {
     })
 }
 
+fn show_review(options: &Options<'_>) -> Result<(), String> {
+    let base = options.base.ok_or("--review requires --base")?;
+    let base = resolve_commit(&options.root, base)?;
+    let target = resolve_commit(&options.root, options.target)?;
+    let to_root = git_stdout(&options.root, &["rev-parse".into(), "--show-cdup".into()])?;
+    writeln!(
+        io::stdout().lock(),
+        "Source diff: {base} -> {target}\nReview names and units, control flow, and caller obligations against the required behavior."
+    )
+    .map_err(|error| error.to_string())?;
+    let status = Command::new("git")
+        .current_dir(options.root.join(to_root.trim_end()))
+        .args([
+            "--no-pager",
+            "--no-replace-objects",
+            "--literal-pathspecs",
+            "diff",
+            "--patch",
+            "--no-color",
+            "--no-ext-diff",
+            "--no-textconv",
+            "--no-renames",
+            "--no-relative",
+            "--ignore-submodules=none",
+            &base,
+            &target,
+            "--",
+        ])
+        .args(options.paths)
+        .status()
+        .map_err(|error| error.to_string())?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(format!("git diff failed: {status}"))
+    }
+}
+
 pub fn run(args: &[String]) -> i32 {
     if matches!(args, [arg] if matches!(arg.as_str(), "--help" | "-h")) {
         println!("{HELP}");
         return 0;
     }
-    let result = Options::parse(args).and_then(report).and_then(|report| {
+    let result = Options::parse(args).and_then(|options| {
+        if options.review {
+            return show_review(&options);
+        }
+        let report = report(options)?;
         let mut stdout = io::stdout().lock();
         serde_json::to_writer_pretty(&mut stdout, &report).map_err(|error| error.to_string())?;
         writeln!(stdout).map_err(|error| error.to_string())
