@@ -181,7 +181,6 @@ class ResponsibilityScopeTest(unittest.TestCase):
             ".obsidian/appearance.json": "runtime-entrypoints",
             ".obsidian/core-plugins.json": "runtime-entrypoints",
             ".obsidian/graph.json": "runtime-entrypoints",
-            ".obsidian/workspace.json": "runtime-entrypoints",
             "schemas/agent-canon/skill-catalog.schema.json": "shared-tooling",
             "schemas/agent-canon/skill-dependencies.schema.json": "shared-tooling",
             "schemas/agent-canon/tool-catalog.schema.json": "shared-tooling",

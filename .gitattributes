@@ -14,7 +14,7 @@ tools/runtime/python-provider/**/*.rs text eol=lf
 .markdownlint-cli2.jsonc text eol=lf
 tools/validation/documentation/config/lychee.toml text eol=lf
 
-# The dependency-plan golden binds to these tracked manifest bytes on every host.
+# Keep the container image recipe input consistent across host checkouts.
 bootstrap/container/image/dependencies.toml text eol=lf
 
 # Frozen Python JSON goldens are byte-hashed by native tests; preserve LF bytes on every host.
