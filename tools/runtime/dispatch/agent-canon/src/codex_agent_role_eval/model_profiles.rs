@@ -25,7 +25,7 @@ const STATIC_FORBIDDEN_PREFIXES: &[&str] = &[
     "../../tools/",
 ];
 
-const CHECKOUT_IDENTITY_PROMPT: &str = "Carry one checkout_identity block with cwd, git_root, branch (or detached), head, and normalized remote owner/repository at bounded workflow transitions; do not repeat it for ordinary commands.";
+const CHECKOUT_IDENTITY_PROMPT: &str = "Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.";
 const CANONICAL_SPAWN_PROMPT: &str = "Spawn only through the canonical AgentTeam dispatch and ToolCall route; raw spawn_agent is not an admission path.";
 
 const CANONICAL_SPAWN_ROLE_IDS: &[&str] = &["sol_parent", "manager", "manager_reviewer"];
@@ -45,7 +45,7 @@ const STATIC_OBLIGATIONS: &[(&str, &str)] = &[
     ),
     (
         "stop_handback",
-        "return branch/head/check evidence or the role result and stop",
+        "return the role result and any new commit or check facts needed for the next decision, then stop",
     ),
 ];
 

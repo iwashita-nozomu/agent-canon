@@ -280,12 +280,11 @@ Read it from the current directory and standard Git (`git rev-parse`,
 - `head`: the resolved `HEAD` commit, or `unknown`
 - `remote`: normalized remote `owner/repository`, or `unknown`
 
-Read it once at agent/work-unit start, after a cwd or checkout change, before
-conflict resolution, before commit/push/PR, before cleanup or destructive Git,
-and in subagent handoff/final handback. Reuse the same block while checkout
-state is unchanged; ordinary commands do not trigger another read. The block
-describes where an operation runs and does not grant authority or replace any
-branch, worktree, merge, cleanup, or publication policy.
+Read it at assignment and after a cwd or checkout change. Confirm the relevant
+current state before conflict resolution, publication, or destructive Git work.
+Use that readback in the assignment. In the handback, return the role result
+and new checkout, commit, or validation facts needed for the next decision.
+Write scope follows the assignment and the repository policy.
 
 ## Fresh Subagent Context Capsule
 
