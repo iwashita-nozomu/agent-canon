@@ -2,6 +2,7 @@
 // contract test
 // responsibility Verifies native run-evaluation selection, scoring, shared checks, and external output.
 // upstream implementation ../src/run_evaluation.rs implements the evaluation API and CLI
+// upstream implementation ../src/agent_canon_source_root.rs owns checkout and explicit source selection
 // upstream implementation ../src/report_artifact_checks.rs owns pure report checks
 // upstream implementation ../src/eval_manifest_paths.rs owns canonical/legacy Eval source paths
 // upstream design ../../../../../eval/definitions/agent_behavior_eval.toml defines behavior criteria
@@ -67,6 +68,8 @@ const READY_OUTPUTS: &[&str] = &[
     "closeout_gate.md",
     "retrospective.md",
 ];
+const BEHAVIOR_INVENTORY_RELATIVE_PATH_FOR_TEST: &str =
+    "documents/runtime/runtime-profiles-and-check-matrix.json";
 
 fn schedule() -> &'static str {
     "# Schedule\n\n## Stage Plan\n| Stage | Owner Agent | Review Agent | Inputs | Exit Criteria | Status |\n| ----- | ----------- | ------------ | ------ | ------------- | ------ |\n| requirements | manager | reviewer | request | fixed | complete |\n## Clause Coverage\n| Clause ID | Covered By Stage | Review Gate | Status |\n| --------- | ---------------- | ----------- | ------ |\n| C1 | requirements | review | complete |\n## Planned Work Units\n| Unit ID | Clause IDs | Owner | Completion Evidence | Next Gate | Status |\n| ------- | ---------- | ----- | ------------------- | --------- | ------ |\n| W1 | C1 | codex | tests | closeout | complete |\n"
@@ -360,6 +363,156 @@ fn native_cli_writes_only_through_explicit_external_runtime_boundary() {
     assert!(String::from_utf8_lossy(&output.stdout).contains("AGENT_EVALUATION_STATUS=pass"));
     assert!(runtime.join("agent_evaluation.md").is_file());
     assert!(!fixture.root().join("agent_evaluation.md").exists());
+}
+
+#[test]
+fn native_cli_discovers_source_from_checkout_working_directory() {
+    let fixture = Fixture::new("checkout-source-discovery");
+    write_ready_run(&fixture, READY_OUTPUTS);
+    let source = source_root();
+    let output = Command::new(env!("CARGO_BIN_EXE_agent-canon"))
+        .current_dir(&source)
+        .args([
+            "run-evaluation",
+            "--report-dir",
+            fixture.root().to_str().unwrap(),
+        ])
+        .env_remove("AGENT_CANON_SOURCE_ROOT")
+        .env_remove("AGENT_CANON_ROOT")
+        .output()
+        .unwrap();
+
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(String::from_utf8_lossy(&output.stdout).contains("AGENT_EVALUATION_STATUS=pass"));
+}
+
+#[test]
+fn native_cli_uses_explicit_relocated_source_without_conflating_report_or_workspace() {
+    let invocation = Fixture::new("relocated-source-invocation");
+    let relocated_source = Fixture::new("relocated-source");
+    let workspace = Fixture::new("relocated-source-workspace");
+    let report = Fixture::new("relocated-source-report");
+    let runtime = Fixture::new("relocated-source-runtime");
+    write_ready_run(&report, READY_OUTPUTS);
+
+    let catalog = relocated_source.root().join("agents/skills/catalog.yaml");
+    fs::create_dir_all(catalog.parent().unwrap()).unwrap();
+    fs::write(&catalog, "skills: []\n").unwrap();
+    let source = source_root();
+    let inventory_relative = Path::new(BEHAVIOR_INVENTORY_RELATIVE_PATH_FOR_TEST);
+    let inventory = relocated_source.root().join(inventory_relative);
+    fs::create_dir_all(inventory.parent().unwrap()).unwrap();
+    fs::copy(source.join(inventory_relative), &inventory).unwrap();
+
+    let manifest = workspace
+        .root()
+        .join(eval_manifest_path("agent_behavior_eval.toml"));
+    fs::create_dir_all(manifest.parent().unwrap()).unwrap();
+    fs::copy(
+        source.join(eval_manifest_path("agent_behavior_eval.toml")),
+        &manifest,
+    )
+    .unwrap();
+
+    let output = Command::new(env!("CARGO_BIN_EXE_agent-canon"))
+        .current_dir(invocation.root())
+        .args([
+            "run-evaluation",
+            "--report-dir",
+            report.root().to_str().unwrap(),
+            "--workspace-root",
+            workspace.root().to_str().unwrap(),
+            "--runtime-root",
+            runtime.root().to_str().unwrap(),
+            "--write",
+        ])
+        .env("AGENT_CANON_SOURCE_ROOT", relocated_source.root())
+        .env_remove("AGENT_CANON_ROOT")
+        .output()
+        .unwrap();
+
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(String::from_utf8_lossy(&output.stdout).contains("AGENT_EVALUATION_STATUS=pass"));
+    assert!(runtime.root().join("agent_evaluation.md").is_file());
+    assert!(!report.root().join("agent_evaluation.md").exists());
+    assert!(!workspace.root().join("agent_evaluation.md").exists());
+    assert!(!relocated_source.root().join("agent_evaluation.md").exists());
+
+    fs::remove_file(&inventory).unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_agent-canon"))
+        .current_dir(invocation.root())
+        .args([
+            "run-evaluation",
+            "--report-dir",
+            report.root().to_str().unwrap(),
+            "--workspace-root",
+            workspace.root().to_str().unwrap(),
+            "--runtime-root",
+            runtime.root().to_str().unwrap(),
+            "--write",
+        ])
+        .env("AGENT_CANON_SOURCE_ROOT", relocated_source.root())
+        .env_remove("AGENT_CANON_ROOT")
+        .output()
+        .unwrap();
+
+    assert_eq!(output.status.code(), Some(2));
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("runtime_profile_inventory_unreadable"));
+    assert!(stderr.contains(&inventory.display().to_string()));
+}
+
+#[test]
+fn native_cli_does_not_select_agent_canon_source_from_untrusted_report() {
+    let invocation = Fixture::new("report-source-decoy-invocation");
+    let report = Fixture::new("report-source-decoy");
+    write_ready_run(&report, READY_OUTPUTS);
+    let catalog = report.root().join("agents/skills/catalog.yaml");
+    fs::create_dir_all(catalog.parent().unwrap()).unwrap();
+    fs::write(catalog, "skills: []\n").unwrap();
+    let source = source_root().canonicalize().unwrap();
+    let inventory = report
+        .root()
+        .join(BEHAVIOR_INVENTORY_RELATIVE_PATH_FOR_TEST);
+    fs::create_dir_all(inventory.parent().unwrap()).unwrap();
+    fs::copy(
+        source.join(BEHAVIOR_INVENTORY_RELATIVE_PATH_FOR_TEST),
+        &inventory,
+    )
+    .unwrap();
+    let behavior = source.join(eval_manifest_path("agent_behavior_eval.toml"));
+
+    let output = Command::new(env!("CARGO_BIN_EXE_agent-canon"))
+        .current_dir(invocation.root())
+        .args([
+            "run-evaluation",
+            "--report-dir",
+            report.root().to_str().unwrap(),
+            "--workspace-root",
+            source.to_str().unwrap(),
+            "--behavior-manifest",
+            behavior.to_str().unwrap(),
+        ])
+        .env_remove("AGENT_CANON_SOURCE_ROOT")
+        .env_remove("AGENT_CANON_ROOT")
+        .output()
+        .unwrap();
+
+    assert_eq!(output.status.code(), Some(2));
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("agent_canon_source_root_missing"));
+    assert!(stderr.contains(&invocation.root().display().to_string()));
+    assert!(!stderr.contains(&report.root().display().to_string()));
 }
 
 #[test]

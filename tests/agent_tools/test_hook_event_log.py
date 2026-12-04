@@ -47,23 +47,23 @@ class HookEventDispatchTest(unittest.TestCase):
 
     def test_h05_dispatch_spool_is_fingerprint_only(self) -> None:
         payload = {
-            "hookEventName": "PreToolUse",
-            "tool_name": "Bash",
-            "tool_input": {"cmd": "git restore secret.py"},
+            "hookEventName": "UserPromptSubmit",
+            "prompt": "-----BEGIN PRIVATE KEY-----",
         }
         raw = json.dumps(payload).encode("utf-8")
         with tempfile.TemporaryDirectory() as tmp_dir:
             source = Path(tmp_dir) / "source"
             source.mkdir()
             result = codex_hooks.CodexHooksTest()._run_hook_in_root(
-                source, "PreToolUse", payload
+                source, "UserPromptSubmit", payload
             )
             event = codex_hooks.CodexHooksTest()._spooled_event(source)
 
         self.assertEqual(result.returncode, 0)
         self.assertEqual(json.loads(result.stdout)["decision"], "block")
         self.assertEqual(event["payload_fingerprint"], hashlib.sha256(raw).hexdigest())
-        self.assertEqual(event["status"], "blocked_destructive_git")
+        self.assertEqual(event["status"], "blocked_secret")
+        self.assertNotIn(payload["prompt"], json.dumps(event))
         for field in (
             "prompt",
             "command",

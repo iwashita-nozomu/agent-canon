@@ -1,3 +1,16 @@
+// @dependency-start
+// contract implementation
+// responsibility Validates the structured tool registry, its documentation map, and default command-source wiring.
+// upstream design ../../../../../../tools/catalog.yaml canonical tool registry
+// upstream design ../../../../../../tools/README.md tool catalog pointers
+// upstream design ../../../../../../documents/tools/README.md user-facing tool catalog pointers
+// upstream design ../../../../../../documents/tools/tool-docs.toml one-to-one tool documentation map
+// upstream design ../../../../../../documents/tools/repo-local-tool-imports.md retired import ledger
+// upstream implementation ../../../../../../tools/validation/ci/runners/run_all_checks.sh full-check command source
+// upstream implementation ../../../../../../tools/validation/ci/checks/check_agent_canon_pr.sh PR-check command source
+// downstream implementation ../../../../../../tests/agent_tools/test_tool_catalog.py native catalog behavior tests
+// @dependency-end
+
 use std::collections::{BTreeSet, HashSet};
 use std::fs;
 use std::ops::Range;
