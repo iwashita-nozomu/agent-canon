@@ -108,9 +108,9 @@ const BOOTSTRAP_EXEC_ENV: &[&str] = &[
 
 /// Stable, machine-readable catalog and dispatcher failure.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct DispatchError {
-    pub code: String,
-    pub detail: String,
+pub(crate) struct DispatchError {
+    code: String,
+    detail: String,
 }
 
 impl DispatchError {
@@ -134,9 +134,10 @@ impl fmt::Display for DispatchError {
 
 impl std::error::Error for DispatchError {}
 
-/// Normalized execution contract for one public tool.
+/// Normalized execution contract for a registered tool.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct ToolSpec {
+struct ToolSpec {
+    public: bool,
     pub tool_id: String,
     pub path: String,
     pub runtime: String,
@@ -156,7 +157,7 @@ pub struct ToolSpec {
 
 impl ToolSpec {
     /// Project the stable inventory row used by CLI and Rust controller callers.
-    pub fn inventory_row(&self) -> JsonValue {
+    fn inventory_row(&self) -> JsonValue {
         json!({
             "id": self.tool_id,
             "path": self.path,
@@ -179,30 +180,33 @@ impl ToolSpec {
 
 /// Validated runtime portion of the versioned catalog.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct ToolCatalog {
-    pub root: PathBuf,
-    pub schema_version: i64,
-    pub specs: BTreeMap<String, ToolSpec>,
+pub(crate) struct ToolCatalog {
+    specs: BTreeMap<String, ToolSpec>,
 }
 
 impl ToolCatalog {
     /// Return the versioned, deterministically ordered JSON inventory.
-    pub fn inventory(&self) -> JsonValue {
+    fn inventory(&self) -> JsonValue {
         let entries = self
             .specs
             .values()
+            .filter(|spec| spec.public)
             .map(ToolSpec::inventory_row)
             .collect::<Vec<_>>();
         json!({
             "schema": "agent-canon-tool-inventory/v1",
-            "catalog_runtime_schema": self.schema_version,
+            "catalog_runtime_schema": SCHEMA_VERSION,
             "entries": entries,
         })
+    }
+
+    pub(crate) fn output_root(&self, id: &str) -> Option<&str> {
+        self.specs.get(id).map(|spec| spec.output_root.as_str())
     }
 }
 
 /// Load and validate the runtime descriptors in `tools/catalog.yaml`.
-pub fn load_tool_catalog(root: &Path) -> Result<ToolCatalog, DispatchError> {
+pub(crate) fn load_tool_catalog(root: &Path) -> Result<ToolCatalog, DispatchError> {
     let root =
         resolve_non_strict(root).map_err(|error| DispatchError::new("invalid-catalog", error))?;
     let catalog_path = root.join(CATALOG_RELATIVE);
@@ -261,7 +265,7 @@ pub fn load_tool_catalog(root: &Path) -> Result<ToolCatalog, DispatchError> {
             mapping_field(&command, "selector"),
             &format!("rust_public_commands[{}].selector", index + 1),
         )?;
-        if selector.chars().any(char::is_whitespace) {
+        if selector.contains('\0') || selector.chars().any(char::is_whitespace) {
             return Err(DispatchError::new("invalid-rust-selector", identifier));
         }
         let generated_argv = vec!["tools/bin/agent-canon".to_owned(), selector];
@@ -284,15 +288,11 @@ pub fn load_tool_catalog(root: &Path) -> Result<ToolCatalog, DispatchError> {
             "catalog runtime commands",
         ));
     }
-    Ok(ToolCatalog {
-        root,
-        schema_version: SCHEMA_VERSION,
-        specs,
-    })
+    Ok(ToolCatalog { specs })
 }
 
 /// Build the public inventory projection for one repository root.
-pub fn inventory(root: &Path) -> Result<JsonValue, DispatchError> {
+fn inventory(root: &Path) -> Result<JsonValue, DispatchError> {
     Ok(load_tool_catalog(root)?.inventory())
 }
 
@@ -401,7 +401,7 @@ fn relative_list(value: Option<&Yaml>, field: &str) -> Result<Vec<String>, Dispa
     Ok(paths)
 }
 
-fn is_public_path(path: &str) -> bool {
+fn is_dispatch_path(path: &str) -> bool {
     path.ends_with(".py") || path.ends_with(".rs") || path == "tools/bin/agent-canon"
 }
 
@@ -437,7 +437,7 @@ fn spec_from_entry(
 
     let raw_dispatch = mapping_field(&entry, "dispatch");
     let runtime_override = generated.as_ref().map(|dispatch| dispatch.runtime);
-    if !is_public_path(&path) {
+    if !is_dispatch_path(&path) {
         let is_native = raw_dispatch
             .filter(|value| !matches!(value, Yaml::Null))
             .and_then(Yaml::as_hash)
@@ -480,24 +480,7 @@ fn spec_from_entry(
             }
         })?
     };
-    if !ALLOWED_RUNTIMES.contains(&runtime.as_str()) {
-        return Err(DispatchError::new(
-            "invalid-value",
-            format!("entry:{tool_id}:runtime={runtime}"),
-        ));
-    }
     let argv = if let Some(generated) = generated {
-        if generated.argv.is_empty()
-            || generated
-                .argv
-                .iter()
-                .any(|item| item.is_empty() || item.contains('\0'))
-        {
-            return Err(DispatchError::new(
-                "invalid-argv",
-                format!("entry:{tool_id}:argv"),
-            ));
-        }
         generated.argv
     } else {
         string_list(dispatch_value("argv"), &format!("entry:{tool_id}:argv"))?
@@ -582,6 +565,7 @@ fn spec_from_entry(
         return Err(DispatchError::new("output-root-mismatch", &tool_id));
     }
     Ok(Some(ToolSpec {
+        public: mapping_field(&entry, "public").and_then(Yaml::as_bool) == Some(true),
         tool_id,
         path,
         runtime,
@@ -1452,82 +1436,6 @@ fn run_spec(
     )
 }
 
-/// Ask bootstrap to execute one typed catalog entry.
-pub fn run_tool(root: &Path, spec: &ToolSpec, args: &[String]) -> Result<i32, DispatchError> {
-    run_spec(root, spec, args, false, None)
-}
-
-/// Run one typed catalog entry inside the authenticated tool container.
-pub fn run_container_tool(
-    root: &Path,
-    spec: &ToolSpec,
-    args: &[String],
-) -> Result<i32, DispatchError> {
-    run_spec(root, spec, args, true, None)
-}
-
-fn run_rust_cli(
-    root: &Path,
-    args: &[String],
-    target_namespace: Option<&crate::bootstrap_runtime::TargetNamespace>,
-) -> Result<i32, DispatchError> {
-    let runtime_value = nonempty_env("AGENT_CANON_RUNTIME_ROOT")
-        .ok_or_else(|| DispatchError::new("runtime-root-required", "AGENT_CANON_RUNTIME_ROOT"))?;
-    let control_value = nonempty_env("AGENT_CANON_CONTROL_PARENT_ROOT").ok_or_else(|| {
-        DispatchError::new("runtime-root-required", "AGENT_CANON_CONTROL_PARENT_ROOT")
-    })?;
-    let runtime = resolve_non_strict(Path::new(&runtime_value))
-        .map_err(|error| DispatchError::new("runtime-root-required", error))?;
-    let control = resolve_non_strict(Path::new(&control_value))
-        .map_err(|error| DispatchError::new("runtime-root-required", error))?;
-    let registered = registered_roots(&runtime, target_namespace)?;
-    let target = if let Some(target_value) = nonempty_env("AGENT_CANON_TARGET_ROOT") {
-        let target = resolve_non_strict(Path::new(&target_value))
-            .map_err(|error| DispatchError::new("target-root-unregistered", error))?;
-        if !registered.contains(&target) {
-            return Err(DispatchError::new(
-                "target-root-unregistered",
-                target.display().to_string(),
-            ));
-        }
-        target
-    } else if registered.len() == 1 {
-        registered[0].clone()
-    } else {
-        return Err(DispatchError::new(
-            "target-root-required",
-            "select one registered target",
-        ));
-    };
-    let mut command = vec![
-        root.join("bootstrap.sh").display().to_string(),
-        "--control-parent-root".to_owned(),
-        control.display().to_string(),
-        "--runtime-root".to_owned(),
-        runtime.display().to_string(),
-        "exec".to_owned(),
-        "--root".to_owned(),
-        target.display().to_string(),
-        "--".to_owned(),
-        "agent-canon".to_owned(),
-    ];
-    command.extend_from_slice(args);
-    let mut child_environment = BTreeMap::new();
-    for key in BOOTSTRAP_EXEC_ENV {
-        if let Ok(value) = env::var(key) {
-            child_environment.insert((*key).to_owned(), value);
-        }
-    }
-    run_process(
-        &command,
-        root,
-        &child_environment,
-        ["inherited", "inherited", "inherited"],
-        "bootstrap-exec-failed",
-        "rust-cli",
-    )
-}
-
 fn parse_run(args: &[String]) -> Result<(PathBuf, String, Vec<String>), DispatchError> {
     let mut root =
         env::current_dir().map_err(|error| DispatchError::new("invalid-cwd", error.to_string()))?;
@@ -1615,7 +1523,7 @@ fn run_cli_with_target_namespace(
     target_namespace: Option<&crate::bootstrap_runtime::TargetNamespace>,
 ) -> i32 {
     if args.is_empty() {
-        eprintln!("usage: agent-canon tool <run|inventory|rust-cli> [options]");
+        eprintln!("usage: agent-canon tool <run|inventory> [options]");
         return 2;
     }
     let mut arguments = args.to_vec();
@@ -1645,11 +1553,7 @@ fn run_cli_with_target_namespace(
         arguments.insert(1, "--root".to_owned());
         arguments.insert(2, root);
     }
-    if container_exec
-        && !arguments
-            .first()
-            .is_some_and(|argument| argument == "--root" || argument == "run")
-    {
+    if container_exec && !arguments.first().is_some_and(|argument| argument == "run") {
         return print_error(DispatchError::new(
             "container-exec-command-invalid",
             arguments.first().map_or("".to_owned(), Clone::clone),
@@ -1685,38 +1589,6 @@ fn run_cli_with_target_namespace(
             }
         }
         return 0;
-    }
-    if arguments
-        .first()
-        .is_some_and(|argument| argument == "rust-cli")
-    {
-        let result = (|| {
-            let mut root = env::current_dir()
-                .map_err(|error| DispatchError::new("invalid-cwd", error.to_string()))?;
-            let mut index = 1;
-            if arguments
-                .get(index)
-                .is_some_and(|argument| argument == "--root")
-            {
-                if index + 1 >= arguments.len() {
-                    return Err(DispatchError::new("missing-option-value", "--root"));
-                }
-                root = PathBuf::from(&arguments[index + 1]);
-                index += 2;
-            }
-            if index >= arguments.len() || arguments[index] != "--" {
-                return Err(DispatchError::new("missing-argument-delimiter", "rust-cli"));
-            }
-            require_external_runtime(&root)?;
-            if container_exec {
-                return Err(DispatchError::new(
-                    "container-exec-command-invalid",
-                    "rust-cli",
-                ));
-            }
-            run_rust_cli(&root, &arguments[index + 1..], target_namespace)
-        })();
-        return result.unwrap_or_else(print_error);
     }
     if !arguments.first().is_some_and(|argument| argument == "run") {
         return print_error(DispatchError::new(
@@ -1780,6 +1652,7 @@ mod tests {
             .expect("create producer directory");
         fs::write(&script, "# fixture\n").expect("write producer fixture");
         let spec = ToolSpec {
+            public: false,
             tool_id: "generate-agent-improvement-guide".to_owned(),
             path: "eval/producers/generate_agent_improvement_guide.py".to_owned(),
             runtime: "python".to_owned(),
@@ -1865,6 +1738,7 @@ mod tests {
     #[test]
     fn inventory_rows_keep_the_legacy_field_projection() {
         let spec = ToolSpec {
+            public: false,
             tool_id: "echo".to_owned(),
             path: "tools/echo.py".to_owned(),
             runtime: "python".to_owned(),

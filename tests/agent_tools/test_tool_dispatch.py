@@ -55,6 +55,7 @@ def _entry(
     argv: list[str] | str | None = None,
     dispatch: dict[str, object] | None = None,
     writes: bool = False,
+    public: bool = True,
 ) -> dict[str, object]:
     descriptor: dict[str, object] = {
         "runtime": "python",
@@ -77,6 +78,7 @@ def _entry(
         "path": path,
         "command": "python3 tools/echo.py $(must-never-be-evaluated)",
         "writes": writes,
+        "public": public,
         "dispatch": descriptor,
     }
 
@@ -251,7 +253,7 @@ class NativeToolDispatchTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue(result.stdout.startswith(b"agent-canon "), result.stdout)
 
-    def test_repository_inventory_keeps_native_and_python_dispatch_entries(
+    def test_repository_inventory_lists_explicit_public_entries(
         self,
     ) -> None:
         result = subprocess.run(
@@ -275,11 +277,9 @@ class NativeToolDispatchTests(unittest.TestCase):
             entries["quarto"]["path"],
             "tools/runtime/dispatch/agent-canon/src/tool_dispatch.rs",
         )
-        self.assertEqual(entries["generate-agent-runtime-dashboard"]["runtime"], "rust")
-        self.assertEqual(
-            entries["generate-agent-runtime-dashboard"]["path"],
-            "tools/runtime/dispatch/agent-canon/src/agent_runtime_dashboard.rs",
-        )
+        catalog = yaml.safe_load((PROJECT_ROOT / "tools/catalog.yaml").read_text())
+        registered = catalog["entries"] + catalog["runtime_schema"]["rust_public_commands"]
+        self.assertEqual(set(entries), {row["id"] for row in registered if row.get("public")})
         for entry in entries.values():
             self.assertIn(entry["runtime"], {"python", "rust", "native"})
             self.assertTrue(entry["argv"])
@@ -292,15 +292,6 @@ class NativeToolDispatchTests(unittest.TestCase):
                 entry["side_effect"],
                 {"read-only", "external-artifact", "explicit-target-write"},
             )
-        self.assertEqual(
-            entries["issue-sync"]["argv"],
-            ["tools/bin/agent-canon", "issue-sync"],
-        )
-        self.assertEqual(entries["issue-sync"]["output_root"], "external-runtime")
-        self.assertEqual(
-            entries["generate-agent-runtime-dashboard"]["side_effect"],
-            "external-artifact",
-        )
 
     def test_run_builds_typed_bootstrap_request_without_shell_splitting(self) -> None:
         result = self._run(
@@ -394,32 +385,13 @@ class NativeToolDispatchTests(unittest.TestCase):
         self.assertEqual(request["output_root"], str(output_root))
         self.assertNotIn("runtime", request)
 
-    def test_host_dispatch_forwards_bootstrap_exit_status(self) -> None:
+    def test_private_tool_dispatch_forwards_bootstrap_exit_status(self) -> None:
+        self._write_catalog([_entry(public=False)])
+        inventory = self._run("inventory", "--root", str(self.root), "--json")
+        self.assertEqual(inventory.returncode, 0, inventory.stderr)
+        self.assertEqual(json.loads(inventory.stdout)["entries"], [])
         result = self._run("run", "--root", str(self.root), "echo", "--", "exit", "7")
         self.assertEqual(result.returncode, 7)
-
-    def test_rust_cli_route_uses_registered_target_and_forwards_argv(self) -> None:
-        result = self._run(
-            "rust-cli", "--root", str(self.root), "--", "--version", "two words"
-        )
-        self.assertEqual(result.returncode, 0, result.stderr)
-        request = json.loads(self.captured_request.read_text(encoding="utf-8"))
-        self.assertEqual(
-            request["argv"],
-            [
-                "--control-parent-root",
-                str(self.control),
-                "--runtime-root",
-                str(self.runtime),
-                "exec",
-                "--root",
-                str(self.target),
-                "--",
-                "agent-canon",
-                "--version",
-                "two words",
-            ],
-        )
 
     def test_issue_sync_accepts_only_receipt_operations(self) -> None:
         self._write_catalog([_entry("issue-sync", path="tools/issue_sync.py")])

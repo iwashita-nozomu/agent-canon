@@ -87,6 +87,7 @@
         "id": { "$ref": "#/$defs/nonEmptyString" },
         "selector": { "$ref": "#/$defs/nonEmptyString" },
         "path": { "$ref": "#/$defs/path" },
+        "public": { "type": "boolean" },
         "writes": { "type": "boolean" }
       }
     },
