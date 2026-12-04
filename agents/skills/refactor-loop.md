@@ -12,6 +12,7 @@ upstream design ../../documents/design/responsibility-cleanup.md replacement ret
 upstream design ../../documents/conventions/software-engineering-principles.md contract-first refactor precedence and abstraction admission
 upstream design ./agent-orchestration.md write-capable handoff validation trust boundary and work-conservation owner
 upstream design ../internal-routines/design-implementation-correspondence.md design read, clause fingerprint, and drift-block route
+upstream design change-review.md evidence-driven review and recheck
 @dependency-end
 -->
 
@@ -129,7 +130,9 @@ accepting a path or dependency-direction change.
 実装・利用側の移行・旧経路の削除・最終検証は
 [実装の共通手順](../canonical/CODEX_IMPLEMENTATION.md#5-implementation) に従います。
 移動や削除の対応表は、公開面や利用側の判断に役立つ場合に使います。
-計画を変更したときは、影響した根拠を見直します。
+一区切りごとに、変わった責務と依存を差分から確認します。残した挙動や利用側への
+影響が想定と食い違う場合は、変更単位や再利用先を見直して実装へ戻ります。
+最終状態を揃えた段階で、保持する保証に対応した検証をまとめて実行します。
 
 ## Subagent Routing
 
@@ -143,7 +146,8 @@ runtime-risk oracle after the mechanism is established.
 
 ## Review Emphasis
 
-Review the current diff against the changed behavior, ownership, consumer
-migration, and selected validation. Treat reviewer findings as hypotheses and
-repair only source-backed reachable effects. Language or document specialists
-are conditional on the changed surface; they do not replace the owning review.
+Use [review and recheck](change-review.md#review-and-recheck) on the resulting
+implementation. Compare the retained contract with what callers actually use,
+including callers outside the diff. Revisit dependency direction and reachable
+legacy paths when assessing whether the replacement simplified the owning unit.
+Select language or document specialists for unresolved risks in their domain.

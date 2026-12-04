@@ -18,8 +18,6 @@ Use the [common writing guidance](../internal-routines/verification-result-struc
 for the review response.
 Use the host's ordinary review capability where available; this owner adds the
 AgentCanon-specific source, generated-surface, and retirement boundaries.
-Repeat a completed review only after new diff, evidence, or a decision-relevant
-requirement; Skill selection alone does not require a second review.
 
 ## Procedure
 
@@ -40,10 +38,8 @@ requirement; Skill selection alone does not require a second review.
    locations, wrappers, and branches; identify the retained owner and obsolete
    contribution. A rename or move does not retire equivalent behavior. RC-09
    owns retirement; an alias or wrapper is not the default repair.
-4. Derive findings from reachable effects and current guarantees, not symptoms
-   or reviewer wording; validate reviewer hypotheses against source or direct
-   static proof. Unreachable branches and upstream-guaranteed checks are deletion
-   candidates, not speculative test triggers.
+4. Connect findings to reachable effects and current guarantees. Unreachable
+   branches and upstream-guaranteed checks are deletion candidates.
    Apply the [naming convention](../../documents/rule/naming.md) when names
    need to convey a distinction such as a variable's role or unit.
    For generated-code comparisons, establish behavior and supported-input
@@ -56,6 +52,24 @@ requirement; Skill selection alone does not require a second review.
 6. Report concrete findings with location, reachable effect, and evidence. Keep
    uncertain causes explicit and route durable unresolved work to its owner; a
    local finding alone creates no extra Issue or gate.
+
+## Review and recheck
+
+Choose viewpoints from the decision at stake and the effects that can change it.
+Check the same claim from both sides of its boundary when relevant, such as the
+implementation guarantee and what a caller relies on, or the evidence and what
+a reader can infer. Look for a case that would overturn the first explanation.
+If a check contradicts it or leaves a material question open, use another source
+or method that can resolve that question.
+
+Verify findings against the source, actual behavior, or sound analysis. Repair
+supported findings within the agreed scope, then check the revised artifact
+against the original failure and the guarantees the fix could disturb. When the
+available evidence is the source, trace the revised behavior and name any
+remaining check and its expected result. Reuse evidence that still applies.
+Continue while a relevant check can resolve a question that affects the agreed
+outcome. Close with the evidence for
+the resulting decision and any limit that still affects it.
 
 ## Explicit security audit
 
