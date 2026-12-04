@@ -5,6 +5,7 @@ contract skill
 responsibility Writes evidence-backed reader-facing reports with semantic claim/evidence, inference, limitation, and action boundaries.
 upstream design ../../documents/design/responsibility-rationale.md report semantics and finding-closure rationale
 upstream design ../internal-routines/verification-result-structuring.md verification findings and completion reporting
+upstream design change-review.md evidence-driven review and recheck
 upstream design structure-planning.md pre-write outline and structural-decision owner
 upstream design academic-writing.md conditional mathematical preliminary preparation
 upstream design result-artifact-writeout.md raw result artifact placement skill
@@ -26,7 +27,8 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/dependenc
 
 1. 章立てを決めます。使える構成は再利用し、不足する構成は
    [structure-planning](structure-planning.md#before-prose) で決めます。
-2. 図が必要かを判断し、伝える結果と配置を決めます。
+2. 伝える結果と配置を決めます。単発・低頻度で提示する結果は、
+   [図表の選び方](result-visualize.md#chart-families) に従って本文で図・グラフを優先します。
 3. 必要な図を再利用するか、[result-visualize](result-visualize.md) や
    [code-visualization](code-visualization.md) で作ります。
 4. [long-form-writing](long-form-writing.md)、[paper-writing](paper-writing.md)、
@@ -43,6 +45,13 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/dependenc
 数値結果が結論に必要な場合は、対象全体の数値結果を先にまとめ、その後に実行時・アーキテクチャの結果を示します。
 同じrunやcaseを対応づけ、処理時間は観測値として示します。
 必要な数値が未取得、または測定が失敗した場合は、同じ節で状態と理由を示します。
+
+## Draft review
+
+[レビューと再確認](change-review.md#review-and-recheck) を下書きに適用します。
+読者が章立てと図表から主張をたどれるかを確かめ、元の観測・比較対象・仮定から
+その結論を導けるかを別の視点で読みます。判断を変えうる矛盾や根拠の不足が見つかったら、
+該当する資料、図表、章立てに戻って修正します。修正した結論に依存する節や要約も読み直します。
 
 ## Output
 

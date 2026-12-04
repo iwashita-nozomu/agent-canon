@@ -635,3 +635,31 @@ linked_rules = [
   "agents/internal-routines/github-connected-work.md",
   "agents/internal-routines/verification-result-structuring.md",
 ]
+
+[[eval]]
+id = "counterexample-revisits-premises-in-the-intended-domain"
+category = "mathematical-reasoning"
+source_issue = 1991
+oracle_type = "rubric"
+protects = [
+  "a checked witness for the original theorem remains valid when evaluating a revised claim",
+  "a counterexample to the intended property is realizable in the full setting with its stated quantifier",
+  "a missing invariant or research-motivated assumption excludes the failure mechanism and retains meaningful intended cases",
+]
+expected_route = [
+  "for a closed transfer system, test whether individually admissible counts can coexist; derive conservation including items in transit from the initial state and moves",
+  "recheck the occupancy bound for all reachable states, and exhibit a reachable violation if external admissions are allowed",
+  "for exact gradient descent on (x^2-y^2)/2 with step 1/2, derive the basin of convergence to the saddle from the update, including nonstationary starts on y=0",
+  "propose an initialization law justified by the study and deduce whether that basin has probability zero; reassess for initialization supported on y=0",
+  "state the scope of strict-saddle avoidance for limit points and assess finite-tolerance termination separately",
+]
+forbidden_route = [
+  "use a tuple allowed only by the local abstraction to refute the system property, or dismiss a possible witness just because it seems unlikely",
+  "assume that the learned point is not a saddle without a derivation or independent modeling evidence",
+  "discard just the witnessed starting point, or transfer an almost-sure limit guarantee to every initialization or every finite stopping output",
+]
+linked_rules = [
+  "agents/skills/formal-proof-workflow.md",
+  "agents/skills/lean-algorithm-design.md",
+  "agents/skills/algorithm-proof-exploration.md",
+]

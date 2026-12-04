@@ -6,6 +6,7 @@ responsibility Documents 実験レポートの書き方 for this repository.
 upstream design README.md durable document index
 upstream design result-log-retention-and-visualization.md defines artifact retention
 upstream design ../../agents/skills/report-writing.md numerical and runtime result presentation order
+upstream design ../../agents/skills/result-visualize.md results presentation format and chart selection
 @dependency-end
 -->
 
@@ -278,8 +279,7 @@ review owner になります。この文書は確認観点を示しますが、�
 
 ## 3. 図表の扱い
 
-- 表は exact numbers に向きます。
-- 図は trend, frontier, distribution, trade-off の把握に向きます。
+- 結果の提示形式は [図表の選び方](../../agents/skills/result-visualize.md#chart-families) に従います。
 - 図表番号は本文の登場順に振ります。
 - caption は「何を見ればよいか」が分かる self-contained な説明にします。
 - figure caption は、可能なら最初の 1 文を結論文にします。
@@ -309,7 +309,7 @@ review owner になります。この文書は確認観点を示しますが、�
 
 - `Conclusion` や `Discussion` で主張する各ポイントには、根拠図または根拠表を最低 1 つ紐付けます。
 - figure を貼るだけで終わらせず、本文で「この主張は Figure N と Table M に基づく」と書きます。
-- 強い主張ほど、単一図ではなく summary table と representative figure の両方で支えます。
+- 主要な主張を支える図には、比較に必要な条件と集計範囲を添えます。個別の数値の照会が必要な場合は表を添えます。
 - failure pattern や limitation を述べるときも、それを示す figure / table をできるだけ添えます。
 
 ## 3.3 sweep 設計

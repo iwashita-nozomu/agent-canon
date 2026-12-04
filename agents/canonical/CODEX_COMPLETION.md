@@ -7,6 +7,7 @@ responsibility Owns completion evidence, validation, and delegation to the selec
 upstream design ./CODEX_WORKFLOW.md conditional task-phase reader map
 upstream design ../../documents/design/entrypoint-owner-map.md document responsibility split
 upstream design ../task_catalog.yaml bounded and coordination execution routes
+upstream design ../skills/change-review.md evidence-driven review and recheck
 @dependency-end
 -->
 
@@ -41,11 +42,10 @@ needs no further edit still requires its selected acceptance evidence; reuse val
 results and preserve explicit validation holds rather than adding a new check.
 
 Review source against equations, specifications, invariants, and assumptions when
-present. Treat review suggestions as hypotheses: settle them against current
-source, reachable behavior, and a witness or sound analysis. Repair accepted
-in-scope findings while preserving intent; record verified rejection, escalation,
-and unresolved claims with their effects on completion. Recheck only changed or
-invalidated evidence. When Local Capability Priority was selected, retain its
+present. Use [review and recheck](../skills/change-review.md#review-and-recheck)
+for findings that affect the result. Record verified rejection, escalation, and
+unresolved claims with their effects on completion. When Local Capability
+Priority was selected, retain its
 [capability decision](../skills/agent-orchestration.md#local-capability-priority).
 
 ## Bounded delivery
