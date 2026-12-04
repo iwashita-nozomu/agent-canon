@@ -109,6 +109,87 @@ _agent_canon_remove_global_links
     assert system_sentinel.read_text(encoding="utf-8") == "system\n"
 
 
+@pytest.mark.parametrize(
+    "resident", ["absent", "stopped", "docker-unavailable", "unowned"]
+)
+def test_source_hook_keeps_host_prompt_check_when_resident_is_unavailable(
+    tmp_path: Path, native_cli_input: Path, resident: str
+) -> None:
+    control = tmp_path / "control"
+    control.mkdir()
+    fake_state = tmp_path / "docker-state.json"
+    calls = tmp_path / "docker-calls.tsv"
+    docker = ROOT / "tests/bootstrap/fake_docker.py"
+    if resident == "docker-unavailable":
+        docker = tmp_path / "missing-docker"
+    if resident in {"stopped", "unowned"}:
+        digest = hashlib.sha256(str(control.resolve()).encode()).hexdigest()
+        fake_state.write_text(
+            json.dumps(
+                {
+                    "images": {},
+                    "containers": {
+                        f"agent-canon-tools-{digest[:16]}": {
+                            "Id": "resident-id",
+                            "State": {"Running": resident == "unowned"},
+                        }
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
+    if resident == "unowned":
+        active_image = control / ".runtime/host-state/active-image.tsv"
+        active_image.parent.mkdir(parents=True)
+        active_image.write_text(
+            "schema\tagent-canon.active-image.v1\n"
+            "image-ref\tfixture:latest\n"
+            f"image-id\tsha256:{'a' * 64}\n",
+            encoding="utf-8",
+        )
+    env = {
+        **os.environ,
+        "HOME": str(control),
+        "AGENT_CANON_DOCKER": str(docker),
+        "AGENT_CANON_NATIVE_BIN": str(native_cli_input),
+        "FAKE_DOCKER_STATE": str(fake_state),
+        "FAKE_DOCKER_CALLS": str(calls),
+    }
+    command = [str(BOOTSTRAP), "--control-parent-root", str(control), "codex", "hook"]
+    secret = "sk-abcdefghijklmnopqrstuvwxyz1234567890"
+    for event, prompt, blocked in (
+        ("UserPromptSubmit", "a harmless fixture prompt", False),
+        ("UserPromptSubmit", f"use {secret}", True),
+        ("PostToolUse", "", False),
+    ):
+        result = subprocess.run(
+            [*command, event],
+            input=json.dumps({"hook_event_name": event, "prompt": prompt}),
+            check=False,
+            capture_output=True,
+            text=True,
+            env=env,
+            timeout=15,
+        )
+        assert result.returncode == 0, result.stderr
+        warning = json.loads(result.stderr.splitlines()[-1])
+        assert warning["status"] == "warning"
+        assert warning["code"] == "runtime_unavailable"
+        if resident == "unowned":
+            assert '"code":"container_ownership_mismatch"' in result.stderr
+        if blocked:
+            assert json.loads(result.stdout)["decision"] == "block"
+            assert secret not in result.stdout
+        else:
+            assert result.stdout == ""
+    if calls.is_file():
+        assert all(
+            call.startswith("container\tinspect\t")
+            for call in calls.read_text(encoding="utf-8").splitlines()
+        )
+    assert not (control / ".runtime/spool").exists()
+
+
 def test_codex_hook_routes_register_only_trusted_project_targets(
     tmp_path: Path,
     native_cli_input: Path,
@@ -6654,10 +6735,11 @@ def test_sync_never_projects_links_from_staging() -> None:
     assert 'git -C "$install_root" merge' not in sync
 
 
-def test_scheduled_sync_attempts_pending_archives_after_source_failure(
-    tmp_path: Path,
+@pytest.mark.parametrize("source_rc", [0, 2])
+def test_scheduled_sync_attempts_pending_archives_after_source_or_pull_failure(
+    tmp_path: Path, source_rc: int
 ) -> None:
-    """A failed source refresh does not strand already-pending archive inputs."""
+    """Sync retains the active resident when the candidate pull is deferred."""
     install = tmp_path / "agent-canon"
     archive_cli = install / "tools/bin/agent-canon"
     archive_cli.parent.mkdir(parents=True)
@@ -6673,7 +6755,12 @@ def test_scheduled_sync_attempts_pending_archives_after_source_failure(
     phases = tmp_path / "phases.txt"
     script = f"""
 source {str(ADAPTER)!r}
-_agent_canon_advance_source() {{ printf 'source\\n' >> {str(phases)!r}; return 2; }}
+_agent_canon_advance_source() {{ printf 'source\\n' >> {str(phases)!r}; return {source_rc}; }}
+_agent_canon_image_reference() {{ AGENT_CANON_IMAGE_REF=candidate; }}
+fake_docker() {{
+  if [[ "$1" == pull ]]; then printf 'candidate-pull\\n' >> {str(phases)!r}; fi
+  return 1
+}}
 _agent_canon_json_error() {{ return 2; }}
 _agent_canon_container_name() {{ printf 'resident\\n'; }}
 _agent_canon_use_active_image() {{ printf 'active-image\\n' >> {str(phases)!r}; return 0; }}
@@ -6692,16 +6779,20 @@ AGENT_CANON_NATIVE_BIN={str(archive_cli)!r}
 AGENT_CANON_RUNTIME_ROOT={str(runtime)!r}
 AGENT_CANON_STATE_ROOT={str(runtime / "container-state")!r}
 AGENT_CANON_PRIVATE_LOG_ROOT={str(tmp_path / "agent-canon-log")!r}
-AGENT_CANON_DOCKER_CMD=/bin/true
+AGENT_CANON_DOCKER_CMD=fake_docker
 command_args=(sync --install-root {str(install)!r})
 _agent_canon_sync_operation
 """
     result = subprocess.run(
         ["bash", "-c", script], check=False, capture_output=True, text=True
     )
-    assert result.returncode == 2
+    assert result.returncode == source_rc
+    if source_rc == 0:
+        assert json.loads(result.stderr)["code"] == "source_image_deferred"
+        assert result.stdout == ""
     assert phases.read_text(encoding="utf-8").splitlines() == [
         "source",
+        *(["candidate-pull"] if source_rc == 0 else []),
         "hook",
         "active-image",
         "volume-init",
