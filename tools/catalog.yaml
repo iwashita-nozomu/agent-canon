@@ -4,6 +4,8 @@
 # upstream design README.md shared tool family ownership
 # upstream design ../documents/tools/repo-local-tool-imports.md legacy import disposition ledger
 # downstream implementation runtime/dispatch/agent-canon/src/catalog/tool_catalog.rs validates this catalog
+# downstream implementation runtime/dispatch/agent-canon/src/tool_dispatch.rs loads typed runtime descriptors
+# downstream implementation runtime/dispatch/agent-canon/src/catalog/skill_routes.rs routes explicit capabilities
 # downstream implementation runtime/dispatch/agent-canon/src/tool_drift.rs checks catalog drift contracts
 # downstream design ../documents/tools/tool-docs.toml maps same-named tool docs
 # downstream implementation ../tests/agent_tools/test_tool_catalog.py validates canonical visualization tool registration
@@ -47,13 +49,60 @@ runtime_schema:
     - none
     - external-runtime
     - explicit-target
-  # Commands exposed by tools/runtime/dispatch/agent-canon/src/main.rs that do not have a
-  # one-file catalog entry below. Keeping this inventory here prevents the
-  # dispatcher from silently dropping a first-class Rust route.
+  # Native selectors with no separate entry below. The dispatcher registers
+  # them here. Only rows with public: true appear in the user inventory.
   rust_public_commands:
+    - id: rust-bootstrap-runtime
+      selector: bootstrap-runtime
+      path: tools/runtime/dispatch/agent-canon/src/bootstrap_runtime.rs
+    - id: rust-github-status-lifecycle
+      selector: github-status-lifecycle
+      path: tools/runtime/dispatch/agent-canon/src/github_status_lifecycle.rs
+    - id: rust-skill-shim-evaluation
+      selector: skill-shim-evaluation
+      path: tools/runtime/dispatch/agent-canon/src/skill_shim_evaluation.rs
+    - id: rust-skill-shim-materializer
+      selector: skill-shim-materializer
+      path: tools/runtime/dispatch/agent-canon/src/catalog/skill_materialization.rs
+    - id: rust-render-code-template
+      public: true
+      selector: render-code-template
+      path: tools/runtime/dispatch/agent-canon/src/code_template_rendering.rs
+    - id: rust-skill-dependency-map
+      selector: skill-dependency-map
+      path: tools/runtime/dispatch/agent-canon/src/catalog/skill_dependency_graph.rs
+    - id: rust-check-agent-canon-log-policy
+      selector: check-agent-canon-log-policy
+      path: tools/runtime/dispatch/agent-canon/src/log_policy.rs
+    - id: rust-parent-repository-audit
+      selector: parent-repository-audit
+      path: tools/runtime/dispatch/agent-canon/src/parent_repository_audit.rs
+    - id: rust-environment-dependencies
+      selector: environment-dependencies
+      path: tools/runtime/dispatch/agent-canon/src/environment_dependencies.rs
+    - id: rust-workflow-selection-manifest
+      selector: workflow-selection-manifest
+      path: tools/runtime/dispatch/agent-canon/src/workflow_selection_eval.rs
+    - id: rust-sync-experiment-registry-context
+      selector: sync-experiment-registry-context
+      path: tools/runtime/dispatch/agent-canon/src/experiment_registry/context.rs
+    - id: rust-check-skill-tool-invocation-graph
+      selector: check-skill-tool-invocation-graph
+      path: tools/runtime/dispatch/agent-canon/src/catalog/skill_dependency_graph.rs
+    - id: rust-server-readiness
+      selector: server-readiness
+      path: tools/runtime/dispatch/agent-canon/src/server_readiness.rs
+    - id: rust-chatgpt-codex-route
+      selector: chatgpt-codex-route
+      path: tools/runtime/dispatch/agent-canon/src/chatgpt_codex_routing.rs
     - id: rust-version
+      public: true
       selector: --version
       path: tools/runtime/dispatch/agent-canon/src/main.rs
+    - id: rust-capability-route
+      public: true
+      selector: capability-route
+      path: tools/runtime/dispatch/agent-canon/src/catalog/skill_routes.rs
     - id: rust-rust-migration-audit
       selector: rust-migration-audit
       path: tools/runtime/dispatch/agent-canon/src/migration_audit.rs
@@ -65,31 +114,41 @@ runtime_schema:
       path: tools/runtime/dispatch/agent-canon/src/native_release.rs
       writes: true
     - id: rust-docs
+      public: true
       selector: docs
       path: tools/runtime/dispatch/agent-canon/src/docs.rs
       writes: true
     - id: rust-structured-analysis
+      public: true
       selector: structured-analysis
       path: tools/runtime/dispatch/agent-canon/src/structured_analysis.rs
       writes: true
     - id: rust-python-structure-hash
+      public: true
       selector: python-structure-hash
       path: tools/runtime/dispatch/agent-canon/src/python_structure_hash.rs
     - id: rust-python-structure-hash-report
+      public: true
       selector: python-structure-hash-report
       path: tools/runtime/dispatch/agent-canon/src/python_structure_hash_report.rs
       writes: true
     - id: rust-python-structure-hash-impact
+      public: true
       selector: python-structure-hash-impact
       path: tools/runtime/dispatch/agent-canon/src/python_structure_hash_impact.rs
       writes: true
     - id: rust-python-structure-hash-scope-plan
+      public: true
       selector: python-structure-hash-scope-plan
       path: tools/runtime/dispatch/agent-canon/src/python_structure_hash_scope_plan.rs
       writes: true
     - id: rust-python-module-groups-check
+      public: true
       selector: python-module-groups-check
       path: tools/runtime/dispatch/agent-canon/src/python_module_groups.rs
+    - id: rust-historical-skill-usage-read
+      selector: historical-skill-usage-read
+      path: tools/runtime/dispatch/agent-canon/src/historical_skill_usage.rs
 
 status_values:
   - canonical
@@ -106,7 +165,6 @@ family_values:
   - oop_cpp
   - data
   - hlo
-  - audit
   - experiments
   - validation
   - root
@@ -176,11 +234,6 @@ families:
     root: tools/analysis/hlo
     summary: HLO result summarization helpers.
     audience: agent
-    placement: support_library
-  audit:
-    root: tools/audit/logging
-    summary: Portable audit log schema and writer helpers.
-    audience: internal
     placement: support_library
   experiments:
     root: tools/experiments
@@ -366,40 +419,6 @@ entries:
     tests:
       - tests/agent_tools/test_tool_drift.py
 
-  - id: checkout-identity
-    summary: Reads the current cwd, Git root, branch state, HEAD, and normalized remote owner/repository for bounded workflow transitions.
-    path: tools/runtime/authority/checkout_identity.py
-    family: agent_tools
-    role: helper
-    status: canonical
-    audience: agent
-    placement: workflow_helper
-    command: python3 tools/runtime/authority/checkout_identity.py --format lines
-    writes: false
-    dispatch:
-      runtime: python
-      argv: [python3, tools/runtime/authority/checkout_identity.py]
-      execution_plane: tool-container
-      cwd: source-root
-      env: clean
-      stdin: inherited
-      stdout: captured
-      stderr: captured
-      exit: propagate
-      signal: propagate
-      side_effect: read-only
-      output_root: none
-      written_paths: []
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - agents/COMMUNICATION_PROTOCOL.md
-      - agents/skills/agent-orchestration.md
-      - agents/skills/subagent-bootstrap.md
-    tests:
-      - tests/agent_tools/test_checkout_identity.py
-
   - id: responsibility-scope
     summary: Validates responsibility scopes, owner classes, protecting tool coverage, and planned path owners.
     path: tools/runtime/dispatch/agent-canon/src/responsibility_scope.rs
@@ -444,12 +463,12 @@ entries:
   - id: render-dependency-manifest-graph
     public: true
     summary: Renders dependency manifest graph TSV artifacts into repo-local Graph IR JSON with directory containment, Markdown, DOT, and HTML projection reports under the shared Graph DSL Core projection contract.
-    path: tools/analysis/dependencies/render_dependency_manifest_graph.py
+    path: tools/runtime/dispatch/agent-canon/src/dependency_manifest_graph.rs
     family: agent_tools
     role: checker
     status: canonical
-    command: python3 tools/analysis/dependencies/render_dependency_manifest_graph.py --root . --scope full --bundle-dir reports/dependency-graph --format json
-    dispatch: {argv: ["python3", "tools/analysis/dependencies/render_dependency_manifest_graph.py", "--root", ".", "--scope", "full", "--bundle-dir", "reports/dependency-graph", "--format", "json"]}
+    command: tools/bin/agent-canon render-dependency-manifest-graph --root . --scope full --bundle-dir reports/dependency-graph --format json
+    dispatch: {argv: ["tools/bin/agent-canon", "render-dependency-manifest-graph", "--root", ".", "--scope", "full", "--bundle-dir", "reports/dependency-graph", "--format", "json"]}
     writes: true
     default_wiring:
       ci: false
@@ -542,14 +561,27 @@ entries:
   - id: formal-proof
     public: true
     summary: Builds natural-language or Python AST-sourced formal-proof scaffold plans, Python-package trace modules, existing-proof search queries, and checker commands.
-    path: tools/analysis/proof/formal_proof.py
+    path: tools/runtime/dispatch/agent-canon/src/formal_proof.rs
     family: agent_tools
     role: helper
     status: canonical
     audience: skill
     placement: skill_helper
-    command: python3 tools/analysis/proof/formal_proof.py
-    dispatch: {argv: ["python3", "tools/analysis/proof/formal_proof.py"]}
+    command: tools/bin/agent-canon formal-proof
+    dispatch:
+      runtime: rust
+      argv: [tools/bin/agent-canon, formal-proof]
+      execution_plane: tool-container
+      cwd: source-root
+      env: allowlisted
+      stdin: inherited
+      stdout: captured
+      stderr: captured
+      exit: propagate
+      signal: propagate
+      side_effect: external-artifact
+      output_root: external-runtime
+      written_paths: []
     writes: true
     default_wiring:
       ci: false
@@ -589,6 +621,41 @@ entries:
       - tests/agent_tools/test_lean_proof_env.py
       - tools/runtime/dispatch/agent-canon/tests/lean_proof_env_native.rs
 
+  - id: lean-recursive-proof-search
+    public: true
+    summary: Runs configured recursive Lean proof attempts and reports verified targets, suggested tactics, and unresolved goal frontiers.
+    path: tools/runtime/dispatch/agent-canon/src/lean_recursive_proof_search.rs
+    family: agent_tools
+    role: helper
+    status: canonical
+    audience: skill
+    placement: skill_helper
+    command: tools/bin/agent-canon lean-recursive-proof-search --config <config.json>
+    dispatch:
+      runtime: rust
+      argv: [tools/bin/agent-canon, lean-recursive-proof-search]
+      execution_plane: tool-container
+      cwd: target-root
+      env: allowlisted
+      stdin: inherited
+      stdout: captured
+      stderr: captured
+      exit: propagate
+      signal: propagate
+      side_effect: explicit-target-write
+      output_root: explicit-target
+      written_paths: []
+    writes: true
+    default_wiring:
+      ci: false
+      pr_check: false
+    docs:
+      - documents/tools/lean_recursive_proof_search.md
+      - documents/tools/lean_capability_matrix.md
+      - agents/skills/formal-proof-workflow.md
+    tests:
+      - tests/agent_tools/test_lean_recursive_proof_search.py
+
   - id: tool-proof-coverage
     public: true
     summary: Reports behavior and performance proof-obligation coverage for every cataloged tool without claiming unverified Lean proofs.
@@ -616,14 +683,27 @@ entries:
   - id: jit-canonical-ir
     public: true
     summary: Extracts StableHLO-derived JIT-canonical IR records and backend traces from a JIT root.
-    path: tools/analysis/proof/jit_canonical_ir.py
+    path: tools/runtime/dispatch/agent-canon/src/jit_canonical_ir.rs
     family: agent_tools
     role: helper
     status: canonical
     audience: skill
     placement: skill_helper
-    command: python3 tools/analysis/proof/jit_canonical_ir.py
-    dispatch: {argv: ["python3", "tools/analysis/proof/jit_canonical_ir.py"]}
+    command: tools/bin/agent-canon jit-canonical-ir
+    dispatch:
+      runtime: rust
+      argv: [tools/bin/agent-canon, jit-canonical-ir]
+      execution_plane: tool-container
+      cwd: target-root
+      env: allowlisted
+      stdin: inherited
+      stdout: captured
+      stderr: captured
+      exit: propagate
+      signal: propagate
+      side_effect: explicit-target-write
+      output_root: explicit-target
+      written_paths: []
     writes: true
     default_wiring:
       ci: false
@@ -683,14 +763,27 @@ entries:
 
   - id: cpp-source-canonical-ir
     summary: Extracts source-only C++ records into the shared thin operational IR.
-    path: tools/analysis/code/cpp_source_canonical_ir.py
+    path: tools/runtime/dispatch/agent-canon/src/cpp_source_canonical_ir.rs
     family: agent_tools
     role: helper
     status: canonical
     audience: internal
     placement: support_library
-    command: python3 tools/analysis/code/cpp_source_canonical_ir.py
-    dispatch: {argv: ["python3", "tools/analysis/code/cpp_source_canonical_ir.py"]}
+    command: tools/bin/agent-canon cpp-source-canonical-ir
+    dispatch:
+      runtime: rust
+      argv: [tools/bin/agent-canon, cpp-source-canonical-ir]
+      execution_plane: tool-container
+      cwd: target-root
+      env: allowlisted
+      stdin: inherited
+      stdout: captured
+      stderr: captured
+      exit: propagate
+      signal: propagate
+      side_effect: explicit-target-write
+      output_root: explicit-target
+      written_paths: []
     writes: true
     default_wiring:
       ci: false
@@ -706,14 +799,27 @@ entries:
   - id: cpp-template-to-lean
     public: true
     summary: Fully expands C++ template source roots into complete Lean evidence definitions.
-    path: tools/analysis/proof/cpp_template_to_lean.py
+    path: tools/runtime/dispatch/agent-canon/src/cpp_template_to_lean.rs
     family: agent_tools
     role: helper
     status: canonical
     audience: skill
     placement: skill_helper
-    command: python3 tools/analysis/proof/cpp_template_to_lean.py
-    dispatch: {argv: ["python3", "tools/analysis/proof/cpp_template_to_lean.py"]}
+    command: tools/bin/agent-canon cpp-template-to-lean
+    dispatch:
+      runtime: rust
+      argv: [tools/bin/agent-canon, cpp-template-to-lean]
+      execution_plane: tool-container
+      cwd: target-root
+      env: allowlisted
+      stdin: inherited
+      stdout: captured
+      stderr: captured
+      exit: propagate
+      signal: propagate
+      side_effect: explicit-target-write
+      output_root: explicit-target
+      written_paths: []
     writes: true
     default_wiring:
       ci: false
@@ -730,14 +836,27 @@ entries:
 
   - id: operational-ir-to-lean
     summary: Renders shared thin operational IR records into Lean evidence definitions.
-    path: tools/analysis/proof/operational_ir_to_lean.py
+    path: tools/runtime/dispatch/agent-canon/src/operational_ir_to_lean.rs
     family: agent_tools
     role: helper
     status: canonical
     audience: internal
     placement: support_library
-    command: python3 tools/analysis/proof/operational_ir_to_lean.py
-    dispatch: {argv: ["python3", "tools/analysis/proof/operational_ir_to_lean.py"]}
+    command: tools/bin/agent-canon operational-ir-to-lean
+    dispatch:
+      runtime: rust
+      argv: [tools/bin/agent-canon, operational-ir-to-lean]
+      execution_plane: tool-container
+      cwd: target-root
+      env: allowlisted
+      stdin: inherited
+      stdout: captured
+      stderr: captured
+      exit: propagate
+      signal: propagate
+      side_effect: explicit-target-write
+      output_root: explicit-target
+      written_paths: []
     writes: true
     default_wiring:
       ci: false
@@ -776,14 +895,14 @@ entries:
   - id: check-proof-trace-alignment
     public: true
     summary: Checks package-retained proof trace contracts against implementation source paths, AST anchors, and retained checked theorem names.
-    path: tools/validation/semantic/proof/check_proof_trace_alignment.py
+    path: tools/runtime/dispatch/agent-canon/src/check_proof_trace_alignment.rs
     family: agent_tools
     role: checker
     status: canonical
     audience: skill
     placement: skill_helper
-    command: python3 tools/validation/semantic/proof/check_proof_trace_alignment.py
-    dispatch: {argv: ["python3", "tools/validation/semantic/proof/check_proof_trace_alignment.py"]}
+    command: tools/bin/agent-canon check-proof-trace-alignment
+    dispatch: {runtime: rust, argv: ["tools/bin/agent-canon", "check-proof-trace-alignment"]}
     writes: false
     default_wiring:
       ci: false
@@ -799,12 +918,12 @@ entries:
   - id: repo-structure-contract
     public: true
     summary: Compares an observed repository tree with the AgentCanon structure contract.
-    path: tools/validation/semantic/structure/repo_structure_contract.py
+    path: tools/runtime/dispatch/agent-canon/src/repo_structure_contract.rs
     family: agent_tools
     role: checker
     status: canonical
-    command: python3 tools/validation/semantic/structure/repo_structure_contract.py
-    dispatch: {argv: ["python3", "tools/validation/semantic/structure/repo_structure_contract.py"]}
+    command: tools/bin/agent-canon repo-structure-contract
+    dispatch: {runtime: rust, argv: ["tools/bin/agent-canon", "repo-structure-contract"]}
     writes: false
     default_wiring:
       ci: false
@@ -817,37 +936,15 @@ entries:
     tests:
       - tests/agent_tools/test_repo_structure_contract.py
 
-  - id: github-publish
-    public: true
-    summary: Publishes verified GitHub branches, pull requests, and PR checks through gh with explicit user-task evidence and verified remote policy.
-    path: tools/repository/github/github_publish.py
-    family: agent_tools
-    role: sync
-    status: canonical
-    command: python3 tools/repository/github/github_publish.py --help
-    dispatch: {argv: ["python3", "tools/repository/github/github_publish.py", "--help"]}
-    writes: true
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-      - documents/tools/github_publish.md
-      - agents/skills/pr-processing.md
-      - documents/agent-canon/agent-canon-github-remote.md
-    tests:
-      - tests/agent_tools/test_github_publish.py
-
   - id: wiki-publish
     public: true
     summary: Publishes one markdown wiki page to the dedicated repo.wiki.git sidecar using default-branch-only clone, format gates, source commit binding, and exact readback identity.
-    path: tools/repository/github/wiki_publish.py
+    path: tools/runtime/dispatch/agent-canon/src/wiki_publish.rs
     family: agent_tools
     role: sync
     status: canonical
-    command: python3 tools/repository/github/wiki_publish.py --help
-    dispatch: {argv: ["python3", "tools/repository/github/wiki_publish.py", "--help"]}
+    command: tools/bin/agent-canon wiki-publish --help
+    dispatch: {runtime: rust, argv: ["tools/bin/agent-canon", "wiki-publish", "--help"]}
     writes: true
     default_wiring:
       ci: false
@@ -863,12 +960,12 @@ entries:
 
   - id: eval-accumulation-check
     summary: Validates append-only AgentCanon hook results and registered eval-family accumulation.
-    path: eval/checkers/eval_accumulation_check.py
+    path: tools/runtime/dispatch/agent-canon/src/eval_accumulation_check.rs
     family: agent_tools
     role: checker
     status: canonical
-    command: python3 eval/checkers/eval_accumulation_check.py
-    dispatch: {argv: ["python3", "eval/checkers/eval_accumulation_check.py"]}
+    command: tools/bin/agent-canon eval-accumulation-check
+    dispatch: {argv: ["tools/bin/agent-canon", "eval-accumulation-check"]}
     writes: false
     default_wiring:
       ci: true
@@ -904,7 +1001,7 @@ entries:
     writes: false
     default_wiring:
       ci: false
-      pr_check: true
+      pr_check: false
     docs:
       - tools/README.md
       - documents/tools/README.md
@@ -949,12 +1046,12 @@ entries:
       - tools/runtime/dispatch/agent-canon/src/template_tests.rs
 
   - id: template-bundle
-    summary: Exports one canonical template profile to a fresh external directory.
+    summary: Exports canonical template profiles and static seeds, and reads committed tree entries.
     path: tools/runtime/dispatch/agent-canon/src/template_bundle.rs
     family: agent_tools
     role: helper
     status: canonical
-    command: tools/bin/agent-canon template-bundle <export|verify|native-package|native-verify|native-version> [options]
+    command: tools/bin/agent-canon template-bundle <export|committed-tree|verify|native-package|native-verify|native-version> [options]
     writes: true
     dispatch:
       runtime: native
@@ -976,25 +1073,31 @@ entries:
     docs:
       - templates/README.md
       - documents/contracts/template-bundle-manifest.toml
+      - documents/contracts/static-seed-export.md
+      - documents/contracts/static-seed-allowlist.toml
+      - documents/tools/export_static_seed.md
+      - documents/tools/agent-canon.md
     tests:
       - tools/runtime/dispatch/agent-canon/src/template_tests.rs
       - tools/runtime/dispatch/agent-canon/tests/native_release_native.rs
       - tests/agent_tools/test_native_cli_distribution.py
+      - tests/agent_tools/test_export_static_seed.py
+      - tests/agent_tools/test_render_dependency_manifest_graph.py
 
   - id: create-experiment-topic
     public: true
     summary: Materializes one selected experiment topic package and its registry entry in an explicit target.
-    path: tools/experiments/lifecycle/create_experiment_topic.py
+    path: tools/runtime/dispatch/agent-canon/src/experiment_registry/create_experiment_topic.rs
     family: experiments
     role: experiment
     status: canonical
     audience: user
     placement: user_entrypoint
-    command: python3 tools/experiments/lifecycle/create_experiment_topic.py <topic>
+    command: tools/bin/agent-canon create-experiment-topic <topic>
     writes: true
     dispatch:
-      runtime: python
-      argv: [python3, tools/experiments/lifecycle/create_experiment_topic.py]
+      runtime: rust
+      argv: [tools/bin/agent-canon, create-experiment-topic]
       execution_plane: tool-container
       cwd: source-root
       env: allowlisted
@@ -1017,16 +1120,16 @@ entries:
     tests:
       - tests/agent_tools/test_tool_catalog.py
       - tests/agent_tools/test_tool_dispatch.py
-      - tests/tools/test_run_managed_experiment.py
+      - tools/runtime/dispatch/agent-canon/tests/managed_experiment_native.rs
 
   - id: run-accumulated-agent-evals
     summary: Runs registered AgentCanon eval producers with append-only accumulation before archive validation.
-    path: eval/producers/run_accumulated_agent_evals.py
+    path: tools/runtime/dispatch/agent-canon/src/eval_accumulation.rs
     family: agent_tools
     role: runner
     status: canonical
-    command: python3 eval/producers/run_accumulated_agent_evals.py --run-id <run-id>
-    dispatch: {argv: ["python3", "eval/producers/run_accumulated_agent_evals.py", "--run-id", "<run-id>"]}
+    command: tools/bin/agent-canon run-accumulated-agent-evals --run-id <run-id>
+    dispatch: {runtime: rust, argv: ["tools/bin/agent-canon", "run-accumulated-agent-evals"]}
     writes: true
     default_wiring:
       ci: true
@@ -1042,12 +1145,12 @@ entries:
 
   - id: runtime-log-archive-git
     summary: Produces immutable native context certificates, materializes prepared runtime artifacts with confirmed outcome receipts, and checkpoints atomic hook-event spool files through one prepared archive transaction.
-    path: tools/runtime/archive/runtime_log_archive_git.py
+    path: tools/runtime/dispatch/agent-canon/src/runtime_log_archive.rs
     family: agent_tools
     role: sync
     status: canonical
-    command: python3 tools/runtime/archive/runtime_log_archive_git.py <append-context-discovery|materialize-runtime-event|check-hook-hot-path|sync>
-    dispatch: {argv: ["python3", "tools/runtime/archive/runtime_log_archive_git.py", "<append-context-discovery|materialize-runtime-event|check-hook-hot-path|sync>"]}
+    command: tools/bin/agent-canon runtime-log-archive-git <archive-command>
+    dispatch: {runtime: rust, argv: ["tools/bin/agent-canon", "runtime-log-archive-git"]}
     writes: true
     default_wiring:
       ci: false
@@ -1062,14 +1165,15 @@ entries:
       - tests/agent_tools/test_hook_event_log.py
       - tests/agent_tools/test_runtime_log_archive_git.py
 
-  - id: workflow-monitor
-    summary: Appends observed workflow behavior and actual native-result evidence to an agent run bundle.
-    path: tools/runtime/lifecycle/workflow_monitor.py
+  - id: export-codex-runtime-summary
+    public: true
+    summary: Exports bounded, prompt-free Codex runtime summaries from local history, SQLite, and optional legacy session JSONL.
+    path: tools/runtime/dispatch/agent-canon/src/codex_runtime_summary.rs
     family: agent_tools
-    role: workflow
+    role: runner
     status: canonical
-    command: python3 tools/runtime/lifecycle/workflow_monitor.py --report-dir <report-dir>
-    dispatch: {argv: ["python3", "tools/runtime/lifecycle/workflow_monitor.py", "--report-dir", "<report-dir>"]}
+    command: tools/bin/agent-canon export-codex-runtime-summary
+    dispatch: {runtime: rust, argv: ["tools/bin/agent-canon", "export-codex-runtime-summary"]}
     writes: true
     default_wiring:
       ci: false
@@ -1077,34 +1181,11 @@ entries:
     docs:
       - tools/README.md
       - documents/tools/README.md
+      - documents/tools/codex_runtime_summary.md
+      - documents/runtime/runtime-log-archive.md
     tests:
-      - tests/agent_tools/test_workflow_monitor.py
+      - tests/agent_tools/test_export_codex_runtime_summary.py
 
-  - id: waterfall-gate-check
-    summary: Checks the next approved waterfall gate against the prepared run bundle.
-    path: tools/runtime/dispatch/agent-canon/src/waterfall_gate.rs
-    family: agent_tools
-    role: workflow
-    status: canonical
-    command: tools/bin/agent-canon waterfall-gate-check --report-dir <report-dir> --gate <gate>
-    dispatch:
-      runtime: rust
-      argv: ["tools/bin/agent-canon", "waterfall-gate-check", "--report-dir", "<report-dir>", "--gate", "<gate>"]
-      execution_plane: tool-container
-      cwd: source-root
-      env: allowlisted
-      stdin: inherited
-      stdout: captured
-      stderr: captured
-    writes: false
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-    tests:
-      - tests/agent_tools/test_waterfall_gate_check.py
 
   - id: agent-canon-graph
     summary: Builds and serves the one-build dependency graph with an optional persisted runtime-evidence snapshot.
@@ -1153,12 +1234,12 @@ entries:
 
   - id: workflow-selection-eval
     summary: Validates deterministic prompt-to-workflow routing cases.
-    path: eval/producers/evaluate_workflow_selection.py
+    path: tools/runtime/dispatch/agent-canon/src/workflow_selection_eval.rs
     family: agent_tools
     role: checker
     status: canonical
-    command: python3 eval/producers/evaluate_workflow_selection.py
-    dispatch: {argv: ["python3", "eval/producers/evaluate_workflow_selection.py"]}
+    command: tools/bin/agent-canon evaluate-workflow-selection
+    dispatch: {runtime: rust, argv: [tools/bin/agent-canon, evaluate-workflow-selection]}
     writes: true
     default_wiring:
       ci: true
@@ -1274,12 +1355,12 @@ entries:
   - id: semantic-provider-html-report
     public: true
     summary: Renders semantic-index compare-providers JSON through Quarto as a static HTML projection report with the provider-delta-to-shared-candidate-logic SVG; local resources stay beside the HTML unless --embed-resources is requested.
-    path: tools/analysis/search/reporting/semantic_provider_html_report.py
+    path: tools/runtime/dispatch/agent-canon/src/semantic_index/semantic_provider_html_report.rs
     family: agent_tools
     role: docs
     status: canonical
-    command: python3 tools/analysis/search/reporting/semantic_provider_html_report.py --compare-json reports/agents/<run-id>/semantic_provider_compare.json --output reports/agents/<run-id>/semantic_provider_compare.html
-    dispatch: {argv: ["python3", "tools/analysis/search/reporting/semantic_provider_html_report.py", "--compare-json", "reports/agents/<run-id>/semantic_provider_compare.json", "--output", "reports/agents/<run-id>/semantic_provider_compare.html"]}
+    command: tools/bin/agent-canon semantic-provider-html-report --compare-json reports/agents/<run-id>/semantic_provider_compare.json --output reports/agents/<run-id>/semantic_provider_compare.html
+    dispatch: {runtime: rust, argv: ["tools/bin/agent-canon", "semantic-provider-html-report", "--compare-json", "reports/agents/<run-id>/semantic_provider_compare.json", "--output", "reports/agents/<run-id>/semantic_provider_compare.html"]}
     writes: true
     default_wiring:
       ci: false
@@ -1296,7 +1377,7 @@ entries:
 
   - id: quarto
     summary: Runs Quarto's native CLI in the shared tool container for registered project inputs and external artifacts.
-    path: tools/runtime/dispatch/tool_dispatch.py
+    path: tools/runtime/dispatch/agent-canon/src/tool_dispatch.rs
     family: agent_tools
     role: helper
     status: canonical
@@ -1331,7 +1412,7 @@ entries:
 
   - id: vl-convert
     summary: Converts a selected native Vega-Lite specification to a static artifact with the official shared CLI.
-    path: tools/runtime/dispatch/tool_dispatch.py
+    path: tools/runtime/dispatch/agent-canon/src/tool_dispatch.rs
     family: agent_tools
     role: helper
     status: canonical
@@ -1364,12 +1445,12 @@ entries:
   - id: prose-reasoning-graph
     public: true
     summary: Builds SQLite-backed prose structure graphs and related projections in an explicit external runtime, with diagnostics, explanations, edit-operation plans, writing-skill handoff packets, and combined document checks with structured-analysis.
-    path: tools/analysis/documents/prose_reasoning_graph.py
+    path: tools/runtime/dispatch/agent-canon/src/prose_reasoning_graph.rs
     family: agent_tools
     role: workflow
     status: canonical
-    command: python3 tools/analysis/documents/prose_reasoning_graph.py --help
-    dispatch: {argv: ["python3", "tools/analysis/documents/prose_reasoning_graph.py", "--help"]}
+    command: tools/bin/agent-canon prose-reasoning-graph --help
+    dispatch: {argv: ["tools/bin/agent-canon", "prose-reasoning-graph", "--help"]}
     writes: true
     default_wiring:
       ci: false
@@ -1388,15 +1469,15 @@ entries:
   - id: route
     public: true
     summary: Maps long proposed tool/skill names to short task-routing areas and owns deterministic prompt skill routing.
-    path: tools/agent/orchestration/route.py
+    path: tools/runtime/dispatch/agent-canon/src/catalog/skill_routes.rs
     family: agent_tools
     role: workflow
     status: canonical
-    command: python3 tools/agent/orchestration/route.py
+    command: tools/bin/agent-canon route
     writes: false
     dispatch:
-      runtime: python
-      argv: [python3, tools/agent/orchestration/route.py]
+      runtime: rust
+      argv: [tools/bin/agent-canon, route]
       execution_plane: tool-container
       cwd: target-root
       env: allowlisted
@@ -1420,13 +1501,13 @@ entries:
       - tests/agent_tools/test_route.py
 
   - id: check-convention-compliance
-    summary: Verifies convention sources and workflow gate wiring stay connected.
-    path: tools/validation/semantic/convention/check_convention_compliance.py
+    summary: Checks convention sources and their tool references.
+    path: tools/runtime/dispatch/agent-canon/src/convention_compliance.rs
     family: agent_tools
     role: checker
     status: canonical
-    command: python3 tools/validation/semantic/convention/check_convention_compliance.py
-    dispatch: {argv: ["python3", "tools/validation/semantic/convention/check_convention_compliance.py"]}
+    command: tools/bin/agent-canon check-convention-compliance
+    dispatch: {argv: ["tools/bin/agent-canon", "check-convention-compliance"]}
     writes: false
     default_wiring:
       ci: true
@@ -1553,7 +1634,7 @@ entries:
 
   - id: scip
     summary: Runs the official SCIP CLI against standard index.scip artifacts in the shared tool container.
-    path: tools/runtime/dispatch/tool_dispatch.py
+    path: tools/runtime/dispatch/agent-canon/src/tool_dispatch.rs
     family: agent_tools
     role: helper
     status: canonical
@@ -1585,7 +1666,7 @@ entries:
       - tests/agent_tools/test_tool_dispatch.py
 
   - id: check-github-workflows
-    summary: Validates GitHub Actions and PR template surfaces.
+    summary: Runs native analyzers for GitHub Actions.
     path: tools/runtime/dispatch/agent-canon/src/github_workflow_check.rs
     family: ci
     role: checker
@@ -1625,72 +1706,6 @@ entries:
     tests:
       - tests/tools/test_run_gpu_container.py
 
-  - id: orphan-lifecycle
-    summary: Inventories semantic branch, PR-head, and worktree lifecycle state and authorizes exact cleanup candidates without performing mutation.
-    path: tools/repository/git/orphan_lifecycle.py
-    family: agent_tools
-    role: inventory
-    status: canonical
-    audience: agent
-    placement: workflow_helper
-    command: python3 tools/repository/git/orphan_lifecycle.py
-    dispatch: {argv: ["python3", "tools/repository/git/orphan_lifecycle.py"]}
-    writes: true
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - documents/operations/orphan-lifecycle.md
-      - documents/operations/worktree-lifecycle.md
-    tests:
-      - tests/agent_tools/test_orphan_lifecycle.py
-
-  - id: repository-topic-clone
-    public: true
-    summary: Owns the generic workspace topic clone, branch reuse, origin/main merge, publication readback, and reconstructibility cleanup lifecycle.
-    path: tools/repository/workspace/repository_topic_clone.py
-    family: agent_tools
-    role: workflow
-    status: canonical
-    audience: skill
-    placement: skill_helper
-    command: python3 tools/repository/workspace/repository_topic_clone.py
-    dispatch: {argv: ["python3", "tools/repository/workspace/repository_topic_clone.py"]}
-    writes: true
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-      - documents/tools/repository_topic_clone.md
-      - documents/rule/repository-topic-clone.md
-    tests:
-      - tests/agent_tools/test_repository_topic_clone.py
-
-  - id: dependency-module-change
-    public: true
-    summary: Decorates generic repository topic clones with .gitmodules, gitlink, pin, and projection policy.
-    path: tools/repository/workspace/dependency_module_change.py
-    family: agent_tools
-    role: workflow
-    status: canonical
-    audience: skill
-    placement: skill_helper
-    command: python3 tools/repository/workspace/dependency_module_change.py
-    dispatch: {argv: ["python3", "tools/repository/workspace/dependency_module_change.py"]}
-    writes: true
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-      - documents/tools/dependency_module_change.md
-      - documents/rule/dependency-module-changes.md
-    tests:
-      - tests/agent_tools/test_dependency_module_change.py
-
   - id: agent-canon-cli
     public: true
     summary: Stable wrapper for the AgentCanon Rust CLI, migration audit, migration plan, docs, search, and analysis tools.
@@ -1712,39 +1727,6 @@ entries:
       - .codex/README.md
     tests: []
     test_exempt_reason: Validated by tools/runtime/dispatch/agent-canon cargo tests and devcontainer smoke.
-
-  - id: materialize-agent-canon-pr-g2
-    summary: Materializes the canonical G2 receipt from the ordered passing AgentCanon generated-completeness checks.
-    path: tools/runtime/dispatch/agent-canon/src/generated_completeness.rs
-    family: ci
-    role: checker
-    status: canonical
-    audience: workflow
-    placement: workflow_helper
-    command: tools/bin/agent-canon materialize-agent-canon-pr-g2 --g1-bundle <path> --source-root <root> --control-parent-root <root> --runtime-root <root> [--output <path>]
-    dispatch:
-      runtime: native
-      argv: [tools/bin/agent-canon, materialize-agent-canon-pr-g2]
-      execution_plane: tool-container
-      cwd: source-root
-      env: allowlisted
-      stdin: inherited
-      stdout: captured
-      stderr: captured
-      exit: propagate
-      signal: propagate
-      side_effect: external-artifact
-    writes: true
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - documents/agent-canon/agent-canon-update-route.md
-      - agents/skills/agent-canon-update.md
-    tests:
-      - tools/runtime/dispatch/agent-canon/tests/generated_completeness_native.rs
-      - tests/agent_tools/test_github_publish.py
-      - tests/agent_tools/test_bootstrap_and_close.py
 
   - id: check-agent-canon-pr
     summary: Runs the standalone AgentCanon PR readiness checklist.
@@ -1821,37 +1803,18 @@ entries:
     tests:
       - tests/tools/test_run_all_checks_script.py
 
-  - id: agent-canon-update-todos
-    summary: Routes parent readback tasks after a standalone AgentCanon source merge.
-    path: tools/agent/orchestration/agent_canon_update_todos.py
-    family: agent_tools
-    role: workflow
-    status: canonical
-    command: python3 tools/agent/orchestration/agent_canon_update_todos.py
-    dispatch: {argv: ["python3", "tools/agent/orchestration/agent_canon_update_todos.py"]}
-    writes: true
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-      - documents/agent-canon/agent-canon-parent-repo-latest-checklist.md
-    tests:
-      - tests/agent_tools/test_agent_canon_update_todos.py
-
   - id: check-agent-runtime-alignment
     summary: Verifies runtime entrypoints and agent config mirrors stay aligned.
-    path: tools/validation/semantic/runtime/check_agent_runtime_alignment.py
+    path: tools/runtime/dispatch/agent-canon/src/runtime_alignment.rs
     family: agent_tools
     role: checker
     status: canonical
-    command: python3 tools/validation/semantic/runtime/check_agent_runtime_alignment.py
-    dispatch: {argv: ["python3", "tools/validation/semantic/runtime/check_agent_runtime_alignment.py"]}
+    command: tools/bin/agent-canon check-agent-runtime-alignment
+    dispatch: {runtime: rust, argv: ["tools/bin/agent-canon", "check-agent-runtime-alignment"]}
     writes: false
     default_wiring:
-      ci: false
-      pr_check: true
+      ci: true
+      pr_check: false
     docs:
       - tools/README.md
       - documents/tools/README.md
@@ -1861,12 +1824,12 @@ entries:
 
   - id: check-skill-frontmatter
     summary: Validates runtime skill SKILL.md YAML frontmatter for Codex loading.
-    path: tools/validation/semantic/skills/check_skill_frontmatter.py
+    path: tools/runtime/dispatch/agent-canon/src/skill_frontmatter.rs
     family: agent_tools
     role: checker
     status: canonical
-    command: python3 tools/validation/semantic/skills/check_skill_frontmatter.py
-    dispatch: {argv: ["python3", "tools/validation/semantic/skills/check_skill_frontmatter.py"]}
+    command: tools/bin/agent-canon check-skill-frontmatter
+    dispatch: {runtime: rust, argv: ["tools/bin/agent-canon", "check-skill-frontmatter"]}
     writes: false
     default_wiring:
       ci: true
@@ -1876,7 +1839,7 @@ entries:
       - documents/tools/README.md
       - agents/canonical/skills.md
     tests:
-      - tests/agent_tools/test_check_skill_frontmatter.py
+      - tools/runtime/dispatch/agent-canon/tests/skill_frontmatter_native.rs
 
   - id: skill-document-reader
     summary: Reads compact Skills and task-relevant canonical sections in bounded UTF-8 chunks.
@@ -1912,15 +1875,15 @@ entries:
 
   - id: issue-sync
     summary: Runs the body-free Issue publication receipt preflight and staging adapter in the resident AgentCanon tool container.
-    path: tools/repository/github/issue_sync.py
+    path: tools/runtime/dispatch/agent-canon/src/issue_sync.rs
     family: agent_tools
     role: sync
     status: canonical
     command: bootstrap.sh --control-parent-root <control-parent-root> tool run --root <registered-target-root> issue-sync -- --receipt-preflight
     writes: true
     dispatch:
-      runtime: python
-      argv: [python3, tools/repository/github/issue_sync.py]
+      runtime: rust
+      argv: [tools/bin/agent-canon, issue-sync]
       execution_plane: tool-container
       cwd: target-root
       env: allowlisted
@@ -1941,18 +1904,17 @@ entries:
       - agents/skills/issue-finding-report.md
       - documents/runtime/runtime-log-archive.md
     tests:
-      - tests/agent_tools/test_issue_sync.py
-      - tests/agent_tools/test_tool_calls.py
+      - tools/runtime/dispatch/agent-canon/tests/issue_sync_native.rs
       - tests/agent_tools/test_tool_dispatch.py
 
   - id: reference-materializer
     summary: Converts consulted PDF or HTML references into Markdown files under references/.
-    path: tools/analysis/documents/reference_materializer.py
+    path: tools/runtime/dispatch/agent-canon/src/reference_materializer.rs
     family: agent_tools
     role: sync
     status: canonical
-    command: python3 tools/analysis/documents/reference_materializer.py
-    dispatch: {argv: ["python3", "tools/analysis/documents/reference_materializer.py"]}
+    command: tools/bin/agent-canon reference-materializer
+    dispatch: {runtime: rust, argv: ["tools/bin/agent-canon", "reference-materializer"]}
     writes: true
     default_wiring:
       ci: false
@@ -1964,33 +1926,16 @@ entries:
     tests:
       - tests/agent_tools/test_reference_materializer.py
 
-  - id: smoke-test-research-perspective-pack
-    summary: Smoke-tests the research perspective role packet.
-    path: eval/checkers/smoke_test_research_perspective_pack.py
-    family: agent_tools
-    role: checker
-    status: canonical
-    command: python3 eval/checkers/smoke_test_research_perspective_pack.py
-    dispatch: {argv: ["python3", "eval/checkers/smoke_test_research_perspective_pack.py"]}
-    writes: false
-    default_wiring:
-      ci: true
-      pr_check: true
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-    tests:
-      - tests/agent_tools/test_smoke_test_research_perspective_pack.py
 
   - id: evaluate-codex-agent-roles
     summary: Evaluates and optionally accumulates Codex subagent role behavior, routing, model settings, and runtime metrics.
-    path: eval/producers/evaluate_codex_agent_roles.py
+    path: tools/runtime/dispatch/agent-canon/src/codex_agent_role_eval/mod.rs
     family: agent_tools
     role: checker
     status: canonical
-    command: python3 eval/producers/evaluate_codex_agent_roles.py
-    dispatch: {argv: ["python3", "eval/producers/evaluate_codex_agent_roles.py"]}
-    writes: false
+    command: tools/bin/agent-canon evaluate-codex-agent-roles
+    dispatch: {runtime: rust, argv: ["tools/bin/agent-canon", "evaluate-codex-agent-roles"], execution_plane: tool-container, cwd: source-root, env: allowlisted, stdin: inherited, stdout: captured, stderr: captured}
+    writes: true
     default_wiring:
       ci: true
       pr_check: true
@@ -2003,13 +1948,13 @@ entries:
       - tests/agent_tools/test_evaluate_codex_agent_roles.py
 
   - id: check-experiment-registry
-    summary: Validates the shared experiment registry contract.
-    path: tools/validation/ci/checks/check_experiment_registry.py
+    summary: Validates Python and consumer CMake experiment registrations.
+    path: tools/runtime/dispatch/agent-canon/src/experiment_registry.rs
     family: ci
     role: checker
     status: canonical
-    command: python3 -m tools.validation.ci.checks.check_experiment_registry
-    dispatch: {argv: ["python3", "-m", "tools.validation.ci.checks.check_experiment_registry"]}
+    command: tools/bin/agent-canon experiment-registry
+    dispatch: {runtime: rust, argv: ["tools/bin/agent-canon", "experiment-registry"], execution_plane: tool-container, cwd: source-root, env: allowlisted, stdin: inherited, stdout: captured, stderr: captured}
     writes: false
     default_wiring:
       ci: true
@@ -2018,8 +1963,8 @@ entries:
       - tools/README.md
       - documents/tools/README.md
       - documents/experiments/experiment-registry.md
-    tests: []
-    test_exempt_reason: Registry contract is exercised through repo-wide CI smoke checks.
+    tests:
+      - tools/runtime/dispatch/agent-canon/tests/experiment_registry_native.rs
 
   - id: check-solid-evidence
     summary: Checks SOLID-sensitive Python changes have path-covered OOP readability evidence.
@@ -2101,12 +2046,12 @@ entries:
   - id: oop-python-readability
     public: true
     summary: Scores Python OOP readability risks.
-    path: tools/validation/code/oop/python/readability.py
+    path: tools/runtime/dispatch/agent-canon/src/oop/python/readability.rs
     family: oop_python
     role: checker
     status: canonical
-    command: python3 tools/validation/code/oop/python/readability.py
-    dispatch: {argv: ["python3", "tools/validation/code/oop/python/readability.py"]}
+    command: tools/bin/agent-canon oop-python-readability
+    dispatch: {runtime: rust, argv: [tools/bin/agent-canon, oop-python-readability]}
     writes: false
     default_wiring:
       ci: false
@@ -2139,12 +2084,12 @@ entries:
   - id: oop-cpp-readability
     public: true
     summary: Scores C++ OOP readability risks.
-    path: tools/validation/code/oop/cpp/readability.py
+    path: tools/runtime/dispatch/agent-canon/src/oop/cpp/readability.rs
     family: oop_cpp
     role: checker
     status: canonical
-    command: python3 tools/validation/code/oop/cpp/readability.py
-    dispatch: {argv: ["python3", "tools/validation/code/oop/cpp/readability.py"]}
+    command: tools/bin/agent-canon oop-cpp-readability
+    dispatch: {runtime: rust, argv: [tools/bin/agent-canon, oop-cpp-readability]}
     writes: false
     default_wiring:
       ci: false
@@ -2295,44 +2240,6 @@ entries:
     tests:
       - tests/agent_tools/test_tool_rejection_preflight.py
 
-  - id: bootstrap-agent-run
-    summary: Bootstraps a staged agent run bundle from a task request.
-    path: tools/runtime/lifecycle/bootstrap_agent_run.py
-    family: agent_tools
-    role: workflow
-    status: canonical
-    command: python3 tools/runtime/lifecycle/bootstrap_agent_run.py
-    dispatch: {argv: ["python3", "tools/runtime/lifecycle/bootstrap_agent_run.py"]}
-    writes: true
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-      - agents/canonical/CODEX_BOOTSTRAP.md
-    tests:
-      - tests/agent_tools/test_bootstrap_and_close.py
-
-  - id: task-close
-    summary: Checks closeout evidence before task completion.
-    path: tools/runtime/dispatch/agent-canon/src/task_close.rs
-    family: agent_tools
-    role: workflow
-    status: canonical
-    command: tools/bin/agent-canon task-close
-    dispatch: {argv: ["tools/bin/agent-canon", "task-close"]}
-    writes: true
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-      - agents/canonical/CODEX_COMPLETION.md
-    tests:
-      - tests/agent_tools/test_bootstrap_and_close.py
-      - tools/runtime/dispatch/agent-canon/tests/task_close_native.rs
 
   - id: evaluate-agent-run
     public: true
@@ -2357,15 +2264,15 @@ entries:
 
   - id: generate-agent-improvement-guide
     summary: Generates PR and push-time guidance from memory, eval, hook, and issue evidence.
-    path: eval/producers/generate_agent_improvement_guide.py
+    path: tools/runtime/dispatch/agent-canon/src/agent_runtime_dashboard.rs
     family: agent_tools
     role: docs
     status: canonical
-    command: python3 eval/producers/generate_agent_improvement_guide.py
+    command: tools/bin/agent-canon generate-agent-improvement-guide
     writes: true
     dispatch:
-      runtime: python
-      argv: [python3, eval/producers/generate_agent_improvement_guide.py]
+      runtime: rust
+      argv: [tools/bin/agent-canon, generate-agent-improvement-guide]
       execution_plane: tool-container
       cwd: target-root
       env: allowlisted
@@ -2390,15 +2297,15 @@ entries:
 
   - id: generate-agent-runtime-dashboard
     summary: Generates read-only dashboards and compact token-light summaries for AgentCanon runtime logs and eval results.
-    path: eval/producers/generate_agent_runtime_dashboard.py
+    path: tools/runtime/dispatch/agent-canon/src/agent_runtime_dashboard.rs
     family: agent_tools
     role: docs
     status: canonical
-    command: python3 eval/producers/generate_agent_runtime_dashboard.py
+    command: tools/bin/agent-canon generate-agent-runtime-dashboard
     writes: true
     dispatch:
-      runtime: python
-      argv: [python3, eval/producers/generate_agent_runtime_dashboard.py]
+      runtime: rust
+      argv: [tools/bin/agent-canon, generate-agent-runtime-dashboard]
       execution_plane: tool-container
       cwd: target-root
       env: allowlisted
@@ -2455,12 +2362,12 @@ entries:
 
   - id: compare-codex-token-footprints
     summary: Compares Codex session token footprints for efficiency review.
-    path: eval/checkers/compare_codex_token_footprints.py
+    path: tools/runtime/dispatch/agent-canon/src/token_footprints.rs
     family: agent_tools
     role: checker
     status: canonical
-    command: python3 eval/checkers/compare_codex_token_footprints.py
-    dispatch: {argv: ["python3", "eval/checkers/compare_codex_token_footprints.py"]}
+    command: tools/bin/agent-canon compare-codex-token-footprints
+    dispatch: {runtime: rust, argv: ["tools/bin/agent-canon", "compare-codex-token-footprints"]}
     writes: true
     default_wiring:
       ci: false
@@ -2470,24 +2377,6 @@ entries:
       - documents/tools/README.md
     tests:
       - tests/agent_tools/test_compare_codex_token_footprints.py
-
-  - id: worktree-scope-lint
-    summary: Checks worktree scope and action-log discipline.
-    path: tools/repository/workspace/worktree_scope_lint.py
-    family: agent_tools
-    role: checker
-    status: canonical
-    command: python3 tools/repository/workspace/worktree_scope_lint.py
-    dispatch: {argv: ["python3", "tools/repository/workspace/worktree_scope_lint.py"]}
-    writes: false
-    default_wiring:
-      ci: true
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-    tests:
-      - tests/agent_tools/test_worktree_scope_lint.py
 
   - id: jsonl-to-md
     summary: Converts JSONL result logs into Markdown tables.
@@ -2527,50 +2416,14 @@ entries:
     tests:
       - tests/tools/test_result_log_tools.py
 
-  - id: audit-log-schema
-    summary: Defines the portable audit log schema.
-    path: tools/audit/logging/audit_log_schema.py
-    family: audit
-    role: audit
-    status: canonical
-    command: python3 tools/audit/logging/audit_log_schema.py
-    dispatch: {argv: ["python3", "tools/audit/logging/audit_log_schema.py"]}
-    writes: false
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-    tests: []
-    test_exempt_reason: Library-style schema support used by audit_logger.py.
-
-  - id: audit-logger
-    summary: Writes portable automation events to JSONL audit logs.
-    path: tools/audit/logging/audit_logger.py
-    family: audit
-    role: audit
-    status: canonical
-    command: python3 tools/audit/logging/audit_logger.py
-    dispatch: {argv: ["python3", "tools/audit/logging/audit_logger.py"]}
-    writes: true
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-    tests: []
-    test_exempt_reason: Portable helper; covered by repo-local audit use.
-
   - id: run-managed-experiment
     summary: Creates and tracks shared managed experiment runs.
-    path: tools/experiments/execution/run_managed_experiment.py
+    path: tools/runtime/dispatch/agent-canon/src/managed_experiment.rs
     family: experiments
     role: experiment
     status: canonical
-    command: python3 -m tools.experiments.execution.run_managed_experiment
-    dispatch: {argv: ["python3", "-m", "tools.experiments.execution.run_managed_experiment"]}
+    command: tools/bin/agent-canon run-managed-experiment
+    dispatch: {runtime: rust, argv: ["tools/bin/agent-canon", "run-managed-experiment"]}
     writes: true
     default_wiring:
       ci: false
@@ -2580,17 +2433,17 @@ entries:
       - documents/tools/README.md
       - documents/experiments/experiment-registry.md
     tests:
-      - tests/tools/test_run_managed_experiment.py
+      - tools/runtime/dispatch/agent-canon/tests/managed_experiment_native.rs
 
   - id: html-artifact-access
     public: true
     summary: Prints SSH tunnel and static-server commands for remote HTML artifacts.
-    path: tools/experiments/artifacts/html_artifact_access.py
+    path: tools/runtime/dispatch/agent-canon/src/html_artifact_access.rs
     family: experiments
     role: helper
     status: canonical
-    command: python3 tools/experiments/artifacts/html_artifact_access.py
-    dispatch: {argv: ["python3", "tools/experiments/artifacts/html_artifact_access.py"]}
+    command: tools/bin/agent-canon html-artifact-access
+    dispatch: {runtime: rust, argv: ["tools/bin/agent-canon", "html-artifact-access"]}
     writes: false
     default_wiring:
       ci: false
@@ -2605,12 +2458,12 @@ entries:
 
   - id: update-latest-result
     summary: Updates LATEST pointers for experiment result roots.
-    path: tools/experiments/artifacts/update_latest_result.py
+    path: tools/runtime/dispatch/agent-canon/src/latest_result.rs
     family: experiments
     role: experiment
     status: canonical
-    command: python3 -m tools.experiments.artifacts.update_latest_result
-    dispatch: {argv: ["python3", "-m", "tools.experiments.artifacts.update_latest_result"]}
+    command: tools/bin/agent-canon update-latest-result
+    dispatch: {runtime: rust, argv: ["tools/bin/agent-canon", "update-latest-result"]}
     writes: true
     default_wiring:
       ci: false
@@ -2624,12 +2477,12 @@ entries:
 
   - id: save-experiment-result-annex
     summary: Saves one experiment result as one deterministic git-annex archive.
-    path: tools/experiments/artifacts/save_experiment_result_annex.py
+    path: tools/runtime/dispatch/agent-canon/src/annex_retention.rs
     family: experiments
     role: experiment
     status: canonical
-    command: python3 -m tools.experiments.artifacts.save_experiment_result_annex
-    dispatch: {argv: ["python3", "-m", "tools.experiments.artifacts.save_experiment_result_annex"]}
+    command: tools/bin/agent-canon save-experiment-result-annex
+    dispatch: {runtime: rust, argv: ["tools/bin/agent-canon", "save-experiment-result-annex"]}
     writes: true
     default_wiring:
       ci: false
@@ -2642,23 +2495,28 @@ entries:
     tests:
       - tests/tools/test_save_experiment_result_annex.py
 
-  - id: triplet-validator
-    summary: Validates source, document, and test triplets.
-    path: tools/validation/documentation/checks/triplet_validator.py
+
+  - id: code-complexity
+    public: true
+    summary: Measures gzip description length for committed code and compares candidate snapshots.
+    path: tools/runtime/dispatch/agent-canon/src/code_complexity.rs
     family: validation
-    role: checker
+    role: helper
     status: canonical
-    command: python3 tools/validation/documentation/checks/triplet_validator.py
-    dispatch: {argv: ["python3", "tools/validation/documentation/checks/triplet_validator.py"]}
+    audience: user
+    placement: user_entrypoint
+    command: tools/bin/agent-canon code-complexity
+    dispatch: {runtime: rust, cwd: target-root, argv: ["tools/bin/agent-canon", "code-complexity"]}
     writes: false
     default_wiring:
       ci: false
       pr_check: false
     docs:
       - tools/README.md
-    tests: []
-    test_exempt_reason: No dedicated unit test exists; invoke the checker directly through its catalog command.
-
+      - documents/tools/README.md
+      - documents/tools/code_complexity.md
+    tests:
+      - tools/runtime/dispatch/agent-canon/tests/code_complexity_native.rs
 
   - id: notebook-quality
     summary: Validates notebooks as readable runnable demos instead of fine-grained tests.
@@ -2682,14 +2540,14 @@ entries:
   - id: extract-docx
     public: true
     summary: Decomposes an authorized DOCX into a searchable and auditable reference bundle.
-    path: tools/analysis/documents/extraction/extract_docx.py
+    path: tools/runtime/dispatch/agent-canon/src/extract_docx.rs
     family: docs
     role: helper
     status: canonical
     audience: user
     placement: user_entrypoint
-    command: python3 tools/analysis/documents/extraction/extract_docx.py INPUT.docx --output-dir OUTPUT_DIR
-    dispatch: {argv: ["python3", "tools/analysis/documents/extraction/extract_docx.py", "INPUT.docx", "--output-dir", "OUTPUT_DIR"]}
+    command: tools/bin/agent-canon extract-docx INPUT.docx --output-dir OUTPUT_DIR
+    dispatch: {runtime: rust, argv: ["tools/bin/agent-canon", "extract-docx", "INPUT.docx", "--output-dir", "OUTPUT_DIR"]}
     writes: true
     default_wiring:
       ci: false

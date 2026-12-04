@@ -23,12 +23,12 @@ Keep that boundary in the common root rather than copying a second formatter
 checklist into every Skill.
 
 | Surface | Configuration owner | Formatting operation |
-| --- | --- | --- |
+|----|----|----|
 | Editor whitespace | [`.editorconfig`](../../.editorconfig) | EditorConfig-aware editor; not a substitute for a language formatter |
 | Python | [`ruff.toml`](../../ruff.toml) | `ruff format <edited Python paths...>` |
 | C, C++, CUDA | [`.clang-format`](../../.clang-format) | `clang-format -i --style=file <edited paths...>` |
 | Rust | [`rustfmt.toml`](../../rustfmt.toml) | Owning crate's existing formatting command, or `rustfmt` on edited files using its declared edition |
-| Markdown | [AgentCanon docs tool](../tools/agent-canon.md) | `agent-canon docs format --root . <edited Markdown paths...>` through the shared runtime |
+| Markdown | Quarto's Pandoc GFM writer | [Markdown execution](#markdown-execution) |
 | VS Code integration | [Settings](../../.vscode/settings.json), [recommendations](../../.vscode/extensions.json) | Format on save for Python, C/C++/CUDA and Rust using the selected native formatter |
 
 Run commands from the repository's existing working context and name the edited
@@ -37,9 +37,35 @@ command, not a new runtime selector or a value copied into the shared style.
 A crate-wide command is appropriate only within the repository's accepted scope;
 do not expand a bounded edit to a whole-workspace reformat.
 
-Markdown uses AgentCanon's existing `docs format` operation. Invoke it through
-the [shared runtime](../../agents/skills/agent-canon-bootstrap.md#command-shape)
-from the registered target and name the edited Markdown paths.
+### Markdown execution
+
+For every Markdown file in the requested work, use Quarto's Pandoc in the shared
+tool runtime to produce a GFM candidate in the writable task area. Emit YAML
+front matter through the GFM writer.
+
+``` bash
+quarto pandoc "$source" --from=gfm+tex_math_dollars+yaml_metadata_block \
+  --to=gfm+yaml_metadata_block --standalone --wrap=preserve --output "$candidate"
+```
+
+Inspect the candidate's diff for changes to content or document metadata before
+applying it to the work checkout. Update generated Markdown through its owning
+generator. Run `agent-canon docs check --root . <edited paths...>` in the shared
+tool runtime for the selected Markdown checks.
+
+### GitHub rendering
+
+For a GitHub publication candidate, use the configured GitHub connection on the
+host to render the final Markdown.
+
+``` bash
+gh api --method POST markdown -f mode=gfm -F text=@"$candidate" >"$preview"
+```
+
+Inspect the rendered content that matters to the change, such as tables,
+checklists, code blocks, or equations. Use the GitHub page preview when a
+client-rendered feature such as a particular TeX command is the subject of
+verification.
 
 ## Engineering rationale
 

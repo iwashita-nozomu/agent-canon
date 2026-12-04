@@ -4,21 +4,24 @@ contract reference
 responsibility Documents the dedicated wiki publication tool.
 upstream design ../agent-canon/agent-canon-github-remote.md defines canonical GitHub wiki remote policy.
 upstream design ../../agents/skills/wiki-publication.md owns workflow and source/projection boundary.
-upstream implementation ../../tools/repository/github/wiki_publish.py owns deterministic publish gates.
+upstream implementation ../../tools/runtime/dispatch/agent-canon/src/wiki_publish.rs owns deterministic publish gates.
 downstream implementation ../../tests/agent_tools/test_wiki_publish.py validates the CLI and blocker transitions.
 @dependency-end
 -->
 
 # Wiki Publication Tool
 
-`tools/repository/github/wiki_publish.py` publishes AgentCanon wiki pages to a separate
+`tools/runtime/dispatch/agent-canon/src/wiki_publish.rs` publishes AgentCanon wiki pages to a separate
 `owner/repo.wiki.git` sidecar, binds the entire top-level page set to exact source
 commit identity, and performs deterministic gates before publication.
 
 ## Command
 
+Run the command where Git and Quarto are available. Quarto's Pandoc formats the
+Wiki pages as GFM before the page-set digest is computed.
+
 ```bash
-python3 tools/repository/github/wiki_publish.py \
+agent-canon wiki-publish \
   --wiki-root /path/to/agent-canon.wiki \
   --source-root . \
   --source-commit <40-char-sha1> \
@@ -31,7 +34,7 @@ python3 tools/repository/github/wiki_publish.py \
 To publish, add the reviewed digest:
 
 ```bash
-python3 tools/repository/github/wiki_publish.py \
+agent-canon wiki-publish \
   --wiki-root /path/to/agent-canon.wiki \
   --source-root . \
   --source-commit <40-char-sha1> \
@@ -58,7 +61,7 @@ python3 tools/repository/github/wiki_publish.py \
   - require `Home.md`, `_Sidebar.md`, `_Footer.md`;
   - each page must contain exact `AGENT_CANON_WIKI_SOURCE_COMMIT=<sha>` binding.
 - Formatting and digest:
-  - checks/prepare runs markdown/math/Mermaid formatting before reviewer approval;
+  - preparation formats Markdown with Pandoc's GFM writer before reviewer approval;
   - deterministic SHA-256 is computed on sorted page paths and prepared bytes;
   - publish requires exact `--expected-page-set-digest` match and rejects mismatch.
 - Publish readback:

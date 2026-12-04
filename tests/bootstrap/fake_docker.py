@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import fcntl
-import hashlib
 import json
 import os
 import shlex
@@ -33,60 +32,6 @@ def save(state: dict) -> None:
 def volume_path(name: str) -> Path:
     """Return the fake daemon's private backing directory for one volume."""
     return Path(os.environ["FAKE_DOCKER_STATE"]).parent / f".fake-volume-{name}"
-
-
-def tree_digest(root: Path) -> str:
-    """Hash regular-file content with stable relative names."""
-    entries = []
-    for path in sorted(root.rglob("*")):
-        if path.is_symlink():
-            continue
-        if path.is_file():
-            if path.name == ".agent-canon-private-log-v1":
-                continue
-            entries.append(
-                f"{hashlib.sha256(path.read_bytes()).hexdigest()}  ./"
-                f"{path.relative_to(root).as_posix()}\n"
-            )
-    return hashlib.sha256("".join(sorted(entries)).encode("utf-8")).hexdigest()
-
-
-def projection_digest(root: Path) -> str:
-    """Hash the fixed controller projection file set, including absence."""
-    entries = []
-    for name in (
-        "mounts.toml",
-        "mounts.tsv",
-        "rollback-plan.tsv",
-        "rollback-mounts.tsv",
-    ):
-        path = root / name
-        if path.is_file() and not path.is_symlink():
-            value = hashlib.sha256(path.read_bytes()).hexdigest()
-        else:
-            value = "absent"
-        entries.append(f"{name}\t{value}\n")
-    return hashlib.sha256("".join(entries).encode("utf-8")).hexdigest()
-
-
-def codex_digest(root: Path) -> str:
-    """Hash Codex regular files/modes and managed link path/targets."""
-    entries = []
-    regular = sorted(
-        path for path in root.rglob("*") if path.is_file() and not path.is_symlink()
-    )
-    links = sorted(path for path in root.rglob("*") if path.is_symlink())
-    for path in regular:
-        entries.append(
-            f"file\t./{path.relative_to(root).as_posix()}\t"
-            f"{path.stat(follow_symlinks=False).st_mode & 0o777}\t"
-            f"{hashlib.sha256(path.read_bytes()).hexdigest()}\n"
-        )
-    for path in links:
-        entries.append(
-            f"link\t./{path.relative_to(root).as_posix()}\t{os.readlink(path)}\n"
-        )
-    return hashlib.sha256("".join(entries).encode("utf-8")).hexdigest()
 
 
 def labels(argv: list[str]) -> dict[str, str]:
@@ -261,6 +206,11 @@ def _formatted_container(record: dict, fmt: str) -> str | None:
     return None
 
 
+def _valid_image_id(number: int) -> str:
+    """Return a deterministic SHA256-shaped ID with a distinct short prefix."""
+    return f"sha256:{number:012x}{'0' * 52}"
+
+
 def _read_root_owned_bind_as_user(mount: dict, user: str) -> str | None:
     """Read the source-sync bind with Docker's root-owned mount metadata."""
     uid_text, separator, gid_text = user.partition(":")
@@ -307,85 +257,6 @@ def _memory_bytes(value: str) -> int:
     return int(value)
 
 
-def _run_source_free_resident_python(
-    command: list[str],
-    exec_environment: dict[str, str],
-    container: dict,
-    runtime_root: Path,
-) -> int:
-    """Execute the packaged canonical verifier or hook in the fake resident."""
-    if runtime_root is None:
-        return 1
-    source_mount = next(
-        (
-            mount
-            for mount in container.get("Mounts", [])
-            if mount.get("Destination") == "/opt/agent-canon/source"
-        ),
-        None,
-    )
-    if source_mount is None:
-        return 1
-    source_root = Path(source_mount["Source"]).resolve()
-    script_container_path = Path(command[1])
-    try:
-        script_relative = script_container_path.relative_to("/opt/agent-canon/source")
-    except ValueError:
-        return 1
-    script = source_root / script_relative
-    if not script.is_file() or script.is_symlink():
-        return 1
-
-    mapped_args: list[str] = []
-    for value in command[2:]:
-        if value == "/opt/agent-canon/source":
-            mapped_args.append(str(source_root))
-        else:
-            mapped_args.append(value)
-
-    environment = {
-        "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
-        "HOME": str(runtime_root.parent / "fake-home"),
-        "PYTHONPATH": str(source_root),
-        "PYTHONDONTWRITEBYTECODE": "1",
-        "AGENT_CANON_RUNTIME_ROOT": str(runtime_root),
-        "AGENT_CANON_PRIVATE_LOG_ROOT": str(runtime_root.parent / "private-log"),
-    }
-    Path(environment["HOME"]).mkdir(parents=True, exist_ok=True)
-    Path(environment["AGENT_CANON_PRIVATE_LOG_ROOT"]).mkdir(parents=True, exist_ok=True)
-
-    target_digest = exec_environment.get("AGENT_CANON_TARGET_DIGEST", "")
-    if target_digest:
-        state_path = runtime_root / "state.json"
-        if not state_path.is_file():
-            return 1
-        state = json.loads(state_path.read_text(encoding="utf-8"))
-        target = state.get("targets", {}).get(target_digest)
-        if not isinstance(target, dict) or target.get("mode") != "read-only":
-            return 1
-        target_root = target.get("host_root")
-        if (
-            not isinstance(target_root, str)
-            or target_root != exec_environment.get("AGENT_CANON_TARGET_HOST_ROOT")
-            or not Path(target_root).is_dir()
-        ):
-            return 1
-        environment["AGENT_CANON_TARGET_CONTAINER_ROOT"] = target_root
-        environment["AGENT_CANON_TARGET_DIGEST"] = target_digest
-
-    result = subprocess.run(
-        [sys.executable, str(script), *mapped_args],
-        input=sys.stdin.buffer.read(),
-        capture_output=True,
-        cwd=runtime_root,
-        env=environment,
-        check=False,
-    )
-    sys.stdout.buffer.write(result.stdout)
-    sys.stderr.buffer.write(result.stderr)
-    return result.returncode
-
-
 def _run_source_free_resident_native(
     command: list[str],
     exec_environment: dict[str, str],
@@ -393,13 +264,9 @@ def _run_source_free_resident_native(
     runtime_root: Path,
     workdir_container: str,
 ) -> int:
-    """Execute the selected native CLI in the fake resident container."""
+    """Run the native CLI with Docker's readonly bind namespace supplied to the test driver."""
     if runtime_root is None:
         return 1
-    native = os.environ.get("FAKE_DOCKER_NATIVE_BIN", "")
-    binary = Path(native)
-    if not binary.is_file() or binary.is_symlink() or not os.access(binary, os.X_OK):
-        return 127
     source_mount = next(
         (
             mount
@@ -408,10 +275,28 @@ def _run_source_free_resident_native(
         ),
         None,
     )
-    if source_mount is None:
+    state_mount = next(
+        (
+            mount
+            for mount in container.get("Mounts", [])
+            if mount.get("Destination") == "/var/lib/agent-canon"
+        ),
+        None,
+    )
+    if source_mount is None or state_mount is None:
         return 1
     source_root = Path(source_mount["Source"]).resolve()
     source_container = Path("/opt/agent-canon/source")
+    volume_root = Path(state_mount["Source"])
+    controller_command = len(command) > 1 and command[1] == "bootstrap-runtime"
+    native = os.environ.get("FAKE_DOCKER_NATIVE_BIN") or os.environ.get(
+        "AGENT_CANON_CLI", ""
+    )
+    driver = os.environ.get("FAKE_DOCKER_CONTROLLER_TEST_DRIVER", "")
+    binary = Path(driver if controller_command and driver else native)
+    if not binary.is_file() or binary.is_symlink() or not os.access(binary, os.X_OK):
+        return 127
+
     mapped_args: list[str] = []
     for value in command[1:]:
         argument = Path(value)
@@ -421,46 +306,131 @@ def _run_source_free_resident_native(
             try:
                 relative = argument.relative_to("/var/lib/agent-canon/runtime")
             except ValueError:
-                mapped_args.append(value)
+                try:
+                    relative = argument.relative_to("/var/lib/agent-canon")
+                except ValueError:
+                    mapped_args.append(value)
+                else:
+                    mapped_args.append(str(volume_root / relative))
             else:
                 mapped_args.append(str(runtime_root / relative))
         else:
             mapped_args.append(str(source_root / relative))
+
     if workdir_container == str(source_container):
         workdir = source_root
     elif workdir_container == "/var/lib/agent-canon/runtime":
         workdir = runtime_root
     else:
         workdir = runtime_root
+
+    private_log_mount = next(
+        (
+            mount
+            for mount in container.get("Mounts", [])
+            if mount.get("Destination") == "/var/lib/agent-canon/private-log"
+        ),
+        None,
+    )
     environment = {
         "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
         "HOME": str(runtime_root.parent / "fake-home"),
         "AGENT_CANON_SOURCE_ROOT": str(source_root),
+        "AGENT_CANON_NATIVE_BIN": native,
+        "AGENT_CANON_HOST_INSTALL_ROOT": str(source_root),
         "AGENT_CANON_RUNTIME_ROOT": str(runtime_root),
-        "AGENT_CANON_PRIVATE_LOG_ROOT": str(runtime_root.parent / "private-log"),
+        "AGENT_CANON_CONTROL_PARENT_ROOT": str(volume_root),
+        "AGENT_CANON_EXCHANGE_ROOT": str(volume_root / "exchange"),
+        "AGENT_CANON_HOST_SPOOL_ROOT": str(volume_root / "spool"),
+        "AGENT_CANON_HOST_ARCHIVE_ROOT": str(volume_root / "archive"),
+        "AGENT_CANON_HOST_CACHE_ROOT": str(volume_root / "cache"),
+        "AGENT_CANON_HOST_CODEX_HOME_ROOT": str(volume_root / "codex-home"),
+        "AGENT_CANON_PRIVATE_LOG_ROOT": (
+            str(Path(private_log_mount["Source"]))
+            if private_log_mount is not None
+            else str(runtime_root.parent / "private-log")
+        ),
     }
+    for key in (
+        "AGENT_CANON_IMAGE_ROOT",
+        "AGENT_CANON_IMAGE_DEPENDENCIES_ROOT",
+        "AGENT_CANON_IMAGE_MARKER_DIGEST",
+        "AGENT_CANON_RUNTIME_MARKER_DIGEST",
+    ):
+        value = os.environ.get(f"FAKE_DOCKER_{key}")
+        if value:
+            environment[key] = value
+    environment["AGENT_CANON_RUNTIME_TOOLS_ROOT"] = str(source_root)
+    for key, value in exec_environment.items():
+        if key in {
+            "AGENT_CANON_IMAGE_REF",
+            "AGENT_CANON_IMAGE_ID",
+            "AGENT_CANON_CONTAINER_ID",
+            "AGENT_CANON_CONTROL_ROOT_DIGEST",
+            "AGENT_CANON_CONTAINER_NAME",
+            "AGENT_CANON_IMAGE_OWNED",
+            "AGENT_CANON_SOURCE_HEAD",
+            "AGENT_CANON_HOST_INSTALL_ROOT",
+            "AGENT_CANON_TARGET_HOST_ROOT",
+            "AGENT_CANON_TARGET_CONTAINER_ROOT",
+            "AGENT_CANON_TARGET_DIGEST",
+            "AGENT_CANON_PREVIOUS_IMAGE_ID",
+            "AGENT_CANON_PREVIOUS_IMAGE_REF",
+            "AGENT_CANON_RESTORE_IMAGE_ID",
+            "AGENT_CANON_RESTORE_IMAGE_REF",
+            "AGENT_CANON_CURRENT_IMAGE_ID",
+            "AGENT_CANON_CURRENT_IMAGE_REF",
+        }:
+            environment[key] = value
+        elif key in {
+            "AGENT_CANON_ROLLBACK_MOUNTS_FILE",
+            "AGENT_CANON_RESTORE_TARGETS_FILE",
+        }:
+            environment[key] = str(volume_root / "host-mounts.tsv")
     Path(environment["HOME"]).mkdir(parents=True, exist_ok=True)
     Path(environment["AGENT_CANON_PRIVATE_LOG_ROOT"]).mkdir(parents=True, exist_ok=True)
-    target_digest = exec_environment.get("AGENT_CANON_TARGET_DIGEST", "")
-    if target_digest:
-        state_path = runtime_root / "state.json"
-        if not state_path.is_file():
-            return 1
-        state = json.loads(state_path.read_text(encoding="utf-8"))
-        target = state.get("targets", {}).get(target_digest)
-        if not isinstance(target, dict) or target.get("mode") != "read-only":
-            return 1
-        target_root = target.get("host_root")
-        if (
-            not isinstance(target_root, str)
-            or target_root != exec_environment.get("AGENT_CANON_TARGET_HOST_ROOT")
-            or not Path(target_root).is_dir()
+
+    process_arguments = [str(binary)]
+    if controller_command and driver:
+        test_bin = Path(os.environ["FAKE_DOCKER_STATE"]).parent / ".fake-docker-bin"
+        test_bin.mkdir(mode=0o700, parents=True, exist_ok=True)
+        for name, executable in (
+            ("agent-canon-tool", binary),
+            ("agent-canon", Path(native)),
         ):
-            return 1
-        environment["AGENT_CANON_TARGET_CONTAINER_ROOT"] = target_root
-        environment["AGENT_CANON_TARGET_DIGEST"] = target_digest
+            link = test_bin / name
+            executable = executable.resolve()
+            if link.is_symlink():
+                if link.resolve() != executable:
+                    return 1
+            elif link.exists():
+                return 1
+            else:
+                link.symlink_to(executable)
+        environment["PATH"] = f"{test_bin}{os.pathsep}{environment['PATH']}"
+        process_arguments.extend(
+            [
+                "--test-control-root",
+                str(volume_root),
+                "--test-runtime-root",
+                str(runtime_root),
+                "--test-source-root",
+                str(source_root),
+            ]
+        )
+        for mount in container.get("Mounts", []):
+            destination = mount.get("Destination", "")
+            if (
+                mount.get("Type") == "bind"
+                and mount.get("RW") is False
+                and destination.startswith("/targets/")
+            ):
+                process_arguments.extend(
+                    ["--test-target-mount", destination, mount["Source"]]
+                )
+    process_arguments.extend(mapped_args)
     result = subprocess.run(
-        [str(binary), *mapped_args],
+        process_arguments,
         input=sys.stdin.buffer.read(),
         capture_output=True,
         cwd=workdir,
@@ -585,6 +555,8 @@ def main(argv: list[str]) -> int:
         print("\n".join(rows))
         return 0
     if argv[:1] == ["build"]:
+        if os.environ.get("FAKE_DOCKER_FAIL_BUILD") == "1":
+            return 1
         tag = argv[argv.index("--tag") + 1]
         previous = state["images"].get(tag)
         if previous is not None:
@@ -592,7 +564,7 @@ def main(argv: list[str]) -> int:
         image_number = int(state.get("next_image", 1))
         state["next_image"] = image_number + 1
         image_id = (
-            f"sha256:{image_number:064x}"
+            _valid_image_id(image_number)
             if os.environ.get("FAKE_DOCKER_VALID_IMAGE_IDS") == "1"
             else f"sha256:fake-image-{image_number}"
         )
@@ -609,13 +581,15 @@ def main(argv: list[str]) -> int:
         save(state)
         return 0
     if argv[:1] == ["pull"]:
+        if os.environ.get("FAKE_DOCKER_FAIL_PULL") == "1":
+            return 1
         ref = argv[-1]
         previous = state["images"].get(ref)
         if previous is not None:
             _preserve_image_object(state, previous, original_ref=ref)
         image_number = int(state.get("next_image", 1))
         state["next_image"] = image_number + 1
-        image_id = f"sha256:{image_number:064x}"
+        image_id = _valid_image_id(image_number)
         revision = ref.rsplit(":sha-", 1)[-1] if ":sha-" in ref else ""
         state["images"][ref] = {
             "Id": image_id,
@@ -841,10 +815,6 @@ def main(argv: list[str]) -> int:
             backing.mkdir(parents=True, exist_ok=True)
             kind = copy_environment.get("AGENT_CANON_COPY_KIND", "")
             relative = copy_environment.get("AGENT_CANON_COPY_RELATIVE", "")
-            expected_digest = copy_environment.get("AGENT_CANON_COPY_DIGEST", "")
-            acknowledged_digest = copy_environment.get(
-                "AGENT_CANON_COPY_EXPECTED_DIGEST", ""
-            )
             install_root = Path(
                 copy_environment.get("AGENT_CANON_COPY_INSTALL_ROOT", "")
             )
@@ -871,7 +841,7 @@ def main(argv: list[str]) -> int:
                         return False
                 return True
 
-            source = Path(input_source) if copy_direction == "import" else None
+            source = Path(input_source) if input_source else None
             if copy_direction == "clear":
                 if kind == "host-mounts":
                     (backing / "host-mounts.tsv").unlink(missing_ok=True)
@@ -915,7 +885,20 @@ def main(argv: list[str]) -> int:
                                 for path in source_root.rglob("*")
                             ):
                                 return 1
-                            if tree_digest(source_root) != acknowledged_digest:
+                            if (
+                                source is None
+                                or subprocess.run(
+                                    [
+                                        "diff",
+                                        "-qr",
+                                        "--no-dereference",
+                                        "--",
+                                        source,
+                                        source_root,
+                                    ],
+                                    check=False,
+                                ).returncode
+                            ):
                                 return 1
                             if kind == "private-feedback":
                                 for child in source_root.iterdir():
@@ -972,52 +955,35 @@ def main(argv: list[str]) -> int:
                     if destination.is_symlink() or destination.is_file():
                         destination.unlink()
                     shutil.copy2(source, destination)
-                    if (
-                        not expected_digest
-                        or hashlib.sha256(destination.read_bytes()).hexdigest()
-                        != expected_digest
-                    ):
-                        return 1
                     destination.chmod(0o444 if kind == "mount-registry" else 0o600)
-                    print(f"volume-copy-digest\t{expected_digest}")
                 else:
                     if not source.is_dir():
                         return 1
                     if kind == "codex-home" and not valid_codex_links(source):
                         return 1
-                    skip_copy = False
-                    marker = destination / ".agent-canon-private-log-v1"
-                    if (
-                        kind == "private-log"
-                        and marker.is_file()
-                        and marker.read_text(encoding="utf-8")
-                        == f"agent-canon-private-log/v1\n{expected_digest}\n"
-                        and tree_digest(destination) == expected_digest
-                    ):
-                        skip_copy = True
-                    if not skip_copy and (
-                        destination.exists() or destination.is_symlink()
-                    ):
+                    if destination.exists() or destination.is_symlink():
                         if destination.is_symlink() or not destination.is_dir():
                             return 1
+                        if (
+                            kind == "private-log"
+                            and subprocess.run(
+                                [
+                                    "diff",
+                                    "-qr",
+                                    "--no-dereference",
+                                    "--exclude=.agent-canon-private-log-v1",
+                                    "--",
+                                    source,
+                                    destination,
+                                ],
+                                stdout=subprocess.DEVNULL,
+                                check=False,
+                            ).returncode
+                            == 0
+                        ):
+                            return 0
                         shutil.rmtree(destination)
-                    if not skip_copy:
-                        shutil.copytree(
-                            source, destination, symlinks=kind == "codex-home"
-                        )
-                    digest_value = (
-                        codex_digest(destination)
-                        if kind == "codex-home"
-                        else tree_digest(destination)
-                    )
-                    if not expected_digest or digest_value != expected_digest:
-                        return 1
-                    if kind == "private-log" and not skip_copy:
-                        (destination / ".agent-canon-private-log-v1").write_text(
-                            f"agent-canon-private-log/v1\n{copy_environment.get('AGENT_CANON_COPY_DIGEST', '')}\n",
-                            encoding="utf-8",
-                        )
-                    print(f"volume-copy-digest\t{expected_digest}")
+                    shutil.copytree(source, destination, symlinks=kind == "codex-home")
             elif copy_direction == "export":
 
                 def emit_tar(
@@ -1029,7 +995,6 @@ def main(argv: list[str]) -> int:
 
                 if os.environ.get("FAKE_DOCKER_MALFORMED_TAR") == "1":
                     sys.stdout.buffer.write(b"not a tar archive\n")
-                    print(f"volume-copy-digest\t{'0' * 64}", file=sys.stderr)
                     return 0
                 if kind == "projection":
                     source_root = backing / "exchange"
@@ -1048,7 +1013,6 @@ def main(argv: list[str]) -> int:
                                 return 1
                             members.append((source_file, name))
                     emit_tar(source_root, members)
-                    readback_digest = projection_digest(source_root)
                 elif kind == "eval":
                     source_root = backing / "spool" / relative
                     if (
@@ -1058,7 +1022,6 @@ def main(argv: list[str]) -> int:
                     ):
                         return 1
                     emit_tar(source_root.parent, [(source_root, relative)])
-                    readback_digest = tree_digest(source_root)
                 elif kind == "guide":
                     source_root = (
                         backing / "runtime" / "reports" / "agent-improvement-guide"
@@ -1070,7 +1033,6 @@ def main(argv: list[str]) -> int:
                     ):
                         return 1
                     emit_tar(source_root.parent, [(source_root, source_root.name)])
-                    readback_digest = tree_digest(source_root)
                 elif kind == "private-feedback":
                     source_root = backing / "runtime" / "spool" / "private-feedback"
                     if not source_root.exists() and not source_root.is_symlink():
@@ -1097,7 +1059,6 @@ def main(argv: list[str]) -> int:
                                 for child in sorted(source_root.iterdir())
                             ],
                         )
-                        readback_digest = tree_digest(source_root)
                 elif kind == "codex-home":
                     source_root = backing / "codex-home"
                     if (
@@ -1113,12 +1074,8 @@ def main(argv: list[str]) -> int:
                             for child in sorted(source_root.iterdir())
                         ],
                     )
-                    readback_digest = codex_digest(source_root)
                 else:
                     return 1
-                if os.environ.get("FAKE_DOCKER_CORRUPT_COPY") == "1":
-                    readback_digest = "0" * 64
-                print(f"volume-copy-digest\t{readback_digest}", file=sys.stderr)
             save(state)
             return 0
         volume_name = ""
@@ -1406,7 +1363,16 @@ def main(argv: list[str]) -> int:
                 return 1
             sys.stdout.write(content)
             return 0
-        if command and (command[0] == "/var/lib/agent-canon/cache/bin/agent-canon"):
+        if (
+            command
+            and command[0] == "agent-canon"
+            and command[1:2] not in (["--version"], ["run-accumulated-agent-evals"])
+        ):
+            failed_operation = os.environ.get(
+                "FAKE_DOCKER_FAIL_CONTROLLER_OPERATION", ""
+            )
+            if failed_operation and failed_operation in command:
+                return int(os.environ.get("FAKE_DOCKER_FAIL_CONTROLLER_RC", "41"))
             return _run_source_free_resident_native(
                 command,
                 exec_environment,
@@ -1414,349 +1380,6 @@ def main(argv: list[str]) -> int:
                 runtime_root,
                 workdir_container,
             )
-        if (
-            len(command) >= 2
-            and command[0] == "python3"
-            and command[1].endswith("tools/runtime/container/bootstrap_runtime.py")
-        ):
-            if "codex" in command[2:] and (
-                "hook" in command[2:] or "hook-admission" in command[2:]
-            ):
-                return _run_source_free_resident_python(
-                    command, exec_environment, found[1], runtime_root
-                )
-            failed_operation = os.environ.get(
-                "FAKE_DOCKER_FAIL_CONTROLLER_OPERATION", ""
-            )
-            if failed_operation and failed_operation in command[2:]:
-                return int(os.environ.get("FAKE_DOCKER_FAIL_CONTROLLER_RC", "41"))
-            if command[-1:] == ["gc"] or command[-2:] == ["gc", "--dry-run"]:
-                print(
-                    json.dumps(
-                        {
-                            "schema": "agent-canon.bootstrap-receipt.v2",
-                            "status": "ok",
-                            "operation": "gc",
-                            "code": "state_gc_complete",
-                            "details": {"docker_resources": "host-owned"},
-                        },
-                        separators=(",", ":"),
-                    )
-                )
-                return 0
-            if "target" in command[2:] and "add" in command[2:]:
-                runtime_mount = next(
-                    (
-                        mount
-                        for mount in found[1]["Mounts"]
-                        if mount["Destination"]
-                        in {
-                            "/var/lib/agent-canon",
-                            "/var/lib/agent-canon/runtime",
-                        }
-                    ),
-                    None,
-                )
-                exchange_mount = next(
-                    (
-                        mount
-                        for mount in found[1]["Mounts"]
-                        if mount["Destination"]
-                        in {
-                            "/var/lib/agent-canon",
-                            "/var/lib/agent-canon/runtime",
-                        }
-                    ),
-                    None,
-                )
-                digest = exec_environment.get("AGENT_CANON_TARGET_DIGEST", "")
-                host_root = exec_environment.get("AGENT_CANON_TARGET_HOST_ROOT", "")
-                container_root = exec_environment.get(
-                    "AGENT_CANON_TARGET_CONTAINER_ROOT", f"/targets/{digest}"
-                )
-                if (
-                    runtime_mount is None
-                    or exchange_mount is None
-                    or not digest
-                    or not host_root
-                ):
-                    return 1
-                exchange_root = Path(exchange_mount["Source"]) / "exchange"
-                state_path = runtime_root / "state.json"
-                if state_path.is_file():
-                    lifecycle = json.loads(state_path.read_text(encoding="utf-8"))
-                else:
-                    lifecycle = {"targets": {}, "state": "ready"}
-                target = {
-                    "root": container_root,
-                    "host_root": host_root,
-                    "mode": "read-only",
-                    "digest": digest,
-                }
-                targets = lifecycle.setdefault("targets", {})
-                if not isinstance(targets, dict):
-                    return 1
-                targets[digest] = target
-                # Match the controller's full projection, including prior targets.
-                mount_rows = []
-                mounts_toml = ['schema = "agent-canon.mount-registry.v2"', ""]
-                for target_digest, target_record in sorted(targets.items()):
-                    if not isinstance(target_record, dict):
-                        return 1
-                    target_root = target_record.get("root")
-                    target_host_root = target_record.get("host_root")
-                    target_mode = target_record.get("mode")
-                    if (
-                        not isinstance(target_root, str)
-                        or not isinstance(target_host_root, str)
-                        or target_mode != "read-only"
-                    ):
-                        return 1
-                    mount_rows.append(
-                        f"target\t{target_digest}\t{target_host_root}\t"
-                        f"/targets/{target_digest}\tread-only"
-                    )
-                    mounts_toml.extend(
-                        [
-                            f"[targets.{target_digest}]",
-                            f"root = {json.dumps(target_root)}",
-                            'mode = "read-only"',
-                            f"digest = {json.dumps(target_digest)}",
-                            "",
-                        ]
-                    )
-                state_path.write_text(json.dumps(lifecycle), encoding="utf-8")
-                (exchange_root / "mounts.tsv").write_text(
-                    "\n".join(mount_rows) + ("\n" if mount_rows else ""),
-                    encoding="utf-8",
-                )
-                (exchange_root / "mounts.toml").write_text(
-                    "\n".join(mounts_toml),
-                    encoding="utf-8",
-                )
-                print(
-                    json.dumps(
-                        {
-                            "schema": "agent-canon.bootstrap-receipt.v2",
-                            "status": "ok",
-                            "operation": "target_add",
-                            "code": "target_registered",
-                        }
-                    )
-                )
-                return 0
-            if "target" in command[2:] and "remove" in command[2:]:
-                runtime_mount = next(
-                    (
-                        mount
-                        for mount in found[1]["Mounts"]
-                        if mount["Destination"]
-                        in {
-                            "/var/lib/agent-canon",
-                            "/var/lib/agent-canon/runtime",
-                        }
-                    ),
-                    None,
-                )
-                if runtime_mount is None:
-                    return 1
-                digest = exec_environment.get("AGENT_CANON_TARGET_DIGEST", "")
-                host_root = exec_environment.get("AGENT_CANON_TARGET_HOST_ROOT", "")
-                container_root = exec_environment.get(
-                    "AGENT_CANON_TARGET_CONTAINER_ROOT", f"/targets/{digest}"
-                )
-                state_path = runtime_root / "state.json"
-                if not digest or not state_path.is_file():
-                    return 1
-                lifecycle = json.loads(state_path.read_text(encoding="utf-8"))
-                targets = lifecycle.setdefault("targets", {})
-                target = targets.get(digest)
-                if (
-                    not isinstance(target, dict)
-                    or target.get("host_root") != host_root
-                    or target.get("root") != container_root
-                    or target.get("mode") != "read-only"
-                ):
-                    return 1
-                del targets[digest]
-                mount_rows = []
-                mounts_toml = ['schema = "agent-canon.mount-registry.v2"', ""]
-                for target_digest, target_record in sorted(targets.items()):
-                    if not isinstance(target_record, dict):
-                        return 1
-                    target_root = target_record.get("root")
-                    target_host_root = target_record.get("host_root")
-                    if (
-                        not isinstance(target_root, str)
-                        or not isinstance(target_host_root, str)
-                        or target_record.get("mode") != "read-only"
-                    ):
-                        return 1
-                    mount_rows.append(
-                        f"target\t{target_digest}\t{target_host_root}\t"
-                        f"/targets/{target_digest}\tread-only"
-                    )
-                    mounts_toml.extend(
-                        [
-                            f"[targets.{target_digest}]",
-                            f"root = {json.dumps(target_root)}",
-                            'mode = "read-only"',
-                            f"digest = {json.dumps(target_digest)}",
-                            "",
-                        ]
-                    )
-                state_path.write_text(json.dumps(lifecycle), encoding="utf-8")
-                # The lifecycle adapter maps AGENT_CANON_EXCHANGE_ROOT to
-                # /var/lib/agent-canon/exchange, independent of the controller
-                # state path at /var/lib/agent-canon/runtime. Keep the removal
-                # projection on the same volume path used by target-add and
-                # the host projection exporter.
-                exchange_root = Path(runtime_mount["Source"]) / "exchange"
-                exchange_root.mkdir(parents=True, exist_ok=True)
-                (exchange_root / "mounts.tsv").write_text(
-                    "\n".join(mount_rows) + ("\n" if mount_rows else ""),
-                    encoding="utf-8",
-                )
-                (exchange_root / "mounts.toml").write_text(
-                    "\n".join(mounts_toml), encoding="utf-8"
-                )
-                print(
-                    json.dumps(
-                        {
-                            "schema": "agent-canon.bootstrap-receipt.v2",
-                            "status": "ok",
-                            "operation": "target_remove",
-                            "code": "target_removed",
-                        }
-                    )
-                )
-                return 0
-            if "agent-canon" in command and "--version" in command:
-                print("agent-canon 0.1.0")
-                return 0
-            if "rollback" in command[2:]:
-                runtime_mount = next(
-                    (
-                        mount
-                        for mount in found[1]["Mounts"]
-                        if mount["Destination"]
-                        in {
-                            "/var/lib/agent-canon",
-                            "/var/lib/agent-canon/runtime",
-                        }
-                    ),
-                    None,
-                )
-                current_id = exec_environment.get("AGENT_CANON_CURRENT_IMAGE_ID", "")
-                current_ref = exec_environment.get("AGENT_CANON_CURRENT_IMAGE_REF", "")
-                if runtime_mount is None or not current_id or not current_ref:
-                    return 1
-                volume_root = Path(runtime_mount["Source"])
-                runtime_root = (
-                    volume_root
-                    if runtime_mount["Destination"] == "/var/lib/agent-canon/runtime"
-                    else volume_root / "runtime"
-                )
-                host_install = Path(
-                    exec_environment.get("AGENT_CANON_HOST_INSTALL_ROOT", "")
-                )
-                private_log = host_install.parent / "agent-canon-log"
-                source_sync_source = host_install / ".runtime" / "source-sync"
-                registry_source = (
-                    host_install / ".runtime" / "container-state" / "mounts.toml"
-                )
-                plan = volume_root / "exchange" / "rollback-plan.tsv"
-                plan_lines = [
-                    "schema\tagent-canon.rollback-plan.v1",
-                    f"image-id\t{current_id}",
-                    f"image-ref\t{current_ref}",
-                    f"mount\tmount\t{runtime_root}\t/var/lib/agent-canon/runtime\tfalse",
-                    f"mount\tmount\t{source_sync_source}\t/var/lib/agent-canon/source-sync\ttrue",
-                    f"mount\tmount\t{host_install}\t/opt/agent-canon/source\tfalse",
-                    f"mount\tmount\t{private_log}\t/var/lib/agent-canon/private-log\ttrue",
-                    f"mount\tmount\t{registry_source}\t/var/lib/agent-canon/mount-registry.toml\ttrue",
-                ]
-                mounts_path = volume_root / "exchange" / "mounts.tsv"
-                if mounts_path.is_file():
-                    for line in mounts_path.read_text(encoding="utf-8").splitlines():
-                        fields = line.split("\t")
-                        if len(fields) == 5 and fields[0] == "target":
-                            plan_lines.append(
-                                f"mount\tmount\t{fields[2]}\t{fields[3]}\ttrue"
-                            )
-                plan.write_text("\n".join(plan_lines) + "\n", encoding="utf-8")
-                print(
-                    json.dumps(
-                        {
-                            "schema": "agent-canon.bootstrap-receipt.v2",
-                            "status": "ok",
-                            "operation": "rollback",
-                            "code": "previous_generation_restored",
-                        }
-                    )
-                )
-                return 0
-            operations = {"install", "update", "start", "stop", "uninstall"}
-            operation = next((item for item in command[2:] if item in operations), "")
-            if operation == "start":
-                for container in state["containers"].values():
-                    container.setdefault("State", {})["Running"] = True
-                save(state)
-            if operation == "install" and runtime_mount is not None:
-                volume_root = Path(runtime_mount["Source"])
-                runtime_root = (
-                    volume_root
-                    if runtime_mount["Destination"] == "/var/lib/agent-canon/runtime"
-                    else volume_root / "runtime"
-                )
-                for name in ("generations", "tasks"):
-                    directory = runtime_root / name
-                    if directory.is_dir():
-                        for child in directory.iterdir():
-                            if child.is_dir() and not child.is_symlink():
-                                shutil.rmtree(child)
-                            else:
-                                child.unlink()
-                state_path = runtime_root / "state.json"
-                if state_path.is_file():
-                    lifecycle = json.loads(state_path.read_text(encoding="utf-8"))
-                    lifecycle.update(
-                        {
-                            "targets": {},
-                            "generations": {},
-                            "current_generation": None,
-                            "rollback_generation": None,
-                            "generation_counter": 0,
-                            "active_task_count": 0,
-                            "tasks": {},
-                        }
-                    )
-                    state_path.write_text(json.dumps(lifecycle), encoding="utf-8")
-                exchange_root = volume_root / "exchange"
-                exchange_root.mkdir(parents=True, exist_ok=True)
-                (exchange_root / "mounts.tsv").write_text("", encoding="utf-8")
-                (exchange_root / "mounts.toml").write_text(
-                    'schema = "agent-canon.mount-registry.v2"\n',
-                    encoding="utf-8",
-                )
-            if operation:
-                print(
-                    json.dumps(
-                        {
-                            "schema": "agent-canon.bootstrap-receipt.v2",
-                            "status": "ok",
-                            "operation": operation,
-                            "code": {
-                                "install": "installed",
-                                "update": "updated",
-                                "start": "ready",
-                                "stop": "stopped",
-                                "uninstall": "owned_resources_released",
-                            }[operation],
-                        }
-                    )
-                )
-            return 0
         if command == ["agent-canon", "--version"]:
             print("agent-canon 0.1.0")
             return 0
@@ -1764,8 +1387,8 @@ def main(argv: list[str]) -> int:
             print("route output: " + " ".join(command[3:]))
             return 0
         if command[:2] == [
-            "python3",
-            "/opt/agent-canon/source/eval/producers/run_accumulated_agent_evals.py",
+            "agent-canon",
+            "run-accumulated-agent-evals",
         ]:
             runtime_arg = command[command.index("--runtime-root") + 1]
             run_id = command[command.index("--run-id") + 1]
@@ -1795,7 +1418,8 @@ def main(argv: list[str]) -> int:
                 exchange /= "exchange"
             exchange /= relative
             eval_failed = os.environ.get("FAKE_EVAL_FAIL") == "1"
-            (exchange / "eval-results").mkdir(parents=True, exist_ok=True)
+            reports = exchange / "archive" / "agent-canon-log" / "eval-results"
+            reports.mkdir(parents=True, exist_ok=True)
             families = {
                 "workflow-selection": (
                     "workflow-selection-eval-20260101T000000000000Z-0123456789-pass.md",
@@ -1809,7 +1433,7 @@ def main(argv: list[str]) -> int:
             for family, (filename, content) in families.items():
                 if eval_failed:
                     continue
-                destination = exchange / "eval-results" / family / filename
+                destination = reports / family / filename
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 destination.write_text(content, encoding="utf-8")
             log_dir = exchange / "tasks" / run_id / "logs"

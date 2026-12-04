@@ -30,19 +30,46 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
   Preserve explicit read limits across continuation, handoff, and Skill use,
   including instructions, Issues, and logs; continue authorized work from known
   facts when further reading is forbidden. Honor agreed stop boundaries.
-- **State and scope:** confirm checkout/revision; preserve unknown Git state and
-  user data. Task authority excludes unrelated changes/publication. Code cleanup
+- **State and scope:** confirm checkout/revision and preserve unknown Git state
+  and user data. Keep every requested target in scope throughout the task and
+  agree with the user before dropping any. Resolve uncertainties about the
+  scope using the relevant sources. Task
+  authority excludes unrelated changes/publication. Code cleanup
   must reduce the owning implementation while preserving guarantees; unrelated
   document/artifact deletion does not offset source growth. Functional expansion
   needs separate current-user agreement.
 - **Memory safety:** preserve ownership, lifetimes, access bounds, and
   synchronization before performance or implementation convenience.
+- **Tool implementation:** write agent-authored tools and task automation in
+  shell scripts or Rust. Do not create or add Python tool implementations,
+  including temporary scripts, inline execution payloads, and generated tool code.
+- **Numerical fidelity:** implement the agreed equations, assumptions and method.
+  Obtain agreement before adding stabilization that changes the model, valid
+  inputs, update, derivatives or failure semantics. Use equivalent numerical
+  evaluation only when it preserves that contract; retain required safety checks.
+- **Terminology:** use established terms and preserve API/tool identifiers.
+  Briefly explain necessary unfamiliar terms at first use for the intended
+  reader; replace needless internal jargon with concrete actions. In Japanese,
+  use conventional terminology or the original term rather than inventing a translation.
+- **Documentation:** write established facts and their sources in explanatory
+  documents. Refer to the owning procedure or run record for commands, steps,
+  and execution conditions.
 - **Reuse:** extend the existing capability owner first. A separate implementation
   needs a concrete requirement, responsibility, or contract gap extension cannot fill.
-- **Investigation:** start local repair at target code, diff, and contract, without
-  requiring use-site/out-of-scope investigation. For an unresolved decision, state
-  the missing fact and smallest needed reference. Cross-module/API migrations use
-  their declared dependency scope only.
+  Use standard Git for repository operations and `gh` or the configured GitHub
+  connection for PRs.
+- **Investigation:** start at the named path, diff, or governing source. Check
+  a likely directory name as a path first with `rg --files -- <name>`. When
+  that path is missing or leaves a question open, expand to the smallest scope
+  that can answer it. Test a prediction that
+  distinguishes the plausible causes.
+  When evidence disagrees, revise the hypothesis and use the next check that
+  can change the judgment. Continue until the answer has evidence or the useful,
+  authorized checks are exhausted.
+  Before rejecting a claim or asking about a premise, read the relevant assumptions
+  and valid input domain in the governing sources and apply them to the case.
+  For a decision that remains unresolved, name the missing fact and its source.
+  Cross-module/API migrations use their declared dependency scope.
 - **Correctness:** follow current requirements and input/output contracts while
   preserving external boundaries. History explains causes, not correctness;
   restore old behavior only when required. Source and applicable tests can establish
@@ -50,16 +77,10 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
   while keeping governing requirements, authorized migrations, safety, and permissions.
   Record consequential changes at their owner: why needed, why the old approach did
   not fit, and retained/retired behavior; consult this rationale when reconsidering.
-- **Repair:** compare expected/actual inputs, outputs, and what the target consumed.
-  Inspect only the relevant target boundary.
-  For another responsibility's failure, also compare completed behavior and recorded
-  purpose; preserve shared purpose/invariants, distinguish changed inputs, and extend the
-  existing contract/type/interface/abstraction when required valid cases need it. Fix the
-  established cause and rerun the selected route. Preserve an interrupted task's
-  target, operation, and acceptance in the current context; resume it after repair.
-  Cause-local success is not task completion. No speculative guards, fallbacks,
-  retries, gates, or hypothetical-input layers; never alter tests or switch routes
-  just to pass. Distinguish observations, established causes, and unverified results.
+- **Repair:** compare expected and actual behavior at the owning boundary.
+  Preserve the required input domain, shared guarantees, and test oracle.
+  Match guards and fallbacks to demonstrated needs. Fix the cause and resume
+  the interrupted task with its original acceptance criteria.
 - **Transport:** use configured Git/GitHub transports. Do not discover, create,
   copy, link, or configure credentials/auth agents; return auth failures to the owner.
 - **Experiment context:** before work, record the origin base ref and exact commit,
@@ -94,8 +115,13 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
 
 ## Task Entry
 
-- The selected workflow owns execution, delegation, and validation; activate
-  specialists only when applicable. AgentCanon maintenance does not authorize
+- Incorporate additional user instructions into the active task, retaining its
+  objective and acceptance. After answering a question, reporting status, or
+  updating guidance, continue the next unfinished authorized step. Change or
+  pause the task for an explicit stop, cancellation, or incompatible new objective.
+- Use relevant skills and existing tools based on the request's intent. The
+  selected workflow owns execution, delegation, and validation; activate
+  specialists when applicable. AgentCanon maintenance does not authorize
   edits to consumers' generated instructions.
 - Prefer the current agent. Delegate when explicit requirements, needed independent
   judgment, or separable parallel work justify transfer/integration cost.
@@ -103,20 +129,28 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
   work, progress, reuse, scope, or per-commit validation ledgers. Implement the
   planned migration, review obsolete code and references, then validate its final
   state together; intermediate edits and commits are not separate test gates.
-- Complete the authorized in-scope outcome, including existing failures; diagnosis,
-  checkpoints, and no-op checks are insufficient. Complete the planned repair
-  units and retirement review before final validation; independent work may proceed
-  in parallel.
-  If blocked, name the failed operation, unverified property, and next owner/action;
-  finish independent work.
-- Report commit/push separately and distinguish implemented, verified, published,
-  and applied. Support claims with source, checked derivation, or the owner's
-  operation; disclose material uncertainty/limits without exposing secrets.
+- Match each requested outcome to the actual artifact or execution result.
+  Start image-provided tools in the configured execution container. Resolve
+  missing image tools and setup failures at the image's installation boundary.
+  When an approach fails or leaves a required outcome unverified, identify what
+  blocked it and try an applicable authorized alternative against the original
+  requirement. Continue independent work while resolving the blocker. If the
+  available approaches still leave work open, state what you tried, the concrete
+  blocker, and what remains to finish.
+- Use affirmative sentences in progress updates, reports, and final responses.
+  Open with relevant observations, then state the answer or judgment they support.
+  State failures, omissions, and unverified or pending work with their reasons.
+  Remove repetition and details unrelated to the reader's decision or action.
+  Keep secrets private.
 
 ## Validation Routing
 
-Validate changed guarantees, adding consumer checks for explicit consumer migration.
-Reuse unchanged results; broaden suites only when those guarantees require it.
+Start with the requested end result. Work backward to the properties that must
+hold and the decisions needed to achieve it. Use existing evidence to settle
+those decisions. When an evidence gap matters to the outcome, explain what
+decision it affects and choose a check that resolves it across the required
+conditions.
+Treat processing time as an observation. Add consumer checks for explicit consumer migration.
 Format final edited files with the configured formatter before delivery and include
 its diff; unavailable formatting stays unverified. Tests, observations, and proofs
 establish different properties: report only what the evidence establishes.

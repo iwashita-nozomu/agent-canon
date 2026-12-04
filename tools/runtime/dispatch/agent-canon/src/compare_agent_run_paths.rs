@@ -1,12 +1,12 @@
 // @dependency-start
 // contract implementation
 // responsibility Compares two workflow-monitoring run paths and emits route-efficiency feedback.
-// upstream design ../../../../agents/skills/adaptive-improvement-loop.md owns rerun comparison meaning
-// upstream design ../../../../templates/agents/workflow_monitoring.md records path events
+// upstream design ../../../../../agents/skills/adaptive-improvement-loop.md owns rerun comparison meaning
+// upstream design ../../../../../templates/agents/workflow_monitoring.md records path events
 // upstream implementation path_resolution.rs owns non-strict physical run-path resolution
 // upstream implementation python_cli_options.rs owns Python argparse-compatible long-option prefixes
 // downstream implementation main.rs exposes the compare-agent-run-paths command
-// downstream test ../tests/compare_agent_run_paths_native.rs freezes the Python CLI oracle
+// downstream implementation ../tests/compare_agent_run_paths_native.rs freezes the Python CLI oracle
 // @dependency-end
 
 use crate::path_resolution::resolve_non_strict;

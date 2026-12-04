@@ -1,10 +1,11 @@
 // @dependency-start
 // contract implementation
-// responsibility Derives dependency graph query, review, and context projections directly from tracked source manifests.
+// responsibility Derives dependency graph projections and shares Python-compatible component matching.
 // upstream design ../../../../../documents/design/dependency-manifest-design.md dependency manifest DSL and path semantics
 // upstream design ../../../../../documents/design/source-owned-dependency-validation.md tracked source authority boundary
 // upstream implementation skill_projection_registry.rs resolves generated skill-view owner paths
 // upstream implementation dependency_manifest.rs owns dependency declaration parsing and lexical target resolution
+// upstream implementation path_resolution.rs owns shared Python-compatible component matching
 // downstream implementation main.rs dispatches the native source dependency review command
 // downstream implementation graph_client.rs exposes typed source-derived dependency query and context
 // downstream implementation tool_drift.rs consumes source-derived dependency facts
@@ -17,6 +18,7 @@ use crate::dependency_manifest::{
     parse_dependency_header, ParsedDependencyHeader, TargetPathError,
 };
 use crate::skill_projection_registry::{generated_skill_projections, GeneratedProjection};
+use agent_canon::path_resolution::python_fnmatch_case;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -628,88 +630,23 @@ fn has_glob_magic(path: &str) -> bool {
         .any(|character| matches!(character, '*' | '?' | '['))
 }
 
-fn class_match(pattern: &[char], start: usize, value: Option<char>) -> Option<(usize, bool)> {
-    let closing = (start + 1..pattern.len()).find(|index| pattern[*index] == ']')?;
-    let Some(value) = value else {
-        return Some((closing, false));
-    };
-    let mut index = start + 1;
-    let negated = pattern
-        .get(index)
-        .is_some_and(|character| *character == '!');
-    if negated {
-        index += 1;
-    }
-    let mut matched = false;
-    while index < closing {
-        let low = pattern[index];
-        if index + 2 < closing && pattern[index + 1] == '-' {
-            let high = pattern[index + 2];
-            matched |= low <= value && value <= high;
-            index += 3;
-        } else {
-            matched |= value == low;
-            index += 1;
-        }
-    }
-    Some((closing, if negated { !matched } else { matched }))
+pub(crate) fn fnmatch_case(value: &str, pattern: &str) -> bool {
+    python_fnmatch_case(value, pattern)
 }
 
-fn fnmatch_chars(
-    value: &[char],
-    pattern: &[char],
-    value_index: usize,
-    pattern_index: usize,
-    memo: &mut BTreeMap<(usize, usize), bool>,
-) -> bool {
-    if let Some(result) = memo.get(&(value_index, pattern_index)) {
-        return *result;
-    }
-    let result = if pattern_index == pattern.len() {
-        value_index == value.len()
-    } else {
-        match pattern[pattern_index] {
-            '*' => {
-                let mut next = pattern_index + 1;
-                while next < pattern.len() && pattern[next] == '*' {
-                    next += 1;
-                }
-                fnmatch_chars(value, pattern, value_index, next, memo)
-                    || (value_index < value.len()
-                        && fnmatch_chars(value, pattern, value_index + 1, pattern_index, memo))
-            }
-            '?' => {
-                value_index < value.len()
-                    && fnmatch_chars(value, pattern, value_index + 1, pattern_index + 1, memo)
-            }
-            '[' => match class_match(pattern, pattern_index, value.get(value_index).copied()) {
-                Some((end, matched)) => {
-                    matched && fnmatch_chars(value, pattern, value_index + 1, end + 1, memo)
-                }
-                None => {
-                    value.get(value_index) == Some(&'[')
-                        && fnmatch_chars(value, pattern, value_index + 1, pattern_index + 1, memo)
-                }
-            },
-            character => {
-                value_index < value.len()
-                    && character == value[value_index]
-                    && fnmatch_chars(value, pattern, value_index + 1, pattern_index + 1, memo)
-            }
-        }
-    };
-    memo.insert((value_index, pattern_index), result);
-    result
-}
+#[cfg(test)]
+mod fnmatch_tests {
+    use super::fnmatch_case;
 
-fn fnmatch_case(value: &str, pattern: &str) -> bool {
-    fnmatch_chars(
-        &value.chars().collect::<Vec<_>>(),
-        &pattern.chars().collect::<Vec<_>>(),
-        0,
-        0,
-        &mut BTreeMap::new(),
-    )
+    #[test]
+    fn character_classes_match_python_leading_close_bracket_rules() {
+        assert!(fnmatch_case("]", "[]]"));
+        assert!(!fnmatch_case("a", "[]]"));
+        assert!(fnmatch_case("a", "[!]]"));
+        assert!(!fnmatch_case("]", "[!]]"));
+        assert!(fnmatch_case("[]", "[]"));
+        assert!(fnmatch_case("[!]", "[!]"));
+    }
 }
 
 fn resolve_dependency_targets(
@@ -1231,6 +1168,9 @@ impl CliArgs {
 
 /// Run the native source-dependency review export and target-resolution commands.
 pub fn run(args: &[String]) -> i32 {
+    if args.first().is_some_and(|argument| argument == "cycles") {
+        return run_cycle_report(&args[1..]);
+    }
     if args
         .first()
         .is_some_and(|argument| argument == "resolve-targets")
@@ -1268,6 +1208,227 @@ pub fn run(args: &[String]) -> i32 {
     }
     println!("SOURCE_DEPENDENCY_EXPORT=pass authority=tracked-source");
     0
+}
+
+/// Return deterministic strongly-connected components for non-reference
+/// dependency edges, filtering only after the complete topology is known.
+/// The two-pass traversal follows Sharir (1981):
+/// https://doi.org/10.1016/0898-1221(81)90008-0 .
+fn cycle_components(
+    edges: &[SourceDependencyEdge],
+    selected: Option<&BTreeSet<String>>,
+) -> Vec<Vec<String>> {
+    let mut adjacency = BTreeMap::<String, BTreeSet<String>>::new();
+    let mut reverse = BTreeMap::<String, BTreeSet<String>>::new();
+    for edge in edges {
+        if edge.kind == "reference" {
+            continue;
+        }
+        let (prerequisite, consumer) = if edge.direction == "upstream" {
+            (&edge.target, &edge.source)
+        } else {
+            (&edge.source, &edge.target)
+        };
+        adjacency
+            .entry(prerequisite.clone())
+            .or_default()
+            .insert(consumer.clone());
+        reverse
+            .entry(consumer.clone())
+            .or_default()
+            .insert(prerequisite.clone());
+        adjacency.entry(consumer.clone()).or_default();
+        reverse.entry(prerequisite.clone()).or_default();
+    }
+    let nodes = adjacency.keys().cloned().collect::<Vec<_>>();
+    let mut visited = BTreeSet::new();
+    let mut finished = Vec::new();
+    for node in &nodes {
+        if !visited.insert(node.clone()) {
+            continue;
+        }
+        let mut stack = vec![(node.clone(), 0usize)];
+        while let Some((current, next_index)) = stack.last_mut() {
+            let neighbors = adjacency
+                .get(current)
+                .map(|values| values.iter().collect::<Vec<_>>())
+                .unwrap_or_default();
+            if *next_index < neighbors.len() {
+                let neighbor = neighbors[*next_index].clone();
+                *next_index += 1;
+                if visited.insert(neighbor.clone()) {
+                    stack.push((neighbor, 0));
+                }
+            } else {
+                finished.push(current.clone());
+                stack.pop();
+            }
+        }
+    }
+
+    visited.clear();
+    let mut cycles = Vec::new();
+    for node in finished.into_iter().rev() {
+        if !visited.insert(node.clone()) {
+            continue;
+        }
+        let mut component = BTreeSet::new();
+        let mut pending = vec![node.clone()];
+        while let Some(current) = pending.pop() {
+            component.insert(current.clone());
+            for neighbor in reverse.get(&current).into_iter().flatten() {
+                if visited.insert(neighbor.clone()) {
+                    pending.push(neighbor.clone());
+                }
+            }
+        }
+        let is_self_cycle = adjacency
+            .get(&node)
+            .is_some_and(|neighbors| neighbors.contains(&node));
+        if (component.len() > 1 || is_self_cycle)
+            && selected.is_none_or(|scope| !component.is_disjoint(scope))
+        {
+            cycles.push(component.into_iter().collect::<Vec<_>>());
+        }
+    }
+    cycles.sort();
+    cycles
+}
+
+fn run_cycle_report(args: &[String]) -> i32 {
+    let mut edges_path = None;
+    let mut selected_path = None;
+    let mut scoped = false;
+    let mut index = 0;
+    while index < args.len() {
+        match args[index].as_str() {
+            "-h" | "--help" => {
+                println!("usage: agent-canon source-dependency-graph cycles --edges PATH --selected PATH [--scoped]");
+                return 0;
+            }
+            "--scoped" => {
+                scoped = true;
+                index += 1;
+            }
+            flag @ ("--edges" | "--selected") => {
+                let Some(value) = args.get(index + 1) else {
+                    eprintln!("source-dependency-graph cycles: {flag}: expected one argument");
+                    return 2;
+                };
+                if flag == "--edges" {
+                    edges_path = Some(PathBuf::from(value));
+                } else {
+                    selected_path = Some(PathBuf::from(value));
+                }
+                index += 2;
+            }
+            argument => {
+                eprintln!("source-dependency-graph cycles: unrecognized argument: {argument}");
+                return 2;
+            }
+        }
+    }
+    let Some(edges_path) = edges_path else {
+        eprintln!("source-dependency-graph cycles: --edges is required");
+        return 2;
+    };
+    let selected = if scoped {
+        let Some(path) = selected_path else {
+            eprintln!("source-dependency-graph cycles: --selected is required with --scoped");
+            return 2;
+        };
+        match fs::read_to_string(path) {
+            Ok(value) => Some(value.lines().map(str::to_owned).collect::<BTreeSet<_>>()),
+            Err(error) => {
+                eprintln!("source-dependency-graph cycles: unable to read selected paths: {error}");
+                return 2;
+            }
+        }
+    } else {
+        None
+    };
+    let input = match fs::read_to_string(edges_path) {
+        Ok(value) => value,
+        Err(error) => {
+            eprintln!("source-dependency-graph cycles: unable to read edges: {error}");
+            return 2;
+        }
+    };
+    let edges = input
+        .lines()
+        .filter_map(|line| {
+            let fields = line.split('\t').collect::<Vec<_>>();
+            (fields.len() == 4 && fields.iter().all(|field| !field.is_empty())).then(|| {
+                SourceDependencyEdge {
+                    direction: fields[0].to_owned(),
+                    kind: fields[1].to_owned(),
+                    source: fields[2].to_owned(),
+                    target: fields[3].to_owned(),
+                    reason: String::new(),
+                    line: 0,
+                }
+            })
+        })
+        .collect::<Vec<_>>();
+    let cycles = cycle_components(&edges, selected.as_ref());
+    for component in &cycles {
+        println!("dependency cycle includes {}", component.join(", "));
+    }
+    if cycles.is_empty() {
+        0
+    } else {
+        3
+    }
+}
+
+#[cfg(test)]
+mod cycle_tests {
+    use super::*;
+
+    fn edge(direction: &str, kind: &str, source: &str, target: &str) -> SourceDependencyEdge {
+        SourceDependencyEdge {
+            direction: direction.into(),
+            kind: kind.into(),
+            source: source.into(),
+            target: target.into(),
+            reason: String::new(),
+            line: 0,
+        }
+    }
+
+    #[test]
+    fn reports_full_topology_cycles_then_applies_selected_path_scope() {
+        let edges = vec![
+            edge("downstream", "implementation", "a", "b"),
+            edge("downstream", "implementation", "b", "a"),
+            edge("downstream", "design", "c", "d"),
+            edge("downstream", "design", "d", "c"),
+        ];
+        assert_eq!(
+            cycle_components(&edges, None),
+            vec![
+                vec!["a".to_owned(), "b".to_owned()],
+                vec!["c".to_owned(), "d".to_owned()]
+            ]
+        );
+        assert_eq!(
+            cycle_components(&edges, Some(&BTreeSet::from(["d".into()]))),
+            vec![vec!["c".to_owned(), "d".to_owned()]]
+        );
+    }
+
+    #[test]
+    fn reference_edges_do_not_create_ordering_cycles_and_self_cycles_remain_visible() {
+        let edges = vec![
+            edge("downstream", "implementation", "a", "b"),
+            edge("downstream", "reference", "b", "a"),
+            edge("upstream", "design", "self", "self"),
+        ];
+        assert_eq!(
+            cycle_components(&edges, None),
+            vec![vec!["self".to_owned()]]
+        );
+    }
 }
 
 fn run_resolve_targets(args: &[String]) -> i32 {

@@ -4,6 +4,7 @@
 # upstream implementation ../../tools/runtime/dispatch/agent-canon/Cargo.toml native executable crate
 # upstream implementation ../../tools/runtime/dispatch/agent-canon/src/template_bundle.rs source-bound archive producer
 # upstream implementation ../../tools/runtime/dispatch/agent-canon/src/native_release.rs verified draft publication
+# upstream implementation ../../bootstrap/host/lifecycle/entrypoint.sh host update adapter
 # downstream implementation ../../tests/agent_tools/test_native_cli_distribution.py source-free package smoke
 # downstream implementation ../../tools/runtime/dispatch/agent-canon/tests/native_release_native.rs integrity and recovery contracts
 # @dependency-end
@@ -71,13 +72,13 @@ jobs:
               "include": [
                 {
                   "target": "x86_64-unknown-linux-gnu",
-                  "runs_on": "ubuntu-24.04",
+                  "runs_on": "ubuntu-22.04",
                   "executable": "agent-canon",
                   "rustflags": ""
                 },
                 {
                   "target": "aarch64-unknown-linux-gnu",
-                  "runs_on": "ubuntu-24.04-arm",
+                  "runs_on": "ubuntu-22.04-arm",
                   "executable": "agent-canon",
                   "rustflags": ""
                 },
@@ -144,8 +145,8 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Prepare the manifest producer used by Rust graph tests
-        run: python -m pip install PyYAML
+      - name: Prepare the external providers used by Rust tests
+        run: python -m pip install PyYAML pypdf
 
       - name: Record host toolchain
         shell: bash
@@ -153,8 +154,23 @@ jobs:
           set -euo pipefail
           rustc -V
           cargo -V
+          bash -n bootstrap/host/lifecycle/entrypoint.sh
           python -V
-          python -c 'import yaml; print("PyYAML=" + yaml.__version__)'
+          python -m pip show PyYAML
+
+      - name: Check the native external Python provider
+        shell: bash
+        env:
+          CARGO_TARGET_DIR: ${{ runner.temp }}/agent-canon-python-provider-${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          manifest=tools/runtime/python-provider/Cargo.toml
+          cargo fmt --manifest-path "$manifest" -- --check
+          cargo clippy --locked --manifest-path "$manifest" --all-targets -- -D warnings
+          cargo test --locked --manifest-path "$manifest"
+          cargo build --locked --manifest-path "$manifest"
+          suffix="${EXECUTABLE#agent-canon}"
+          printf 'AGENT_CANON_PYTHON_PROVIDER=%s/debug/agent-canon-python-provider%s\n' "$CARGO_TARGET_DIR" "$suffix" >> "$GITHUB_ENV"
 
       - name: Check and build the native executable
         shell: bash
@@ -166,9 +182,9 @@ jobs:
           log="$RUNNER_TEMP/native-checks.log"
           cargo fmt --manifest-path "$manifest" -- --check 2>&1 | tee "$log"
           cargo clippy --locked --release --manifest-path "$manifest" --all-targets -- -D warnings 2>&1 | tee -a "$log"
-          cargo test --locked --release --manifest-path "$manifest" 2>&1 | tee -a "$log"
+          # Lease tests own process-wide file descriptors; keep harness cases isolated.
+          cargo test --locked --release --manifest-path "$manifest" -- --test-threads=1 2>&1 | tee -a "$log"
           cargo build --locked --release --manifest-path "$manifest" 2>&1 | tee -a "$log"
-          test -f "$CARGO_TARGET_DIR/release/$EXECUTABLE"
 
       - name: Package and smoke the source-free archives
         shell: bash

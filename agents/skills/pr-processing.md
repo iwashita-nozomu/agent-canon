@@ -7,11 +7,10 @@ responsibility Processes authorized Issue and PR operations, using queue plannin
 upstream design ../canonical/skills.md public Skill registry
 upstream design ../internal-routines/github-connected-work.md current-session GitHub transport and PR readback
 upstream design ../internal-routines/github-status-lifecycle.md conditional Issue status changes
-upstream design ../internal-routines/verification-result-structuring.md reader-reproducible publication
+upstream design ../internal-routines/verification-result-structuring.md verification findings and completion reporting
 upstream design ./issue-finding-report.md Issue ownership and reorganization
 upstream design ./agent-canon-update.md source PR and parent-pin route
 upstream design ../../documents/conventions/coding-conventions-testing.md bug reproduction evidence
-upstream implementation ../../tools/repository/github/github_publish.py authorized GitHub publication
 downstream design ../../.codex/personal/skills/pr-processing/SKILL.md runtime discovery adapter
 @dependency-end
 -->
@@ -39,9 +38,7 @@ inventory unrelated PRs or require queue closure.
 
 Build a candidate graph only when source-to-pin order, shared files, conflicts,
 base chains, or publication order constrain the next action. Refresh candidates
-whose base or head becomes stale after earlier work. Apply the
-[work-conservation contract](agent-orchestration.md#execution-time-aware-work-conservation-contract)
-only to this selected coordination.
+whose base or head becomes stale after earlier work.
 
 ## Validation and repair
 
@@ -77,14 +74,17 @@ work route own the review and operation sequence.
 
 ## Publication boundary
 
+AIを使ったIssueやPRは、本文に利用実績を記載します。
+[AI Assistance](academic-writing.md#ai-assistance) を参照します。
+
 Before any Issue or PR write, keep the requested operation,
 repository-qualified target, authority, and real payload aligned through
 dispatch and readback. Do not probe write access, create a substitute Issue after
 a failed update, or blindly repeat an ambiguous create. Use the existing
 publication route. Before an explicitly authorized new Issue, use
 [issue-finding-report](issue-finding-report.md) to resolve ownership and
-duplicates. For Issue or PR bodies and comments, use the existing
-[reader-result structuring owner](../internal-routines/verification-result-structuring.md).
+duplicates. For published verification findings, use
+[result reporting](../internal-routines/verification-result-structuring.md#structure-before-writeout).
 
 ## Repository-qualified Issue identity
 

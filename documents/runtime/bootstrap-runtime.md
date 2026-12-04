@@ -4,7 +4,7 @@ contract agent-runtime
 responsibility Describes the standalone AgentCanon bootstrap and shared tool-runtime user contract.
 upstream design ../../documents/design/agent-canon-bootstrap-tool-runtime.md shared runtime design
 upstream implementation ../../bootstrap.sh Host entrypoint
-upstream implementation ../../tools/runtime/container/bootstrap_runtime.py lifecycle owner
+upstream implementation ../../tools/runtime/dispatch/agent-canon/src/bootstrap_runtime.rs lifecycle owner
 downstream design runtime-profiles-and-check-matrix.md validation profiles
 downstream design runtime-log-archive.md archive publication
 @dependency-end
@@ -17,6 +17,9 @@ project dependency directory. The supported user path is a host bootstrap
 which adopts one shared, bounded tool container from the published
 multi-architecture GHCR image and then
 launches tools against explicitly registered targets.
+
+The native `bootstrap-runtime` controller runs inside the Unix resident. Host
+installations invoke it through the existing bootstrap/Docker route.
 
 The bootstrap owns only shell/Docker/Git adapters. The shared toolresident owns
 Python, Rust, and language-server tools and is distinct from every project
@@ -31,9 +34,14 @@ stable tag is `ghcr.io/iwashita-nozomu/agent-canon:env-<key>`, where the shared
 shell key owner hashes the Dockerfile and its `source=` bind inputs by
 repository-relative Git tree identity. The key is independent of checkout
 path and source commit ID. CI builds both architectures only when that tag is
-absent; pull requests build for verification without publishing. A source-only
-update reuses the environment image and recompiles only source-mounted Rust
-tools into the writable cache.
+absent; pull requests build for verification without publishing. The key
+covers the mounted tool sources and build inputs. Updates outside those inputs
+reuse the current image. CI imports available layers from the published main
+image and embeds cache metadata in the new image.
+
+The image builds `agent-canon` and `agent-canon-python-provider` and installs both
+on `PATH`. The offline Cargo seed contains crate archives and the registry index.
+Build products and unpacked registry sources stay outside the final image.
 
 ## Host/container activation boundary
 
@@ -42,7 +50,7 @@ has Docker and Git but no Python package environment. They never import or
 execute AgentCanon Python directly. Lifecycle and tool operations first select
 the env-key image, create/start exactly one resident container with
 `--network none`, mount the source checkout read-only at
-`/opt/agent-canon/source`, and invoke source-mounted tools through `docker exec`.
+`/opt/agent-canon/source`, and invoke the image's tools through `docker exec`.
 
 The controller never issues Docker operations. The host shell owns the fixed
 Docker lifecycle transaction and invokes the controller only after the
@@ -61,6 +69,19 @@ link, or systemd phase fails. Product code verification remains in the
 project's own Docker test runner.
 
 ## One command family
+
+For a first shared-runtime installation, the host needs Bash, Git, and a running
+Docker daemon. Clone the published source into an unused absolute install path:
+
+```bash
+INSTALL_ROOT=<absolute-installed-agent-canon-root>
+git clone https://github.com/iwashita-nozomu/agent-canon.git "$INSTALL_ROOT"
+```
+
+An existing installation uses its current source checkout. The native release
+archive supplies the Rust CLI; the source checkout supplies `bootstrap.sh` and
+the shared-runtime catalog. Choose the authorized control root once and reuse
+it across projects; each project is registered separately below.
 
 The installer entrypoint comes from the installed runtime source root; the
 observed project/worktree is a separate read-only `--root <topic>` target. Use
@@ -138,11 +159,12 @@ separate checkout-mode flag. An existing project `--skip-build` request remains
 an explicit build-reuse choice.
 
 `install` is a clean reconstruction transition. After SourceSync has selected
-the current source generation, it resets the reconstructible lifecycle state
-and target projection before creating the resident; the new install therefore
-starts with no prior target or rollback generation. Receipts, pending spool,
-archive, and cache evidence remain available. `update` and `target add` may
-remove only syntactically valid, derived target registry entries whose host
+the current source generation, it prepares the image, removes the owned
+resident, and creates a new resident with an empty target projection. The
+named volume retains receipts, pending spool, archive, and cache evidence.
+A failed installation returns the original error and removes the failed
+container. Run `install` again to recreate the resident. `update` and
+`target add` may remove only syntactically valid, derived target registry entries whose host
 source is missing, not a directory, or a symlink; all other live target
 entries remain unchanged. `target add` applies the same stale entry cleanup
 before adding the requested mapping and returns an unchanged receipt when
@@ -177,6 +199,16 @@ followed by `git -C <install-root> checkout --force -B main FETCH_HEAD`. Git
 command or network failure is the only source transition failure; the final
 HEAD and tree values in the source-sync receipt are telemetry.
 
+Every sync also checks the latest stable native release when the explicit control
+root is the user's home and `~/.local/bin/agent-canon` points into the managed
+`~/.local/share/agent-canon/native/` layout. The updater inherits the installed
+target, downloads with host `curl`, and uses the current CLI's existing
+`template-bundle native-verify` to check source tag, provenance and archive contents.
+It runs the candidate CLI before atomically switching the link and retains prior
+versions. The existing 15-minute timer performs this check on every sync,
+including runs whose source is already current. Native update and source/runtime
+update results remain separate from archive delivery results.
+
 After a successful source transition, sync selects the `:env-<key>` image and reuses the
 resident when its environment and source/cache mounts are current. Image
 unavailability is reported before the old resident is stopped; later resident
@@ -185,10 +217,13 @@ sync. Foreign or unlabeled Docker resources remain untouched.
 
 ## What is installed and where
 
-`install` creates the runtime state directories and adopts the published GHCR
-image when the source was installed by the distribution route. Development
-and CI checkouts may build from `bootstrap/container/image/Dockerfile`; live `sync`
-never builds locally. The image
+`install` creates the runtime state directories and reuses an exact local image
+or pulls the published GHCR image. If the image cannot be pulled, install and
+update build it from `bootstrap/container/image/Dockerfile`. `install --local-build`
+and `update --local-build` select that build directly when no exact local image
+exists. Image preparation completes before install stops an existing resident;
+a pull/build failure leaves that resident running. Live `sync` only pulls.
+The image
 is one OCI index for `linux/amd64` and `linux/arm64`; Docker selects the native
 variant without a user platform selector. `start` creates or starts at most
 one manifest-owned container. The image contains the Rust CLI, Python tools,
@@ -210,7 +245,7 @@ immutable ID used to recreate the resident.
 checks out, merges, rebases, resets, or pulls Git state. It selects the
 environment key, reuses an exact local `:env-<key>` image when possible, and
 otherwise pulls or builds that environment once. A handled pull/build or
-health failure restores the existing v2 generation, container, and image.
+activation failure restores the existing v2 generation, container, and image.
 `sync` is the one-shot source/update route. Under `replacement.lock`, it runs
 `git -C <install-root> fetch origin main` followed by
 `git -C <install-root> checkout --force -B main FETCH_HEAD`, leaving the
@@ -236,12 +271,12 @@ byte-for-byte (including mode) before linking; install/update apply the canonica
 `model_auto_compact_token_limit = 900000` defaults while preserving other
 personal TOML settings, and uninstall restores a regular file.
 Foreign entries and foreign symlinks are preserved or
-reported as collisions. Project hooks and user authentication, session,
+reported as warnings while the resident setup continues. Project hooks and user authentication, session,
 history, cache, plugins, rules, MCP, and TUI/trust settings are outside this
 projection. `codex prepare` remains the separate runtime-local isolated home
 route: `CODEX_HOME/skills/agent-canon` links to the same distribution directory.
 A correct link is retained during updates; foreign links or directories are
-reported as collisions, not deleted. Git updates the distribution files without
+preserved with warnings. Git updates the distribution files without
 a runtime generator, exchange copy, or directory replacement. Uninstall removes
 the owned discovery link only.
 The migration never scans or removes `~/.codex/skills/.system` or another user
@@ -270,19 +305,41 @@ Start a new Codex session after an install or update.
 The target registry stores exact real paths and modes. A target update acquires
 the lifecycle lock, closes task admission, waits for zero active tasks,
 validates paths and collisions, starts a candidate generation, performs a
-health check and exact mount readback, then atomically switches
+health observation and exact mount readback, then atomically switches
 `current-generation`. The old generation becomes rollback state only after
 the candidate is verified. Old and candidate containers are never intentionally
 run at the same time.
 
 If active tasks do not drain, the result is `mount_update_blocked` and the
-current container is unchanged. If candidate health or mount readback fails,
+current container is unchanged. If candidate activation or mount readback fails,
 the candidate is quarantined and the old generation remains current. If the
 old generation cannot be restored, the runtime reports `runtime_unavailable`
 and preserves the pointer, quarantine receipt, and evidence for recovery.
 `rollback` is allowed only with no active task and switches to the last
 verified generation. `status` is the first recovery command; inspect its
 generation, container, target, limits, and receipt fields before retrying.
+
+### Installation diagnostics
+
+The container entrypoint's `verify-tools` command checks the installed image
+against its dependency manifest and runs a small Markdown and KaTeX example
+in the read-only runtime. CI runs the same activation as installation for each
+architecture before publishing, with an empty writable cache and no network.
+If activation fails during an update, the host restores the previous runtime.
+
+The host reports pending or unavailable Docker health metadata and differences
+from the default network, security, CPU, memory, and PID profile as warnings.
+It proceeds directly to image verification and controller execution after Docker starts
+the resident. Codex link collisions preserve the existing entry and defer that
+optional setting. A failed optional Codex projection or post-install rollback
+cleanup also produces a warning while the installed resident remains available.
+Directory creation applies the required permissions through the existing
+filesystem owner. The controller validates its task limits from the manifest;
+the host owns Docker profile settings and observed ownership. Unused health
+timings and duplicate host-profile checks are removed from the controller's
+manifest requirements. Source/mount ownership and safe file operations retain their
+existing boundaries, and Docker, image verification, and controller errors identify
+the failed operation.
 
 `stop` removes the owned container but retains runtime state and spool data.
 `gc` removes only exact stale Docker container IDs and image tag references or

@@ -2,26 +2,25 @@
 # @dependency-start
 # contract tool
 # responsibility Runs all checks CI automation.
-# upstream implementation ../../../repository/workspace/parent_root_side_effects.py owns explicit control authentication and child execution
-# upstream implementation ../../../runtime/artifacts/runtime_artifacts.py owns external CI state and exact cleanup
+# upstream implementation ../../../runtime/dispatch/agent-canon/src/runtime_paths.rs validates explicit control/runtime paths
+# upstream implementation ../../../runtime/dispatch/agent-canon/src/runtime_boundary.rs owns external CI state and exact cleanup
 # upstream implementation ../checks/run_python_quality_checks.sh owns Python static quality checks
 # upstream implementation ../../../runtime/dispatch/agent-canon/src/notebook_quality.rs validates notebooks as readable runnable demos
 # upstream implementation ../../../bin/agent-canon invokes the canonical Rust algorithm contract checker
 # upstream implementation ../../../runtime/dispatch/agent-canon/src/python_algorithm_contract.rs owns the algorithm contract checker
-# upstream implementation ../../semantic/convention/check_convention_compliance.py validates convention/workflow gate wiring
+# upstream implementation ../../../runtime/dispatch/agent-canon/src/convention_compliance.rs validates convention/workflow gate wiring
 # upstream implementation ../../../runtime/dispatch/agent-canon/src/catalog/tool_catalog.rs validates structured tool catalog
 # upstream implementation ../../../runtime/dispatch/agent-canon/src/tool_proof_coverage.rs reports catalog proof obligations
 # upstream implementation ../../../runtime/dispatch/agent-canon/src/tool_drift.rs validates tool/convention trace contracts
 # upstream implementation ../../../runtime/dispatch/agent-canon/src/responsibility_scope.rs validates responsibility-scope coverage
-# upstream implementation ../../../../eval/producers/run_accumulated_agent_evals.py writes required eval family reports before accumulation validation
-# upstream implementation ../../../../eval/checkers/eval_accumulation_check.py validates eval result accumulation
-# upstream implementation ../../../runtime/archive/runtime_log_archive_git.py manages mounted hook/eval log archive branches
-# upstream implementation ../../semantic/skills/check_skill_frontmatter.py validates runtime skill YAML frontmatter
-# upstream implementation ../../../../eval/producers/evaluate_workflow_selection.py validates workflow selection routing cases
-# upstream implementation ../../../runtime/dispatch/agent-canon/src/github_workflow_check.rs validates GitHub workflow and PR checklist contracts
+# upstream implementation ../../../runtime/dispatch/agent-canon/src/eval_accumulation.rs writes required eval family reports before accumulation validation
+# upstream implementation ../../../runtime/dispatch/agent-canon/src/eval_accumulation_check.rs validates eval result accumulation
+# upstream implementation ../../../runtime/dispatch/agent-canon/src/runtime_log_archive.rs manages mounted hook/eval log archive branches
+# upstream implementation ../../../runtime/dispatch/agent-canon/src/skill_frontmatter.rs validates runtime skill YAML frontmatter
+# upstream implementation ../../../runtime/dispatch/agent-canon/src/workflow_selection_eval.rs validates workflow selection routing cases
+# upstream implementation ../../../runtime/dispatch/agent-canon/src/github_workflow_check.rs runs GitHub workflow analyzers
 # upstream implementation ../../../../bootstrap/container/image/Dockerfile defines the shared tool image
-# upstream implementation ../../../runtime/container/bootstrap_runtime.py owns lifecycle readback
-# upstream implementation ../../../../eval/checkers/smoke_test_research_perspective_pack.py validates research role packet
+# upstream implementation ../../../runtime/dispatch/agent-canon/src/bootstrap_runtime.rs owns lifecycle readback
 # @dependency-end
 set -euo pipefail
 
@@ -70,7 +69,6 @@ cd "$WORKSPACE_ROOT"
 
 AGENT_CANON_SOURCE_ROOT="$WORKSPACE_ROOT"
 AGENT_CANON_CARGO_MANIFEST="${AGENT_CANON_SOURCE_ROOT}/tools/runtime/dispatch/agent-canon/Cargo.toml"
-AGENT_CANON_BOUNDARY_SCRIPT="${WORKSPACE_ROOT}/tools/repository/workspace/parent_root_side_effects.py"
 # The checkout is a read-only source input.  Control and runtime roots are
 # explicit capabilities supplied by the caller; source/TMPDIR fallbacks would
 # make a CI check mutate whichever checkout happened to invoke this script.
@@ -82,69 +80,22 @@ if [[ -z "${AGENT_CANON_RUNTIME_ROOT:-}" ]]; then
   echo "AGENT_CANON_RUN_ALL_CHECKS=fail reason=runtime_root_required" >&2
   exit 2
 fi
-if ! python3 - "${AGENT_CANON_SOURCE_ROOT}" "${AGENT_CANON_CONTROL_PARENT_ROOT}" <<'PY'
-from pathlib import Path
-import sys
-
-source = Path(sys.argv[1]).resolve(strict=True)
-control = Path(sys.argv[2]).resolve(strict=False)
-if source == control:
-    raise SystemExit("control parent root must differ from source root")
-PY
-then
+if ! "${AGENT_CANON_NATIVE_BIN:-${AGENT_CANON_CLI:-${WORKSPACE_ROOT}/tools/bin/agent-canon}}" runtime-paths check-control --source-root "${AGENT_CANON_SOURCE_ROOT}" --control-parent-root "${AGENT_CANON_CONTROL_PARENT_ROOT}"; then
   echo "AGENT_CANON_RUN_ALL_CHECKS=fail reason=control_parent_root_is_source" >&2
   exit 2
 fi
 export AGENT_CANON_PARENT_ROOT="${AGENT_CANON_CONTROL_PARENT_ROOT}"
 export AGENT_CANON_ACTIVE_REPOSITORY_ROOT="${AGENT_CANON_CONTROL_PARENT_ROOT}"
-if [[ "${AGENT_CANON_CHILD_PURPOSE:-}" == "run-all-checks-script" ]]; then
-  python3 "${AGENT_CANON_BOUNDARY_SCRIPT}" verify-child \
-    --root "${AGENT_CANON_CONTROL_PARENT_ROOT}" \
-    --source-root "${AGENT_CANON_SOURCE_ROOT}" \
-    --purpose run-all-checks-script \
-    --consume >/dev/null
-elif [[ "${AGENT_CANON_CHILD_PURPOSE:-}" == "standalone-static-gate-unit" ]]; then
-  # The bootstrap target mount already authenticates this read-only execution
-  # plane.  Its control root is an external, non-Git runtime parent, so do not
-  # re-enter the parent-side-effect boundary from inside the tool container.
-  :
-else
-  exec python3 "${AGENT_CANON_BOUNDARY_SCRIPT}" exec-parent-bound \
-    --root "${AGENT_CANON_CONTROL_PARENT_ROOT}" \
-    --source-root "${AGENT_CANON_SOURCE_ROOT}" \
-    --purpose run-all-checks-script \
-    --issue-handoff \
-    -- bash "${BASH_SOURCE[0]}" "$@"
-fi
 unset AGENT_CANON_CHILD_HANDOFF AGENT_CANON_HANDOFF_AUDIENCE AGENT_CANON_CHILD_PURPOSE
 
 # Generated CI state is external to the source checkout.  Path validation is
-# delegated to runtime_artifacts.py, the single runtime-root contract.
+# delegated to runtime_boundary.rs, the single runtime-root contract.
 runtime_boundary_root() {
-  local candidate="$1"
-  PYTHONPATH="${WORKSPACE_ROOT}${PYTHONPATH:+:${PYTHONPATH}}" \
-    python3 - "${AGENT_CANON_SOURCE_ROOT}" "${candidate}" <<'PY'
-from pathlib import Path
-import sys
-
-from tools.runtime.artifacts.runtime_artifacts import runtime_artifact_boundary
-
-print(runtime_artifact_boundary(Path(sys.argv[1]), Path(sys.argv[2]), create=True).root)
-PY
+  "${AGENT_CANON_NATIVE_BIN:-${AGENT_CANON_CLI:-${WORKSPACE_ROOT}/tools/bin/agent-canon}}" runtime-paths root --source-root "${AGENT_CANON_SOURCE_ROOT}" --runtime-root "$1"
 }
 
 runtime_boundary_path() {
-  local candidate="$1"
-  PYTHONPATH="${WORKSPACE_ROOT}${PYTHONPATH:+:${PYTHONPATH}}" \
-    python3 - "${AGENT_CANON_SOURCE_ROOT}" "${AGENT_CANON_CI_RUNTIME_ROOT}" "${candidate}" <<'PY'
-from pathlib import Path
-import sys
-
-from tools.runtime.artifacts.runtime_artifacts import runtime_artifact_boundary
-
-boundary = runtime_artifact_boundary(Path(sys.argv[1]), Path(sys.argv[2]), create=True)
-print(boundary.resolve(Path(sys.argv[3])))
-PY
+  "${AGENT_CANON_NATIVE_BIN:-${AGENT_CANON_CLI:-${WORKSPACE_ROOT}/tools/bin/agent-canon}}" runtime-paths path --source-root "${AGENT_CANON_SOURCE_ROOT}" --runtime-root "${AGENT_CANON_CI_RUNTIME_ROOT}" --candidate "$1"
 }
 
 AGENT_CANON_CI_RUNTIME_ROOT="${AGENT_CANON_RUNTIME_ROOT}"
@@ -350,17 +301,6 @@ echo ""
 
 EXIT_CODE=0
 
-if [ -f "${WORKSPACE_ROOT}/WORKTREE_SCOPE.md" ]; then
-  echo "0️⃣a worktree scope / action-log checks を実行中..."
-  if "$PYTHON_BIN" "${CANON_TOOLS_ROOT}/agent_tools/worktree_scope_lint.py" --current 2>&1; then
-    echo "✅ worktree scope / action-log checks 成功"
-  else
-    echo "❌ worktree scope / action-log checks 失敗"
-    EXIT_CODE=1
-  fi
-  echo ""
-fi
-
 # 0. agent/runtime sync checks
 echo "0️⃣  agent/runtime sync checks を実行中..."
 CANON_GRAPH_READY=0
@@ -368,12 +308,6 @@ if run_agent_canon graph build --root "$WORKSPACE_ROOT" --profile default --form
   CANON_GRAPH_READY=1
 else
   echo "❌ canonical graph build 失敗"
-  EXIT_CODE=1
-fi
-if "$PYTHON_BIN" "${WORKSPACE_ROOT}/eval/checkers/smoke_test_research_perspective_pack.py" 2>&1; then
-  echo "✅ research perspective pack smoke test 成功"
-else
-  echo "❌ research perspective pack smoke test 失敗"
   EXIT_CODE=1
 fi
 if run_agent_canon notebook-quality --all 2>&1; then
@@ -396,13 +330,13 @@ if [ -d python ]; then
     EXIT_CODE=1
   fi
 fi
-if "$PYTHON_BIN" "${WORKSPACE_ROOT}/tools/validation/semantic/convention/check_convention_compliance.py" 2>&1; then
+if "${AGENT_CANON_CLI_CMD:-${WORKSPACE_ROOT}/tools/bin/agent-canon}" check-convention-compliance 2>&1; then
   echo "✅ convention compliance wiring checks 成功"
 else
   echo "❌ convention compliance wiring checks 失敗"
   EXIT_CODE=1
 fi
-if "$PYTHON_BIN" "${WORKSPACE_ROOT}/tools/validation/semantic/skills/check_skill_frontmatter.py" 2>&1; then
+if run_agent_canon check-skill-frontmatter --root "${WORKSPACE_ROOT}" 2>&1; then
   echo "✅ runtime skill frontmatter checks 成功"
 else
   echo "❌ runtime skill frontmatter checks 失敗"
@@ -439,14 +373,15 @@ accumulated_eval_args=(
   --log-dir "${AGENT_CANON_CI_EVAL_LOG_DIR_VALUE}"
 )
 if AGENT_CANON_HOOK_ARCHIVE_DIR="${AGENT_CANON_CI_HOOK_ARCHIVE_DIR}" \
-  "$PYTHON_BIN" "${WORKSPACE_ROOT}/eval/producers/run_accumulated_agent_evals.py" "${accumulated_eval_args[@]}" 2>&1; then
+  run_agent_canon run-accumulated-agent-evals "${accumulated_eval_args[@]}" 2>&1; then
   echo "✅ accumulated agent eval producers 成功"
 else
   echo "❌ accumulated agent eval producers 失敗"
   EXIT_CODE=1
 fi
-if AGENT_CANON_HOOK_ARCHIVE_DIR="${AGENT_CANON_CI_HOOK_ARCHIVE_DIR}" "$PYTHON_BIN" "${WORKSPACE_ROOT}/eval/checkers/eval_accumulation_check.py" \
-  --root "${WORKSPACE_ROOT}" --runtime-root "${AGENT_CANON_CI_RUNTIME_ROOT}" 2>&1; then
+if AGENT_CANON_HOOK_ARCHIVE_DIR="${AGENT_CANON_CI_HOOK_ARCHIVE_DIR}" \
+  run_agent_canon eval-accumulation-check \
+    --root "${WORKSPACE_ROOT}" --runtime-root "${AGENT_CANON_CI_RUNTIME_ROOT}" 2>&1; then
   echo "✅ eval accumulation checks 成功"
 else
   echo "❌ eval accumulation checks 失敗"
@@ -456,14 +391,13 @@ echo "RUST_CHECKS=owned_by_bootstrap_container_static_gate"
 if [ "$SKIP_GITHUB_WORKFLOWS" -eq 1 ]; then
   echo "GITHUB_WORKFLOW_CHECKS=skip reason=already_checked_by_parent_gate"
 elif run_agent_canon check-github-workflows --root "${WORKSPACE_ROOT}" 2>&1; then
-  echo "✅ GitHub workflow / PR template checks 成功"
+  echo "✅ GitHub workflow checks 成功"
 else
-  echo "❌ GitHub workflow / PR template checks 失敗"
+  echo "❌ GitHub workflow checks 失敗"
   EXIT_CODE=1
 fi
 if "$PYTHON_BIN" -m pytest -q \
-  tests/tools/test_bootstrap_container_contract.py \
-  tests/bootstrap/test_bootstrap_runtime.py 2>&1; then
+  tests/tools/test_bootstrap_container_contract.py 2>&1; then
   echo "✅ bootstrap container / lifecycle contract checks 成功"
 else
   echo "❌ bootstrap container / lifecycle contract checks 失敗"
@@ -491,7 +425,7 @@ if [ "$SKIP_EXPERIMENTS" -eq 1 ]; then
 elif [ ! -e experiments/registry.toml ]; then
   echo "EXPERIMENT_REGISTRY=skip"
   echo "experiment registry absent in this checkout; skipping registry validation"
-elif "$PYTHON_BIN" "${CANON_CI_ROOT}/check_experiment_registry.py" 2>&1; then
+elif run_agent_canon experiment-registry 2>&1; then
   echo "✅ experiment registry checks 成功"
 else
   echo "❌ experiment registry checks 失敗"

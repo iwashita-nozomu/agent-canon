@@ -2,7 +2,7 @@
 # @dependency-start
 # contract environment
 # responsibility Exposes the typed agent-canon tool run namespace without an arbitrary shell executor.
-# upstream implementation ../../../tools/runtime/dispatch/tool_dispatch.py catalog dispatcher
+# upstream implementation ../../../tools/runtime/dispatch/agent-canon/src/tool_dispatch.rs catalog dispatcher
 # downstream implementation ../lifecycle/entrypoint.sh resident container command boundary
 # @dependency-end
 
@@ -15,7 +15,6 @@ fi
 shift 2
 
 exec env AGENT_CANON_EXECUTION_PLANE=tool-container \
-    python3 /opt/agent-canon/source/tools/runtime/dispatch/tool_dispatch.py \
-    --container-exec \
-    --root /opt/agent-canon/source \
-    run "$@"
+    AGENT_CANON_SOURCE_ROOT=/opt/agent-canon/source \
+    /usr/local/bin/agent-canon \
+    tool run --container-exec --root /opt/agent-canon/source "$@"

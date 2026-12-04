@@ -30,19 +30,14 @@ that information.
 
 ### Mathematical preliminary preparation
 
-For a mathematical preliminary study, or when another report needs unsettled
-mathematical premises selected, establish the purpose and intended conclusion,
-then select the most abstract premises and model facts that still support it.
-Reuse a project-supplied or existing canonical model page or contract when
-available, and reference only its relevant interface. If none is given, state
-only the assumptions needed for the conclusion and mark unresolved model facts
-as unknown. Include necessary hidden assumptions and provenance, and add state
-or algorithm conditions only when the conclusion depends on them. State the
-verification target and support status, distinguishing proof, counterexample,
-numerical evidence, and unverified claims. Carry these settled premises, model
-references, and conclusion boundary into structure planning and writing. This is
-conditional preparation, not a fixed packet or a requirement for every
-mathematical question.
+When mathematical premises need to be established, start from the question and
+the project's model, specification, or other governing sources. State only the
+assumptions needed to answer the question, at the level of abstraction it needs,
+and cite their sources. If an unresolved assumption could change the answer,
+check it against available evidence and state a conditional conclusion if it
+remains unresolved. State the verification target and support status, distinguishing
+proof, counterexample, numerical evidence, and unverified claims. Carry the
+relevant assumptions, sources, and limits of the conclusion into the draft.
 
 Before drafting, use [structure-planning](structure-planning.md#before-prose) to
 settle claim/section order and evidence. Draft in a reader-friendly order and
@@ -60,15 +55,24 @@ owner's applicable check.
 Use `tools/bin/agent-canon docs check` when that check is selected for the
 document.
 
-## Standard command
+## AI Assistance
 
-```bash
-python3 tools/analysis/documents/doc_start.py \
-  --task "academic writing task" \
-  --kind academic \
-  --owner "codex" \
-  --workspace-root "$PWD"
-```
+数理・実験レポート、論文、Issue、PRでAIを使った場合は、`AI Assistance` セクションに
+利用実績を記載します。投稿先に指定の形式がある場合は、その形式に合わせます。
+
+- **Tools** 実際に使ったツール名（例 ChatGPT、Codex）。
+- **Purpose** 使った目的（例 数式の導出、アルゴリズムの実装）。
+- **Contribution** AIが支援した箇所と内容（例 導出、実装、数値テスト）。
+- **Verification** 実際に行った確認と結果。数式の整合性確認、コードレビュー、
+  解析解との数値比較など、該当するものと根拠を示します。未実施の確認は未検証と記載します。
+- **Human decisions** 人が決めた問題設定、数理的な仮定、採否基準など。
+  判断者や判断の内容が未確認なら、その状態を示します。
+
+## Start the writing task
+
+Follow the section and figure outline above, then use the selected writing Skill
+and native collaboration for an activated review. Keep manuscript and figure
+artifacts at their project owner paths; no task run directory is created.
 
 ## Review outcomes
 

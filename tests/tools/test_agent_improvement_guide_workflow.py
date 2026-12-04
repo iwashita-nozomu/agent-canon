@@ -32,7 +32,7 @@ class AgentImprovementGuideWorkflowTest(unittest.TestCase):
             triggers["pull_request"]["paths"],
             [
                 ".github/workflows/agent-improvement-guide.yml",
-                "eval/producers/generate_agent_improvement_guide.py",
+                "tools/runtime/dispatch/agent-canon/src/agent_runtime_dashboard.rs",
                 "tests/agent_tools/test_generate_agent_improvement_guide.py",
             ],
         )
@@ -67,7 +67,6 @@ class AgentImprovementGuideWorkflowTest(unittest.TestCase):
         )
         self.assertTrue(any(line.endswith(" install") for line in bootstrap_lines))
         self.assertFalse(any(line.endswith(" update") for line in bootstrap_lines))
-        self.assertTrue(any(line.endswith(" start") for line in bootstrap_lines))
         self.assertTrue(any(" target add " in line for line in bootstrap_lines))
         self.assertFalse(any("--runtime-root" in line for line in bootstrap_lines))
         self.assertIn(

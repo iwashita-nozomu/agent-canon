@@ -5,8 +5,8 @@
 // upstream implementation template_bundle.rs packages and verifies source-bound native artifacts
 // downstream implementation lib.rs exposes the native release owner
 // downstream implementation main.rs preserves the native release CLI selector
-// downstream implementation ../../../.github/workflows/agent-canon-native-release.yml invokes current-source release operations
-// downstream test ../tests/native_release_native.rs verifies release integrity and recovery
+// downstream implementation ../../../../../.github/workflows/agent-canon-native-release.yml invokes current-source release operations
+// downstream implementation ../tests/native_release_native.rs verifies release integrity and recovery
 // @dependency-end
 
 use crate::template_bundle::{self, TemplateBundleError};
@@ -39,14 +39,6 @@ impl From<TemplateBundleError> for NativeReleaseError {
 
 /// Result type for native release operations.
 pub type ReleaseResult<T> = Result<T, NativeReleaseError>;
-
-fn set(object: &mut Value, key: &str, value: Value) -> ReleaseResult<()> {
-    object
-        .as_object_mut()
-        .ok_or_else(|| release_error("native release result is invalid"))?
-        .insert(key.to_owned(), value);
-    Ok(())
-}
 
 /// Result captured from one configured `gh` subprocess invocation.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -394,14 +386,8 @@ fn missing_assets(
         };
         let actual_size = actual.get("size").and_then(Value::as_u64);
         let wanted_size = wanted.get("size").and_then(Value::as_u64);
-        let actual_digest = actual.get("digest").and_then(Value::as_str);
-        let wanted_digest = wanted
-            .get("sha256")
-            .and_then(Value::as_str)
-            .map(|sha| format!("sha256:{sha}"));
         if actual.get("state").and_then(Value::as_str) != Some("uploaded")
             || actual_size != wanted_size
-            || actual_digest != wanted_digest.as_deref()
         {
             return Err(release_error(format!(
                 "existing release asset differs: {name}"
@@ -497,12 +483,8 @@ where
             }
             let url = release_str(existing, "html_url")?.to_owned();
             let mut result = identity;
-            set(
-                &mut result,
-                "status",
-                Value::String("already-published".to_owned()),
-            )?;
-            set(&mut result, "url", Value::String(url))?;
+            result["status"] = json!("already-published");
+            result["url"] = Value::String(url);
             return Ok(result);
         }
         missing
@@ -511,8 +493,8 @@ where
     };
     if request.check_only {
         let mut result = identity;
-        set(&mut result, "status", Value::String("checked".to_owned()))?;
-        set(&mut result, "missing_assets", json!(missing))?;
+        result["status"] = json!("checked");
+        result["missing_assets"] = json!(missing);
         return Ok(result);
     }
     if release.is_none() {
@@ -662,9 +644,9 @@ where
     }
     let url = release_str(&release, "html_url")?.to_owned();
     let mut result = identity;
-    set(&mut result, "status", Value::String("published".to_owned()))?;
-    set(&mut result, "url", Value::String(url))?;
-    set(&mut result, "recovered_operations", Value::Array(recovered))?;
+    result["status"] = json!("published");
+    result["url"] = Value::String(url);
+    result["recovered_operations"] = Value::Array(recovered);
     Ok(result)
 }
 

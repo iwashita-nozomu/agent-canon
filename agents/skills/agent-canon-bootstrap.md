@@ -5,10 +5,10 @@ contract skill
 responsibility Owns the host-controlled lifecycle of the shared AgentCanon tool runtime.
 upstream design ../../documents/design/agent-canon-bootstrap-tool-runtime.md shared runtime, target, and archive boundary
 upstream implementation ../../bootstrap.sh sole host bootstrap entrypoint
-upstream implementation ../../tools/runtime/container/bootstrap_runtime.py typed control-plane implementation
-upstream implementation ../../tools/runtime/dispatch/tool_dispatch.py namespaced tool dispatch and parity boundary
+upstream implementation ../../tools/runtime/dispatch/agent-canon/src/bootstrap_runtime.rs typed control-plane implementation
+upstream implementation ../../tools/runtime/dispatch/agent-canon/src/tool_dispatch.rs namespaced tool dispatch and parity boundary
 downstream design ./agent-eval-accumulation.md eval evidence collection and archive handoff
-downstream implementation ../../tests/bootstrap/test_bootstrap_runtime.py lifecycle contract tests
+downstream implementation ../../tools/runtime/dispatch/agent-canon/tests/bootstrap_runtime_native.rs lifecycle contract tests
 downstream implementation ../../tests/agent_tools/test_execution_route_order.py command order regression
 downstream implementation ../../tests/tools/test_bootstrap_container_contract.py image and dispatch contract tests
 @dependency-end
@@ -53,6 +53,11 @@ evidence.
   owner to diagnose and, when authorized, register the exact root. Concurrent
   target changes remain serialized; a failed candidate keeps the last verified
   generation active.
+- Image dependencies belong to
+  [the image manifest](../../bootstrap/container/image/dependencies.toml).
+  Use the image acceptance result to repair missing or unusable tools at that
+  owner. CI and candidate installation execute the same image verification and
+  document smoke check.
 - `tool run` is the verified namespaced route. Internal Python/Rust/LSP tools
   are not exposed as host commands or compatibility choices. Never create flat
   host wrappers.
@@ -90,13 +95,10 @@ evidence.
   registered read-only through the same target owner as the runtime source.
   Untrusted or absent project trust runs the user hook without registering or
   mounting that project. Registrations persist until the existing `target remove`
-  operation removes them; `codex bundle-uninstall` removes the bundle's own
-  target. Use
-  `codex bundle-install`/`codex bundle-uninstall` only for the profile's copied
-  agent and guidance files; their hashes are recorded by the existing
-  `global-links.tsv` owner. Run bundle-uninstall before removing the plugin
-  through Codex if those copies are no longer wanted. These commands do not
-  install or remove the plugin, mutate plugin cache, or edit config/trust settings. From a source-backed
+  operation removes them. `codex bundle-install` links agent and guidance files
+  from the installed bundle into Codex and preserves existing files.
+  `codex bundle-uninstall` removes links pointing to that bundle and removes its
+  target registration. Codex manages the plugin installation. From a source-backed
   install, `template export` remains available for a registered read-only target;
   its receipt identifies the output inside the control runtime. Use a host-built
   package directory for Codex registration rather than treating a volume path as
@@ -109,10 +111,17 @@ evidence.
   An exact local image and resident with current source/cache mounts are
   reused; otherwise the image is pulled or built once and the resident is
   replaced. No remote-ref comparison, candidate checkout, Git rollback, or
-  secondary source-sync lock is allowed. Source-mounted Rust tools are then
-  compiled by the container's generic `tools/**/Cargo.toml` scan into cache/bin.
+  secondary source-sync lock is allowed. The image provides the native tools
+  on `PATH`; activation verifies them and seeds the offline Cargo cache.
   For caller compatibility, `sync` accepts and ignores `--remote` and `--branch`;
   the source remote and branch remain fixed to `origin main`.
+- The same sync updates a managed host native CLI from the latest stable release.
+  The [bootstrap lifecycle](../../documents/runtime/bootstrap-runtime.md#install-source-transition)
+  owns its layout, existing package verification, atomic link switch, and timer.
+- Installation diagnostics follow the [warning policy](../../documents/runtime/bootstrap-runtime.md#installation-diagnostics).
+  Health metadata, profile differences, and optional Codex settings report
+  warnings while the resident setup continues. Preserve the existing entry when
+  an optional setting conflicts with user-owned content.
 - Eval collection is append-only and is handed to the repository-qualified
   `iwashita-nozomu/agent-canon-log` archive through the host adapter. Never
   write archive output back into the AgentCanon source tree.
@@ -146,7 +155,7 @@ when the owner permits it, and retain the one-container/image limit and
 task-created resource IDs for cleanup.
 
 Eval collection is its own selected branch: run registered producers, collect
-the run bundle, sync through the archive adapter, and verify remote repository
+the producer results, sync through the archive adapter, and verify remote repository
 and commit readback. Producer definitions and manifests come from the
 image-owned AgentCanon snapshot; the registered project remains a read-only
 observation target. Use `$agent-eval-accumulation` for producer/checker detail.
@@ -197,7 +206,7 @@ the runtime-local `CODEX_HOME` links target the corresponding live
 `<install-root>/.codex/...` paths on the host. The config link is directly at
 `CODEX_HOME/config.toml`, so the host Codex process can read it without a HOME
 mount.
-`eval sync` is a two-plane route: resident Python validates the collection and
+`eval sync` is a two-plane route: the resident Rust controller validates the collection and
 writes only a strict body-free request, while the host shell resolves the
 registered target mount and invokes the credentialed archive Git adapter.
 Successful `exec` feedback/knowledge sync uses the same request handoff; the

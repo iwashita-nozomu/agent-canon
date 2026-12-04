@@ -167,13 +167,7 @@ Interpretation for this template:
 
 ### 上流限定の Codex CLI API 事実
 
-この節は、上流 Codex CLI の API 事実を参照用に保存する境界です。
-AgentCanon / template はこの機能を提供せず、推奨せず、設定の既定値として
-所有せず、alias・wrapper・fallback・compatibility route として公開せず、
-runtime/config/routing surface として経路化しません。`codex-cli-guide/` に
-残る上流例も、template の設定 guidance ではありません。
-
-根拠は次の三つの evidence route に固定します。
+OSS provider の設定は上流 Codex CLI が提供します。API の根拠は次の資料で確認できます。
 
 - Primary-source route: この文書の [Primary Sources](#primary-sources) にある
   `$openai-docs` route、公式 CLI / Configuration Reference / schema の案内、
@@ -182,10 +176,8 @@ runtime/config/routing surface として経路化しません。`codex-cli-guide
 - Official Codex source/help evidence: upstream `openai/codex` の
   [`codex-rs/exec/src/lib.rs`](https://github.com/openai/codex/blob/main/codex-rs/exec/src/lib.rs)
   にある OSS provider resolution と、公式 CLI reference の
-  `--local-provider` / `--oss` の定義。静的な例は
-  [section 01](../../codex-cli-guide/sections/01-overview-and-basic-usage.md) にもありますが、
-  これは current API/version evidence ではありません。現行動作は上記
-  `$openai-docs` route と公式 source/help evidence から確認します。
+  `--local-provider` / `--oss` の定義。現行動作は上記 `$openai-docs` の案内と
+  公式のソース、CLI のヘルプから確認します。
 
 | API | 上流 API の事実 |
 | --- | --- |
@@ -542,19 +534,18 @@ configuration reference owns the operator-facing routing policy.
 Template-specific hook behavior:
 
 - `hooks.json` registers one `bootstrap.sh codex hook <event>` command for each
-  of `UserPromptSubmit`, `PreToolUse`, and `PostToolUse`. The command resolves
+  of `UserPromptSubmit` and `PostToolUse`. The command resolves
   `bootstrap.sh` from the current Git worktree, so it also works when the hook
   runs from a repository subdirectory. The host adapter hands the original
   event to the existing shared resident and its canonical
-  `hook_dispatcher.py`; the dispatcher performs one bounded parse and stays
+  `hook_dispatcher.rs`; the dispatcher performs one bounded parse and stays
   in-process, without child processes, Git, or network access.
 - `HOOK_EVENT_CONTRACTS` is the canonical typed table for active/inactive
   events, matchers, failure semantics, and telemetry. Read it with
-  `python3 .codex/hooks/hook_dispatcher.py --contract`.
-- `UserPromptSubmit` uses the pure `hook_safety.py` leaf for high-confidence
-  secret matching. `PreToolUse` uses the same leaf for destructive Git intent;
-  a blocked payload exposes only `operation` and `command_sha256` as command
-  information.
+  `agent-canon hook-dispatcher --contract`.
+- `UserPromptSubmit` uses the pure `hook_safety.rs` leaf for high-confidence
+  secret matching. Git operations use standard Git and the agreed work scope.
+  Retired `PreToolUse` invocations return an empty result before runtime work.
 - `PostToolUse` forwards only a validator-approved exact execution-resource
   projection from the managed producer. Invalid or malformed input is quiet
   and fail-open. The producer uses only the coarse error constants

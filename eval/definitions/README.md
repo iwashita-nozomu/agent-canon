@@ -4,10 +4,10 @@ contract data
 responsibility Documents active AgentCanon eval definitions and accumulation.
 upstream design ../../agents/canonical/skills.md skill canon registry
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/run_evaluation.rs runs behavior evals
-downstream implementation ../producers/generate_agent_improvement_guide.py summarizes observations without creating task obligations
-downstream implementation ../checkers/eval_accumulation_check.py validates accumulated result evidence
-downstream implementation ../producers/evaluate_workflow_selection.py runs workflow selection evals
-downstream implementation ../producers/evaluate_codex_agent_roles.py runs Codex subagent role evals
+downstream implementation ../../tools/runtime/dispatch/agent-canon/src/agent_runtime_dashboard.rs summarizes observations without creating task obligations
+downstream implementation ../../tools/runtime/dispatch/agent-canon/src/eval_accumulation_check.rs validates accumulated result evidence
+downstream implementation ../../tools/runtime/dispatch/agent-canon/src/workflow_selection_eval.rs runs workflow selection evals
+downstream implementation ../../tools/runtime/dispatch/agent-canon/src/codex_agent_role_eval/mod.rs runs Codex subagent role evals
 @dependency-end
 -->
 
@@ -36,7 +36,7 @@ without storing run outputs here.
 | --- | --- |
 | `agent_behavior_eval.toml` | observable run-bundle behavior evidence. |
 | `workflow_selection_eval.toml` | prompt-intake routing from user wording to workflow labels. |
-| `evaluate_codex_agent_roles.py` | `.codex/agents/*.toml` role behavior, prohibitions, model / reasoning bucket, routing defaults, runtime metrics, and output-use evidence. |
+| `agent-canon evaluate-codex-agent-roles` | `.codex/agents/*.toml` role behavior, prohibitions, model / reasoning bucket, routing defaults, runtime metrics, and output-use evidence. |
 
 Reader-facing report artifacts follow `report-writing` and
 `result-artifact-writeout`; when selected, `report_reviewer` owns the report
@@ -53,7 +53,7 @@ order:
 1. Declare accumulated eval result families in `eval_result_families.toml`.
 1. Treat that registry as the abstract contract between eval producers, archive
    paths, filename / run-id checks, and consumers such as
-   `eval_accumulation_check.py` and dashboards.
+   the native `eval-accumulation-check` command and dashboards.
 1. Keep the checker branch-free for future eval domains.
 1. Add a registry family for structural analysis, writing-flow analysis,
    routing analysis, role behavior, deterministic responsibility, or other non-code
@@ -105,7 +105,7 @@ required behavior-event fields.
 | Run comparison | execution path comparison and token footprint comparison when the task makes those comparisons relevant. |
 
 New behavior-event rows use the namespaced `agent-canon.behavior-event.v1`
-schema. `eval_accumulation_check.py` validates the bounded fields structurally:
+schema. The native `eval-accumulation-check` command validates the bounded fields structurally:
 `workflow_attribution_kind` is `owner`, `context`, or `missing` with matching
 owner/context lists, and `prompt_capture_status` is `present` or `missing` with
 coherent redacted excerpt, fingerprint, character-count, and truncation fields.
@@ -152,7 +152,7 @@ are transient producer output and are not an alternate oracle.
 
 | Eval surface | Command | Accumulated evidence and privacy rule |
 | --- | --- | --- |
-| Workflow selection | included in `bootstrap.sh ... eval collect --root <project-root> --run-id <run-id>` | reports list case IDs, expected workflow labels, and observed workflow labels; they do not store raw prompt text. |
+| Workflow selection | included in `bootstrap.sh ... eval collect --root <project-root> --run-id <run-id>` | reports list case IDs, expected labels, classifier output, and candidate skills and tools. Raw prompts stay in the source manifest. |
 | Codex subagent roles | included in `bootstrap.sh ... eval collect --root <project-root> --run-id <run-id>` | accumulated reports use `codex-agent-role-eval-<YYYYMMDDTHHMMSSffffffZ>-<10-char-sha256-prefix>-<status>.md` and record `CODEX_AGENT_ROLE_EVAL_RUN_ID=<eval_run_id>`. |
 
 `workflow_selection_eval.toml` may define reusable `[[case_groups]]`.
@@ -160,9 +160,9 @@ Each group supplies prompt templates, subjects, expected workflow labels, and
 optional expected skill / tool labels. The workflow-selection producer expands
 those groups before evaluation and fails closed when `expected_case_count` or
 `expected_generated_case_count` does not match the expanded corpus. The
-canonical manifest intentionally expands to 500 realistic user-task prompts
-across 20 route families, while reports preserve only case IDs, route labels,
-skills, tools, count checks, and the optional source `--run-id`.
+[workflow selection manifest](workflow_selection_eval.toml) owns these counts.
+The producer checks static classification, including skills and tools proposed
+as candidates. Use session logs to verify actual invocations.
 
 The role eval fails when a role TOML violates this contract:
 
@@ -173,11 +173,11 @@ The role eval fails when a role TOML violates this contract:
 | Prohibitions | read-only and findings-first prohibitions are present where required. |
 | Routing order | broad reviewers are not routed before boundary-relevant language or diff-triage reviewers. |
 | Runtime metrics | optional `--runtime-log <path>` uses bounded fields such as `agent`, `tokens`, `latency_ms`, `retry_count`, `parent_intervention`, `format_violation`, and `output_used`. |
-| Missing metrics | `ROLE_RUNTIME_METRICS_STATUS=missing` is reported without failing the eval. |
+| Missing metrics | Role configuration results stay available with `ROLE_RUNTIME_METRICS_STATUS=missing`. The compact report uses `null` for missing runtime totals. |
 
 ## Improvement guide evidence
 
-The [guide producer](../producers/generate_agent_improvement_guide.py) reads
+The [guide command](../../tools/runtime/dispatch/agent-canon/src/agent_runtime_dashboard.rs) reads
 existing private Issue references, knowledge, eval reports, and archived hook
 observations. Its [workflow](../../.github/workflows/agent-improvement-guide.yml)
 runs on its selected producer/test paths or manual dispatch, not ordinary PRs

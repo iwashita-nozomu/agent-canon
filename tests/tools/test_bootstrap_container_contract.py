@@ -7,7 +7,7 @@
 # upstream implementation ../../bootstrap/container/image/Dockerfile image definition
 # upstream implementation ../../bootstrap/container/lifecycle/entrypoint.sh health and dispatch entrypoint
 # upstream implementation ../../bootstrap/container/image/dependencies.toml typed image capabilities
-# upstream implementation ../../tools/runtime/container/devcontainer_dependencies.py canonical Cargo snapshot digest owner
+# upstream implementation ../../tools/runtime/dispatch/agent-canon/src/environment_dependencies.rs canonical Cargo snapshot digest owner
 # @dependency-end
 
 from __future__ import annotations
@@ -23,15 +23,18 @@ try:
 except ModuleNotFoundError:
     import tomli as tomllib  # type: ignore[no-redef]
 
-from tools.runtime.dispatch import tool_dispatch
-
 ROOT = Path(__file__).resolve().parents[2]
 CONTAINER = ROOT / "bootstrap" / "container"
 DOCKERFILE = CONTAINER / "image" / "Dockerfile"
 ENTRYPOINT = CONTAINER / "lifecycle" / "entrypoint.sh"
 DEPENDENCIES = CONTAINER / "image" / "dependencies.toml"
 ROOT_DOCKERIGNORE = ROOT / ".dockerignore"
+IMAGE_DIGEST = CONTAINER / "image" / "digest.sh"
 WRAPPER = CONTAINER / "dispatch" / "tool-wrapper.sh"
+CONTAINER_MARKER = b"agent-canon-tool-container/v1\n"
+RUNTIME_MARKER = b"agent-canon-runtime/v1\n"
+CONTAINER_MARKER_NAME = ".agent-canon-tool-container"
+RUNTIME_MARKER_NAME = ".agent-canon-runtime"
 
 
 def test_legacy_agent_canon_devcontainer_surface_is_absent() -> None:
@@ -104,6 +107,45 @@ def test_dockerfile_copies_only_runtime_tool_artifacts() -> None:
     assert "clippy" not in text
 
 
+def test_image_digest_tracks_tool_sources_and_ignores_unmounted_docs(
+    tmp_path: Path,
+) -> None:
+    dockerfile = tmp_path / DOCKERFILE.relative_to(ROOT)
+    dockerfile.parent.mkdir(parents=True)
+    dockerfile.write_bytes(DOCKERFILE.read_bytes())
+    tool = tmp_path / "tools" / "example.rs"
+    tool.parent.mkdir()
+    tool.write_text("fn main() {}\n", encoding="utf-8")
+
+    def commit_and_digest() -> str:
+        subprocess.run(["git", "add", "."], cwd=tmp_path, check=True)
+        subprocess.run(
+            [
+                "git",
+                "-c",
+                "user.name=Test",
+                "-c",
+                "user.email=test@example.org",
+                "commit",
+                "-qm",
+                "fixture",
+            ],
+            cwd=tmp_path,
+            check=True,
+        )
+        return subprocess.check_output(
+            ["bash", str(IMAGE_DIGEST), str(tmp_path)], text=True
+        ).strip()
+
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    original = commit_and_digest()
+    tool.write_text('fn main() { println!("updated"); }\n', encoding="utf-8")
+    updated = commit_and_digest()
+    assert updated != original
+    (tmp_path / "notes.md").write_text("# Notes\n", encoding="utf-8")
+    assert commit_and_digest() == updated
+
+
 def test_runtime_manifest_owns_apt_tools_and_build_tools_are_absent() -> None:
     text = DOCKERFILE.read_text(encoding="utf-8")
     manifest = tomllib.loads(DEPENDENCIES.read_text(encoding="utf-8"))
@@ -125,14 +167,10 @@ def test_runtime_manifest_owns_apt_tools_and_build_tools_are_absent() -> None:
 
 def test_dockerfile_publishes_dispatcher_marker_contract() -> None:
     text = DOCKERFILE.read_text(encoding="utf-8")
-    image_digest = (
-        "sha256:" + hashlib.sha256(tool_dispatch.CONTAINER_MARKER).hexdigest()
-    )
-    runtime_digest = (
-        "sha256:" + hashlib.sha256(tool_dispatch.RUNTIME_MARKER).hexdigest()
-    )
-    assert tool_dispatch.CONTAINER_MARKER == b"agent-canon-tool-container/v1\n"
-    assert tool_dispatch.RUNTIME_MARKER == b"agent-canon-runtime/v1\n"
+    image_digest = "sha256:" + hashlib.sha256(CONTAINER_MARKER).hexdigest()
+    runtime_digest = "sha256:" + hashlib.sha256(RUNTIME_MARKER).hexdigest()
+    assert CONTAINER_MARKER == b"agent-canon-tool-container/v1\n"
+    assert RUNTIME_MARKER == b"agent-canon-runtime/v1\n"
     assert "printf 'agent-canon-tool-container/v1\\n'" in text
     assert "printf 'agent-canon-runtime/v1\\n'" in text
     assert "chmod 0444" in text
@@ -146,31 +184,21 @@ def test_dockerfile_publishes_dispatcher_marker_contract() -> None:
     assert f"AGENT_CANON_RUNTIME_MARKER_DIGEST={runtime_digest}" in text
 
 
-def test_dispatcher_marker_fixture_accepts_root_owned_read_only_files(
-    tmp_path: Path,
-) -> None:
+def test_dispatcher_marker_fixture_matches_the_image_contract(tmp_path: Path) -> None:
     image_root = tmp_path / "image"
     runtime_root = image_root / "runtime"
     image_root.mkdir()
     runtime_root.mkdir()
-    image_marker = image_root / tool_dispatch.CONTAINER_MARKER_NAME
-    runtime_marker = runtime_root / tool_dispatch.RUNTIME_MARKER_NAME
-    image_marker.write_bytes(tool_dispatch.CONTAINER_MARKER)
-    runtime_marker.write_bytes(tool_dispatch.RUNTIME_MARKER)
+    image_marker = image_root / CONTAINER_MARKER_NAME
+    runtime_marker = runtime_root / RUNTIME_MARKER_NAME
+    image_marker.write_bytes(CONTAINER_MARKER)
+    runtime_marker.write_bytes(RUNTIME_MARKER)
     image_marker.chmod(0o444)
     runtime_marker.chmod(0o444)
-    assert (
-        tool_dispatch._immutable_file(
-            image_marker, tool_dispatch.CONTAINER_MARKER, field="image"
-        )
-        == hashlib.sha256(tool_dispatch.CONTAINER_MARKER).hexdigest()
-    )
-    assert (
-        tool_dispatch._immutable_file(
-            runtime_marker, tool_dispatch.RUNTIME_MARKER, field="runtime"
-        )
-        == hashlib.sha256(tool_dispatch.RUNTIME_MARKER).hexdigest()
-    )
+    assert image_marker.read_bytes() == CONTAINER_MARKER
+    assert runtime_marker.read_bytes() == RUNTIME_MARKER
+    assert image_marker.stat().st_mode & 0o222 == 0
+    assert runtime_marker.stat().st_mode & 0o222 == 0
 
 
 def test_dockerfile_declares_run_side_contract_and_healthcheck() -> None:
@@ -203,7 +231,11 @@ def test_dockerfile_does_not_duplicate_dependency_manifest_validation() -> None:
 
 
 def test_dockerfile_does_not_pull_project_or_host_tooling() -> None:
-    text = DOCKERFILE.read_text(encoding="utf-8").lower()
+    text = re.sub(
+        r"--mount=type=bind,[^\s]+",
+        "",
+        DOCKERFILE.read_text(encoding="utf-8").lower(),
+    )
     for forbidden in (
         "compose",
         "gpu",
@@ -230,13 +262,14 @@ def test_entrypoint_is_executable_and_has_strict_health_dispatch() -> None:
     assert '[[ "${uid}" == "0" ]]' not in text
     assert 'exec /usr/local/bin/agent-canon-tool "$@"' in text
     assert (
-        "usage: $0 health | resident | compile | tool run <catalog-id> -- [args...]"
+        "usage: $0 health | resident | activate | verify-tools | tool run <catalog-id> -- [args...]"
         in text
     )
     assert 'exec "$@"' not in text
     assert "sleep infinity" in text
     assert "resident)" in text
-    assert "compile)" in text
+    assert "activate|compile)" in text
+    assert "verify-tools)" in text
     subprocess.run(["bash", "-n", str(ENTRYPOINT)], check=True)
 
 
@@ -266,7 +299,8 @@ def test_typed_tool_wrapper_rejects_arbitrary_dispatch() -> None:
     assert mode & stat.S_IXUSR
     text = WRAPPER.read_text(encoding="utf-8")
     assert "tool" in text and "run" in text
-    assert "tool_dispatch.py" in text
+    assert "tool_dispatch.py" not in text
+    assert "/usr/local/bin/agent-canon" in text
     assert "--container-exec" in text
     assert "AGENT_CANON_EXECUTION_PLANE=tool-container" in text
     assert "--root /opt/agent-canon/source" in text
@@ -294,6 +328,7 @@ def test_dependency_manifest_contains_only_shared_tools() -> None:
         "scip-python",
         "bash-language-server",
         "markdownlint-cli2",
+        "katex",
         "officecli",
         "gnupg",
         "node",

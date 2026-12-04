@@ -19,7 +19,7 @@ paper-specific section contract と citation/evidence trace が必要な場合�
 ## Required working notes
 
 必要な section だけを選び、paper の判断に役立つ working note だけを既存の
-run bundle または linked note に残します。material claim の根拠を追う
+会話または project の既存 note に残します。material claim の根拠を追う
 citation/evidence map と、数式を読むために必要な notation は明確にします。
 paragraph map や細かな section contract は、実際の重複、欠落、順序の問題を
 解く場合に限って作ります。標準 section の役割は次です。
@@ -27,7 +27,7 @@ paragraph map や細かな section contract は、実際の重複、欠落、順
 - `abstract`: problem、method、main result、implication
 - `introduction`: gap、contribution、paper map
 - `related work`: known results と unresolved position
-- `method`: setting、assumptions、notation、procedure
+- `method`: 手法の定義、記号、主張に必要な仮定
 - `results`: observations と measured outcomes
 - `discussion`/`limitations`: interpretation、scope、claim boundary
 - `conclusion`: contribution と next step
@@ -49,15 +49,14 @@ docs-completeness review は要求された複数 section や関連文書の網�
 大きな構造修正を済ませてから line edit を行い、`tools/bin/agent-canon docs
 check` は選択された文書 check として使います。
 
-## Standard command
+論文でAIを使った場合は、利用箇所、検証、人が決めたことを記載します。
+[AI Assistance](academic-writing.md#ai-assistance) を参照します。
 
-```bash
-python3 tools/analysis/documents/doc_start.py \
-  --task "paper writing task" \
-  --kind paper \
-  --owner "codex" \
-  --workspace-root "$PWD"
-```
+## Start the writing task
+
+Follow the section and figure outline above, then use the selected writing Skill
+and native collaboration for an activated review. Keep manuscript and figure
+artifacts at their project owner paths; no task run directory is created.
 
 ## Citation rendering
 

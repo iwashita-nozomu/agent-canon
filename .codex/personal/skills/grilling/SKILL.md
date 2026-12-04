@@ -2,7 +2,6 @@
 name: grilling
 description: "Use when the user explicitly asks to grill a plan, decision, or idea; ask the settled prerequisite frontier in rounds with recommendations, inspect facts through the agent, and wait for shared understanding before any action."
 ---
-<!-- materialization-record: {"schema":"agent_canon.skill_runtime_shim.materialization_record","version":3,"record_digest":"362b8a1b0295ccfda3f1983c396e45a700d9c70338b522081914786f4330142e"} -->
 
 <!--
 @dependency-start

@@ -29,11 +29,10 @@ prebuilt artifact build/distribution. Do not place local lifecycle work under
 
 ## Source checkout and workspace
 
-Edit the AgentCanon repository itself or a repository-topic checkout prepared by
-the canonical lifecycle. For a Template or derived parent, use
-`<anchor>/workspace/<topic>/agent-canon`; select `linked-worktree` for a
-parent/same-repository branch and `independent-clone` for a dependency
-repository. Do not restore a submodule, vendor checkout, root projection,
+Edit the AgentCanon repository itself or an existing task checkout. For a
+Template or derived parent, the preferred new path is
+`<anchor>/workspace/<topic>/agent-canon`. Use standard `git worktree add` for
+the same repository and `git clone` for another repository. Do not restore a submodule, vendor checkout, root projection,
 source symlink, `notes/`, or AgentCanon test/eval directory in the parent. The
 prepared checkout is task-owned. Remove it once no active work needs it and
 the selected publication/evidence obligations preserve its state; do not retain
@@ -86,13 +85,14 @@ migration edit, and a source-free boundary pass cannot claim product behavior.
 ## Runtime bootstrap
 
 The only lifecycle entrypoint is top-level `bootstrap.sh`. It requires an
-authorized parent control root; the default runtime is the ignored,
-reconstructible `<install-root>/.runtime/`:
+authorized parent control root; the runtime is the ignored,
+reconstructible `<control-parent-root>/.runtime/`:
 
 ```bash
+INSTALL_ROOT=<absolute-installed-agent-canon-root>
+BOOTSTRAP="$INSTALL_ROOT/bootstrap.sh"
 ROOT=<authorized-parent-root>
-BOOTSTRAP=./bootstrap.sh
-COMMON=(--control-parent-root "$ROOT")
+COMMON=(--repository-root "$INSTALL_ROOT" --control-parent-root "$ROOT")
 
 "$BOOTSTRAP" "${COMMON[@]}" install
 "$BOOTSTRAP" "${COMMON[@]}" start
@@ -102,8 +102,8 @@ COMMON=(--control-parent-root "$ROOT")
 
 There is no implicit `$HOME`, `$HOME/.cache`, `$HOME/.local`, global
 `CODEX_HOME`, source-tree general artifact directory, or project-local fallback.
-Only bootstrap-owned `.runtime/` is permitted under the install source; other
-runtime roots must not escape through a symlink. One control root uses one
+Runtime state belongs to the explicit control root; runtime roots must not
+escape through a symlink. One control root uses one
 shared image and at most one resident tool container; task directories and
 exact target mounts provide isolation. Never create a project/task-specific
 AgentCanon image, container, virtualenv, Cargo toolchain, or volume.
@@ -201,8 +201,8 @@ archive state into the AgentCanon source checkout.
 
 Resolve the owning Issue, current remote `main`, relevant PRs, and checkout
 identity from the task. Keep #841 and #821 with their separate owners. Reuse or
-create an Issue-qualified topic branch through `repository-topic-clone` in the
-qualified standalone source checkout; choose checkout mode from the repository
+create an Issue-qualified topic branch with standard Git in the
+standalone source checkout; choose worktree or clone from the repository
 relationship and use `$agent-update-branch` for lane selection. The parent does
 not become the AgentCanon source checkout.
 
@@ -241,8 +241,7 @@ For bootstrap/runtime implementation changes, select the applicable checks:
 ```bash
 git diff --check
 python3 -m pytest -q tests/bootstrap tests/tools/test_bootstrap_container_contract.py
-python3 -m pytest -q tests/agent_tools/test_runtime_artifacts.py \
-  tests/agent_tools/test_tool_dispatch.py
+python3 -m pytest -q tests/agent_tools/test_tool_dispatch.py
 ```
 
 Select additional checks from

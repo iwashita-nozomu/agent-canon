@@ -2,8 +2,7 @@
 // contract implementation
 // responsibility Dispatches the bounded active Hook contract through existing pure safety, authority, selection, assembly, and spool owners.
 // upstream reference ../../../../../tests/fixtures/hook_dispatcher/python_golden.json freezes the previous active CLI and event contract.
-// upstream implementation ./hook_safety.rs owns secret and protected-Git decisions.
-// upstream implementation ./mutation_authority.rs owns writer-target and child-scope admission.
+// upstream implementation ./hook_safety.rs owns prompt secret decisions.
 // upstream implementation ./hook_event_log.rs owns append-only hook event publication.
 // downstream implementation main.rs exposes the native codex-hook CLI route.
 // downstream implementation ../tests/hook_dispatcher_native.rs checks the captured CPython CLI corpus.
@@ -11,7 +10,7 @@
 // @dependency-end
 //! Native active Codex hook CLI and event dispatcher.
 
-use crate::agent_canon_source_root::{resolve_agent_canon_source_root, LAYOUT_STANDALONE};
+use crate::agent_canon_source_root::resolve_agent_canon_source_root;
 use crate::authority::{
     AttestationRequest, AttestedParent, NonEmptyTrimmedString, Nonce128, ParentRootAttestor,
 };
@@ -23,15 +22,7 @@ use crate::execution_resource_projection::{
     ProjectionError,
 };
 use crate::hook_event_log::{utc_now, HookLogContext};
-use crate::hook_report_projection::emit_behavior_projection;
-use crate::hook_retirement::{source_digest, MOVED_SOURCE_ABSENCES, RETIRED_CHILD_TOMBSTONES};
-use crate::hook_safety::{
-    branch_block_payload, first_block, payload_prompt_json, payload_tool_command_json,
-    payload_tool_name_json, secret_block_payload, secret_kind_json, SHELL_TOOL_NAMES,
-};
-use crate::mutation_authority::{
-    evaluate_mutation_authority, mutation_block_payload, MutationAuthorityContext,
-};
+use crate::hook_safety::{payload_prompt_json, secret_block_payload, secret_kind_json};
 use crate::path_resolution::resolve_non_strict;
 use crate::prompt_classifier::PromptClassifierInputs;
 use crate::python_json::{
@@ -41,15 +32,14 @@ use crate::python_json::{
 use crate::python_text::python_strip;
 use crate::subagent_selection::{build_coordination_receipt, select_subagents};
 use crate::tool_selection::select_tools;
-use crate::workflow_context::load_workflow_context;
+use crate::workflow_context::WorkflowContext;
 use icu_casemap::CaseMapper;
 use serde_json::Value as SerdeValue;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::env;
-use std::fs;
 use std::io::{Read, Write};
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 
 pub const OFFICIAL_HOOK_SCHEMA: &str = "agent-canon.posttooluse-stop.v1";
 pub const HOOK_CONTRACT_SCHEMA: &str = "agent-canon.hook-contract.v1";
@@ -57,9 +47,6 @@ pub const POST_TOOL_USE_INPUT_SCHEMA: &str = "agent-canon-post-tool-use-input/v1
 pub const MAX_HOOK_PAYLOAD_BYTES: usize = 256 * 1024;
 
 const DISPATCHER_SOURCE_ROOT_ENV: &str = "AGENT_CANON_HOOK_SOURCE_ROOT";
-const WORKFLOW_MONITOR_REPORT_DIR_ENV: &str = "AGENT_CANON_WORKFLOW_MONITOR_REPORT_DIR";
-const ACTIVE_RUN_POINTER: &str = "reports/agents/.active_run";
-const REPORT_ROOT_RELATIVE: &str = "reports/agents";
 const PARENT_ROOT_ENV: &str = "AGENT_CANON_PARENT_ROOT";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -68,26 +55,6 @@ pub struct HookEventContract {
     pub matchers: &'static [&'static str],
     pub failure: &'static str,
     pub telemetry: &'static str,
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum HookRootStatus {
-    Resolved,
-    Override,
-    Failed,
-}
-
-#[derive(Clone, Debug)]
-struct HookRootState {
-    active_root: PathBuf,
-    standalone: bool,
-    status: HookRootStatus,
-}
-
-impl HookRootState {
-    fn report_projection_enabled(&self) -> bool {
-        self.status != HookRootStatus::Failed
-    }
 }
 
 pub const HOOK_EVENT_CONTRACTS: [(&str, HookEventContract); 4] = [
@@ -103,10 +70,10 @@ pub const HOOK_EVENT_CONTRACTS: [(&str, HookEventContract); 4] = [
     (
         "PreToolUse",
         HookEventContract {
-            active: true,
-            matchers: &["Bash|apply_patch|python|python3"],
-            failure: "unauthorized_destructive_git=block; raw_git_merge_or_rebase=block; writer_target_packet_missing=block; writer_target_mismatch=block; malformed_payload=fail_open; spool_failure=fail_open",
-            telemetry: "one bounded fingerprint-only local spool event",
+            active: false,
+            matchers: &[],
+            failure: "legacy_event_inactive_no_op",
+            telemetry: "no active hook telemetry",
         },
     ),
     (
@@ -129,9 +96,8 @@ pub const HOOK_EVENT_CONTRACTS: [(&str, HookEventContract); 4] = [
     ),
 ];
 
-pub const ACTIVE_HOOK_HANDLERS: [&str; 3] = [
+pub const ACTIVE_HOOK_HANDLERS: [&str; 2] = [
     "PostToolUse.execution_resource_projection",
-    "PreToolUse.destructive_git_safety",
     "UserPromptSubmit.secret_safety",
 ];
 
@@ -392,28 +358,6 @@ fn contract_payload(event: Option<&str>) -> JsonValue {
             inactive_events.push(JsonString::from_text(name));
         }
     }
-    let retired = RETIRED_CHILD_TOMBSTONES
-        .iter()
-        .map(|row| row.to_json_value())
-        .collect();
-    let moved = MOVED_SOURCE_ABSENCES
-        .iter()
-        .map(|row| row.to_json_value())
-        .collect();
-    let count_fields = vec![
-        (
-            key("retired_child_tombstones"),
-            integer_value(RETIRED_CHILD_TOMBSTONES.len()),
-        ),
-        (
-            key("moved_source_absences"),
-            integer_value(MOVED_SOURCE_ABSENCES.len()),
-        ),
-        (
-            key("retired_filenames"),
-            integer_value(RETIRED_CHILD_TOMBSTONES.len() + MOVED_SOURCE_ABSENCES.len()),
-        ),
-    ];
     object(vec![
         ("schema", text_value(HOOK_CONTRACT_SCHEMA)),
         ("events", JsonValue::Object(JsonObject(events))),
@@ -423,13 +367,6 @@ fn contract_payload(event: Option<&str>) -> JsonValue {
             "active_handlers",
             string_array_static(&ACTIVE_HOOK_HANDLERS),
         ),
-        (
-            "retired_child_tombstones",
-            JsonValue::Array(JsonArray(retired)),
-        ),
-        ("moved_source_absences", JsonValue::Array(JsonArray(moved))),
-        ("counts", JsonValue::Object(JsonObject(count_fields))),
-        ("source_digest", text_value(&source_digest())),
     ])
 }
 
@@ -477,7 +414,6 @@ fn process_environment() -> BTreeMap<String, String> {
         "AGENT_CANON_HOOK_SOURCE_ROOT",
         "AGENT_CANON_TARGET_ROOT",
         "AGENT_CANON_TARGET_CONTAINER_ROOT",
-        "AGENT_CANON_WORKFLOW_MONITOR_REPORT_DIR",
         "AGENT_CANON_PARENT_ROOT",
         "AGENT_CANON_RUNTIME_ROOT",
         "AGENT_CANON_HOOK_RESULTS_DIR",
@@ -494,9 +430,6 @@ fn process_environment() -> BTreeMap<String, String> {
         "AGENT_CANON_RUNTIME_AGENT_ID",
         "AGENT_CANON_RUNTIME_ROLE_ID",
         "AGENT_CANON_RUNTIME_PARENT_AGENT_ID",
-        "AGENT_CANON_CHECKOUT_ROOT",
-        "AGENT_CANON_CHECKOUT_BRANCH",
-        "AGENT_CANON_WRITER_ALLOWED_PATHS",
         "GIT_ALTERNATE_OBJECT_DIRECTORIES",
         "GIT_COMMON_DIR",
         "GIT_DIR",
@@ -528,10 +461,6 @@ fn key(value: &str) -> JsonString {
 
 fn text_value(value: &str) -> JsonValue {
     JsonValue::String(JsonString::from_text(value))
-}
-
-fn integer_value(value: usize) -> JsonValue {
-    JsonValue::Number(JsonNumber::Integer(value.to_string()))
 }
 
 fn empty_object() -> JsonValue {
@@ -732,15 +661,11 @@ fn serde_safety_payload(value: SerdeValue) -> Result<JsonValue, String> {
 fn hook_root(
     current_directory: Option<&Path>,
     environment: &BTreeMap<String, String>,
-) -> Result<HookRootState, String> {
+) -> Result<PathBuf, String> {
     let override_root = env_value(environment, DISPATCHER_SOURCE_ROOT_ENV);
     if !override_root.is_empty() {
         let path = resolve_override_path(&override_root, current_directory)?;
-        return Ok(HookRootState {
-            active_root: path,
-            standalone: true,
-            status: HookRootStatus::Override,
-        });
+        return Ok(path);
     }
     let target_root = {
         let target = env_value(environment, "AGENT_CANON_TARGET_ROOT");
@@ -752,27 +677,15 @@ fn hook_root(
     };
     if !target_root.is_empty() {
         let path = resolve_override_path(&target_root, current_directory)?;
-        return Ok(HookRootState {
-            active_root: path,
-            standalone: true,
-            status: HookRootStatus::Override,
-        });
+        return Ok(path);
     }
 
     if let Some(current_directory) = current_directory {
         if let Ok(resolution) = resolve_agent_canon_source_root(current_directory, environment) {
-            return Ok(HookRootState {
-                active_root: resolution.current_repository_root,
-                standalone: resolution.layout == LAYOUT_STANDALONE,
-                status: HookRootStatus::Resolved,
-            });
+            return Ok(resolution.current_repository_root);
         }
     }
-    Ok(HookRootState {
-        active_root: source_root_fallback(),
-        standalone: false,
-        status: HookRootStatus::Failed,
-    })
+    Ok(source_root_fallback())
 }
 
 fn source_root_fallback() -> PathBuf {
@@ -795,100 +708,6 @@ fn resolve_override_path(value: &str, current_directory: Option<&Path>) -> Resul
     resolve_non_strict(&path)
 }
 
-fn active_report_target(pointer: &Path, active_root: &Path, report_root: &Path) -> Option<PathBuf> {
-    if !pointer.is_file() {
-        return None;
-    }
-    let value = python_strip(&fs::read_to_string(pointer).ok()?).to_owned();
-    if value.is_empty() {
-        return None;
-    }
-    let declared = PathBuf::from(value);
-    if declared
-        .components()
-        .any(|part| part == Component::ParentDir)
-    {
-        return None;
-    }
-    let target = if declared.is_absolute() {
-        declared
-    } else if declared.starts_with(Path::new(REPORT_ROOT_RELATIVE)) {
-        active_root.join(declared)
-    } else {
-        report_root.join(declared)
-    };
-    let active_root = resolve_non_strict(active_root).ok()?;
-    let report_root = resolve_non_strict(report_root).ok()?;
-    if !path_is_within(&report_root, &active_root) || report_root == active_root {
-        return None;
-    }
-    let target = resolve_non_strict(&target).ok()?;
-    if !path_is_within(&target, &report_root) || target == report_root || !target.is_dir() {
-        return None;
-    }
-    Some(target)
-}
-
-fn resolve_report_target(
-    state: &HookRootState,
-    environment: &BTreeMap<String, String>,
-) -> Option<PathBuf> {
-    if !state.report_projection_enabled() {
-        return None;
-    }
-    let override_path = env_value(environment, WORKFLOW_MONITOR_REPORT_DIR_ENV);
-    if !override_path.is_empty() {
-        let path = PathBuf::from(override_path);
-        let target = if path.is_absolute() {
-            path
-        } else {
-            state.active_root.join(path)
-        };
-        let resolved = resolve_non_strict(&target).ok()?;
-        return resolved
-            .is_dir()
-            .then(|| parent_bound_report(&resolved, "hook-report-projection", environment))
-            .flatten();
-    }
-    let report_root = state.active_root.join(REPORT_ROOT_RELATIVE);
-    let active_target = active_report_target(
-        &state.active_root.join(ACTIVE_RUN_POINTER),
-        &state.active_root,
-        &report_root,
-    );
-    if let Some(target) = active_target {
-        return parent_bound_report(&target, "hook-report-projection", environment);
-    }
-    if state.standalone {
-        let target = active_report_target(
-            &state.active_root.join(".active_run"),
-            &state.active_root,
-            &report_root,
-        );
-        return target.and_then(|target| {
-            parent_bound_report(&target, "hook-report-projection", environment)
-        });
-    }
-    None
-}
-
-fn parent_bound_report(
-    path: &Path,
-    purpose: &str,
-    environment: &BTreeMap<String, String>,
-) -> Option<PathBuf> {
-    let parent = env_value(environment, PARENT_ROOT_ENV);
-    if parent.is_empty() {
-        return None;
-    }
-    let attestation = attest_parent_root(Path::new(&parent), purpose)?;
-    let purpose = NonEmptyTrimmedString::new(purpose).ok()?;
-    attestation
-        .resolve_parent_owned_path(path, purpose)
-        .ok()
-        .map(|receipt| receipt.physical_path().to_path_buf())
-}
-
 fn attest_parent_root(parent_root: &Path, purpose: &str) -> Option<AttestedParent> {
     let request = AttestationRequest {
         cwd: parent_root.to_path_buf(),
@@ -907,10 +726,6 @@ fn attest_parent_root(parent_root: &Path, purpose: &str) -> Option<AttestedParen
     ParentRootAttestor::new().attest(&request).ok()
 }
 
-fn path_is_within(path: &Path, root: &Path) -> bool {
-    path == root || path.starts_with(root)
-}
-
 fn env_value(environment: &BTreeMap<String, String>, key: &str) -> String {
     environment
         .get(key)
@@ -924,7 +739,7 @@ fn dispatch_event(
     environment: &BTreeMap<String, String>,
     current_directory: Option<&Path>,
 ) -> Result<HookCliResult, String> {
-    if event == "Stop" {
+    if matches!(event, "PreToolUse" | "Stop") {
         return Ok(cli_success(Vec::new()));
     }
 
@@ -936,7 +751,7 @@ fn dispatch_event(
         "malformed_payload".to_owned()
     };
     let mut telemetry = BTreeMap::new();
-    let root_state = hook_root(current_directory, environment)?;
+    let active_root = hook_root(current_directory, environment)?;
 
     if let Some(payload) = payload.as_ref() {
         if event == "UserPromptSubmit" {
@@ -948,29 +763,6 @@ fn dispatch_event(
                 )?);
                 status = "blocked_secret".to_owned();
                 telemetry.insert("safety_decision".to_owned(), "block".to_owned());
-            }
-        } else if event == "PreToolUse" {
-            let tool_name = payload_tool_name_json(payload);
-            if SHELL_TOOL_NAMES
-                .iter()
-                .any(|shell_tool| tool_name.equals_text(shell_tool))
-            {
-                let command = payload_tool_command_json(payload);
-                let command_text = command
-                    .to_text()
-                    .ok_or_else(|| "Hook shell command cannot be UTF-8 encoded".to_owned())?;
-                if let Some(intent) = first_block(&command_text) {
-                    let safety = branch_block_payload(&command_text, &intent);
-                    let operation = safety
-                        .get("operation")
-                        .and_then(SerdeValue::as_str)
-                        .unwrap_or_default()
-                        .to_owned();
-                    output = Some(official_payload(event, serde_safety_payload(safety)?)?);
-                    status = "blocked_destructive_git".to_owned();
-                    telemetry.insert("safety_decision".to_owned(), "block".to_owned());
-                    telemetry.insert("operation".to_owned(), operation);
-                }
             }
         } else if event == "PostToolUse" {
             match normalize_post_tool_use_input(payload) {
@@ -1010,55 +802,19 @@ fn dispatch_event(
         }
     }
 
-    let report_dir = resolve_report_target(&root_state, environment);
+    let report_dir: Option<PathBuf> = None;
     let (mut spool_entry, log_context, timestamp, payload_fingerprint) = spool_event(
         event,
         raw_payload,
         &status,
-        &root_state.active_root,
+        &active_root,
         &telemetry,
         environment,
     )?;
 
-    let null_payload = JsonValue::Null;
-    let mutation_decision = if event == "PreToolUse" {
-        let hook_spool_root = log_context
-            .spool_root()
-            .map_err(|error| format!("hook spool path unavailable: {error}"))?;
-        Some(evaluate_mutation_authority(
-            payload.as_ref().unwrap_or(&null_payload),
-            &MutationAuthorityContext {
-                report_dir: report_dir.as_deref(),
-                active_root: &root_state.active_root,
-                environment,
-                hook_spool_root: Some(&hook_spool_root),
-            },
-        ))
-    } else {
-        None
-    };
-    if let Some(decision) = mutation_decision.as_ref() {
-        if decision.status == "blocked" {
-            let target_blocked = decision.reason.starts_with("writer_target");
-            if output.is_none() || target_blocked {
-                output = Some(official_payload(event, mutation_block_payload(decision))?);
-                status = if target_blocked {
-                    "blocked_writer_target".to_owned()
-                } else {
-                    "blocked_parent_mutation".to_owned()
-                };
-            }
-        }
-        set_field(&mut spool_entry, "mutation_control", decision.as_dict());
-        set_field(&mut spool_entry, "status", text_value(&status));
-    }
-
     let empty_payload = empty_object();
     let payload_data = payload.as_ref().unwrap_or(&empty_payload);
-    let workflow_context = report_dir
-        .as_ref()
-        .map(|report_dir| load_workflow_context(&report_dir.join("skill_usage_context.json")))
-        .unwrap_or_default();
+    let workflow_context = WorkflowContext::default();
     let classifier_prompt = object_string(payload_data, "prompt")
         .cloned()
         .unwrap_or_default();
@@ -1076,7 +832,7 @@ fn dispatch_event(
         Ok((tools, subagents)) => {
             let rules = PromptClassifierInputs {
                 prompt: &classifier_prompt,
-                repo_root: &root_state.active_root,
+                repo_root: &active_root,
                 catalog: &empty_classifier_mapping,
                 routing_rules: &empty_classifier_mapping,
                 structural_lane_evidence: &no_lane_evidence,
@@ -1124,12 +880,13 @@ fn dispatch_event(
         workflow_context: &workflow_context,
         payload_fingerprint: JsonString::from_text(&payload_fingerprint),
         timestamp: JsonString::from_text(&timestamp),
-        root: root_state.active_root.clone(),
+        root: active_root.clone(),
         hook_log_namespace: JsonString::default(),
         report_dir: report_dir.clone(),
     };
 
     let event_value = JsonValue::String(JsonString::from_text(event));
+    let null_payload = JsonValue::Null;
     if let Some(receipt) = build_coordination_receipt(
         payload.as_ref().unwrap_or(&null_payload),
         subagent_selection.as_ref(),
@@ -1171,27 +928,7 @@ fn dispatch_event(
     } else {
         attest_parent_root(Path::new(&parent_root), "hook-event-spool")
     };
-    let append_result = log_context.append(JsonValue::Object(spool_entry), event_parent.as_ref());
-    if behavior.is_some() && append_result.status == "spooled" && report_dir.is_some() {
-        let runtime_root = env_value(environment, crate::runtime_boundary::RUNTIME_ROOT_ENV);
-        let runtime_root = (!runtime_root.is_empty()).then(|| PathBuf::from(runtime_root));
-        if let (Some(behavior), Some(report_dir)) = (behavior.as_ref(), report_dir.as_ref()) {
-            // workspace_scope's existing artifact source is the tools tree.
-            // Packaged binaries use the resident's declared source location.
-            let compiled_source = source_root_fallback();
-            let source_root = if compiled_source.join("tools").is_dir() {
-                compiled_source
-            } else {
-                PathBuf::from(env_value(environment, "AGENT_CANON_SOURCE_ROOT"))
-            };
-            let _ = emit_behavior_projection(
-                report_dir,
-                &source_root.join("tools"),
-                runtime_root.as_deref(),
-                behavior.as_json_value(),
-            );
-        }
-    }
+    let _ = log_context.append(JsonValue::Object(spool_entry), event_parent.as_ref());
 
     match output {
         Some(output) => Ok(json_stdout(&output)),

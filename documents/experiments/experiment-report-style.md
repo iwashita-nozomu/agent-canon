@@ -27,6 +27,7 @@ repo 固有の結論を先に言うと、実験レポートは IMRaD をその�
 1. `Discussion`
 1. `Limitations`
 1. `Reproducibility Record`
+1. `AI Assistance`（AIを使った場合）
 1. `Artifacts and Carry-Over`
 1. `Critical Review`
 
@@ -202,6 +203,8 @@ repo では、次のラベルで observation と interpretation を分けると�
 
 - 計算実験では、再現情報を report の一部として明示します。
 - 既に `summary/summary.json` に入っている情報でも、本文から辿れるように要約を書きます。
+- AIを使った場合は、再現情報の後に利用実績を記載します。
+  [AI Assistance](../../agents/skills/academic-writing.md#ai-assistance) を参照します。
 
 最低限含めるもの:
 
@@ -227,7 +230,7 @@ repo では、次のラベルで observation と interpretation を分けると�
   - plots / HTML report / `visualization.py` renderer output
   - `main` に持ち帰るもの
 - HTML report は standalone で開ける artifact として扱い、CSS で page background を明示的に白に指定します。browser / OS の dark mode に依存した背景色にしません。
-- SSH 越しの HPC / container で生成された HTML report を手元 PC のブラウザで確認する場合は、`tools/experiments/artifacts/html_artifact_access.py` で server command、SSH tunnel command、local URL を出し、report または closeout evidence から辿れるようにします。
+- SSH 越しの HPC / container で生成された HTML report を手元 PC のブラウザで確認する場合は、`tools/runtime/dispatch/agent-canon/src/html_artifact_access.rs` で server command、SSH tunnel command、local URL を出し、report または closeout evidence から辿れるようにします。
 
 ## 2.10 Critical Review
 
@@ -350,6 +353,8 @@ review owner になります。この文書は確認観点を示しますが、�
     ## Limitations
 
     ## Reproducibility Record
+
+    ## AI Assistance
 
     ## Artifacts and Carry-Over
 

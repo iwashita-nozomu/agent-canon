@@ -79,35 +79,21 @@ if [ -d python ]; then
     )
   fi
 else
-  AGENT_CANON_W2_OWNER_PATHS=(
-    "${WORKSPACE_ROOT}/tools/agent/orchestration/review_dispatch.py" \
-    "${WORKSPACE_ROOT}/tools/runtime/artifacts/artifact_identity.py" \
-    "${WORKSPACE_ROOT}/tools/runtime/artifacts/external_artifact_binding.py" \
-    "${WORKSPACE_ROOT}/tools/repository/github/publication_integrator.py" \
-    "${WORKSPACE_ROOT}/tools/runtime/artifacts/report_artifact_checks.py" \
-    "${WORKSPACE_ROOT}/tools/runtime/archive/work_log.py" \
+  AGENT_CANON_W2_TEST_PATHS=(
     tests/agent_tools/test_artifact_identity.py \
     tests/agent_tools/test_codex_hooks.py \
-    tests/agent_tools/test_external_artifact_binding.py \
-    tests/agent_tools/test_publication_integrator.py \
-    tests/agent_tools/test_review_dispatch.py \
-    tests/agent_tools/test_work_log.py
   )
-  for candidate_path in "${AGENT_CANON_W2_OWNER_PATHS[@]}"; do
+  for candidate_path in "${AGENT_CANON_W2_TEST_PATHS[@]}"; do
     if [ -f "${candidate_path}" ]; then
       PYTHON_SOURCE_PATHS+=("${candidate_path}")
     else
-      echo "Missing canonical AgentCanon W2 owner path: ${candidate_path}" >&2
+      echo "Missing selected AgentCanon Python test path: ${candidate_path}" >&2
       exit 1
     fi
   done
   PYTHON_TEST_PATHS=(
     tests/agent_tools/test_artifact_identity.py
     tests/agent_tools/test_codex_hooks.py
-    tests/agent_tools/test_external_artifact_binding.py
-    tests/agent_tools/test_publication_integrator.py
-    tests/agent_tools/test_review_dispatch.py
-    tests/agent_tools/test_work_log.py
   )
 fi
 

@@ -2,7 +2,6 @@
 name: pr-processing
 description: "Use for an authorized GitHub Issue or PR operation; build a queue only when candidates depend on or conflict with each other."
 ---
-<!-- materialization-record: {"schema":"agent_canon.skill_runtime_shim.materialization_record","version":3,"record_digest":"f51aeab15eb4be17eb525020b080f0d2d23778b854ec006ed210364304c79271"} -->
 
 <!--
 @dependency-start

@@ -5,6 +5,7 @@
 //! root.  Keeping this policy in one module prevents individual tools from
 //! accidentally recreating the old `.agent-canon` source-tree cache.
 
+use crate::python_text::python_strip;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::env;
@@ -134,7 +135,7 @@ fn canonicalize_with_missing_suffix(path: &Path) -> Result<PathBuf, String> {
                 return Err(format!(
                     "cannot resolve runtime path {}: {error}",
                     path.display()
-                ))
+                ));
             }
         }
     }
@@ -144,10 +145,7 @@ fn canonicalize_with_missing_suffix(path: &Path) -> Result<PathBuf, String> {
 ///
 /// This preserves the additive explicit-path route while refusing source-local
 /// artifacts and symlink components.
-pub(crate) fn resolve_external_artifact_path(
-    source_root: &Path,
-    path: &Path,
-) -> Result<PathBuf, String> {
+pub fn resolve_external_artifact_path(source_root: &Path, path: &Path) -> Result<PathBuf, String> {
     let candidate = expand_user_path(path)?;
     if !candidate.is_absolute() {
         return Err(format!(
@@ -341,6 +339,63 @@ pub(crate) struct RuntimeDirectory {
 }
 
 impl RuntimeDirectory {
+    #[cfg(target_os = "linux")]
+    pub(crate) fn publish_anonymous_once(
+        &self,
+        relative: &Path,
+        bytes: &[u8],
+        mode: u32,
+    ) -> std::io::Result<std::fs::File> {
+        use cap_fs_ext::{FollowSymlinks, OpenOptionsFollowExt};
+        use std::os::fd::AsRawFd;
+        let (parent, name) = self.parent(relative, false)?;
+        let descriptor = rustix::fs::openat(
+            &parent.directory,
+            ".",
+            rustix::fs::OFlags::WRONLY | rustix::fs::OFlags::TMPFILE | rustix::fs::OFlags::CLOEXEC,
+            rustix::fs::Mode::from_bits_truncate(mode),
+        )?;
+        let mut file = std::fs::File::from(descriptor);
+        file.write_all(bytes)?;
+        file.sync_all()?;
+        // open(2)'s O_TMPFILE publication route for callers without
+        // CAP_DAC_READ_SEARCH: https://man7.org/linux/man-pages/man2/open.2.html
+        // The live descriptor pins the source inode; the destination stays
+        // descriptor-relative and linkat keeps its no-replace semantics.
+        let source = format!("/proc/self/fd/{}", file.as_raw_fd());
+        rustix::fs::linkat(
+            rustix::fs::CWD,
+            source,
+            &parent.directory,
+            &name,
+            rustix::fs::AtFlags::SYMLINK_FOLLOW,
+        )?;
+        parent.sync_directory()?;
+        let mut options = cap_std::fs::OpenOptions::new();
+        options.read(true).follow(FollowSymlinks::No);
+        Ok(parent.directory.open_with(name, &options)?.into_std())
+    }
+    pub(crate) fn create_file_once(
+        &self,
+        relative: &Path,
+        mode: u32,
+    ) -> std::io::Result<std::fs::File> {
+        use cap_fs_ext::{FollowSymlinks, OpenOptionsFollowExt};
+        let (parent, name) = self.parent(relative, false)?;
+        let mut options = cap_std::fs::OpenOptions::new();
+        options
+            .write(true)
+            .create_new(true)
+            .follow(FollowSymlinks::No);
+        #[cfg(unix)]
+        {
+            use cap_std::fs::OpenOptionsExt;
+            options.mode(mode);
+        }
+        #[cfg(not(unix))]
+        let _ = mode;
+        Ok(parent.directory.open_with(name, &options)?.into_std())
+    }
     pub(crate) fn open(path: &Path, create: bool) -> std::io::Result<Self> {
         if !path.is_absolute() {
             return Err(std::io::Error::new(
@@ -374,7 +429,7 @@ impl RuntimeDirectory {
                     return Err(std::io::Error::new(
                         std::io::ErrorKind::InvalidInput,
                         "absolute runtime directory requires a volume prefix",
-                    ))
+                    ));
                 }
             };
             if !matches!(components.next(), Some(Component::RootDir)) {
@@ -460,7 +515,7 @@ impl RuntimeDirectory {
         private_directory_mode(&self.directory)
     }
 
-    fn sync_directory(&self) -> std::io::Result<()> {
+    pub(crate) fn sync_directory(&self) -> std::io::Result<()> {
         use cap_fs_ext::{FollowSymlinks, OpenOptionsFollowExt};
 
         // Dir handles are opened for capability-relative traversal and may be O_PATH.
@@ -525,6 +580,34 @@ impl RuntimeDirectory {
             .map(|result| result.map(|(bytes, _)| bytes))
     }
 
+    /// Observe an existing entry through its parent handle without reading user bytes.
+    #[cfg(target_os = "linux")]
+    pub(crate) fn entry_exists(&self, relative: &Path) -> std::io::Result<bool> {
+        let (parent, name) = match self.parent(relative, false) {
+            Ok(value) => value,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+            Err(error) => return Err(error),
+        };
+        match parent.directory.symlink_metadata(name) {
+            Ok(_) => Ok(true),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(false),
+            Err(error) => Err(error),
+        }
+    }
+
+    pub(crate) fn remove_file(&self, relative: &Path) -> std::io::Result<()> {
+        let (parent, name) = self.parent(relative, false)?;
+        let metadata = parent.directory.symlink_metadata(&name)?;
+        if !metadata.is_file() {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "runtime target is not a regular file",
+            ));
+        }
+        parent.directory.remove_file(name)?;
+        parent.sync_directory()
+    }
+
     pub(crate) fn read_stable(
         &self,
         relative: &Path,
@@ -543,7 +626,7 @@ impl RuntimeDirectory {
                 return Err(std::io::Error::new(
                     std::io::ErrorKind::InvalidData,
                     "runtime target is not a regular file",
-                ))
+                ));
             }
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
             Err(error) => return Err(error),
@@ -682,7 +765,7 @@ impl RuntimeDirectory {
                         std::io::ErrorKind::InvalidData,
                         "runtime target is not a regular file",
                     ),
-                ))
+                ));
             }
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
             Err(error) => return Err(atomic_write_stage("target_inspect", error)),
@@ -764,6 +847,50 @@ impl RuntimeDirectory {
     }
 
     pub(crate) fn lock(&self, relative: &Path) -> std::io::Result<RuntimeFileLock> {
+        self.lock_with_marker(relative, true)
+    }
+
+    pub(crate) fn try_lock_with_empty_marker(
+        &self,
+        relative: &Path,
+    ) -> std::io::Result<RuntimeFileLock> {
+        use cap_fs_ext::{FollowSymlinks, OpenOptionsFollowExt};
+        let (parent, name) = self.parent(relative, true)?;
+        let mut options = cap_std::fs::OpenOptions::new();
+        options
+            .read(true)
+            .write(true)
+            .create(true)
+            .follow(FollowSymlinks::No);
+        #[cfg(unix)]
+        {
+            use cap_std::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        let file = parent.directory.open_with(&name, &options)?.into_std();
+        if !file.metadata()?.is_file() {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "runtime lock is not a regular file",
+            ));
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            file.set_permissions(fs::Permissions::from_mode(0o600))?;
+            rustix::fs::flock(&file, rustix::fs::FlockOperation::NonBlockingLockExclusive)
+                .map_err(std::io::Error::from)?;
+        }
+        #[cfg(not(unix))]
+        file.lock()?;
+        Ok(RuntimeFileLock { file })
+    }
+
+    fn lock_with_marker(
+        &self,
+        relative: &Path,
+        seed_marker: bool,
+    ) -> std::io::Result<RuntimeFileLock> {
         use cap_fs_ext::{FollowSymlinks, OpenOptionsFollowExt};
         use std::io::Write;
         let (parent, name) = self.parent(relative, true)?;
@@ -790,7 +917,7 @@ impl RuntimeDirectory {
             use std::os::unix::fs::PermissionsExt;
             file.set_permissions(fs::Permissions::from_mode(0o600))?;
         }
-        if file.metadata()?.len() == 0 {
+        if seed_marker && file.metadata()?.len() == 0 {
             file.write_all(&[0])?;
         }
         file.lock()?;
@@ -905,12 +1032,12 @@ fn private_directory_mode(directory: &cap_std::fs::Dir) -> std::io::Result<()> {
     Ok(())
 }
 
-pub(crate) struct RuntimeFileLock {
+pub struct RuntimeFileLock {
     file: fs::File,
 }
 
 impl RuntimeFileLock {
-    pub(crate) fn finish(self) -> std::io::Result<()> {
+    pub fn finish(self) -> std::io::Result<()> {
         self.file.unlock()
     }
 }
@@ -939,6 +1066,18 @@ impl std::ops::Deref for RuntimeSpoolBoundary {
 }
 
 impl RuntimeArtifactBoundary {
+    /// Resolve one read-only artifact path without opening or creating its runtime root.
+    ///
+    /// This admits general runtime paths such as the mounted log archive while retaining the
+    /// source-containment and no-symlink checks shared with the restricted spool resolver.
+    pub fn resolve_read_path(
+        source_root: &Path,
+        requested: Option<&Path>,
+        path: &Path,
+    ) -> Result<PathBuf, String> {
+        resolve_readonly_runtime_path(source_root, requested, path, false)
+    }
+
     pub fn for_source(
         source_root: &Path,
         requested: Option<&Path>,
@@ -1073,7 +1212,7 @@ impl RuntimeArtifactBoundary {
         match self.directory.parent(relative, false) {
             Ok((parent, name)) => match parent.directory.symlink_metadata(&name) {
                 Ok(metadata) if metadata.is_symlink() => {
-                    return Err(format!("runtime target is a symlink: {}", joined.display()))
+                    return Err(format!("runtime target is a symlink: {}", joined.display()));
                 }
                 Ok(_) => {}
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
@@ -1081,7 +1220,7 @@ impl RuntimeArtifactBoundary {
                     return Err(format!(
                         "cannot inspect runtime path {}: {error}",
                         joined.display()
-                    ))
+                    ));
                 }
             },
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
@@ -1089,7 +1228,7 @@ impl RuntimeArtifactBoundary {
                 return Err(format!(
                     "cannot inspect runtime path {}: {error}",
                     joined.display()
-                ))
+                ));
             }
         }
         Ok(joined)
@@ -1111,6 +1250,144 @@ impl RuntimeArtifactBoundary {
             )
         })?;
         Ok(target)
+    }
+
+    /// Reserve one private temporary directory through the retained runtime handle.
+    pub fn temporary_directory(&self, path: &Path, prefix: &str) -> Result<PathBuf, String> {
+        if prefix.is_empty() || prefix.contains(['/', '\\']) || prefix.chars().any(char::is_control)
+        {
+            return Err("temporary directory prefix must be one filename component".into());
+        }
+        let parent_path = self.ensure_directory(path)?;
+        let relative = parent_path
+            .strip_prefix(&self.root)
+            .map_err(|error| error.to_string())?;
+        let parent = self
+            .directory
+            .child(relative, false)
+            .map_err(|error| error.to_string())?;
+        let mut nonce = [0u8; 16];
+        getrandom::getrandom(&mut nonce).map_err(|error| error.to_string())?;
+        let suffix = nonce
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect::<String>();
+        let name = format!("{prefix}{suffix}");
+        parent
+            .directory
+            .create_dir(&name)
+            .map_err(|error| error.to_string())?;
+        parent
+            .child(Path::new(&name), false)
+            .and_then(|directory| directory.make_private())
+            .map_err(|error| error.to_string())?;
+        Ok(parent_path.join(name))
+    }
+
+    /// Remove one selected directory beneath the runtime through no-follow parents.
+    pub fn remove_directory_tree(&self, path: &Path) -> Result<(), String> {
+        let target = self.resolve(path)?;
+        let relative = target
+            .strip_prefix(&self.root)
+            .map_err(|error| error.to_string())?;
+        let (parent, name) = self
+            .directory
+            .parent(relative, false)
+            .map_err(|error| error.to_string())?;
+        let metadata = parent
+            .directory
+            .symlink_metadata(&name)
+            .map_err(|error| error.to_string())?;
+        if !metadata.is_dir() || metadata.is_symlink() {
+            return Err("runtime cleanup requires a real directory".into());
+        }
+        parent
+            .directory
+            .remove_dir_all(&name)
+            .map_err(|error| error.to_string())
+    }
+
+    /// Copy a regular source file through read-only no-follow source handles.
+    pub fn copy_source_file(&self, source: &Path, target: &Path) -> Result<PathBuf, String> {
+        let source = if source.is_absolute() {
+            source.to_path_buf()
+        } else {
+            self.source_root.join(source)
+        };
+        let relative = source
+            .strip_prefix(&self.source_root)
+            .map_err(|_| "copy source escapes source root")?;
+        let directory = RuntimeDirectory::open_nofollow(&self.source_root, false)
+            .map_err(|error| error.to_string())?;
+        let bytes = directory
+            .read(relative)
+            .map_err(|error| error.to_string())?
+            .ok_or("copy source is missing")?;
+        self.atomic_write_bytes(target, &bytes, 0o600)
+    }
+
+    /// Acquire a no-follow runtime lock without seeding the empty marker byte.
+    ///
+    /// Archive transactions historically use an empty lock file; other spool
+    /// protocols retain their existing seeded-marker behavior.
+    pub fn lock_with_empty_marker(&self, path: &Path) -> Result<RuntimeFileLock, String> {
+        let target = self.resolve(path)?;
+        let relative = target
+            .strip_prefix(&self.root)
+            .map_err(|_| format!("path escapes runtime root: {}", target.display()))?;
+        self.directory
+            .lock_with_marker(relative, false)
+            .map_err(|error| format!("runtime lock failed: {}: {error}", target.display()))
+    }
+
+    /// Acquire a nonblocking no-follow runtime lock without seeding its marker.
+    pub fn try_lock_with_empty_marker(&self, path: &Path) -> Result<RuntimeFileLock, String> {
+        let target = self.resolve(path)?;
+        let relative = target
+            .strip_prefix(&self.root)
+            .map_err(|_| format!("path escapes runtime root: {}", target.display()))?;
+        self.directory
+            .try_lock_with_empty_marker(relative)
+            .map_err(|error| format!("runtime lock failed: {}: {error}", target.display()))
+    }
+
+    /// Publish immutable bytes once beneath the runtime without following path
+    /// components. Existing identical bytes are idempotent; conflicting bytes
+    /// remain untouched.
+    pub fn write_once_bytes(&self, path: &Path, bytes: &[u8]) -> Result<PathBuf, String> {
+        let target = self.resolve(path)?;
+        let relative = target
+            .strip_prefix(&self.root)
+            .map_err(|_| format!("path escapes runtime root: {}", target.display()))?;
+        self.directory
+            .write_once(relative, bytes)
+            .map_err(|error| {
+                format!(
+                    "immutable runtime publication failed: {}: {error}",
+                    target.display()
+                )
+            })?;
+        Ok(target)
+    }
+
+    /// Remove one regular artifact through the existing no-follow boundary.
+    pub fn remove_file(&self, path: &Path) -> Result<bool, String> {
+        let target = self.resolve(path)?;
+        let relative = target
+            .strip_prefix(&self.root)
+            .map_err(|_| format!("path escapes runtime root: {}", target.display()))?;
+        if self
+            .directory
+            .read(relative)
+            .map_err(|error| format!("runtime file check failed: {}: {error}", target.display()))?
+            .is_none()
+        {
+            return Ok(false);
+        }
+        self.directory.remove_file(relative).map_err(|error| {
+            format!("runtime file removal failed: {}: {error}", target.display())
+        })?;
+        Ok(true)
     }
 
     pub fn atomic_write_bytes(
@@ -1148,6 +1425,26 @@ impl RuntimeArtifactBoundary {
     }
 
     pub fn append_bytes(&self, path: &Path, bytes: &[u8], mode: u32) -> Result<PathBuf, String> {
+        self.append_bytes_locked(path, bytes, mode, true)
+    }
+
+    /// Preserve the empty lock file used by the historical archive writer.
+    pub(crate) fn append_bytes_with_empty_lock(
+        &self,
+        path: &Path,
+        bytes: &[u8],
+        mode: u32,
+    ) -> Result<PathBuf, String> {
+        self.append_bytes_locked(path, bytes, mode, false)
+    }
+
+    fn append_bytes_locked(
+        &self,
+        path: &Path,
+        bytes: &[u8],
+        mode: u32,
+        seed_marker: bool,
+    ) -> Result<PathBuf, String> {
         let target = self.resolve(path)?;
         let relative = target
             .strip_prefix(&self.root)
@@ -1157,9 +1454,12 @@ impl RuntimeArtifactBoundary {
             .ok_or_else(|| format!("runtime target has no filename: {}", target.display()))?;
         let lock_name = format!(".{}.lock", name.to_string_lossy());
         let lock_path = relative.parent().unwrap_or(Path::new("")).join(lock_name);
-        let _lock = self.directory.lock(&lock_path).map_err(|error| {
-            format!("external append lock failed: {}: {error}", target.display())
-        })?;
+        let _lock = self
+            .directory
+            .lock_with_marker(&lock_path, seed_marker)
+            .map_err(|error| {
+                format!("external append lock failed: {}: {error}", target.display())
+            })?;
         let mut merged = self
             .directory
             .read(relative)
@@ -1237,6 +1537,13 @@ fn resolve_runtime_path(
     }
     let joined = root.join(&relative);
     reject_symlink_components(&joined, root)?;
+    if !source_runtime_spool && joined.starts_with(source_root) {
+        return Err(format!(
+            "runtime artifact {} is inside source root {}",
+            joined.display(),
+            source_root.display()
+        ));
+    }
     if source_runtime_spool && !joined.starts_with(source_root) {
         return Err(format!(
             "source runtime path escaped source root: {}",
@@ -1254,42 +1561,7 @@ impl RuntimeSpoolBoundary {
         requested: &Path,
         path: &Path,
     ) -> Result<PathBuf, String> {
-        let source = fs::canonicalize(expand_user_path(source_root)?).map_err(|error| {
-            format!(
-                "source root is unavailable: {}: {error}",
-                source_root.display()
-            )
-        })?;
-        let requested = expand_user_path(requested)?;
-        if !requested.is_absolute() {
-            return Err(format!(
-                "runtime root must be absolute: {}",
-                requested.display()
-            ));
-        }
-        reject_symlink_components(&requested, Path::new("/"))?;
-        let root = canonicalize_with_missing_suffix(&requested)?;
-        let source_runtime_spool = root == source.join(SOURCE_RUNTIME_DIRECTORY);
-        if source_runtime_spool && requested != source.join(SOURCE_RUNTIME_DIRECTORY) {
-            return Err(format!(
-                "source runtime path is not canonical: {}",
-                requested.display()
-            ));
-        }
-        if !source_runtime_spool && (root == source || root.starts_with(&source)) {
-            return Err(format!(
-                "runtime root must not be inside source root: source={} runtime={}",
-                source.display(),
-                root.display()
-            ));
-        }
-        if source_runtime_spool && root.exists() && !root.is_dir() {
-            return Err(format!(
-                "source runtime root is not a directory: {}",
-                root.display()
-            ));
-        }
-        resolve_runtime_path(&source, &root, path, true, source_runtime_spool)
+        resolve_readonly_runtime_path(source_root, Some(requested), path, true)
     }
 
     pub fn for_source(
@@ -1303,6 +1575,80 @@ impl RuntimeSpoolBoundary {
     pub fn boundary(&self) -> &RuntimeArtifactBoundary {
         &self.0
     }
+
+    pub fn root(&self) -> &Path {
+        self.0.root()
+    }
+
+    pub fn resolve(&self, path: &Path) -> Result<PathBuf, String> {
+        self.0.resolve(path)
+    }
+
+    pub fn read_bytes(&self, path: &Path) -> Result<Option<Vec<u8>>, String> {
+        self.0.read_bytes(path)
+    }
+
+    /// Remove one spool file after its owning protocol has verified durable readback.
+    pub fn remove_file(&self, path: &Path) -> Result<bool, String> {
+        self.0.remove_file(path)
+    }
+}
+
+fn resolve_readonly_runtime_path(
+    source_root: &Path,
+    requested: Option<&Path>,
+    path: &Path,
+    spool_only: bool,
+) -> Result<PathBuf, String> {
+    let source = fs::canonicalize(expand_user_path(source_root)?).map_err(|error| {
+        format!(
+            "source root is unavailable: {}: {error}",
+            source_root.display()
+        )
+    })?;
+    let requested = requested
+        .map(Path::to_path_buf)
+        .or_else(|| {
+            env::var_os(RUNTIME_ROOT_ENV)
+                .filter(|value| !value.is_empty())
+                .and_then(|value| value.into_string().ok())
+                .map(|value| python_strip(&value).to_owned())
+                .filter(|value| !value.is_empty())
+                .map(PathBuf::from)
+        })
+        .ok_or_else(|| {
+            format!("explicit runtime root required; pass --runtime-root or set {RUNTIME_ROOT_ENV}")
+        })?;
+    let requested = expand_user_path(&requested)?;
+    if !requested.is_absolute() {
+        return Err(format!(
+            "runtime root must be absolute: {}",
+            requested.display()
+        ));
+    }
+    reject_symlink_components(&requested, Path::new("/"))?;
+    let root = canonicalize_with_missing_suffix(&requested)?;
+    let source_runtime_spool = spool_only && root == source.join(SOURCE_RUNTIME_DIRECTORY);
+    if source_runtime_spool && requested != source.join(SOURCE_RUNTIME_DIRECTORY) {
+        return Err(format!(
+            "source runtime path is not canonical: {}",
+            requested.display()
+        ));
+    }
+    if !source_runtime_spool && (root == source || root.starts_with(&source)) {
+        return Err(format!(
+            "runtime root must not be inside source root: source={} runtime={}",
+            source.display(),
+            root.display()
+        ));
+    }
+    if source_runtime_spool && root.exists() && !root.is_dir() {
+        return Err(format!(
+            "source runtime root is not a directory: {}",
+            requested.display()
+        ));
+    }
+    resolve_runtime_path(&source, &root, path, spool_only, source_runtime_spool)
 }
 
 fn resolve_explicit_root(source: &Path, requested: &Path, create: bool) -> Result<PathBuf, String> {
@@ -1399,7 +1745,7 @@ fn reject_symlink_components(path: &Path, stop: &Path) -> Result<(), String> {
                 }
                 Component::CurDir => {}
                 Component::RootDir | Component::Prefix(_) => {
-                    return Err(format!("path is outside boundary: {}", path.display()))
+                    return Err(format!("path is outside boundary: {}", path.display()));
                 }
             }
         }
@@ -1614,6 +1960,33 @@ mod tests {
     use super::*;
     use std::fs;
 
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn anonymous_publication_keeps_complete_bytes_and_existing_destination() {
+        use std::os::unix::fs::PermissionsExt;
+        let temporary = tempfile::tempdir().unwrap();
+        let root = temporary.path().canonicalize().unwrap();
+        let directory = RuntimeDirectory::open_nofollow(&root, false).unwrap();
+        directory
+            .publish_anonymous_once(Path::new("result"), b"complete", 0o600)
+            .unwrap();
+        assert_eq!(fs::read(root.join("result")).unwrap(), b"complete");
+        assert_eq!(
+            fs::metadata(root.join("result"))
+                .unwrap()
+                .permissions()
+                .mode()
+                & 0o777,
+            0o600
+        );
+        let error = directory
+            .publish_anonymous_once(Path::new("result"), b"replacement", 0o600)
+            .unwrap_err();
+        assert_eq!(error.kind(), std::io::ErrorKind::AlreadyExists);
+        assert_eq!(fs::read(root.join("result")).unwrap(), b"complete");
+        assert_eq!(fs::read_dir(root).unwrap().count(), 1);
+    }
+
     #[test]
     fn expands_only_explicit_current_home_paths() {
         let home = current_home_directory().expect("current home directory");
@@ -1639,6 +2012,28 @@ mod tests {
         fs::create_dir_all(&runtime).unwrap();
         fs::create_dir_all(&outside).unwrap();
         assert!(validate_external_target(&root, &runtime, &root.join("cache"), "db").is_err());
+        let canonical_runtime = fs::canonicalize(&runtime).unwrap();
+        let nested_source = canonical_runtime.join("source");
+        fs::create_dir_all(&nested_source).unwrap();
+        let boundary =
+            RuntimeArtifactBoundary::for_source(&nested_source, Some(&canonical_runtime), false)
+                .unwrap();
+        for path in [
+            nested_source.join("forbidden.txt"),
+            PathBuf::from("source/forbidden.txt"),
+        ] {
+            assert!(boundary
+                .atomic_write_bytes(&path, b"forbidden", 0o600)
+                .is_err());
+        }
+        assert!(!nested_source.join("forbidden.txt").exists());
+        boundary
+            .atomic_write_bytes(Path::new("artifacts/allowed.txt"), b"allowed", 0o600)
+            .unwrap();
+        assert_eq!(
+            fs::read(canonical_runtime.join("artifacts/allowed.txt")).unwrap(),
+            b"allowed"
+        );
         #[cfg(unix)]
         {
             std::os::unix::fs::symlink(&outside, runtime.join("escape")).unwrap();

@@ -51,10 +51,31 @@ AgentCanon checkout, Cargo, or Docker. codex-config is an example of a
 standalone Rust operation; commands that call external tools keep their
 command-specific requirements.
 
+Linux GNU releases are built on Ubuntu 22.04 (glibc 2.35) for x86_64 and arm64.
+The build host selects the glibc symbol baseline, including weak references
+used by Rust's standard library. Building on that baseline keeps the published
+CLI usable on Ubuntu 22.04 and newer glibc environments.
+
+The archive supplies AgentCanon itself. Commands that invoke external CLIs need
+those providers on PATH; the shared-runtime installation below supplies the
+repository's configured providers through its `exec` and catalog routes.
+Docs commands include their default Markdown/link settings. Existing project
+settings take precedence, so a fresh project needs no AgentCanon config tree.
+
+The shared-runtime sync timer also updates the managed native installation at
+`~/.local/bin/agent-canon`, pointing into `~/.local/share/agent-canon/native/`.
+It selects the latest stable release, verifies the archives through the existing
+native package verifier, and atomically switches the link after the new CLI runs.
+The [bootstrap lifecycle](documents/runtime/bootstrap-runtime.md#install-source-transition)
+owns this automatic update.
+
 The source checkout wrapper at tools/bin/agent-canon directly executes an
 existing native binary from the crate's target/release or target/debug
-directory. Set AGENT_CANON_NATIVE_BIN to select a binary stored elsewhere.
-The generic agent-canon tool run catalog route is still transitional and
+directory, then uses the installed `agent-canon` on PATH. A normal native CLI
+installation therefore also enables the source commands shown in this repository.
+Set AGENT_CANON_NATIVE_BIN to select a particular executable; that explicit
+selection takes precedence and is not replaced when it is unavailable.
+The generic agent-canon tool run catalog route uses the native CLI and
 continues to use its registered shared runtime.
 
 Knowledge and feedback commands use the native executable to write and inspect
@@ -124,8 +145,10 @@ codex plugin add agent-canon@agent-canon-user-bundle
 
 The output must be missing or an empty regular directory. The package uses
 `.agents/plugins/marketplace.json`; registered skill names have the
-`agent-canon:` prefix. Export reads the selected commit, including referenced
-resources, so uncommitted changes are not shipped. Plugin installation manages
+`agent-canon:` prefix. Export reads the selected commit. The plugin carries
+its projected skills, roles, guidance, hooks, and linked documentation and
+templates. Links to development resources point to the original commit.
+Plugin installation manages
 skills and hooks; optional agent/guidance projection remains separate. The
 current hook integration still uses the shared runtime described below.
 
@@ -137,23 +160,24 @@ described earlier runs directly from its downloaded executable.
 
 `bootstrap.sh` は `BASH_SOURCE` の script location から repository root を解決するため、
 どの current working directory から呼び出しても同じ install root を使います。
-`ROOT` には認可された親 repository root を指定してください。
+共有 runtime の操作では、install root と認可された control root を指定します。
 
 Shared-runtime lifecycle and generic catalog commands use top-level
 bootstrap.sh. These routes require an authorized control root and the ignored
-install-root .runtime/ state described below.
+control-root `.runtime/` state described below.
 
-`bootstrap.sh` が解決した install root、明示した control root、install root 配下の
-`.runtime/` の順に状態をたどります。`install` は image と resident を構築し、
+source は install root、runtime の状態は明示した control root 配下の
+`.runtime/` に置きます。`install` は image と resident を構築し、
 `update` は同じ resident を検証済み checkout で置き換え、`status` はその状態を
 読み取ります。`gc --dry-run` はこの経路を読み取り専用で確認し、`gc` は lock の下で
 host Docker の stale owned resource と resident の state/cache/lease GC を同じ receipt
 にまとめます。
 
 ```bash
-ROOT=<authorized-parent-root>
-BOOTSTRAP=./bootstrap.sh
-COMMON=(--control-parent-root "$ROOT")
+INSTALL_ROOT=/absolute/path/to/agent-canon
+CONTROL_ROOT=<authorized-control-root>
+BOOTSTRAP="$INSTALL_ROOT/bootstrap.sh"
+COMMON=(--repository-root "$INSTALL_ROOT" --control-parent-root "$CONTROL_ROOT")
 
 "$BOOTSTRAP" "${COMMON[@]}" install
 "$BOOTSTRAP" "${COMMON[@]}" update
@@ -212,15 +236,11 @@ these user-facing links:
 ```
 
 The catalog-owned `~/agent-canon/.codex/personal/skills/` adapters are tracked
-in Git. Once installed, the directory link remains unchanged: a normal Git pull
-updates, adds, and removes skills without runtime generation or copying.
-`codex prepare` uses one `codex-home/skills/agent-canon` directory link to the
-same distribution, not a per-file public skill registry. Maintainers edit the
-canonical `agents/skills/<skill>.md` and catalog, then use the existing
-`skill_shim_materializer.py materialize --root . --all` authoring command and
-commit its adapters with the source changes. Since materialization writes
-tracked files through the parent-root boundary, run it from the repository root
-with `AGENT_CANON_PARENT_ROOT="$PWD"`. Personal config remains ignored.
+in Git. A Git update refreshes them through the existing directory link.
+`codex prepare` uses the same adapters through its isolated
+`codex-home/skills/agent-canon` link. Maintainers commit changes to discovery
+metadata and its generated adapters together using the native
+[skill shim materializer](documents/tools/agent-canon.md#commands).
 
 An existing regular `~/.codex/config.toml` is migrated byte-for-byte to the
 ignored personal source before the link is created. Update preserves it;
@@ -252,7 +272,10 @@ Python tools are not exposed as a new collection of flat global executables.
 Only catalog entries with schema-v2 parity evidence can use the bootstrap-owned route:
 
 ```bash
-agent-canon tool run <catalog-id> -- <args...>  # AGENT_CANON_TARGET_ROOT is explicit
+/absolute/path/to/agent-canon/bootstrap.sh \
+  --repository-root /absolute/path/to/agent-canon \
+  --control-parent-root <authorized-control-root> \
+  tool run --root <project-root> <catalog-id> -- <args...>
 ```
 
 Parity covers argv, cwd, stdin/stdout/stderr, exit and signal behavior, and
@@ -278,7 +301,7 @@ The default runtime root is intentionally limited to the bootstrap-owned
 ignored directory below the install checkout:
 
 ```text
-<install-root>/.runtime/
+<control-parent-root>/.runtime/
   current-generation  rollback-generation  lifecycle.lock  mounts.toml
   codex-home/  tasks/  spool/  archive/  container-runtime/
   cache/       # bounded bootstrap cache; other artifacts remain external

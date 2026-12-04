@@ -7,7 +7,7 @@ responsibility Owns detailed source-side Issue evidence, task continuation, repo
 upstream design ../../AGENTS.md conditional source reader map
 upstream design ../../ROOT_AGENTS.md portable common boundaries
 upstream design ../../documents/design/entrypoint-owner-map.md source and consumer split contract
-upstream design ../internal-routines/verification-result-structuring.md reader reconstruction and pre-write result structuring
+upstream design ../internal-routines/verification-result-structuring.md verification findings and completion reporting
 @dependency-end
 -->
 
@@ -56,60 +56,25 @@ instrumentation, environment setup, or reporting machinery to satisfy it.
 
 ## Continuation and blockers
 
-A progress update is not a final report. Keep the request active while required
-implementation, validation, integration, publication, cleanup, or its result
-remains unresolved. An acknowledgement, apology, promise, child claim/handoff,
-post-hoc healthy status, or incomplete result is not the requested operation or
-its success. Preserve the request-to-actual-operation-to-result chain; after a
-failure or incomplete result, the responsible owner continues with the next
-safe authorized recovery or readback operation, without repeating an already
-sufficient operation. Continue investigation only for an unresolved fact that
-could change the requested implementation, required validation, or conclusion.
-Reuse still-applicable evidence instead of repeating classifications or adding
-unrelated prerequisites; once the fact is resolved, proceed with the work.
-New relevant evidence can reopen a question. Required authorization, safety
-checks, and selected validation remain in force.
-If no such operation is authorized or possible, keep the task non-terminal and
-report the concrete authority or external blocker with
-its evidence and next owner/action. This does not require infinite retries or a
-second completion state machine.
+Follow [Task Entry](../../ROOT_AGENTS.md#task-entry) when work remains. Use
+[bounded diagnosis](ROOT_EXECUTION.md#configured-execution-and-bounded-diagnosis)
+for a fact that could change the implementation, validation, or conclusion.
+When authorization or external conditions block the next action, report the
+concrete blocker, its evidence, and the owner who can resolve it.
 
 ## Reader-facing writing
 
-Before any reader-facing draft or revision, use
-[reader reconstruction](../internal-routines/verification-result-structuring.md#reader-reconstruction).
-This includes documentation, instructions, designs, plans, reviews, chat, and
-handoffs without verification results, not just Issues or final reports. Apply
-the common root's self-contained writing boundary through this existing owner;
-keep the reader's necessary context even when choosing a compact presentation.
+State the established facts, their sources, and the resulting conclusion.
+Explanatory documents link to the existing sources for procedures and execution
+conditions. Use [terms and translation](../internal-routines/verification-result-structuring.md#terms-and-translation)
+for terminology and [Japanese revision](../internal-routines/verification-result-structuring.md#japanese-revision)
+for Japanese prose.
 
 ## Result reporting
 
-For verification results, including chat progress and interrupted handoffs, also
-use [verification result structuring](../internal-routines/verification-result-structuring.md#structure-before-writeout).
-Use its retained findings and coverage check for the following report; this
-specialization does not limit the writing boundary above.
-
-For task completion, apply [Completion reports](../internal-routines/verification-result-structuring.md#completion-reports)
-to those retained findings before drafting the final chat response.
-
-A result report leads with the answer to the user's request, not an inventory
-of work. Explain whether the goal was met or what the investigation establishes,
-what changed relative to the relevant baseline, and why that matters for the
-user's use or decision. Connect decisive evidence to the conclusion and state
-its scope precisely; file lists, command success, test counts, status labels,
-and PR links are supporting details, not the answer.
-Scale detail to useful findings and decision complexity, not elapsed time or
-tool counts; preserve the internal routine's finding coverage and scope boundary.
-Distinguish observations from inference and implemented, verified, published,
-and applied states. State material uncertainty or remaining work and how it limits the
-conclusion or safe use; do not claim unmeasured benefits. When a user decision is
-needed, give the concrete choice, recommended option, rationale, and material
-tradeoffs. For Issue-backed work, preserve comparable rationale, evidence,
-limitations, and any next owner/action in the
-existing Issue comment; links support rather than replace the chat conclusion.
-Keep pre-write structuring mandatory without adding fixed headings, minimum
-length, empty fields, or a separate approval gate.
+[検証結果の記述](../internal-routines/verification-result-structuring.md#structure-before-writeout)
+と [完了報告](../internal-routines/verification-result-structuring.md#completion-reports) に従います。
+ユーザーの判断が必要な場合は、確認した事実、選択肢と結果、推奨案の理由を示します。
 
 ## Commit and push decisions
 
@@ -135,9 +100,7 @@ at each editing-batch boundary and before final validation, staging, commit,
 publication, or handoff. Source configuration and direct commands belong to
 [Formatter settings](../../documents/design/formatting.md#ownership-and-purpose).
 Record the actual command, target files, and result, including success, in the
-existing task/Issue. Reuse that common boundary rather than a second formatter
-checklist here; later edits, generation, fixers, or conflict resolution invalidate
-the earlier formatting result.
+existing task/Issue. Run the affected check on the final files after any later edits.
 
 Select the current result's [validation and delivery route](CODEX_COMPLETION.md#reader-map).
 The changed contract and its failure semantics determine the checks. A bounded route

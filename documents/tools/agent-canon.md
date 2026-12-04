@@ -1,7 +1,7 @@
 <!--
 @dependency-start
 contract reference
-responsibility Documents the unified Rust docs formatter and checker.
+responsibility Documents the unified Rust documentation checks.
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/docs.rs implements docs check, format, and check-bootstrap.
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/docs.rs implements the native exact duplicate-design route.
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/entrypoint_owner_map.rs implements docs check-entrypoints.
@@ -13,8 +13,7 @@ downstream design ../../agents/skills/md-style-check.md routes Markdown style wo
 # agent-canon CLI
 
 `agent-canon` is the canonical Rust entrypoint for deterministic AgentCanon
-tooling. This page covers the command families that share the wrapper, including
-the read-only TaskClose terminal consumer.
+tooling. This page covers the command families that share the wrapper.
 `agent-canon docs` owns Markdown documentation formatting and adjacent checks.
 `agent-canon test-design` owns resilient test-design diagnostics.
 The host lifecycle invokes `codex-config` after native compilation to project
@@ -24,7 +23,7 @@ stdout, which the host writes to its same-directory temporary file before the
 atomic replacement. This helper does not create a separate host configuration
 route.
 Deterministic prompt-to-skill routing is owned by
-`python3 tools/agent/orchestration/route.py --prompt`.
+`tools/bin/agent-canon route --prompt`.
 
 Use `tools/bin/agent-canon docs -h` as the option contract before opening
 implementation files. The help output lists commands, shared options, and
@@ -37,24 +36,36 @@ examples in a compact text block.
 - Main path: Commands and Legacy Entrypoints.
 - Read this before using `agent-canon docs` or deciding whether a legacy
   Python entrypoint should forward to the Rust wrapper.
-- Boundary: prompt-to-skill routing remains owned by
-  `python3 tools/agent/orchestration/route.py --prompt`.
+- Boundary: prompt-to-skill routing is owned by
+  `tools/bin/agent-canon route --prompt`.
 
 ## Commands
 
 ```bash
 tools/bin/agent-canon docs -h
 tools/bin/agent-canon docs check <paths...>
-tools/bin/agent-canon docs format <paths...>
 tools/bin/agent-canon docs find-redundant-designs [--design-root <path>] [--delete] [--mutation-capability-json <json>] [--runtime-root <path>] [--output <path>]
 tools/bin/agent-canon docs check-entrypoints [--root <repo-root>] [--format text|json]
-tools/bin/agent-canon docs check-bootstrap [--root <path>] [--static-seed-consumer]
+tools/bin/agent-canon docs check-bootstrap [--root <path>] [--static-seed-consumer | --source-policy PATH]
+tools/bin/agent-canon template-bundle export --source-root <root> --source-ref <commit-ish> --profile static-seed --output <directory>
+tools/bin/agent-canon template-bundle committed-tree --source-root <root> --source-ref <commit-ish>
 tools/bin/agent-canon test-design check <test-paths...>
-tools/bin/agent-canon waterfall-gate-check (--run-id <run-id> | --report-dir <path>) --gate <gate> [--report-root <path>]
-tools/bin/agent-canon task-close (--run-id <run-id> | --report-dir <path>) [--report-root <path>] [--runtime-root <path>]
+tools/bin/agent-canon render-code-template --root <agent-canon-source> <template-path>
+tools/bin/agent-canon run-accumulated-agent-evals --root <root> --runtime-root <external-root> --run-id <id>
+tools/bin/agent-canon check-agent-runtime-alignment --root <root>
+tools/bin/agent-canon evaluate-codex-agent-roles --root <root> --generate-role-views [--projection live|consumer-static]
+tools/bin/agent-canon evaluate-codex-agent-roles --root <root> --check-role-views [--projection live|consumer-static]
+tools/bin/agent-canon skill-shim-materializer {check,materialize,readback} --root <root> --all
 agent-canon codex-config --source-config <read-only-source-config>
-python3 tools/agent/orchestration/route.py --prompt "<request>" --mode routing-only --format json
+tools/bin/agent-canon route --prompt "<request>" --mode routing-only --format json
 ```
+
+`render-code-template` writes the selected canonical template bytes to stdout;
+the caller selects a destination. `run-accumulated-agent-evals` runs the
+registered native role and workflow producers and captures their output under
+the external runtime owner. `skill-shim-materializer` uses the catalog-derived
+native v3 owner for checks, external readback, or capability-scoped source
+materialization.
 
 `check` invokes the configured `markdownlint-cli2` and offline `lychee` commands
 for the selected Markdown paths, parses each file with Quarto's embedded
@@ -67,6 +78,14 @@ directory; it never rewrites diagram source. When no path is supplied, the
 command checks the repository documentation targets used by the shared docs
 gate.
 
+The native CLI includes default Markdown and link settings. A project's
+`.markdownlint-cli2.jsonc` and `tools/validation/documentation/config/lychee.toml`
+take precedence when present. Absent settings use temporary copies of the
+bundled defaults; the command creates no configuration inside the project.
+Invalid project settings are reported by the provider and remain unchanged.
+The external providers themselves must be installed or supplied by the shared
+runtime.
+
 If the command contract is unclear, run `tools/bin/agent-canon docs -h` first.
 
 `docs check-bootstrap` validates bootstrap-facing documentation and can validate
@@ -75,18 +94,64 @@ an exported static seed or source-hidden consumer root with
 bootstrap-check findings and pass/fail markers without resolving an AgentCanon
 source checkout.
 
+## 下流リポジトリの検査
+
+製品のビルド環境から独立して、インストール済みのネイティブCLIを対象リポジトリに向けます。
+`docs links --consumer` はGit管理下のMarkdownを確認します。ローカルリンクが
+リポジトリ内に解決することを既存のMarkdown解析で確かめ、`lychee` で確認します。
+`experiment-registry --profile cmake` は[実験登録](../experiments/experiment-registry.md#cmake-profile)
+と、プロジェクトが指定したCMakeの入口を確認します。
+
+```bash
+agent-canon docs links --root "$project" --consumer
+agent-canon experiment-registry --repo-root "$project" --profile cmake --cmake-entry CMakeLists.txt
+agent-canon check-github-workflows --root "$project" --consumer
+agent-canon docs check-bootstrap --root "$project" --source-policy source-policy.toml
+```
+
+`--consumer` は対象のGitHub Actionsワークフローを `actionlint` で検査し、
+`.github/actionlint.yaml` または `.github/actionlint.yml` の設定を使います。
+AgentCanon自身のPR雛形に対する検査は通常のモードが担います。
+
+`--source-policy` は対象リポジトリ内のTOMLを読み、Gitインデックス内の持ち込みを検査します。
+`source_name_pattern` はsubmodule記述、gitlinkの名前、symlinkの名前と指す先を照合する正規表現です。
+`forbidden_paths` はファイルまたはディレクトリ、`forbidden_path_fragments` はパス名の部分文字列です。
+`references` では対象パス、その中で許可する個別ファイル、禁止する文字列を指定します。
+
+```toml
+source_name_pattern = '(?i)agent[\W_]*canon'
+forbidden_paths = ["vendor/agent-canon", ".agent-canon"]
+forbidden_path_fragments = ["agent-canon-static-seed"]
+
+[[references]]
+paths = [".github/workflows"]
+forbidden = ["vendor/agent-canon", "checkout_agent_canon_submodule"]
+```
+
+リンク検査とワークフロー検査は既存の共有ツール環境でも実行できます。
+登録検査と持ち込み検査はRust製CLIが担当し、製品のビルドや実験はプロジェクトが実行します。
+
+`template-bundle export --profile static-seed` exports the exact allowlisted
+source snapshot. `template-bundle committed-tree` returns the resolved commit
+and complete Git tree entries for native consumers such as the dependency graph
+renderer.
+
 `test-design check` reports missing oracle, brittle coupling, exact
 mock/output/prose assertions, time coupling, unseeded randomness, and
 property/metamorphic candidates. Its detailed contract lives in
 [test_design.md](test_design.md).
 
-`route.py --prompt` returns the full selected `SKILLS`, `ACTIVE_SKILLS` for the
+`agent-canon route --prompt` returns the full selected `SKILLS`, `ACTIVE_SKILLS` for the
 current stage, and `DEFERRED_SKILLS` for dynamic wave triggers. Use it before
 broad skill-selection prose or subagent fan-out.
 
-`format` normalizes line endings, trailing whitespace, and repeated blank lines,
-then runs the same adjacent `check` path. Math and Mermaid content is not
-rewritten by the checker; edit source deliberately and validate it with `check`.
+Use [Pandoc](../design/formatting.md#markdown-execution) to format Markdown.
+
+`check` uses `markdownlint-cli2` and offline `lychee` for lint and links.
+Quarto's Pandoc reads GitHub Flavored Markdown, and `mmdc` renders the Mermaid
+blocks found in the document. The check reports Pandoc-style Mermaid fences
+and unclosed `$$` display math blocks. GitHub's hosted preview uses its own
+renderer. [GitHub Mermaid syntax](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/creating-diagrams)
 
 `check-entrypoints` validates the finite root entrypoint owner-map grammar,
 required owner rows and destinations, and marker ownership. It uses the same

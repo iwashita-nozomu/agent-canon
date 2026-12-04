@@ -4,7 +4,6 @@ contract agent-runtime
 responsibility Defines the private feedback/knowledge command boundary and its external agent-canon-log storage route.
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/private_feedback.rs owns native private storage and sync semantics
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/runtime_boundary.rs owns handle-relative files and spool locks
-downstream implementation ../../tools/runtime/lifecycle/workflow_monitor.py structured feedback capture
 @dependency-end
 -->
 
@@ -23,7 +22,7 @@ The operational checkout is the private sibling of the AgentCanon install:
 The control root authorizes access but never selects this storage location.
 For the live installation this is `~/agent-canon-log`. The checkout
 is a private (`0700`) normal Git clone on the source-qualified stable branch
-resolved by `runtime_log_archive_git.py repo-key`, with the exact private
+resolved by `runtime-log-archive-git repo-key`, with the exact private
 remote. The log repository's `main` branch is schema/configuration content and
 is not the feedback content branch.
 Runtime data is written under the resident runtime root in the shared state
@@ -35,7 +34,7 @@ volume:
 
 The root `/var/lib/agent-canon/spool/<run-id>` remains the independent eval
 spool. The host adapter exports only the private-feedback subtree to temporary
-staging under `<install-root>/.runtime/container-state/spool/`. A successful
+staging under `<control-root>/.runtime/container-state/spool/`. A successful
 `k/f add`, `k capture`, or structured runtime-feedback capture creates or
 reuses one typed, body-free request below the private-feedback spool; explicit
 `k/f sync` remains available for retry. Bootstrap invokes the host-shell

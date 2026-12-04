@@ -1,8 +1,7 @@
 ---
 name: dependency-module-change
-description: "Use when a dependency source change, independent topic checkout, or reconstructibility-based checkout cleanup is required."
+description: "Use standard Git to change dependency source, publish its PR, and adopt the selected commit through the consumer's existing dependency declarations."
 ---
-<!-- materialization-record: {"schema":"agent_canon.skill_runtime_shim.materialization_record","version":3,"record_digest":"213312da5a08878dfde43901ef608cf8a80fd5fffdafbc92f863d3bc00800ff6"} -->
 
 <!--
 @dependency-start

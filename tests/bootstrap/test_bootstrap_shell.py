@@ -8,6 +8,7 @@ import os
 import shlex
 import shutil
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
@@ -32,10 +33,32 @@ def test_host_entrypoint_has_no_python_fallback() -> None:
     assert "docker.sock" not in text
     assert "AGENT_CANON_CONTAINER_NETWORK" in text
     assert "docker-rpc" not in text
-    controller = (ROOT / "tools/runtime/container/bootstrap_runtime.py").read_text(
-        encoding="utf-8"
-    )
+    controller = (
+        ROOT / "tools/runtime/dispatch/agent-canon/src/bootstrap_runtime.rs"
+    ).read_text(encoding="utf-8")
     assert "AGENT_CANON_DOCKER_RPC" not in controller
+
+
+def test_retired_pretooluse_hook_returns_before_runtime_setup(tmp_path: Path) -> None:
+    result = subprocess.run(
+        [
+            str(BOOTSTRAP),
+            "--control-parent-root",
+            str(tmp_path / "missing"),
+            "codex",
+            "hook",
+            "PreToolUse",
+        ],
+        input='{"tool_name":"Bash","tool_input":{"command":"git worktree add -b topic path"}}',
+        check=False,
+        capture_output=True,
+        text=True,
+        env={**os.environ, "AGENT_CANON_DOCKER": str(tmp_path / "missing-docker")},
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == ""
+    assert result.stderr == ""
+    assert not (tmp_path / "missing").exists()
 
 
 def test_shell_uninstall_removes_only_managed_skill_link(tmp_path: Path) -> None:
@@ -89,6 +112,7 @@ _agent_canon_remove_global_links
 def test_codex_hook_routes_register_only_trusted_project_targets(
     tmp_path: Path,
     native_cli_input: Path,
+    controller_test_driver: Path,
 ) -> None:
     """Both hook routes reuse the resident and target API with exact file cleanup."""
     home = tmp_path / "home"
@@ -125,6 +149,7 @@ def test_codex_hook_routes_register_only_trusted_project_targets(
         "FAKE_DOCKER_CALLS": str(calls_path),
         "FAKE_DOCKER_VALID_IMAGE_IDS": "1",
         "FAKE_DOCKER_NATIVE_BIN": str(native_binary),
+        "FAKE_DOCKER_CONTROLLER_TEST_DRIVER": str(controller_test_driver),
         "AGENT_CANON_RUNTIME_ROOT": str(control / ".runtime"),
     }
     source_common = [
@@ -206,9 +231,7 @@ def test_codex_hook_routes_register_only_trusted_project_targets(
     assert any(
         "\tcodex\thook-admission\t--event\tUserPromptSubmit" in call for call in calls
     )
-    assert any(
-        "/cache/bin/agent-canon\tcodex-hook\tUserPromptSubmit" in call for call in calls
-    )
+    assert any("agent-canon\tcodex-hook\tUserPromptSubmit" in call for call in calls)
     assert not any("\tcodex\thook\t--event\t" in call for call in calls)
     assert codex_config.read_bytes() == config_before
     mounts = control / ".runtime" / "container-state" / "mounts.tsv"
@@ -336,15 +359,10 @@ def test_codex_hook_routes_register_only_trusted_project_targets(
     manifest_lines = global_links.read_text(encoding="utf-8").splitlines()
     assert link_record.rstrip("\n") in manifest_lines
     assert config_record.rstrip("\n") in manifest_lines
-    bundle_records = [
-        line
-        for line in global_links.read_text(encoding="utf-8").splitlines()
-        if line.startswith("bundle-file\t")
-    ]
-    assert len(bundle_records) == install_receipt["files"]
-    assert all(line.split("\t")[3] == "644" for line in bundle_records)
     installed_guidance = codex_home / "AGENTS.md"
     installed_agent = codex_home / "agents" / "agent-canon-worker.toml"
+    assert installed_guidance.is_symlink()
+    assert installed_agent.is_symlink()
     assert (
         installed_guidance.read_bytes() == (bundle / "guidance/AGENTS.md").read_bytes()
     )
@@ -362,16 +380,7 @@ def test_codex_hook_routes_register_only_trusted_project_targets(
         timeout=120,
     )
     assert repeated_install.returncode == 0, repeated_install.stderr
-    assert (
-        len(
-            [
-                line
-                for line in global_links.read_text(encoding="utf-8").splitlines()
-                if line.startswith("bundle-file\t")
-            ]
-        )
-        == install_receipt["files"]
-    )
+    assert global_links.read_text(encoding="utf-8").splitlines() == manifest_lines
 
     def run_hook(project: Path) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
@@ -437,20 +446,19 @@ def test_codex_hook_routes_register_only_trusted_project_targets(
         line.split("\t")[2] for line in mounts.read_text(encoding="utf-8").splitlines()
     }
 
-    installed_guidance.write_text("user-owned edit\n", encoding="utf-8")
-    conflicted = subprocess.run(
-        [*bundle_common, "codex", "bundle-uninstall"],
+    installed_guidance.unlink()
+    installed_guidance.write_text("user-owned file\n", encoding="utf-8")
+    collision = subprocess.run(
+        [*bundle_common, "codex", "bundle-install"],
         check=False,
         capture_output=True,
         text=True,
         env=environment,
         timeout=120,
     )
-    assert conflicted.returncode == 2
-    assert installed_guidance.read_text(encoding="utf-8") == "user-owned edit\n"
-    assert not list(runtime_root.glob(".global-links-validate.*"))
-    assert not list(runtime_root.glob(".global-links-remove.*"))
-    installed_guidance.write_bytes((bundle / "guidance/AGENTS.md").read_bytes())
+    assert collision.returncode == 0
+    assert "codex_install_collision" in collision.stderr
+    assert installed_guidance.read_text(encoding="utf-8") == "user-owned file\n"
     removed_bundle = subprocess.run(
         [*bundle_common, "codex", "bundle-uninstall"],
         check=False,
@@ -460,7 +468,7 @@ def test_codex_hook_routes_register_only_trusted_project_targets(
         timeout=120,
     )
     assert removed_bundle.returncode == 0, removed_bundle.stderr
-    assert not installed_guidance.exists()
+    assert installed_guidance.read_text(encoding="utf-8") == "user-owned file\n"
     assert not installed_agent.exists()
     assert not list(runtime_root.glob(".global-links-validate.*"))
     assert not list(runtime_root.glob(".global-links-remove.*"))
@@ -511,8 +519,9 @@ _agent_canon_install_global_links
     result = subprocess.run(
         ["bash", "-c", script], check=False, capture_output=True, text=True
     )
-    assert result.returncode == 2
+    assert result.returncode == 0
     assert "skill_link_collision" in result.stderr
+    assert json.loads(result.stderr)["status"] == "warning"
     assert not legacy.is_symlink()
     assert (legacy / "stale/SKILL.md").read_text() == "stale\n"
 
@@ -548,10 +557,38 @@ _agent_canon_install_global_links
     result = subprocess.run(
         ["bash", "-c", script], check=False, capture_output=True, text=True
     )
-    assert result.returncode == 2
+    assert result.returncode == 0
     assert json.loads(result.stderr)["code"] == "config_link_collision"
+    assert json.loads(result.stderr)["status"] == "warning"
     assert config.is_symlink() and config.resolve() == foreign.resolve()
     assert not (repository / ".codex" / "personal" / "config.toml").exists()
+
+
+def test_install_cleanup_warns_and_preserves_a_symlink(tmp_path: Path) -> None:
+    runtime = tmp_path / "runtime"
+    state = runtime / "container-state"
+    state.mkdir(parents=True)
+    foreign = tmp_path / "keep.txt"
+    foreign.write_text("keep\n", encoding="utf-8")
+    plan = state / "rollback-plan.tsv"
+    plan.symlink_to(foreign)
+    result = subprocess.run(
+        [
+            "bash",
+            "-c",
+            f"source {str(ADAPTER)!r}\n"
+            f"AGENT_CANON_RUNTIME_ROOT={str(runtime)!r}\n"
+            f"AGENT_CANON_STATE_ROOT={str(state)!r}\n"
+            "_agent_canon_reset_install_projection\n",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stderr)["code"] == "install_cleanup_pending"
+    assert plan.is_symlink()
+    assert foreign.read_text(encoding="utf-8") == "keep\n"
 
 
 def test_shell_install_applies_only_canonical_context_defaults(tmp_path: Path) -> None:
@@ -596,7 +633,7 @@ _agent_canon_container_exec() {{
   shift
   [[ "$1" == --stdin ]] || return 91
   shift
-  [[ "$1" == /var/lib/agent-canon/cache/bin/agent-canon &&
+  [[ "$1" == agent-canon &&
      "$2" == codex-config && "$3" == --source-config &&
      "$4" == "$AGENT_CANON_SOURCE_DESTINATION/.codex/config.toml" ]] || return 92
   local personal
@@ -765,7 +802,7 @@ AGENT_CANON_ALLOW_BUILD=1
 export AGENT_CANON_REPOSITORY_ROOT AGENT_CANON_CONTROL_ROOT AGENT_CANON_RUNTIME_ROOT
 export AGENT_CANON_STATE_ROOT AGENT_CANON_PRIVATE_LOG_ROOT
 export AGENT_CANON_DOCKER_CMD AGENT_CANON_ALLOW_BUILD
-{f"export AGENT_CANON_LOCAL_BUILD" if force_build is not None else ""}
+{"export AGENT_CANON_LOCAL_BUILD" if force_build is not None else ""}
 _agent_canon_replace_resident_locked() {{
   printf '%s\\n' replaced > {str(replaced)!r}
   _agent_canon_commit_pending_rollback_plan
@@ -1254,6 +1291,7 @@ def test_fake_docker_install_two_forced_updates_and_rollback_toggle(
         timeout=120,
     )
     assert smoke.returncode == 0, smoke.stderr
+    assert "usage: agent-canon generate-agent-improvement-guide" in smoke.stdout
     active_ref, image_a = active_image()
     # ``--local-build`` reuses an existing image reference by design. Advance
     # the fixture's actual image input between updates so the digest owner
@@ -2119,8 +2157,8 @@ def test_concurrent_target_add_serializes_resident_replacement(
     second_stdout, second_stderr = second.communicate(timeout=120)
     assert first.returncode == 0, first_stderr or first_stdout
     assert second.returncode == 0, second_stderr or second_stdout
-    assert '"code": "target_registered"' in first_stdout
-    assert '"code": "target_registered"' in second_stdout
+    assert json.loads(first_stdout)["code"] == "target_registered"
+    assert json.loads(second_stdout)["code"] == "target_registered"
     assert not (tracker / "overlap").exists()
     assert (tracker / "active.count").read_text(encoding="utf-8").strip() == "0"
 
@@ -2137,9 +2175,16 @@ def test_concurrent_target_add_serializes_resident_replacement(
     }
     assert {row[2] for row in mount_rows} == expected_targets
     assert all(row[0] == "target" and row[4] == "read-only" for row in mount_rows)
+    control_digest = hashlib.sha256(str(control.resolve()).encode("utf-8")).hexdigest()
+    volume_name = f"agent-canon-runtime-{control_digest}"
+    imported_host_mounts = (
+        state_path.parent / f".fake-volume-{volume_name}" / "host-mounts.tsv"
+    )
+    assert imported_host_mounts.read_text(encoding="utf-8") == (
+        runtime / "container-state" / "mounts.tsv"
+    ).read_text(encoding="utf-8")
 
     docker_state = json.loads(state_path.read_text(encoding="utf-8"))
-    control_digest = hashlib.sha256(str(control.resolve()).encode("utf-8")).hexdigest()
     container_name = f"agent-canon-tools-{control_digest[:16]}"
     assert set(docker_state["containers"]) == {container_name}
     resident = docker_state["containers"][container_name]
@@ -2195,9 +2240,10 @@ def test_volume_copy_runs_embedded_helper_with_real_posix_shell(tmp_path: Path) 
     docker.write_text(
         "#!/usr/bin/env bash\n"
         "set -eu\n"
-        "script= input= volume=\n"
+        "script= input= volume= copy_name=\n"
         'while [ "$#" -gt 0 ]; do\n'
         '  case "$1" in\n'
+        "    --name) shift; copy_name=$1 ;;\n"
         "    --mount)\n"
         "      shift\n"
         "      spec=$1\n"
@@ -2219,6 +2265,23 @@ def test_volume_copy_runs_embedded_helper_with_real_posix_shell(tmp_path: Path) 
         '[ "$volume" = "$FAKE_VOLUME_NAME" ]\n'
         '[ -n "$script" ]\n'
         'script=$(printf "%s" "$script" | sed -e "s|/var/lib/agent-canon|$FAKE_VOLUME_ROOT|g" -e "s|/agent-canon-copy-input|$input|g")\n'
+        "export FAKE_COPY_NAME=$copy_name\n"
+        'if [ -n "${FAKE_VOLUME_IMPORT_BARRIER:-}" ] &&\n'
+        '   [ "${AGENT_CANON_COPY_DIRECTION:-}" = import ] &&\n'
+        '   [ "${AGENT_CANON_COPY_KIND:-}" = mount-registry ]; then\n'
+        '  script=$(printf "%s" "$script" | sed -e \'s/\\$\\$/1/g\')\n'
+        "  barrier_function='mv() {\n"
+        '    if [ "$1" = "-fT" ] && [ "$2" = "--" ] &&\n'
+        '       [ "$4" = "$FAKE_VOLUME_ROOT/mount-registry.toml" ]; then\n'
+        '      : > "$FAKE_VOLUME_IMPORT_BARRIER/arrived-$FAKE_COPY_NAME"\n'
+        '      while [ "$(find "$FAKE_VOLUME_IMPORT_BARRIER" -type f -name "arrived-*" | wc -l)" -lt 2 ]; do\n'
+        "        sleep 0.01\n"
+        "      done\n"
+        "    fi\n"
+        '    command mv "$@"\n'
+        "  }'\n"
+        '  script="$barrier_function\n$script"\n'
+        "fi\n"
         'exec /bin/sh -c "$script"\n',
         encoding="utf-8",
     )
@@ -2233,6 +2296,47 @@ def test_volume_copy_runs_embedded_helper_with_real_posix_shell(tmp_path: Path) 
         f"AGENT_CANON_RUNTIME_ROOT={str(runtime)!r}; "
         "AGENT_CANON_IMAGE_REF=image; "
     )
+    parallel_import_source = tmp_path / "parallel-mounts.toml"
+    parallel_import_source.write_text('schema = "parallel"\n', encoding="utf-8")
+    parallel_import_destination = volume_root / "mount-registry.toml"
+    parallel_import_destination.write_text('schema = "stale"\n', encoding="utf-8")
+    parallel_import_barrier = tmp_path / "parallel-import-barrier"
+    parallel_import_barrier.mkdir()
+    import_command = (
+        common
+        + f"_agent_canon_volume_copy import mount-registry {str(parallel_import_source)!r}"
+    )
+    parallel_environment = {
+        **os.environ,
+        "FAKE_VOLUME_NAME": volume_name,
+        "FAKE_VOLUME_ROOT": str(volume_root),
+        "FAKE_VOLUME_IMPORT_BARRIER": str(parallel_import_barrier),
+    }
+    importers = [
+        subprocess.Popen(
+            ["bash", "-c", import_command],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            env=parallel_environment,
+        )
+        for _ in range(2)
+    ]
+    import_results = []
+    try:
+        import_results = [process.communicate(timeout=30) for process in importers]
+    finally:
+        for process in importers:
+            if process.poll() is None:
+                process.kill()
+                process.communicate(timeout=10)
+    assert [process.returncode for process in importers] == [0, 0], import_results
+    assert parallel_import_destination.read_text(encoding="utf-8") == (
+        'schema = "parallel"\n'
+    )
+    assert len(list(parallel_import_barrier.glob("arrived-*"))) == 2
+    assert list(volume_root.glob("mount-registry.toml.*")) == []
+
     result = subprocess.run(
         [
             "bash",
@@ -2342,6 +2446,8 @@ def test_volume_copy_runs_embedded_helper_with_real_posix_shell(tmp_path: Path) 
     assert not (bad_dashboard_stage / "agent-runtime-dashboard-bad.md").exists()
 
     dashboard_destination = control / "dashboard-route"
+    (control / ".runtime" / "host-state").mkdir(parents=True)
+    (control / ".runtime" / "host-state" / "replacement.lock").touch()
     dashboard_route = subprocess.run(
         [
             "bash",
@@ -2545,70 +2651,6 @@ printf 'result=%s\\n' "$?"
         f"export\teval\t{control / '.runtime' / 'container-state' / 'spool'}"
         "\tfailed-run\n"
     ) in route_log.read_text(encoding="utf-8")
-
-
-def test_volume_export_digest_corruption_is_rejected(tmp_path: Path) -> None:
-    """A corrupted host projection fails the Docker copy readback digest."""
-    control = tmp_path / "control"
-    runtime = tmp_path / "runtime"
-    stage = tmp_path / "stage"
-    control.mkdir()
-    runtime.mkdir()
-    stage.mkdir()
-    control_digest = hashlib.sha256(str(control.resolve()).encode("utf-8")).hexdigest()
-    volume_name = f"agent-canon-runtime-{control_digest}"
-    volume_root = tmp_path / f".fake-volume-{volume_name}"
-    exchange = volume_root / "exchange"
-    exchange.mkdir(parents=True)
-    (exchange / "mounts.tsv").write_text("", encoding="utf-8")
-    (exchange / "mounts.toml").write_text(
-        'schema = "agent-canon.mount-registry.v2"\n', encoding="utf-8"
-    )
-    state_path = tmp_path / "docker-state.json"
-    state_path.write_text(
-        json.dumps(
-            {
-                "images": {},
-                "containers": {},
-                "volumes": {
-                    volume_name: {
-                        "Name": volume_name,
-                        "Labels": {},
-                        "Mountpoint": str(volume_root),
-                    }
-                },
-                "next": 1,
-            }
-        ),
-        encoding="utf-8",
-    )
-    result = subprocess.run(
-        [
-            "bash",
-            "-c",
-            (
-                f"source {str(ADAPTER)!r}; "
-                f"AGENT_CANON_DOCKER_CMD={str(ROOT / 'tests/bootstrap/fake_docker.py')!r}; "
-                f"AGENT_CANON_REPOSITORY_ROOT={str(control)!r}; "
-                f"AGENT_CANON_CONTROL_ROOT={str(control)!r}; "
-                f"AGENT_CANON_STATE_VOLUME_NAME={volume_name!r}; "
-                f"AGENT_CANON_STATE_ROOT={str(runtime)!r}; "
-                f"AGENT_CANON_RUNTIME_ROOT={str(runtime)!r}; "
-                f"AGENT_CANON_IMAGE_REF=image; "
-                f"_agent_canon_volume_copy export projection {str(stage)!r}"
-            ),
-        ],
-        check=False,
-        capture_output=True,
-        text=True,
-        env={
-            **os.environ,
-            "FAKE_DOCKER_STATE": str(state_path),
-            "FAKE_DOCKER_CORRUPT_COPY": "1",
-        },
-    )
-    assert result.returncode == 2
-    assert json.loads(result.stderr)["code"] == "volume_copy_failed"
 
 
 def test_volume_export_rejects_fifo_before_publish(tmp_path: Path) -> None:
@@ -2971,7 +3013,7 @@ def test_private_feedback_volume_copy_fails_if_initialized_spool_is_absent(
     assert (stage / "stale.txt").read_text(encoding="utf-8") == "stale\n"
 
 
-def test_private_feedback_volume_clear_requires_the_exported_tree_digest(
+def test_private_feedback_volume_clear_requires_the_exported_tree(
     tmp_path: Path,
 ) -> None:
     """A readback receipt clears only the exact private-feedback snapshot."""
@@ -2991,16 +3033,8 @@ def test_private_feedback_volume_clear_requires_the_exported_tree_digest(
     (eval_spool_neighbor / "retained-eval.txt").write_text(
         "different owner\n", encoding="utf-8"
     )
-    entries = []
-    for path in sorted(feedback.rglob("*")):
-        if path.is_file():
-            entries.append(
-                f"{hashlib.sha256(path.read_bytes()).hexdigest()}  ./"
-                f"{path.relative_to(feedback).as_posix()}\n"
-            )
-    snapshot_digest = hashlib.sha256(
-        "".join(sorted(entries)).encode("utf-8")
-    ).hexdigest()
+    snapshot = tmp_path / "published-feedback"
+    shutil.copytree(feedback, snapshot)
     state_path = tmp_path / "docker-state.json"
     state_path.write_text(
         json.dumps(
@@ -3020,7 +3054,7 @@ def test_private_feedback_volume_clear_requires_the_exported_tree_digest(
         encoding="utf-8",
     )
 
-    def clear(expected_digest: str) -> subprocess.CompletedProcess[str]:
+    def clear() -> subprocess.CompletedProcess[str]:
         command = (
             f"source {str(ADAPTER)!r}; "
             f"AGENT_CANON_DOCKER_CMD={str(ROOT / 'tests/bootstrap/fake_docker.py')!r}; "
@@ -3030,7 +3064,7 @@ def test_private_feedback_volume_clear_requires_the_exported_tree_digest(
             f"AGENT_CANON_STATE_ROOT={str(runtime)!r}; "
             f"AGENT_CANON_RUNTIME_ROOT={str(runtime)!r}; "
             "AGENT_CANON_IMAGE_REF=image; "
-            f"_agent_canon_volume_copy clear private-feedback '' private-feedback {expected_digest}"
+            f"_agent_canon_volume_copy clear private-feedback {str(snapshot)!r} private-feedback"
         )
         return subprocess.run(
             ["bash", "-c", command],
@@ -3043,20 +3077,20 @@ def test_private_feedback_volume_clear_requires_the_exported_tree_digest(
     (feedback / "newer.txt").write_text(
         "not in acknowledged snapshot\n", encoding="utf-8"
     )
-    mismatch = clear(snapshot_digest)
+    mismatch = clear()
     assert mismatch.returncode == 2
     assert feedback.is_dir()
     assert (feedback / "newer.txt").is_file()
     (feedback / "newer.txt").unlink()
 
-    result = clear(snapshot_digest)
+    result = clear()
     assert result.returncode == 0, result.stderr
     assert feedback.is_dir()
     assert list(feedback.iterdir()) == []
     assert (eval_spool_neighbor / "retained-eval.txt").is_file()
 
 
-def test_eval_volume_clear_requires_the_exported_run_digest(tmp_path: Path) -> None:
+def test_eval_volume_clear_requires_the_exported_run(tmp_path: Path) -> None:
     """An eval ACK cannot delete a run whose volume bytes changed meanwhile."""
     control = tmp_path / "control"
     runtime = tmp_path / "runtime"
@@ -3073,15 +3107,8 @@ def test_eval_volume_clear_requires_the_exported_run_digest(tmp_path: Path) -> N
     neighboring_run = volume_root / "spool" / "other-run"
     neighboring_run.mkdir()
     (neighboring_run / "collection.json").write_text("other\n", encoding="utf-8")
-    entries = [
-        f"{hashlib.sha256(path.read_bytes()).hexdigest()}  ./"
-        f"{path.relative_to(run_spool).as_posix()}\n"
-        for path in run_spool.rglob("*")
-        if path.is_file()
-    ]
-    snapshot_digest = hashlib.sha256(
-        "".join(sorted(entries)).encode("utf-8")
-    ).hexdigest()
+    snapshot = tmp_path / "published-run"
+    shutil.copytree(run_spool, snapshot)
     state_path = tmp_path / "docker-state.json"
     state_path.write_text(
         json.dumps(
@@ -3101,7 +3128,7 @@ def test_eval_volume_clear_requires_the_exported_run_digest(tmp_path: Path) -> N
         encoding="utf-8",
     )
 
-    def clear(expected_digest: str) -> subprocess.CompletedProcess[str]:
+    def clear() -> subprocess.CompletedProcess[str]:
         command = (
             f"source {str(ADAPTER)!r}; "
             f"AGENT_CANON_DOCKER_CMD={str(ROOT / 'tests/bootstrap/fake_docker.py')!r}; "
@@ -3111,7 +3138,7 @@ def test_eval_volume_clear_requires_the_exported_run_digest(tmp_path: Path) -> N
             f"AGENT_CANON_STATE_ROOT={str(runtime)!r}; "
             f"AGENT_CANON_RUNTIME_ROOT={str(runtime)!r}; "
             "AGENT_CANON_IMAGE_REF=image; "
-            f"_agent_canon_volume_copy clear eval '' eval-run {expected_digest}"
+            f"_agent_canon_volume_copy clear eval {str(snapshot)!r} eval-run"
         )
         return subprocess.run(
             ["bash", "-c", command],
@@ -3122,12 +3149,12 @@ def test_eval_volume_clear_requires_the_exported_run_digest(tmp_path: Path) -> N
         )
 
     (run_spool / "newer.txt").write_text("not in acknowledged run\n", encoding="utf-8")
-    mismatch = clear(snapshot_digest)
+    mismatch = clear()
     assert mismatch.returncode == 2
     assert (run_spool / "newer.txt").is_file()
     (run_spool / "newer.txt").unlink()
 
-    result = clear(snapshot_digest)
+    result = clear()
     assert result.returncode == 0, result.stderr
     assert not run_spool.exists()
     assert (neighboring_run / "collection.json").is_file()
@@ -3696,16 +3723,18 @@ fi
         encoding="utf-8",
     )
     fake_docker.chmod(0o755)
-    archive_owner = repository / "tools/runtime/archive/runtime_log_archive_git.py"
-    archive_owner.parent.mkdir(parents=True)
-    archive_owner.write_text("# fixture archive provider\n", encoding="utf-8")
+    archive_cli = repository / "tools/bin/agent-canon"
+    archive_cli.parent.mkdir(parents=True)
+    archive_cli.write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
+    archive_cli.chmod(0o755)
     shell_args = " ".join(repr(argument) for argument in compatibility_args)
     script = f"""
 source {str(ADAPTER)!r}
 AGENT_CANON_DOCKER={str(fake_docker)!r}
 PATH={str(fake_bin)!r}:$PATH
 GIT_LOG={str(git_log)!r}
-export AGENT_CANON_DOCKER PATH GIT_LOG
+AGENT_CANON_NATIVE_BIN={str(archive_cli)!r}
+export AGENT_CANON_DOCKER PATH GIT_LOG AGENT_CANON_NATIVE_BIN
 _agent_canon_validate_roots() {{
   AGENT_CANON_RUNTIME_ROOT={str(runtime)!r}
   AGENT_CANON_PRIVATE_LOG_ROOT={str(tmp_path / "private-log")!r}
@@ -3722,7 +3751,6 @@ _agent_canon_ensure_container() {{ printf 'fixture-container'; }}
 _agent_canon_init_state_volume() {{ return 0; }}
 _agent_canon_volume_copy() {{ return 0; }}
 _agent_canon_private_feedback_sync() {{ return 0; }}
-python3() {{ return 0; }}
 bootstrap_host_entrypoint {str(repository)!r} --control-parent-root {str(tmp_path)!r} \
   sync --install-root {str(repository)!r} {shell_args}
 """
@@ -3862,10 +3890,10 @@ def test_structured_exec_target_digest_is_shell_validated_before_container_hando
     assert "--target-digest" in text
     assert "AGENT_CANON_STATE_ROOT/mounts.tsv" in text
     assert "AGENT_CANON_TARGET_DIGEST=$digest" in text
-    assert (
-        "install|update|start|stop|rollback|uninstall|target|tool|template|task|gc|eval|exec)"
-        in text
-    )
+    route = text.split("_agent_canon_exec_tool_route_locked() {", 1)[1].split(
+        "\n}\n", 1
+    )[0]
+    assert "_agent_canon_extract_exec_target_digest" in route
     assert '" ${command_args[*]} " == *" --request-json "*' not in text
 
 
@@ -3927,8 +3955,8 @@ def test_private_log_source_is_read_back_from_the_owned_mount() -> None:
     assert "AGENT_CANON_PRIVATE_LOG_ROOT=$AGENT_CANON_PRIVATE_LOG_DESTINATION" in text
     assert "_agent_canon_volume_copy import private-log" in text
     assert 'AGENT_CANON_PRIVATE_LOG_DESTINATION"' in text
-    assert 'control_parent_root / "private-log"' not in (
-        ROOT / "tools/runtime/container/bootstrap_runtime.py"
+    assert '"AGENT_CANON_PRIVATE_LOG_ROOT"' in (
+        ROOT / "tools/runtime/dispatch/agent-canon/src/bootstrap_runtime.rs"
     ).read_text(encoding="utf-8")
 
 
@@ -3947,18 +3975,18 @@ def test_uninstall_preserves_foreign_links_and_restores_owned_config() -> None:
 
 
 def test_container_controller_routes_non_docker_public_operations() -> None:
-    """Documented non-Docker operations enter the resident Python owner."""
-    controller = (ROOT / "tools/runtime/container/bootstrap_runtime.py").read_text(
-        encoding="utf-8"
-    )
+    """Documented non-Docker operations enter the resident Rust owner."""
+    controller = (
+        ROOT / "tools/runtime/dispatch/agent-canon/src/bootstrap_runtime.rs"
+    ).read_text(encoding="utf-8")
     for marker in (
-        'if operation == "tool" and args.tool_operation == "run":',
-        'if operation == "template" and args.template_operation == "export":',
-        'if operation == "eval" and args.eval_operation == "collect":',
-        'if operation == "task" and args.task_operation == "admit":',
-        'if operation == "gc":',
-        'if operation == "codex":',
-        'if operation == "source-identity":',
+        '"tool" => self.tool_run(&args)',
+        '"template" => self.template_export(&args.options)',
+        'Some("collect") => self.eval_collect(&args.options)',
+        'Some("admit") => self.admit_task(&args.options)',
+        '"gc" => self.gc(args.flags.contains("--dry-run"))',
+        '"codex" => match args.options.get("--codex-operation")',
+        'if args.operation == "source-identity"',
     ):
         assert marker in controller
 
@@ -4047,6 +4075,59 @@ def test_operation_help_has_no_path_or_docker_side_effects(
     assert not (tmp_path / "docker.calls").exists()
 
 
+def _resident_controller_mounts(repository: Path, control_root: Path) -> list[dict]:
+    """Model the mounted source, resident runtime and readonly registry binds."""
+    runtime = control_root / "runtime"
+    for name in (
+        "receipts",
+        "generations",
+        "tasks",
+        "spool",
+        "archive",
+        "cache",
+        "codex-home",
+        "container-runtime",
+        "container-state",
+    ):
+        (runtime / name).mkdir(parents=True, exist_ok=True, mode=0o700)
+    (runtime / "lifecycle.lock").touch(mode=0o600, exist_ok=True)
+    (control_root / "private-log").mkdir(mode=0o700, exist_ok=True)
+    registry = runtime / "container-state" / "mounts.toml"
+    registry.write_text(
+        'schema = "agent-canon.mount-registry.v2"\n\n[targets]\n',
+        encoding="utf-8",
+    )
+    registry.chmod(0o444)
+    return [
+        {
+            "Type": "bind",
+            "Source": str(runtime),
+            "Destination": "/var/lib/agent-canon/runtime",
+            "RW": True,
+        },
+        {
+            "Type": "bind",
+            "Source": str(control_root),
+            "Destination": "/var/lib/agent-canon",
+            "RW": True,
+        },
+        {
+            "Type": "bind",
+            "Source": str(repository.resolve()),
+            "Destination": "/opt/agent-canon/source",
+            "RW": False,
+            "Mode": "ro",
+        },
+        {
+            "Type": "bind",
+            "Source": str(registry),
+            "Destination": "/var/lib/agent-canon/mount-registry.toml",
+            "RW": False,
+            "Mode": "ro",
+        },
+    ]
+
+
 def _gc_fixture(
     tmp_path: Path,
     *,
@@ -4076,11 +4157,19 @@ def _gc_fixture(
         ],
         check=True,
     )
+    manifest = repository / "bootstrap" / "host" / "manifest.toml"
+    manifest.parent.mkdir(parents=True)
+    shutil.copyfile(ROOT / "bootstrap/host/manifest.toml", manifest)
     runtime_root = control / ".runtime"
     if runtime:
         (runtime_root / "host-state").mkdir(parents=True)
         (runtime_root / "container-state").mkdir()
         (runtime_root / "host-state" / "replacement.lock").touch()
+    # The resident has its own mounted control/runtime roots. Keep that Docker
+    # state separate from the host runtime so dry-run GC can prove it leaves the
+    # host runtime absent or byte-identical.
+    resident_root = tmp_path / "resident-volume"
+    resident_mounts = _resident_controller_mounts(repository, resident_root)
     digest = hashlib.sha256(str(control.resolve()).encode("utf-8")).hexdigest()
     container_name = f"agent-canon-tools-{digest[:16]}"
     owned = {
@@ -4124,15 +4213,7 @@ def _gc_fixture(
     # The host entrypoint now discovers an existing resident's authoritative
     # runtime through the bind-mounted mount registry before GC/update work.
     # Model that protocol boundary instead of relying on the old empty mount list.
-    containers[container_name]["Mounts"] = [
-        {
-            "Type": "bind",
-            "Source": str(runtime_root / "container-state" / "mounts.toml"),
-            "Destination": "/var/lib/agent-canon/mount-registry.toml",
-            "RW": False,
-            "Mode": "ro",
-        }
-    ]
+    containers[container_name]["Mounts"] = resident_mounts
     containers["agent-canon-tools-stale"]["Name"] = "/agent-canon-tools-stale"
     containers["foreign-resident"]["Name"] = "/foreign-resident"
     state = {"images": images, "containers": containers, "next": 1}
@@ -4334,7 +4415,7 @@ def test_gc_invokes_container_state_gc_and_combines_receipt(tmp_path: Path) -> N
     completed = _run_gc(repository, control, environment)
     assert completed.returncode == 0, completed.stderr
     receipt = json.loads(completed.stdout)
-    assert receipt["details"]["state"]["code"] == "state_gc_complete"
+    assert receipt["details"]["state"]["code"] == "gc_complete"
     calls = (tmp_path / "docker.calls").read_text(encoding="utf-8")
     assert "exec" in calls and "gc" in calls
 
@@ -4354,6 +4435,14 @@ def test_gc_dry_run_keeps_resident_rollback_preview_read_only(
     volume_name = f"agent-canon-runtime-{digest}"
     volume_root = tmp_path / f".fake-volume-{volume_name}"
     volume_root.mkdir()
+    resident_mounts = _resident_controller_mounts(repository, volume_root)
+    resident_mounts[1] = {
+        "Type": "volume",
+        "Name": volume_name,
+        "Source": str(volume_root),
+        "Destination": "/var/lib/agent-canon",
+        "RW": True,
+    }
     state["volumes"] = {
         volume_name: {
             "Name": volume_name,
@@ -4365,15 +4454,7 @@ def test_gc_dry_run_keeps_resident_rollback_preview_read_only(
         }
     }
     state["containers"][name]["Config"]["User"] = "1000:1000"
-    state["containers"][name]["Mounts"] = [
-        {
-            "Type": "volume",
-            "Name": volume_name,
-            "Source": str(volume_root),
-            "Destination": "/var/lib/agent-canon",
-            "RW": True,
-        }
-    ]
+    state["containers"][name]["Mounts"] = resident_mounts
     state_path.write_text(json.dumps(state), encoding="utf-8")
     if expired_target:
         plan = runtime / "container-state" / "rollback-plan.tsv"
@@ -4386,6 +4467,12 @@ def test_gc_dry_run_keeps_resident_rollback_preview_read_only(
         for path in runtime.rglob("*")
         if path.is_file()
     }
+    volume_before = {
+        path.relative_to(volume_root): path.read_bytes()
+        for path in volume_root.rglob("*")
+        if path.is_file() and "receipts" not in path.relative_to(volume_root).parts
+    }
+    receipt_files_before = set((volume_root / "runtime" / "receipts").glob("*.json"))
 
     completed = _run_gc_locked(repository, control, runtime, environment)
 
@@ -4404,7 +4491,14 @@ def test_gc_dry_run_keeps_resident_rollback_preview_read_only(
         "clear" in line
         for line in (tmp_path / "docker.calls").read_text(encoding="utf-8").splitlines()
     )
-    assert not list(volume_root.iterdir())
+    assert {
+        path.relative_to(volume_root): path.read_bytes()
+        for path in volume_root.rglob("*")
+        if path.is_file() and "receipts" not in path.relative_to(volume_root).parts
+    } == volume_before
+    receipt_files_after = set((volume_root / "runtime" / "receipts").glob("*.json"))
+    assert len(receipt_files_after - receipt_files_before) == 1
+    assert receipt_files_before <= receipt_files_after
 
 
 def test_container_exec_does_not_swallow_volume_copy_failure(tmp_path: Path) -> None:
@@ -4460,10 +4554,10 @@ exit "$rc"
         ("private-log", ["mount-registry", "host-mounts", "private-log"]),
     ],
 )
-def test_public_exec_stops_when_existing_resident_host_input_import_fails(
+def test_public_start_stops_when_existing_resident_host_input_import_fails(
     tmp_path: Path, failed_kind: str, attempted_kinds: list[str]
 ) -> None:
-    """A failed ordered volume import must stop ensure before controller exec."""
+    """A failed lifecycle import must stop start before controller exec."""
     _state, _owned, repository, control, runtime, state_path, _name, environment = (
         _gc_fixture(tmp_path)
     )
@@ -4471,8 +4565,6 @@ def test_public_exec_stops_when_existing_resident_host_input_import_fails(
         ["git", "-C", str(repository), "remote", "add", "origin", str(repository)],
         check=True,
     )
-    target = tmp_path / "target"
-    target.mkdir()
     state_root = runtime / "container-state"
     (state_root / "mounts.toml").write_text(
         'schema = "agent-canon.mount-registry.v2"\n', encoding="utf-8"
@@ -4537,7 +4629,7 @@ source {str(ADAPTER)!r}
 _agent_canon_validate_existing_container() {{ :; }}
 bootstrap_host_entrypoint {str(repository)!r} \\
   --control-parent-root {str(control)!r} \\
-  exec --root {str(target)!r} -- agent-canon --version
+  start
 """
 
     completed = subprocess.run(
@@ -4642,11 +4734,13 @@ def test_container_exec_forwards_only_explicit_stdin(tmp_path: Path) -> None:
     docker.chmod(0o755)
     control = tmp_path / "control"
     control.mkdir()
+    repository = tmp_path / "repository"
+    create_source_checkout(repository)
     runtime = tmp_path / "runtime"
     runtime.mkdir()
     script = f"""
 source {str(ADAPTER)!r}
-AGENT_CANON_REPOSITORY_ROOT={str(ROOT)!r}
+AGENT_CANON_REPOSITORY_ROOT={str(repository)!r}
 AGENT_CANON_CONTROL_ROOT={str(control)!r}
 AGENT_CANON_RUNTIME_ROOT={str(runtime)!r}
 AGENT_CANON_STATE_ROOT={str(runtime / "container-state")!r}
@@ -4710,6 +4804,381 @@ _agent_canon_replace_resident candidate
         ["first start", "first end", "second start", "second end"],
         ["second start", "second end", "first start", "first end"],
     )
+
+
+def _generation_lock_fixture(
+    tmp_path: Path,
+) -> tuple[Path, Path, Path, Path, Path, dict[str, str]]:
+    """Prepare one fake resident and observable flock/Docker boundaries."""
+    image_ref = "agent-canon-tools:live"
+    image_id = "sha256:" + "1" * 64
+    _, _, repository, control, runtime, _state_path, _container, environment = (
+        _gc_fixture(tmp_path, active=(image_ref, image_id))
+    )
+    tracker = tmp_path / "generation-lock-tracker"
+    tracker.mkdir()
+    fake_bin = tmp_path / "generation-lock-bin"
+    fake_bin.mkdir()
+    real_flock = shutil.which("flock")
+    assert real_flock is not None
+    flock_wrapper = fake_bin / "flock"
+    flock_wrapper.write_text(
+        "#!/usr/bin/env bash\n"
+        "set -eu\n"
+        "kind=${1:-}\n"
+        "role=${AGENT_CANON_TEST_LOCK_ROLE:-}\n"
+        'if [[ "$kind" != -s && "$kind" != -x ]]; then\n'
+        '  exec "$AGENT_CANON_TEST_REAL_FLOCK" "$@"\n'
+        "fi\n"
+        'if [[ -n "$role" ]]; then\n'
+        '  : > "$AGENT_CANON_TEST_TRACKER/$role.$kind.attempt"\n'
+        "fi\n"
+        'if "$AGENT_CANON_TEST_REAL_FLOCK" "$@"; then\n'
+        '  if [[ -n "$role" ]]; then\n'
+        '    : > "$AGENT_CANON_TEST_TRACKER/$role.$kind.acquired"\n'
+        "  fi\n"
+        "else\n"
+        "  rc=$?\n"
+        '  exit "$rc"\n'
+        "fi\n",
+        encoding="utf-8",
+    )
+    flock_wrapper.chmod(0o755)
+    docker_wrapper = fake_bin / "docker"
+    docker_wrapper.write_text(
+        "#!/usr/bin/env bash\n"
+        "set -eu\n"
+        f"fake_docker={str(ROOT / 'tests' / 'bootstrap' / 'fake_docker.py')!r}\n"
+        'if [[ "${1:-}" == exec ]]; then\n'
+        "  route=${AGENT_CANON_TEST_ROUTE:?}\n"
+        '  : > "$AGENT_CANON_TEST_TRACKER/$route.docker-exec-entered"\n'
+        '  while [[ ! -e "$AGENT_CANON_TEST_TRACKER/$route.release-exec" ]]; do\n'
+        "    sleep 0.01\n"
+        "  done\n"
+        '  exit "${AGENT_CANON_TEST_EXEC_STATUS:-0}"\n'
+        "fi\n"
+        'exec "$fake_docker" "$@"\n',
+        encoding="utf-8",
+    )
+    docker_wrapper.chmod(0o755)
+    environment = {
+        **environment,
+        "AGENT_CANON_DOCKER": str(docker_wrapper),
+        "AGENT_CANON_LOCK_READ_ONLY": "0",
+        "AGENT_CANON_TEST_TRACKER": str(tracker),
+        "AGENT_CANON_TEST_EXPECTED_IMAGE_REF": image_ref,
+        "AGENT_CANON_TEST_EXPECTED_IMAGE_ID": image_id,
+        "AGENT_CANON_TEST_REAL_FLOCK": real_flock,
+        "PATH": f"{fake_bin}:{environment.get('PATH', '/usr/bin:/bin')}",
+    }
+    prepare_script = f"""
+source {str(ADAPTER)!r}
+AGENT_CANON_REPOSITORY_ROOT={str(repository)!r}
+AGENT_CANON_CONTROL_ROOT={str(control)!r}
+AGENT_CANON_RUNTIME_ROOT={str(runtime)!r}
+AGENT_CANON_PRIVATE_LOG_ROOT={str(tmp_path / "agent-canon-log")!r}
+AGENT_CANON_SOURCE_FREE_BUNDLE=0
+export AGENT_CANON_REPOSITORY_ROOT AGENT_CANON_CONTROL_ROOT \\
+  AGENT_CANON_RUNTIME_ROOT AGENT_CANON_PRIVATE_LOG_ROOT \\
+  AGENT_CANON_SOURCE_FREE_BUNDLE
+_agent_canon_prepare_host_runtime
+"""
+    prepared = subprocess.run(
+        ["bash", "-c", prepare_script],
+        check=False,
+        capture_output=True,
+        text=True,
+        env=environment,
+    )
+    assert prepared.returncode == 0, prepared.stderr
+    target = tmp_path / "registered-target"
+    target.mkdir()
+    target_source = target.resolve()
+    target_digest = hashlib.sha256(str(target_source).encode("utf-8")).hexdigest()
+    (runtime / "container-state" / "mounts.tsv").write_text(
+        f"target\t{target_digest}\t{target_source}\t/targets/{target_digest}\tread-only\n",
+        encoding="utf-8",
+    )
+    return repository, control, runtime, tracker, target, environment
+
+
+def _start_generation_route(
+    repository: Path,
+    control: Path,
+    environment: dict[str, str],
+    role: str,
+    route: tuple[str, ...],
+    *,
+    status: int = 0,
+) -> subprocess.Popen[str]:
+    script = f"""
+source {str(ADAPTER)!r}
+_agent_canon_use_active_image() {{
+  : > "$AGENT_CANON_TEST_TRACKER/$AGENT_CANON_TEST_ROUTE.selection"
+  _agent_canon_read_active_image
+}}
+_agent_canon_validate_existing_container() {{
+  : > "$AGENT_CANON_TEST_TRACKER/$AGENT_CANON_TEST_ROUTE.validation"
+}}
+_agent_canon_ensure_container() {{
+  : > "$AGENT_CANON_TEST_TRACKER/$AGENT_CANON_TEST_ROUTE.ensure-${{1:-default}}"
+  _agent_canon_validate_existing_container "$(_agent_canon_container_name)"
+  _agent_canon_container_name
+}}
+_agent_canon_import_host_inputs() {{
+  : > "$AGENT_CANON_TEST_TRACKER/$AGENT_CANON_TEST_ROUTE.host-input-import"
+}}
+_agent_canon_private_feedback_sync() {{
+  [[ "$1" == "$(_agent_canon_container_name)" ]] || return 90
+  [[ "$AGENT_CANON_IMAGE_REF" == "$AGENT_CANON_TEST_EXPECTED_IMAGE_REF" &&
+     "$AGENT_CANON_EXPECTED_IMAGE_ID" == "$AGENT_CANON_TEST_EXPECTED_IMAGE_ID" ]] ||
+    return 91
+  : > "$AGENT_CANON_TEST_TRACKER/$AGENT_CANON_TEST_ROUTE.feedback"
+}}
+bootstrap_host_entrypoint {str(repository)!r} \\
+  --control-parent-root {str(control)!r} {shlex.join(route)}
+"""
+    return subprocess.Popen(
+        ["bash", "-c", script],
+        env={
+            **environment,
+            "AGENT_CANON_TEST_ROUTE": role,
+            "AGENT_CANON_TEST_LOCK_ROLE": role,
+            "AGENT_CANON_TEST_EXEC_STATUS": str(status),
+        },
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+
+
+def _start_replacement_lock_holder(
+    runtime: Path,
+    tracker: Path,
+    environment: dict[str, str],
+    role: str,
+) -> subprocess.Popen[str]:
+    script = f"""
+source {str(ADAPTER)!r}
+AGENT_CANON_RUNTIME_ROOT={str(runtime)!r}
+export AGENT_CANON_RUNTIME_ROOT
+_agent_canon_test_replacement() {{
+  : > "$AGENT_CANON_TEST_TRACKER/{role}.replacement-entered"
+  while [[ ! -e "$AGENT_CANON_TEST_TRACKER/{role}.release-replacement" ]]; do
+    sleep 0.01
+  done
+}}
+_agent_canon_with_replacement_lock _agent_canon_test_replacement
+"""
+    return subprocess.Popen(
+        ["bash", "-c", script],
+        env={
+            **environment,
+            "AGENT_CANON_TEST_LOCK_ROLE": role,
+        },
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+
+
+def _wait_for_generation_marker(
+    marker: Path,
+    processes: tuple[subprocess.Popen[str], ...],
+    *,
+    timeout: float = 30.0,
+) -> None:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if marker.exists():
+            return
+        for process in processes:
+            if process.poll() is not None:
+                stdout, stderr = process.communicate()
+                raise AssertionError(
+                    f"process exited before {marker.name}: {stdout}\n{stderr}"
+                )
+        time.sleep(0.01)
+    raise AssertionError(f"timed out waiting for {marker}")
+
+
+def test_ordinary_exec_readers_share_lock_and_block_replacement(
+    tmp_path: Path,
+) -> None:
+    """Exec and tool readers overlap while replacement waits for both."""
+    repository, control, runtime, tracker, target, environment = (
+        _generation_lock_fixture(tmp_path)
+    )
+    readers: list[subprocess.Popen[str]] = []
+    writer: subprocess.Popen[str] | None = None
+    try:
+        first = _start_generation_route(
+            repository,
+            control,
+            environment,
+            "reader-one",
+            ("exec", "--root", str(target), "--", "/bin/true"),
+        )
+        readers.append(first)
+        _wait_for_generation_marker(
+            tracker / "reader-one.docker-exec-entered", (first,)
+        )
+        assert (tracker / "reader-one.selection").exists()
+        assert (tracker / "reader-one.validation").exists()
+        assert (tracker / "reader-one.ensure-0").exists()
+        assert not (tracker / "reader-one.host-input-import").exists()
+
+        second = _start_generation_route(
+            repository,
+            control,
+            environment,
+            "reader-two",
+            ("tool", "run", "--root", str(target), "rust-version", "--"),
+        )
+        readers.append(second)
+        _wait_for_generation_marker(
+            tracker / "reader-two.docker-exec-entered", (first, second)
+        )
+        assert (tracker / "reader-two.selection").exists()
+        assert (tracker / "reader-two.validation").exists()
+        assert (tracker / "reader-two.ensure-0").exists()
+        assert not (tracker / "reader-two.host-input-import").exists()
+
+        lock_path = runtime / "host-state" / "replacement.lock"
+        exclusive_probe = subprocess.run(
+            [
+                environment["AGENT_CANON_TEST_REAL_FLOCK"],
+                "-n",
+                "-x",
+                str(lock_path),
+                "true",
+            ],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        assert exclusive_probe.returncode != 0
+
+        (tracker / "writer.release-replacement").unlink(missing_ok=True)
+        writer = _start_replacement_lock_holder(runtime, tracker, environment, "writer")
+        _wait_for_generation_marker(
+            tracker / "writer.-x.attempt", (first, second, writer)
+        )
+        assert writer.poll() is None
+        assert not (tracker / "writer.-x.acquired").exists()
+        assert not (tracker / "writer.replacement-entered").exists()
+
+        (tracker / "reader-one.release-exec").touch()
+        (tracker / "reader-two.release-exec").touch()
+        _wait_for_generation_marker(tracker / "writer.replacement-entered", (writer,))
+        (tracker / "writer.release-replacement").touch()
+        writer_output, writer_error = writer.communicate(timeout=30)
+        assert writer.returncode == 0, writer_error or writer_output
+
+        first_output, first_error = first.communicate(timeout=120)
+        second_output, second_error = second.communicate(timeout=120)
+        assert first.returncode == 0, first_error or first_output
+        assert second.returncode == 0, second_error or second_output
+        assert (tracker / "reader-one.feedback").exists()
+        assert (tracker / "reader-two.feedback").exists()
+        assert not (tracker / "reader-one.host-input-import").exists()
+        assert not (tracker / "reader-two.host-input-import").exists()
+    finally:
+        for role in ("reader-one", "reader-two", "writer"):
+            (tracker / f"{role}.release-exec").touch()
+            (tracker / f"{role}.release-replacement").touch()
+        all_processes = list(readers)
+        if writer is not None:
+            all_processes.append(writer)
+        for process in all_processes:
+            if process.poll() is None:
+                process.terminate()
+            try:
+                process.communicate(timeout=10)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.communicate(timeout=10)
+
+
+def test_ordinary_exec_waits_for_writer_and_failure_releases_lock(
+    tmp_path: Path,
+) -> None:
+    """An exclusive replacement blocks selection and resumes after failed exec."""
+    repository, control, runtime, tracker, target, environment = (
+        _generation_lock_fixture(tmp_path)
+    )
+    processes: list[subprocess.Popen[str]] = []
+    try:
+        first_writer = _start_replacement_lock_holder(
+            runtime, tracker, environment, "writer-one"
+        )
+        processes.append(first_writer)
+        _wait_for_generation_marker(
+            tracker / "writer-one.replacement-entered", (first_writer,)
+        )
+
+        reader = _start_generation_route(
+            repository,
+            control,
+            environment,
+            "reader-fails",
+            ("exec", "--root", str(target), "--", "/bin/true"),
+            status=42,
+        )
+        processes.append(reader)
+        _wait_for_generation_marker(
+            tracker / "reader-fails.-s.attempt", (first_writer, reader)
+        )
+        assert not (tracker / "reader-fails.-s.acquired").exists()
+        assert not (tracker / "reader-fails.selection").exists()
+        assert not (tracker / "reader-fails.validation").exists()
+        assert not (tracker / "reader-fails.docker-exec-entered").exists()
+        assert reader.poll() is None
+
+        (tracker / "writer-one.release-replacement").touch()
+        writer_output, writer_error = first_writer.communicate(timeout=30)
+        assert first_writer.returncode == 0, writer_error or writer_output
+        _wait_for_generation_marker(
+            tracker / "reader-fails.docker-exec-entered", (reader,)
+        )
+        assert (tracker / "reader-fails.selection").exists()
+        assert (tracker / "reader-fails.validation").exists()
+        assert (tracker / "reader-fails.ensure-0").exists()
+
+        (tracker / "writer-two.release-replacement").touch()
+        second_writer = _start_replacement_lock_holder(
+            runtime, tracker, environment, "writer-two"
+        )
+        processes.append(second_writer)
+        _wait_for_generation_marker(
+            tracker / "writer-two.-x.attempt", (reader, second_writer)
+        )
+        assert not (tracker / "writer-two.-x.acquired").exists()
+        assert not (tracker / "writer-two.replacement-entered").exists()
+
+        (tracker / "reader-fails.release-exec").touch()
+        reader_output, reader_error = reader.communicate(timeout=120)
+        assert reader.returncode == 42, reader_error or reader_output
+        assert not (tracker / "reader-fails.feedback").exists()
+        assert not (tracker / "reader-fails.host-input-import").exists()
+
+        _wait_for_generation_marker(
+            tracker / "writer-two.replacement-entered", (second_writer,)
+        )
+        writer_output, writer_error = second_writer.communicate(timeout=30)
+        assert second_writer.returncode == 0, writer_error or writer_output
+    finally:
+        for role in ("reader-fails", "writer-one", "writer-two"):
+            (tracker / f"{role}.release-exec").touch()
+            (tracker / f"{role}.release-replacement").touch()
+        for process in processes:
+            if process.poll() is None:
+                process.terminate()
+            try:
+                process.communicate(timeout=10)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.communicate(timeout=10)
 
 
 def test_replacement_candidate_inspect_failure_stops_before_transaction_callbacks(
@@ -4847,6 +5316,7 @@ exit "$rc"
     ("control_label", "mounts", "expected_rc", "expected_code", "expect_teardown"),
     [
         ("owned", "", 0, None, True),
+        ("owned", "", 0, "global_links_deferred", True),
         ("foreign", "", 2, "container_ownership_mismatch", False),
         (
             "owned",
@@ -4916,7 +5386,7 @@ _agent_canon_write_rollback_plan() {{ :; }}
 _agent_canon_ensure_container() {{ printf 'candidate\\n'; }}
     _agent_canon_run_controller() {{ :; }}
     _agent_canon_record_active_container() {{ :; }}
-    _agent_canon_install_global_links() {{ :; }}
+    _agent_canon_install_global_links() {{ return {23 if expected_code == "global_links_deferred" else 0}; }}
     _agent_canon_publish_controller_projection() {{ :; }}
     _agent_canon_replace_resident candidate
 rc=$?
@@ -5227,7 +5697,8 @@ def test_gpu006_stale_source_sync_mount_is_recreated_by_public_route(
         "/var/lib/agent-canon/source-sync",
         "/opt/agent-canon/source",
     }
-    expected_mounts.add(f"/targets/{valid_digest}")
+    if operation != "install":
+        expected_mounts.add(f"/targets/{valid_digest}")
     assert {mount["Destination"] for mount in replacement["Mounts"]} == expected_mounts
     assert f"/targets/{stale_digest}" not in {
         mount["Destination"] for mount in replacement["Mounts"]
@@ -5247,12 +5718,13 @@ def test_gpu006_stale_source_sync_mount_is_recreated_by_public_route(
     stop_index = next(
         index for index, call in enumerate(calls) if call.startswith("stop\t")
     )
-    if operation == "install":
-        assert stop_index < pull_index
-    else:
-        assert pull_index < stop_index
+    # The image is prepared before an existing resident is stopped (#1853).
+    assert pull_index < stop_index
     assert resident["id"] in calls[stop_index]
-    assert any(old_image_id in call for call in calls if call.startswith("tag\t"))
+    rollback_tagged = any(
+        old_image_id in call for call in calls if call.startswith("tag\t")
+    )
+    assert rollback_tagged == (operation != "install")
     if operation == "install":
         assert (
             subprocess.run(
@@ -5287,9 +5759,23 @@ def test_gpu006_stale_source_sync_mount_is_recreated_by_public_route(
         )
 
 
+@pytest.mark.parametrize(
+    ("install_args", "pull_fails", "health_polls", "profile_drift"),
+    [
+        ((), False, "0", ""),
+        (("--local-build",), False, "0", ""),
+        ((), True, "0", ""),
+        ((), False, "1000", ""),
+        ((), False, "0", "network"),
+    ],
+)
 def test_public_clean_install_uses_tracked_skills_and_first_target(
     tmp_path: Path,
     native_cli_input: Path,
+    install_args: tuple[str, ...],
+    pull_fails: bool,
+    health_polls: str,
+    profile_drift: str,
 ) -> None:
     """Install from empty state, then reconstruct over stale runtime residue."""
     home = tmp_path / "home"
@@ -5320,6 +5806,7 @@ def test_public_clean_install_uses_tracked_skills_and_first_target(
     )
     fake_state = tmp_path / "docker-state.json"
     fake_docker = ROOT / "tests" / "bootstrap" / "fake_docker.py"
+    docker_calls = tmp_path / "docker-calls.tsv"
     environment = {
         **os.environ,
         "HOME": str(home),
@@ -5327,6 +5814,10 @@ def test_public_clean_install_uses_tracked_skills_and_first_target(
         "AGENT_CANON_DOCKER": str(fake_docker),
         "FAKE_DOCKER_STATE": str(fake_state),
         "FAKE_DOCKER_VALID_IMAGE_IDS": "1",
+        "FAKE_DOCKER_FAIL_PULL": "1" if pull_fails else "0",
+        "FAKE_DOCKER_HEALTH_POLLS": health_polls,
+        "FAKE_DOCKER_DRIFT_ON_HEALTH": profile_drift,
+        "FAKE_DOCKER_CALLS": str(docker_calls),
     }
     common = [
         str(BOOTSTRAP),
@@ -5340,13 +5831,32 @@ def test_public_clean_install_uses_tracked_skills_and_first_target(
     assert list(personal_skills.glob("*/SKILL.md"))
 
     installed = subprocess.run(
-        [*common, "install"],
+        [*common, "install", *install_args],
         check=False,
         capture_output=True,
         text=True,
         env=environment,
     )
     assert installed.returncode == 0, installed.stderr
+    if health_polls == "1000":
+        assert '"code":"container_health_pending"' in installed.stderr
+    operations = [
+        line.split("\t", 1)[0] for line in docker_calls.read_text().splitlines()
+    ]
+    assert ("build" in operations) == bool(install_args or pull_fails)
+    assert ("pull" in operations) == (not install_args)
+    if pull_fails:
+        prior = json.loads(fake_state.read_text())
+        failed = subprocess.run(
+            [*common, "install", "--image-ref", "ghcr.io/example/unavailable:fixture"],
+            check=False,
+            capture_output=True,
+            text=True,
+            env={**environment, "FAKE_DOCKER_FAIL_BUILD": "1"},
+        )
+        assert failed.returncode == 2
+        assert '"code":"candidate_image_build_failed"' in failed.stderr
+        assert json.loads(fake_state.read_text())["containers"] == prior["containers"]
     assert (home / ".runtime").is_dir()
     assert personal_skills.is_dir()
     assert list(personal_skills.glob("*/SKILL.md"))
@@ -5378,6 +5888,8 @@ def test_public_clean_install_uses_tracked_skills_and_first_target(
         [*common, "start"], check=False, capture_output=True, text=True, env=environment
     )
     assert started.returncode == 0, started.stderr
+    if profile_drift:
+        assert '"code":"container_profile_drift"' in started.stderr
     added = subprocess.run(
         [
             *common,
@@ -5510,7 +6022,7 @@ def test_public_clean_install_uses_tracked_skills_and_first_target(
         env=environment,
     )
     assert repeated_add.returncode == 0, repeated_add.stderr
-    assert '"code": "target_registered"' in repeated_add.stdout
+    assert json.loads(repeated_add.stdout)["code"] == "target_registered"
     assert (
         len(
             (home / ".runtime" / "container-state" / "mounts.tsv")
@@ -5521,10 +6033,10 @@ def test_public_clean_install_uses_tracked_skills_and_first_target(
     )
 
 
-def test_clean_install_failure_restores_resident_and_lifecycle_state(
+def test_failed_install_removes_candidate_and_can_rebuild_with_preserved_data(
     tmp_path: Path,
 ) -> None:
-    """A failed replacement restores the pre-install resident and lifecycle."""
+    """Install preserves the volume and retries through a fresh activation."""
     home = tmp_path / "home"
     home.mkdir()
     origin = tmp_path / "origin.git"
@@ -5606,19 +6118,13 @@ def test_clean_install_failure_restores_resident_and_lifecycle_state(
     }
     before["images"][foreign_ref] = foreign_record
     fake_state.write_text(json.dumps(before), encoding="utf-8")
-    lifecycle_paths = [
-        state_root / "state.json",
-        state_root / "owner.json",
-        state_root / "mounts.toml",
-        state_root / "mounts.tsv",
-        active_image,
-    ]
-    lifecycle_before = {
-        path.relative_to(runtime).as_posix(): path.read_bytes()
-        if path.exists()
-        else None
-        for path in lifecycle_paths
-    }
+    volume_name = (
+        "agent-canon-runtime-"
+        + hashlib.sha256(str(home.resolve()).encode("utf-8")).hexdigest()
+    )
+    volume_root = Path(before["volumes"][volume_name]["Mountpoint"])
+    saved_archive = volume_root / "archive" / "previous-report.txt"
+    saved_archive.write_text("preserved\n", encoding="utf-8")
 
     failed = subprocess.run(
         [*common, "install"],
@@ -5631,22 +6137,13 @@ def test_clean_install_failure_restores_resident_and_lifecycle_state(
             "FAKE_DOCKER_FAIL_CONTROLLER_RC": "41",
         },
     )
-    assert failed.returncode != 0
+    assert failed.returncode == 41, failed.stderr
 
     after = json.loads(fake_state.read_text(encoding="utf-8"))
-    restored = after["containers"][container_name]
-    assert restored["Config"]["Image"] == old_image_ref
-    assert restored["Config"]["Labels"] == old_resident["Config"]["Labels"]
-    assert restored["Mounts"] == old_resident["Mounts"]
-    assert restored["HostConfig"] == old_resident["HostConfig"]
-    assert restored["State"]["Running"] is True
-    assert restored["State"]["Health"]["Status"] == "healthy"
-    for relative, content in lifecycle_before.items():
-        path = runtime / relative
-        if content is None:
-            assert not path.exists()
-        else:
-            assert path.read_bytes() == content
+    assert container_name not in after["containers"]
+    assert not active_image.exists()
+    assert after["volumes"][volume_name]["Mountpoint"] == str(volume_root)
+    assert saved_archive.read_text(encoding="utf-8") == "preserved\n"
     assert not (state_root / "rollback-plan.tsv").exists()
     assert not (state_root / ".pending-rollback-plan.tsv").exists()
 
@@ -5657,10 +6154,22 @@ def test_clean_install_failure_restores_resident_and_lifecycle_state(
         )
         if len(fields) == 3 and fields[0] == "tag" and "-rollback-" in fields[2]
     ]
-    assert rollback_refs
-    assert rollback_refs[-1] not in after["images"]
+    assert not rollback_refs
     assert after["images"][old_image_ref]["Id"] == old_image_id
     assert after["images"][foreign_ref] == foreign_record
+
+    retried = subprocess.run(
+        [*common, "install"],
+        check=False,
+        capture_output=True,
+        text=True,
+        env=environment,
+    )
+    assert retried.returncode == 0, retried.stderr
+    rebuilt = json.loads(fake_state.read_text(encoding="utf-8"))
+    assert rebuilt["containers"][container_name]["State"]["Running"] is True
+    assert saved_archive.read_text(encoding="utf-8") == "preserved\n"
+    assert active_image.is_file()
 
 
 def test_real_docker_public_clean_install_e2e(tmp_path: Path) -> None:
@@ -6070,8 +6579,8 @@ def test_container_controller_status_never_requires_docker(tmp_path: Path) -> No
     (control / "runtime").mkdir()
     completed = subprocess.run(
         [
-            "python3",
-            str(ROOT / "tools/runtime/container/bootstrap_runtime.py"),
+            str(ROOT / "tools/bin/agent-canon"),
+            "bootstrap-runtime",
             "--repository-root",
             str(ROOT),
             "--control-parent-root",
@@ -6150,9 +6659,15 @@ def test_scheduled_sync_attempts_pending_archives_after_source_failure(
 ) -> None:
     """A failed source refresh does not strand already-pending archive inputs."""
     install = tmp_path / "agent-canon"
-    archive_owner = install / "tools/runtime/archive/runtime_log_archive_git.py"
-    archive_owner.parent.mkdir(parents=True)
-    archive_owner.write_text("# test-owned source fixture\n", encoding="utf-8")
+    archive_cli = install / "tools/bin/agent-canon"
+    archive_cli.parent.mkdir(parents=True)
+    archive_cli.write_text(
+        "#!/usr/bin/env bash\n"
+        "if [[ ${1:-} == --version ]]; then exit 0; fi\n"
+        f"printf 'hook\\n' >> {str(tmp_path / 'phases.txt')!r}\n",
+        encoding="utf-8",
+    )
+    archive_cli.chmod(0o755)
     runtime = tmp_path / ".runtime"
     runtime.mkdir()
     phases = tmp_path / "phases.txt"
@@ -6160,7 +6675,6 @@ def test_scheduled_sync_attempts_pending_archives_after_source_failure(
 source {str(ADAPTER)!r}
 _agent_canon_advance_source() {{ printf 'source\\n' >> {str(phases)!r}; return 2; }}
 _agent_canon_json_error() {{ return 2; }}
-python3() {{ printf 'hook\\n' >> {str(phases)!r}; return 0; }}
 _agent_canon_container_name() {{ printf 'resident\\n'; }}
 _agent_canon_use_active_image() {{ printf 'active-image\\n' >> {str(phases)!r}; return 0; }}
 _agent_canon_ensure_container() {{ printf 'resident\\n'; }}
@@ -6174,6 +6688,7 @@ _agent_canon_volume_copy() {{
 _agent_canon_archive_eval_sync() {{ printf 'eval-publish\\n' >> {str(phases)!r}; return 0; }}
 _agent_canon_private_feedback_sync() {{ printf 'feedback\\n' >> {str(phases)!r}; return 0; }}
 AGENT_CANON_REPOSITORY_ROOT={str(install)!r}
+AGENT_CANON_NATIVE_BIN={str(archive_cli)!r}
 AGENT_CANON_RUNTIME_ROOT={str(runtime)!r}
 AGENT_CANON_STATE_ROOT={str(runtime / "container-state")!r}
 AGENT_CANON_PRIVATE_LOG_ROOT={str(tmp_path / "agent-canon-log")!r}
@@ -6199,16 +6714,10 @@ _agent_canon_sync_operation
 
 def test_target_generation_uses_reversible_shared_rollback_plan() -> None:
     """Target-only generations keep the same host rollback protocol."""
-    controller = (ROOT / "tools/runtime/container/bootstrap_runtime.py").read_text(
-        encoding="utf-8"
-    )
-    target_control = controller.split("def _container_control_run", 1)[1].split(
-        "\ndef build_parser", 1
-    )[0]
-    assert (
-        target_control.count("_container_materialize_rollback_plan(runtime, state)")
-        >= 2
-    )
+    controller = (
+        ROOT / "tools/runtime/dispatch/agent-canon/src/bootstrap_runtime.rs"
+    ).read_text(encoding="utf-8")
+    assert controller.count("self.materialize_rollback_plan(&state)?") >= 2
     assert '"image_ref": image.get("tag")' in controller
     rollback = (
         ADAPTER.read_text(encoding="utf-8")
@@ -6227,11 +6736,19 @@ def test_active_image_state_owns_ordinary_route_selection() -> None:
     assert "_agent_canon_read_active_image" in text
     assert "_agent_canon_record_active_container" in text
     assert text.count("_agent_canon_record_active_container") >= 3
-    ordinary = text.split(
-        "    install|update|start|stop|rollback|uninstall|target|tool|template|task|gc|eval|exec)",
+    ordinary = text.split("    exec|tool)", 1)[1].split(
+        "    install|update|start|stop|rollback|uninstall|target|template|task|gc|eval)",
         1,
-    )[1]
-    assert "_agent_canon_use_active_image" in ordinary
+    )[0]
+    route = text.split("_agent_canon_exec_tool_route_locked() {", 1)[1].split(
+        "\n}\n", 1
+    )[0]
+    assert "_agent_canon_with_replacement_lock --shared" in ordinary
+    assert (
+        route.index("_agent_canon_use_active_image")
+        < route.index("_agent_canon_ensure_container")
+        < route.index("_agent_canon_container_exec")
+    )
     assert '_agent_canon_image "$image_ref"' not in ordinary
     assert "AGENT_CANON_EXPECTED_IMAGE_ID=$candidate_image_id" in text
     assert "AGENT_CANON_EXPECTED_IMAGE_ID=$rollback_image_id" in text
@@ -6278,7 +6795,7 @@ def test_archive_and_codex_crossings_are_host_owned() -> None:
         'identity_args+=(--repository-id "$AGENT_CANON_SOURCE_REPOSITORY_ID")' in text
     )
     assert 'git -C "$log_root" merge --ff-only "origin/$branch"' in text
-    assert "runtime_log_archive_git.py" in text
+    assert "runtime-log-archive-git" in text
     assert '--archive-root "$AGENT_CANON_PRIVATE_LOG_ROOT"' in eval_archive
     assert eval_archive.index(
         '--archive-root "$AGENT_CANON_PRIVATE_LOG_ROOT"'
@@ -6292,22 +6809,21 @@ def test_archive_and_codex_crossings_are_host_owned() -> None:
     assert "_agent_canon_sync_personal_skill_view" not in text
     assert "skill-projection" not in text
     assert '"$codex_executable" --project-root "$codex_project"' in text
-    assert (
-        'if ((rc == 0)) && [[ "$operation" == exec || "$operation" == tool ]]; then'
-        in text
-    )
-    controller = (ROOT / "tools/runtime/container/bootstrap_runtime.py").read_text(
-        encoding="utf-8"
-    )
-    assert "source_identity = sub.add_parser" in controller
-    assert "normalize_remote" in controller
-    container_control = controller.split("def _container_control_run", 1)[1].split(
-        "\ndef build_parser", 1
+    exec_tool_route = text.split("    exec|tool)", 1)[1].split(
+        "    install|update|start|stop|rollback|uninstall|target|template|task|gc|eval)",
+        1,
     )[0]
-    assert "runtime_log_archive_git" not in container_control
-    assert "_host_private_feedback_sync" not in container_control
-    eval_sync_prepare = controller.split("    def eval_sync_prepare(", 1)[1].split(
-        "    def gc(", 1
+    assert "if ((exec_tool_rc == 0))" in exec_tool_route
+    assert "_agent_canon_private_feedback_sync_current_locked" in exec_tool_route
+    controller = (
+        ROOT / "tools/runtime/dispatch/agent-canon/src/bootstrap_runtime.rs"
+    ).read_text(encoding="utf-8")
+    assert '"source-identity"' in controller
+    assert "normalize_remote" in controller
+    assert "runtime_log_archive_git" not in controller
+    assert "_host_private_feedback_sync" not in controller
+    eval_sync_prepare = controller.split("fn eval_sync_prepare(", 1)[1].split(
+        "fn eval_collect(", 1
     )[0]
     assert "runtime_log_archive_git" not in eval_sync_prepare
     assert '"host_archive_requested"' in eval_sync_prepare
@@ -6711,9 +7227,6 @@ _agent_canon_prepare_host_runtime() {{
   mkdir -p "$AGENT_CANON_RUNTIME_ROOT/host-state" "$AGENT_CANON_STATE_ROOT"
 }}
 _agent_canon_source_sync_write() {{ :; }}
-_agent_canon_finish_clean_install() {{
-  printf '%s\\n' finish >> {str(marker)!r}
-}}
 _agent_canon_install_locked() {{
   printf '%s\\n' install >> {str(marker)!r}
   _agent_canon_json_error install_probe_failed "install transaction failed"

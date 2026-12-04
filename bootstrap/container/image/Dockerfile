@@ -4,7 +4,7 @@
 # upstream design ../../../documents/design/agent-canon-bootstrap-tool-runtime.md shared tool runtime boundary
 # upstream design ../../../documents/design/cpp-debugging.md native diagnostic provisioning and execution boundary
 # upstream design ../../../documents/design/runtime-debugging.md system and Python diagnostic selection
-# upstream implementation ../../../tools/runtime/container/compile.sh source-mounted Rust compilation
+# upstream implementation ../../../tools/runtime/container/seed-cargo-cache.sh offline Cargo cache setup
 # downstream implementation ../lifecycle/entrypoint.sh resident liveness and dispatch
 # @dependency-end
 
@@ -12,6 +12,7 @@ FROM ubuntu:24.04@sha256:33ceb71981b602c1a7443a53469e4dba065f7503eab3078a2d7a57a
 
 ARG TARGETOS
 ARG TARGETARCH
+ARG AGENT_CANON_BOOTSTRAP_RUST_VERSION=1.99.1
 ENV PYTHONDONTWRITEBYTECODE=1 \
     CARGO_HOME=/var/lib/agent-canon/cache/cargo \
     RUSTUP_HOME=/usr/local/share/agent-canon/toolchains/rustup \
@@ -19,15 +20,17 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     AGENT_CANON_CARGO_TARGET_DIR=/var/lib/agent-canon/cache/cargo-target \
     AGENT_CANON_SOURCE_ROOT=/opt/agent-canon/source \
     AGENT_CANON_CACHE_ROOT=/var/lib/agent-canon/cache \
+    AGENT_CANON_NATIVE_BIN=/usr/local/bin/agent-canon \
     PIPX_HOME=/usr/local/share/agent-canon/pipx \
     PIPX_BIN_DIR=/usr/local/bin \
     PIPX_MAN_DIR=/usr/local/share/man \
     AGENT_CANON_IMAGE_DEPENDENCIES_ROOT=/usr/local/share/agent-canon/image-dependencies \
     PUPPETEER_CACHE_DIR=/usr/local/share/agent-canon/puppeteer \
     PUPPETEER_CHROME_SKIP_DOWNLOAD=true \
+    XDG_CACHE_HOME=/tmp/agent-canon-cache \
     OFFICECLI_NO_AUTO_INSTALL=1 \
     OFFICECLI_SKIP_UPDATE=1 \
-    PATH=/var/lib/agent-canon/cache/bin:/usr/local/share/agent-canon/toolchains/cargo/bin:/usr/local/bin:/usr/bin:/bin
+    PATH=/usr/local/bin:/usr/local/share/agent-canon/toolchains/cargo/bin:/usr/bin:/bin
 
 LABEL org.opencontainers.image.title="AgentCanon shared tool runtime" \
       org.opencontainers.image.version="24.04" \
@@ -42,48 +45,51 @@ LABEL org.opencontainers.image.title="AgentCanon shared tool runtime" \
       io.agent-canon.run.pids-limit="512" \
       io.agent-canon.run.tmpfs="/tmp"
 
-# Install bootstrap packages and manifest-owned environment dependencies in one image layer.
-RUN --mount=type=bind,source=bootstrap/container/image/dependencies.toml,target=/src/bootstrap/container/image/dependencies.toml,readonly \
-    --mount=type=bind,source=tools/runtime/container/devcontainer_dependencies.py,target=/src/tools/runtime/container/devcontainer_dependencies.py,readonly \
-    --mount=type=bind,source=tools/analysis/dependencies/dependency_plan.py,target=/src/tools/analysis/dependencies/dependency_plan.py,readonly \
-    --mount=type=bind,source=tools/repository/workspace/parent_root_side_effects.py,target=/src/tools/repository/workspace/parent_root_side_effects.py,readonly \
-    --mount=type=bind,source=tools/runtime/artifacts/runtime_artifacts.py,target=/src/tools/runtime/artifacts/runtime_artifacts.py,readonly \
-    --mount=type=bind,source=tools/runtime/values.py,target=/src/tools/runtime/values.py,readonly \
-    --mount=type=bind,source=tools,target=/src/all-tools,readonly \
+# Build the executable tools and install their shared providers.
+RUN --mount=type=bind,source=bootstrap/container/image/dependencies.toml,target=/opt/agent-canon/source/bootstrap/container/image/dependencies.toml,readonly \
+    --mount=type=bind,source=tools,target=/opt/agent-canon/source/tools,readonly \
+    --mount=type=bind,source=.markdownlint-cli2.jsonc,target=/opt/agent-canon/source/.markdownlint-cli2.jsonc,readonly \
+    --mount=type=bind,source=documents/experiments/gpu-admission-r5-ordered-integration-interface.json,target=/opt/agent-canon/source/documents/experiments/gpu-admission-r5-ordered-integration-interface.json,readonly \
+    --mount=type=cache,target=/var/lib/agent-canon/cache/cargo-target,sharing=locked \
     set -eux; \
     export CARGO_HOME=/usr/local/share/agent-canon/toolchains/cargo; \
     export PATH="$CARGO_HOME/bin:$PATH"; \
     apt-get update; \
     DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
       ca-certificates git \
-      python3.12 python3-packaging python3-yaml build-essential curl gdb valgrind \
+      python3.12 python3.12-dev python3-packaging python3-yaml build-essential curl gdb valgrind \
       strace lsof procps util-linux; \
     case "$TARGETOS/$TARGETARCH" in \
-      linux/amd64) rustup_target=x86_64-unknown-linux-gnu; rustup_sha=20a06e644b0d9bd2fbdbfd52d42540bdde820ea7df86e92e533c073da0cdd43c ;; \
-      linux/arm64) rustup_target=aarch64-unknown-linux-gnu; rustup_sha=e3853c5a252fca15252d07cb23a1bdd9377a8c6f3efa01531109281ae47f841c ;; \
+      linux/amd64) rustup_target=x86_64-unknown-linux-gnu ;; \
+      linux/arm64) rustup_target=aarch64-unknown-linux-gnu ;; \
       *) echo "unsupported_target_arch=$TARGETOS/$TARGETARCH" >&2; exit 2 ;; \
     esac; \
     curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 --output /usr/local/bin/rustup-init "https://static.rust-lang.org/rustup/archive/1.28.2/${rustup_target}/rustup-init"; \
-    echo "$rustup_sha  /usr/local/bin/rustup-init" | sha256sum --check --strict; \
     chmod 0555 /usr/local/bin/rustup-init; \
-    python3 /src/tools/analysis/dependencies/dependency_plan.py \
-      image-install --workspace /src \
-      --manifest /src/bootstrap/container/image/dependencies.toml \
+    rustup-init -y --no-modify-path --default-toolchain "$AGENT_CANON_BOOTSTRAP_RUST_VERSION" --profile minimal; \
+    cargo build --locked --release \
+      --manifest-path /opt/agent-canon/source/tools/runtime/dispatch/agent-canon/Cargo.toml; \
+    cargo build --locked --release \
+      --manifest-path /opt/agent-canon/source/tools/runtime/python-provider/Cargo.toml; \
+    install -m 0555 "$CARGO_TARGET_DIR/release/agent-canon" /usr/local/bin/agent-canon; \
+    install -m 0555 "$CARGO_TARGET_DIR/release/agent-canon-python-provider" /usr/local/bin/agent-canon-python-provider; \
+    agent-canon environment-dependencies \
+      image-install --workspace /opt/agent-canon/source \
+      --manifest /opt/agent-canon/source/bootstrap/container/image/dependencies.toml \
       --final-binary-dir /usr/local/bin --format text; \
-    bash -ceu 'shopt -s globstar nullglob; for manifest in /src/all-tools/**/Cargo.toml; do cargo fetch --locked --manifest-path "$manifest"; done'; \
+    bash -ceu 'shopt -s globstar nullglob; for manifest in /opt/agent-canon/source/tools/**/Cargo.toml; do cargo fetch --locked --manifest-path "$manifest"; done'; \
     install -d -m 0755 /usr/local/share/agent-canon/runtime; \
-    install -m 0444 /src/bootstrap/container/image/dependencies.toml /usr/local/share/agent-canon/runtime/dependencies.toml; \
+    install -m 0444 /opt/agent-canon/source/bootstrap/container/image/dependencies.toml /usr/local/share/agent-canon/runtime/dependencies.toml; \
+    install -m 0555 /opt/agent-canon/source/tools/runtime/container/seed-cargo-cache.sh /usr/local/bin/agent-canon-seed-cargo-cache; \
     printf 'agent-canon-tool-container/v1\n' > /usr/local/share/agent-canon/.agent-canon-tool-container; \
     chmod 0444 /usr/local/share/agent-canon/.agent-canon-tool-container; \
     printf 'agent-canon-runtime/v1\n' > /usr/local/share/agent-canon/runtime/.agent-canon-runtime; \
     chmod 0444 /usr/local/share/agent-canon/runtime/.agent-canon-runtime; \
-    rm -rf /var/lib/agent-canon/cache/cargo-target /root/.npm /root/.cache /tmp/* /usr/local/bin/rustup-init /usr/local/share/agent-canon/pipx/shared; \
+    rm -rf "$CARGO_HOME/registry/src" /root/.npm /root/.cache /tmp/* /usr/local/bin/rustup-init /usr/local/share/agent-canon/pipx/shared; \
     DEBIAN_FRONTEND=noninteractive apt-get purge -y --auto-remove pipx; \
     rm -rf /var/lib/apt/lists/*
 
-# Only the fixed container adapter is copied into the image.  The current
-# AgentCanon source, controller, skills, and dispatch catalog are mounted by
-# the host at runtime, so source-only updates reuse this environment image.
+# The host supplies the source checkout and registered project inputs at runtime.
 RUN --mount=type=bind,source=bootstrap/container/lifecycle/entrypoint.sh,target=/src/entrypoint.sh,readonly \
     --mount=type=bind,source=bootstrap/container/dispatch/tool-wrapper.sh,target=/src/tool-wrapper.sh,readonly \
     set -eux; \

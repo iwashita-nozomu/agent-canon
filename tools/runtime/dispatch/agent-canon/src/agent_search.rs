@@ -4,12 +4,12 @@
 // upstream design ../../../../../documents/tools/search-coordination.md staged search owner contract
 // upstream implementation graph_client.rs owns typed source-derived dependency context
 // upstream implementation semantic_index/mod.rs owns semantic-index search
-// upstream implementation ../../../../../../bootstrap/container/image/dependencies.toml owns LSP server tool inputs
+// upstream environment ../../../../../bootstrap/container/image/dependencies.toml owns LSP server tool inputs
 // upstream implementation lsp_code_analysis.rs owns bounded code facts and LSP discovery
 // upstream implementation lib.rs exposes shared user-home path expansion
 // upstream design ../../../../../tools/catalog.yaml owns structured tool metadata
 // downstream implementation ../../../../../tests/agent_tools/test_search.py validates CLI provider routing and failure semantics
-// downstream test agent_search_tests.rs validates in-process owner composition with independent source and LSP fixtures
+// downstream implementation agent_search_tests.rs validates in-process owner composition with independent source and LSP fixtures
 // @dependency-end
 
 use crate::graph_client::GraphClient;

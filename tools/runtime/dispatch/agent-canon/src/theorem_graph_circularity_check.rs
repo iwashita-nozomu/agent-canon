@@ -3,7 +3,7 @@
 // responsibility Checks proposition-graph circularity, leaf origins, and forbidden reachability for theorem routes.
 // upstream design ../../../../../agents/skills/formal-proof-workflow.md requires graph-based circularity checks.
 // upstream design ../../../../../agents/skills/algorithm-proof-exploration.md separates projection evidence from convergence evidence.
-// downstream test ../../../../../tests/agent_tools/test_theorem_graph_circularity_check.py preserves independent graph oracles.
+// downstream implementation ../../../../../tests/agent_tools/test_theorem_graph_circularity_check.py preserves independent graph oracles.
 // @dependency-end
 
 //! Theorem graph circularity, terminal-leaf, and forbidden-reachability checks.

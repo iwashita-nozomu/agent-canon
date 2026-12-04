@@ -39,7 +39,6 @@ selections bypass the index. Generated consumers keep their own owner routes.
 | AgentCanon source update or publication is requested | [AgentCanon update](../skills/agent-canon-update.md) |
 | A team is selected, changed, or delegated | [team ownership](ROOT_EXECUTION.md#team-ownership) |
 | Selected validation or closeout is due | [completion reader map](CODEX_COMPLETION.md#reader-map) |
-| Any reader-facing text is about to be written | [reader-facing writing](ROOT_DELIVERY.md#reader-facing-writing) |
 | Verification results are about to be reported | [result reporting](ROOT_DELIVERY.md#result-reporting) |
 | Verification has failed | [bounded diagnosis](ROOT_EXECUTION.md#configured-execution-and-bounded-diagnosis) |
 | Prior failed attempts may determine adoption or rejection | [retrieve before deciding](../../documents/operations/notes-lifecycle.md#retrieve-before-deciding) |
@@ -56,9 +55,9 @@ The reader map is neither a startup packet nor an execution checklist.
 | Responsibility | Canonical owner | Validation / reader route |
 | --- | --- | --- |
 | root runtime entrypoint | `bootstrap.sh` | `bash bootstrap.sh --help` |
-| workflow family and role candidates | `agents/task_catalog.yaml` | `check_agent_runtime_alignment.py` |
-| public skill registry | `agents/skills/catalog.yaml` | `check_agent_runtime_alignment.py` |
-| AgentCanon source publication | [agents/skills/agent-canon-update.md](../skills/agent-canon-update.md) | repository-topic-clone and PR checks |
+| workflow family and role candidates | `agents/task_catalog.yaml` | `agent-canon check-agent-runtime-alignment` |
+| public skill registry | `agents/skills/catalog.yaml` | `agent-canon check-agent-runtime-alignment` |
+| AgentCanon source publication | [agents/skills/agent-canon-update.md](../skills/agent-canon-update.md) | Git merge and PR readback |
 | entrypoint responsibility grammar | [documents/design/entrypoint-owner-map.md](../../documents/design/entrypoint-owner-map.md) | `agent-canon docs check-entrypoints` |
 | implementation decision precedence | [engineering principles](../../documents/conventions/software-engineering-principles.md) | selected implementation/review evidence |
 

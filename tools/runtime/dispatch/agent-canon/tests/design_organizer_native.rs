@@ -3,7 +3,7 @@
 // responsibility Runs the native design organizer against the frozen CPython CLI oracle and explicit mutation contract.
 // upstream implementation ../src/docs.rs owns native organizer planning, reporting, and CLI routing
 // upstream implementation ../src/source_mutation.rs owns capability-bound organizer copies
-// upstream evidence ../../../../../tests/fixtures/design_organizer/python_golden.json freezes old CLI outcomes and input metadata
+// upstream reference ../../../../../tests/fixtures/design_organizer/python_golden.json freezes old CLI outcomes and input metadata
 // upstream implementation ../src/runtime_boundary.rs owns external report admission
 // @dependency-end
 

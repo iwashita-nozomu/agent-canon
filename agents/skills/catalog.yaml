@@ -5,10 +5,8 @@ version: 1
 # upstream design code-visualization.md sole public visualization owner and typed projection contract
 # downstream design ./skill-dependencies.yaml owns prerequisites, successors, order constraints, and parallel-independent relations
 # downstream design ../canonical/CODEX_WORKFLOW.md consumes the skill catalog during task routing
-# downstream implementation ../../tools/agent/skills/skill_route_catalog.py parses complete rule and capability metadata
-# downstream implementation ../../tools/agent/orchestration/route.py consumes routing and dependency-derived skill order
-# downstream implementation ../../tools/runtime/lifecycle/bootstrap_agent_run.py reads selected canonical documents from this catalog
-# downstream implementation ../../tools/validation/semantic/runtime/check_agent_runtime_alignment.py validates public skill catalog consistency
+# downstream implementation ../../tools/runtime/dispatch/agent-canon/src/catalog/skill_routes.rs consumes routing and dependency-derived skill order
+# downstream implementation ../../tools/runtime/dispatch/agent-canon/src/runtime_alignment.rs validates public skill catalog consistency
 # downstream implementation ../../tests/agent_tools/test_route.py tests canonical visualization capability routing
 # @dependency-end
 
@@ -191,7 +189,7 @@ skill_families:
     shim: .codex/personal/skills/change-review/SKILL.md
     discovery:
       name: change-review
-      description: "Use for code review, doc review, or AI-generated diff review when you need findings-first output focused on bugs, regressions, missing tests, and broken assumptions."
+      description: "Use for code or doc reviews, source comparisons such as changes in code complexity, and AI-generated diffs to assess regressions, missing tests, or broken assumptions."
     routing:
       stage_policy: active
       reason: review findings or implementation changes need findings-first review
@@ -254,7 +252,7 @@ skill_families:
     shim: .codex/personal/skills/oop-readability-check/SKILL.md
     discovery:
       name: oop-readability-check
-      description: "Use when the user asks to run the OOP readability checker, SOLID check, OOP check, readability check, produce a mechanical OOP report table, or interpret/prioritize OOP readability results; keep mechanical tool output separate from agent analysis."
+      description: "Use to run or interpret the Python or C++ OOP readability and SOLID checker when mechanical evidence is requested."
     routing:
       stage_policy: active
       reason: OOP readability or readability guard evidence is in scope
@@ -530,12 +528,12 @@ skill_families:
         - ["AgentCanon", "ツール", "コンテナ"]
         - ["AgentCanon", "評価", "収集"]
   - id: repository-topic-clone
-    purpose: Prepare, reuse, merge, publish-readback, and reconstructibly clean one generic repository topic checkout before repository-kind policy decoration.
+    purpose: Create, reuse, merge, publish, and clean task checkouts with standard Git.
     canonical_doc: agents/skills/repository-topic-clone.md
     shim: .codex/personal/skills/repository-topic-clone/SKILL.md
     discovery:
       name: repository-topic-clone
-      description: "Use for any parent, dependency, or standalone repository topic checkout under workspace/{topic}/{repo}; linked-worktree or independent-clone mode is selected by repository relationship, and repository kind is a post-checkout policy decorator."
+      description: "Use standard Git to create or reuse a task checkout, merge current main, and remove an unused worktree or clone while preserving existing work."
     routing:
       stage_policy: active
       reason: a requested repository clone, branch reuse, origin/main merge, or reconstructibility cleanup operation is in scope
@@ -551,15 +549,15 @@ skill_families:
         - ["repository", "クローン"]
         - ["topic", "clone"]
   - id: dependency-module-change
-    purpose: Decorate the generic repository topic checkout lifecycle with .gitmodules, gitlink, pin, and projection policy.
+    purpose: Change dependencies through standard Git and the consumer's existing dependency and pin declarations.
     canonical_doc: agents/skills/dependency-module-change.md
     shim: .codex/personal/skills/dependency-module-change/SKILL.md
     discovery:
       name: dependency-module-change
-      description: "Use when a dependency source change, independent topic checkout, or reconstructibility-based checkout cleanup is required."
+      description: "Use standard Git to change dependency source, publish its PR, and adopt the selected commit through the consumer's existing dependency declarations."
     routing:
       stage_policy: active
-      reason: dependency module identity, gitlink, pin, or projection policy decorates a generic repository topic clone lifecycle
+      reason: dependency source, gitlink, or consumer pin changes are in scope
       triggers:
         - ["dependency", "module", "change"]
         - ["dependency", "source", "clone"]
@@ -960,12 +958,12 @@ skill_families:
         - ["マークダウン", "体裁"]
         - ["マークダウン", "リンク"]
   - id: mvp-skeleton
-    purpose: Define MVP, prototype, v0, and thin-slice work as the smallest complete final product scope with a runnable core path, required failure and cleanup behavior, and acceptance evidence.
+    purpose: Deliver an explicitly requested MVP or prototype with runnable paths, required failure and cleanup behavior, and acceptance evidence.
     canonical_doc: agents/skills/mvp-skeleton.md
     shim: .codex/personal/skills/mvp-skeleton/SKILL.md
     discovery:
       name: mvp-skeleton
-      description: "Use when creating, scaffolding, planning, or implementing an MVP, prototype, runnable vertical slice, product skeleton, v0, or thin vertical slice and the agent must define the smallest complete final product scope. Trigger for MVP作成, プロトタイプ, 骨格だけ, core runnable path, thin vertical slice, scope creep, over-polish, and cases where early implementation is getting unnecessary UI, architecture, features, or tests."
+      description: "Use for an explicitly requested MVP, prototype, runnable vertical slice, product skeleton, or v0. Deliver the requested paths with observable acceptance."
   - id: document-canon-cleanup
     purpose: Find non-canonical documents and route edits to source canon instead of mirrors, generated evidence, or stale copies.
     canonical_doc: agents/skills/document-canon-cleanup.md
@@ -1021,14 +1019,14 @@ skill_families:
     shim: .codex/personal/skills/dependency-analysis/SKILL.md
     discovery:
       name: dependency-analysis
-      description: "Use when checking, validating, or diagnosing repository dependency manifests, expanding code/header/search dependencies into a change-impact packet, or preparing repair-planning and subagent handoff context before editing, review, or closeout."
+      description: "Use to trace the cause of a reported repository problem, assess code and manifest dependencies, or resolve change impact before repair or review."
   - id: worktree-health
-    purpose: Review worktree scope, drift, and cleanup readiness.
+    purpose: Use standard Git to inspect checkout state and safely remove unused worktrees or clones.
     canonical_doc: agents/skills/worktree-health.md
     shim: .codex/personal/skills/worktree-health/SKILL.md
     discovery:
       name: worktree-health
-      description: "Use this skill to review current checkout authority, run-bundle drift, legacy worktree cleanup evidence, and cleanup readiness."
+      description: "Use standard Git to inspect a checkout, preserve existing changes, resolve its worktree state, or remove an unused checkout after preserving needed content."
   - id: retention
     purpose: Plan retention, archive, externalization, or deletion of existing experiment results without owning execution or serialization.
     canonical_doc: agents/skills/retention.md
@@ -1045,7 +1043,7 @@ skill_families:
     shim: .codex/personal/skills/experiment-lifecycle/SKILL.md
     discovery:
       name: experiment-lifecycle
-      description: "Use this skill when preparing, running, or validating experiments."
+      description: "Use for requested experiment planning, execution, validation, result interpretation, reruns, or topic setup."
     routing:
       stage_policy: active
       reason: experiment run, lifecycle, artifacts, results, or rerun workflow is in scope
@@ -1126,7 +1124,7 @@ skill_families:
     shim: .codex/personal/skills/computational-optimization/SKILL.md
     discovery:
       name: computational-optimization
-      description: "Use when designing, implementing, reviewing, or diagnosing numerical optimization, solvers, preconditioners, convergence, gradients, Jacobians, Hessians, KKT conditions, tolerances, or optimization benchmarks; fixes the mathematical and validation contract before code or experiment changes."
+      description: "Use for loss functions and changes to their terms, numerical optimization, solvers, preconditioners, convergence, gradients, Jacobians, Hessians, KKT conditions, tolerances, and optimization benchmarks."
     routing:
       stage_policy: active
       reason: numerical optimization, solver, convergence, derivative, or KKT validation contract is in scope

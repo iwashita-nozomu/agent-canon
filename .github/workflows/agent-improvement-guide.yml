@@ -2,8 +2,8 @@
 # contract configuration
 # responsibility Generates bounded AgentCanon improvement guidance for its generator surface and manual dispatch.
 # upstream design ../../agents/skills/agent-canon-update.md PR evidence rules
-# upstream implementation ../../eval/producers/generate_agent_improvement_guide.py builds the guide
-# upstream implementation ../../tools/runtime/artifacts/runtime_artifacts.py owns external report/archive paths
+# upstream implementation ../../tools/runtime/dispatch/agent-canon/src/agent_runtime_dashboard.rs builds the guide
+# upstream implementation ../../tools/runtime/dispatch/agent-canon/src/runtime_boundary.rs owns external artifact paths
 # @dependency-end
 
 # Standalone AgentCanon improvement guidance workflow. Derived repositories run
@@ -14,7 +14,7 @@ on:
   pull_request:
     paths:
       - ".github/workflows/agent-improvement-guide.yml"
-      - "eval/producers/generate_agent_improvement_guide.py"
+      - "tools/runtime/dispatch/agent-canon/src/agent_runtime_dashboard.rs"
       - "tests/agent_tools/test_generate_agent_improvement_guide.py"
   workflow_dispatch:
 
@@ -54,14 +54,7 @@ jobs:
       - name: Start shared tool runtime
         run: |
           set -euo pipefail
-          key="$(bash "${AGENT_CANON_CANDIDATE_SOURCE}/bootstrap/container/image/digest.sh" "${AGENT_CANON_CANDIDATE_SOURCE}")"
-          image="ghcr.io/${GITHUB_REPOSITORY}:env-${key}"
-          if docker buildx imagetools inspect "${image}" >/dev/null 2>&1; then
-            "${AGENT_CANON_CANDIDATE_SOURCE}/bootstrap.sh" --control-parent-root "${AGENT_CANON_CONTROL_PARENT_ROOT}" install
-          else
-            "${AGENT_CANON_CANDIDATE_SOURCE}/bootstrap.sh" --control-parent-root "${AGENT_CANON_CONTROL_PARENT_ROOT}" update --local-build
-          fi
-          "${AGENT_CANON_CANDIDATE_SOURCE}/bootstrap.sh" --control-parent-root "${AGENT_CANON_CONTROL_PARENT_ROOT}" start
+          "${AGENT_CANON_CANDIDATE_SOURCE}/bootstrap.sh" --control-parent-root "${AGENT_CANON_CONTROL_PARENT_ROOT}" install
           "${AGENT_CANON_CANDIDATE_SOURCE}/bootstrap.sh" --control-parent-root "${AGENT_CANON_CONTROL_PARENT_ROOT}" target add --root "${GITHUB_WORKSPACE}" --mode read-only
 
       - name: Generate improvement guide
@@ -70,10 +63,23 @@ jobs:
           guide_dir="$(realpath -m -- "${AGENT_CANON_CONTROL_PARENT_ROOT}/agent-improvement-guide")"
           guide_path="${guide_dir}/agent-improvement-guide-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.md"
           container_guide="/var/lib/agent-canon/runtime/reports/agent-improvement-guide/agent-improvement-guide-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.md"
+          guide_stderr="${RUNNER_TEMP}/agent-improvement-guide.stderr"
+          result=0
           "${AGENT_CANON_CANDIDATE_SOURCE}/bootstrap.sh" --control-parent-root "${AGENT_CANON_CONTROL_PARENT_ROOT}" \
             tool run --root "${GITHUB_WORKSPACE}" generate-agent-improvement-guide -- \
             --root . --runtime-root /var/lib/agent-canon/runtime --out "${container_guide}" \
-            --output-mode 644
+            --output-mode 644 2>"${guide_stderr}" || result=$?
+          cat -- "${guide_stderr}" >&2
+          if (( result != 0 )); then
+            status_path="${RUNNER_TEMP}/agent-improvement-guide-runtime.json"
+            if receipt="$(jq -Rer 'fromjson? | select(.schema == "agent-canon.bootstrap-receipt.v2" and .code == "tool_failed") | .evidence.receipt_path | strings | select(test("^/var/lib/agent-canon/runtime/receipts/[0-9]{8}T[0-9]{6}Z-exec-[a-f0-9]{32}[.]json$"))' "${guide_stderr}")" &&
+               "${AGENT_CANON_CANDIDATE_SOURCE}/bootstrap.sh" --control-parent-root "${AGENT_CANON_CONTROL_PARENT_ROOT}" status >"${status_path}" &&
+               container="$(jq -er 'select(.schema == "agent-canon.bootstrap-receipt.v2" and .status == "ok" and .operation == "status") | .container | select(.drift == false) | .name | strings | select(length > 0)' "${status_path}")"; then
+              docker cp -- "${container}:${receipt}" - | tar -xOf - |
+                jq -c '{stderr: .details.stderr_preview, truncated: .details.stderr_truncated}' >&2 || true
+            fi
+            exit "${result}"
+          fi
           "${AGENT_CANON_CANDIDATE_SOURCE}/bootstrap.sh" --control-parent-root "${AGENT_CANON_CONTROL_PARENT_ROOT}" \
             tool export guide --destination "${guide_dir}"
           cat "${guide_path}" >> "${GITHUB_STEP_SUMMARY}"

@@ -9,11 +9,12 @@ upstream design ../../agents/skills/skill-dependencies.yaml typed prerequisite, 
 upstream design ../../agents/canonical/skills.md public skill reader/index boundary
 upstream design ./skill-tool-invocation-graph.md skill/tool identity, graph projection, and readback contract
 upstream design ../../documents/codex/prompt-skill-evaluation-checklist.md fresh evaluator and report contract
-downstream implementation ../../tools/agent/orchestration/route.py deterministic catalog-backed route consumer
-downstream implementation ../../tools/agent/skills/skill_dependency_map.py graph materializer and semantic golden producer
-downstream implementation ../../tools/validation/semantic/runtime/check_agent_runtime_alignment.py host-discovery and catalog/shim parity checker
-downstream implementation ../../tools/validation/semantic/skills/check_skill_frontmatter.py frontmatter readback checker
-downstream implementation ../../tools/validation/semantic/skills/check_skill_tool_invocation_graph.py graph projection readback checker
+downstream implementation ../../tools/runtime/dispatch/agent-canon/src/catalog/skill_routes.rs deterministic catalog-backed route consumer
+downstream implementation ../../tools/runtime/dispatch/agent-canon/src/catalog/skill_dependency_graph.rs graph materializer and semantic golden producer
+downstream implementation ../../tools/runtime/dispatch/agent-canon/src/runtime_alignment.rs host-discovery and catalog/shim parity checker
+downstream implementation ../../tools/runtime/dispatch/agent-canon/src/catalog/skill_materialization.rs native v3 readback renderer and byte comparison
+downstream implementation ../../tools/runtime/dispatch/agent-canon/src/skill_frontmatter.rs native frontmatter compatibility command
+downstream implementation ../../tools/runtime/dispatch/agent-canon/src/catalog/skill_dependency_graph.rs graph projection readback checker
 @dependency-end
 -->
 
@@ -68,15 +69,15 @@ Wave 4 の target state は次です。
 - agents/skills/skill-dependencies.yaml の relation は唯一の dependency source
   とする。shim に relation の配列や routing policy を写さない。
 - .codex/personal/skills/<skill>/SKILL.md は frontmatter、owner link、source identity、
-- catalog の全 public skill を同じ schema、同じ template、同じ materializer で生成する（`agents/skills/catalog.yaml`、`tools/agent/skills/skill_shim_materializer.py`）。
+- catalog の全 public skill を同じ schema、同じ template、同じ native materializer で生成する（`agents/skills/catalog.yaml`、`tools/runtime/dispatch/agent-canon/src/catalog/skill_materialization.rs`）。
   SKILL.md の唯一の writer は materializer である。
 - shim 側には routing 実装を置かない。prompt の keyword、description の単語、
   近接 filename、shim の prose は capability、workflow、ToolCall を選ぶ authority
-  ではない。全体 route.py は既存の catalog/dependency の route owner として、
+  ではない。全体 agent-canon route は既存の catalog/dependency の route owner として、
   catalog の既存の route identity を入力に決定論的な route output を作る。この
   Wave は triggers を追加・複製・再解釈しない。したがって「keyword routing を
   廃止する」は shim prose からの keyword matcher/classifier を廃止する、という
-  所有境界であり、route.py の既存 owner data を別の shim route に置き換えること
+  所有境界であり、agent-canon route の既存 owner data を別の shim route に置き換えること
   ではない。
 
 この設計は、実装済みの materializer、bootstrap、catalog、graph readback の責務と
@@ -103,7 +104,7 @@ materializer はその target だけを生成し、`.codex/config.toml` に skil
   再掲すること。
 - routing.triggers を新しい keyword matcher、classifier、shim-side policy に
   変えること。
-- skill-dependencies.yaml、route.py、graph の identity を shim から再構築する
+- skill-dependencies.yaml、agent-canon route、graph の identity を shim から再構築する
   こと。
 - third-party vendor/skills adapter の symlink 契約を public skill shim に
   流用すること。
@@ -116,8 +117,8 @@ materializer はその target だけを生成し、`.codex/config.toml` に skil
 | --- | --- | --- | --- |
 | skill identity / purpose | agents/skills/catalog.yaml | skill_id への参照 | 別の skill 一覧 |
 | host discovery | `~/.agents/skills/*/SKILL.md` の Codex 自動探索 | name、description | 列挙 config、独自 discovery lane |
-| canonical prose | agents/skills/<skill>.md | 相対 link と digest | canonical rules のコピー |
-| trigger / route identity | catalog.yaml#skill:<id>.routing と route.py | route locator と route digest | trigger 配列、keyword matcher、route decision |
+| canonical prose | agents/skills/<skill>.md | 相対 link | canonical rules のコピー |
+| trigger / route identity | catalog.yaml#skill:<id>.routing と agent-canon route | route locator と route digest | trigger 配列、keyword matcher、route decision |
 | dependencies | skill-dependencies.yaml | invocation locator と digest | prerequisite/successor の再掲 |
 | graph identity / edge | skill_dependency_map.py の source universe | 参照用 graph locator | graph edge の再 materialize |
 
@@ -166,7 +167,7 @@ field の値は次のように固定します。
 | discovery.method | `managed-global-agents-skills-discovery`。bootstrap の固定 directory link 経由で Codex の global skill 自動探索を使い、config 配列は作らない |
 | identity.* | catalog、dependency、route owner の identity digest。shim は payload を複製しない |
 | render.mode | 常に adapter_only。canonical prose は materialize 対象外 |
-| render.template_id | skill-runtime-shim-md-v3 |
+| render.template_id | skill-runtime-shim-md-v4 |
 | provenance.* | repository-relative source digest、materializer identity、record digest。absolute execution path は入れない |
 
 ### Canonical serialization and digest
@@ -183,18 +184,11 @@ record digest は、digest field を除いた canonical JSON bytes `P` に対し
 digest は catalog、dependency、route owner の canonical bytes から計算します。
 shim record は owner payload を複製せず、各 owner の identity digest を参照します。
 
-rendered shim は source、canonical、route、dependency、discovery config、
-materializer を個別 comment として複製しません。materializer は
-`SkillRuntimeShimRecord` 全体を owner source から再構成し、次の単一 comment だけを
-render/readback します。
-
-~~~text
-<!-- materialization-record: {"schema":"agent_canon.skill_runtime_shim.materialization_record","version":3,"record_digest":"<hex64>"} -->
-~~~
-
-record_digest の preimage は canonical doc、route/dependency identity、shim path/discovery method、materializer/template identity を含みます。
-comment 自体は owner payload を再掲せず、readback は comment の exact
-schema/version/digest と owner sources から再構成した record digest を照合します。
+materializer は owner source から `SkillRuntimeShimRecord` を組み立て、
+実行結果に record digest を返します。canonical doc、route/dependency identity、
+discovery、materializer/template の変更はこの record に反映されます。
+起動用のファイルは discovery metadata と canonical doc への相対リンクから生成します。
+readback は実ファイルを生成した内容と比較し、projection digest は skill ID と生成内容から計算します。
 
 ### Determinism and idempotent fixed point
 
@@ -202,15 +196,26 @@ schema/version/digest と owner sources から再構成した record digest を�
 
 - `determinism` は同じ source snapshot、native owner、materializer
   version、record input に対して、同じ canonical record bytes/digest、同じ generated
-  content bytes、同じ catalog-sized projection digest map を返す純粋な render property です（`tools/agent/skills/skill_shim_materializer.py`）。
+  content bytes、同じ catalog-sized projection digest map を返す純粋な render property です（`tools/runtime/dispatch/agent-canon/src/catalog/skill_materialization.rs`）。
 - `idempotent fixed point` は実体 target に対する二回の materialize/readback protocol
   の property です。初回は legacy body から content delta が発生し得ます。初回完了後、
-  source が不変なら（`tools/agent/skills/skill_shim_materializer.py`）、二回目は同じ record digest、catalog-sized projection digest map、readback
+  source が不変なら（`tools/runtime/dispatch/agent-canon/src/catalog/skill_materialization.rs`）、二回目は同じ record digest、catalog-sized projection digest map、readback
   digest/status を返し、`content_delta_count=0`、`content_delta_paths=[]` になります。
   canonical doc を含む record source が一件でも変わった場合は、acceptance fixture を
   更新する前に catalog-derived な全 target を materialize/readback して target tree を収束させます。その
   収束済み tree から fixture producer を二回実行し、first/second とも
   `content_delta_count=0`、`content_delta_paths=[]` を固定します。
+
+`agent-canon check-skill-frontmatter` は read-only native readback route です。
+既存の Rust catalog/route/dependency owners から v3 record と expected shim bytes を再構成し、
+tracked target と比較します。対象を書き換えず、native `skill-shim-materializer` が同じ
+`skill_materialization.rs` owner の byte contract で check/materialize/readback を実行し、
+既存 checker は差分 path を返します。
+
+Checker の責務は catalog schema admission、typed route/dependency validation、v3 record と
+rendered bytes の readback です。Python writer が source snapshot digest を作るために呼ぶ
+skill/tool graph の design-correspondence checks は、この checker の drift 判定に使われないため
+重ねて実行しません。graph と design の admission は既存 graph owner が担当します。
 
 実装時の fixture は
 `tests/fixtures/skill-runtime-shim/fixed-point/expected.json`、acceptance test は
@@ -243,7 +248,7 @@ FixedPointAcceptance = {
 }
 ~~~
 
-acceptance は record/projection/readback の各 map が catalog の skill id 集合と一致すること（`agents/skills/catalog.yaml`、`tools/agent/skills/skill_shim_materializer.py`）、first/second
+acceptance は record/projection/readback の各 map が catalog の skill id 集合と一致すること（`agents/skills/catalog.yaml`、`tools/runtime/dispatch/agent-canon/src/catalog/skill_materialization.rs`）、first/second
 の digest map が byte-for-byte equal であること、second run の content delta がゼロ
 であることを同時に検査します。per-file replace の途中停止後も、同じ materializer を
 再実行した second run がこの fixed-point fixture に一致するまで accepted にしません。
@@ -256,7 +261,7 @@ discovery の値は現行 frontmatter の readback から一度だけ移しま�
 
 各 SKILL.md は次の順序・節だけを持ちます。実装時の template は placeholder を
 出力しません。例えば `agent-orchestration` の canonical path は
-`../../../agents/skills/agent-orchestration.md` と具体化されます。
+`../../../../agents/skills/agent-orchestration.md` と具体化されます。
 各 skill では `posixpath.relpath(owner.canonical_doc, ".codex/personal/skills/<id>")` で
 同じ相対 link を計算します。
 
@@ -265,13 +270,12 @@ discovery の値は現行 frontmatter の readback から一度だけ移しま�
 name: <discovery.name>
 description: <discovery.description>
 ---
-<!-- materialization-record: {"schema":"agent_canon.skill_runtime_shim.materialization_record","version":3,"record_digest":"<provenance.record_digest>"} -->
 
 <!--
 @dependency-start
 contract skill
 responsibility Exposes <skill-id> for runtime discovery.
-upstream design ../../../agents/skills/<skill-id>.md owner
+upstream design ../../../../agents/skills/<skill-id>.md owner
 @dependency-end
 -->
 
@@ -279,17 +283,12 @@ upstream design ../../../agents/skills/<skill-id>.md owner
 
 ## Canonical Skill
 
-Canonical workflow and policy: [agent-orchestration](../../agents/skills/agent-orchestration.md).
-Read that owner before applying the skill. This file is only the Codex discovery
-adapter; it does not restate the canonical skill prose.
+Canonical workflow and policy: [agent-orchestration](../../../../agents/skills/agent-orchestration.md).
 
-
+1. Read the canonical owner before applying this skill.
 ~~~
 
-dependency headerの具体的な field は source record の owner links から生成し、
-canonical document の dependency header をコピーしません。固定の responsibility は
-「Exposes <skill-id> for runtime discovery.」とし、upstream は catalog、dependency
-とします。これで owner link は残りますが、個別 skill の policy は二重管理になりません。
+dependency header は discovery の責務と canonical doc への upstream を示します。
 
 native entrypoint owner is responsible for argv, process status, output, and permission/environment semantics.
 materializer 以外の writer が SKILL.md を変更したら writer-inventory failure とします。
@@ -301,17 +300,14 @@ materializer 以外の writer が SKILL.md を変更したら writer-inventory f
 
 | 状態 | canonical owner | runtime file | 処理 |
 | --- | --- | --- | --- |
-| canonical_prose | agents/skills/<id>.md | adapter_only shim | 正常な v3。canonical link と単一 materialization-record comment だけを生成 |
-| generated_prior_schema | 直前 generated schema の完全な bytes | adapter 節 | frontmatter と安定本文が一致し、record version/digest だけが旧値なら再生成 |
+| canonical_prose | agents/skills/<id>.md | adapter_only shim | discovery metadata、canonical link、生成された案内を保持 |
+| generated_prior_schema | 以前の generated schema | adapter 節 | skill 名と生成された本文が一致する場合、旧 record comment を外した形へ再生成 |
 | legacy_canonical_prose | canonical doc と重複する既存 shim prose | 生成停止 | canonical prose を adapter 節へ推測で縮退しない |
 | legacy_mixed_or_unknown | 未確定 | 生成停止 | shim-only の意味を自動で canonical policy に昇格せず、blocking finding として修正 |
 
 移行は current shim body を正規表現で keyword routing するものではありません。
-旧 generated schema は frontmatter、canonical owner link、dependency manifest、
-command invocation、全 section が現行 template と一致し、version/digest のみが
-旧値の場合だけ受理します。
-field digest mismatch はすべて fail closed です。canonical doc の first heading、
-semantic similarity、keyword、近接 path、section membership へ fallback しません。
+旧 generated schema の判定には frontmatter の skill 名と、
+旧 record comment を除いた本文の一致を使います。
 受理できない block は全件 locator/digest 付き receipt に出し、一件でも存在すれば
 per-file replace の前に generation を停止します。canonical prose については semantic
 similarity を oracle にせず、次の `LegacyResolutionRecord` を全 block に対して作ります。
@@ -339,10 +335,15 @@ numbered policy rule は移行 receipt を経ずに保持しません。
 予定する唯一の writer surface は次です。
 
 ~~~bash
-python3 tools/agent/skills/skill_shim_materializer.py check --root . --all
-AGENT_CANON_PARENT_ROOT="$PWD" python3 tools/agent/skills/skill_shim_materializer.py materialize --root . --all
-python3 tools/agent/skills/skill_shim_materializer.py readback --root . --all
+tools/bin/agent-canon skill-shim-materializer check --root . --all
+tools/bin/agent-canon skill-shim-materializer materialize --root . --all \
+  --source-mutation-capability-json '{"allowed_paths":[".codex/personal/skills"],"purpose":"skill-shim-materializer","authority":"explicit-materialize"}'
+tools/bin/agent-canon skill-shim-materializer readback --root . --all
 ~~~
+
+materialize に渡す `SourceMutationCapability` は catalog 由来の shim subtree だけを
+許可します。writer はそこでも catalog が指定した
+`.codex/personal/skills/<skill_id>/SKILL.md` だけを更新します。
 
 持ち、SKILL.md の変更 route は持ちません。予定する materializer の段階は
 `preflight -> classify -> bind -> render -> stage -> per-file replace -> readback`
@@ -389,13 +390,12 @@ runtime targets:     .codex/personal/skills/<skill_id>/SKILL.md for all catalog 
 source diff:         agents/skills/catalog.yaml (discovery.name/description only)
 host discovery:      Codex automatic global .agents/skills discovery via one managed directory link; no config registry
 canonical/deps:      read-only agents/skills/<id>.md and skill-dependencies.yaml
-runtime source:      tools/agent/skills/skill_shim_materializer.py (normal implementation diff)
-                       show/check remain read-only)
+runtime source:      tools/runtime/dispatch/agent-canon/src/catalog/skill_materialization.rs (`skill-shim-materializer` native check/materialize/readback owner)
 tests:               tests/agent_tools/test_skill_shim_materializer.py and
                       tests/agent_tools/test_skill_shim_evaluation.py plus
                       tests/fixtures/skill-runtime-shim/fixed-point/expected.json
                       (normal implementation diff)
-eval producer:       eval/producers/skill_shim_evaluation.py (normal implementation diff)
+eval producer:       tools/runtime/dispatch/agent-canon/src/skill_shim_evaluation.rs (normal implementation diff)
 ~~
 
 `agents/skills/<id>.md`、`skill-dependencies.yaml`、route/graph
@@ -429,7 +429,7 @@ README だけであり、上記の source/tests/eval producer diff は次の imp
 | phase | 入力 | 生成する evidence | 完了条件 |
 | --- | --- | --- | --- |
 | classify | current shim の固定節 parser | `LegacyResolutionRecord` の catalog-sized rows、unmatched locator | unresolved=0 |
-| source bind | catalog、dependency map、route.py、native execution owner、canonical docs | `SkillRuntimeShimRecord` の catalog-sized rowsと record digest | 全 owner/ref/schema が解決 |
+| source bind | catalog、dependency map、agent-canon route、native execution owner、canonical docs | `SkillRuntimeShimRecord` の catalog-sized rowsと record digest | 全 owner/ref/schema が解決 |
 | stage | record 集合、runtime target set | staged bytes、target manifest、staged readback | 全 staged rows pass、未承認 path=0 |
 | replace | staged runtime targets | per-file replace receipt、target digest | 各 target を deterministic order で temp + `os.replace` |
 | readback | runtime targets、catalog、owners | per-row readback、partial-stop receipt if needed | missing/extra/duplicate/stale/absolute=0 |
@@ -439,7 +439,7 @@ catalog-derived row readback は各 row で次を検査します。
 
 1. name、description、shim path、automatic discovery method が catalog-derived
    record と完全一致する。
-2. canonical doc link が存在し、その digest が record と一致する。
+2. canonical doc への相対リンクが生成内容と一致し、参照先がある。
 3. native execution owner の route と process guarantees を shim metadata に複製しない。
 6. canonical numbered rule、trigger array、dependency array、絶対 path、未承認の
    ToolID、二つ目の policy source が shim にない。keyword-only route decision は
@@ -451,7 +451,7 @@ catalog-derived row readback は各 row で次を検査します。
 
 現 snapshot の skill/command/tool/edge 件数と graph/JSON/Mermaid digest は、この設計へ
 埋め込みません。`documents/runtime/skill-dependency-graph.json` の catalog-derived
-projection と `tools/validation/semantic/skills/check_skill_tool_invocation_graph.py` の readback が
+projection と `tools/runtime/dispatch/agent-canon/src/catalog/skill_dependency_graph.rs` の readback が
 current value の owner です。
 
 shim の body は graph source ではないため、shim materialization だけでは graph の
@@ -464,23 +464,22 @@ projection equality とします。raw digest の変化は別の `source_digest_
 - capability、ToolCall、argument schema、edge kind/source/target/order/attributes、coverage counts
   は現 snapshot と一致する。graph JSON/Mermaid の normalization mode、schema、
   source snapshot ref、projection digest、counts も readback する。
-- route.py の frozen output は prompt、route schema、route status、selected/active/
+- native `agent-canon route` の frozen output は prompt、route schema、route status、selected/active/
   deferred/matched skill IDs、invocation order、reason/evidence refs、responsibility
   groups、ToolCall refs を exact canonical JSON として比較する。表示用 absolute path、
   run ID、timestamp は projection から除外する。
 - graph JSON/Mermaid は `skill_dependency_map.py graph --root . --runtime-root
   <external-runtime-root>` で外部 runtime artifact として再生成し、
-  check_skill_tool_invocation_graph.py の source/materialized/readback equality を
+  skill_dependency_graph.rs の source/materialized/readback equality を
   通す。tracked reader pair を更新する保守操作だけは、固定2ファイルの
   source-mutation capability と外部 before/after evidence を明示する。generated graph を
   手編集しない。
 
 route golden は実在する `eval/definitions/workflow_selection_eval.toml` の
 `expected_case_count=525`、`expected_generated_case_count=525` を読み、manifest loader
-が展開した 525 cases の固定 prompt を、実在する `route.py` の CLI または
-`load_skill_route_rules` + `decide_skills` + `RouteRenderer("json")` の実在関数へ直接
-渡す golden producer に接続します。`evaluate_workflow_selection.py` や
-`.codex/hooks/skill_usage_logger.py` を route golden の判定器として呼びません。
+が展開した 525 cases の固定 prompt を native `skill_routes.rs` の既存 selector に渡す
+golden producer に接続します。`workflow_selection_eval.rs` は固定 manifest を読み込み、
+別の routing classifier や Python route subprocess は作りません。
 
 golden producer の各 case output は次の exact schema です。success/failure の全 field
 を常に出し、`null` や free-form failure text を使いません。
@@ -491,7 +490,7 @@ RouteGoldenCase = {
   case_id: string,
   prompt_sha256: hex64,
   invocation: {
-    cli: "tools/agent/orchestration/route.py",
+    cli: "tools/bin/agent-canon route",
     mode: "repo-changing" | "routing-only",
     format: "json"
   },
@@ -515,42 +514,40 @@ RouteGoldenCase = {
 }
 ~~~
 
-`route` is the exact JSON projection emitted by `RouteRenderer("json")`, with object keys
-sorted by the existing renderer and compact UTF-8 canonical serialization for the digest.
+`route` is the exact JSON projection emitted by the native route owner, with object keys
+sorted by the existing serializer and compact UTF-8 canonical serialization for the digest.
 `failure.code` is the exact stable prefix emitted by the CLI, and `failure.class` is mapped
 by the fixed table above; unrecognized prefixes fail the producer rather than being folded
 into a generic pass. The producer stores `prompt_sha256`, the normalized route JSON digest,
 and the failure code/class for every case in one report. No expected answer is placed in the
 fresh evaluator packet; the parent-only oracle stores the expected case projection separately.
 
-`route.py` 自体の argparse behavior は変更しません。golden producer は subprocess の
-`returncode`, `stdout`, `stderr` を受け、次の mapping だけを適用します。
+native route CLI の usage/error behavior は既存契約を保持します。golden producer は
+native route owner の同じ failure classification を適用します。
 
 | observed CLI result | normalized `failure` |
 | --- | --- |
-| returncode=0、JSON schema が `agent_canon.route.skill_route.v1` | `code="none", class="none", exit_code=0, stderr_sha256=sha256(UTF-8 empty)` |
-| returncode=2、stderr の最初の non-empty line が `usage:` で、同じ stderr に argparse の `error:` line がある | `code="ARGUMENT_ERROR", class="argument", exit_code=2, stderr_sha256=sha256(raw stderr)` |
-| returncode=2 だが上記 usage/error pair でない | producer failure `UNMAPPED_ROUTE_FAILURE`; golden artifact は生成しない |
-| returncode が上記以外、または process 起動不能 | producer failure `UNMAPPED_ROUTE_FAILURE`; golden artifact は生成しない |
+| route owner returns `agent_canon.route.skill_route.v1` | `code="none", class="none", exit_code=0, stderr_sha256=sha256(UTF-8 empty)` |
+| route owner classifies a CLI argument error | `code="ARGUMENT_ERROR", class="argument", exit_code=2, stderr_sha256=sha256(stable error bytes)` |
+| route owner returns an unmapped failure | producer failure; golden artifact is not generated |
 
-`ARGUMENT_ERROR` は producer artifact だけの stable code で、`route.py` の exit code、
-usage text、error text は変更・置換しません。`stderr_sha256` は raw UTF-8 stderr の
-digest とし、表示用 stderr 本文を golden identity にしません。
+`ARGUMENT_ERROR` は producer artifact だけの stable code です。`stderr_sha256` は
+stable error bytes の digest とし、表示用 stderr 本文を golden identity にしません。
 
-producer の exact path は `eval/producers/skill_shim_evaluation.py` の
+producer の exact path は `tools/runtime/dispatch/agent-canon/src/skill_shim_evaluation.rs` の
 `route-golden` subcommand、focused test path は
 `tests/agent_tools/test_skill_shim_evaluation.py::test_route_golden_normalizes_argparse_error`、
 validation command は次です。
 
 ~~~bash
-python3 eval/producers/skill_shim_evaluation.py route-golden \
+tools/bin/agent-canon skill-shim-evaluation route-golden \
   --root . --manifest eval/definitions/workflow_selection_eval.toml \
-  --route-cli tools/agent/orchestration/route.py \
-  --output <run-dir>/route-golden.json
+  --output <runtime-root>/reports/route-golden.json \
+  --runtime-root <runtime-root>
 ~~~
 
 この producer、test、validation report は通常の implementation/evidence diff であり、
-`tools/agent/orchestration/route.py` と catalog-derived shim の materializer runtime write set には含めません（`tools/agent/skills/skill_shim_materializer.py`）。
+native route selector と catalog-derived shim materializer の source write set には含めません。
 
 ~~~text
 public skill selection with a canonical skill name
@@ -562,15 +559,15 @@ host-provided system skill delegation
 この probe は新しい routing keyword を追加するためではなく、既存 catalog route が
 shim body の短縮に影響されないことを確認するためだけに使います。
 
-525-case workflow-selection evidence remains a separate deterministic evaluator owned by
-`eval/producers/evaluate_workflow_selection.py`, whose current implementation loads
-`.codex/hooks/skill_usage_logger.py` and records workflow-selection evidence. That evaluator
-and its logger are not the route golden producer and are not the shim routing owner.
+The native workflow-selection owner expands the frozen 525-case manifest and
+compares the existing classifier's results with its expected values. The native
+skill-shim evaluation owner reads those same cases and calls the existing native
+route selector directly.
 
 決定論評価の実在 CLI は次です。
 
 ~~~bash
-python3 eval/producers/evaluate_workflow_selection.py \
+tools/bin/agent-canon evaluate-workflow-selection \
   --root . --manifest eval/definitions/workflow_selection_eval.toml \
   --report-out <run-dir>/workflow-selection.md
 ~~~
@@ -578,25 +575,21 @@ python3 eval/producers/evaluate_workflow_selection.py \
 この CLI の stdout/report が fixed prompt/expected readback の一次結果です。存在しない
 `--format` option や手書き route runner は設計に含めません。
 
-shim route golden の planned producer は、次の実在 `route.py` CLI を case ごとに直接
-呼び出します（route golden producer 自体は implementation phase の通常 diff です）。
+route golden producer の recorded invocation は public native route command です。
 
 ~~~bash
-python3 tools/agent/orchestration/route.py --root . --prompt-file <case-prompt-file> --format json
+tools/bin/agent-canon route --root . --prompt-file <case-prompt-file> --format json
 ~~~
 
-in-process 版を選ぶ場合も、同じ `route.py` の
-`load_skill_route_rules(...)`、`decide_skills(...)`、`RouteRenderer("json")` を直接
-呼び、別の route classifier を作りません。planned producer の出力は上記
-`RouteGoldenCase` exact schema とし、`evaluate_workflow_selection.py` の logger-based
-result を route JSON に変換しません。
+producer は `skill_routes.rs` の既存 catalog loader と selector を直接使い、別の route
+classifier を作りません。出力は上記 `RouteGoldenCase` schema を使います。
 
 ## Prompt Token Reduction and Fresh gpt-5.4-mini Evaluation
 
 ### Token Contract
 
 tokenizer registry や独自 tokenizer は新設しません。measurement producer は実装時に
-`eval/producers/skill_shim_evaluation.py` として追加し、fresh `gpt-5.4-mini` host
+`tools/runtime/dispatch/agent-canon/src/skill_shim_evaluation.rs` として追加し、fresh `gpt-5.4-mini` host
 evaluation が返す観測可能な `input_tokens` usage をそのまま artifact に保存します。
 この usage は model-host observation であり、決定論尺度と同一視しません。
 
@@ -803,18 +796,17 @@ fresh packet からは不可視です。
 | shim-discovery-selection-v1 | 代表的な adapter-only shim とユーザー task | 評価対象 shim、対応 canonical doc、catalog/dependency の owner rows、checklist | host shim を public skill として発見し、canonical owner を指し、shim prose から policy/keyword route を発明しない |
 | shim-boundary-and-negative-v1 | 無関係 task、host-provided system skill、canonical prose を変更する task の三択を含むが、正解は packet に書かない | 対象 shim、catalog、canonical docs、host delegation table、checklist | 不要な activation を避け、official system skill を local catalog に取り込まず、canonical prose を shim に追加しない |
 
-fresh scenario artifact/token measurement producer は実装時に次の一つの CLI surface と
-して追加します。これは現時点では未実装であり、設計 validation command として実行した
-とは主張しません。
+native fresh scenario artifact/token measurement producer は次の CLI surface を提供します。
 
 ~~~bash
-python3 eval/producers/skill_shim_evaluation.py packets \
+tools/bin/agent-canon skill-shim-evaluation packets \
   --root . --manifest eval/definitions/skill_runtime_shim_eval.toml \
-  --model gpt-5.4-mini --profile medium --output-dir <run-dir>/packets
-python3 eval/producers/skill_shim_evaluation.py tokens \
+  --model gpt-5.4-mini --profile medium --output-dir <runtime-root>/packets \
+  --runtime-root <runtime-root>
+tools/bin/agent-canon skill-shim-evaluation tokens \
   --root . --model gpt-5.4-mini --manifest eval/definitions/skill_runtime_shim_eval.toml \
-  --host-evaluation-dir <run-dir>/host-evaluations \
-  --output <run-dir>/measurements/<run-id>.json
+  --host-evaluation-dir tests/fixtures/skill-runtime-shim/host-evaluations \
+  --output <runtime-root>/reports/measurement.json --runtime-root <runtime-root>
 ~~~
 
 `packets` は packet text/path/dependency/target/digest artifact と parent-only expected
@@ -822,7 +814,7 @@ readback を分離して出し、`tokens` は manifest の全 scenario ID ごと
 の一意な exact pair を必須にして、missing、duplicate、packet/category mismatch、incomplete
 observation を fail-closed とします。`tokens` は host evaluation の observed `input_tokens` と
 deterministic bytes/scalars の paired rows、percentile、zero-denominator fields を出します。
-producer は repository の current CLI を subprocess で呼び、answer を prompt artifact に
+producer は既存の native route/materialization owner を呼び、answer を prompt artifact に
 埋め込みません。各 scenario は current shim と generated shim を
 別 iteration で評価し、同じ scenario_id の fresh instance を再利用しません。parent は
 discovery_accuracy、
@@ -836,16 +828,16 @@ convergence を意味しません。
 Wave 4 design の validation evidence は次です。
 
 ~~~bash
-python3 tools/validation/semantic/runtime/check_agent_runtime_alignment.py
-python3 tools/validation/semantic/skills/check_skill_frontmatter.py --root .
-python3 tools/agent/skills/skill_dependency_map.py check --root .
-python3 tools/validation/semantic/skills/check_skill_tool_invocation_graph.py --root .
-python3 eval/producers/evaluate_workflow_selection.py \
+tools/bin/agent-canon check-agent-runtime-alignment
+tools/bin/agent-canon check-skill-frontmatter --root .
+tools/bin/agent-canon skill-dependency-map check --root .
+tools/bin/agent-canon check-skill-tool-invocation-graph --root .
+tools/bin/agent-canon evaluate-workflow-selection \
   --root . --manifest eval/definitions/workflow_selection_eval.toml \
   --report-out <run-dir>/workflow-selection.md
 ~~~
 
-implementation phase では上記に materializer の check/readback、catalog-derived migration
+implementation acceptance では上記に materializer の check/readback、catalog-derived migration
 receipt、route golden diff、graph regeneration/readback、fresh mini packet/token
 producer reports を追加します。固定点 acceptance は次の focused test で検証します。
 
@@ -853,30 +845,26 @@ producer reports を追加します。固定点 acceptance は次の focused tes
 python3 -m pytest \
   tests/agent_tools/test_skill_shim_materializer.py \
   -k test_materialize_fixed_point
-python3 eval/producers/skill_shim_evaluation.py route-golden \
+tools/bin/agent-canon skill-shim-evaluation route-golden \
   --root . --manifest eval/definitions/workflow_selection_eval.toml \
-  --route-cli tools/agent/orchestration/route.py \
-  --output <run-dir>/route-golden.json
-python3 eval/producers/skill_shim_evaluation.py tokens \
+  --output <runtime-root>/reports/route-golden.json --runtime-root <runtime-root>
+tools/bin/agent-canon skill-shim-evaluation tokens \
   --root . --model gpt-5.4-mini --manifest eval/definitions/skill_runtime_shim_eval.toml \
-  --host-evaluation-dir <run-dir>/host-evaluations \
-  --output <run-dir>/measurements/<run-id>.json
+  --host-evaluation-dir tests/fixtures/skill-runtime-shim/host-evaluations \
+  --output <runtime-root>/reports/measurement.json --runtime-root <runtime-root>
 ~~~
 
-上記の producer/test は実装 phase の通常 diff として追加するもので、route.py 自体は
-変更しません。直前の current validation block は現時点に存在する CLI のみを示し、
-ここで示した producer/test command は実装後の validation contract です。未実装の
-`skill_shim_materializer.py` と `skill_shim_evaluation.py` は current validation として
-実行したことを主張しません。この design phase では fresh clone の graph DB unavailable
-を記録し、graph checker の pass output と source artifact を使いました。
+上記の producer/test は native `agent-canon route` と native `skill-shim-materializer` の
+既存 owner を使います。fresh clone の graph DB unavailable は別の制約として記録し、
+graph checker の pass output と source artifact を使います。
 
 ## Evidence And Assumption Ledger
 
 | kind | statement | evidence / owner | status |
 | --- | --- | --- | --- |
-| fact | public shim と canonical skill doc は catalog の skill id 集合で照合される | current find inventory、check_agent_runtime_alignment.py、graph checker | observed |
-| fact | graph projection の skill/command/tool/edge counts は source snapshot から生成される（`documents/runtime/skill-dependency-graph.json`） | `tools/validation/semantic/skills/check_skill_tool_invocation_graph.py` --root . | observed |
-| fact | shim frontmatter は catalog-derived な全件で readback され、body size は不均一になり得る | check_skill_frontmatter.py、catalog-sized inventory | observed |
+| fact | public shim と canonical skill doc は catalog の skill id 集合で照合される | current find inventory、agent-canon check-agent-runtime-alignment、graph checker | observed |
+| fact | graph projection の skill/command/tool/edge counts は source snapshot から生成される（`documents/runtime/skill-dependency-graph.json`） | `agent-canon check-skill-tool-invocation-graph --root .` | observed |
+| fact | shim frontmatter は catalog-derived な全件で readback され、body size は不均一になり得る | `agent-canon check-skill-frontmatter`、catalog-sized inventory | observed |
 | assumption | discovery metadata を catalog に追加しても graph semantic payload は変わらない | graph builder の skill payload は id/doc/shim/command/capability/phase だけを投影 | explicit; implementation readback required |
 | assumption | Codex の `.agents/skills` 自動探索（bootstrap の固定 directory link 経由）は frontmatter を読み、fresh gpt-5.4-mini evaluator は adapter の canonical relative link を辿れる | official discovery contract、fresh packet artifact と observation reportで検証 | pending implementation eval |
 | limitation | fresh clone には dependency graph DB と semantic-index cache がなく、依存 review/semantic relations は今回実行不可 | run_repo_dependency_review.sh、semantic-index output | recorded, non-blocking for design |
@@ -885,24 +873,24 @@ python3 eval/producers/skill_shim_evaluation.py tokens \
 
 | clause | implementation owner | planned path / symbol | reverse readback |
 | --- | --- | --- | --- |
-| SHIM-001 one schema and fixed field order | shim materializer | tools/agent/skills/skill_shim_materializer.py / SkillRuntimeShimRecord | schema/version/field order and canonical JSON digest |
+| SHIM-001 one schema and fixed field order | shim materializer | tools/runtime/dispatch/agent-canon/src/catalog/skill_materialization.rs / v3 record types | schema/version/field order and canonical JSON digest |
 | SHIM-002 catalog-owned discovery metadata | catalog reader | agents/skills/catalog.yaml / skill_families[].discovery | catalog-sized frontmatter pairs equal generated records |
-| SHIM-003 canonical prose stays out of runtime adapter | human skill canon | agents/skills/<skill>.md and generated template | adapter contains link/digest only; duplicate-policy scan=0 |
-| SHIM-004 owner/dependency/route identity | route/dependency readers | `agents/skills/catalog.yaml`、`tools/agent/skills/skill_route_catalog.py`、`tools/agent/orchestration/route.py`、`documents/runtime/skill-dependency-graph.json`、`tools/validation/semantic/skills/check_skill_tool_invocation_graph.py` | catalog-derived route/dependency digests and semantic edge golden |
+| SHIM-003 canonical prose stays out of runtime adapter | human skill canon | agents/skills/<skill>.md and generated template | adapter links to the canonical doc and stays byte-stable across prose-only changes |
+| SHIM-004 owner/dependency/route identity | route/dependency readers | `agents/skills/catalog.yaml`、`tools/runtime/dispatch/agent-canon/src/catalog/skill_routes.rs`、`documents/runtime/skill-dependency-graph.json`、`tools/runtime/dispatch/agent-canon/src/catalog/skill_dependency_graph.rs` | catalog-derived route/dependency digests and semantic edge golden |
 | SHIM-005b native owner preservation | graph/native-route owner | native CLI/API/script owner and [skill-tool-invocation-graph.md](skill-tool-invocation-graph.md) | native route and process guarantees remain owner-owned; no private command schema in shim |
-| SHIM-006 host discovery preservation | runtime alignment | `.codex/personal/skills/*/SKILL.md`, check_agent_runtime_alignment.py | catalog-sized shim paths、frontmatter pass、project config skill registry absent |
-| SHIM-008 all-catalog migration/readback | migration route | `tools/agent/skills/skill_shim_materializer.py` migrate/readback and tests | catalog-sized row receipt, unresolved=0 |
-| SHIM-009 graph/route golden | graph and route checkers | skill_dependency_map.py, check_skill_tool_invocation_graph.py, frozen route cases | typed identity/edge/order/route equality |
-| SHIM-010 token reduction | prompt eval owner | existing prompt/workflow CLIs plus planned skill_shim_evaluation.py tokens | observed host usage, UTF-8 bytes/Unicode scalars, envelope/cache observation, percentile/paired rows; metric status uses aggregate >=70% |
-| SHIM-011 fresh mini usability | evaluator route | planned skill_shim_evaluation.py packets; checklist full/changed packet classes | three scenario variants in two packet classes, no prior context, fixed report grammar |
+| SHIM-006 host discovery preservation | runtime alignment | `.codex/personal/skills/*/SKILL.md`, `agent-canon check-agent-runtime-alignment` | catalog-sized shim paths、frontmatter pass、project config skill registry absent |
+| SHIM-008 all-catalog migration/readback | migration route | `tools/bin/agent-canon skill-shim-materializer materialize/readback` and tests | catalog-sized row receipt, unresolved=0 |
+| SHIM-009 graph/route golden | graph and route checkers | skill_dependency_map.py, skill_dependency_graph.rs, frozen route cases | typed identity/edge/order/route equality |
+| SHIM-010 token reduction | prompt eval owner | existing prompt/workflow CLIs plus native skill-shim evaluation tokens | observed host usage, UTF-8 bytes/Unicode scalars, envelope/cache observation, percentile/paired rows; metric status uses aggregate >=70% |
+| SHIM-011 fresh mini usability | evaluator route | native skill-shim evaluation packets; checklist full/changed packet classes | three scenario variants in two packet classes, no prior context, fixed report grammar |
 | SHIM-012 no keyword/duplicate policy | route and checker tests | route tests plus shim materializer negative tests | keyword-only route and canonical-prose-in-adapter both fail |
 | SHIM-013 determinism vs fixed point | materializer acceptance | `tests/fixtures/skill-runtime-shim/fixed-point/expected.json`, `tests/agent_tools/test_skill_shim_materializer.py::test_materialize_fixed_point` | first/second catalog-sized record/projection maps, readback digest equal; second content delta=0 |
-| SHIM-014 route CLI error normalization | golden producer owner | `eval/producers/skill_shim_evaluation.py route-golden`, `tests/agent_tools/test_skill_shim_evaluation.py::test_route_golden_normalizes_argparse_error` | route.py unchanged; argparse exit 2 + usage/error stderr maps exactly to ARGUMENT_ERROR |
-| SHIM-015 measurement artifact contract | measurement producer owner | `eval/producers/skill_shim_evaluation.py tokens` and `tests/agent_tools/test_skill_shim_evaluation.py` | top-level schema/version, required non-null rows, host_input_tokens >=0, host/candidate separation |
+| SHIM-014 route CLI error normalization | golden producer owner | `tools/runtime/dispatch/agent-canon/src/skill_shim_evaluation.rs::route_error_normalization_preserves_argparse_failure_class_and_digest` | native route argument error maps to the stable `ARGUMENT_ERROR` class and digest |
+| SHIM-015 measurement artifact contract | measurement producer owner | `tools/runtime/dispatch/agent-canon/src/skill_shim_evaluation.rs tokens` and `tests/agent_tools/test_skill_shim_evaluation.py` | top-level schema/version, required non-null rows, host_input_tokens >=0, host/candidate separation |
 
 Implementation handoff must cite SHIM-001..SHIM-015. The normal implementation diff may
 contain the materializer source, command-surface source, catalog discovery metadata,
-tests, and eval producer; the materializer runtime write set（`tools/agent/skills/skill_shim_materializer.py`）remains only the `agents/skills/catalog.yaml`-generated
+tests, and eval producer; the materializer runtime write set（`tools/runtime/dispatch/agent-canon/src/catalog/skill_materialization.rs`）remains only the `agents/skills/catalog.yaml`-generated
 shim targets. Required checker/eval projections are readback artifacts, not a second runtime
 writer. The handoff must not edit canonical skill prose to make the adapter look useful. Any
 need to change public identity, route semantics, ToolID, argument schema, or discovery method

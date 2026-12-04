@@ -5,7 +5,7 @@
 // responsibility Compares native duplicate-design CLI reports and deletion effects with frozen Python CLI outcomes.
 // upstream implementation ../src/docs.rs owns the native duplicate-design command
 // upstream implementation ../src/source_mutation.rs owns capability-bound deletion
-// upstream evidence ../../../../../tests/fixtures/design_duplicates/python_golden.json freezes the old CLI oracle
+// upstream reference ../../../../../tests/fixtures/design_duplicates/python_golden.json freezes the old CLI oracle
 // @dependency-end
 
 use serde_json::Value;

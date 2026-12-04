@@ -5,7 +5,9 @@ contract reference
 responsibility Documents Experiment Registry for this repository.
 upstream design README.md durable document index
 upstream design ./gpu-admission-r5-source-packet.md exact registry closure and frozen topic adapter contract
-downstream implementation ../../tools/validation/ci/checks/check_experiment_registry.py validates registry schema
+downstream implementation ../../tools/runtime/dispatch/agent-canon/src/experiment_registry.rs validates registry schema
+downstream implementation ../../tools/runtime/dispatch/agent-canon/tests/experiment_registry_native.rs exercises the native command and controlled registry fixtures
+downstream implementation ../../tools/bin/agent-canon exposes the native command
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/tool_rejection_preflight.rs predicts managed execution surface guardrails
 @dependency-end
 -->
@@ -41,6 +43,16 @@ manifest、report、result pointer に一度だけ記録します。managed run 
 `experiments/<topic>/report/<run-id>.md`、archive は annex worktree の
 `experiments/<topic>/result/<run-id>.tar.gz` です。旧 topic-only layout は
 新しい runner、annex retention、LATEST updater から読み替えません。
+
+## CMake profile
+
+`agent-canon experiment-registry --profile cmake` はC++プロジェクトの登録表を検査します。
+`schema_version = 1`、`defaults.integration_branch`、`[[topic]]` の `topic` と
+`topic_dir` を読み、トピック名の重複と登録先ディレクトリを確認します。
+
+`--cmake-entry` はプロジェクト内のCMake入口を指定し、既定値は `CMakeLists.txt` です。
+入口と実験ディレクトリはリポジトリ内に置きます。個別トピックのCMakeファイル、
+Pythonの実行入口、出力ディレクトリの生成はプロジェクトが管理します。
 
 ## 正本ファイル
 
@@ -132,21 +144,21 @@ registry entry を一つの route で配置します。`templates/experiments/_t
 利用者向けの作成手順にしません。
 
 ```bash
-python3 tools/experiments/lifecycle/create_experiment_topic.py <topic>
+tools/bin/agent-canon create-experiment-topic <topic>
 ```
 
 実行、publication、LATEST 更新には variant を必ず明示します。
 
 ```bash
-python3 -m tools.experiments.execution.run_managed_experiment --topic <topic> --variant <variant> -- python3 experiments/<topic>/run.py
-python3 -m tools.experiments.artifacts.save_experiment_result_annex --result-dir experiments/<topic>/result/<run-id> --annex-repo "$EXPERIMENT_RESULT_ANNEX_REPO"
-python3 -m tools.experiments.artifacts.update_latest_result experiments/<topic>/result --variant <variant>
+tools/bin/agent-canon run-managed-experiment --topic <topic> --variant <variant> -- python3 experiments/<topic>/run.py
+agent-canon save-experiment-result-annex --raw-dir experiments/<topic>/result/<run-id>/raw --annex-repo "$EXPERIMENT_RAW_ANNEX_REPO"
+agent-canon update-latest-result experiments/<topic>/result --variant <variant>
 ```
 
 ## server 実行ルール
 
 - project `Makefile` は registry の smoke / formal command へ到達する target を持ちます。標準名は `make experiment-smoke TOPIC=<topic>` と `make experiment-formal TOPIC=<topic>` です。
-- formal run は `tools/experiments/execution/run_managed_experiment.py` を使います。
+- formal run は `tools/bin/agent-canon run-managed-experiment` を使います。Rust の managed owner が registry/config snapshot、immutable source snapshot、external admitted-runner protocol を統合します。
 - 可能なら Make target の内側で `--use-registered-command formal` を使い、registry の formal command をそのまま実行します。
 - GPU run では full physical/MIG UUID admission environment が generic runner
   construction 前に確定します。CPU/index/prefix/direct/compatibility fallback は
@@ -163,11 +175,11 @@ python3 -m tools.experiments.artifacts.update_latest_result experiments/<topic>/
 ## validation
 
 ```bash
-python3 -m tools.validation.ci.checks.check_experiment_registry
+agent-canon experiment-registry
 make experiment-check
 ```
 
-この checker は、path の存在、必須 field、command の placeholder、branch / worktree metadata の妥当性を確認します。
+この native command は、path の存在、必須 field、command の placeholder、branch / worktree metadata の妥当性を確認します。
 registered command から `{config_path}` が欠ける場合も fail します。
 
 実験実行面の検証は [experiment-lifecycle](../../agents/skills/experiment-lifecycle.md#topic-boundary)
@@ -175,6 +187,7 @@ registered command から `{config_path}` が欠ける場合も fail します�
 `experiment_execution_surface_guard` は
 [Optional Rejection Prediction](../../agents/COMMUNICATION_PROTOCOL.md#optional-rejection-prediction)
 の補助診断であり、patch 前の必須 evidence ではありません。
-registry checker (`check_experiment_registry.py`) と runner の
-`tests/tools/test_run_managed_experiment.py` は、それぞれの契約変更を検証します。
+native registry command の契約は
+`tools/runtime/dispatch/agent-canon/tests/experiment_registry_native.rs` が検証します。
+`tools/runtime/dispatch/agent-canon/tests/managed_experiment_native.rs` は managed CLI、source snapshot、external provider protocol、terminal coverage の契約を検証します。
 この文書の説明だけの変更に runner test や formal run を要求しません。

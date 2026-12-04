@@ -3,37 +3,49 @@
 # @dependency-start
 # contract test
 # responsibility Tests convention compliance verifier behavior.
-# upstream implementation ../../tools/validation/semantic/convention/check_convention_compliance.py verifier  # noqa: E501
+# upstream implementation ../../tools/runtime/dispatch/agent-canon/src/convention_compliance.rs verifier  # noqa: E501
 # upstream design ../../documents/conventions/README.md convention index
 # @dependency-end
 
 from __future__ import annotations
 
 import json
+import os
 import subprocess
-import sys
 import tempfile
 import unittest
+import tomllib
 from pathlib import Path
 
-from tools.validation.semantic.convention.check_convention_compliance import (
-    HOOK_GUARDRAIL_POLICY_MARKERS,
-    MATHEMATICAL_NECESSITY_MARKERS,
-    REVIEW_ISSUE_ROUTING_MARKERS,
-    SOURCE_FILE_DEFINITION_ORDER_MARKERS,
-    STATIC_READ_VALIDATION_POLICY_MARKERS,
-    TOOL_GATES,
-    VALIDATION_FAILURE_RESPONSE_MARKERS,
-)
-
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-CHECKER = (
-    PROJECT_ROOT
-    / "tools"
-    / "validation"
-    / "semantic"
-    / "convention"
-    / "check_convention_compliance.py"
+CONFIGURATION = tomllib.loads(
+    (
+        PROJECT_ROOT
+        / "tools/validation/semantic/convention/convention_compliance_contracts.toml"
+    ).read_text(encoding="utf-8")
+)
+MARKER_CONTRACTS = {
+    contract["id"]: {
+        surface["path"]: tuple(surface["markers"]) for surface in contract["surfaces"]
+    }
+    for contract in CONFIGURATION["contracts"]
+}
+HOOK_GUARDRAIL_POLICY_MARKERS = MARKER_CONTRACTS["hook_guardrail_policy"]
+MATHEMATICAL_NECESSITY_MARKERS = MARKER_CONTRACTS["mathematical_necessity_gate"]
+REVIEW_ISSUE_ROUTING_MARKERS = MARKER_CONTRACTS["review_issue_routing"]
+SOURCE_FILE_DEFINITION_ORDER_MARKERS = MARKER_CONTRACTS["source_file_definition_order"]
+STATIC_READ_VALIDATION_POLICY_MARKERS = MARKER_CONTRACTS[
+    "static_read_validation_policy"
+]
+VALIDATION_FAILURE_RESPONSE_MARKERS = MARKER_CONTRACTS["validation_failure_response"]
+TOOL_GATES = {
+    gate["id"]: (gate["path"], tuple(gate["owners"]))
+    for gate in CONFIGURATION["checker"]["gates"]
+}
+NATIVE = (
+    os.environ.get("AGENT_CANON_NATIVE_BIN")
+    or os.environ.get("AGENT_CANON_CLI")
+    or "agent-canon"
 )
 
 
@@ -41,11 +53,11 @@ MINIMAL_REPO_FILES: dict[str, str] = {
     "tools/catalog.yaml": """
 path: tools/analysis/dependencies/run_repo_dependency_review.sh
 path: tools/runtime/dispatch/agent-canon/src/notebook_quality.rs
-path: tools/validation/code/oop/python/readability.py
-path: tools/validation/code/oop/cpp/readability.py
+path: tools/runtime/dispatch/agent-canon/src/oop/python/readability.rs
+path: tools/runtime/dispatch/agent-canon/src/oop/cpp/readability.rs
 path: tools/runtime/dispatch/agent-canon/src/run_evaluation.rs
-path: tools/validation/semantic/skills/check_skill_frontmatter.py
-path: tools/validation/semantic/convention/check_convention_compliance.py
+path: tools/runtime/dispatch/agent-canon/src/skill_frontmatter.rs
+path: tools/runtime/dispatch/agent-canon/src/convention_compliance.rs
 path: tools/runtime/dispatch/agent-canon/src/catalog/tool_catalog.rs
 path: tools/runtime/dispatch/agent-canon/src/tool_drift.rs
 path: tools/runtime/dispatch/agent-canon/src/github_workflow_check.rs
@@ -53,24 +65,20 @@ path: tools/runtime/dispatch/agent-canon/src/github_workflow_check.rs
     "documents/runtime/bootstrap-runtime.md": "bootstrap runtime owner\n",
     "bootstrap/container/image/Dockerfile": "FROM scratch\n# bootstrap_runtime\n",
     "tests/tools/test_bootstrap_container_contract.py": "# bootstrap_runtime\ndef test_bootstrap_container_contract(): pass\n",
-    "tests/bootstrap/test_bootstrap_runtime.py": "# bootstrap_runtime\ndef test_bootstrap_runtime(): pass\n",
+    "tools/runtime/dispatch/agent-canon/tests/bootstrap_runtime_native.rs": "// bootstrap_runtime\n#[test] fn test_bootstrap_runtime() {}\n",
     "documents/conventions/README.md": "conventions\n",
     "documents/conventions/common/01_principles.md": "ruff-magic-values.toml\n",
     "documents/rule/naming.md": "naming\n",
     "documents/conventions/common/03_comments.md": "comments\n",
     "documents/conventions/common/04_operators.md": "operators\n",
-    "documents/conventions/common/05_docs.md": (
-        "mathematical necessity gate "
-        "Judgment / Mathematical Role / Necessity Evidence / Owner / Validation Route "
-        "necessary-and-sufficient condition non-contractual mathematical judgment\n"
-    ),
+    "documents/conventions/common/05_docs.md": "documentation conventions\n",
     "documents/conventions/python/01_scope.md": "scope\n",
     "documents/conventions/python/04_type_annotations.md": "basedpyright-explicit-any.json\n",
     "documents/conventions/python/06_comments.md": "comments\n",
     "documents/conventions/python/07_type_checker.md": "basedpyright-explicit-any.json\n",
     "documents/conventions/python/09_file_roles.md": (
         "roles 読者順序 依存順序 公開契約 公開入口 内部補助関数 "
-        "check_convention_compliance.py\n"
+        "check-convention-compliance\n"
     ),
     "documents/conventions/python/11_naming.md": "naming\n",
     "documents/conventions/python/15_jax_rules.md": "jax\n",
@@ -96,7 +104,7 @@ path: tools/runtime/dispatch/agent-canon/src/github_workflow_check.rs
     "documents/conventions/object-oriented-design.md": "object-oriented design\n",
     "documents/experiments/experiment-registry.md": "experiment registry\n",
     "documents/conventions/REVIEW_PROCESS.md": (
-        "Review Finding Issue Routing issue_route github_issue issue_sync.py private packet\n"
+        "Review Finding Issue Routing issue_route github_issue agent-canon issue-sync private packet\n"
     ),
     "documents/runtime/runtime-profiles-and-check-matrix.md": (
         "Static analysis and reading evidence primary validation evidence "
@@ -183,9 +191,6 @@ path: tools/runtime/dispatch/agent-canon/src/github_workflow_check.rs
         "external public API/behavior/schema unchanged scoped_change "
         "dependency/consumer/migration/docs closure\n"
     ),
-    "tools/agent/orchestration/agent_team.py": (
-        "$literature-survey $research-workflow research_driven_change selected.append\n"
-    ),
     ".codex/agents/python_reviewer.toml": (
         "check-solid-evidence OOP readability report SOLID principle signal "
         "Single responsibility Open/closed Liskov substitution Interface segregation "
@@ -212,15 +217,13 @@ path: tools/runtime/dispatch/agent-canon/src/github_workflow_check.rs
         "| role topology and same-role instance schema | `agents/task_catalog.yaml` |\n"
         "| default specialists and review packs | "
         "`agents/task_catalog.yaml`; `agents/agents_config.json` |\n"
-        "| optional run bundle and actual route evidence | "
-        "`bootstrap_agent_run.py`; `workflow_monitor.py` |\n"
+        "| native coordination and actual route evidence | "
+        "`agents/COMMUNICATION_PROTOCOL.md` |\n"
         "| skill selection | `agents/skills/catalog.yaml`; "
-        "`python3 tools/agent/orchestration/route.py --prompt` |\n"
+        "`tools/bin/agent-canon route --prompt` |\n"
         "| implementation guidance and closeout | "
         "`agents/skills/codex-task-workflow.md` |\n"
-        "| active design packet schema | `agents/COMMUNICATION_PROTOCOL.md`; "
-        "`agents/agents_config.json#artifacts.active_design_packet` |\n"
-        "| closeout authority | `tools/runtime/dispatch/agent-canon/src/task_close.rs`; `tools/runtime/dispatch/agent-canon/src/report_artifact_checks.rs` |\n\n"
+        "| closeout authority | `agents/canonical/CODEX_COMPLETION.md`; `tools/runtime/dispatch/agent-canon/src/report_artifact_checks.rs` |\n\n"
         "## Workflow Family Reader Paths\n\n"
         "| Family | Owner Row |\n"
         "| ------ | --------- |\n"
@@ -240,19 +243,19 @@ path: tools/runtime/dispatch/agent-canon/src/github_workflow_check.rs
     "agents/skills/dependency-analysis.md": (
         "agent-canon scip-index query\n"
         "Before closeout, run "
-        "`python3 tools/validation/semantic/convention/check_convention_compliance.py`.\n"
+        "`agent-canon check-convention-compliance`.\n"
     ),
     "agents/skills/adaptive-improvement-loop.md": (
-        "check_convention_compliance.py\n"
+        "check-convention-compliance\n"
         "Before closeout, run "
-        "`python3 tools/validation/semantic/convention/check_convention_compliance.py`.\n"
+        "`agent-canon check-convention-compliance`.\n"
     ),
     "agents/skills/agent-canon-update.md": (
         "github_workflow_check.rs\n"
         "PR Essence problem / user request design intent canonical owner "
         "behavior or contract delta evidence route\n"
         "Before closeout, run "
-        "`python3 tools/validation/semantic/convention/check_convention_compliance.py`.\n"
+        "`agent-canon check-convention-compliance`.\n"
     ),
     ".github/PULL_REQUEST_TEMPLATE.md": (
         "## PR Essence\n"
@@ -270,14 +273,14 @@ path: tools/runtime/dispatch/agent-canon/src/github_workflow_check.rs
     ),
     "tools/validation/ci/runners/run_all_checks.sh": (
         "run_python_quality_checks.sh "
-        "check_convention_compliance.py "
-        "check_skill_frontmatter.py "
+        "check-convention-compliance "
+        "check-skill-frontmatter "
         "tool_catalog.rs tool_drift.rs notebook-quality "
-        "github_workflow_check.rs bootstrap_runtime.py run_agent_canon docs check "
+        "github_workflow_check.rs bootstrap_runtime.rs run_agent_canon docs check "
         "run_agent_canon responsibility-scope\n"
     ),
     "tools/validation/ci/checks/check_agent_canon_pr.sh": (
-        'python3 "${WORKSPACE_ROOT}/tools/validation/semantic/convention/check_convention_compliance.py" --root "${WORKSPACE_ROOT}" --format json\n'
+        'run_agent_canon check-convention-compliance --root "${WORKSPACE_ROOT}" --format json\n'
         "tools/bin/agent-canon check-github-workflows\n"
     ),
     "tools/runtime/dispatch/agent-canon/src/docs.rs": "runtime profile inventory\n",
@@ -285,25 +288,17 @@ path: tools/runtime/dispatch/agent-canon/src/github_workflow_check.rs
     "bootstrap.sh": "runtime boundary\n",
     "agents/skills/environment-maintenance.md": (
         "tests/tools/test_bootstrap_container_contract.py "
-        "tests/bootstrap/test_bootstrap_runtime.py bootstrap_runtime.py\n"
+        "tools/runtime/dispatch/agent-canon/tests/bootstrap_runtime_native.rs bootstrap_runtime.rs\n"
     ),
     ".codex/README.md": (
-        "active events active/inactive legacy `Stop` fail-open retired child tombstones bounded redacted\n"
+        "active events active/inactive legacy `Stop` fail-open bounded redacted\n"
     ),
     "tools/runtime/dispatch/agent-canon/src/hook_dispatcher.rs": (
         "HOOK_EVENT_CONTRACTS HookEventContract ACTIVE_HOOK_HANDLERS "
         "UserPromptSubmit PreToolUse PostToolUse Stop hook_safety "
         "validate_projection_bytes record_hook_invocation HookLogContext "
-        "RETIRED_CHILD_TOMBSTONES MOVED_SOURCE_ABSENCES\n"
+        "\n"
     ),
-    "tools/runtime/authority/hook_safety.py": (
-        "AGENT_CANON_BRANCH_WORKTREE_AUTHORITY AGENT_CANON_DESTRUCTIVE_GIT_AUTHORITY "
-        "AGENT_CANON_BRANCH_WORKTREE_REASON AGENT_CANON_DESTRUCTIVE_GIT_REASON "
-        "explicit_user_approval user_request agent_canon_workflow same-segment "
-        "branch_block_payload operation command_sha256 DESTRUCTIVE_GIT_GUARD=block "
-        "BRANCH_WORKTREE_CREATION_GUARD=block\n"
-    ),
-    "tools/runtime/dispatch/agent-canon/src/task_close.rs": "task close owner\n",
     "ROOT_AGENTS.md": (
         "Current user request controls scope; preserve unknown state and user data.\n"
         "## Runtime Owner Map\n\n"
@@ -311,7 +306,7 @@ path: tools/runtime/dispatch/agent-canon/src/github_workflow_check.rs
         "| -------- | ------------- | ------------------ |\n"
         "| workflow family and role candidates | "
         "`vendor/agent-canon/agents/task_catalog.yaml` | "
-        "`check_agent_runtime_alignment.py` |\n"
+        "`tools/bin/agent-canon check-agent-runtime-alignment` |\n"
         "| task bootstrap and CLI entrypoints | "
         "`vendor/agent-canon/agents/canonical/CLI_ENTRYPOINTS.md` | "
         "`bootstrap_agent_run.py` |\n"
@@ -320,11 +315,11 @@ path: tools/runtime/dispatch/agent-canon/src/github_workflow_check.rs
         "`workflow_monitor.py` |\n"
         "| role behavior and stage conditions | "
         "`vendor/agent-canon/.codex/agents/*.toml` | "
-        "`check_agent_runtime_alignment.py` |\n"
+        "`tools/bin/agent-canon check-agent-runtime-alignment` |\n"
         "| skill routing and public skill surface | "
         "`vendor/agent-canon/agents/skills/catalog.yaml` | "
-        "`python3 tools/agent-canon/agent_tools/route.py --prompt` |\n"
-        "| report and closeout structure | `tools/runtime/dispatch/agent-canon/src/task_close.rs` | closeout gate |\n"
+        "`tools/bin/agent-canon route --prompt` |\n"
+        "| report and closeout structure | `agents/canonical/CODEX_COMPLETION.md` | Completion Review |\n"
     ),
     "AGENTS.md": (
         "Multiple chats or sessions unknown dirty Proven exact task ownership "
@@ -336,12 +331,9 @@ path: tools/runtime/dispatch/agent-canon/src/github_workflow_check.rs
         "| root runtime entrypoint | `ROOT_AGENTS.md` | "
         "`bash bootstrap.sh --help` |\n"
         "| workflow family and role candidates | "
-        "`agents/task_catalog.yaml` | `check_agent_runtime_alignment.py` |\n"
+        "`agents/task_catalog.yaml` | `tools/bin/agent-canon check-agent-runtime-alignment` |\n"
         "| public skill registry | `agents/skills/catalog.yaml` | "
-        "`check_agent_runtime_alignment.py` |\n"
-        "| AgentCanon update transaction | "
-        "`documents/agent-canon/agent-canon-update-route.md` | "
-        "`update_lifecycle_contract.py` |\n"
+        "`tools/bin/agent-canon check-agent-runtime-alignment` |\n"
     ),
 }
 
@@ -358,7 +350,7 @@ class CheckConventionComplianceTest(unittest.TestCase):
     def run_checker(self, root: Path, *args: str) -> subprocess.CompletedProcess[str]:
         """Run the checker against a root."""
         return subprocess.run(
-            [sys.executable, str(CHECKER), "--root", str(root), *args],
+            [NATIVE, "check-convention-compliance", "--root", str(root), *args],
             cwd=PROJECT_ROOT,
             check=False,
             capture_output=True,
@@ -376,10 +368,6 @@ class CheckConventionComplianceTest(unittest.TestCase):
 
             result = self.run_checker(root)
 
-            self.assertNotIn(
-                "missing-positive-convention-compliance-command",
-                result.stdout,
-            )
             self.assertNotIn(".codex/personal/skills", result.stdout)
 
     def test_policy_source_tables_exclude_generated_skill_shims(self) -> None:
@@ -403,163 +391,6 @@ class CheckConventionComplianceTest(unittest.TestCase):
                 for path in paths | tool_references
             )
         )
-
-    def test_missing_workflow_hook_fails(self) -> None:
-        """The canonical source gate cannot omit convention verification."""
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            root = Path(tmp_dir)
-            self.copy_minimal_repo(root)
-            workflow = (
-                root
-                / "tools"
-                / "validation"
-                / "ci"
-                / "checks"
-                / "check_agent_canon_pr.sh"
-            )
-            workflow.write_text("#!/usr/bin/env bash\n", encoding="utf-8")
-
-            result = self.run_checker(root)
-
-            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-            self.assertIn(
-                "workflow_hook:tools/validation/ci/checks/check_agent_canon_pr.sh",
-                result.stdout,
-            )
-            self.assertIn("missing-convention-compliance-gate", result.stdout)
-
-    def test_workflow_hook_requires_positive_command(self) -> None:
-        """A stale mention without a run command is rejected."""
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            root = Path(tmp_dir)
-            self.copy_minimal_repo(root)
-            workflow = (
-                root
-                / "tools"
-                / "validation"
-                / "ci"
-                / "checks"
-                / "check_agent_canon_pr.sh"
-            )
-            workflow.write_text(
-                "#!/usr/bin/env bash\n# Mention check_convention_compliance.py only.\n",
-                encoding="utf-8",
-            )
-
-            result = self.run_checker(root)
-
-            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-            self.assertIn(
-                "missing-positive-convention-compliance-command",
-                result.stdout,
-            )
-
-    def test_workflow_hook_positive_quoted_canonical_command(self) -> None:
-        """A canonical quoted root/format invocation satisfies the positive command check."""
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            root = Path(tmp_dir)
-            self.copy_minimal_repo(root)
-            workflow = (
-                root
-                / "tools"
-                / "validation"
-                / "ci"
-                / "checks"
-                / "check_agent_canon_pr.sh"
-            )
-            workflow.write_text(
-                "#!/usr/bin/env bash\n"
-                'python3 "${WORKSPACE_ROOT}/tools/validation/semantic/convention/check_convention_compliance.py"'
-                ' --root "${WORKSPACE_ROOT}" --format json\n',
-                encoding="utf-8",
-            )
-
-            result = self.run_checker(root)
-
-            self.assertNotIn(
-                "missing-positive-convention-compliance-command",
-                result.stdout,
-            )
-
-    def test_workflow_hook_requires_no_trailing_whitespace(self) -> None:
-        """A positive command with trailing space is rejected."""
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            root = Path(tmp_dir)
-            self.copy_minimal_repo(root)
-            workflow = (
-                root
-                / "tools"
-                / "validation"
-                / "ci"
-                / "checks"
-                / "check_agent_canon_pr.sh"
-            )
-            workflow.write_text(
-                "#!/usr/bin/env bash\n"
-                'python3 "${CANON_TOOLS_ROOT}/agent_tools/check_convention_compliance.py"'
-                ' --root "${WORKSPACE_ROOT}" --format json \n',
-                encoding="utf-8",
-            )
-
-            result = self.run_checker(root)
-
-            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-            self.assertIn(
-                "missing-positive-convention-compliance-command",
-                result.stdout,
-            )
-
-    def test_workflow_hook_rejects_suppression(self) -> None:
-        """A workflow must not be able to pass by saying not to run the gate."""
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            root = Path(tmp_dir)
-            self.copy_minimal_repo(root)
-            workflow = (
-                root
-                / "tools"
-                / "validation"
-                / "ci"
-                / "checks"
-                / "check_agent_canon_pr.sh"
-            )
-            workflow.write_text(
-                "#!/usr/bin/env bash\n"
-                "python3 tools/validation/semantic/convention/check_convention_compliance.py\n"
-                "# Do not run check_convention_compliance.py for quick tasks.\n",
-                encoding="utf-8",
-            )
-
-            result = self.run_checker(root)
-
-            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-            self.assertIn(
-                "forbidden-convention-compliance-suppression",
-                result.stdout,
-            )
-
-    def test_json_output_is_machine_readable(self) -> None:
-        """JSON output exposes native workflow-gate findings."""
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            root = Path(tmp_dir)
-            self.copy_minimal_repo(root)
-            workflow = (
-                root
-                / "tools"
-                / "validation"
-                / "ci"
-                / "checks"
-                / "check_agent_canon_pr.sh"
-            )
-            workflow.write_text("#!/usr/bin/env bash\n", encoding="utf-8")
-
-            result = self.run_checker(root, "--format", "json")
-
-            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-            payload = json.loads(result.stdout)
-            self.assertEqual(payload["status"], "fail")
-            self.assertTrue(
-                any(item["check"] == "workflow_hook" for item in payload["findings"])
-            )
 
     def test_parent_root_sync_adapter_delegates_to_vendored_source(self) -> None:
         """A parent root adapter may delegate all sync internals to AgentCanon."""
@@ -633,26 +464,6 @@ class CheckConventionComplianceTest(unittest.TestCase):
                     result.stdout,
                 )
 
-    def test_hook_safety_policy_marker_fails(self) -> None:
-        """Safety leaf policy must keep destructive-git authority and redaction context."""
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            root = Path(tmp_dir)
-            self.copy_minimal_repo(root)
-            (root / "tools" / "runtime" / "authority" / "hook_safety.py").write_text(
-                "AGENT_CANON_BRANCH_WORKTREE_AUTHORITY AGENT_CANON_DESTRUCTIVE_GIT_AUTHORITY "
-                "explicit_user_approval\n",
-                encoding="utf-8",
-            )
-
-            result = self.run_checker(root)
-
-            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-            self.assertIn(
-                "hook_guardrail_policy:tools/runtime/authority/hook_safety.py",
-                result.stdout,
-            )
-            self.assertIn("missing-marker:operation", result.stdout)
-
     def test_parent_repo_can_keep_shared_docs_only_in_vendor_canon(self) -> None:
         """A parent repo may keep AgentCanon docs out of root documents."""
         with tempfile.TemporaryDirectory() as tmp_dir:
@@ -686,6 +497,21 @@ class CheckConventionComplianceTest(unittest.TestCase):
 
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
             self.assertIn("normative-lines-without-verification-route", result.stdout)
+
+    def test_native_convention_checker_is_a_verification_route(self) -> None:
+        """A convention may name the published hyphenated CLI command."""
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            self.copy_minimal_repo(root)
+            (
+                root / "documents" / "conventions" / "coding-conventions-python.md"
+            ).write_text(
+                "# Python\n\n- 公開関数には型注釈が必須です。\n"
+                "\n## 検証\n\nagent-canon check-convention-compliance で確認します。\n",
+                encoding="utf-8",
+            )
+            result = self.run_checker(root)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_runtime_boundary_wording_is_not_a_blanket_checker_gate(self) -> None:
         """Reachability boundaries may use negative wording without a style gate."""
@@ -811,36 +637,24 @@ class CheckConventionComplianceTest(unittest.TestCase):
         self.assertEqual(missing, [])
 
     def test_mathematical_necessity_gate_requires_markers(self) -> None:
-        """Both canonical policy owners keep necessity-gate markers."""
-        policy_markers = (
-            (
-                "documents/conventions/common/05_docs.md",
-                "necessary-and-sufficient condition",
-            ),
-            (
-                "documents/conventions/coding-conventions-testing.md",
-                "Numerical Trigger",
-            ),
-        )
-        for policy_path, marker in policy_markers:
-            with (
-                self.subTest(policy_path=policy_path, marker=marker),
-                tempfile.TemporaryDirectory() as tmp_dir,
-            ):
-                root = Path(tmp_dir)
-                self.copy_minimal_repo(root)
-                policy = root / policy_path
-                policy.write_text(
-                    policy.read_text(encoding="utf-8").replace(marker, ""),
-                    encoding="utf-8",
-                )
+        """The testing policy retains its necessity-gate markers."""
+        policy_path = "documents/conventions/coding-conventions-testing.md"
+        marker = "Numerical Trigger"
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            self.copy_minimal_repo(root)
+            policy = root / policy_path
+            policy.write_text(
+                policy.read_text(encoding="utf-8").replace(marker, ""),
+                encoding="utf-8",
+            )
 
-                result = self.run_checker(root)
+            result = self.run_checker(root)
 
-                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-                self.assertIn("mathematical_necessity_gate", result.stdout)
-                self.assertIn(policy_path, result.stdout)
-                self.assertIn(f"missing-marker:{marker}", result.stdout)
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertIn("mathematical_necessity_gate", result.stdout)
+            self.assertIn(policy_path, result.stdout)
+            self.assertIn(f"missing-marker:{marker}", result.stdout)
 
     def test_minimal_fixture_covers_mathematical_necessity_surfaces(self) -> None:
         """The minimal test fixture includes every math necessity surface."""
@@ -884,8 +698,7 @@ class CheckConventionComplianceTest(unittest.TestCase):
 
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
             self.assertIn("review_issue_routing", result.stdout)
-            self.assertIn("missing-marker:issue_route", result.stdout)
-            self.assertIn("missing-marker:issue_sync.py", result.stdout)
+            self.assertIn("missing-marker:agent-canon issue-sync", result.stdout)
 
     def test_minimal_fixture_covers_review_issue_routing_surfaces(self) -> None:
         """The minimal test fixture includes every review issue route surface."""

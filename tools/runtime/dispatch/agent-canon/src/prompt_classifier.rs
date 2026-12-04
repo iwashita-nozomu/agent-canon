@@ -1,7 +1,6 @@
 // @dependency-start
 // contract implementation
 // responsibility Classifies immutable prompt evidence into workflow, skill, tool, and feedback signals.
-// upstream implementation ../../../../../tools/agent/orchestration/prompt_classifier.py owns the current pure API contract.
 // upstream implementation ./skill_lane_detector.rs owns structural and validation-repair lane evidence.
 // upstream implementation ./python_json.rs owns Python-compatible JSON strings and values.
 // upstream implementation ./python_text.rs owns Python-compatible Unicode whitespace.
@@ -86,7 +85,7 @@ const SKILL_KEYWORDS: &[SkillKeywordRule] = &[
         &[
             &["routing miss"],
             &["selection gap"],
-            &["generate_agent_runtime_dashboard.py"],
+            &["generate-agent-runtime-dashboard"],
             &["runtime dashboard"],
             &["生ログ", "要約"],
             &["routing", "coverage"],
@@ -191,6 +190,7 @@ const SKILL_KEYWORDS: &[SkillKeywordRule] = &[
             &["結果を書き出"],
             &["result writeout"],
             &["runtime_log_archive_git.py"],
+            &["runtime-log-archive-git"],
             &["artifact", "evidence"],
             &["artifact", "report"],
             &["run bundle", "evidence"],
@@ -315,6 +315,11 @@ const SKILL_KEYWORDS: &[SkillKeywordRule] = &[
             &["run_repo_dependency_review.sh"],
             &["依存", "graph"],
             &["依存", "レビュー"],
+            &["再現", "原因"],
+            &["原因", "調べ"],
+            &["切り分け", "原因"],
+            &["reproduce", "cause"],
+            &["diagnose", "failure"],
         ],
     ),
     (
@@ -545,9 +550,10 @@ const WORKFLOW_KEYWORDS: &[SimpleKeywordRule] = &[
             "agent-canon docs",
             "docs check",
             "docs format",
-            "generate_agent_runtime_dashboard.py",
+            "generate-agent-runtime-dashboard",
             "run_repo_dependency_review.sh",
             "runtime_log_archive_git.py",
+            "runtime-log-archive-git",
             "oop-readability-check",
             "mechanical verdict",
             "failed validation",
@@ -708,13 +714,13 @@ const TOOL_KEYWORDS: &[SimpleKeywordRule] = &[
         ],
     ),
     (
-        "generate_agent_improvement_guide.py",
+        "generate-agent-improvement-guide",
         &["improvement guide", "改善指南", "githubaction"],
     ),
     (
-        "generate_agent_runtime_dashboard.py",
+        "generate-agent-runtime-dashboard",
         &[
-            "generate_agent_runtime_dashboard.py",
+            "generate-agent-runtime-dashboard",
             "runtime dashboard",
             "agent dashboard",
             "dashboard",
@@ -732,6 +738,7 @@ const TOOL_KEYWORDS: &[SimpleKeywordRule] = &[
             "dependency graph",
         ],
     ),
+    ("runtime-log-archive-git", &["runtime-log-archive-git"]),
     (
         "runtime_log_archive_git.py",
         &[
@@ -753,10 +760,6 @@ const TOOL_KEYWORDS: &[SimpleKeywordRule] = &[
     (
         "tool-rejection-preflight",
         &["tool rejection", "preflight", "はじかれる"],
-    ),
-    (
-        "workflow_monitor.py",
-        &["workflow_monitor", "runtime-feedback", "runtime feedback"],
     ),
 ];
 
@@ -1102,6 +1105,14 @@ fn prefix_text(prefix: &str, value: &JsonString) -> JsonString {
 
 fn string_text(value: &JsonString) -> String {
     value.to_text().unwrap_or_default()
+}
+
+pub(crate) fn prompt_suggests_skill(prompt: &str, skill: &str) -> bool {
+    let case_mapper = CaseMapper::new();
+    let lowered = fold_json_string(&JsonString::from_text(prompt), &case_mapper);
+    keyword_matches(SKILL_KEYWORDS, &lowered, &case_mapper)
+        .iter()
+        .any(|candidate| candidate.equals_text(skill))
 }
 
 pub fn prompt_intake_signals(inputs: &PromptClassifierInputs<'_>) -> PromptIntakeSignals {

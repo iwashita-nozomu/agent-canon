@@ -29,8 +29,8 @@ upstream design ../canonical/skills.md skill canon registry
 
 ## Procedure
 
-対象の改善目標と、依頼・利用可能資源に見合う終了条件を決めます。反復が続く作業には
-停止予算または停止条件を置き、未確定の原因は実装前に調べます。`dependency-analysis`
+対象の改善目標と、合意済みの終了条件を確認します。探索の停止条件は各試行の判断に使い、
+未確定の原因は実装前に調べます。`dependency-analysis`
 または `change-review` は、依存や実装責務が選択に影響するときに使います。
 
 数値の改善では、[Before optional changes](computational-optimization.md#before-optional-changes)
@@ -62,8 +62,8 @@ behavior/eval/path/token evidence とその command/schema は各 owner に委�
   configured native runtime が所有し、この skill は workflow capacity budget を導出しません。
   この skill は選択済み role を利用し、role list や重複判定を再定義しません。
 - behavior event / calibration は `$agent-learning`、登録済み eval と duplicate audit は
-  `$agent-eval-accumulation`、token / path comparison は `$tokens`、runtime feedback の構造化は
-  `workflow_monitor.py` に委譲します。この skill は返された evidence の iteration 解釈と
+  `$agent-eval-accumulation`、token / path comparison は `$tokens` に委譲します。
+  この skill は返された evidence の iteration 解釈と
   next action だけを所有します。
 
 ## Iteration Closeout

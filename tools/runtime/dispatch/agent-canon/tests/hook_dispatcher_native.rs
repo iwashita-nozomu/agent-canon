@@ -1,10 +1,16 @@
 #![cfg(target_os = "linux")]
 
+// @dependency-start
+// contract test
+// responsibility Replays frozen Hook CLI cases and declared migration locators through the native owner.
+// upstream implementation ../src/hook_dispatcher.rs owns event execution and contract readback
+// upstream reference ../../../../../tests/fixtures/hook_dispatcher/python_golden.json freezes the old CLI outputs
+// @dependency-end
+
 use agent_canon::hook_dispatcher::{run_with_input, HookCliResult};
 use agent_canon::python_json::{canonical_json_ascii_bytes, parse_json, JsonArray, JsonValue};
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine as _;
-use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::Write;
@@ -215,6 +221,10 @@ fn assert_spool_fields(actual: &JsonValue, expected: &JsonValue, name: &str) {
     };
     for (expected_key, expected_value) in &expected_fields.0 {
         let expected_name = expected_key.to_text().expect("field name is Unicode");
+        if expected_name == "mutation_control" {
+            assert!(field(actual, "mutation_control").is_none());
+            continue;
+        }
         let value = actual_fields
             .0
             .iter()
@@ -222,6 +232,10 @@ fn assert_spool_fields(actual: &JsonValue, expected: &JsonValue, name: &str) {
             .find(|(actual_key, _)| actual_key == expected_key)
             .map(|(_, value)| value)
             .unwrap_or_else(|| panic!("{name}: missing spool field {expected_name}"));
+        if expected_name == "status" && text(expected_value) == "blocked_parent_mutation" {
+            assert_eq!(text(value), "pass", "ordinary writes are admitted");
+            continue;
+        }
         assert_eq!(
             canonical_json_ascii_bytes(value).expect("serialize actual field"),
             canonical_json_ascii_bytes(expected_value).expect("serialize old oracle field"),
@@ -236,44 +250,57 @@ fn assert_case_result(result: HookCliResult, case: &JsonValue, name: &str) {
         usize_value(field(case, "exit").expect("expected exit")) as i32,
         "exit status for {name}"
     );
-    let mut expected_stdout = case_bytes(case, "stdout_base64");
+    let expected_stdout = case_bytes(case, "stdout_base64");
     if matches!(
         text(field(case, "name").unwrap()).as_str(),
         "contract" | "contract-stop"
     ) {
-        // Only the retired tool's owner, command, and dependent manifest digest
-        // relocate. The original captured contract bytes remain frozen.
-        let mut expected = String::from_utf8(expected_stdout).unwrap();
-        for (old, new) in [
-            ("\"owner\": \"tools/validation/semantic/tools/tool_rejection_preflight.py\"",
-             "\"owner\": \"tools/runtime/dispatch/agent-canon/src/tool_rejection_preflight.rs\""),
-            ("\"command_or_skill\": \"command-only:python3 tools/validation/semantic/tools/tool_rejection_preflight.py --gate cause_investigation\"",
-             "\"command_or_skill\": \"command-only:tools/bin/agent-canon tool-rejection-preflight\""),
-            ("cad81898e43d3891d23ed3c220c6fac6703716536a95a7f7c3c7cc323174c9ad",
-             "7fe7b7ea25b13567ba27aa93235da043460df83132162818b93236fa4c4369b9"),
-        ] {
-            assert_eq!(expected.matches(old).count(), 1, "declared contract relocation");
-            expected = expected.replace(old, new);
+        // Keep the frozen current-event oracle; retired migration metadata was removed.
+        let expected_text = String::from_utf8(expected_stdout)
+            .unwrap()
+            .replace("raw_git_merge_or_rebase=block; ", "")
+            .replace("writer_target_packet_missing=block; ", "")
+            .replace("writer_target_mismatch=block; ", "");
+        let expected = parse_json(&expected_text).unwrap();
+        let JsonValue::Object(mut fields) = expected else {
+            panic!("contract oracle must be an object");
+        };
+        fields.0.retain(|(key, _)| {
+            !matches!(
+                key.to_text().unwrap().as_str(),
+                "retired_child_tombstones" | "moved_source_absences" | "counts" | "source_digest"
+            )
+        });
+        for (key, value) in &mut fields.0 {
+            match key.to_text().unwrap().as_str() {
+                "active_events" if text(field(case, "name").unwrap()) == "contract" => *value = parse_json(r#"["UserPromptSubmit","PostToolUse"]"#).unwrap(),
+                "inactive_events" if text(field(case, "name").unwrap()) == "contract" => *value = parse_json(r#"["PreToolUse","Stop"]"#).unwrap(),
+                "active_handlers" => *value = parse_json(r#"["PostToolUse.execution_resource_projection","UserPromptSubmit.secret_safety"]"#).unwrap(),
+                "events" if text(field(case, "name").unwrap()) == "contract" => {
+                    let JsonValue::Object(events) = value else { panic!("event contract object") };
+                    let (_, retired) = events.0.iter_mut().find(|(name, _)| name.equals_text("PreToolUse")).unwrap();
+                    *retired = parse_json(r#"{"active":false,"matchers":[],"failure":"legacy_event_inactive_no_op","telemetry":"no active hook telemetry"}"#).unwrap();
+                }
+                _ => {}
+            }
         }
-        expected_stdout = expected.into_bytes();
-    }
-    assert_eq!(result.stdout, expected_stdout, "stdout bytes for {name}");
-    if text(field(case, "name").expect("case name")) == "surrogate-command" {
-        assert!(
-            !result.stderr.is_empty(),
-            "unencodable command is refused with a native diagnostic"
-        );
-        assert!(
-            !String::from_utf8_lossy(&result.stderr).contains("Traceback"),
-            "native diagnostic does not recreate a CPython traceback"
+        let expected_contract = canonical_json_ascii_bytes(&JsonValue::Object(fields)).unwrap();
+        assert_eq!(
+            canonical_json_ascii_bytes(
+                &parse_json(&String::from_utf8(result.stdout.clone()).unwrap()).unwrap()
+            )
+            .unwrap(),
+            expected_contract,
+            "current-event contract for {name}"
         );
     } else {
-        assert_eq!(
-            result.stderr,
-            text(field(case, "stderr_observed").expect("old stderr bytes")).into_bytes(),
-            "stderr for {name}"
-        );
+        assert_eq!(result.stdout, expected_stdout, "stdout bytes for {name}");
     }
+    assert_eq!(
+        result.stderr,
+        text(field(case, "stderr_observed").expect("old stderr bytes")).into_bytes(),
+        "stderr for {name}"
+    );
 }
 
 #[test]
@@ -304,6 +331,16 @@ fn native_hook_cli_matches_frozen_cpython_cases() {
         let values = environment(temp.path(), &results_dir);
 
         let result = run_with_input(&arguments, &input, &values, temp.path());
+        if arguments.first().is_some_and(|event| event == "PreToolUse") {
+            assert_eq!(result.exit_code, 0, "retired event: {name}");
+            assert!(result.stdout.is_empty(), "retired output: {name}");
+            assert!(result.stderr.is_empty(), "retired diagnostic: {name}");
+            assert!(
+                event_values(&results_dir).is_empty(),
+                "retired telemetry: {name}"
+            );
+            continue;
+        }
         assert_case_result(result, case, &name);
 
         let events = event_values(&results_dir);
@@ -365,130 +402,6 @@ fn native_hook_cli_matches_frozen_cpython_cases() {
         );
         for (actual, expected) in cli_events.iter().zip(&expected_fields.0) {
             assert_spool_fields(actual, expected, &format!("CLI {name}"));
-        }
-    }
-}
-
-#[test]
-fn report_selection_preserves_precedence_and_pointer_containment() {
-    for kind in [
-        "explicit",
-        "pointer",
-        "local-pointer",
-        "container-target",
-        "missing",
-        "parent-escape",
-        "absolute-escape",
-        "target-symlink",
-        "report-root-symlink",
-    ] {
-        let temp = TempDir::new();
-        git_repo(temp.path());
-        let source = temp.path().join("source");
-        let results = temp.path().join("results");
-        let report_root = source.join("reports/agents");
-        let target = report_root.join("selected-run");
-        let outside = temp.path().join("outside");
-        fs::create_dir_all(&target).expect("create existing run target");
-        fs::create_dir_all(&results).expect("create event results directory");
-        fs::create_dir_all(&outside).expect("create outside directory");
-        let mut values = environment(&source, &results);
-        values.insert(
-            "AGENT_CANON_PARENT_ROOT".to_owned(),
-            temp.path().display().to_string(),
-        );
-        values.insert(
-            "AGENT_CANON_RUNTIME_ROOT".to_owned(),
-            temp.path().display().to_string(),
-        );
-        let mut selected = None;
-        match kind {
-            "explicit" => {
-                fs::write(report_root.join(".active_run"), "selected-run\n").unwrap();
-                values.insert(
-                    "AGENT_CANON_WORKFLOW_MONITOR_REPORT_DIR".to_owned(),
-                    outside.display().to_string(),
-                );
-                selected = Some(outside.clone());
-            }
-            "pointer" | "container-target" => {
-                fs::write(report_root.join(".active_run"), "selected-run\n").unwrap();
-                selected = Some(target.clone());
-                if kind == "container-target" {
-                    values.remove("AGENT_CANON_HOOK_SOURCE_ROOT");
-                    values.insert(
-                        "AGENT_CANON_TARGET_CONTAINER_ROOT".to_owned(),
-                        source.display().to_string(),
-                    );
-                }
-            }
-            "local-pointer" => {
-                fs::write(source.join(".active_run"), "reports/agents/selected-run\n").unwrap();
-                selected = Some(target.clone());
-            }
-            "missing" => fs::write(report_root.join(".active_run"), "missing-run\n").unwrap(),
-            "parent-escape" => fs::write(report_root.join(".active_run"), "../escape\n").unwrap(),
-            "absolute-escape" => fs::write(
-                report_root.join(".active_run"),
-                outside.display().to_string(),
-            )
-            .unwrap(),
-            "target-symlink" => {
-                std::os::unix::fs::symlink(&outside, report_root.join("escape")).unwrap();
-                fs::write(report_root.join(".active_run"), "escape\n").unwrap();
-            }
-            "report-root-symlink" => {
-                fs::remove_dir(&target).unwrap();
-                fs::remove_dir(&report_root).unwrap();
-                std::os::unix::fs::symlink(&outside, &report_root).unwrap();
-                fs::create_dir(outside.join("selected-run")).unwrap();
-                fs::write(outside.join(".active_run"), "selected-run\n").unwrap();
-            }
-            _ => unreachable!(),
-        }
-        let result = run_with_input(
-            &["UserPromptSubmit".to_owned()],
-            br#"{"prompt":"use $task-routing"}"#,
-            &values,
-            &source,
-        );
-        assert_eq!(
-            result.exit_code,
-            0,
-            "{kind}: {}",
-            String::from_utf8_lossy(&result.stderr)
-        );
-        assert!(result.stdout.is_empty(), "{kind}: no prompt output");
-        let events = event_values(&results);
-        assert_eq!(events.len(), 1, "{kind}: one event");
-        assert_eq!(
-            text(field(&events[0], "root").unwrap()),
-            source.display().to_string(),
-            "{kind}: event uses selected repository root"
-        );
-        let expected = selected
-            .as_ref()
-            .map(|path| path.display().to_string())
-            .unwrap_or_default();
-        assert_eq!(
-            text(field(&events[0], "workflow_monitor_report_dir").unwrap()),
-            expected,
-            "{kind}: report selection"
-        );
-        if let Some(selected) = selected {
-            assert!(
-                selected.join("workflow_monitoring.md").is_file(),
-                "{kind}: selected report is written"
-            );
-        } else {
-            assert!(
-                !target.join("workflow_monitoring.md").exists(),
-                "{kind}: target report absent"
-            );
-            assert!(
-                !outside.join("workflow_monitoring.md").exists(),
-                "{kind}: outside report absent"
-            );
         }
     }
 }
@@ -556,15 +469,14 @@ fn report_and_spool_keep_private_arguments_out_and_fail_open() {
             assert!(field(event, "tool_response").is_none());
             let bytes = canonical_json_ascii_bytes(event).unwrap();
             let event_text = String::from_utf8(bytes).unwrap();
-            let report_text = if failure == "none" {
-                fs::read_to_string(&monitor).expect("successful append writes report")
-            } else {
+            if failure == "none" {
                 assert!(
-                    monitor.is_dir(),
-                    "failed report preserves existing directory"
+                    !monitor.exists(),
+                    "hooks do not create retired progress reports"
                 );
-                String::new()
-            };
+            } else {
+                assert!(monitor.is_dir(), "existing report path is untouched");
+            }
             for private in [
                 marker.as_str(),
                 "private-stdout",
@@ -575,40 +487,6 @@ fn report_and_spool_keep_private_arguments_out_and_fail_open() {
                     !event_text.contains(private),
                     "{failure}: private event value"
                 );
-                assert!(
-                    !report_text.contains(private),
-                    "{failure}: private report value"
-                );
-            }
-            if failure == "none" {
-                assert_eq!(report_text.matches("behavior_event_json=").count(), 1);
-                let line = report_text
-                    .lines()
-                    .find_map(|line| {
-                        line.split_once("behavior_event_json=")
-                            .map(|(_, json)| json)
-                    })
-                    .expect("one behavior projection");
-                let projected = parse_json(line).unwrap();
-                let JsonValue::Object(fields) = &projected else {
-                    panic!("projected event is an object");
-                };
-                assert_eq!(text(field(&projected, "hook_log_namespace").unwrap()), "");
-                assert_eq!(text(field(event, "hook_log_namespace").unwrap()), "fixture");
-                for (name, expected) in &fields.0 {
-                    let name = name.to_text().unwrap();
-                    if name == "hook_log_namespace" {
-                        continue;
-                    }
-                    assert_eq!(
-                        canonical_json_ascii_bytes(
-                            field(event, &name).expect("projection field belongs to spooled event")
-                        )
-                        .unwrap(),
-                        canonical_json_ascii_bytes(expected).unwrap(),
-                        "monitor and spool agree on {name}"
-                    );
-                }
             }
         }
     }
@@ -649,15 +527,9 @@ fn missing_runtime_directory_does_not_change_safety_or_create_files() {
         missing_runtime.display().to_string(),
     );
     values.insert("AGENT_CANON_PARENT_ROOT".to_owned(), String::new());
-    for (payload, blocked) in [
-        (
-            br#"{"tool_name":"Bash","tool_input":{"command":"git status"}}"#.as_slice(),
-            false,
-        ),
-        (
-            br#"{"tool_name":"Bash","tool_input":{"command":"git reset --hard"}}"#.as_slice(),
-            true,
-        ),
+    for payload in [
+        br#"{"tool_name":"Bash","tool_input":{"command":"git status"}}"#.as_slice(),
+        br#"{"tool_name":"Bash","tool_input":{"command":"git reset --hard"}}"#.as_slice(),
     ] {
         let result = run_with_input(&["PreToolUse".to_owned()], payload, &values, &source);
         assert_eq!(
@@ -667,12 +539,7 @@ fn missing_runtime_directory_does_not_change_safety_or_create_files() {
             String::from_utf8_lossy(&result.stderr)
         );
         assert!(result.stderr.is_empty());
-        if blocked {
-            let output = parse_json(std::str::from_utf8(&result.stdout).unwrap()).unwrap();
-            assert_eq!(text(field(&output, "decision").unwrap()), "block");
-        } else {
-            assert!(result.stdout.is_empty());
-        }
+        assert!(result.stdout.is_empty());
         assert!(
             !missing_runtime.exists(),
             "path calculation creates no runtime directory"
@@ -681,95 +548,70 @@ fn missing_runtime_directory_does_not_change_safety_or_create_files() {
 }
 
 #[test]
-fn dispatcher_preserves_parent_denial_and_authenticated_child_admission() {
-    for role in ["parent", "implementer"] {
-        let temp = TempDir::new();
-        git_repo(temp.path());
-        let source = temp.path().join("source");
-        let results = source.join("hook-results");
-        let report = source.join("run");
-        fs::create_dir_all(report.join("runtime")).unwrap();
-        fs::create_dir_all(results.join(".event-spool")).unwrap();
-        let scope_digest = format!(
-            "{:x}",
-            Sha256::digest(br#"{"allowed_directories":[],"allowed_files":["src/owned.py"]}"#)
-        );
-        let mut receipt = serde_json::json!({
-            "schema": "agent-canon.runtime-agent-identity.v1",
-            "run_id": "hook-run", "agent_id": "child-hook", "role_id": role,
-            "parent_agent_id": "parent-hook", "authority": "write_capable_child",
-            "allowed_files": ["src/owned.py"], "allowed_directories": [],
-            "scope_digest": scope_digest, "status": "active"
-        });
-        let receipt_hash = format!(
-            "{:x}",
-            Sha256::digest(serde_json::to_vec(&receipt).unwrap())
-        );
-        receipt["receipt_sha256"] = serde_json::Value::String(receipt_hash);
-        fs::write(
-            report.join("runtime/agent_identity.json"),
-            serde_json::to_vec(&receipt).unwrap(),
-        )
-        .unwrap();
-        let packet = serde_json::json!({
-            "schema": "agent-canon.writer-target-packet.v1",
-            "checkout_root": source, "branch": "test", "remote": "local/repo",
-            "allowed_paths": ["src/"],
-            "checkout_identity": {"cwd": source, "git_root": source, "branch": "test", "head": "a".repeat(40), "remote": "local/repo"}
-        });
-        fs::create_dir(source.join(".agent-canon")).unwrap();
-        fs::write(
-            source.join(".agent-canon/writer-target.json"),
-            serde_json::to_vec(&packet).unwrap(),
-        )
-        .unwrap();
-        let spawn = serde_json::json!({"subagent_event_kind":"spawn", "subagent_target":"child-hook", "subagent_agent_type":"worker", "mutation_scope_digest":scope_digest});
-        fs::write(
-            results.join(".event-spool/spawn.json"),
-            serde_json::to_vec(&spawn).unwrap(),
-        )
-        .unwrap();
-        let mut values = environment(&source, &results);
-        for name in ["AGENT_CANON_PARENT_ROOT", "AGENT_CANON_RUNTIME_ROOT"] {
-            values.insert(name.to_owned(), temp.path().display().to_string());
-        }
-        values.insert(
-            "AGENT_CANON_WORKFLOW_MONITOR_REPORT_DIR".to_owned(),
-            report.display().to_string(),
-        );
-        values.insert(
-            "AGENT_CANON_RUNTIME_AGENT_ID".to_owned(),
-            "child-hook".to_owned(),
-        );
-        values.insert("AGENT_CANON_RUNTIME_ROLE_ID".to_owned(), role.to_owned());
-        values.insert(
-            "AGENT_CANON_RUNTIME_PARENT_AGENT_ID".to_owned(),
-            "parent-hook".to_owned(),
-        );
-        let result = run_with_input(&["PreToolUse".to_owned()], br#"{"hookEventName":"PreToolUse","tool_name":"apply_patch","tool_input":{"patch":"*** Begin Patch\n*** Update File: src/owned.py\n*** End Patch\n"}}"#, &values, &source);
-        assert_eq!(
-            result.exit_code,
-            0,
-            "{role}: {}",
-            String::from_utf8_lossy(&result.stderr)
-        );
-        if role == "parent" {
-            let output = parse_json(std::str::from_utf8(&result.stdout).unwrap()).unwrap();
-            assert_eq!(text(field(&output, "decision").unwrap()), "block");
-            assert_eq!(
-                text(field(&output, "mutation_authority").unwrap()),
-                "parent_mutation_forbidden"
+fn dispatcher_admits_edits_without_runtime_work_control_records() {
+    for role in ["", "parent", "implementer"] {
+        for stale_records in [false, true] {
+            let temp = TempDir::new();
+            git_repo(temp.path());
+            let source = temp.path().join("source");
+            let results = source.join("hook-results");
+            fs::create_dir_all(&source).unwrap();
+            if stale_records {
+                for path in [
+                    "run/runtime/agent_identity.json",
+                    "hook-results/.event-spool/spawn.json",
+                ] {
+                    let path = source.join(path);
+                    fs::create_dir_all(path.parent().unwrap()).unwrap();
+                    fs::write(path, b"{}").unwrap();
+                }
+            }
+            let mut values = environment(&source, &results);
+            for name in ["AGENT_CANON_PARENT_ROOT", "AGENT_CANON_RUNTIME_ROOT"] {
+                values.insert(name.to_owned(), temp.path().display().to_string());
+            }
+            values.insert(
+                "AGENT_CANON_WORKFLOW_MONITOR_REPORT_DIR".to_owned(),
+                source.join("run").display().to_string(),
             );
-        } else {
-            assert!(result.stdout.is_empty(), "authenticated child is admitted");
-            let events = event_values(&results);
-            let event = events
-                .iter()
-                .find(|event| field(event, "hook_event_name").is_some())
-                .unwrap();
-            let control = field(event, "mutation_control").unwrap();
-            assert_eq!(text(field(control, "status").unwrap()), "allowed");
-            assert_eq!(text(field(control, "role_id").unwrap()), "implementer");
+            values.insert("AGENT_CANON_RUNTIME_ROLE_ID".to_owned(), role.to_owned());
+            let spool_path = results.join(".event-spool/spawn.json");
+            let initial_event = fs::read(&spool_path).ok();
+            for payload in [
+                br#"{"tool_name":"apply_patch","tool_input":{"patch":"*** Begin Patch\n*** Update File: src/owned.rs\n*** End Patch\n"}}"#.as_slice(),
+                br#"{"tool_name":"Write","tool_input":{"file_path":"src/new.rs","content":"pub fn answer() -> u32 { 42 }"}}"#.as_slice(),
+                br#"{"tool_name":"Bash","tool_input":{"command":"touch src/a.rs"}}"#.as_slice(),
+            ] {
+                let result = run_with_input(&["PreToolUse".to_owned()], payload, &values, &source);
+                assert_eq!(result.exit_code, 0, "{role}: {}", String::from_utf8_lossy(&result.stderr));
+                assert!(result.stdout.is_empty(), "{role}: {}", String::from_utf8_lossy(&result.stdout));
+                assert!(result.stderr.is_empty());
+            }
+            assert_eq!(fs::read(&spool_path).ok(), initial_event);
+            assert_eq!(event_values(&results).len(), usize::from(stale_records));
         }
     }
+}
+
+#[test]
+fn retired_git_guard_inputs_return_no_output_or_spool() {
+    let golden: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../../tests/fixtures/hook_safety/python_golden.json"
+    ))
+    .unwrap();
+    let temp = TempDir::new();
+    let results = temp.path().join("results");
+    let values = environment(temp.path(), &results);
+    for case in golden["fixtures"]["retired_git_inputs"].as_array().unwrap() {
+        let command = case["synthetic_input"]["command"].as_str().unwrap();
+        let input = serde_json::to_vec(
+            &serde_json::json!({"tool_name":"Bash","tool_input":{"command":command}}),
+        )
+        .unwrap();
+        let result = run_with_input(&["PreToolUse".into()], &input, &values, temp.path());
+        assert_eq!(result.exit_code, 0, "{}", case["case_id"]);
+        assert!(result.stdout.is_empty(), "{}", case["case_id"]);
+        assert!(result.stderr.is_empty(), "{}", case["case_id"]);
+    }
+    assert!(event_values(&results).is_empty());
 }

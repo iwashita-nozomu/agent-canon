@@ -3,7 +3,7 @@
 // responsibility Checks SOLID-sensitive Python changes have path-covered OOP readability evidence.
 // upstream design ../../../../../documents/conventions/coding-conventions-python.md SOLID evidence route policy
 // upstream implementation python_ast.rs shares Python AST source and span helpers
-// downstream test ../../../../../tests/agent_tools/test_check_solid_evidence.py preserves checker behavior
+// downstream implementation ../../../../../tests/agent_tools/test_check_solid_evidence.py preserves checker behavior
 // @dependency-end
 
 use crate::python_ast::{ast_dump_expr, line_at_offset, node_line, normalize_python_newlines};

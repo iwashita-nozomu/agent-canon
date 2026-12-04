@@ -2,7 +2,7 @@
 // contract test
 // responsibility Compares native execution-resource projection APIs with captured CPython outcomes.
 // upstream implementation ../src/execution_resource_projection.rs owns native projection behavior.
-// upstream test ../../../../../tests/fixtures/execution_resource_projection/python_golden.json freezes CPython 3.12.3 outcomes.
+// upstream implementation ../../../../../tests/fixtures/execution_resource_projection/python_golden.json freezes CPython 3.12.3 outcomes.
 // @dependency-end
 
 use agent_canon::execution_resource_projection::{

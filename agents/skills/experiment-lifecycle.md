@@ -24,10 +24,20 @@ Use when the request includes planning, running, interpreting, or rerunning an
 experiment. Topic creation, GPU diagnosis, report generation, and code/archive
 closeout are separate conditional tasks.
 
+A loss-only handoff on an experiment branch uses
+[Loss changes](computational-optimization.md#loss-changes). The branch is the
+destination for the formula and its definitions. An experiment plan or run
+requires a request for that outcome.
+
 ## Method
 
-1. State the question or claim, the inputs and comparison that can answer it,
-   and the stopping condition needed for this request.
+1. Start with the requested outcome and all requested models, conditions, and
+   update counts. Use [Validation Routing](../../ROOT_AGENTS.md#validation-routing)
+   to decide whether a new run is needed. Choose its coverage and stopping
+   condition from the decision the experiment must support.
+   For tuning, use [Hyperparameter selection](computational-optimization.md#hyperparameter-selection)
+   to select one grounded setting. A user request for hyperparameter comparison
+   activates the comparison protocol.
 2. Run through the project's existing runner and environment. Preserve their
    configured defaults and execution semantics; use a specialized profile or
    variant only when the requested evidence needs it.
@@ -49,7 +59,7 @@ closeout are separate conditional tasks.
 
 When topic setup is part of the request, use the caller's existing creator or
 scaffold. For an AgentCanon experiment topic, its native creator is
-`python3 tools/experiments/lifecycle/create_experiment_topic.py <topic>`; select
+`tools/bin/agent-canon create-experiment-topic <topic>`; select
 supported options only when the topic's actual needs call for them.
 
 ## Topic boundary
@@ -63,7 +73,7 @@ For execution, prefer the caller's established runner. When AgentCanon's
 managed formal or verified route is selected, its existing invocation is:
 
 ```bash
-python3 -m tools.experiments.execution.run_managed_experiment \
+tools/bin/agent-canon run-managed-experiment \
   --topic <topic> --variant <variant> -- <project run command>
 ```
 
@@ -79,27 +89,14 @@ python3 -m tools.experiments.execution.run_managed_experiment \
   use [research-workflow](research-workflow.md),
   [adaptive-improvement-loop](adaptive-improvement-loop.md), or
   [experiment-review](experiment-review.md) only when that work is selected.
-- Completing an experiment-topic branch, rather than one run or backlog
-  iteration: use [report-writing](report-writing.md) first for reader
-  reconstruction and report structure, then [paper-writing](paper-writing.md)
-  for an arXiv-level manuscript in the project's established manuscript
-  location. Carry forward the original base ref and commit, purpose or
-  hypothesis, and intended delta from the existing branch plan, README, or
-  current context into the report and any active handoff/resume. If the
-  comparison base changes, identify it separately without replacing the
-  original branch origin. Connect the research question, related work, method,
-  evidence/results, limitations, and reproduction details as applicable. Carry
-  forward run identities and retained evidence through their existing owners;
-  for numerical work, present numerical results before runtime outcomes,
-  preserve claim limits, and identify missing observations. This branch report
-  does not request publication or make ordinary runs/iterations manuscript
-  tasks. It does not move raw-result, artifact, or retention ownership from
-  their existing owners.
+- Completing an experiment-topic branch: follow the
+  [branch requirements](../../documents/operations/BRANCH_SCOPE.md#experiment-topic-branch-scope).
+  Use [report-writing](report-writing.md) first for report structure and
+  [paper-writing](paper-writing.md) for the arXiv-level manuscript.
 - Retiring AgentCanon topic code: apply the existing
   [topic branch scope](../../documents/operations/BRANCH_SCOPE.md#experiment-topic-branch-scope)
   and [archive and summary policy](../../documents/experiments/result-log-retention-and-visualization.md#experiment-archive-and-summary-retention).
   That policy requires retrievable retained evidence before retirement and
   preserves shared models/helpers, execution/regression infrastructure, and
   completed summaries on `main`; list exact summaries missing from `main` in
-  the target Issue. This closeout route does not apply to every run or retention
-  plan.
+  the target Issue.

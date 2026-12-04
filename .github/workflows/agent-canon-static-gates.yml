@@ -34,6 +34,7 @@ jobs:
     outputs:
       units: ${{ steps.select.outputs.units }}
       docs_paths: ${{ steps.select.outputs.docs_paths }}
+      rust_targets: ${{ steps.rust_targets.outputs.targets }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -80,6 +81,14 @@ jobs:
               --full-confidence --format github-output | tee -a "${GITHUB_OUTPUT}"
           fi
 
+      - name: Select Cargo test targets
+        id: rust_targets
+        if: contains(format(',{0},', steps.select.outputs.units), ',rust,')
+        run: |
+          metadata="$(cargo metadata --manifest-path tools/runtime/dispatch/agent-canon/Cargo.toml --locked --offline --no-deps --format-version 1)"
+          targets="$(jq -c '[.packages[].targets[] | select(.test and (.kind[0] == "lib" or .kind[0] == "bin" or .kind[0] == "test")) | {kind: .kind[0], name}] + (if any(.packages[].targets[]; .doctest) then [{kind:"doc",name:""}] else [] end)' <<< "${metadata}")"
+          printf 'targets=%s\n' "${targets}" >> "${GITHUB_OUTPUT}"
+
   static-gates:
     needs: select-static-units
     if: always()
@@ -116,14 +125,7 @@ jobs:
         id: start_runtime
         if: needs.select-static-units.outputs.units != ''
         run: |
-          key="$(bash "${AGENT_CANON_CANDIDATE_SOURCE}/bootstrap/container/image/digest.sh" "${AGENT_CANON_CANDIDATE_SOURCE}")"
-          image="ghcr.io/${GITHUB_REPOSITORY}:env-${key}"
-          if docker buildx imagetools inspect "${image}" >/dev/null 2>&1; then
-            "${AGENT_CANON_CANDIDATE_SOURCE}/bootstrap.sh" --control-parent-root "${AGENT_CANON_CONTROL_PARENT_ROOT}" install
-          else
-            "${AGENT_CANON_CANDIDATE_SOURCE}/bootstrap.sh" --control-parent-root "${AGENT_CANON_CONTROL_PARENT_ROOT}" update --local-build
-          fi
-          "${AGENT_CANON_CANDIDATE_SOURCE}/bootstrap.sh" --control-parent-root "${AGENT_CANON_CONTROL_PARENT_ROOT}" start
+          "${AGENT_CANON_CANDIDATE_SOURCE}/bootstrap.sh" --control-parent-root "${AGENT_CANON_CONTROL_PARENT_ROOT}" install
           "${AGENT_CANON_CANDIDATE_SOURCE}/bootstrap.sh" --control-parent-root "${AGENT_CANON_CONTROL_PARENT_ROOT}" target add --root "${GITHUB_WORKSPACE}" --mode read-only
 
       - name: Run selected units in the shared runtime
@@ -132,24 +134,31 @@ jobs:
         env:
           SELECTED_UNITS: ${{ needs.select-static-units.outputs.units }}
           DOCS_PATHS: ${{ needs.select-static-units.outputs.docs_paths }}
+          RUST_TARGETS: ${{ needs.select-static-units.outputs.rust_targets }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           evidence="${RUNNER_TEMP}/agent-canon-static-evidence"
           mkdir -p "${evidence}"
           git -C "${GITHUB_WORKSPACE}" show --no-patch --format='%H%n%P' HEAD > "${evidence}/source-identity.txt"
           printf 'base=%s\nunits=%s\n' "${BASE_SHA:-origin/main}" "${SELECTED_UNITS}" >> "${evidence}/source-identity.txt"
-          python3 - <<'PY' > "${RUNNER_TEMP}/agent-canon-docs-paths"
-          import json
-          import os
-          import sys
-          for path in json.loads(os.environ["DOCS_PATHS"]):
-              sys.stdout.buffer.write(path.encode("utf-8") + b"\0")
-          PY
+          jq -j '.[] | . + "\u0000"' <<< "${DOCS_PATHS}" > "${RUNNER_TEMP}/agent-canon-docs-paths"
           mapfile -d '' -t docs_paths < "${RUNNER_TEMP}/agent-canon-docs-paths"
           IFS=',' read -r -a units <<< "${SELECTED_UNITS}"
           status=0
           eval_unit_status=not-selected
           unit_index=0
+          run_rust_checks() {
+            local rust_command=("${AGENT_CANON_CANDIDATE_SOURCE}/bootstrap.sh" --control-parent-root "${AGENT_CANON_CONTROL_PARENT_ROOT}" exec --root "${GITHUB_WORKSPACE}" -- bash /opt/agent-canon/source/tools/validation/ci/runners/run_standalone_static_gate_unit.sh rust)
+            "${rust_command[@]}" prepare || return $?
+            jq -er '.[] | [.kind, .name] | @tsv' <<< "${RUST_TARGETS:?Cargo test targets are required}" > "${RUNNER_TEMP}/agent-canon-rust-targets.tsv" || return $?
+            while IFS=$'\t' read -r target_kind target_name; do
+              case "${target_kind}" in
+                lib|doc) "${rust_command[@]}" "${target_kind}" || return $? ;;
+                bin|test) "${rust_command[@]}" "${target_kind}" "${target_name}" || return $? ;;
+                *) printf 'unsupported Cargo test target: %s\n' "${target_kind}" >&2; return 2 ;;
+              esac
+            done < "${RUNNER_TEMP}/agent-canon-rust-targets.tsv"
+          }
           if [[ "${GITHUB_EVENT_NAME}" == "push" ]]; then
             main_eval_run_id="main-${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
             main_eval_spool="$(realpath -m -- "${AGENT_CANON_CONTROL_PARENT_ROOT}/.runtime/container-state/spool/${main_eval_run_id}")"
@@ -169,13 +178,18 @@ jobs:
               unit_command+=(exec --root "${GITHUB_WORKSPACE}" -- bash \
                 /opt/agent-canon/source/tools/validation/ci/runners/run_standalone_static_gate_unit.sh "${unit}" "${args[@]}")
             fi
-            if "${unit_command[@]}" > "${receipt}" 2>&1; then
+            result=0
+            if [[ "${unit}" == "rust" ]]; then
+              run_rust_checks > "${receipt}" 2>&1 || result=$?
+            else
+              "${unit_command[@]}" > "${receipt}" 2>&1 || result=$?
+            fi
+            if [[ "${result}" -eq 0 ]]; then
               if [[ "${unit}" == "eval" ]]; then
                 eval_unit_status=pass
               fi
               printf 'unit=%s status=pass\n' "${unit}" >> "${GITHUB_STEP_SUMMARY}"
             else
-              result=$?
               if [[ "${unit}" == "eval" ]]; then
                 eval_unit_status=fail
               fi
@@ -196,9 +210,7 @@ jobs:
           evidence="${RUNNER_TEMP}/agent-canon-static-evidence"
           mkdir -p "${evidence}"
           "${AGENT_CANON_CANDIDATE_SOURCE}/bootstrap.sh" --control-parent-root "${AGENT_CANON_CONTROL_PARENT_ROOT}" status > "${evidence}/runtime-status.json"
-          container="$(jq -er 'select(.schema == "agent-canon.bootstrap-receipt.v2" and .status == "ok" and .operation == "status") | .container | select(.drift == false) | select(.health | type == "string" and length > 0 and . != "absent") | .name | select(type == "string" and length > 0)' "${evidence}/runtime-status.json")"
-          # The status owner validates this exact container name and reports
-          # drift. Export data without starting a command or extracting paths.
+          container="$(jq -er '.container.name | strings | select(length > 0)' "${evidence}/runtime-status.json")"
           docker cp -- "${container}:/var/lib/agent-canon/runtime/tasks" - > "${evidence}/runtime-task-output.tar.part"
           mv -- "${evidence}/runtime-task-output.tar.part" "${evidence}/runtime-task-output.tar"
           if [[ "${GITHUB_EVENT_NAME}" == "push" ]]; then

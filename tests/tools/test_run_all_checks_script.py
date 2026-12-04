@@ -5,9 +5,9 @@
 # responsibility Tests integrated CI shell wiring that is too expensive to execute wholesale.
 # upstream implementation ../../tools/validation/ci/runners/run_all_checks.sh runs repository and AgentCanon CI gates
 # upstream implementation ../../tests/bootstrap/docker.sh provides the full-check image runtime environment
-# upstream implementation ../../eval/producers/run_accumulated_agent_evals.py writes accumulated eval reports
-# upstream implementation ../../eval/checkers/eval_accumulation_check.py validates accumulated eval reports
-# upstream implementation ../../tools/runtime/archive/runtime_log_paths.py resolves mounted log archive paths
+# upstream implementation ../../tools/runtime/dispatch/agent-canon/src/eval_accumulation.rs writes accumulated eval reports
+# upstream implementation ../../tools/runtime/dispatch/agent-canon/src/eval_accumulation_check.rs validates accumulated eval reports
+# upstream implementation ../../tools/runtime/dispatch/agent-canon/src/eval_archive_paths.rs resolves mounted log archive paths
 # @dependency-end
 
 from __future__ import annotations
@@ -47,9 +47,9 @@ class RunAllChecksScriptTest(unittest.TestCase):
         runtime_marker = 'AGENT_CANON_RUNTIME_ROOT="${AGENT_CANON_CI_RUNTIME_ROOT}"'
         eval_runtime_marker = '--runtime-root "${AGENT_CANON_CI_RUNTIME_ROOT}"'
         producer_marker = (
-            'run_accumulated_agent_evals.py" "${accumulated_eval_args[@]}"'
+            'run_agent_canon run-accumulated-agent-evals "${accumulated_eval_args[@]}"'
         )
-        checker_marker = 'eval_accumulation_check.py"'
+        checker_marker = "run_agent_canon eval-accumulation-check"
         command_env_marker = (
             'AGENT_CANON_HOOK_ARCHIVE_DIR="${AGENT_CANON_CI_HOOK_ARCHIVE_DIR}"'
         )
@@ -73,14 +73,12 @@ class RunAllChecksScriptTest(unittest.TestCase):
         text = SCRIPT.read_text(encoding="utf-8")
 
         standalone_marker = "accumulated_eval_args=("
-        standalone_eval_run = (
-            'run_accumulated_agent_evals.py" "${accumulated_eval_args[@]}" 2>&1; then'
-        )
+        standalone_eval_run = 'run_agent_canon run-accumulated-agent-evals "${accumulated_eval_args[@]}" 2>&1; then'
 
         self.assertIn(standalone_marker, text)
         self.assertIn(standalone_eval_run, text)
         producer_index = text.index(standalone_eval_run)
-        checker_index = text.index('eval_accumulation_check.py"')
+        checker_index = text.index("run_agent_canon eval-accumulation-check")
 
         self.assertLess(producer_index, checker_index)
         self.assertNotIn("AGENT_CANON_REPOSITORY_MODE", text)
@@ -102,11 +100,11 @@ class RunAllChecksScriptTest(unittest.TestCase):
         )
         self.assertLess(
             text.index('if [ "$SKIP_EXPERIMENTS" -eq 1 ]; then'),
-            text.index("check_experiment_registry.py"),
+            text.index("run_agent_canon experiment-registry"),
         )
 
     def test_pr_gate_only_keeps_shared_surface_ownership(self) -> None:
-        """The PR gate emits ownership evidence without running run_all_checks."""
+        """The PR script runs the shared checks also selectable in run_all_checks."""
         ci_text = SCRIPT.read_text(encoding="utf-8")
         pr_text = PR_SCRIPT.read_text(encoding="utf-8")
 
@@ -117,23 +115,10 @@ class RunAllChecksScriptTest(unittest.TestCase):
             "GITHUB_WORKFLOW_CHECKS=skip reason=already_checked_by_parent_gate",
             ci_text,
         )
-        self.assertIn("AGENT_CANON_PR_PROJECT_QUALITY=delegated", pr_text)
-        self.assertIn(
-            "AGENT_CANON_PR_PROJECT_QUALITY_OWNER=agentcanon_project_ci", pr_text
-        )
+        self.assertIn('"${cli}" docs check', pr_text)
+        self.assertIn('"${cli}" check-github-workflows', pr_text)
         self.assertNotIn('bash "${CANON_TOOLS_ROOT}/ci/run_all_checks.sh"', pr_text)
         self.assertNotIn("PR_QUICK_CI_ARGS=", pr_text)
-
-    def test_all_checks_invokes_agent_canon_via_parent_boundary_script(self) -> None:
-        """The boundary adapter should be used for agent-canon execution."""
-        text = SCRIPT.read_text(encoding="utf-8")
-        self.assertIn(
-            'python3 "${AGENT_CANON_BOUNDARY_SCRIPT}" exec-parent-bound',
-            text,
-        )
-        self.assertIn('--source-root "${AGENT_CANON_SOURCE_ROOT}"', text)
-        self.assertIn("--purpose run-all-checks-script", text)
-        self.assertIn("verify-child", text)
 
     def test_all_checks_installs_setup_cleanup_before_allocations(self) -> None:
         """Runtime setup is validated before external allocations."""

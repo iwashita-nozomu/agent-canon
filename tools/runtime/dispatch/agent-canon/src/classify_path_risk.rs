@@ -4,6 +4,7 @@
 // upstream design ../../../../../documents/runtime/runtime-profiles-and-check-matrix.md profile-based validation routing
 // upstream design ../../../../../documents/design/responsibility-rationale.md evidence-triggered validation selection
 // upstream design ../../../../../agents/TASK_WORKFLOWS.md risk-scaled workflow families
+// upstream implementation python_text.rs shares Python-compatible path-file line splitting
 // downstream design ../../../../../documents/tools/classify_path_risk.md path-risk classification usage
 // downstream implementation tool_rejection_preflight.rs reuses Python splitlines and JSON escaping
 // downstream implementation ../../../../../tests/agent_tools/test_classify_path_risk.py native selector behavior oracles
@@ -40,18 +41,24 @@ const PYTHON_SUFFIXES: &[&str] = &[".py", ".pyi"];
 const CONTAINER_PREFIXES: &[&str] = &["docker/", "bootstrap/", "tests/bootstrap/"];
 const CONTAINER_PATHS: &[&str] = &[
     "bootstrap.sh",
-    "tools/runtime/container/bootstrap_runtime.py",
-    "tools/runtime/container/compile.sh",
+    "tools/runtime/dispatch/agent-canon/src/bootstrap_runtime.rs",
+    "tools/runtime/dispatch/agent-canon/tests/bootstrap_runtime_native.rs",
+    "tools/runtime/container/seed-cargo-cache.sh",
     "tests/tools/test_bootstrap_container_contract.py",
-    "tests/tools/test_compile_cache.py",
+    "tests/tools/test_seed_cargo_cache.py",
 ];
 const GITHUB_PREFIXES: &[&str] = &[".github/"];
-const EVAL_PREFIXES: &[&str] = &["eval/", "reports/agent-runtime-dashboard/"];
+const EVAL_PREFIXES: &[&str] = &[
+    "eval/",
+    "reports/agent-runtime-dashboard/",
+    "tests/fixtures/model_profiles/",
+];
 const EVAL_SOURCE_PREFIXES: &[&str] = &[
     "agents/",
     ".codex/",
     "templates/agents/",
     "tools/agent/",
+    "tools/runtime/dispatch/agent-canon/src/codex_agent_role_eval/",
     ".github/workflows/",
     "tools/validation/ci/",
     "documents/conventions/",
@@ -64,11 +71,20 @@ const EVAL_PATHS: &[&str] = &[
     "bootstrap.sh",
     "bootstrap/host/manifest.toml",
     "bootstrap/host/lifecycle/entrypoint.sh",
-    "tools/runtime/container/bootstrap_runtime.py",
-    "tools/runtime/archive/runtime_log_archive_git.py",
-    "tools/runtime/archive/github_eval_delivery.py",
+    "tools/runtime/dispatch/agent-canon/src/bootstrap_runtime.rs",
+    "tools/runtime/dispatch/agent-canon/src/runtime_log_archive.rs",
+    "tools/runtime/dispatch/agent-canon/src/runtime_log_archive/github_eval_delivery.rs",
+    "tools/runtime/dispatch/agent-canon/src/catalog/skill_routes.rs",
+    "tools/runtime/dispatch/agent-canon/src/catalog/skill_materialization.rs",
+    "tools/runtime/dispatch/agent-canon/src/catalog/skill_dependency_graph.rs",
+    "tools/runtime/dispatch/agent-canon/src/eval_accumulation.rs",
+    "tools/runtime/dispatch/agent-canon/src/skill_shim_evaluation.rs",
 ];
-const EVAL_TEST_PATHS: &[&str] = &["tests/agent_tools/test_eval_accumulation_check.py"];
+const EVAL_TEST_PATHS: &[&str] = &[
+    "tests/agent_tools/test_eval_accumulation_check.py",
+    "tests/agent_tools/test_evaluate_codex_agent_roles.py",
+    "tests/agent_tools/test_model_profile_registry.py",
+];
 const RUST_PREFIXES: &[&str] = &["tools/runtime/dispatch/agent-canon/"];
 const DEPENDENCY_PATHS: &[&str] = &[
     "agents/skills/catalog.yaml",
@@ -130,39 +146,7 @@ fn python_strip(value: &str) -> &str {
 }
 
 pub(crate) fn python_splitlines(text: &str) -> Vec<&str> {
-    let mut lines = Vec::new();
-    let mut line_start = 0;
-    let mut characters = text.char_indices().peekable();
-    while let Some((index, character)) = characters.next() {
-        let end = if character == '\r' {
-            if characters.peek().is_some_and(|(_, next)| *next == '\n') {
-                let (newline_index, newline) = characters.next().expect("peeked newline");
-                newline_index + newline.len_utf8()
-            } else {
-                index + character.len_utf8()
-            }
-        } else if matches!(
-            character,
-            '\n' | '\u{000b}'
-                | '\u{000c}'
-                | '\u{001c}'
-                | '\u{001d}'
-                | '\u{001e}'
-                | '\u{0085}'
-                | '\u{2028}'
-                | '\u{2029}'
-        ) {
-            index + character.len_utf8()
-        } else {
-            continue;
-        };
-        lines.push(&text[line_start..index]);
-        line_start = end;
-    }
-    if line_start < text.len() {
-        lines.push(&text[line_start..]);
-    }
-    lines
+    crate::python_text::python_splitlines(text)
 }
 
 fn path_suffix(path: &str) -> &str {
@@ -216,7 +200,7 @@ pub fn classify(paths: &[String]) -> Vec<PathRisk> {
             reason: "container_runtime_surface_changed",
             checks: &[
                 "python3 -m pytest -q tests/tools/test_bootstrap_container_contract.py",
-                "python3 -m pytest -q tests/bootstrap/test_bootstrap_runtime.py",
+                "cargo test --manifest-path tools/runtime/dispatch/agent-canon/Cargo.toml --test bootstrap_runtime_native",
             ],
         });
     }
@@ -236,7 +220,7 @@ pub fn classify(paths: &[String]) -> Vec<PathRisk> {
         active.push(PathRisk {
             profile: "agent-eval",
             reason: "eval_surface_changed",
-            checks: &["python3 eval/producers/run_accumulated_agent_evals.py"],
+            checks: &["tools/bin/agent-canon run-accumulated-agent-evals"],
         });
     }
     if paths.iter().any(|path| has_prefix(path, RUST_PREFIXES)) {
@@ -288,6 +272,9 @@ pub fn select_static_gate_units(paths: &[String], full_confidence: bool) -> Vec<
     }
     if has_profile("python-tooling")
         || has_profile("dependency")
+        || paths
+            .iter()
+            .any(|path| EVAL_PATHS.contains(&path.as_str()) && has_prefix(path, RUST_PREFIXES))
         || paths.iter().any(|path| needs_contracts_fallback(path))
     {
         selected.push("contracts");

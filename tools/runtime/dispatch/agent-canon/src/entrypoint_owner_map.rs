@@ -59,17 +59,17 @@ const CONTRACTS: &[EntrypointContract] = &[
             &[
                 "workflow family and role candidates",
                 "agents/task_catalog.yaml",
-                "check_agent_runtime_alignment.py",
+                "agent-canon check-agent-runtime-alignment",
             ],
             &[
                 "public skill registry",
                 "agents/skills/catalog.yaml",
-                "check_agent_runtime_alignment.py",
+                "agent-canon check-agent-runtime-alignment",
             ],
             &[
                 "AgentCanon source publication",
                 "agents/skills/agent-canon-update.md",
-                "repository-topic-clone and PR checks",
+                "Git merge and PR readback",
             ],
             &[
                 "entrypoint responsibility grammar",

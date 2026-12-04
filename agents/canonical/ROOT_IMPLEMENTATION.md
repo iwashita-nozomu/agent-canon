@@ -30,13 +30,10 @@ before choosing the simplest design, with preserved requirements, intended seman
 changes, and necessary consumer migration explicit. Do not require equivalence to
 obsolete behavior that the authorized change is meant to correct.
 
-In a design document, bind an implementation condition to an agreed requirement
-or a concrete guarantee and explain why that restriction is necessary. Where
-multiple implementation choices satisfy the contract, leave private names, layout, and
-edit order to the implementation owner. Distinguish requirements from
-recommendations and incidental facts of the current implementation.
+Describe the agreed design and its rationale. Leave private names, layout, and
+edit order to the implementation owner.
 
-Keep the required input domain, output, safety, performance, and failure guarantees.
+Preserve the required input domain, outputs, safety, resource bounds, and failure behavior.
 Do not turn a method's limitations into stronger user preconditions, silently skip
 valid cases, or weaken guarantees to make implementation or proof easier. A changed
 internal precondition needs a derivation showing how every required input reaches
@@ -106,8 +103,8 @@ authorization.
 
 ## Necessity in durable design
 
-Keep the concrete requirement, assumptions, and reason for a non-obvious change
-in the responsible durable design. Reuse a current explanation by reference;
+Keep the concrete requirement and reason for a non-obvious change in the
+responsible design. Reuse a current explanation by reference;
 update it with the implementation when the agreement or mechanism changes. For
 removals, state what meets the requirement or why the mechanism is retired. Keep
 decisive evidence for material alternatives in the same rationale. Keep comments
@@ -136,14 +133,15 @@ already maintained there.
 When numerical results disagree, first investigate defects in the algorithm
 and its implementation against the governing equations and specification,
 including assumptions, units, indexing, update order, and boundary conditions.
-Correct identified algorithmic defects before considering numerical adjustments.
-Do not hide unexplained discrepancies with correction factors, offsets,
-clipping, arbitrary epsilons, or relaxed test tolerances. Numerical remedies
-are justified only after algorithmic correctness has been checked and the
-remaining discrepancy is attributable to rounding, conditioning, or
-approximation, with an error analysis and validation against an independent
-reference or invariant. Keep the investigation and validation with the
-applicable repository's algorithm and numerical owners.
+Correct identified algorithmic defects against the agreed mathematics. For
+rounding, conditioning or approximation, establish the remaining cause and use
+contract-preserving evaluation with an independent reference or invariant.
+An observed failure or error analysis does not authorize a different objective,
+input domain, update or failure rule; obtain agreement before that method change.
+Use [mathematical fidelity](../skills/computational-optimization.md#mathematical-fidelity)
+for implementation and [stabilization removal](../skills/computational-optimization.md#remove-unsupported-stabilization)
+when retiring an unsupported correction. Keep the investigation with the
+applicable algorithm owner.
 
 ## Numerical result retention
 

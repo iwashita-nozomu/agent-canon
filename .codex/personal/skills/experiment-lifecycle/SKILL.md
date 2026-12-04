@@ -1,8 +1,7 @@
 ---
 name: experiment-lifecycle
-description: "Use this skill when preparing, running, or validating experiments."
+description: "Use for requested experiment planning, execution, validation, result interpretation, reruns, or topic setup."
 ---
-<!-- materialization-record: {"schema":"agent_canon.skill_runtime_shim.materialization_record","version":3,"record_digest":"7c23c027ec59a9e90caab8859a05a941df40675caeba94df4dbba6b2f96c18fc"} -->
 
 <!--
 @dependency-start

@@ -8,7 +8,7 @@ upstream design chatgpt-codex-routing.md execution admission and explicit sessio
 upstream design ../skills/pr-processing.md publication authority, integration, and readback owner
 upstream design ../../documents/operations/BRANCH_SCOPE.md branch scope and dependency-closed commit owner
 upstream design github-status-lifecycle.md Issue status and evidence owner
-upstream design verification-result-structuring.md reader reconstruction and pre-write result structuring
+upstream design verification-result-structuring.md verification findings and completion reporting
 downstream design ../skills/pr-processing.md exposes this routine through the existing public skill
 @dependency-end
 -->
@@ -23,11 +23,8 @@ ChatGPT などの現在セッションから、認可済み GitHub 接続で Iss
 [github-status-lifecycle](github-status-lifecycle.md) に残します。新しい public skill、
 publisher、承認段階、全環境共通の capability 検査は追加しません。
 
-チャット、Issue/PR 本文・コメント、文書・手順・計画・レポートの作成・更新・投稿前には、
-必ず [読み手が再現できる記述](verification-result-structuring.md) を使います。
-検証結果の有無で対象を限定せず、前提・入力・手順・判定を読み手が追えることを確認します。
-検証結果がある場合は途中・中断時も同じ構造化結果から各出力先へ反映し、
-公開権限と readback は本経路に残します。
+Issue と PR には確認した事実と根拠を記載します。検証結果には
+[結果の記述](verification-result-structuring.md#structure-before-writeout) を使います。
 
 ## 1. Resolve the operation, then use the available connection
 
@@ -90,12 +87,16 @@ remote head / tree / diff を読み、作成した commit と scope が一致す
 
 ## 4. Validate what can actually be observed
 
+Issue の再現条件・完了判定は [issue-finding-report](../skills/issue-finding-report.md#publish-and-close)
+に従います。管理可能な再現ケースで契約を検証できる場合、報告元の実環境での再実行を
+残作業や close blocker に追加しません。
+
 変更契約の既存検証を選び、exact source / head、command または action、結果と証明した
 範囲を残します。完全 checkout の canonical validation、部分 source の構造・差分確認、
 remote readback、hosted checks を区別します。CI の緑だけで対象外・skipped の検証を
 実施済みにせず、run / job / step と対象 SHA を確認します。
 
-実行環境がない検証は未実施とし、必要な property、理由、実際の試行と結果、次の owner
+明示的に選択された検証を実行できない場合は未実施とし、必要な property、理由、実際の試行と結果、次の owner
 と正確な検証経路を Issue に残します。検証のためだけの Docker/GPU 設定変更、新 checker、
 無関係な全 suite は追加しません。変更自体の不良や失敗した検証を環境制約へ付け替えず、
 必要な修正は同じ範囲で続けます。安全に公開可能な差分まで止める理由にはしませんが、

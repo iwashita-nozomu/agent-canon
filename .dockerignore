@@ -22,8 +22,6 @@
 !responsibility-scope.toml
 !ruff.toml
 !rustfmt.toml
-!codex-cli-guide/
-!codex-cli-guide/**
 !.agents/
 !.agents/**
 !.codex/
@@ -59,12 +57,12 @@
 !schemas/**
 !tools/
 !tools/**
-tools/validation/tests/run_pytest_with_logs.sh
-!tools/repository/workspace/parent_root_side_effects.py
 !tools/runtime/dispatch/agent-canon/
 !tools/runtime/dispatch/agent-canon/**
 tools/runtime/dispatch/agent-canon/target
 tools/runtime/dispatch/agent-canon/target/**
+tools/runtime/python-provider/target
+tools/runtime/python-provider/target/**
 **/__pycache__
 **/__pycache__/**
 **/*.pyc

@@ -9,7 +9,6 @@ upstream design ../../responsibility-scope.toml machine-readable repo-local owne
 downstream design ../../templates/documents/responsibility-scope.template.toml starter manifest for template-derived repositories
 upstream design ../../tools/catalog.yaml structured tool ownership
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/responsibility_scope.rs validates total single ownership
-downstream implementation ../../tools/runtime/authority/task_authority.py owns protected external dependency authority
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/tool_drift.rs validates scope/tool trace links
 @dependency-end
 -->
@@ -119,7 +118,7 @@ path has exactly one owner.
 GitHub Issues are the sole durable Issue authority, and every reference uses a
 repository-qualified URL or number. Responsibility-scope validation checks that
 identity. Online/offline publication and readback behavior belong to
-[issue_sync.py](../../tools/repository/github/issue_sync.py).
+[issue_sync.rs](../../tools/runtime/dispatch/agent-canon/src/issue_sync.rs).
 
 ## Eval Evidence
 
@@ -128,7 +127,7 @@ the mounted `.agent-canon/log-archive/` archive. The source tree must not
 contain an `agents/evals/results/` result surface. They are validated by:
 
 ```bash
-python3 eval/checkers/eval_accumulation_check.py --root .
+tools/bin/agent-canon eval-accumulation-check --root .
 ```
 
 This gate checks structure, ignored-file status, JSONL readability, and unique

@@ -6,14 +6,14 @@ responsibility Defines the host bootstrap, shared AgentCanon tool runtime, exter
 upstream design ../../README.md standalone AgentCanon source entrypoint and user journey
 upstream design ../runtime/runtime-log-archive.md agent-canon-log publication and append-only archive policy
 upstream design ../../agents/skills/agent-canon-update.md AgentCanon source and parent integration workflow
-upstream implementation ../../tools/runtime/container/devcontainer_dependencies.py reusable dependency planning and image installation logic
-upstream implementation ../../tools/runtime/archive/runtime_log_archive_git.py existing archive publication owner
+upstream implementation ../../tools/runtime/dispatch/agent-canon/src/environment_dependencies.rs native dependency planning and image installation logic
+upstream implementation ../../tools/runtime/dispatch/agent-canon/src/runtime_log_archive.rs existing archive publication owner
 downstream implementation ../../bootstrap.sh host bootstrap entrypoint
 downstream implementation ../../bootstrap/container/image/Dockerfile shared Python, Rust, and native CLI tool image
-downstream implementation ../../tools/runtime/container/bootstrap_runtime.py resident container lifecycle and mount registry
-downstream implementation ../../tools/runtime/artifacts/runtime_artifacts.py external runtime artifact boundary
-downstream implementation ../../tools/runtime/dispatch/tool_dispatch.py catalog-namespaced typed dispatcher
-downstream implementation ../../tests/bootstrap/test_bootstrap_runtime.py bootstrap lifecycle and compatibility tests
+downstream implementation ../../tools/runtime/dispatch/agent-canon/src/bootstrap_runtime.rs resident container lifecycle and mount registry
+downstream implementation ../../tools/runtime/dispatch/agent-canon/src/runtime_boundary.rs external runtime artifact boundary
+downstream implementation ../../tools/runtime/dispatch/agent-canon/src/tool_dispatch.rs native catalog-namespaced typed dispatcher
+downstream implementation ../../tools/runtime/dispatch/agent-canon/tests/bootstrap_runtime_native.rs bootstrap lifecycle and compatibility tests
 downstream implementation ../../.github/workflows/agent-canon-native-release.yml builds and publishes native CLI archives
 @dependency-end
 -->
@@ -29,7 +29,7 @@ downstream implementation ../../.github/workflows/agent-canon-native-release.yml
 - Host は Skill、[AGENTS.md](../../AGENTS.md)、workflow shell、Git、GitHub、Docker、Codex 起動を所有する。
 - native binary は first-class Rust command を host 上で実行し、共有 tool container は既存 Python / LSP tool と catalog-declared native CLI を実行する。
 - project build / test / experiment / GPU は project-owned execution environment が所有する。
-- runtime lifecycle state は bootstrap-owned で ignored な `<install-root>/.runtime/` に置く。
+- runtime lifecycle state は bootstrap-owned で ignored な `<control-root>/.runtime/` に置く。
   一般の eval、report、SQLite、log、analysis、archive artifact は source tree 外に置く。
 - public command の互換性、resource lifecycle、eval publication、skill discovery を
   完了条件に含める。
@@ -49,8 +49,8 @@ native executable. It uses AGENT_CANON_NATIVE_BIN when set; otherwise it looks
 in the crate's target/release and target/debug directories. Rust commands do
 not start bootstrap, Docker, or Cargo builds implicitly.
 
-The generic agent-canon tool run catalog dispatcher remains a transitional
-route and still requires its registered shared runtime. Archives also include
+The generic agent-canon tool run catalog dispatcher uses the native CLI and
+still requires its registered shared runtime. Archives also include
 the optional knowledge/feedback Python adapter, which is found beside the
 installed executable under share/agent-canon and requires host Python 3.10 or
 newer. The adapter supports private spool reads and writes. Host/container sync
@@ -100,7 +100,7 @@ Docker label readback で既存 owner を検出し、`shared_runtime_owned_elsew
 既存 control root の明示指定を返します。
 
 ```text
-<install-root>/.runtime/
+<control-root>/.runtime/
   current-generation
   rollback-generation
   lifecycle.lock
@@ -111,11 +111,11 @@ Docker label readback で既存 owner を検出し、`shared_runtime_owned_elsew
   source-sync/source-sync.json  # host-written, resident read-only view
   spool/
 
-<install-root>/.runtime/cache/{cargo,pycache,semantic-index,tool-metadata}/
+<control-root>/.runtime/cache/{cargo,pycache,semantic-index,tool-metadata}/
 ```
 
 Bootstrap lifecycle codeだけが固定された `.runtime/` surfaces を直接管理します。
-`tools/runtime/artifacts/runtime_artifacts.py` は source-local artifact を例外なく拒否し、
+`tools/runtime/dispatch/agent-canon/src/runtime_boundary.rs` は source-local artifact を例外なく拒否し、
 分析 tool は source read-only、telemetry は external root、mutation tool は明示 target
 capability を受けた場合だけ source を変更します。
 
@@ -125,28 +125,13 @@ repository top-level `bootstrap.sh` は shared-runtime lifecycle と transitiona
 catalog tool route の入口です。Rust first-class command は native executable
 から直接実行し、この bootstrap path を通りません。
 
-```bash
-./bootstrap.sh --control-parent-root <path> install
-./bootstrap.sh --control-parent-root <path> update
-./bootstrap.sh --control-parent-root <path> start
-./bootstrap.sh --control-parent-root <path> status
-./bootstrap.sh --control-parent-root <path> target add --root <project-a> --mode read-only
-./bootstrap.sh --control-parent-root <path> target add --root <project-b> --mode read-only
-./bootstrap.sh --control-parent-root <path> tool run <catalog-id> -- <args...>
-./bootstrap.sh --control-parent-root <path> template export --root <registered-source> --profile <profile> --output <runtime-relative-directory>
-./bootstrap.sh --control-parent-root <path> codex prepare
-./bootstrap.sh --control-parent-root <path> codex --project-root <path>
-./bootstrap.sh --control-parent-root <path> eval collect --root <path> --run-id <id>
-./bootstrap.sh --control-parent-root <path> eval sync --run-id <id>
-./bootstrap.sh --control-parent-root <path> stop
-./bootstrap.sh --control-parent-root <path> rollback
-./bootstrap.sh --control-parent-root <path> gc
-./bootstrap.sh --control-parent-root <path> uninstall
-```
+絶対パスの installed bootstrap、明示した install/control root、登録済み project target
+を使うコマンドは [One command family](../runtime/bootstrap-runtime.md#one-command-family)
+を参照します。操作例はこの正本で管理します。
 
 Bootstrap command を実行する cwd は runtime の選択に使わず、cwd に関する warning は出しません。
 経路は `cwd -> bootstrap.sh -> install root -> control root ->
-<install-root>/.runtime/ -> resident container` です。`install` は検証済み image と
+<control-root>/.runtime/ -> resident container` です。`install` は検証済み image と
 resident を作り、`update` は同じ resident を current checkout へ更新し、`status` は
 `.runtime/` の active image と resident health を読み返します。`sync` は
 `replacement.lock` を一度だけ取得し、`git -C <install-root> fetch origin main` に
@@ -163,7 +148,7 @@ Docker の結果と一つの receipt に結合します。
 Bootstrap はホストの Python / Cargo install へ fallback しません。Host
 `bootstrap/host/lifecycle/entrypoint.sh` は Docker/Git の argv adapter だけを実行し、image を
 build/pull して resident container を起動した後、`docker exec` 経由で
-`bootstrap_runtime.py` を実行します。Docker が無い場合は Host Python を import せず
+native `bootstrap-runtime` operation を実行します。Docker が無い場合は Host Python を import せず
 typed `runtime_unavailable` を返します。
 
 container-side controller は Docker lifecycle を所有しません。Host shell が固定
@@ -217,7 +202,7 @@ target = "runtime-root/codex-home/skills"
 remote = "git@github.com:iwashita-nozomu/agent-canon-log.git"
 ```
 
-`tools/runtime/container/bootstrap_runtime.py` は container-side controller であり、Docker を
+`tools/runtime/dispatch/agent-canon/src/bootstrap_runtime.rs` は native container controller であり、Docker を
 起動・検証しません。Docker CLI/daemon の版、daemon mode、buildx、context、host
 architecture、rootless/rootful、UID/GID の扱いと Docker command failure は Host shell
 adapter の責務です。`bootstrap/container/image/Dockerfile` と
@@ -251,19 +236,18 @@ Compose、workspace lifecycle は移植せず、旧developer-container surface�
 Image は digest-pinned Ubuntu 24.04 の一つの output image です。bootstrap package
 transaction は一度だけ apt update を行い、manifest-owned dependency を同じ
 dependency layer へ導入してから asset / materializer layer を作ります。
-build-essential、curl、pipx、npm、`rustup-init` と
-Cargo build の後、npm/pipx/build provider と cache を同じ layer で purge します。
-runtime は Node runtime、Python 3.12、jq/tree、clangd、AgentCanon binary、pipx
-venv launchers、dependency plan/receipts を保持しますが、npm executable や build
-provider は保持しません。Docker cache mount は使用しません。
+イメージ構築時に AgentCanon CLI と Python provider をビルドし、
+`/usr/local/bin` に配置します。Cargo のビルド成果物は BuildKit のキャッシュに
+置きます。イメージには検証用の Rust toolchain と、オフライン実行に必要な Cargo の
+圧縮アーカイブとインデックスを収録します。
 
 dependency plan / receipts は manifest の declared records と観測した Rust source
 digest、exact Cargo.lock digest、binary digest/version を build provenance として
 保存します。Rust source digest は手動の manifest expectation ではありません。
-CI が image を build/load/run し、entrypoint health を検証します。canonical
-install/sync/update は env key image を再利用し、source-only 更新では
-source-mounted tool compile だけを writable cache に行います。Dockerfile または
-その bind input が変わったときだけ新しい環境 image を作ります。
+CI は各対応アーキテクチャのイメージで共有ツールを実行してから配布します。
+Dockerfile、ビルドコンテキストの除外設定、Dockerfile が参照する入力からイメージの
+キーを求めます。install/sync/update は対応するイメージを選び、導入時に共有ツールの
+実行を確認します。
 
 `bootstrap/container/image/Dockerfile` は次を必須にします。
 
@@ -283,9 +267,8 @@ container、venv、Cargo toolchain、volume を作りません。
 
 Resident は AgentCanon source checkout を `/opt/agent-canon/source` に read-only
 で、runtime state volume の cache を `/var/lib/agent-canon/cache` に writable
-で mount します。source-mounted `tools/**/Cargo.toml` を走査する compile route
-が必要な Rust tool だけを cache/bin に更新し、source-only 更新では environment
-image を再構築しません。
+で mount します。共有ツールはイメージの `/usr/local/bin` から実行します。導入時は
+イメージに収録した Cargo の圧縮アーカイブとインデックスを共有キャッシュに反映します。
 
 ## Mount Registry And Generation Transaction
 
@@ -357,7 +340,7 @@ id, typed argv, runtime, execution_plane, cwd policy, env policy,
 stdin/stdout/stderr policy, exit/signal policy, side_effect_policy, output_root
 ```
 
-`tools/runtime/dispatch/tool_dispatch.py` は `tool-container` と
+`tools/runtime/dispatch/agent-canon/src/tool_dispatch.rs` は `tool-container` と
 `read-only`、`external-artifact`、`explicit-target-write` を列挙値にします。
 `native` runtime は catalog が宣言した executable argv を認証済み tool
 container 内で直接起動し、child argument を shell 評価しません。source mount
@@ -396,13 +379,13 @@ embedding.https.request
 
 Issue/PR/comment など GitHub 操作は Bootstrap の authority に含めず、Host workflow
 の GitHub owner が実行します。上記の Docker/Git 操作は Host shell が実行し、
-`tools/runtime/container/bootstrap_runtime.py` は Docker argv を発行しません。Host
-entrypoint はこの Python module を resident container の `docker exec` で起動し、
+`tools/runtime/dispatch/agent-canon/src/bootstrap_runtime.rs` は Docker argv を発行しません。Host
+entrypoint は `agent-canon bootstrap-runtime` を resident container の `docker exec` で起動し、
 shell fragment ではなく固定された Docker argv と exact path を扱います。
 receipt は operation、digest、byte count、exitだけを
 保存し、secret、header、raw embedding payload を保存しません。
 redaction test に canary secret を渡し、stdout/stderr/receipt/eval/spool の byte scan で
-非流出を `tests/bootstrap/test_bootstrap_runtime.py` で確認します。
+非流出を `tools/runtime/dispatch/agent-canon/tests/bootstrap_runtime_native.rs` で確認します。
 
 resident container は `network=none` を維持します。local embedding は container
 内で実行し、remote embedding は `embedding.https.request` だけを使います。
@@ -419,9 +402,9 @@ stale/replayed/mismatched response は受理しません。
 
 ## Mutation Capability
 
-`tools/runtime/container/bootstrap_runtime.py` は分析を read-only mount で実行します。docs / memory / materializer など
-意図的な mutation は target root、allowed paths、purpose、authority、before/after、
-receipt を `tools/runtime/container/bootstrap_runtime.py` で必須にします。runtime output を source mutation として扱いません。
+`tools/runtime/dispatch/agent-canon/src/bootstrap_runtime.rs` は分析を read-only mount で実行します。docs / memory / materializer など
+source target は read-only mount で実行します。tool output は宣言した runtime または
+target output root に限定し、runtime artifact を source mutation として扱いません。
 
 `RuntimeArtifactBoundary` は implicit output が source root 内なら拒否し、external
 rootへ atomic writeします。`__pycache__`、Cargo target、SQLite、event spool、eval、
@@ -451,7 +434,7 @@ cache、plugin、rule、MCP、TUI/trust はこの投影に含めません。公�
 通常更新は Git に任せ、正常なリンクの再作成、runtime での生成・転送・削除復元を行いません。
 異なるリンク先や既存の実ディレクトリは collision として保護します。uninstall は
 その AgentCanon-owned directory link だけを削除します。Host shell が global link を
-所有し、resident Python はこの投影を書きません。
+所有し、resident Rust controller はこの投影を書きません。
 
 `bootstrap.sh ... codex --project-root <path>` は process-local にこの isolated
 `CODEX_HOME` を指定して project root で Codex を起動します。Template に
@@ -460,14 +443,14 @@ Codex を起動することも要求しません。install/update 後は現在 s
 自動更新されないことを表示し、launcher が開く新 session で skill/agent/hook/config
 inventory と link target を readback します。
 
-`tools/runtime/container/bootstrap_runtime.py` は isolated Codex homeのskill/agent surfaceを cross-repository
+`tools/runtime/dispatch/agent-canon/src/bootstrap_runtime.rs` は isolated Codex homeのskill/agent surfaceを cross-repository
 discovery entry とし、project-local [AGENTS.md](../../AGENTS.md) は親 repository の責務のままと
 する Codex discovery model を前提にします。
 
 ## Eval Collection And agent-canon-log
 
-既存 producer、`run_accumulated_agent_evals.py`、`runtime_log_paths.py`、
-`runtime_log_archive_git.py` を再利用し、第二 publisher を作りません。
+既存 producer、`run_accumulated_agent_evals.py`、`eval_archive_paths.rs`、
+`runtime-log-archive-git` を再利用し、第二 publisher を作りません。
 
 `eval collect` は tool container で producer を実行し、外部 runtime root に
 `agent_canon.eval_collection.v1` receiptを作ります。run id、task id、source repository、
@@ -501,17 +484,12 @@ removalを開始しません。失敗時はsource fileとspoolを保持します
 
 ## User Journey
 
-Codex plugin distribution uses the existing template exporter with Python and
-Git, independently of this shared-runtime lifecycle. Its standard marketplace
-entry is `.agents/plugins/marketplace.json`. Local Markdown references are
-resolved at the selected commit, retained at source-relative resource paths,
-and remapped in relocated skill bodies. Template-profile assets keep their
-consumer-instance links. Source-maintenance dependency comments stay in the
-canonical resource; runtime skill views omit those source-relative comments.
-This preserves the resources needed by readers without
-requiring a source checkout or installing a second runtime. The dispatcher may
-prepare an empty output directory; export accepts that directory and creates
-files exclusively, rejecting occupied output and source/generated-path collisions.
+The native template exporter builds the Codex plugin from one Git commit.
+Its marketplace entry is `.agents/plugins/marketplace.json`. The profile
+declares the projection inputs. Linked public documents and template assets
+stay local, and development-resource links resolve to the source commit.
+Template assets keep their links for use in the consumer repository. The
+projected skills and roles carry the contents Codex consumes.
 
 正常系:
 
@@ -532,7 +510,7 @@ bootstrap install
 
 README / QUICK_START は target collision、skill collision、Docker unavailable、runtime
 unhealthy、archive publish failure、rollback、session restart、cleanup readbackを説明し、
-`tests/bootstrap/test_bootstrap_runtime.py` のfresh fixtureで同じcommand列を検証します。
+`tools/runtime/dispatch/agent-canon/tests/bootstrap_runtime_native.rs` のfresh fixtureで同じcommand列を検証します。
 
 ## Operation To State To Evidence
 
@@ -542,7 +520,7 @@ unhealthy、archive publish failure、rollback、session restart、cleanup readb
 | `update` | current checkout reconciled in existing v2 lifecycle | ordinary Docker result and existing state/container readback |
 | `start` | exactly one healthy container | inspect, limits, mounts, generation |
 | `target add` | new mount generation active | lock, zero tasks, health, mount readback |
-| `tool run` | typed catalog dispatch | `tools/runtime/dispatch/tool_dispatch.py` receipt |
+| `tool run` | typed catalog dispatch | native dispatcher request and bootstrap receipt |
 | `template export` | external template bundle exported | container-plane receipt and bundle provenance |
 | `codex prepare` | isolated managed surfaces active | collision result, link/digest/readback |
 | `eval collect` | external eval bundle complete | producer matrix, source unchanged |
@@ -552,9 +530,9 @@ unhealthy、archive publish failure、rollback、session restart、cleanup readb
 | `gc` | exact stale owned Docker state absent; resident state/cache/lease GC complete | exact IDs/refs, foreign resources and active/rollback identities retained |
 | `uninstall` | owned runtime/skills absent | absence readback; user roots unchanged |
 
-## Side-Effect Map (`tools/runtime/container/bootstrap_runtime.py`)
+## Side-Effect Map (`tools/runtime/dispatch/agent-canon/src/bootstrap_runtime.rs`)
 
-| Surface (`tools/runtime/container/bootstrap_runtime.py`) | Owner | Allowed write |
+| Surface (`tools/runtime/dispatch/agent-canon/src/bootstrap_runtime.rs`) | Owner | Allowed write |
 | --- | --- | --- |
 | AgentCanon source | explicit mutation operation | allowed target only |
 | runtime root | Bootstrap | task state, receipts, spool, archive lease |
@@ -582,7 +560,7 @@ unhealthy、archive publish failure、rollback、session restart、cleanup readb
   が同一でcontainerが1個だけであるE2E。第二control rootからの作成は拒否。
 - task launch と target add を barrier で競合させ、maintenance admission close 後に
   task reservation が増えず、active zero/readback 前に old stop しない concurrency test。
-- `tests/bootstrap/test_bootstrap_runtime.py` でsource read-only mountとsource tree before/after byte/status一致。
+- `tools/runtime/dispatch/agent-canon/tests/bootstrap_runtime_native.rs` でsource read-only mountとsource tree before/after byte/status一致。
 - local bare `agent-canon-log` publication E2E。
 - install/start/status/codex/tool/eval/stop/gc/uninstall fresh journey。
 - container/image/lock/tmp cleanup、system prune不使用。
@@ -591,7 +569,7 @@ unhealthy、archive publish failure、rollback、session restart、cleanup readb
 
 | Kind | Statement | Evidence / disposition |
 | --- | --- | --- |
-| evidence | lifecycle and cleanup behavior | `tests/bootstrap/test_bootstrap_runtime.py` |
+| evidence | lifecycle and cleanup behavior | `tools/runtime/dispatch/agent-canon/tests/bootstrap_runtime_native.rs` |
 | evidence | image and typed entrypoint | `tests/tools/test_bootstrap_container_contract.py` |
 | evidence | eval archive publication | `tests/agent_tools/test_runtime_log_archive_git.py` |
 | boundary | Docker build/runtime capability | Docker CLI/daemon is a host capability; AgentCanon reports Docker exit/stderr and does not preflight host architecture or UID/GID |

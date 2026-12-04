@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # @dependency-start
 # contract agent-runtime
-# responsibility Owns the host-only Docker/Git adapter for the shared AgentCanon container. AgentCanon Python is invoked only through docker exec.
+# responsibility Owns the host-only Docker/Git adapter for the shared AgentCanon container. The resident controller runs through the native CLI.
 # upstream design ../../../documents/design/agent-canon-bootstrap-tool-runtime.md shared host/container bootstrap contract
 # upstream design ../../../documents/runtime/bootstrap-runtime.md source sync and global Codex config lifecycle
 # upstream implementation ../../../.codex/config.toml canonical managed context defaults
-# downstream implementation ../../../tools/runtime/container/bootstrap_runtime.py container-side runtime implementation
+# downstream implementation ../../../tools/runtime/dispatch/agent-canon/src/bootstrap_runtime.rs native container-side runtime implementation
 # downstream implementation ../../../tests/bootstrap/test_bootstrap_shell.py host lifecycle behavior tests
 # @dependency-end
 
@@ -32,7 +32,6 @@ AGENT_CANON_PRIVATE_LOG_DESTINATION=/var/lib/agent-canon/private-log
 AGENT_CANON_MOUNT_REGISTRY_DESTINATION=/var/lib/agent-canon/mount-registry.toml
 AGENT_CANON_HOST_MOUNTS_DESTINATION=/var/lib/agent-canon/host-mounts.tsv
 AGENT_CANON_SOURCE_SYNC_DESTINATION=/var/lib/agent-canon/source-sync
-AGENT_CANON_HEALTH_ATTEMPTS=120
 AGENT_CANON_PRIVATE_LOG_ROOT=
 AGENT_CANON_TARGET_PRUNE_DIGESTS=
 AGENT_CANON_STATE_VOLUME_NAME=
@@ -49,6 +48,11 @@ _agent_canon_json_error() {
   printf '{"schema":"agent-canon.bootstrap-receipt.v2","status":"error","code":"%s","detail":"%s"}\n' \
     "${code//\\/\\\\}" "${detail//\\/\\\\}" >&2
   return 2
+}
+
+_agent_canon_json_warning() {
+  printf '{"schema":"agent-canon.bootstrap-receipt.v2","status":"warning","code":"%s","detail":"%s"}\n' \
+    "$(_agent_canon_json_escape "$1")" "$(_agent_canon_json_escape "$2")" >&2
 }
 
 _agent_canon_usage() {
@@ -73,11 +77,11 @@ usage: bootstrap.sh $operation [OPTIONS]
 AgentCanon $operation operation. Use bootstrap.sh --help for the complete
 host adapter command list.
 USAGE
+  if [[ "$operation" == install || "$operation" == update ]]; then
+    printf '\n  --local-build  Build a missing environment image directly from source.\n'
+  fi
 }
 
-_agent_canon_sha256() {
-  sha256sum "$1" | awk '{print $1}'
-}
 
 _agent_canon_json_escape() {
   local value=$1
@@ -272,13 +276,106 @@ _agent_canon_advance_source() {
     }
 }
 
+_agent_canon_host_native_cli() {
+  if [[ -n "${AGENT_CANON_NATIVE_BIN:-}" ]]; then
+    printf '%s\n' "$AGENT_CANON_NATIVE_BIN"
+  elif [[ -n "${AGENT_CANON_CLI:-}" ]]; then
+    printf '%s\n' "$AGENT_CANON_CLI"
+  elif [[ -x "$HOME/.local/bin/agent-canon" ]]; then
+    printf '%s\n' "$HOME/.local/bin/agent-canon"
+  else
+    printf '%s\n' "$AGENT_CANON_REPOSITORY_ROOT/tools/bin/agent-canon"
+  fi
+}
+
+_agent_canon_update_native_cli() (
+  set -euo pipefail
+  local home_root
+  home_root=$(CDPATH= cd -- "$HOME" && pwd -P)
+  [[ "${AGENT_CANON_CONTROL_ROOT:-}" == "$home_root" ]] || return 0
+  local managed_link="$home_root/.local/bin/agent-canon"
+  local native_root="$home_root/.local/share/agent-canon/native"
+  [[ -L "$managed_link" ]] || return 0
+  local current package current_version target binary_name
+  current=$(readlink "$managed_link")
+  case "$current" in
+    "$native_root"/v*/agent-canon-*/bin/agent-canon|"$native_root"/v*/agent-canon-*/bin/agent-canon.exe) ;;
+    *) return 0 ;;
+  esac
+  _agent_canon_validate_new_path "$native_root" "native install root"
+  _agent_canon_validate_new_path "${current%/*}" "installed native directory"
+  [[ -f "$current" && ! -L "$current" && -x "$current" ]] || { _agent_canon_json_error native_update_unavailable "installed native verifier is unavailable"; exit 2; }
+  package=${current%/bin/*}
+  current_version=${package%/*}
+  current_version=${current_version##*/}
+  current_version=${current_version#v}
+  package=${package##*/}
+  [[ "$package" == "agent-canon-${current_version}-"* ]] || return 0
+  target=${package#"agent-canon-${current_version}-"}
+  binary_name=${current##*/}
+  local tag version package_name destination
+  tag=$(curl --fail --silent --show-error --location --head \
+    --proto '=https' --proto-redir '=https' --output /dev/null \
+    --write-out '%{url_effective}' https://github.com/iwashita-nozomu/agent-canon/releases/latest)
+  tag=${tag#https://github.com/iwashita-nozomu/agent-canon/releases/tag/}
+  [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+    _agent_canon_json_error native_release_invalid "latest release did not resolve to a stable version"
+    exit 2
+  }
+  version=${tag#v}
+  package_name="agent-canon-${version}-${target}"
+  destination="$native_root/$tag/$package_name"
+  _agent_canon_validate_new_path "$destination" "native release destination"
+  if [[ "$current" == "$destination/bin/$binary_name" ]]; then
+    printf '{"schema":"agent-canon.bootstrap-receipt.v2","status":"ok","operation":"native_update","code":"up_to_date","version":"%s"}\n' "$version"
+    return 0
+  fi
+  if ! git -C "$AGENT_CANON_REPOSITORY_ROOT" rev-parse --verify --quiet "refs/tags/$tag^{commit}" >/dev/null; then
+    git -C "$AGENT_CANON_REPOSITORY_ROOT" fetch origin tag "$tag"
+  fi
+  local suffix observed_version
+  # Subshell-owned paths remain available to Bash 3's EXIT handler.
+  native_update_stage= native_update_link_stage=
+  trap '[[ -z "$native_update_stage" || ! -d "$native_update_stage" ]] || rm -r -- "$native_update_stage"; [[ -z "$native_update_link_stage" || ! -d "$native_update_link_stage" ]] || rm -r -- "$native_update_link_stage"' EXIT
+  native_update_stage=$(mktemp -d "$native_root/.update.XXXXXX")
+  mkdir "$native_update_stage/assets" "$native_update_stage/unpacked"
+  for suffix in tar.gz tar.gz.sha256 zip zip.sha256; do
+    curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+      --output "$native_update_stage/assets/$package_name.$suffix" \
+      "https://github.com/iwashita-nozomu/agent-canon/releases/download/$tag/$package_name.$suffix"
+  done
+  "$current" template-bundle native-verify \
+    --source-root "$AGENT_CANON_REPOSITORY_ROOT" --source-ref "refs/tags/$tag" \
+    --root "$native_update_stage/assets" --target "$target"
+  tar -xzf "$native_update_stage/assets/$package_name.tar.gz" -C "$native_update_stage/unpacked"
+  observed_version=$("$native_update_stage/unpacked/$package_name/bin/$binary_name" --version)
+  [[ "$observed_version" == "agent-canon $version" ]] || {
+    _agent_canon_json_error native_release_invalid "downloaded executable version differs from its release"
+    exit 2
+  }
+  if [[ -e "$destination" ]]; then
+    diff -qr -- "$native_update_stage/unpacked/$package_name" "$destination"
+  else
+    mkdir -p "$native_root/$tag"
+    mv -- "$native_update_stage/unpacked/$package_name" "$native_root/$tag/"
+  fi
+  [[ -L "$managed_link" && "$(readlink "$managed_link")" == "$current" ]] || {
+    _agent_canon_json_error native_install_changed "active native installation changed during download"
+    exit 2
+  }
+  native_update_link_stage=$(mktemp -d "${managed_link%/*}/.agent-canon-update.XXXXXX")
+  ln -s "$destination/bin/$binary_name" "$native_update_link_stage/agent-canon"
+  mv -f -- "$native_update_link_stage/agent-canon" "$managed_link"
+  printf '{"schema":"agent-canon.bootstrap-receipt.v2","status":"ok","operation":"native_update","code":"updated","version":"%s"}\n' "$version"
+)
+
 _agent_canon_sync_operation() (
   # The scheduler advances source and drains each existing archive owner in
   # one serialized host run.  A source-update failure does not suppress
   # delivery of already-pending runtime artifacts.
   set +e
   local install_root=${AGENT_CANON_REPOSITORY_ROOT:-}
-  local candidate_image_ref rc=0 source_rc=0 hook_rc=0 eval_rc=0 feedback_rc=0 archive_rc=0 container eval_request_ids eval_run_id
+  local candidate_image_ref rc=0 source_rc=0 native_rc=0 hook_rc=0 eval_rc=0 feedback_rc=0 archive_rc=0 container eval_request_ids eval_run_id
   local sync_index=1 sync_token
   while ((sync_index < ${#command_args[@]})); do
     sync_token=${command_args[sync_index]}
@@ -317,8 +414,11 @@ _agent_canon_sync_operation() (
       "source-sync install root is not a directory"
     source_rc=2
   fi
+  _agent_canon_update_native_cli
+  native_rc=$?
   if ((source_rc == 0)); then
     unset AGENT_CANON_LOCAL_BUILD
+    unset AGENT_CANON_ALLOW_BUILD
     _agent_canon_image_reference ""
     candidate_image_ref=$AGENT_CANON_IMAGE_REF
     if _agent_canon_image ""; then
@@ -348,10 +448,10 @@ _agent_canon_sync_operation() (
     fi
   fi
 
-  if [[ -f "$install_root/tools/runtime/archive/runtime_log_archive_git.py" &&
-        ! -L "$install_root/tools/runtime/archive/runtime_log_archive_git.py" ]] &&
-     command -v python3 >/dev/null 2>&1; then
-    python3 "$install_root/tools/runtime/archive/runtime_log_archive_git.py" \
+  local archive_cli
+  archive_cli=$(_agent_canon_host_native_cli)
+  if [[ -x "$archive_cli" ]]; then
+    "$archive_cli" runtime-log-archive-git \
       --source-root "$install_root" \
       --canon-root "$install_root" \
       --archive-root "$AGENT_CANON_PRIVATE_LOG_ROOT" \
@@ -403,6 +503,7 @@ _agent_canon_sync_operation() (
   ((eval_rc == 0)) || { ((archive_rc == 0)) && archive_rc=$eval_rc; }
   ((feedback_rc == 0)) || { ((archive_rc == 0)) && archive_rc=$feedback_rc; }
   ((source_rc == 0)) || exit "$source_rc"
+  ((native_rc == 0)) || exit "$native_rc"
   exit "$archive_rc"
 )
 
@@ -611,13 +712,7 @@ _agent_canon_validate_private_log_mount() {
 _agent_canon_prepare_host_runtime() {
   AGENT_CANON_STATE_ROOT="$AGENT_CANON_RUNTIME_ROOT/container-state"
   AGENT_CANON_STATE_VOLUME_NAME="agent-canon-runtime-$(_agent_canon_control_digest)"
-  AGENT_CANON_INITIAL_MOUNTS_TOML_EXISTS=0
-  AGENT_CANON_INITIAL_MOUNTS_TSV_EXISTS=0
-  [[ -e "$AGENT_CANON_STATE_ROOT/mounts.toml" ]] && AGENT_CANON_INITIAL_MOUNTS_TOML_EXISTS=1
-  [[ -e "$AGENT_CANON_STATE_ROOT/mounts.tsv" ]] && AGENT_CANON_INITIAL_MOUNTS_TSV_EXISTS=1
-  export AGENT_CANON_STATE_ROOT
-  export AGENT_CANON_STATE_VOLUME_NAME AGENT_CANON_INITIAL_MOUNTS_TOML_EXISTS \
-    AGENT_CANON_INITIAL_MOUNTS_TSV_EXISTS
+  export AGENT_CANON_STATE_ROOT AGENT_CANON_STATE_VOLUME_NAME
   [[ ! -L "$AGENT_CANON_RUNTIME_ROOT/host-state" ]] ||
     _agent_canon_json_error active_image_invalid "host-owned image state directory must not be a symlink"
   mkdir -p "$AGENT_CANON_RUNTIME_ROOT" \
@@ -658,18 +753,6 @@ _agent_canon_drop_legacy_controller_state() {
   done
 }
 
-_agent_canon_path_digest() {
-  local path=$1
-  [[ -e "$path" && ! -L "$path" ]] || return 1
-  if [[ -f "$path" ]]; then
-    _agent_canon_sha256 "$path"
-    return
-  fi
-  [[ -d "$path" ]] || return 1
-  [[ -z "$(find "$path" -type l -print -quit)" ]] || return 1
-  (cd "$path" && find . -type f -exec sha256sum {} + | LC_ALL=C sort | sha256sum | awk '{print $1}')
-}
-
 _agent_canon_validate_codex_home() {
   local path=$1 allowed link relative_link target expected invalid
   allowed="$AGENT_CANON_REPOSITORY_ROOT/.codex"
@@ -677,15 +760,15 @@ _agent_canon_validate_codex_home() {
   invalid=$(find "$path" -type l -print | while IFS= read -r link; do
     relative_link=${link#"$path"/}
     case "$relative_link" in
-      config.toml|agents/*|hooks/*|skills/*) ;;
-      *) printf 'invalid\n'; continue ;;
+      (config.toml|agents/*|hooks/*|skills/*) ;;
+      (*) printf 'invalid\n'; continue ;;
     esac
     case "$relative_link" in
-      *//*|../*|*/../*|*/..|./*|*/./*|.) printf 'invalid\n'; continue ;;
-      config.toml) expected="$allowed/config.toml" ;;
-      agents/*|hooks/*) expected="$allowed/$relative_link" ;;
-      skills/agent-canon) expected="$allowed/personal/skills" ;;
-      skills/*) expected="$allowed/personal/skills/${relative_link#skills/}" ;;
+      (*//*|../*|*/../*|*/..|./*|*/./*|.) printf 'invalid\n'; continue ;;
+      (config.toml) expected="$allowed/config.toml" ;;
+      (agents/*|hooks/*) expected="$allowed/$relative_link" ;;
+      (skills/agent-canon) expected="$allowed/personal/skills" ;;
+      (skills/*) expected="$allowed/personal/skills/${relative_link#skills/}" ;;
     esac
     target=$(readlink -f "$link" 2>/dev/null || true)
     [[ "$target" != *$'\n'* && "$target" != *$'\r'* && "$target" != *$'\t'* ]] || {
@@ -693,29 +776,11 @@ _agent_canon_validate_codex_home() {
       continue
     }
     case "$target" in
-      "$expected") [ -e "$target" ] || printf 'invalid\n' ;;
-      *) printf 'invalid\n' ;;
+      ("$expected") [ -e "$target" ] || printf 'invalid\n' ;;
+      (*) printf 'invalid\n' ;;
     esac
   done)
   [[ -z "$invalid" ]]
-}
-
-_agent_canon_codex_digest() {
-  local path=$1 link mode
-  _agent_canon_validate_codex_home "$path" || return 1
-  (
-    cd "$path"
-    {
-      find . -type f -print | LC_ALL=C sort | while IFS= read -r link; do
-        mode=$(stat -c '%a' -- "$link") || exit 1
-        printf 'file\t%s\t%s\t%s\n' "$link" "$mode" \
-          "$(sha256sum -- "$link" | awk '{print $1}')"
-      done
-      find . -type l -print | LC_ALL=C sort | while IFS= read -r link; do
-        printf 'link\t%s\t%s\n' "$link" "$(readlink -- "$link")"
-      done
-    } | sha256sum | awk '{print $1}'
-  )
 }
 
 _agent_canon_init_state_volume() {
@@ -932,8 +997,8 @@ printf "marker\\t%s\\ncontent\\tok\\n" "$digest"' ) || init_rc=$?
 
 _agent_canon_apply_volume_export() (
   set -e
-  local kind=$1 host_path=$2 relative=$3 stream_path=$4 expected_digest=$5
-  local temporary member_list member relative_path source_digest name staged target dashboard_name dashboard_staged
+  local kind=$1 host_path=$2 relative=$3 stream_path=$4
+  local temporary relative_path name staged target dashboard_name dashboard_staged
   local backup_root= transaction_target= transaction_backup= transaction_kind= transaction_had_old=0
   cleanup_export() {
     local cleanup_rc=$?
@@ -952,9 +1017,8 @@ _agent_canon_apply_volume_export() (
         mv -- "$transaction_backup" "$transaction_target" || true
       fi
     fi
-    if [[ -n "${member_list:-}" || -n "${stream_path:-}" ||
-          -n "${dashboard_staged:-}" ]]; then
-      rm -f -- "${member_list:-}" "${stream_path:-}" "${dashboard_staged:-}"
+    if [[ -n "${stream_path:-}" || -n "${dashboard_staged:-}" ]]; then
+      rm -f -- "${stream_path:-}" "${dashboard_staged:-}"
     fi
     if [[ -n "${temporary:-}" || -n "${backup_root:-}" ]]; then
       rm -rf -- "${temporary:-}" "${backup_root:-}"
@@ -963,15 +1027,16 @@ _agent_canon_apply_volume_export() (
   }
   trap cleanup_export EXIT
   begin_directory_transaction() {
-    transaction_kind=directory
-    transaction_target=$1
+    local destination=$1
     backup_root=$(mktemp -d "$AGENT_CANON_RUNTIME_ROOT/.volume-export-backup.XXXXXX") || return 1
     transaction_backup="$backup_root/old"
-    if [[ -e "$transaction_target" || -L "$transaction_target" ]]; then
-      [[ ! -L "$transaction_target" ]] || return 1
-      mv -- "$transaction_target" "$transaction_backup" || return 1
+    if [[ -e "$destination" || -L "$destination" ]]; then
+      [[ -d "$destination" && ! -L "$destination" ]] || return 1
+      mv -T -- "$destination" "$transaction_backup" || return 1
       transaction_had_old=1
     fi
+    transaction_kind=directory
+    transaction_target=$destination
   }
   finish_transaction() {
     rm -rf -- "$backup_root"
@@ -981,10 +1046,6 @@ _agent_canon_apply_volume_export() (
     transaction_had_old=0
     backup_root=
   }
-  if [[ ! -f "$stream_path" || -L "$stream_path" || ! "$expected_digest" =~ ^[0-9a-f]{64}$ ]]; then
-    _agent_canon_json_error volume_export_invalid "volume export stream or digest is invalid"
-    return 2
-  fi
   if [[ ! -d "$host_path" || -L "$host_path" ]]; then
     _agent_canon_json_error volume_export_destination_invalid "volume export destination is not a directory"
     return 2
@@ -994,25 +1055,6 @@ _agent_canon_apply_volume_export() (
     return 2
   }
   chmod 700 "$temporary"
-  member_list=$(mktemp "$AGENT_CANON_RUNTIME_ROOT/.volume-export-members.XXXXXX") || {
-    _agent_canon_json_error volume_export_failed "volume export member list could not be created"
-    return 2
-  }
-  if ! tar -tf "$stream_path" >"$member_list"; then
-    _agent_canon_json_error volume_export_failed "volume export archive could not be listed"
-    return 2
-  fi
-  while IFS= read -r member; do
-    member=${member#./}
-    member=${member%/}
-    [[ -z "$member" ]] && continue
-    [[ "$member" != /* && "$member" != *$'\n'* &&
-       "$member" != *$'\r'* && "$member" != *$'\t'* && "$member" != ../* &&
-       "$member" != */../* && "$member" != *'/..' ]] || {
-      _agent_canon_json_error volume_export_invalid "volume export contains an unsafe archive member"
-      return 2
-    }
-  done < "$member_list"
   if ! tar -xpf "$stream_path" --no-same-owner -C "$temporary"; then
     _agent_canon_json_error volume_export_failed "volume export archive could not be extracted"
     return 2
@@ -1025,13 +1067,13 @@ _agent_canon_apply_volume_export() (
     _agent_canon_json_error volume_export_invalid "volume export contains a hardlink"
     return 2
   fi
-  while IFS= read -r relative_path; do
+  while IFS= read -r -d '' relative_path; do
     [[ "$relative_path" != *$'\n'* && "$relative_path" != *$'\r'* &&
        "$relative_path" != *$'\t'* ]] || {
       _agent_canon_json_error volume_export_invalid "volume export path contains a control character"
       return 2
     }
-  done < <(find "$temporary" -mindepth 1 -printf '%P\n')
+  done < <(find "$temporary" -mindepth 1 -printf '%P\0')
   case "$kind" in
     projection)
       for relative_path in mounts.toml mounts.tsv rollback-plan.tsv rollback-mounts.tsv; do
@@ -1048,20 +1090,11 @@ _agent_canon_apply_volume_export() (
           *) rm -rf -- "$temporary"; _agent_canon_json_error volume_export_invalid "controller projection contains an unexpected path" ;;
         esac
       done < <(find "$temporary" -mindepth 1 -maxdepth 1 -printf '%P\n')
-      source_digest=$(
-        for name in mounts.toml mounts.tsv rollback-plan.tsv rollback-mounts.tsv; do
-          if [[ -f "$temporary/$name" && ! -L "$temporary/$name" ]]; then
-            printf '%s\t%s\n' "$name" "$(_agent_canon_sha256 "$temporary/$name")"
-          else
-            printf '%s\tabsent\n' "$name"
-          fi
-        done | sha256sum | awk '{print $1}'
-      )
       backup_root=$(mktemp -d "$AGENT_CANON_RUNTIME_ROOT/.volume-export-backup.XXXXXX") || {
         _agent_canon_json_error volume_export_failed "controller projection backup could not be created"
         return 2
       }
-      local backup_target="$backup_root/old" backup_presence="$backup_root/presence"
+      local backup_target="$backup_root/old"
       mkdir -p "$backup_target"
       for name in mounts.toml mounts.tsv rollback-plan.tsv rollback-mounts.tsv; do
         target="$host_path/$name"
@@ -1070,31 +1103,16 @@ _agent_canon_apply_volume_export() (
             _agent_canon_json_error volume_export_destination_invalid "controller projection target is not a regular file"
             return 2
           }
-          printf 'present\t%s\n' "$name" >> "$backup_presence"
           cp -a -- "$target" "$backup_target/$name" || {
             _agent_canon_json_error volume_export_failed "controller projection backup could not be copied"
             return 2
           }
-          [[ -f "$backup_target/$name" && ! -L "$backup_target/$name" ]] || {
-            _agent_canon_json_error volume_export_failed "controller projection backup readback is invalid"
-            return 2
-          }
-          [[ "$(_agent_canon_sha256 "$target")" == "$(_agent_canon_sha256 "$backup_target/$name")" ]] || {
-            _agent_canon_json_error volume_export_failed "controller projection backup readback differs"
-            return 2
-          }
-        else
-          printf 'absent\t%s\n' "$name" >> "$backup_presence"
         fi
         if [[ "${AGENT_CANON_TEST_VOLUME_EXPORT_FAIL_BACKUP:-}" == "$name" ]]; then
           _agent_canon_json_error volume_export_failed "injected controller projection backup failure"
           return 2
         fi
       done
-      [[ "$(wc -l < "$backup_presence")" == 4 ]] || {
-        _agent_canon_json_error volume_export_failed "controller projection backup presence readback is incomplete"
-        return 2
-      }
       transaction_kind=projection
       transaction_target=$host_path
       transaction_backup=$backup_target
@@ -1103,7 +1121,7 @@ _agent_canon_apply_volume_export() (
         target="$host_path/$name"
         if [[ -f "$staged" && ! -L "$staged" ]]; then
           [[ ! -L "$target" ]] || { _agent_canon_json_error volume_export_destination_invalid "controller projection target is a symlink"; return 2; }
-          mv -f -- "$staged" "$target" || { _agent_canon_json_error volume_export_failed "controller projection file could not be published"; return 2; }
+          mv -fT -- "$staged" "$target" || { _agent_canon_json_error volume_export_failed "controller projection file could not be published"; return 2; }
           if [[ "${AGENT_CANON_TEST_VOLUME_EXPORT_FAIL_AFTER:-}" == "$name" ]]; then
             _agent_canon_json_error volume_export_failed "injected controller projection publish failure"
             return 2
@@ -1116,12 +1134,12 @@ _agent_canon_apply_volume_export() (
       ;;
     eval)
       [[ -d "$temporary/$relative" && ! -L "$temporary/$relative" ]] || {
-        rm -rf -- "$temporary"
         _agent_canon_json_error volume_export_invalid "evaluation tree is missing"
+        return 2
       }
       [[ -z "$(find "$temporary" -mindepth 1 -maxdepth 1 ! -name "$relative" -print -quit)" ]] || {
-        rm -rf -- "$temporary"
         _agent_canon_json_error volume_export_invalid "evaluation export contains an unexpected path"
+        return 2
       }
       [[ -z "$(find "$temporary/$relative" -type l -print -quit)" ]] || {
         _agent_canon_json_error volume_export_invalid "evaluation export contains a symlink"
@@ -1129,10 +1147,6 @@ _agent_canon_apply_volume_export() (
       }
       [[ -z "$(find "$temporary/$relative" ! -type d ! -type f -print -quit)" ]] || {
         _agent_canon_json_error volume_export_invalid "evaluation export contains a special file"
-        return 2
-      }
-      source_digest=$(_agent_canon_path_digest "$temporary/$relative") || {
-        _agent_canon_json_error volume_export_invalid "evaluation digest could not be computed"
         return 2
       }
       target="$host_path/$relative"
@@ -1148,8 +1162,8 @@ _agent_canon_apply_volume_export() (
     dashboard)
       dashboard_name="agent-runtime-dashboard-${relative}.md"
       [[ -f "$temporary/$dashboard_name" && ! -L "$temporary/$dashboard_name" ]] || {
-        rm -rf -- "$temporary"
         _agent_canon_json_error volume_export_invalid "runtime dashboard report is missing or invalid"
+        return 2
       }
       target="$host_path/$dashboard_name"
       if [[ -e "$target" || -L "$target" ]]; then
@@ -1166,19 +1180,15 @@ _agent_canon_apply_volume_export() (
         _agent_canon_json_error volume_export_failed "runtime dashboard report could not be staged"
         return 2
       }
-      source_digest=$(_agent_canon_sha256 "$dashboard_staged") || {
-        _agent_canon_json_error volume_export_failed "runtime dashboard staged digest could not be computed"
-        return 2
-      }
       ;;
     guide)
       [[ -d "$temporary/agent-improvement-guide" && ! -L "$temporary/agent-improvement-guide" ]] || {
-        rm -rf -- "$temporary"
         _agent_canon_json_error volume_export_invalid "improvement guide tree is missing"
+        return 2
       }
       [[ -z "$(find "$temporary" -mindepth 1 -maxdepth 1 ! -name agent-improvement-guide -print -quit)" ]] || {
-        rm -rf -- "$temporary"
         _agent_canon_json_error volume_export_invalid "improvement guide export contains an unexpected path"
+        return 2
       }
       [[ -z "$(find "$temporary/agent-improvement-guide" -type l -print -quit)" ]] || {
         _agent_canon_json_error volume_export_invalid "improvement guide export contains a symlink"
@@ -1186,10 +1196,6 @@ _agent_canon_apply_volume_export() (
       }
       [[ -z "$(find "$temporary/agent-improvement-guide" ! -type d ! -type f -print -quit)" ]] || {
         _agent_canon_json_error volume_export_invalid "improvement guide export contains a special file"
-        return 2
-      }
-      source_digest=$(_agent_canon_path_digest "$temporary/agent-improvement-guide") || {
-        _agent_canon_json_error volume_export_invalid "improvement guide digest could not be computed"
         return 2
       }
       begin_directory_transaction "$host_path" || {
@@ -1210,10 +1216,6 @@ _agent_canon_apply_volume_export() (
         _agent_canon_json_error volume_export_invalid "private feedback contains a special file"
         return 2
       }
-      source_digest=$(
-        cd "$temporary" && find . -type f ! -name .agent-canon-private-log-v1 -exec sha256sum {} + |
-          LC_ALL=C sort | sha256sum | awk '{print $1}'
-      )
       begin_directory_transaction "$host_path" || {
         _agent_canon_json_error volume_export_destination_invalid "private feedback destination is not a regular directory"
         return 2
@@ -1230,10 +1232,6 @@ _agent_canon_apply_volume_export() (
       }
       [[ -z "$(find "$temporary" ! -type d ! -type f ! -type l -print -quit)" ]] || {
         _agent_canon_json_error volume_export_invalid "Codex home contains a special file"
-        return 2
-      }
-      source_digest=$(_agent_canon_codex_digest "$temporary") || {
-        _agent_canon_json_error volume_export_invalid "Codex home digest could not be computed"
         return 2
       }
       begin_directory_transaction "$host_path" || {
@@ -1254,17 +1252,11 @@ _agent_canon_apply_volume_export() (
       _agent_canon_json_error volume_export_invalid "volume export kind is not supported"
       ;;
   esac
-  [[ "$source_digest" == "$expected_digest" ]] || {
-    rm -rf -- "$temporary"
-    _agent_canon_json_error volume_copy_failed "volume export digest readback differs"
-    return 2
-  }
   if [[ "$kind" == dashboard ]]; then
-    if ! rm -f -- "$member_list" "$stream_path"; then
+    if ! rm -f -- "$stream_path"; then
       _agent_canon_json_error volume_export_failed "runtime dashboard staging cleanup failed"
       return 2
     fi
-    member_list=
     stream_path=
     if ! rm -rf -- "$temporary"; then
       _agent_canon_json_error volume_export_failed "runtime dashboard extraction cleanup failed"
@@ -1283,13 +1275,13 @@ _agent_canon_apply_volume_export() (
 )
 
 _agent_canon_volume_copy() {
-  local direction=$1 kind=$2 host_path=$3 relative=${4:-} expected_digest=${5:-}
+  local direction=$1 kind=$2 host_path=$3 relative=${4:-}
   local volume=${AGENT_CANON_STATE_VOLUME_NAME:-}
   local copy_name="agent-canon-copy-$(_agent_canon_control_digest | cut -c1-16)-$$"
   [[ "$direction" == import || "$direction" == export || "$direction" == clear ||
      "$direction" == list ]] ||
     _agent_canon_json_error volume_copy_invalid "volume copy direction is invalid"
-  if [[ "$direction" != clear && "$direction" != list ]]; then
+  if [[ "$direction" != list && ( "$direction" != clear || "$kind" != host-mounts ) ]]; then
     [[ "$host_path" = /* && "$host_path" != *$'\n'* && "$host_path" != *$'\r'* &&
        "$host_path" != *$'\t'* && "$host_path" != *,* ]] ||
       _agent_canon_json_error volume_copy_invalid "volume copy host path is invalid"
@@ -1313,10 +1305,6 @@ _agent_canon_volume_copy() {
     [[ "$relative" =~ ^[A-Za-z0-9_.-]{1,128}$ ]] ||
       _agent_canon_json_error volume_copy_invalid "volume copy relative ID is invalid"
   fi
-  if [[ "$direction" == clear && ( "$kind" == eval || "$kind" == private-feedback ) ]]; then
-    [[ "$expected_digest" =~ ^[0-9a-f]{64}$ ]] ||
-      _agent_canon_json_error volume_copy_invalid "volume copy acknowledgement digest is invalid"
-  fi
   local volume_mount="type=volume,src=$volume,dst=$AGENT_CANON_VOLUME_DESTINATION"
   if [[ "$direction" == export || "$direction" == list ]]; then
     if [[ "$direction" != export || "$kind" != private-feedback ]]; then
@@ -1324,7 +1312,7 @@ _agent_canon_volume_copy() {
     fi
   fi
   local -a mounts=(--mount "$volume_mount")
-  if [[ "$direction" == import ]]; then
+  if [[ "$direction" == import || ( "$direction" == clear && "$kind" != host-mounts ) ]]; then
     mounts+=(--mount "type=bind,src=$host_path,dst=/agent-canon-copy-input,readonly")
   fi
   if [[ "$kind" == codex-home && "$direction" == import ]]; then
@@ -1340,11 +1328,9 @@ _agent_canon_volume_copy() {
     --env "AGENT_CANON_COPY_DIRECTION=$direction" \
     --env "AGENT_CANON_COPY_KIND=$kind" \
     --env "AGENT_CANON_COPY_RELATIVE=$relative" \
-    --env "AGENT_CANON_COPY_EXPECTED_DIGEST=$expected_digest" \
     --env "AGENT_CANON_COPY_UID=$(id -u)" \
     --env "AGENT_CANON_COPY_GID=$(id -g)" \
     --env "AGENT_CANON_COPY_INSTALL_ROOT=${AGENT_CANON_REPOSITORY_ROOT:-}" \
-    --env "AGENT_CANON_COPY_DIGEST=$([[ "$direction" == import ]] && { if [[ "$kind" == codex-home ]]; then _agent_canon_codex_digest "$host_path"; else _agent_canon_path_digest "$host_path"; fi; } 2>/dev/null || true)" \
     --entrypoint /bin/sh \
     "$AGENT_CANON_IMAGE_REF" \
     -c 'set -eu
@@ -1352,50 +1338,10 @@ root=/var/lib/agent-canon
 direction="$AGENT_CANON_COPY_DIRECTION"
 kind="$AGENT_CANON_COPY_KIND"
 relative="$AGENT_CANON_COPY_RELATIVE"
-expected_digest="$AGENT_CANON_COPY_EXPECTED_DIGEST"
 uid_value="$AGENT_CANON_COPY_UID"
 gid_value="$AGENT_CANON_COPY_GID"
-digest="$AGENT_CANON_COPY_DIGEST"
 install_root="$AGENT_CANON_COPY_INSTALL_ROOT"
-digest_field() {
-  set -- $(cat)
-  [ "$#" -ge 1 ] || return 1
-  printf "%s" "$1"
-}
-file_digest() {
-  result=$(sha256sum -- "$1") || return 1
-  set -- $result
-  [ "$#" -ge 1 ] || return 1
-  printf "%s" "$1"
-}
-tree_digest() {
-  (cd "$1" && find . -type f ! -name .agent-canon-private-log-v1 -exec sha256sum {} + | LC_ALL=C sort | sha256sum | digest_field)
-}
-codex_digest() {
-  validate_codex_links "$1" "${2:-1}" || return 1
-  (
-    cd "$1"
-    {
-      find . -type f -print | LC_ALL=C sort | while IFS= read -r link; do
-        mode=$(stat -c "%a" -- "$link") || exit 1
-        printf "file\t%s\t%s\t%s\n" "$link" "$mode" \
-          "$(file_digest "$link")"
-      done
-      find . -type l -print | LC_ALL=C sort | while IFS= read -r link; do
-        printf "link\t%s\t%s\n" "$link" "$(readlink -- "$link")"
-      done
-    } | sha256sum | digest_field
-  )
-}
-projection_digest() {
-  for name in mounts.toml mounts.tsv rollback-plan.tsv rollback-mounts.tsv; do
-    if [ -f "$1/$name" ] && [ ! -L "$1/$name" ]; then
-      printf "%s\t%s\n" "$name" "$(file_digest "$1/$name")"
-    else
-      printf "%s\\tabsent\\n" "$name"
-    fi
-  done | sha256sum | digest_field
-}
+input=/agent-canon-copy-input
 validate_codex_links() {
   allowed="$install_root/.codex"
   require_targets="${2:-1}"
@@ -1407,20 +1353,20 @@ validate_codex_links() {
   invalid=$(find "$1" -type l -print | while IFS= read -r link; do
     relative_link=${link#"$1"/}
     case "$relative_link" in
-      config.toml|agents/*|hooks/*|skills/*) ;;
-      *) printf "invalid\n"; continue ;;
+      (config.toml|agents/*|hooks/*|skills/*) ;;
+      (*) printf "invalid\n"; continue ;;
     esac
     case "$relative_link" in
-      *//*|../*|*/../*|*/..|./*|*/./*|.) printf "invalid\\n"; continue ;;
-      config.toml) expected="$allowed/config.toml" ;;
-      agents/*|hooks/*) expected="$allowed/$relative_link" ;;
-      skills/agent-canon) expected="$allowed/personal/skills" ;;
-      skills/*) expected="$allowed/personal/skills/${relative_link#skills/}" ;;
+      (*//*|../*|*/../*|*/..|./*|*/./*|.) printf "invalid\\n"; continue ;;
+      (config.toml) expected="$allowed/config.toml" ;;
+      (agents/*|hooks/*) expected="$allowed/$relative_link" ;;
+      (skills/agent-canon) expected="$allowed/personal/skills" ;;
+      (skills/*) expected="$allowed/personal/skills/${relative_link#skills/}" ;;
     esac
     target=$(readlink -- "$link" 2>/dev/null || true)
     case "$target" in
-      /*) [ "$target" = "$expected" ] || printf "invalid\\n" ;;
-      *) printf "invalid\\n" ;;
+      (/*) [ "$target" = "$expected" ] || printf "invalid\\n" ;;
+      (*) printf "invalid\\n" ;;
     esac
   done)
   [ -z "$invalid" ]
@@ -1429,7 +1375,6 @@ validate_codex_links() {
   case "$kind" in
     host-mounts) rm -f -- "$root/host-mounts.tsv" ;;
     eval)
-      [ "$expected_digest" != "" ] || exit 82
       lock_root="$root/runtime"
       [ -d "$lock_root" ] && [ ! -L "$lock_root" ] || exit 83
       exec 9>"$lock_root/lifecycle.lock"
@@ -1440,10 +1385,9 @@ validate_codex_links() {
       [ -z "$(find "$source" -type l -print -quit)" ] || exit 85
       [ -z "$(find "$source" ! -type d ! -type f -print -quit)" ] || exit 86
       [ -z "$(find "$source" -type f -links +1 -print -quit)" ] || exit 87
-      [ "$(tree_digest "$source")" = "$expected_digest" ] || exit 88
+      diff -qr --no-dereference -- "$input" "$source" >&2 || exit 88
       rm -rf -- "$source" ;;
     private-feedback)
-      [ "$expected_digest" != "" ] || exit 89
       spool_root="$root/runtime/spool"
       [ -d "$root/runtime" ] && [ ! -L "$root/runtime" ] || exit 90
       mkdir -p "$spool_root"
@@ -1457,7 +1401,7 @@ validate_codex_links() {
       [ -z "$(find "$source" -type l -print -quit)" ] || exit 93
       [ -z "$(find "$source" ! -type d ! -type f -print -quit)" ] || exit 94
       [ -z "$(find "$source" -type f -links +1 -print -quit)" ] || exit 95
-      [ "$(tree_digest "$source")" = "$expected_digest" ] || exit 96
+      diff -qr --no-dereference -- "$input" "$source" >&2 || exit 96
       find "$source" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + ;;
     *) exit 81 ;;
   esac
@@ -1487,7 +1431,6 @@ elif [ "$direction" = list ]; then
   rm -f "$request_list"
   exit 0
 elif [ "$direction" = import ]; then
-  input=/agent-canon-copy-input
   case "$kind" in
     mount-registry) destination="$root/mount-registry.toml"; mode=444; expected=file ;;
     host-mounts) destination="$root/host-mounts.tsv"; mode=600; expected=file ;;
@@ -1497,12 +1440,12 @@ elif [ "$direction" = import ]; then
   esac
   if [ "$expected" = file ]; then
     [ -f "$input" ] && [ ! -L "$input" ] || exit 65
-    temporary="$destination.$$"
+    temporary=$(mktemp "${destination}.XXXXXX") || exit 83
+    trap "rm -f -- \"\$temporary\"" 0
     cp -- "$input" "$temporary"
-    [ -n "$digest" ] && [ "$(file_digest "$temporary")" = "$digest" ] || exit 82
     chmod "$mode" "$temporary"
     chown "$uid_value:$gid_value" "$temporary"
-    mv -f -- "$temporary" "$destination"
+    mv -fT -- "$temporary" "$destination"
   else
     [ -d "$input" ] && [ ! -L "$input" ] || exit 66
     if [ "$kind" = codex-home ]; then
@@ -1510,70 +1453,45 @@ elif [ "$direction" = import ]; then
     else
       [ -z "$(find "$input" -type l -print -quit)" ] || exit 67
     fi
-    skip_copy=0
-    marker_value=$(printf "agent-canon-private-log/v1\n%s" "$digest")
-    if [ "$kind" = private-log ] && [ -f "$destination/.agent-canon-private-log-v1" ] &&
-       [ "$(cat "$destination/.agent-canon-private-log-v1")" = "$marker_value" ] &&
-       [ "$(tree_digest "$destination")" = "$digest" ]; then
-      skip_copy=1
-    fi
-    if [ "$skip_copy" = 0 ] && { [ -e "$destination" ] || [ -L "$destination" ]; }; then
+    if [ -e "$destination" ] || [ -L "$destination" ]; then
       [ -d "$destination" ] && [ ! -L "$destination" ] || exit 68
+      if [ "$kind" = private-log ] &&
+         diff -qr --no-dereference --exclude=.agent-canon-private-log-v1 -- "$input" "$destination" >/dev/null; then
+        exit 0
+      fi
       find "$destination" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
-    elif [ "$skip_copy" = 0 ]; then
+    else
       mkdir -p "$destination"
     fi
-    if [ "$skip_copy" = 0 ]; then
-      cp -a "$input/." "$destination/"
-      if [ "$kind" = codex-home ]; then
-        validate_codex_links "$destination" || exit 85
-      fi
-      if [ "$kind" = codex-home ]; then
-        [ -n "$digest" ] && [ "$(codex_digest "$destination")" = "$digest" ] || exit 83
-      else
-        [ -n "$digest" ] && [ "$(tree_digest "$destination")" = "$digest" ] || exit 83
-      fi
-      find "$destination" -type d -exec chmod 700 {} +
-      chown -R "$uid_value:$gid_value" "$destination"
-    fi
-    if [ "$kind" = private-log ] && [ "$skip_copy" = 0 ]; then
-      printf "agent-canon-private-log/v1\n%s\n" "$digest" > "$destination/.agent-canon-private-log-v1"
-      chmod 600 "$destination/.agent-canon-private-log-v1"
-      chown "$uid_value:$gid_value" "$destination/.agent-canon-private-log-v1"
-    fi
-  fi
-  if [ "$direction" = import ]; then
-    printf "volume-copy-digest\t%s\n" "$digest"
+    cp -a "$input/." "$destination/"
+    find "$destination" -type d -exec chmod 700 {} +
+    chown -R "$uid_value:$gid_value" "$destination"
   fi
 else
   case "$kind" in
     projection)
       source="$root/exchange"; [ -d "$source" ] && [ ! -L "$source" ] || exit 69
       members=$(mktemp)
+      trap "rm -f -- \"\$members\"" 0
       for name in mounts.toml mounts.tsv rollback-plan.tsv rollback-mounts.tsv; do
         if [ -e "$source/$name" ]; then
           [ -f "$source/$name" ] && [ ! -L "$source/$name" ] || { rm -f "$members"; exit 70; }
           printf "%s\n" "$name" >> "$members"
         fi
       done
-      source_digest=$(projection_digest "$source")
-      tar -cf - -C "$source" --no-recursion -T "$members"
-      rm -f "$members" ;;
+      tar -cf - -C "$source" --no-recursion -T "$members" ;;
     eval)
       source="$root/spool/$relative"; [ -d "$source" ] && [ ! -L "$source" ] || exit 73
       [ -z "$(find "$source" -type l -print -quit)" ] || exit 74
-      source_digest=$(tree_digest "$source")
       tar -cf - -C "$root/spool" "$relative" ;;
     dashboard)
       dashboard_name="agent-runtime-dashboard-$relative.md"
       source="$root/runtime/reports/agent-runtime-dashboard/$dashboard_name"
       [ -f "$source" ] && [ ! -L "$source" ] || exit 80
-      source_digest=$(file_digest "$source")
       tar -cf - -C "$root/runtime/reports/agent-runtime-dashboard" "$dashboard_name" ;;
     guide)
       source="$root/runtime/reports/agent-improvement-guide"; [ -d "$source" ] && [ ! -L "$source" ] || exit 80
       [ -z "$(find "$source" -type l -print -quit)" ] || exit 81
-      source_digest=$(tree_digest "$source")
       tar -cf - -C "$root/runtime/reports" agent-improvement-guide ;;
     private-feedback)
       source="$root/runtime/spool/private-feedback"
@@ -1586,49 +1504,24 @@ else
       flock -s 9
       [ -z "$(find "$source" -type l -print -quit)" ] || exit 76
       [ -z "$(find "$source" ! -type d ! -type f -print -quit)" ] || exit 77
-      source_digest=$(tree_digest "$source")
       tar -cf - -C "$source" . ;;
     codex-home)
       source="$root/codex-home"; [ -d "$source" ] && [ ! -L "$source" ] || exit 77
       validate_codex_links "$source" 0 || exit 78
-      source_digest=$(codex_digest "$source" 0)
       tar -cf - -C "$source" . ;;
     *) exit 79 ;;
   esac
-printf "volume-copy-digest\t%s\n" "$source_digest" >&2
 fi' )
   if [[ "$direction" == export ]]; then
-    local stream_path digest_path expected_digest copy_readback copy_rc=0
+    local stream_path
     stream_path=$(mktemp "$AGENT_CANON_RUNTIME_ROOT/.volume-export.XXXXXX") ||
       _agent_canon_json_error volume_copy_failed "volume export stream file could not be created"
-    digest_path=$(mktemp "$AGENT_CANON_RUNTIME_ROOT/.volume-export-digest.XXXXXX") || {
+    if ! "${copy_command[@]}" >"$stream_path"; then
       rm -f -- "$stream_path"
-      _agent_canon_json_error volume_copy_failed "volume export digest file could not be created"
-    }
-    "${copy_command[@]}" >"$stream_path" 2>"$digest_path" || copy_rc=$?
-    if ((copy_rc != 0)); then
-      rm -f -- "$stream_path" "$digest_path"
-      _agent_canon_json_error volume_copy_failed "volume copy failed: $direction/$kind" || return $?
+      _agent_canon_json_error volume_copy_failed "volume copy failed: $direction/$kind"
+      return 2
     fi
-    copy_readback=$(<"$digest_path")
-    [[ "$copy_readback" =~ ^$'volume-copy-digest\t'[0-9a-f]{64}$ ]] || {
-      rm -f -- "$stream_path" "$digest_path"
-      _agent_canon_json_error volume_copy_readback_failed "volume export digest readback is invalid"
-    }
-    expected_digest=${copy_readback#*$'\t'}
-    if _agent_canon_apply_volume_export "$kind" "$host_path" "$relative" \
-      "$stream_path" "$expected_digest"; then
-      :
-    else
-      local export_rc=$?
-      rm -f -- "$stream_path" "$digest_path"
-      return "$export_rc"
-    fi
-    rm -f -- "$stream_path" "$digest_path"
-  elif [[ "$direction" == clear ]]; then
-    if ! "${copy_command[@]}" >/dev/null; then
-      _agent_canon_json_error volume_copy_failed "volume copy failed: $direction/$kind" || return $?
-    fi
+    _agent_canon_apply_volume_export "$kind" "$host_path" "$relative" "$stream_path"
   elif [[ "$direction" == list ]]; then
     local pending_ids
     if ! pending_ids=$("${copy_command[@]}"); then
@@ -1638,12 +1531,9 @@ fi' )
       _agent_canon_json_error volume_copy_readback_failed "volume copy list readback is invalid"
     printf '%s' "$pending_ids"
   else
-    local copy_readback
-    if ! copy_readback=$("${copy_command[@]}" ); then
+    if ! "${copy_command[@]}" >/dev/null; then
       _agent_canon_json_error volume_copy_failed "volume copy failed: $direction/$kind" || return $?
     fi
-    [[ "$copy_readback" =~ ^$'volume-copy-digest\t'[0-9a-f]{64}$ ]] ||
-      _agent_canon_json_error volume_copy_readback_failed "volume import digest readback is invalid"
   fi
 }
 
@@ -1657,8 +1547,8 @@ _agent_canon_import_host_inputs() {
 
 _agent_canon_publish_controller_projection() {
   local exchange="$AGENT_CANON_STATE_ROOT/container-runtime"
-  local staging source target expected_digest actual_digest
-  _agent_canon_volume_copy export projection "$exchange"
+  local staging source target
+  _agent_canon_volume_copy export projection "$exchange" || return $?
   [[ -d "$exchange" && ! -L "$exchange" ]] ||
     _agent_canon_json_error controller_projection_invalid \
       "controller projection exchange is unavailable"
@@ -1711,27 +1601,13 @@ _agent_canon_publish_controller_projection() {
       }
     fi
     if [[ -f "$staging/$source" ]]; then
-      chmod 644 "$staging/$source"
-      expected_digest=$(sha256sum "$staging/$source" | awk '{print $1}')
-      mv -f -- "$staging/$source" "$target" || {
+      chmod 644 "$staging/$source" && mv -fT -- "$staging/$source" "$target" || {
         rm -rf -- "$staging"
         _agent_canon_json_error controller_projection_publish_failed \
           "controller projection could not be published: $source"
       }
-      [[ -f "$target" && ! -L "$target" ]] || {
-        rm -rf -- "$staging"
-        _agent_canon_json_error controller_projection_publish_failed \
-          "controller projection readback is not a regular file: $source"
-      }
-      actual_digest=$(sha256sum "$target" | awk '{print $1}')
-      [[ "$actual_digest" == "$expected_digest" ]] || {
-        rm -rf -- "$staging"
-        _agent_canon_json_error controller_projection_publish_failed \
-          "controller projection readback differs: $source"
-      }
     else
-      # An absent controller export is authoritative.  Remove only an exact
-      # regular-file projection, then verify that no stale path remains.
+      # An absent controller export removes the corresponding host projection.
       if [[ -e "$target" || -L "$target" ]]; then
         rm -f -- "$target" || {
           rm -rf -- "$staging"
@@ -1739,220 +1615,26 @@ _agent_canon_publish_controller_projection() {
             "stale controller projection could not be removed: $source"
         }
       fi
-      [[ ! -e "$target" && ! -L "$target" ]] || {
-        rm -rf -- "$staging"
-        _agent_canon_json_error controller_projection_publish_failed \
-          "stale controller projection remains after removal: $source"
-      }
     fi
   done
   rmdir "$staging" 2>/dev/null || true
+  _agent_canon_import_host_inputs
 }
 
-_agent_canon_prepare_clean_install() {
-  # Keep a recoverable host snapshot while the volume migration and candidate
-  # activation run.  Legacy files remain in place until the initializer has
-  # read back the marker and every migrated controller entry.
-  local path directory backup
-  AGENT_CANON_CLEAN_INSTALL_PRIOR_ROLLBACK_REF=
-  AGENT_CANON_CLEAN_INSTALL_PRIOR_ROLLBACK_ID=
-  if [[ -f "$AGENT_CANON_STATE_ROOT/rollback-plan.tsv" &&
-        ! -L "$AGENT_CANON_STATE_ROOT/rollback-plan.tsv" ]]; then
-    AGENT_CANON_CLEAN_INSTALL_PRIOR_ROLLBACK_REF=$(awk -F $'\t' \
-      '$1 == "image-ref" { print $2; exit }' "$AGENT_CANON_STATE_ROOT/rollback-plan.tsv")
-    AGENT_CANON_CLEAN_INSTALL_PRIOR_ROLLBACK_ID=$(awk -F $'\t' \
-      '$1 == "image-id" { print $2; exit }' "$AGENT_CANON_STATE_ROOT/rollback-plan.tsv")
-  fi
-  export AGENT_CANON_CLEAN_INSTALL_PRIOR_ROLLBACK_REF \
-    AGENT_CANON_CLEAN_INSTALL_PRIOR_ROLLBACK_ID
-  backup=$(mktemp -d "$AGENT_CANON_RUNTIME_ROOT/.install-reset.XXXXXX") ||
-    _agent_canon_json_error install_runtime_invalid \
-      "clean install state backup could not be created"
-  for path in \
-    "$AGENT_CANON_STATE_ROOT/state.json" \
-    "$AGENT_CANON_STATE_ROOT/owner.json" \
-    "$AGENT_CANON_STATE_ROOT/mounts.toml" \
-    "$AGENT_CANON_STATE_ROOT/mounts.tsv" \
-    "$AGENT_CANON_STATE_ROOT/rollback-plan.tsv" \
-    "$AGENT_CANON_STATE_ROOT/rollback-mounts.tsv" \
-    "$AGENT_CANON_STATE_ROOT/.pending-rollback-plan.tsv" \
-    "$AGENT_CANON_STATE_ROOT/previous-image-id" \
-    "$AGENT_CANON_RUNTIME_ROOT/host-state/active-image.tsv"; do
-    [[ ! -L "$path" ]] || {
-      rm -rf -- "$backup"
-      _agent_canon_json_error install_runtime_invalid \
-        "clean install state file is a symlink: $path"
-    }
-    [[ -e "$path" ]] || continue
-    [[ "$path" != "$AGENT_CANON_STATE_ROOT/mounts.toml" ||
-       "${AGENT_CANON_INITIAL_MOUNTS_TOML_EXISTS:-0}" == 1 ]] || continue
-    [[ "$path" != "$AGENT_CANON_STATE_ROOT/mounts.tsv" ||
-       "${AGENT_CANON_INITIAL_MOUNTS_TSV_EXISTS:-0}" == 1 ]] || continue
-    if [[ "$path" == "$AGENT_CANON_STATE_ROOT"/* ]]; then
-      cp -a -- "$path" "$backup/$(basename -- "$path")" || {
-        rm -rf -- "$backup"
-        _agent_canon_json_error install_runtime_invalid \
-          "clean install state file could not be backed up: $path"
-      }
-    else
-      mkdir -p -- "$backup/host-state"
-      cp -a -- "$path" "$backup/host-state/active-image.tsv" || {
-        rm -rf -- "$backup"
-        _agent_canon_json_error install_runtime_invalid \
-          "clean install image state could not be backed up"
-      }
-    fi
-  done
-  for directory in \
-    "$AGENT_CANON_STATE_ROOT/generations" \
-    "$AGENT_CANON_STATE_ROOT/tasks" \
-    "$AGENT_CANON_STATE_ROOT/container-runtime"; do
-    [[ ! -L "$directory" ]] || {
-      rm -rf -- "$backup"
-      _agent_canon_json_error install_runtime_invalid \
-        "clean install state directory is a symlink: $directory"
-    }
-    mkdir -p -- "$backup/$(basename -- "$directory")"
-    [[ -d "$directory" ]] || continue
-    cp -a -- "$directory/." "$backup/$(basename -- "$directory")/" || {
-      rm -rf -- "$backup"
-      _agent_canon_json_error install_runtime_invalid \
-        "clean install state directory could not be backed up: $directory"
-    }
-  done
-  AGENT_CANON_CLEAN_INSTALL_BACKUP=$backup
-  export AGENT_CANON_CLEAN_INSTALL_BACKUP
-}
 
-_agent_canon_restore_clean_install() {
-  local backup=${AGENT_CANON_CLEAN_INSTALL_BACKUP:-} path directory name
-  [[ -n "$backup" && -d "$backup" && ! -L "$backup" ]] || return 0
-  for path in \
-    "$AGENT_CANON_STATE_ROOT/state.json" \
-    "$AGENT_CANON_STATE_ROOT/owner.json" \
-    "$AGENT_CANON_STATE_ROOT/mounts.toml" \
-    "$AGENT_CANON_STATE_ROOT/mounts.tsv" \
-    "$AGENT_CANON_STATE_ROOT/rollback-plan.tsv" \
-    "$AGENT_CANON_STATE_ROOT/rollback-mounts.tsv" \
-    "$AGENT_CANON_STATE_ROOT/.pending-rollback-plan.tsv" \
-    "$AGENT_CANON_STATE_ROOT/previous-image-id" \
-    "$AGENT_CANON_RUNTIME_ROOT/host-state/active-image.tsv"; do
-    [[ ! -L "$path" ]] || return 2
-    rm -f -- "$path"
-  done
-  for directory in \
-    "$AGENT_CANON_STATE_ROOT/generations" \
-    "$AGENT_CANON_STATE_ROOT/tasks" \
-    "$AGENT_CANON_STATE_ROOT/container-runtime"; do
-    [[ ! -L "$directory" ]] || return 2
-    mkdir -p -- "$directory"
-    find "$directory" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
-    name=$(basename -- "$directory")
-    cp -a -- "$backup/$name/." "$directory/" || return 2
-  done
-  for path in \
-    "$AGENT_CANON_STATE_ROOT/state.json" \
-    "$AGENT_CANON_STATE_ROOT/owner.json" \
-    "$AGENT_CANON_STATE_ROOT/mounts.toml" \
-    "$AGENT_CANON_STATE_ROOT/mounts.tsv" \
-    "$AGENT_CANON_STATE_ROOT/rollback-plan.tsv" \
-    "$AGENT_CANON_STATE_ROOT/rollback-mounts.tsv" \
-    "$AGENT_CANON_STATE_ROOT/.pending-rollback-plan.tsv" \
-    "$AGENT_CANON_STATE_ROOT/previous-image-id"; do
-    name=$(basename -- "$path")
-    [[ -e "$backup/$name" ]] || continue
-    cp -a -- "$backup/$name" "$path" || return 2
-  done
-  if [[ -e "$backup/host-state/active-image.tsv" ]]; then
-    mkdir -p -- "$AGENT_CANON_RUNTIME_ROOT/host-state"
-    cp -a -- "$backup/host-state/active-image.tsv" \
-      "$AGENT_CANON_RUNTIME_ROOT/host-state/active-image.tsv" || return 2
-  fi
-  rm -rf -- "$backup"
-  unset AGENT_CANON_CLEAN_INSTALL_BACKUP
-  return 0
-}
-
-_agent_canon_discard_clean_install_backup() {
-  local backup=${AGENT_CANON_CLEAN_INSTALL_BACKUP:-}
-  [[ -z "$backup" ]] || rm -rf -- "$backup"
-  unset AGENT_CANON_CLEAN_INSTALL_BACKUP
-}
-
-_agent_canon_discard_clean_install_rollback_tag() {
-  local attempt_ref=${AGENT_CANON_CLEAN_INSTALL_ROLLBACK_REF:-}
-  local prior_ref=${AGENT_CANON_CLEAN_INSTALL_PRIOR_ROLLBACK_REF:-}
-  local prior_id=${AGENT_CANON_CLEAN_INSTALL_PRIOR_ROLLBACK_ID:-}
-  local attempt_id=${AGENT_CANON_CLEAN_INSTALL_ROLLBACK_ID:-}
-  [[ -n "$attempt_ref" ]] || return 0
-  # If the attempt reused the prior tag for the same image, it did not change
-  # the prior rollback resource. Otherwise remove only the attempt's exact
-  # tag, then restore a prior alias that the attempt replaced.
-  if [[ "$attempt_ref" == "$prior_ref" && "$attempt_id" == "$prior_id" ]]; then
-    unset AGENT_CANON_CLEAN_INSTALL_ROLLBACK_REF AGENT_CANON_CLEAN_INSTALL_ROLLBACK_ID
-    return 0
-  fi
-  if "$AGENT_CANON_DOCKER_CMD" image inspect "$attempt_ref" >/dev/null 2>&1; then
-    "$AGENT_CANON_DOCKER_CMD" image rm "$attempt_ref" >/dev/null || return 2
-  fi
-  if [[ -n "$prior_ref" && -n "$prior_id" ]]; then
-    if ! "$AGENT_CANON_DOCKER_CMD" tag "$prior_id" "$prior_ref" >/dev/null 2>&1; then
+_agent_canon_reset_install_projection() {
+  local path rollback_plan rollback_ref= rollback_tag_prefix
+  local active_image="$AGENT_CANON_RUNTIME_ROOT/host-state/active-image.tsv"
+  local mounts_toml="$AGENT_CANON_STATE_ROOT/mounts.toml"
+  local mounts_tsv="$AGENT_CANON_STATE_ROOT/mounts.tsv"
+  for path in "$active_image" "$mounts_toml" "$mounts_tsv"; do
+    if [[ -L "$path" || ( -e "$path" && ! -f "$path" ) ]]; then
+      _agent_canon_json_error install_runtime_invalid "invalid install projection: $path"
       return 2
     fi
-  fi
-  unset AGENT_CANON_CLEAN_INSTALL_ROLLBACK_REF AGENT_CANON_CLEAN_INSTALL_ROLLBACK_ID
-  return 0
-}
-
-_agent_canon_restore_clean_install_resident() {
-  local old_container=${AGENT_CANON_CLEAN_INSTALL_OLD_CONTAINER:-}
-  local old_image_ref=${AGENT_CANON_CLEAN_INSTALL_OLD_IMAGE_REF:-}
-  local old_image_id=${AGENT_CANON_CLEAN_INSTALL_OLD_IMAGE_ID:-}
-  local restored
-  [[ "${AGENT_CANON_CLEAN_INSTALL_OLD_QUIESCED:-0}" == 1 ]] || return 0
-  [[ -n "$old_container" && -n "$old_image_ref" && -n "$old_image_id" ]] || return 2
-  AGENT_CANON_IMAGE_REF=$old_image_ref
-  AGENT_CANON_EXPECTED_IMAGE_ID=$old_image_id
-  export AGENT_CANON_IMAGE_REF AGENT_CANON_EXPECTED_IMAGE_ID
-  if ! restored=$(_agent_canon_ensure_container); then
-    return 2
-  fi
-  if ! _agent_canon_run_controller "$restored" start >/dev/null; then
-    return 2
-  fi
-  AGENT_CANON_CLEAN_INSTALL_OLD_QUIESCED=0
-  export AGENT_CANON_CLEAN_INSTALL_OLD_QUIESCED
-  return 0
-}
-
-_agent_canon_clean_install_exit() {
-  local rc=$?
-  if [[ "${AGENT_CANON_CLEAN_INSTALL_ACTIVE:-0}" == 1 ]]; then
-    if [[ "${AGENT_CANON_CLEAN_INSTALL_SUCCESS:-0}" == 1 ]]; then
-      _agent_canon_discard_clean_install_backup || rc=2
-    else
-      local restore_rc=0
-      _agent_canon_discard_clean_install_rollback_tag || restore_rc=2
-      _agent_canon_restore_clean_install_resident || restore_rc=2
-      _agent_canon_restore_clean_install || restore_rc=2
-      if ((restore_rc != 0)); then
-        _agent_canon_json_error rollback_failed \
-          "clean install state could not be restored after candidate failure"
-        rc=2
-      fi
-    fi
-  fi
-  exit "$rc"
-}
-
-_agent_canon_finish_clean_install() {
-  # Replacement keeps a rollback image long enough to recover a failed
-  # candidate.  Once the fresh install has completed, that prior generation
-  # is no longer part of install state and must not leak into the next run.
-  local path rollback_plan rollback_ref rollback_tag_prefix
+  done
   rollback_plan="$AGENT_CANON_STATE_ROOT/rollback-plan.tsv"
-  rollback_ref=${AGENT_CANON_CLEAN_INSTALL_ROLLBACK_REF:-}
-  if [[ -z "$rollback_ref" && -f "$AGENT_CANON_STATE_ROOT/previous-image-id" &&
+  if [[ -f "$AGENT_CANON_STATE_ROOT/previous-image-id" &&
         ! -L "$AGENT_CANON_STATE_ROOT/previous-image-id" ]]; then
     local previous_image_id
     previous_image_id=$(<"$AGENT_CANON_STATE_ROOT/previous-image-id")
@@ -1972,8 +1654,8 @@ _agent_canon_finish_clean_install() {
     if [[ "$rollback_ref" == "$rollback_tag_prefix"* ]]; then
       if "$AGENT_CANON_DOCKER_CMD" image inspect "$rollback_ref" >/dev/null 2>&1; then
         "$AGENT_CANON_DOCKER_CMD" image rm "$rollback_ref" >/dev/null ||
-          _agent_canon_json_error install_runtime_invalid \
-            "clean install rollback image could not be released"
+          _agent_canon_json_warning install_cleanup_pending \
+            "previous rollback image cleanup is pending"
       fi
     fi
   fi
@@ -1982,16 +1664,19 @@ _agent_canon_finish_clean_install() {
     "$AGENT_CANON_STATE_ROOT/.pending-rollback-plan.tsv" \
     "$AGENT_CANON_STATE_ROOT/previous-image-id" \
     "$AGENT_CANON_STATE_ROOT/rollback-mounts.tsv"; do
-    [[ ! -L "$path" ]] ||
-      _agent_canon_json_error install_runtime_invalid \
-        "clean install result is a symlink: $path"
-    rm -f -- "$path"
+    if [[ -L "$path" ]]; then
+      _agent_canon_json_warning install_cleanup_pending "preserving cleanup path symlink: $path"
+      continue
+    fi
+    rm -f -- "$path" ||
+      _agent_canon_json_warning install_cleanup_pending "cleanup is pending: $path"
   done
-  unset AGENT_CANON_PENDING_ROLLBACK_PLAN AGENT_CANON_PREVIOUS_IMAGE_ID AGENT_CANON_PREVIOUS_IMAGE_REF \
-    AGENT_CANON_CLEAN_INSTALL_ROLLBACK_REF AGENT_CANON_CLEAN_INSTALL_ROLLBACK_ID \
-    AGENT_CANON_CLEAN_INSTALL_PRIOR_ROLLBACK_REF AGENT_CANON_CLEAN_INSTALL_PRIOR_ROLLBACK_ID \
-    AGENT_CANON_CLEAN_INSTALL_OLD_CONTAINER AGENT_CANON_CLEAN_INSTALL_OLD_IMAGE_REF \
-    AGENT_CANON_CLEAN_INSTALL_OLD_IMAGE_ID AGENT_CANON_CLEAN_INSTALL_OLD_QUIESCED
+  unset AGENT_CANON_PENDING_ROLLBACK_PLAN AGENT_CANON_PREVIOUS_IMAGE_ID AGENT_CANON_PREVIOUS_IMAGE_REF
+  if ! rm -f -- "$active_image" "$mounts_toml" "$mounts_tsv" ||
+     ! (set -o noclobber; : > "$mounts_toml" && : > "$mounts_tsv"); then
+    _agent_canon_json_error install_runtime_invalid "install projection could not be reset"
+    return 2
+  fi
 }
 
 _agent_canon_container_exec() {
@@ -2156,29 +1841,31 @@ _agent_canon_image_reference() {
 
 _agent_canon_image() {
   local requested_ref=${1:-}
-  _agent_canon_image_reference "$requested_ref"
+  _agent_canon_image_reference "$requested_ref" || return $?
   # An environment image is content-addressed by the controlled Dockerfile
   # inputs. A local exact tag is reusable across source checkouts, including
   # when a caller requested the optional local-build route.
   if "$AGENT_CANON_DOCKER_CMD" image inspect "$AGENT_CANON_IMAGE_REF" >/dev/null 2>&1; then
     return 0
   fi
-  if [[ "${AGENT_CANON_LOCAL_BUILD:-0}" == 1 ]]; then
-    local control_digest
-    control_digest=$(_agent_canon_control_digest)
-    if ! "$AGENT_CANON_DOCKER_CMD" build \
-      --file "$AGENT_CANON_REPOSITORY_ROOT/bootstrap/container/image/Dockerfile" \
-      --tag "$AGENT_CANON_IMAGE_REF" \
-      --label io.agent-canon.runtime=shared-v1 \
-      --label "io.agent-canon.control-root-digest=$control_digest" \
-      "$AGENT_CANON_REPOSITORY_ROOT"; then
-      _agent_canon_json_error candidate_image_build_failed "candidate image build failed"
+  if [[ "${AGENT_CANON_LOCAL_BUILD:-0}" != 1 ]]; then
+    if "$AGENT_CANON_DOCKER_CMD" pull "$AGENT_CANON_IMAGE_REF"; then
+      return 0
+    fi
+    if [[ "${AGENT_CANON_ALLOW_BUILD:-0}" != 1 ]]; then
+      _agent_canon_json_error candidate_image_pull_failed "candidate image could not be pulled"
       return 2
     fi
-    return 0
   fi
-  if ! "$AGENT_CANON_DOCKER_CMD" pull "$AGENT_CANON_IMAGE_REF"; then
-    _agent_canon_json_error candidate_image_pull_failed "candidate image could not be pulled"
+  local control_digest
+  control_digest=$(_agent_canon_control_digest) || return $?
+  if ! "$AGENT_CANON_DOCKER_CMD" build \
+    --file "$AGENT_CANON_REPOSITORY_ROOT/bootstrap/container/image/Dockerfile" \
+    --tag "$AGENT_CANON_IMAGE_REF" \
+    --label io.agent-canon.runtime=shared-v1 \
+    --label "io.agent-canon.control-root-digest=$control_digest" \
+    "$AGENT_CANON_REPOSITORY_ROOT"; then
+    _agent_canon_json_error candidate_image_build_failed "candidate image build failed"
     return 2
   fi
 }
@@ -2557,55 +2244,34 @@ _agent_canon_validate_existing_container() {
     _agent_canon_json_error container_ownership_mismatch "resident image ID readback failed"
     return 2
   fi
-  if ! observed_network=$("$AGENT_CANON_DOCKER_CMD" container inspect \
-    --format '{{.HostConfig.NetworkMode}}' "$container"); then
-    _agent_canon_json_error container_ownership_mismatch "resident network readback failed"
-    return 2
-  fi
-  if ! observed_rootfs=$("$AGENT_CANON_DOCKER_CMD" container inspect \
-    --format '{{.HostConfig.ReadonlyRootfs}}' "$container"); then
-    _agent_canon_json_error container_ownership_mismatch "resident rootfs readback failed"
-    return 2
-  fi
-  if ! observed_capdrop=$("$AGENT_CANON_DOCKER_CMD" container inspect \
-    --format '{{join .HostConfig.CapDrop ","}}' "$container"); then
-    _agent_canon_json_error container_ownership_mismatch "resident capability readback failed"
-    return 2
-  fi
-  if ! observed_security=$("$AGENT_CANON_DOCKER_CMD" container inspect \
-    --format '{{join .HostConfig.SecurityOpt ","}}' "$container"); then
-    _agent_canon_json_error container_ownership_mismatch "resident security readback failed"
-    return 2
-  fi
-  if ! observed_cpus=$("$AGENT_CANON_DOCKER_CMD" container inspect \
-    --format '{{.HostConfig.NanoCpus}}' "$container"); then
-    _agent_canon_json_error container_ownership_mismatch "resident CPU readback failed"
-    return 2
-  fi
-  if ! observed_memory=$("$AGENT_CANON_DOCKER_CMD" container inspect \
-    --format '{{.HostConfig.Memory}}' "$container"); then
-    _agent_canon_json_error container_ownership_mismatch "resident memory readback failed"
-    return 2
-  fi
-  if ! observed_pids=$("$AGENT_CANON_DOCKER_CMD" container inspect \
-    --format '{{.HostConfig.PidsLimit}}' "$container"); then
-    _agent_canon_json_error container_ownership_mismatch "resident PID readback failed"
-    return 2
-  fi
+  observed_network=$("$AGENT_CANON_DOCKER_CMD" container inspect \
+    --format '{{.HostConfig.NetworkMode}}' "$container") || observed_network=unknown
+  observed_rootfs=$("$AGENT_CANON_DOCKER_CMD" container inspect \
+    --format '{{.HostConfig.ReadonlyRootfs}}' "$container") || observed_rootfs=unknown
+  observed_capdrop=$("$AGENT_CANON_DOCKER_CMD" container inspect \
+    --format '{{join .HostConfig.CapDrop ","}}' "$container") || observed_capdrop=unknown
+  observed_security=$("$AGENT_CANON_DOCKER_CMD" container inspect \
+    --format '{{join .HostConfig.SecurityOpt ","}}' "$container") || observed_security=unknown
+  observed_cpus=$("$AGENT_CANON_DOCKER_CMD" container inspect \
+    --format '{{.HostConfig.NanoCpus}}' "$container") || observed_cpus=unknown
+  observed_memory=$("$AGENT_CANON_DOCKER_CMD" container inspect \
+    --format '{{.HostConfig.Memory}}' "$container") || observed_memory=unknown
+  observed_pids=$("$AGENT_CANON_DOCKER_CMD" container inspect \
+    --format '{{.HostConfig.PidsLimit}}' "$container") || observed_pids=unknown
   if [[ "$observed_runtime" != shared-v1 ||
         "$observed_control" != "$(_agent_canon_control_digest)" ||
         ("$observed_image" != "$AGENT_CANON_IMAGE_REF" &&
          "$observed_image" != "${AGENT_CANON_EXPECTED_IMAGE_ID:-}") ||
-        ( -n "${AGENT_CANON_EXPECTED_IMAGE_ID:-}" && "$observed_image_id" != "$AGENT_CANON_EXPECTED_IMAGE_ID" ) ||
-        "$observed_network" != "$AGENT_CANON_CONTAINER_NETWORK" ||
-        "$observed_rootfs" != true ||
-        "$observed_capdrop" != ALL ||
-        "$observed_security" != no-new-privileges ||
-        "$observed_cpus" != 2000000000 ||
-        "$observed_memory" != 4294967296 ||
-        "$observed_pids" != 512 ]]; then
-    _agent_canon_json_error container_ownership_mismatch "named resident has unexpected owner, image, mount, or security configuration"
+        ( -n "${AGENT_CANON_EXPECTED_IMAGE_ID:-}" && "$observed_image_id" != "$AGENT_CANON_EXPECTED_IMAGE_ID" ) ]]; then
+    _agent_canon_json_error container_ownership_mismatch "named resident has unexpected owner or image"
     return 2
+  fi
+  if [[ "$observed_network" != "$AGENT_CANON_CONTAINER_NETWORK" ||
+        "$observed_rootfs" != true || "$observed_capdrop" != ALL ||
+        "$observed_security" != no-new-privileges || "$observed_cpus" != 2000000000 ||
+        "$observed_memory" != 4294967296 || "$observed_pids" != 512 ]]; then
+    _agent_canon_json_warning container_profile_drift \
+      "resident settings differ from the default profile; continuing with the running configuration"
   fi
   if ! expected_mounts=$(mktemp "$AGENT_CANON_RUNTIME_ROOT/.expected-mounts.XXXXXX") ||
      ! observed_mounts=$(mktemp "$AGENT_CANON_RUNTIME_ROOT/.observed-mounts.XXXXXX"); then
@@ -2691,6 +2357,7 @@ _agent_canon_git_mounts() {
 }
 
 _agent_canon_ensure_container() {
+  local import_host_inputs=${1:-1}
   local container=$(_agent_canon_container_name)
   AGENT_CANON_STATE_VOLUME_NAME="${AGENT_CANON_STATE_VOLUME_NAME:-agent-canon-runtime-$(_agent_canon_control_digest)}"
   export AGENT_CANON_STATE_VOLUME_NAME
@@ -2735,10 +2402,15 @@ _agent_canon_ensure_container() {
     _agent_canon_validate_existing_container "$container"
     local validate_rc=$?
     ((validate_rc == 0)) || return "$validate_rc"
-    if "$AGENT_CANON_DOCKER_CMD" volume inspect "$AGENT_CANON_STATE_VOLUME_NAME" >/dev/null 2>&1; then
+    if [[ "$import_host_inputs" == 1 ]] &&
+       "$AGENT_CANON_DOCKER_CMD" volume inspect "$AGENT_CANON_STATE_VOLUME_NAME" >/dev/null 2>&1; then
       _agent_canon_import_host_inputs || return $?
     fi
   else
+    if [[ "$import_host_inputs" != 1 ]]; then
+      _agent_canon_json_error runtime_unavailable "resident is unavailable for tool execution"
+      return 2
+    fi
     local caller_user
     caller_user=$(_agent_canon_caller_user)
     if _agent_canon_init_state_volume; then
@@ -2787,24 +2459,15 @@ _agent_canon_ensure_container() {
       return 2
     fi
   fi
-  local attempts=0 health
-  while ((attempts < AGENT_CANON_HEALTH_ATTEMPTS)); do
-    health=$("$AGENT_CANON_DOCKER_CMD" container inspect \
-      --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}starting{{end}}' \
-      "$container" 2>/dev/null || printf missing)
-    if [[ "$health" == healthy ]]; then
-      printf '%s\n' "$container"
-      return 0
-    fi
-    if [[ "$health" == missing ]]; then
-      _agent_canon_json_error runtime_unavailable "resident container disappeared"
-      return 2
-    fi
-    sleep 1
-    attempts=$((attempts + 1))
-  done
-  _agent_canon_json_error container_unhealthy "resident container did not become healthy"
-  return 2
+  local health
+  health=$("$AGENT_CANON_DOCKER_CMD" container inspect \
+    --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}starting{{end}}' \
+    "$container" 2>/dev/null || printf unknown)
+  if [[ "$health" != healthy ]]; then
+    _agent_canon_json_warning container_health_pending \
+      "resident health is $health; continuing with the requested operation"
+  fi
+  printf '%s\n' "$container"
 }
 
 _agent_canon_run_controller() {
@@ -2815,7 +2478,7 @@ _agent_canon_run_controller() {
   output_file=$(mktemp "$temporary_root/.bootstrap.stdout.XXXXXX")
   error_file=$(mktemp "$temporary_root/.bootstrap.stderr.XXXXXX")
   _agent_canon_container_exec "$container" \
-    python3 /opt/agent-canon/source/tools/runtime/container/bootstrap_runtime.py \
+    agent-canon bootstrap-runtime \
     --repository-root /opt/agent-canon/source \
     --control-parent-root /var/lib/agent-canon \
     --runtime-root /var/lib/agent-canon/runtime \
@@ -2828,7 +2491,7 @@ _agent_canon_run_controller() {
 
 _agent_canon_restore_candidate_failure() {
   local container=$1 old_image_id=$2 candidate_image_id=$3
-  local old_image_ref=${AGENT_CANON_CLEAN_INSTALL_OLD_IMAGE_REF:-$old_image_id}
+  local old_image_ref=${4:-$old_image_id}
   local restore_output restore_error restore_rc=0
   local recovery_errors=()
   AGENT_CANON_RESTORE_IMAGE_ID=$old_image_id
@@ -2837,7 +2500,7 @@ _agent_canon_restore_candidate_failure() {
   restore_error=$(mktemp "$AGENT_CANON_RUNTIME_ROOT/.bootstrap.restore.stderr.XXXXXX")
   if "$AGENT_CANON_DOCKER_CMD" container inspect "$container" >/dev/null 2>&1; then
     if _agent_canon_container_exec "$container" \
-      python3 /opt/agent-canon/source/tools/runtime/container/bootstrap_runtime.py \
+      agent-canon bootstrap-runtime \
       --repository-root /opt/agent-canon/source \
       --control-parent-root /var/lib/agent-canon \
       --runtime-root /var/lib/agent-canon/runtime \
@@ -2996,106 +2659,42 @@ _agent_canon_update_locked() {
   return "$discard_rc"
 }
 
+_agent_canon_activate_resident() {
+  local container=$1 operation=$2
+  _agent_canon_container_exec "$container" \
+    /usr/local/bin/agent-canon-container-entrypoint activate || return $?
+  _agent_canon_run_controller "$container" "$operation" || return $?
+  _agent_canon_publish_controller_projection || return $?
+  if [[ "${AGENT_CANON_SUPPRESS_GLOBAL_LINKS:-0}" != 1 ]] &&
+     ! _agent_canon_install_global_links "$container"; then
+    _agent_canon_json_warning global_links_deferred \
+      "Codex settings could not be completed; the resident remains available"
+  fi
+  _agent_canon_record_active_container "$container"
+}
+
 _agent_canon_replace_resident_locked() {
   local candidate_image_ref=$1
   local replacement_operation=${2:-update}
-  local clean_install_prepared=${3:-0}
   local old_image_id old_image_ref old_container candidate restored rc
-  local old_container_present=0 current_resident_valid=0 clean_install=0 old_quiesced=0
-  local old_container_removed=0 old_container_id old_container_runtime old_container_control stale_target_pruned=
+  local old_container_present=0 current_resident_valid=0
+  local old_container_id old_container_runtime old_container_control stale_target_pruned=
   local resident_reused=0
-  if [[ "$clean_install_prepared" != 1 ]]; then
-    AGENT_CANON_CLEAN_INSTALL_ACTIVE=0
-    AGENT_CANON_CLEAN_INSTALL_SUCCESS=0
-    AGENT_CANON_CLEAN_INSTALL_OLD_CONTAINER=
-    AGENT_CANON_CLEAN_INSTALL_OLD_IMAGE_REF=
-    AGENT_CANON_CLEAN_INSTALL_OLD_IMAGE_ID=
-    AGENT_CANON_CLEAN_INSTALL_OLD_QUIESCED=0
-    AGENT_CANON_CLEAN_INSTALL_OLD_REMOVED=0
-  else
-    AGENT_CANON_CLEAN_INSTALL_SUCCESS=0
-  fi
-  export AGENT_CANON_CLEAN_INSTALL_OLD_CONTAINER \
-    AGENT_CANON_CLEAN_INSTALL_OLD_IMAGE_REF \
-    AGENT_CANON_CLEAN_INSTALL_OLD_IMAGE_ID \
-    AGENT_CANON_CLEAN_INSTALL_OLD_QUIESCED \
-    AGENT_CANON_CLEAN_INSTALL_OLD_REMOVED
-  trap '_agent_canon_clean_install_exit' EXIT
   if ! candidate_image_id=$("$AGENT_CANON_DOCKER_CMD" image inspect --format '{{.Id}}' "$candidate_image_ref"); then
     _agent_canon_json_error candidate_image_missing "candidate resident image disappeared before replacement"
     return 2
   fi
-  if [[ "$clean_install_prepared" == 1 ]]; then
-    old_container=${AGENT_CANON_CLEAN_INSTALL_OLD_CONTAINER:-}
-    old_image_ref=${AGENT_CANON_CLEAN_INSTALL_OLD_IMAGE_REF:-}
-    old_image_id=${AGENT_CANON_CLEAN_INSTALL_OLD_IMAGE_ID:-}
-    old_container_present=0
-    [[ -n "$old_container" ]] && old_container_present=1
-    old_quiesced=${AGENT_CANON_CLEAN_INSTALL_OLD_QUIESCED:-0}
-    old_container_removed=${AGENT_CANON_CLEAN_INSTALL_OLD_REMOVED:-0}
-    clean_install=1
-    stale_target_pruned=clean_install
-  else
-    old_container=$(_agent_canon_container_name)
-    if "$AGENT_CANON_DOCKER_CMD" container inspect "$old_container" >/dev/null 2>&1; then
-      # A named resident is claimable only by its immutable AgentCanon labels.
-      # Install does not validate its old layout, mounts, or security fields.
-      _agent_canon_classify_existing_container "$old_container" || return $?
-      old_container_id=$AGENT_CANON_OBSERVED_CONTAINER_ID
-      old_container_runtime=$AGENT_CANON_OBSERVED_CONTAINER_RUNTIME
-      old_container_control=$AGENT_CANON_OBSERVED_CONTAINER_CONTROL
-      old_container_present=1
-    fi
-    old_image_ref=
-    old_image_id=
+  old_container=$(_agent_canon_container_name)
+  if "$AGENT_CANON_DOCKER_CMD" container inspect "$old_container" >/dev/null 2>&1; then
+    _agent_canon_classify_existing_container "$old_container" || return $?
+    old_container_id=$AGENT_CANON_OBSERVED_CONTAINER_ID
+    old_container_runtime=$AGENT_CANON_OBSERVED_CONTAINER_RUNTIME
+    old_container_control=$AGENT_CANON_OBSERVED_CONTAINER_CONTROL
+    old_container_present=1
   fi
-  if [[ "$replacement_operation" == install && "$clean_install_prepared" != 1 ]]; then
-    # Install deliberately ignores the previous active-image and mount
-    # records. Capture the owned resident's exact image reference and validate
-    # its immutable identity;
-    # the existing resident replacement transaction will tear it down after
-    # the candidate is ready and restore it if candidate activation fails.
-    if ((old_container_present == 1)); then
-      if ! old_image_ref=$("$AGENT_CANON_DOCKER_CMD" container inspect \
-        --format '{{.Config.Image}}' "$old_container"); then
-        _agent_canon_json_error active_image_readback_failed "resident image reference readback failed"
-        return 2
-      fi
-      if ! old_image_id=$("$AGENT_CANON_DOCKER_CMD" image inspect \
-        --format '{{.Id}}' "$old_image_ref"); then
-        _agent_canon_json_error active_image_readback_failed "resident image ID readback failed"
-        return 2
-      fi
-    fi
-    # Establish the EXIT-trap restore owner before stopping the resident or
-    # resetting any mounted runtime state.  A prepare failure must therefore
-    # restart the exact resident captured above.
-    AGENT_CANON_CLEAN_INSTALL_OLD_CONTAINER=$old_container
-    AGENT_CANON_CLEAN_INSTALL_OLD_IMAGE_REF=$old_image_ref
-    AGENT_CANON_CLEAN_INSTALL_OLD_IMAGE_ID=$old_image_id
-    AGENT_CANON_CLEAN_INSTALL_ACTIVE=1
-    export AGENT_CANON_CLEAN_INSTALL_OLD_CONTAINER \
-      AGENT_CANON_CLEAN_INSTALL_OLD_IMAGE_REF \
-      AGENT_CANON_CLEAN_INSTALL_OLD_IMAGE_ID \
-      AGENT_CANON_CLEAN_INSTALL_ACTIVE
-    if ((old_container_present == 1)); then
-      # The runtime files below are mounted by the old resident. Quiesce it
-      # while the replacement lock is held, before taking the clean-install
-      # snapshot or removing those files.
-      _agent_canon_require_existing_container_identity "$old_container" \
-        "$old_container_id" "$old_container_runtime" "$old_container_control" || return $?
-      if ! "$AGENT_CANON_DOCKER_CMD" stop --time 10 "$old_container_id" >/dev/null; then
-        _agent_canon_json_error replacement_stop_failed "old resident could not be stopped"
-        return 2
-      fi
-      old_quiesced=1
-      AGENT_CANON_CLEAN_INSTALL_OLD_QUIESCED=1
-      export AGENT_CANON_CLEAN_INSTALL_OLD_QUIESCED
-    fi
-    _agent_canon_prepare_clean_install
-    clean_install=1
-    stale_target_pruned=clean_install
-  elif ((old_container_present == 1)); then
+  old_image_ref=
+  old_image_id=
+  if ((old_container_present == 1)); then
     # A missing target is stale derived registry state. Remove only those
     # entries before the complete manifest validation; malformed or otherwise
     # invalid records remain validation errors.
@@ -3113,11 +2712,7 @@ _agent_canon_replace_resident_locked() {
   # This readback happens after the replacement lock is acquired.  A build
   # may have completed while another update owned the resident, so the
   # resident state—not the caller's pre-lock snapshot—is authoritative.
-  if ((clean_install == 1)); then
-    AGENT_CANON_IMAGE_REF=$candidate_image_ref
-    AGENT_CANON_EXPECTED_IMAGE_ID=$candidate_image_id
-    export AGENT_CANON_IMAGE_REF AGENT_CANON_EXPECTED_IMAGE_ID
-  elif [[ -f "$AGENT_CANON_RUNTIME_ROOT/host-state/active-image.tsv" ]] ||
+  if [[ -f "$AGENT_CANON_RUNTIME_ROOT/host-state/active-image.tsv" ]] ||
      "$AGENT_CANON_DOCKER_CMD" container inspect "$old_container" >/dev/null 2>&1; then
     _agent_canon_use_active_image "$old_container" || return $?
     old_image_ref=$AGENT_CANON_IMAGE_REF
@@ -3154,7 +2749,7 @@ _agent_canon_replace_resident_locked() {
   AGENT_CANON_EXPECTED_IMAGE_ID=$candidate_image_id
   AGENT_CANON_PREVIOUS_IMAGE_ID=$old_image_id
   export AGENT_CANON_IMAGE_REF AGENT_CANON_EXPECTED_IMAGE_ID AGENT_CANON_PREVIOUS_IMAGE_ID
-  if ((old_container_present == 1 && old_container_removed == 0)); then
+  if ((old_container_present == 1)); then
     # This is deliberately the final readback before teardown. Stop/remove by
     # the captured immutable ID so a name swap cannot redirect the mutation.
     _agent_canon_require_existing_container_identity "$old_container" \
@@ -3163,12 +2758,6 @@ _agent_canon_replace_resident_locked() {
   if ((old_container_present == 1)) &&
      [[ -z "${AGENT_CANON_PENDING_ROLLBACK_PLAN:-}" ]]; then
     _agent_canon_write_rollback_plan "$old_image_id" "$old_image_ref" || return $?
-    if ((clean_install == 1)); then
-      AGENT_CANON_CLEAN_INSTALL_ROLLBACK_REF=$(awk -F $'\t' \
-        '$1 == "image-ref" { print $2; exit }' "$AGENT_CANON_STATE_ROOT/rollback-plan.tsv")
-      AGENT_CANON_CLEAN_INSTALL_ROLLBACK_ID=$old_image_id
-      export AGENT_CANON_CLEAN_INSTALL_ROLLBACK_REF AGENT_CANON_CLEAN_INSTALL_ROLLBACK_ID
-    fi
   fi
   if [[ -n "$old_image_id" ]]; then
     if ! printf '%s\n' "$old_image_id" > "$AGENT_CANON_STATE_ROOT/previous-image-id"; then
@@ -3179,8 +2768,8 @@ _agent_canon_replace_resident_locked() {
     export AGENT_CANON_PREVIOUS_IMAGE_REF
   fi
   if [[ -n "$old_image_id" ]] &&
-     ((old_container_present == 1 && old_container_removed == 0)); then
-    if ((old_quiesced == 0)) && ! "$AGENT_CANON_DOCKER_CMD" stop --time 10 "$old_container_id" >/dev/null; then
+     ((old_container_present == 1)); then
+    if ! "$AGENT_CANON_DOCKER_CMD" stop --time 10 "$old_container_id" >/dev/null; then
       _agent_canon_json_error replacement_stop_failed "old resident could not be stopped"
       return 2
     fi
@@ -3195,27 +2784,17 @@ _agent_canon_replace_resident_locked() {
     local candidate_rc=$?
     if "$AGENT_CANON_DOCKER_CMD" container inspect "$(_agent_canon_container_name)" >/dev/null 2>&1; then
       if ! "$AGENT_CANON_DOCKER_CMD" stop --time 10 "$(_agent_canon_container_name)" >/dev/null 2>&1; then
-        _agent_canon_json_error rollback_failed "candidate container stop failed after health failure"
+        _agent_canon_json_error rollback_failed "candidate container stop failed after activation failure"
         return 2
       fi
       if ! "$AGENT_CANON_DOCKER_CMD" rm "$(_agent_canon_container_name)" >/dev/null 2>&1; then
-        _agent_canon_json_error rollback_failed "candidate container removal failed after health failure"
+        _agent_canon_json_error rollback_failed "candidate container removal failed after activation failure"
         return 2
       fi
     fi
     if [[ -n "${candidate_image_id:-}" && "$candidate_image_id" != "$old_image_id" ]]; then
       if ! "$AGENT_CANON_DOCKER_CMD" image rm "$candidate_image_id" >/dev/null 2>&1; then
-        _agent_canon_json_error rollback_failed "candidate image removal failed after health failure"
-        return 2
-      fi
-    fi
-    if ((clean_install == 1)); then
-      if _agent_canon_discard_clean_install_rollback_tag &&
-         _agent_canon_restore_clean_install; then
-        AGENT_CANON_CLEAN_INSTALL_ACTIVE=0
-      else
-        _agent_canon_json_error rollback_failed \
-          "clean install state could not be restored after candidate failure"
+        _agent_canon_json_error rollback_failed "candidate image removal failed after activation failure"
         return 2
       fi
     fi
@@ -3232,62 +2811,19 @@ _agent_canon_replace_resident_locked() {
       fi
     fi
     if ((candidate_rc != 2)); then
-      _agent_canon_json_error candidate_unhealthy "candidate resident container failed health readback"
+      _agent_canon_json_error candidate_unhealthy "candidate resident container activation failed"
       candidate_rc=2
     fi
     return "$candidate_rc"
   fi
   fi
   rc=0
-  if _agent_canon_container_exec "$candidate" \
-    /usr/local/bin/agent-canon-container-entrypoint compile; then
-    :
-  else
-    rc=$?
-  fi
-  if ((rc == 0)); then
-    if _agent_canon_run_controller "$candidate" "$replacement_operation"; then
-      :
-    else
-      rc=$?
-    fi
-  fi
-  if ((rc == 0)); then
-    if _agent_canon_publish_controller_projection; then
-      :
-    else
-      rc=$?
-    fi
-  fi
-  if ((rc == 0)) && [[ "${AGENT_CANON_SUPPRESS_GLOBAL_LINKS:-0}" != 1 ]]; then
-    if _agent_canon_install_global_links "$candidate"; then
-      :
-    else
-      rc=$?
-    fi
-  fi
-  if ((rc == 0)); then
-    if _agent_canon_record_active_container "$candidate"; then
-      :
-    else
-      rc=$?
-    fi
-  fi
+  _agent_canon_activate_resident "$candidate" "$replacement_operation" || rc=$?
   if ((rc == 0)) && [[ -n "${AGENT_CANON_PENDING_ROLLBACK_PLAN:-}" ]]; then
     if _agent_canon_commit_pending_rollback_plan; then
       :
     else
       rc=$?
-    fi
-  fi
-  if ((rc != 0)) && ((clean_install == 1)); then
-    if _agent_canon_discard_clean_install_rollback_tag &&
-       _agent_canon_restore_clean_install; then
-      AGENT_CANON_CLEAN_INSTALL_ACTIVE=0
-    else
-      _agent_canon_json_error rollback_failed \
-        "clean install state could not be restored after candidate failure"
-      return 2
     fi
   fi
   if ((rc != 0 && resident_reused == 0)) && [[ -n "$old_image_id" ]]; then
@@ -3297,9 +2833,6 @@ _agent_canon_replace_resident_locked() {
     fi
   fi
   unset AGENT_CANON_PREVIOUS_IMAGE_ID AGENT_CANON_PREVIOUS_IMAGE_REF
-  if ((clean_install == 1)) && ((rc == 0)); then
-    AGENT_CANON_CLEAN_INSTALL_SUCCESS=1
-  fi
   if ((resident_reused == 1 && rc == 0)); then
     printf '{"schema":"agent-canon.bootstrap-receipt.v2","status":"ok","operation":"%s","code":"up_to_date","changed":false}\n' \
       "$replacement_operation"
@@ -3310,6 +2843,13 @@ _agent_canon_replace_resident_locked() {
 _agent_canon_with_replacement_lock() {
   local callback=$1
   shift
+  local lock_mode=exclusive
+  if [[ "$callback" == --shared ]]; then
+    # Ordinary resident readers share the writer's generation boundary.
+    lock_mode=shared
+    callback=$1
+    shift
+  fi
   local lock_path="$AGENT_CANON_RUNTIME_ROOT/host-state/replacement.lock"
   local lock_fd rc unlock_rc
   if [[ -L "$lock_path" ]]; then
@@ -3344,7 +2884,13 @@ _agent_canon_with_replacement_lock() {
     _agent_canon_json_error replacement_lock_unavailable "resident replacement lock could not be opened"
     return 2
   fi
-  if ! flock -x "$lock_fd"; then
+  if [[ "$lock_mode" == shared ]]; then
+    if ! flock -s "$lock_fd"; then
+      exec {lock_fd}>&-
+      _agent_canon_json_error replacement_lock_unavailable "resident replacement lock could not be acquired"
+      return 2
+    fi
+  elif ! flock -x "$lock_fd"; then
     exec {lock_fd}>&-
     _agent_canon_json_error replacement_lock_unavailable "resident replacement lock could not be acquired"
     return 2
@@ -3420,15 +2966,12 @@ _agent_canon_target_operation_locked() {
     target_rc=$?
     unset AGENT_CANON_TARGET_PENDING_SOURCE AGENT_CANON_TARGET_PENDING_DIGEST
     if [[ -n "$target_current_image_id" ]]; then
-      AGENT_CANON_CLEAN_INSTALL_OLD_IMAGE_REF=$target_current_image
-      export AGENT_CANON_CLEAN_INSTALL_OLD_IMAGE_REF
       if ! _agent_canon_restore_candidate_failure "$target_container" \
-        "$target_current_image_id" "$target_current_image_id"; then
+        "$target_current_image_id" "$target_current_image_id" "$target_current_image"; then
         _agent_canon_json_error rollback_failed \
           "target mount replacement recovery was incomplete"
         return 2
       fi
-      unset AGENT_CANON_CLEAN_INSTALL_OLD_IMAGE_REF
     fi
     unset AGENT_CANON_TARGET_HOST_ROOT AGENT_CANON_TARGET_CONTAINER_ROOT
     unset AGENT_CANON_TARGET_DIGEST
@@ -3711,69 +3254,49 @@ _agent_canon_gc() {
   fi
 }
 
+_agent_canon_remove_install_resident() {
+  local container=$1 id
+  if ! "$AGENT_CANON_DOCKER_CMD" container inspect "$container" >/dev/null 2>&1; then
+    return 0
+  fi
+  _agent_canon_classify_existing_container "$container" || return $?
+  id=$AGENT_CANON_OBSERVED_CONTAINER_ID
+  if ! "$AGENT_CANON_DOCKER_CMD" stop --time 10 "$id" >/dev/null; then
+    _agent_canon_json_error replacement_stop_failed "install resident could not be stopped"
+    return 2
+  fi
+  if ! "$AGENT_CANON_DOCKER_CMD" rm "$id" >/dev/null; then
+    _agent_canon_json_error replacement_remove_failed "install resident could not be removed"
+    return 2
+  fi
+}
+
 _agent_canon_install_locked() {
-  # Clean install owns one serialized transition.  Capture and remove only the
-  # named resident after ownership readback, then clear generated state before
-  # building the candidate.  The EXIT trap restores the captured state if any
-  # later phase fails.
+  # Select the candidate image before removing the owned resident.
   _agent_canon_advance_source "$AGENT_CANON_REPOSITORY_ROOT" || return $?
-  local old_container=$(_agent_canon_container_name)
-  local old_container_id= old_image_ref= old_image_id=
-  local old_container_present=0
-  if "$AGENT_CANON_DOCKER_CMD" container inspect "$old_container" >/dev/null 2>&1; then
-    _agent_canon_classify_existing_container "$old_container" || return $?
-    old_container_id=$AGENT_CANON_OBSERVED_CONTAINER_ID
-    old_container_present=1
-    if ! old_image_ref=$("$AGENT_CANON_DOCKER_CMD" container inspect \
-      --format '{{.Config.Image}}' "$old_container"); then
-      _agent_canon_json_error active_image_readback_failed "resident image reference readback failed"
-      return 2
-    fi
-    if ! old_image_id=$("$AGENT_CANON_DOCKER_CMD" image inspect \
-      --format '{{.Id}}' "$old_image_ref"); then
-      _agent_canon_json_error active_image_readback_failed "resident image ID readback failed"
-      return 2
-    fi
-  fi
-
-  if ((old_container_present == 0)); then
-    old_container=
-  fi
-  AGENT_CANON_CLEAN_INSTALL_OLD_CONTAINER=$old_container
-  AGENT_CANON_CLEAN_INSTALL_OLD_IMAGE_REF=$old_image_ref
-  AGENT_CANON_CLEAN_INSTALL_OLD_IMAGE_ID=$old_image_id
-  AGENT_CANON_CLEAN_INSTALL_OLD_QUIESCED=0
-  AGENT_CANON_CLEAN_INSTALL_OLD_REMOVED=0
-  AGENT_CANON_CLEAN_INSTALL_ACTIVE=1
-  export AGENT_CANON_CLEAN_INSTALL_OLD_CONTAINER \
-    AGENT_CANON_CLEAN_INSTALL_OLD_IMAGE_REF \
-    AGENT_CANON_CLEAN_INSTALL_OLD_IMAGE_ID \
-    AGENT_CANON_CLEAN_INSTALL_OLD_QUIESCED \
-    AGENT_CANON_CLEAN_INSTALL_OLD_REMOVED \
-    AGENT_CANON_CLEAN_INSTALL_ACTIVE
-  trap '_agent_canon_clean_install_exit' EXIT
-
-  if ((old_container_present == 1)); then
-    if ! "$AGENT_CANON_DOCKER_CMD" stop --time 10 "$old_container_id" >/dev/null; then
-      _agent_canon_json_error replacement_stop_failed "old resident could not be stopped"
-      return 2
-    fi
-    AGENT_CANON_CLEAN_INSTALL_OLD_QUIESCED=1
-    export AGENT_CANON_CLEAN_INSTALL_OLD_QUIESCED
-    if ! "$AGENT_CANON_DOCKER_CMD" rm "$old_container_id" >/dev/null; then
-      _agent_canon_json_error replacement_remove_failed "old resident could not be removed"
-      return 2
-    fi
-    AGENT_CANON_CLEAN_INSTALL_OLD_REMOVED=1
-    export AGENT_CANON_CLEAN_INSTALL_OLD_REMOVED
-  fi
-  _agent_canon_prepare_clean_install
-
   AGENT_CANON_ALLOW_BUILD=1
   export AGENT_CANON_ALLOW_BUILD
-  _agent_canon_image "${1:-}"
-  local candidate_image_ref=$AGENT_CANON_IMAGE_REF
-  _agent_canon_replace_resident_locked "$candidate_image_ref" install 1
+  _agent_canon_image "${1:-}" || return $?
+  if ! AGENT_CANON_EXPECTED_IMAGE_ID=$("$AGENT_CANON_DOCKER_CMD" image inspect \
+    --format '{{.Id}}' "$AGENT_CANON_IMAGE_REF"); then
+    _agent_canon_json_error candidate_image_missing "candidate resident image disappeared before installation"
+    return 2
+  fi
+  export AGENT_CANON_EXPECTED_IMAGE_ID
+
+  local container candidate rc=0
+  container=$(_agent_canon_container_name)
+  _agent_canon_remove_install_resident "$container" || return $?
+  _agent_canon_reset_install_projection || return $?
+  if candidate=$(_agent_canon_ensure_container); then
+    _agent_canon_activate_resident "$candidate" install || rc=$?
+  else
+    rc=$?
+  fi
+  if ((rc != 0)); then
+    _agent_canon_remove_install_resident "$container" || true
+  fi
+  return "$rc"
 }
 
 _agent_canon_install() {
@@ -3798,6 +3321,10 @@ _agent_canon_update() {
 }
 
 _agent_canon_ensure_start_resident() {
+  _agent_canon_with_replacement_lock _agent_canon_ensure_start_resident_locked
+}
+
+_agent_canon_ensure_start_resident_locked() {
   local container=$(_agent_canon_container_name)
   if "$AGENT_CANON_DOCKER_CMD" container inspect "$container" >/dev/null 2>&1; then
     _agent_canon_classify_existing_container "$container"
@@ -3809,7 +3336,7 @@ _agent_canon_ensure_start_resident() {
       # Start has no new image candidate. Reuse the active image through the
       # same serialized replacement path so stale mounts/security are rebuilt
       # from the current manifest before the requested start transition.
-      _agent_canon_replace_resident "$AGENT_CANON_IMAGE_REF" start >/dev/null
+      _agent_canon_replace_resident_locked "$AGENT_CANON_IMAGE_REF" start >/dev/null
       printf '%s\n' "$container"
     fi
   else
@@ -3842,6 +3369,13 @@ _agent_canon_private_feedback_identity() {
   fi
 }
 
+_agent_canon_private_feedback_sync_current_locked() {
+  # The shared route ran in a subshell; reselect under this exclusive phase.
+  local container=$1
+  _agent_canon_use_active_image "$container"
+  _agent_canon_private_feedback_sync "$container"
+}
+
 _agent_canon_private_feedback_raw_pending() {
   local spool=$1 raw="$1/raw"
   [[ -d "$raw" && ! -L "$raw" ]] || return 1
@@ -3866,13 +3400,8 @@ _agent_canon_private_feedback_sync() {
   local container=${1:-}
   local spool="$AGENT_CANON_STATE_ROOT/spool/private-feedback"
   local request="$spool/sync-request.json"
-  local snapshot_digest
   _agent_canon_volume_copy export private-feedback "$spool" private-feedback || return $?
   [[ -f "$request" && ! -L "$request" ]] || return 0
-  snapshot_digest=$(_agent_canon_path_digest "$spool") || {
-    _agent_canon_json_error private_feedback_snapshot_invalid "private feedback snapshot digest is unavailable"
-    return $?
-  }
   local request_body
   request_body=$(<"$request")
   request_body=${request_body%$'\n'}
@@ -3885,7 +3414,7 @@ _agent_canon_private_feedback_sync() {
   local source_remote=${AGENT_CANON_SOURCE_REPOSITORY_REMOTE:-}
   local source_remote_name=${AGENT_CANON_SOURCE_REPOSITORY_REMOTE_NAME:-origin}
   local branch configured current expected remote_head remote_tree local_tree
-  local local_oid remote_oid local_digest remote_digest
+  local local_oid remote_oid
   local source_identity remote_normalized configured_normalized
   local -a copied=()
   local -a touched=()
@@ -4074,27 +3603,19 @@ _agent_canon_private_feedback_sync() {
         return $?
       }
     if [[ "$relative" != raw/* ]]; then
-      local_digest=$(_agent_canon_sha256 "$source") ||
-        { _agent_canon_json_error private_feedback_readback_failed "private feedback snapshot bytes are unavailable"; return $?; }
-      remote_digest=$(git -C "$log_root" cat-file blob "$remote_oid" | sha256sum | awk '{print $1}') ||
-        { _agent_canon_json_error private_feedback_readback_failed "private log remote blob could not be read"; return $?; }
-      [[ "$remote_digest" == "$local_digest" ]] || {
+      if ! (set -o pipefail; git -C "$log_root" cat-file blob "$remote_oid" | cmp -- "$source" -); then
         _agent_canon_json_error private_feedback_readback_failed "private log remote blob bytes differ"
         return $?
-      }
+      fi
     fi
   done
 
-  local volume_cleanup_rc=0 host_snapshot_after
-  host_snapshot_after=$(_agent_canon_path_digest "$spool" 2>/dev/null || true)
-  if [[ "$host_snapshot_after" == "$snapshot_digest" ]]; then
+  local volume_cleanup_rc=0
+  _agent_canon_volume_copy import private-log "$log_root" || return $?
+  if _agent_canon_volume_copy clear private-feedback "$spool" private-feedback; then
     rm -rf -- "$spool" || volume_cleanup_rc=2
   else
-    volume_cleanup_rc=2
-  fi
-  if ((volume_cleanup_rc == 0)); then
-    _agent_canon_volume_copy clear private-feedback "" private-feedback \
-      "$snapshot_digest" || volume_cleanup_rc=$?
+    volume_cleanup_rc=$?
   fi
   if ((volume_cleanup_rc != 0)); then
     printf '{"schema":"agent-canon.bootstrap-receipt.v2","status":"warning","operation":"archive","code":"published_cleanup_retained","execution_plane":"host_archive_adapter","branch":"%s","commit":"%s","tree":"%s"}\n' \
@@ -4113,11 +3634,7 @@ _agent_canon_archive_eval_sync() {
     _agent_canon_json_error eval_sync_request_missing "eval sync request is unavailable"
     return $?
   }
-  local snapshot_digest host_snapshot_after volume_cleanup_rc=0
-  snapshot_digest=$(_agent_canon_path_digest "$spool") || {
-    _agent_canon_json_error eval_sync_snapshot_invalid "eval sync snapshot digest is unavailable"
-    return $?
-  }
+  local volume_cleanup_rc=0
   local key value schema= operation= plane= requested_run= target_digest= source_root=
   local schema_count=0 operation_count=0 plane_count=0 run_count=0 target_count=0 source_count=0
   while IFS=$'\t' read -r key value; do
@@ -4169,12 +3686,14 @@ _agent_canon_archive_eval_sync() {
     printf '{"schema":"agent-canon.bootstrap-receipt.v2","status":"warning","operation":"eval_sync","code":"host_adapter_deferred","execution_plane":"host_archive_adapter"}\n' >&2
     return 75
   }
-  if ! command -v python3 >/dev/null 2>&1; then
+  local archive_cli
+  archive_cli=$(_agent_canon_host_native_cli)
+  if ! "$archive_cli" --version >/dev/null 2>&1; then
     printf '{"schema":"agent-canon.bootstrap-receipt.v2","status":"warning","operation":"eval_sync","code":"host_adapter_deferred","execution_plane":"host_archive_adapter"}\n' >&2
     return 75
   fi
   local adapter_rc=0
-  python3 "$AGENT_CANON_REPOSITORY_ROOT/tools/runtime/archive/runtime_log_archive_git.py" \
+  "$archive_cli" runtime-log-archive-git \
     --source-root "$resolved_source" \
     --canon-root "$AGENT_CANON_REPOSITORY_ROOT" \
     --archive-root "$AGENT_CANON_PRIVATE_LOG_ROOT" \
@@ -4182,15 +3701,11 @@ _agent_canon_archive_eval_sync() {
     --remote "${AGENT_CANON_LOG_REMOTE:-git@github.com:iwashita-nozomu/agent-canon-log.git}" \
     archive-eval --spool-root "$spool" --run-id "$run_id" || adapter_rc=$?
   ((adapter_rc == 0)) || return "$adapter_rc"
-  host_snapshot_after=$(_agent_canon_path_digest "$spool" 2>/dev/null || true)
-  if [[ "$host_snapshot_after" != "$snapshot_digest" ]]; then
-    printf '{"schema":"agent-canon.bootstrap-receipt.v2","status":"warning","operation":"eval_sync","code":"published_cleanup_retained","execution_plane":"host_archive_adapter","run_id":"%s"}\n' \
-      "$run_id" >&2
-    return 2
-  fi
-  rm -rf -- "$spool" || volume_cleanup_rc=2
-  if ((volume_cleanup_rc == 0)); then
-    _agent_canon_volume_copy clear eval "" "$run_id" "$snapshot_digest" || volume_cleanup_rc=$?
+  _agent_canon_volume_copy import private-log "$AGENT_CANON_PRIVATE_LOG_ROOT" || return $?
+  if _agent_canon_volume_copy clear eval "$spool" "$run_id"; then
+    rm -rf -- "$spool" || volume_cleanup_rc=2
+  else
+    volume_cleanup_rc=$?
   fi
   if ((volume_cleanup_rc != 0)); then
     printf '{"schema":"agent-canon.bootstrap-receipt.v2","status":"warning","operation":"eval_sync","code":"published_cleanup_retained","execution_plane":"host_archive_adapter","run_id":"%s"}\n' \
@@ -4211,52 +3726,34 @@ _agent_canon_eval_sync_locked() {
 }
 
 _agent_canon_remove_global_links() {
-  local scope=${1:-all} home_root codex_home
+  local home_root
   home_root=$(realpath -e -- "$HOME")
-  codex_home=${CODEX_HOME:-$home_root/.codex}
-  codex_home=$(realpath -m -- "$codex_home")
+  [[ "$AGENT_CANON_CONTROL_ROOT" == "$home_root" ]] || return 0
   local skills_link="$home_root/.agents/skills"
   # The manifest owns the complete directory link. Never traverse it while
   # removing legacy per-skill records: doing so would delete canonical source.
   local manifest="$AGENT_CANON_STATE_ROOT/global-links.tsv"
-  if [[ "$scope" == bundle && ( -e "$manifest" || -L "$manifest" ) &&
-        ( ! -f "$manifest" || -L "$manifest" ) ]]; then
-    _agent_canon_json_error global_links_manifest_invalid \
-      "global link manifest is not a regular file"
-    return 2
-  fi
   [[ -f "$manifest" && ! -L "$manifest" ]] || return 0
-  if [[ "$scope" == bundle ]]; then
-    local validation_snapshot
-    validation_snapshot=$(mktemp "$AGENT_CANON_RUNTIME_ROOT/.global-links-validate.XXXXXX") || return $?
-    if ! _agent_canon_global_bundle_records_snapshot "$validation_snapshot"; then
-      rm -f -- "$validation_snapshot"
-      return 2
-    fi
-    rm -f -- "$validation_snapshot"
-  fi
-  local key target source mode digest resolved config_tmp manifest_tmp
+  local key target source mode legacy_field resolved config_tmp
   local failures=()
-  while IFS=$'\t' read -r key target source mode digest; do
+  while IFS=$'\t' read -r key target source mode legacy_field; do
     case "$key" in
       schema)
-        [[ "$target" == agent-canon.global-links.v1 && -z "$source$mode$digest" ]] || {
+        [[ "$target" == agent-canon.global-links.v1 && -z "$source$mode$legacy_field" ]] || {
           _agent_canon_json_error global_links_manifest_invalid \
             "global link manifest schema is invalid"
           return 2
         }
         ;;
       link)
-        [[ "$scope" == all && "$AGENT_CANON_CONTROL_ROOT" == "$home_root" ]] || continue
         [[ "$target" != "$skills_link"/* ]] || continue
-        [[ -L "$target" && -n "$source" && -z "$mode$digest" ]] || continue
+        [[ -L "$target" && -n "$source" && -z "$mode$legacy_field" ]] || continue
         resolved=$(readlink -f -- "$target" 2>/dev/null || printf '')
         if [[ "$resolved" == "$source" ]]; then
           if ! rm -f -- "$target"; then failures+=("$target"); fi
         fi ;;
       config)
-        [[ "$scope" == all && "$AGENT_CANON_CONTROL_ROOT" == "$home_root" ]] || continue
-        [[ "$target" == "$home_root/.codex/config.toml" && -L "$target" && -f "$source" && -n "$mode" && "$digest" =~ ^[0-9a-f]{64}$ ]] || continue
+        [[ "$target" == "$home_root/.codex/config.toml" && -L "$target" && -f "$source" && "$mode" =~ ^[0-7]{3,4}$ ]] || continue
         resolved=$(readlink -f -- "$target" 2>/dev/null || printf '')
         if [[ "$resolved" == "$source" ]]; then
           if ! config_tmp=$(mktemp "$home_root/.codex/.config.toml.restore.XXXXXX"); then
@@ -4268,37 +3765,8 @@ _agent_canon_remove_global_links() {
             failures+=("$target")
           fi
         fi ;;
-      bundle-file)
-        [[ "$scope" == all || "$scope" == bundle ]] || continue
-        [[ "$source" =~ ^(agents/agent-canon-[A-Za-z0-9_.-]+\.toml|guidance/AGENTS\.md)$ &&
-           "$mode" =~ ^[0-7]{3,4}$ && "$digest" =~ ^[0-9a-f]{64}$ ]] || {
-          _agent_canon_json_error global_links_manifest_invalid \
-            "bundle file ownership record is invalid"
-          return 2
-        }
-        if [[ "$source" == guidance/AGENTS.md ]]; then
-          [[ "$target" == "$codex_home/AGENTS.md" ]] || {
-            _agent_canon_json_error global_links_manifest_invalid \
-              "bundle guidance target differs from its canonical destination"
-            return 2
-          }
-        else
-          [[ "${source#agents/}" != */* &&
-             "$target" == "$codex_home/agents/${source##*/}" ]] || {
-            _agent_canon_json_error global_links_manifest_invalid \
-              "bundle agent target differs from its canonical destination"
-            return 2
-          }
-        fi
-        if [[ -e "$target" || -L "$target" ]]; then
-          if [[ -f "$target" && ! -L "$target" &&
-                "$(_agent_canon_sha256 "$target")" == "$digest" &&
-                "$(stat -c '%a' -- "$target")" == "$mode" ]]; then
-            rm -f -- "$target" || failures+=("$target")
-          else
-            failures+=("$target")
-          fi
-        fi ;;
+      bundle-file) ;;
+
       *)
         _agent_canon_json_error global_links_manifest_invalid \
           "global link manifest contains an unknown key: $key"
@@ -4310,27 +3778,32 @@ _agent_canon_remove_global_links() {
     _agent_canon_json_error uninstall_links_failed "owned global link cleanup failed: ${failures[*]}"
     return 2
   fi
-  if [[ "$scope" == bundle ]]; then
-    manifest_tmp=$(mktemp "$AGENT_CANON_RUNTIME_ROOT/.global-links-remove.XXXXXX") || return $?
-    if ! awk -F '\t' '$1 != "bundle-file" { print }' "$manifest" > "$manifest_tmp" ||
-       ! chmod 600 -- "$manifest_tmp" || ! mv -f -- "$manifest_tmp" "$manifest"; then
-      rm -f -- "$manifest_tmp"
-      _agent_canon_json_error global_links_manifest_write_failed \
-        "bundle ownership records could not be removed from the global link manifest"
-      return 2
-    fi
-  fi
 }
 
 _agent_canon_codex_bundle_uninstall_locked() {
-  _agent_canon_remove_global_links bundle || return $?
-  local target_digest
+  local codex_home=${CODEX_HOME:-$HOME/.codex}
+  local bundle_root target expected target_digest
+  bundle_root=$(realpath -e -- "$AGENT_CANON_REPOSITORY_ROOT") || return $?
+  if [[ "$codex_home" == /* && ! -L "$codex_home" ]]; then
+    target="$codex_home/AGENTS.md"
+    if [[ -L "$target" && "$(readlink -- "$target")" == "$bundle_root/guidance/AGENTS.md" ]]; then
+      rm -- "$target" || return $?
+    fi
+    if [[ ! -L "$codex_home/agents" ]]; then
+      for target in "$codex_home"/agents/agent-canon-*.toml; do
+        expected="$bundle_root/agents/${target##*/}"
+        if [[ -L "$target" && "$(readlink -- "$target")" == "$expected" ]]; then
+          rm -- "$target" || return $?
+        fi
+      done
+    fi
+  fi
   target_digest=$(_agent_canon_target_digest "$AGENT_CANON_REPOSITORY_ROOT" || true)
   if [[ -n "$target_digest" ]]; then
     _agent_canon_target_operation_locked remove "$AGENT_CANON_REPOSITORY_ROOT" \
       "$target_digest" "/targets/$target_digest" >/dev/null || return $?
   fi
-  printf '{"schema":"agent-canon.bootstrap-receipt.v2","status":"ok","operation":"codex_bundle_uninstall","code":"owned_files_removed"}\n'
+  printf '{"schema":"agent-canon.bootstrap-receipt.v2","status":"ok","operation":"codex_bundle_uninstall","code":"owned_links_removed"}\n'
 }
 
 _agent_canon_codex_bundle_uninstall() {
@@ -4352,7 +3825,7 @@ _agent_canon_apply_context_defaults() {
   config_mode=$(stat -c '%a' -- "$config_source")
   config_tmp=$(mktemp "${config_source%/*}/.config.toml.context.XXXXXX") || return $?
   if ! _agent_canon_container_exec "$container" --stdin \
-    /var/lib/agent-canon/cache/bin/agent-canon codex-config \
+    agent-canon codex-config \
     --source-config "$AGENT_CANON_SOURCE_DESTINATION/.codex/config.toml" \
     < "$config_source" > "$config_tmp"; then
     rm -f -- "$config_tmp"
@@ -4397,111 +3870,6 @@ _agent_canon_codex_target_remove() {
     target remove --root "$target_root" --mode read-only >/dev/null
 }
 
-_agent_canon_global_bundle_records_snapshot() {
-  local destination=$1 preserve_all=${2:-0} manifest="$AGENT_CANON_STATE_ROOT/global-links.tsv"
-  local raw key target source mode digest extra schema_seen=0
-  : > "$destination"
-  [[ -e "$manifest" || -L "$manifest" ]] || return 0
-  [[ -f "$manifest" && ! -L "$manifest" ]] || {
-    _agent_canon_json_error global_links_manifest_invalid \
-      "global link manifest is not a regular file"
-    return 2
-  }
-  while IFS= read -r raw || [[ -n "$raw" ]]; do
-    IFS=$'\t' read -r key target source mode digest extra <<< "$raw"
-    case "$key" in
-      schema)
-        [[ "$schema_seen" == 0 && "$target" == agent-canon.global-links.v1 &&
-           -z "$source$mode$digest$extra" ]] || {
-          _agent_canon_json_error global_links_manifest_invalid \
-            "global link manifest schema is invalid"
-          return 2
-        }
-        schema_seen=1
-        ;;
-      link)
-        [[ -n "$target" && "$target" == /* && -n "$source" && "$source" == /* &&
-           -z "$mode$digest$extra" ]] || {
-          _agent_canon_json_error global_links_manifest_invalid \
-            "global link manifest link record is invalid"
-          return 2
-        }
-        if [[ "$preserve_all" == 1 ]]; then
-          printf 'link\t%s\t%s\n' "$target" "$source" >> "$destination"
-        fi
-        ;;
-      config)
-        [[ -n "$target" && "$target" == /* && -n "$source" && "$source" == /* &&
-           -n "$mode" && "$digest" =~ ^[0-9a-f]{64}$ && -z "$extra" ]] || {
-          _agent_canon_json_error global_links_manifest_invalid \
-            "global link manifest config record is invalid"
-          return 2
-        }
-        if [[ "$preserve_all" == 1 ]]; then
-          printf 'config\t%s\t%s\t%s\t%s\n' \
-            "$target" "$source" "$mode" "$digest" >> "$destination"
-        fi
-        ;;
-      bundle-file)
-        [[ -n "$target" && "$target" == /* &&
-           "$source" =~ ^(agents/agent-canon-[A-Za-z0-9_.-]+\.toml|guidance/AGENTS\.md)$ &&
-           "$mode" =~ ^[0-7]{3,4}$ && "$digest" =~ ^[0-9a-f]{64}$ && -z "$extra" ]] || {
-          _agent_canon_json_error global_links_manifest_invalid \
-            "global link manifest bundle-file record is invalid"
-          return 2
-        }
-        printf 'bundle-file\t%s\t%s\t%s\t%s\n' \
-          "$target" "$source" "$mode" "$digest" >> "$destination"
-        ;;
-      *)
-        _agent_canon_json_error global_links_manifest_invalid \
-          "global link manifest contains an unknown key: $key"
-        return 2
-        ;;
-    esac
-  done < "$manifest"
-  [[ "$schema_seen" == 1 ]] || {
-    _agent_canon_json_error global_links_manifest_invalid \
-      "global link manifest schema is missing"
-    return 2
-  }
-}
-
-_agent_canon_global_bundle_file_record_write() {
-  local target=$1 source=$2 mode=$3 digest=$4
-  local manifest="$AGENT_CANON_STATE_ROOT/global-links.tsv"
-  local snapshot temporary raw key existing_target existing_source existing_mode existing_digest extra
-  snapshot=$(mktemp "$AGENT_CANON_RUNTIME_ROOT/.bundle-links.XXXXXX") || return $?
-  temporary=$(mktemp "$AGENT_CANON_RUNTIME_ROOT/.global-links.XXXXXX") || {
-    rm -f -- "$snapshot"
-    return 2
-  }
-  if ! _agent_canon_global_bundle_records_snapshot "$snapshot" 1; then
-    rm -f -- "$snapshot" "$temporary"
-    return 2
-  fi
-  {
-    printf 'schema\tagent-canon.global-links.v1\n'
-    while IFS= read -r raw || [[ -n "$raw" ]]; do
-      IFS=$'\t' read -r key existing_target existing_source existing_mode existing_digest extra <<< "$raw"
-      if [[ "$key" != bundle-file || "$existing_target" != "$target" ]]; then
-        printf '%s\n' "$raw"
-      fi
-    done < "$snapshot"
-    printf 'bundle-file\t%s\t%s\t%s\t%s\n' \
-      "$target" "$source" "$mode" "$digest"
-  } > "$temporary" || {
-    rm -f -- "$snapshot" "$temporary"
-    return 2
-  }
-  rm -f -- "$snapshot"
-  chmod 600 -- "$temporary" || {
-    rm -f -- "$temporary"
-    return 2
-  }
-  mv -f -- "$temporary" "$manifest"
-}
-
 _agent_canon_codex_hook() {
   local event=$1 payload= codex_home codex_config container admission admission_rc=0
   local project_root project_digest project_container_root
@@ -4512,7 +3880,7 @@ _agent_canon_codex_hook() {
     return 2
   }
   case "$event" in
-    UserPromptSubmit|PreToolUse|PostToolUse) ;;
+    UserPromptSubmit|PostToolUse) ;;
     *) _agent_canon_json_error unsupported_hook_event "unsupported active Codex hook event"; return 2 ;;
   esac
   # Codex hook JSON is text. Retain it in-process so the same bytes reach the
@@ -4533,7 +3901,7 @@ _agent_canon_codex_hook() {
     _agent_canon_use_active_image "$container" || return $?
     container=$(_agent_canon_ensure_container) || return $?
     if ! _agent_canon_container_exec "$container" \
-      "$AGENT_CANON_CACHE_DESTINATION/bin/agent-canon" template-bundle \
+      agent-canon template-bundle \
       verify --root "$AGENT_CANON_SOURCE_DESTINATION" >/dev/null; then
       _agent_canon_json_error codex_bundle_invalid \
         "Codex user bundle integrity readback failed"
@@ -4567,7 +3935,7 @@ _agent_canon_codex_hook() {
       printf '\0'
       printf '%s' "$payload"
     } | _agent_canon_container_exec "$container" --stdin \
-      python3 "$AGENT_CANON_SOURCE_DESTINATION/tools/runtime/container/bootstrap_runtime.py" \
+      agent-canon bootstrap-runtime \
       --repository-root "$AGENT_CANON_SOURCE_DESTINATION" \
       --control-parent-root /var/lib/agent-canon \
       --runtime-root /var/lib/agent-canon/runtime \
@@ -4614,14 +3982,13 @@ _agent_canon_codex_hook() {
   fi
 
   printf '%s' "$payload" | _agent_canon_container_exec "$container" --stdin \
-    "$AGENT_CANON_CACHE_DESTINATION/bin/agent-canon" codex-hook "$event"
+    agent-canon codex-hook "$event"
 }
 
 _agent_canon_codex_bundle_install_locked() {
-  local container records bundle_digest source_commit kind component bundle_path destination digest extra
-  local codex_home target source parent source_root created installed=0
-  local snapshot row_type row_target row_source row_mode row_digest row_extra previous_digest previous_mode current_digest
-  local temporary backup source_current source_part
+  local container records bundle_digest source_commit kind component bundle_path destination metadata
+  local codex_home target source parent source_root installed=0
+  local source_current source_part
   local bundle_root bundle_target_digest bundle_container_root
   local -a source_parts=()
   [[ "${AGENT_CANON_SOURCE_FREE_BUNDLE:-0}" == 1 ]] || {
@@ -4644,11 +4011,11 @@ _agent_canon_codex_bundle_install_locked() {
   container=$(_agent_canon_ensure_container) || return $?
   records=$(mktemp "$AGENT_CANON_RUNTIME_ROOT/.codex-bundle-install.XXXXXX") || return $?
   if ! _agent_canon_container_exec "$container" \
-    "$AGENT_CANON_CACHE_DESTINATION/bin/agent-canon" template-bundle \
+    agent-canon template-bundle \
     verify --root "$AGENT_CANON_SOURCE_DESTINATION" --format install-tsv > "$records"; then
     rm -f -- "$records"
     _agent_canon_json_error codex_bundle_invalid \
-      "Codex user bundle integrity readback failed"
+      "Codex user bundle validation failed"
     return 2
   fi
   source_root=$(realpath -e -- "$AGENT_CANON_REPOSITORY_ROOT") || {
@@ -4681,11 +4048,11 @@ _agent_canon_codex_bundle_install_locked() {
     return 2
   }
   local bundle_headers=0
-  while IFS=$'\t' read -r kind component bundle_path destination digest extra; do
+  while IFS=$'\t' read -r kind component bundle_path destination metadata; do
     case "$kind" in
       bundle)
-        [[ "$bundle_headers" == 0 && "$component" =~ ^[0-9a-f]{64}$ &&
-           "$bundle_path" =~ ^[0-9a-f]{40}$ && -z "$destination$digest$extra" ]] || {
+        [[ "$bundle_headers" == 0 && -n "$component" && -n "$bundle_path" &&
+           -z "$destination$metadata" ]] || {
           rm -f -- "$records"
           _agent_canon_json_error codex_bundle_invalid \
             "Codex bundle verification record is invalid"
@@ -4696,9 +4063,7 @@ _agent_canon_codex_bundle_install_locked() {
         bundle_headers=1
         ;;
       install)
-        [[ "$bundle_headers" == 1 && -z "$extra" &&
-           ( "$component" == agent || "$component" == guidance ) &&
-           "$digest" =~ ^[0-9a-f]{64}$ ]] || {
+        [[ "$bundle_headers" == 1 ]] || {
           rm -f -- "$records"
           _agent_canon_json_error codex_bundle_invalid \
             "Codex bundle install record is invalid"
@@ -4734,10 +4099,10 @@ _agent_canon_codex_bundle_install_locked() {
             return 2
           }
         done
-        [[ -f "$source" && "$(_agent_canon_sha256 "$source")" == "$digest" ]] || {
+        [[ -f "$source" ]] || {
           rm -f -- "$records"
           _agent_canon_json_error codex_bundle_invalid \
-            "Codex bundle install source failed host readback"
+            "Codex bundle install source is unavailable"
           return 2
         }
         target="$codex_home/${destination#codex/}"
@@ -4749,94 +4114,15 @@ _agent_canon_codex_bundle_install_locked() {
           return 2
         }
         mkdir -p -- "$parent" || { rm -f -- "$records"; return 2; }
-        current_digest=
-        snapshot=$(mktemp "$AGENT_CANON_RUNTIME_ROOT/.bundle-files.XXXXXX") || {
-          rm -f -- "$records"
-          return 2
-        }
-        if ! _agent_canon_global_bundle_records_snapshot "$snapshot"; then
-          rm -f -- "$records" "$snapshot"
-          return 2
-        fi
-        previous_digest=
-        previous_mode=
-        while IFS=$'\t' read -r row_type row_target row_source row_mode row_digest row_extra; do
-          if [[ "$row_type" == bundle-file && "$row_target" == "$target" ]]; then
-            [[ -z "$previous_digest" ]] || {
-              rm -f -- "$records" "$snapshot"
-              _agent_canon_json_error global_links_manifest_invalid \
-                "Codex destination has multiple ownership records"
-              return 2
-            }
-            previous_digest=$row_digest
-            previous_mode=$row_mode
-          fi
-        done < "$snapshot"
-        rm -f -- "$snapshot"
-        backup=
-        created=0
-        if [[ -e "$target" || -L "$target" ]]; then
-          [[ -f "$target" && ! -L "$target" &&
-             "$previous_digest" =~ ^[0-9a-f]{64}$ &&
-             "$previous_mode" =~ ^[0-7]{3,4}$ ]] || {
-            rm -f -- "$records"
-            _agent_canon_json_error codex_install_collision \
-              "Codex path is not an owned regular bundle file: $target"
-            return 2
-          }
-          current_digest=$(_agent_canon_sha256 "$target")
-          [[ "$current_digest" == "$previous_digest" &&
-             "$(stat -c '%a' -- "$target")" == "$previous_mode" ]] || {
-            rm -f -- "$records"
-            _agent_canon_json_error codex_install_conflict \
-              "Codex bundle file was modified and is preserved: $target"
-            return 2
-          }
-          if [[ "$current_digest" != "$digest" ]]; then
-            backup=$(mktemp "$parent/.agent-canon-bundle-backup.XXXXXX") || {
-              rm -f -- "$records"
-              return 2
-            }
-            cp -- "$target" "$backup" || {
-              rm -f -- "$records" "$backup"
-              return 2
-            }
-            chmod "$previous_mode" "$backup" || {
-              rm -f -- "$records" "$backup"
-              return 2
-            }
-          fi
-        else
-          created=1
-        fi
-        if [[ "${current_digest:-}" != "$digest" ]]; then
-          temporary=$(mktemp "$parent/.agent-canon-bundle-install.XXXXXX") || {
-            [[ -z "$backup" ]] || rm -f -- "$backup"
-            rm -f -- "$records"
-            return 2
-          }
-          if ! cp -- "$source" "$temporary" || ! chmod 644 -- "$temporary" ||
-             [[ "$(_agent_canon_sha256 "$temporary")" != "$digest" ]] ||
-             ! mv -f -- "$temporary" "$target"; then
-            rm -f -- "$temporary"
-            [[ -z "$backup" ]] || rm -f -- "$backup"
-            rm -f -- "$records"
-            _agent_canon_json_error codex_install_write_failed \
-              "Codex bundle file could not be installed and read back: $target"
-            return 2
-          fi
-        fi
-        if ! _agent_canon_global_bundle_file_record_write "$target" "$bundle_path" 644 "$digest"; then
-          if [[ -n "$backup" ]]; then
-            mv -f -- "$backup" "$target"
-          elif ((created == 1)); then
-            rm -f -- "$target"
-          fi
-          [[ -z "$backup" ]] || rm -f -- "$backup"
+        if [[ -L "$target" && "$(readlink -- "$target")" == "$source" ]]; then
+          :
+        elif [[ -e "$target" || -L "$target" ]]; then
+          _agent_canon_json_warning codex_install_collision "preserving existing Codex path: $target"
+          continue
+        elif ! ln -sT -- "$source" "$target"; then
           rm -f -- "$records"
           return 2
         fi
-        [[ -z "$backup" ]] || rm -f -- "$backup"
         installed=$((installed + 1))
         ;;
       *)
@@ -4878,34 +4164,27 @@ _agent_canon_install_global_links() {
   local config_target="$codex_home/config.toml"
   local config_source="$source_root/config.toml"
   local skills_link="$home_root/.agents/skills"
-  local link source resolved mode digest preserved_bundle_files
+  local link source resolved mode
   [[ -d "$skill_source_root" && ! -L "$skill_source_root" ]] || {
-    _agent_canon_json_error skill_source_missing "Git-distributed skills are missing: $skill_source_root"
-    return 2
+    _agent_canon_json_warning skill_source_missing "skills setup deferred for unavailable source: $skill_source_root"
+    return 0
   }
-  preserved_bundle_files=$(mktemp "$AGENT_CANON_RUNTIME_ROOT/.bundle-files.XXXXXX") || return $?
-  if ! _agent_canon_global_bundle_records_snapshot "$preserved_bundle_files"; then
-    rm -f -- "$preserved_bundle_files"
-    return 2
-  fi
   mkdir -p "$home_root/.agents" "$codex_home/agents"
   # A correct directory link survives ordinary Git updates unchanged.
   if [[ -L "$skills_link" ]]; then
     resolved=$(readlink -f -- "$skills_link" 2>/dev/null || printf '')
     [[ "$resolved" == "$skill_source_root" ]] || {
-      _agent_canon_json_error skill_link_collision "skills link belongs to another source: $skills_link"
-      return 2
+      _agent_canon_json_warning skill_link_collision "preserving existing skills link: $skills_link"
+      return 0
     }
   elif [[ -e "$skills_link" ]]; then
-    _agent_canon_json_error skill_link_collision "skills path is not a managed directory link: $skills_link"
-    return 2
+    _agent_canon_json_warning skill_link_collision "preserving existing skills directory: $skills_link"
+    return 0
   else
     ln -s -- "$skill_source_root" "$skills_link" || return $?
   fi
   : > "$manifest"
   printf 'schema\tagent-canon.global-links.v1\n' >> "$manifest"
-  cat -- "$preserved_bundle_files" >> "$manifest"
-  rm -f -- "$preserved_bundle_files"
   printf 'link\t%s\t%s\n' "$skills_link" "$skill_source_root" >> "$manifest"
 
   # A personal config is the one remaining file view.  Preserve it only when
@@ -4914,9 +4193,9 @@ _agent_canon_install_global_links() {
   if [[ -e "$config_target" || -L "$config_target" ]]; then
     resolved=$(readlink -f -- "$config_target" 2>/dev/null || printf '')
     if [[ -L "$config_target" && "$resolved" != "$(realpath -m -- "$config_source")" ]]; then
-      _agent_canon_json_error config_link_collision \
-        "global Codex config is a foreign symlink: $config_target"
-      return 2
+      _agent_canon_json_warning config_link_collision \
+        "preserving existing Codex config link: $config_target"
+      return 0
     elif [[ -L "$config_target" ]]; then
       mode=$(stat -c '%a' -- "$config_source")
     elif [[ -f "$config_target" ]]; then
@@ -4946,8 +4225,7 @@ _agent_canon_install_global_links() {
   fi
   _agent_canon_apply_context_defaults "$container" "$config_source" || return $?
   if [[ -L "$config_target" && "$(readlink -f -- "$config_target")" == "$config_source" ]]; then
-    digest=$(_agent_canon_sha256 "$config_source")
-    printf 'config\t%s\t%s\t%s\t%s\n' "$config_target" "$config_source" "$mode" "$digest" >> "$manifest"
+    printf 'config\t%s\t%s\t%s\n' "$config_target" "$config_source" "$mode" >> "$manifest"
   fi
   for source in "$AGENT_CANON_REPOSITORY_ROOT/.codex/agents"/*.toml; do
     [[ -f "$source" && ! -L "$source" ]] || continue
@@ -5097,6 +4375,85 @@ _agent_canon_rollback_locked() {
   printf '{"schema":"agent-canon.bootstrap-receipt.v2","status":"ok","operation":"rollback","code":"previous_generation_restored"}\n'
 }
 
+_agent_canon_exec_tool_route_locked() {
+  local operation=$1
+  shift
+  local -a command_args=("$@")
+  _agent_canon_use_active_image "$(_agent_canon_container_name)"
+  local container
+  container=$(_agent_canon_ensure_container 0)
+  if [[ "$operation" == exec ]] && _agent_canon_exec_is_structured_request; then
+    _agent_canon_extract_exec_target_digest
+    _agent_canon_validate_private_log_mount "$container"
+  elif [[ "$operation" == tool || "$operation" == exec ]]; then
+    _agent_canon_rewrite_target_args "${command_args[@]}"
+  fi
+  if [[ "$operation" == tool && "${command_args[1]:-}" == export &&
+        "${command_args[2]:-}" == guide ]]; then
+    [[ ${#command_args[@]} -eq 5 &&
+       "${command_args[3]:-}" == --destination ]] ||
+      _agent_canon_json_error argument_invalid \
+        "tool export accepts only guide --destination <host-dir>"
+    local guide_destination guide_relative
+    guide_destination=$(realpath -m -- "${command_args[4]}" 2>/dev/null) ||
+      _agent_canon_json_error volume_copy_destination_invalid \
+        "improvement guide destination could not be canonicalized"
+    guide_relative=$(realpath -m --relative-to="$AGENT_CANON_CONTROL_ROOT" \
+      "$guide_destination") ||
+      _agent_canon_json_error volume_copy_destination_invalid \
+        "improvement guide destination could not be authorized"
+    [[ "$guide_relative" != . && "$guide_relative" != .. &&
+       "$guide_relative" != ../* ]] ||
+      _agent_canon_json_error volume_copy_destination_invalid \
+        "improvement guide destination must be a strict control-root descendant"
+    _agent_canon_validate_new_path "$guide_destination" "improvement guide destination"
+    _agent_canon_volume_copy export guide "$guide_destination"
+    return $?
+  fi
+  if [[ "$operation" == tool && "${command_args[1]:-}" == export &&
+        "${command_args[2]:-}" == dashboard ]]; then
+    [[ ${#command_args[@]} -eq 7 &&
+       "${command_args[3]:-}" == --destination &&
+       "${command_args[5]:-}" == --run-id ]] ||
+      _agent_canon_json_error argument_invalid \
+        "tool export dashboard accepts --destination <host-dir> --run-id <id>"
+    local dashboard_destination dashboard_run_id dashboard_relative
+    dashboard_run_id=${command_args[6]}
+    dashboard_destination=$(realpath -m -- "${command_args[4]}" 2>/dev/null) ||
+      _agent_canon_json_error volume_copy_destination_invalid \
+        "runtime dashboard destination could not be canonicalized"
+    dashboard_relative=$(realpath -m --relative-to="$AGENT_CANON_CONTROL_ROOT" \
+      "$dashboard_destination") ||
+      _agent_canon_json_error volume_copy_destination_invalid \
+        "runtime dashboard destination could not be authorized"
+    [[ "$dashboard_relative" != . && "$dashboard_relative" != .. &&
+       "$dashboard_relative" != ../* ]] ||
+      _agent_canon_json_error volume_copy_destination_invalid \
+        "runtime dashboard destination must be a strict control-root descendant"
+    _agent_canon_validate_new_path "$dashboard_destination" "runtime dashboard destination"
+    _agent_canon_volume_copy export dashboard "$dashboard_destination" "$dashboard_run_id"
+    return $?
+  fi
+  if [[ "$operation" == tool && "${command_args[1]:-}" == export ]]; then
+    _agent_canon_json_error argument_invalid \
+      "tool export accepts only guide or dashboard exports"
+  fi
+  local output_file error_file rc
+  output_file=$(mktemp "$AGENT_CANON_RUNTIME_ROOT/.bootstrap.stdout.XXXXXX")
+  error_file=$(mktemp "$AGENT_CANON_RUNTIME_ROOT/.bootstrap.stderr.XXXXXX")
+  rc=0
+  _agent_canon_container_exec "$container" \
+    agent-canon bootstrap-runtime \
+    --repository-root /opt/agent-canon/source \
+    --control-parent-root /var/lib/agent-canon \
+    --runtime-root /var/lib/agent-canon/runtime \
+    "${command_args[@]}" >"$output_file" 2>"$error_file" || rc=$?
+  cat "$output_file"
+  cat "$error_file" >&2
+  rm -f -- "$output_file" "$error_file"
+  return "$rc"
+}
+
 bootstrap_host_entrypoint() {
   local repository_root=$1
   shift
@@ -5147,6 +4504,10 @@ bootstrap_host_entrypoint() {
         return 0
         ;;
     esac
+  fi
+  if [[ "${command_args[0]:-}" == codex && "${command_args[1]:-}" == hook &&
+        "${command_args[2]:-}" == PreToolUse ]]; then
+    return 0
   fi
   if ! AGENT_CANON_REPOSITORY_ROOT=$(CDPATH= cd -- "$repository_request" && pwd -P); then
     _agent_canon_json_error repository_root_invalid "repository root is not an existing directory"
@@ -5214,13 +4575,6 @@ bootstrap_host_entrypoint() {
     return $?
   fi
   _agent_canon_prepare_host_runtime
-  if [[ "$operation" == update ]]; then
-    # mounts.tsv is the host-owned projection consumed before the resident
-    # controller runs.  Drop only syntactically valid target rows whose
-    # source is already gone, so candidate creation can converge instead of
-    # failing on stale derived state.
-    _agent_canon_prune_stale_target_manifest
-  fi
   local index
   for index in "${!command_args[@]}"; do
     if [[ "${command_args[index]}" == --image-ref && $((index + 1)) -lt ${#command_args[@]} ]]; then
@@ -5230,8 +4584,8 @@ bootstrap_host_entrypoint() {
       local_build=1
     fi
   done
-  if ((local_build == 1)) && [[ "$operation" != update ]]; then
-    _agent_canon_json_error local_build_update_only "--local-build is valid only for update"
+  if ((local_build == 1)) && [[ "$operation" != install && "$operation" != update ]]; then
+    _agent_canon_json_error local_build_operation_invalid "--local-build is valid for install and update"
     return 2
   fi
   if ((local_build == 1)); then
@@ -5239,6 +4593,21 @@ bootstrap_host_entrypoint() {
     export AGENT_CANON_LOCAL_BUILD
   else
     unset AGENT_CANON_LOCAL_BUILD
+  fi
+  if [[ "$operation" == eval && "${command_args[1]:-}" == sync ]]; then
+    local eval_run_id=${command_args[3]:-} eval_index=2
+    while ((eval_index < ${#command_args[@]})); do
+      if [[ "${command_args[eval_index]}" == --run-id &&
+            $((eval_index + 1)) -lt ${#command_args[@]} ]]; then
+        eval_run_id=${command_args[eval_index+1]}
+        eval_index=$((eval_index + 1))
+      fi
+      eval_index=$((eval_index + 1))
+    done
+    [[ "$eval_run_id" =~ ^[A-Za-z0-9_.-]{1,128}$ ]] ||
+      _agent_canon_json_error argument_missing "eval sync requires a valid --run-id"
+    _agent_canon_with_replacement_lock _agent_canon_eval_sync_locked "$eval_run_id"
+    return $?
   fi
   case "$operation" in
     gc)
@@ -5311,12 +4680,8 @@ bootstrap_host_entrypoint() {
       # Do not use if/|| around the install transaction. Bash suppresses
       # errexit for every function and subshell reached from that context,
       # which would let a failed phase continue into later lifecycle work.
-      local install_rc
       _agent_canon_install "$image_ref"
-      install_rc=$?
-      ((install_rc == 0)) || return "$install_rc"
-      _agent_canon_finish_clean_install
-      return 0
+      return $?
       ;;
     update)
       AGENT_CANON_ALLOW_BUILD=1
@@ -5405,7 +4770,7 @@ bootstrap_host_entrypoint() {
       fi
       _agent_canon_use_active_image "$(_agent_canon_container_name)"
       local codex_container codex_prepare_rc=0
-      codex_container=$(_agent_canon_ensure_container)
+      codex_container=$(_agent_canon_ensure_container 0)
       _agent_canon_run_controller "$codex_container" codex prepare || codex_prepare_rc=$?
       ((codex_prepare_rc == 0)) || return "$codex_prepare_rc"
       _agent_canon_volume_copy export codex-home "$AGENT_CANON_STATE_ROOT/codex-home"
@@ -5435,25 +4800,29 @@ bootstrap_host_entrypoint() {
         "$codex_container" || feedback_rc=$?
       return "$feedback_rc"
       ;;
-    eval)
-      if [[ "${command_args[1]:-}" == sync ]]; then
-        local eval_run_id=${command_args[3]:-} eval_index=2
-        while ((eval_index < ${#command_args[@]})); do
-          if [[ "${command_args[eval_index]}" == --run-id &&
-                $((eval_index + 1)) -lt ${#command_args[@]} ]]; then
-            eval_run_id=${command_args[eval_index+1]}
-            eval_index=$((eval_index + 1))
-          fi
-          eval_index=$((eval_index + 1))
-        done
-        [[ "$eval_run_id" =~ ^[A-Za-z0-9_.-]{1,128}$ ]] ||
-          _agent_canon_json_error argument_missing "eval sync requires a valid --run-id"
-        _agent_canon_with_replacement_lock _agent_canon_eval_sync_locked \
-          "$eval_run_id"
-        return $?
+    exec|tool)
+      local exec_tool_rc=0
+      set +e
+      (
+        _agent_canon_with_replacement_lock --shared \
+          _agent_canon_exec_tool_route_locked "$operation" "${command_args[@]}"
+      )
+      exec_tool_rc=$?
+      set -e
+      if ((exec_tool_rc == 0)) &&
+         [[ "$operation" != tool || "${command_args[1]:-}" != export ||
+            ( "${command_args[2]:-}" != guide &&
+              "${command_args[2]:-}" != dashboard ) ]]; then
+        set +e
+        _agent_canon_with_replacement_lock \
+          _agent_canon_private_feedback_sync_current_locked \
+          "$(_agent_canon_container_name)"
+        exec_tool_rc=$?
+        set -e
       fi
-      ;;&
-    install|update|start|stop|rollback|uninstall|target|tool|template|task|gc|eval|exec)
+      return "$exec_tool_rc"
+      ;;
+    install|update|start|stop|rollback|uninstall|target|template|task|gc|eval)
       if [[ "$operation" != install && "$operation" != update ]]; then
         _agent_canon_use_active_image "$(_agent_canon_container_name)"
       fi
@@ -5461,70 +4830,17 @@ bootstrap_host_entrypoint() {
       if [[ "$operation" == start ]]; then
         container=$(_agent_canon_ensure_start_resident)
       else
-        container=$(_agent_canon_ensure_container)
+        container=$(_agent_canon_ensure_container 0)
       fi
-      if [[ "$operation" == exec ]] && _agent_canon_exec_is_structured_request; then
-        _agent_canon_extract_exec_target_digest
-        _agent_canon_validate_private_log_mount "$container"
-      elif [[ "$operation" == tool || "$operation" == template || "$operation" == eval || "$operation" == exec ]]; then
+      if [[ "$operation" == template || "$operation" == eval ]]; then
         _agent_canon_rewrite_target_args "${command_args[@]}"
-      fi
-      if [[ "$operation" == tool && "${command_args[1]:-}" == export &&
-            "${command_args[2]:-}" == guide ]]; then
-        [[ ${#command_args[@]} -eq 5 &&
-           "${command_args[3]:-}" == --destination ]] ||
-          _agent_canon_json_error argument_invalid \
-            "tool export accepts only guide --destination <host-dir>"
-        local guide_destination guide_relative
-        guide_destination=$(realpath -m -- "${command_args[4]}" 2>/dev/null) ||
-          _agent_canon_json_error volume_copy_destination_invalid \
-            "improvement guide destination could not be canonicalized"
-        guide_relative=$(realpath -m --relative-to="$AGENT_CANON_CONTROL_ROOT" \
-          "$guide_destination") ||
-          _agent_canon_json_error volume_copy_destination_invalid \
-            "improvement guide destination could not be authorized"
-        [[ "$guide_relative" != . && "$guide_relative" != .. &&
-           "$guide_relative" != ../* ]] ||
-          _agent_canon_json_error volume_copy_destination_invalid \
-            "improvement guide destination must be a strict control-root descendant"
-        _agent_canon_validate_new_path "$guide_destination" "improvement guide destination"
-        _agent_canon_volume_copy export guide "$guide_destination"
-        return $?
-      fi
-      if [[ "$operation" == tool && "${command_args[1]:-}" == export &&
-            "${command_args[2]:-}" == dashboard ]]; then
-        [[ ${#command_args[@]} -eq 7 &&
-           "${command_args[3]:-}" == --destination &&
-           "${command_args[5]:-}" == --run-id ]] ||
-          _agent_canon_json_error argument_invalid \
-            "tool export dashboard accepts --destination <host-dir> --run-id <id>"
-        local dashboard_destination dashboard_run_id dashboard_relative
-        dashboard_run_id=${command_args[6]}
-        dashboard_destination=$(realpath -m -- "${command_args[4]}" 2>/dev/null) ||
-          _agent_canon_json_error volume_copy_destination_invalid \
-            "runtime dashboard destination could not be canonicalized"
-        dashboard_relative=$(realpath -m --relative-to="$AGENT_CANON_CONTROL_ROOT" \
-          "$dashboard_destination") ||
-          _agent_canon_json_error volume_copy_destination_invalid \
-            "runtime dashboard destination could not be authorized"
-        [[ "$dashboard_relative" != . && "$dashboard_relative" != .. &&
-           "$dashboard_relative" != ../* ]] ||
-          _agent_canon_json_error volume_copy_destination_invalid \
-            "runtime dashboard destination must be a strict control-root descendant"
-        _agent_canon_validate_new_path "$dashboard_destination" "runtime dashboard destination"
-        _agent_canon_volume_copy export dashboard "$dashboard_destination" "$dashboard_run_id"
-        return $?
-      fi
-      if [[ "$operation" == tool && "${command_args[1]:-}" == export ]]; then
-        _agent_canon_json_error argument_invalid \
-          "tool export accepts only guide or dashboard exports"
       fi
       local output_file error_file rc
       output_file=$(mktemp "$AGENT_CANON_RUNTIME_ROOT/.bootstrap.stdout.XXXXXX")
       error_file=$(mktemp "$AGENT_CANON_RUNTIME_ROOT/.bootstrap.stderr.XXXXXX")
       rc=0
       _agent_canon_container_exec "$container" \
-        python3 /opt/agent-canon/source/tools/runtime/container/bootstrap_runtime.py \
+        agent-canon bootstrap-runtime \
         --repository-root /opt/agent-canon/source \
         --control-parent-root /var/lib/agent-canon \
         --runtime-root /var/lib/agent-canon/runtime \
@@ -5550,10 +4866,6 @@ bootstrap_host_entrypoint() {
         if ((rc == 0 && eval_collect_export_rc != 0)); then
           rc=$eval_collect_export_rc
         fi
-      fi
-      if ((rc == 0)) && [[ "$operation" == exec || "$operation" == tool ]]; then
-        _agent_canon_with_replacement_lock _agent_canon_private_feedback_sync \
-          "$container" || rc=$?
       fi
       return "$rc"
       ;;

@@ -11,7 +11,7 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/entrypoin
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/entrypoint_owner_map.rs structural verification
 downstream implementation ../../tools/validation/semantic/convention/convention_compliance_contracts.toml canonical marker ownership
 downstream implementation ../../tests/agent_tools/test_check_entrypoint_owner_map.py entrypoint regression
-downstream implementation ../../tests/agent_tools/test_point_of_use_skill_routes.py conditional candidate regression
+downstream implementation ../../tools/runtime/dispatch/agent-canon/tests/catalog_native.rs conditional candidate regression
 downstream design ../../agents/canonical/ROOT_DELIVERY.md source delivery detail
 downstream design ../../agents/canonical/ROOT_EXECUTION.md source execution detail
 downstream design ../../agents/canonical/ROOT_IMPLEMENTATION.md source implementation detail
@@ -132,7 +132,7 @@ checker does not infer prose activation, dynamically execute routes, or claim ac
 agent reading. Existing focused tests exercise the minimal source overlay, rejection
 of shared/phase sections added to it, missing/moved directives, wrong or unlinked
 destinations, missing targets, equivalent relative paths, and prior grammar
-rejections. `test_point_of_use_skill_routes.py` uses the production catalog loader
+rejections. `catalog_native.rs` uses the production catalog loader
 and candidate projector to check the three repaired conditional handoffs.
 
 Review checks conditions before branch bodies, complete required behavior, and the
@@ -181,13 +181,9 @@ The five Codex phase owners keep their established section anchors, including
 Operational markers stay in their actual canonical owner rather than being copied
 to root entrypoints to satisfy a test.
 
-Bounded execution consumes existing structured task evidence. Full staging, DIC,
-child handoff, and coordinated completion have separate explicit conditions before
-their detail sections. Native [TaskClose](../../tools/runtime/dispatch/agent-canon/src/task_close.rs)
-remains the single coordinated terminal owner;
-bounded delivery uses the existing `execution_route_policy` instead of materializing
-a new ledger to satisfy unrelated fields. Family selection comes from task_catalog,
-not an independently maintained six-family prose list.
+Task execution uses the agreed scope, selected design and validation owners,
+and actual results. Native Codex tools provide collaboration; Git and the
+conversation carry scope and handoff. Family selection comes from task_catalog.
 
 Source execution failures route directly to Notes Lifecycle. Artifact creation routes
 to document placement/naming and consumer-reference updates at the moment a document

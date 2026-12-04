@@ -10,8 +10,6 @@ downstream design skills/codex-task-workflow.md consumes pre-edit investigation 
 downstream design skills/subagent-bootstrap.md consumes fresh subagent context capsules
 downstream design TASK_WORKFLOWS.md routes active design packet ownership
 downstream design skills/codex-task-workflow.md consumes the active design packet contract
-downstream implementation ../tools/agent/orchestration/agent_team.py normalizes and materializes active design packets
-downstream implementation ../tools/runtime/dispatch/agent-canon/src/waterfall_gate.rs validates persisted active design packets
 downstream implementation ../tools/runtime/dispatch/agent-canon/src/tool_rejection_preflight.rs predicts edit-time tool rejection gates
 @dependency-end
 -->
@@ -37,7 +35,7 @@ this protocol's active context, write-scope, and handoff. Deltas attach to exist
 capsules/packets, compatible context is reused, and only disjoint scope receives a separate
 handoff. Transport schema and context ownership remain here.
 Approved request effects travel through the existing goal/artifact/order/handoff delta fields;
-write authority remains with the existing owner/write-scope packet.
+write authority remains with the selected owner and the scope in the current request/handoff.
 
 An evidence-read operation reaches an answer-complete state and returns an evidence-backed
 answer/read-scope receipt. An explicit write-clause operation reaches an owner-handoff state and
@@ -84,71 +82,20 @@ consumer が commit して読みます。source checkout、runtime projection、
 submodule、singular `AGENT.md` を通信経路に追加せず、nested directory の [AGENTS.md](../AGENTS.md) は
 この root composition の対象外です。
 
-## Runtime Collaboration Capability Handshake
+## Native Collaboration
 
-This section is the sole owner of the runtime collaboration capability and
-coordination receipt contract. Generated manifests and hook events reference
-this contract; they do not redefine its schema or infer platform capability.
-
-The capability source is the direct runtime collaboration namespace exposed to
-the current agent. `functions.exec` and its `ALL_TOOLS` inventory are never
-capability evidence. A handshake has the following closed fields:
-
-- `schema`: `agent-canon.communication-capability-handshake.v1`
-- `status`: exactly `available`, `unavailable`, or `unverified`
-- `effective_operations`: operations explicitly returned by the direct runtime
-  readback, not merely names recognized by a matcher
-- `evidence_ref`: a durable artifact or runtime readback reference; it is
-  required for `available` and must not be fabricated when the runtime cannot
-  expose it
-- `source`: exactly `direct_runtime_collaboration_namespace`
-
-The effective transport is derived from the handshake:
-
-| status | allowed coordination mode | meaning |
-| --- | --- | --- |
-| `available` | `direct_peer` | the named operation was read back from the direct namespace |
-| `unavailable` | `parent_relay` or `durable_artifact` | the parent or an artifact carries the message; no peer claim |
-| `unverified` | `parent_relay` or `durable_artifact` | capability was not observed and remains unknown |
-
-An operation matcher is observation only. Seeing `send_message`,
-`followup_task`, `list_agents`, or `interrupt_agent` in an event does not change
-`unavailable` or `unverified` into `available`.
-
-### Coordination Receipt
-
-Every coordination attempt emits one coordination receipt through the existing
-`HookLogContext.append` base-event route. It is stored under the
-`coordination_receipt` member of that transport event; it is not added to the
-fixed `agent-canon.behavior-event.v1` snapshot field set. Its closed fields are:
-
-- `schema`: `agent-canon.coordination-receipt.v1`
-- `operation`: the observed operation
-- `capability_status`: the handshake status used for the decision
-- `effective_operations`: operations actually read back from the direct runtime
-  namespace; the hook route uses an empty list when no readback is available
-- `evidence_ref`: the handshake evidence or an explicit artifact reference
-- `transport`: `direct_peer`, `parent_relay`, or `durable_artifact`
-- `direct_peer`: a boolean consistency readback for the transport
-- `status`: `succeeded`, `failed`, or `invalid_tool_result`, derived from the
-  real tool response
-
-`transport=direct_peer` is valid only with `capability_status=available` and
-an evidence reference that names the operation. The hook dispatcher cannot
-observe the parent handoff capability, so its receipt is always
-`capability_status=unverified`, `effective_operations=[]`,
-`transport=durable_artifact`, and `direct_peer=false`. A parent relay is always
-recorded as `parent_relay`; it must never be rewritten as direct peer
-communication. If the runtime cannot return the direct namespace, use
-`durable_artifact` and preserve the honest `unverified` or `unavailable` status.
+Use the collaboration tools exposed by the current runtime. Send the selected
+operation first with the current target, scope and context. An actual result
+establishes launch or completion; an inventory or role name does not. Repair an
+observed failure at its owner and continue independent authorized work. Do not
+create a capability manifest, run directory or identity receipt.
 
 ## 主要な通信面
 
-1. `reports/agents/<run-id>/` の role artifact
-1. `decision_log.md`
-1. `team_manifest.yaml`
-
-run 固有のやり取りは report bundle に残し、repo-wide の正本には持ち込みません。
+Use native ToolCalls and messages for task coordination. Git owns the checkout
+and diff. Project-owned experiment, proof, manuscript and figure artifacts keep
+their existing paths and formats. Hook logs and Eval results keep their evidence
+owners. Task manifests and progress files are not produced.
 
 ## Context Visibility Contract
 
@@ -219,7 +166,7 @@ relay preserves these semantics and reports the transport limitation honestly.
 
 Before the generic runtime-event artifact exists, the sole context handoff is
 the immutable `agent_canon.context_discovery_certificate.v1` produced by
-`runtime_log_archive_git.py append-context-discovery`. The producer reads the
+`runtime-log-archive-git append-context-discovery`. The producer reads the
 native `session_meta` and selected `event_msg` / `task_complete` records from
 the finite Codex rollout source, binds repository and byte-range identities,
 and publishes one no-replace certificate at
@@ -265,7 +212,7 @@ next_decision_changed=<routing|edit-location|validation|review|handoff|deferral>
 Canonical tool commands:
 
 ```bash
-python3 tools/validation/semantic/structure/repo_structure_contract.py --root <root> --format json > <run>/repo_structure_contract.json
+agent-canon repo-structure-contract --root <root> --format json > <run>/repo_structure_contract.json
 tools/bin/agent-canon responsibility-scope --root <root> --format json > <run>/responsibility_scope.json
 agent-canon file-surface-inventory --root <root> --root-only --json-out <run>/file_surface_inventory.json --markdown-out <run>/file_surface_inventory.md
 agent-canon structured-analysis document-inventory --root <root> > <run>/document_inventory.txt
@@ -279,100 +226,21 @@ path, for example
 
 ## Handoff Packet
 
-### Parent Orchestration-Only Contract
+### Native Execution Authority
 
-For repository-changing work, the selected task route determines who owns
-investigation, implementation, validation, review, integration, and publication.
-The parent coordinates and returns external readback; it may also perform work
-when selected as that work's owner. It does not replace a distinct unit already
-assigned to a child.
-
-A child is used when the selected task route needs delegation; repository edits
-do not require a child by default. When a child is used, distinguish its actual
-launch result from its completion result and preserve failures honestly.
-Decision-owning reviewers or ship reviewers judge findings; verifiers,
-integration executors, publishers, and evaluation reviewers retain their
-selected responsibilities.
-
-Read-only conversational answers remain outside this repository-changing
-route and do not create a write handoff.
-
-Implementation handoffs keep the selected owner's scope, mechanism, validation,
-and unresolved decisions clear. Use actual native tool results and errors as
-evidence; a launch or plan alone does not establish completion. The parent
-coordinates handoff and readback, while the selected owner remains responsible
-for its source changes and findings.
-
-- `from`
-- `to`
-- `stage`
-- `request_clause_ids`
-- `summary`
-- `requested_action`
-- `pre_edit_repository_investigation`
-- `fresh_subagent_context_capsule`
-- `pre_handoff_gate_status`
-- `artifacts`
-- `repo_changes`
-- `design_issue_blocker`
-- `open_questions`
-- `status`
-
-`pre_handoff_gate_status` is conditional: include it only when the selected
-route has an active pre-handoff gate. Design-backed implementation handoffs
-require the current `design_brief.md` path or revision and the selected
-owner/design gate.
-`design_review.md` `Design Artifact Under Review`, normalized decision evidence
-from the [review dispatcher](../tools/agent/orchestration/review_dispatch.py),
-`tools/bin/agent-canon waterfall-gate-check --report-dir <report-dir> --gate design`
-evidence, and selected
-`document_flow_review.md` status are required only when those gates are active.
-Missing candidate review artifacts do not block an otherwise semantically
-sufficient handoff; an active gate with missing, stale, or non-approval evidence
-returns the task to its owning route.
+The user agreement and selected native route define authority. The parent may
+perform authorized bounded edits and may delegate independent work. Send each
+child its actual checkout and allowed scope; preserve reviewer read-only roles.
+No agent identity, spawn receipt or writer packet is an editing permission gate.
+Preserve filesystem containment, unknown state and actual Git identity.
 
 ## Active Design Packet Schema
 
-This document owns the artifact-level schema named
-`waterfall.design_packet.v1`. The record is closed and contains the five
-runtime selection fields plus one clause registry and four typed graph entries:
-
-- `schema`
-- `design_artifact`
-- `design_review_artifact`
-- `document_flow_review_artifact`
-- `document_flow_required`
-- `clause_registry`
-- `abstract_design_frame`
-- `implementation_source_packet`
-- `design_side_effect_map`
-- `design_to_implementation_trace`
-
-`schema` must equal `waterfall.design_packet.v1`. The three artifact fields are
-non-empty relative paths that remain inside one run bundle and do not traverse
-symlinks. `document_flow_required` is a boolean. Missing, unknown, mistyped, or
-outside-bundle fields fail closed with the input boundary's typed field prefix.
-
-Each graph entry is closed to `entry_id`, `responsibility_id`, `clause_refs`,
-`owner_refs`, `source_refs`, `dependency_refs`, `output_refs`, and
-`reviewer_refs`; entry dependencies are validated as a fixed acyclic order.
-`agents/agents_config.json#artifacts.active_design_packet` owns the standard
-record. `agent_team.py` owns the executable schema constants, normalization,
-precedence, graph materialization, and source-byte identity used by task-start
-and bootstrap. An explicit
-`--active-design-packet` record overrides a workflow-family record, which
-overrides the standard registry record. The selected record is persisted at
-`team_manifest.yaml#run.active_design_packet`; after publication, that manifest
-record is the only gate input. Producers, shared normalizers, materializers,
-runtime checkers, and the waterfall gate must consume this same closed field
-set and schema name.
-
-The `implementation_source_packet` and `design_to_implementation_trace` entries
-must include the logical `artifact:semantic_responsibility_contract.toml`
-source reference when the task has semantic deltas. The reference points into
-the current run bundle; the contract checker validates the instance identity
-and references without turning the active packet into a second responsibility
-schema.
+Keep selected design documents and review evidence at their project owner paths.
+A handoff carries the needed clauses, assumptions, interfaces, side effects and
+verification references. Mathematical intent, experimental inputs and proof
+artifacts retain their domain contracts. No team manifest, task packet file or
+custom gate is required to make those references authoritative.
 
 ## Pre-Edit Repository Investigation
 
@@ -403,9 +271,8 @@ contract, assigned scope, or authority.
 
 Every agent and work unit that can inspect or change repository state carries
 one observational `checkout_identity` block at bounded lifecycle transitions.
-The block is produced by
-`python3 tools/runtime/authority/checkout_identity.py --format lines` and contains
-exactly these fields:
+Read it from the current directory and standard Git (`git rev-parse`,
+`git branch --show-current`, and `git remote get-url origin`). The handoff contains:
 
 - `cwd`: absolute directory in which the operation is acting
 - `git_root`: absolute Git toplevel, or `unknown`
@@ -413,40 +280,25 @@ exactly these fields:
 - `head`: the resolved `HEAD` commit, or `unknown`
 - `remote`: normalized remote `owner/repository`, or `unknown`
 
-Read it once at agent/work-unit start and after a cwd or checkout change. Read
-back the relevant current state before conflict resolution, commit/push/PR,
-cleanup, or destructive Git. A handoff or final result reuses that readback;
-do not repeat unchanged identity fields. When assigned work changes the checkout
-or creates a commit/check result, report only those new facts needed by the next
-decision. The block describes where an operation runs and does not grant
-authority or replace any branch, worktree, merge, cleanup, or publication
-policy.
+Read it at assignment and after a cwd or checkout change. Confirm the relevant
+current state before conflict resolution, publication, or destructive Git work.
+Use that readback in the assignment. In the handback, return the role result
+and new checkout, commit, or validation facts needed for the next decision.
+Write scope follows the assignment and the repository policy.
 
 ## Fresh Subagent Context Capsule
 
 Subagents are fresh per launch and do not inherit accumulated context. Each
 handoff carries the selected task, objective and owned request clauses, current
 and retained requirements, relevant retirement reasons and unresolved points,
-current stage and selected checkout reference, exact owner files or sections to
-read, role boundary, expected result, and return contract. A prepared
-`writer_target` supplies checkout and write-scope context to a write-capable
-child; that target and its `allowed_paths` are incoming authorization, not
-return fields. The latest explicit user instruction governs conflicts while
-compatible earlier requirements remain active. Keep evidence local unless
-needed for the next decision; link to this section instead of restating capsule
-fields.
+current stage and checkout identity, exact owner files or sections to read, role
+boundary, expected result, and return contract. The latest explicit user
+instruction governs conflicts while compatible earlier requirements remain
+active. Keep evidence local unless needed for the next decision; link to this
+section instead of restating capsule fields.
 
-For an incoming source-edit assignment, carry the prepared `writer_target` and
-assigned `allowed_paths` under
-[Parallel Write Safety](canonical/CODEX_SUBAGENTS.md#parallel-write-safety).
-If the assigned operation is canonical `repository-topic-clone.prepare` itself,
-the exact repository request and current allowed paths are sufficient to
-materialize the target; no preexisting target is required. This authorizes only
-that preparation. Treat identity mismatch or typed failure as a hold, and do not
-edit source until the returned target is read back. A child returns its role
-result and any new commit/check or checkout facts produced by the assigned
-work, without echoing the unchanged target or path list.
-Carry the selected route's validation command or review gate when applicable;
+For write-capable work, carry the selected checkout identity and assigned
+repository/path scope in the active conversation or handoff. Carry the selected route's validation command or review gate when applicable;
 include route evidence only when the task needs it. Include a
 `pre_handoff_gate_status` only for a gate selected by the current route. Active
 gate evidence follows the rules in Handoff Packet; advisory data and unrelated
@@ -520,12 +372,9 @@ the owner's contract or prove that those checks ran.
 
 ## Review Decision Boundary
 
-Review decision normalization is owned solely by
-[`canonicalize_review_decision`](../tools/agent/orchestration/review_dispatch.py).
-The dispatcher owns the canonical review-decision vocabulary and its aliases;
-workflow and reader surfaces consume the normalized result instead of defining
-another token set. Generic handback and lifecycle statuses remain separate
-facts and are not review decisions.
+The selected reviewer reports its decision and findings through native handoff.
+Resolve accepted findings against the current contract and diff. Lifecycle status
+and a successful tool call do not establish a review decision.
 
 ## Review Packet
 
@@ -542,19 +391,13 @@ facts and are not review decisions.
 - `evidence`
 - `status`
 
-## Write Scope Packet
+## Git Write Scope
 
-- `role`
-- `workspace`
-- `allowed_paths`
-- `forbidden_paths`
-- `owned_files`
-- `integration_owner`
-- `merge_strategy`
-
-write-capable role を複数使う場合は、handoff の前に write scope packet を残します。
-同じ file を 2 つの writer に同時に割り当てません。
-同じディレクトリを複数 writer が触る場合は、`owned_files` を file 単位で disjoint にします。
+The active task handoff identifies the selected repository, branch, and owned
+paths. Before mutation, read the checkout's branch and current Git state, keep
+changes within the assigned responsibility, and preserve unknown changes.
+Serialize changes that share a file, directory owner, Git index, or public
+surface. Do not create a separate write-scope packet or agent identity record.
 file 境界を切れない場合は、同一 workspace の並列 write をやめ、別 worktree へ分けるか parent が直列化します。
 
 ## Escalation

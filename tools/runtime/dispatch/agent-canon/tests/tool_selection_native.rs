@@ -4,7 +4,7 @@
 // upstream implementation ../src/tool_selection.rs owns the pure selection API
 // upstream implementation ../src/python_json.rs owns Python-compatible JSON values
 // upstream implementation ../src/python_text.rs owns Python-compatible whitespace
-// upstream evidence ../../../../../tests/fixtures/tool_selection/python_golden.json freezes actual old API outcomes
+// upstream reference ../../../../../tests/fixtures/tool_selection/python_golden.json freezes actual old API outcomes
 // @dependency-end
 
 use agent_canon::python_json::{

@@ -4,9 +4,8 @@
 contract skill
 responsibility Documents oop-readability-check for this repository.
 upstream design ../canonical/skills.md skill canon registry
-upstream implementation ../../tools/validation/code/oop/python/readability.py OOP readability CLI
-upstream implementation ../../tools/validation/code/oop/shared/readability_core.py defines mechanical finding categories
-upstream implementation ../../tools/runtime/lifecycle/workflow_monitor.py optional timing recorder
+upstream implementation ../../tools/runtime/dispatch/agent-canon/src/oop/readability.rs OOP readability CLI
+upstream implementation ../../tools/runtime/dispatch/agent-canon/src/oop/readability.rs defines mechanical finding categories
 downstream design ../../.codex/personal/skills/oop-readability-check/SKILL.md Codex discovery shim
 @dependency-end
 -->
@@ -26,8 +25,7 @@ downstream design ../../.codex/personal/skills/oop-readability-check/SKILL.md Co
 ## Purpose
 
 Run the OOP readability checker and, when requested, interpret its result.
-This skill exists so a user can request OOP checking through one trigger while
-still keeping mechanical tool output separate from agent judgment.
+Use [change-review](change-review.md) for source-based code complexity comparisons.
 
 ## Use When
 
@@ -38,7 +36,7 @@ still keeping mechanical tool output separate from agent judgment.
   substitution, Interface segregation, Dependency inversion, class
   responsibility, public API width, `Protocol`, inheritance, or dependency
   inversion signals.
-- The user wants tool output, tables, status, counts, or hotspot rows.
+- The user wants OOP checker output, such as results, counts, or hotspots.
 - The user asks to interpret, prioritize, or review false positives in OOP
   readability output.
 
@@ -58,7 +56,7 @@ when their changed diff already owns that language surface.
 ## Default Command
 
 ```bash
-python3 tools/validation/code/oop/python/readability.py \
+tools/bin/agent-canon oop-python-readability \
   --root . \
   --language all \
   --format json \
@@ -102,7 +100,7 @@ Use one tool result as the source of truth. Prefer a single Markdown run when a
 report file is needed:
 
 ```bash
-python3 tools/validation/code/oop/python/readability.py \
+tools/bin/agent-canon oop-python-readability \
   --root . \
   --language all \
   --format markdown \
@@ -133,7 +131,7 @@ The Markdown report must include mechanical tables for:
 
 SOLID principle signal counts are mechanical projections from finding kind to
 review heading. The source mapping lives in
-`tools/validation/code/oop/shared/readability_core.py`; keep the skill as routing and report
+`tools/runtime/dispatch/agent-canon/src/oop/readability.rs`; keep the skill as routing and report
 usage guidance.
 Reports should preserve all five headings when present: Single responsibility,
 Open/closed, Liskov substitution, Interface segregation, and Dependency inversion.
@@ -179,14 +177,7 @@ Use this output shape:
 
 ## Timing Token
 
-When a run bundle is active, append a workflow monitoring behavior event:
-
-```text
-tool_call=oop-readability-check duration_ms=<n> status=<pass|fail> scope=<paths> output_path=<path-or-none>
-```
-
-If there is no run bundle, include elapsed time in the user-facing summary only
-when it is useful.
+Include elapsed time in the user-facing summary when it is useful.
 
 ## Boundary
 

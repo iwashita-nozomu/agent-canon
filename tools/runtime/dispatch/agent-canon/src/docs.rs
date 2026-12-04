@@ -14,13 +14,15 @@
 // upstream implementation python_cli_integer.rs shares Python Unicode decimal-digit classification
 // upstream implementation python_sequence_matcher.rs provides CPython-compatible similarity scoring
 // downstream implementation ../../../../bin/agent-canon invokes this command through the CLI wrapper
+// downstream implementation template_bundle.rs shares static-seed TOML traversal and prefix policy
 // downstream implementation ../../../../../tests/tools/test_check_bootstrap_docs.py validates bootstrap and static-seed checks
-// downstream implementation ../../../../../tests/agent_tools/test_export_static_seed.py invokes source-free validation on exported seeds
+// upstream implementation docs/source_independence.rs checks consumer Git source boundaries
+// downstream implementation ../../../../../tests/agent_tools/test_export_static_seed.py invokes source-free validation on native-exported seeds
 // downstream implementation ../../../../../tests/tools/test_fix_mermaid.py tests native Mermaid syntax validation
-// downstream test ../tests/source_mutation_native.rs validates source mutation capability behavior
-// downstream test ../tests/design_duplicates_native.rs compares duplicate-design CLI behavior with its frozen oracle
-// downstream test ../tests/design_similarity_native.rs compares similarity CLI behavior with frozen Python oracles
-// downstream test ../tests/design_organizer_native.rs compares organizer CLI behavior with its frozen Python oracle
+// downstream implementation ../tests/source_mutation_native.rs validates source mutation capability behavior
+// downstream implementation ../tests/design_duplicates_native.rs compares duplicate-design CLI behavior with its frozen oracle
+// downstream implementation ../tests/design_similarity_native.rs compares similarity CLI behavior with frozen Python oracles
+// downstream implementation ../tests/design_organizer_native.rs compares organizer CLI behavior with its frozen Python oracle
 // @dependency-end
 
 use crate::python_cli_options::{resolve_long_option_prefix, LongOptionError};
@@ -53,6 +55,9 @@ const ORGANIZE_DESIGN_PROGRAM: &str = "organize_designs.py";
 const ORGANIZE_DESIGN_USAGE: &str = "usage: organize_designs.py [-h] [--design-root DESIGN_ROOT] [--apply]\n                           [--mutation-capability-json MUTATION_CAPABILITY_JSON]\n                           [--runtime-root RUNTIME_ROOT] [--output OUTPUT]";
 const ORGANIZE_DESIGN_TASK_DIRECTORY: &str = "tasks/design-organization";
 const ORGANIZE_DESIGN_REPORT_FILENAME: &str = "design_organize_report.txt";
+const EMBEDDED_MARKDOWNLINT_CONFIG: &str = include_str!("../../../../../.markdownlint-cli2.jsonc");
+const EMBEDDED_LYCHEE_CONFIG: &str =
+    include_str!("../../../../../tools/validation/documentation/config/lychee.toml");
 
 const DEFAULT_DOC_TARGETS: &[&str] = &[
     "README.md",
@@ -149,12 +154,12 @@ const STATIC_SEED_FORBIDDEN_CONTENT: &[&[u8]] = &[
     b"vendor/agent-canon",
 ];
 
-const STATIC_SEED_FORBIDDEN_PREFIXES: &[&[u8]] = &[
-    b"agents/skills/",
-    b"agents/model_profiles.toml",
-    b"tools/agent_tools/",
-    b"../../agents/",
-    b"../../tools/",
+pub(crate) const STATIC_SEED_FORBIDDEN_PREFIXES: &[&str] = &[
+    "agents/skills/",
+    "agents/model_profiles.toml",
+    "tools/agent_tools/",
+    "../../agents/",
+    "../../tools/",
 ];
 
 const STATIC_SEED_PROVENANCE_PATH: &str = "agent-canon-static-seed.json";
@@ -189,13 +194,13 @@ struct Args {
     paths: Vec<String>,
     apply: bool,
     check_after_apply: bool,
+    consumer: bool,
     mutation_capability_json: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum DocsCommand {
     Check,
-    Format,
     Links,
     RenderRuntimeProfile,
     Help,
@@ -206,12 +211,6 @@ struct Finding {
     path: Option<PathBuf>,
     line: Option<usize>,
     message: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct WriteSummary {
-    changed_files: usize,
-    changes: usize,
 }
 
 pub fn run(args: &[String]) -> i32 {
@@ -263,7 +262,7 @@ fn run_parsed(args: Args) -> i32 {
             0
         }
         DocsCommand::Check => render_check(&root, &args.paths),
-        DocsCommand::Format => render_format(&root, &args.paths),
+        DocsCommand::Links if args.consumer => consumer_link_audit(&root),
         DocsCommand::Links => run_link_audit(
             &root,
             &args.paths,
@@ -1594,7 +1593,6 @@ impl Args {
     fn parse(args: &[String]) -> Result<Self, String> {
         let command = match args.first().map(|item| item.as_str()) {
             Some("check") => DocsCommand::Check,
-            Some("format") => DocsCommand::Format,
             Some("links") => DocsCommand::Links,
             Some("render-runtime-profile") => DocsCommand::RenderRuntimeProfile,
             Some("help") | Some("--help") | Some("-h") => DocsCommand::Help,
@@ -1606,6 +1604,7 @@ impl Args {
         let mut paths = Vec::new();
         let mut apply = false;
         let mut check_after_apply = false;
+        let mut consumer = false;
         let mut mutation_capability_json = None;
         let mut index = 1;
         while index < args.len() {
@@ -1625,6 +1624,10 @@ impl Args {
                     check_after_apply = true;
                     index += 1;
                 }
+                "--consumer" if command == DocsCommand::Links => {
+                    consumer = true;
+                    index += 1;
+                }
                 "--mutation-capability-json" if command == DocsCommand::Links => {
                     let value = args
                         .get(index + 1)
@@ -1639,6 +1642,7 @@ impl Args {
                         paths,
                         apply,
                         check_after_apply,
+                        consumer,
                         mutation_capability_json,
                     });
                 }
@@ -1652,20 +1656,38 @@ impl Args {
             }
         }
 
+        if consumer
+            && (apply
+                || check_after_apply
+                || mutation_capability_json.is_some()
+                || !paths.is_empty())
+        {
+            return Err(
+                "docs links --consumer checks tracked Markdown; use only --root with this mode"
+                    .into(),
+            );
+        }
         Ok(Self {
             command,
             root,
             paths,
             apply,
             check_after_apply,
+            consumer,
             mutation_capability_json,
         })
     }
 }
 
+mod source_independence;
+
+const BOOTSTRAP_USAGE: &str =
+    "usage: agent-canon docs check-bootstrap [--root <path>] [--static-seed-consumer | --source-policy PATH]";
+
 struct BootstrapArgs {
     root: PathBuf,
     static_seed_consumer: bool,
+    source_policy: Option<PathBuf>,
 }
 
 enum BootstrapParseResult {
@@ -1681,9 +1703,7 @@ fn run_bootstrap_command(raw: &[String]) -> i32 {
         }
         Ok(BootstrapParseResult::Options(args)) => args,
         Err(error) => {
-            eprintln!(
-                "usage: agent-canon docs check-bootstrap [--root <path>] [--static-seed-consumer]"
-            );
+            eprintln!("{BOOTSTRAP_USAGE}");
             eprintln!("agent-canon docs check-bootstrap: error: {error}");
             return 2;
         }
@@ -1697,7 +1717,15 @@ fn run_bootstrap_command(raw: &[String]) -> i32 {
                 .join(&args.root)
         }
     });
-    let (title, findings) = if args.static_seed_consumer {
+    let (title, findings) = if let Some(policy) = args.source_policy {
+        match source_independence::check(&root, &policy) {
+            Ok(findings) => ("Consumer source independence check", findings),
+            Err(error) => {
+                eprintln!("agent-canon docs check-bootstrap: {error}");
+                return 2;
+            }
+        }
+    } else if args.static_seed_consumer {
         (
             "Static seed consumer check",
             iter_static_seed_consumer_findings(&root),
@@ -1718,6 +1746,7 @@ fn parse_bootstrap_args(raw: &[String]) -> Result<BootstrapParseResult, String> 
     let mut args = BootstrapArgs {
         root: PathBuf::from("."),
         static_seed_consumer: false,
+        source_policy: None,
     };
     let mut index = 0;
     while index < raw.len() {
@@ -1730,8 +1759,15 @@ fn parse_bootstrap_args(raw: &[String]) -> Result<BootstrapParseResult, String> 
             index += 2;
             continue;
         }
+        if token == "--source-policy" {
+            args.source_policy = Some(PathBuf::from(required_bootstrap_value(raw, index, token)?));
+            index += 2;
+            continue;
+        }
         if let Some(value) = token.strip_prefix("--root=") {
             args.root = PathBuf::from(value);
+        } else if let Some(value) = token.strip_prefix("--source-policy=") {
+            args.source_policy = Some(PathBuf::from(value));
         } else if token == "--static-seed-consumer" {
             args.static_seed_consumer = true;
         } else if token == "--" {
@@ -1745,6 +1781,9 @@ fn parse_bootstrap_args(raw: &[String]) -> Result<BootstrapParseResult, String> 
             return Err(format!("unrecognized arguments: {token}"));
         }
         index += 1;
+    }
+    if args.static_seed_consumer && args.source_policy.is_some() {
+        return Err("--static-seed-consumer and --source-policy are mutually exclusive".into());
     }
     Ok(BootstrapParseResult::Options(args))
 }
@@ -1775,11 +1814,12 @@ fn is_argparse_negative_float(value: &str) -> bool {
 fn print_bootstrap_help() {
     println!(
         "Validate bootstrap docs or a source-free static-seed consumer.\n\n\
-         usage: agent-canon docs check-bootstrap [--root <path>] [--static-seed-consumer]\n\n\
+         {BOOTSTRAP_USAGE}\n\n\
          options:\n\
            -h, --help             show this help message and exit\n\
            --root <path>          Repository or exported seed root. Defaults to cwd.\n\
-           --static-seed-consumer validate only the source-free static-seed consumer surface."
+           --static-seed-consumer validate only the source-free static-seed consumer surface.\n\
+           --source-policy PATH   check an ordinary consumer's Git index against its TOML policy."
     );
 }
 
@@ -1970,7 +2010,6 @@ fn usage_text() -> &'static str {
 \n\
 commands:\n\
   check                   check Markdown lint, links, math, Mermaid, headings, and runtime-profile docs\n\
-  format                  format Markdown, then run the adjacent docs check\n\
   find-redundant-designs  report exact duplicate design documents; --delete requires an exact source mutation capability\n\
   find-similar-designs    compare Markdown design documents and write an external runtime report\n\
   organize-designs        plan design-document placement; --apply requires an exact source mutation capability\n\
@@ -1984,6 +2023,7 @@ options:\n\
   --root <repo-root>      repository root to evaluate; defaults to the current directory\n\
   --apply                 rewrite uniquely resolved links (links only)\n\
   --check                 run docs check after applying link rewrites (links only)\n\
+  --consumer              check tracked Markdown and its local links within the repository (links only)\n\
   --mutation-capability-json <json>  authorize exact source paths for links --apply\n\
 \n\
 examples:\n\
@@ -1992,8 +2032,7 @@ examples:\n\
   tools/bin/agent-canon docs links --apply --mutation-capability-json '<json>' documents/tools/agent-canon.md\n\
   tools/bin/agent-canon docs check-entrypoints --root . --format json\n\
   tools/bin/agent-canon docs check-bootstrap --root .\n\
-  tools/bin/agent-canon docs check-bootstrap --root <seed> --static-seed-consumer\n\
-  tools/bin/agent-canon docs format README.md"
+  tools/bin/agent-canon docs check-bootstrap --root <seed> --static-seed-consumer"
 }
 
 fn print_usage() {
@@ -2292,53 +2331,37 @@ fn canonical_role_path(role: &str, raw_path: &str) -> Option<String> {
     (resolved == expected).then_some(resolved)
 }
 
+/// Visit semantic keys and strings using toml_edit's traversal of every TOML form.
+pub(crate) fn visit_toml_strings<'doc>(
+    table: &'doc dyn TableLike,
+    callback: impl FnMut(&'doc str, Option<&'doc str>),
+) {
+    use toml_edit::visit::Visit;
+    struct Strings<F>(F);
+    impl<'doc, F: FnMut(&'doc str, Option<&'doc str>)> Visit<'doc> for Strings<F> {
+        fn visit_table_like_kv(&mut self, key: &'doc str, node: &'doc Item) {
+            (self.0)(key, Some(key));
+            toml_edit::visit::visit_table_like_kv(self, key, node);
+        }
+        fn visit_string(&mut self, node: &'doc toml_edit::Formatted<String>) {
+            (self.0)(node.value(), None);
+        }
+    }
+    Strings(callback).visit_table_like(table);
+}
+
 fn scan_toml_table(table: &dyn TableLike, found: &mut BTreeSet<Vec<u8>>) {
-    for (key, item) in table.iter() {
-        scan_toml_string(key, found);
-        scan_toml_item(item, found);
-    }
+    visit_toml_strings(table, |value, _| {
+        let lowered = value.to_lowercase();
+        for marker in STATIC_SEED_FORBIDDEN_PREFIXES {
+            if contains_bytes(lowered.as_bytes(), marker.as_bytes()) {
+                found.insert(marker.as_bytes().to_vec());
+            }
+        }
+    });
 }
 
-fn scan_toml_item(item: &Item, found: &mut BTreeSet<Vec<u8>>) {
-    if let Some(value) = item.as_str() {
-        scan_toml_string(value, found);
-    } else if let Some(table) = item.as_table() {
-        scan_toml_table(table, found);
-    } else if let Some(tables) = item.as_array_of_tables() {
-        for table in tables.iter() {
-            scan_toml_table(table, found);
-        }
-    } else if let Some(values) = item.as_array() {
-        for value in values.iter() {
-            scan_toml_value(value, found);
-        }
-    } else if let Some(table) = item.as_inline_table() {
-        scan_toml_table(table, found);
-    }
-}
-
-fn scan_toml_value(value: &toml_edit::Value, found: &mut BTreeSet<Vec<u8>>) {
-    if let Some(value) = value.as_str() {
-        scan_toml_string(value, found);
-    } else if let Some(values) = value.as_array() {
-        for value in values.iter() {
-            scan_toml_value(value, found);
-        }
-    } else if let Some(table) = value.as_inline_table() {
-        scan_toml_table(table, found);
-    }
-}
-
-fn scan_toml_string(value: &str, found: &mut BTreeSet<Vec<u8>>) {
-    let lowered = value.to_lowercase().into_bytes();
-    for marker in STATIC_SEED_FORBIDDEN_PREFIXES {
-        if contains_bytes(&lowered, marker) {
-            found.insert(marker.to_vec());
-        }
-    }
-}
-
-fn contains_bytes(source: &[u8], needle: &[u8]) -> bool {
+pub(crate) fn contains_bytes(source: &[u8], needle: &[u8]) -> bool {
     !needle.is_empty() && source.windows(needle.len()).any(|window| window == needle)
 }
 
@@ -2395,8 +2418,24 @@ fn render_check(root: &Path, raw_paths: &[String]) -> i32 {
             Ok(document) => {
                 findings.extend(check_workspace_absolute_links(root, path, &document.links));
                 findings.extend(check_markdown_math(path, &text, &document.math_fences));
-                if document.has_mermaid {
-                    succeeded &= run_mermaid_cli(root, path);
+                for tag in document.mermaid_attributes {
+                    findings.push(Finding {
+                        path: Some(path.clone()),
+                        line: None,
+                        message: format!(
+                            "GitHub Mermaid fences use the `mermaid` language identifier; found `{tag}`"
+                        ),
+                    });
+                }
+                for (index, diagram) in document.mermaid_blocks.iter().enumerate() {
+                    if !run_mermaid_cli(root, diagram) {
+                        eprintln!(
+                            "{}: Mermaid block {} failed to render",
+                            display_path(root, path),
+                            index + 1
+                        );
+                        succeeded = false;
+                    }
                 }
             }
             Err(message) => {
@@ -2415,19 +2454,80 @@ fn render_check(root: &Path, raw_paths: &[String]) -> i32 {
     }
 }
 
-fn render_format(root: &Path, raw_paths: &[String]) -> i32 {
-    let summary = match format_markdown_files(root, raw_paths) {
-        Ok(summary) => summary,
+fn consumer_link_audit(root: &Path) -> i32 {
+    let entries = crate::git_read::require_repository_root(root)
+        .and_then(|()| crate::git_read::index_entries(root));
+    let entries = match entries {
+        Ok(entries) => entries,
         Err(error) => {
-            eprintln!("docs format: {error}");
-            return 1;
+            eprintln!("docs links: {error}");
+            return 2;
         }
     };
-    println!(
-        "docs format: {} file(s), {} change(s)",
-        summary.changed_files, summary.changes
-    );
-    render_check(root, raw_paths)
+    let mut files = BTreeSet::new();
+    let mut findings = Vec::new();
+    for entry in entries {
+        if !entry.path.ends_with(".md") || entry.path.starts_with("reports/") {
+            continue;
+        }
+        let source = root.join(entry.path);
+        if !source
+            .canonicalize()
+            .is_ok_and(|path| path.starts_with(root) && path.is_file())
+        {
+            findings.push(Finding {
+                path: Some(source),
+                line: None,
+                message: "expected Markdown file within the repository".into(),
+            });
+            continue;
+        }
+        files.insert(source);
+    }
+    for source in &files {
+        let document = match read_document_ast(root, source) {
+            Ok(document) => document,
+            Err(error) => {
+                findings.push(Finding {
+                    path: Some(source.clone()),
+                    line: None,
+                    message: error,
+                });
+                continue;
+            }
+        };
+        let parent = source.parent().unwrap_or(root);
+        for target in document.links {
+            let file_url = target
+                .get(..5)
+                .is_some_and(|scheme| scheme.eq_ignore_ascii_case("file:"));
+            if target.is_empty() || (is_external_link_target(&target) && !file_url) {
+                continue;
+            }
+            let (path, _) = split_link_anchor(&target);
+            let path = path.split('?').next().unwrap_or(path);
+            let destination = parent.join(crate::lsp_code_analysis::uri_path_buf(path));
+            if file_url
+                || !destination
+                    .canonicalize()
+                    .is_ok_and(|path| path.starts_with(root))
+            {
+                findings.push(Finding {
+                    path: Some(source.clone()),
+                    line: None,
+                    message: format!(
+                        "local Markdown link must resolve within the repository: {target}"
+                    ),
+                });
+            }
+        }
+    }
+    if render_findings(&findings, root) && run_lychee(root, &files.into_iter().collect::<Vec<_>>())
+    {
+        0
+    } else {
+        1
+    }
 }
 
 fn run_link_audit(
@@ -2762,15 +2862,72 @@ fn render_findings(findings: &[Finding], root: &Path) -> bool {
     findings.is_empty()
 }
 
+enum DocsProviderConfig {
+    Project(PathBuf),
+    Embedded(tempfile::NamedTempFile),
+}
+
+impl DocsProviderConfig {
+    fn path(&self) -> &Path {
+        match self {
+            Self::Project(path) => path,
+            Self::Embedded(file) => file.path(),
+        }
+    }
+}
+
+fn docs_provider_config(
+    root: &Path,
+    relative_path: &Path,
+    suffix: &str,
+    embedded_config: &str,
+    provider: &str,
+) -> Result<DocsProviderConfig, String> {
+    let project_path = root.join(relative_path);
+    match fs::symlink_metadata(&project_path) {
+        Ok(_) => Ok(DocsProviderConfig::Project(project_path)),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            let mut temporary = tempfile::Builder::new()
+                .suffix(suffix)
+                .tempfile()
+                .map_err(|error| format!("cannot stage embedded {provider} config: {error}"))?;
+            temporary
+                .write_all(embedded_config.as_bytes())
+                .map_err(|error| format!("cannot write embedded {provider} config: {error}"))?;
+            temporary
+                .flush()
+                .map_err(|error| format!("cannot flush embedded {provider} config: {error}"))?;
+            Ok(DocsProviderConfig::Embedded(temporary))
+        }
+        Err(error) => Err(format!(
+            "cannot inspect {provider} config {}: {error}",
+            project_path.display()
+        )),
+    }
+}
+
 fn run_markdownlint_cli(root: &Path, files: &[PathBuf]) -> bool {
     if files.is_empty() {
         return true;
     }
+    let config = match docs_provider_config(
+        root,
+        Path::new(".markdownlint-cli2.jsonc"),
+        ".markdownlint-cli2.jsonc",
+        EMBEDDED_MARKDOWNLINT_CONFIG,
+        "markdownlint-cli2",
+    ) {
+        Ok(config) => config,
+        Err(error) => {
+            eprintln!("markdownlint-cli2: {error}");
+            return false;
+        }
+    };
     let mut command = Command::new("markdownlint-cli2");
     command
         .current_dir(root)
         .arg("--config")
-        .arg(root.join(".markdownlint-cli2.jsonc"))
+        .arg(config.path())
         .arg("--no-globs");
     for path in files {
         command.arg(format!(":{}", path.display()));
@@ -2782,6 +2939,52 @@ fn run_lychee(root: &Path, files: &[PathBuf]) -> bool {
     if files.is_empty() {
         return true;
     }
+
+    let python_template_root = root.join("templates/experiments/_template");
+    let cpp_template_root = root.join("templates/experiments/_cpp_template");
+    let mut ordinary_files = Vec::new();
+    let mut python_template_files = Vec::new();
+    let mut cpp_template_files = Vec::new();
+    for path in files {
+        if path.starts_with(&python_template_root) {
+            python_template_files.push(path.clone());
+        } else if path.starts_with(&cpp_template_root) {
+            cpp_template_files.push(path.clone());
+        } else {
+            ordinary_files.push(path.clone());
+        }
+    }
+
+    let mut succeeded = true;
+    if !ordinary_files.is_empty() {
+        succeeded &= run_lychee_group(root, &ordinary_files, None);
+    }
+    if !python_template_files.is_empty() {
+        succeeded &= run_lychee_group(root, &python_template_files, Some("_template"));
+    }
+    if !cpp_template_files.is_empty() {
+        succeeded &= run_lychee_group(root, &cpp_template_files, Some("_cpp_template"));
+    }
+    succeeded
+}
+
+fn run_lychee_group(root: &Path, files: &[PathBuf], template_profile: Option<&str>) -> bool {
+    if files.is_empty() {
+        return true;
+    }
+    let config = match docs_provider_config(
+        root,
+        Path::new("tools/validation/documentation/config/lychee.toml"),
+        ".toml",
+        EMBEDDED_LYCHEE_CONFIG,
+        "lychee",
+    ) {
+        Ok(config) => config,
+        Err(error) => {
+            eprintln!("lychee: {error}");
+            return false;
+        }
+    };
     let mut inputs = Vec::with_capacity(files.len());
     for path in files {
         let Some(relative) = pathdiff::diff_paths(path, root) else {
@@ -2795,11 +2998,23 @@ fn run_lychee(root: &Path, files: &[PathBuf]) -> bool {
     }
 
     let mut command = Command::new("lychee");
-    command
-        .current_dir(root)
-        .arg("--config")
-        .arg(root.join("tools/validation/documentation/config/lychee.toml"))
-        .args(inputs);
+    command.current_dir(root).arg("--config").arg(config.path());
+    if let Some(template_profile) = template_profile {
+        let base_path = root.join("experiments").join(template_profile);
+        let mut base_url = base_path.into_os_string();
+        let separator = std::path::MAIN_SEPARATOR.to_string();
+        base_url.push(separator.as_str());
+        let remap = format!(
+            "^(file:.*)/experiments/{template_profile}(/.*)$ $1/templates/experiments/{template_profile}$2"
+        );
+        command
+            .arg("--no-progress")
+            .arg("--base-url")
+            .arg(base_url)
+            .arg("--remap")
+            .arg(remap);
+    }
+    command.args(inputs);
     run_native_command("lychee", &mut command)
 }
 
@@ -2820,14 +3035,19 @@ fn run_native_command(name: &str, command: &mut Command) -> bool {
 struct DocumentAst {
     links: Vec<String>,
     math_fences: Vec<String>,
-    has_mermaid: bool,
+    mermaid_attributes: Vec<String>,
+    mermaid_blocks: Vec<String>,
 }
 
 fn read_document_ast(root: &Path, path: &Path) -> Result<DocumentAst, String> {
+    let cache = DocsTemporaryDirectory::create("pandoc-cache")
+        .map_err(|error| format!("quarto pandoc: cannot create temporary cache: {error}"))?;
     let output = Command::new("quarto")
         .current_dir(root)
+        .env("XDG_CACHE_HOME", &cache.0)
         .arg("pandoc")
         .arg(path)
+        .arg("--from=gfm+tex_math_dollars")
         .arg("--to=json")
         .output()
         .map_err(|error| format!("quarto pandoc: {error}"))?;
@@ -2859,22 +3079,32 @@ fn collect_document_ast(value: &Value, document: &mut DocumentAst) {
                 }
             }
             "CodeBlock" => {
-                if let Some(classes) = value
-                    .get("c")
-                    .and_then(Value::as_array)
+                let content = value.get("c").and_then(Value::as_array);
+                if let Some(tag) = content
                     .and_then(|content| content.first())
                     .and_then(Value::as_array)
                     .and_then(|attributes| attributes.get(1))
                     .and_then(Value::as_array)
+                    .and_then(|classes| classes.first())
+                    .and_then(Value::as_str)
                 {
-                    for class in classes.iter().filter_map(Value::as_str) {
-                        match class.to_ascii_lowercase().as_str() {
-                            "mermaid" => document.has_mermaid = true,
-                            "math" | "latex" | "tex" => {
-                                document.math_fences.push(class.to_ascii_lowercase());
+                    let language = tag.to_ascii_lowercase();
+                    match language.as_str() {
+                        "mermaid" => {
+                            if let Some(body) = content
+                                .and_then(|content| content.get(1))
+                                .and_then(Value::as_str)
+                            {
+                                document.mermaid_blocks.push(body.to_string());
                             }
-                            _ => {}
                         }
+                        "{mermaid}" | "{.mermaid}" | "{.mermaid" => {
+                            document.mermaid_attributes.push(tag.to_string());
+                        }
+                        "math" | "latex" | "tex" | "{math}" | "{.math}" | "{.latex}" | "{.tex}" => {
+                            document.math_fences.push(language);
+                        }
+                        _ => {}
                     }
                 }
             }
@@ -2896,7 +3126,7 @@ fn collect_document_ast(value: &Value, document: &mut DocumentAst) {
     }
 }
 
-fn run_mermaid_cli(root: &Path, path: &Path) -> bool {
+fn run_mermaid_cli(root: &Path, diagram: &str) -> bool {
     let directory = match DocsTemporaryDirectory::create("mermaid") {
         Ok(directory) => directory,
         Err(error) => {
@@ -2909,16 +3139,20 @@ fn run_mermaid_cli(root: &Path, path: &Path) -> bool {
         eprintln!("mmdc: cannot write Puppeteer configuration: {error}");
         return false;
     }
-    let rendered_markdown = directory.0.join("rendered.md");
+    let diagram_path = directory.0.join("diagram.mmd");
+    if let Err(error) = fs::write(&diagram_path, diagram) {
+        eprintln!("mmdc: cannot write diagram input: {error}");
+        return false;
+    }
     let mut command = Command::new("mmdc");
     command
         .current_dir(root)
         .arg("--puppeteerConfigFile")
         .arg(config)
         .arg("-i")
-        .arg(path)
+        .arg(diagram_path)
         .arg("-o")
-        .arg(rendered_markdown);
+        .arg(directory.0.join("diagram.svg"));
     run_native_command("mmdc", &mut command)
 }
 
@@ -2949,52 +3183,6 @@ impl Drop for DocsTemporaryDirectory {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.0);
     }
-}
-
-fn format_markdown_files(root: &Path, raw_paths: &[String]) -> io::Result<WriteSummary> {
-    rewrite_markdown_files(root, raw_paths, |text| {
-        let text = text.replace("\r\n", "\n").replace('\r', "\n");
-        let lines = text.split('\n').map(str::trim_end);
-        let mut output = Vec::new();
-        let mut blank_count = 0usize;
-        for line in lines {
-            if line.is_empty() {
-                blank_count += 1;
-            } else {
-                blank_count = 0;
-            }
-            if blank_count <= 2 {
-                output.push(line.to_string());
-            }
-        }
-        let formatted = output.join("\n").trim_end_matches('\n').to_string() + "\n";
-        let extra_changes = if formatted != text { 1 } else { 0 };
-        (formatted, extra_changes)
-    })
-}
-
-fn rewrite_markdown_files(
-    root: &Path,
-    raw_paths: &[String],
-    rewrite: fn(&str) -> (String, usize),
-) -> io::Result<WriteSummary> {
-    let mut changed_files = 0usize;
-    let mut changes = 0usize;
-    for path in collect_markdown_files(root, raw_paths) {
-        let original = fs::read_to_string(&path)?;
-        let (updated, file_changes) = rewrite(&original);
-        if updated == original {
-            continue;
-        }
-        fs::write(&path, updated)?;
-        changed_files += 1;
-        changes += file_changes.max(1);
-        println!("formatted {}", display_path(root, &path));
-    }
-    Ok(WriteSummary {
-        changed_files,
-        changes,
-    })
 }
 
 fn collect_markdown_files(root: &Path, raw_paths: &[String]) -> Vec<PathBuf> {
@@ -3113,7 +3301,7 @@ fn check_markdown_math(path: &Path, text: &str, math_fences: &[String]) -> Vec<F
     }
 
     let mut fence: Option<(char, usize)> = None;
-    let mut in_display_block = false;
+    let mut display_open_line = None;
     for (line_index, line) in text.lines().enumerate() {
         let trimmed = line.trim_start();
         if let Some((fence_char, fence_len)) = fence {
@@ -3146,7 +3334,11 @@ fn check_markdown_math(path: &Path, text: &str, math_fences: &[String]) -> Vec<F
 
         let compact = markdown_text.trim();
         if compact == "$$" {
-            in_display_block = !in_display_block;
+            display_open_line = if display_open_line.is_some() {
+                None
+            } else {
+                line_no
+            };
             continue;
         }
         if compact == "$" {
@@ -3157,7 +3349,7 @@ fn check_markdown_math(path: &Path, text: &str, math_fences: &[String]) -> Vec<F
             ));
             continue;
         }
-        if in_display_block {
+        if display_open_line.is_some() {
             continue;
         }
         if compact.starts_with('$')
@@ -3182,6 +3374,13 @@ fn check_markdown_math(path: &Path, text: &str, math_fences: &[String]) -> Vec<F
                 "inline math must use `$...$`, not `$$...$$`",
             ));
         }
+    }
+    if let Some(line) = display_open_line {
+        findings.push(math_finding(
+            path,
+            Some(line),
+            "unclosed `$$` display math block",
+        ));
     }
     findings
 }
@@ -3643,7 +3842,7 @@ mod tests {
         collect_document_ast(&ast, &mut document);
 
         assert_eq!(document.links, vec!["/repo/docs/guide.md"]);
-        assert!(document.has_mermaid);
+        assert_eq!(document.mermaid_blocks, vec!["flowchart LR\n  a --> b"]);
         assert_eq!(document.math_fences, vec!["tex"]);
     }
 
@@ -3661,30 +3860,14 @@ mod tests {
     }
 
     #[test]
-    fn help_exposes_check_and_format_commands() {
+    fn help_exposes_check_commands() {
         let usage = usage_text();
 
         assert!(usage.contains("docs check"));
-        assert!(usage.contains("docs format"));
         assert!(usage.contains("docs links"));
         assert!(usage.contains("--mutation-capability-json"));
         assert!(usage.contains("docs check-entrypoints"));
         assert!(usage.contains("docs check-bootstrap"));
-    }
-
-    #[test]
-    fn parses_formatter_command_arguments() {
-        let args = vec![
-            "format".to_string(),
-            "--root".to_string(),
-            "/repo".to_string(),
-            "README.md".to_string(),
-        ];
-        let parsed = Args::parse(&args).expect("args should parse");
-
-        assert_eq!(parsed.command, DocsCommand::Format);
-        assert_eq!(parsed.root, PathBuf::from("/repo"));
-        assert_eq!(parsed.paths, vec!["README.md"]);
     }
 
     #[test]
