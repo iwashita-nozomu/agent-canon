@@ -138,6 +138,20 @@ directly from inside a container and tunneling to the container IP.
   exact `summary.md` paths absent from `main` and retain those summaries. Do not
   invent paths for the Issue.
 
+### Remove mathematically invalid experiment results
+
+When review confirms a mathematical error in the selected experiment scope,
+comparison conditions, or implementation, remove the affected results at
+discovery. Trace the error from the agreed definitions and actual execution
+to the affected runs or cases. Remove their output and archive copies from the
+result set, and remove dependent aggregates, figures, and claims from reports.
+Rebuild mixed outputs from valid cases. For a variant whose latest run was
+invalid, point both latest-result files to verified results or remove the pair.
+
+Record the cause and affected runs briefly in the existing experiment note.
+The archive preservation rules below apply to valid evidence, including
+experiments that correctly measure an unfavorable outcome.
+
 ## Experiment Archive And Summary Retention
 
 Keep active raw logs in ignored scratch. Before cleanup, preserve the

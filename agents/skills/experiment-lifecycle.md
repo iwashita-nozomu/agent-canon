@@ -48,6 +48,9 @@ requires a request for that outcome.
    partial work, and keep source/config/command details needed to reproduce or
    interpret that result. A partial or failed run does not establish a completed
    comparison.
+   When a mathematical error invalidates results, remove the affected outputs
+   and dependent evidence as soon as the error is confirmed.
+   [Result removal policy](../../documents/experiments/result-log-retention-and-visualization.md#remove-mathematically-invalid-experiment-results)
 4. Rerun only when the question or supported cause requires another run. Keep
    changed inputs or execution conditions identifiable; report what changed and
    what the comparison can establish.
