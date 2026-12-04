@@ -1,6 +1,6 @@
 ---
 name: computational-optimization
-description: "Use for loss functions and changes to their terms, numerical optimization, solvers, preconditioners, convergence, gradients, Jacobians, Hessians, KKT conditions, tolerances, and optimization benchmarks."
+description: "Use to check the premises and conclusions of a mathematical specification. Also use for loss functions and changes to their terms, numerical optimization, solvers, preconditioners, convergence, gradients, Jacobians, Hessians, KKT conditions, tolerances, and optimization benchmarks."
 ---
 
 <!--

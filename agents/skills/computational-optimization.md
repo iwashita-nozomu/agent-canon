@@ -36,13 +36,38 @@ Read the current loss from its defining equation or implementation. Open with
 the specific change and its reason. Explain what the old and new terms penalize
 or reward, and which existing terms the revised formulation makes unnecessary.
 Show the resulting formula.
-Distinguish what follows from the formula from behavior that needs evidence.
+For a property that affects the answer, derive its value or condition from the
+definition and substitute the actual model or loss. When observed behavior
+determines the answer, run a check that can settle it.
 
 For a loss-only specification, write the scalar computation from the agreed
 inputs. Define the necessary indices, summation ranges, weights, normalization,
 and assumptions so the reader can implement the formula.
 
 ## Mathematical fidelity
+
+For a question about a specification, first state the implication to decide
+from its premises to the requested property. Check each premise used in the
+reasoning against the governing definitions, assumptions, and domain.
+Derive the implication or construct a counterexample. State the direction
+proved. A condition shown to imply the property is sufficient. Claim
+necessity only after deriving that condition from the property. When the
+definition gives an exact criterion, use that criterion throughout the answer.
+Substitute the counterexample into the original premises before using it:
+check the stated domain, normalization, and constraints. When the input is
+required to be in the range of a map, compute it from an admissible reference
+point using that map. Then compare the candidate's value at that fixed input.
+To refute a guarantee, compute the property in an admissible case and show
+the mismatch explicitly. Verify numerical reductions
+by expanding the original expression or substituting into it. For example,
+minimize $L(u,v)=(u-1)^2$ with
+$u\in\mathbb R$ and $v\ge 0$. Both $(1,0)$ and $(1,1)$ are in the stated
+domain and give $L=0$, so the loss fixes $u=1$ and admits multiple values of $v$.
+Structure a specification answer around its evidence and verdict. Give the
+source-checked premises and derivation or admissible counterexample. End with
+one sentence stating whether the requested property follows and why.
+For a question about the result of a particular run, inspect its actual output
+or perform the needed calculation.
 
 Implement the agreed equations, relevant assumptions, valid inputs, derivatives
 and update/stopping rules. Carry only premises needed for this change; refer to
