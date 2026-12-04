@@ -13,7 +13,6 @@
 // upstream implementation artifacts/external_artifact_binding.rs owns projection acknowledgements
 // downstream implementation authority/mod.rs owns authenticated parent-root and child-handoff APIs
 // upstream implementation environment_dependencies.rs owns complete environment dependency plans and executable receipts
-// downstream implementation owner_guarantee.rs owns native owner-guarantee and invalidation packet APIs
 // downstream implementation historical_skill_usage.rs reads archived skill-use history without writes
 // upstream implementation docs.rs owns Markdown checks, formatting, and link repair
 // downstream implementation entrypoint_owner_map.rs owns the entrypoint grammar used by shared docs
@@ -33,9 +32,7 @@
 // downstream implementation eval_archive_paths.rs resolves native read-only eval archive paths
 // downstream implementation eval_accumulation_check.rs validates native eval and hook result accumulation
 // downstream implementation report_artifact_checks.rs owns pure report artifact checks
-// downstream implementation active_design_packet.rs owns native persisted active-design packet normalization
 // downstream implementation run_evaluation.rs evaluates one selected run bundle
-// downstream implementation work_log.rs reads historical work-log snapshots for explicit Eval
 // downstream implementation python_sequence_matcher.rs owns CPython-compatible sequence similarity
 // downstream implementation python_json.rs owns shared Python-compatible JSON values and canonical bytes
 // downstream implementation tool_selection.rs owns pure tool-selection evidence
@@ -48,7 +45,6 @@
 // downstream implementation scip_index.rs owns the native generated-index reader and SCIP command
 // downstream implementation git_dependency_diff_summary.rs owns native Git dependency summaries
 // downstream implementation main.rs consumes the shared runtime and CLI library APIs
-// downstream implementation ../tests/owner_guarantee_native.rs validates Python packet and projection oracles
 // downstream implementation ../tests/artifacts_native.rs validates the shared artifact API
 // downstream implementation ../tests/catalog_native.rs validates the shared catalog API
 // downstream implementation template_tests.rs validates native Template APIs
@@ -56,7 +52,6 @@
 // downstream implementation ../tests/theorem_graph_board_native.rs validates theorem-board API and CLI behavior
 // @dependency-end
 
-pub mod active_design_packet;
 pub mod agent_runtime_dashboard;
 pub mod artifacts;
 pub mod authority;
@@ -125,7 +120,6 @@ mod oop_python;
 #[path = "oop/readability.rs"]
 pub mod oop_readability;
 pub mod operational_ir_to_lean;
-pub mod owner_guarantee;
 pub mod parent_repository_audit;
 pub mod path_expansion;
 pub mod path_resolution;
@@ -158,7 +152,6 @@ pub mod tool_dispatch;
 pub mod tool_proof_coverage;
 pub mod tool_selection;
 pub mod wiki_publish;
-pub mod work_log;
 pub mod workflow_context;
 pub mod workflow_selection_eval;
 

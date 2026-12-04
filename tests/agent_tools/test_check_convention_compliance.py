@@ -223,8 +223,6 @@ path: tools/runtime/dispatch/agent-canon/src/github_workflow_check.rs
         "`tools/bin/agent-canon route --prompt` |\n"
         "| implementation guidance and closeout | "
         "`agents/skills/codex-task-workflow.md` |\n"
-        "| active design packet schema | `agents/COMMUNICATION_PROTOCOL.md`; "
-        "`agents/agents_config.json#artifacts.active_design_packet` |\n"
         "| closeout authority | `agents/canonical/CODEX_COMPLETION.md`; `tools/runtime/dispatch/agent-canon/src/report_artifact_checks.rs` |\n\n"
         "## Workflow Family Reader Paths\n\n"
         "| Family | Owner Row |\n"
