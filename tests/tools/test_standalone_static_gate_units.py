@@ -127,7 +127,7 @@ def selected_units(*paths: str) -> tuple[str, ...]:
             ("tests/agent_tools/test_model_profile_registry.py",),
             ("contracts", "eval"),
         ),
-        (("tests/fixtures/model_profiles/README.md",), ("eval",)),
+        (("tests/fixtures/model_profiles/README.md",), ("docs", "eval")),
         (
             (
                 "tools/runtime/dispatch/agent-canon/src/codex_agent_role_eval/model_profiles.rs",
