@@ -40,14 +40,6 @@ impl From<TemplateBundleError> for NativeReleaseError {
 /// Result type for native release operations.
 pub type ReleaseResult<T> = Result<T, NativeReleaseError>;
 
-fn set(object: &mut Value, key: &str, value: Value) -> ReleaseResult<()> {
-    object
-        .as_object_mut()
-        .ok_or_else(|| release_error("native release result is invalid"))?
-        .insert(key.to_owned(), value);
-    Ok(())
-}
-
 /// Result captured from one configured `gh` subprocess invocation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CommandResult {
@@ -491,12 +483,8 @@ where
             }
             let url = release_str(existing, "html_url")?.to_owned();
             let mut result = identity;
-            set(
-                &mut result,
-                "status",
-                Value::String("already-published".to_owned()),
-            )?;
-            set(&mut result, "url", Value::String(url))?;
+            result["status"] = json!("already-published");
+            result["url"] = Value::String(url);
             return Ok(result);
         }
         missing
@@ -505,8 +493,8 @@ where
     };
     if request.check_only {
         let mut result = identity;
-        set(&mut result, "status", Value::String("checked".to_owned()))?;
-        set(&mut result, "missing_assets", json!(missing))?;
+        result["status"] = json!("checked");
+        result["missing_assets"] = json!(missing);
         return Ok(result);
     }
     if release.is_none() {
@@ -656,9 +644,9 @@ where
     }
     let url = release_str(&release, "html_url")?.to_owned();
     let mut result = identity;
-    set(&mut result, "status", Value::String("published".to_owned()))?;
-    set(&mut result, "url", Value::String(url))?;
-    set(&mut result, "recovered_operations", Value::Array(recovered))?;
+    result["status"] = json!("published");
+    result["url"] = Value::String(url);
+    result["recovered_operations"] = Value::Array(recovered);
     Ok(result)
 }
 
