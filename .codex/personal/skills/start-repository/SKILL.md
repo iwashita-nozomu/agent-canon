@@ -1,6 +1,6 @@
 ---
 name: start-repository
-description: "Use when starting a repository from this template after clone, including project identity setup, source-free static-seed validation, and destination-remote setup without live AgentCanon integration."
+description: "Use when starting a template clone and discovering its project-owned setup or optional static seed."
 ---
 
 <!--

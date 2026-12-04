@@ -4,6 +4,7 @@
 // upstream design ../../../../../eval/definitions/agent_behavior_eval.toml declares behavior checks
 // upstream design ../../../../../templates/agents/agent_evaluation.md defines evaluation artifact shape
 // upstream design ../../../../../templates/agents/workflow_monitoring.md defines monitoring evidence
+// upstream implementation agent_canon_source_root.rs owns checkout and explicit source selection
 // upstream implementation eval_manifest_paths.rs resolves canonical and legacy Eval manifests
 // upstream implementation report_artifact_checks.rs owns pure report artifact checks
 // upstream implementation runtime_boundary.rs owns the external output capability
@@ -11,6 +12,9 @@
 // downstream implementation ../tests/run_evaluation_native.rs verifies native scoring and CLI behavior
 // @dependency-end
 
+use crate::agent_canon_source_root::{
+    resolve_source_roots, CANON_ROOT_OVERRIDE_ENV, SOURCE_ROOT_OVERRIDE_ENV,
+};
 use crate::eval_manifest_paths::{eval_manifest_path, resolve_eval_manifest};
 use crate::report_artifact_checks::{
     check_final_review_artifact, check_schedule_artifact, check_work_log_artifact,
@@ -2254,9 +2258,26 @@ fn resolve_existing_or_lexical(path: &Path) -> Result<PathBuf, String> {
 }
 
 fn source_root() -> Result<PathBuf, String> {
-    let crate_root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    fs::canonicalize(crate_root.join("../../../../"))
-        .map_err(|error| format!("AgentCanon source root unavailable: {error}"))
+    let current_dir = env::current_dir().map_err(|error| {
+        format!("AgentCanon source root unavailable: current directory: {error}")
+    })?;
+    let mut environment = BTreeMap::new();
+    for name in [SOURCE_ROOT_OVERRIDE_ENV, CANON_ROOT_OVERRIDE_ENV] {
+        if let Some(value) = env::var_os(name) {
+            let value = value.into_string().map_err(|_| {
+                format!("AgentCanon source root unavailable: {name} is not valid Unicode")
+            })?;
+            environment.insert(name.to_owned(), value);
+        }
+    }
+    resolve_source_roots(&current_dir, &environment)
+        .map(|roots| roots.source_root)
+        .map_err(|failure| {
+            format!(
+                "AgentCanon source root unavailable: {}: {}",
+                failure.code, failure.detail
+            )
+        })
 }
 
 fn nearest_existing_directory(path: &Path) -> Result<PathBuf, String> {

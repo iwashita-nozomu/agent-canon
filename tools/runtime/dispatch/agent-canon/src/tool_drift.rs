@@ -113,15 +113,20 @@ impl Finding {
 const CONTRACTS: &[ToolContract] = &[
     ToolContract {
         name: "github_pr_flow",
-        tool: "tools/runtime/dispatch/agent-canon/src/github_workflow_check.rs",
+        tool: "tools/validation/ci/checks/check_agent_canon_pr.sh",
         links: &[
             direct_link("agents/skills/agent-canon-update.md"),
-            direct_link(".github/AGENTS.md"),
             direct_link(".github/PULL_REQUEST_TEMPLATE.md"),
-            direct_link("templates/documents/github/pull-request/agent_canon.md"),
-            direct_link("README.md"),
+            direct_link("tools/runtime/dispatch/agent-canon/src/runtime_boundary.rs"),
+            direct_link("tools/runtime/dispatch/agent-canon/src/report_artifact_checks.rs"),
+            direct_link("tools/runtime/dispatch/agent-canon/src/github_workflow_check.rs"),
+            direct_link("tools/runtime/dispatch/agent-canon/src/runtime_paths.rs"),
         ],
-        text_checks: &[],
+        text_checks: &[TextCheck {
+            path: "tools/validation/ci/checks/check_agent_canon_pr.sh",
+            snippet: "check-github-workflows --root",
+            detail: "missing-github-workflow-check",
+        }],
         command_checks: &[],
     },
     ToolContract {
@@ -162,15 +167,16 @@ const CONTRACTS: &[ToolContract] = &[
     },
     ToolContract {
         name: "responsibility_scope",
-        tool: "tools/validation/semantic/responsibility/responsibility_scope.py",
+        tool: "tools/runtime/dispatch/agent-canon/src/responsibility_scope.rs",
         links: &[
             direct_link("responsibility-scope.toml"),
             direct_link("templates/documents/responsibility-scope.template.toml"),
             direct_link("documents/design/responsibility-scope-management.md"),
+            direct_link("documents/structure/repo-structure-contract.toml"),
             direct_link("tools/catalog.yaml"),
             direct_link("tools/README.md"),
             direct_link("documents/tools/README.md"),
-            direct_link("tools/validation/ci/runners/run_all_checks.sh"),
+            direct_link("tools/runtime/dispatch/agent-canon/src/main.rs"),
             direct_link("tests/agent_tools/test_responsibility_scope.py"),
         ],
         text_checks: &[],
@@ -200,9 +206,6 @@ const CONTRACTS: &[ToolContract] = &[
         links: &[
             direct_link("eval/definitions/README.md"),
             direct_link("documents/runtime/runtime-log-archive.md"),
-            direct_link("documents/runtime/runtime-log-archive-migration.md"),
-            direct_link("tools/README.md"),
-            direct_link("documents/tools/README.md"),
             direct_link("tools/validation/ci/runners/run_all_checks.sh"),
             direct_link("tests/agent_tools/test_eval_accumulation_check.py"),
         ],
@@ -214,12 +217,6 @@ const CONTRACTS: &[ToolContract] = &[
         tool: "tools/runtime/dispatch/agent-canon/src/eval_accumulation.rs",
         links: &[
             direct_link("eval/definitions/README.md"),
-            direct_link("documents/runtime/runtime-log-archive.md"),
-            direct_link("tools/README.md"),
-            direct_link("documents/tools/README.md"),
-            direct_link("tools/catalog.yaml"),
-            direct_link("tools/validation/ci/runners/run_all_checks.sh"),
-            direct_link(".github/workflows/agent-canon-static-gates.yml"),
             direct_link("tests/agent_tools/test_run_accumulated_agent_evals.py"),
         ],
         text_checks: &[],
@@ -229,7 +226,6 @@ const CONTRACTS: &[ToolContract] = &[
         name: "generated_artifact_guard",
         tool: "tools/runtime/dispatch/agent-canon/src/report_artifact_checks.rs",
         links: &[
-            direct_link("tools/runtime/dispatch/agent-canon/src/report_artifact_checks.rs"),
             direct_link("documents/design/request-intent-and-update-relation.md"),
             direct_link("agents/canonical/ARTIFACT_PLACEMENT.md"),
             direct_link("templates/agents/closeout_gate.md"),
@@ -247,27 +243,32 @@ const CONTRACTS: &[ToolContract] = &[
         text_checks: &[],
         command_checks: &[CommandCheck {
             path: "tools/validation/ci/checks/check_agent_canon_pr.sh",
-            pattern: r#"^run_agent_canon\s+generated-artifact-guard\s+--root\s+"\$\{WORKSPACE_ROOT\}"\s*$"#,
+            pattern: r#"^"\$\{cli\}"\s+generated-artifact-guard\s+--root\s+"\$\{WORKSPACE_ROOT\}"\s*$"#,
             detail: "missing-generated-artifact-pr-guard",
             required_count: 1,
         }],
     },
     ToolContract {
         name: "agent_canon_pr_check",
-        tool: "tools/validation/ci/checks/check_agent_canon_pr.sh",
+        tool: "tools/validation/ci/runners/run_standalone_static_gate_unit.sh",
         links: &[
-            direct_link("agents/skills/agent-canon-update.md"),
-            direct_link(".github/PULL_REQUEST_TEMPLATE.md"),
-            direct_link("tools/runtime/dispatch/agent-canon/src/report_artifact_checks.rs"),
-            direct_link("tools/runtime/dispatch/agent-canon/src/runtime_alignment.rs"),
-            direct_link("tools/runtime/dispatch/agent-canon/src/convention_compliance.rs"),
-            direct_link("tools/runtime/dispatch/agent-canon/src/github_workflow_check.rs"),
+            direct_link("documents/runtime/runtime-profiles-and-check-matrix.md"),
+            direct_link("tools/validation/ci/runners/run_all_checks.sh"),
+            direct_link("tools/validation/ci/checks/check_agent_canon_pr.sh"),
+            direct_link(".github/workflows/agent-canon-static-gates.yml"),
         ],
-        text_checks: &[TextCheck {
-            path: "tools/validation/ci/checks/check_agent_canon_pr.sh",
-            snippet: "run_agent_canon check-agent-runtime-alignment --root",
-            detail: "missing-agent-runtime-alignment-check",
-        }],
+        text_checks: &[
+            TextCheck {
+                path: "tools/validation/ci/runners/run_standalone_static_gate_unit.sh",
+                snippet: "check-agent-runtime-alignment --root",
+                detail: "missing-agent-runtime-alignment-static-gate",
+            },
+            TextCheck {
+                path: "tools/validation/ci/runners/run_standalone_static_gate_unit.sh",
+                snippet: "check-convention-compliance",
+                detail: "missing-convention-compliance-static-gate",
+            },
+        ],
         command_checks: &[],
     },
     ToolContract {
@@ -312,9 +313,8 @@ const CONTRACTS: &[ToolContract] = &[
         tool: "tools/runtime/dispatch/agent-canon/src/bootstrap_runtime.rs",
         links: &[
             direct_link("documents/design/agent-canon-bootstrap-tool-runtime.md"),
-            direct_link("tools/runtime/dispatch/agent-canon/src/agent_canon_source_root.rs"),
-            direct_link("bootstrap.sh"),
-            direct_link("bootstrap/container/image/Dockerfile"),
+            direct_link("bootstrap/host/lifecycle/entrypoint.sh"),
+            direct_link("tools/runtime/dispatch/agent-canon/src/runtime_boundary.rs"),
             direct_link("tools/runtime/dispatch/agent-canon/tests/bootstrap_runtime_native.rs"),
         ],
         text_checks: &[],

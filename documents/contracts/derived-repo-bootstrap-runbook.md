@@ -1,8 +1,9 @@
 <!--
 @dependency-start
 contract reference
-responsibility Documents the source-free parent onboarding route for standalone AgentCanon.
-upstream design ../runtime/bootstrap-runtime.md owns the explicit runtime contract.
+responsibility Documents the optional standalone AgentCanon tool runtime for a source-free parent repository.
+upstream design ./template-bootstrap.md owns startup of the selected project template clone.
+upstream design ../runtime/bootstrap-runtime.md owns the explicit AgentCanon runtime contract.
 upstream design ../agent-canon/agent-canon-update-route.md owns source publication and readback.
 upstream implementation ../../bootstrap.sh owns lifecycle commands.
 @dependency-end
@@ -10,16 +11,17 @@ upstream implementation ../../bootstrap.sh owns lifecycle commands.
 
 # Parent project bootstrap runbook
 
-A normal project clone is source-free. It does not initialize an AgentCanon
-vendor checkout, Git submodule, source symlink, root projection, or AgentCanon
-runtime. Project code and project tests remain owned by the parent repository.
+For a newly cloned project, follow that checkout's `README.md`, `AGENTS.md`, and project-owned setup instructions as
+specified by the [Template Bootstrap contract](template-bootstrap.md). This runbook covers the separate, optional
+AgentCanon tool runtime and migration of an existing live integration. A normal project clone does not require AgentCanon
+source, runtime, or lifecycle state. Project code and project tests remain owned by the parent repository.
 
 ## Optional AgentCanon tool runtime
 
 When a task needs AgentCanon Python/Rust/LSP tools, start one explicit shared
 runtime from the standalone AgentCanon source checkout:
 
-```bash
+``` bash
 ROOT=<authorized-parent-root>
 COMMON=(--control-parent-root "$ROOT")
 
@@ -84,7 +86,7 @@ for the other.
 ## Failure triage
 
 | Symptom | First check |
-| --- | --- |
+|----|----|
 | missing or invalid runtime | verify explicit control/runtime arguments and containment |
 | source becomes dirty after inspection | inspect source/runtime path ownership and stop the task |
 | AgentCanon change is needed | create/update the qualified standalone source PR |
