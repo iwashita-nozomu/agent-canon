@@ -127,10 +127,11 @@ to the shared index.
   objective and acceptance. After answering a question, reporting status, or
   updating guidance, continue the next unfinished authorized step. Change or
   pause the task for an explicit stop, cancellation, or incompatible new objective.
-- Use relevant skills and existing tools based on the request's intent. The
-  selected workflow owns execution, delegation, and validation; activate
-  specialists when applicable. AgentCanon maintenance does not authorize
-  edits to consumers' generated instructions.
+- Use relevant skills and existing tools based on the request's intent. When
+  adding or reorganizing a code responsibility, read and apply the
+  `code-decomposition` skill if available before choosing where the code belongs.
+  The selected workflow owns execution, delegation, and validation. AgentCanon
+  maintenance does not authorize edits to consumers' generated instructions.
 - Prefer the current agent. Delegate when explicit requirements, needed independent
   judgment, or separable parallel work justify transfer/integration cost.
 - Keep the plan and handoff in the current conversation. Do not create or maintain
