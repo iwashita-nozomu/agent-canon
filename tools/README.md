@@ -137,7 +137,10 @@ reading list or a second command catalog.
 
 ## Catalog and ownership
 
-`tools/catalog.yaml` is the machine-readable catalog. It owns command identity,
+`tools/catalog.yaml` is the machine-readable catalog. The
+`agent-canon tool inventory` command lists entries marked `public: true`.
+Bootstrap, CI, and skills can invoke internal entries by their registered ID.
+The catalog owns command identity,
 audience, placement, and typed dispatch metadata. Use the existing
 catalog/checker owners rather than adding a second README registry.
 

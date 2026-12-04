@@ -3,7 +3,6 @@
 // responsibility Exposes existing runtime path, archive, gate, and read-only mount APIs to shell callers.
 // upstream implementation runtime_boundary.rs owns runtime filesystem capabilities
 // upstream implementation eval_archive_paths.rs owns eval archive layout
-// upstream implementation update_lifecycle_contract.rs owns G1 validation
 // downstream implementation ../tests/runtime_paths_native.rs verifies shell-facing operations and unsafe path rejection
 // @dependency-end
 

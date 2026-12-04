@@ -6,6 +6,7 @@ contract skill
 responsibility Documents computational optimization workflow for numerical algorithms.
 upstream design ../canonical/skills.md skill canon registry
 upstream design research-workflow.md research-backed change boundary
+upstream design literature-survey.md primary-source search and applicability
 upstream design experiment-lifecycle.md experiment execution and rerun boundary
 upstream design test-design.md adversarial test design boundary
 upstream design ../../documents/design/semantic-responsibility-contract.md semantic obligation and verification-owner contract
@@ -32,8 +33,9 @@ every numerical question.
 ## Loss changes
 
 Read the current loss from its defining equation or implementation. Open with
-the specific change and its reason. State what the current term penalizes or
-rewards and what the proposed term changes. Then show the resulting formula.
+the specific change and its reason. Explain what the old and new terms penalize
+or reward, and which existing terms the revised formulation makes unnecessary.
+Show the resulting formula.
 Distinguish what follows from the formula from behavior that needs evidence.
 
 For a loss-only specification, write the scalar computation from the agreed
@@ -75,14 +77,17 @@ use [their comparison](#performance-claims). Read those branches when selected.
    established causes distinct from unconfirmed hypotheses.
 2. **Decide the complete repair and verification before editing.** Reuse the
    existing numerical provider, data producer and independent oracle. Select the
-   owning mechanism, necessary caller changes and code/support to retire. Settle
+   owning mechanism and necessary caller changes. Derive which old terms,
+   constraints, corrections, or state the revised method can remove while
+   preserving its required guarantees. Include those removals in the repair. Use
+   [Method choice](#method-choice) when the appropriate method is still open. Settle
    a method/domain/acceptance change through [Decision Order](agent-orchestration.md#decision-order)
    before dependent edits; a repair derived from the agreed mathematics proceeds.
 3. **Implement and remove by responsibility unit.** Complete the API and caller
-   changes, delete superseded corrections and exclusive helpers/flags/fallbacks,
-   and move tests of retained guarantees to the retained API. Keep required method
-   components, valid inputs and safety boundaries. Complete the planned units
-   before their final validation; edits and commits are not separate test gates.
+   changes, remove the redundant parts and their exclusive helpers, flags, and
+   fallback paths, and move tests of retained guarantees to the retained API.
+   Keep required method components, valid inputs and safety boundaries.
+   Complete the planned units before their final validation.
 4. **Review the final state, then validate.** Compare the resulting computation
    and references with the formulation; repair remaining old paths or missing
    callers first. Format and run the selected product-API checks with independent
@@ -96,6 +101,22 @@ The convergence of an iterative method is a property of its implemented update
 and stopping rule under stated assumptions. Do not add proof-only state, runtime
 proof checks, or diagnostic gates to make a convergence claim pass. Preserve the
 public numerical contract unless the task authorizes a contract change.
+
+## Method choice
+
+Start the argument from the governing equations, valid inputs, and the criterion
+the method must satisfy. Derive what the current method and plausible alternatives
+guarantee under those premises. A derivation or an admissible counterexample can
+settle applicability. When using a result from the literature, identify which
+premises of that result hold here and what follows. Use
+[literature-survey](literature-survey.md) when a missing result matters.
+
+State the preferred method, the reasoning for its advantage under the chosen
+criterion, and the scope of the conclusion before implementing. If the premises
+leave the choice open, state what follows under each relevant condition and
+identify the unresolved premise that could change the decision. Use comparable
+observations for empirical premises such as runtime. A specified method or a
+repair established by the governing equations can proceed directly.
 
 ## Before optional changes
 
@@ -118,13 +139,15 @@ or execution of a theory-only request.
 
 ## Hyperparameter selection
 
-Start with the numerical outcome the setting must support and work backward to
-what determines the choice. Propose one initial setting grounded in the agreed
+If the evidence calls the method into question, use [Method choice](#method-choice)
+first. Once the method is grounded, work backward from the numerical outcome
+the setting must support. Propose one initial setting grounded in the agreed
 setting, the method's equations or bounds, a relevant measured scale, or a
 documented setting under matching conditions. For example, use the update size
 relative to parameter scale when it determines the learning-rate choice. When
-the choice depends on an unknown quantity, state why it matters and measure it
-with a representative input or a short run with the single baseline setting.
+the choice depends on an unknown quantity, derive how it constrains the setting.
+Use existing evidence or measure that quantity on a representative input or a
+short run with the single baseline setting when its value determines the choice.
 If that run fails, trace the cause before adjusting the setting.
 
 Present and run hyperparameter comparisons only when the user explicitly
