@@ -39,6 +39,9 @@ upstream design change-review.md evidence-driven review and recheck
 
 大きめの refactor を、feature 追加ではなく挙動保存つきの再編として扱います。
 
+コードの分割や統合では、変更単位を決めるときに
+[code-decomposition](code-decomposition.md) を使います。
+
 通常の置換・統合と重複旧実装の廃止に
 [RC-09](../../documents/design/responsibility-cleanup.md#duplicate-implementation-retirement)
 を適用します。差分量ではなく SEP-06 の完成後のコードスペースを基準に設計し、依頼に含まれる

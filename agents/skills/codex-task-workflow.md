@@ -32,6 +32,10 @@ the failure owner is unclear.
 
 ## Implementation and deletion
 
+When implementation introduces or changes a function, type, file, or module
+boundary, use [code-decomposition](code-decomposition.md) to choose the owning
+unit before editing.
+
 Keep caller changes and retirement in the same change. Review the final diff
 and references for obsolete code, unsupported stabilization, and unnecessary
 variables using [change-review](change-review.md#procedure).
