@@ -22,6 +22,11 @@ Read applicable instructions and the selected owner; consult an index only for
 an unresolved owner and conditional references only when needed. Reuse unchanged
 context/evidence. The contracts below apply without an installed Skill/runtime.
 
+For code edits and reviews, read the [coding conventions index](documents/conventions/README.md)
+when it is available. Apply the relevant shared guidance and the affected
+repository's own conventions. The implementation and review skills also link
+to the shared index.
+
 ## Always-On Boundary
 
 - **Authority:** the latest explicit user agreement defines outcome, acceptance,
