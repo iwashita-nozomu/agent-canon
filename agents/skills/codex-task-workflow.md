@@ -30,6 +30,10 @@ owner and tools. Use [Decision Order](agent-orchestration.md#decision-order) for
 a missing decision and [cause localization](dependency-analysis.md#method) when
 the failure owner is unclear.
 
+For code changes, use the relevant sections of the
+[coding conventions](../../documents/conventions/README.md) alongside the
+target repository's rules.
+
 ## Implementation and deletion
 
 Before choosing where to add or move a code responsibility, read and apply
