@@ -49,9 +49,8 @@ runtime_schema:
     - none
     - external-runtime
     - explicit-target
-  # Commands exposed by tools/runtime/dispatch/agent-canon/src/main.rs that do not have a
-  # one-file catalog entry below. Keeping this inventory here prevents the
-  # dispatcher from silently dropping a first-class Rust route.
+  # Native selectors with no separate entry below. The dispatcher registers
+  # them here. Only rows with public: true appear in the user inventory.
   rust_public_commands:
     - id: rust-bootstrap-runtime
       selector: bootstrap-runtime
@@ -66,6 +65,7 @@ runtime_schema:
       selector: skill-shim-materializer
       path: tools/runtime/dispatch/agent-canon/src/catalog/skill_materialization.rs
     - id: rust-render-code-template
+      public: true
       selector: render-code-template
       path: tools/runtime/dispatch/agent-canon/src/code_template_rendering.rs
     - id: rust-skill-dependency-map
@@ -96,9 +96,11 @@ runtime_schema:
       selector: chatgpt-codex-route
       path: tools/runtime/dispatch/agent-canon/src/chatgpt_codex_routing.rs
     - id: rust-version
+      public: true
       selector: --version
       path: tools/runtime/dispatch/agent-canon/src/main.rs
     - id: rust-capability-route
+      public: true
       selector: capability-route
       path: tools/runtime/dispatch/agent-canon/src/catalog/skill_routes.rs
     - id: rust-rust-migration-audit
@@ -112,29 +114,36 @@ runtime_schema:
       path: tools/runtime/dispatch/agent-canon/src/native_release.rs
       writes: true
     - id: rust-docs
+      public: true
       selector: docs
       path: tools/runtime/dispatch/agent-canon/src/docs.rs
       writes: true
     - id: rust-structured-analysis
+      public: true
       selector: structured-analysis
       path: tools/runtime/dispatch/agent-canon/src/structured_analysis.rs
       writes: true
     - id: rust-python-structure-hash
+      public: true
       selector: python-structure-hash
       path: tools/runtime/dispatch/agent-canon/src/python_structure_hash.rs
     - id: rust-python-structure-hash-report
+      public: true
       selector: python-structure-hash-report
       path: tools/runtime/dispatch/agent-canon/src/python_structure_hash_report.rs
       writes: true
     - id: rust-python-structure-hash-impact
+      public: true
       selector: python-structure-hash-impact
       path: tools/runtime/dispatch/agent-canon/src/python_structure_hash_impact.rs
       writes: true
     - id: rust-python-structure-hash-scope-plan
+      public: true
       selector: python-structure-hash-scope-plan
       path: tools/runtime/dispatch/agent-canon/src/python_structure_hash_scope_plan.rs
       writes: true
     - id: rust-python-module-groups-check
+      public: true
       selector: python-module-groups-check
       path: tools/runtime/dispatch/agent-canon/src/python_module_groups.rs
     - id: rust-historical-skill-usage-read

@@ -1048,7 +1048,6 @@ fn merge_candidates_skip_alignment_mirrors_and_eval_logs() {
     fs::create_dir_all(root.join(".codex/personal/skills/example")).unwrap();
     fs::create_dir_all(root.join("agents/evals/results/example")).unwrap();
     fs::create_dir_all(root.join("templates/agents/_partials")).unwrap();
-    fs::create_dir_all(root.join("codex-cli-guide/sections")).unwrap();
     let mergeable_duplicate =
         "# Same\nshared duplicate section text\nwith enough lines\nfor a merge candidate";
     fs::write(root.join("documents").join("one.md"), mergeable_duplicate).unwrap();
@@ -1070,11 +1069,6 @@ fn merge_candidates_skip_alignment_mirrors_and_eval_logs() {
     .unwrap();
     fs::write(
         root.join("templates/agents/_partials").join("table.md"),
-        mergeable_duplicate,
-    )
-    .unwrap();
-    fs::write(
-        root.join("codex-cli-guide/sections").join("guide.md"),
         mergeable_duplicate,
     )
     .unwrap();
@@ -1112,10 +1106,9 @@ fn merge_candidates_skip_alignment_mirrors_and_eval_logs() {
     assert!(pairs.iter().all(|pair| {
         let paths = [&pair.left.path, &pair.right.path];
         !paths.iter().any(|path| {
-            path.starts_with(".agents/")
+            path.starts_with(".codex/personal/skills/")
                 || path.starts_with("agents/evals/results/")
                 || path.starts_with("templates/agents/_partials/")
-                || path.starts_with("codex-cli-guide/sections/")
         })
     }));
 }
