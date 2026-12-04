@@ -134,9 +134,15 @@ of calculations for every visualization.
 
 ## Chart Families
 
+For one-off or infrequently presented results, prefer a figure or graph as
+the main view. Choose a layout that makes the comparison, trend, or
+distribution visible at a glance. Use a table when readers need to look up
+exact values, and prose when a single value answers the question.
+
 Use question-to-geometry defaults, then lock the geometry in each figure block.
 
-- Status reporting: table or status heatmap
+- Status patterns across cases or time: status heatmap
+- Exact status lookup by case: table
 - Distribution checks: histogram + ECDF
 - Matrix views: heatmap over two index dimensions
 - Coordinate-value distributions: 2D density, hexbin, or quantile bands
