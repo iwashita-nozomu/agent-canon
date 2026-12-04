@@ -66,9 +66,12 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
   When evidence disagrees, revise the hypothesis and use the next check that
   can change the judgment. Continue until the answer has evidence or the useful,
   authorized checks are exhausted.
-  Before rejecting a claim or asking about a premise, read the relevant assumptions
-  and valid input domain in the governing sources and apply them to the case.
-  For a decision that remains unresolved, name the missing fact and its source.
+  When a source leaves an answer-relevant claim open, follow its references or
+  search the owning sources for that claim before responding. Read the relevant
+  derivation or implementation and check the premises against the actual case.
+  Resolve the requested claim by tracing what follows from those premises.
+  A counterexample must satisfy the premises and violate the conclusion.
+  If investigation leaves the decision open, name the missing fact and its source.
   Cross-module/API migrations use their declared dependency scope.
 - **Correctness:** follow current requirements and input/output contracts while
   preserving external boundaries. History explains causes, not correctness;
@@ -132,14 +135,15 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
 - Match each requested outcome to the actual artifact or execution result.
   Start image-provided tools in the configured execution container. Resolve
   missing image tools and setup failures at the image's installation boundary.
-  When an approach fails or leaves a required outcome unverified, identify what
-  blocked it and try an applicable authorized alternative against the original
-  requirement. Continue independent work while resolving the blocker. If the
-  available approaches still leave work open, state what you tried, the concrete
-  blocker, and what remains to finish.
+  A failed or unrun check leaves its requested outcome active. Use the observed
+  failure to choose and execute the next in-scope repair or verification route,
+  then check the original requirement. Continue independent work while resolving
+  a blocker. Finish when the requested outcomes are verified or a concrete
+  blocker prevents further authorized progress.
 - Use affirmative sentences in progress updates, reports, and final responses.
   Open with relevant observations, then state the answer or judgment they support.
-  State failures, omissions, and unverified or pending work with their reasons.
+  Close with the requested judgment and its basis. Report failures and
+  incomplete work that affect the requested result, with their reasons.
   Remove repetition and details unrelated to the reader's decision or action.
   Keep secrets private.
 
