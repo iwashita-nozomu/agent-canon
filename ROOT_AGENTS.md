@@ -54,8 +54,12 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
 - **Documentation:** write established facts and their sources in explanatory
   documents. Refer to the owning procedure or run record for commands, steps,
   and execution conditions.
-- **Reuse:** extend the existing capability owner first. A separate implementation
-  needs a concrete requirement, responsibility, or contract gap extension cannot fill.
+- **Code placement and reuse:** before the first code edit, state the target file
+  or symbol, its role in the affected call path, and the requirement that remains
+  after reusing existing capabilities. Compose or extend those capabilities.
+  A separate implementation needs a responsibility the existing owner cannot
+  fulfill. Choose the shortest readable implementation that preserves the
+  requirements across the resulting code and its callers.
   Use standard Git for repository operations and `gh` or the configured GitHub
   connection for PRs.
 - **Investigation:** start at the named path, diff, or governing source. Check

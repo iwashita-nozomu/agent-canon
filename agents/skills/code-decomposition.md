@@ -14,8 +14,11 @@ downstream design refactor-loop.md boundary decisions in structural refactoring
 
 Use when adding or moving a responsibility, or deciding whether to split,
 combine, or keep functions, types, files, or modules. Start with the affected
-entry point and read its callers, state ownership, and dependencies. Identify
-the guarantee the code provides and a concrete change that could affect it.
+entry point and trace its callers, state ownership, and dependencies. Before
+writing code, state its intended path or symbol, its role in that flow, and
+the requested behavior the existing code leaves unmet. Compare direct use,
+composition, and extension of the existing owner. Add a separate unit when
+it can own a distinct responsibility that the existing owner cannot provide.
 
 - **Keep together** code that enforces the same invariant or owns the same
   state and lifecycle. Combine fragments when callers must navigate several
@@ -26,12 +29,13 @@ the guarantee the code provides and a concrete change that could affect it.
   focused interface. Let callers express what they need while the owner hides
   representation, algorithm, or external protocol details. Extend an existing
   owner when it already provides the needed responsibility.
-- **Compare the resulting code.** For the concrete change, compare where
-  edits would land, what the caller would need to know, and which dependencies
-  would cross each candidate boundary. Prefer the arrangement with a clearer
-  call path, fewer exposed details, and one owner for each invariant. Use file
-  length as a cue to inspect the code. Apply the repository's language and
-  layout conventions after deciding the logical boundary.
+- **Compare the resulting code.** Put behavior with a shared meaning, contract,
+  and reason to change behind one owner. Compare the completed implementation,
+  including caller work, dependencies, state, and failure paths. Prefer designs
+  that share a single guarantee or state transition and thereby remove redundant
+  wrappers or branches. Choose the shortest readable arrangement that preserves
+  the required inputs, results, failure behavior, and safety. Use file length as
+  a cue to inspect the code and follow the repository's layout conventions.
 
 For example, keep the steps that validate and commit an update with the state
 that owns its invariant. An input format that can change independently can live
