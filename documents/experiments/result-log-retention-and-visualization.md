@@ -134,29 +134,31 @@ directly from inside a container and tunneling to the container IP.
   source tree.
 - For experiment source placement, follow
   [Branch Scope](../operations/BRANCH_SCOPE.md#experiment-topic-branch-scope).
-- Before removing topic code, use the target repository's Issue to list the
-  exact `summary.md` paths absent from `main` and retain those summaries. Do not
-  invent paths for the Issue.
 
-### Remove mathematically invalid experiment results
+### Withdraw experiment code and results
 
-When review confirms a mathematical error in the selected experiment scope,
-comparison conditions, or implementation, remove the affected results at
-discovery. Trace the error from the agreed definitions and actual execution
-to the affected runs or cases. Remove their output and archive copies from the
-result set, and remove dependent aggregates, figures, and claims from reports.
-Rebuild mixed outputs from valid cases. For a variant whose latest run was
-invalid, point both latest-result files to verified results or remove the pair.
+When removing experiment code, use the recorded execution commit, source path,
+and run configuration to identify results produced by that code. Remove those
+results in the same change as the code. When review confirms a mathematical
+error in the experiment scope, comparison conditions, or implementation,
+trace the error from the agreed definitions and actual execution to the
+affected runs or cases and remove their results at discovery.
+
+Remove the affected run outputs and archive copies, along with dependent
+summaries, aggregates, figures, and claims from reports. Rebuild mixed outputs
+from valid retained runs. Point both latest-result files to verified retained
+results or remove the pair when they still reference a withdrawn run.
 
 Record the cause and affected runs briefly in the existing experiment note.
-The archive preservation rules below apply to valid evidence, including
-experiments that correctly measure an unfavorable outcome.
+Use the archive preservation rules below for valid retained results, including
+correctly measured unfavorable outcomes.
 
 ## Experiment Archive And Summary Retention
 
-Keep active raw logs in ignored scratch. Before cleanup, preserve the
-reproducibility record: source and execution commit, topic/config and input
-identity, command/environment, logs, and results needed to interpret the run.
+Keep active raw logs in ignored scratch. For a result selected for retention,
+preserve the executable source at its recorded commit with the topic/config and
+input identity, command/environment, and logs needed to reproduce or interpret
+the run.
 
 Compress the selected materials at the topic's archive path, then add the
 archive with `git annex add <archive-path>`. Git commits the annex reference and
@@ -164,10 +166,11 @@ summary metadata, not a bulky raw payload. Transfer the payload through the
 configured annex destination and confirm that it is retrievable; a Git push
 alone does not establish payload transfer.
 
-Retain a completed `summary.md` in `main` with the archive retrieval method,
-execution commit, results, and limits before retiring the topic code. Remove
-retired topic-only or diagnostic code after that evidence is retained, while
-keeping shared models, helpers, execution infrastructure, and regression tests.
+For retained results, keep the completed `summary.md` in `main` with the
+archive retrieval method, execution commit, results, and limits. Before closing
+the branch, confirm that its retained execution source and archive are
+retrievable and record any missing expected summary paths in the target Issue.
+Keep shared models, helpers, execution infrastructure, and regression tests.
 Closed verification or diagnosis has its own scope and is distinct from an
 active experiment.
 
