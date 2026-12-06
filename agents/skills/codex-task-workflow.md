@@ -37,12 +37,13 @@ Apply the relevant guidance alongside the target repository's rules.
 
 ## Implementation and deletion
 
-Before choosing where to add or move a code responsibility, read and apply
-[code-decomposition](code-decomposition.md) to the affected code and callers.
+Before adding code or moving a responsibility, use
+[code-decomposition](code-decomposition.md) to settle its placement and necessity.
 
-Keep caller changes and retirement in the same change. Review the final diff
-and references for obsolete code, unsupported stabilization, and unnecessary
-variables using [change-review](change-review.md#procedure).
+Keep caller changes and retirement in the same change. Use
+[change-review](change-review.md#procedure) to compare the final diff with the
+placement decision and remove obsolete code, redundant helpers or branches,
+unsupported stabilization, and unnecessary variables.
 
 ## Coordination handoff
 

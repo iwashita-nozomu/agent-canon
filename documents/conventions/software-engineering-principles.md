@@ -95,7 +95,7 @@ sanitizer 等を選びます。未確認の保証は未検証として報告し�
 | High cohesion / low coupling | owner 内の整合と owner 間 drift の低減 | 共有 invariant と concrete dependency graph | 見た目が似た処理を同居させる |
 | Information hiding | stable contract と内部詳細の分離 | caller が必要とする role、public behavior、effect boundary | temporary path、storage、生成順序を API にする |
 | Dependency direction | policy が detail に支配されることの防止 | caller/provider、composition root、adapter、import edge | 実装が一つしかないのに abstraction を増やす |
-| KISS | 完全な contract に対する変更後の保守コードスペースの最小化 | 新旧実装、owner、state、branch、surface、invariant の比較 | 最短 code、minimum diff、旧実装温存、error path 省略 |
+| KISS | 完全な contract に対する変更後の保守コードスペースの最小化 | 新旧実装、owner、state、branch、surface、invariant の比較 | 文字数だけの短縮、minimum diff、旧実装温存、error path 省略 |
 | YAGNI | speculative mechanism と未使用 invariant の増殖防止 | concrete caller、current requirement、reachable failure | 要求済み migration や cleanup を未完にする |
 | DRY | 同じ knowledge / policy / state の複数正本化防止 | 同じ意味、contract、change reason、owner | textual similarity だけで異なる意味を統合する |
 | Change locality | reviewable で rollback 可能な responsibility closure | owner と evidence-linked consumers / docs / tests | symptom file だけに閉じて root owner を残す |
@@ -201,7 +201,8 @@ inheritance、substitutability、interface segregation、DI container、public o
 ### SEP-06 KISS
 
 KISS は、合意した完成形を満たす候補の中で、変更後に保守するコードスペースを最小にします。
-対象の責務と、完成後の利用側まで含めた構造を比較して選びます。
+実装前に、コードの配置先と責務、追加で満たす要求を明らかにします。既存の抽象化で同じ契約を
+まとめ、実装と利用側を合わせて、必要な挙動と可読性を保てる最短の構造を選びます。
 
 | 対象 | 出発点と判断 |
 | --- | --- |
