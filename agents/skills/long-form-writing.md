@@ -30,8 +30,9 @@ or formatting fix.
 
 Write from established facts and their sources. Use the
 [evidence guidance](../internal-routines/verification-result-structuring.md#structure-before-writeout)
-to explain what reported numbers measure. In explanatory prose, link to the
-relevant runbook or execution record for commands, setup, and conditions.
+to connect facts to conclusions and explain reported quantities. In explanatory
+prose, link to the relevant runbook or execution record for commands, setup, and
+conditions.
 Put the steps for a requested how-to in its procedure.
 
 設計文書では、節ごとに異なる内容を書きます。

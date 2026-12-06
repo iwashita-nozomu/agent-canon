@@ -22,8 +22,8 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/dependenc
 
 ## Procedure
 
-資料の仮定と判定基準を確認し、[報告の指針](../internal-routines/verification-result-structuring.md#structure-before-writeout)
-に従って、結論と根拠、その適用範囲を示します。
+依頼が求める答えと資料の仮定を確かめ、[結論の組み立て](../internal-routines/verification-result-structuring.md#structure-before-writeout)
+に従って、判断を決める観測とその理由を整理します。
 
 1. 章立てを決めます。使える構成は再利用し、不足する構成は
    [structure-planning](structure-planning.md#before-prose) で決めます。
@@ -52,8 +52,8 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/dependenc
 ## Draft review
 
 [レビューと再確認](change-review.md#review-and-recheck) を下書きに適用します。
-読者が章立てと図表から主張をたどれるかを確かめ、元の観測・比較対象・仮定から
-その結論を導けるかを別の視点で読みます。判断を変えうる矛盾や根拠の不足が見つかったら、
+結論と要約が依頼の問いに答え、元の観測・比較・仮定が支える判断と一致するかを
+確かめます。判断を変えうる矛盾や根拠の不足が見つかったら、
 該当する資料、図表、章立てに戻って修正します。修正した結論に依存する節や要約も読み直します。
 
 ## Output
