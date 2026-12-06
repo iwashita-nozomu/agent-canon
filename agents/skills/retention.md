@@ -25,19 +25,17 @@ separate decisions.
 
 ## Topic code and result closeout
 
-For AgentCanon topic-code retirement only, follow the
-[branch scope](../../documents/operations/BRANCH_SCOPE.md#experiment-topic-branch-scope)
-and [archive/summary policy](../../documents/experiments/result-log-retention-and-visualization.md#experiment-archive-and-summary-retention).
-These require retrievable evidence before retirement, preserve shared
-infrastructure and completed summaries on `main`, and define when an Issue
-lists missing summary paths.
+Use the [result removal policy](../../documents/experiments/result-log-retention-and-visualization.md#withdraw-experiment-code-and-results)
+for experiment code removal or confirmed mathematical errors, and the
+[archive and summary policy](../../documents/experiments/result-log-retention-and-visualization.md#experiment-archive-and-summary-retention)
+for retained results and their execution source.
 
 ## Failure-closed rules
 
 - Unknown value, destination, or preservation condition means defer, not delete.
 - Give each source unit one disposition; split only when its parts need different treatment.
 - Reuse a verified retained copy when it meets the preservation need.
-- Delete only after required copies are retrievable and the preservation condition holds.
+- Clear working copies of retained results after verifying their archived copies.
 - Archive execution remains with the existing archive owner.
 
 ## Handoff

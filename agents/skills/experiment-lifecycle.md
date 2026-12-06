@@ -48,6 +48,8 @@ requires a request for that outcome.
    partial work, and keep source/config/command details needed to reproduce or
    interpret that result. A partial or failed run does not establish a completed
    comparison.
+   When experiment code is removed or a mathematical error is confirmed, apply
+   the [result removal policy](../../documents/experiments/result-log-retention-and-visualization.md#withdraw-experiment-code-and-results).
 4. Rerun only when the question or supported cause requires another run. Keep
    changed inputs or execution conditions identifiable; report what changed and
    what the comparison can establish.
@@ -93,10 +95,3 @@ tools/bin/agent-canon run-managed-experiment \
   [branch requirements](../../documents/operations/BRANCH_SCOPE.md#experiment-topic-branch-scope).
   Use [report-writing](report-writing.md) first for report structure and
   [paper-writing](paper-writing.md) for the arXiv-level manuscript.
-- Retiring AgentCanon topic code: apply the existing
-  [topic branch scope](../../documents/operations/BRANCH_SCOPE.md#experiment-topic-branch-scope)
-  and [archive and summary policy](../../documents/experiments/result-log-retention-and-visualization.md#experiment-archive-and-summary-retention).
-  That policy requires retrievable retained evidence before retirement and
-  preserves shared models/helpers, execution/regression infrastructure, and
-  completed summaries on `main`; list exact summaries missing from `main` in
-  the target Issue.

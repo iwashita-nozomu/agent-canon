@@ -62,7 +62,10 @@ report の構成・図・執筆手順は [report-writing](../../agents/skills/re
 論文の執筆は [paper-writing](../../agents/skills/paper-writing.md) の既存 owner に従います。
 
 `main` には簡潔な完了済み `summary.md` と、論文・結果・archive の安定した参照を残します。
-topic code や branch の削除前に、原稿 source と参照先が保持され、取得できることを確認します。
+ブランチを閉じるときは、残す結果の実行コミットに対応するコード・設定と、原稿・結果の
+参照先を取得できる状態にします。実験コードそのものを削除するときは、実行コミットから
+対応する結果を特定し、同じ変更で削除します。
+[実験コードと結果の削除規約](../experiments/result-log-retention-and-visualization.md#withdraw-experiment-code-and-results)
 閉じた verification / diagnosis は active experiment と別の scope として扱います。
 raw log、archive、summary の扱いは
 [Result Log Retention And Visualization](../experiments/result-log-retention-and-visualization.md#experiment-archive-and-summary-retention)

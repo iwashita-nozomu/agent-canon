@@ -97,8 +97,11 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
   diff/evidence with the purpose. Ask only about genuinely unsettled major direction,
   otherwise proceed from the known agreement without new manifests or paperwork.
 - **Experiment branches:** keep topic code/config on its experiment branch and
-  active raw logs in ignored scratch. Preserve reproduction inputs, execution commit,
-  and selected archived evidence. Complete its manuscript and selected report
+  active raw logs in ignored scratch. For retained results, preserve the exact
+  execution source, configuration, reproduction inputs, and selected archived
+  evidence. When removing experiment code, identify its runs by execution commit
+  and remove their results and dependent outputs in the same change.
+  Complete its manuscript and selected report
   before closing the research experiment branch;
   retain a self-contained, arXiv-quality manuscript source at the project's existing
   manuscript owner/path, grounded in the actual question, related work, method,
@@ -106,8 +109,9 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
   this requires neither arXiv upload nor a new paper for each run. For experiment
   repositories, `main` retains shared models/helpers, execution/regression infrastructure,
   concise completed `summary.md` files, and stable manuscript/result/archive references
-  with retrieval method, execution commit, results, and limits. Preserve the manuscript
-  and these references before retiring topic/diagnostic code or deleting its branch.
+  with retrieval method, execution commit, results, and limits. Before deleting a
+  branch, confirm that the manuscript and the source and references for retained
+  results remain retrievable.
   Treat closed verification/diagnosis separately; ordinary product code may live on `main`.
 
 ## Runtime Owner Map

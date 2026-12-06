@@ -53,6 +53,10 @@ GPU/JAX 環境の所有境界、artifact / visualization.py renderer / README �
 - toy-only、単一 difficulty 帯、baseline 未比較から scalability、superiority、広い theorem
   を主張していない
 
+実験コードの削除や数理的な誤りを確認したら、影響する run と集計・図表・報告の主張を確認し、
+[実験コードと結果の削除規約](../../documents/experiments/result-log-retention-and-visualization.md#withdraw-experiment-code-and-results)
+を適用します。
+
 正式な report をレビューする場合は、`report-writing` が選んだ本文構成と
 [documents/experiments/experiment-report-style.md](../../documents/experiments/experiment-report-style.md) を参照します。ここでは reader-facing
 文章を再作成せず、結果と claim の対応だけを判定します。
