@@ -10,10 +10,10 @@ downstream design ./object-oriented-design.md OOP and SOLID specialization
 
 # コーディング規約索引
 
-repo 全体で先に見るのは、言語・framework・programming paradigm に依存しない規約です。
-言語や実装系に固有の補足は、その後に必要なものだけ読みます。
+機能実装、不具合修正、リファクタリング、コードレビューでは、対象の判断に関係する共通規約を参照します。
+言語や実装系に固有の判断には、該当する補足規約を使います。
 
-## 先に読む
+## 共通規約
 
 - [ソフトウェア工学原則](software-engineering-principles.md)
   - contract、責務、依存、KISS / YAGNI / DRY、変更単位、検証、failure、traceability の正本

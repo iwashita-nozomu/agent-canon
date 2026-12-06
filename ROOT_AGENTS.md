@@ -127,6 +127,11 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
   `code-decomposition` skill if available before choosing where the code belongs.
   The selected workflow owns execution, delegation, and validation. AgentCanon
   maintenance does not authorize edits to consumers' generated instructions.
+- Before editing or reviewing code, read the relevant coding conventions. Use
+  the repository's `documents/conventions/README.md` when present. Otherwise,
+  use the available-skill list to open `codex-task-workflow` for an edit or
+  `change-review` for a review. Open the shared conventions linked in that
+  skill by resolving the link from the directory of the file that contains it.
 - Prefer the current agent. Delegate when explicit requirements, needed independent
   judgment, or separable parallel work justify transfer/integration cost.
 - Keep the plan and handoff in the current conversation. Do not create or maintain

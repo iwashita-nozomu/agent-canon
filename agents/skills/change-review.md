@@ -19,6 +19,11 @@ for the review response.
 Use the host's ordinary review capability where available; this owner adds the
 AgentCanon-specific source, generated-surface, and retirement boundaries.
 
+For code reviews, read the applicable
+[shared coding conventions](../../documents/conventions/README.md).
+Open `../../documents/conventions/README.md` from this file's directory.
+Apply the relevant guidance alongside the target repository's rules.
+
 ## Procedure
 
 1. Compare the actual diff and resulting behavior with changed and retained
