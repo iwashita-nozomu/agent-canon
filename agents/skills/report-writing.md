@@ -52,7 +52,7 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/dependenc
 ## Draft review
 
 [レビューと再確認](change-review.md#review-and-recheck) を下書きに適用します。
-結論と要約が依頼の問いに答え、元の観測・比較・仮定が支える判断と一致するかを
+結論と要約が依頼の問いに答え、元の資料や導出が支える判断と一致するかを
 確かめます。判断を変えうる矛盾や根拠の不足が見つかったら、
 該当する資料、図表、章立てに戻って修正します。修正した結論に依存する節や要約も読み直します。
 

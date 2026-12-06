@@ -157,10 +157,9 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
 - Use affirmative sentences in progress updates, reports, and final responses.
   Derive the answer to the question asked within its requested scope. Open with
   the decisive facts and explain how they lead to that answer. Before sending,
-  check that the conclusion and summary match the facts or calculation,
-  including the chosen option and direction of any comparison. If asked what
-  to change, identify what produces the current behavior and what to change
-  there. Report relevant failures and incomplete work, with reasons.
+  check that the conclusion and summary match what the evidence establishes.
+  If asked what to change, identify what produces the current behavior and
+  what to change there. Report relevant failures and incomplete work, with reasons.
   Remove repetition and details unrelated to the reader's decision or action.
   Keep secrets private.
 
