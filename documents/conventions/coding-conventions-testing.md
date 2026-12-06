@@ -223,34 +223,12 @@ pytest wrapper を作らず、その checker を validation route に入れま�
 - `Adequacy Evidence`: branch/edge coverage、mutation score、regression replay、manual review のどれで assertion の強さを確認するか。
 - `Do Not Freeze`: private helper、internal call sequence、mock order、全文 error prose、stdout 全文一致など、public contract でない実装詳細を固定しない根拠。
 
-### 3.1 数値テスト採用ゲート
+### 3.1 数値挙動の検証
 
-数値テストは、変更の behavior contract が数値的な性質を持つ場合だけ追加します。
-solver、optimizer、floating-point approximation、residual、tolerance、random sampling、
-convergence、reference comparison、scientific experiment contract のどれにも関係しない
-docs、routing、metadata、string parsing、configuration、structure refactor では、
-数値 smoke、large random case、benchmark 風 test を追加しません。
-
-この判断は `mathematical necessity gate` として扱います。数値または数理的な
-判定・oracle・assertion は、`Numerical Trigger`、`Non-Numerical Alternative`、
-checker-owned property、proof obligation、または approved design の acceptance
-criterion に接続できる場合に採用します。
-
-数値テストを提案する前に、test plan で次を固定します。
-
-- `Numerical Trigger`: 数値テストが必要な具体的契約、既知 regression、acceptance
-  criterion、または proof / experiment requirement。
-- `Non-Numerical Alternative`: static contract、parser example、diagnostic key、
-  property、metamorphic relation、snapshot で同じリスクをより bounded に検証できない理由。
-- `Oracle`: closed-form value、known reference、invariant、residual bound、convergence
-  flag など、production path と同じ bug を複製しない expected。
-- `Budget`: unit test に置ける最小 dimension、固定 seed、fixture size、runtime。
-- `Execution Target`: 変更契約が必要とする backend と、project 所有の既存検証入口。
-
-`Numerical Trigger` がない場合は、数値テストを省きます。その場合も test plan には
-「数値テストを省いた理由」と、代わりに固定する observable behavior を 1 行で残します。
-long-running、broad benchmark、large random sweep は unit test ではなく experiment
-validation として理由とログ保存先を記録します。
+製品 API の数値挙動を確かめるときは、契約上の入力で通常の API を呼び、
+独立した根拠のある期待値で要求された結果を確認します。
+数理的な性質は前提からの導出または前提を満たす反例で判定します。
+数値試行や代入でその成否を判定する検査プログラムは、一時スクリプトを含めて作成禁止です。
 
 ### 3.2 Contract-Only Wrapper Gate
 

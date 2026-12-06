@@ -66,6 +66,7 @@ domain and give $L=0$, so the loss fixes $u=1$ and admits multiple values of $v$
 Structure a specification answer around its evidence and verdict. Give the
 source-checked premises and derivation or admissible counterexample. End with
 one sentence stating whether the requested property follows and why.
+Numerical checker programs, including temporary scripts, are prohibited.
 For a question about the result of a particular run, inspect its actual output
 or perform the needed calculation.
 
