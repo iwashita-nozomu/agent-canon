@@ -19,6 +19,11 @@ for the review response.
 Use the host's ordinary review capability where available; this owner adds the
 AgentCanon-specific source, generated-surface, and retirement boundaries.
 
+For code reviews, read the applicable
+[shared coding conventions](../../documents/conventions/README.md).
+Open `../../documents/conventions/README.md` from this file's directory.
+Apply the relevant guidance alongside the target repository's rules.
+
 ## Procedure
 
 1. Compare the actual diff and resulting behavior with changed and retained
@@ -26,9 +31,6 @@ AgentCanon-specific source, generated-surface, and retirement boundaries.
    governs conflicts, while compatible earlier requirements remain active. Use
    implementation rationale and target evidence to assess findings; history
    explains changes but does not define correctness.
-   For code changes, use the
-   [coding conventions](../../documents/conventions/README.md) relevant to the
-   changed code and target repository.
 2. After implementation, the owning reviewer must compare added numerical
    corrections and variables with the agreed equations and specification.
    The implementation owner must delete unsupported stabilization and unnecessary

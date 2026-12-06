@@ -22,11 +22,6 @@ Read applicable instructions and the selected owner; consult an index only for
 an unresolved owner and conditional references only when needed. Reuse unchanged
 context/evidence. The contracts below apply without an installed Skill/runtime.
 
-For code edits and reviews, read the [coding conventions index](documents/conventions/README.md)
-when it is available. Apply the relevant shared guidance and the affected
-repository's own conventions. The implementation and review skills also link
-to the shared index.
-
 ## Always-On Boundary
 
 - **Authority:** the latest explicit user agreement defines outcome, acceptance,
@@ -132,6 +127,11 @@ to the shared index.
   `code-decomposition` skill if available before choosing where the code belongs.
   The selected workflow owns execution, delegation, and validation. AgentCanon
   maintenance does not authorize edits to consumers' generated instructions.
+- Before editing or reviewing code, read the relevant coding conventions. Use
+  the repository's `documents/conventions/README.md` when present. Otherwise,
+  use the available-skill list to open `codex-task-workflow` for an edit or
+  `change-review` for a review. Open the shared conventions linked in that
+  skill by resolving the link from the directory of the file that contains it.
 - Prefer the current agent. Delegate when explicit requirements, needed independent
   judgment, or separable parallel work justify transfer/integration cost.
 - Keep the plan and handoff in the current conversation. Do not create or maintain
