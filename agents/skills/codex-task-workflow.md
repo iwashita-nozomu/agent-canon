@@ -53,9 +53,10 @@ When selected, use [subagent-bootstrap](subagent-bootstrap.md) for the handoff.
 
 Use the final artifacts and results to assess
 [completion readiness](../canonical/CODEX_COMPLETION.md#completion-readiness).
-When a required property fails or remains unverified, use the evidence to choose
-and execute the next repair or applicable check, then verify the original
-property.
+When a result fails or remains unverified, reassess the approach against the
+original requirement using the [investigation guidance](../../ROOT_AGENTS.md#always-on-boundary).
+Use the evidence to choose a targeted check, a local repair, or a different
+mechanism, then verify the original requirement.
 
-When the requested work is complete, report the result and wait for the user's
-next instruction. Plan or begin a subsequent task only after the user requests it.
+Follow [Task Entry](../../ROOT_AGENTS.md#task-entry) when resuming or completing
+the task.
