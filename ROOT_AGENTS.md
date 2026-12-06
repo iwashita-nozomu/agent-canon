@@ -54,8 +54,12 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
 - **Documentation:** write established facts and their sources in explanatory
   documents. Refer to the owning procedure or run record for commands, steps,
   and execution conditions.
-- **Reuse:** extend the existing capability owner first. A separate implementation
-  needs a concrete requirement, responsibility, or contract gap extension cannot fill.
+- **Code placement and reuse:** before the first code edit, state the target file
+  or symbol, its role in the affected call path, and the requirement that remains
+  after reusing existing capabilities. Compose or extend those capabilities.
+  A separate implementation needs a responsibility the existing owner cannot
+  fulfill. Choose the shortest readable implementation that preserves the
+  requirements across the resulting code and its callers.
   Use standard Git for repository operations and `gh` or the configured GitHub
   connection for PRs.
 - **Investigation:** start at the named path, diff, or governing source. Check
@@ -131,6 +135,11 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
   `code-decomposition` skill if available before choosing where the code belongs.
   The selected workflow owns execution, delegation, and validation. AgentCanon
   maintenance does not authorize edits to consumers' generated instructions.
+- Before editing or reviewing code, read the relevant coding conventions. Use
+  the repository's `documents/conventions/README.md` when present. Otherwise,
+  use the available-skill list to open `codex-task-workflow` for an edit or
+  `change-review` for a review. Open the shared conventions linked in that
+  skill by resolving the link from the directory of the file that contains it.
 - Prefer the current agent. Delegate when explicit requirements, needed independent
   judgment, or separable parallel work justify transfer/integration cost.
 - Keep the plan and handoff in the current conversation. Do not create or maintain
