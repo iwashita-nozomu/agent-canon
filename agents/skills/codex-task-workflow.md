@@ -32,6 +32,9 @@ the failure owner is unclear.
 
 ## Implementation and deletion
 
+Before choosing where to add or move a code responsibility, read and apply
+[code-decomposition](code-decomposition.md) to the affected code and callers.
+
 Keep caller changes and retirement in the same change. Review the final diff
 and references for obsolete code, unsupported stabilization, and unnecessary
 variables using [change-review](change-review.md#procedure).
