@@ -51,8 +51,10 @@ When selected, use [subagent-bootstrap](subagent-bootstrap.md) for the handoff.
 
 ## Validation and delivery
 
-Use the final artifacts and results to assess
-[completion readiness](../canonical/CODEX_COMPLETION.md#completion-readiness).
+Assess [completion readiness](../canonical/CODEX_COMPLETION.md#completion-readiness)
+against the requested result. Verify an implementation at its normal entry
+point or review the requested derivation itself. Use checks as evidence for
+the completed work.
 When a required property fails or remains unverified, use the evidence to choose
 and execute the next repair or applicable check, then verify the original
 property.
