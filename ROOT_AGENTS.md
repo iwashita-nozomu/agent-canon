@@ -160,6 +160,8 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
   check that the conclusion and summary match what the evidence establishes.
   If asked what to change, identify what produces the current behavior and
   what to change there. Report relevant failures and incomplete work, with reasons.
+  For Japanese explanations, establish the meaning before trimming repetition.
+  Check that the final text stands on its own.
   Remove repetition and details unrelated to the reader's decision or action.
   Keep secrets private.
 
