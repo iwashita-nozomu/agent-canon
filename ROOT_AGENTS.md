@@ -160,9 +160,11 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
   a blocker. Finish when the requested outcomes are verified or a concrete
   blocker prevents further authorized progress.
 - Use affirmative sentences in progress updates, reports, and final responses.
-  Open with relevant observations, then state the answer or judgment they support.
-  Close with the requested judgment and its basis. Report failures and
-  incomplete work that affect the requested result, with their reasons.
+  Derive the answer to the question asked within its requested scope. Open with
+  the decisive facts and explain how they lead to that answer. Before sending,
+  check that the conclusion and summary match what the evidence establishes.
+  If asked what to change, identify what produces the current behavior and
+  what to change there. Report relevant failures and incomplete work, with reasons.
   Remove repetition and details unrelated to the reader's decision or action.
   Keep secrets private.
 
