@@ -134,12 +134,6 @@ path = "documents/conventions/coding-conventions-testing.md"
 markers = ["Validation test/check", "failing_contract", "cause_classification", "intent_preservation", "documents/runtime/runtime-profiles-and-check-matrix.json", "documents/runtime/runtime-profiles-and-check-matrix.md"]
 
 [[contracts]]
-id = "mathematical_necessity_gate"
-[[contracts.surfaces]]
-path = "documents/conventions/coding-conventions-testing.md"
-markers = ["mathematical necessity gate", "Numerical Trigger", "Non-Numerical Alternative", "checker-owned property"]
-
-[[contracts]]
 id = "review_issue_routing"
 [[contracts.surfaces]]
 path = "documents/conventions/REVIEW_PROCESS.md"

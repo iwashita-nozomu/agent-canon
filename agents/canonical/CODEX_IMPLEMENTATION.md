@@ -149,6 +149,9 @@ For a failed test or unavailable execution, use the
 [test responsibility contract](../../documents/conventions/coding-conventions-testing.md#3-unit-test-contract)
 to distinguish missing input preparation from missing required API behavior,
 then repair the owning responsibility within the agreed contract and authority.
+If the finding disproves the chosen mechanism, select one that meets the
+original requirement and retire the superseded attempt and its exclusive
+support.
 When that repair interrupts other code work, retain and use its
 [return point](#return-from-a-repair-detour).
 Before changing that scope, expected result, or major approach, follow
