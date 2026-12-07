@@ -31,7 +31,6 @@ MARKER_CONTRACTS = {
     for contract in CONFIGURATION["contracts"]
 }
 HOOK_GUARDRAIL_POLICY_MARKERS = MARKER_CONTRACTS["hook_guardrail_policy"]
-MATHEMATICAL_NECESSITY_MARKERS = MARKER_CONTRACTS["mathematical_necessity_gate"]
 REVIEW_ISSUE_ROUTING_MARKERS = MARKER_CONTRACTS["review_issue_routing"]
 SOURCE_FILE_DEFINITION_ORDER_MARKERS = MARKER_CONTRACTS["source_file_definition_order"]
 STATIC_READ_VALIDATION_POLICY_MARKERS = MARKER_CONTRACTS[
@@ -93,9 +92,7 @@ path: tools/runtime/dispatch/agent-canon/src/github_workflow_check.rs
     "documents/conventions/coding-conventions-testing.md": (
         "Validation test/check failure failing_contract cause_classification intent_preservation "
         "documents/runtime/runtime-profiles-and-check-matrix.json "
-        "documents/runtime/runtime-profiles-and-check-matrix.md "
-        "mathematical necessity gate Numerical Trigger Non-Numerical Alternative "
-        "checker-owned property\n"
+        "documents/runtime/runtime-profiles-and-check-matrix.md\n"
     ),
     "documents/conventions/coding-conventions-reviews.md": "reviews\n",
     "documents/conventions/coding-conventions-experiments.md": "experiments\n",
@@ -159,14 +156,14 @@ path: tools/runtime/dispatch/agent-canon/src/github_workflow_check.rs
     "agents/skills/experiment-lifecycle.md": "experiment lifecycle owner\n",
     "agents/skills/worktree-health.md": "worktree health owner\n",
     "agents/skills/computational-optimization.md": (
-        "mathematical necessity gate iteration map stopping scalar failure semantics\n"
+        "iteration map stopping scalar failure semantics\n"
     ),
     "agents/skills/long-form-writing.md": "long-form writing owner\n",
     "agents/skills/python-review.md": "Python review owner\n",
     "agents/skills/oop-readability-check.md": "OOP readability owner\n",
     "agents/skills/formal-proof-workflow.md": (
         "program contract public entrypoint return projection proof obligation "
-        "mathematical necessity gate theorem surface\n"
+        "theorem surface\n"
     ),
     "agents/skills/README.md": "skill owner index\n",
     "agents/skills/catalog.yaml": (
@@ -374,7 +371,6 @@ class CheckConventionComplianceTest(unittest.TestCase):
         """Every skill policy source resolves to its canonical prose owner."""
         source_tables = (
             HOOK_GUARDRAIL_POLICY_MARKERS,
-            MATHEMATICAL_NECESSITY_MARKERS,
             REVIEW_ISSUE_ROUTING_MARKERS,
             SOURCE_FILE_DEFINITION_ORDER_MARKERS,
             STATIC_READ_VALIDATION_POLICY_MARKERS,
@@ -631,36 +627,6 @@ class CheckConventionComplianceTest(unittest.TestCase):
         missing = sorted(
             path
             for path in VALIDATION_FAILURE_RESPONSE_MARKERS
-            if path not in MINIMAL_REPO_FILES
-        )
-
-        self.assertEqual(missing, [])
-
-    def test_mathematical_necessity_gate_requires_markers(self) -> None:
-        """The testing policy retains its necessity-gate markers."""
-        policy_path = "documents/conventions/coding-conventions-testing.md"
-        marker = "Numerical Trigger"
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            root = Path(tmp_dir)
-            self.copy_minimal_repo(root)
-            policy = root / policy_path
-            policy.write_text(
-                policy.read_text(encoding="utf-8").replace(marker, ""),
-                encoding="utf-8",
-            )
-
-            result = self.run_checker(root)
-
-            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-            self.assertIn("mathematical_necessity_gate", result.stdout)
-            self.assertIn(policy_path, result.stdout)
-            self.assertIn(f"missing-marker:{marker}", result.stdout)
-
-    def test_minimal_fixture_covers_mathematical_necessity_surfaces(self) -> None:
-        """The minimal test fixture includes every math necessity surface."""
-        missing = sorted(
-            path
-            for path in MATHEMATICAL_NECESSITY_MARKERS
             if path not in MINIMAL_REPO_FILES
         )
 
