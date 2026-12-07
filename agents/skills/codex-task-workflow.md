@@ -55,9 +55,11 @@ Assess [completion readiness](../canonical/CODEX_COMPLETION.md#completion-readin
 against the requested result. Verify an implementation at its normal entry
 point or review the requested derivation itself. Use checks as evidence for
 the completed work.
-When a required property fails or remains unverified, use the evidence to choose
-and execute the next repair or applicable check, then verify the original
-property.
 
-When the requested work is complete, report the result and wait for the user's
-next instruction. Plan or begin a subsequent task only after the user requests it.
+When a result fails or remains unverified, reassess the approach against the
+original requirement using the [investigation guidance](../../ROOT_AGENTS.md#always-on-boundary).
+Use the evidence to choose a targeted check, a local repair, or a different
+mechanism, then verify the original requirement.
+
+Follow [Task Entry](../../ROOT_AGENTS.md#task-entry) when resuming or completing
+the task.

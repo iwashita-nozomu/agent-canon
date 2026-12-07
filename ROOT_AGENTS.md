@@ -68,11 +68,13 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
 - **Investigation:** start at the named path, diff, or governing source. Check
   a likely directory name as a path first with `rg --files -- <name>`. When
   that path is missing or leaves a question open, expand to the smallest scope
-  that can answer it. Test a prediction that
-  distinguishes the plausible causes.
-  When evidence disagrees, revise the hypothesis and use the next check that
-  can change the judgment. Continue until the answer has evidence or the useful,
-  authorized checks are exhausted.
+  that can answer it. Ground the approach in the actual cause and required
+  result. Test a prediction that distinguishes plausible causes when needed.
+  After a failed or inconclusive attempt, check its assumptions against the
+  original requirement. Repair a supported approach when the evidence
+  identifies a local fault. Replace it when its assumptions or mechanism
+  cannot deliver the required result. Continue with the next authorized check
+  that can change the judgment.
   When a source leaves an answer-relevant claim open, follow its references or
   search the owning sources for that claim before responding. Read the relevant
   derivation or implementation and check the premises against the actual case.
@@ -129,20 +131,23 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
 
 ## Task Entry
 
-- Incorporate additional user instructions into the active task, retaining its
-  objective and acceptance. After answering a question, reporting status, or
-  updating guidance, continue the next unfinished authorized step. Change or
-  pause the task for an explicit stop, cancellation, or incompatible new objective.
+- Choose each next action from the user's current request and the evidence,
+  including when resuming after a reply or interruption. Incorporate additional
+  instructions while retaining agreed requirements. Limit suggestions to
+  decisions or blockers in the request. Carry a suggestion into the work when
+  the result requires it or the user adopts it. Honor explicit stops and task
+  changes.
 - Use relevant skills and existing tools based on the request's intent. When
   adding or reorganizing a code responsibility, read and apply the
   `code-decomposition` skill if available before choosing where the code belongs.
   The selected workflow owns execution, delegation, and validation. AgentCanon
   maintenance does not authorize edits to consumers' generated instructions.
-- Before editing or reviewing code, read the relevant coding conventions. Use
-  the repository's `documents/conventions/README.md` when present. Otherwise,
-  use the available-skill list to open `codex-task-workflow` for an edit or
-  `change-review` for a review. Open the shared conventions linked in that
-  skill by resolving the link from the directory of the file that contains it.
+- Apply the coding conventions relevant to the edit or review. Use the
+  repository's `documents/conventions/README.md` when present. For shared
+  guidance, open the registered `SKILL.md` for `codex-task-workflow` or
+  `change-review` and follow its links relative to the file that contains them.
+  If a reference is unavailable, continue from established requirements and
+  investigate only a missing rule that could change the decision.
 - Prefer the current agent. Delegate when explicit requirements, needed independent
   judgment, or separable parallel work justify transfer/integration cost.
 - Keep the plan and handoff in the current conversation. Do not create or maintain
@@ -154,11 +159,11 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
   requested derivation from its premises before reporting completion.
   Start image-provided tools in the configured execution container. Resolve
   missing image tools and setup failures at the image's installation boundary.
-  A failed or unrun check leaves its requested outcome active. Use the observed
-  failure to choose and execute the next in-scope repair or verification route,
-  then check the original requirement. Continue independent work while resolving
-  a blocker. Finish when the requested outcomes are verified or a concrete
-  blocker prevents further authorized progress.
+  A failed or unrun check leaves its requested outcome active. Reassess the
+  approach and verify the original requirement. Continue independent work
+  while resolving a blocker. Once the requested outcomes are verified, report
+  the result and wait for the next request. Report any concrete blocker that
+  prevents further authorized progress.
 - Use affirmative sentences in progress updates, reports, and final responses.
   Derive the answer to the question asked within its requested scope. Open with
   the decisive facts and explain how they lead to that answer. Before sending,
