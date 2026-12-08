@@ -59,16 +59,10 @@ Read the row that can resolve the current decision. For Skills, use the
 
 ## Context Sweep
 
-実装、設計変更、文書改訂、実験計画の前に、repo evidence を根拠にします。
-まず現在の cause、適用される constraints、変更後に必要な guarantee を特定し、
-その判断を変える範囲だけを読みます。過去 task の context sweep や handoff は
-既定の着手条件にせず、現在の cause/guarantee が同じ根拠を要求するとき
-だけ再利用します。依頼された対象・成果物・受入条件を `requested_scope` として保持し、
-その全体を満たす担当と検証を選びます。
-未選択の出力を調査開始の前提にせず、profile / document bucket も request に無関係
-である evidence がある場合だけ `not_applicable` にします。
-担当による分割は作業順序を決めるために使います。実際の範囲更新は、共通の
-[scope principle](../../ROOT_AGENTS.md#always-on-boundary) に従います。
+依頼された対象・成果物・受入条件を全体として捉え、関係する仕様、実装、利用側をたどります。
+確認した事実が成果、進め方、検証を変えるかで調査範囲を選びます。過去の作業記録は、今の
+判断に関係する箇所を再利用します。担当や経路を分けるのは、必要な作業が変わる場合です。
+実際の範囲更新は [共通の範囲規則](../../ROOT_AGENTS.md#always-on-boundary) に従います。
 
 - `documents/`
 - repository-qualified GitHub Issue URLs/numbers and private packet locators
@@ -97,16 +91,9 @@ before interpreting or repairing tool output.
 
 ## Missing File Or Path Triage
 
-file や path の欠落を見つけたときは、再作成、削除済み判定、repo-local 例外扱いの前に template と shared canon を確認します。
-
-1. current repo で、欠落している path が root symlink view、synced root copy、shared workflow / skill / tool / memory surface、または template 由来の scaffold かを確認する
-1. template root または登録された template remote / current template main で同じ path の有無と現在の正本形を確認する
-1. standalone AgentCanon source checkout と親の development checkout で同じ path の有無、rename、移動、外部 runtime への移行理由を確認する
-1. AgentCanon-owned surface なら [documents/runtime/bootstrap-runtime.md](../../documents/runtime/bootstrap-runtime.md)、[documents/runtime/runtime-log-archive.md](../../documents/runtime/runtime-log-archive.md)、および選択した owner Skill に従い、standalone source update、shared runtime update、または意図的削除のどれかに分類する
-1. template と canon のどちらにも無く、task 固有に必要な file だけを新規作成候補にし、既存実装・文書で足りない理由を説明する
-
-欠落を見つけた agent は、handoff や review artifact に `missing_file_triage` として確認した template path、canon path、分類、次 action を記録します。
-欠落 path の判断は、template / canon 確認後の `missing_file_triage` に基づけます。
+依頼の成果に必要なファイルが見つからないときは、参照元から現在の正本や利用経路をたどります。
+テンプレートや AgentCanon が所有するファイルは、該当する正本・配布元で移動や削除の経緯を確認します。
+成果に必要な役割を既存の経路で満たせるかを判断し、必要なら担当箇所を修正します。
 
 ## Repository Task Boundary
 

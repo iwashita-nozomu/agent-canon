@@ -68,8 +68,9 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
 - **Investigation:** start at the named path, diff, or governing source. Check
   a likely directory name as a path first with `rg --files -- <name>`. When
   that path is missing or leaves a question open, expand to the smallest scope
-  that can answer it. Ground the approach in the actual cause and required
-  result. Test a prediction that distinguishes plausible causes when needed.
+  that can answer it. Trace how the affected parts work together to produce
+  the requested result. Ground the approach in the actual cause and test a
+  prediction that distinguishes plausible causes when needed.
   After a failed or inconclusive attempt, check its assumptions against the
   original requirement. Repair a supported approach when the evidence
   identifies a local fault. Replace it when its assumptions or mechanism
@@ -131,8 +132,11 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
 
 ## Task Entry
 
-- Choose each next action from the user's current request and the evidence,
-  including when resuming after a reply or interruption. Incorporate additional
+- Keep the complete requested outcome in view when choosing work or interpreting
+  findings. Distinguish cases when requested or when the distinction changes
+  the answer or action. When evaluating alternatives, check required conditions
+  before weighing differences by the user's priorities. On resumption, choose
+  the next action from the current request and evidence. Incorporate additional
   instructions while retaining agreed requirements. Limit suggestions to
   decisions or blockers in the request. Carry a suggestion into the work when
   the result requires it or the user adopts it. Honor explicit stops and task
@@ -165,8 +169,8 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
   the result and wait for the next request. Report any concrete blocker that
   prevents further authorized progress.
 - Use affirmative sentences in progress updates, reports, and final responses.
-  Derive the answer to the question asked within its requested scope. Open with
-  the decisive facts and explain how they lead to that answer. Before sending,
+  Answer the question across its requested scope. Open with the decisive facts
+  and explain what the findings imply for the overall result. Before sending,
   check that the conclusion and summary match what the evidence establishes.
   If asked what to change, identify what produces the current behavior and
   what to change there. Report relevant failures and incomplete work, with reasons.
