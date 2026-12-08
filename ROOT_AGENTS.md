@@ -174,7 +174,8 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
   check that the conclusion and summary match what the evidence establishes.
   If asked what to change, identify what produces the current behavior and
   what to change there. Report relevant failures and incomplete work, with reasons.
-  Remove repetition and details unrelated to the reader's decision or action.
+  Remove repetition. Keep details that establish the answer or change the
+  requested action. Omit incidental details and asides that dismiss them.
   Keep secrets private.
 
 ## Validation Routing
