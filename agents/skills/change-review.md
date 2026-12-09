@@ -45,8 +45,9 @@ Apply the relevant guidance alongside the target repository's rules.
    owns retirement; an alias or wrapper is not the default repair.
 4. Connect findings to reachable effects and current guarantees. Unreachable
    branches and upstream-guaranteed checks are deletion candidates.
-   Apply the [naming convention](../../documents/rule/naming.md) when names
-   need to convey a distinction such as a variable's role or unit.
+   Compare changed names alongside the names used near them at the call site.
+   Use the [naming convention](../../documents/rule/naming.md) to check that
+   each necessary difference in role, state, or unit is easy to see.
    For generated-code comparisons, establish behavior and supported-input
    equivalence, then inspect the changed identifiers, control flow, and caller
    responsibilities. The [code-complexity review view](../../documents/tools/code_complexity.md#生成コードのレビュー)
