@@ -54,9 +54,12 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
   Briefly explain necessary unfamiliar terms at first use for the intended
   reader; replace needless internal jargon with concrete actions. In Japanese,
   use conventional terminology or the original term rather than inventing a translation.
-- **Documentation:** write established facts and their sources in explanatory
-  documents. Refer to the owning procedure or run record for commands, steps,
-  and execution conditions.
+- **Documentation:** describe the settled specification, design, or behavior
+  as a complete whole and cite its sources. Fold settled changes into that
+  description. Use the existing Issue, PR, or task conversation for TODOs,
+  open decisions, and progress, including explanations of their status and
+  planned resolution. Refer to the owning procedure or run record for
+  commands, steps, and execution conditions.
 - **Code placement and reuse:** before the first code edit, state the target file
   or symbol, its role in the affected call path, and the requirement that remains
   after reusing existing capabilities. Compose or extend those capabilities.
