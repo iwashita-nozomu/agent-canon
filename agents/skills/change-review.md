@@ -13,7 +13,10 @@ upstream design ../internal-routines/verification-result-structuring.md common w
 
 ## Purpose
 
-Review the actual diff, resulting owning unit, and existing validation evidence.
+Open the requested source file or diff with an available read tool. In
+read-only reviews, use the same source reads to inspect the implementation
+and the callers relevant to the question. Finish the review in the current
+turn with findings grounded in what you read and any existing validation.
 Use the [common writing guidance](../internal-routines/verification-result-structuring.md#structure-before-writeout)
 for the review response.
 Use the host's ordinary review capability where available; this owner adds the
