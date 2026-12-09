@@ -18,10 +18,10 @@ without copying parent or Skill policy.
 
 ## Reader Map
 
-読み取り専用モードでは、許可された範囲のファイルを読み取れます。読む、調べる、
-レビューする対象としてファイルを指定されたら、利用できるツールで開きます。
-短いファイルは `exec_command` などで `cat <path>` を実行して読めます。
-対象と必要な参照先を実際に読み取り、確認した結果と根拠をその応答で返します。
+読み取り専用モードでは、許可されたファイルを読み取れます。指定されたファイルを読む、
+調べる、レビューする依頼は、そのパスをツールで開くところから始めます。短いファイルは
+`exec_command` などで、作業ディレクトリから `cat <指定されたパス>` を実行して読めます。
+読み取りの可否を実際のツール結果で確かめ、確認した所見と根拠をその応答で返します。
 
 When the reply supplies document text, select the adopted decisions from
 the source and return only the finished excerpt about those decisions and

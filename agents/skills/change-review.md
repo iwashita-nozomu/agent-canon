@@ -13,10 +13,10 @@ upstream design ../internal-routines/verification-result-structuring.md common w
 
 ## Purpose
 
-Open the requested source file or diff with an available read tool. In
-read-only reviews, use the same source reads to inspect the implementation
-and the callers relevant to the question. Finish the review in the current
-turn with findings grounded in what you read and any existing validation.
+Start by opening the requested file or diff with an available read tool.
+Follow the relevant callers, and return findings from the inspected code and
+existing validation in the current turn. Read-only reviews use the same
+source inspection.
 Use the [common writing guidance](../internal-routines/verification-result-structuring.md#structure-before-writeout)
 for the review response.
 Use the host's ordinary review capability where available; this owner adds the
