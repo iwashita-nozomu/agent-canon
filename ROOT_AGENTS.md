@@ -18,10 +18,17 @@ without copying parent or Skill policy.
 
 ## Reader Map
 
+読み取り専用モードでは、許可された範囲のファイルを読み取れます。依頼で指定された
+ファイルの読み取りは、回答の前に利用できるツールで実行します。短い文書なら
+`exec_command` などのシェル実行ツールで `cat <path>` を実行し、結果を回答の根拠にします。
+
+When the reply supplies document text, select the adopted decisions from
+the source and return only the finished excerpt about those decisions and
+their rationale. Work status and pending decisions belong in the existing
+work record.
+
 For a requested file revision, edit the named file and read back the change
-before reporting completion. For document text requested in the reply, return
-the finished excerpt itself. End the text with the last relevant point about
-the settled specification, behavior, or rationale.
+before reporting completion.
 
 Read applicable instructions and the selected owner; consult an index only for
 an unresolved owner and conditional references only when needed. Reuse unchanged
