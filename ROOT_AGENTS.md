@@ -78,6 +78,8 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
   A separate implementation needs a responsibility the existing owner cannot
   fulfill. Choose the shortest readable implementation that preserves the
   requirements across the resulting code and its callers.
+  Choose short names that distinguish nearby roles at the call site. Use
+  established terms and let the module, type, or path supply shared context.
   Use standard Git for repository operations and `gh` or the configured GitHub
   connection for PRs.
 - **Investigation:** start at the named path, diff, or governing source. Check
