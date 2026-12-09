@@ -28,8 +28,8 @@ and source support before drafting. A bounded wording edit can retain the
 existing structure; use `md-style-check` for a wording-independent typo, link,
 or formatting fix.
 
-Select the settled specification, design, or behavior before drafting. Describe
-it as a complete whole with its sources. Use the
+Build the document text, including excerpts delivered in a reply, from the
+adopted decisions and the evidence that supports them. Use the
 [evidence guidance](../internal-routines/verification-result-structuring.md#structure-before-writeout)
 to connect facts to conclusions and explain reported quantities. In explanatory
 prose, link to the relevant runbook or execution record for commands, setup, and
@@ -53,7 +53,8 @@ mathematical or implementation-derived claim through `formal-proof-workflow`
 when that proof is part of the request; present its scope, assumptions,
 limitations, and validation evidence accurately.
 
-Review the reader path and completeness against the requested scope. Use
+For a file revision, save the edited text and read the resulting file or diff
+to check the reader path and completeness against the request. Use
 `document_flow_reviewer` for a structural gap and add docs-completeness or
 cross-document consistency review only when the changed material requires it.
 Run `tools/bin/agent-canon docs check` when selected for the document.

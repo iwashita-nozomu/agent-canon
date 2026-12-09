@@ -12,7 +12,7 @@ downstream implementation ../../tests/agent_tools/test_skill_dependency_map.py c
 <!-- Generated from the public skill/dependency graph; do not edit by hand. -->
 # Public Skill Dependency Graph
 
-<!-- graph_digest=223c0d4f10b7082fc17cfd7c5e1969062af527ceee2acae353e672b8258c29cc -->
+<!-- graph_digest=c3ac4250e9b01066f354506fec1887bfdfbf9f6f5d1cc42b21cbf937e4b4725a -->
 ```mermaid
 graph LR
   subgraph responsibility_n_analysis["Responsibility: analysis"]
@@ -340,7 +340,7 @@ graph LR
   %% source kind=time id=source:time:00069:8596219e754e02d4 digest=f7804946e59a83dbe6e1cea23ff32c67961d5dd0ce64e1a05f08c69c557c6d36 locator=agents/skills/skill-dependencies.yaml#invocation:integration ordinal=69
   %% source kind=identity id=source:identity:00070:dc92e10eba8d4195 digest=76c6bf117549682f63fc7c0a988001b82168605e1482eeb380330be1f1c912ff locator=agents/skills/catalog.yaml#skill:repository-reading ordinal=70
   %% source kind=time id=source:time:00070:9ae4ef21f4eb0b03 digest=80fd081df649161a4ce6a5127c1f0228ba5c9971d653493de99a2dd697b3e6a3 locator=agents/skills/skill-dependencies.yaml#invocation:repository-reading ordinal=70
-  %% source kind=evidence id=source:evidence:00145:a7b61fb36c592820 digest=c9d6b2f0464295ba315f64a376af381d002c12c54d31898577faf471d7fdf032 locator=agents/skills/catalog.yaml ordinal=145
+  %% source kind=evidence id=source:evidence:00145:2f6efff1663b72ea digest=71b2f099b18ff34e4c4c88ed0723cb9c7b6796f75e3a905d9072f682a70d3159 locator=agents/skills/catalog.yaml ordinal=145
   %% source kind=evidence id=source:evidence:00146:a90aa32cdd28444d digest=796b2c86320575145f6bdf2ef8835ebae7bf632a2c21c76546a15d3d1b68be86 locator=agents/skills/skill-dependencies.yaml ordinal=146
   %% source kind=evidence id=source:evidence:00147:b0447135401b3214 digest=1f9c1df5f7280057809163eec351054c5c4e378f4c9191b7ee60ce29d82c5e57 locator=agents/canonical/skills.md ordinal=147
   %% source kind=evidence id=source:evidence:00148:9c7e204197c8aa4a digest=b519677a644f2e9e6b7442b120c3ef1b11bdef04ca31a4d4032540d15a1add38 locator=agents/skills/catalog.yaml#routing ordinal=148
@@ -1276,4 +1276,4 @@ graph LR
 - `prerequisite`, `successor`, `order`, `invocation`, and `tool-resolution`: solid directed edges.
 - `routing` and `parallel`: dashed directed edges.
 
-Graph digest: `223c0d4f10b7082fc17cfd7c5e1969062af527ceee2acae353e672b8258c29cc`.
+Graph digest: `c3ac4250e9b01066f354506fec1887bfdfbf9f6f5d1cc42b21cbf937e4b4725a`.

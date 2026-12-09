@@ -18,6 +18,11 @@ without copying parent or Skill policy.
 
 ## Reader Map
 
+For a requested file revision, edit the named file and read back the change
+before reporting completion. For document text requested in the reply, return
+the finished excerpt itself. End the text with the last relevant point about
+the settled specification, behavior, or rationale.
+
 Read applicable instructions and the selected owner; consult an index only for
 an unresolved owner and conditional references only when needed. Reuse unchanged
 context/evidence. The contracts below apply without an installed Skill/runtime.
@@ -55,11 +60,11 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
   reader; replace needless internal jargon with concrete actions. In Japanese,
   use conventional terminology or the original term rather than inventing a translation.
 - **Documentation:** describe the settled specification, design, or behavior
-  as a complete whole and cite its sources. Fold settled changes into that
-  description. Use the existing Issue, PR, or task conversation for TODOs,
-  open decisions, and progress, including explanations of their status and
-  planned resolution. Refer to the owning procedure or run record for
-  commands, steps, and execution conditions.
+  as a complete whole and cite its sources. Fold settled changes into the
+  description.
+  Track TODOs, open decisions, and progress in the existing Issue, PR, or
+  work discussion. Refer to the owning procedure or run record for commands,
+  steps, and execution conditions.
 - **Code placement and reuse:** before the first code edit, state the target file
   or symbol, its role in the affected call path, and the requirement that remains
   after reusing existing capabilities. Compose or extend those capabilities.
