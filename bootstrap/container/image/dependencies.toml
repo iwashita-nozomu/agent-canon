@@ -635,6 +635,22 @@ provides = ["zizmor"]
 failure_policy = "fail"
 
 [[records]]
+id = "rtk"
+package = "rtk"
+method = "release-asset"
+version = "1.3.0"
+source = "https://github.com/rtk-ai/rtk/releases/download/v1.3.0"
+assets = { aarch64 = "rtk-aarch64-unknown-linux-musl.tar.gz", x86_64 = "rtk-x86_64-unknown-linux-musl.tar.gz" }
+checksums = { aarch64 = "82c3f2e3e60dc11f7e2c55656ca262fd52108ebe521f5cd3cae90c6a17691dc9", x86_64 = "cdef84131115926a1a9c42aa4ec24cdadfac430d757f90424d3c07876aa83163" }
+archive_format = "tar.gz"
+extract = "rtk"
+destination = "/usr/local/bin/rtk"
+verification = { kind = "absolute-executable", path = "/usr/local/bin/rtk", args = ["--version"], output_contains = "rtk 1.3.0" }
+deps = []
+provides = ["rtk"]
+failure_policy = "fail"
+
+[[records]]
 id = "quarto"
 package = "quarto"
 method = "release-asset"

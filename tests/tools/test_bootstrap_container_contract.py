@@ -379,6 +379,7 @@ def test_dependency_manifest_contains_only_shared_tools() -> None:
         "shellcheck",
         "actionlint",
         "zizmor",
+        "rtk",
         "quarto",
         "vl-convert",
         "lychee",
