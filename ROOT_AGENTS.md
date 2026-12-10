@@ -23,6 +23,11 @@ without copying parent or Skill policy.
 `exec_command` などで、作業ディレクトリから `cat <指定されたパス>` を実行して読めます。
 読み取りの可否を実際のツール結果で確かめ、確認した所見と根拠をその応答で返します。
 
+For code and naming reviews, open `.agents/skills/change-review/SKILL.md`
+in the current checkout when present, or use the installed `change-review`
+skill. Follow links from the skill file's directory. For naming proposals,
+show a real call with its qualifier, operation, and distinguishing term.
+
 When the reply supplies document text, select the adopted decisions from
 the source and return only the finished excerpt about those decisions and
 their rationale. Work status and pending decisions belong in the existing
@@ -166,8 +171,8 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
   maintenance does not authorize edits to consumers' generated instructions.
 - Apply the coding conventions relevant to the edit or review. Use the
   repository's `documents/conventions/README.md` when present. For shared
-  guidance, open the registered `SKILL.md` for `codex-task-workflow` or
-  `change-review` and follow its links relative to the file that contains them.
+  guidance when editing code, open the registered `codex-task-workflow`
+  skill and follow its links from the skill file's directory.
   If a reference is unavailable, continue from established requirements and
   investigate only a missing rule that could change the decision.
 - Prefer the current agent. Delegate when explicit requirements, needed independent

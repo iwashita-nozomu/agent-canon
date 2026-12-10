@@ -22,10 +22,17 @@ for the review response.
 Use the host's ordinary review capability where available; this owner adds the
 AgentCanon-specific source, generated-surface, and retirement boundaries.
 
-For code reviews, read the applicable
-[shared coding conventions](../../documents/conventions/README.md).
-Open `../../documents/conventions/README.md` from this file's directory.
-Apply the relevant guidance alongside the target repository's rules.
+## Naming review
+
+Start with the source and its actual calls. Search for the names under review
+in the source tree with `rg -n` and read the matching call sites. When names
+repeat an object already named by the qualifier, propose a shorter name.
+Show the revised calls with the qualifier, the verb, and the term that
+distinguishes each role. Keep a shared modifier when the observed calls
+need it to distinguish an operation or its result. For example, shorten
+`jobs::list_queued_job_records` and `jobs::list_running_job_records` to
+`jobs::list_queued` and `jobs::list_running` when both list jobs by state.
+Use the [naming convention](../../documents/rule/naming.md) for the shared rules.
 
 ## Procedure
 
@@ -34,6 +41,7 @@ Apply the relevant guidance alongside the target repository's rules.
    governs conflicts, while compatible earlier requirements remain active. Use
    implementation rationale and target evidence to assess findings; history
    explains changes but does not define correctness.
+   Apply the repository's rules and relevant [shared coding conventions](../../documents/conventions/README.md).
 2. After implementation, the owning reviewer must compare added numerical
    corrections and variables with the agreed equations and specification.
    The implementation owner must delete unsupported stabilization and unnecessary
@@ -48,9 +56,6 @@ Apply the relevant guidance alongside the target repository's rules.
    owns retirement; an alias or wrapper is not the default repair.
 4. Connect findings to reachable effects and current guarantees. Unreachable
    branches and upstream-guaranteed checks are deletion candidates.
-   Compare changed names alongside the names used near them at the call site.
-   Use the [naming convention](../../documents/rule/naming.md) to check that
-   each necessary difference in role, state, or unit is easy to see.
    For generated-code comparisons, establish behavior and supported-input
    equivalence, then inspect the changed identifiers, control flow, and caller
    responsibilities. The [code-complexity review view](../../documents/tools/code_complexity.md#生成コードのレビュー)
