@@ -73,7 +73,9 @@ contract for new implementation and explicitly agreed replacements.
    the next useful check from the new evidence. A sufficient source derivation
    can settle the question. If useful checks are exhausted or blocked, report
    the remaining uncertainty and what evidence would resolve it.
-5. If the task includes a repair, change the supported cause at its owner first.
+5. When a problem affects the requested result, derive the required final
+   state from its governing contract and change the supported cause at its
+   owner.
    For code changes, then follow affected definitions, references, and callers
    through the existing [LSP route](../../documents/tools/lsp_code_analysis.md)
    and fix concrete related problems within scope. Compare the resulting diff

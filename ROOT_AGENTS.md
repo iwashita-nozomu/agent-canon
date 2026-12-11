@@ -116,10 +116,12 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
   while keeping governing requirements, authorized migrations, safety, and permissions.
   Record consequential changes at their owner: why needed, why the old approach did
   not fit, and retained/retired behavior; consult this rationale when reconsidering.
-- **Repair:** compare expected and actual behavior at the owning boundary.
-  Preserve the required input domain, shared guarantees, and test oracle.
-  Match guards and fallbacks to demonstrated needs. Fix the cause and resume
-  the interrupted task with its original acceptance criteria.
+- **Repair:** derive the required final state from the request and governing
+  contract. Compare it with the observed state and API effects at the owning
+  boundary. Change the cause and affected callers, then verify that the normal
+  entry point reaches the required state. Preserve the input domain, shared
+  guarantees, and test oracle. Use guards and fallbacks supported by observed
+  needs. Resume the original task through acceptance.
 - **Transport:** use configured Git/GitHub transports. Do not discover, create,
   copy, link, or configure credentials/auth agents; return auth failures to the owner.
 - **Experiment context:** before work, record the origin base ref and exact commit,
