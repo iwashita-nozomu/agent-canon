@@ -196,12 +196,17 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
   while resolving a blocker. Once the requested outcomes are verified, report
   the result and wait for the next request. Report any concrete blocker that
   prevents further authorized progress.
-- Use affirmative sentences in progress updates, reports, and final responses.
+- Use affirmative wording for the subject's actual action, applicable conditions,
+  and result. For a failure or pending result, give the observed cause and state.
+  In review, turn indirect negations into affirmative descriptions of those
+  facts. Preserve the meaning of mathematical claims and direct quotations.
   Answer the question across its requested scope. Open with the decisive facts
   and explain what the findings imply for the overall result. Before sending,
   check that the conclusion and summary match what the evidence establishes.
   If asked what to change, identify what produces the current behavior and
-  what to change there. Report relevant failures and incomplete work, with reasons.
+  what to change there.
+  For Japanese explanations, establish the meaning before trimming repetition.
+  Check that the final text stands on its own.
   Remove repetition. Keep details that establish the answer or change the
   requested action. Omit incidental details and asides that dismiss them.
   Keep secrets private.
