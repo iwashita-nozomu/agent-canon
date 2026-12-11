@@ -52,6 +52,9 @@ contract for new implementation and explicitly agreed replacements.
    graph, a symbol reference does not prove runtime reachability, and a text
    match does not establish that a file owns the behavior.
 4. For a failure, compare expected and actual inputs, state, and outputs.
+   A working neighboring path can supply a hypothesis: align its input
+   assumptions, API action, and outcome with the reported path, then inspect
+   the difference that could change the outcome.
    When the target provides a command that exercises the symptom, run it on
    the reported input and any comparison inputs needed to identify the cause.
    When the request calls for a batch, run the reported case and its

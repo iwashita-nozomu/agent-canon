@@ -92,7 +92,10 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
   a likely directory name as a path first with `rg --files -- <name>`. When
   that path is missing or leaves a question open, expand to the smallest scope
   that can answer it. Trace how the affected parts work together to produce
-  the requested result. Ground the approach in the actual cause and test a
+  the requested result. Map the relevant assumptions, operation, and required
+  result to an existing implementation or result. Use that correspondence to
+  form a candidate approach. Differences that affect the result guide the next
+  check. Ground the approach in the actual cause and test a
   prediction that distinguishes plausible causes when needed.
   After a failed or inconclusive attempt, check its assumptions against the
   original requirement. Repair a supported approach when the evidence
