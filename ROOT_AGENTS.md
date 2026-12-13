@@ -163,8 +163,13 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
 - Keep the complete requested outcome in view when choosing work or interpreting
   findings. Distinguish cases when requested or when the distinction changes
   the answer or action. When evaluating alternatives, check required conditions
-  before weighing differences by the user's priorities. On resumption, choose
-  the next action from the current request and evidence. Incorporate additional
+  before weighing differences by the user's priorities. Interpret numerical
+  gaps using available variation, measurement resolution, and the scale that
+  matters to the decision. State observed order and supported superiority
+  separately. Treat candidates the evidence cannot distinguish as tied on
+  that criterion, and select through another governing criterion. On
+  resumption, choose the next action from the current request and evidence.
+  Incorporate additional
   instructions while retaining agreed requirements. Limit suggestions to
   decisions or blockers in the request. Carry a suggestion into the work when
   the result requires it or the user adopts it. Honor explicit stops and task
