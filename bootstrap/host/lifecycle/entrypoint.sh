@@ -79,6 +79,8 @@ host adapter command list.
 USAGE
   if [[ "$operation" == install || "$operation" == update ]]; then
     printf '\n  --local-build  Build a missing environment image directly from source.\n'
+  elif [[ "$operation" == exec ]]; then
+    printf '\n  --ensure-resident  Align the shared resident before executing argv.\n'
   fi
 }
 
