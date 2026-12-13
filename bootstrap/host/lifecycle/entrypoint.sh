@@ -4542,6 +4542,12 @@ _agent_canon_exec_tool_route_locked() {
   return "$rc"
 }
 
+_agent_canon_exec_tool_route_ready_locked() {
+  _agent_canon_use_active_image "$(_agent_canon_container_name)" || return $?
+  _agent_canon_ensure_start_resident_locked >/dev/null || return $?
+  _agent_canon_exec_tool_route_locked "$@"
+}
+
 bootstrap_host_entrypoint() {
   local repository_root=$1
   shift
@@ -4896,10 +4902,18 @@ bootstrap_host_entrypoint() {
     exec|tool)
       local exec_tool_rc=0
       set +e
-      (
-        _agent_canon_with_replacement_lock --shared \
-          _agent_canon_exec_tool_route_locked "$operation" "${command_args[@]}"
-      )
+      if [[ "$operation" == exec && "${command_args[1]:-}" == --ensure-resident ]]; then
+        local -a ready_args=("${command_args[0]}" "${command_args[@]:2}")
+        (
+          _agent_canon_with_replacement_lock \
+            _agent_canon_exec_tool_route_ready_locked "$operation" "${ready_args[@]}"
+        )
+      else
+        (
+          _agent_canon_with_replacement_lock --shared \
+            _agent_canon_exec_tool_route_locked "$operation" "${command_args[@]}"
+        )
+      fi
       exec_tool_rc=$?
       set -e
       if ((exec_tool_rc == 0)) &&
