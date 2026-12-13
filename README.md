@@ -260,10 +260,12 @@ only after remote ref/tree/blob readback. See
 
 ## Compatibility and tool routing
 
-Existing Rust first-class commands retain their public shape, including:
+Rust first-class commands keep their command names in the selected runtime.
+The Markdown checker runs with Quarto, markdownlint-cli2, and lychee in the
+[shared tool runtime](documents/design/formatting.md#markdown-execution).
+Other native commands include:
 
 ```bash
-agent-canon docs check ...
 agent-canon semantic-index ...
 agent-canon structured-analysis ...
 ```

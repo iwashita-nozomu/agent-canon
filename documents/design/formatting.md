@@ -50,10 +50,21 @@ quarto pandoc "$source" --from=gfm+tex_math_dollars+yaml_metadata_block \
 
 Inspect the candidate's diff for changes to content or document metadata before
 applying it to the work checkout. Update generated Markdown through its owning
-generator. Run `agent-canon docs check --root . <edited paths...>` in the shared
-tool runtime for the selected Markdown checks. The checks take the files and
-their relative link targets as inputs. A copy with the same relative paths in
-the runtime task directory is a valid input.
+generator. Run the checker through the AgentCanon shared tool runtime:
+
+```bash
+BOOTSTRAP="$HOME/agent-canon/bootstrap.sh"
+CONTROL_ROOT="$HOME"
+TARGET_ROOT="$PWD"
+"$BOOTSTRAP" --control-parent-root "$CONTROL_ROOT" start
+"$BOOTSTRAP" --control-parent-root "$CONTROL_ROOT" exec --root "$TARGET_ROOT" -- \
+  agent-canon docs check --root . <edited-paths>
+```
+
+For AgentCanon source work, `BOOTSTRAP` is that checkout's `bootstrap.sh`.
+For a consuming project, it is the installed AgentCanon `bootstrap.sh`.
+`TARGET_ROOT` is the edited checkout. The checker receives paths relative
+to that root and checks their linked files.
 
 ### GitHub rendering
 

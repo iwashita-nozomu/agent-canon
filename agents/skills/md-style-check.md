@@ -25,8 +25,9 @@ downstream implementation ../../tests/tools/test_fix_mermaid.py tests native Mer
 
 ## Procedure
 
-Use the [Markdown execution procedure](../../documents/design/formatting.md#markdown-execution)
-for formatting and checks. For GitHub publication, use
+Run formatting and checks in the shared tool runtime through the
+[Markdown execution procedure](../../documents/design/formatting.md#markdown-execution).
+For GitHub publication, use
 [GitHub rendering](../../documents/design/formatting.md#github-rendering).
 
 For a requested equation preview, render the expressions with an available
