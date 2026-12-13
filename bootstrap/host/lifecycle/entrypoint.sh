@@ -79,8 +79,6 @@ host adapter command list.
 USAGE
   if [[ "$operation" == install || "$operation" == update ]]; then
     printf '\n  --local-build  Build a missing environment image directly from source.\n'
-  elif [[ "$operation" == exec ]]; then
-    printf '\n  --ensure-resident  Align the shared resident before executing argv.\n'
   fi
 }
 
@@ -4550,6 +4548,18 @@ _agent_canon_exec_tool_route_ready_locked() {
   _agent_canon_exec_tool_route_locked "$@"
 }
 
+_agent_canon_exec_is_docs_check() {
+  local index
+  for ((index=1; index<${#command_args[@]}; index++)); do
+    [[ "${command_args[index]}" == -- ]] || continue
+    [[ "${command_args[index+1]:-}" == agent-canon &&
+       "${command_args[index+2]:-}" == docs &&
+       "${command_args[index+3]:-}" == check ]]
+    return
+  done
+  return 1
+}
+
 bootstrap_host_entrypoint() {
   local repository_root=$1
   shift
@@ -4904,11 +4914,10 @@ bootstrap_host_entrypoint() {
     exec|tool)
       local exec_tool_rc=0
       set +e
-      if [[ "$operation" == exec && "${command_args[1]:-}" == --ensure-resident ]]; then
-        local -a ready_args=("${command_args[0]}" "${command_args[@]:2}")
+      if [[ "$operation" == exec ]] && _agent_canon_exec_is_docs_check; then
         (
           _agent_canon_with_replacement_lock \
-            _agent_canon_exec_tool_route_ready_locked "$operation" "${ready_args[@]}"
+            _agent_canon_exec_tool_route_ready_locked "$operation" "${command_args[@]}"
         )
       else
         (

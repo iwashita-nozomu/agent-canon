@@ -56,7 +56,7 @@ generator. Run the checker through the AgentCanon shared tool runtime:
 BOOTSTRAP="$HOME/agent-canon/bootstrap.sh"
 CONTROL_ROOT="$HOME"
 TARGET_ROOT="$PWD"
-"$BOOTSTRAP" --control-parent-root "$CONTROL_ROOT" exec --ensure-resident --root "$TARGET_ROOT" -- \
+"$BOOTSTRAP" --control-parent-root "$CONTROL_ROOT" exec --root "$TARGET_ROOT" -- \
   agent-canon docs check --root . <edited-paths>
 ```
 
