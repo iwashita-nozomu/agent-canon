@@ -46,6 +46,9 @@ readback. Use `tools/bin/agent-canon eval-accumulation-check` to validate the ex
 Use `tools/bin/agent-canon export-codex-runtime-summary` to append a bounded,
 prompt-free Codex runtime summary and cross-chat index through the native
 external-runtime boundary.
+Archived `skill_usage.jsonl` remains historical evidence.
+`agent-canon historical-skill-usage-read --path <file>` reads it and reports
+accepted, malformed, and ignored records through the current native reader.
 
 Given:
 
