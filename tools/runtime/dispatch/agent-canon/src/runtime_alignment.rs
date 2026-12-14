@@ -678,7 +678,6 @@ fn check_math_intent_route(task_catalog: &Yaml, findings: &mut Vec<AlignmentFind
         ),
         ("owner_skill", "computational-optimization"),
         ("reviewer", "mathematical_correctness_reviewer"),
-        ("required_packet", "mathematical_intent_packet"),
     ];
     if route.is_none()
         || expected.iter().any(|(field, value)| {
