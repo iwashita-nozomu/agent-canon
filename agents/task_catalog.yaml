@@ -125,7 +125,7 @@ workflow_families:
         - Begin applicable writer prompts from known selected assets and tests, propagate the same context to every child, and consolidate overlapping responsibility/asset slices before child prompts.
       reviewer_prompt:
         - Prefer language-specific and diff-triage findings before broad review.
-        - Block completion if public-surface invariance is missing, validation is missing, request clauses are not mapped, or write scope expanded beyond the owner-bounded route.
+        - Review the requested result, public-surface behavior, and evidence selected for the changed guarantees. Route an actual public-surface change through `scoped_change` and resolve any required property left open by the evidence.
     roles:
       always_on:
         - manager
@@ -306,7 +306,7 @@ workflow_families:
         - Do not create repo-local virtual environments on host runtime; use the canonical environment policy.
         - Keep Docker, CI, lock/dependency, and runtime-doc changes consistent.
       reviewer_prompt:
-        - Block environment changes without a code requirement, rollback path, or validation evidence.
+        - Review environment changes against the stated requirement, affected tool availability, and selected validation. Identify a recovery path when the change persists outside the checkout or affects user data.
         - Verify docs, CI, Docker packs, and local developer commands remain aligned.
     roles:
       always_on:
