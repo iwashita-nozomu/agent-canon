@@ -105,7 +105,6 @@ math_intent_routes:
     activation: mathematical_or_numerical_correction_evidence
     owner_skill: computational-optimization
     reviewer: mathematical_correctness_reviewer
-    required_packet: mathematical_intent_packet
 
 workflow_families:
   - id: owner_bounded_change
@@ -195,7 +194,7 @@ workflow_families:
         - Use literature-survey to obtain external evidence when needed. Carry the evidence and decisions it supports into the affected work.
         - Start from the structured handoff; use the run bundle, user_request_contract.md, schedule.md, research_notes.md, cited sources, and team_manifest.yaml only when the selected research or coordination route requires them.
         - Separate correctness evidence, performance evidence, and reporting claims in the handoff.
-        - When mathematical or numerical correction evidence is present, resolve the canonical math_intent_route ID `mathematical_correction` before generic design, benchmark, or scientific-computing review, then create the computational-optimization math-intent packet. The packet must bind math_object/problem, variables/domains/units, objective/residual, constraints, equations/definitions, assumptions/approximations, derivation, iteration_map/update_map, invariants/limits/stopping_scalar/failure_semantics, equation_to_code_map, mathematical_definition_paths, mathematical_oracle_paths, mathematical_documentation_paths, math_oracle/counterexample, mapped allowed write paths equal to that union, forbidden non-math surfaces, and separate handoff targets.
+        - For a mathematical or numerical correction, use the `mathematical_correction` route and computational-optimization to establish the relevant equations, assumptions, intended property, source paths, and verification basis. Pass the facts needed for that task to the writer and reviewer; investigate missing premises in the source.
       workflow_focus:
         - Follow the selected `.codex/agents/*.toml` model/reasoning readback and consume the one physical implementer selected for the evidenced route. Review roles provide hypotheses; owner-local receipts establish correspondence, while the parent owns transport, integration, and remote readback without approval authority.
         - Treat a bounded implementation slice as Spark-eligible only when it is derived from the Abstract Design Frame and design trace, one file or one abstraction unit, public interface unchanged, no dependency change, no specification interpretation, and locally testable.
@@ -205,7 +204,7 @@ workflow_families:
         - Keep experiment protocol, code change, runtime flag change, and report interpretation separated unless one explicit clause authorizes combining them.
         - Preserve provenance: commands, seeds, environment, raw result paths, and rerun instructions.
       reviewer_prompt:
-        - Block overclaims, spot/debug/partial evidence used as formal evidence, missing baselines, and missing reproducibility artifacts.
+        - Check claims against the evidence they require. Quantitative comparisons use a relevant baseline when the conclusion depends on that comparison; formal and reproducibility claims use their own supporting artifacts.
         - For paper-like work, split citation/evidence, notation, logic, and document-flow review only when each is a distinct unresolved claim; otherwise one owning review gate may cover the responsibility.
     roles:
       always_on:

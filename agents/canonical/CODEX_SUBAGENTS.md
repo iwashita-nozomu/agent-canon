@@ -104,7 +104,7 @@ does not require separation.
   and gate status only when that route requires them. Reuse an active agent only
   when its owner, context, authority, and validation remain compatible.
 - reviewer には対象 path list、checker summary、structured dashboard / drilldown、該当 canon 節を先に渡します。
-- theorem-driven、algorithm、implementation handoff では同 protocol の `Target Binding Packet` に従います。unchecked output は verifier または owning reviewer が同じ public root に対して checker / validation を通した後だけ採用対象へ進みます。
+- theorem-driven、algorithm、implementation handoff では、同 protocol に従って対象の性質と public entrypoint を示します。親は選択した検証で返却結果を確認します。
 - `計画レビュー`、`詳細設計レビュー`、`文書通読レビュー`、論文 draft の
   reviewer、学術文章の notation/logic reviewer は、owner-critical な
   validation または unresolved branch が選択した場合だけ起動する。必要な
@@ -367,7 +367,7 @@ role / Skills / authority を `$direct-luna-communication` packet に載せま�
 | `research_reviewer` | `reviewer` |
 | `experimenter` | `experiment_runner` for runs; `worker` only for scoped runtime-output handling |
 | `experiment_reviewer` | `reviewer` |
-| `mathematical_correctness_reviewer` | existing Luna/high `reviewer` executable with a dedicated math-intent packet and scope contract |
+| `mathematical_correctness_reviewer` | existing Luna/high `reviewer` executable for source-bound mathematical claims |
 | `scheduler` | `execution_planner` |
 | `schedule_reviewer` | `plan_reviewer` |
 | `citation_evidence_reviewer` | `citation_evidence_reviewer` |
@@ -410,7 +410,7 @@ role / Skills / authority を `$direct-luna-communication` packet に載せま�
 - `notation_definition_reviewer`
   - 記号、略語、technical term、unit、index、assumption の definition-before-use と一貫性を確認する
 - `mathematical_correctness_reviewer`
-  - 既存の Luna/high `reviewer` executable を使う専用 logical role として、math-intent packet の `math_object` / `problem`、`variables` / `domains` / `units`、`objective` / `residual`、`constraints`、`equations` / `definitions`、`assumptions` / `approximations`、`derivation`、`iteration_map` / `update_map`、`invariants` / `limits` / `stopping_scalar` / `failure_semantics`、`equation_to_code_map`、`math_oracle` / `counterexample`、および mapped changed-path scope を確認する。数学対応の finding だけを返し、architecture、framework、JIT、compiler、backend、runtime、container、routing、environment、common infrastructure、proof-tool / IR infrastructure の編集を承認しない
+  - 既存の Luna/high `reviewer` executable を使い、対象の定義、仮定、導出、実装との対応、検証根拠を関連ソースから確認する。数理的な finding は対象と根拠を示し、別の責務に属する finding はその owner へ渡す
 - `logic_gap_reviewer`
   - claim-to-evidence のつながり、hidden assumption、result と interpretation の飛躍を確認する
 - `long_form_writer`
@@ -493,23 +493,10 @@ launch work or require a particular sequence.
 - parent は担当を実際の責務単位で選び、起動した role とその実結果を記録します。固定された実行順や全候補の起動は要求しません。
 - subagent を起動するときは、選択された role の既存 prompt contract と [agents/COMMUNICATION_PROTOCOL.md](../COMMUNICATION_PROTOCOL.md) の context boundary を使います。関連 Markdown link は条件付き案内であり、全リンク先を読む義務にはしません
 - context が増えたら capsule artifact を更新して再配送します
-- math-intent route の write-capable handoff には、protocol の Target Binding Packet に加えて
-  `mathematical_intent_packet` を必ず添えます。packet は `math_object` / `problem`, `variables` /
-  `domains` / `units`, `objective` / `residual`, `constraints`, `equations` / `definitions`,
-  `assumptions` / `approximations`, `derivation`, `iteration_map` / `update_map`, `invariants` /
-  `limits` / `stopping_scalar` / `failure_semantics`, `equation_to_code_map`, `math_oracle` /
-  `counterexample`, `mathematical_definition_paths`, `mathematical_oracle_paths`,
-  `mathematical_documentation_paths`, mapped `allowed_paths`, default
-  `forbidden_surfaces`、`separate_handoff_targets` を含みます。必須欄、map、oracle が欠けた
-  handoff は `math_packet_missing` として停止し、worker は推測で scope を補いません
-- math writer の handoff は `--math-intent-packet '<JSON>'` から作られ、必要な数理
-  intent と write scope を実際の child に渡します。レビュー済みの数理
-  `allowed_write_paths` は source の書き込み対象を示す助言情報であり、agent identity control や
-  runtime path gate にはなりません。
-  architecture / JIT / backend / runtime / routing / environment / proof / IR infrastructure
-  は `separate_handoff_targets` に残し、math packet の厳密な `allowed_write_paths` にない
-  path は spawn 前に拒否します。packet が明示的に数理実装として mapped した `src/runtime`
-  のような path は許可します。非数理 route では packet を要求せず、math reviewer も起動しません
+- 数理修正の handoff では、対象の式・仮定・問う性質と、関連する定義・実装・検証のソースを渡します。
+  必要な情報は課題に応じて選び、足りない前提はソースで調べます。結果や主要方針に関わる
+  判断が残る場合は [Decision Order](../skills/agent-orchestration.md#decision-order) に従います。
+  書き込み対象は実際の責務から決め、別の責務に及ぶ変更はその owner とともに扱います
 - workflow family ごとの prompt 正本は `agents/task_catalog.yaml` の `workflow_families[].subagent_prompt` です
 - 一般説明 prose adapter を使う文書では `document_flow_reviewer` に加えて別 reviewer で `docs-completeness-review` を通します
 - 学術文章では `document_flow_reviewer` に加えて `notation_definition_reviewer`、`logic_gap_reviewer`、別 reviewer の `docs-completeness-review` を通します

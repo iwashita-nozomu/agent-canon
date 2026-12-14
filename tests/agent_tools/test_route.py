@@ -522,7 +522,6 @@ class RouteToolTest(unittest.TestCase):
                 "activation": "mathematical_or_numerical_correction_evidence",
                 "owner_skill": "computational-optimization",
                 "reviewer": "mathematical_correctness_reviewer",
-                "required_packet": "mathematical_intent_packet",
             },
         )
         research_family = next(
