@@ -50,9 +50,6 @@ role と model の参照先は
   - single-source experiment topic scaffold、case/visualization owner、raw/summary result layout
 - [python-structure-hash.md](python-structure-hash.md)
   - Python の structural duplicate analysis と module-group dependency priority
-- [agentcanon-hook-simplification-wave3.md](agentcanon-hook-simplification-wave3.md)
-  - hook-event / semantic-event の所有境界、移行、readback
-
 - [entrypoint-owner-map.md](entrypoint-owner-map.md)
   - repository entrypoint の責務と canonical owner への接続
 - [tool-skill-routing-refactor.md](tool-skill-routing-refactor.md)

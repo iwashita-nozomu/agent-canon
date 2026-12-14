@@ -1,7 +1,7 @@
 // @dependency-start
 // contract implementation
 // responsibility Inventories machine-readable log and hook output fields from hooks, skills, Python tools, shell tools, and Rust CLI tools.
-// upstream design ../../../../../documents/design/agentcanon-hook-simplification-wave3.md frozen scanner and output contract
+// upstream design ../../../../../documents/runtime/README.md current log-surface inventory entry
 // upstream implementation python_ast.rs Python source normalization and source positions
 // upstream implementation dependency_headers.rs shared Python fnmatch path matching
 // downstream implementation main.rs exposes the stable log-surface-inventory command
