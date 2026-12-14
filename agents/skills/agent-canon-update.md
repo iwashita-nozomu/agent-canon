@@ -72,9 +72,11 @@ reference from one of these surfaces to AgentCanon permits removal of that
 dispatch/reference span only; it does not transfer ownership of the containing
 surface.
 
-If the migration cannot complete without another change, stop before that edit
-and hand the exact path, required operation, owner, and validation route to the
-parent owner under a separate Issue/approval. Keep the original migration scope while that separate change is resolved.
+When migration requires a parent-owned change, inspect its owner and current
+request. Carry an authorized change and its validation into the same task when
+it preserves the agreed result. Ask the user about a concrete change to scope,
+required behavior, or authority that the current agreement leaves unresolved;
+continue independent migration work while that decision is pending.
 
 Report two separate validation results: `source_free_boundary` proves every
 changed path/hunk belongs to the authorized migration and immutable surfaces
