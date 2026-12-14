@@ -1,7 +1,7 @@
 // @dependency-start
 // contract implementation
 // responsibility Reads archived skill_usage.jsonl as immutable historical evidence.
-// upstream design ../../../../../documents/design/agentcanon-hook-simplification-wave3.md defines the historical-only artifact contract
+// upstream design ../../../../../documents/runtime/runtime-log-archive.md historical archived skill-usage readback
 // upstream implementation python_json.rs parses accepted UTF-8 JSON records with Python semantics
 // upstream implementation python_text.rs owns Python bytes.splitlines line boundaries
 // downstream implementation main.rs exposes the read-only historical JSON command
