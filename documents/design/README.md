@@ -88,8 +88,6 @@ role と model の参照先は
   - 独自 task 管理の廃止後に残る role・数理入力・tool-call の責務境界
 - [rust-agent-tool-migration.md](rust-agent-tool-migration.md)
   - Agent tool の Rust 移行設計
-- [static-seed-consumer-static-projection.md](static-seed-consumer-static-projection.md)
-  - static seed から consumer への静的 projection の設計
 - [semantic-index-module-boundaries.md](semantic-index-module-boundaries.md)
   - semantic-index CLI/cache/report pipeline の Rust module boundary、schema、atomic publish、検証責任
 - [../contracts/remote-execution-repo-contract.md](../contracts/remote-execution-repo-contract.md)

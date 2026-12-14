@@ -65,9 +65,7 @@ dependency header などの TOML comment は runtime value ではないため、
 対象外です。secret / network / updater marker の既存 byte 検査と、禁止 TOML key の
 構造検査は引き続き適用します。
 
-Projectionの詳細は [consumer-static設計](../design/static-seed-consumer-static-projection.md)、
-maintainerの実行・検証手順は [Static Seed Commands](../tools/export_static_seed.md) を参照します。
-consumer runtimeの追加手順ではありません。
+maintainerの実行・検証は [Static Seed Commands](../tools/export_static_seed.md) を参照します。
 
 ## 生成規則
 
