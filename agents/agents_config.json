@@ -18,7 +18,7 @@
     },
     {
       "role": "mathematical_correctness_reviewer",
-      "when": "math-intent evidence is present and the mathematical intent packet is complete"
+      "when": "a mathematical claim or implementation needs independent correctness review"
     },
     {
       "role": "scheduler",
@@ -2192,7 +2192,7 @@
     },
     {
       "from": "manager",
-      "gate": "math-intent packet is complete and mapped write scope is ready for mathematical correctness review",
+      "gate": "the mathematical claim and its relevant sources are identified for review",
       "to": "mathematical_correctness_reviewer"
     },
     {
@@ -3904,23 +3904,15 @@
       }
     },
     {
-      "activation": "conditional_math_intent_packet",
+      "activation": "conditional_mathematical_correctness_review",
       "codex_agents": [
         "reviewer"
       ],
       "id": "mathematical_correctness_reviewer",
       "owns": [
-        "equation_definition_review",
-        "variable_domain_unit_review",
-        "objective_residual_constraint_review",
-        "assumption_approximation_review",
-        "derivation_review",
-        "iteration_update_map_review",
-        "invariant_limit_stopping_failure_review",
-        "equation_to_code_correspondence_review",
-        "math_oracle_counterexample_review",
-        "mapped_math_write_scope_review",
-        "non_math_surface_handoff_review"
+        "mathematical_definitions_and_assumptions",
+        "derivation_and_implementation_correspondence",
+        "verification_basis"
       ],
       "required_outputs": [
         "change_review.md"
@@ -3930,7 +3922,7 @@
           "change_review"
         ],
         "mode": "artifacts_only",
-        "notes": "The mathematical correctness reviewer is a Luna-backed read-only logical role. It records its math-scope findings in the existing change review artifact, checks the mathematical intent packet and mapped changed paths, and cannot authorize architecture, framework, JIT, compiler, backend, runtime, container, routing, environment, common-infrastructure, or proof-tool edits."
+        "notes": "The Luna-backed read-only reviewer checks the source-backed mathematical claim, its implementation correspondence, and its verification basis. Findings name their owning responsibility."
       }
     }
   ],
