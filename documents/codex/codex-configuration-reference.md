@@ -5,7 +5,6 @@ responsibility Documents Codex Configuration Reference for this repository.
 upstream design ../../ROOT_AGENTS.md template-root Codex runtime entrypoint
 upstream implementation ../../.codex/config.toml shared project-scoped Codex config
 upstream implementation ../../.codex/hooks.json hook-based runtime startup context
-downstream design ./codex-configuration-slides.md slide deck derived from this reference
 @dependency-end
 -->
 
@@ -82,10 +81,11 @@ source:
 approval_policy = "on-request"
 sandbox_mode = "workspace-write"
 
-model = "gpt-5.6-sol"
+model = "gpt-6.1-sol"
 model_reasoning_effort = "high"
-review_model = "gpt-5.6-luna"
-model_context_window = 1000000
+review_model = "gpt-6-luna"
+model_context_window = 1050000
+model_auto_compact_token_limit = 900000
 tool_output_token_limit = 4096
 
 [agents]
@@ -101,7 +101,7 @@ config_file = "agents/worker.toml"
 Operational interpretation:
 
 - `approval_policy="on-request"` and `sandbox_mode="workspace-write"` keep the project default within Codex's standard approval and workspace boundary.
-- `model="gpt-5.6-sol"` with `model_reasoning_effort="high"` is the parent
+- `model="gpt-6.1-sol"` with `model_reasoning_effort="high"` is the parent
   orchestrator projection. `agents/model_profiles.toml` owns child model,
   reasoning, capability, context, return-schema, checkpoint, continuation, and
   digest policy; `.codex/agents/*.toml` and `agents/agents_config.json` are
@@ -135,9 +135,10 @@ listed in [上流限定の Codex CLI API 事実](#上流限定の-codex-cli-api-
 | --- | ------------------------- |
 | `approval_policy` | Command approval policy; `on-request` is the shared project default. |
 | `sandbox_mode` | Filesystem/runtime sandbox mode; `workspace-write` is the shared project default. |
-| `model`, `model_reasoning_effort` | Parent orchestrator default: `gpt-5.6-sol/high`. |
+| `model`, `model_reasoning_effort` | Parent orchestrator default: `gpt-6.1-sol/high`. |
 | `review_model` | Parent review projection; named child role settings are generated from `agents/model_profiles.toml`. |
 | `model_context_window` | Explicit parent context-window declaration. |
+| `model_auto_compact_token_limit` | Parent context compaction threshold. |
 | `tool_output_token_limit` | Per-tool output context boundary. |
 | `agents` | Capacity limits plus named child-agent registry; role TOMLs own child model and behavior. |
 
@@ -145,7 +146,7 @@ listed in [上流限定の Codex CLI API 事実](#上流限定の-codex-cli-api-
 
 | Category | Absent Keys |
 | -------- | ----------- |
-| Additional model and provider selection | `model_provider`, `model_providers`, `openai_base_url`, `chatgpt_base_url`, `service_tier`, `model_reasoning_summary`, `model_supports_reasoning_summaries`, `model_auto_compact_token_limit`, `model_catalog_json`, `model_instructions_file` |
+| Additional model and provider selection | `model_provider`, `model_providers`, `openai_base_url`, `chatgpt_base_url`, `service_tier`, `model_reasoning_summary`, `model_supports_reasoning_summaries`, `model_catalog_json`, `model_instructions_file` |
 | Approval, permissions, and sandbox detail | `approvals_reviewer`, `default_permissions`, `permissions`, `sandbox_workspace_write`, `shell_environment_policy`, `allow_login_shell` |
 | Project docs and injected context | `instructions`, `developer_instructions`, `include_apps_instructions`, `include_environment_context`, `include_permissions_instructions`, `project_doc_fallback_filenames`, `project_doc_max_bytes`, `project_root_markers`, `projects` |
 | Hooks, tools, and integrations | `hooks`, `tools`, `tool_suggest`, `web_search`, `apps`, `plugins`, `marketplaces` |

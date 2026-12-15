@@ -379,8 +379,11 @@ that responsibility independently of the installation path. Product targets keep
 their project-owned execution route; target admission and mount permissions apply
 to both cases.
 
-Rust first-class commands keep their existing public shape, for example
-`agent-canon docs check` and `agent-canon semantic-index`. Python tools do not
+Rust first-class commands keep their existing public shape inside the shared
+runtime, for example `agent-canon docs check` and `agent-canon semantic-index`.
+The [Markdown execution route](../design/formatting.md#markdown-execution)
+starts the shared runtime and executes the document checker with its image
+dependencies. Python tools do not
 gain flat global executables. A catalog entry is runnable through `tool run`
 using its typed descriptor and the normal registered-target/runtime checks. The
 dispatcher rejects shell command strings and unknown catalog entries. Do not

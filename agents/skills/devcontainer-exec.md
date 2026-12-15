@@ -25,10 +25,11 @@ Rust, or LSP tools and it does not create, build, or restart a container.
 - For project code, use the project's own `docker/` image and
   `test/testrunner.sh`/test list. Do not mount project tests into the AgentCanon
   tool container and do not make this skill discover project test names.
-- Use this skill only when the user or the project contract names an existing
-  project Dev Container and its exact workspace/config selector is already
-  running. A missing container is a typed stop, not permission to run
-  `devcontainer up`, `docker exec`, a rebuild, or an unrequested selector.
+- Use this skill when the user or project contract selects a project Dev
+  Container and its workspace/config selector. If the container is unavailable,
+  use the project's existing container lifecycle owner to restore the selected
+  execution route when the current request authorizes it. Keep any explicit
+  environment requirement while completing independent work.
 - Keep stdout, stderr, identity, container workspace, command, and exit/signal
   status intact. A non-zero result belongs to the selected project-container
   execution plane; it is not evidence about AgentCanon or project code outside
@@ -52,8 +53,8 @@ is required, preserve unknown state and prove cleanup.
 
 Report any associated repository-qualified Issue/PR, selector, workspace,
 identity when available from execution or failure diagnosis, execution plane,
-exact command, output, exit/signal, and any typed
-`container_not_running` or cleanup evidence. This skill's success proves only
+exact command, output, exit/signal, and any container lifecycle or cleanup
+evidence. This skill's success proves only
 the requested command inside an existing project container; it does not prove
 AgentCanon bootstrap health, tool parity, project image build, or project test
 suite success.

@@ -315,33 +315,13 @@ When a role discovers an unresolved API, responsibility, path, naming, oracle,
 dependency, runtime, or configuration boundary, return it with evidence to the
 owning design/review route instead of absorbing it with a local fallback.
 
-For theorem-driven, algorithm, or implementation handoffs, the capsule also
-includes a `Target Binding Packet`. This prevents a subagent from proving,
-refuting, naming, or implementing a nearby but different claim.
-
-- `target_statement_or_behavior`: exact theorem, property, behavior, or patch
-  slice owned by this role
-- `public_root_or_entrypoint`: public function, generated root, or API surface
-  that the target is about, including its input and return schema
-- `projection_or_call_path`: return field, theorem projection, or code path
-  through which the target is reached
-- `identifier_naming_plan`: exact file, function, class, theorem, artifact,
-  CLI flag, and config-key names this role may create or rename; include the
-  responsibility vocabulary, local naming family, and forbidden generic names
-- `accepted_top_level_assumptions`: assumptions allowed because they are over
-  the target `Problem`, config, runtime environment, backend profile, or
-  approved source packet
-- `forbidden_assumptions`: proof-only state, proof-only config, arbitrary
-  helper variables, surrogate theorem types, or local counterexamples not
-  shown reachable from the public root
-- `current_evidence`: generated code / IR / theorem graph / checker result /
-  dependency-scope artifacts the subagent must consume
-- `completion_condition`: verified, refuted, unprovable-under-assumptions, or
-  patch plus validation; partial suggestions are not completion
-- `unchecked_output_policy`: unchecked theorem sketches, type-incompatible
-  formulas, or implementation suggestions must be labeled as unchecked and
-  must not be adopted by the parent before local checker / validation evidence
-  passes
+For theorem-driven, algorithm, or implementation handoffs, identify the exact
+claim or change, its public entrypoint, relevant source and assumptions, and the
+result to establish. Include names, paths, or an oracle when they affect that
+task. Resolve missing facts from the source within the assigned authority and
+report any remaining uncertainty with its effect on the requested result.
+The parent evaluates the returned work with the validation selected for that
+result.
 
 Do not paste full run transcripts, full dashboards, raw accumulated logs, or
 entire repo docs into the prompt. If a child needs more context, refer to the
