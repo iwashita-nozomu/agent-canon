@@ -1,10 +1,12 @@
 // @dependency-start
 // contract implementation
 // responsibility Preserves JSONL result conversion and HLO summary behavior in native Rust.
+// upstream implementation ../python_text.rs owns shared Unicode line and whitespace semantics
 // upstream design ../../../../../../documents/experiments/result-log-retention-and-visualization.md owns summary and report policy
 // downstream implementation ../../../../../../tests/tools/test_result_log_tools.py exercises both public commands
 // @dependency-end
 
+use crate::python_text::python_strip;
 use agent_canon::python_json::{parse_json as parse_json_line, JsonObject, JsonString, JsonValue};
 use rustpython_ast::bigint::BigInt;
 use std::fmt;
@@ -117,7 +119,7 @@ pub fn run_summary(args: &[String]) -> i32 {
                 return 1;
             }
         };
-        let stripped = python_trim(&line);
+        let stripped = python_strip(&line);
         if stripped.is_empty() {
             continue;
         }
@@ -251,7 +253,7 @@ pub fn run_jsonl_to_md(args: &[String]) -> i32 {
 
     let mut records = Vec::new();
     for line in universal_lines(&input) {
-        let stripped = python_trim(line);
+        let stripped = python_strip(line);
         if stripped.is_empty() {
             continue;
         }
@@ -778,14 +780,6 @@ fn python_trim_codepoints(value: &[u32]) -> std::ops::Range<usize> {
         (Some(start), Some(end)) => start..end + 1,
         _ => 0..0,
     }
-}
-
-fn is_python_whitespace(character: char) -> bool {
-    character.is_whitespace() || matches!(character, '\u{001c}'..='\u{001f}')
-}
-
-fn python_trim(value: &str) -> &str {
-    value.trim_matches(is_python_whitespace)
 }
 
 fn python_path_text(raw: &str) -> String {

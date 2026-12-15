@@ -368,7 +368,7 @@
       "path": "tools/runtime/dispatch/agent-canon/src/notebook_quality.rs"
     },
     {
-      "command": "python3 -m pytest -q tests/tools/test_notebook_quality.py",
+      "command": "cargo test --manifest-path tools/runtime/dispatch/agent-canon/Cargo.toml --test notebook_quality_native",
       "gate": "notebook_quality_contract",
       "handoff": "preserve the notebook-quality CLI contract and run its existing Rust-backed path, content, metric, warning, output, and exit oracles",
       "path": "tools/runtime/dispatch/agent-canon/src/notebook_quality.rs"

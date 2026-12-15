@@ -1,6 +1,7 @@
 // @dependency-start
 // contract implementation
 // responsibility Dispatches versioned AgentCanon catalog entries through typed tool execution without shell evaluation.
+// upstream implementation python_text.rs owns shared Unicode line and whitespace semantics
 // upstream design ../../../../../documents/design/agent-canon-bootstrap-tool-runtime.md typed catalog and runtime boundary
 // upstream design ../../../../catalog.yaml typed runtime catalog
 // upstream implementation catalog/tool_catalog.rs owns YAML catalog parsing and shared catalog projections
@@ -17,6 +18,7 @@
 
 use crate::catalog::tool_catalog;
 use crate::path_resolution::resolve_non_strict;
+use crate::python_text::python_strip;
 use serde_json::{json, Value as JsonValue};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
@@ -579,12 +581,6 @@ fn spec_from_entry(
         output_root,
         written_paths,
     }))
-}
-
-fn python_strip(value: &str) -> &str {
-    value.trim_matches(|character: char| {
-        character.is_whitespace() || matches!(character, '\u{001c}'..='\u{001f}')
-    })
 }
 
 fn validate_child_route(spec: &ToolSpec, args: &[String]) -> Result<(), DispatchError> {

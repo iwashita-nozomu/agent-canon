@@ -956,7 +956,7 @@ entries:
       - documents/agent-canon/agent-canon-github-remote.md
       - agents/skills/wiki-publication.md
     tests:
-      - tests/agent_tools/test_wiki_publish.py
+      - tools/runtime/dispatch/agent-canon/tests/publication_cli_native.rs
 
   - id: eval-accumulation-check
     summary: Validates append-only AgentCanon hook results and registered eval-family accumulation.
@@ -2535,7 +2535,7 @@ entries:
       - documents/tools/README.md
       - documents/tools/notebook_quality.md
     tests:
-      - tests/tools/test_notebook_quality.py
+      - tools/runtime/dispatch/agent-canon/tests/notebook_quality_native.rs
 
   - id: extract-docx
     public: true

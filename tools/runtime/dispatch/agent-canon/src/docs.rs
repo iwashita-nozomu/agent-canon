@@ -1,6 +1,7 @@
 // @dependency-start
 // contract implementation
 // responsibility Composes native Markdown providers with AgentCanon-specific documentation and bootstrap checks.
+// upstream implementation python_text.rs owns shared Unicode line and whitespace semantics
 // upstream design ../../../../../documents/design/rust-agent-tool-migration.md Rust tool migration policy
 // upstream design ../../../../../agents/skills/md-style-check.md Markdown style check skill contract
 // upstream design ../../../../../documents/runtime/runtime-profiles-and-check-matrix.json canonical runtime profile inventory rendered by this module
@@ -26,6 +27,7 @@
 // @dependency-end
 
 use crate::python_cli_options::{resolve_long_option_prefix, LongOptionError};
+use crate::python_text::python_splitlines;
 use crate::runtime_boundary::{RuntimeArtifactBoundary, RUNTIME_ROOT_ENV};
 use crate::source_mutation::SourceMutationCapability;
 use regex::{Captures, Regex};
@@ -1873,7 +1875,7 @@ fn iter_bootstrap_doc_findings(root: &Path) -> Result<Vec<String>, String> {
         if relative == "documents/contracts/template-bootstrap.md" {
             template_bootstrap_text = Some(text.clone());
         }
-        for (line_number, line) in python_split_lines(&text).into_iter().enumerate() {
+        for (line_number, line) in python_splitlines(&text).into_iter().enumerate() {
             if absolute_workspace_link_pattern().is_match(line) {
                 findings.push(format!(
                     "{relative}:{}: replace workspace-absolute markdown links with relative links",
@@ -1943,42 +1945,6 @@ fn absolute_workspace_link_pattern() -> &'static Regex {
         Regex::new(r"\]\(/mnt/l/workspace/[^)]+\)")
             .expect("static absolute workspace link expression")
     })
-}
-
-fn python_split_lines(value: &str) -> Vec<&str> {
-    let mut lines = Vec::new();
-    let mut start = 0;
-    let mut chars = value.char_indices().peekable();
-    while let Some((index, character)) = chars.next() {
-        if !is_python_line_break(character) {
-            continue;
-        }
-        lines.push(&value[start..index]);
-        start = index + character.len_utf8();
-        if character == '\r' && chars.peek().is_some_and(|(_, next)| *next == '\n') {
-            let (newline_index, newline) = chars.next().expect("peeked newline exists");
-            start = newline_index + newline.len_utf8();
-        }
-    }
-    if start < value.len() {
-        lines.push(&value[start..]);
-    }
-    lines
-}
-
-fn is_python_line_break(character: char) -> bool {
-    matches!(
-        character,
-        '\n' | '\r'
-            | '\u{000b}'
-            | '\u{000c}'
-            | '\u{001c}'
-            | '\u{001d}'
-            | '\u{001e}'
-            | '\u{0085}'
-            | '\u{2028}'
-            | '\u{2029}'
-    )
 }
 
 fn is_symlink(path: &Path) -> bool {

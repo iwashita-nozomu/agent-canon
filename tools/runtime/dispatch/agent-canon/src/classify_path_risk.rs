@@ -6,13 +6,14 @@
 // upstream design ../../../../../agents/TASK_WORKFLOWS.md risk-scaled workflow families
 // upstream implementation python_text.rs shares Python-compatible path-file line splitting
 // downstream design ../../../../../documents/tools/classify_path_risk.md path-risk classification usage
-// downstream implementation tool_rejection_preflight.rs reuses Python splitlines and JSON escaping
+// downstream implementation tool_rejection_preflight.rs reuses JSON escaping
 // downstream implementation ../../../../../tests/agent_tools/test_classify_path_risk.py native selector behavior oracles
 // downstream implementation ../../../../../tests/tools/test_standalone_static_gate_units.py selector and CI ownership oracles
 // downstream implementation ../../../../../.github/workflows/agent-canon-static-gates.yml source-built unit selection
 // @dependency-end
 //! Classify changed paths into AgentCanon risk profiles and static-gate units.
 
+use crate::python_text::{python_splitlines, python_strip};
 use serde::Serialize;
 use serde_json::Value;
 use std::collections::HashSet;
@@ -137,16 +138,6 @@ pub fn normalize_paths(
         }
     }
     Ok(normalized)
-}
-
-fn python_strip(value: &str) -> &str {
-    value.trim_matches(|character: char| {
-        character.is_whitespace() || matches!(character, '\u{001c}'..='\u{001f}')
-    })
-}
-
-pub(crate) fn python_splitlines(text: &str) -> Vec<&str> {
-    crate::python_text::python_splitlines(text)
 }
 
 fn path_suffix(path: &str) -> &str {
