@@ -1,4 +1,5 @@
 # slides
+
 <!--
 @dependency-start
 contract skill
@@ -52,7 +53,9 @@ choice is open, use its showcase/confirmation flow before applying the theme.
 Apply the selected palette/fonts through the existing authoring route; keep
 content, structure and layout acceptance here.
 
-Give each slide a clear takeaway and group its supporting material. Choose
+Give each slide a clear takeaway and group its supporting material. For Japanese
+slide text, apply [Japanese revision](../internal-routines/verification-result-structuring.md#japanese-revision)
+before fitting the text to the layout. Choose
 comparison, sequence, relationship, or quantitative graphics according to the
 claim. Put labels, units, sources, and necessary qualifications near the content
 they explain; preserve equations and reference readability.
@@ -84,7 +87,7 @@ the provider. Read both legacy comments and modern threads:
 Use `OFFICECLI_NO_AUTO_RESIDENT=1` for this bounded read so the command releases
 the document on exit.
 
-```bash
+``` bash
 officecli query deck.pptx comment --json
 officecli query deck.pptx modernComment --json
 officecli get deck.pptx '/slide[1]/modernComment[1]' --depth 1 --json

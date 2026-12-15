@@ -151,7 +151,7 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
 ## Runtime Owner Map
 
 | Responsibility | Consumer owner |
-| --- | --- |
+|----|----|
 | product implementation and behavior | consumer source and design owners |
 | build, tests, and runtime environment | consumer build and test owners |
 | repository structure and file placement | consumer structure owner |
@@ -196,15 +196,14 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
   while resolving a blocker. Once the requested outcomes are verified, report
   the result and wait for the next request. Report any concrete blocker that
   prevents further authorized progress.
-- Use affirmative sentences in progress updates, reports, and final responses.
-  Answer the question across its requested scope. Open with the decisive facts
-  and explain what the findings imply for the overall result. Before sending,
-  check that the conclusion and summary match what the evidence establishes.
-  If asked what to change, identify what produces the current behavior and
-  what to change there. Report relevant failures and incomplete work, with reasons.
-  Remove repetition. Keep details that establish the answer or change the
-  requested action. Omit incidental details and asides that dismiss them.
-  Keep secrets private.
+- Explain the subject's action, conditions, and result affirmatively. Give
+  failures and pending results with their observed causes and current state.
+  Build the meaning from verified facts before trimming repetition; preserve
+  mathematical meaning and direct quotations. Answer the whole request, with
+  facts and reasons supporting the judgment. Check that the final text stands
+  on its own and supports its conclusion. For a requested change, identify the
+  responsible process or term and what to change. Keep decision-relevant detail
+  and keep secrets private.
 
 ## Validation Routing
 
