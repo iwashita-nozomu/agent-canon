@@ -5,7 +5,7 @@ responsibility Documents the dedicated wiki publication tool.
 upstream design ../agent-canon/agent-canon-github-remote.md defines canonical GitHub wiki remote policy.
 upstream design ../../agents/skills/wiki-publication.md owns workflow and source/projection boundary.
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/wiki_publish.rs owns deterministic publish gates.
-downstream implementation ../../tests/agent_tools/test_wiki_publish.py validates the CLI and blocker transitions.
+downstream implementation ../../tools/runtime/dispatch/agent-canon/tests/publication_cli_native.rs validates the CLI contract.
 @dependency-end
 -->
 
@@ -20,7 +20,7 @@ commit identity, and performs deterministic gates before publication.
 Run the command where Git and Quarto are available. Quarto's Pandoc formats the
 Wiki pages as GFM before the page-set digest is computed.
 
-```bash
+``` bash
 agent-canon wiki-publish \
   --wiki-root /path/to/agent-canon.wiki \
   --source-root . \
@@ -33,7 +33,7 @@ agent-canon wiki-publish \
 
 To publish, add the reviewed digest:
 
-```bash
+``` bash
 agent-canon wiki-publish \
   --wiki-root /path/to/agent-canon.wiki \
   --source-root . \
