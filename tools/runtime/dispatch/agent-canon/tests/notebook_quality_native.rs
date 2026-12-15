@@ -117,7 +117,7 @@ fn json_output_preserves_metrics_and_codepoint_counts() {
     assert_eq!(
         report["metrics"],
         json!([{
-            "path": "jupyter/demo.ipynb", "markdown_cells": 1, "code_cells": 1,
+            "path": Path::new("jupyter").join("demo.ipynb"), "markdown_cells": 1, "code_cells": 1,
             "visualization_cells": 1, "error_outputs": 0, "markdown_chars": 128
         }])
     );
