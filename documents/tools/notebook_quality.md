@@ -4,7 +4,7 @@ contract design
 responsibility Documents the native notebook-quality command and its behavior contract.
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/notebook_quality.rs implements notebook quality validation
 upstream implementation ../../tools/catalog.yaml registers the notebook-quality command and typed runtime
-downstream implementation ../../tests/tools/test_notebook_quality.py preserves CLI behavior oracles
+downstream implementation ../../tools/runtime/dispatch/agent-canon/tests/notebook_quality_native.rs preserves CLI behavior oracles
 downstream design ./tool-docs.toml registers this tool documentation
 @dependency-end
 -->
@@ -17,7 +17,7 @@ small code cells, and code that has been kept separate from fine-grained tests.
 
 ## Usage
 
-```bash
+``` bash
 tools/bin/agent-canon notebook-quality [paths...] [options]
 ```
 

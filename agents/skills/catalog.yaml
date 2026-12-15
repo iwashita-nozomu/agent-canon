@@ -905,7 +905,7 @@ skill_families:
     shim: .codex/personal/skills/long-form-writing/SKILL.md
     discovery:
       name: long-form-writing
-      description: "Use for reader-facing README, workflow, guide, migration, or specification writing and revision; proceed from existing sources, text, and brief structure notes, and do not select this skill by text length alone."
+      description: "Revise README files and write settled design or specification text. Also use for explanatory guides, workflows, and migration documents."
   - id: academic-writing
     purpose: Draft academic documents with explicit claim mapping and mandatory multi-agent review for notation and logic.
     canonical_doc: agents/skills/academic-writing.md

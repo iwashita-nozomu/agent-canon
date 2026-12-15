@@ -1,6 +1,7 @@
 // @dependency-start
 // contract implementation
 // responsibility Verifies thin root entrypoint owner maps and actual required owner links.
+// upstream implementation python_text.rs owns shared Unicode line and whitespace semantics
 // upstream design ../../../../../documents/design/entrypoint-owner-map.md structural grammar and owner-map contract
 // upstream implementation ../../../../../tools/validation/semantic/convention/convention_compliance_contracts.toml operational marker ownership manifest
 // upstream implementation python_cli_integer.rs provides the shared argparse negative-integer token rule
@@ -10,6 +11,7 @@
 // downstream implementation ../../../../../.github/workflows/entrypoint-owner-map.yml verifies the exact built source binary
 // @dependency-end
 
+use crate::python_text::{python_splitlines, python_strip};
 use regex::Regex;
 use serde::Serialize;
 use std::fs;
@@ -368,7 +370,7 @@ fn check_entrypoint(root: &Path, contract: &EntrypointContract) -> Result<Vec<Fi
     }
     let text = fs::read_to_string(&target)
         .map_err(|error| format!("cannot read {}: {error}", contract.path))?;
-    let lines = split_python_lines(&text);
+    let lines = python_splitlines(&text);
     let mut findings = Vec::new();
     if contract.path == "AGENTS.md" && lines.first().copied() != Some("@ROOT_AGENTS.md") {
         findings.push(Finding::new(
@@ -760,13 +762,6 @@ fn python_string_repr(value: &str) -> String {
     rustpython_ast::Constant::Str(value.to_owned()).to_string()
 }
 
-fn python_strip(value: &str) -> &str {
-    value.trim_matches(|character: char| {
-        character.is_whitespace()
-            || matches!(character, '\u{001c}' | '\u{001d}' | '\u{001e}' | '\u{001f}')
-    })
-}
-
 fn python_tuple_repr<'a>(values: impl IntoIterator<Item = &'a str>) -> String {
     let values = values.into_iter().collect::<Vec<_>>();
     let mut rendered = values
@@ -778,42 +773,6 @@ fn python_tuple_repr<'a>(values: impl IntoIterator<Item = &'a str>) -> String {
         rendered.push(',');
     }
     format!("({rendered})")
-}
-
-fn split_python_lines(value: &str) -> Vec<&str> {
-    let mut lines = Vec::new();
-    let mut line_start = 0;
-    let mut characters = value.char_indices().peekable();
-    while let Some((index, character)) = characters.next() {
-        if !is_python_line_break(character) {
-            continue;
-        }
-        lines.push(&value[line_start..index]);
-        line_start = index + character.len_utf8();
-        if character == '\r' && characters.peek().is_some_and(|(_, next)| *next == '\n') {
-            let (newline_index, newline) = characters.next().expect("peeked newline exists");
-            line_start = newline_index + newline.len_utf8();
-        }
-    }
-    if line_start < value.len() {
-        lines.push(&value[line_start..]);
-    }
-    lines
-}
-
-fn is_python_line_break(character: char) -> bool {
-    matches!(
-        character,
-        '\n' | '\r'
-            | '\u{000b}'
-            | '\u{000c}'
-            | '\u{001c}'
-            | '\u{001d}'
-            | '\u{001e}'
-            | '\u{0085}'
-            | '\u{2028}'
-            | '\u{2029}'
-    )
 }
 
 fn render_text(findings: &[Finding]) -> String {

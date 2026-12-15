@@ -55,7 +55,7 @@ edges, and mixed-file spans in the current conversation. Edit only those known
 surfaces; unresolved ownership is investigated before the affected edit. No
 write-set table, migration-status record, or per-path ledger is required.
 
-The authorized changes are limited to these evidenced operations:
+The source-free migration request covers these evidenced AgentCanon operations:
 
 - remove an AgentCanon gitlink/submodule and its matching `.gitmodules` entry;
 - remove AgentCanon-owned root projections, source symlinks, or updater state;
@@ -64,23 +64,22 @@ The authorized changes are limited to these evidenced operations:
 - update parent instructions/docs only to describe the source-free boundary,
   qualified ignored development clone, and external bootstrap route.
 
-Treat `docker/**`, `.devcontainer/**`, product/numerical tests and code,
+`docker/**`, `.devcontainer/**`, product/numerical tests and code,
 UID/GID/sudo/`safe.directory`, bind mounts and rootless policy, GPU behavior,
 product dependencies/runtime semantics, parent acceptance criteria, and parent
-CI other than an exact AgentCanon dispatch edge as immutable by default. A
-reference from one of these surfaces to AgentCanon permits removal of that
-dispatch/reference span only; it does not transfer ownership of the containing
-surface.
+CI beyond the AgentCanon dispatch edge remain parent-owned. A reference to
+AgentCanon identifies the span to migrate and the surrounding owner to consult.
 
-If the migration cannot complete without another change, stop before that edit
-and hand the exact path, required operation, owner, and validation route to the
-parent owner under a separate Issue/approval. Keep the original migration scope while that separate change is resolved.
+When migration requires a parent-owned change, inspect its owner and current
+request. Carry an authorized change and its validation into the same task when
+it preserves the agreed result. Ask the user about a concrete change to scope,
+required behavior, or authority that the current agreement leaves unresolved;
+continue independent migration work while that decision is pending.
 
-Report two separate validation results: `source_free_boundary` proves every
-changed path/hunk belongs to the authorized migration and immutable surfaces
-are unchanged; `parent_product_validation` is selected and interpreted only by
-the parent owner. A parent product test result cannot authorize an out-of-scope
-migration edit, and a source-free boundary pass cannot claim product behavior.
+Validate the AgentCanon management change and any affected parent behavior
+through their respective owners. Report the changed paths and the evidence
+selected for each claim. Source-side checks establish the migration boundary;
+parent behavior is established by its owning validation.
 
 ## Runtime bootstrap
 

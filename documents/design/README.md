@@ -50,9 +50,6 @@ role と model の参照先は
   - single-source experiment topic scaffold、case/visualization owner、raw/summary result layout
 - [python-structure-hash.md](python-structure-hash.md)
   - Python の structural duplicate analysis と module-group dependency priority
-- [agentcanon-hook-simplification-wave3.md](agentcanon-hook-simplification-wave3.md)
-  - hook-event / semantic-event の所有境界、移行、readback
-
 - [entrypoint-owner-map.md](entrypoint-owner-map.md)
   - repository entrypoint の責務と canonical owner への接続
 - [tool-skill-routing-refactor.md](tool-skill-routing-refactor.md)
@@ -88,8 +85,6 @@ role と model の参照先は
   - 独自 task 管理の廃止後に残る role・数理入力・tool-call の責務境界
 - [rust-agent-tool-migration.md](rust-agent-tool-migration.md)
   - Agent tool の Rust 移行設計
-- [static-seed-consumer-static-projection.md](static-seed-consumer-static-projection.md)
-  - static seed から consumer への静的 projection の設計
 - [semantic-index-module-boundaries.md](semantic-index-module-boundaries.md)
   - semantic-index CLI/cache/report pipeline の Rust module boundary、schema、atomic publish、検証責任
 - [../contracts/remote-execution-repo-contract.md](../contracts/remote-execution-repo-contract.md)

@@ -14,26 +14,16 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/conventio
 
 ## 基本方針
 
-- `GitHub repository + branch + repository root からの相対 path` を一続きの文脈として評価し、そこで対象と責務が読み取れれば十分です。file や directory の名前単体に完全な説明を求めません。
-- repository、branch、親 directory がすでに示す説明を下位の名前に繰り返さず、その階層で不足する区別だけを表します。短縮によって同じ文脈で曖昧になる語は残します。
-- 省略や抽象語は、既存の naming family と意味が衝突しない場合に限ります。
-- 名前は安定した概念と責務を根拠にし、入力・変換・出力をすべて列挙する説明文にはしません。
-- 永続 file は `main` 統合後の repository と path でも意味が通じるようにし、一時的な branch/topic の説明を filename へ複製しません。branch の Issue 番号など、各 owner が定める必須識別子は保持します。
-- 共通規約はこの文書に置き、言語や topic に固有の規約は対応する owner 文書へ置きます。
-
-例えば `agent-canon @ <issue-branch> : documents/rule/naming.md` で意味は通じます。
-filename を `agent-canon-naming-rules.md` にして repository と親 directory の説明を重ねません。
-
-## 新規責務名の制限
-
-- 新しく提案する file または function の名前に、二つ以上の責務語を結合しません。既存の owner/provider へ委譲するか、実在する未充足の一責務 gap に限り、確立済みの単一責務語を使う新規 surface として定義してから worker handoff を行います。
-- これは新規提案にだけ適用します。既存の file、function、外部固定名は一括 rename せず、互換性が必要な名前も変更しません。命名 checker は追加しません。
+- 名前は、呼び出し側やファイルを参照する側で対象と役割を見分けられる長さにします。モジュール、型、親ディレクトリが示す共通の意味は、その文脈に委ねます。
+- 一緒に使う名前を並べ、見分けるために必要な違いを、既存の用語で表します。同じ操作では動詞をそろえ、対象や状態が違うならその語で区別します。例えば `jobs::list_queued` と `jobs::list_running` は、どちらもジョブの一覧を返し、対象の状態で区別できます。
+- 一つのファイルや関数の名前には、安定した責務を一つ表します。複数の処理を表す長い名前が必要になったら、既存のモジュールや型が担う責務と、追加する処理の置き場所を見直します。
+- 永続ファイルは、`main` 統合後のリポジトリとパスで意味が通じる名前にします。Issue 番号などの必須識別子と、互換性を保つ外部名は保持します。
 
 ## 文書 filename
 
 - 文書 filename は英語にします。owner 指定のない prose 文書では、英語 lower-kebab-case を既定にします。
 - `README.md`、[AGENTS.md](../../AGENTS.md)、external schema、tool、manifest など owner が固定する名前は例外です。
-- 命名の可読性を、過度な語彙リストや path の列挙で代替しません。既存の naming family、owner の用語、読者が行う検索を根拠にします。
+- 既存文書の名前や用語を参照し、読者が探す語を採用します。
 - 本文の説明は日本語を基本とし、定着した専門用語や原典の名称は必要に応じて原語を保ちます。
   読者に馴染みのない用語は初出で意味や役割を短く説明し、不自然な訳語を作りません。
   path、identifier、ToolCall、外部で固定された名前は原表記を保ちます。
@@ -41,24 +31,11 @@ filename を `agent-canon-naming-rules.md` にして repository と親 directory
 
 ## 識別子と生成物
 
-- 関数、tool、theorem、artifact、branch、run、report も、利用者に見える文脈と名前を合わせて対象と責務を検索・識別できる粒度にします。
-- 公開 API や単体配布 artifact では、利用者に見えない repository/branch/path を省略の根拠にしません。衝突回避に必要な区別と外部固定名は保持します。
+- 公開 API や単体で配布する生成物の名前には、利用者に見える文脈で対象を区別するための語を含めます。
 - proof や generated artifact は探索手順ではなく、対象 theorem profile、public root、projection などの安定した対象を表します。
 - Python helper / local function は、`tools/bin/agent-canon helper-function-inventory` が推定する role と整合する action token を含めます。
 
-## 命名計画
-
-新しい名前や rename を design、handoff、implementation で扱うときは、短い naming plan を先に固定します。
-
-- 対象概念: 何を表す名前か。
-- 責務語彙: owner が使う domain 上の語。
-- 既存 family: 近い file、function、theorem、artifact の名前。
-- 採用名: 文脈（repository・branch・相対 path など）と組み合わせた作成または rename 後の名前。
-- 避ける名前: 上位の説明を繰り返す、責務を隠す、過剰な互換維持を招く、または探索手順に依存する候補。
-
-名前が未確定なら、worker に新しい語彙を発明させず、design へ戻します。
-
 ## 検証
 
-レビューでは名前と利用者に見える文脈を合わせ、上位の説明の重複と必要な区別の欠落を確認します。
-短い名前や同じ単語の反復だけを機械的な違反にしません。
+レビューでは変更した名前を呼び出し側や同じ階層の既存名と並べ、役割を見分ける語が伝わるかを確認します。
+設計上の判断になる命名は、採用名と区別の根拠を既存の設計または作業記録に記載します。

@@ -1,18 +1,19 @@
 // @dependency-start
 // contract implementation
 // responsibility Validates notebooks as readable runnable demos instead of fine-grained tests.
+// upstream implementation python_text.rs owns shared Unicode line and whitespace semantics
 // upstream design ../../../../../documents/design/rust-agent-tool-migration.md owns native tool migration and caller closure
 // upstream implementation ../../../../../tools/catalog.yaml registers the notebook-quality selector
 // upstream implementation python_cli_integer.rs parses Python-compatible integer thresholds
 // downstream implementation main.rs exposes the notebook-quality selector
 // downstream implementation ../../../../../tools/validation/ci/runners/run_all_checks.sh runs default notebook validation
 // downstream implementation tool_rejection_preflight.rs predicts the notebook quality contract check
-// downstream implementation ../../../../../tests/tools/test_notebook_quality.py preserves notebook checker CLI oracles
+// downstream implementation ../tests/notebook_quality_native.rs preserves notebook checker CLI oracles
 // downstream design ../../../../../documents/tools/notebook_quality.md documents the command contract
 // @dependency-end
 
 use crate::python_cli_integer::{is_argparse_negative_number, parse as parse_python_cli_integer};
-use crate::python_text::python_strip;
+use crate::python_text::{is_python_line_break, python_strip};
 use regex::Regex;
 use rustpython_ast::bigint::BigInt;
 use serde::Serialize;
@@ -878,21 +879,6 @@ fn python_splitlines_count(value: &str) -> usize {
         }
     }
     lines + usize::from(content_since_break)
-}
-
-fn is_python_line_break(character: char) -> bool {
-    matches!(
-        character,
-        '\n' | '\r'
-            | '\u{000b}'
-            | '\u{000c}'
-            | '\u{001c}'
-            | '\u{001d}'
-            | '\u{001e}'
-            | '\u{0085}'
-            | '\u{2028}'
-            | '\u{2029}'
-    )
 }
 
 fn render_text(report: &NotebookReport) -> String {

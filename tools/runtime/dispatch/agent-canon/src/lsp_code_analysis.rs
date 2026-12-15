@@ -1,6 +1,7 @@
 // @dependency-start
 // contract implementation
 // responsibility Owns bounded LSP file discovery, verified server selection, one-shot analysis, and deterministic code facts.
+// upstream implementation python_text.rs owns shared Unicode line and whitespace semantics
 // upstream design ../../../../../documents/structured-analysis/code-analysis.md code-analysis boundary
 // upstream design ../../../../../documents/tools/lsp_code_analysis.md LSP adapter contract
 // upstream implementation python_ast.rs shares Python newline normalization and source offsets
@@ -12,6 +13,7 @@
 
 use crate::catalog::path_policy::is_retired_legacy_tool_path;
 use crate::python_ast::{line_at_offset, normalize_python_newlines};
+use crate::python_text::python_splitlines;
 use lsp_server::{ErrorCode, Message, Notification, ReqQueue, Request, Response};
 use regex::Regex;
 use rustpython_ast::{Ranged, Visitor};
@@ -2012,42 +2014,6 @@ fn utf16_position(source: &str, byte_offset: usize) -> Position {
         line,
         character: prefix.encode_utf16().count() as u64,
     }
-}
-
-fn python_splitlines(source: &str) -> Vec<&str> {
-    let mut lines = Vec::new();
-    let mut line_start = 0;
-    let mut characters = source.char_indices().peekable();
-    while let Some((index, character)) = characters.next() {
-        let end = if character == '\r' {
-            if characters.peek().is_some_and(|(_, next)| *next == '\n') {
-                let (newline_index, newline) = characters.next().expect("peeked newline");
-                newline_index + newline.len_utf8()
-            } else {
-                index + character.len_utf8()
-            }
-        } else if matches!(
-            character,
-            '\n' | '\u{000b}'
-                | '\u{000c}'
-                | '\u{001c}'
-                | '\u{001d}'
-                | '\u{001e}'
-                | '\u{0085}'
-                | '\u{2028}'
-                | '\u{2029}'
-        ) {
-            index + character.len_utf8()
-        } else {
-            continue;
-        };
-        lines.push(&source[line_start..index]);
-        line_start = end;
-    }
-    if line_start < source.len() {
-        lines.push(&source[line_start..]);
-    }
-    lines
 }
 
 struct PythonImportVisitor<'a> {

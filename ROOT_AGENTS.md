@@ -18,6 +18,24 @@ without copying parent or Skill policy.
 
 ## Reader Map
 
+読み取り専用モードでは、許可されたファイルを読み取れます。指定されたファイルを読む、
+調べる、レビューする依頼は、そのパスをツールで開くところから始めます。短いファイルは
+`exec_command` などで、作業ディレクトリから `cat <指定されたパス>` を実行して読めます。
+読み取りの可否を実際のツール結果で確かめ、確認した所見と根拠をその応答で返します。
+
+For code and naming reviews, open `.agents/skills/change-review/SKILL.md`
+in the current checkout when present, or use the installed `change-review`
+skill. Follow links from the skill file's directory. For naming proposals,
+show a real call with its qualifier, operation, and distinguishing term.
+
+When the reply supplies document text, select the adopted decisions from
+the source and return only the finished excerpt about those decisions and
+their rationale. Work status and pending decisions belong in the existing
+work record.
+
+For a requested file revision, edit the named file and read back the change
+before reporting completion.
+
 Read applicable instructions and the selected owner; consult an index only for
 an unresolved owner and conditional references only when needed. Reuse unchanged
 context/evidence. The contracts below apply without an installed Skill/runtime.
@@ -54,22 +72,30 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
   Briefly explain necessary unfamiliar terms at first use for the intended
   reader; replace needless internal jargon with concrete actions. In Japanese,
   use conventional terminology or the original term rather than inventing a translation.
-- **Documentation:** write established facts and their sources in explanatory
-  documents. Refer to the owning procedure or run record for commands, steps,
-  and execution conditions.
+- **Documentation:** describe the settled specification, design, or behavior
+  as a complete whole and cite its sources. Fold settled changes into the
+  description.
+  Track TODOs, open decisions, and progress in the existing Issue, PR, or
+  work discussion. Refer to the owning procedure or run record for commands,
+  steps, and execution conditions.
 - **Code placement and reuse:** before the first code edit, state the target file
   or symbol, its role in the affected call path, and the requirement that remains
   after reusing existing capabilities. Compose or extend those capabilities.
   A separate implementation needs a responsibility the existing owner cannot
   fulfill. Choose the shortest readable implementation that preserves the
   requirements across the resulting code and its callers.
+  Choose short names that distinguish nearby roles at the call site. Use
+  established terms and let the module, type, or path supply shared context.
   Use standard Git for repository operations and `gh` or the configured GitHub
   connection for PRs.
 - **Investigation:** start at the named path, diff, or governing source. Check
   a likely directory name as a path first with `rg --files -- <name>`. When
   that path is missing or leaves a question open, expand to the smallest scope
   that can answer it. Trace how the affected parts work together to produce
-  the requested result. Ground the approach in the actual cause and test a
+  the requested result. Map the relevant assumptions, operation, and required
+  result to an existing implementation or result. Use that correspondence to
+  form a candidate approach. Differences that affect the result guide the next
+  check. Ground the approach in the actual cause and test a
   prediction that distinguishes plausible causes when needed.
   After a failed or inconclusive attempt, check its assumptions against the
   original requirement. Repair a supported approach when the evidence
@@ -90,10 +116,12 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
   while keeping governing requirements, authorized migrations, safety, and permissions.
   Record consequential changes at their owner: why needed, why the old approach did
   not fit, and retained/retired behavior; consult this rationale when reconsidering.
-- **Repair:** compare expected and actual behavior at the owning boundary.
-  Preserve the required input domain, shared guarantees, and test oracle.
-  Match guards and fallbacks to demonstrated needs. Fix the cause and resume
-  the interrupted task with its original acceptance criteria.
+- **Repair:** derive the required final state from the request and governing
+  contract. Compare it with the observed state and API effects at the owning
+  boundary. Change the cause and affected callers, then verify that the normal
+  entry point reaches the required state. Preserve the input domain, shared
+  guarantees, and test oracle. Use guards and fallbacks supported by observed
+  needs. Resume the original task through acceptance.
 - **Transport:** use configured Git/GitHub transports. Do not discover, create,
   copy, link, or configure credentials/auth agents; return auth failures to the owner.
 - **Experiment context:** before work, record the origin base ref and exact commit,
@@ -148,8 +176,8 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
   maintenance does not authorize edits to consumers' generated instructions.
 - Apply the coding conventions relevant to the edit or review. Use the
   repository's `documents/conventions/README.md` when present. For shared
-  guidance, open the registered `SKILL.md` for `codex-task-workflow` or
-  `change-review` and follow its links relative to the file that contains them.
+  guidance when editing code, open the registered `codex-task-workflow`
+  skill and follow its links from the skill file's directory.
   If a reference is unavailable, continue from established requirements and
   investigate only a missing rule that could change the decision.
 - Prefer the current agent. Delegate when explicit requirements, needed independent

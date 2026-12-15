@@ -1,6 +1,6 @@
 ---
 name: long-form-writing
-description: "Use for reader-facing README, workflow, guide, migration, or specification writing and revision; proceed from existing sources, text, and brief structure notes, and do not select this skill by text length alone."
+description: "Revise README files and write settled design or specification text. Also use for explanatory guides, workflows, and migration documents."
 ---
 
 <!--
