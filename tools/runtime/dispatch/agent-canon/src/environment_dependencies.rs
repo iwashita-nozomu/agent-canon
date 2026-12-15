@@ -8690,6 +8690,7 @@ output_contains = "1.2.3"
             "shellcheck",
             "actionlint",
             "zizmor",
+            "rtk",
             "quarto",
             "vl-convert",
             "lychee",

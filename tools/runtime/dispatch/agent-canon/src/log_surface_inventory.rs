@@ -1,7 +1,8 @@
 // @dependency-start
 // contract implementation
 // responsibility Inventories machine-readable log and hook output fields from hooks, skills, Python tools, shell tools, and Rust CLI tools.
-// upstream design ../../../../../documents/design/agentcanon-hook-simplification-wave3.md frozen scanner and output contract
+// upstream implementation python_text.rs owns shared Unicode line and whitespace semantics
+// upstream design ../../../../../documents/runtime/README.md current log-surface inventory entry
 // upstream implementation python_ast.rs Python source normalization and source positions
 // upstream implementation dependency_headers.rs shared Python fnmatch path matching
 // downstream implementation main.rs exposes the stable log-surface-inventory command
@@ -12,6 +13,7 @@
 
 use crate::dependency_headers::fnmatch_case;
 use crate::python_ast::{line_at_offset, normalize_python_newlines};
+use crate::python_text::python_splitlines;
 use agent_canon::authority::{
     AttestationRequest, NonEmptyTrimmedString, Nonce128, ParentRootAttestor, ParentRootReject,
 };
@@ -468,7 +470,7 @@ impl ShellLogSurfaceScanner {
             )
             .expect("shell output regex is valid")
         });
-        for (index, line) in python_split_lines(text).into_iter().enumerate() {
+        for (index, line) in python_splitlines(text).into_iter().enumerate() {
             let Some(captures) = regex.captures(line) else {
                 continue;
             };
@@ -508,7 +510,7 @@ impl RustLogSurfaceScanner {
             Regex::new(r#"^[\s\x1c-\x1f]*(?:e?println)[\s\x1c-\x1f]*![\s\x1c-\x1f]*\([\s\x1c-\x1f]*"(?P<value>[^"]*)"#)
                 .expect("Rust output regex is valid")
         });
-        for (index, line) in python_split_lines(text).into_iter().enumerate() {
+        for (index, line) in python_splitlines(text).into_iter().enumerate() {
             let Some(captures) = regex.captures(line) else {
                 continue;
             };
@@ -563,40 +565,6 @@ fn first_shell_value(value: &str) -> String {
         .to_owned()
 }
 
-fn python_split_lines(text: &str) -> Vec<&str> {
-    let mut lines = Vec::new();
-    let mut start = 0;
-    let mut characters = text.char_indices().peekable();
-    while let Some((offset, character)) = characters.next() {
-        if !matches!(
-            character,
-            '\n' | '\r'
-                | '\u{000b}'
-                | '\u{000c}'
-                | '\u{001c}'
-                | '\u{001d}'
-                | '\u{001e}'
-                | '\u{0085}'
-                | '\u{2028}'
-                | '\u{2029}'
-        ) {
-            continue;
-        }
-        lines.push(&text[start..offset]);
-        let mut next = offset + character.len_utf8();
-        if character == '\r' && characters.peek().is_some_and(|(_, next)| *next == '\n') {
-            if let Some((next_offset, next_character)) = characters.next() {
-                next = next_offset + next_character.len_utf8();
-            }
-        }
-        start = next;
-    }
-    if start < text.len() {
-        lines.push(&text[start..]);
-    }
-    lines
-}
-
 fn expression_line(source: &str, expression: &impl Ranged) -> usize {
     line_at_offset(source, expression.start().to_usize())
 }
@@ -629,7 +597,7 @@ fn scan_markdown_key_values(
 ) -> Vec<FieldRecord> {
     let mut records = Vec::new();
     let mut in_fence = false;
-    for (index, raw_line) in python_split_lines(text).into_iter().enumerate() {
+    for (index, raw_line) in python_splitlines(text).into_iter().enumerate() {
         if raw_line.starts_with("```") {
             in_fence = !in_fence;
             continue;

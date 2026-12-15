@@ -1,4 +1,5 @@
 # paper-writing
+
 <!--
 @dependency-start
 contract skill
@@ -46,8 +47,7 @@ Reader がたどる論理順で書き、section の役割が重なる場合は r
 docs-completeness review は要求された複数 section や関連文書の網羅性が問題に
 なる場合に追加します。未使用の reviewer を checklist のためだけに呼びません。
 
-大きな構造修正を済ませてから line edit を行い、`tools/bin/agent-canon docs
-check` は選択された文書 check として使います。
+大きな構造修正を済ませてから line edit を行い、`tools/bin/agent-canon docs check` は選択された文書 check として使います。
 
 論文でAIを使った場合は、利用箇所、検証、人が決めたことを記載します。
 [AI Assistance](academic-writing.md#ai-assistance) を参照します。
@@ -57,6 +57,13 @@ check` は選択された文書 check として使います。
 Follow the section and figure outline above, then use the selected writing Skill
 and native collaboration for an activated review. Keep manuscript and figure
 artifacts at their project owner paths; no task run directory is created.
+
+For ML/AI manuscripts, use the installed `$ml-paper-writing` from
+[Orchestra Research](https://github.com/Orchestra-Research/AI-Research-SKILLs/tree/main/20-ml-paper-writing/ml-paper-writing)
+for argument and section writing guidance. Pass the existing outline, claims and
+evidence, requested section, and venue; integrate the returned prose and citation
+sources through the review above. Its `references/writing-guide.md` and
+`references/sources.md` supply detailed examples and original sources.
 
 ## Citation rendering
 
@@ -69,7 +76,7 @@ output directory rather than writing into the read-only project target. The rout
 uses the author-selected output format and preserves Pandoc's native exit status
 and diagnostics:
 
-```bash
+``` bash
 # Choose a new output filename for each render.
 OUTPUT=/var/lib/agent-canon/runtime/tool-output/paper.html
 "$BOOTSTRAP" "${COMMON[@]}" tool run --root "$PROJECT_ROOT" quarto -- \

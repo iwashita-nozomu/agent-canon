@@ -59,13 +59,13 @@ AgentCanon references, and mixed-file spans in the current conversation. Keep
 parent-owned environment and product behavior within their existing authority.
 No migration write-set table or status ledger is required.
 
-Authorized changes are limited to an evidenced AgentCanon gitlink/submodule
+The source-free request covers an evidenced AgentCanon gitlink/submodule
 and `.gitmodules` entry, AgentCanon-owned root projections/source symlinks/
 updater state, exact AgentCanon dispatch/reference spans in mixed parent files,
 and docs/instructions that describe the new source-free/bootstrap route.
 
-The following remain parent-owned and immutable unless their own owner and a
-separate Issue/approval explicitly authorize a semantic change:
+The following remain parent-owned. Inspect their owner and the current request
+before changing their semantics:
 
 - `docker/**`, `.devcontainer/**`, image/build definitions, and dependency set;
 - product/numerical code and tests;
@@ -73,15 +73,13 @@ separate Issue/approval explicitly authorize a semantic change:
 - GPU behavior and product runtime semantics;
 - project acceptance criteria and parent CI beyond an exact AgentCanon dispatch edge.
 
-For a mixed file, remove or reconnect only the exact AgentCanon span while
-preserving the surrounding parent behavior. If another change is necessary,
-set `migration_status=parent_owner_handoff_required` and stop before editing
-that surface; do not expand the migration write set.
+For a mixed file, preserve the surrounding parent behavior while changing the
+AgentCanon span. When another change is necessary, use its parent owner and the
+current agreement to complete authorized work in the same task. Ask about a
+concrete change to scope, required behavior, or authority that remains open.
 
-Closeout reports `source_free_boundary` and `parent_product_validation`
-separately. The former proves the exact migration hunks and unchanged immutable
-surfaces. The latter belongs to the parent owner and neither receipt substitutes
-for the other.
+Closeout identifies the changed management edges and the evidence for any
+affected parent behavior. Each claim uses the validation of its owner.
 
 ## Failure triage
 

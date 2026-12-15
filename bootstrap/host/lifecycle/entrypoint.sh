@@ -2677,6 +2677,11 @@ _agent_canon_activate_resident() {
     _agent_canon_json_warning global_links_deferred \
       "Codex settings could not be completed; the resident remains available"
   fi
+  if [[ "${AGENT_CANON_SUPPRESS_GLOBAL_LINKS:-0}" != 1 ]] &&
+     ! _agent_canon_install_rtk "$container"; then
+    _agent_canon_json_warning rtk_install_deferred \
+      "RTK host integration could not be completed; the resident remains available"
+  fi
   _agent_canon_record_active_container "$container"
 }
 
@@ -4200,6 +4205,41 @@ _agent_canon_codex_bundle_install() {
   _agent_canon_with_replacement_lock _agent_canon_codex_bundle_install_locked
 }
 
+_agent_canon_install_rtk() {
+  local container=$1 home_root target staged
+  home_root=$(realpath -e -- "$HOME")
+  [[ "$AGENT_CANON_CONTROL_ROOT" == "$home_root" ]] || return 0
+  target="$home_root/.local/bin/rtk"
+  if [[ ! -e "$target" && ! -L "$target" ]]; then
+    mkdir -p -- "$home_root/.local/bin" || return $?
+    staged=$(mktemp "$home_root/.local/bin/.rtk-install.XXXXXX") || return $?
+    if [[ "$(uname -s)" == Linux ]]; then
+      if ! "$AGENT_CANON_DOCKER_CMD" cp "$container:/usr/local/bin/rtk" "$staged" ||
+         ! chmod 755 "$staged" ||
+         ! mv -f -- "$staged" "$target"; then
+        rm -f -- "$staged"
+        return 2
+      fi
+    else
+      if ! curl --fail --silent --show-error --location --proto '=https' \
+        --proto-redir '=https' \
+        --output "$staged" https://raw.githubusercontent.com/rtk-ai/rtk/v1.3.0/install.sh ||
+         ! RTK_VERSION=v1.3.0 RTK_INSTALL_DIR="$home_root/.local/bin" sh "$staged"; then
+        rm -f -- "$staged"
+        return 2
+      fi
+    fi
+    rm -f -- "$staged"
+  fi
+  [[ -x "$target" ]] || return 2
+  if [[ -L "$home_root/.codex/AGENTS.md" ]]; then
+    _agent_canon_json_warning rtk_codex_instruction_link \
+      "RTK Codex hook setup follows a symlinked global AGENTS.md; preserving that file"
+    return 0
+  fi
+  "$target" init -g --codex
+}
+
 _agent_canon_install_global_links() {
   local container=${1:-}
   local home_root
@@ -4500,6 +4540,24 @@ _agent_canon_exec_tool_route_locked() {
   cat "$error_file" >&2
   rm -f -- "$output_file" "$error_file"
   return "$rc"
+}
+
+_agent_canon_exec_tool_route_ready_locked() {
+  _agent_canon_use_active_image "$(_agent_canon_container_name)" || return $?
+  _agent_canon_ensure_start_resident_locked >/dev/null || return $?
+  _agent_canon_exec_tool_route_locked "$@"
+}
+
+_agent_canon_exec_is_docs_check() {
+  local index
+  for ((index=1; index<${#command_args[@]}; index++)); do
+    [[ "${command_args[index]}" == -- ]] || continue
+    [[ "${command_args[index+1]:-}" == agent-canon &&
+       "${command_args[index+2]:-}" == docs &&
+       "${command_args[index+3]:-}" == check ]]
+    return
+  done
+  return 1
 }
 
 bootstrap_host_entrypoint() {
@@ -4856,10 +4914,17 @@ bootstrap_host_entrypoint() {
     exec|tool)
       local exec_tool_rc=0
       set +e
-      (
-        _agent_canon_with_replacement_lock --shared \
-          _agent_canon_exec_tool_route_locked "$operation" "${command_args[@]}"
-      )
+      if [[ "$operation" == exec ]] && _agent_canon_exec_is_docs_check; then
+        (
+          _agent_canon_with_replacement_lock \
+            _agent_canon_exec_tool_route_ready_locked "$operation" "${command_args[@]}"
+        )
+      else
+        (
+          _agent_canon_with_replacement_lock --shared \
+            _agent_canon_exec_tool_route_locked "$operation" "${command_args[@]}"
+        )
+      fi
       exec_tool_rc=$?
       set -e
       if ((exec_tool_rc == 0)) &&

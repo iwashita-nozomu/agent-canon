@@ -26,57 +26,41 @@ downstream design ./agent-eval-accumulation.md accumulated eval evidence route
 
 ## Task workflow
 
-1. Reuse the goal, source and accepted decisions. Fix the requested token metric
-   and required task outcomes before a comparison. Carry already located target,
-   consumer/test references and completed lookup results, with source revision and
-   scope, in the existing handoff. Supply the raw source slices needed for the next
-   decision, including affected fields' definitions and consumers; avoid a reading
-   list of whole files or completed history. Additional
-   reads remain available for a missing decision. Preserve these facts on resumption.
-2. Inspect the selected sessions' actual counters and calls. Separate document
-   reads, cached/fresh input, output, retries and tool calls; identify a concrete
-   redundant read, oversized result or failed call. Obtain counters from existing
-   runtime logs outside the task agent's work; do not add manual measurement to
-   its deliverable. Keep missing data unmeasured and include new preparation work
-   when claiming savings for an entire delegated workflow.
-3. Repair that cause at its existing owner. Use
-   [bounded reads](agent-orchestration.md#owner-first-read-trace) and
-   [tool cooperation](agent-orchestration.md#skill-and-tool-cooperation) for
-   search scope and batching. Keep required code, consumer and validation coverage.
-   Do not change a model/window merely to compensate for unnecessary calls.
-4. When empirical comparison is selected, freeze the same task, source, authority,
-   model/effort and required outcomes under
-   [empirical-prompt-tuning](empirical-prompt-tuning.md#workflow). Compare actual
-   session counters and completed outputs, including nearby regression cases.
-   Smaller documents alone do not establish lower total tokens. An unrelated
-   built-in comparison threshold does not replace the agreed success criterion.
-5. Adopt only a candidate meeting the requested metric and required outcomes;
-   otherwise retain the supported result and fix the next observed cause. Record
-   accepted/rejected revisions, sessions and limits in the existing Issue/result,
-   then complete the selected formatting, delivery and application route.
-
-A supported local waste repair needs no new comparison sessions unless the
-requested claim depends on them. Log collection, archive repair and profile
-changes remain separate selected operations; this workflow creates no ledger.
+1. Run `agent-canon compare-codex-token-footprints --session-glob '<path>/*.jsonl'`
+   for a selected period. Its summary
+   counts each session's final cumulative total once. Inspect the highest-total
+   sessions in the optional `--report-out` table, then read their session
+   metadata and tool calls. Separate cached input, fresh input, output and
+   repeated work before choosing an owner. Include session preparation when
+   assessing a delegated workflow.
+2. Repair observed waste at the existing owner. Use
+   [bounded reads](agent-orchestration.md#owner-first-read-trace). For a long
+   Skill whose relevant section is known, use
+   `agent-canon skill-document-reader chunk --path <skill-path> --heading '<section>' --max-bytes <limit>`
+   and follow `next_offset` while that
+   section remains relevant. Carry source revision, affected definitions,
+   consumers and accepted decisions into a selected handoff. A completed
+   independent work unit can continue in a fresh session with that context.
+3. For a measured reduction, compare equivalent requests, source, model,
+   authority and required outcomes under
+   [empirical-prompt-tuning](empirical-prompt-tuning.md#workflow). Use actual
+   session counters and completed outputs. Record the result and limits in
+   the existing Issue or report.
 
 ## Quantitative claims
 
-A reduction claim needs actual before-and-after sessions with equivalent task
-intent, validation obligations, role responsibilities, and usable output. Use
-actual counters from the existing footprint route; do not estimate savings from
-shorter instructions or task success. If sessions or required measurements are
-missing, report `unmeasured`, not zero or a reduction. Reuse existing results;
-do not create an unrelated baseline or a new metric/threshold.
+A reduction claim needs equivalent before-and-after sessions with usable
+outputs and actual counters. Include the full workflow, including handoff
+preparation. Smaller text alone is a candidate mechanism. Report missing
+measurements as `unmeasured`.
 
 ## Conditional owner routes
 
 - For a budget or runtime-limit question, consult `.codex/config.toml` and the
   relevant task family only as needed. Team, role, and context choices belong to
   `$agent-orchestration` and `$subagent-bootstrap`.
-- For an actual session comparison, reuse or select
-  `tools/bin/agent-canon compare-codex-token-footprints`. Use
-  `tools/bin/agent-canon evaluate-codex-agent-roles` only when role attribution is
-  unresolved. For an accumulated trend question, use existing dashboard
+- Use `tools/bin/agent-canon evaluate-codex-agent-roles` when role
+  attribution is unresolved. For an accumulated trend question, use existing dashboard
   summaries and `tools/bin/agent-canon generate-agent-runtime-dashboard` as its
   owner; run collection or repair through `$agent-eval-accumulation` only when
   selected.

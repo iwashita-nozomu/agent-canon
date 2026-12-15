@@ -56,10 +56,11 @@ against the requested result. Verify an implementation at its normal entry
 point or review the requested derivation itself. Use checks as evidence for
 the completed work.
 
-When a result fails or remains unverified, reassess the approach against the
-original requirement using the [investigation guidance](../../ROOT_AGENTS.md#always-on-boundary).
-Use the evidence to choose a targeted check, a local repair, or a different
-mechanism, then verify the original requirement.
+When a result fails or remains unverified, derive the required final state
+from the original requirement and compare it with the observed result using
+the [investigation guidance](../../ROOT_AGENTS.md#always-on-boundary).
+Repair the owning cause or choose a supported mechanism, then verify the
+original result at its normal entry point.
 
 Follow [Task Entry](../../ROOT_AGENTS.md#task-entry) when resuming or completing
 the task.

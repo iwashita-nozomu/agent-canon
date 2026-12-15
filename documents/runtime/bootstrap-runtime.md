@@ -272,7 +272,14 @@ byte-for-byte (including mode) before linking; install/update apply the canonica
 `model_auto_compact_token_limit = 900000` defaults while preserving other
 personal TOML settings, and uninstall restores a regular file.
 Foreign entries and foreign symlinks are preserved or
-reported as warnings while the resident setup continues. Project hooks and user authentication, session,
+reported as warnings while the resident setup continues. The shared image
+includes RTK. With the user's home as control root, installation also puts RTK
+in `~/.local/bin` when that path is free. Linux uses the verified image binary;
+macOS uses the official release installer. The host runs RTK's
+`init -g --codex` command for the host Codex hook. An existing RTK executable
+keeps its current owner. The RTK executable and its global hook remain available
+after AgentCanon uninstall.
+Project hooks and user authentication, session,
 history, cache, plugins, rules, MCP, and TUI/trust settings are outside this
 projection. `codex prepare` remains the separate runtime-local isolated home
 route: `CODEX_HOME/skills/agent-canon` links to the same distribution directory.
@@ -372,8 +379,11 @@ that responsibility independently of the installation path. Product targets keep
 their project-owned execution route; target admission and mount permissions apply
 to both cases.
 
-Rust first-class commands keep their existing public shape, for example
-`agent-canon docs check` and `agent-canon semantic-index`. Python tools do not
+Rust first-class commands keep their existing public shape inside the shared
+runtime, for example `agent-canon docs check` and `agent-canon semantic-index`.
+The [Markdown execution route](../design/formatting.md#markdown-execution)
+starts the shared runtime and executes the document checker with its image
+dependencies. Python tools do not
 gain flat global executables. A catalog entry is runnable through `tool run`
 using its typed descriptor and the normal registered-target/runtime checks. The
 dispatcher rejects shell command strings and unknown catalog entries. Do not

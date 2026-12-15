@@ -1,13 +1,14 @@
 // @dependency-start
 // contract implementation
 // responsibility Predicts optional tool and hook rejection gates for planned edit paths.
+// upstream implementation python_text.rs owns shared Unicode line and whitespace semantics
 // upstream design ../../../../../agents/COMMUNICATION_PROTOCOL.md defines optional rejection prediction
 // upstream design ../../../../../agents/skills/codex-task-workflow.md owns implementation preflight routing
 // upstream design ../../../../../agents/skills/experiment-lifecycle.md owns managed experiment routing
 // upstream design ../../../../../documents/experiments/experiment-registry.md defines the managed registry contract
 // upstream design ../../../../../tools/README.md documents tool entrypoints
 // upstream design ../../../../../documents/tools/README.md documents user-facing tool routes
-// upstream implementation classify_path_risk.rs provides Python-compatible splitlines and JSON escaping
+// upstream implementation classify_path_risk.rs provides JSON escaping
 // upstream implementation responsibility_scope.rs validates and projects planned path owners
 // upstream implementation ../../../../../tools/bin/agent-canon owns the stable native CLI
 // downstream implementation main.rs registers the native selector
@@ -15,8 +16,9 @@
 // downstream implementation ../../../../../tests/agent_tools/test_tool_rejection_preflight.py validates predicted gate routing
 // @dependency-end
 
-use crate::classify_path_risk::{json_ensure_ascii, python_splitlines};
+use crate::classify_path_risk::json_ensure_ascii;
 use crate::python_cli_options::{resolve_long_option_prefix, LongOptionError};
+use crate::python_text::python_splitlines;
 use crate::responsibility_scope::{self, Scope, ScopeReport};
 use agent_canon::path_resolution::resolve_non_strict;
 use serde::Serialize;
@@ -167,7 +169,7 @@ const TOOL_CATALOG_GATE_TEMPLATES: &[GateTemplate] = &[GateTemplate {
 }];
 const NOTEBOOK_QUALITY_GATE_TEMPLATES: &[GateTemplate] = &[GateTemplate {
     gate: "notebook_quality_contract",
-    command_template: "python3 -m pytest -q tests/tools/test_notebook_quality.py",
+    command_template: "cargo test --manifest-path tools/runtime/dispatch/agent-canon/Cargo.toml --test notebook_quality_native",
     handoff: "preserve the notebook-quality CLI contract and run its existing Rust-backed path, content, metric, warning, output, and exit oracles",
 }];
 const AGENT_CANON_NEW_TOOL_SOURCE_ROUTE_GATE_TEMPLATES: &[GateTemplate] = &[GateTemplate {
