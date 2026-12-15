@@ -32,10 +32,8 @@ distinguishes each role. Keep a shared modifier when the observed calls
 need it to distinguish an operation or its result. For example, shorten
 `jobs::list_queued_job_records` and `jobs::list_running_job_records` to
 `jobs::list_queued` and `jobs::list_running` when both list jobs by state.
-Use the [naming convention](../../documents/rule/naming.md) for the shared rules.
-Resolve that link from this skill file. In a consumer checkout, read
-`.agents/documents/rule/naming.md` with the shell. In the AgentCanon source
-checkout, read `documents/rule/naming.md`.
+Read the [naming convention](../../documents/rule/naming.md)
+from this Skill file's directory.
 
 ## Procedure
 
