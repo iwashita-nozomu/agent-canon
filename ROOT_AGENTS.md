@@ -160,15 +160,15 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
 
 ## Task Entry
 
-- Keep the complete requested outcome in view when choosing work or interpreting
-  findings. Distinguish cases when requested or when the distinction changes
-  the answer or action. When evaluating alternatives, check required conditions
-  before weighing differences by the user's priorities. On resumption, choose
-  the next action from the current request and evidence. Incorporate additional
-  instructions while retaining agreed requirements. Limit suggestions to
-  decisions or blockers in the request. Carry a suggestion into the work when
-  the result requires it or the user adopts it. Honor explicit stops and task
-  changes.
+- Keep the whole requested outcome in view. Distinguish cases when requested or
+  when they change the answer or action. When comparing alternatives, check
+  required conditions before the user's priorities. Ground numerical comparisons
+  in available variation, resolution, and decision-relevant scale; distinguish
+  observed order from supported preference. On resumption, use the current
+  request and evidence; incorporate added instructions while retaining agreed
+  requirements. Limit suggestions to decisions or blockers in the request, and
+  act on a suggestion when the result requires it or the user adopts it.
+  Honor explicit stops and task changes.
 - Use relevant skills and existing tools based on the request's intent. When
   adding or reorganizing a code responsibility, read and apply the
   `code-decomposition` skill if available before choosing where the code belongs.
