@@ -1,4 +1,5 @@
 # slides
+
 <!--
 @dependency-start
 contract skill
@@ -86,7 +87,7 @@ the provider. Read both legacy comments and modern threads:
 Use `OFFICECLI_NO_AUTO_RESIDENT=1` for this bounded read so the command releases
 the document on exit.
 
-```bash
+``` bash
 officecli query deck.pptx comment --json
 officecli query deck.pptx modernComment --json
 officecli get deck.pptx '/slide[1]/modernComment[1]' --depth 1 --json
