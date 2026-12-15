@@ -161,9 +161,9 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
 ## Task Entry
 
 - Keep the whole requested outcome in view. Distinguish cases when requested or
-  when they change the answer or action. Compare alternatives against required
-  conditions, then the user's priorities. Ground numerical comparisons in
-  available variation, resolution, and decision-relevant scale; distinguish
+  when they change the answer or action. When comparing alternatives, check
+  required conditions before the user's priorities. Ground numerical comparisons
+  in available variation, resolution, and decision-relevant scale; distinguish
   observed order from supported preference. On resumption, use the current
   request and evidence; incorporate added instructions while retaining agreed
   requirements. Limit suggestions to decisions or blockers in the request, and
