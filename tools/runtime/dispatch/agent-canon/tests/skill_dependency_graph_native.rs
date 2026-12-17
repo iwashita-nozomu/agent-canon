@@ -6,24 +6,14 @@
 // upstream implementation ../../../../../tests/fixtures/skill_dependency_graph/expected.json records the independent semantic oracle
 // @dependency-end
 
-use agent_canon::catalog::skill_dependency_graph::{
-    check_artifacts, GRAPH_JSON_PATH, GRAPH_MARKDOWN_PATH, GRAPH_SCHEMA,
-};
+use agent_canon::catalog::skill_dependency_graph::{build_graph, check_artifacts, GRAPH_SCHEMA};
 use serde_json::Value;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 const EXPECTED: &str =
     include_str!("../../../../../tests/fixtures/skill_dependency_graph/expected.json");
-const CHECK_INPUTS: &[&str] = &[
-    "agents/skills/catalog.yaml",
-    "agents/skills/skill-dependencies.yaml",
-    "agents/canonical/skills.md",
-    "documents/design/skill-tool-invocation-graph.md",
-    GRAPH_MARKDOWN_PATH,
-    GRAPH_JSON_PATH,
-];
-
 fn repository_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .ancestors()
@@ -32,23 +22,13 @@ fn repository_root() -> PathBuf {
         .to_path_buf()
 }
 
-fn copy_check_inputs(source: &Path, destination: &Path) {
-    for relative in CHECK_INPUTS {
-        let from = source.join(relative);
-        let to = destination.join(relative);
-        fs::create_dir_all(to.parent().expect("artifact has parent directory"))
-            .expect("create copied input parent");
-        fs::copy(from, to).expect("copy graph checker input");
-    }
-}
-
 #[test]
 fn native_checker_matches_the_independent_v2_semantic_oracle() {
     let root = repository_root();
     let expected: Value = serde_json::from_str(EXPECTED).expect("parse fixture oracle");
     assert_eq!(expected["schema"].as_str(), Some(GRAPH_SCHEMA));
     assert_eq!(expected["version"].as_u64(), Some(2));
-    let summary = check_artifacts(&root).expect("validate generated graph artifacts");
+    let summary = check_artifacts(&root, None).expect("validate generated graph artifacts");
     assert_eq!(
         summary.skill_count,
         expected["skill_count"].as_u64().unwrap() as usize
@@ -65,8 +45,7 @@ fn native_checker_matches_the_independent_v2_semantic_oracle() {
         summary.edge_count,
         expected["edge_count"].as_u64().unwrap() as usize
     );
-    let json_bytes = fs::read(root.join(GRAPH_JSON_PATH)).expect("read checked JSON artifact");
-    let graph: Value = serde_json::from_slice(&json_bytes).expect("parse checked graph artifact");
+    let graph = build_graph(&root).expect("build graph from source");
     let skill_oracle = &expected["semantic_oracle"]["skill_node"];
     let skill = graph["skills"]
         .as_array()
@@ -105,9 +84,18 @@ fn native_checker_matches_the_independent_v2_semantic_oracle() {
 #[test]
 fn actual_mermaid_node_removal_fails_even_when_readback_comments_remain() {
     let source = repository_root();
-    let temp = tempfile::tempdir().expect("create temporary graph root");
-    copy_check_inputs(&source, temp.path());
-    let path = temp.path().join(GRAPH_MARKDOWN_PATH);
+    let temp = tempfile::tempdir().expect("create external graph runtime");
+    let runtime = temp.path().canonicalize().unwrap();
+    let status = Command::new(env!("CARGO_BIN_EXE_agent-canon"))
+        .args(["skill-dependency-map", "graph", "--root"])
+        .arg(&source)
+        .arg("--runtime-root")
+        .arg(&runtime)
+        .status()
+        .unwrap();
+    assert!(status.success());
+    let path = runtime.join("graphs/skill-dependency-graph.md");
+    check_artifacts(&source, Some(&path)).expect("validate the saved pair");
     let original = fs::read_to_string(&path).expect("read copied Mermaid artifact");
     let node_line = original
         .lines()
@@ -119,7 +107,7 @@ fn actual_mermaid_node_removal_fails_even_when_readback_comments_remain() {
     let edited = original.replacen(&format!("{node_line}\n"), "", 1);
     fs::write(&path, edited).expect("remove actual Mermaid node");
 
-    let error = check_artifacts(temp.path()).expect_err("reject edited Mermaid syntax");
+    let error = check_artifacts(&source, Some(&path)).expect_err("reject edited Mermaid syntax");
     assert!(error.contains("readback:mermaid_readback_actual_node_order_or_digest_mismatch"));
-    assert!(error.contains("documents/runtime/skill-dependency-graph.md:edited-or-stale"));
+    assert!(error.contains("mermaid:edited-or-stale"));
 }
