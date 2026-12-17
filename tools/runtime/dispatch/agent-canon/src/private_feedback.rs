@@ -335,10 +335,10 @@ fn parse(raw: &[String]) -> Result<Option<Args>> {
         OffsetDateTime::parse(value, &Rfc3339)
             .map_err(|_| fail("wiki_time_invalid", "--as-of must be an RFC3339 timestamp"))?;
     }
-    if !args.supersedes.is_empty() || !args.retracts.is_empty() {
-        if !matches!(args.operation.as_str(), "add") || args.stdin == false {
-            return Err(fail("usage", "source relations require k/f add --stdin"));
-        }
+    if (!args.supersedes.is_empty() || !args.retracts.is_empty())
+        && (args.operation != "add" || !args.stdin)
+    {
+        return Err(fail("usage", "source relations require k/f add --stdin"));
     }
     Ok(Some(args))
 }

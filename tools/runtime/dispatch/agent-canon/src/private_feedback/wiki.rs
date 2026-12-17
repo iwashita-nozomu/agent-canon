@@ -227,10 +227,9 @@ fn wiki_names(root: &RuntimeDirectory) -> Result<BTreeSet<String>> {
     Ok(pages)
 }
 
-fn collect_wiki_pages(
-    store: &Store,
-    log: &Path,
-) -> Result<Vec<(StoredWikiPage, Vec<u8>, BTreeSet<String>)>> {
+type WikiSnapshot = (StoredWikiPage, Vec<u8>, BTreeSet<String>);
+
+fn collect_wiki_pages(store: &Store, log: &Path) -> Result<Vec<WikiSnapshot>> {
     let mut names = wiki_names(&store.spool)?;
     match RuntimeDirectory::open(log, false) {
         Ok(root) => names.extend(wiki_names(&root)?),
@@ -735,7 +734,7 @@ fn wiki_read(args: &Args) -> Result<()> {
             "schema": SCHEMA,
             "status": if stale_sources.is_empty() && missing_pages.is_empty() { "current" } else { "stale" },
             "page": stored.page,
-            "locator": if historical { wiki_revision_locator(&page_slug, &stored.revision.trim_start_matches("sha256:")) } else { wiki_current_locator(&page_slug) },
+            "locator": if historical { wiki_revision_locator(&page_slug, stored.revision.trim_start_matches("sha256:")) } else { wiki_current_locator(&page_slug) },
             "revision": stored.revision,
             "created_at": stored.created_at,
             "historical": historical,
