@@ -78,10 +78,11 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
   Track TODOs, open decisions, and progress in the existing Issue, PR, or
   work discussion. Refer to the owning procedure or run record for commands,
   steps, and execution conditions.
-- **Implementation approach:** Before editing code, explain in the conversation
-  what needs to change, why the current design falls short, and how the proposed
-  change meets the goal. Name the file or symbol responsible and its role in the
-  call path. Compose or extend existing capabilities first.
+- **Implementation approach:** Read the relevant design and trace the affected
+  call path. Before editing, explain in the conversation what the current code
+  does, which requirement remains, and why the proposed change meets it.
+  Name the responsible file or symbol and the behavior to preserve. Reuse or
+  extend existing code so each shared decision rule has one implementation.
   Add a separate implementation only when the existing owner cannot fulfill
   the required responsibility. Choose the shortest readable implementation
   that meets the requirements across the code and its callers.

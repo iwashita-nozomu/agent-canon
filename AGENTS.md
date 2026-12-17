@@ -1,8 +1,8 @@
 @ROOT_AGENTS.md
 # AgentCanon Repository Instructions
 
-コードを編集する前に、現状のどこが目的の達成を妨げているかを示し、どこをどう変えると
-解決するかを基本方針として会話で伝えます。保つべき挙動も明示します。
+AgentCanon 本体のコード変更には [共通指示](ROOT_AGENTS.md#always-on-boundary) の
+Implementation approach を読み、対象の設計と呼び出し元に基づいて編集前に基本方針を伝えます。
 修正や検証は、依頼された結果を確かめるところまで続けます。失敗や未検証が残る場合は、
 原因を調べ、次に実行できる修正や確認を行い、元の要件で結果を確かめます。
 
