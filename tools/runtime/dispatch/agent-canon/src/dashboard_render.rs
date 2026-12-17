@@ -195,6 +195,40 @@ pub(crate) fn machine_summary_lines(summary: &Value) -> Vec<String> {
         "CODEX_AGENT_ROLE_REPORTS",
         count(&family(summary, "codex-agent-role")["reports"]).to_string(),
     );
+    let oat_diagnostics = list(&summary["oat_step_diagnostics"]);
+    add("OAT_STEP_DIAGNOSES", oat_diagnostics.len().to_string());
+    add(
+        "OAT_SELECTED_STEPS",
+        oat_diagnostics
+            .iter()
+            .flat_map(|diagnosis| list(&diagnosis["targets"]))
+            .map(|target| integer(&target["selected_step_count"]))
+            .sum::<BigInt>()
+            .to_string(),
+    );
+    add(
+        "OAT_UNKNOWN_STEPS",
+        oat_diagnostics
+            .iter()
+            .flat_map(|diagnosis| list(&diagnosis["targets"]))
+            .map(|target| list(&target["unknown_step_ids"]).len())
+            .sum::<usize>()
+            .to_string(),
+    );
+    add(
+        "OAT_STEP_COVERAGE",
+        oat_diagnostics
+            .iter()
+            .map(|diagnosis| integer(&diagnosis["coverage_summary"]["scored_steps"]))
+            .sum::<BigInt>()
+            .to_string()
+            + "/"
+            + &oat_diagnostics
+                .iter()
+                .map(|diagnosis| integer(&diagnosis["coverage_summary"]["original_steps"]))
+                .sum::<BigInt>()
+                .to_string(),
+    );
     for (name, path) in [
         (
             "HOOK_WORKFLOW_ATTRIBUTED",
@@ -1340,6 +1374,87 @@ fn full(summary: &Value) -> String {
         ]));
     }
     lines.push(String::new());
+    heading(&mut lines, "Optional OAT Step Diagnostics");
+    lines.extend([
+        "OAT scores prioritize investigation steps; they do not establish causes or trigger repairs.".into(),
+        String::new(),
+        "| diagnostic | run | mode | outcome | coverage | selected steps | unknown steps | OAT metrics |".into(),
+        "| --- | --- | --- | --- | --- | --- | --- | --- |".into(),
+    ]);
+    let diagnoses = list(&summary["oat_step_diagnostics"]);
+    if diagnoses.is_empty() {
+        lines.push("| `none` | `none` | `none` | `none` | `none` | `0` | `0` | `none` |".into());
+    }
+    for diagnosis in diagnoses {
+        for target in list(&diagnosis["targets"]) {
+            let selected = list(&target["selected_steps"])
+                .iter()
+                .map(|step| {
+                    format!(
+                        "{} (score {} > threshold {}; evidence {})",
+                        text(&step["step_id"]),
+                        text(&step["score"]),
+                        text(&step["threshold"]),
+                        text(&step["evidence_locator"])
+                    )
+                })
+                .collect::<Vec<_>>();
+            let unknown = list(&target["unknown_step_ids"])
+                .iter()
+                .map(|step_id| {
+                    list(&target["unknown_steps"])
+                        .iter()
+                        .find(|step| step["step_id"] == *step_id)
+                        .map(|step| format!("{} ({})", text(step_id), text(&step["reason"])))
+                        .unwrap_or_else(|| text(step_id))
+                })
+                .collect::<Vec<_>>();
+            let evaluation = &target["evaluation"];
+            let metrics = [
+                ("F1", "step_f1"),
+                ("recall", "step_recall"),
+                ("AUPRC", "step_auprc"),
+                ("normal_step_FPR", "normal_step_false_positive_rate"),
+            ]
+            .iter()
+            .filter_map(|(name, key)| {
+                evaluation[*key]
+                    .as_f64()
+                    .map(|value| format!("{name}={value:.3}"))
+            })
+            .collect::<Vec<_>>();
+            let normal_alarm = evaluation["normal_run_false_alarm"]
+                .as_bool()
+                .map(|value| format!("normal_run_alarm={value}"));
+            let mut metrics = metrics;
+            if let Some(normal_alarm) = normal_alarm {
+                metrics.push(normal_alarm);
+            }
+            lines.push(row([
+                text(&diagnosis["diagnostic_id"]),
+                text(&target["run_id"]),
+                text(&diagnosis["mode"]),
+                text(&target["outcome"]),
+                text(&target["coverage"]),
+                if selected.is_empty() {
+                    "none".into()
+                } else {
+                    selected.join(", ")
+                },
+                if unknown.is_empty() {
+                    "none".into()
+                } else {
+                    unknown.join(", ")
+                },
+                if metrics.is_empty() {
+                    text(&evaluation["status"])
+                } else {
+                    metrics.join(", ")
+                },
+            ]));
+        }
+    }
+    lines.push(String::new());
     heading(&mut lines, "Source Sync State");
     if summary["source_sync_state"].is_null() {
         lines.extend(["| status | unavailable |".into(), "| --- | --- |".into()]);
@@ -1477,6 +1592,7 @@ pub(crate) fn render(summary: &Value) -> Result<(String, String), String> {
         "hook_files",
         "hook_entries",
         "result_families",
+        "oat_step_diagnostics",
         "hook_workflow_breakdown",
         "token_usage_breakdown",
         "prompt_tool_breakdown",

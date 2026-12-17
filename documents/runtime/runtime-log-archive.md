@@ -68,6 +68,7 @@ $RUNTIME/
     spool/private-feedback/       # host staging copy for private feedback
   tasks/<task-id>/                # logs, reports, locks, receipts
   codex-home/                     # managed isolated Codex surfaces
+  oat-diagnoses/diagnoses.jsonl   # explicitly selected local OAT score artifacts
 
 $INSTALL_ROOT_PARENT/agent-canon-log/  # host-owned operational archive checkout
 ```
@@ -107,10 +108,16 @@ The durable archive layout and its operational checkout are owned by
 `agent-canon-log`; consumers should use its current branch contract rather
 than hard-code a second local layout. Bootstrap eval publication passes this
 checkout explicitly to the host archive adapter. The resident container sees
-only the external spool and never creates an archive clone under `$RUNTIME`.
+only the external spool and selected local artifacts and never creates an
+archive clone under `$RUNTIME`.
 All report manifests and snapshots use paths relative to that same explicit
-archive checkout (`agent-reports/<repo-key>/...`); `$RUNTIME` is only the
-producer spool and staging boundary.
+archive checkout (`agent-reports/<repo-key>/...`); `$RUNTIME` holds producer
+spools, staging data, and the explicitly selected local OAT diagnosis artifact.
+
+The optional `oat-step-diagnosis` command writes its score/step-locator records
+to the runtime-local `oat-diagnoses/diagnoses.jsonl`. It stores no trace text or
+model weights and is read by the existing runtime dashboard. It is not an
+archive publication request or an eval-family benchmark result.
 
 ## Operational responsibility and delivery routing
 

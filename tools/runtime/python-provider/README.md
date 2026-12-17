@@ -30,6 +30,17 @@ Provider exceptions return status `fail` and exit code 1; invalid CLI arguments
 return exit code 2. The PDF operation calls the installed `pypdf`. Trace loading
 executes the selected existing module through `runpy`.
 
+The opt-in `oat-diagnose` operation reads one validated request JSON from stdin,
+imports the clean, pinned `deeplearning-wisc/OAT` checkout, and loads the proxy
+model from a local Hugging Face snapshot. It calls upstream hidden-state
+extraction, PCA, model-selection training, calibration, and scoring APIs; it
+does not download or install the model or dependencies. The selected Python
+environment must already include the upstream OAT requirements, including
+PyTorch, TorchCDE, TorchDiffEq, Transformers, scikit-learn, and NumPy. Only
+AgentCanon's Rust request and response adapters are in this crate; the OAT
+implementation remains third-party source at revision
+`7aeefc14c7eacb53560b154fbf7e7ac112e980d2` under its upstream MIT license.
+
 The caller owns its provider environment and input/output filesystem authority.
 Retire an old Python owner after its consumer and independent validation move to
 this native route. JAX extraction retains its current owner until that move is

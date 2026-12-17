@@ -54,6 +54,9 @@ the item. Preserve its scope, age, and gaps. Neither both formats, regeneration,
 archive sync, nor clean state is a prerequisite for an otherwise supported
 finding; do not expand raw JSONL broadly.
 
+An optional learned step diagnosis is a candidate locator only. Route a repair
+only after its original step evidence supports an owner and a reproducible cause.
+
 For a repair that is actually selected, identify its owner from the observed
 failure and affected surface. Use the existing classes below only where they fit;
 an item that crosses owners may need more than one responsibility, and an

@@ -6,6 +6,7 @@
 // upstream implementation prompt_revision_candidates.rs analyzes one explicitly selected completed run observation
 // upstream implementation issue_sync.rs owns Issue identity and finding qualification
 // upstream implementation runtime_boundary.rs owns external runtime reads and writes
+// upstream implementation oat_diagnosis.rs writes local-only score and step-locator artifacts
 // downstream implementation main.rs exposes the guide and dashboard CLI routes
 // downstream implementation ../../../../../tests/agent_tools/test_generate_agent_improvement_guide.py preserves the guide output contract
 // downstream implementation ../../../../../tests/agent_tools/test_generate_agent_runtime_dashboard.py preserves dashboard, compact, and API contracts
@@ -189,6 +190,7 @@ struct Evidence {
     unnumbered_pending_issue_packet_count: usize,
     knowledge_entries: BTreeMap<String, u64>,
     records: Vec<(PathBuf, Value)>,
+    oat_diagnoses: Vec<Value>,
     counts: EvidenceCounts,
     parse_errors: HookParseErrors,
 }
@@ -452,6 +454,10 @@ fn selected_hook_record(path: &Path, entry: &Value, cutoff: Option<i64>) -> bool
     cutoff.is_none_or(|cutoff| {
         hook_epoch(entry).map_or_else(|| is_recent(path, Some(cutoff)), |epoch| epoch >= cutoff)
     })
+}
+
+fn oat_diagnosis_epoch(entry: &Value) -> Option<i64> {
+    hook_epoch(&json!({"timestamp": str_field(entry, "created_at")}))
 }
 
 fn source_epoch(root: &Path, skill: &str) -> Option<i64> {
@@ -889,6 +895,7 @@ fn collect_evidence(
         );
     }
     let pending_issue_packets = add_pending_issue_packets(requested_root, runtime_root);
+    let oat_diagnoses = read_oat_diagnoses(&root, runtime_root, &mut counts)?;
     Ok(Evidence {
         root,
         issue_refs: pending_issue_packets.issue_refs,
@@ -896,9 +903,168 @@ fn collect_evidence(
         unnumbered_pending_issue_packet_count: pending_issue_packets.unnumbered_count,
         knowledge_entries: knowledge_entries(),
         records,
+        oat_diagnoses,
         counts,
         parse_errors,
     })
+}
+
+fn read_oat_diagnoses(
+    source_root: &Path,
+    runtime_root: Option<&Path>,
+    counts: &mut EvidenceCounts,
+) -> Result<Vec<Value>, String> {
+    let Some(runtime_root) = runtime_root else {
+        return Ok(Vec::new());
+    };
+    let boundary = crate::runtime_boundary::RuntimeArtifactBoundary::for_source(
+        source_root,
+        Some(runtime_root),
+        false,
+    )?;
+    let Some(bytes) = boundary.read_bytes(Path::new("oat-diagnoses/diagnoses.jsonl"))? else {
+        return Ok(Vec::new());
+    };
+    let mut diagnoses = Vec::new();
+    for line in bytes
+        .split(|byte| *byte == b'\n')
+        .filter(|line| !line.is_empty())
+    {
+        let parsed = serde_json::from_slice::<Value>(line).ok();
+        let Some(value) = parsed.and_then(project_oat_diagnosis) else {
+            counts.quality.add("invalid_oat_diagnosis_entry");
+            continue;
+        };
+        diagnoses.push(value);
+    }
+    Ok(diagnoses)
+}
+
+fn project_oat_diagnosis(value: Value) -> Option<Value> {
+    if value.get("schema")?.as_str()? != "agent_canon.oat_diagnosis.v1"
+        || !matches!(value.get("status")?.as_str()?, "complete" | "partial")
+        || !matches!(
+            value.get("mode")?.as_str()?,
+            "failure_attribution" | "detection"
+        )
+        || value.get("upstream")?.get("repository")?.as_str()? != "deeplearning-wisc/OAT"
+        || oat_diagnosis_epoch(&value).is_none()
+    {
+        return None;
+    }
+    let targets = value
+        .get("targets")?
+        .as_array()?
+        .iter()
+        .map(|target| {
+            let steps = target.get("steps")?.as_array()?;
+            let selected = steps
+                .iter()
+                .filter(|step| step.get("selected") == Some(&Value::Bool(true)))
+                .map(|step| {
+                    Some(json!({
+                        "step_id": step.get("step_id")?.as_str()?,
+                        "score": step.get("score")?.as_f64()?,
+                        "threshold": step.get("threshold")?.as_f64()?,
+                        "evidence_locator": step.get("evidence_locator")?.as_str()?,
+                    }))
+                })
+                .collect::<Option<Vec<_>>>()?;
+            let unknown_step_ids = target.get("unknown_step_ids")?.as_array()?;
+            let unknown_steps = target
+                .get("unknown_steps")?
+                .as_array()?
+                .iter()
+                .map(|step| {
+                    Some(json!({
+                        "step_id": step.get("step_id")?.as_str()?,
+                        "reason": step.get("reason")?.as_str()?,
+                        "evidence_locator": step.get("evidence_locator")?.as_str().unwrap_or(""),
+                    }))
+                })
+                .collect::<Option<Vec<_>>>()?;
+            let evaluation = target.get("evaluation")?;
+            let evaluation_status = evaluation.get("status")?.as_str()?;
+            if ![
+                "complete",
+                "incomplete_coverage",
+                "labels_unavailable",
+                "no_positive_labels",
+                "no_scored_steps",
+                "outcome_unknown",
+            ]
+            .contains(&evaluation_status)
+            {
+                return None;
+            }
+            if target.get("selected_step_count")?.as_u64()? != selected.len() as u64
+                || target.get("original_step_count")?.as_u64()?
+                    != target.get("scored_step_count")?.as_u64()? + unknown_step_ids.len() as u64
+                || (unknown_step_ids.is_empty()
+                    != (target.get("coverage")?.as_str()? == "complete"))
+                || unknown_steps.len() != unknown_step_ids.len()
+            {
+                return None;
+            }
+            Some(json!({
+                "run_id": target.get("run_id")?.as_str()?,
+                "outcome": target.get("outcome")?.as_str()?,
+                "rubric_id": target.get("rubric_id")?.as_str()?,
+                "outcome_locator": target.get("outcome_locator")?.as_str()?,
+                "coverage": target.get("coverage")?.as_str()?,
+                "original_step_count": target.get("original_step_count")?.as_u64()?,
+                "scored_step_count": target.get("scored_step_count")?.as_u64()?,
+                "unknown_step_ids": unknown_step_ids,
+                "unknown_steps": unknown_steps,
+                "selected_step_count": target.get("selected_step_count")?.as_u64()?,
+                "selected_steps": selected,
+                "evaluation": {
+                    "status": evaluation_status,
+                    "step_precision": evaluation.get("step_precision").and_then(Value::as_f64),
+                    "step_recall": evaluation.get("step_recall").and_then(Value::as_f64),
+                    "step_f1": evaluation.get("step_f1").and_then(Value::as_f64),
+                    "step_auprc": evaluation.get("step_auprc").and_then(Value::as_f64),
+                    "normal_run_false_alarm": evaluation.get("normal_run_false_alarm").and_then(Value::as_bool),
+                    "normal_step_false_positive_rate": evaluation.get("normal_step_false_positive_rate").and_then(Value::as_f64),
+                },
+            }))
+        })
+        .collect::<Option<Vec<_>>>()?;
+    let coverage = value.get("coverage_summary")?;
+    let normal_detection = value.get("normal_detection_summary")?;
+    let coverage_summary = json!({
+        "target_runs": coverage.get("target_runs")?.as_u64()?,
+        "complete_target_runs": coverage.get("complete_target_runs")?.as_u64()?,
+        "partial_target_runs": coverage.get("partial_target_runs")?.as_u64()?,
+        "original_steps": coverage.get("original_steps")?.as_u64()?,
+        "scored_steps": coverage.get("scored_steps")?.as_u64()?,
+        "unknown_steps": coverage.get("unknown_steps")?.as_u64()?,
+        "step_coverage": coverage.get("step_coverage").and_then(Value::as_f64),
+    });
+    let normal_detection_summary = if normal_detection.is_null() {
+        Value::Null
+    } else {
+        json!({
+            "complete_normal_runs": normal_detection.get("complete_normal_runs")?.as_u64()?,
+            "normal_runs_with_candidates": normal_detection.get("normal_runs_with_candidates")?.as_u64()?,
+            "normal_run_false_alarm_rate": normal_detection.get("normal_run_false_alarm_rate").and_then(Value::as_f64),
+            "scored_normal_steps": normal_detection.get("scored_normal_steps")?.as_u64()?,
+            "selected_normal_steps": normal_detection.get("selected_normal_steps")?.as_u64()?,
+            "normal_step_false_positive_rate": normal_detection.get("normal_step_false_positive_rate").and_then(Value::as_f64),
+        })
+    };
+    Some(json!({
+        "diagnostic_id": value.get("diagnostic_id")?.as_str()?,
+        "created_at": value.get("created_at")?.as_str()?,
+        "status": value.get("status")?.as_str()?,
+        "mode": value.get("mode")?.as_str()?,
+        "upstream_revision": value.get("upstream")?.get("revision")?.as_str()?,
+        "model_revision": value.get("model")?.get("revision")?.as_str()?,
+        "calibration_revision": value.get("calibration")?.get("revision")?.as_str()?,
+        "coverage_summary": coverage_summary,
+        "normal_detection_summary": normal_detection_summary,
+        "targets": targets,
+    }))
 }
 
 fn evidence_summary_lines(evidence: &Evidence) -> Vec<String> {
@@ -1786,6 +1952,16 @@ fn dashboard_outputs(
     for (path, _) in &records {
         files.insert((*path).clone());
     }
+    let oat_diagnostics = evidence
+        .oat_diagnoses
+        .iter()
+        .filter(|diagnosis| {
+            cutoff.is_none_or(|cutoff| {
+                oat_diagnosis_epoch(diagnosis).is_some_and(|epoch| epoch >= cutoff)
+            })
+        })
+        .cloned()
+        .collect::<Vec<_>>();
     // Selection confirmation follows source file/event order; workflow attribution
     // and prompt/token trends use timestamp order below.
     let selection_records = records.clone();
@@ -2630,7 +2806,7 @@ fn dashboard_outputs(
             ),
         );
     }
-    let mut summary = json!({"root":evidence.root,"recent_days":options.recent_days,"recent_cutoff_epoch":cutoff,"evidence":{"github_issue_refs":refs.iter().cloned().collect::<Vec<_>>(),"pending_issue_packet_count":evidence.pending_issue_packet_count,"unnumbered_pending_issue_packet_count":evidence.unnumbered_pending_issue_packet_count,"knowledge_entries":evidence.knowledge_entries,"hook_counts":count_value(&hook_counts)},"hook_files":hook_paths_value,"hook_entries":records.len(),"result_families":family_values,"hook_workflow_breakdown":hook_workflow_value,"hook_schema":hook_schema_value,"hook_failure_drilldown":hook_failure_drilldown,"token_usage_breakdown":token_value,"prompt_tool_breakdown":prompt_value,"markdown_docs_breakdown":markdown_value,"reference_capture_breakdown":reference_value,"selection_metrics_breakdown":{"metrics":selection_metrics,"entries_seen":records.len(),"entries_with_candidates":entries_with_candidates,"entries_with_selection":entries_with_selection,"filtered_observations":filtered_observations},"issue_worker_handoffs":handoffs,"issue_publication_receipts":receipt_values,"source_sync_state":source_sync,"counter_rows":Value::Object(counter_rows)});
+    let mut summary = json!({"root":evidence.root,"recent_days":options.recent_days,"recent_cutoff_epoch":cutoff,"evidence":{"github_issue_refs":refs.iter().cloned().collect::<Vec<_>>(),"pending_issue_packet_count":evidence.pending_issue_packet_count,"unnumbered_pending_issue_packet_count":evidence.unnumbered_pending_issue_packet_count,"knowledge_entries":evidence.knowledge_entries,"hook_counts":count_value(&hook_counts)},"hook_files":hook_paths_value,"hook_entries":records.len(),"result_families":family_values,"oat_step_diagnostics":oat_diagnostics.clone(),"hook_workflow_breakdown":hook_workflow_value,"hook_schema":hook_schema_value,"hook_failure_drilldown":hook_failure_drilldown,"token_usage_breakdown":token_value,"prompt_tool_breakdown":prompt_value,"markdown_docs_breakdown":markdown_value,"reference_capture_breakdown":reference_value,"selection_metrics_breakdown":{"metrics":selection_metrics,"entries_seen":records.len(),"entries_with_candidates":entries_with_candidates,"entries_with_selection":entries_with_selection,"filtered_observations":filtered_observations},"issue_worker_handoffs":handoffs,"issue_publication_receipts":receipt_values,"source_sync_state":source_sync,"counter_rows":Value::Object(counter_rows)});
     let issue_worker = json!({"qualified": qualified, "routeable": routeable, "handoff": handoff, "no_action": no_action, "reasons": reasons.json(), "github_issue_refs": receipts.iter().map(|r| r.url.clone()).collect::<Vec<_>>(), "published_receipts": receipts.len(), "issue_publication_action_counts": receipt_actions.json()});
     let mut problems = Vec::new();
     let failed_hooks = hook_counts.statuses.get("fail");
@@ -2737,7 +2913,7 @@ fn dashboard_outputs(
     summary["next_actions"] = json!(next_actions_for_render);
     let api_problems = problems.iter().take(8).map(|item| json!({"type":item["component_type"],"component":item["name"],"status":item["status"],"problem":item["problem"],"evidence":item["evidence"],"next_action":item["next_action"]})).collect::<Vec<_>>();
     next_actions.truncate(8);
-    let api = json!({"schema": DASHBOARD_API_SCHEMA, "root": evidence.root, "recent_days": options.recent_days.map_or(json!("all"), |days| json!(days)), "hook_files": files.len(), "hook_entries": records.len(), "github_issue_refs": refs, "pending_issue_packet_count":evidence.pending_issue_packet_count, "unnumbered_pending_issue_packet_count":evidence.unnumbered_pending_issue_packet_count, "issue_publication_action_counts": receipt_actions.json(), "source_sync_state": source_sync, "unknown_event_count": unknown_by_file.total(), "unknown_events_by_file": unknown_by_file.json(), "hook_event_coverage": hook_event_coverage, "hook_log_parse_errors": evidence.parse_errors.json(), "status_by_hook_family": nested(&status_by_family), "failure_by_hook_family": nested(&failure_by_family), "skip_by_hook_family": nested(&skip_by_family), "namespace_debt_by_hook_family": namespace_debt.json(), "oop_applicability": {"applicable_count":oop_applicable,"not_applicable_count":oop_not_applicable,"missing_reason_count":oop_missing_reason,"reasons_by_status":nested(&oop_reasons)}, "priority_problems":api_problems, "priority_next_actions":next_actions, "selection_misses": selection_misses, "issue_worker": issue_worker});
+    let api = json!({"schema": DASHBOARD_API_SCHEMA, "root": evidence.root, "recent_days": options.recent_days.map_or(json!("all"), |days| json!(days)), "hook_files": files.len(), "hook_entries": records.len(), "oat_step_diagnostics": oat_diagnostics, "github_issue_refs": refs, "pending_issue_packet_count":evidence.pending_issue_packet_count, "unnumbered_pending_issue_packet_count":evidence.unnumbered_pending_issue_packet_count, "issue_publication_action_counts": receipt_actions.json(), "source_sync_state": source_sync, "unknown_event_count": unknown_by_file.total(), "unknown_events_by_file": unknown_by_file.json(), "hook_event_coverage": hook_event_coverage, "hook_log_parse_errors": evidence.parse_errors.json(), "status_by_hook_family": nested(&status_by_family), "failure_by_hook_family": nested(&failure_by_family), "skip_by_hook_family": nested(&skip_by_family), "namespace_debt_by_hook_family": namespace_debt.json(), "oop_applicability": {"applicable_count":oop_applicable,"not_applicable_count":oop_not_applicable,"missing_reason_count":oop_missing_reason,"reasons_by_status":nested(&oop_reasons)}, "priority_problems":api_problems, "priority_next_actions":next_actions, "selection_misses": selection_misses, "issue_worker": issue_worker});
     let (markdown, compact) = crate::dashboard_render::render(&summary)?;
     let api_text = serde_json::to_string_pretty(&api).map_err(|error| error.to_string())? + "\n";
     Ok((markdown, compact, api_text, files.len(), records.len()))
@@ -2859,8 +3035,8 @@ pub fn run_dashboard_cli(args: &[String]) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::{
-        add_hook_entry, pending_issue_packets, selected_values, valid_source_sync, Counter,
-        EvidenceCounts, ISSUE_PACKET_DIR, SOURCE_SYNC_SCHEMA,
+        add_hook_entry, pending_issue_packets, project_oat_diagnosis, selected_values,
+        valid_source_sync, Counter, EvidenceCounts, ISSUE_PACKET_DIR, SOURCE_SYNC_SCHEMA,
     };
     use serde_json::json;
     use std::collections::{BTreeMap, BTreeSet};
@@ -2912,6 +3088,61 @@ mod tests {
         assert_eq!(counts.skills.total(), 0);
         assert_eq!(counts.candidate_skills.get("dependency-analysis"), 1);
         assert_eq!(counts.quality.get("skill_usage_unobserved"), 1);
+    }
+
+    #[test]
+    fn oat_dashboard_projection_keeps_selected_locators_and_omits_trace_text() {
+        let projected = project_oat_diagnosis(json!({
+            "schema": "agent_canon.oat_diagnosis.v1",
+            "diagnostic_id": "diag-1",
+            "created_at": "2026-12-17T00:00:00Z",
+            "status": "partial",
+            "mode": "detection",
+            "trace_text": "must not enter dashboard projection",
+            "upstream": {"repository":"deeplearning-wisc/OAT","revision":"7aeefc14c7eacb53560b154fbf7e7ac112e980d2"},
+            "model": {"revision":"model-v1"},
+            "calibration": {"revision":"calibration-v1"},
+            "coverage_summary":{"target_runs":1,"complete_target_runs":0,"partial_target_runs":1,"original_steps":2,"scored_steps":1,"unknown_steps":1,"step_coverage":0.5},
+            "normal_detection_summary":null,
+            "targets": [{
+                "run_id":"run-1","outcome":"success","rubric_id":"rubric-v1",
+                "outcome_locator":"rubric/result","coverage":"partial",
+                "original_step_count":2,"scored_step_count":1,"selected_step_count":1,
+                "unknown_step_ids":["step-b"],
+                "unknown_steps":[{"step_id":"step-b","reason":"input_unobservable","evidence_locator":"trace/steps/1"}],
+                "evaluation":{"status":"incomplete_coverage"},
+                "steps":[
+                    {"step_id":"step-a","score":2.0,"threshold":1.0,"selected":true,"evidence_locator":"trace/steps/0"},
+                    {"step_id":"step-b","status":"unknown","selected":false,"evidence_locator":"trace/steps/1"}
+                ]
+            }]
+        }))
+        .expect("valid OAT artifact projection");
+        assert_eq!(projected["targets"][0]["coverage"], "partial");
+        assert_eq!(
+            projected["targets"][0]["unknown_step_ids"],
+            json!(["step-b"])
+        );
+        assert_eq!(
+            projected["targets"][0]["unknown_steps"][0]["reason"],
+            "input_unobservable"
+        );
+        assert_eq!(
+            projected["targets"][0]["selected_steps"][0]["step_id"],
+            "step-a"
+        );
+        assert_eq!(
+            projected["targets"][0]["selected_steps"][0]["evidence_locator"],
+            "trace/steps/0"
+        );
+        assert_eq!(
+            projected["targets"][0]["evaluation"]["status"],
+            "incomplete_coverage"
+        );
+        assert_eq!(projected["coverage_summary"]["step_coverage"], 0.5);
+        assert!(projected["normal_detection_summary"].is_null());
+        assert!(projected.get("trace_text").is_none());
+        assert!(projected["targets"][0].get("steps").is_none());
     }
 
     #[test]

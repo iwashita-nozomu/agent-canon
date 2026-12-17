@@ -38,6 +38,7 @@
 // downstream implementation run_evaluation.rs evaluates one selected run bundle
 // downstream implementation opst.rs owns OPST curriculum selection and explicit trainable CPU backend
 // downstream implementation ../tests/opst_native.rs validates OPST data isolation, updates, EMA, and checkpoint resume
+// downstream implementation oat_diagnosis.rs routes selected observable traces to the pinned optional OAT provider
 // downstream implementation python_sequence_matcher.rs owns CPython-compatible sequence similarity
 // downstream implementation python_json.rs owns shared Python-compatible JSON values and canonical bytes
 // downstream implementation tool_selection.rs owns pure tool-selection evidence
@@ -122,6 +123,7 @@ pub mod log_policy;
 pub mod log_repository_identity;
 pub mod lsp_code_analysis;
 pub mod native_release;
+pub mod oat_diagnosis;
 #[path = "oop/cpp/readability.rs"]
 mod oop_cpp;
 #[path = "oop/python/readability.rs"]
