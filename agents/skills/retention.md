@@ -35,8 +35,8 @@ for retained results and their execution source.
 - Unknown value, destination, or preservation condition means defer, not delete.
 - Give each source unit one disposition; split only when its parts need different treatment.
 - Reuse a verified retained copy when it meets the preservation need.
-- Clear working copies of retained results after verifying their archived copies.
-- Archive execution remains with the existing archive owner.
+- After verifying the archive, recommend whether working copies can be removed.
+  This planning Skill does not archive or delete; an authorized owner executes.
 
 ## Handoff
 
