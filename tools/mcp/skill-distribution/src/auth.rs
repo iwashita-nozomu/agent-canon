@@ -57,6 +57,7 @@ struct IntrospectionResponse {
 impl OAuthIntrospector {
     pub fn new(config: OAuthConfig) -> Result<Self, String> {
         let client = Client::builder()
+            .redirect(reqwest::redirect::Policy::none())
             .build()
             .map_err(|_| "oauth_http_client_unavailable".to_owned())?;
         Ok(Self { config, client })

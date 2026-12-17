@@ -457,16 +457,14 @@ impl ServerHandler for SkillMcpServer {
         std::future::ready(Ok(ListToolsResult::with_all_items(self.router.list_all())))
     }
 
-    fn call_tool(
+    async fn call_tool(
         &self,
         request: CallToolRequestParams,
         context: RequestContext<RoleServer>,
-    ) -> impl std::future::Future<Output = Result<CallToolResponse, ErrorData>> + Send + '_ {
-        async move {
-            self.router
-                .call(ToolCallContext::new(self, request, context))
-                .await
-        }
+    ) -> Result<CallToolResponse, ErrorData> {
+        self.router
+            .call(ToolCallContext::new(self, request, context))
+            .await
     }
 
     fn get_tool(&self, name: &str) -> Option<rmcp::model::Tool> {

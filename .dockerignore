@@ -57,6 +57,7 @@
 !schemas/**
 !tools/
 !tools/**
+tools/mcp/skill-distribution/
 !tools/runtime/dispatch/agent-canon/
 !tools/runtime/dispatch/agent-canon/**
 tools/runtime/dispatch/agent-canon/target

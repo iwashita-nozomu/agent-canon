@@ -12,8 +12,7 @@ downstream design ../../../documents/operations/BRANCH_SCOPE.md branch operating
 # AgentCanon Skill MCP
 
 This optional Rust service serves a bounded read-only view of canonical Skills
-from a pinned Git commit. It was started from `main` at
-`bc26c4f0157b0260ad92ee1c275546819424984c` for Issue #1602. The source catalog
+from a pinned Git commit. The source catalog
 and the bounded reader remain the owners of Skill identity and byte ranges.
 
 The server requires an external JSON allowlist. Catalog membership by itself
