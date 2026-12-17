@@ -85,6 +85,11 @@ upstream design prose-reasoning-graph.md prose graph claim and evidence handoff 
 判断に必要な根拠が揃った、次の探索で判断に関わる根拠が増えない、または予算上限に達した
 時点で止めます。
 
+初回で近接概念しか見つからず、依頼の中心にある機構や条件を直接支える原著がない場合は、
+その不足自体を次の探索の手掛かりにします。残り予算があれば、見つかった機構語・境界条件・
+未対応の主張から別の原著や公式経路を選び、直接の支持か類似例かを確認してから止めます。
+類似例だけを、依頼された機構の直接証拠として扱いません。
+
 この反復的な探索先の見直しは [Grove の作者記事と実装](../workflows/workflow-references.md#research-experiment-and-reporting)
 から着想を得た手法案です。AgentCanon はその Skill、子プロセス、モデル指定、並列数、出力先を
 取り込みません。外部 worker を使えない場合は通常の逐次検索を続けます。外部 worker へ渡す場合は
