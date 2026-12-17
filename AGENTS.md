@@ -1,6 +1,11 @@
 @ROOT_AGENTS.md
 # AgentCanon Repository Instructions
 
+AgentCanon 本体のコード変更には [共通指示](ROOT_AGENTS.md#always-on-boundary) の
+Implementation approach を読み、対象の設計と呼び出し元に基づいて編集前に基本方針を伝えます。
+不具合には[原因調査](agents/skills/dependency-analysis.md#method)、数理の問いには
+[数理の確認](agents/skills/computational-optimization.md#mathematical-fidelity)を使います。
+
 <!--
 @dependency-start
 contract agent-runtime

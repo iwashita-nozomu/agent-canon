@@ -25,6 +25,13 @@ GPU/JAX 環境の所有境界、artifact / visualization.py renderer / README �
 
 ## Review Procedure
 
+採否を問われたら、依頼と仕様が要求する観測を先に確定します。試験が追加で測れる項目を
+採否に含めるには、採用条件側の根拠が要ります。対象や時点が省略され、解釈により
+結論が変わるときは、既存の証拠と質問を返します。追加実行は条件の確定後に
+[experiment-lifecycle](experiment-lifecycle.md#method) で選びます。
+
+以下は実験基盤や成果物のレビューに適用します。
+
 1. `experiments/registry.toml` の registered command が managed runner から topic の
    `run.py` を呼ぶことを確認する。README の標準入口は次の形です。
    `tools/bin/agent-canon run-managed-experiment --topic <topic> --variant <variant> -- python3 experiments/<topic>/run.py`
