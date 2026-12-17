@@ -5,6 +5,10 @@ contract skill
 responsibility Documents adaptive-improvement-loop for this repository.
 upstream design ../canonical/skills.md skill canon registry
 upstream design ../../documents/design/responsibility-rationale.md existing-evidence reuse and validation-selection boundaries
+upstream implementation ../../tools/runtime/dispatch/agent-canon/src/workflow_selection_eval.rs current prompt-level route evaluation
+upstream implementation ../../tools/runtime/dispatch/agent-canon/src/compare_agent_run_paths.rs current monitoring-path summary comparator
+upstream implementation ../../tools/runtime/dispatch/agent-canon/src/token_footprints.rs current Codex token comparison
+upstream implementation ../../tools/runtime/dispatch/agent-canon/src/export_agent_loop_traces.rs read-only selected-run hook trace projection
 @dependency-end
 -->
 
@@ -53,6 +57,62 @@ iteration 数や run status だけでは完了を示しません。
 同じ record で反復を追う場合は、objective、変更/run identity、evidence、decision、次の action
 または stop reason が後から読み取れるようにします。task に backlog がない場合は新しく作らず、
 behavior/eval/path/token evidence とその command/schema は各 owner に委譲します。
+
+## Agent-path comparisons
+
+When a selected change merges, folds, or turns a subagent into a tool, use the
+upstream [single-agent-loop kit](https://github.com/anthropics/single-agent-loop-kit/tree/c437962)
+as an optional comparator at its pinned reference commit `c437962`. It has no
+versioned release and is described by its authors as a reference implementation;
+use its scripts as supplied, without vendoring a second evaluator.
+[`compare.py`](https://github.com/anthropics/single-agent-loop-kit/blob/c437962/skill/scripts/compare.py)
+reads one `results.jsonl` row per task/repetition: task ID, `rep`, `grade`, and
+optional latency, model-call, input/output-token, `by_agent`, and `actions`
+fields. The grade is the selected quality measure, `by_agent` reports which
+agents ran, and `actions` reports writes. Use identical frozen task conditions
+across variants; treat missing fields as not measured, review tasks present in
+only one variant, and do not infer cost without supplied prices. The existing
+[`compare-agent-run-paths`](../../tools/runtime/dispatch/agent-canon/src/compare_agent_run_paths.rs)
+reads the `workflow_monitoring.md` route summary and does not replace this
+task-level trace comparison. Use
+[`compare-codex-token-footprints`](../../tools/runtime/dispatch/agent-canon/src/token_footprints.rs)
+for the existing Codex-session token measurements when those are the selected
+source.
+
+The native [`workflow_selection_eval`](../../tools/runtime/dispatch/agent-canon/src/workflow_selection_eval.rs)
+checks route selection against expected and forbidden workflow/Skill/tool
+signals. It remains useful for routing, but it does not measure live handoffs,
+final writes, or the result at the end of an agent chain.
+
+[`chain_coverage.py`](https://github.com/anthropics/single-agent-loop-kit/blob/c437962/skill/scripts/chain_coverage.py)
+compares production traces with `by_agent` sets in the baseline results. A
+covered chain means only that an evaluation task called every agent in that
+trace's set; it does not establish call order, handoff contents, or final side
+effects. Read each covering task's independent oracle to ensure it checks the
+last agent's result and every fact that needed to survive the handoff. A
+missing chain, missing `by_agent`, or incomplete task remains a gap, not a
+passing comparison.
+
+Project a selected run's existing hook events with the native read-only adapter
+and redirect its JSONL stdout into the external runtime before calling
+`chain_coverage.py`:
+
+```bash
+agent-canon export-agent-loop-traces \
+  --root <agent-canon-source> \
+  --runtime-root <external-runtime-root> \
+  --events-dir <runtime-relative-posttooluse-dir> \
+  --trace-id <task-id-and-repetition> \
+  --codex-trace-key <key-from-that-run> \
+  > <external-runtime-root>/traces.jsonl
+```
+
+Select one task/repetition's event directory at a time and retain its stable
+run ID. The adapter accepts only completed `PostToolUse` invocations; missing
+trace keys or agent identities fail closed. If the selected run has no completed
+subagent event, the export is unmeasured for chain coverage. Never group a
+whole multi-task session under one trace ID, since that would make unrelated
+agents appear in the same chain.
 
 ## Boundary
 
