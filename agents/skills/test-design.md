@@ -14,6 +14,12 @@ upstream design ../../documents/conventions/coding-conventions-testing.md reprod
 
 Use `test-design` after the owning contract and implementation mechanism are known, and only when a concrete runtime behavior risk is not already closed by static analysis, an existing checker, type/lint/docs validation, or focused integration evidence. Tests are discriminators for behavior; metadata completeness is not the oracle.
 
+The `test_designer` role is read-only. It returns the unresolved risk, the
+smallest useful test case, and its independent oracle to the assigned
+implementer. It does not edit or run tests, create commits, or require a test
+SHA. The write-authorized implementer owns any accepted test addition and its
+selected validation.
+
 ## Procedure
 
 1. Read the changed implementation, contract, reachable state transition, and
@@ -28,29 +34,30 @@ Use `test-design` after the owning contract and implementation mechanism are kno
    reach the owning logic rather than replace it. When useful, classify the case
    with the [test classification axes](../../documents/conventions/coding-conventions-testing.md#test-classification-axes);
    the axes are optional labels, not a checklist or a reason to duplicate cases.
-3. Keep the existing test oracle and wiring when they are correct. Do not change
-   expected values, include/import paths, configuration, fixture data, or skips just
-   to make a test pass. Update a test only for an established API/layout/spec
-   migration or when source evidence shows the test itself is wrong; record the
-   reason in the existing Issue/PR record. Repair missing input preparation or
-   execution conditions within existing authority when the agreed assumptions,
-   input domain, API action, and required property are preserved. If valid input
-   exposes missing required behavior, repair the owning API. Changes to those
-   agreed requirements follow
-   [Decision Order](agent-orchestration.md#decision-order) before editing.
-4. Run the focused test through its existing owner. A reproduced failure is useful
-   evidence; a pass supports the property only for the exercised cases. If the
-   failure is in the implementation, repair the owning code first rather than adding a wrapper or
-   weakening the oracle.
+3. Keep the existing test oracle and wiring when they are correct. If source
+   evidence shows the oracle or test setup is wrong, report the evidence and
+   route the change to its owner; do not change expected values, paths,
+   configuration, fixtures, skips, or product code from the read-only design
+   role.
+4. Reuse an existing property, table, or integration case when it distinguishes
+   the same invariant. Otherwise return one minimal case only when the risk
+   remains uncovered. State its required inputs, API action, independent oracle,
+   expected property, and limits.
 5. For [numerical behavior of a product API](../../documents/conventions/coding-conventions-testing.md#31-数値挙動の検証),
-   use its existing test owner, independent oracle, and configured backend.
-6. Reuse an existing property/table/integration case when it already distinguishes
-   the same invariant. Add one minimal regression case only when the risk remains
-   uncovered, then review the final diff and record the test commit SHA and actual
-   result in the existing delivery record.
+   identify the existing test owner, independent oracle, and configured backend.
+
+## Implementation handoff
+
+When a write-authorized implementer separately accepts the test plan, preserve
+the agreed assumptions, input domain, API action, required property, and
+existing oracle. Follow the parent-selected validation route and use the
+focused test owner. Repair the owning API if valid input exposes missing
+behavior; do not add a wrapper or weaken the oracle. Record the command, result,
+and commit facts only where the existing delivery record requires them.
 
 ## Boundary
 
 Tests are evidence for behavior, not metadata completeness, coverage counts, private
-layout, no-crash results, or a replacement for the owning checker. Do not add a new
-schema, mutation framework, approval gate, ledger, or mandatory test plan.
+layout, no-crash results, or a replacement for the owning checker. A design plan is
+conditional on an unresolved oracle or failure risk. Do not add a new schema,
+mutation framework, approval gate, ledger, or mandatory test plan.

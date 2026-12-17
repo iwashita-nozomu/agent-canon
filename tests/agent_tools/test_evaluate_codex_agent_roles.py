@@ -39,8 +39,6 @@ EXPECTED_LIVE_ROLE_METADATA = {
         "name": "astra_persistent",
         "description": "Explicit opt-in, read-only GPT-6.3 Astra Persistent specialist for lengthy research and review.",
         "nickname_candidates": ["astra_persistent"],
-        "sandbox_mode": "read-only",
-        "approval_policy": "never",
         "model": "gpt-6.3-astra",
         "model_reasoning_effort": "persistent",
     },
@@ -48,8 +46,6 @@ EXPECTED_LIVE_ROLE_METADATA = {
         "name": "artifact_reviewer",
         "description": "Read-only reviewer for code, scripts, raw results, environment capture, and artifact-readiness.",
         "nickname_candidates": ["artifact_reviewer"],
-        "sandbox_mode": "read-only",
-        "approval_policy": "never",
         "model": "gpt-6-luna",
         "model_reasoning_effort": "high",
     },
@@ -57,8 +53,6 @@ EXPECTED_LIVE_ROLE_METADATA = {
         "name": "benchmark_reviewer",
         "description": "Read-only reviewer for fairness, confounders, and benchmark anti-patterns.",
         "nickname_candidates": ["benchmark_reviewer"],
-        "sandbox_mode": "read-only",
-        "approval_policy": "never",
         "model": "gpt-6-luna",
         "model_reasoning_effort": "high",
     },
@@ -66,8 +60,6 @@ EXPECTED_LIVE_ROLE_METADATA = {
         "name": "citation_evidence_reviewer",
         "description": "Read-only reviewer for paper claims, citations, figures, tables, and evidence traceability.",
         "nickname_candidates": ["citation_evidence_reviewer"],
-        "sandbox_mode": "read-only",
-        "approval_policy": "never",
         "model": "gpt-6-luna",
         "model_reasoning_effort": "high",
     },
@@ -75,8 +67,6 @@ EXPECTED_LIVE_ROLE_METADATA = {
         "name": "cpp_reviewer",
         "description": "Read-only reviewer for C and C++ diffs, build/test evidence, ABI-boundary changes, and native-code regressions.",
         "nickname_candidates": ["cpp_reviewer"],
-        "sandbox_mode": "read-only",
-        "approval_policy": "never",
         "model": "gpt-6-luna",
         "model_reasoning_effort": "high",
     },
@@ -84,8 +74,6 @@ EXPECTED_LIVE_ROLE_METADATA = {
         "name": "detailed_design_reviewer",
         "description": "Read-only reviewer for detailed design docs, implementation readiness, side-effect mapping, reuse-first discipline, and style continuity.",
         "nickname_candidates": ["detailed_design_reviewer"],
-        "sandbox_mode": "read-only",
-        "approval_policy": "never",
         "model": "gpt-6-luna",
         "model_reasoning_effort": "high",
     },
@@ -93,8 +81,6 @@ EXPECTED_LIVE_ROLE_METADATA = {
         "name": "detailed_designer",
         "description": "Detailed-design authoring agent for writing implementation-ready design docs with reuse-first, side-effect mapping, and style-continuity guidance.",
         "nickname_candidates": ["detailed_designer"],
-        "sandbox_mode": "read-only",
-        "approval_policy": "never",
         "model": "gpt-6-luna",
         "model_reasoning_effort": "high",
     },
@@ -102,8 +88,6 @@ EXPECTED_LIVE_ROLE_METADATA = {
         "name": "diff_triage_reviewer",
         "description": "Read-only reviewer for bounded diffs before escalation to broad review.",
         "nickname_candidates": ["diff_triage_reviewer"],
-        "sandbox_mode": "read-only",
-        "approval_policy": "never",
         "model": "gpt-6-luna",
         "model_reasoning_effort": "high",
     },
@@ -111,8 +95,6 @@ EXPECTED_LIVE_ROLE_METADATA = {
         "name": "docs_workflow_steward",
         "description": "Docs and workflow steward for canonical instructions, notes, and agent workflows.",
         "nickname_candidates": ["docs_workflow_steward"],
-        "sandbox_mode": "read-only",
-        "approval_policy": "never",
         "model": "gpt-6-luna",
         "model_reasoning_effort": "high",
     },
@@ -120,8 +102,6 @@ EXPECTED_LIVE_ROLE_METADATA = {
         "name": "document_flow_reviewer",
         "description": "Read-only reviewer for top-down document coherence, section order, term introduction order, and first-reader comprehension.",
         "nickname_candidates": ["document_flow_reviewer"],
-        "sandbox_mode": "read-only",
-        "approval_policy": "never",
         "model": "gpt-6-luna",
         "model_reasoning_effort": "high",
     },
@@ -129,8 +109,6 @@ EXPECTED_LIVE_ROLE_METADATA = {
         "name": "execution_planner",
         "description": "Execution-planning agent for stage order, subagent assignment, validation sequence, and rollback-aware task plans.",
         "nickname_candidates": ["execution_planner"],
-        "sandbox_mode": "read-only",
-        "approval_policy": "never",
         "model": "gpt-6-luna",
         "model_reasoning_effort": "high",
     },
@@ -138,8 +116,6 @@ EXPECTED_LIVE_ROLE_METADATA = {
         "name": "experiment_runner",
         "description": "Execution-only agent for running bounded experiments and summarizing logs.",
         "nickname_candidates": ["experiment_runner"],
-        "sandbox_mode": "read-only",
-        "approval_policy": "never",
         "model": "gpt-6-luna",
         "model_reasoning_effort": "high",
     },
@@ -147,8 +123,6 @@ EXPECTED_LIVE_ROLE_METADATA = {
         "name": "explorer",
         "description": "Read-only agent for tracing code paths, docs, and workflow state.",
         "nickname_candidates": ["explorer"],
-        "sandbox_mode": "read-only",
-        "approval_policy": "never",
         "model": "gpt-6-luna",
         "model_reasoning_effort": "high",
     },
@@ -156,8 +130,6 @@ EXPECTED_LIVE_ROLE_METADATA = {
         "name": "fair_data_reviewer",
         "description": "Read-only reviewer for metadata quality, naming, reuse, and FAIR-style data organization.",
         "nickname_candidates": ["fair_data_reviewer"],
-        "sandbox_mode": "read-only",
-        "approval_policy": "never",
         "model": "gpt-6-luna",
         "model_reasoning_effort": "high",
     },
@@ -165,8 +137,6 @@ EXPECTED_LIVE_ROLE_METADATA = {
         "name": "literature_researcher",
         "description": "Read-only agent for paper search, prior-art mapping, and contradictory-source hunting.",
         "nickname_candidates": ["literature_researcher"],
-        "sandbox_mode": "read-only",
-        "approval_policy": "never",
         "model": "gpt-6-luna",
         "model_reasoning_effort": "high",
     },
@@ -174,8 +144,6 @@ EXPECTED_LIVE_ROLE_METADATA = {
         "name": "logic_gap_reviewer",
         "description": "Read-only reviewer for academic-argument continuity, claim-to-evidence links, hidden assumptions, and unsupported inferential jumps.",
         "nickname_candidates": ["logic_gap_reviewer"],
-        "sandbox_mode": "read-only",
-        "approval_policy": "never",
         "model": "gpt-6-luna",
         "model_reasoning_effort": "high",
     },
@@ -183,8 +151,6 @@ EXPECTED_LIVE_ROLE_METADATA = {
         "name": "long_form_writer",
         "description": "Long-form document author for README, workflow, guide, migration, and other reader-facing documents that need roadmap-first drafting.",
         "nickname_candidates": ["long_form_writer"],
-        "sandbox_mode": "read-only",
-        "approval_policy": "never",
         "model": "gpt-6-luna",
         "model_reasoning_effort": "high",
     },
@@ -192,8 +158,6 @@ EXPECTED_LIVE_ROLE_METADATA = {
         "name": "manager_reviewer",
         "description": "Read-only requirements reviewer for scope, source buckets, accumulated-context resolution, and escalation discipline.",
         "nickname_candidates": ["manager_reviewer"],
-        "sandbox_mode": "read-only",
-        "approval_policy": "never",
         "model": "gpt-6-luna",
         "model_reasoning_effort": "high",
     },
@@ -201,8 +165,6 @@ EXPECTED_LIVE_ROLE_METADATA = {
         "name": "ml_science_reviewer",
         "description": "Read-only reviewer for assumptions, limitations, uncertainty, and reader-facing scientific reporting.",
         "nickname_candidates": ["ml_science_reviewer"],
-        "sandbox_mode": "read-only",
-        "approval_policy": "never",
         "model": "gpt-6-luna",
         "model_reasoning_effort": "high",
     },
@@ -210,8 +172,6 @@ EXPECTED_LIVE_ROLE_METADATA = {
         "name": "notation_definition_reviewer",
         "description": "Read-only reviewer for symbol, abbreviation, terminology, unit, and definition-before-use discipline in academic documents.",
         "nickname_candidates": ["notation_definition_reviewer"],
-        "sandbox_mode": "read-only",
-        "approval_policy": "never",
         "model": "gpt-6-luna",
         "model_reasoning_effort": "high",
     },
@@ -219,8 +179,6 @@ EXPECTED_LIVE_ROLE_METADATA = {
         "name": "oop_readability_reviewer",
         "description": "Read-only reviewer that documents mechanical OOP readability reports without changing their verdicts.",
         "nickname_candidates": ["oop_readability_reviewer"],
-        "sandbox_mode": "read-only",
-        "approval_policy": "never",
         "model": "gpt-6-luna",
         "model_reasoning_effort": "high",
     },
@@ -228,8 +186,6 @@ EXPECTED_LIVE_ROLE_METADATA = {
         "name": "plan_reviewer",
         "description": "Read-only reviewer for execution plans, stage order, reviewer separation, validation sequencing, and rollback readiness.",
         "nickname_candidates": ["plan_reviewer"],
-        "sandbox_mode": "read-only",
-        "approval_policy": "never",
         "model": "gpt-6-luna",
         "model_reasoning_effort": "high",
     },
@@ -237,8 +193,6 @@ EXPECTED_LIVE_ROLE_METADATA = {
         "name": "project_reviewer",
         "description": "Read-only reviewer for repo-wide inventory, workflow health, and tooling health.",
         "nickname_candidates": ["project_reviewer"],
-        "sandbox_mode": "read-only",
-        "approval_policy": "never",
         "model": "gpt-6-luna",
         "model_reasoning_effort": "high",
     },
@@ -246,8 +200,6 @@ EXPECTED_LIVE_ROLE_METADATA = {
         "name": "prompt_config_reviewer",
         "description": "Read-only reviewer for prompt, routing, and subagent-config drift.",
         "nickname_candidates": ["prompt_config_reviewer"],
-        "sandbox_mode": "read-only",
-        "approval_policy": "never",
         "model": "gpt-6-luna",
         "model_reasoning_effort": "high",
     },
@@ -255,8 +207,6 @@ EXPECTED_LIVE_ROLE_METADATA = {
         "name": "python_reviewer",
         "description": "Read-only reviewer for Python diffs, type boundaries, and parent-selected validation evidence.",
         "nickname_candidates": ["python_reviewer"],
-        "sandbox_mode": "read-only",
-        "approval_policy": "never",
         "model": "gpt-6-luna",
         "model_reasoning_effort": "high",
     },
@@ -264,8 +214,6 @@ EXPECTED_LIVE_ROLE_METADATA = {
         "name": "report_reviewer",
         "description": "Read-only reviewer for experiment reports and evidence traceability.",
         "nickname_candidates": ["report_reviewer"],
-        "sandbox_mode": "read-only",
-        "approval_policy": "never",
         "model": "gpt-6-luna",
         "model_reasoning_effort": "high",
     },
@@ -273,8 +221,6 @@ EXPECTED_LIVE_ROLE_METADATA = {
         "name": "reproducibility_reviewer",
         "description": "Read-only reviewer for provenance, seeds, commands, environments, and rerunability.",
         "nickname_candidates": ["reproducibility_reviewer"],
-        "sandbox_mode": "read-only",
-        "approval_policy": "never",
         "model": "gpt-6-luna",
         "model_reasoning_effort": "high",
     },
@@ -282,8 +228,6 @@ EXPECTED_LIVE_ROLE_METADATA = {
         "name": "requirements_organizer",
         "description": "Requirements-organizing agent for turning user intent and local precedent into concrete scope, acceptance criteria, and reuse targets.",
         "nickname_candidates": ["requirements_organizer"],
-        "sandbox_mode": "read-only",
-        "approval_policy": "never",
         "model": "gpt-6-luna",
         "model_reasoning_effort": "high",
     },
@@ -291,8 +235,6 @@ EXPECTED_LIVE_ROLE_METADATA = {
         "name": "reviewer",
         "description": "Read-only review agent for diffs, regressions, and documentation alignment.",
         "nickname_candidates": ["reviewer"],
-        "sandbox_mode": "read-only",
-        "approval_policy": "never",
         "model": "gpt-6-luna",
         "model_reasoning_effort": "high",
     },
@@ -300,8 +242,6 @@ EXPECTED_LIVE_ROLE_METADATA = {
         "name": "scientific_computing_reviewer",
         "description": "Read-only reviewer for incremental change, testing, automation, and prototype discipline in research code.",
         "nickname_candidates": ["scientific_computing_reviewer"],
-        "sandbox_mode": "read-only",
-        "approval_policy": "never",
         "model": "gpt-6-luna",
         "model_reasoning_effort": "high",
     },
@@ -309,8 +249,6 @@ EXPECTED_LIVE_ROLE_METADATA = {
         "name": "ship_reviewer",
         "description": "High-assurance read-only reviewer for final clause coverage and release readiness.",
         "nickname_candidates": ["ship_reviewer"],
-        "sandbox_mode": "read-only",
-        "approval_policy": "never",
         "model": "gpt-6-luna",
         "model_reasoning_effort": "xhigh",
     },
@@ -318,8 +256,6 @@ EXPECTED_LIVE_ROLE_METADATA = {
         "name": "skill_evaluator",
         "description": "Fresh read-only evaluator for explicit empirical skill scenarios.",
         "nickname_candidates": ["skill_evaluator"],
-        "sandbox_mode": "read-only",
-        "approval_policy": "never",
         "model": "gpt-6-luna",
         "model_reasoning_effort": "medium",
     },
@@ -327,8 +263,6 @@ EXPECTED_LIVE_ROLE_METADATA = {
         "name": "spark_worker",
         "description": "Low-latency implementation agent for bounded code, docs, tests, or mechanical cleanup slices derived from the Abstract Design Frame and design trace.",
         "nickname_candidates": ["spark_worker"],
-        "sandbox_mode": "workspace-write",
-        "approval_policy": "never",
         "model": "gpt-6-luna",
         "model_reasoning_effort": "low",
     },
@@ -336,8 +270,6 @@ EXPECTED_LIVE_ROLE_METADATA = {
         "name": "terra",
         "description": "Conditional read-only cross-cutting specialist for owner closure, context reconstruction, and adversarial contradiction validation.",
         "nickname_candidates": ["terra"],
-        "sandbox_mode": "read-only",
-        "approval_policy": "never",
         "model": "gpt-6-astra",
         "model_reasoning_effort": "high",
     },
@@ -345,8 +277,6 @@ EXPECTED_LIVE_ROLE_METADATA = {
         "name": "test_designer",
         "description": "Read-only agent for post-implementation static analysis when an explicit unresolved oracle, specification, regression, or failure-mode risk remains beyond existing validation.",
         "nickname_candidates": ["test_designer"],
-        "sandbox_mode": "read-only",
-        "approval_policy": "never",
         "model": "gpt-6-luna",
         "model_reasoning_effort": "high",
     },
@@ -354,8 +284,6 @@ EXPECTED_LIVE_ROLE_METADATA = {
         "name": "worker",
         "description": "Implementation agent for bounded code, docs, or test changes.",
         "nickname_candidates": ["worker"],
-        "sandbox_mode": "workspace-write",
-        "approval_policy": "never",
         "model": "gpt-6-luna",
         "model_reasoning_effort": "xhigh",
     },
@@ -363,8 +291,6 @@ EXPECTED_LIVE_ROLE_METADATA = {
         "name": "integration_executor",
         "description": "Workspace-write child for candidate branch merge, conflict resolution, and integration readback.",
         "nickname_candidates": ["integration_executor"],
-        "sandbox_mode": "workspace-write",
-        "approval_policy": "never",
         "model": "gpt-6-luna",
         "model_reasoning_effort": "xhigh",
     },
@@ -372,8 +298,6 @@ EXPECTED_LIVE_ROLE_METADATA = {
         "name": "publisher",
         "description": "Workspace-write child for authorized Issue/PR publication and remote readback.",
         "nickname_candidates": ["publisher"],
-        "sandbox_mode": "workspace-write",
-        "approval_policy": "never",
         "model": "gpt-6-luna",
         "model_reasoning_effort": "xhigh",
     },
@@ -462,21 +386,17 @@ class CodexAgentRoleEvalTest(unittest.TestCase):
             evaluator = root / ".codex" / "agents" / "skill_evaluator.toml"
             text = evaluator.read_text(encoding="utf-8")
             evaluator.write_text(
-                text.replace(
-                    'sandbox_mode = "read-only"', 'sandbox_mode = "workspace-write"'
-                ).replace(
-                    'approval_policy = "never"', 'approval_policy = "on-request"'
-                ),
+                text + '\nsandbox_mode = "read-only"\napproval_policy = "never"\n',
                 encoding="utf-8",
             )
 
             result = run_eval("--root", str(root))
 
             self.assertEqual(result.returncode, 1)
-            self.assertIn("evaluator-not-read-only", result.stdout)
-            self.assertIn("evaluator-approval-policy-not-never", result.stdout)
-            self.assertIn("source-divergence-sandbox_mode", result.stdout)
-            self.assertIn("source-divergence-approval_policy", result.stdout)
+            self.assertIn("ignored-role-permission-setting-sandbox_mode", result.stdout)
+            self.assertIn(
+                "ignored-role-permission-setting-approval_policy", result.stdout
+            )
 
     def test_missing_skill_evaluator_toml_is_reported_without_traceback(self) -> None:
         """A copied root reports a missing target TOML as a structured finding."""
@@ -520,7 +440,7 @@ class CodexAgentRoleEvalTest(unittest.TestCase):
         evaluator_path = PROJECT_ROOT / ".codex" / "agents" / "skill_evaluator.toml"
         evaluator_text = evaluator_path.read_text(encoding="utf-8")
         evaluator = tomllib.loads(evaluator_text)
-        self.assertIn("generated role view: generated_role_view_v1", evaluator_text)
+        self.assertIn("generated role view: generated_role_view_v2", evaluator_text)
         for producer_prefix in (
             "agents/skills/",
             "agents/model_profiles.toml",
@@ -561,8 +481,6 @@ class CodexAgentRoleEvalTest(unittest.TestCase):
             "name",
             "description",
             "nickname_candidates",
-            "sandbox_mode",
-            "approval_policy",
             "model",
             "model_reasoning_effort",
         )
@@ -570,9 +488,11 @@ class CodexAgentRoleEvalTest(unittest.TestCase):
             view = views[role_id]
             self.assertEqual(
                 {field: view[field] for field in fields},
-                golden,
+                {field: golden[field] for field in fields},
                 role_id,
             )
+            self.assertNotIn("sandbox_mode", view, role_id)
+            self.assertNotIn("approval_policy", view, role_id)
             self.assertIn(
                 f"You are acting as {role_id}", view["developer_instructions"]
             )
@@ -581,6 +501,19 @@ class CodexAgentRoleEvalTest(unittest.TestCase):
                 view["developer_instructions"],
                 role_id,
             )
+            if role_id == "reviewer":
+                self.assertIn(
+                    "without editing repository state or creating commits",
+                    view["developer_instructions"],
+                )
+            if role_id == "test_designer":
+                self.assertIn(
+                    "without editing repository state or creating commits",
+                    view["developer_instructions"],
+                )
+                self.assertIn(
+                    "Do not require a test SHA.", view["developer_instructions"]
+                )
 
     def test_consumer_static_role_views_preserve_assignment_and_handback(self) -> None:
         """Shipped roles receive checkout context and return decision-relevant changes."""
@@ -594,10 +527,10 @@ class CodexAgentRoleEvalTest(unittest.TestCase):
             instructions = tomllib.loads(path.read_text(encoding="utf-8"))[
                 "developer_instructions"
             ]
-            self.assertIn("Use the assignment's checkout_identity", instructions, role_id)
             self.assertIn(
-                "new checkout, commit, or check facts", instructions, role_id
+                "Use the assignment's checkout_identity", instructions, role_id
             )
+            self.assertIn("new checkout, commit, or check facts", instructions, role_id)
 
     def test_role_eval_rejects_tier_and_service_tier_profile_keys(self) -> None:
         """Repository agent TOMLs must not introduce tier selectors."""

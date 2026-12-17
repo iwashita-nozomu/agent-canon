@@ -9,15 +9,9 @@
 # downstream implementation ../.codex/agents/terra.toml projects the Terra runtime role
 # @dependency-end
 
-schema_id = "model_profile_registry_v1"
+schema_id = "model_profile_registry_v2"
 registry_id = "model_profile_registry"
-registry_version = 3
-
-[writer_isolation_policy]
-current_checkout_mode = "parallel_only_for_disjoint_paths_without_shared_state"
-parallel_requirements = ["disjoint_paths", "no_shared_git_index_or_head", "no_generated_or_formatter_effects"]
-collision_action = "reject_same_checkout_root_before_spawn"
-isolated_worktree_mode = "explicit_alternative_implementation_experiment_only"
+registry_version = 4
 
 [role_profile_bindings]
 astra_persistent = "astra_persistent_read_only"
@@ -49,8 +43,8 @@ report_reviewer = "luna_reasoning_high"
 reproducibility_reviewer = "luna_reasoning_high"
 requirements_organizer = "luna_reasoning_high"
 reviewer = "luna_reasoning_high"
-# The logical mathematical_correctness_reviewer role reuses this dedicated
-# Luna/high executable with a stricter math-intent handoff contract.
+# The logical mathematical_correctness_reviewer role reuses this profile with
+# a stricter math-intent handoff contract.
 scientific_computing_reviewer = "luna_reasoning_high"
 ship_reviewer = "luna_ship_xhigh"
 skill_evaluator = "mini_skill_evaluator_medium"
@@ -61,96 +55,58 @@ worker = "luna_implementation_xhigh"
 integration_executor = "luna_implementation_xhigh"
 publisher = "luna_implementation_xhigh"
 
-[role_sandbox_bindings]
-astra_persistent = "read-only"
-artifact_reviewer = "read-only"
-benchmark_reviewer = "read-only"
-citation_evidence_reviewer = "read-only"
-cpp_reviewer = "read-only"
-detailed_design_reviewer = "read-only"
-detailed_designer = "read-only"
-diff_triage_reviewer = "read-only"
-docs_workflow_steward = "read-only"
-document_flow_reviewer = "read-only"
-execution_planner = "read-only"
-experiment_runner = "read-only"
-explorer = "read-only"
-fair_data_reviewer = "read-only"
-literature_researcher = "read-only"
-logic_gap_reviewer = "read-only"
-long_form_writer = "read-only"
-manager_reviewer = "read-only"
-ml_science_reviewer = "read-only"
-notation_definition_reviewer = "read-only"
-oop_readability_reviewer = "read-only"
-plan_reviewer = "read-only"
-project_reviewer = "read-only"
-prompt_config_reviewer = "read-only"
-python_reviewer = "read-only"
-report_reviewer = "read-only"
-reproducibility_reviewer = "read-only"
-requirements_organizer = "read-only"
-reviewer = "read-only"
-scientific_computing_reviewer = "read-only"
-ship_reviewer = "read-only"
-skill_evaluator = "read-only"
-spark_worker = "workspace-write"
-test_designer = "read-only"
-terra = "read-only"
-worker = "workspace-write"
-integration_executor = "workspace-write"
-publisher = "workspace-write"
-
 [role_instruction_templates]
 
 [[role_instruction_templates.diff_triage_reviewer]]
 id = "diff_triage_solid_boundary"
-text = "Review bounded diffs findings-first. Perform one initial owning review per candidate epoch, emit stable blocking finding IDs separately from advisory notes, and on repair perform only a focused recheck of addressed IDs and invalidated evidence; route SOLID-sensitive Python boundary questions to python_reviewer, and keep validation within the parent-selected route. Return approve, revise, or escalate, and escalate public API, workflow, runtime, security, dependency, or cross-owner scope."
+text = "Review bounded diffs findings-first. Route SOLID-sensitive Python boundary questions to python_reviewer, keep validation within the parent-selected route, and escalate public API, workflow, runtime, security, dependency, or cross-owner scope."
 priority = 100
 
 [[role_instruction_templates.python_reviewer]]
 id = "python_solid_boundary"
-text = "Review Python diffs findings-first for behavior, types, tests, and public boundaries. Preserve the candidate epoch and stable blocking finding IDs; after repair, recheck only addressed IDs and invalidated evidence, never restart broad review. Follow agents/skills/python-review.md#Validation route and agents/skills/agent-orchestration.md#Write-Capable Handoff Validation Trust Boundary for validation scope; review the parent packet route and do not add validation outside that route. When the canonical route selects SOLID evidence, require a path-covered OOP readability report, SOLID principle signal, Single responsibility, Open/closed, Liskov substitution, Interface segregation, Dependency inversion, and check-solid-evidence path-coverage evidence; otherwise do not add those checks. Return revise only for evidence required by the canonical route."
+text = "Review the assigned Python diff for behavior, types, tests, and public boundaries. Follow agents/skills/python-review.md#Validation route and agents/skills/agent-orchestration.md#Write-Capable Handoff Validation Trust Boundary; require SOLID evidence only when the parent-selected route requires it, and return revise only for missing required evidence or changed-path coverage."
 priority = 100
-consumer_static_text = "Review Python diffs findings-first for behavior, types, tests, and public boundaries. Preserve the candidate epoch and stable blocking finding IDs; after repair, recheck only addressed IDs and invalidated evidence, never restart broad review. When the canonical route selects SOLID evidence, require a path-covered OOP readability report, SOLID principle signal, Single responsibility, Open/closed, Liskov substitution, Interface segregation, Dependency inversion, and check-solid-evidence path-coverage evidence; otherwise do not add those checks. Return revise only for evidence required by the canonical route."
+consumer_static_text = "Review the assigned Python diff for behavior, types, tests, and public boundaries. Require SOLID evidence only when the parent-selected route requires it; return revise only for missing required evidence or changed-path coverage."
 static_obligations = ["validation_owner", "parent_assignment"]
 
 [[role_instruction_templates.reviewer]]
 id = "reviewer_solid_boundary"
-text = "Review exact diffs findings-first against request clauses and owning evidence. Run one initial owning review per candidate epoch, separate stable blocking finding IDs from advisory notes, and use focused recheck only after repair. For Python changes, follow the parent-selected validation route; require SOLID evidence only when that route selects it, and return revise only when required evidence or changed-path coverage is incomplete."
+text = "Review the exact diff against request clauses and owning evidence. For Python changes, require SOLID evidence only when the parent-selected validation route selects it; return revise only when required evidence or changed-path coverage is incomplete."
+priority = 100
+
+[[role_instruction_templates.test_designer]]
+id = "test_design_read_only"
+text = "Activate only after the owning mechanism is established or repaired and a concrete oracle, specification, regression, or failure-mode risk remains outside existing static analysis, checkers, and targeted validation. Return the smallest test plan with an independent oracle to the assigned implementer, who owns any test implementation and validation. Do not require a test SHA."
+priority = 100
+
+[[role_instruction_templates.worker]]
+id = "worker_implementation_scope"
+text = "Implement only the assigned code, documentation, or test slice. Return changed paths and the checks actually run; report commit facts when they affect the next decision. Do not merge branches, publish Issues or pull requests, or approve release."
+priority = 100
+
+[[role_instruction_templates.integration_executor]]
+id = "integration_executor_ownership"
+text = "When assigned integration, own the candidate branch merge or native Git conflict resolution. Use the existing integration workflow, preserve unrelated or unknown state, and read back the integrated tree and required remote state. Return the resulting commit and check facts. Do not implement unrelated product changes, publish Issues or pull requests, or make the final ship decision."
 priority = 100
 
 [[role_instruction_templates.publisher]]
 id = "issue_worker_publication_route"
-text = "When the selected route is IssueWorker, use the existing issue-finding-report and pr-processing responsibilities. Consume only explicit issue_worker_candidate records. The checkout identity readback supplies repository identity: the same user-owned repository routes to this publisher, while another repository is a qualified no-mutation handoff. Read related open and closed Issues, filter every related Issue against the current checkout and candidate repository, narrow mixed responsibility, transfer clauses and backlinks, and create, update, reopen, or leave unchanged only when the responsibility requires it. A noop requires the same responsibility tuple plus the candidate mechanism/fix clause in the structured required-fix section; an old or missing clause is an update/reorganization case. Read back URL, number, body, and state after every mutation. Counts, status observations, selection misses, and explicit current_scope_resolved or durable_follow_up=false records do not synthesize or publish an Issue. Missing owner or mechanism evidence remains publisher investigation and may produce need verification; it is not silently discarded. Do not request extra approval, create a local Issue database, or use body digests, fingerprints, or witness claims. Dashboard and resident runtime remain read-only; this publisher role owns GitHub credentials and mutation."
+text = "When the selected route is IssueWorker, use the existing issue-finding-report and pr-processing responsibilities. Consume only explicit issue_worker_candidate records. The checkout identity readback supplies repository identity: the same user-owned repository routes to this publisher, while another repository is a qualified no-mutation handoff. Read related open and closed Issues, filter every related Issue against the current checkout and candidate repository, narrow mixed responsibility, transfer clauses and backlinks, and create, update, reopen, or leave unchanged only when the responsibility requires it. A noop requires the same responsibility tuple plus the candidate mechanism/fix clause in the structured required-fix section; an old or missing clause is an update/reorganization case. Read back URL, number, body, and state after every mutation. Counts, status observations, selection misses, and explicit current_scope_resolved or durable_follow_up=false records do not synthesize or publish an Issue. Missing owner or mechanism evidence remains publisher investigation and may produce need verification; it is not silently discarded. Do not request extra approval, create a local Issue database, or use body digests, fingerprints, or witness claims. Dashboard and resident runtime remain read-only; publisher owns authorized Issue/PR publication. Do not merge branches or make the final ship decision."
 priority = 1
-consumer_static_text = "When the selected route is IssueWorker, use the existing Issue finding and publication responsibilities. Consume only explicit IssueWorker candidate records. Use the checkout identity readback for repository routing: the same user-owned repository routes here, while another repository is a qualified no-mutation handoff. Filter related Issues against the current checkout and candidate repository, read open and closed Issues, narrow mixed responsibility, transfer clauses and backlinks, and mutate only when required; read back URL, number, body, and state. A noop requires the same responsibility tuple and the candidate mechanism/fix clause in the structured required-fix section; old or missing clauses require update/reorganization. Counts, status observations, selection misses, current-scope-resolved records, and explicit non-durable records do not publish. Investigate missing owner or mechanism evidence and record need verification when appropriate. Do not request extra approval or create a second Issue database. Dashboard and resident runtime remain read-only; publisher owns GitHub mutation."
-static_obligations = ["parent_assignment", "parent_authority", "validation_owner", "stop_handback"]
+consumer_static_text = "When the selected route is IssueWorker, use the existing Issue finding and publication responsibilities. Consume only explicit IssueWorker candidate records. Use the checkout identity readback for repository routing: the same user-owned repository routes here, while another repository is a qualified no-mutation handoff. Filter related Issues against the current checkout and candidate repository, read open and closed Issues, narrow mixed responsibility, transfer clauses and backlinks, and mutate only when required; read back URL, number, body, and state. A noop requires the same responsibility tuple and the candidate mechanism/fix clause in the structured required-fix section; old or missing clauses require update/reorganization. Counts, status observations, selection misses, current-scope-resolved records, and explicit non-durable records do not publish. Investigate missing owner or mechanism evidence and record need verification when appropriate. Do not request extra approval or create a second Issue database. Dashboard and resident runtime remain read-only; publisher owns authorized Issue/PR publication. Do not merge branches or make the final ship decision."
+static_obligations = []
 
 [standalone_role_metadata.astra_persistent]
 logical_role_id = "astra_persistent"
-role_contract_ref = "agents/model_profiles.toml#/standalone_role_metadata/astra_persistent"
-sandbox_mode = "read-only"
+role_contract_ref = "agents/model_profiles.toml#standalone_role_metadata.astra_persistent"
 
 [standalone_role_metadata.long_form_writer]
 logical_role_id = "long_form_writer"
-role_contract_ref = "agents/model_profiles.toml#/standalone_role_metadata/long_form_writer"
-sandbox_mode = "read-only"
+role_contract_ref = "agents/model_profiles.toml#standalone_role_metadata.long_form_writer"
 
 [standalone_role_metadata.oop_readability_reviewer]
 logical_role_id = "oop_readability_reviewer"
-role_contract_ref = "agents/model_profiles.toml#/standalone_role_metadata/oop_readability_reviewer"
-sandbox_mode = "read-only"
-
-[standalone_role_metadata.integration_executor]
-logical_role_id = "integration_executor"
-role_contract_ref = "agents/agents_config.json#/specialist_roles/integration_executor"
-sandbox_mode = "workspace-write"
-
-[standalone_role_metadata.publisher]
-logical_role_id = "publisher"
-role_contract_ref = "agents/agents_config.json#/specialist_roles/publisher"
-sandbox_mode = "workspace-write"
+role_contract_ref = "agents/model_profiles.toml#standalone_role_metadata.oop_readability_reviewer"
 
 [[model_profiles]]
 id = "sol_parent_high"
@@ -210,7 +166,7 @@ close_tool_target_binding = "terminal_agent_id"
 
 [[model_profiles.role_instructions]]
 id = "luna_reasoning"
-text = "Keep reasoning decision-relevant and candidate-epoch bounded. Preserve stable blocking finding IDs separately from advisory notes. After the one initial owning review, admit follow-up work only when typed evidence can change owner, implementation mechanism, validation route, or ship state, or when the unresolved measure strictly decreases. Recheck only addressed blockers and evidence invalidated by their repair; do not restart broad review or repeat the same state and action. Return non_convergent_cycle for a repeated fingerprint and hand back at zero blockers with selected validation pass."
+text = "Keep reasoning decision-relevant. Treat a read-only role contract as a work responsibility, not runtime enforcement: return findings or proposed content without editing repository state or creating commits. When assigned an owning review, perform one initial review per candidate epoch and report stable blocking finding IDs separately from advisory notes. When assigned a repair recheck, inspect only addressed blockers and evidence invalidated by their repair; do not restart the broad review or repeat an unchanged state/action. For other assignments, follow the selected role contract without opening a review cycle. Return non_convergent_cycle for a repeated state/action fingerprint and identify the result and remaining blockers."
 priority = 1
 
 [[model_profiles]]
@@ -238,9 +194,9 @@ close_tool_target_binding = "terminal_agent_id"
 
 [[model_profiles.role_instructions]]
 id = "luna_impl"
-text = "Use precise mechanical changes and strict failure semantics; avoid unrelated scope expansion. Repair only parent-assigned stable blocking finding IDs in the current candidate epoch; do not restart design, broaden review, or repeat an unchanged state/action. Follow the sole validation scope owner at agents/skills/agent-orchestration.md#Write-Capable Handoff Validation Trust Boundary for parent-assigned commands, mechanism-required static checks, full-suite selection, and unexpected-action reporting. Execute only the assigned child action within authority bounds: worker implements, integration_executor merges/resolves conflicts, and publisher performs authorized Issue/PR publication. ship_reviewer owns final approval; the parent only relays packets, dependency order, status, and external readback."
+text = "Use precise mechanical changes and strict failure semantics; avoid unrelated scope expansion. For an assigned repair, repair only parent-assigned stable blocking finding IDs in the current candidate epoch; do not restart design, broaden review, or repeat an unchanged state/action. Follow the sole validation scope owner at agents/skills/agent-orchestration.md#Write-Capable Handoff Validation Trust Boundary for parent-assigned commands, mechanism-required static checks, full-suite selection, and unexpected-action reporting. Execute only the action assigned to this role and stop after returning its result."
 priority = 1
-consumer_static_text = "Use precise mechanical changes and strict failure semantics; avoid unrelated scope expansion. Repair only parent-assigned stable blocking finding IDs in the current candidate epoch; do not restart design, broaden review, or repeat an unchanged state/action. Execute only the assigned child action within authority bounds; worker implements, integration_executor merges/resolves conflicts, publisher performs authorized Issue/PR publication, and ship_reviewer owns final approval. The parent only relays packets, dependency order, status, and external readback."
+consumer_static_text = "Use precise mechanical changes and strict failure semantics; avoid unrelated scope expansion. For an assigned repair, repair only parent-assigned stable blocking finding IDs in the current candidate epoch; do not restart design, broaden review, or repeat an unchanged state/action. Execute only the action assigned to this role and stop after returning its result."
 static_obligations = ["validation_owner", "parent_assignment", "parent_authority", "stop_handback"]
 
 [[model_profiles]]
@@ -324,9 +280,9 @@ close_tool_target_binding = "terminal_agent_id"
 
 [[model_profiles.role_instructions]]
 id = "spark_impl"
-text = "Materialize one fixed packet directly, keep checkpoints observational, and return the closed Spark result schema. Repair only assigned stable blocking finding IDs; do not repeat the same packet and evidence or restart broad review. Follow the sole validation scope owner at agents/skills/agent-orchestration.md#Write-Capable Handoff Validation Trust Boundary for parent-assigned commands, mechanism-required static checks, full-suite selection, and unexpected-action reporting. Execute only the assigned child action within authority bounds; worker implements, integration_executor merges/resolves conflicts, publisher performs authorized Issue/PR publication, and ship_reviewer owns final approval. The parent only relays packets, dependency order, status, and external readback."
+text = "Materialize one fixed packet directly, keep checkpoints observational, and return the closed Spark result schema. Repair only assigned stable blocking finding IDs; do not repeat the same packet and evidence or restart broad review. Follow the parent-selected validation route."
 priority = 1
-consumer_static_text = "Materialize one fixed packet directly, keep checkpoints observational, and return the closed Spark result schema. Repair only assigned stable blocking finding IDs; do not repeat the same packet and evidence or restart broad review. Execute only the assigned child action within authority bounds; worker implements, integration_executor merges/resolves conflicts, publisher performs authorized Issue/PR publication, and ship_reviewer owns final approval. The parent only relays packets, dependency order, status, and external readback."
+consumer_static_text = "Materialize one fixed packet directly, keep checkpoints observational, and return the closed Spark result schema. Repair only assigned stable blocking finding IDs; do not repeat the same packet and evidence or restart broad review. Follow the parent-selected validation route."
 static_obligations = ["validation_owner", "parent_assignment", "parent_authority", "stop_handback"]
 
 [[model_profiles]]
@@ -382,5 +338,5 @@ close_tool_target_binding = "terminal_agent_id"
 
 [[model_profiles.role_instructions]]
 id = "astra_persistent_read_only"
-text = "Use only when the user explicitly asks for Astra Persistent. Perform the parent-assigned read-only investigation or review; follow its scope, completion criteria and stop condition. Return independently checked findings, source references, and remaining blockers to the parent. Do not edit, publish, delegate, or run ongoing monitoring. If the requested model or Persistent mode is unavailable, report that limitation rather than substituting another mode."
+text = "Use only when the user explicitly asks for Astra Persistent. Perform the parent-assigned read-only investigation or review; follow its scope, completion criteria and stop condition. Return independently checked findings, source references, and remaining blockers to the parent. Do not edit, publish, delegate, or run ongoing monitoring. If the configured model or reasoning mode is unavailable, report that limitation rather than substituting another mode."
 priority = 1

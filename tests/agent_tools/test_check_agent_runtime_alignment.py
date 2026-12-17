@@ -54,8 +54,8 @@ def test_native_runtime_alignment_passes_canonical_sources() -> None:
     assert result.stdout.rstrip().endswith("AGENT_RUNTIME_ALIGNMENT=pass")
 
 
-def test_canonical_role_data_keeps_integration_and_publisher_on_worker() -> None:
-    """Role source maps integration and publication onto the worker executable."""
+def test_canonical_role_data_uses_distinct_integration_and_publisher_roles() -> None:
+    """Each specialized role reaches its registered Codex prompt and contract."""
     aligned = run_alignment(PROJECT_ROOT)
     assert aligned.returncode == 0, aligned.stdout + aligned.stderr
     config = json.loads(
@@ -63,7 +63,35 @@ def test_canonical_role_data_keeps_integration_and_publisher_on_worker() -> None
     )
     specialists = {str(role["id"]): role for role in config["specialist_roles"]}
     for role_id in ("integration_executor", "publisher"):
-        assert specialists[role_id]["codex_agents"] == ["worker"]
+        assert specialists[role_id]["codex_agents"] == [role_id]
+        role_index = next(
+            index
+            for index, role in enumerate(config["specialist_roles"])
+            if role["id"] == role_id
+        )
+        role_view = config["agent_views"][role_id]
+        assert role_view["role_contract_refs"] == [
+            f"agents/agents_config.json#/specialist_roles/{role_index}"
+        ]
+        assert config["specialist_roles"][role_index]["id"] == role_id
+        instructions = role_view["developer_instructions"]
+        if role_id == "integration_executor":
+            assert "candidate branch merge" in instructions
+            assert "Do not implement unrelated product changes" in instructions
+        else:
+            assert "Issue finding and publication responsibilities" in instructions
+            assert "authorized Issue/PR publication" in instructions
+        role_config = PROJECT_ROOT / ".codex" / "agents" / f"{role_id}.toml"
+        assert role_config.is_file()
+    manager_prompt = config["agent_views"]["manager_reviewer"]["developer_instructions"]
+    assert "configured native Codex collaboration route" in manager_prompt
+    assert "does not grant additional delegation authority" in manager_prompt
+    assert "AgentTeam" not in manager_prompt
+    assert "raw spawn_agent is not an admission path" not in manager_prompt
+    for role_config in (PROJECT_ROOT / ".codex/agents").glob("*.toml"):
+        contents = role_config.read_text(encoding="utf-8")
+        assert "sandbox_mode =" not in contents
+        assert "approval_policy =" not in contents
     topology = load_task_catalog_data()["role_topology_defaults"]
     families = topology["role_families"]
     assert "integration_executor" in families["integration"]
@@ -119,20 +147,18 @@ def test_skill_evaluator_context_is_limited_to_its_scenario_packet() -> None:
     }.issubset(set(policy["do_not_share"]))
 
 
-def test_native_runtime_alignment_detects_profile_sandbox_policy_drift(
+def test_native_runtime_alignment_rejects_ignored_role_permission_fields(
     tmp_path: Path,
 ) -> None:
     root = alignment_workspace(tmp_path)
-    registry = root / "agents/model_profiles.toml"
-    registry.write_text(
-        registry.read_text(encoding="utf-8").replace(
-            'explorer = "read-only"', 'explorer = "workspace-write"'
-        ),
+    role_config = root / ".codex/agents/explorer.toml"
+    role_config.write_text(
+        role_config.read_text(encoding="utf-8") + '\nsandbox_mode = "read-only"\n',
         encoding="utf-8",
     )
     result = run_alignment(root)
     assert result.returncode == 1
-    assert "sandbox-policy-expected-read-only" in result.stdout
+    assert "ignored-role-permission-setting-sandbox_mode" in result.stdout
 
 
 def test_native_runtime_alignment_detects_task_family_role_drift(

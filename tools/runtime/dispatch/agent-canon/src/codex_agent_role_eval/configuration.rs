@@ -80,29 +80,12 @@ pub(super) fn evaluate(root: &Path, configs: &Configs) -> Result<Vec<Finding>, S
                 format!("expected-{}-reasoning", profile.reasoning_effort),
             ));
         }
-        let read_only = id.ends_with("_reviewer")
-            || [
-                "diff_triage_reviewer",
-                "explorer",
-                "literature_researcher",
-                "reviewer",
-                "ship_reviewer",
-                "test_designer",
-                "skill_evaluator",
-            ]
-            .contains(&id.as_str());
-        if read_only && config.get("sandbox_mode").and_then(Value::as_str) != Some("read-only") {
-            findings.push(Finding::new("behavior", id, "read-only-role-not-read-only"));
-        }
-        if id == "skill_evaluator" {
-            if config.get("sandbox_mode").and_then(Value::as_str) != Some("read-only") {
-                findings.push(Finding::new("behavior", id, "evaluator-not-read-only"));
-            }
-            if config.get("approval_policy").and_then(Value::as_str) != Some("never") {
+        for field in ["sandbox_mode", "approval_policy"] {
+            if config.get(field).is_some() {
                 findings.push(Finding::new(
                     "behavior",
                     id,
-                    "evaluator-approval-policy-not-never",
+                    format!("ignored-role-permission-setting-{field}"),
                 ));
             }
         }
@@ -262,13 +245,7 @@ fn generated_views(root: &Path, configs: &Configs) -> Vec<Finding> {
                 "runtime-view-divergence",
             ));
         }
-        for field in [
-            "name",
-            "description",
-            "nickname_candidates",
-            "sandbox_mode",
-            "approval_policy",
-        ] {
+        for field in ["name", "description", "nickname_candidates"] {
             if config.get(field) != source.get(field) {
                 findings.push(Finding::new(
                     "generated-view",
@@ -293,7 +270,7 @@ fn generated_views(root: &Path, configs: &Configs) -> Vec<Finding> {
         }
         if !fs::read_to_string(root.join(".codex/agents").join(format!("{id}.toml")))
             .unwrap_or_default()
-            .contains("generated_role_view_v1")
+            .contains("generated_role_view_v2")
         {
             findings.push(Finding::new(
                 "generated-view",

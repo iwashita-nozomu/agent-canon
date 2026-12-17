@@ -95,7 +95,7 @@ role_topology_defaults:
     read_only: allowed_when_input_packets_or_review_focus_are_distinct
     write_capable: allowed_only_for_worker_spark_worker_integration_executor
     same_checkout_writers: sequential_reuse_after_owner_release_only
-    collision_policy: reject_same_checkout_root_before_spawn
+    collision_policy: serialize_same_checkout_writers
     parallel_writer_checkout_policy: lifecycle_selected_distinct_checkout_root
     runtime_threads_are_cardinality_source: false
 math_intent_routes:

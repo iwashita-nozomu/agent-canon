@@ -77,14 +77,17 @@ a reader can infer. Look for a case that would overturn the first explanation.
 If a check contradicts it or leaves a material question open, use another source
 or method that can resolve that question.
 
-Verify findings against the source, actual behavior, or sound analysis. Repair
-supported findings within the agreed scope, then check the revised artifact
-against the original failure and the guarantees the fix could disturb. When the
-available evidence is the source, trace the revised behavior and name any
-remaining check and its expected result. Reuse evidence that still applies.
-Continue while a relevant check can resolve a question that affects the agreed
-outcome. Close with the evidence for
-the resulting decision and any limit that still affects it.
+Verify findings against the source, actual behavior, or sound analysis. A
+read-only reviewer returns supported findings, required evidence, and the
+affected claims to the assigned implementer; it does not edit files, create
+commits, or require a test SHA. When assigned a recheck, inspect only addressed
+findings and evidence invalidated by their repair. The write-authorized
+implementer applies accepted repairs within the assigned scope and follows the
+selected validation route. When the available evidence is the source, trace the
+revised behavior and name any remaining check and its expected result. Reuse
+evidence that still applies. Continue while a relevant check can resolve a
+question that affects the agreed outcome. Close with the evidence for the
+resulting decision and any limit that still affects it.
 
 ## Explicit security audit
 

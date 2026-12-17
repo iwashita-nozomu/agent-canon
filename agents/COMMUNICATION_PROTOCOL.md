@@ -177,16 +177,15 @@ task-completion bytes as its source event. It must not scan for an injected
 `codex.context_discovery.v1` row, use a legacy top-level `task_complete`, or
 re-derive context fields from another source.
 
-## Post-Compaction Objective Re-Declaration Contract
+## Post-Compaction Objective Recovery Contract
 
-After context compaction is detected, the first user-facing update from the parent agent before continuing must:
-
-- declare the final user objective and completion condition;
-- reconcile that objective against the latest user instruction and durable task/plan evidence (`request_clause_ids`, packets, design evidence, or ticketed decisions), and reject stale intermediate objectives;
-- only then state or execute the next concrete action.
-
-This applies before any tool call, file edit, or subagent instruction.
-Compaction is not a substitute for durable task evidence or record.
+After context compaction, recover the active objective from the latest user
+instruction. If the next decision depends on durable task or plan evidence,
+read only the record needed to recover its accepted scope, completion condition,
+progress, and outstanding decisions. Then send a user-facing update with the
+reconciled objective and next action before editing or delegating. If the record
+is unavailable or conflicts with the latest instruction, preserve the unresolved
+clauses and report the missing fact before dependent work.
 
 ## Structure Intake Packet
 
