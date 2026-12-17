@@ -33,11 +33,25 @@ Start from the reader's question and requested scope. Identify the existing skil
 For an in-chat interactive exploration, use the conditional
 [`visualize:visualize` handoff](README.md#installed-external-skill-handoffs)
 when interaction materially helps the reader. For a browsable Nessa system map,
-use its handoff there; source facts remain with this Skill's selected owners.
-For a Nessa handoff, pass the source files and revision reviewed for each page
-with its selected diagram relationships. Match each returned page's source
-metadata to that review scope and its diagram bindings to actual nodes and pages
-before accepting it. Use the provider's catalog check when available.
+use the registered `$nessa-docs` handoff directly; do not search for or install
+another provider. Source facts remain with this Skill's selected owners. Pass
+the reviewed source files, exact source revision per page, and selected diagram
+relationships.
+
+Check `sourceRevision`, `sources`, and `diagramLinks` in each page's YAML
+frontmatter; body prose does not populate them, and parent revisions do not
+carry to child pages. `sources` paths are project-relative; the browser checks
+existence, not source content, so inspect them against each page's claims. Match
+each full `sourceRevision` to the exact reviewed commit: Nessa Docs 0.1.0 checks
+hash syntax, not commit existence or review accuracy. Its default config does
+not require revisions; with `authoring.requireSourceRevision: true`, missing
+revisions remain warnings and `ok: true` may be returned. Run
+`npm run --silent validate:docs -- --project <absolute-path>` from the installed
+renderer checkout and inspect all `issues`, not only exit status. Independently
+verify every `diagramLinks` key is a Mermaid node in that page and its target is
+an accepted page. Unused non-root links are warnings; the checker skips unused
+node checks for `docs/state/README.md`. Keep pages with missing or mismatched
+metadata, unused links, or unverified source relations unverified.
 
 For recursive architecture trees, service catalogs, or requested before/after
 flow comparisons, select the matching optional provider below when it is
