@@ -80,13 +80,6 @@ pub(super) fn evaluate(root: &Path, configs: &Configs) -> Result<Vec<Finding>, S
                 format!("expected-{}-reasoning", profile.reasoning_effort),
             ));
         }
-        if !supported_reasoning_effort(model, effort) {
-            findings.push(Finding::new(
-                "model-settings",
-                id,
-                "invalid-model-reasoning-effort",
-            ));
-        }
         let read_only = id.ends_with("_reviewer")
             || [
                 "diff_triage_reviewer",
@@ -312,21 +305,48 @@ fn generated_views(root: &Path, configs: &Configs) -> Vec<Finding> {
     findings
 }
 
-fn supported_reasoning_effort(model: &str, effort: &str) -> bool {
-    matches!(effort, "low" | "medium" | "high" | "xhigh")
-        || (model == "gpt-6.3-astra" && effort == "persistent")
-}
-
 #[cfg(test)]
 mod reasoning_effort_tests {
-    use super::supported_reasoning_effort;
+    use super::{evaluate, fs, Path};
+    use crate::codex_agent_role_eval::{load_configs, model_profiles::run_role_view_operation};
+    use serde_json::Value;
 
     #[test]
-    fn persistent_is_valid_for_gpt_6_3_astra_only() {
-        assert!(supported_reasoning_effort("gpt-6.3-astra", "persistent"));
-        assert!(!supported_reasoning_effort("gpt-6.2-astra", "persistent"));
-        assert!(!supported_reasoning_effort("gpt-6-luna", "persistent"));
-        assert!(supported_reasoning_effort("gpt-6-luna", "high"));
-        assert!(!supported_reasoning_effort("gpt-6.3-astra", "typo"));
+    fn alignment_checks_registry_drift_not_runtime_capabilities() {
+        let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../..");
+        let fixture = tempfile::tempdir().unwrap();
+        let root = fixture.path();
+        fs::create_dir_all(root.join(".codex/agents")).unwrap();
+        fs::create_dir_all(root.join("agents")).unwrap();
+        for file in [".codex/config.toml", "agents/agents_config.json"] {
+            fs::copy(source.join(file), root.join(file)).unwrap();
+        }
+        let registry = "agents/model_profiles.toml";
+        let contents = fs::read_to_string(source.join(registry)).unwrap();
+        let expected = "future_reasoning_mode";
+        let fixture_registry = contents.replace(
+            "model = \"gpt-6.3-astra\"\nreasoning_effort = \"persistent\"",
+            &format!("model = \"fixture-model\"\nreasoning_effort = \"{expected}\""),
+        );
+        assert_ne!(fixture_registry, contents);
+        fs::write(root.join(registry), fixture_registry).unwrap();
+        assert_eq!(run_role_view_operation(root, "consumer-static", true), 0);
+
+        let mut configs = load_configs(root).unwrap();
+        assert_eq!(configs["astra_persistent"]["model"], "fixture-model");
+        assert_eq!(
+            configs["astra_persistent"]["model_reasoning_effort"],
+            expected
+        );
+        let findings = evaluate(root, &configs).unwrap();
+        assert!(findings.is_empty(), "{findings:?}");
+
+        configs.get_mut("astra_persistent").unwrap()["model_reasoning_effort"] =
+            Value::String("high".to_owned());
+        let findings = evaluate(root, &configs).unwrap();
+        assert!(findings.iter().any(|finding| {
+            finding.target == "astra_persistent"
+                && finding.detail == format!("expected-{expected}-reasoning")
+        }));
     }
 }
