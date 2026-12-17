@@ -2262,6 +2262,40 @@ entries:
       - tests/agent_tools/test_evaluate_agent_run.py
       - tools/runtime/dispatch/agent-canon/tests/run_evaluation_native.rs
 
+  - id: opst-training-fixture
+    public: true
+    summary: Trains bounded native CPU weights from selected OPST curriculum artifacts.
+    path: tools/runtime/dispatch/agent-canon/src/opst.rs
+    family: experiments
+    role: experiment
+    status: canonical
+    command: tools/bin/agent-canon opst train --input <request.json> --checkpoint-out <checkpoint.json>
+    dispatch:
+      runtime: rust
+      argv: [tools/bin/agent-canon, opst, train]
+      execution_plane: tool-container
+      cwd: source-root
+      env: allowlisted
+      stdin: inherited
+      stdout: captured
+      stderr: captured
+      exit: propagate
+      signal: propagate
+      side_effect: external-artifact
+      output_root: external-runtime
+      written_paths: []
+    writes: true
+    default_wiring:
+      ci: false
+      pr_check: false
+    docs:
+      - tools/README.md
+      - documents/tools/README.md
+      - documents/tools/opst.md
+      - documents/design/opst-implementation.md
+    tests:
+      - tools/runtime/dispatch/agent-canon/tests/opst_native.rs
+
   - id: generate-agent-improvement-guide
     summary: Generates PR and push-time guidance from memory, eval, hook, and issue evidence.
     path: tools/runtime/dispatch/agent-canon/src/agent_runtime_dashboard.rs

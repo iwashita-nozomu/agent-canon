@@ -309,3 +309,11 @@ tool = "tools/runtime/dispatch/agent-canon/src/run_evaluation.rs"
 doc = "documents/tools/run_evaluation.md"
 language = "rust"
 summary = "Native agent run evaluation using selected run-bundle artifacts and fixed rubric scores."
+
+[[tool]]
+id = "opst-training-fixture"
+classification = "public"
+tool = "tools/runtime/dispatch/agent-canon/src/opst.rs"
+doc = "documents/tools/opst.md"
+language = "rust"
+summary = "Bounded CPU reference implementation of OPST curriculum handoff and trainable weights."

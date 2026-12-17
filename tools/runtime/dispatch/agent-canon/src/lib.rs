@@ -36,6 +36,8 @@
 // downstream implementation eval_accumulation_check.rs validates native eval and hook result accumulation
 // downstream implementation report_artifact_checks.rs owns pure report artifact checks
 // downstream implementation run_evaluation.rs evaluates one selected run bundle
+// downstream implementation opst.rs owns OPST curriculum selection and explicit trainable CPU backend
+// downstream implementation ../tests/opst_native.rs validates OPST data isolation, updates, EMA, and checkpoint resume
 // downstream implementation python_sequence_matcher.rs owns CPython-compatible sequence similarity
 // downstream implementation python_json.rs owns shared Python-compatible JSON values and canonical bytes
 // downstream implementation tool_selection.rs owns pure tool-selection evidence
@@ -128,6 +130,7 @@ mod oop_python;
 pub mod oop_readability;
 pub mod open_ontology;
 pub mod operational_ir_to_lean;
+pub mod opst;
 pub mod parent_repository_audit;
 pub mod path_expansion;
 pub mod path_resolution;

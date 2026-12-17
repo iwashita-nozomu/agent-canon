@@ -8,8 +8,10 @@ upstream implementation ./catalog.yaml public skill identity, discovery, and com
 upstream implementation ./skill-dependencies.yaml prerequisites and routing relations
 upstream design ../../documents/design/responsibility-rationale.md evidence-based instruction revision
 upstream design ./research-workflow.md selection and final evaluation boundary
+upstream design ../../documents/design/opst-implementation.md OPST curriculum/training boundary
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/catalog/skill_materialization.rs generated runtime discovery shim
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/runtime_alignment.rs skill readback
+downstream implementation ../../tools/runtime/dispatch/agent-canon/src/opst.rs optional OPST scenario projection
 @dependency-end
 -->
 
@@ -82,6 +84,25 @@ Continue while another run can resolve the adoption decision. Report evidence
 from comparable runs for behavior changes and use static checks for source
 consistency. See the
 [revision rationale](../../documents/design/responsibility-rationale.md#evidence-based-instruction-revision).
+
+## Optional OPST curriculum
+
+When an explicitly selected task uses On-Policy Self-Training, the
+`agent_canon::opst::run_curriculum_round` API keeps generation, fresh-context
+answer recovery, paraphrase verification, and student difficulty rollouts as
+separate backend calls. Use a task-owned answer comparator. The resulting
+`skill_evaluation_scenarios` contain the accepted question and scenario ID only;
+use them as seeds for the existing frozen, answer-free Scenario Packet route.
+Keep candidate answers, rationales, oracle outcomes, and training state outside
+the evaluator's allowlist.
+
+Curriculum selection does not revise the Skill and does not train model weights.
+The separate `agent-canon opst train` route consumes selected curriculum rounds
+and trains the bounded CPU reference model described in
+[OPST implementation boundary](../../documents/design/opst-implementation.md).
+Do not describe this fixture as a pretrained LLM adapter, benchmark result, or
+effective self-improvement. A live model backend must be selected and verified
+before using it for that claim.
 
 ## Scenario Packet
 
