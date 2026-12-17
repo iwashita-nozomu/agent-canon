@@ -15,6 +15,7 @@ import hashlib
 import json
 import os
 import re
+import stat
 import sys
 import tempfile
 from collections.abc import Mapping
@@ -31,10 +32,7 @@ else:
     import tomli as tomllib
 
 from cases import CaseResult, CaseSpec, execute_case, registry_failure, utc_now
-from visualization import (
-    execute_visualization,
-    write_visualization_not_requested_status,
-)
+from visualization import execute_visualization
 
 
 def resolve_run_dir() -> Path:
@@ -200,11 +198,10 @@ def run_experiment(run_dir: Path) -> RunSummary:
             visualization_status = execute_visualization(summary_dir, template_dir)
         except Exception as error:
             visualization_status = "blocked"
-            status = RunState.FAILED
-            failure_class = "infrastructure_environment"
-            close_condition = (
-                "visualization runtime を用意して managed command を再実行してください"
-            )
+            if status is RunState.SUCCESS:
+                status = RunState.FAILED
+                failure_class = "infrastructure_environment"
+                close_condition = "visualization runtime を用意して managed command を再実行してください"
             failure_evidence = f"{SUMMARY_ARTIFACT_PREFIX}{FAILURE_EVIDENCE_NAME}"
             write_failure_evidence(
                 summary_dir,
@@ -215,7 +212,7 @@ def run_experiment(run_dir: Path) -> RunSummary:
                 visualization_error=f"{type(error).__name__}: {error}",
             )
     else:
-        visualization_status = write_visualization_not_requested_status(summary_dir)
+        visualization_status = "not_requested"
     finished_at = utc_now()
     preserved = [
         f"summary/{RESULT_SUMMARY_NAME}",
@@ -224,8 +221,10 @@ def run_experiment(run_dir: Path) -> RunSummary:
         f"summary/{CONFIG_SNAPSHOT_NAME}",
         f"summary/{ENVIRONMENT_SNAPSHOT_NAME}",
         f"summary/{PROVENANCE_SNAPSHOT_NAME}",
-        f"summary/{VISUALIZATION_STATUS_NAME}",
     ]
+    visualization_status_path = summary_dir / VISUALIZATION_STATUS_NAME
+    if visualization_status_path.is_file():
+        preserved.append(f"summary/{VISUALIZATION_STATUS_NAME}")
     if failure_evidence != "not_applicable":
         preserved.append(f"summary/{FAILURE_EVIDENCE_NAME}")
     summary = RunSummary(
@@ -465,6 +464,8 @@ class ArtifactEntry:
         path: run directory からの normalized relative artifact path。
         sha256: 完全な file bytes の lowercase digest。
         size_bytes: atomic publication 後に観測した byte size。
+        line_count: file の改行数と、末尾に改行のない最終行。
+        snapshot: digest 計算時の file identity と更新時刻。
 
     Raises:
         ValueError: path/digest が空、または size が負の場合。
@@ -479,6 +480,8 @@ class ArtifactEntry:
     path: str
     sha256: str
     size_bytes: int
+    line_count: int
+    snapshot: dict[str, int]
 
     def __post_init__(self) -> None:
         """
@@ -499,8 +502,24 @@ class ArtifactEntry:
             raise ValueError("artifact entry identity must be non-empty")
         if self.path != "/".join(part for part in normalized_parts if part):
             raise ValueError("artifact entry path must be normalized and relative")
-        if self.size_bytes < 0:
+        if (
+            not isinstance(self.size_bytes, int)
+            or isinstance(self.size_bytes, bool)
+            or not isinstance(self.line_count, int)
+            or isinstance(self.line_count, bool)
+            or self.size_bytes < 0
+            or self.line_count < 0
+        ):
             raise ValueError("artifact entry size must not be negative")
+        if (
+            not isinstance(self.snapshot, dict)
+            or set(self.snapshot) != {"device", "inode", "modified_ns", "changed_ns"}
+            or not all(
+                isinstance(value, int) and not isinstance(value, bool)
+                for value in self.snapshot.values()
+            )
+        ):
+            raise ValueError("artifact entry snapshot must identify one file")
 
     def to_dict(self) -> dict[str, object]:
         """
@@ -513,6 +532,8 @@ class ArtifactEntry:
             "path": self.path,
             "sha256": self.sha256,
             "size_bytes": self.size_bytes,
+            "line_count": self.line_count,
+            "snapshot": self.snapshot,
         }
 
 
@@ -563,9 +584,10 @@ class ArtifactManifest:
             schema version、state、digest を含む JSON-compatible mapping。
         """
         return {
-            "schema_version": 1,
+            "schema_version": 2,
             "run_id": self.run_id,
             "state": self.state.value,
+            "artifact_count": len(self.artifacts),
             "artifacts": [entry.to_dict() for entry in self.artifacts],
             "readback": "hash every materialized file except this manifest",
         }
@@ -718,12 +740,29 @@ class RunSummary:
             f"{SUMMARY_ARTIFACT_PREFIX}{CONFIG_SNAPSHOT_NAME}",
             f"{SUMMARY_ARTIFACT_PREFIX}{ENVIRONMENT_SNAPSHOT_NAME}",
             f"{SUMMARY_ARTIFACT_PREFIX}{PROVENANCE_SNAPSHOT_NAME}",
-            f"{SUMMARY_ARTIFACT_PREFIX}{VISUALIZATION_STATUS_NAME}",
         }
+        visualization_artifact = f"{SUMMARY_ARTIFACT_PREFIX}{VISUALIZATION_STATUS_NAME}"
+        if not isinstance(
+            self.visualization_status, str
+        ) or self.visualization_status not in {
+            "not_requested",
+            "success",
+            "blocked",
+        }:
+            raise ValueError("summary visualization status must be terminal")
+        if self.visualization_status == "success":
+            required_readback.add(visualization_artifact)
         if not all(
             isinstance(path, str) and path.strip() for path in self.preserved_artifacts
         ):
             raise ValueError("summary preserved artifacts must be non-empty paths")
+        if (
+            self.visualization_status == "not_requested"
+            and visualization_artifact in self.preserved_artifacts
+        ):
+            raise ValueError(
+                "unrequested visualization must not preserve a status file"
+            )
         if not required_readback.issubset(self.preserved_artifacts):
             raise ValueError("summary preserved artifacts must cover required readback")
         if self.status is RunState.SUCCESS:
@@ -944,27 +983,52 @@ def atomic_write_json(path: Path, payload: dict[str, object]) -> None:
     )
 
 
-def sha256_file(path: Path) -> str:
+def snapshot_file(path: Path) -> tuple[str, int, int, dict[str, int]]:
     """
-    Artifact manifest が使う content digest を計算します.
+    Artifact manifest が使う content digest と file snapshot を計算します.
 
     Args:
         path: bytes を読む既存 file。
 
     Returns:
-        lowercase SHA-256 digest。
+        lowercase SHA-256 digest、size、line count、file identity snapshot。
 
     Raises:
-        OSError: file を読み出せない場合。
+        OSError: file を読めない、regular file でない、または digest 中に変化した場合。
 
     Side effects:
         file 全体を読み、変更しません。
     """
     digest = hashlib.sha256()
+    lines = 0
+    last_byte: int | None = None
     with path.open("rb") as handle:
+        before = os.fstat(handle.fileno())
+        if not stat.S_ISREG(before.st_mode):
+            raise OSError(f"artifact must be a regular file: {path}")
         for chunk in iter(lambda: handle.read(1024 * 1024), b""):
             digest.update(chunk)
-    return digest.hexdigest()
+            lines += chunk.count(b"\n")
+            if chunk:
+                last_byte = chunk[-1]
+        after = os.fstat(handle.fileno())
+    snapshot = {
+        "device": after.st_dev,
+        "inode": after.st_ino,
+        "modified_ns": after.st_mtime_ns,
+        "changed_ns": after.st_ctime_ns,
+    }
+    before_snapshot = {
+        "device": before.st_dev,
+        "inode": before.st_ino,
+        "modified_ns": before.st_mtime_ns,
+        "changed_ns": before.st_ctime_ns,
+    }
+    if before_snapshot != snapshot:
+        raise OSError(f"artifact changed while hashing: {path}")
+    if last_byte is not None and last_byte != ord("\n"):
+        lines += 1
+    return digest.hexdigest(), after.st_size, lines, snapshot
 
 
 def write_provenance_snapshots(
@@ -1105,20 +1169,25 @@ def write_artifact_manifest(run_dir: Path, summary: RunSummary) -> None:
     Side effects:
         run_dir 内の nested regular file 全件を読み、manifest を atomic に書きます。
     """
-    entries = tuple(
-        ArtifactEntry(
-            path=relative_path,
-            sha256=sha256_file(path),
-            size_bytes=path.stat().st_size,
-        )
-        for path in sorted(run_dir.rglob("*"))
+    entries_list = []
+    for path in sorted(run_dir.rglob("*")):
         if (
-            path.is_file()
-            and not path.is_symlink()
-            and path != run_dir / "summary" / RESULT_MANIFEST_NAME
+            not path.is_file()
+            or path.is_symlink()
+            or path == run_dir / "summary" / RESULT_MANIFEST_NAME
+        ):
+            continue
+        sha256, size_bytes, line_count, snapshot = snapshot_file(path)
+        entries_list.append(
+            ArtifactEntry(
+                path=path.relative_to(run_dir).as_posix(),
+                sha256=sha256,
+                size_bytes=size_bytes,
+                line_count=line_count,
+                snapshot=snapshot,
+            )
         )
-        for relative_path in (path.relative_to(run_dir).as_posix(),)
-    )
+    entries = tuple(entries_list)
     manifest = ArtifactManifest(
         run_id=summary.run_id,
         state=summary.status,

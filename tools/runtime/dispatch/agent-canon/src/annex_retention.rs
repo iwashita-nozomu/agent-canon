@@ -1233,6 +1233,10 @@ mod tests {
         let manifest = manifest.unwrap();
         assert_eq!(manifest["schema"], "git-annex-raw-retention/v1");
         assert_eq!(
+            manifest["archive"]["path"],
+            "experiments/demo/raw/formal/run-a.tar.gz"
+        );
+        assert_eq!(
             manifest["raw"]["directory"],
             "experiments/demo/result/run-a/raw"
         );
@@ -1245,11 +1249,8 @@ mod tests {
             "experiments/demo/result/run-a/run_manifest.json"
         );
         assert_eq!(
-            manifest["tracked_result_evidence"]["summary"]["sha256"]
-                .as_str()
-                .unwrap()
-                .len(),
-            64
+            manifest["tracked_result_evidence"]["summary"]["sha256"],
+            "c13f2ace6a17b4361734916f1e7f54dfa790fa3a11afcdaec386e90e41006cd4"
         );
         assert!(manifest["source"]["dirty_paths"]
             .as_array()
@@ -1357,6 +1358,10 @@ mod tests {
             plan.verify(file)
         })
         .unwrap();
+        assert_eq!(
+            result.path,
+            annex_root.join("experiments/demo/raw/formal/run-a.tar.gz")
+        );
         assert_eq!(provider.fsck, 2);
         assert_eq!(
             command(&annex_root, &["rev-parse", &format!("{}^", result.commit)]),

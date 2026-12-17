@@ -48,9 +48,12 @@ JSONL and accumulated eval archive branch policy belong to
   case records, manifests, snapshots, visualization status, and failure evidence.
 - `experiments/<topic>/result/<run-id>/logs/` stores per-run stdout/stderr,
   tool, checker, and diagnostic logs that are not the managed wrapper `run.log`.
-- `experiments/<topic>/result/<run-id>.tar.gz` stores selected result/report
-  materials compressed as a one-run git-annex archive. Git tracks its annex
-  reference; the payload is transferred to and read back from the configured
+- The configured annex worktree stores a selected raw-only archive at
+  `experiments/<topic>/raw/<variant>/<run-id>.tar.gz`. Its embedded manifest
+  records the raw files and checksums of the tracked `summary/summary.json` and
+  `run_manifest.json`. A reader-facing report remains a separate artifact and
+  is not saved into the raw archive by default. Git tracks the archive's annex
+  reference; transfer the payload to and read it back from the configured
   annex destination.
 - `experiments/<topic>/visualization.py` is the sole topic visualization entry. Its renderer may
   produce deterministic HTML/SVG/PNG beside the summary artifacts; the default template has no notebook.
