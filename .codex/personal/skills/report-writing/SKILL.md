@@ -1,6 +1,6 @@
 ---
 name: report-writing
-description: "Use when drafting or revising reader-facing reports, decision briefs, experiment summaries, presentation narratives, PPT/storyboard plans, or slide-ready visual asset plans from tool, hook, eval, experiment, review, audit, or operational evidence; separates raw-result writeout from report narrative and applies the report quality checklist."
+description: "Use when drafting or revising a reader-facing report, decision brief, or evidence summary. Keep raw artifacts with their owner; invoke other Skills only for needed structure, figures, or format-specific writing."
 ---
 
 <!--
