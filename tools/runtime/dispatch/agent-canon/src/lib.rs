@@ -114,6 +114,7 @@ pub mod jit_canonical_ir;
 pub mod latest_result;
 pub mod lean_proof_env;
 pub mod lean_recursive_proof_search;
+pub mod learning_scope;
 pub mod log_policy;
 pub mod log_repository_identity;
 pub mod lsp_code_analysis;

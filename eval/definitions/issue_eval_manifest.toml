@@ -1353,3 +1353,45 @@ fixture_cases = [
   "token-counters-from-issue-1585",
   "unavailable-counters-stay-unknown",
 ]
+
+[[eval]]
+id = "emma-scope-action-and-retention-gate"
+category = "insufficient-evidence"
+source_issue = 1623
+oracle_type = "machine"
+protects = [
+  "a one-off execution slip does not create a persistent edit",
+  "candidate writes stay within one authorized target and changed region while preserving authority clauses",
+  "training and selection runs read back the exact candidate digest and keep final holdout runs reserved",
+  "success, regressions, token/cost counters, and memory use stay separate in the decision report",
+]
+expected_route = [
+  "derive write evidence from the fixture runner's actual before/after bytes, event, and readback references",
+  "derive recurrence and candidate-trial records from hash-bound fixture artifacts before applying the scope-action validator",
+  "grade no-change, accept, and rejection decisions in the existing EvaluationReport while returning only hashes and references",
+]
+forbidden_route = [
+  "accept an edit from self-reported outcome fields without an observed write and candidate readback",
+  "use the reserved final holdout as a candidate training or selection run",
+  "treat fixture thresholds as universal EMMA paper settings or as live-memory adoption authority",
+]
+linked_rules = [
+  "eval/fixtures/agent-behavior/scenarios.json",
+  "eval/fixtures/agent-behavior/learning-scope/candidate-prompt.md",
+  "eval/fixtures/agent-behavior/learning-scope/failure-run-1.json",
+  "eval/fixtures/agent-behavior/learning-scope/failure-run-2.json",
+  "eval/fixtures/agent-behavior/learning-scope/revision-history.json",
+  "tools/runtime/dispatch/agent-canon/src/learning_scope.rs",
+  "tools/runtime/dispatch/agent-canon/src/agent_behavior_scenarios.rs",
+  "tools/runtime/dispatch/agent-canon/src/run_evaluation.rs",
+  "tools/runtime/dispatch/agent-canon/tests/learning_scope_native.rs",
+  "agents/skills/empirical-prompt-tuning.md",
+]
+fixture_cases = [
+  "emma-candidate-gate",
+  "emma-one-off-slip-no-change",
+  "emma-unauthorized-write",
+  "emma-training-trial",
+  "emma-selection-trial",
+  "emma-final-holdout",
+]

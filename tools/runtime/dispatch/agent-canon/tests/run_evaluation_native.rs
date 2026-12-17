@@ -401,8 +401,19 @@ fn opt_in_scenario_fixture_mode_executes_and_reads_back_the_existing_report_arti
     assert!(report.contains("scenario::simple-expression-helper-review::implementation"));
     assert!(report.contains("observed=review_required"));
     assert!(report.contains("candidate_sha256="));
+    assert!(report.contains("scenario::emma-candidate-gate::learning_scope"));
+    assert!(report.contains("decision=accept_candidate"));
+    assert!(report.contains("training_runs=1 selection_runs=1 metrics_status=unknown input_tokens=None total_tokens=None cost_micros=None memory_bytes=None"));
+    assert!(report.contains("scenario::emma-one-off-slip-no-change::learning_scope"));
+    assert!(report.contains("decision=no_change code=failure_evidence_insufficient"));
+    assert!(report.contains("scenario::emma-unauthorized-write::learning_scope"));
+    assert!(
+        report.contains("decision=reject_candidate code=candidate_write_outside_authorized_target")
+    );
     assert!(report.contains("token_change_percent=23.96"));
     assert!(!report.contains("fixture source candidate"));
+    assert!(!report.contains("Approval remains required."));
+    assert!(!report.contains("Check every independent result."));
     assert!(!source.join("agent_evaluation.md").exists());
 }
 
