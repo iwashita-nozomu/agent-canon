@@ -1,19 +1,13 @@
 use std::num::NonZeroUsize;
 
-#[path = "before.rs"]
-mod before;
 #[path = "after.rs"]
 mod after;
+#[path = "before.rs"]
+mod before;
 
 #[test]
 fn candidate_matches_baseline_at_boundaries() {
-    for (items, page_size) in [
-        (0, 1),
-        (1, 1),
-        (8, 4),
-        (9, 4),
-        (usize::MAX, 2),
-    ] {
+    for (items, page_size) in [(0, 1), (1, 1), (8, 4), (9, 4), (usize::MAX, 2)] {
         let page_size = NonZeroUsize::new(page_size).unwrap();
         assert_eq!(
             after::page_count(items, page_size),

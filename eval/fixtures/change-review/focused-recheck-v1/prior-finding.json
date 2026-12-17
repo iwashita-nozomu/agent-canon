@@ -1,0 +1,13 @@
+{
+  "id": "F-1",
+  "disposition": "confirmed",
+  "path": "src/bounded_end.rs",
+  "side": "new",
+  "line": 2,
+  "claim": "ordinary start + length can overflow before min(limit)",
+  "witness": {
+    "start": "usize::MAX - 1",
+    "length": 4,
+    "limit": "usize::MAX"
+  }
+}

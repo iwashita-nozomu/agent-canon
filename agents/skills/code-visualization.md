@@ -17,10 +17,10 @@ downstream implementation ../../.codex/personal/skills/code-visualization/SKILL.
 
 ## Reader Map
 
-- Purpose: choose a useful view, source-evidence owner, and existing renderer for code, repository, workflow, proof, or document diagrams.
-- Section path: Purpose and Context Diagnosis identify the question and scope; Question-To-Diagram Projection selects a view; Source Evidence Routes and Renderer Choice describe execution.
+- Purpose: choose a useful view, source-evidence owner, and native renderer or conditional external provider for code, repository, workflow, proof, or document diagrams.
+- Section path: Purpose and Context Diagnosis identify the question and scope; Question-To-Diagram Projection selects a view; Optional External Architecture Providers handles requested external catalogs and recursive maps; Source Evidence Routes and Renderer Choice describe execution.
 - Use when: a task asks to visualize code, dependencies, runtime behavior, state, data movement, types, proof status, or repository structure.
-- Boundary: source facts remain with their owning skills and tools; this skill selects the visualization and renderer without taking their correctness authority.
+- Boundary: source facts remain with their owning skills and tools; this skill selects the visualization and renderer/provider without taking their correctness authority.
 
 ## Purpose
 
@@ -38,6 +38,10 @@ For a Nessa handoff, pass the source files and revision reviewed for each page
 with its selected diagram relationships. Match each returned page's source
 metadata to that review scope and its diagram bindings to actual nodes and pages
 before accepting it. Use the provider's catalog check when available.
+
+For recursive architecture trees, service catalogs, or requested before/after
+flow comparisons, select the matching optional provider below when it is
+available and its execution boundary is authorized.
 
 For an embedded diagram, identify the local claim and reader action. Use `structure-planning` when document structure or reader path changes, and `md-style-check` for the changed Markdown properties.
 
@@ -57,6 +61,85 @@ For an embedded diagram, identify the local claim and reader action. Use `struct
 | Which large graph needs navigation? | HTML graph or dashboard | Filtering and inspection when requested | `html-output` after source graph exists |
 
 When several questions are present, choose the smallest set of views that answers them. Use reader action and the requested relations to select representation; source-fact authority remains with the producing owner.
+
+## Optional External Architecture Providers
+
+Use an external provider only when the requested output needs its saved project
+artifacts or navigation. These providers create agent-authored documentation
+from code; they do not establish that every displayed relation is correct. Keep
+source facts with their existing owners and validate generated claims against
+the agreed source revision and scope. Give each displayed node and relation a
+source locator in the artifact or its adjacent notes; mark claims without a
+verified locator as unverified. If a provider or runtime is unavailable,
+state the missing capability and continue with the existing route where it
+answers the request. Provider selection does not authorize installation or
+updates.
+
+### Oh My Mermaid
+
+Use OMM for a requested perspective-based `.omm/<perspective>/<node>/` tree
+with per-node notes. Use its installed `/omm-scan` Skill for scoped updates.
+For browsing, prefer the existing Markdown and Mermaid views. The tested OMM
+viewer can omit nested nodes and render active content. Keep viewer evaluation
+isolated to a disposable, trusted, link-free fixture with loopback-only access.
+Select only relevant perspectives and node fields; a simple leaf does not need
+a child diagram or every optional note. Keep node IDs aligned with child
+directory names, preserve hand-written notes, and update only the affected
+subtree. Record the analyzed revision and scope with the existing document
+owner, and mark unverified content for follow-up. Do not treat a successful
+scan or render as proof that the diagram matches source.
+
+OMM's Codex setup can write or replace user Skill files, so use the existing
+Skill installer and dependency owners for an authorized installation. Do not
+run `omm setup`, `omm update`, `omm login`, `omm link`, or `omm push` as part of
+visualization selection. See the [viewer comparison](../../tests/fixtures/visualization-provider-acceptance/README.md)
+for the observed limits.
+
+### UIGraph
+
+Choose UIGraph when the reader needs a service catalog that connects existing
+API, database, query, dependency, and diagram files, or explicitly requests its
+Lens comparison of flows before and after a change. When available, use its
+Skill to create or update `.uigraph.yaml` and the provider's native files, then
+use `uigraph` to open the viewer. Refer to existing OpenAPI, SQL, and documentation
+instead of creating competing copies. Keep updates limited to artifacts
+related to the reviewed change, preserve user-edited material, and record the
+source revision, read scope, and unverified claims with the existing document
+owner. The generated catalog and diagrams are agent-authored evidence to
+check, not a deterministic dependency analysis.
+
+Use the Lens review boundary in [`change-review`](change-review.md#optional-uigraph-lens-evidence).
+The [UIGraph README](https://github.com/uigraph-oss/uigraph/blob/c95782f2a532c141dc8097156bcd53f56fe98843/README.md)
+states that the viewer listens on loopback and Lens sends reviewed code to its
+selected agent's model provider. Treat the agent/model, code scope, GitHub
+authentication, and run reuse as part of the execution boundary. Keep cloud
+sync and PR posting outside this route. Do not add upstream root
+`AGENTS.md` / `CLAUDE.md` pointers or replace existing instructions without an
+explicit project-file change request.
+UIGraph keeps project registrations, Lens runs, and settings under
+`~/.uigraph/`; treat that as local runtime state with an explicit owner and
+retention boundary, separate from versioned project artifacts.
+
+The references below identify the investigated source snapshots, not installed
+or resolved versions. The 2026-10-27 OMM snapshot was revision
+[`38ccdb6`](https://github.com/oh-my-mermaid/oh-my-mermaid/tree/38ccdb69298adec949177c92c88d6e3ddfb5bab7)
+(package [0.2.0, Node 18 or later](https://github.com/oh-my-mermaid/oh-my-mermaid/blob/38ccdb69298adec949177c92c88d6e3ddfb5bab7/package.json),
+[MIT license](https://github.com/oh-my-mermaid/oh-my-mermaid/blob/38ccdb69298adec949177c92c88d6e3ddfb5bab7/LICENSE)); its [scan Skill](https://github.com/oh-my-mermaid/oh-my-mermaid/blob/38ccdb69298adec949177c92c88d6e3ddfb5bab7/skills/omm-scan/SKILL.md),
+[server](https://github.com/oh-my-mermaid/oh-my-mermaid/blob/38ccdb69298adec949177c92c88d6e3ddfb5bab7/src/server/index.ts),
+and [viewer](https://github.com/oh-my-mermaid/oh-my-mermaid/blob/38ccdb69298adec949177c92c88d6e3ddfb5bab7/src/server/viewer.html)
+show the artifact and runtime behavior. The investigated UIGraph source snapshot
+was revision
+[`c95782f`](https://github.com/uigraph-oss/uigraph/tree/c95782f2a532c141dc8097156bcd53f56fe98843)
+(package [1.0.6, Node 20 or later](https://github.com/uigraph-oss/uigraph/blob/c95782f2a532c141dc8097156bcd53f56fe98843/package.json),
+[Apache-2.0 license](https://github.com/uigraph-oss/uigraph/blob/c95782f2a532c141dc8097156bcd53f/LICENSE)),
+with its [Skill](https://github.com/uigraph-oss/skills/tree/1911a27e3d1160fc198ec45d04b602552497c16f).
+These references do not pin an installation: the existing dependency owner
+must record the selected source revision, actual resolved versions, and license
+for any authorized deployment. In the investigated UIGraph set,
+[`@uigraph/sdk` 1.2.19 declares BUSL-1.1](https://registry.npmjs.org/@uigraph/sdk/1.2.19),
+so the repository's Apache-2.0 license alone does not settle the dependency
+terms. The Skill repository's redistribution terms were not established; use
+its existing installer rather than copying its contents.
 
 ## State-Transition Semantics
 

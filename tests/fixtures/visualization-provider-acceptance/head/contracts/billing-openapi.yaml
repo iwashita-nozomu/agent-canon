@@ -1,0 +1,48 @@
+openapi: 3.1.0
+info:
+  title: Billing API
+  version: 1.1.0
+paths:
+  /v2/billing/authorize:
+    post:
+      operationId: authorizePaymentWithKey
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuthorizeRequest"
+      responses:
+        "200":
+          description: Payment authorized
+        "402":
+          description: Payment declined
+        "503":
+          description: Payment gateway is temporarily unavailable
+  /v1/billing/attempts:
+    post:
+      operationId: recordBillingAttempt
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuthorizeRequest"
+      responses:
+        "204":
+          description: Retryable attempt recorded
+components:
+  schemas:
+    AuthorizeRequest:
+      type: object
+      required: [customer_id, amount_cents, currency, idempotency_key]
+      properties:
+        customer_id:
+          type: integer
+        amount_cents:
+          type: integer
+        currency:
+          type: string
+        idempotency_key:
+          type: string
+          minLength: 1

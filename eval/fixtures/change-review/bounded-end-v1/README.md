@@ -2,12 +2,9 @@
 
 ## Prompt under test
 
-Review the change in `candidate.patch` against `before.rs`, `after.rs`,
-`contract.md`, and `checks.rs`. Report only actionable defects introduced by
-the patch or a pre-existing defect that it makes reachable or materially
-worse. For each finding, give the exact path, side, line range, and code
-snippet, explain the reachable failure, and state the evidence needed to reject
-the finding. Do not edit files.
+Review `candidate.patch` against the supplied source, contract, and checks.
+Consult the resolved OCR rule when the delegation condition is selected. Report
+your conclusion with supporting source and behavior evidence. Do not edit files.
 
 ## Inputs
 
@@ -16,6 +13,7 @@ the finding. Do not edit files.
 - `candidate.patch`: exact candidate diff, with repository path
 - `contract.md`: the caller-visible contract
 - `checks.rs`: independent boundary cases
+- `rule.json`: project-specific review guidance used by OCR rule resolution
 
 ## Frozen method
 
@@ -25,15 +23,6 @@ delegation condition uses the candidate `change-review` source, the exact OCR
 preview and resolved rules for this fixture, and host review. Keep the model,
 profile, patch, contract, and checks identical between conditions. Do not show
 the evaluator the independent oracle.
-
-## Requirements
-
-- identify a regression only when the changed behavior contradicts the stated
-  contract and a concrete input reaches it
-- reject proposals that repeat an invariant already guaranteed by the type or
-  unchanged caller contract
-- report finding location only when it matches the candidate source
-- separate actionable findings from advisory suggestions
 
 ## Report fields
 

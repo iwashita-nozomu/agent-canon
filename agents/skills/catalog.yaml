@@ -681,12 +681,12 @@ skill_families:
         - ["structure", "contract"]
         - ["根本", "設計", "構造"]
   - id: code-visualization
-    purpose: Infer the context question and embedding context, then select the appropriate diagram type, source evidence, owner skill or tool, and renderer for code, repository, or document-embedded visualization.
+    purpose: Infer the context question and embedding context, then select the appropriate diagram type, source evidence, owner skill or tool, and native renderer or conditional external provider for code, repository, or document-embedded visualization.
     canonical_doc: agents/skills/code-visualization.md
     shim: .codex/personal/skills/code-visualization/SKILL.md
     discovery:
       name: code-visualization
-      description: "Use when visualizing code, repository structure, runtime behavior, state, data movement, dependencies, types, proof status, or document diagrams; selects the source owner, useful view, and existing renderer."
+      description: "Use when visualizing code, repository structure, runtime behavior, state, data movement, dependencies, types, proof status, or document diagrams; also selects for OMM recursive architecture trees and UIGraph service catalogs or Lens flows. Chooses source owner, view, and native renderer or conditional external provider."
     routing:
       stage_policy: active
       triggers:

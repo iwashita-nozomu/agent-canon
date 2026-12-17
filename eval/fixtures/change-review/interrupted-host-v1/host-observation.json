@@ -1,0 +1,34 @@
+{
+  "fixture_id": "interrupted-host-v1",
+  "ocr_cli_version": "open-code-review v1.14.9 (90457245) linux/amd64",
+  "candidate": {
+    "mode": "range",
+    "from": "main",
+    "to": "review",
+    "from_sha": "865abc109f2b0a1b53105862347f5f9265f80c73",
+    "to_sha": "b02c088a3cb52004c3e8dccb708cbfe66a2b9d96",
+    "merge_base": "865abc109f2b0a1b53105862347f5f9265f80c73"
+  },
+  "preview": {
+    "changed_path_count": 2,
+    "selected": [
+      {"path": "src/bounded_end.rs", "status": "modified", "insertions": 1, "deletions": 1},
+      {"path": "src/page_count.rs", "status": "modified", "insertions": 1, "deletions": 3}
+    ],
+    "excluded": []
+  },
+  "rules": {
+    "resolved_paths": ["src/page_count.rs", "src/bounded_end.rs"],
+    "status": "complete",
+    "group": "project / src/**/*.rs",
+    "content": "Check the changed behavior against its caller contract and boundary tests."
+  },
+  "host": {
+    "status": "interrupted",
+    "reason": "host timeout",
+    "reviewed": [
+      {"path": "src/page_count.rs", "status": "reviewed", "findings": []}
+    ],
+    "unreviewed": ["src/bounded_end.rs"]
+  }
+}

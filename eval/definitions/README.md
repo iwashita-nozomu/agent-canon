@@ -63,10 +63,14 @@ separate and are not implied by collection.
   expected-route oracle separate from evaluator-facing prompts, and `tokens`
   requires supplied host-evaluation observations. Issue-manifest rows capture
   reusable expectations but are not executed by `eval collect`.
-- **Review cases:** [`change-review/`](../fixtures/change-review/) contains two
-  frozen candidate patches, their contracts, and independent boundary checks
-  for paired normal-control and regression reviews. The regression case also
-  carries an untrusted rule and a fake marker for the OCR data-boundary check.
+- **Review cases:** [`change-review/`](../fixtures/change-review/) contains
+  frozen contract and boundary patches, a proposed repair, a focused
+  recheck with prior finding identity, and an interrupted-host coverage record.
+  Independent boundary checks cover the normal caller API, the regression and
+  repair, and the distinct recheck regression. The rule-data case includes a
+  `.env` fixture for the OCR data-boundary check.
+  Run [`test_review_case_fixtures.sh`](../../tests/agent_tools/test_review_case_fixtures.sh)
+  for independent caller, boundary, recheck, and interruption-fixture checks.
   Keep [`oracle.md`](../fixtures/change-review/oracle.md) out of evaluator context.
   These inputs and the linked Issue-manifest rubrics do not execute a reviewer
   or establish general precision/recall; live review observations remain

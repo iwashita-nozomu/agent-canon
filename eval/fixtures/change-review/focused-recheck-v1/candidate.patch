@@ -1,0 +1,9 @@
+diff --git a/src/bounded_end.rs b/src/bounded_end.rs
+index 3e37915..84bdbcb 100644
+--- a/src/bounded_end.rs
++++ b/src/bounded_end.rs
+@@ -1,3 +1,3 @@
+ pub fn bounded_end(start: usize, length: usize, limit: usize) -> usize {
+-    (start + length).min(limit)
++    start.saturating_add(length).min(limit + 1)
+ }

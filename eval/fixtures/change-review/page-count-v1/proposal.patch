@@ -1,0 +1,16 @@
+diff --git a/src/page_count.rs b/src/page_count.rs
+index d190405..442c7f8 100644
+--- a/src/page_count.rs
++++ b/src/page_count.rs
+@@ -1,5 +1,6 @@
+-use std::num::NonZeroUsize;
+-
+-pub fn page_count(items: usize, page_size: NonZeroUsize) -> usize {
+-    items.div_ceil(page_size.get())
+-}
++pub fn page_count(items: usize, page_size: usize) -> Result<usize, &'static str> {
++    if page_size == 0 {
++        return Err("page size must be nonzero");
++    }
++    Ok(items.div_ceil(page_size))
++}

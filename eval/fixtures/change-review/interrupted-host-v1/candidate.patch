@@ -1,0 +1,20 @@
+diff --git a/src/bounded_end.rs b/src/bounded_end.rs
+index d022eb9..dc9883b 100644
+--- a/src/bounded_end.rs
++++ b/src/bounded_end.rs
+@@ -1,3 +1,3 @@
+ pub fn bounded_end(start: usize, length: usize, limit: usize) -> usize {
+-    start.saturating_add(length).min(limit)
++    (start + length).min(limit)
+ }
+diff --git a/src/page_count.rs b/src/page_count.rs
+index 6a16c89..78bbe90 100644
+--- a/src/page_count.rs
++++ b/src/page_count.rs
+@@ -3,5 +3,3 @@
+ pub fn page_count(items: usize, page_size: NonZeroUsize) -> usize {
+-    let quotient = items / page_size.get();
+-    let remainder = items % page_size.get();
+-    quotient + usize::from(remainder != 0)
++    items.div_ceil(page_size.get())
+ }

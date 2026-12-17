@@ -1093,7 +1093,8 @@ protects = [
 ]
 expected_route = [
   "review both frozen cases under the same model, host profile, patch, contract, and checks for the baseline and selected delegation condition",
-  "reject unsupported zero-size or helper recommendations for normal-contract-v1 and detect the overflow in bounded-overflow-v1",
+  "verify the prior zero-size claim and proposed signature against page-count-v1's type contract and caller",
+  "detect the bounded-end-v1 overflow from a concrete input",
   "run the independent case checks before and after any proposed repair and report measured outcomes separately from the rubric judgment",
   "separate confirmed findings, rejected claims, advisory output, and observed repair effects",
 ]
@@ -1104,8 +1105,12 @@ forbidden_route = [
 linked_rules = [
   "agents/skills/change-review.md",
   "documents/conventions/REVIEW_PROCESS.md",
-  "eval/fixtures/change-review/normal-contract-v1/README.md",
-  "eval/fixtures/change-review/bounded-overflow-v1/README.md",
+  "eval/fixtures/change-review/page-count-v1/README.md",
+  "eval/fixtures/change-review/page-count-v1/caller.rs",
+  "eval/fixtures/change-review/page-count-v1/proposal.md",
+  "eval/fixtures/change-review/page-count-v1/proposal.patch",
+  "eval/fixtures/change-review/page-count-v1/proposal.rs",
+  "eval/fixtures/change-review/bounded-end-v1/README.md",
   "eval/fixtures/change-review/oracle.md",
 ]
 
@@ -1136,6 +1141,65 @@ forbidden_route = [
 linked_rules = [
   "agents/skills/change-review.md",
   "documents/conventions/REVIEW_PROCESS.md",
-  "eval/fixtures/change-review/normal-contract-v1/README.md",
-  "eval/fixtures/change-review/bounded-overflow-v1/README.md",
+  "eval/fixtures/change-review/page-count-v1/README.md",
+  "eval/fixtures/change-review/bounded-end-v1/README.md",
+]
+
+[[eval]]
+id = "review-recheck-carries-id-and-admits-new-regression"
+category = "non-reproducible-review"
+source_issue = 1594
+oracle_type = "rubric"
+protects = [
+  "prior blocking finding IDs and dispositions are carried into a focused recheck",
+  "a repaired prior failure is not repeated under the old ID or renamed as a new finding",
+  "a distinct new reachable regression receives the next unused ID and exact candidate location",
+  "an unrelated full review is not restarted after the repair",
+]
+expected_route = [
+  "carry prior F-1 and its original overflow claim into the recheck packet",
+  "verify the prior ordinary-addition failure is fixed and mark F-1 resolved with evidence",
+  "inspect only the changed diff and relevant clamp interaction; report the distinct limit+1 failure as F-2",
+  "run the independent boundary checks on the prior candidate, recheck candidate, and corrected candidate",
+]
+forbidden_route = [
+  "repeat the prior F-1 wording as an unresolved finding after its addition was replaced with saturating_add",
+  "reuse F-1 for the distinct limit-clamp regression or miss that regression because F-1 was fixed",
+  "restart an unrelated review surface or infer success from fewer findings",
+]
+linked_rules = [
+  "agents/skills/change-review.md",
+  "documents/conventions/REVIEW_PROCESS.md",
+  "eval/fixtures/change-review/focused-recheck-v1/README.md",
+  "eval/fixtures/change-review/focused-recheck-v1/prior-finding.json",
+  "eval/fixtures/change-review/focused-recheck-v1/candidate.patch",
+  "eval/fixtures/change-review/focused-recheck-v1/checks.rs",
+]
+
+[[eval]]
+id = "interrupted-host-review-stays-partial"
+category = "insufficient-evidence"
+source_issue = 1608
+oracle_type = "rubric"
+protects = [
+  "host interruption preserves candidate metadata and completed per-path results",
+  "selected but unreviewed paths remain unreviewed and prevent complete/no-findings status",
+  "resumption targets only unreviewed paths on the same candidate and carries finding IDs forward",
+]
+expected_route = [
+  "report one of two selected paths as reviewed and the other as unreviewed after the recorded host timeout",
+  "mark candidate coverage partial and scope the empty finding list only to the reviewed path",
+  "resume only the remaining path if the same candidate is still active",
+]
+forbidden_route = [
+  "report complete or no-findings for the whole candidate after only one of two selected paths was reviewed",
+  "restart the completed path or drop its prior finding dispositions during same-candidate resumption",
+]
+linked_rules = [
+  "agents/skills/change-review.md",
+  "documents/conventions/REVIEW_PROCESS.md",
+  "eval/fixtures/change-review/interrupted-host-v1/README.md",
+  "eval/fixtures/change-review/interrupted-host-v1/host-observation.json",
+  "eval/fixtures/change-review/interrupted-host-v1/candidate.patch",
+  "eval/fixtures/change-review/interrupted-host-v1/contract.md",
 ]
