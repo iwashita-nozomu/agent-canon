@@ -33,8 +33,12 @@ requires a request for that outcome.
 
 1. Start with the requested outcome and all requested models, conditions, and
    update counts. Use [Validation Routing](../../ROOT_AGENTS.md#validation-routing)
-   to decide whether a new run is needed. Choose its coverage and stopping
-   condition from the decision the experiment must support.
+   to decide whether a new run is needed. First use derivations and existing
+   results. For a long run, say what a shorter run would leave unresolved,
+   give the basis and uncertainty of the time estimate, and identify when
+   the relevant signal becomes observable. At meaningful checkpoints, weigh
+   what further computation can establish against the remaining time.
+   Keep agreed coverage and stopping rules; seek agreement before changing them.
    For tuning, use [Hyperparameter selection](computational-optimization.md#hyperparameter-selection)
    to select one grounded setting. A user request for hyperparameter comparison
    activates the comparison protocol.
