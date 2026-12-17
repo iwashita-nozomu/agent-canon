@@ -485,6 +485,9 @@ fn execute(options: Options) -> Result<i32, String> {
         source_roots.push(base);
     }
     for module in &options.dependency_modules {
+        if options.language == "cpp" {
+            continue;
+        }
         let output = std::process::Command::new(
             std::env::var_os("AGENT_CANON_PYTHON_PROVIDER")
                 .unwrap_or_else(|| "agent-canon-python-provider".into()),
@@ -697,7 +700,11 @@ fn baseline_findings(
         .output()
         .map_err(|error| error.to_string())?;
     if !output.status.success() {
-        return Ok(Vec::new());
+        return Err(format!(
+            "invalid baseline ref {}: {}",
+            options.baseline,
+            String::from_utf8_lossy(&output.stderr).trim()
+        ));
     }
     for relative in String::from_utf8_lossy(&output.stdout).lines() {
         let relative = Path::new(relative);
@@ -707,11 +714,16 @@ fn baseline_findings(
         {
             continue;
         }
-        if !relative.extension().is_some_and(|suffix| {
-            ["py", "c", "cc", "cpp", "cxx", "h", "hpp", "hh", "hxx"]
-                .iter()
-                .any(|value| suffix == *value)
-        }) {
+        let suffix = relative
+            .extension()
+            .and_then(|value| value.to_str())
+            .unwrap_or("");
+        let matches_language = match options.language.as_str() {
+            "python" => suffix == "py",
+            "cpp" => ["c", "cc", "cpp", "cxx", "h", "hpp", "hh", "hxx"].contains(&suffix),
+            _ => ["py", "c", "cc", "cpp", "cxx", "h", "hpp", "hh", "hxx"].contains(&suffix),
+        };
+        if !matches_language || excluded(relative, &options.excludes) {
             continue;
         }
         let output = std::process::Command::new("git")
@@ -724,7 +736,12 @@ fn baseline_findings(
             .output()
             .map_err(|error| error.to_string())?;
         if !output.status.success() {
-            continue;
+            return Err(format!(
+                "cannot read baseline source {}:{}: {}",
+                options.baseline,
+                relative.display(),
+                String::from_utf8_lossy(&output.stderr).trim()
+            ));
         }
         let path = temporary.path().join(relative);
         if let Some(parent) = path.parent() {
@@ -769,9 +786,12 @@ fn baseline_findings(
         let relative = baseline
             .strip_prefix(temporary.path())
             .map_err(|error| error.to_string())?;
-        let Ok(source) = std::fs::read_to_string(&baseline) else {
-            continue;
-        };
+        let source = std::fs::read_to_string(&baseline).map_err(|error| {
+            format!(
+                "cannot read baseline source {}: {error}",
+                baseline.display()
+            )
+        })?;
         if baseline.extension().is_some_and(|suffix| suffix == "py") {
             findings.extend(crate::oop_python::analyze_with_usage(
                 &relative.to_string_lossy(),

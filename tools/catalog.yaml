@@ -381,7 +381,6 @@ entries:
       - documents/experiments/experiment-critical-review.md
     tests:
       - tests/agent_tools/test_numeric_performance.py
-      - tests/agent_tools/test_numeric_performance_routing.py
 
   - id: tool-catalog
     summary: Validates the structured tool catalog and renders the tool crosswalk.

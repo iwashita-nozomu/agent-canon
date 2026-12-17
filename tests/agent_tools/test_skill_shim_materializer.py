@@ -187,6 +187,40 @@ class SkillShimMaterializerTest(unittest.TestCase):
         self.assertEqual(initial["projection_digests"], updated["projection_digests"])
         self.assertEqual(updated["content_delta_paths"], [])
 
+    def test_catalog_change_rewrites_only_its_changed_adapter(self) -> None:
+        """Whole-catalog provenance stays checked while adapter deltas stay local."""
+        with source_fixture() as source:
+            initial = report(materialize(source))
+            unrelated = source / ".codex/personal/skills/repo-onboarding/SKILL.md"
+            unrelated_before = unrelated.read_bytes()
+            catalog = source / "agents/skills/catalog.yaml"
+            original = catalog.read_text(encoding="utf-8")
+            old = 'description: "Use at repository-task intake to select the workflow, Skills, roles, and execution route."'
+            new = 'description: "Use at repository-task intake to select the workflow, Skills, roles, and execution route, with catalog-local evidence."'
+            self.assertEqual(original.count(old), 1)
+            catalog.write_text(original.replace(old, new), encoding="utf-8")
+
+            check = report(
+                run_materializer(source, "check", "--all", "--format", "json")
+            )
+            updated = report(materialize(source))
+
+            changed_path = ".codex/personal/skills/agent-orchestration/SKILL.md"
+            self.assertNotEqual(
+                initial["source_snapshot_digest"], updated["source_snapshot_digest"]
+            )
+            self.assertNotEqual(
+                initial["projection_digests"]["agent-orchestration"],
+                updated["projection_digests"]["agent-orchestration"],
+            )
+            self.assertEqual(
+                initial["projection_digests"]["repo-onboarding"],
+                updated["projection_digests"]["repo-onboarding"],
+            )
+            self.assertEqual(check["content_delta_paths"], [changed_path])
+            self.assertEqual(updated["content_delta_paths"], [changed_path])
+            self.assertEqual(unrelated.read_bytes(), unrelated_before)
+
     def test_adapter_drift_is_detected_from_generated_bytes(self) -> None:
         with source_fixture() as source:
             materialize(source)

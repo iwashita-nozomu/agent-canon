@@ -12,7 +12,6 @@ downstream implementation ../../.codex/personal/skills/environment-cleanup/SKILL
 downstream implementation ./catalog.yaml public skill registry
 downstream implementation ./skill-dependencies.yaml public skill dependency DAG
 downstream implementation ../../.codex/config.toml host skill configuration
-downstream implementation ../../tests/agent_tools/test_environment_skill_expected_structure.py expected-structure contract
 @dependency-end
 -->
 

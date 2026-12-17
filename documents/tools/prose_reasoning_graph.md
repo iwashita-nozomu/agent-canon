@@ -146,6 +146,8 @@ flowchart TB
   graph_db["SQLite graph DB"]
   analyze["analyze"]
   diagnostics["lint diagnostics"]
+  inventory["existing structured-analysis inventory"]
+  check["read-only check-document"]
   explain["natural-language explanation"]
   integrate["integration plan"]
   handoff["skill handoff"]
@@ -157,6 +159,9 @@ flowchart TB
   ingest --> graph_db
   graph_db --> analyze
   analyze --> diagnostics
+  graph_db --> check
+  inventory --> check
+  check --> diagnostics
   analyze --> explain
   analyze --> integrate
   diagnostics --> handoff
@@ -188,14 +193,20 @@ runtime 配下に `prose_graph.sqlite` を作ります。`--db <path>` を渡す
 source-local cache への fallback はありません。run-local artifact として DB path を
 固定する workflow では、先に runtime root を設定してから `--db <path>` を渡します。
 
-この graph DB default と command boundary を前提に、単一 document の文章構造と document-canon responsibility coverage を同時に見る入口は
-`check-document` です。
+`check-document` は既存 graph DB と既存 structured-analysis inventory を読む診断入口です。
+source の ingest / analysis や inventory の生成を暗黙に再実行せず、DB を変更せず、診断 report だけを書きます。
+graph DB または inventory が stale なら、既存の producer command を個別に実行してからチェックします。
 
 ```bash
 export AGENT_CANON_RUNTIME_ROOT="/path/to/external/agent-canon-runtime"
 RUN_DIR="$AGENT_CANON_RUNTIME_ROOT/runs/<run-id>/prose_tool_doc_check"
+GRAPH_DB="<existing PROSE_REASONING_GRAPH_DB>"
+INVENTORY="<existing STRUCTURED_ANALYSIS_DOCUMENT_INVENTORY_JSON>"
 tools/bin/agent-canon prose-reasoning-graph check-document documents/tools/prose_reasoning_graph.md \
+  --db "$GRAPH_DB" \
+  --structured-inventory-json "$INVENTORY" \
   --out-dir "$RUN_DIR" \
+  --repo-root "$PWD" \
   --profile all \
   --stats-out "$RUN_DIR.stats.json"
 ```
@@ -250,19 +261,24 @@ rewrite packet の本文は file artifact として開きます。
 | Diagnostics | `lint --out <file>` | active finding、severity、target、verification route を見る。 |
 | Integration plan | `integrate --out <file>` | rewrite candidate と recursive verification route を見る。 |
 | Skill handoff | `skill-handoff --out <file>` | receiving skill へ bounded graph evidence を渡す。 |
-| Document check | `check-document --out-dir <dir>` | prose diagnostics と target document-canon findings を同じ report へ出す。 |
+| Document diagnostics | `check-document --db <existing-db> --structured-inventory-json <existing-json> --out-dir <dir>` | 既存 DB / inventory を読むだけで、source position と severity 付きの診断 report を1本出す。 |
 | Projection | `project --out <file>` | full graph layers、source anchors、`selected_ordering.ordered_anchors`、projection views、diagnostics、edit operations を inspection する。 |
 | Explanation | `explain --out <file>` | claim path、gap、recommended next edits を自然言語で読む。 |
 | Rewrite packet | `rewrite-packet --op <id> --out <file>` | 1 つの edit operation を preserve / do-not rule 付きで渡す。 |
 
 ## Document Responsibility Check
 
-`check-document` は prose graph path と Rust `structured-analysis` document-canon path を同時に走らせます。
-Rust 側は `document-canon` graph layer を生成し、target document の
-`document_responsibility_gap` を同じ report に入れます。Python parser はこの layer を直接作らず、
-structured-analysis output を import します。
+`check-document` は既存 graph DB の prose diagnostics と、既存
+`structured-analysis` inventory の target document findings を同じ report に読み取ります。
+入力 graph DB を再初期化、再取込、再解析せず、document-canon findings を DB に import しません。
+report は graph diagnostics の severity と元文位置、document-canon finding の severity、診断数、edit operation 数を示します。
+diagnostic count が 0 の場合と edit operations が 0 の場合を別々に表示します。
 
-この structured-analysis import boundary により、document-canon coverage rule の責務は upstream design に残り、
+inventory の生成が必要なら `structured-analysis build` を選択して実行します。
+integration plan、explanation、skill handoff、rewrite packet は `integrate`, `explain`,
+`skill-handoff`, `rewrite-packet` の各既存 command で必要なときに個別に出力します。
+
+この structured-analysis inventory boundary により、document-canon coverage rule の責務は upstream design に残り、
 この guide は DSL spec を `upstream design` として参照します。DSL spec は
 `dsl_design_trace` と `graph_format_trace` の coverage rule を宣言しています。そのため、この guide は
 source-truth anchor、lower graph、typed relation、derived projection view、node record、

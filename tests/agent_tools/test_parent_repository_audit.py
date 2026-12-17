@@ -118,8 +118,10 @@ class ParentRepositoryAuditTests(unittest.TestCase):
         self.assertNotIn("uncovered selected path", skill)
         self.assertNotIn("selected-scope uncovered count", skill)
 
-    def test_list_and_check_read_parent_tree_without_path_classification(self) -> None:
-        """Full checks read tracked evidence without a second path owner or coverage map."""
+    def test_list_selects_tracked_paths_and_check_only_aggregates_receipts(
+        self,
+    ) -> None:
+        """Listing selects tracked evidence; check aggregates unit receipts only."""
         with tempfile.TemporaryDirectory() as tmp_dir:
             parent = self.make_parent(
                 Path(tmp_dir), "README.md", "docker/Dockerfile", "python/main.py"
@@ -134,11 +136,43 @@ class ParentRepositoryAuditTests(unittest.TestCase):
             self.assertEqual(checked.returncode, 0, checked.stdout + checked.stderr)
             payload = json.loads(checked.stdout)
             self.assertEqual(payload["status"], "pass")
+            self.assertNotIn("tracked_path_count", payload)
+            self.assertNotIn("scope_paths", payload)
             self.assertNotIn("uncovered_path_count", payload)
             self.assertNotIn("uncovered_paths", payload)
             self.assertNotIn("overlap_path_count", payload)
             self.assertNotIn("overlap_paths", payload)
             self.assertNotIn("scope_patterns", payload["unit_records"][0])
+
+    def test_check_aggregates_receipts_without_parent_git(self) -> None:
+        """Receipt aggregation does not need to enumerate the parent Git tree."""
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            parent = Path(tmp_dir)
+            result = self.run_tool(parent, "check", "--unit-status", "closed")
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            payload = json.loads(result.stdout)
+            self.assertEqual(payload["status"], "pass")
+            self.assertEqual(payload["unit_statuses"], ["closed"])
+            self.assertNotIn("tracked_path_count", payload)
+
+    def test_scoped_check_keeps_path_safety_and_targeted_git_lookup(self) -> None:
+        """An explicitly changed scope is checked without listing the full tree."""
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            parent = self.make_parent(Path(tmp_dir), "README.md", "src/main.rs")
+            listed = self.run_tool(parent, "list", "--scope", "README.md")
+            self.assertEqual(listed.returncode, 0, listed.stdout + listed.stderr)
+            self.assertEqual(json.loads(listed.stdout)["scope_paths"], ["README.md"])
+
+            result = self.run_tool(parent, "check", "--scope", "src/main.rs")
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(json.loads(result.stdout)["scope_paths"], ["src/main.rs"])
+
+            invalid = self.run_tool(parent, "check", "--scope", "../outside")
+            self.assertNotEqual(invalid.returncode, 0)
+            payload = json.loads(invalid.stdout)
+            self.assertEqual(
+                payload["failure_code"], "parent_repository_audit_path_escape"
+            )
 
     def test_scope_escape_returns_typed_failure(self) -> None:
         """An evidence scope outside the parent root is rejected without fallback."""
