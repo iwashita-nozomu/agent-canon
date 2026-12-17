@@ -1,0 +1,36 @@
+openapi: 3.1.0
+info:
+  title: Checkout API
+  version: 1.1.0
+paths:
+  /v1/checkouts:
+    post:
+      operationId: createCheckout
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CheckoutRequest"
+      responses:
+        "201":
+          description: Payment authorized
+        "202":
+          description: Billing is temporarily unavailable and the attempt can be retried
+        "402":
+          description: Payment declined
+components:
+  schemas:
+    CheckoutRequest:
+      type: object
+      required: [customer_id, amount_cents, currency, idempotency_key]
+      properties:
+        customer_id:
+          type: integer
+        amount_cents:
+          type: integer
+        currency:
+          type: string
+        idempotency_key:
+          type: string
+          minLength: 1

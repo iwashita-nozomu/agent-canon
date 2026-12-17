@@ -1,0 +1,33 @@
+openapi: 3.1.0
+info:
+  title: Billing API
+  version: 1.0.0
+paths:
+  /v1/billing/authorize:
+    post:
+      operationId: authorizePayment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuthorizeRequest"
+      responses:
+        "200":
+          description: Payment authorized
+        "402":
+          description: Payment declined
+        "503":
+          description: Payment gateway is temporarily unavailable
+components:
+  schemas:
+    AuthorizeRequest:
+      type: object
+      required: [customer_id, amount_cents, currency]
+      properties:
+        customer_id:
+          type: integer
+        amount_cents:
+          type: integer
+        currency:
+          type: string
