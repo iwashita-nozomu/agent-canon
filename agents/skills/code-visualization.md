@@ -38,20 +38,13 @@ another provider. Source facts remain with this Skill's selected owners. Pass
 the reviewed source files, exact source revision per page, and selected diagram
 relationships.
 
-Check `sourceRevision`, `sources`, and `diagramLinks` in each page's YAML
-frontmatter; body prose does not populate them, and parent revisions do not
-carry to child pages. `sources` paths are project-relative; the browser checks
-existence, not source content, so inspect them against each page's claims. Match
-each full `sourceRevision` to the exact reviewed commit: Nessa Docs 0.1.0 checks
-hash syntax, not commit existence or review accuracy. Its default config does
-not require revisions; with `authoring.requireSourceRevision: true`, missing
-revisions remain warnings and `ok: true` may be returned. Run
-`npm run --silent validate:docs -- --project <absolute-path>` from the installed
-renderer checkout and inspect all `issues`, not only exit status. Independently
-verify every `diagramLinks` key is a Mermaid node in that page and its target is
-an accepted page. Unused non-root links are warnings; the checker skips unused
-node checks for `docs/state/README.md`. Keep pages with missing or mismatched
-metadata, unused links, or unverified source relations unverified.
+Compare each page’s YAML frontmatter with its reviewed commit and source files.
+Each page supplies its own `sourceRevision`, project-relative `sources`, and
+`diagramLinks` mapping actual Mermaid nodes to pages. Read the cited sources
+to verify the relationships. Run `npm run --silent validate:docs -- --project <absolute-path>`
+from the installed renderer and inspect all issues. Nessa Docs 0.1.0 can return
+`ok: true` with missing revisions, checks hash syntax only, and skips unused
+node checks for the root README. Verify these fields directly before acceptance.
 
 For recursive architecture trees, service catalogs, or requested before/after
 flow comparisons, select the matching optional provider below when it is
