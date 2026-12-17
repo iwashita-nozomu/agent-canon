@@ -383,7 +383,7 @@ role / Skills / authority を `$direct-luna-communication` packet に載せま�
 - `logic_gap_reviewer`
   - claim-to-evidence のつながり、hidden assumption、result と interpretation の飛躍を確認する
 - `long_form_writer`
-  - README、workflow、guide、migration、specification の完成稿を、既存の根拠と構成案から作って親に返す。ロールは読み取り専用。ファイルへの反映と読み戻しは選択済みの書き込み担当が行う。graph 分析は明示依頼または具体的な診断目的がある場合だけ選択する
+  - README、workflow、guide、migration、specification の完成稿を、既存の根拠と構成案から作って親に返す。ファイルは編集しない。実行時の権限は親セッションに従い、ファイルへの反映と読み戻しは選択済みの書き込み担当が行う。graph 分析は明示依頼または具体的な診断目的がある場合だけ選択する
 - `test_designer`
   - owning mechanism の確立または修復後に積極的に起動し、まず activation decision と boundary classification を返す。既存のstatic analysis、checker、targeted validationの外側にある未解決oracleだけを、重複・no-crash・内部形状固定なしの論理的に最小なtest planへ落とす
 - `diff_triage_reviewer`
