@@ -34,8 +34,10 @@ requires a request for that outcome.
 1. Start with the requested outcome and all requested models, conditions, and
    update counts. Use [Validation Routing](../../ROOT_AGENTS.md#validation-routing)
    to resolve the acceptance criterion and decide whether a new run is needed.
-   Map each run to a required observation missing from derivations and existing
-   results. Combine overlapping coverage. For a long run, say what a shorter run would leave unresolved,
+   If the evidence settles the question, report the answer and finish.
+   Run only to obtain an explicitly requested measurement or to distinguish
+   outcomes that change the decision. Combine overlapping coverage.
+   For a long run, say what a shorter run would leave unresolved,
    give the basis and uncertainty of the time estimate, and identify when
    the relevant signal becomes observable. At meaningful checkpoints, weigh
    what further computation can establish against the remaining time.
