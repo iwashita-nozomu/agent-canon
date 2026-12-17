@@ -2172,7 +2172,8 @@ def test_private_wiki_partial_current_write_can_retry_without_exposing_orphan_re
     orphan = json.loads(snapshots[0].read_text(encoding="utf-8"))
     revision = orphan["revision"]
     marker = page_root / "events" / f"{revision.removeprefix('sha256:')}.json"
-    assert not marker.exists()
+    marker_absent_before_retry = not marker.exists()
+    assert marker_absent_before_retry
     assert request_path.read_bytes() == request_before
 
     explicit_pending = invoke(
@@ -2247,7 +2248,7 @@ def test_private_wiki_partial_current_write_can_retry_without_exposing_orphan_re
             "orphan_snapshot_sha256": hashlib.sha256(
                 snapshots[0].read_bytes()
             ).hexdigest(),
-            "commit_marker_absent_before_retry": not marker.exists(),
+            "commit_marker_absent_before_retry": marker_absent_before_retry,
             "explicit_revision_read_error": json.loads(explicit_pending.stderr)["code"],
             "as_of_read_error": json.loads(as_of_pending.stderr)["code"],
         },
