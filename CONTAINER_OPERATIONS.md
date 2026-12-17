@@ -274,12 +274,20 @@ failed or unverified cleanup leaves the rebuild incomplete.
 
 ## Validation
 
-For image or lifecycle changes, use the focused bootstrap/container tests and
-the runtime profile matrix:
+From the registered AgentCanon checkout on the host, use the bootstrap that
+started the shared resident. The runner works in the target checkout mounted
+under `/targets/`. The host receives a receipt with the working directory and
+paths to stdout and stderr in the shared runtime. This example checks one
+document. For tool dispatch select `contracts` in place of `docs CONTAINER_OPERATIONS.md`;
+for the container contract select `workflow-container`.
 
 ```bash
-python3 -m pytest -q tests/bootstrap tests/tools/test_bootstrap_container_contract.py
-python3 -m pytest -q tests/agent_tools/test_tool_dispatch.py
+INSTALL_ROOT=/absolute/path/to/installed-agent-canon
+CONTROL_PARENT_ROOT=/absolute/path/to/existing-control-root
+"$INSTALL_ROOT/bootstrap.sh" --repository-root "$INSTALL_ROOT" \
+  --control-parent-root "$CONTROL_PARENT_ROOT" exec --root "$(git rev-parse --show-toplevel)" -- \
+  bash /opt/agent-canon/source/tools/validation/ci/runners/run_standalone_static_gate_unit.sh \
+  docs CONTAINER_OPERATIONS.md
 ```
 
 For a selected offline image-receipt check, use the image-owned manifest and

@@ -232,13 +232,9 @@ restore a vendor/submodule route.
 
 ## Validation and closeout
 
-For bootstrap/runtime implementation changes, select the applicable checks:
-
-```bash
-git diff --check
-python3 -m pytest -q tests/bootstrap tests/tools/test_bootstrap_container_contract.py
-python3 -m pytest -q tests/agent_tools/test_tool_dispatch.py
-```
+For bootstrap/runtime changes, run `git diff --check` in the target checkout
+and follow [shared runtime validation](../../CONTAINER_OPERATIONS.md#validation)
+for the applicable tests.
 
 Select additional checks from
 [Runtime Profiles And Check Matrix](../../documents/runtime/runtime-profiles-and-check-matrix.md).
