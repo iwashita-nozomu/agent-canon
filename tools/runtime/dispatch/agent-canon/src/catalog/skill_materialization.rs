@@ -33,7 +33,6 @@ const SKILL_DEPENDENCY_MAP_PATH: &str = "agents/skills/skill-dependencies.yaml";
 const RUNTIME_ROOT: &str = ".codex/personal/skills";
 const CATALOG_REF: &str = "agents/skills/catalog.yaml";
 const DEPENDENCY_REF: &str = "agents/skills/skill-dependencies.yaml";
-const GRAPH_REF: &str = "documents/runtime/skill-dependency-graph.json";
 pub const MATERIALIZER_ID: &str = "skill_shim_materializer.v3";
 const TEMPLATE_ID: &str = "skill-runtime-shim-md-v4";
 const SCHEMA_ID: &str = "agent_canon.skill_runtime_shim";
@@ -1292,7 +1291,11 @@ fn render_shim(
             catalog_ref: normalize(&format!("{CATALOG_REF}#skill:{}", entry.skill)),
             dependency_ref: normalize(&format!("{DEPENDENCY_REF}#invocation:{}", entry.skill)),
             route_ref: normalize(&format!("{CATALOG_REF}#skill:{}.routing", entry.skill)),
-            graph_ref: normalize(&format!("{GRAPH_REF}#skill:{}", entry.skill)),
+            graph_ref: normalize(&format!(
+                "{}#skill:{}",
+                super::skill_dependency_graph::GRAPH_ARTIFACT_ID,
+                entry.skill
+            )),
         },
         identity: RecordIdentity {
             catalog_identity_digest: catalog_identity,
