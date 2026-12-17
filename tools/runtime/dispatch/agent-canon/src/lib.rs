@@ -20,8 +20,10 @@
 // downstream implementation code_template_rendering.rs owns code template rendering
 // downstream implementation entrypoint_composer.rs owns consumer entrypoint composition
 // downstream implementation native_release.rs owns source-bound native releases
+// downstream implementation open_ontology.rs owns optional Open Ontologies provider integration
 // downstream implementation compare_agent_run_paths.rs owns the run-path comparison API
 // downstream implementation codex_runtime_summary.rs owns bounded Codex runtime summary export
+// downstream implementation export_agent_loop_traces.rs projects selected completed subagent events into the single-agent-loop trace format
 // downstream implementation template_bundle.rs owns native template package operations
 // downstream implementation python_text.rs shares Python-compatible Unicode whitespace semantics
 // downstream implementation python_cli_integer.rs parses Python-compatible integer options
@@ -77,6 +79,7 @@ pub mod execution_resource_projection;
 pub mod execution_source_freeze;
 pub mod experiment_identity;
 pub mod experiment_registry;
+pub mod export_agent_loop_traces;
 pub mod extract_docx;
 pub mod file_surface_inventory;
 pub mod formal_proof;
@@ -120,6 +123,7 @@ mod oop_cpp;
 mod oop_python;
 #[path = "oop/readability.rs"]
 pub mod oop_readability;
+pub mod open_ontology;
 pub mod operational_ir_to_lean;
 pub mod parent_repository_audit;
 pub mod path_expansion;

@@ -63,6 +63,14 @@ separate and are not implied by collection.
   expected-route oracle separate from evaluator-facing prompts, and `tokens`
   requires supplied host-evaluation observations. Issue-manifest rows capture
   reusable expectations but are not executed by `eval collect`.
+- **Review cases:** [`change-review/`](../fixtures/change-review/) contains two
+  frozen candidate patches, their contracts, and independent boundary checks
+  for paired normal-control and regression reviews. The regression case also
+  carries an untrusted rule and a fake marker for the OCR data-boundary check.
+  Keep [`oracle.md`](../fixtures/change-review/oracle.md) out of evaluator context.
+  These inputs and the linked Issue-manifest rubrics do not execute a reviewer
+  or establish general precision/recall; live review observations remain
+  external to `eval collect`.
 
 ## Behavior Eval Closeout Gate
 

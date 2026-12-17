@@ -3,7 +3,9 @@
 contract reference
 responsibility Documents formal-proof CLI operator usage and proof-status boundary.
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/formal_proof.rs builds proof scaffold artifacts.
+upstream implementation ../../tools/runtime/dispatch/agent-canon/src/open_ontology.rs invokes and verifies the optional RDF/OWL provider.
 upstream design ../../agents/skills/formal-proof-workflow.md defines the natural-language to formal-proof workflow.
+upstream environment ../../agent-canon-environment.toml pins the optional provider source and toolchain.
 upstream design ../../references/agent-canon-technology-bibliography.md records proof-assistant source evidence.
 downstream implementation ../../tests/agent_tools/test_formal_proof.py tests CLI output.
 @dependency-end
@@ -151,3 +153,85 @@ obligations as explicit proof boundaries. Do not let a checked mathematical
 fragment imply that the corresponding runtime code path, residual unit,
 stopping guard, backend arithmetic, or final-status projection has also been
 instantiated unless that bridge is separately checked.
+
+## Optional structured RDF/OWL provider
+
+Use Open Ontologies only when the caller explicitly selects structured RDF/OWL
+claims or a read-only ontology change preview. It is an optional provider under
+the existing `formal-proof` entrypoint; it is not applied to ordinary prose or
+natural-language fact checking.
+
+The optional provider record in
+[`agent-canon-environment.toml`](../../agent-canon-environment.toml) fixes the
+source revision, Cargo lockfile digest, MIT license, and Lean toolchain. The
+provider is fetched and built only when `prepare` is explicitly selected; it is
+not installed in the shared image. The source is fixed to
+[`fabio-rovai/open-ontologies` revision `2ecb50c2ca7e99778d767251ec8ca64146c1669f`](https://github.com/fabio-rovai/open-ontologies/tree/2ecb50c2ca7e99778d767251ec8ca64146c1669f).
+The selected source is MIT licensed and builds the engine with Cargo and the
+independent `oo-cert` / `oo-horn` checkers with the source-pinned Lean 4.33.1
+toolchain. The selected machine needs Cargo, Elan/Lake, and the native build
+dependencies required by that source, including OpenSSL development files and
+libclang. Missing dependencies cause an incomplete result rather than a
+fallback checker. First prepare a private external runtime root:
+
+```bash
+RUNTIME_ROOT=/abs/path/to/external/agent-canon-runtime
+tools/bin/agent-canon formal-proof ontology prepare \
+  --runtime-root "$RUNTIME_ROOT"
+```
+
+For claim preservation, pass a source graph, a retrieved projection, and a
+graph containing positive ground triple claims. Select a fresh `--out-dir`
+below the same external runtime root for each run:
+
+```bash
+tools/bin/agent-canon formal-proof ontology verify \
+  --runtime-root "$RUNTIME_ROOT" \
+  --out-dir tasks/ontology/preservation-001 \
+  --source /path/to/source.ttl \
+  --projection /path/to/retrieved-slice.ttl \
+  --goals /path/to/claims.ttl \
+  --profile owl-rl
+```
+
+The result keeps asserted claims, Lean-checked derivations, supplier-rule
+derivations, claims not derived under the selected profile, refusals, and
+checker failures distinct. A positive derivation is checked against the
+certificate produced for that same input; the report records input digests,
+certificate subject digests, source revision, Lean toolchain, and engine and
+checker binary digests. `--rules PATH` selects a supplied Horn rule table; any
+accepted conclusion is conditional on those rules.
+
+For an ontology preview, `--mode delta` means the proposed graph contains only
+additions; `--mode replacement` means it is the complete proposed graph. The
+provider evaluates a delta by loading the base and additions into an isolated
+store, writing their union below `--out-dir`, then asking Open Ontologies for a
+read-only plan. It never invokes apply, rollback, monitor, or a live ontology
+store:
+
+```bash
+tools/bin/agent-canon formal-proof ontology preview \
+  --runtime-root "$RUNTIME_ROOT" \
+  --out-dir tasks/ontology/preview-001 \
+  --base /path/to/base.ttl \
+  --proposed /path/to/additions.ttl \
+  --mode delta
+```
+
+The preview reports new consequences under Open Ontologies' pinned rule table
+and its old signature. A truncated or unrun scan is undetermined. This is not a
+general OWL conservativity proof. The Lean checker proves derivation soundness
+relative to its asserted graph and rule semantics; it does not establish source
+document truth, natural-language-to-RDF fidelity, or completeness for all OWL
+rules. If the pinned source, compiler, checker, or required environment is
+unavailable, the command fails as incomplete and does not emit a verified
+claim.
+
+The end-to-end fixture covers an asserted claim, a derived claim, a lost claim,
+and a domain-change preview. Run it against the same pinned provider checkout:
+
+```bash
+AGENT_CANON_OPEN_ONTOLOGIES_ROOT=/path/to/open-ontologies \
+  cargo test --manifest-path tools/runtime/dispatch/agent-canon/Cargo.toml \
+  --test open_ontology_acceptance -- --ignored --nocapture
+```

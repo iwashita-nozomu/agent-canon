@@ -8,6 +8,7 @@ upstream design algorithm-flowchart.md JIT-canonical algorithm and proof-state c
 upstream design structure-refactor.md architecture and responsibility-map evidence
 upstream design prose-reasoning-graph.md shared graph projection contract
 upstream design html-output.md browser-readable rendering route
+upstream design README.md external Skill selection and installation boundary
 downstream implementation ../../.codex/personal/skills/code-visualization/SKILL.md exposes the skill to Codex.
 @dependency-end
 -->
@@ -107,6 +108,27 @@ See [the renderer documentation](../../documents/tools/render_dependency_manifes
 - JIT-canonical algorithm diagrams use `algorithm-flowchart` and its current IR, Lean, and theorem-graph evidence route.
 
 The source producer owns factual correctness. The renderer owns syntax and layout. Check the requested output with the existing renderer/formatter route; do not introduce a second source-fact or completeness protocol.
+
+## Physical teardown illustrations
+
+For a requested explanation of a physical object's construction, use the
+optional external `teardown` Skill through the existing external Skill
+installation route. The inspected source is pinned to
+[`jakubkrehel/skills@8b254eb75dadf3615a6abce87aed28e1b6e4d77c`](https://github.com/jakubkrehel/skills/tree/8b254eb75dadf3615a6abce87aed28e1b6e4d77c/skills/teardown)
+and its repository license is MIT ([license](https://github.com/jakubkrehel/skills/blob/8b254eb75dadf3615a6abce87aed28e1b6e4d77c/LICENSE)). It is an optional provider, not a default renderer. Use the existing `$skill-installer` route for the Skill itself. For a selected drawing, its procedure copies the needed `assets/` and `scripts/` into the requesting project's `tools/teardown/`; those remain project-owned drawing support, preserve the MIT notice, and are not vendored into AgentCanon. The scripts require the project's Node runtime.
+
+Separate the depicted object from any style reference. Classify supplied geometry
+and dimensions, proportions estimated from photographs, and hidden or unspecified
+construction. Use the supplied dimensions as evidence; identify estimates and
+omit or label unsupported internals as illustrative. Derive assembled, exploded,
+and section views from the same geometry and check that corresponding parts and
+interfaces match between views. The result explains a construction; it is not a
+toleranced manufacturing drawing or a guarantee that inferred geometry is exact.
+
+Render the requested SVG, PNG, PDF, or preview page and inspect the actual
+output at its intended size. Run the provider's geometry and viewer checks when
+the selected artifact uses them. If the request is a timeline, flow, or other
+non-physical relation, keep the existing diagram renderer.
 
 ## Closeout
 

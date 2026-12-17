@@ -6,6 +6,7 @@ contract agent-runtime
 responsibility Owns task intake, checkout continuity, bounded context reading, and repository boundaries.
 upstream design ./CODEX_WORKFLOW.md conditional task-phase reader map
 upstream design ../../documents/design/entrypoint-owner-map.md document responsibility split
+upstream design ../skills/long-form-writing.md specification input classification and meaning preservation
 @dependency-end
 -->
 
@@ -48,7 +49,7 @@ Read the row that can resolve the current decision. For Skills, use the
 - 新しいbranchや作業場所が必要なら、標準の `git worktree add`、`git clone`、
   `git switch` を依頼された範囲で使います。新規配置の目安は `workspace/<topic>/<repo>`、
   branch名にはIssue番号を含めます。作成済みの配置はそのまま使います。
-- 開始時とPR公開前は [mainの取込みと競合解消](../../documents/rule/repository-topic-clone.md#main取込みと競合解消)
+- 開始時とPR公開前は [baseの取込みと競合解消](../../documents/rule/repository-topic-clone.md#base取込みと競合解消)
   に従います。
 - 衝突する書込みは同じcheckout内で順番に行い、既存の作業状態を保持します。
   他者の変更の採否が必要な部分は保留し、合意済みの独立作業を続けます。
@@ -121,6 +122,19 @@ handoff では、この言語方針を必要な文脈とともに伝えます。
 ## 1. Intake
 
 - ユーザー要求から変更対象と acceptance criteria を短く固定する
+- 外部仕様を入力に使う場合は、現行の正本と参照位置を確認し、規範的要求・推奨・例・未決値を
+  区別する。仕様入力の扱いは [$long-form-writing](../skills/long-form-writing.md#specification-input) に従う。
+  未決値を既定値で補わず、元資料にIDがある要求だけそのIDを再利用する
+- Spec Kitを選択した場合は、生成された仕様・設計・タスクを既存request/designの参照として扱い、
+  内容の第二正本を作らない。公式資料が示す active feature は `.specify/feature.json` または
+  `SPECIFY_FEATURE_DIRECTORY` で決まり、Git branch checkout だけでは切り替わらない。
+  environment overrideはfeature.jsonより優先し、core scriptsは指定先をpointerへ書き戻す場合がある。
+  `SPECIFY_FEATURE_NO_PERSIST=1` はpointer更新を止めるが、書込み先は変えない。切替時は古いoverrideを
+  外し、実際のfeature pathを読み返してから書込みcommandを呼ぶ。
+  clarifyの回答は仕様へ戻し、analyzeは読み取り専用として扱い、convergeが追記したtaskは
+  実装・受入証拠が得られるまで未完了にする（[quickstart](https://github.github.io/spec-kit/quickstart.html),
+  [Agentic SDD](https://github.github.io/spec-kit/reference/agentic-sdd.html),
+  [feature environment variables](https://github.com/github/spec-kit/blob/76b80b5f439b7413978c2b28c752a09f92918b3e/docs/env-vars.md)）
 - その範囲で必要な context sweep と library sweep を行い、owner・変更面から
   route と検証を選ぶ。調査結果による具体化を、要求範囲の無断拡張と混同しない
 - 単独作業では責務・対象・検証を会話で示し、依頼、既存の好み、先例、外部制約、未確定事項を区別する。

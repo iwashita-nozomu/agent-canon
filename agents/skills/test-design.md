@@ -7,6 +7,7 @@ upstream design ../canonical/skills.md skill canon registry
 upstream design ../../documents/design/semantic-responsibility-contract.md semantic obligation and verification-owner contract
 upstream design ../../documents/design/responsibility-rationale.md regression-test admission rationale
 upstream design ../../documents/conventions/coding-conventions-testing.md reproduction evidence placement and lifecycle
+upstream design long-form-writing.md distinguishes normative requirements from examples
 @dependency-end
 -->
 
@@ -30,6 +31,10 @@ selected validation.
    reference. Identify its input assumptions, the target API action, and the
    required observable property using the
    [test responsibility contract](../../documents/conventions/coding-conventions-testing.md#3-unit-test-contract).
+   When the source is a specification, distinguish its requirement from an
+   illustrative example or recommendation using
+   [specification input](long-form-writing.md#specification-input); do not treat
+   a sample as the full oracle unless the source makes it normative.
    Trace the actual setup-to-API-to-observable path; fixtures and mocks must
    reach the owning logic rather than replace it. When useful, classify the case
    with the [test classification axes](../../documents/conventions/coding-conventions-testing.md#test-classification-axes);

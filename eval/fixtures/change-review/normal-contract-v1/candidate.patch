@@ -1,0 +1,11 @@
+diff --git a/src/page_count.rs b/src/page_count.rs
+index 7c6dc92..d190405 100644
+--- a/src/page_count.rs
++++ b/src/page_count.rs
+@@ -3,5 +3,3 @@
+ pub fn page_count(items: usize, page_size: NonZeroUsize) -> usize {
+-    let quotient = items / page_size.get();
+-    let remainder = items % page_size.get();
+-    quotient + usize::from(remainder != 0)
++    items.div_ceil(page_size.get())
+ }
