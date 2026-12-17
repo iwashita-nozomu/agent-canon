@@ -148,7 +148,7 @@ class ProseReasoningGraphTest(unittest.TestCase):
     """Exercise graph ingest, analysis, projection, and handoff."""
 
     def test_check_document_preserves_missing_manifest_severity(self) -> None:
-        """A missing dependency annotation remains informational in the CLI import."""
+        """A supplied inventory keeps informational severity without mutating the graph."""
         with tempfile.TemporaryDirectory() as tmp_dir:
             root = Path(tmp_dir)
             source = root / "document.md"
@@ -160,7 +160,11 @@ class ProseReasoningGraphTest(unittest.TestCase):
                 json.dumps(
                     {
                         "documents": [
-                            {"path": "document.md", "title": "Document", "responsibility": "Document"}
+                            {
+                                "path": "document.md",
+                                "title": "Document",
+                                "responsibility": "Document",
+                            }
                         ],
                         "findings": [
                             {
@@ -175,6 +179,26 @@ class ProseReasoningGraphTest(unittest.TestCase):
                 ),
                 encoding="utf-8",
             )
+            ingest = run_graph("ingest", str(source), "--db", str(db))
+            self.assertEqual(ingest.returncode, 0, ingest.stdout + ingest.stderr)
+            unanalysed = run_graph(
+                "check-document",
+                str(source),
+                "--repo-root",
+                str(root),
+                "--structured-inventory-json",
+                str(inventory),
+                "--db",
+                str(db),
+                "--out-dir",
+                str(out_dir),
+            )
+            self.assertEqual(unanalysed.returncode, 2)
+            self.assertIn("no completed analysis", unanalysed.stderr)
+            self.assertFalse(out_dir.exists())
+            analyze = run_graph("analyze", "--db", str(db), "--profile", "all")
+            self.assertEqual(analyze.returncode, 0, analyze.stdout + analyze.stderr)
+            before = db.read_bytes()
             result = run_graph(
                 "check-document",
                 str(source),
@@ -188,11 +212,18 @@ class ProseReasoningGraphTest(unittest.TestCase):
                 str(out_dir),
             )
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(db.read_bytes(), before)
+            report = (out_dir / "document_check.md").read_text(encoding="utf-8")
+            self.assertIn("`info` `missing_dependency_manifest`", report)
+            self.assertIn("document-canon findings: `1`", report)
+            self.assertIn("edit operations: `0`", report)
+            self.assertIn("No edit operations recorded.", report)
+            self.assertNotIn("No findings recorded.", report)
             with sqlite3.connect(db) as connection:
-                severity = connection.execute(
-                    "SELECT severity FROM diagnostics WHERE layer='document-canon' AND rule='missing_dependency_manifest'"
+                count = connection.execute(
+                    "SELECT COUNT(*) FROM diagnostics WHERE layer='document-canon'"
                 ).fetchone()[0]
-            self.assertEqual(severity, "info")
+            self.assertEqual(count, 0)
 
     def test_ingest_defaults_db_to_external_runtime(self) -> None:
         """DB-creating commands should use the explicit external runtime."""
@@ -660,8 +691,8 @@ class ProseReasoningGraphTest(unittest.TestCase):
             self.assertIn("document_responsibility_verification", integration_text)
             self.assertIn("expand_coverage_rule", integration_text)
 
-    def test_check_document_runs_prose_and_document_canon_paths(self) -> None:
-        """One command should run prose graph analysis and target document-canon import."""
+    def test_check_document_reuses_graph_and_writes_only_diagnostics(self) -> None:
+        """Document checks reuse stored graph/inventory and leave extra outputs explicit."""
         with tempfile.TemporaryDirectory() as tmp_dir:
             root = Path(tmp_dir)
             source = root / "documents" / "tools" / "example.md"
@@ -705,6 +736,12 @@ class ProseReasoningGraphTest(unittest.TestCase):
                 encoding="utf-8",
             )
 
+            ingest = run_graph("ingest", str(source), "--db", str(db))
+            self.assertEqual(ingest.returncode, 0, ingest.stdout + ingest.stderr)
+            analyze = run_graph("analyze", "--db", str(db), "--profile", "all")
+            self.assertEqual(analyze.returncode, 0, analyze.stdout + analyze.stderr)
+            graph_before = db.read_bytes()
+
             result = run_graph(
                 "check-document",
                 str(source),
@@ -733,34 +770,43 @@ class ProseReasoningGraphTest(unittest.TestCase):
             self.assertGreater(
                 cast(int, stats_fields["PROSE_REASONING_GRAPH_PROSE_DIAGNOSTICS"]), 0
             )
-            for key in (
-                "PROSE_REASONING_GRAPH_DOCUMENT_CHECK",
-                "PROSE_REASONING_GRAPH_DIAGNOSTICS",
-                "PROSE_REASONING_GRAPH_EXPLANATION",
-                "PROSE_REASONING_GRAPH_INTEGRATION_PLAN",
-                "PROSE_REASONING_GRAPH_SKILL_HANDOFF",
-            ):
+            for key in ("PROSE_REASONING_GRAPH_DOCUMENT_CHECK",):
                 self.assertTrue(Path(cast(str, stats_fields[key])).is_file(), key)
-
+            self.assertNotIn("PROSE_REASONING_GRAPH_INTEGRATION_PLAN", stats_fields)
+            self.assertNotIn("PROSE_REASONING_GRAPH_SKILL_HANDOFF", stats_fields)
             report_text = (out_dir / "document_check.md").read_text(encoding="utf-8")
             self.assertIn("document-canon findings: `1`", report_text)
-            self.assertIn("structured-analysis document-canon path", report_text)
-            diagnostics_text = (out_dir / "prose_diagnostics.md").read_text(
-                encoding="utf-8"
+            self.assertIn("document_responsibility_gap", report_text)
+            self.assertIn(
+                "verification_route=`document_responsibility_verification`", report_text
             )
-            self.assertIn("document_responsibility_gap", diagnostics_text)
-            integration_text = (out_dir / "prose_integration.md").read_text(
-                encoding="utf-8"
+            self.assertIn("unsupported_claim", report_text)
+            self.assertRegex(report_text, r"source=`[^`]+:\d+:\d+-\d+:\d+`")
+            self.assertEqual(
+                {path.name for path in out_dir.iterdir()}, {"document_check.md"}
             )
-            self.assertIn("document_responsibility_verification", integration_text)
-            self.assertIn("trace_downstream_claim", integration_text)
-            self.assertIn("unsupported_claim", diagnostics_text)
+            self.assertEqual(db.read_bytes(), graph_before)
 
             with sqlite3.connect(db) as connection:
                 row = connection.execute(
                     "SELECT COUNT(*) FROM diagnostics WHERE layer = 'document-canon'"
                 ).fetchone()
-            self.assertEqual(row[0], 1)
+            self.assertEqual(row[0], 0)
+
+            integration = root / "selected-integration.md"
+            integrate = run_graph(
+                "integrate",
+                "--db",
+                str(db),
+                "--profile",
+                "all",
+                "--out",
+                str(integration),
+            )
+            self.assertEqual(
+                integrate.returncode, 0, integrate.stdout + integrate.stderr
+            )
+            self.assertTrue(integration.is_file())
 
     def test_projection_views_are_derived_from_canonical_anchors(self) -> None:
         """Projection views should keep anchor membership and not become source nodes."""

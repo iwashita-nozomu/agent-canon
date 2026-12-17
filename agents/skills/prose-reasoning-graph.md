@@ -44,7 +44,7 @@ packets for existing writing, research, review, experiment, and artifact skills.
 | Presentation candidates | Projection views may recommend prose, lists, tables, figures, or equations. Non-prose forms remain verified `presentation_format_candidate` decisions over source anchors, not provenance-dropping rewrites. |
 | Semantic-prose boundary | `ingest` / `ingest-set` derive `semantic_prose_ir` deterministically from source anchors and prompt context, then merge `corpus_hints` into graph metadata. No model-backed compatibility route is part of this owner. |
 | Receiving skill boundary | Graph artifacts prepare handoff to `$long-form-writing`, `$report-writing`, `$academic-writing`, `$paper-writing`, `$literature-survey`, `$structure-planning`, `$formal-proof-workflow`, `logic-gap-review`, `citation-evidence-review`, `$experiment-lifecycle`, and `$result-artifact-writeout`; they do not replace those skills' authority. |
-| Document responsibility adapter | Rust `structured-analysis` emits `document-canon` diagnostics such as `document_responsibility_gap`; prose graph commands import them into the same diagnostic, integration, verification, and rewrite loop. Diagnostics-only DBs still use `project`, `lint`, `explain`, and `integrate`, while `rewrite-packet` requires a concrete operation id. |
+| Document responsibility adapter | Rust `structured-analysis` emits `document-canon` findings such as `document_responsibility_gap`; `check-document` reads a supplied inventory beside an existing graph DB and writes one diagnostics report without changing the DB. `integrate`, `explain`, `skill-handoff`, and `rewrite-packet` remain explicit graph commands. |
 
 ## Use When
 
@@ -94,13 +94,17 @@ make writers produce them as a prerequisite for ordinary work.
    with `--stats-out`. This derives prose, logic, evidence, experiment, and
    presentation layers.
 1. When the task also judges whether repository documents satisfy their declared
-   responsibility, prefer `check-document <source.md> --out-dir <artifact-dir>`
-   instead of running the prose and document-canon paths by hand. It runs prose
-   ingest/analysis, Rust `structured-analysis build`, target document-canon
-   import, diagnostics, explanation, integration, handoff, and combined report
-   export through one bounded tool path. A structured-analysis DB does not have
-   to contain `edit_operations`; operations count `0` is valid for
-   responsibility-only diagnosis.
+   responsibility, use `check-document <source.md> --db <existing-graph.sqlite>
+   --structured-inventory-json <existing-inventory.json> --out-dir
+   <artifact-dir>`. It reads the selected graph DB and inventory, reports graph
+   diagnostics with source positions and target document-canon findings, and
+   writes one diagnostic report. It does not ingest, analyze, import findings
+   into the DB, or create explanations, integration plans, or handoffs. If the
+   graph or inventory is missing or stale, run the corresponding existing
+   `ingest` / `analyze` or `structured-analysis build` command explicitly first.
+   Use `integrate`, `explain`, `skill-handoff`, or `rewrite-packet` only when
+   that specific output is selected. Operations count `0` remains distinct
+   from a diagnostics count of `0`.
 1. Export only the projections, diagnostics, explanations, or integration
    results needed for the selected question, using `--out` and `--stats-out`
    where those commands support them. Read stats before opening larger
@@ -161,7 +165,7 @@ The skill contract is:
 | `rewrite-packet --op` | One bounded rewrite packet with target ids, reason, preserve constraints, and do-not rules. | Use only when `integrate` exposed a concrete operation id. Skip for diagnostics-only DBs. |
 | `project --out` | Full projection JSON/YAML. | Reserve for reviewers or implementers that need complete graph evidence; default runtime flow reads stats, diagnostics, integration, and handoff first. |
 | `explain --out` | Natural-language graph explanation. | Use for user-facing or reviewer-readable summaries after diagnostics are already classified. |
-| `check-document --out-dir` | Combined document-check report plus diagnostics, explanation, integration, handoff, stats, and `PROSE_REASONING_GRAPH_DOCUMENT_CANON_FINDINGS`. | Use when judging whether one document both reads coherently and satisfies its declared document responsibility. Read stats first, then the combined report and active diagnostics. |
+| `check-document --db <existing-db> --structured-inventory-json <existing-json> --out-dir` | One read-only document diagnostics report plus optional stats, including graph diagnostic severity/source positions, target document-canon findings, and separate diagnostic/operation counts. | Use when judging whether one document reads coherently and satisfies its declared responsibility. It does not regenerate stale inputs or export a handoff/integration plan. |
 
 Full projection, diagnostics, explanation, integration, handoff, and rewrite
 packet bodies must be written with `--out`. Stdout is a status channel for pass

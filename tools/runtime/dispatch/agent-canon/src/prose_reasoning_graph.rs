@@ -52,8 +52,6 @@ const DEFAULT_DB_NAME: &str = "prose_graph.sqlite";
 const DEFAULT_CACHE_HASH_LENGTH: usize = 12;
 const SQLITE_BUSY_TIMEOUT_SECONDS: u64 = 30;
 const WSL_MOUNT_MIN_PATH_PARTS: usize = 3;
-const STRUCTURED_ANALYSIS_INVENTORY_STDOUT_KEY: &str =
-    "STRUCTURED_ANALYSIS_DOCUMENT_INVENTORY_JSON";
 const FORM_NODE_LABEL_WORD_LIMIT: usize = 8;
 const CONCEPT_CANDIDATE_LIMIT: usize = 12;
 const CONCEPT_NODE_CONFIDENCE: f64 = 0.6;
@@ -75,7 +73,6 @@ const DISPLAY_MATH_EMPTY_DELIMITER_LENGTH: usize = 4;
 const EXPLANATION_DIAGNOSTIC_LIMIT: usize = 8;
 const EXPLANATION_OPERATION_LIMIT: usize = 6;
 const PROJECTION_VIEW_FALLBACK_CONFIDENCE: f64 = 0.4;
-const DOCUMENT_CANON_FINDING_CONFIDENCE: f64 = 0.8;
 const DEFAULT_ORDERING_CONFIDENCE: f64 = 1.0;
 const NO_ORDERING_CONFIDENCE: f64 = 0.0;
 
@@ -293,7 +290,6 @@ struct Options {
     stats_out: Option<PathBuf>,
     repo_root: Option<PathBuf>,
     out_dir: Option<PathBuf>,
-    structured_profile: String,
     structured_inventory_json: Option<PathBuf>,
     operation_id: Option<String>,
 }
@@ -315,7 +311,6 @@ fn parse_options(args: &[String]) -> Result<Option<Options>, String> {
         kind: "document".into(),
         profile: DEFAULT_PROFILE.into(),
         format: "yaml".into(),
-        structured_profile: "manual".into(),
         ..Options::default()
     };
     let names = [
@@ -330,7 +325,6 @@ fn parse_options(args: &[String]) -> Result<Option<Options>, String> {
         ("--stats-out", 8),
         ("--repo-root", 9),
         ("--out-dir", 10),
-        ("--structured-profile", 11),
         ("--structured-inventory-json", 12),
         ("--op", 13),
     ];
@@ -379,7 +373,6 @@ fn parse_options(args: &[String]) -> Result<Option<Options>, String> {
             8 => result.stats_out = Some(value.into()),
             9 => result.repo_root = Some(value.into()),
             10 => result.out_dir = Some(value.into()),
-            11 => result.structured_profile = value,
             12 => result.structured_inventory_json = Some(value.into()),
             13 => result.operation_id = Some(value),
             _ => unreachable!(),
@@ -396,6 +389,7 @@ fn parse_options(args: &[String]) -> Result<Option<Options>, String> {
             | "integrate"
             | "rewrite-packet"
             | "skill-handoff"
+            | "check-document"
     );
     if needs_db && result.db.is_none() {
         return Err("the following arguments are required: --db".into());
@@ -427,6 +421,9 @@ fn parse_options(args: &[String]) -> Result<Option<Options>, String> {
     }
     if command == "check-document" && result.out_dir.is_none() {
         return Err("the following arguments are required: --out-dir".into());
+    }
+    if command == "check-document" && result.structured_inventory_json.is_none() {
+        return Err("the following arguments are required: --structured-inventory-json".into());
     }
     if ![
         "ingest",
@@ -566,6 +563,30 @@ fn connect(path: &Path) -> Result<Connection, String> {
         .map_err(|error| error.to_string())?;
     connection
         .execute_batch("PRAGMA foreign_keys = ON;")
+        .map_err(|error| error.to_string())?;
+    Ok(connection)
+}
+
+fn connect_existing_readonly(path: &Path) -> Result<Connection, String> {
+    let physical = runtime_resolve(path, "prose-reasoning-graph-db")?;
+    if !physical.is_file() {
+        return Err(format!(
+            "diagnostic graph database does not exist: {}",
+            physical.display()
+        ));
+    }
+    let connection = if is_wsl_mount(&physical) {
+        let quoted = percent_encode_path(&physical);
+        Connection::open_with_flags(
+            format!("file:{quoted}?mode=ro&nolock=1"),
+            OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_URI,
+        )
+    } else {
+        Connection::open_with_flags(&physical, OpenFlags::SQLITE_OPEN_READ_ONLY)
+    }
+    .map_err(|error| error.to_string())?;
+    connection
+        .busy_timeout(std::time::Duration::from_secs(SQLITE_BUSY_TIMEOUT_SECONDS))
         .map_err(|error| error.to_string())?;
     Ok(connection)
 }
@@ -1802,6 +1823,7 @@ fn clear_analysis(connection: &Connection) -> Result<(), String> {
     connection
         .execute_batch(
             "DELETE FROM judgements; DELETE FROM edit_operations; DELETE FROM diagnostics; \
+             DELETE FROM metadata WHERE key='analysis_complete'; \
              DELETE FROM edges WHERE layer NOT IN ('form', 'presentation'); \
              DELETE FROM nodes WHERE layer NOT IN ('source', 'form');",
         )
@@ -2057,6 +2079,11 @@ fn analyze_graph(connection: &Connection, profile: &str) -> Result<(), String> {
         &lexicon,
     )?;
     add_edit_operations(connection, &paragraphs, &lexicon)?;
+    set_metadata(
+        connection,
+        "analysis_complete",
+        &json!({"status":"complete","profile":profile}),
+    )?;
     Ok(())
 }
 
@@ -4373,21 +4400,7 @@ fn string_field(value: &Value, key: &str) -> String {
         .to_owned()
 }
 
-fn document_canon_action(
-    kind: &str,
-    action: &str,
-    path: &str,
-    canonical_path: &str,
-    reason: &str,
-) -> Value {
-    if kind == "document_responsibility_gap" {
-        return json!({"action":action,"path":path,"canonical_path":canonical_path,"reason":reason,"verification_route":"document_responsibility_verification","verification_question":"Does the downstream document cover the upstream design responsibility declared by its dependency manifest?","verification_targets":[path,canonical_path],"evidence_required":["upstream coverage rule","downstream document wording","dependency header edge"],"recursive_verification":{"max_depth":3,"closure_condition":"every declared coverage group is covered, explicitly out of scope, or recorded as an unresolved document-canon finding","unresolved_leaf_policy":"keep document_responsibility_gap active and route the leaf to the owning document","steps":[{"id":"expand_coverage_rule","route":"document-canon","question":"Which upstream coverage groups are missing from the downstream document?","if_unresolved":"preserve the responsibility gap finding"},{"id":"trace_downstream_claim","route":"prose-reasoning-graph","question":"Which downstream paragraph, sentence, or graph node should carry the missing responsibility?","if_unresolved":"create a child document-canon finding for the target document"},{"id":"verify_rewritten_contract","route":"structured-analysis","question":"Does rerunning structured-analysis close the coverage gap without introducing a new graph or document responsibility gap?","if_unresolved":"record the remaining gap as blocker or warn"}]}});
-    }
-    json!({"action":action,"path":path,"canonical_path":canonical_path,"reason":reason})
-}
-
-fn import_target_document_canon_findings(
-    connection: &Connection,
+fn target_document_canon_findings(
     inventory_path: &Path,
     repo_root: &Path,
     input_path: &Path,
@@ -4398,229 +4411,234 @@ fn import_target_document_canon_findings(
     let documents = payload
         .get("documents")
         .and_then(Value::as_array)
-        .cloned()
-        .unwrap_or_default();
+        .ok_or("structured inventory JSON has no documents array")?;
     let all_findings = payload
         .get("findings")
         .and_then(Value::as_array)
-        .cloned()
-        .unwrap_or_default();
+        .ok_or("structured inventory JSON has no findings array")?;
     let candidates = target_path_candidates(input_path, repo_root);
+    if !documents
+        .iter()
+        .any(|document| candidates.contains(&string_field(document, "path")))
+    {
+        return Err(format!(
+            "target document is not present in the structured inventory: {}",
+            input_path.display()
+        ));
+    }
     let findings = all_findings
-        .into_iter()
+        .iter()
         .filter(|finding| {
             candidates.contains(&string_field(finding, "path"))
                 || candidates.contains(&string_field(finding, "canonical_path"))
         })
-        .collect::<Vec<_>>();
-    connection
-        .execute("DELETE FROM diagnostics WHERE layer='document-canon'", [])
-        .map_err(|error| error.to_string())?;
-    connection
-        .execute("DELETE FROM edges WHERE layer='document-canon'", [])
-        .map_err(|error| error.to_string())?;
-    connection
-        .execute("DELETE FROM nodes WHERE layer='document-canon'", [])
-        .map_err(|error| error.to_string())?;
-    let document_id = fetch_document_id(connection)?;
-    let mut paths = BTreeSet::new();
-    for finding in &findings {
-        for field in ["path", "canonical_path"] {
-            let value = string_field(finding, field);
-            if !value.is_empty() {
-                paths.insert(value);
-            }
-        }
-    }
-    for doc in &documents {
-        let path = string_field(doc, "path");
-        if candidates.contains(&path) && !path.is_empty() {
-            paths.insert(path);
-        }
-    }
-    let mut records = documents
-        .iter()
-        .filter(|doc| paths.contains(&string_field(doc, "path")))
         .cloned()
         .collect::<Vec<_>>();
-    let seen = records
-        .iter()
-        .map(|record| string_field(record, "path"))
-        .collect::<BTreeSet<_>>();
-    for path in paths.difference(&seen) {
-        records.push(
-            json!({"path":path,"title":path,"responsibility":path,"has_dependency_manifest":false}),
-        );
-    }
-    let mut path_to_node = BTreeMap::new();
-    for (index, record) in records.iter().enumerate() {
-        let path = string_field(record, "path");
-        let title = if string_field(record, "title").is_empty() {
-            path.clone()
-        } else {
-            string_field(record, "title")
-        };
-        let responsibility = if string_field(record, "responsibility").is_empty() {
-            path.clone()
-        } else {
-            string_field(record, "responsibility")
-        };
-        let id = format!("doccanon:document:{}", index + 1);
-        add_analysis_node(
-            connection,
-            &id,
-            &document_id,
-            "document-canon",
-            "document_record",
-            &title,
-            &responsibility,
-            0,
-            0,
-            1.0,
-            json!({"path":path,"title":title,"responsibility":responsibility,"has_dependency_manifest":record.get("has_dependency_manifest").and_then(Value::as_bool).unwrap_or(false),"inventory_path":inventory_path}),
-        )?;
-        path_to_node.insert(path, id);
-    }
-    for (index, finding) in findings.iter().enumerate() {
-        let path = string_field(finding, "path");
-        let kind = string_field(finding, "kind");
-        let canonical = string_field(finding, "canonical_path");
-        let action = string_field(finding, "action");
-        let reason = string_field(finding, "reason");
-        let id = format!("doccanon:finding:{}", index + 1);
-        let message = format!("{kind}: `{path}` -> `{canonical}`. {reason}");
-        add_analysis_node(
-            connection,
-            &id,
-            &document_id,
-            "document-canon",
-            "finding",
-            &kind,
-            &message,
-            0,
-            0,
-            DOCUMENT_CANON_FINDING_CONFIDENCE,
-            json!({"path":path,"kind":kind,"canonical_path":canonical,"action":action,"reason":reason,"inventory_path":inventory_path}),
-        )?;
-        if let Some(target) = path_to_node.get(&path) {
-            add_analysis_edge(
-                connection,
-                &format!("doccanon:target:{}", index + 1),
-                "document-canon",
-                "targets_document",
-                &id,
-                target,
-                "",
-                1.0,
-                json!({"path":path}),
-            )?;
-        }
-        if let Some(target) = path_to_node.get(&canonical) {
-            add_analysis_edge(
-                connection,
-                &format!("doccanon:canonical:{}", index + 1),
-                "document-canon",
-                "references_canonical",
-                &id,
-                target,
-                "",
-                1.0,
-                json!({"canonical_path":canonical}),
-            )?;
-        }
-        insert_diagnostic(
-            connection,
-            &Diagnostic {
-                diagnostic_id: format!("diag:document-canon:{}", index + 1),
-                layer: "document-canon".into(),
-                severity: document_canon_severity(&kind).into(),
-                rule: kind.clone(),
-                message,
-                target_node_id: id,
-                target_edge_id: String::new(),
-                action: document_canon_action(&kind, &action, &path, &canonical, &reason),
-            },
-        )?;
-    }
-    set_metadata(
-        connection,
-        "document_canon_inventory",
-        &json!({"inventory_path":inventory_path,"repo_root":repo_root,"target_candidates":candidates,"document_count":paths.len(),"finding_count":findings.len()}),
-    )?;
     Ok(findings)
 }
 
-fn run_structured_analysis_build(repo_root: &Path, profile: &str) -> Result<PathBuf, String> {
-    let selected = std::env::var("AGENT_CANON_CLI")
-        .ok()
-        .filter(|value| !value.is_empty())
-        .map(PathBuf::from)
-        .unwrap_or_else(|| repo_root.join("tools/bin/agent-canon"));
-    let output = Command::new(selected)
-        .args(["structured-analysis", "build", "--root"])
-        .arg(repo_root)
-        .args(["--profile", profile])
-        .current_dir(repo_root)
-        .output()
-        .map_err(|error| error.to_string())?;
-    if !output.status.success() {
-        return Err(format!(
-            "structured-analysis build failed: exit={}\nstdout={}\nstderr={}",
-            output.status.code().unwrap_or(2),
-            String::from_utf8_lossy(&output.stdout),
-            String::from_utf8_lossy(&output.stderr)
-        ));
+fn source_line_column(text: &str, offset: usize) -> Option<(usize, usize)> {
+    let mut line = 1;
+    let mut column = 1;
+    for (index, character) in text.chars().enumerate() {
+        if index == offset {
+            return Some((line, column));
+        }
+        if character == '\n' {
+            line += 1;
+            column = 1;
+        } else {
+            column += 1;
+        }
     }
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    let key = format!("{STRUCTURED_ANALYSIS_INVENTORY_STDOUT_KEY}=");
-    let path = stdout
-        .lines()
-        .find_map(|line| line.strip_prefix(&key).map(str::trim))
-        .filter(|value| !value.is_empty())
-        .ok_or(
-            "structured-analysis build did not emit STRUCTURED_ANALYSIS_DOCUMENT_INVENTORY_JSON",
-        )?;
-    let path = PathBuf::from(path);
-    if !path.is_file() {
-        return Err(format!(
-            "structured-analysis inventory JSON was not created: {}",
-            path.display()
-        ));
-    }
-    Ok(path)
+    (text.chars().count() == offset).then_some((line, column))
 }
 
-#[allow(clippy::too_many_arguments)]
+fn diagnostic_source_position(
+    diagnostic: &Diagnostic,
+    nodes: &BTreeMap<String, Node>,
+    edges: &BTreeMap<String, Edge>,
+    document_id: &str,
+    source: &str,
+    path: &str,
+) -> String {
+    let Some(node) = diagnostic_node(diagnostic, nodes, edges, document_id) else {
+        return "source position unavailable".into();
+    };
+    let (Some(start), Some(end)) = (
+        source_line_column(source, node.source_start),
+        source_line_column(source, node.source_end),
+    ) else {
+        return "source position unavailable".into();
+    };
+    format!("{path}:{}:{}-{}:{}", start.0, start.1, end.0, end.1)
+}
+
+fn target_graph_source(
+    connection: &Connection,
+    input: &Path,
+    repo_root: &Path,
+) -> Result<(String, String, String), String> {
+    let candidates = target_path_candidates(input, repo_root);
+    let mut statement = connection
+        .prepare("SELECT id,path FROM documents WHERE id <> 'doc:analysis' ORDER BY id")
+        .map_err(|error| error.to_string())?;
+    let documents = statement
+        .query_map([], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+        })
+        .map_err(|error| error.to_string())?
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .map_err(|error| error.to_string())?;
+    let matches = documents
+        .into_iter()
+        .filter(|(_, path)| candidates.contains(path))
+        .collect::<Vec<_>>();
+    if matches.len() != 1 {
+        return Err(if matches.is_empty() {
+            format!(
+                "target document is not present in the existing graph database: {}",
+                input.display()
+            )
+        } else {
+            format!(
+                "target document matches multiple graph records: {}",
+                input.display()
+            )
+        });
+    }
+    let (document_id, path) = matches.into_iter().next().expect("one graph document");
+    let source = connection
+        .query_row(
+            "SELECT text FROM nodes WHERE document_id=?1 AND layer='source' AND kind='document' ORDER BY id LIMIT 1",
+            params![document_id],
+            |row| row.get::<_, String>(0),
+        )
+        .map_err(|error| format!("target document has no stored source node: {error}"))?;
+    Ok((document_id, path, source))
+}
+
+fn analyzed_profile(connection: &Connection) -> Result<String, String> {
+    let state = metadata_json(connection, "analysis_complete", json!({}))?;
+    if state.get("status").and_then(Value::as_str) == Some("complete") {
+        return state
+            .get("profile")
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+            .ok_or_else(|| "completed graph analysis has no profile".into());
+    }
+    let legacy_profile = connection
+        .query_row(
+            "SELECT label FROM nodes WHERE id='projection:profile'",
+            [],
+            |row| row.get::<_, String>(0),
+        )
+        .optional()
+        .map_err(|error| error.to_string())?;
+    legacy_profile.ok_or_else(|| {
+        "graph database has no completed analysis; run analyze explicitly before check-document"
+            .into()
+    })
+}
+
+fn node_belongs_to_document(
+    node: &Node,
+    nodes: &BTreeMap<String, Node>,
+    document_id: &str,
+) -> bool {
+    if node.document_id == document_id {
+        return true;
+    }
+    ["source_anchor_id", "sentence_id"]
+        .into_iter()
+        .filter_map(|key| node.payload.get(key).and_then(Value::as_str))
+        .filter_map(|anchor| nodes.get(anchor))
+        .any(|anchor| anchor.document_id == document_id)
+}
+
+fn diagnostic_node<'a>(
+    diagnostic: &Diagnostic,
+    nodes: &'a BTreeMap<String, Node>,
+    edges: &BTreeMap<String, Edge>,
+    document_id: &str,
+) -> Option<&'a Node> {
+    if let Some(node) = nodes.get(&diagnostic.target_node_id) {
+        return node_belongs_to_document(node, nodes, document_id).then_some(node);
+    }
+    let edge = edges.get(&diagnostic.target_edge_id)?;
+    [edge.from_node_id.as_str(), edge.to_node_id.as_str()]
+        .into_iter()
+        .filter_map(|node_id| nodes.get(node_id))
+        .find(|node| node_belongs_to_document(node, nodes, document_id))
+}
+
 fn render_document_check_report(
     input: &Path,
-    root: &Path,
     db: &Path,
     profile: &str,
     inventory: &Path,
-    diagnostics: &Path,
-    explanation: &Path,
-    integration: &Path,
-    handoff: &Path,
-    prose_count: usize,
-    operation_count: usize,
+    document_id: &str,
+    source_path: &str,
+    source: &str,
+    diagnostics: &[Diagnostic],
+    operations: &[EditOperation],
+    nodes: &BTreeMap<String, Node>,
+    edges: &BTreeMap<String, Edge>,
     findings: &[Value],
 ) -> String {
-    let mut lines=vec!["# Prose Reasoning Graph Document Check".into(),String::new(),format!("- target: `{}`",input.display()),format!("- structured_root: `{}`",root.display()),format!("- profile: `{profile}`"),format!("- prose_graph_db: `{}`",db.display()),format!("- structured_inventory: `{}`",inventory.display()),format!("- prose diagnostics: `{prose_count}`"),format!("- edit operations: `{operation_count}`"),format!("- document-canon findings: `{}`",findings.len()),String::new(),"## Tool Path".into(),String::new(),"This command runs the prose graph path and the Rust structured-analysis document-canon path for the same target before writing result artifacts.".into(),String::new(),"## Artifacts".into(),String::new(),format!("- diagnostics: `{}`",diagnostics.display()),format!("- explanation: `{}`",explanation.display()),format!("- integration plan: `{}`",integration.display()),format!("- skill handoff: `{}`",handoff.display()),String::new(),"## Document-Canon Findings".into(),String::new()];
-    if findings.is_empty() {
-        lines.push("No target document-canon findings were recorded.".into());
-    } else {
-        for finding in findings {
-            lines.push(format!(
-                "- `{}` path=`{}` canonical=`{}` action=`{}`: {}",
-                string_field(finding, "kind"),
-                string_field(finding, "path"),
-                string_field(finding, "canonical_path"),
-                string_field(finding, "action"),
-                string_field(finding, "reason")
-            ));
-        }
+    let mut lines = vec![
+        "# Prose Reasoning Graph Document Diagnostics".into(),
+        String::new(),
+        format!("- target: `{}`", input.display()),
+        format!("- graph source: `{source_path}`"),
+        format!("- profile: `{profile}`"),
+        format!("- prose graph database: `{}`", db.display()),
+        format!("- structured inventory: `{}`", inventory.display()),
+        format!("- graph diagnostics: `{}`", diagnostics.len()),
+        format!("- document-canon findings: `{}`", findings.len()),
+        format!("- edit operations: `{}`", operations.len()),
+        String::new(),
+        "## Diagnostics".into(),
+        String::new(),
+    ];
+    if diagnostics.is_empty() && findings.is_empty() {
+        lines.push("No findings recorded.".into());
     }
-    lines.extend([String::new(),"## Next Route".into(),String::new(),"Use the diagnostics and integration artifacts first. For a selected graph analysis, if a diagnostic carries a verification route, verify and rerun this command to update that analysis; the route does not gate ordinary writing.".into(),String::new()]);
+    for diagnostic in diagnostics {
+        lines.push(format!(
+            "- `{}` `{}` source=`{}` target=`{}`: {}",
+            diagnostic.severity,
+            diagnostic.rule,
+            diagnostic_source_position(diagnostic, nodes, edges, document_id, source, source_path,),
+            diagnostic.target_node_id,
+            diagnostic.message
+        ));
+    }
+    for finding in findings {
+        let kind = string_field(finding, "kind");
+        let route = if kind == "document_responsibility_gap" {
+            " verification_route=`document_responsibility_verification`"
+        } else {
+            ""
+        };
+        lines.push(format!(
+            "- `{}` `{kind}` path=`{}` canonical=`{}` action=`{}`: {}{route}",
+            document_canon_severity(&kind),
+            string_field(finding, "path"),
+            string_field(finding, "canonical_path"),
+            string_field(finding, "action"),
+            string_field(finding, "reason")
+        ));
+    }
+    lines.extend([String::new(), "## Edit Operations".into(), String::new()]);
+    if operations.is_empty() {
+        lines.push("No edit operations recorded.".into());
+    } else {
+        lines.push(
+            "Integration candidates are available through the explicit `integrate` command.".into(),
+        );
+    }
+    lines.push(String::new());
     lines.join("\n")
 }
 
@@ -4630,11 +4648,60 @@ fn command_check_document(options: &Options) -> Result<i32, String> {
         .first()
         .ok_or("check-document requires one input document")?
         .clone();
-    let db = graph_db_path(options)?;
+    let db = options
+        .db
+        .as_deref()
+        .ok_or("check-document requires an existing --db")?;
+    let db = runtime_resolve(db, "prose-reasoning-graph-db")?;
+    let inventory = options
+        .structured_inventory_json
+        .as_deref()
+        .ok_or("check-document requires --structured-inventory-json")?;
+    if !inventory.is_file() {
+        return Err(format!(
+            "structured inventory JSON does not exist: {}",
+            inventory.display()
+        ));
+    }
+    let connection = connect_existing_readonly(&db)?;
+    let profile = analyzed_profile(&connection)?;
     let out_dir = runtime_resolve(
         options.out_dir.as_deref().ok_or("--out-dir is required")?,
         "prose-reasoning-graph-output",
     )?;
+    let repo_root = structured_repo_root(options, &input)?;
+    let report_path = out_dir.join("document_check.md");
+    let (document_id, source_path, source) = target_graph_source(&connection, &input, &repo_root)?;
+    let findings = target_document_canon_findings(inventory, &repo_root, &input)?;
+    let operations = fetch_operations(&connection)?;
+    let nodes = fetch_nodes(&connection, None, None)?
+        .into_iter()
+        .map(|node| (node.node_id.clone(), node))
+        .collect::<BTreeMap<_, _>>();
+    let edges = fetch_edges(&connection)?
+        .into_iter()
+        .map(|edge| (edge.edge_id.clone(), edge))
+        .collect::<BTreeMap<_, _>>();
+    let diagnostics = fetch_diagnostics(&connection)?
+        .into_iter()
+        .filter(|diagnostic| diagnostic.layer != "document-canon")
+        .filter(|diagnostic| diagnostic_node(diagnostic, &nodes, &edges, &document_id).is_some())
+        .collect::<Vec<_>>();
+    drop(connection);
+    let report = render_document_check_report(
+        &input,
+        &db,
+        &profile,
+        inventory,
+        &document_id,
+        &source_path,
+        &source,
+        &diagnostics,
+        &operations,
+        &nodes,
+        &edges,
+        &findings,
+    );
     let boundary = runtime_boundary(true)?;
     let relative = out_dir
         .strip_prefix(boundary.root())
@@ -4642,92 +4709,11 @@ fn command_check_document(options: &Options) -> Result<i32, String> {
     if !relative.as_os_str().is_empty() {
         boundary.ensure_directory(relative)?;
     }
-    let repo_root = structured_repo_root(options, &input)?;
-    let inventory = if let Some(path) = options.structured_inventory_json.as_ref() {
-        if !path.is_file() {
-            return Err(format!(
-                "structured inventory JSON does not exist: {}",
-                path.display()
-            ));
-        }
-        path.clone()
-    } else {
-        run_structured_analysis_build(&repo_root, &options.structured_profile)?
-    };
-    let prompt = prompt_context(options)?;
-    let source = fs::read_to_string(&input).map_err(|error| error.to_string())?;
-    let docs = vec![(input.clone(), source.clone())];
-    let (dependencies, fingerprint) = graph_dependency_records_for_inputs(&repo_root, &docs)?;
-    let semantic = semantic_prose_ir_payload(&docs, &prompt, &db)?;
-    let hints = corpus_hints_from_semantic_ir(&semantic);
-    let diagnostics_path = out_dir.join("prose_diagnostics.md");
-    let explanation_path = out_dir.join("prose_explanation.md");
-    let integration_path = out_dir.join("prose_integration.md");
-    let handoff_path = out_dir.join("prose_handoff.md");
-    let report_path = out_dir.join("document_check.md");
-    let connection = connect(&db)?;
-    initialize_schema(&connection)?;
-    clear_database(&connection)?;
-    set_metadata(&connection, "semantic_prose_ir", &semantic)?;
-    set_metadata(&connection, "corpus_hints", &json!(hints))?;
-    set_metadata(
-        &connection,
-        "canonical_graph_fingerprint",
-        &json!(fingerprint),
-    )?;
-    set_metadata(
-        &connection,
-        "corpus_hint_inputs",
-        &json!({"source":"semantic_prose_ir","document_path":input,"prompt_supplied":!prompt.trim().is_empty(),"ir_schema":semantic["schema"]}),
-    )?;
-    let key = graph_source_path(&repo_root, &input)?;
-    ingest_document(
-        &connection,
-        &input,
-        &source,
-        "doc:1",
-        "src:1",
-        &options.kind,
-        "",
-        dependencies.get(&key).map(Vec::as_slice).unwrap_or(&[]),
-    )?;
-    clear_analysis(&connection)?;
-    analyze_graph(&connection, &options.profile)?;
-    let findings =
-        import_target_document_canon_findings(&connection, &inventory, &repo_root, &input)?;
-    let all_diagnostics = fetch_diagnostics(&connection)?;
-    let prose_diagnostics = all_diagnostics
-        .iter()
-        .filter(|item| item.layer != "document-canon")
-        .count();
-    let operations = fetch_operations(&connection)?;
-    let diagnostics_markdown = render_diagnostics(&connection, &options.profile)?;
-    let explanation_markdown = render_explanation(&connection, &options.profile, &db)?;
-    let integration_markdown = render_integration_plan(&connection, &options.profile)?;
-    drop(connection);
-    write_output(&diagnostics_path, &diagnostics_markdown)?;
-    write_output(&explanation_path, &explanation_markdown)?;
-    write_output(&integration_path, &integration_markdown)?;
-    write_output(&handoff_path, &render_skill_handoff(&options.profile, &db)?)?;
-    let report = render_document_check_report(
-        &input,
-        &repo_root,
-        &db,
-        &options.profile,
-        &inventory,
-        &diagnostics_path,
-        &explanation_path,
-        &integration_path,
-        &handoff_path,
-        prose_diagnostics,
-        operations.len(),
-        &findings,
-    );
     write_output(&report_path, &report)?;
     emit_stats(
         options,
         "PROSE_REASONING_GRAPH_CHECK_DOCUMENT",
-        json!({"PROSE_REASONING_GRAPH_DB":db,"PROSE_REASONING_GRAPH_DOCUMENT_CHECK":report_path,"PROSE_REASONING_GRAPH_DIAGNOSTICS":diagnostics_path,"PROSE_REASONING_GRAPH_EXPLANATION":explanation_path,"PROSE_REASONING_GRAPH_INTEGRATION_PLAN":integration_path,"PROSE_REASONING_GRAPH_SKILL_HANDOFF":handoff_path,"PROSE_REASONING_GRAPH_STRUCTURED_ANALYSIS_INVENTORY":inventory,"PROSE_REASONING_GRAPH_SEMANTIC_IR":semantic["artifact_path"],"PROSE_REASONING_GRAPH_PROSE_DIAGNOSTICS":prose_diagnostics,"PROSE_REASONING_GRAPH_EDIT_OPERATIONS":operations.len(),"PROSE_REASONING_GRAPH_DOCUMENT_CANON_FINDINGS":findings.len()}),
+        json!({"PROSE_REASONING_GRAPH_DB":db,"PROSE_REASONING_GRAPH_DOCUMENT_CHECK":report_path,"PROSE_REASONING_GRAPH_STRUCTURED_ANALYSIS_INVENTORY":inventory,"PROSE_REASONING_GRAPH_PROSE_DIAGNOSTICS":diagnostics.len(),"PROSE_REASONING_GRAPH_EDIT_OPERATIONS":operations.len(),"PROSE_REASONING_GRAPH_DOCUMENT_CANON_FINDINGS":findings.len()}),
     )?;
     Ok(0)
 }
