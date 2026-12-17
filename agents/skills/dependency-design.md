@@ -70,13 +70,13 @@ declarative inputとして扱います。manifest engine、receipt、provider cl
 
 Select only commands that establish the chosen placement or changed image
 contract. Manifest validation applies when the typed build-input manifest is
-used; image build and full-test execution apply when the canonical image or
-command changes. These commands are not a fixed sequence for every decision.
+used; use the selected repository’s validator once. The two CLI examples below
+are for AgentCanon source; use `dry-run` only when the resolved order is needed.
+Image build and full-test execution apply when the canonical image or command changes.
 
 ```bash
 ./tools/bin/agent-canon environment-dependencies validate --workspace . --manifest bootstrap/container/image/dependencies.toml --format text
 ./tools/bin/agent-canon environment-dependencies dry-run --workspace . --manifest bootstrap/container/image/dependencies.toml --format json
-bash tools/validation/dependencies/docker_dependency_validator.sh
 docker build -f <Dockerfile> --target <canonical-target> -t <image> .
 docker run --rm <runtime-wiring> <image> <canonical-full-test-command>
 ```
