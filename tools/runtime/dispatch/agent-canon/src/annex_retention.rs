@@ -1360,7 +1360,10 @@ mod tests {
         .unwrap();
         assert_eq!(
             result.path,
-            annex_root.join("experiments/demo/raw/formal/run-a.tar.gz")
+            annex_root
+                .canonicalize()
+                .unwrap()
+                .join("experiments/demo/raw/formal/run-a.tar.gz")
         );
         assert_eq!(provider.fsck, 2);
         assert_eq!(
