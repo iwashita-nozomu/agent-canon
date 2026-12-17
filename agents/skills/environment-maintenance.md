@@ -52,9 +52,12 @@ Routine execution of an existing project command is not an environment change.
    actual contract changes. Preserve existing defaults and supported execution
    behavior; do not add a separate host or tool-container path as a substitute
    for the project's selected environment.
-4. Select checks that establish the changed guarantee. Keep documentation,
-   dependency resolution, image construction, and runtime acceptance distinct;
-   report which were performed and which remain unverified.
+4. Use the normal task command to establish the changed runtime guarantee. If
+   it already exercises the affected capability in the required environment,
+   reuse that evidence; do not add a separate smoke test or setup gate. Use a
+   targeted probe only to diagnose a blocked command or cover a required claim
+   that the normal run cannot establish. A diagnostic is not a stopping point
+   for the requested work. Distinguish configuration, build, and runtime evidence.
 
 ## Conditional owner routes
 
