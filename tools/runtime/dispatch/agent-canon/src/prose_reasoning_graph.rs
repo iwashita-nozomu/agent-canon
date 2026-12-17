@@ -4572,76 +4572,6 @@ fn diagnostic_node<'a>(
         .find(|node| node_belongs_to_document(node, nodes, document_id))
 }
 
-fn render_document_check_report(
-    input: &Path,
-    db: &Path,
-    profile: &str,
-    inventory: &Path,
-    document_id: &str,
-    source_path: &str,
-    source: &str,
-    diagnostics: &[Diagnostic],
-    operations: &[EditOperation],
-    nodes: &BTreeMap<String, Node>,
-    edges: &BTreeMap<String, Edge>,
-    findings: &[Value],
-) -> String {
-    let mut lines = vec![
-        "# Prose Reasoning Graph Document Diagnostics".into(),
-        String::new(),
-        format!("- target: `{}`", input.display()),
-        format!("- graph source: `{source_path}`"),
-        format!("- profile: `{profile}`"),
-        format!("- prose graph database: `{}`", db.display()),
-        format!("- structured inventory: `{}`", inventory.display()),
-        format!("- graph diagnostics: `{}`", diagnostics.len()),
-        format!("- document-canon findings: `{}`", findings.len()),
-        format!("- edit operations: `{}`", operations.len()),
-        String::new(),
-        "## Diagnostics".into(),
-        String::new(),
-    ];
-    if diagnostics.is_empty() && findings.is_empty() {
-        lines.push("No findings recorded.".into());
-    }
-    for diagnostic in diagnostics {
-        lines.push(format!(
-            "- `{}` `{}` source=`{}` target=`{}`: {}",
-            diagnostic.severity,
-            diagnostic.rule,
-            diagnostic_source_position(diagnostic, nodes, edges, document_id, source, source_path,),
-            diagnostic.target_node_id,
-            diagnostic.message
-        ));
-    }
-    for finding in findings {
-        let kind = string_field(finding, "kind");
-        let route = if kind == "document_responsibility_gap" {
-            " verification_route=`document_responsibility_verification`"
-        } else {
-            ""
-        };
-        lines.push(format!(
-            "- `{}` `{kind}` path=`{}` canonical=`{}` action=`{}`: {}{route}",
-            document_canon_severity(&kind),
-            string_field(finding, "path"),
-            string_field(finding, "canonical_path"),
-            string_field(finding, "action"),
-            string_field(finding, "reason")
-        ));
-    }
-    lines.extend([String::new(), "## Edit Operations".into(), String::new()]);
-    if operations.is_empty() {
-        lines.push("No edit operations recorded.".into());
-    } else {
-        lines.push(
-            "Integration candidates are available through the explicit `integrate` command.".into(),
-        );
-    }
-    lines.push(String::new());
-    lines.join("\n")
-}
-
 fn command_check_document(options: &Options) -> Result<i32, String> {
     let input = options
         .inputs
@@ -4688,20 +4618,66 @@ fn command_check_document(options: &Options) -> Result<i32, String> {
         .filter(|diagnostic| diagnostic_node(diagnostic, &nodes, &edges, &document_id).is_some())
         .collect::<Vec<_>>();
     drop(connection);
-    let report = render_document_check_report(
-        &input,
-        &db,
-        &profile,
-        inventory,
-        &document_id,
-        &source_path,
-        &source,
-        &diagnostics,
-        &operations,
-        &nodes,
-        &edges,
-        &findings,
-    );
+    let mut lines = vec![
+        "# Prose Reasoning Graph Document Diagnostics".into(),
+        String::new(),
+        format!("- target: `{}`", input.display()),
+        format!("- graph source: `{source_path}`"),
+        format!("- profile: `{profile}`"),
+        format!("- prose graph database: `{}`", db.display()),
+        format!("- structured inventory: `{}`", inventory.display()),
+        format!("- graph diagnostics: `{}`", diagnostics.len()),
+        format!("- document-canon findings: `{}`", findings.len()),
+        format!("- edit operations: `{}`", operations.len()),
+        String::new(),
+        "## Diagnostics".into(),
+        String::new(),
+    ];
+    if diagnostics.is_empty() && findings.is_empty() {
+        lines.push("No findings recorded.".into());
+    }
+    for diagnostic in &diagnostics {
+        lines.push(format!(
+            "- `{}` `{}` source=`{}` target=`{}`: {}",
+            diagnostic.severity,
+            diagnostic.rule,
+            diagnostic_source_position(
+                diagnostic,
+                &nodes,
+                &edges,
+                &document_id,
+                &source,
+                &source_path,
+            ),
+            diagnostic.target_node_id,
+            diagnostic.message
+        ));
+    }
+    for finding in &findings {
+        let kind = string_field(finding, "kind");
+        let route = if kind == "document_responsibility_gap" {
+            " verification_route=`document_responsibility_verification`"
+        } else {
+            ""
+        };
+        lines.push(format!(
+            "- `{}` `{kind}` path=`{}` canonical=`{}` action=`{}`: {}{route}",
+            document_canon_severity(&kind),
+            string_field(finding, "path"),
+            string_field(finding, "canonical_path"),
+            string_field(finding, "action"),
+            string_field(finding, "reason")
+        ));
+    }
+    lines.extend([String::new(), "## Edit Operations".into(), String::new()]);
+    if operations.is_empty() {
+        lines.push("No edit operations recorded.".into());
+    } else {
+        lines.push(
+            "Integration candidates are available through the explicit `integrate` command.".into(),
+        );
+    }
+    lines.push(String::new());
     let boundary = runtime_boundary(true)?;
     let relative = out_dir
         .strip_prefix(boundary.root())
@@ -4709,7 +4685,7 @@ fn command_check_document(options: &Options) -> Result<i32, String> {
     if !relative.as_os_str().is_empty() {
         boundary.ensure_directory(relative)?;
     }
-    write_output(&report_path, &report)?;
+    write_output(&report_path, &lines.join("\n"))?;
     emit_stats(
         options,
         "PROSE_REASONING_GRAPH_CHECK_DOCUMENT",
