@@ -69,17 +69,15 @@ command を変える場合だけその consumer を `environment-maintenance` �
 ## Tool Commands
 
 Run only commands that prove the changed placement or image contract. The
-dependency validator applies when dependency placement changes; image build and
-full-test execution apply to an image replacement. Typed manifest validation
-applies only when that manifest remains a build input.
+affected repository’s existing dependency validator applies once when placement
+changes. For AgentCanon’s typed build-input manifest, use the validation entry in
+[dependency-design](dependency-design.md#tool-commands) instead of also running its wrapper.
+Image build and full-test execution apply to an image replacement.
 
 ```bash
-bash tools/validation/dependencies/docker_dependency_validator.sh
 docker build -f <Dockerfile> --target <canonical-target> -t <image> .
 docker run --rm <runtime-wiring> <image> <canonical-full-test-command>
 ```
-
-typed manifestがDockerfile build inputとして残る場合だけ、そのvalidatorを追加実行します。
 
 ## Completion
 
