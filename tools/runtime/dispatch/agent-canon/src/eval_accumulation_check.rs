@@ -1296,7 +1296,9 @@ fn validate(
         let (report_count, family_findings) =
             eval_family_findings(&canon_root, contract, &results_dirs, require_reports)
                 .map_err(ValidationError::Other)?;
-        eval_report_counts.insert(contract.family_id.clone(), report_count);
+        if contract.required || report_count > 0 || !family_findings.is_empty() {
+            eval_report_counts.insert(contract.family_id.clone(), report_count);
+        }
         findings.extend(family_findings);
     }
     findings.sort_by(|left, right| {
