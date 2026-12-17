@@ -143,46 +143,15 @@ does not require separation.
   [agent-orchestration](../skills/agent-orchestration.md#decision-sufficiency-packet).
 ## Handoff Context Contract
 
-Subagent の context は correctness gate です。parent は handoff prompt ごとに次を
-structured handoff または、coordination/resumption が必要な場合の durable evidence
-から導出します。
+親は [引継ぎ用の共通項目](../COMMUNICATION_PROTOCOL.md#fresh-subagent-context-capsule)
+を使い、目的、責務、読む範囲、権限、期待する結果と検証を渡します。
+依存範囲・設計票・ツールの型付き引数や結果は、選択した手順に必要なときだけ添えます。
+選んだrouterの失敗は、その結果と可能な暫定経路を伝えます。
+実際の編集範囲は所有者と依存を確認して決め、リポジトリ全体のパスを編集認可に使いません。
 
-- `role_scope`: その role が判断する subdomain、責務、risk class。
-- `reuse_survey`: `allowed_paths` や responsibility slice を決める前に
-  共有する既存 asset context。known な current+historical asset paths、capability、
-  disposition (`reuse`/`extend`/`restore`/`consolidate`/`replace`/`delete`/
-  `reject`)、reason、test paths を含められます。この advisory/shared context
-  の不在は dispatch または write を block しません。
-- `allowed_paths`: 上記の known asset context と tests から導く対象 file /
-  directory / glob の bounded list。context がある場合は独立した token 候補から
-  path を選びません。context がない場合も既存 route は継続し、dispatch / write を
-  block しません。repo root や `/workspace` は workspace identity として扱い、
-  編集候補、検索 hit、checker finding、changed path を seed にし、responsibility
-  search、reuse survey、stale-surface scan、dependency header graph の再帰展開結果
-  である `dependency_edit_scope.txt` / `dependency_graph.tsv` を優先します。
-- `required_artifacts`: checker output、structured dashboard、dependency-expanded scope、design / implementation packet、または review packet。context artifact を先に渡します。dependency-expanded scope が必要な場合は `bash tools/analysis/dependencies/run_repo_dependency_review.sh --report-dir <run-or-review-dir> --search-hits-file <hits>` または changed-path 相当の dependency review output を handoff に含めます。
-- `canon_refs`: 必要な AgentCanon / project canon の節。
-- `do_not_read`: unrelated modules、generated raw logs、historical reports、他 role の scope など、読まない surface。
-- `expected_output`: findings schema、decision vocabulary、uncertainty / residual risk、test gaps。
-- `implementation_surface_route`: implementation handoff では `PRIMARY_PATHS` を `allowed_paths` の seed、`FORBIDDEN_PATHS` を `do_not_read` の seed にします。router が unavailable なら、その blocker または deterministic router recovery output を local provisional route evidence として渡し、path selection を packet output に基づけます。
-- `decision_sufficiency_packet_ref`: coordination/resumption が必要な場合だけ使う
-  durable decision-sufficiency record の参照。意味上は owner、replaceable unit、
-  implementation mechanism、validation route、そこに影響する unresolved branch を
-  handoff に含めます。`H`、digest、count、固定 envelope は実行の必須条件ではありません。
-- `tool_route`: `run.repo_tool_routing_policy` への参照。
-- `tool_call_tokens`: 選択済み skill 専属 tool の canonical `tool_id`、argument
-  schema、typed arguments、intent、typed failure semantics を持つ machine token。
-  machine token のまま実行し、typed failure semantics を保持します。
-- `tool_evidence`: `dynamic_skill_routing` の候補、`tool_catalog_matches`、実行済み
-  tool packet の結果。
-
-The worker prompt begins with the parent-selected `reuse_survey` assets and
-test paths when known; for split or extraction work, the splitter inspects
-current and git-history assets before acting on `allowed_paths` or forming a
-narrower slice. Every child receives the same known asset context. This
-advisory context is not a machine-enforced admission gate.
-
-role 分割が妥当でも、coverage map なしに広い `requested_scope` を狭い input packet へ潰す場合は routing defect として扱います。例えば数値 algorithm review は `scientific_computing_reviewer` を subdomain 別に分けてもよいですが、parent は全体の `requested_scope` を持ち続け、各 agent には solver / optimizer / functional などの担当 path list、contract-check summary、`covered_surfaces`、`deferred_surfaces`、`omitted_surfaces` を渡します。Python API / typing review は `python_reviewer` に分け、数学 canon は担当 work packet に必要な節と、外した canon 節の理由を添えます。
+分担しても親は依頼全体を持ち続けます。各子の担当と未確認範囲を確認し、
+広い依頼を狭い担当範囲だけで完了扱いしません。手順別の証拠や許可の扱いは
+[編集前の調査](../COMMUNICATION_PROTOCOL.md#pre-edit-repository-investigation)を参照します。
 
 ## Validation Failure Response Handoff Contract
 
@@ -414,7 +383,7 @@ role / Skills / authority を `$direct-luna-communication` packet に載せま�
 - `logic_gap_reviewer`
   - claim-to-evidence のつながり、hidden assumption、result と interpretation の飛躍を確認する
 - `long_form_writer`
-  - README、workflow、guide、migration、specification など file responsibility が一般説明 prose の文書を、既存の根拠と reader-facing roadmap に基づいて直接執筆・改稿する。graph 分析は明示依頼または具体的な診断目的がある場合だけ選択する
+  - README、workflow、guide、migration、specification の完成稿を、既存の根拠と構成案から作って親に返す。ロールは読み取り専用。ファイルへの反映と読み戻しは選択済みの書き込み担当が行う。graph 分析は明示依頼または具体的な診断目的がある場合だけ選択する
 - `test_designer`
   - owning mechanism の確立または修復後に積極的に起動し、まず activation decision と boundary classification を返す。既存のstatic analysis、checker、targeted validationの外側にある未解決oracleだけを、重複・no-crash・内部形状固定なしの論理的に最小なtest planへ落とす
 - `diff_triage_reviewer`
@@ -478,7 +447,7 @@ role / Skills / authority を `$direct-luna-communication` packet に載せま�
 | external research / literature | `literature_researcher` |
 | execution plan が有用な作業 | `execution_planner`, 必要な場合 `plan_reviewer` |
 | detailed design と独立した design review | `detailed_designer`, `detailed_design_reviewer` |
-| general prose / academic writing | `long_form_writer`; 選択した writing Skill に従う |
+| general prose / academic writing | 原稿は `long_form_writer`、ファイルへの反映は選択済みの書き込み担当。選択した writing Skill に従う。 |
 | document flow / citation / notation / logic | 対応する reviewer を具体的な reader risk に応じて選択 |
 | implementation | `worker` を既定候補とし、選択された role/profile binding に従う |
 | implementation後に未解決の test oracle がある | `test_designer` |
