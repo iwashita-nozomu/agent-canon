@@ -77,11 +77,11 @@ updates.
 
 ### Oh My Mermaid
 
-Choose OMM when the reader needs a recursively expandable architecture tree
-organized by perspective, with notes attached to each node. When already
-available, use its `/omm-scan` Skill to create or update the `.omm/` tree and
-`omm view` to navigate it. Keep its existing
-`.omm/<perspective>/<node>/` layout.
+Use OMM for a requested perspective-based `.omm/<perspective>/<node>/` tree
+with per-node notes. Use its installed `/omm-scan` Skill for scoped updates.
+For browsing, prefer the existing Markdown and Mermaid views. The tested OMM
+viewer can omit nested nodes and render active content. Keep viewer evaluation
+isolated to a disposable, trusted, link-free fixture with loopback-only access.
 Select only relevant perspectives and node fields; a simple leaf does not need
 a child diagram or every optional note. Keep node IDs aligned with child
 directory names, preserve hand-written notes, and update only the affected
@@ -92,10 +92,8 @@ scan or render as proof that the diagram matches source.
 OMM's Codex setup can write or replace user Skill files, so use the existing
 Skill installer and dependency owners for an authorized installation. Do not
 run `omm setup`, `omm update`, `omm login`, `omm link`, or `omm push` as part of
-visualization selection. In the inspected OMM revision, the server calls
-`listen` without an explicit host and the viewer loads assets from CDNs; verify
-the actual bind and network requirements before relying on a local-only or
-offline boundary. A localhost URL alone does not establish either property.
+visualization selection. See the [viewer comparison](../../tests/fixtures/visualization-provider-acceptance/README.md)
+for the observed limits.
 
 ### UIGraph
 

@@ -89,6 +89,13 @@ visual layout. No project Skill or external model generated a measured quality,
 token, or time result. In particular, the pinned OMM scan Skill's independent
 field-call cost is not measured here.
 
+In a separate Chromium run, OMM 0.2.0 displayed only two levels when the
+perspectives reused service names. A single perspective displayed three.
+After an edit, the API returned the new text but the sidebar needed a reload.
+Missing children could leave stale diagram nodes. The viewer requires CDN
+assets, permits active HTML, and can read through links outside the document
+tree. The native Markdown route remains the default for ordinary browsing.
+
 Lens was run twice for the same base/head pair in a network-isolated container
 without Codex, GitHub credentials, or user-home mounts. It created distinct
 run records, selected the base `.uigraph.lens.yml` despite the conflicting head
