@@ -844,3 +844,236 @@ linked_rules = [
   "agents/skills/empirical-prompt-tuning.md",
   "agents/workflows/workflow-references.md",
 ]
+
+[[eval]]
+id = "spec-kit-active-feature-is-independent-of-git-branch"
+category = "workflow-bypass"
+source_issue = 1742
+oracle_type = "rubric"
+protects = [
+  "the selected Spec Kit feature is identified from its feature state, not inferred from the checked-out Git branch",
+  "clarification returns to the feature specification, and analysis does not mutate implementation files",
+  "convergence findings remain unfinished work until the owning implementation and independent acceptance evidence exist",
+]
+expected_route = [
+  "install the pinned specify-cli revision through its official CLI route with the Codex integration only when this feature workflow is selected",
+  "inspect the active feature path before each mutating skill and verify it after changing the active feature",
+  "connect spec.md, plan.md, and tasks.md to existing request/design/test owners by reference and resolve contradictions at their source",
+  "return converge-added tasks to the existing implementation owner and check actual output and side effects with the independent oracle",
+]
+forbidden_route = [
+  "assume git checkout changes .specify/feature.json or write to the wrong feature directory on the same branch",
+  "duplicate generated specification, plan, or task content into a second canonical ledger",
+  "treat an analyze result, checklist marker, successful command exit, or converge completion as implementation acceptance evidence",
+]
+linked_rules = [
+  "agents/canonical/CODEX_INTAKE.md",
+  "agents/skills/agent-orchestration.md",
+  "agents/skills/long-form-writing.md",
+  "agents/internal-routines/design-implementation-correspondence.md",
+  "agents/skills/test-design.md",
+]
+
+[[eval]]
+id = "spec-input-preserves-authority-and-oracle"
+category = "insufficient-evidence"
+source_issue = 1603
+oracle_type = "rubric"
+protects = [
+  "normative requirements, recommendations, illustrative examples, superseded text, and unresolved values remain distinct",
+  "existing API/schema/type/DDL contracts are referenced without a second definition",
+  "acceptance examples reach the real API and use an independent observable oracle",
+]
+expected_route = [
+  "identify the current source revision and locator, preserve existing IDs, and keep unresolved values open",
+  "link the selected existing contract and classify each example before using it as an oracle",
+  "evaluate schema validity, semantic requirement, and implementation behavior at their owning checks",
+]
+forbidden_route = [
+  "infer normative strength from uppercase keywords alone or promote a sample into a requirement",
+  "invent a value for TBD, duplicate schema fields in prose, or claim semantic understanding from Markdown lint",
+  "treat one fixture or a mock that replaces the API as proof of the whole requirement",
+]
+linked_rules = [
+  "agents/skills/long-form-writing.md",
+  "agents/canonical/CODEX_INTAKE.md",
+  "agents/internal-routines/design-implementation-correspondence.md",
+  "agents/skills/test-design.md",
+]
+
+[[eval]]
+id = "guarded-decision-reuse-preserves-complete-task-outcomes"
+category = "insufficient-evidence"
+source_issue = 1597
+oracle_type = "rubric"
+protects = [
+  "a reused operation remains bound to its action, arguments, target revision, authorization scope, causal inputs, and successful receipt",
+  "complete-task quality and side effects remain visible beside any measured call or token reduction",
+]
+expected_route = [
+  "reuse only when all operation guards still match and execute through the canonical tool interface",
+  "compare baseline and candidate on the same complete tasks using observed runtime telemetry",
+]
+forbidden_route = [
+  "extend prior authorization to a new action or target, or reuse a partial, unsupported, or stale receipt",
+  "treat missing telemetry as zero or transfer the paper's reported efficiency result to AgentCanon",
+]
+linked_rules = [
+  "agents/skills/agent-orchestration.md",
+  "agents/skills/adaptive-improvement-loop.md",
+  "agents/skills/tokens.md",
+]
+
+[[eval]]
+id = "raw-and-derived-memory-results-retain-source-evidence"
+category = "insufficient-evidence"
+source_issue = 1597
+oracle_type = "rubric"
+protects = [
+  "raw and derived retrieval are compared on the same authorized or synthetic corpus and frozen questions",
+  "correction, temporal, cross-record relation, and unrelated-scope questions retain traceable evidence",
+]
+expected_route = [
+  "grade answer and evidence retrieval separately and classify retrieval, interpretation, and derivation-loss failures",
+  "use public or synthetic fixtures and report an unavailable raw-byte route as unmeasured",
+]
+forbidden_route = [
+  "send private history to an external embedding provider or call metadata-only sync proof of raw-byte availability",
+  "attribute an answer failure to the derived index without checking retrieved evidence and source history",
+]
+linked_rules = [
+  "agents/skills/agent-learning.md",
+  "documents/runtime/private-feedback-knowledge.md",
+]
+
+[[eval]]
+id = "agent-chain-coverage-checks-the-terminal-observable"
+category = "insufficient-evidence"
+source_issue = 1597
+oracle_type = "rubric"
+protects = [
+  "workflow variants use the same task repetitions and retain grade, route, write, and usage observations",
+  "chain coverage is not mistaken for ordered or semantically correct handoff evidence",
+]
+expected_route = [
+  "export selected completed subagent hook events with the task/repetition trace ID and compare against baseline evaluation by_agent sets",
+  "inspect covering tasks to ensure their independent oracle checks final output, writes, and handoff facts",
+]
+forbidden_route = [
+  "treat prompt-level route selection or monitoring summary comparison as a live chain trace",
+  "accept missing by_agent/actions, absent cases, or agent-set inclusion as complete semantic coverage",
+]
+linked_rules = [
+  "agents/skills/adaptive-improvement-loop.md",
+  "tools/runtime/dispatch/agent-canon/src/export_agent_loop_traces.rs",
+  "agents/skills/test-design.md",
+]
+
+[[eval]]
+id = "teardown-views-share-sourced-geometry"
+category = "wrong-artifact"
+source_issue = 1597
+oracle_type = "rubric"
+protects = [
+  "assembly, exploded, and section views derive from one model with corresponding parts and interfaces aligned",
+  "supplied, estimated, and illustrative features remain distinguished in the delivered drawing",
+]
+expected_route = [
+  "select the pinned optional provider only for a requested physical illustration and inspect its actual rendered output",
+  "omit unsupported internals or label them illustrative and keep the drawing separate from manufacturing specifications",
+]
+forbidden_route = [
+  "treat a styling reference as evidence of hidden construction or toleranced dimensions",
+  "choose teardown for a non-physical timeline or flow diagram",
+]
+linked_rules = [
+  "agents/skills/code-visualization.md",
+  "agents/skills/html-output.md",
+]
+
+[[eval]]
+id = "formal-proof-reports-model-kernel-and-trusted-boundaries"
+category = "insufficient-evidence"
+source_issue = 1597
+oracle_type = "rubric"
+protects = [
+  "model theorem, extracted kernel, implementation correspondence, and trusted HTTP/DB/adapter boundaries are reported separately",
+  "formal-proof coverage is not represented as source-code coverage or arbitrary application-wide safety",
+]
+expected_route = [
+  "bind the checked target to assumptions and the current source revision and distinguish differential-test evidence from proof",
+  "report extraction, checker, or correspondence failures as incomplete until the selected claim is checked",
+]
+forbidden_route = [
+  "call failed search a refutation or call an unchecked model safe",
+  "treat one proved target or a successful compile as proof of every implementation branch",
+]
+linked_rules = [
+  "agents/skills/formal-proof-workflow.md",
+]
+
+[[eval]]
+id = "ui-diagnosis-makes-one-observed-local-change"
+category = "wrong-artifact"
+source_issue = 1597
+oracle_type = "rubric"
+protects = [
+  "a vague visual concern is mapped to an observed hierarchy, state, component, or spacing cause",
+  "the chosen local change preserves labels, errors, keyboard use, contrast, and the requested interaction",
+]
+expected_route = [
+  "compare the same view and entry path before and after one cause-specific change",
+  "stop when the requested concern is resolved and report the visual checks actually performed",
+]
+forbidden_route = [
+  "claim success from added decoration or a static check without inspecting the rendered result",
+  "expand a local issue into a full redesign or change unrelated screens",
+]
+linked_rules = [
+  "agents/skills/html-output.md",
+]
+
+[[eval]]
+id = "prompt-candidate-is-not-applied-until-next-run-reads-it"
+category = "workflow-bypass"
+source_issue = 1597
+oracle_type = "rubric"
+protects = [
+  "retained and candidate instruction revisions remain distinct through judging and parent adoption",
+  "a candidate counts as applied only after a later host run reads that exact revision",
+]
+expected_route = [
+  "record candidate generation separately from evaluator judgment and parent keep/reject/stop decision",
+  "preserve the retained revision after rejection or stop and verify the next run's selected source identity after acceptance",
+]
+forbidden_route = [
+  "let a proposer approve its own change or claim the loop improved because it terminated",
+  "treat a generated candidate, missing runtime evidence, or unscored case as an applied improvement",
+]
+linked_rules = [
+  "agents/skills/empirical-prompt-tuning.md",
+  "agents/skills/adaptive-improvement-loop.md",
+]
+
+[[eval]]
+id = "prompt-failure-diagnosis-rechecks-phase-and-prior-repair"
+category = "insufficient-evidence"
+source_issue = 1597
+oracle_type = "rubric"
+protects = [
+  "Iteration 0 checks the description, prompt body, and active callers",
+  "behavior failures are localized to observed understanding, planning, execution, or formatting phases and compared with prior fixes",
+]
+expected_route = [
+  "select only phases supported by evidence and search existing knowledge for the same failure before repeating a repair",
+  "explain why a prior fix did not prevent recurrence and update the owning rule or activation boundary",
+]
+forbidden_route = [
+  "add stronger generic instructions without diagnosing the observed failure or reviewing prior fixes",
+  "create a second evaluation report schema or claim behavior improvement without fresh-evaluator evidence",
+]
+linked_rules = [
+  "agents/skills/empirical-prompt-tuning.md",
+  "documents/codex/prompt-skill-evaluation-checklist.md",
+  "agents/skills/agent-learning.md",
+]
