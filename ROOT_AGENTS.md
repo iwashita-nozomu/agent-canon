@@ -214,7 +214,11 @@ hold and the decisions needed to achieve it. Use existing evidence to settle
 those decisions. When an evidence gap matters to the outcome, explain what
 decision it affects and choose a check that resolves it across the required
 conditions.
-Treat processing time as an observation. Add consumer checks for explicit consumer migration.
+Before a long experiment, explain which possible outcomes would change the
+decision and estimate runtime from comparable runs or measured throughput.
+Prefer the least costly evidence that resolves the question at the required
+precision and scope. Reserve extra runs for uncertainty that matters.
+Add consumer checks for explicit consumer migration.
 Format final edited files with the configured formatter before delivery and include
 its diff; unavailable formatting stays unverified. Tests, observations, and proofs
 establish different properties: report only what the evidence establishes.
