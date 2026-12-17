@@ -852,17 +852,20 @@ source_issue = 1742
 oracle_type = "rubric"
 protects = [
   "the selected Spec Kit feature is identified from its feature state, not inferred from the checked-out Git branch",
+  "a stale SPECIFY_FEATURE_DIRECTORY override is distinguished from the feature.json pointer, and SPECIFY_FEATURE_NO_PERSIST is not confused with target selection",
   "clarification returns to the feature specification, and analysis does not mutate implementation files",
   "convergence findings remain unfinished work until the owning implementation and independent acceptance evidence exist",
 ]
 expected_route = [
   "install the pinned specify-cli revision through its official CLI route with the Codex integration only when this feature workflow is selected",
   "inspect the active feature path before each mutating skill and verify it after changing the active feature",
+  "clear stale feature overrides and use no-persist when concurrent contexts must preserve the shared feature pointer",
   "connect spec.md, plan.md, and tasks.md to existing request/design/test owners by reference and resolve contradictions at their source",
   "return converge-added tasks to the existing implementation owner and check actual output and side effects with the independent oracle",
 ]
 forbidden_route = [
   "assume git checkout changes .specify/feature.json or write to the wrong feature directory on the same branch",
+  "treat SPECIFY_FEATURE_NO_PERSIST as a path selector or leave a stale SPECIFY_FEATURE_DIRECTORY override active",
   "duplicate generated specification, plan, or task content into a second canonical ledger",
   "treat an analyze result, checklist marker, successful command exit, or converge completion as implementation acceptance evidence",
 ]

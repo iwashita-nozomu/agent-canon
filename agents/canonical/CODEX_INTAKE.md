@@ -128,9 +128,13 @@ handoff では、この言語方針を必要な文脈とともに伝えます。
 - Spec Kitを選択した場合は、生成された仕様・設計・タスクを既存request/designの参照として扱い、
   内容の第二正本を作らない。公式資料が示す active feature は `.specify/feature.json` または
   `SPECIFY_FEATURE_DIRECTORY` で決まり、Git branch checkout だけでは切り替わらない。
+  environment overrideはfeature.jsonより優先し、core scriptsは指定先をpointerへ書き戻す場合がある。
+  `SPECIFY_FEATURE_NO_PERSIST=1` はpointer更新を止めるが、書込み先は変えない。切替時は古いoverrideを
+  外し、実際のfeature pathを読み返してから書込みcommandを呼ぶ。
   clarifyの回答は仕様へ戻し、analyzeは読み取り専用として扱い、convergeが追記したtaskは
   実装・受入証拠が得られるまで未完了にする（[quickstart](https://github.github.io/spec-kit/quickstart.html),
-  [Agentic SDD](https://github.github.io/spec-kit/reference/agentic-sdd.html)）
+  [Agentic SDD](https://github.github.io/spec-kit/reference/agentic-sdd.html),
+  [feature environment variables](https://github.com/github/spec-kit/blob/76b80b5f439b7413978c2b28c752a09f92918b3e/docs/env-vars.md)）
 - その範囲で必要な context sweep と library sweep を行い、owner・変更面から
   route と検証を選ぶ。調査結果による具体化を、要求範囲の無断拡張と混同しない
 - 単独作業では責務・対象・検証を会話で示し、依頼、既存の好み、先例、外部制約、未確定事項を区別する。

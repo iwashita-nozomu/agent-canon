@@ -131,7 +131,12 @@ The active feature comes from `.specify/feature.json` or the
 mutating skill, compare that active path with the selected feature directory.
 On one branch, test feature A active while feature B is requested, then switch
 to B and verify the next output is under B before invoking another mutating
-skill. A branch checkout alone does not change the active feature. Clarification
+skill. The project `.specify/.gitignore` excludes the feature pointer, so branch
+checkout does not reset it. `SPECIFY_FEATURE_DIRECTORY` takes precedence over
+the pointer, and core scripts may persist the override back to it. For parallel
+contexts in one checkout, `SPECIFY_FEATURE_NO_PERSIST=1` prevents that pointer
+write; it does not change the selected target. Clear stale environment overrides
+and verify the output path before each write. Clarification
 answers go back into the specification; analyze is read-only; contradictions
 are resolved in the source artifacts. Reuse `spec.md`, `plan.md`, and
 `tasks.md` as feature references in the existing request/design/implementation
@@ -142,6 +147,7 @@ check the actual behavior with the existing independent oracle.
 
 The [official installation guide](https://github.github.io/spec-kit/quickstart.html),
 [Codex integration guide](https://github.github.io/spec-kit/integrations/codex.html),
+[feature environment variables](https://github.com/github/spec-kit/blob/76b80b5f439b7413978c2b28c752a09f92918b3e/docs/env-vars.md),
 and [Agentic SDD reference](https://github.github.io/spec-kit/reference/agentic-sdd.html)
 describe this pinned route. This adapter uses those commands and generated
 artifacts; it does not add another SDD engine.

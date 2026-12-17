@@ -17,7 +17,7 @@ use std::io::{self, Write};
 use std::path::{Component, Path, PathBuf};
 use time::{format_description::well_known::Rfc3339, OffsetDateTime};
 
-const SELECTOR: &str = "export-agent-loop-traces";
+pub const SELECTOR: &str = "export-agent-loop-traces";
 const EVENT_SCHEMA: &str = "agent-canon.behavior-event.v1";
 const EVENT_KIND: &str = "behavior_event";
 const HELP: &str = "usage: agent-canon export-agent-loop-traces --events-dir PATH --trace-id ID --codex-trace-key KEY [--root PATH] [--runtime-root PATH]\n\nProject completed PostToolUse subagent events from one selected run into the single-agent-loop traces.jsonl input. JSONL is written to stdout.\n\noptions:\n  -h, --help              show this help message and exit\n  --events-dir PATH       flat hook-event directory relative to the runtime root\n  --trace-id ID           task/repetition ID used by the evaluation\n  --codex-trace-key KEY   exact Codex trace key for the selected run\n  --root PATH             AgentCanon source root (default: current directory)\n  --runtime-root PATH     external runtime root; defaults to AGENT_CANON_RUNTIME_ROOT\n";
