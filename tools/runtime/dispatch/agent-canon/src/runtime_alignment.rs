@@ -1196,39 +1196,6 @@ fn check_protocol_docs(root: &Path, findings: &mut Vec<AlignmentFinding>) {
                     "stale-generated-role-authority",
                 ));
             }
-            let team = read_json(root, "agents/agents_config.json").ok();
-            let expected_roles = team
-                .as_ref()
-                .map(|team| {
-                    ["always_on_roles", "specialist_roles"]
-                        .into_iter()
-                        .flat_map(|section| {
-                            team.get(section)
-                                .and_then(Value::as_array)
-                                .into_iter()
-                                .flatten()
-                        })
-                        .filter_map(|role| {
-                            role.get("id").and_then(Value::as_str).map(str::to_owned)
-                        })
-                        .collect::<BTreeSet<_>>()
-                })
-                .unwrap_or_default();
-            let observed_roles = permanent_team_mapping_roles(&text);
-            for missing in expected_roles.difference(&observed_roles) {
-                findings.push(AlignmentFinding::new(
-                    "protocol-doc",
-                    "agents/canonical/CODEX_SUBAGENTS.md",
-                    format!("permanent-team-mapping-missing:{missing}"),
-                ));
-            }
-            for stale in observed_roles.difference(&expected_roles) {
-                findings.push(AlignmentFinding::new(
-                    "protocol-doc",
-                    "agents/canonical/CODEX_SUBAGENTS.md",
-                    format!("permanent-team-mapping-stale:{stale}"),
-                ));
-            }
         }
         Err(error) => findings.push(AlignmentFinding::new(
             "protocol-doc",
@@ -1278,42 +1245,6 @@ fn stale_generated_role_authority(text: &str) -> bool {
         || lowered.contains("role tomls are authoritative for model")
         || normalized.contains("各 agent TOML が正本")
         || normalized.contains(".codex/agents/*.toml を更新し、検証します")
-}
-
-fn permanent_team_mapping_roles(text: &str) -> BTreeSet<String> {
-    let mut in_mapping = false;
-    let mut roles = BTreeSet::new();
-    for line in text.lines() {
-        let line = line.trim();
-        if line == "## Permanent Team To Codex Mapping" {
-            in_mapping = true;
-            continue;
-        }
-        if in_mapping && line.starts_with("## ") {
-            break;
-        }
-        if !in_mapping || !line.starts_with('|') {
-            continue;
-        }
-        let Some(cell) = line.trim_matches('|').split('|').next() else {
-            continue;
-        };
-        let cell = cell.trim();
-        if cell == "Permanent Team Role"
-            || cell
-                .chars()
-                .all(|character| character == '-' || character == ' ')
-        {
-            continue;
-        }
-        if let Some(role) = cell
-            .strip_prefix('`')
-            .and_then(|cell| cell.strip_suffix('`'))
-        {
-            roles.insert(role.to_owned());
-        }
-    }
-    roles
 }
 
 fn check(root: &Path) -> Vec<AlignmentFinding> {

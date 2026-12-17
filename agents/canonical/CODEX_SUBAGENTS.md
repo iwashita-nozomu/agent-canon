@@ -46,8 +46,7 @@ owner、scope、result と必要な cleanup を根拠に判断します。
 
 ## この文書の読み方
 
-- この文書は、Codex runtime の subagent inventory、handoff、role mapping、および launch mechanics を所有します。workflow family と role guidance は `agents/task_catalog.yaml` を読みます。
-- 前半は coordination、handoff context、language / completeness / quality policy を扱い、後半は command surface、role mapping、write safety、model settings、smoke test を扱います。
+- この文書は委任・引継ぎ・起動を扱います。担当と実行設定は [Runtime Surfaces](#runtime-surfaces) を参照します。
 - parent agent、writer、reviewer は現在の判断に関係する節と選択済み role の案内を参照します。
 - この文書の `parent Sol` は `.codex/config.toml` の parent projection を指し、
   child profile authority は `agents/model_profiles.toml` が所有します。
@@ -309,56 +308,6 @@ Goal の存在だけでは、事前 fan-out、schedule、handoff file、進捗�
   読み込み、owner-critical operation、unresolved branch、または selected
   validation route が有効化したものだけを materialize します
 
-## Permanent Team To Codex Mapping
-
-この表は logical responsibility と capability route の対応です。Luna-backed
-rows は role 名の custom-agent alias を物理 team member として起動せず、選択済み
-role / Skills / authority を `$direct-luna-communication` packet に載せます。
-`terra`、`spark_worker`、`skill_evaluator` は能力差があるため独立 route のままです。
-
-| Permanent Team Role | Codex Subagent / Parent Role |
-| ------------------- | ---------------------------- |
-| `manager` | parent + `requirements_organizer` |
-| `terra` | conditional read-only cross-cutting specialist; `terra` profile only |
-| `manager_reviewer` | `manager_reviewer` |
-| `designer` | `detailed_designer` |
-| `design_reviewer` | `detailed_design_reviewer` |
-| `document_flow_reviewer` | `document_flow_reviewer` |
-| `test_designer` | `test_designer` |
-| `implementer` | `worker` by default; the selected typed route may supply `spark_worker` for a bounded slice, with actual tool-result evidence. Both roles may commit/push and return local head/check evidence; publisher/pr-processing owns Issue/PR writes and integration_executor owns merge/conflict resolution. |
-| `integration_executor` | existing `worker` executable with explicit integration scope; owns merge/conflict resolution and branch/tree readback |
-| `publisher` | existing `worker` executable with explicit publication scope; owns authorized Issue/PR writes and remote readback |
-| `change_reviewer` | `diff_triage_reviewer` by default; `python_reviewer`, `cpp_reviewer`, then `reviewer` only with language or broad-review eligibility evidence |
-| `final_reviewer` | `ship_reviewer` checks final diff traceability to the Abstract Design Frame and approved packet; then `reviewer` / `project_reviewer` when final gate escalation is needed |
-| `verifier` | prescribed validation runner |
-| `auditor` | selected completion evidence |
-| `researcher` | `literature_researcher` or `explorer` |
-| `research_reviewer` | `reviewer` |
-| `experimenter` | `experiment_runner` for runs; `worker` only for scoped runtime-output handling |
-| `experiment_reviewer` | `reviewer` |
-| `mathematical_correctness_reviewer` | existing Luna/high `reviewer` executable for source-bound mathematical claims |
-| `scheduler` | `execution_planner` |
-| `schedule_reviewer` | `plan_reviewer` |
-| `citation_evidence_reviewer` | `citation_evidence_reviewer` |
-| `notation_definition_reviewer` | `notation_definition_reviewer` |
-| `logic_gap_reviewer` | `logic_gap_reviewer` |
-| `infra_steward` | parent + `docs_workflow_steward` or infrastructure-focused `worker` planning |
-| `infra_reviewer` | `reviewer` |
-| `reproducibility_reviewer` | `reproducibility_reviewer` |
-| `scientific_computing_reviewer` | `scientific_computing_reviewer` |
-| `benchmark_reviewer` | `benchmark_reviewer` |
-| `artifact_reviewer` | `artifact_reviewer` |
-| `fair_data_reviewer` | `fair_data_reviewer` |
-| `ml_science_reviewer` | `ml_science_reviewer` |
-| `project_reviewer` | `project_reviewer` |
-| `docs_workflow_steward` | `docs_workflow_steward` |
-| `prompt_config_reviewer` | `prompt_config_reviewer` |
-| `python_reviewer` | `python_reviewer` |
-| `cpp_reviewer` | `cpp_reviewer` |
-| `report_reviewer` | `report_reviewer` |
-| `skill_evaluator` | fresh `skill_evaluator` for one explicit frozen Scenario Packet; artifact-only observed report |
-| Legacy label `critical_guardian` | Historical lookup label; active routing and inventory use `project_reviewer` |
-
 ## Built-In Or Project-Scoped Roles
 - `requirements_organizer`
   - 変更要求、source bucket、scope、acceptance criteria、reuse target を整理する
@@ -496,32 +445,14 @@ Git status and readback establish the current branch and preserve unknown state.
 
 ## Codex Model Settings
 
-`agents/model_profiles.toml` が canonical typed profile authority です。
-`agents/execution_topology.json` は logical role と physical execution profile の
-分離、および direct-Luna default を所有します。
-`tools/bin/agent-canon evaluate-codex-agent-roles` は closed generated views として
-`.codex/agents/*.toml` と `agents/agents_config.json` を materialize します。
-generated views は projection digest / readback surfaces であり、手動で編集しては
-なりません。model / reasoning の変更は registry / team / runtime source から始め、
-generated views を再生成して projection digest と readback を検証します。Codex
-runtime は再生成後に restart し、readback で反映を確認します。
+モデルと推論設定は `agents/model_profiles.toml`、論理 role と物理 profile の
+対応は `agents/execution_topology.json` が所有します。[Runtime Surfaces](#runtime-surfaces)
+に従い、`tools/bin/agent-canon evaluate-codex-agent-roles --check-role-views`
+で generated views を確認します。設定を読み込み済みの session は restart し、
+readback で反映を確認します。現行 Codex の仕様は `$openai-docs` を参照します。
 
-運用メモ:
-- OpenAI / Codex の current product evidence は `$openai-docs` で確認します。
-  この文書は product-evidence route を示します。
-- `agents/model_profiles.toml` の closed registry が parent / reasoning / implementation / ship / Spark / evaluator profiles と explicit role bindings を所有します。`.codex/agents/*.toml` と `agents/agents_config.json` は generated projection と runtime readback を提供します。`spark_worker` は typed fixed-packet route が選んだ機械的実装だけに使います。
-- 親の既定は Sol/high とし、Sol/xhigh は high-risk / final escalation evidence があるときに起動します
-- planning session の mode は official Codex CLI なら `/plan`、model / reasoning の切替は `/model`、approval preset は `/permissions` を使います
-- review / quality-check role TOML は Luna/high を使い、hypotheses を decision-owning reviewer または ship reviewer へ返します。reviewer が current snapshot、reachable path、contract、witness/static proof を確認して accept / reject を adjudicate し、integration executor / publisher が edit / rollback / publication route を担当します。`ship_reviewer` は明示された final escalation の候補です
-- Spark model は `spark_worker` の低遅延 implementation loop に集約し、repo inventory、tool drift survey、machine-report / experiment-log summarization、execution-only experiment / log work は Luna/high の通常 role に置きます。mini/medium は明示的な T14 skill validation の `skill_evaluator` に限ります。
-- 明示 spawn 許可がある repo-changing task では、coding / implementation / patch / doc-edit work の実装に必要な根拠を揃えてから、次の判断を変える独立検証だけを Luna review child へ切ります。各 replaceable responsibility は一つの owning review で足り、文書 flow、requirements / plan、report traceability、research perspective は distinct unresolved claim / risk があるときだけ追加します。
-- coding / implementation / patch / doc-edit work は、selected typed route の write-capable handoff と既存 readback を消費します。prompt-only bounded route は child を必要とせず、coordination route の parent/child ownership は上記の selected workflow owner に従います。
-- cross-module 整合、API shape、命名 / 責務境界、依存再構成、安全性、性能、conflict resolution のいずれかが入った時点で `worker` または設計 review へ戻します
-- Terra は canonical 登録された conditional read-only cross-cutting specialist candidate であり、always-on role ではありません。multi-owner dependency closure、compaction・long-run・incomplete handoff の context reconstruction、または複数案・finding の contradiction validation の evidence がある場合だけ active にし、evidence なしには選択しません。coordinator や general worker としては使わず、capability は `cross_owner_integration`、`context_reconstruction`、`adversarial_contradiction_validation` に限定します。
-- ユーザーが提示した alternative architecture、または既存 finding に含まれる alternative は adversarial comparison の入力として Terra に渡せます。Terra 自身による未要求の新規案生成、architecture の採用、final decision は行いません。
-- Terra の handback は owner closure と context capsule を含め、unresolved は Sol parent へ返します。
-- `document_flow_reviewer` は README / workflow / guide / design doc / paper、新用語、公開 API、reader-facing docs があるときに起動します。code-only owner-bounded change では省略できます
-- change-review decision が active のときは `diff_triage_reviewer` を既定 executable とします。`python_reviewer` / `cpp_reviewer` は changed-path evidence、parent packet evidence、または明示 review-pack activation で追加し、`reviewer` は broad diff / cross-surface / clause coverage に上げる場合だけ使います
+- `terra` は提示済みの案と根拠を独立検証し、未依頼の新規案の作成や採用判断はしません。
+- `document_flow_reviewer` は読者向けの構造・用語・公開APIに変更がある場合に選び、限定的なコード変更だけなら省きます。
 
 ## Research Perspective Review Pack
 

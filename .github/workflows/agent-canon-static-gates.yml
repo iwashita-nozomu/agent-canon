@@ -50,6 +50,17 @@ jobs:
           selector="${target_dir}/debug/agent-canon"
           [[ -x "${selector}" ]]
           printf 'AGENT_CANON_CLI=%s\n' "${selector}" >> "${GITHUB_ENV}"
+      - name: Setup Python for entrypoint regressions
+        if: github.event_name != 'push'
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.11"
+      - name: Verify entrypoint grammar and regressions
+        if: github.event_name != 'push'
+        run: |
+          "${AGENT_CANON_CLI:?AGENT_CANON_CLI is required}" docs check-entrypoints --root . --format json
+          python3 -m unittest tests.agent_tools.test_check_entrypoint_owner_map -v
+
       - name: Select validation units from trusted event diff
         id: select
         env:
