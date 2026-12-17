@@ -27,11 +27,11 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/structure
 ## Core Tool
 
 ```bash
-agent-canon structured-analysis document-inventory \
-  --root . \
-  --json-out reports/noncanonical-documents.json \
-  --markdown-out reports/noncanonical-documents.md
+agent-canon structured-analysis document-inventory --root .
 ```
+
+保存が必要なときだけ、`--runtime-root` で指定した外部ランタイム内に
+`--json-out`（後続ツール向け）か `--markdown-out`（人が読む場合）を指定します。
 
 Old Python document-inventory entrypoints have been retired. Update any caller
 that still names one to the Rust command before returning to the original task.
@@ -65,7 +65,6 @@ examples for their respective owners, not a required sequence for every document
 edit.
 
 ```bash
-agent-canon structured-analysis document-inventory --root .
 agent-canon check-convention-compliance
 ```
 
