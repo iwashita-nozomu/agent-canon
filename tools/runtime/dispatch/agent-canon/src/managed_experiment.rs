@@ -1339,6 +1339,10 @@ mod linux {
         let Ok(mut file) = open_artifact(&context.root, &manifest_path) else {
             return BTreeMap::new();
         };
+        let Ok(metadata) = file.metadata() else {
+            return BTreeMap::new();
+        };
+        let published = ArtifactIdentity::from_metadata(&metadata).modified_ns;
         let mut bytes = Vec::new();
         if file.read_to_end(&mut bytes).is_err() {
             return BTreeMap::new();
@@ -1443,8 +1447,10 @@ mod linux {
                 modified_ns: modified_ns as i128,
                 changed_ns: changed_ns as i128,
             };
-            if artifact_identity(&context.root, &context.paths.result.join(&relative))
-                .is_ok_and(|current| current == identity)
+            // Writes within one filesystem tick can share size, inode and timestamps.
+            if identity.modified_ns < published
+                && artifact_identity(&context.root, &context.paths.result.join(&relative))
+                    .is_ok_and(|current| current == identity)
             {
                 cache.insert(
                     relative,
@@ -3315,6 +3321,18 @@ mod linux {
             .expect("terminal summary writes");
             std::fs::write(&context.paths.manifest, b"initial\n")
                 .expect("initial run manifest writes");
+            // Establish an older snapshot without depending on clock resolution.
+            for path in [
+                "summary/same.txt",
+                "logs/same.txt",
+                "summary/summary.json",
+                "run_manifest.json",
+            ] {
+                std::fs::File::open(context.paths.result.join(path))
+                    .unwrap()
+                    .set_modified(std::time::SystemTime::UNIX_EPOCH)
+                    .unwrap();
+            }
             write_template_artifact_manifest(
                 &context,
                 vec![
@@ -3340,6 +3358,12 @@ mod linux {
             assert!(!cache.contains_key(Path::new("summary/same.txt")));
             assert!(!cache.contains_key(Path::new("run_manifest.json")));
             assert!(cache.contains_key(Path::new("logs/same.txt")));
+
+            std::fs::File::open(context.paths.result.join("summary/artifact-manifest.json"))
+                .unwrap()
+                .set_modified(std::time::SystemTime::UNIX_EPOCH)
+                .unwrap();
+            assert!(cached_artifact_digests(&context).is_empty());
 
             let digest = artifact_digest(
                 &context,
