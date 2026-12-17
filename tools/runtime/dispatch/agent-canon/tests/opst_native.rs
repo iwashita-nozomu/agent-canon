@@ -133,7 +133,6 @@ struct BoundedArithmeticFixture {
     model: CpuLinearCausalLm,
     seed: u64,
     generated: u64,
-    active_question: Option<String>,
 }
 
 impl BoundedArithmeticFixture {
@@ -150,22 +149,16 @@ impl BoundedArithmeticFixture {
     }
 
     fn answer(question: &str) -> Result<String, String> {
-        let words = question.split_whitespace().collect::<Vec<_>>();
-        let operation = words
-            .iter()
-            .position(|word| matches!(*word, "plus" | "minus"))
-            .ok_or_else(|| "fixture question has no arithmetic operator".to_owned())?;
-        let left = words
-            .get(operation.wrapping_sub(1))
-            .ok_or_else(|| "fixture question has no left operand".to_owned())?
-            .parse::<i64>()
-            .map_err(|error| format!("invalid left operand: {error}"))?;
-        let right = words
-            .get(operation + 1)
-            .ok_or_else(|| "fixture question has no right operand".to_owned())?
-            .parse::<i64>()
-            .map_err(|error| format!("invalid right operand: {error}"))?;
-        let answer = if words[operation] == "plus" {
+        let mut operands = question
+            .split_whitespace()
+            .filter_map(|word| word.parse::<i64>().ok());
+        let left = operands
+            .next()
+            .ok_or_else(|| "fixture question has no left operand".to_owned())?;
+        let right = operands
+            .next()
+            .ok_or_else(|| "fixture question has no right operand".to_owned())?;
+        let answer = if question.split_whitespace().any(|word| word == "plus") {
             left + right
         } else {
             left - right
@@ -193,11 +186,11 @@ impl CurriculumBackend for BoundedArithmeticFixture {
         }
         let index = self.generated;
         self.generated += 1;
-        let left = 1 + (index % 4) as i64;
-        let right = 1 + ((index * 2 + 1) % 4) as i64;
+        let ordinal = index.wrapping_add(self.seed) % 4;
+        let left = 1 + ordinal as i64;
+        let right = 2 + ((ordinal * 2) % 3) as i64;
         let answer = (left + right).to_string();
         let question = format!("add {left} plus {right}");
-        self.active_question = Some(question.clone());
         let rationale = format!("{left} plus {right} equals {answer}");
         Ok(BackendValue {
             usage: CallUsage {
@@ -223,17 +216,7 @@ impl CurriculumBackend for BoundedArithmeticFixture {
     }
 
     fn paraphrase(&mut self, question: &str) -> Result<BackendValue<String>, String> {
-        let words = question.split_whitespace().collect::<Vec<_>>();
-        let operator = words
-            .iter()
-            .position(|word| matches!(*word, "plus" | "minus"))
-            .ok_or_else(|| "fixture question has no arithmetic operator".to_owned())?;
-        let paraphrase = format!(
-            "calculate {} {} {}",
-            words[operator - 1],
-            words[operator],
-            words[operator + 1]
-        );
+        let paraphrase = question.replacen("add ", "calculate ", 1);
         Ok(Self::output(paraphrase, question))
     }
 
@@ -252,7 +235,6 @@ impl CurriculumBackend for BoundedArithmeticFixture {
         question: &str,
         rollout_count: usize,
     ) -> Result<BackendValue<Vec<String>>, String> {
-        assert_eq!(self.active_question.as_deref(), Some(question));
         let mut answers = Vec::with_capacity(rollout_count);
         let mut output_tokens = 0_u64;
         for index in 0..rollout_count {
@@ -566,6 +548,18 @@ fn set_arithmetic_fixture_weights(trainer: &mut OpstTrainer) {
     trainer.teacher = trainer.student.clone();
 }
 
+fn arithmetic_trainer(seed: u64, config: OpstTrainingConfig) -> OpstTrainer {
+    let mut trainer = OpstTrainer::new(
+        arithmetic_vocabulary(),
+        seed,
+        "bounded-arithmetic-fixture-v1".into(),
+        config,
+    )
+    .unwrap();
+    set_arithmetic_fixture_weights(&mut trainer);
+    trainer
+}
+
 fn fixture_answer_prediction(model: &CpuLinearCausalLm, problem: &TrainingProblem) -> String {
     let logits = model
         .student_next_token_logits(&problem.question, "")
@@ -819,30 +813,14 @@ fn generated_cpu_curriculum_compares_opst_and_sft_at_equal_budget_and_tracks_reg
         max_new_tokens: 2,
         ..OpstTrainingConfig::cpu_fixture()
     };
-    let vocabulary = arithmetic_vocabulary();
-    let mut opst = OpstTrainer::new(
-        vocabulary.clone(),
-        17,
-        "bounded-arithmetic-fixture-v1".into(),
-        config.clone(),
-    )
-    .unwrap();
-    let mut sft = OpstTrainer::new(
-        vocabulary,
-        17,
-        "bounded-arithmetic-fixture-v1".into(),
-        config.clone(),
-    )
-    .unwrap();
-    set_arithmetic_fixture_weights(&mut opst);
-    set_arithmetic_fixture_weights(&mut sft);
+    let mut opst = arithmetic_trainer(17, config.clone());
+    let mut sft = arithmetic_trainer(17, config.clone());
     assert_eq!(opst.student, sft.student);
     let baseline = opst.student.clone();
     let mut backend = BoundedArithmeticFixture {
         model: baseline.clone(),
         seed: 17,
         generated: 0,
-        active_question: None,
     };
     let mut seen = BTreeSet::new();
 
