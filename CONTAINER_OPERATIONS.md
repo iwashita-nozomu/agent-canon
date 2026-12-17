@@ -56,23 +56,21 @@ Python dependencies. Its shell adapter uses only fixed bootstrap constants in
 `bootstrap/host/lifecycle/entrypoint.sh`, builds or adopts the image, and starts the
 resident container. The controller and all structured TOML/JSON, state, tool,
 check, and eval work run through `docker exec` in that container; the
-controller has no Docker lifecycle or Docker RPC path. The writable mount is
-the credential-free `<install-root>/.runtime/container-state/`. Container-side
-target state is exported as a strict `mounts.tsv`; host Docker validates and
-applies each target row at resident replacement. Systemd and credentialed
+controller has no Docker lifecycle or Docker RPC path. See the
+[resident storage and identity](documents/runtime/bootstrap-runtime.md#resident-storage-and-identity)
+for the volume and host paths. Host Docker applies registered targets at replacement. Systemd and credentialed
 source/archive Git remain host operations.
 
 When the control root is the real home, host install/update records every
 managed Codex config, agent, and skill link in
-`<install-root>/.runtime/container-state/global-links.tsv`. Uninstall verifies
+`<control-parent-root>/.runtime/container-state/global-links.tsv`. Uninstall verifies
 the exact recorded target/source pair before removing or restoring it, so a
 foreign link with a similar source prefix remains untouched.
 
 Bootstrap treats the Docker CLI/daemon as available. It does not run Docker
 version, daemon, buildx, context, architecture, rootless, rootful, or UID/GID
 preflights. Docker command failures are returned with Docker's exit code and
-stderr. Container process identity and UID/GID mapping are host/caller policy;
-AgentCanon does not create a user or pass `--user`.
+stderr.
 
 ## Shared image and resident container
 
@@ -263,14 +261,10 @@ pre-existing resources. Remove the runtime directory only after pending spool,
 archive lease, and rollback state have been resolved and absence has been read
 back.
 
-An authorized rebuild/replacement must also complete
-[rebuild cleanup](agents/skills/environment-cleanup.md#rebuild-cleanup) through
-this lifecycle: remove superseded containers, image generations, and exclusive
-state in the same operation, including generations retained for transactional
-recovery. Migrate required spool/data first; preserve current/shared and
-pre-existing resources. Neither later `gc` nor rollback retention waives removal.
-Successful install/update or healthy status alone is not deletion evidence;
-failed or unverified cleanup leaves the rebuild incomplete.
+Ordinary updates keep the active and previous verified generations for rollback.
+Use `gc` for expired owned generations. For explicit retirement, follow
+[rebuild cleanup](agents/skills/environment-cleanup.md#rebuild-cleanup) after
+checking pending delivery, data migration and the requested recovery scope.
 
 ## Validation
 

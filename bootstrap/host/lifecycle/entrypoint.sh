@@ -61,7 +61,7 @@ usage: bootstrap.sh [--repository-root PATH] --control-parent-root PATH
                     [--manifest PATH] OPERATION [OPTIONS]
 
 OPERATION: install | update | start | status | stop | rollback | uninstall |
-           sync | scheduler | target | tool | template | codex | eval | task | gc
+           sync | scheduler | target | tool | template | codex | eval | task | gc | exec
 
 Source-backed lifecycle operations use Git; source-free Codex bundles use the
 packaged host adapter and the existing resident container. AgentCanon Python
@@ -79,6 +79,10 @@ host adapter command list.
 USAGE
   if [[ "$operation" == install || "$operation" == update ]]; then
     printf '\n  --local-build  Build a missing environment image directly from source.\n'
+  elif [[ "$operation" == exec ]]; then
+    printf '\n  exec --root PATH -- COMMAND [ARGS...]  Pass all arguments after -- to the tool.\n'
+  elif [[ "$operation" == eval ]]; then
+    printf '\n  eval sync --run-id ID\n'
   fi
 }
 
@@ -542,11 +546,12 @@ _agent_canon_validate_new_path() {
 
 _agent_canon_validate_roots() {
   local control default_runtime
-  if ! control=$(realpath -e -- "$AGENT_CANON_CONTROL_ROOT" 2>/dev/null); then
+  if ! control=$(CDPATH= cd -- "$AGENT_CANON_CONTROL_ROOT" 2>/dev/null && pwd -P); then
     control=
   fi
   [[ -n "$control" && -d "$control" ]] || {
     _agent_canon_json_error control_root_invalid "control parent root must be an existing directory"
+    return 2
   }
   AGENT_CANON_CONTROL_ROOT=$control
   default_runtime="$AGENT_CANON_CONTROL_ROOT/.runtime"
@@ -4560,6 +4565,28 @@ _agent_canon_exec_is_docs_check() {
   return 1
 }
 
+_agent_canon_stop_locked() {
+  local container=$(_agent_canon_container_name)
+  if "$AGENT_CANON_DOCKER_CMD" container inspect "$container" >/dev/null 2>&1; then
+    _agent_canon_use_active_image "$container"
+    _agent_canon_validate_existing_container "$container" \
+      "$AGENT_CANON_STATE_ROOT/mounts.tsv" 1 0
+    if ! _agent_canon_run_controller "$container" stop >/dev/null; then
+      _agent_canon_json_error stop_state_transition_failed "resident state could not enter stopped state"
+    fi
+    if ! "$AGENT_CANON_DOCKER_CMD" stop --time 10 "$container" >/dev/null; then
+      AGENT_CANON_CONTAINER_ID="$("$AGENT_CANON_DOCKER_CMD" container inspect --format '{{.Id}}' "$container")"
+      _agent_canon_run_controller "$container" start >/dev/null ||
+        _agent_canon_json_error stop_recovery_failed "failed to restore ready state after Docker stop failure"
+      _agent_canon_json_error stop_failed "Docker could not stop the resident container"
+    fi
+    if ! "$AGENT_CANON_DOCKER_CMD" rm "$container" >/dev/null; then
+      _agent_canon_json_error stop_remove_failed "Docker could not remove the stopped resident container"
+    fi
+  fi
+  printf '{"schema":"agent-canon.bootstrap-receipt.v2","status":"ok","operation":"stop","code":"stopped","container":"%s"}\n' "$container"
+  return 0
+}
 bootstrap_host_entrypoint() {
   local repository_root=$1
   shift
@@ -4688,6 +4715,7 @@ bootstrap_host_entrypoint() {
   _agent_canon_prepare_host_runtime
   local index
   for index in "${!command_args[@]}"; do
+    [[ "${command_args[index]}" == -- ]] && break
     if [[ "${command_args[index]}" == --image-ref && $((index + 1)) -lt ${#command_args[@]} ]]; then
       image_ref=${command_args[index+1]}
     fi
@@ -4706,18 +4734,12 @@ bootstrap_host_entrypoint() {
     unset AGENT_CANON_LOCAL_BUILD
   fi
   if [[ "$operation" == eval && "${command_args[1]:-}" == sync ]]; then
-    local eval_run_id=${command_args[3]:-} eval_index=2
-    while ((eval_index < ${#command_args[@]})); do
-      if [[ "${command_args[eval_index]}" == --run-id &&
-            $((eval_index + 1)) -lt ${#command_args[@]} ]]; then
-        eval_run_id=${command_args[eval_index+1]}
-        eval_index=$((eval_index + 1))
-      fi
-      eval_index=$((eval_index + 1))
-    done
-    [[ "$eval_run_id" =~ ^[A-Za-z0-9_.-]{1,128}$ ]] ||
+    if [[ ${#command_args[@]} -ne 4 || ${command_args[2]:-} != --run-id ||
+          ! ${command_args[3]:-} =~ ^[A-Za-z0-9_.-]{1,128}$ || ${command_args[3]:-} == --* ]]; then
       _agent_canon_json_error argument_missing "eval sync requires a valid --run-id"
-    _agent_canon_with_replacement_lock _agent_canon_eval_sync_locked "$eval_run_id"
+      return 2
+    fi
+    _agent_canon_with_replacement_lock _agent_canon_eval_sync_locked "${command_args[3]}"
     return $?
   fi
   case "$operation" in
@@ -4757,27 +4779,8 @@ bootstrap_host_entrypoint() {
       return 0
       ;;
     stop)
-      local container=$(_agent_canon_container_name) current_ref
-      if "$AGENT_CANON_DOCKER_CMD" container inspect "$container" >/dev/null 2>&1; then
-        _agent_canon_use_active_image "$container"
-        current_ref=$AGENT_CANON_IMAGE_REF
-        _agent_canon_validate_existing_container "$container" \
-          "$AGENT_CANON_STATE_ROOT/mounts.tsv" 1 0
-        if ! _agent_canon_run_controller "$container" stop >/dev/null; then
-          _agent_canon_json_error stop_state_transition_failed "resident state could not enter stopped state"
-        fi
-        if ! "$AGENT_CANON_DOCKER_CMD" stop --time 10 "$container" >/dev/null; then
-          AGENT_CANON_CONTAINER_ID="$("$AGENT_CANON_DOCKER_CMD" container inspect --format '{{.Id}}' "$container")"
-          _agent_canon_run_controller "$container" start >/dev/null ||
-            _agent_canon_json_error stop_recovery_failed "failed to restore ready state after Docker stop failure"
-          _agent_canon_json_error stop_failed "Docker could not stop the resident container"
-        fi
-        if ! "$AGENT_CANON_DOCKER_CMD" rm "$container" >/dev/null; then
-          _agent_canon_json_error stop_remove_failed "Docker could not remove the stopped resident container"
-        fi
-      fi
-      printf '{"schema":"agent-canon.bootstrap-receipt.v2","status":"ok","operation":"stop","code":"stopped","container":"%s"}\n' "$container"
-      return 0
+      _agent_canon_with_replacement_lock _agent_canon_stop_locked
+      return $?
       ;;
     uninstall)
       _agent_canon_with_replacement_lock _agent_canon_uninstall_locked

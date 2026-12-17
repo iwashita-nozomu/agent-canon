@@ -229,11 +229,18 @@ is one OCI index for `linux/amd64` and `linux/arm64`; Docker selects the native
 variant without a user platform selector. `start` creates or starts at most
 one manifest-owned container. The image contains the Rust CLI, Python tools,
 configured LSP servers, and the AgentCanon-owned eval definitions/configuration
-needed to evaluate a source-free target. Container process identity and
-UID/GID mapping are owned by the host/caller environment; AgentCanon does not
-create a user, pass `--user`, or validate that policy. A matching pre-existing
+needed to evaluate a source-free target. A matching pre-existing
 image tag is adopted by exact ID without overwrite; an unowned pre-existing
 image remains outside uninstall.
+
+### Resident storage and identity
+
+The resident runs with the caller UID:GID (`--user`). Volume initialization and
+copy helpers use `0:0`. Docker mounts the named state volume at `/var/lib/agent-canon`
+and binds the installed source and source-sync directory read-only. Under
+`<control-parent-root>/.runtime/`, the host owns `host-state/` (image selection
+and generation lock), `container-state/` (mount registry and global links),
+and `source-sync/`. The install root supplies source independently of these paths.
 
 After install, update, or rollback readback, `host-state/active-image.tsv`
 atomically records the exact resident `Config.Image` reference and immutable
@@ -256,6 +263,12 @@ when the environment or required mounts changed. Image or resident failure
 never rolls back the source checkout; the previous resident is kept or restored
 according to the existing runtime replacement route.
 `main` and `latest` are discovery labels only and are never runtime identity.
+
+For one-shot host operations on macOS use Bash 5 and a PATH with `flock`
+(shared and exclusive descriptor locks). Control roots resolve through
+`cd` and `pwd -P`. Bundle and export operations using GNU realpath options
+require GNU coreutils on PATH. Run `bash bootstrap.sh --control-parent-root PATH gc --dry-run`
+with the same shell and PATH used for lifecycle commands.
 
 On Linux and WSL with a usable systemd user manager, the host `install` enables the
 one-shot `agent-canon-sync.timer`; its service exits after one sync. The timer

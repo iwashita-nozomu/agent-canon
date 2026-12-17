@@ -57,6 +57,11 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Check host bootstrap routes
+        if: runner.os != 'Windows'
+        shell: bash
+        run: bash tests/bootstrap/host_routes.sh
+
       - name: Install pinned Rust toolchain
         shell: bash
         run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component rustfmt --component clippy
