@@ -61,3 +61,22 @@ downstream design agent-eval-accumulation.md repairs missing accumulated eval fa
   [runtime log archive owner](../../documents/runtime/runtime-log-archive.md).
 - For a requested durable Issue, use [issue-finding-report](issue-finding-report.md).
   Claim publication only from the publisher's result and remote readback.
+
+## Optional learned step diagnosis
+
+When OAT diagnosis was explicitly selected, read its records from the dashboard's
+`oat_step_diagnostics` field or the external runtime artifact at
+`eval-results/oat-step-diagnosis/diagnoses.jsonl`. It is a local, offline producer over the caller's
+explicit trace bundle; it does not discover sessions or collect logs. Its input
+contains the question, visible tool-event summaries, visible assistant output,
+and rubric outcome references. Hidden reasoning and private session storage are
+not inputs.
+
+Preserve the model, calibration, and upstream revisions with each selected
+step. A selected step is an investigation candidate, not an established cause;
+trace its evidence locator and compare it with the underlying run evidence
+before routing a repair. Detection mode may return no selected steps. Missing,
+unobservable, or truncated steps stay `unknown` and do not count as normal.
+The calibrated step scores are dependent within a trajectory, so the artifact
+does not claim a formal false-positive guarantee. A diagnostic record alone
+does not trigger code changes, Issue closure, or permission changes.

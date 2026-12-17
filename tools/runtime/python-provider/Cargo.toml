@@ -2,7 +2,7 @@
 # contract implementation
 # responsibility Builds the optional safe native connection to the selected external CPython runtime.
 # upstream design ../../../documents/design/rust-agent-tool-migration.md preserves external Python provider APIs
-# downstream implementation src/main.rs invokes existing PDF and proof-trace providers
+# downstream implementation src/main.rs routes PDF, proof-trace, JIT, and optional OAT providers
 # @dependency-end
 
 [package]

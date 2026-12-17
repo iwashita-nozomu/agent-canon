@@ -74,6 +74,7 @@ Rust first-class commands retain their existing public shape:
 agent-canon docs check ...
 agent-canon semantic-index ...
 agent-canon structured-analysis ...
+agent-canon oat-step-diagnosis --input <explicit-cohort.json> --oat-root <pinned-OAT-checkout> --proxy-model <local-snapshots/revision>
 agent-canon scip-index index ...
 agent-canon scip-index query ...
 agent-canon git-dependency-diff-summary ...
@@ -92,6 +93,12 @@ is callable through the namespaced route using its typed descriptor:
 Catalog-declared native CLI commands use the same route and execute their fixed
 argv prefix directly inside the authenticated tool container; they do not add
 host executables or shell-command dispatch.
+
+`oat-step-diagnosis` is an explicit offline command. It uses only a caller-
+selected JSON cohort, a clean OAT checkout at the pinned revision, and a local
+Hugging Face snapshot; it does not discover sessions, download models, or run
+during ordinary log analysis. See the [OAT step diagnosis guide](../documents/tools/oat_step_diagnosis.md)
+for its cohort schema, split rules, artifact, and limits.
 
 ### Native CLI release workflow
 

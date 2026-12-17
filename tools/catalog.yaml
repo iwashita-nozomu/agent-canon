@@ -2262,6 +2262,40 @@ entries:
       - tests/agent_tools/test_evaluate_agent_run.py
       - tools/runtime/dispatch/agent-canon/tests/run_evaluation_native.rs
 
+  - id: opst-training-fixture
+    public: true
+    summary: Trains bounded native CPU weights from selected OPST curriculum artifacts.
+    path: tools/runtime/dispatch/agent-canon/src/opst.rs
+    family: experiments
+    role: experiment
+    status: canonical
+    command: tools/bin/agent-canon opst train --input <request.json> --checkpoint-out <checkpoint.json>
+    dispatch:
+      runtime: rust
+      argv: [tools/bin/agent-canon, opst, train]
+      execution_plane: tool-container
+      cwd: source-root
+      env: allowlisted
+      stdin: inherited
+      stdout: captured
+      stderr: captured
+      exit: propagate
+      signal: propagate
+      side_effect: external-artifact
+      output_root: external-runtime
+      written_paths: []
+    writes: true
+    default_wiring:
+      ci: false
+      pr_check: false
+    docs:
+      - tools/README.md
+      - documents/tools/README.md
+      - documents/tools/opst.md
+      - documents/design/opst-implementation.md
+    tests:
+      - tools/runtime/dispatch/agent-canon/tests/opst_native.rs
+
   - id: generate-agent-improvement-guide
     summary: Generates PR and push-time guidance from memory, eval, hook, and issue evidence.
     path: tools/runtime/dispatch/agent-canon/src/agent_runtime_dashboard.rs
@@ -2327,6 +2361,43 @@ entries:
       - documents/runtime/runtime-log-archive.md
     tests:
       - tests/agent_tools/test_generate_agent_runtime_dashboard.py
+
+  - id: oat-step-diagnosis
+    public: true
+    summary: Optionally trains the pinned OAT one-class model on explicit rubric-confirmed successful traces and scores selected trace steps offline.
+    path: tools/runtime/dispatch/agent-canon/src/oat_diagnosis.rs
+    family: agent_tools
+    role: helper
+    status: canonical
+    audience: user
+    placement: user_entrypoint
+    command: tools/bin/agent-canon oat-step-diagnosis --input PATH --oat-root PATH --proxy-model SNAPSHOTS/REVISION
+    dispatch:
+      runtime: rust
+      argv: [tools/bin/agent-canon, oat-step-diagnosis]
+      execution_plane: tool-container
+      cwd: target-root
+      env: allowlisted
+      stdin: inherited
+      stdout: inherited
+      stderr: inherited
+      exit: propagate
+      signal: propagate
+      side_effect: external-artifact
+      output_root: external-runtime
+      written_paths: []
+    writes: true
+    default_wiring:
+      ci: false
+      pr_check: false
+    docs:
+      - tools/README.md
+      - documents/tools/oat_step_diagnosis.md
+      - eval/definitions/README.md
+      - agents/skills/agent-log-analysis.md
+      - documents/runtime/runtime-log-archive.md
+    tests:
+      - tools/runtime/dispatch/agent-canon/src/oat_diagnosis.rs
 
   - id: compare-agent-run-paths
     summary: Compares two run bundles for route and static-feedback differences.
