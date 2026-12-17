@@ -9,7 +9,7 @@
 use rustpython_ast::bigint::BigInt;
 use serde::Serialize;
 use serde_json::{json, Value};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Debug)]
@@ -252,12 +252,77 @@ fn excluded(path: &Path, patterns: &[String]) -> bool {
         })
 }
 
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+enum SourceLanguage {
+    Python,
+    Cpp,
+}
+
+impl SourceLanguage {
+    fn from_path(path: &Path) -> Option<Self> {
+        match path
+            .extension()
+            .and_then(|value| value.to_str())
+            .unwrap_or("")
+        {
+            "py" => Some(Self::Python),
+            "c" | "cc" | "cpp" | "cxx" | "h" | "hpp" | "hh" | "hxx" => Some(Self::Cpp),
+            _ => None,
+        }
+    }
+
+    fn requested(language: &str) -> Vec<Self> {
+        match language {
+            "python" => vec![Self::Python],
+            "cpp" => vec![Self::Cpp],
+            _ => vec![Self::Python, Self::Cpp],
+        }
+    }
+}
+
+fn selected_languages(
+    root: &Path,
+    targets: &[PathBuf],
+    requested: &str,
+) -> Result<Vec<SourceLanguage>, String> {
+    let allowed = SourceLanguage::requested(requested);
+    if targets.is_empty() {
+        return Ok(allowed);
+    }
+    let mut selected = BTreeSet::new();
+    let mut directory_target = false;
+    for target in targets {
+        let path = if target.is_absolute() {
+            target.clone()
+        } else {
+            root.join(target)
+        };
+        let metadata = std::fs::symlink_metadata(&path)
+            .map_err(|error| format!("{}: {error}", path.display()))?;
+        if metadata.is_dir() {
+            directory_target = true;
+        } else if let Some(language) = SourceLanguage::from_path(&path) {
+            if allowed.contains(&language) {
+                selected.insert(language);
+            }
+        }
+    }
+    if directory_target {
+        Ok(allowed)
+    } else {
+        Ok(selected.into_iter().collect())
+    }
+}
+
 fn files(
     root: &Path,
     targets: &[PathBuf],
     patterns: &[String],
-    language: &str,
+    languages: &[SourceLanguage],
 ) -> Result<Vec<PathBuf>, String> {
+    if languages.is_empty() {
+        return Ok(Vec::new());
+    }
     let mut pending = if targets.is_empty() {
         vec![(root.to_path_buf(), true)]
     } else {
@@ -297,13 +362,8 @@ fn files(
             {
                 continue;
             }
-            let suffix = path
-                .extension()
-                .and_then(|value| value.to_str())
-                .unwrap_or("");
-            if (language != "cpp" && suffix == "py")
-                || (language != "python"
-                    && ["c", "cc", "cpp", "cxx", "h", "hpp", "hh", "hxx"].contains(&suffix))
+            if SourceLanguage::from_path(&path)
+                .is_some_and(|language| languages.contains(&language))
             {
                 selected.insert(resolved);
             }
@@ -452,10 +512,11 @@ fn execute(options: Options) -> Result<i32, String> {
         .root
         .canonicalize()
         .map_err(|error| error.to_string())?;
-    let selected = files(&root, &options.paths, &options.excludes, &options.language)?;
-    let mut usage = files(&root, &[], &options.excludes, &options.language)?
+    let languages = selected_languages(&root, &options.paths, &options.language)?;
+    let selected = files(&root, &options.paths, &options.excludes, &languages)?;
+    let mut usage = files(&root, &[], &options.excludes, &languages)?
         .into_iter()
-        .collect::<std::collections::BTreeSet<_>>();
+        .collect::<BTreeSet<_>>();
     usage.extend(selected.iter().cloned());
     let mut source_roots = vec![root.clone()];
     for extra in &options.usage_roots {
@@ -476,16 +537,11 @@ fn execute(options: Options) -> Result<i32, String> {
                 .ok_or("usage source parent missing")?
                 .to_path_buf()
         };
-        usage.extend(files(
-            &base,
-            &[extra],
-            &options.excludes,
-            &options.language,
-        )?);
+        usage.extend(files(&base, &[extra], &options.excludes, &languages)?);
         source_roots.push(base);
     }
     for module in &options.dependency_modules {
-        if options.language == "cpp" {
+        if !languages.contains(&SourceLanguage::Python) {
             continue;
         }
         let output = std::process::Command::new(
@@ -512,11 +568,16 @@ fn execute(options: Options) -> Result<i32, String> {
             for _ in module.split('.') {
                 source_root.pop();
             }
-            usage.extend(files(&location, &[], &options.excludes, "python")?);
+            usage.extend(files(
+                &location,
+                &[],
+                &options.excludes,
+                &[SourceLanguage::Python],
+            )?);
             source_roots.push(source_root);
         }
         if let Some(origin) = value["origin"].as_str().map(PathBuf::from).filter(|path| {
-            path.extension().is_some_and(|extension| extension == "py") && path.is_file()
+            SourceLanguage::from_path(path) == Some(SourceLanguage::Python) && path.is_file()
         }) {
             let mut source_root = origin
                 .parent()
@@ -529,11 +590,15 @@ fn execute(options: Options) -> Result<i32, String> {
             source_roots.push(source_root);
         }
     }
+    let mut selected_sources = BTreeMap::new();
     let cpp_sources = usage
         .iter()
-        .filter(|path| !path.extension().is_some_and(|suffix| suffix == "py"))
+        .filter(|path| SourceLanguage::from_path(path) == Some(SourceLanguage::Cpp))
         .map(|path| {
             cpp_source(path).map(|source| {
+                if selected.binary_search(path).is_ok() {
+                    selected_sources.insert(path.clone(), source.clone());
+                }
                 (
                     path.to_string_lossy().into_owned(),
                     crate::oop_cpp::mask(&source),
@@ -543,45 +608,50 @@ fn execute(options: Options) -> Result<i32, String> {
         .collect::<Result<Vec<_>, _>>()?;
     let python_sources = usage
         .iter()
-        .filter(|path| path.extension().is_some_and(|suffix| suffix == "py"))
+        .filter(|path| SourceLanguage::from_path(path) == Some(SourceLanguage::Python))
         .map(|path| {
             std::fs::read_to_string(path)
-                .map(|source| (path.to_string_lossy().into_owned(), source))
+                .map(|source| {
+                    if selected.binary_search(path).is_ok() {
+                        selected_sources.insert(path.clone(), source.clone());
+                    }
+                    (path.to_string_lossy().into_owned(), source)
+                })
                 .map_err(|error| error.to_string())
         })
         .collect::<Result<Vec<_>, _>>()?;
     let python_usage = crate::oop_python::usage_index(&python_sources, &source_roots);
     let mut findings = Vec::new();
     for path in &selected {
-        let source = if path.extension().is_some_and(|suffix| suffix == "py") {
-            std::fs::read_to_string(path).map_err(|error| error.to_string())?
-        } else {
-            cpp_source(path)?
-        };
+        let source = selected_sources
+            .get(path)
+            .ok_or_else(|| format!("selected source was not loaded: {}", path.display()))?;
         let relative = path.strip_prefix(&root).unwrap_or(path).to_string_lossy();
-        if path.extension().is_some_and(|suffix| suffix == "py") {
-            findings.extend(crate::oop_python::analyze_with_usage(
+        match SourceLanguage::from_path(path) {
+            Some(SourceLanguage::Python) => findings.extend(crate::oop_python::analyze_with_usage(
                 &relative,
-                &source,
+                source,
                 &options.thresholds,
                 Some(&python_usage),
                 &path.to_string_lossy(),
-            ));
-        } else {
-            findings.extend(crate::oop_cpp::analyze(
-                &relative,
-                &source,
-                &options.thresholds,
-            ));
-            findings.extend(crate::oop_cpp::dependency_findings(
-                &relative,
-                &source,
-                &cpp_sources,
-            ));
+            )),
+            Some(SourceLanguage::Cpp) => {
+                findings.extend(crate::oop_cpp::analyze(
+                    &relative,
+                    source,
+                    &options.thresholds,
+                ));
+                findings.extend(crate::oop_cpp::dependency_findings(
+                    &relative,
+                    source,
+                    &cpp_sources,
+                ));
+            }
+            None => return Err(format!("unsupported selected source: {}", path.display())),
         }
     }
     if !options.baseline.is_empty() {
-        let baseline = baseline_findings(&root, &selected, &options)?;
+        let baseline = baseline_findings(&root, &selected, &languages, &options)?;
         findings = new_findings(findings, &baseline);
     }
     let summary = summary(&root, &selected, &findings, &options.excludes);
@@ -590,7 +660,17 @@ fn execute(options: Options) -> Result<i32, String> {
             let mut payloads = findings.iter().map(Finding::payload).collect::<Vec<_>>();
             if options.include_snippets {
                 for (payload, finding) in payloads.iter_mut().zip(&findings) {
-                    payload["snippet"] = json!(snippet(&root, finding, &options.snippet_context));
+                    let path = PathBuf::from(&finding.path);
+                    let path = if path.is_absolute() {
+                        path
+                    } else {
+                        root.join(path)
+                    };
+                    let source = selected_sources
+                        .get(&path)
+                        .map(String::as_str)
+                        .unwrap_or("");
+                    payload["snippet"] = json!(snippet(source, finding, &options.snippet_context));
                 }
             }
             println!(
@@ -599,7 +679,10 @@ fn execute(options: Options) -> Result<i32, String> {
                     .map_err(|error| error.to_string())?
             );
         }
-        "markdown" => print!("{}", markdown(&root, &summary, &findings, &options)),
+        "markdown" => print!(
+            "{}",
+            markdown(&root, &summary, &findings, &options, &selected_sources)
+        ),
         _ => {
             let mut sorted = findings.iter().collect::<Vec<_>>();
             sorted.sort_by_key(|finding| (&finding.path, finding.line, &finding.kind));
@@ -662,8 +745,7 @@ fn cpp_source(path: &Path) -> Result<String, String> {
     Ok(text)
 }
 
-fn snippet(root: &Path, finding: &Finding, context: &BigInt) -> String {
-    let text = std::fs::read_to_string(root.join(&finding.path)).unwrap_or_default();
+fn snippet(text: &str, finding: &Finding, context: &BigInt) -> String {
     let lines = text.lines().collect::<Vec<_>>();
     let start = (&BigInt::from(finding.line) - context - BigInt::from(1)).max(BigInt::from(0));
     let end = (&BigInt::from(finding.line) + context).min(BigInt::from(lines.len()));
@@ -690,6 +772,7 @@ fn snippet(root: &Path, finding: &Finding, context: &BigInt) -> String {
 fn baseline_findings(
     root: &Path,
     selected: &[PathBuf],
+    languages: &[SourceLanguage],
     options: &Options,
 ) -> Result<Vec<Finding>, String> {
     let temporary = tempfile::tempdir().map_err(|error| error.to_string())?;
@@ -706,6 +789,11 @@ fn baseline_findings(
             String::from_utf8_lossy(&output.stderr).trim()
         ));
     }
+    let selected_relative = selected
+        .iter()
+        .filter_map(|path| path.strip_prefix(root).ok())
+        .map(Path::to_path_buf)
+        .collect::<BTreeSet<_>>();
     for relative in String::from_utf8_lossy(&output.stdout).lines() {
         let relative = Path::new(relative);
         if !relative
@@ -714,16 +802,10 @@ fn baseline_findings(
         {
             continue;
         }
-        let suffix = relative
-            .extension()
-            .and_then(|value| value.to_str())
-            .unwrap_or("");
-        let matches_language = match options.language.as_str() {
-            "python" => suffix == "py",
-            "cpp" => ["c", "cc", "cpp", "cxx", "h", "hpp", "hh", "hxx"].contains(&suffix),
-            _ => ["py", "c", "cc", "cpp", "cxx", "h", "hpp", "hh", "hxx"].contains(&suffix),
-        };
-        if !matches_language || excluded(relative, &options.excludes) {
+        if !SourceLanguage::from_path(relative)
+            .is_some_and(|language| languages.contains(&language))
+            || excluded(relative, &options.excludes)
+        {
             continue;
         }
         let output = std::process::Command::new("git")
@@ -749,68 +831,83 @@ fn baseline_findings(
         }
         std::fs::write(path, output.stdout).map_err(|error| error.to_string())?;
     }
-    let baseline_files = selected
+    let baseline_files = selected_relative
         .iter()
-        .filter_map(|path| path.strip_prefix(root).ok())
         .map(|relative| temporary.path().join(relative))
         .filter(|path| path.is_file())
         .collect::<Vec<_>>();
-    let usage_files = files(temporary.path(), &[], &options.excludes, &options.language)?;
+    let usage_files = files(temporary.path(), &[], &options.excludes, languages)?;
+    let selected_paths = baseline_files.iter().cloned().collect::<BTreeSet<_>>();
+    let mut selected_source_texts = BTreeMap::new();
     let python_sources = usage_files
         .iter()
-        .filter(|path| path.extension().is_some_and(|suffix| suffix == "py"))
+        .filter(|path| SourceLanguage::from_path(path) == Some(SourceLanguage::Python))
         .map(|path| {
-            std::fs::read_to_string(path)
-                .map(|source| (path.to_string_lossy().into_owned(), source))
-                .map_err(|error| error.to_string())
+            let source = std::fs::read_to_string(path).map_err(|error| error.to_string())?;
+            if selected_paths.contains(path) {
+                selected_source_texts.insert(path.clone(), source.clone());
+            }
+            Ok((path.to_string_lossy().into_owned(), source))
         })
-        .collect::<Result<Vec<_>, _>>()?;
+        .collect::<Result<Vec<_>, String>>()?;
     let python_usage =
         crate::oop_python::usage_index(&python_sources, &[temporary.path().to_path_buf()]);
     let cpp_sources = usage_files
         .iter()
-        .filter(|path| !path.extension().is_some_and(|suffix| suffix == "py"))
+        .filter(|path| SourceLanguage::from_path(path) == Some(SourceLanguage::Cpp))
         .map(|path| {
-            std::fs::read_to_string(path)
-                .map(|source| {
-                    (
-                        path.to_string_lossy().into_owned(),
-                        crate::oop_cpp::mask(&source),
-                    )
-                })
-                .map_err(|error| error.to_string())
+            let source = std::fs::read_to_string(path).map_err(|error| error.to_string())?;
+            if selected_paths.contains(path) {
+                selected_source_texts.insert(path.clone(), source.clone());
+            }
+            Ok((
+                path.to_string_lossy().into_owned(),
+                crate::oop_cpp::mask(&source),
+            ))
         })
-        .collect::<Result<Vec<_>, _>>()?;
+        .collect::<Result<Vec<_>, String>>()?;
+    for baseline in &baseline_files {
+        if selected_source_texts.contains_key(baseline) {
+            continue;
+        }
+        let source = std::fs::read_to_string(baseline).map_err(|error| error.to_string())?;
+        selected_source_texts.insert(baseline.clone(), source);
+    }
     let mut findings = Vec::new();
     for baseline in baseline_files {
         let relative = baseline
             .strip_prefix(temporary.path())
             .map_err(|error| error.to_string())?;
-        let source = std::fs::read_to_string(&baseline).map_err(|error| {
-            format!(
-                "cannot read baseline source {}: {error}",
-                baseline.display()
-            )
-        })?;
-        if baseline.extension().is_some_and(|suffix| suffix == "py") {
-            findings.extend(crate::oop_python::analyze_with_usage(
-                &relative.to_string_lossy(),
-                &source,
+        let source = selected_source_texts
+            .get(&baseline)
+            .ok_or_else(|| format!("selected baseline was not loaded: {}", baseline.display()))?;
+        let relative = relative.to_string_lossy();
+        match SourceLanguage::from_path(&baseline) {
+            Some(SourceLanguage::Python) => findings.extend(crate::oop_python::analyze_with_usage(
+                &relative,
+                source,
                 &options.thresholds,
                 Some(&python_usage),
                 &baseline.to_string_lossy(),
-            ));
-        } else {
-            findings.extend(crate::oop_cpp::analyze(
-                &relative.to_string_lossy(),
-                &source,
-                &options.thresholds,
-            ));
-            findings.extend(crate::oop_cpp::dependency_findings(
-                &relative.to_string_lossy(),
-                &source,
-                &cpp_sources,
-            ));
+            )),
+            Some(SourceLanguage::Cpp) => {
+                findings.extend(crate::oop_cpp::analyze(
+                    &relative,
+                    source,
+                    &options.thresholds,
+                ));
+                findings.extend(crate::oop_cpp::dependency_findings(
+                    &relative,
+                    source,
+                    &cpp_sources,
+                ));
+            }
+            None => {
+                return Err(format!(
+                    "unsupported baseline source: {}",
+                    baseline.display()
+                ))
+            }
         }
     }
     Ok(findings)
@@ -835,7 +932,13 @@ fn write_prompt(path: &Path) -> Result<(), String> {
         .map_err(|error|error.to_string())
 }
 
-fn markdown(root: &Path, summary: &Value, findings: &[Finding], options: &Options) -> String {
+fn markdown(
+    root: &Path,
+    summary: &Value,
+    findings: &[Finding],
+    options: &Options,
+    sources: &BTreeMap<PathBuf, String>,
+) -> String {
     let mut lines=vec!["# OOP Readability Mechanical Report".into(),String::new(),"This report is generated by static boundary observations. Findings are evidence for owner review, not automatic design decisions.".into(),String::new(),"## Summary".into(),String::new()];
     for key in [
         "status",
@@ -958,7 +1061,14 @@ fn markdown(root: &Path, summary: &Value, findings: &[Finding], options: &Option
             format!("- reported_action_signal: {action}"),
         ]);
         if options.include_snippets {
-            let excerpt = snippet(root, finding, &options.snippet_context);
+            let finding_path = Path::new(&finding.path);
+            let source_path = if finding_path.is_absolute() {
+                finding_path.to_path_buf()
+            } else {
+                root.join(finding_path)
+            };
+            let source = sources.get(&source_path).map(String::as_str).unwrap_or("");
+            let excerpt = snippet(source, finding, &options.snippet_context);
             if !excerpt.is_empty() {
                 lines.extend([String::new(), "```text".into(), excerpt, "```".into()]);
             }
