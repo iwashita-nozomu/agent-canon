@@ -127,11 +127,12 @@ either store.
 `k search --compare --query <text>` runs metadata locator search and local
 content search against the same locked snapshot. Its body-free output reports
 result counts, shared/content-only/metadata-only records, baseline and content
-latency, index build time, and derived index bytes. The metadata path uses zero
-bytes of derived index storage. This opt-in fixture measurement is not a general
-performance claim. The content results are also partitioned into
-`raw_evidence` (private source records) and `derived_pages` (current wiki pages),
-so the same query can show which tier supplied each locator. A raw-only result
+latency in milliseconds and microseconds, index build time, and derived index
+bytes. The metadata path uses zero bytes of derived index storage. This opt-in
+fixture measurement is not a general performance claim. Content results are
+also partitioned into `raw_evidence` (private source records) and
+`derived_pages` (current wiki pages), so the same query can show which tier
+supplied each locator. A raw-only result
 can be an out-of-scope retrieval candidate; `scope` is curator-provided context,
 not an automatic scope classifier.
 

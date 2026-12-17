@@ -1239,6 +1239,7 @@ def test_raw_and_derived_search_comparison_tracks_scope_corrections_and_sources(
                     "index_build_ms": payload["content"]["index_build_ms"],
                     "query_elapsed_ms": payload["content"]["query_elapsed_ms"],
                     "wall_elapsed_ms": payload["content"]["wall_elapsed_ms"],
+                    "wall_elapsed_us": payload["content"]["wall_elapsed_us"],
                 },
                 "comparison": payload["comparison"],
             }

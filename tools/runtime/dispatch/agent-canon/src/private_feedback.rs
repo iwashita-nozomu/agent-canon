@@ -1381,8 +1381,12 @@ fn result_pairs(results: &[Value]) -> BTreeSet<String> {
 }
 
 #[cfg(feature = "private-content-search")]
-fn elapsed_ms(start: Instant) -> u64 {
-    u64::try_from(start.elapsed().as_millis()).unwrap_or(u64::MAX)
+fn elapsed_ms_us(start: Instant) -> (u64, u64) {
+    let elapsed = start.elapsed();
+    (
+        u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX),
+        u64::try_from(elapsed.as_micros()).unwrap_or(u64::MAX),
+    )
 }
 
 #[cfg(feature = "private-content-search")]
@@ -1392,11 +1396,11 @@ fn search_comparison(args: &Args) -> Result<()> {
     store.locked(|| {
         let baseline_start = Instant::now();
         let baseline = metadata_search_results(&store, &log, &args.query)?;
-        let baseline_elapsed_ms = elapsed_ms(baseline_start);
+        let (baseline_elapsed_ms, baseline_elapsed_us) = elapsed_ms_us(baseline_start);
 
         let content_start = Instant::now();
         let content = content_search_result(&store, &log, args)?;
-        let content_wall_elapsed_ms = elapsed_ms(content_start);
+        let (content_wall_elapsed_ms, content_wall_elapsed_us) = elapsed_ms_us(content_start);
         let content_results = content_hit_values(&content);
         let raw_results = content_results
             .iter()
@@ -1437,6 +1441,7 @@ fn search_comparison(args: &Args) -> Result<()> {
                 "result_count": baseline.len(),
                 "unique_record_count": baseline_pairs.len(),
                 "latency_ms": baseline_elapsed_ms,
+                "latency_us": baseline_elapsed_us,
                 "derived_index_storage_bytes": 0,
                 "results": baseline,
             },
@@ -1450,6 +1455,7 @@ fn search_comparison(args: &Args) -> Result<()> {
                 "index_build_ms": content.index_build_ms,
                 "query_elapsed_ms": content.search_elapsed_ms,
                 "wall_elapsed_ms": content_wall_elapsed_ms,
+                "wall_elapsed_us": content_wall_elapsed_us,
                 "raw_evidence": {
                     "unique_record_count": raw_pairs.len(),
                     "results": raw_results,
