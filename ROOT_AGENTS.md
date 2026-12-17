@@ -78,12 +78,14 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
   Track TODOs, open decisions, and progress in the existing Issue, PR, or
   work discussion. Refer to the owning procedure or run record for commands,
   steps, and execution conditions.
-- **Code placement and reuse:** before the first code edit, state the target file
-  or symbol, its role in the affected call path, and the requirement that remains
-  after reusing existing capabilities. Compose or extend those capabilities.
-  A separate implementation needs a responsibility the existing owner cannot
-  fulfill. Choose the shortest readable implementation that preserves the
-  requirements across the resulting code and its callers.
+- **Implementation approach:** Read the relevant design and trace the affected
+  call path. Before editing, explain in the conversation what the current code
+  does, which requirement remains, and why the proposed change meets it.
+  Name the responsible file or symbol and the behavior to preserve. Reuse or
+  extend existing code so each shared decision rule has one implementation.
+  Add a separate implementation only when the existing owner cannot fulfill
+  the required responsibility. Choose the shortest readable implementation
+  that meets the requirements across the code and its callers.
   Choose short names that distinguish nearby roles at the call site. Use
   established terms and let the module, type, or path supply shared context.
   Use standard Git for repository operations and `gh` or the configured GitHub
@@ -212,7 +214,11 @@ hold and the decisions needed to achieve it. Use existing evidence to settle
 those decisions. When an evidence gap matters to the outcome, explain what
 decision it affects and choose a check that resolves it across the required
 conditions.
-Treat processing time as an observation. Add consumer checks for explicit consumer migration.
+Before a long experiment, explain which possible outcomes would change the
+decision and estimate runtime from comparable runs or measured throughput.
+Prefer the least costly evidence that resolves the question at the required
+precision and scope. Reserve extra runs for uncertainty that matters.
+Add consumer checks for explicit consumer migration.
 Format final edited files with the configured formatter before delivery and include
 its diff; unavailable formatting stays unverified. Tests, observations, and proofs
 establish different properties: report only what the evidence establishes.
