@@ -157,6 +157,8 @@ struct EvidenceCounts {
 struct Evidence {
     root: PathBuf,
     issue_refs: Vec<String>,
+    pending_issue_packet_count: usize,
+    unnumbered_pending_issue_packet_count: usize,
     knowledge_entries: BTreeMap<String, u64>,
     records: Vec<(PathBuf, Value)>,
     counts: EvidenceCounts,
@@ -274,7 +276,83 @@ fn str_field<'a>(value: &'a Value, key: &str) -> &'a str {
     value.get(key).and_then(Value::as_str).unwrap_or("")
 }
 
-fn add_issue_refs(root: &Path, runtime_root: Option<&Path>) -> Vec<String> {
+#[derive(Clone, Debug, Default)]
+struct PendingIssuePackets {
+    issue_refs: Vec<String>,
+    packet_count: usize,
+    unnumbered_count: usize,
+}
+
+fn pending_issue_packets(roots: impl IntoIterator<Item = PathBuf>) -> PendingIssuePackets {
+    let mut paths = BTreeSet::new();
+    for root in roots {
+        let directory = root.join(ISSUE_PACKET_DIR).join("pending");
+        let Ok(found) = python_pathlib_glob_paths(&directory.join("*.json").to_string_lossy())
+        else {
+            continue;
+        };
+        paths.extend(found);
+    }
+    let mut pending = PendingIssuePackets::default();
+    let mut refs = BTreeSet::new();
+    for path in paths {
+        let Ok(bytes) = fs::read(&path) else {
+            continue;
+        };
+        let Ok(value) = serde_json::from_slice::<Value>(&bytes) else {
+            continue;
+        };
+        if value.get("schema").and_then(Value::as_str) != Some(issue_sync::PACKET)
+            || value.get("status").and_then(Value::as_str) != Some("pending")
+        {
+            continue;
+        }
+        let Some(repository) = value.get("repository").and_then(Value::as_str) else {
+            continue;
+        };
+        let Ok(repository) = issue_sync::repo_path(repository) else {
+            continue;
+        };
+        let body_locator = value
+            .get("body_locator")
+            .and_then(Value::as_str)
+            .is_some_and(|value| !value.trim().is_empty());
+        let body_digest = value
+            .get("body_digest")
+            .and_then(Value::as_str)
+            .and_then(|value| value.strip_prefix("sha256:"))
+            .is_some_and(|value| {
+                value.len() == 64
+                    && value
+                        .bytes()
+                        .all(|value| value.is_ascii_digit() || (b'a'..=b'f').contains(&value))
+            });
+        if !body_locator || !body_digest {
+            continue;
+        }
+        pending.packet_count += 1;
+        let reference = value
+            .get("issue_url")
+            .and_then(Value::as_str)
+            .and_then(|url| issue_sync::reference(url, &repository).ok())
+            .filter(|reference| reference.repo == repository)
+            .or_else(|| {
+                value
+                    .get("number")
+                    .and_then(Value::as_str)
+                    .and_then(|number| issue_sync::reference(number, &repository).ok())
+            });
+        if let Some(reference) = reference {
+            refs.insert(reference.url);
+        } else {
+            pending.unnumbered_count += 1;
+        }
+    }
+    pending.issue_refs = refs.into_iter().collect();
+    pending
+}
+
+fn add_pending_issue_packets(root: &Path, runtime_root: Option<&Path>) -> PendingIssuePackets {
     let mut roots = BTreeSet::new();
     if let Some(configured) = env::var_os("AGENT_CANON_LOG_ROOT") {
         roots.insert(PathBuf::from(configured));
@@ -282,35 +360,7 @@ fn add_issue_refs(root: &Path, runtime_root: Option<&Path>) -> Vec<String> {
     if let Ok(archive) = mounted_log_archive_root(root, runtime_root) {
         roots.insert(archive);
     }
-    let mut refs = BTreeSet::new();
-    for directory in roots
-        .into_iter()
-        .map(|value| value.join(ISSUE_PACKET_DIR).join("pending"))
-    {
-        let Ok(paths) = python_pathlib_glob_paths(&directory.join("*.json").to_string_lossy())
-        else {
-            continue;
-        };
-        for path in paths {
-            if let Ok(bytes) = fs::read(&path) {
-                if let Ok(value) = serde_json::from_slice::<Value>(&bytes) {
-                    if let Some(url) = value.get("issue_url").and_then(Value::as_str) {
-                        if url.starts_with("https://github.com/") {
-                            refs.insert(url.to_owned());
-                            continue;
-                        }
-                    }
-                    if let (Some(repository), Some(number)) = (
-                        value.get("repository").and_then(Value::as_str),
-                        value.get("number").and_then(Value::as_str),
-                    ) {
-                        refs.insert(format!("https://github.com/{repository}/issues/{number}"));
-                    }
-                }
-            }
-        }
-    }
-    refs.into_iter().collect()
+    pending_issue_packets(roots)
 }
 
 fn knowledge_entries() -> BTreeMap<String, u64> {
@@ -745,9 +795,12 @@ fn collect_evidence(
             }
         }
     }
+    let pending_issue_packets = add_pending_issue_packets(requested_root, runtime_root);
     Ok(Evidence {
         root,
-        issue_refs: add_issue_refs(requested_root, runtime_root),
+        issue_refs: pending_issue_packets.issue_refs,
+        pending_issue_packet_count: pending_issue_packets.packet_count,
+        unnumbered_pending_issue_packet_count: pending_issue_packets.unnumbered_count,
         knowledge_entries: knowledge_entries(),
         records,
         counts,
@@ -759,6 +812,14 @@ fn evidence_summary_lines(evidence: &Evidence) -> Vec<String> {
     vec![
         format!("- evidence_root: `{}`", evidence.root.display()),
         format!("- github_issue_refs: `{}`", evidence.issue_refs.len()),
+        format!(
+            "- pending_issue_packet_count: `{}`",
+            evidence.pending_issue_packet_count
+        ),
+        format!(
+            "- unnumbered_pending_issue_packet_count: `{}`",
+            evidence.unnumbered_pending_issue_packet_count
+        ),
         format!(
             "- knowledge_entries: `{}`",
             evidence.knowledge_entries.values().sum::<u64>()
@@ -822,7 +883,7 @@ fn render_guide(evidence: &Evidence) -> String {
     lines.extend(evidence_summary_lines(evidence));
     lines.push(String::new());
     let mut guidance = Vec::new();
-    if !evidence.issue_refs.is_empty() {
+    if !evidence.issue_refs.is_empty() || evidence.pending_issue_packet_count > 0 {
         guidance.push("- Use linked Issues to confirm the current owner and authorized scope; their presence does not make resolving every Issue part of this task.".to_owned());
     }
     if !evidence.counts.failures.0.is_empty() {
@@ -871,7 +932,10 @@ fn render_guide(evidence: &Evidence) -> String {
             .collect::<Vec<_>>()
             .into_iter()
             .chain(if evidence.issue_refs.is_empty() {
-                vec!["- No repository-qualified Issue URL in the scanned private packets.".into()]
+                vec![format!(
+                    "- No repository-qualified Issue URL in the scanned private packets; {} valid pending packet(s) have no Issue number.",
+                    evidence.unnumbered_pending_issue_packet_count
+                )]
             } else {
                 Vec::new()
             })
@@ -2398,7 +2462,7 @@ fn dashboard_outputs(
             ),
         );
     }
-    let mut summary = json!({"root":evidence.root,"recent_days":options.recent_days,"recent_cutoff_epoch":cutoff,"evidence":{"github_issue_refs":refs.iter().cloned().collect::<Vec<_>>(),"knowledge_entries":evidence.knowledge_entries,"hook_counts":count_value(&hook_counts)},"hook_files":hook_paths_value,"hook_entries":records.len(),"result_families":family_values,"hook_workflow_breakdown":hook_workflow_value,"hook_schema":hook_schema_value,"hook_failure_drilldown":hook_failure_drilldown,"token_usage_breakdown":token_value,"prompt_tool_breakdown":prompt_value,"markdown_docs_breakdown":markdown_value,"reference_capture_breakdown":reference_value,"selection_metrics_breakdown":{"metrics":selection_metrics,"entries_seen":records.len(),"entries_with_candidates":entries_with_candidates,"entries_with_selection":entries_with_selection,"filtered_observations":filtered_observations},"issue_worker_handoffs":handoffs,"issue_publication_receipts":receipt_values,"source_sync_state":source_sync,"counter_rows":Value::Object(counter_rows)});
+    let mut summary = json!({"root":evidence.root,"recent_days":options.recent_days,"recent_cutoff_epoch":cutoff,"evidence":{"github_issue_refs":refs.iter().cloned().collect::<Vec<_>>(),"pending_issue_packet_count":evidence.pending_issue_packet_count,"unnumbered_pending_issue_packet_count":evidence.unnumbered_pending_issue_packet_count,"knowledge_entries":evidence.knowledge_entries,"hook_counts":count_value(&hook_counts)},"hook_files":hook_paths_value,"hook_entries":records.len(),"result_families":family_values,"hook_workflow_breakdown":hook_workflow_value,"hook_schema":hook_schema_value,"hook_failure_drilldown":hook_failure_drilldown,"token_usage_breakdown":token_value,"prompt_tool_breakdown":prompt_value,"markdown_docs_breakdown":markdown_value,"reference_capture_breakdown":reference_value,"selection_metrics_breakdown":{"metrics":selection_metrics,"entries_seen":records.len(),"entries_with_candidates":entries_with_candidates,"entries_with_selection":entries_with_selection,"filtered_observations":filtered_observations},"issue_worker_handoffs":handoffs,"issue_publication_receipts":receipt_values,"source_sync_state":source_sync,"counter_rows":Value::Object(counter_rows)});
     let issue_worker = json!({"qualified": qualified, "routeable": routeable, "handoff": handoff, "no_action": no_action, "reasons": reasons.json(), "github_issue_refs": receipts.iter().map(|r| r.url.clone()).collect::<Vec<_>>(), "published_receipts": receipts.len(), "issue_publication_action_counts": receipt_actions.json()});
     let mut problems = Vec::new();
     let failed_hooks = hook_counts.statuses.get("fail");
@@ -2538,8 +2602,12 @@ fn dashboard_outputs(
             .iter()
             .filter(|reference| !published.contains(reference.as_str()))
             .collect::<Vec<_>>();
-        if let Some(reference) = pending.first() {
-            next_actions.push(json!({"priority":"P2","action":"triage oldest open durable issue","reason":format!("{} repository-qualified GitHub Issue references are pending",pending.len()),"evidence":reference,"owner_surface":"GitHub Issue URL/number and private packet locator","command":"agent-canon issue-sync --sync-pending","done_condition":"GitHub Issue URL/number is read back or lookup is explicitly deferred","issue":format!("`{reference}`"),"automation":"human-review"}));
+        if evidence.pending_issue_packet_count > 0 {
+            let evidence_refs = pending
+                .iter()
+                .map(|reference| reference.as_str())
+                .collect::<Vec<_>>();
+            next_actions.push(json!({"priority":"P2","action":"sync pending Issue packets","reason":format!("{} valid pending packet(s), including {} without an Issue number; {} repository-qualified references lack a receipt",evidence.pending_issue_packet_count,evidence.unnumbered_pending_issue_packet_count,pending.len()),"evidence":{"issue_refs":evidence_refs,"pending_packet_count":evidence.pending_issue_packet_count},"owner_surface":"selected repository's private pending packet queue and Issue readback","command":"agent-canon issue-sync --sync-pending --repo <owner>/<repo>","done_condition":"selected-repository packets are read back or ambiguous lookup is explicitly deferred","issue":"private pending Issue packet queue","automation":"human-review"}));
         }
     }
     next_actions.sort_by(|left, right| {
@@ -2559,7 +2627,7 @@ fn dashboard_outputs(
     summary["next_actions"] = json!(next_actions_for_render);
     let api_problems = problems.iter().take(8).map(|item| json!({"type":item["component_type"],"component":item["name"],"status":item["status"],"problem":item["problem"],"evidence":item["evidence"],"next_action":item["next_action"]})).collect::<Vec<_>>();
     next_actions.truncate(8);
-    let api = json!({"schema": DASHBOARD_API_SCHEMA, "root": evidence.root, "recent_days": options.recent_days.map_or(json!("all"), |days| json!(days)), "hook_files": files.len(), "hook_entries": records.len(), "github_issue_refs": refs, "issue_publication_action_counts": receipt_actions.json(), "source_sync_state": source_sync, "unknown_event_count": unknown_by_file.total(), "unknown_events_by_file": unknown_by_file.json(), "status_by_hook_family": nested(&status_by_family), "failure_by_hook_family": nested(&failure_by_family), "skip_by_hook_family": nested(&skip_by_family), "namespace_debt_by_hook_family": namespace_debt.json(), "oop_applicability": {"applicable_count":oop_applicable,"not_applicable_count":oop_not_applicable,"missing_reason_count":oop_missing_reason,"reasons_by_status":nested(&oop_reasons)}, "priority_problems":api_problems, "priority_next_actions":next_actions, "selection_misses": selection_misses, "issue_worker": issue_worker});
+    let api = json!({"schema": DASHBOARD_API_SCHEMA, "root": evidence.root, "recent_days": options.recent_days.map_or(json!("all"), |days| json!(days)), "hook_files": files.len(), "hook_entries": records.len(), "github_issue_refs": refs, "pending_issue_packet_count":evidence.pending_issue_packet_count, "unnumbered_pending_issue_packet_count":evidence.unnumbered_pending_issue_packet_count, "issue_publication_action_counts": receipt_actions.json(), "source_sync_state": source_sync, "unknown_event_count": unknown_by_file.total(), "unknown_events_by_file": unknown_by_file.json(), "status_by_hook_family": nested(&status_by_family), "failure_by_hook_family": nested(&failure_by_family), "skip_by_hook_family": nested(&skip_by_family), "namespace_debt_by_hook_family": namespace_debt.json(), "oop_applicability": {"applicable_count":oop_applicable,"not_applicable_count":oop_not_applicable,"missing_reason_count":oop_missing_reason,"reasons_by_status":nested(&oop_reasons)}, "priority_problems":api_problems, "priority_next_actions":next_actions, "selection_misses": selection_misses, "issue_worker": issue_worker});
     let (markdown, compact) = crate::dashboard_render::render(&summary)?;
     let api_text = serde_json::to_string_pretty(&api).map_err(|error| error.to_string())? + "\n";
     Ok((markdown, compact, api_text, files.len(), records.len()))
@@ -2658,7 +2726,9 @@ pub fn run_dashboard_cli(args: &[String]) -> i32 {
 
 #[cfg(test)]
 mod tests {
-    use super::{valid_source_sync, Counter, SOURCE_SYNC_SCHEMA};
+    use super::{
+        pending_issue_packets, valid_source_sync, Counter, ISSUE_PACKET_DIR, SOURCE_SYNC_SCHEMA,
+    };
     use serde_json::json;
     use std::fs;
     use std::path::Path;
@@ -2714,5 +2784,59 @@ mod tests {
         .unwrap();
         assert!(valid_source_sync(&path).is_none());
         assert!(valid_source_sync(Path::new("/path/that/does/not/exist")).is_none());
+    }
+
+    #[test]
+    fn pending_issue_inventory_counts_valid_unnumbered_packets_without_private_text() {
+        let temp = tempfile::tempdir().expect("temporary pending packet root");
+        let pending = temp.path().join(ISSUE_PACKET_DIR).join("pending");
+        fs::create_dir_all(&pending).unwrap();
+        let body_digest = format!("sha256:{}", "a".repeat(64));
+        fs::write(
+            pending.join("unnumbered.json"),
+            serde_json::to_vec(&json!({
+                "schema":"agent-canon.feedback.issue-packet.v1",
+                "status":"pending",
+                "repository":"owner/repo",
+                "title":"Private title must not be copied",
+                "body_locator":"/private/body.md",
+                "body_digest":body_digest
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        fs::write(
+            pending.join("numbered.json"),
+            serde_json::to_vec(&json!({
+                "schema":"agent-canon.feedback.issue-packet.v1",
+                "status":"pending",
+                "repository":"owner/repo",
+                "number":"42",
+                "body_locator":"/private/other-body.md",
+                "body_digest":format!("sha256:{}", "b".repeat(64))
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        fs::write(
+            pending.join("resolved.json"),
+            serde_json::to_vec(&json!({
+                "schema":"agent-canon.feedback.issue-packet.v1",
+                "status":"synced",
+                "repository":"owner/repo",
+                "body_locator":"/private/resolved.md",
+                "body_digest":format!("sha256:{}", "c".repeat(64))
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+
+        let result = pending_issue_packets([temp.path().to_path_buf()]);
+        assert_eq!(result.packet_count, 2);
+        assert_eq!(result.unnumbered_count, 1);
+        assert_eq!(
+            result.issue_refs,
+            vec!["https://github.com/owner/repo/issues/42"]
+        );
     }
 }

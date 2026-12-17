@@ -83,7 +83,8 @@ Issue を唯一の durable authority とします。
 Durable operational defect は GitHub Issue を正本にします。オフライン時は
 private `agent-canon-log/feedback/issue-packets/pending/` にlocator/digestだけを置き、
 host adapterが `agent-canon issue-sync --sync-pending --repo <owner>/<repo>`
-で公開し、URL/number/title/body/stateをreadbackしてpacketを解決します。
+で指定repoのpacketだけを再開します。他repoの保留は残し、adapterがIssueの
+URL/number/title/body/stateを照合できない場合や再送が曖昧な場合はpacketを解決しません。
 
 ## 関連正本
 

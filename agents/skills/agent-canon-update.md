@@ -21,11 +21,12 @@ selected and authorized, publish it through the existing route. If parent
 adoption is also requested, the parent consumes the selected revision through
 its own update contract, without vendoring or copying AgentCanon internals.
 
-Issue ownership must be explicit. `iwashita-nozomu/agent-canon#841` owns local
-bootstrap, one shared tool container, source side-effect isolation, skill
-installation, eval collection, and `agent-canon-log` publication. `#821` owns
-prebuilt artifact build/distribution. Do not place local lifecycle work under
-#821 or treat a distribution artifact as the lifecycle implementation.
+Issue ownership must come from the current task or its active source Issue.
+Historical `iwashita-nozomu/agent-canon#841` documents the former local-bootstrap
+and runtime lifecycle scope; `#821` documents prebuilt artifact distribution.
+They are context for those boundaries, not default assignees for new work. Do not
+place local lifecycle work under the distribution owner or treat a distribution
+artifact as the lifecycle implementation.
 
 ## Source checkout and workspace
 
@@ -221,12 +222,21 @@ run `docker system prune`.
 
 When source PR delivery is selected, commit only the Issue-owned write set, push
 the topic branch, and open or update the AgentCanon PR through `$pr-processing`.
-Record scope, validation, cleanup, limitations, and Issue/PR identity on both
-surfaces. PR delivery does not authorize merge, parent adoption, or runtime
-deployment. If merge or adoption is requested, use `$pr-processing`, then verify
-the merged commit and tree in fetched `main`. Consumer-owned PR-pin validation
+Keep complete scope, validation, cleanup, limitations, and next action in the
+record that owns active work. When a PR owns implementation progress, the Issue
+needs only its PR link and decision-relevant changes; do not duplicate an
+unchanged status. PR delivery does not authorize merge, parent adoption, or
+runtime deployment. Source PR merge and consumer adoption are separate decisions.
+If either is requested, use its existing owner and verify the selected merged
+commit and tree in the intended base. Consumer-owned PR-pin validation
 follows [dependency-module-change](dependency-module-change.md); it does not
 restore a vendor/submodule route.
+
+Canonical Skill files and their catalog entry are source owners. Do not edit a
+generated `.codex/personal/skills/*/SKILL.md` shim directly; use the
+[Updating Skills](README.md#updating-skills) and
+[skill shim materializer](../../documents/tools/agent-canon.md) routes after
+changing canonical source.
 
 ## Validation and closeout
 

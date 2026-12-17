@@ -543,3 +543,238 @@ fn retry_uses_exact_readback_and_keeps_packet_when_receipt_staging_fails() {
     assert!(trace.contains("--receipt-action noop"));
     assert!(!trace.contains("Issue body"));
 }
+
+#[cfg(unix)]
+#[test]
+fn pending_sync_honors_repository_selection_and_preserves_other_packets() {
+    use sha2::{Digest, Sha256};
+    use std::os::unix::fs::PermissionsExt;
+    let root = fixture();
+    assert!(Command::new("git")
+        .arg("-C")
+        .arg(root.path())
+        .args([
+            "remote",
+            "add",
+            "origin",
+            "https://github.com/owner/repo.git"
+        ])
+        .status()
+        .unwrap()
+        .success());
+    let private = tempfile::tempdir_in(
+        std::env::temp_dir()
+            .canonicalize()
+            .expect("temporary parent"),
+    )
+    .unwrap();
+    let log = private.path().join("log");
+    let pending_dir = log.join("feedback/issue-packets/pending");
+    fs::create_dir_all(&pending_dir).unwrap();
+    let body = private.path().join("body.md");
+    fs::write(&body, b"Selected issue body\n").unwrap();
+    let selected = pending_dir.join("a-selected.json");
+    fs::write(
+        &selected,
+        serde_json::to_vec(&json!({
+            "schema":"agent-canon.feedback.issue-packet.v1","status":"pending",
+            "repository":"owner/repo","number":"42","title":"Selected finding",
+            "body_locator":body,"body_digest":format!("sha256:{:x}",Sha256::digest(b"Selected issue body\n")),
+            "route":"issue-publication","input_mode":"structured-log"
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let other = pending_dir.join("z-other.json");
+    fs::write(
+        &other,
+        serde_json::to_vec(&json!({
+            "schema":"agent-canon.feedback.issue-packet.v1","status":"pending",
+            "repository":"other/repo","title":"Other finding",
+            "body_locator":"/missing/private-body.md","body_digest":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "route":"issue-publication","input_mode":"structured-log"
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let record = private.path().join("record.json");
+    fs::write(
+        &record,
+        serde_json::to_vec(&json!({
+            "number":42,"title":"Selected finding","body":"Selected issue body\n",
+            "state":"OPEN","url":"https://github.com/owner/repo/issues/42"
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let gh = private.path().join("gh");
+    fs::write(
+        &gh,
+        "#!/bin/sh\nprintf '%s ' \"$@\" >> \"$TRACE\"\nprintf '\\n' >> \"$TRACE\"\ncase \"$2\" in view) /bin/cat \"$RECORD\";; *) exit 77;; esac\n",
+    )
+    .unwrap();
+    let bootstrap = private.path().join("bootstrap.sh");
+    fs::write(&bootstrap, "#!/bin/sh\nexit 0\n").unwrap();
+    for script in [&gh, &bootstrap] {
+        fs::set_permissions(script, fs::Permissions::from_mode(0o700)).unwrap();
+    }
+    let trace = private.path().join("trace");
+    let source = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .ancestors()
+        .nth(4)
+        .unwrap();
+    let path = std::env::join_paths(std::iter::once(private.path().to_path_buf()).chain(
+        std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()),
+    ))
+    .unwrap();
+    let invoke = |repository: &str| {
+        Command::new(env!("CARGO_BIN_EXE_agent-canon"))
+            .args([
+                "issue-sync",
+                "--repo",
+                repository,
+                "--sync-pending",
+                "--log-root",
+            ])
+            .arg(&log)
+            .arg("--runtime-root")
+            .arg(private.path().join("runtime"))
+            .current_dir(root.path())
+            .env("PATH", &path)
+            .env("TRACE", &trace)
+            .env("RECORD", &record)
+            .env("AGENT_CANON_BOOTSTRAP", &bootstrap)
+            .env("AGENT_CANON_SOURCE_ROOT", source)
+            .env_remove("AGENT_CANON_ROOT")
+            .output()
+            .unwrap()
+    };
+    let synced = invoke("owner/repo");
+    assert!(
+        synced.status.success(),
+        "{}",
+        String::from_utf8_lossy(&synced.stderr)
+    );
+    let report: Value = serde_json::from_slice(&synced.stdout).unwrap();
+    assert_eq!(report["repository"], "owner/repo");
+    assert_eq!(
+        report["issues"],
+        json!(["https://github.com/owner/repo/issues/42"])
+    );
+    assert!(!selected.exists());
+    assert!(other.is_file());
+
+    let calls_before_mismatch = fs::read_to_string(&trace).unwrap();
+    let mismatch = invoke("other/repo");
+    assert_eq!(mismatch.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&mismatch.stderr).contains("checkout-repository-mismatch"));
+    assert_eq!(fs::read_to_string(trace).unwrap(), calls_before_mismatch);
+    assert!(other.is_file());
+}
+
+#[cfg(unix)]
+#[test]
+fn ambiguous_pending_retry_stops_without_creating_an_issue() {
+    use sha2::{Digest, Sha256};
+    use std::os::unix::fs::PermissionsExt;
+    let root = fixture();
+    assert!(Command::new("git")
+        .arg("-C")
+        .arg(root.path())
+        .args([
+            "remote",
+            "add",
+            "origin",
+            "https://github.com/owner/repo.git"
+        ])
+        .status()
+        .unwrap()
+        .success());
+    let private = tempfile::tempdir_in(
+        std::env::temp_dir()
+            .canonicalize()
+            .expect("temporary parent"),
+    )
+    .unwrap();
+    let log = private.path().join("log");
+    let pending = log.join("feedback/issue-packets/pending/retry.json");
+    fs::create_dir_all(pending.parent().unwrap()).unwrap();
+    let body = private.path().join("body.md");
+    fs::write(&body, b"Expected retry body\n").unwrap();
+    fs::write(
+        &pending,
+        serde_json::to_vec(&json!({
+            "schema":"agent-canon.feedback.issue-packet.v1","status":"pending",
+            "repository":"owner/repo","title":"Retry finding","body_locator":body,
+            "body_digest":format!("sha256:{:x}",Sha256::digest(b"Expected retry body\n")),
+            "route":"issue-publication","input_mode":"structured-log"
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let record = private.path().join("record.json");
+    fs::write(
+        &record,
+        serde_json::to_vec(&json!({
+            "number":43,"title":"Different finding","body":"Different body",
+            "state":"OPEN","url":"https://github.com/owner/repo/issues/43"
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let trace = private.path().join("trace");
+    let gh = private.path().join("gh");
+    fs::write(
+        &gh,
+        r#"#!/bin/sh
+printf '%s ' "$@" >> "$TRACE"
+printf '\n' >> "$TRACE"
+case "$2" in
+  list) printf '[{"number":43}]\n';;
+  view) /bin/cat "$RECORD";;
+  *) exit 77;;
+esac
+"#,
+    )
+    .unwrap();
+    let bootstrap = private.path().join("bootstrap.sh");
+    fs::write(&bootstrap, "#!/bin/sh\nexit 0\n").unwrap();
+    for script in [&gh, &bootstrap] {
+        fs::set_permissions(script, fs::Permissions::from_mode(0o700)).unwrap();
+    }
+    let source = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .ancestors()
+        .nth(4)
+        .unwrap();
+    let path = std::env::join_paths(std::iter::once(private.path().to_path_buf()).chain(
+        std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()),
+    ))
+    .unwrap();
+    let result = Command::new(env!("CARGO_BIN_EXE_agent-canon"))
+        .args([
+            "issue-sync",
+            "--repo",
+            "owner/repo",
+            "--sync-pending",
+            "--log-root",
+        ])
+        .arg(&log)
+        .arg("--runtime-root")
+        .arg(private.path().join("runtime"))
+        .current_dir(root.path())
+        .env("PATH", path)
+        .env("TRACE", &trace)
+        .env("RECORD", &record)
+        .env("AGENT_CANON_BOOTSTRAP", &bootstrap)
+        .env("AGENT_CANON_SOURCE_ROOT", source)
+        .env_remove("AGENT_CANON_ROOT")
+        .output()
+        .unwrap();
+    assert_eq!(result.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&result.stderr).contains("issue_worker_retry_unresolved"));
+    assert!(pending.is_file());
+    let calls = fs::read_to_string(trace).unwrap();
+    assert!(calls.contains("issue list"));
+    assert!(calls.contains("issue view"));
+    assert!(!calls.contains("issue create"));
+}

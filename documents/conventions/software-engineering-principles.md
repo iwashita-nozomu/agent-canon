@@ -263,7 +263,9 @@ KISS は、合意した完成形を満たす候補の中で、変更後に保守
 
 解析や既存 API の保証を実コードへ対応付け、定数因子や実行系の特性が選択を左右するときは
 正規経路で測定します。判断に必要な規模の検証まで実行して結論を確定します。実行上の
-失敗は条件と実際の結果を topic に記録し、次の認可された検証・修正操作へ接続します。
+失敗は条件と実際の結果を現在の会話または既存 task 記録に保持し、次の認可された検証・修正
+操作へ接続します。失敗 topic は依頼された成果物または明示された owner 契約が要求するときに
+作成します。
 アクセス等の具体的な阻害要因はその owner に示し、独立した作業は進めます。
 選択する調査・検証は、現在の要求と変更契約を満たす範囲に対応させます。
 
@@ -302,9 +304,10 @@ recovery と要求を照合し、調査と検証によって次の結論を確�
 owner-local test を使います。外部障害の可能性は仕様や解析から立証でき、安全を守る
 方法で検証します。必要な authorization、安全検証、外部境界の検証は保ちます。
 
-検証結果と判断を既存の Issue、design、review へ接続し、失敗した検証は
-[Notes Lifecycle](../operations/notes-lifecycle.md#failed-verification-record) の topic に保存します。
-実装・review の利用側は同じ判断と根拠を参照します。
+検証結果と判断は既存の会話、Issue、design、review のうち作業を所有する記録へ接続します。
+失敗 topic は [Notes Lifecycle](../operations/notes-lifecycle.md#failed-verification-record) に
+従って依頼時または owner 契約で必要な場合だけ作成します。実装・review の利用側は同じ判断と
+根拠を参照します。
 
 ### SEP-08 DRY and abstraction admission
 
@@ -393,10 +396,11 @@ providerの処理をhelperへ写したり、統合layerや共通interfaceを一�
   再利用し値域規則をcallerに置き、入力から結果・失敗までを検証します。
 
 採用API、具体的利用案、決め手となった要求と保証の対応、検証結果、根拠locatorを
-既存設計へ残し、`reuse_survey` / handoff は同じ参照を使います。失敗した検証は
-[topic record](../operations/notes-lifecycle.md#failed-verification-record)へ直後に保存して
-読み戻します。後の成功や反証も同じtopicに接続します。今回の変換・接続・残るdomain contractを
-検証対象とし、providerの実装やtest suiteは既存ownerに委譲します。
+既存設計へ残し、`reuse_survey` / handoff は同じ参照を使います。失敗した検証と後の成功・反証は
+現在の会話または既存task記録へ接続します。独立した失敗topicは、依頼された成果物または
+[Notes Lifecycle](../operations/notes-lifecycle.md#failed-verification-record) が定める owner 契約で
+必要な場合だけ作成します。今回の変換・接続・残るdomain contractを検証対象とし、providerの実装や
+test suiteは既存ownerに委譲します。
 
 ## 4. 変更単位と完全性
 
@@ -543,10 +547,11 @@ observability は、障害時に「何が、どの input class / state で、ど
 追えることです。log 行数、dashboard、report の存在自体を quality とみなしません。秘密値や巨大 payload を出さず、
 state identity、source snapshot、operation、first failure、effect / cleanup result を必要範囲で記録します。
 
-失敗した検証は [Notes Lifecycle](../operations/notes-lifecycle.md#failed-verification-record) へ接続し、
-目的、候補、再現条件、手順、期待と実際、確定結論、再利用・再検証条件をtopic単位で保存します。
-次の採用・却下前にそのtopicを検索し、前提が一致する結果を再利用します。今回の観測、後続の
-成功・反証、設計、Issue/PRから同じ記録へ辿れる状態にします。
+失敗した検証は条件と結果を現在の会話または既存task記録へ接続します。独立した失敗topicを
+作成する場合は [Notes Lifecycle](../operations/notes-lifecycle.md#failed-verification-record) に従い、
+目的、候補、再現条件、手順、期待と実際、確定結論、再利用・再検証条件を保存します。既存topicが
+今回の判断に関係するときは検索し、前提が一致する結果を再利用します。依頼されたtopicの読み戻しは
+今回の記録を対象にします。
 
 repository change は、次の trace を保持します。
 
@@ -573,7 +578,7 @@ chat、review comment、一時 report は補助 evidence であり、長期 cont
 | Implementation | owning unit、public / private boundary、state / effect owner、consumer migration、selected validation |
 | Refactor | preserved behavior、allowed structural delta、forbidden semantic delta、abstraction admission、rollback |
 | Review | 前提から結論への導出と実装対応、検証で確定した採用・却下理由、reachable failure / maintenance impact、resolution |
-| Closeout | diff identity、論証・機械証明・実測の区別、実行結果と確定結論、失敗topicの保存・readback、Issue / PR trace |
+| Closeout | diff identity、論証・機械証明・実測の区別、実行結果と確定結論、依頼された失敗topicの保存・readback、Issue / PR trace |
 
 finding は、具体的な duplicated owner、conflicting invariant、reachable failure、caller coupling、
 testability loss と検証結果を示します。判断に必要な不足は調査・検証して解消し、実際の
