@@ -17,36 +17,18 @@ upstream design change-review.md evidence-driven review and recheck
 -->
 
 
-## Reader Map
-
-局所 refactor は対象、差分、既存契約から始めます。refactor の変更方針と review は
-この skill の owner であり、design drift invariant は routine に委譲します。一般原則の意味、
-競合時の優先順位、KISS / YAGNI / DRY、abstraction admission は
-[documents/conventions/software-engineering-principles.md](../../documents/conventions/software-engineering-principles.md)
-が所有します。
-
-- Purpose: manage large refactors as behavior-preserving reorganizations with
-  explicit scope, deltas, and review gates.
-- Section path: Purpose, Use When, and Core References lead into the conditional
-  Procedure; later sections cover dependency ordering, Subagent Routing, and
-  Review Emphasis.
-- Use when: file splits, renames, module boundaries, dependency direction, or
-  implementation replacement require a controlled refactor loop.
-- Boundary: feature additions and API-shaping choices need explicit contracts;
-  structure surface classification belongs to `structure-refactor`.
-
 ## Purpose
 
-大きめの refactor を、feature 追加ではなく挙動保存つきの再編として扱います。
+**基本方針**
 
-コードの配置を決める前に [code-decomposition](code-decomposition.md) を読み、
-対象のコードと呼び出し元に適用します。
+リファクタリングでは、利用者から見た挙動を保ち、呼び出し元を含む全体の構造を簡単にします。
+編集前に、現在の責務や依存関係のどこが複雑さを生んでいるかを示し、
+どの挙動を保ち、何を統合・分割・削除するとその原因が解消するかを会話で説明します。
 
-通常の置換・統合と重複旧実装の廃止に
-[RC-09](../../documents/design/responsibility-cleanup.md#duplicate-implementation-retirement)
-を適用します。差分量ではなく SEP-06 の完成後のコードスペースを基準に設計し、依頼に含まれる
-旧コード削除と必要な usage-surface repair を同じ修正で閉じます。別の廃止依頼や利用者ゼロを待たず、
-無関係な改善は加えません。挙動保存は旧実装・旧構造の温存を意味しません。
+配置は [code-decomposition](code-decomposition.md) に沿って決めます。
+置換や統合では [RC-09](../../documents/design/responsibility-cleanup.md#duplicate-implementation-retirement)
+に従い、呼び出し元の移行と旧実装の削除を同じ変更に含めます。
+機能追加や公開 API の変更は利用者と合意した範囲に限ります。
 
 ## Software Engineering Principle Route
 
