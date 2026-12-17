@@ -105,12 +105,12 @@ it does not assert a speedup.
 Use Spec Kit only when the user or selected workflow chooses its feature path.
 Its official CLI initializes the project; the generated agent skills perform
 the process steps in chat. The inspected release is `specify-cli` `1.5.1`
-(commit [`76b80b5`](https://github.com/github/spec-kit/commit/76b80b5)). Pin that
-release through the official CLI path, then initialize a new project with the
-Codex integration:
+(commit [`76b80b5f439b7413978c2b28c752a09f92918b3e`](https://github.com/github/spec-kit/commit/76b80b5f439b7413978c2b28c752a09f92918b3e)).
+Install from that exact revision through the official CLI path, then initialize
+a new project with the Codex integration:
 
 ```bash
-uv tool install specify-cli --from git+https://github.com/github/spec-kit.git@v1.5.1
+uv tool install specify-cli --from git+https://github.com/github/spec-kit.git@76b80b5f439b7413978c2b28c752a09f92918b3e
 specify init <project> --integration codex --non-interactive --script sh
 ```
 
