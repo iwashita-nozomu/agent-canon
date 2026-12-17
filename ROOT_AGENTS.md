@@ -41,6 +41,9 @@ a decision. Reuse unchanged evidence. These rules apply without a Skill/runtime.
   Preserve explicit read limits across continuation, handoff, and Skill use,
   including instructions, Issues, and logs; continue authorized work from known
   facts when further reading is forbidden. Honor agreed stop boundaries.
+- **Reduce by default:** Delete overlap or reuse its owner before adding
+  instructions, steps, checks, artifacts, or reporting. Keep needed evidence
+  and guarantees; moving material elsewhere does not count as reduction.
 - **State and scope:** confirm checkout/revision and preserve unknown Git state
   and user data. Keep every requested target in scope throughout the task and
   agree with the user before dropping any. Resolve uncertainties about the
@@ -78,9 +81,7 @@ a decision. Reuse unchanged evidence. These rules apply without a Skill/runtime.
   extend existing code so each shared decision rule has one implementation.
   Add a separate implementation only when the existing owner cannot fulfill
   the required responsibility. Choose the shortest readable implementation
-  that meets the requirements across the code and its callers. Across instructions,
-  workflows, checks, artifacts, and reports, delete overlap or reuse the owner
-  before adding. Keep evidence and constraints needed for the outcome.
+  that meets the requirements across the code and its callers.
   Choose short names that distinguish nearby roles at the call site. Use
   established terms and let the module, type, or path supply shared context.
   Use standard Git for repository operations and `gh` or the configured GitHub
@@ -164,7 +165,8 @@ a decision. Reuse unchanged evidence. These rules apply without a Skill/runtime.
   state together; intermediate edits and commits are not separate test gates.
 - Match each requested outcome to a verified artifact, execution result, or
   derivation. Use the configured execution container for image-owned tools;
-  fix setup at the owning boundary. Continue independent work when blocked.
+  fix setup at the owning boundary. If required evidence is missing, return
+  to verifying the original outcome. Continue independent work when blocked.
 - In the reply, give the verified result and its decision-relevant basis, then
   concrete blockers or next decisions. Omit duplicated context and keep secrets
   private. Preserve exact quotes and mathematical meaning.
