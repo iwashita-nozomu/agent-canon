@@ -5,6 +5,7 @@ responsibility Documents レビュー手順とポリシー for this repository.
 upstream design README.md durable document index
 upstream design ../runtime/private-feedback-knowledge.md GitHub Issue authority and private packet policy
 upstream design ../runtime/runtime-profiles-and-check-matrix.json validation profile taxonomy owner
+downstream design ../../agents/skills/change-review.md stable finding identity and focused recheck owner
 downstream design ../design/algorithm-implementation-boundary.md algorithm math-to-code boundary policy
 @dependency-end
 -->
@@ -39,7 +40,11 @@ C++ のビルドとテストは、変更対象を所有するプロジェクト�
 ## Decision ownership and selected reruns
 
 レビュー結果は、判断と根拠を該当箇所と共に示します。修正で根拠が変わった範囲を
-確認し直します。合意した結果や範囲を変える判断はユーザーに確認します。
+確認し直します。修正後は前回の finding ID と disposition を引き継ぎ、対象 ID と
+修正で無効になった根拠に確認範囲を絞ります。IDの付与、resolved/rejectedの根拠、
+新規 regression への新しい ID は
+[change-review の focused recheck](../../agents/skills/change-review.md#review-and-recheck)
+に従います。合意した結果や範囲を変える判断はユーザーに確認します。
 
 ## 実行チェック
 
