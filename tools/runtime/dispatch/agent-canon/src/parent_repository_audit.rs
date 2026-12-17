@@ -248,75 +248,34 @@ fn evaluate(args: &Args) -> Result<Value, Failure> {
             format!("parent root is not a directory: {}", parent.display()),
         ));
     }
-    let mut tracked = BTreeSet::new();
-    if args.command == "list" || !args.scopes.is_empty() {
-        if args.command == "list" {
-            tracked.extend(read_tracked_paths(&parent, None)?);
-        } else {
-            for scope in &args.scopes {
-                let candidate = Path::new(scope);
-                let absolute = if candidate.is_absolute() {
-                    candidate.to_owned()
-                } else {
-                    parent.join(candidate)
-                };
-                let safe = safe_child(&absolute, &parent)?;
-                let relative = safe
-                    .strip_prefix(&parent)
-                    .expect("checked parent containment")
-                    .to_string_lossy()
-                    .replace('\\', "/");
-                if safe != parent && !safe.is_dir() && !safe.is_file() {
-                    return Err(Failure::new(
-                        "parent_repository_audit_scope_missing",
-                        format!("scope={scope} parent={}", parent.display()),
-                    ));
-                }
-                tracked.extend(read_tracked_paths(
-                    &parent,
-                    (safe != parent).then_some(relative.as_str()),
-                )?);
-            }
-        }
-    }
-    let mut selected = BTreeSet::new();
-    if args.command == "list" && args.scopes.is_empty() {
-        selected.clone_from(&tracked);
-    }
+    let mut scopes = Vec::new();
     for scope in &args.scopes {
-        let candidate = Path::new(scope);
-        let absolute = if candidate.is_absolute() {
-            candidate.to_owned()
+        let safe = safe_child(&parent.join(scope), &parent)?;
+        let relative = safe
+            .strip_prefix(&parent)
+            .expect("checked parent containment");
+        scopes.push(if relative.as_os_str().is_empty() {
+            Path::new(".").to_owned()
         } else {
-            parent.join(candidate)
-        };
-        let safe = safe_child(&absolute, &parent)?;
-        if safe == parent {
-            selected.extend(tracked.iter().cloned());
-        } else {
-            let relative = safe
-                .strip_prefix(&parent)
-                .expect("checked parent containment")
-                .to_string_lossy()
-                .replace('\\', "/");
-            if safe.is_dir() {
-                let prefix = format!("{relative}/");
-                selected.extend(
-                    tracked
-                        .iter()
-                        .filter(|path| path.starts_with(&prefix))
-                        .cloned(),
-                );
-            } else if tracked.contains(&relative) {
-                selected.insert(relative);
-            } else {
+            relative.to_owned()
+        });
+    }
+    let selected = if args.command == "list" || !scopes.is_empty() {
+        let tracked = read_tracked_paths(&parent, &scopes)?;
+        for scope in scopes {
+            if !parent.join(&scope).is_dir()
+                && !tracked.contains(scope.to_string_lossy().replace('\\', "/").as_str())
+            {
                 return Err(Failure::new(
                     "parent_repository_audit_scope_missing",
-                    format!("scope={scope} parent={}", parent.display()),
+                    format!("scope={} parent={}", scope.display(), parent.display()),
                 ));
             }
         }
-    }
+        Some(tracked)
+    } else {
+        None
+    };
     let unknown: Vec<_> = args
         .surfaces
         .iter()
@@ -356,7 +315,7 @@ fn evaluate(args: &Args) -> Result<Value, Failure> {
         "pass"
     };
     let mut value = json!({"schema": SCHEMA, "status":status, "source_root":resolution.source_root, "parent_root":parent, "unit_paths":units.iter().map(|unit| &unit.path).collect::<Vec<_>>(), "unit_records":units, "unit_statuses":statuses});
-    if args.command == "list" || !args.scopes.is_empty() {
+    if let Some(selected) = selected {
         value["tracked_path_count"] = json!(selected.len());
         value["scope_paths"] = json!(selected);
     }
@@ -369,15 +328,12 @@ fn evaluate(args: &Args) -> Result<Value, Failure> {
     Ok(value)
 }
 
-fn read_tracked_paths(parent: &Path, scope: Option<&str>) -> Result<BTreeSet<String>, Failure> {
+fn read_tracked_paths(parent: &Path, scopes: &[PathBuf]) -> Result<BTreeSet<String>, Failure> {
     let mut command = Command::new("git");
     command.arg("-C").arg(parent);
-    if let Some(scope) = scope {
-        command.arg("--literal-pathspecs");
-        command.args(["ls-files", "-z", "--", scope]);
-    } else {
-        command.args(["ls-files", "-z"]);
-    }
+    command
+        .args(["--literal-pathspecs", "ls-files", "-z", "--"])
+        .args(scopes);
     let output = command.output().map_err(|error| {
         Failure::new(
             "parent_repository_audit_parent_git_missing",
