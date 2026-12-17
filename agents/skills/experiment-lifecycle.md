@@ -33,8 +33,9 @@ requires a request for that outcome.
 
 1. Start with the requested outcome and all requested models, conditions, and
    update counts. Use [Validation Routing](../../ROOT_AGENTS.md#validation-routing)
-   to decide whether a new run is needed. First use derivations and existing
-   results. For a long run, say what a shorter run would leave unresolved,
+   to resolve the acceptance criterion and decide whether a new run is needed.
+   Map each run to a required observation missing from derivations and existing
+   results. Combine overlapping coverage. For a long run, say what a shorter run would leave unresolved,
    give the basis and uncertainty of the time estimate, and identify when
    the relevant signal becomes observable. At meaningful checkpoints, weigh
    what further computation can establish against the remaining time.
@@ -48,10 +49,10 @@ requires a request for that outcome.
    For numerical experiments, follow [Before optional changes](computational-optimization.md#before-optional-changes):
    obtain or reuse the agreed method's baseline before optional tweaks, preserving
    required method components and current execution authority.
-3. Observe the actual terminal result. Distinguish completed, failed, and
-   partial work, and keep source/config/command details needed to reproduce or
-   interpret that result. A partial or failed run does not establish a completed
-   comparison.
+3. For a submission request, finish with the runner's acknowledgement and
+   result destination. For a requested final result, follow the runner's
+   notification or publication schedule. Report the observed status and
+   retain the source, configuration and command needed to interpret it.
    When experiment code is removed or a mathematical error is confirmed, apply
    the [result removal policy](../../documents/experiments/result-log-retention-and-visualization.md#withdraw-experiment-code-and-results).
 4. Rerun only when the question or supported cause requires another run. Keep
