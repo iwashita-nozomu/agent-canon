@@ -8,6 +8,7 @@ upstream design ../canonical/CODEX_IMPLEMENTATION.md implementation and retireme
 upstream design ../../ROOT_AGENTS.md user authority, scope, and validation boundaries
 downstream design ../skills/change-review.md reviews the current diff and selected evidence
 downstream design ../../documents/design/semantic-responsibility-contract.md owns mathematical and semantic obligations when selected
+upstream design ../skills/long-form-writing.md source specification classification and locators
 @dependency-end
 -->
 
@@ -40,6 +41,13 @@ clause packet、fingerprint、closure receipt を要求しません。通常の 
 2. 実装の変更を product owner に置き、必要な test oracle と selected validation を使う。
 3. design assumption または public contract が変わった場合は、その design owner と current user authority に従って変更する。
 4. closeout では必要な source path、diff、validation result を conversation または既存の Issue/PR に報告する。
+
+選択済み design が外部仕様を参照する場合は、元仕様にある要件IDまたは節・ページ等の
+locatorを使い、既存のdesign clauseと独立oracleへつなぎます。仕様の意味を別の要件台帳へ
+複製せず、IDのない局所要求へ採番を強制しません。例・推奨・未決事項は規範的な要求と
+区別し、解決されていない値を実装側で創作しません。fingerprintや参照先の存在は、意味の
+保持や実装適合そのものを証明しません。これは選択時の読み合わせ方針であり、全変更に
+追加packetやgateを要求しません。
 
 関連文書を読む量は、decision を変え得る owner boundary と unresolved claim で決めます。
 repository 全体を traverse したり、設計節、変更 path、command、result を重複した task-local

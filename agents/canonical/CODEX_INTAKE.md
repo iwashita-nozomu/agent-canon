@@ -6,6 +6,7 @@ contract agent-runtime
 responsibility Owns task intake, checkout continuity, bounded context reading, and repository boundaries.
 upstream design ./CODEX_WORKFLOW.md conditional task-phase reader map
 upstream design ../../documents/design/entrypoint-owner-map.md document responsibility split
+upstream design ../skills/long-form-writing.md specification input classification and meaning preservation
 @dependency-end
 -->
 
@@ -121,6 +122,15 @@ handoff では、この言語方針を必要な文脈とともに伝えます。
 ## 1. Intake
 
 - ユーザー要求から変更対象と acceptance criteria を短く固定する
+- 外部仕様を入力に使う場合は、現行の正本と参照位置を確認し、規範的要求・推奨・例・未決値を
+  区別する。仕様入力の扱いは [$long-form-writing](../skills/long-form-writing.md#specification-input) に従う。
+  未決値を既定値で補わず、元資料にIDがある要求だけそのIDを再利用する
+- Spec Kitを選択した場合は、生成された仕様・設計・タスクを既存request/designの参照として扱い、
+  内容の第二正本を作らない。公式資料が示す active feature は `.specify/feature.json` または
+  `SPECIFY_FEATURE_DIRECTORY` で決まり、Git branch checkout だけでは切り替わらない。
+  clarifyの回答は仕様へ戻し、analyzeは読み取り専用として扱い、convergeが追記したtaskは
+  実装・受入証拠が得られるまで未完了にする（[quickstart](https://github.github.io/spec-kit/quickstart.html),
+  [Agentic SDD](https://github.github.io/spec-kit/reference/agentic-sdd.html)）
 - その範囲で必要な context sweep と library sweep を行い、owner・変更面から
   route と検証を選ぶ。調査結果による具体化を、要求範囲の無断拡張と混同しない
 - 単独作業では責務・対象・検証を会話で示し、依頼、既存の好み、先例、外部制約、未確定事項を区別する。
