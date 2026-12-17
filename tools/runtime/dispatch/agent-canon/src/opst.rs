@@ -271,9 +271,12 @@ pub fn run_curriculum_round<B: CurriculumBackend, C: AnswerComparator>(
     if provenance.backend_id.trim().is_empty()
         || provenance.model_id.trim().is_empty()
         || provenance.model_revision.trim().is_empty()
-        || provenance.prompt_template_digest.trim().is_empty()
+        || !is_sha256_hex(&provenance.prompt_template_digest)
     {
-        return Err("curriculum backend provenance fields must be explicit and non-empty".into());
+        return Err(
+            "curriculum backend provenance must identify backend, model, revision, and a SHA-256 prompt digest"
+                .into(),
+        );
     }
 
     let mut rows = Vec::new();
@@ -438,6 +441,10 @@ fn question_id(_topic: &str, question: &str) -> String {
 
 fn sha256_hex(bytes: &[u8]) -> String {
     hex_bytes(&Sha256::digest(bytes))
+}
+
+fn is_sha256_hex(value: &str) -> bool {
+    value.len() == 64 && value.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 
 fn hex_bytes(bytes: &[u8]) -> String {
@@ -620,6 +627,28 @@ impl CpuLinearCausalLm {
             }
         }
         Ok(decoded.join(" "))
+    }
+
+    pub fn generate_text(
+        &self,
+        question: &str,
+        max_new_tokens: usize,
+        seed: u64,
+    ) -> Result<String, String> {
+        if max_new_tokens == 0 || max_new_tokens > MAX_CPU_NEW_TOKENS {
+            return Err(format!(
+                "CPU fixture generation length must be in 1..={MAX_CPU_NEW_TOKENS}"
+            ));
+        }
+        let mut random = SplitMix64 { state: seed };
+        let rollout = sample_rollout(self, &self.encode(question)?, max_new_tokens, &mut random)?;
+        let token_ids = rollout
+            .targets
+            .iter()
+            .flatten()
+            .copied()
+            .collect::<Vec<_>>();
+        self.decode(&token_ids)
     }
 
     pub fn student_next_token_logits(

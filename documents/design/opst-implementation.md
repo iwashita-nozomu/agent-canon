@@ -129,3 +129,24 @@ weights; it does not close production LLM checkpoint interoperability, live
 model-backed curriculum generation, benchmark comparison, regression
 evaluation, or effectiveness. Those claims remain unverified and must not be
 inferred from this fixture.
+
+## Bounded A/B and regression fixture
+
+`generated_cpu_curriculum_compares_opst_and_sft_at_equal_budget_and_tracks_regressions`
+in `tests/opst_native.rs` generates four addition questions from the topic using
+the bounded arithmetic fixture, verifies them, and samples the student model's
+rollouts. The question generator is procedural; it is not an LLM. OPST and SFT
+then use the same four accepted rows, seed 17, initialization, optimizer
+settings, and one optimizer step. Both consume eight unmasked tokens. The fixture
+sets its initial question weights so `add` predicts `4` and `subtract` predicts
+`0`, making the held-out probes correct before training. This is a constructed
+prior for the regression check, not a general-purpose base model.
+
+The held-out addition prompts are `2 plus 2` and `1 plus 3`; the OOD subtraction
+prompts are `4 minus 4` and `3 minus 3`. Neither appears in the four training
+rows. In this run, baseline, OPST EMA, and SFT EMA each scored 2/2 exact-match
+on both sets. Each objective increased first-answer-token NLL on both held-out
+cases and both OOD cases. The test prints each case's predictions, exact-match
+status, and NLL delta as one JSON record. This small result shows that equal
+token budgets and per-case regressions are observable; it does not estimate
+large-model quality or prove a general regression rate.

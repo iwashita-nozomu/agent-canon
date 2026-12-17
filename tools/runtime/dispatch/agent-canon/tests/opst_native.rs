@@ -6,12 +6,21 @@
 // @dependency-end
 
 use agent_canon::opst::{
-    run_curriculum_round, AnswerComparator, BackendValue, CallUsage, CurriculumBackend,
-    CurriculumProvenance, CurriculumReport, ExactAnswerComparator, FilterMode, GeneratedProblem,
-    OpstCheckpoint, OpstTrainer, OpstTrainingConfig, RejectionReason, TrainingObjective,
+    run_curriculum_round, AnswerComparator, BackendValue, CallUsage, CpuLinearCausalLm,
+    CurriculumBackend, CurriculumProvenance, CurriculumReport, ExactAnswerComparator, FilterMode,
+    GeneratedProblem, OpstCheckpoint, OpstTrainer, OpstTrainingConfig, RejectionReason,
+    TrainingObjective, TrainingProblem,
 };
+use sha2::Digest;
 use std::collections::BTreeSet;
 use std::collections::VecDeque;
+
+fn fixture_digest(value: &str) -> String {
+    sha2::Sha256::digest(value.as_bytes())
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
 
 #[derive(Clone)]
 struct FixtureCase {
@@ -63,7 +72,7 @@ impl CurriculumBackend for FixtureBackend {
             backend_id: "fixture-backend".into(),
             model_id: "fixture-model".into(),
             model_revision: "fixture-revision-1".into(),
-            prompt_template_digest: "fixture-prompts-v1".into(),
+            prompt_template_digest: fixture_digest("fixture call contract v1"),
             seed: 17,
         }
     }
@@ -117,6 +126,157 @@ impl CurriculumBackend for FixtureBackend {
     ) -> Result<Option<BackendValue<String>>, String> {
         assert_eq!(question, self.current().generated.question);
         Ok(self.current().oracle.clone().map(Self::value))
+    }
+}
+
+struct BoundedArithmeticFixture {
+    model: CpuLinearCausalLm,
+    seed: u64,
+    generated: u64,
+    active_question: Option<String>,
+}
+
+impl BoundedArithmeticFixture {
+    fn output(value: String, input: &str) -> BackendValue<String> {
+        BackendValue {
+            usage: CallUsage {
+                calls: 1,
+                input_tokens: Some(input.split_whitespace().count() as u64),
+                output_tokens: Some(value.split_whitespace().count() as u64),
+                estimated_cost_microunits: None,
+            },
+            value,
+        }
+    }
+
+    fn answer(question: &str) -> Result<String, String> {
+        let words = question.split_whitespace().collect::<Vec<_>>();
+        let operation = words
+            .iter()
+            .position(|word| matches!(*word, "plus" | "minus"))
+            .ok_or_else(|| "fixture question has no arithmetic operator".to_owned())?;
+        let left = words
+            .get(operation.wrapping_sub(1))
+            .ok_or_else(|| "fixture question has no left operand".to_owned())?
+            .parse::<i64>()
+            .map_err(|error| format!("invalid left operand: {error}"))?;
+        let right = words
+            .get(operation + 1)
+            .ok_or_else(|| "fixture question has no right operand".to_owned())?
+            .parse::<i64>()
+            .map_err(|error| format!("invalid right operand: {error}"))?;
+        let answer = if words[operation] == "plus" {
+            left + right
+        } else {
+            left - right
+        };
+        Ok(answer.to_string())
+    }
+}
+
+impl CurriculumBackend for BoundedArithmeticFixture {
+    fn provenance(&self) -> CurriculumProvenance {
+        CurriculumProvenance {
+            backend_id: "bounded-arithmetic-fixture".into(),
+            model_id: "cpu-linear-causal-lm".into(),
+            model_revision: "test-seed-17".into(),
+            prompt_template_digest: fixture_digest(
+                "topic addition; question add a plus b; rationale a plus b equals answer; paraphrase calculate a plus b",
+            ),
+            seed: self.seed,
+        }
+    }
+
+    fn generate(&mut self, topic: &str) -> Result<BackendValue<GeneratedProblem>, String> {
+        if topic != "addition" {
+            return Err(format!("fixture does not generate topic: {topic}"));
+        }
+        let index = self.generated;
+        self.generated += 1;
+        let left = 1 + (index % 4) as i64;
+        let right = 1 + ((index * 2 + 1) % 4) as i64;
+        let answer = (left + right).to_string();
+        let question = format!("add {left} plus {right}");
+        self.active_question = Some(question.clone());
+        let rationale = format!("{left} plus {right} equals {answer}");
+        Ok(BackendValue {
+            usage: CallUsage {
+                calls: 1,
+                input_tokens: Some(1),
+                output_tokens: Some(
+                    question.split_whitespace().count() as u64
+                        + rationale.split_whitespace().count() as u64
+                        + 1,
+                ),
+                estimated_cost_microunits: None,
+            },
+            value: GeneratedProblem {
+                question,
+                rationale,
+                answer,
+            },
+        })
+    }
+
+    fn solve_fresh(&mut self, question: &str) -> Result<BackendValue<String>, String> {
+        Ok(Self::output(Self::answer(question)?, question))
+    }
+
+    fn paraphrase(&mut self, question: &str) -> Result<BackendValue<String>, String> {
+        let words = question.split_whitespace().collect::<Vec<_>>();
+        let operator = words
+            .iter()
+            .position(|word| matches!(*word, "plus" | "minus"))
+            .ok_or_else(|| "fixture question has no arithmetic operator".to_owned())?;
+        let paraphrase = format!(
+            "calculate {} {} {}",
+            words[operator - 1],
+            words[operator],
+            words[operator + 1]
+        );
+        Ok(Self::output(paraphrase, question))
+    }
+
+    fn solve_paraphrase(
+        &mut self,
+        paraphrased_question: &str,
+    ) -> Result<BackendValue<String>, String> {
+        Ok(Self::output(
+            Self::answer(paraphrased_question)?,
+            paraphrased_question,
+        ))
+    }
+
+    fn student_rollouts(
+        &mut self,
+        question: &str,
+        rollout_count: usize,
+    ) -> Result<BackendValue<Vec<String>>, String> {
+        assert_eq!(self.active_question.as_deref(), Some(question));
+        let mut answers = Vec::with_capacity(rollout_count);
+        let mut output_tokens = 0_u64;
+        for index in 0..rollout_count {
+            let seed = self.seed.wrapping_add(self.generated * 31 + index as u64);
+            let generated = self.model.generate_text(question, 2, seed)?;
+            let answer = generated
+                .split_whitespace()
+                .last()
+                .unwrap_or_default()
+                .to_owned();
+            output_tokens += generated.split_whitespace().count() as u64;
+            answers.push(answer);
+        }
+        Ok(BackendValue {
+            usage: CallUsage {
+                calls: rollout_count as u64,
+                input_tokens: Some(
+                    question.split_whitespace().count() as u64 * rollout_count as u64,
+                ),
+                output_tokens: Some(output_tokens),
+                estimated_cost_microunits: None,
+            },
+            value: answers,
+        })
     }
 }
 
@@ -335,7 +495,7 @@ fn curriculum_problem(id: &str, question: &str, answer: &str) -> CurriculumRepor
             backend_id: "fixture-backend".into(),
             model_id: "fixture-model".into(),
             model_revision: "fixture-revision-1".into(),
-            prompt_template_digest: "fixture-prompts-v1".into(),
+            prompt_template_digest: fixture_digest("fixture call contract v1"),
             seed: 17,
         },
         skill_evaluation_scenarios: vec![agent_canon::opst::SkillEvaluationScenario {
@@ -357,6 +517,136 @@ fn fixture_vocabulary() -> Vec<String> {
     .into_iter()
     .map(str::to_owned)
     .collect()
+}
+
+fn arithmetic_vocabulary() -> Vec<String> {
+    [
+        "<|eos|>",
+        "add",
+        "subtract",
+        "calculate",
+        "plus",
+        "minus",
+        "equals",
+        "0",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+    ]
+    .into_iter()
+    .map(str::to_owned)
+    .collect()
+}
+
+fn set_arithmetic_fixture_weights(trainer: &mut OpstTrainer) {
+    let vocabulary = &trainer.student.vocabulary;
+    let size = vocabulary.len();
+    let width = size * 3 + 1;
+    let token = |value: &str| {
+        vocabulary
+            .iter()
+            .position(|candidate| candidate == value)
+            .unwrap()
+    };
+    trainer.student.weights.fill(0.0);
+    trainer.student.bias.fill(0.0);
+    trainer.student.bias[trainer.student.eos_token_id] = -1000.0;
+    trainer.student.weights[token("4") * width + token("add")] = 6.0;
+    trainer.student.weights[token("0") * width + token("subtract")] = 6.0;
+    for answer in ["3", "5", "6", "8"] {
+        let answer_id = token(answer);
+        trainer.student.weights[answer_id * width + size + answer_id] = 1.5;
+    }
+    trainer.teacher = trainer.student.clone();
+}
+
+fn fixture_answer_prediction(model: &CpuLinearCausalLm, problem: &TrainingProblem) -> String {
+    let logits = model
+        .student_next_token_logits(&problem.question, "")
+        .unwrap();
+    let mut best = 0;
+    for index in 1..logits.len() {
+        if logits[index] > logits[best] {
+            best = index;
+        }
+    }
+    model.vocabulary[best].clone()
+}
+
+fn fixture_answer_nll(model: &CpuLinearCausalLm, problem: &TrainingProblem) -> f64 {
+    let logits = model
+        .student_next_token_logits(&problem.question, "")
+        .unwrap();
+    let target = model
+        .vocabulary
+        .iter()
+        .position(|token| token == &problem.candidate_answer)
+        .expect("fixture answer must be in the model vocabulary");
+    let maximum = logits.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    maximum
+        + logits
+            .iter()
+            .map(|value| (value - maximum).exp())
+            .sum::<f64>()
+            .ln()
+        - logits[target]
+}
+
+fn fixture_comparison_rows(
+    baseline: &CpuLinearCausalLm,
+    opst: &CpuLinearCausalLm,
+    sft: &CpuLinearCausalLm,
+    cases: &[TrainingProblem],
+) -> serde_json::Value {
+    let rows = cases
+        .iter()
+        .map(|problem| {
+            let baseline_answer = fixture_answer_prediction(baseline, problem);
+            let opst_answer = fixture_answer_prediction(opst, problem);
+            let sft_answer = fixture_answer_prediction(sft, problem);
+            let baseline_nll = fixture_answer_nll(baseline, problem);
+            let opst_nll = fixture_answer_nll(opst, problem);
+            let sft_nll = fixture_answer_nll(sft, problem);
+            let baseline_correct = baseline_answer == problem.candidate_answer;
+            let opst_correct = opst_answer == problem.candidate_answer;
+            let sft_correct = sft_answer == problem.candidate_answer;
+            serde_json::json!({
+                "id": problem.id,
+                "expected": problem.candidate_answer,
+                "baseline": baseline_answer,
+                "opst": opst_answer,
+                "sft": sft_answer,
+                "baseline_nll": baseline_nll,
+                "opst_nll": opst_nll,
+                "sft_nll": sft_nll,
+                "opst_regressed": baseline_correct && !opst_correct,
+                "sft_regressed": baseline_correct && !sft_correct,
+                "opst_nll_regressed": opst_nll > baseline_nll,
+                "sft_nll_regressed": sft_nll > baseline_nll
+            })
+        })
+        .collect::<Vec<_>>();
+    let count = |key: &str| {
+        rows.iter()
+            .filter(|row| row[key].as_bool() == Some(true))
+            .count()
+    };
+    serde_json::json!({
+        "cases": rows,
+        "baseline_correct": cases.len() - rows.iter().filter(|row| row["baseline"] != row["expected"]).count(),
+        "opst_correct": cases.len() - rows.iter().filter(|row| row["opst"] != row["expected"]).count(),
+        "sft_correct": cases.len() - rows.iter().filter(|row| row["sft"] != row["expected"]).count(),
+        "opst_regression_count": count("opst_regressed"),
+        "sft_regression_count": count("sft_regressed"),
+        "opst_nll_regression_count": count("opst_nll_regressed"),
+        "sft_nll_regression_count": count("sft_nll_regressed")
+    })
 }
 
 #[test]
@@ -521,6 +811,150 @@ fn sft_generated_answer_is_a_separate_training_objective() {
     assert_eq!(report.objective, TrainingObjective::SftGeneratedAnswer);
     assert_eq!(report.unmasked_tokens, 2);
     assert!(trainer.completed_steps == 1);
+}
+
+#[test]
+fn generated_cpu_curriculum_compares_opst_and_sft_at_equal_budget_and_tracks_regressions() {
+    let config = OpstTrainingConfig {
+        max_new_tokens: 2,
+        ..OpstTrainingConfig::cpu_fixture()
+    };
+    let vocabulary = arithmetic_vocabulary();
+    let mut opst = OpstTrainer::new(
+        vocabulary.clone(),
+        17,
+        "bounded-arithmetic-fixture-v1".into(),
+        config.clone(),
+    )
+    .unwrap();
+    let mut sft = OpstTrainer::new(
+        vocabulary,
+        17,
+        "bounded-arithmetic-fixture-v1".into(),
+        config.clone(),
+    )
+    .unwrap();
+    set_arithmetic_fixture_weights(&mut opst);
+    set_arithmetic_fixture_weights(&mut sft);
+    assert_eq!(opst.student, sft.student);
+    let baseline = opst.student.clone();
+    let mut backend = BoundedArithmeticFixture {
+        model: baseline.clone(),
+        seed: 17,
+        generated: 0,
+        active_question: None,
+    };
+    let mut seen = BTreeSet::new();
+
+    let curriculum = run_curriculum_round(
+        &["addition".into()],
+        4,
+        FilterMode::PseudoVerificationAndDifficulty,
+        2,
+        &mut seen,
+        &mut backend,
+        &ExactAnswerComparator,
+    )
+    .unwrap();
+    assert_eq!(curriculum.counts.generated, 4);
+    assert_eq!(curriculum.counts.accepted, 4);
+    assert_eq!(curriculum.counts.usage.calls, 24);
+    assert_eq!(
+        curriculum
+            .rows
+            .iter()
+            .map(|row| row.question.as_str())
+            .collect::<BTreeSet<_>>()
+            .len(),
+        4
+    );
+    let training = curriculum.training_problems();
+    let opst_report = opst
+        .train_curriculum_round(TrainingObjective::OpstSkewJs, &curriculum, 1)
+        .unwrap();
+    let sft_report = sft
+        .train_curriculum_round(TrainingObjective::SftGeneratedAnswer, &curriculum, 1)
+        .unwrap();
+    assert_eq!(opst_report.examples, sft_report.examples);
+    assert_eq!(opst_report.steps, sft_report.steps);
+    assert_eq!(opst_report.unmasked_tokens, sft_report.unmasked_tokens);
+    assert_eq!(opst_report.unmasked_tokens, (training.len() * 2) as u64);
+
+    let heldout_addition = vec![
+        TrainingProblem {
+            id: "heldout-add-2-2".into(),
+            question: "add 2 plus 2".into(),
+            rationale: String::new(),
+            candidate_answer: "4".into(),
+        },
+        TrainingProblem {
+            id: "heldout-add-1-3".into(),
+            question: "add 1 plus 3".into(),
+            rationale: String::new(),
+            candidate_answer: "4".into(),
+        },
+    ];
+    let out_of_domain_subtraction = vec![
+        TrainingProblem {
+            id: "ood-subtract-4-4".into(),
+            question: "subtract 4 minus 4".into(),
+            rationale: String::new(),
+            candidate_answer: "0".into(),
+        },
+        TrainingProblem {
+            id: "ood-subtract-3-3".into(),
+            question: "subtract 3 minus 3".into(),
+            rationale: String::new(),
+            candidate_answer: "0".into(),
+        },
+    ];
+    assert!(heldout_addition
+        .iter()
+        .chain(&out_of_domain_subtraction)
+        .all(|case| training
+            .iter()
+            .all(|problem| problem.question != case.question)));
+    let heldout = fixture_comparison_rows(
+        &baseline,
+        opst.evaluation_model(),
+        sft.evaluation_model(),
+        &heldout_addition,
+    );
+    let out_of_domain = fixture_comparison_rows(
+        &baseline,
+        opst.evaluation_model(),
+        sft.evaluation_model(),
+        &out_of_domain_subtraction,
+    );
+    for summary in [&heldout, &out_of_domain] {
+        for case in summary["cases"].as_array().unwrap() {
+            assert!(case["baseline_nll"].as_f64().unwrap().is_finite());
+            assert!(case["opst_nll"].as_f64().unwrap().is_finite());
+            assert!(case["sft_nll"].as_f64().unwrap().is_finite());
+        }
+    }
+
+    println!(
+        "OPST_CPU_FIXTURE_AB={}",
+        serde_json::to_string(&serde_json::json!({
+            "seed": 17,
+            "generated_questions": curriculum.rows.iter().map(|row| &row.question).collect::<Vec<_>>(),
+            "selected_problems": curriculum.counts.accepted,
+            "generation_and_selection_calls": curriculum.counts.usage.calls,
+            "training_budget": {
+                "opst_tokens": opst_report.unmasked_tokens,
+                "sft_tokens": sft_report.unmasked_tokens,
+                "opst_loss": opst_report.mean_loss,
+                "sft_loss": sft_report.mean_loss,
+                "equal": opst_report.unmasked_tokens == sft_report.unmasked_tokens
+            },
+            "heldout_in_domain": heldout,
+            "out_of_domain": out_of_domain
+        }))
+        .unwrap()
+    );
+    assert_eq!(heldout["cases"].as_array().unwrap().len(), 2);
+    assert_eq!(out_of_domain["cases"].as_array().unwrap().len(), 2);
 }
 
 #[test]
