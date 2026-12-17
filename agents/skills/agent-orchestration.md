@@ -87,6 +87,20 @@ unmeasured, and a paper's reported savings are not an expected result here.
 See the [HarnessMM paper](https://arxiv.org/abs/2610.32813v1) for the source
 mechanism; its benchmark measurements are not AgentCanon targets.
 
+An isolated synthetic report fixture made the guard behavior concrete. After the
+`api-check` callback was interrupted before returning a successful receipt, the
+baseline re-called `source-read` on resume and `schema-check` on resume and
+when its completion was replayed. The guarded path reused only successful
+receipts for the same action, arguments, target revision, permission scope, and
+causal inputs;
+it retried the incomplete `api-check`. Both paths produced the same final report
+and passed the independent acceptance check. In that fixture, callback attempts
+for source/schema/API checks were `2/3/2` for baseline and `1/1/2` with reuse.
+Changing revision, permission scope, causal input, arguments, or receipt success
+status called the owner callback instead of reusing the old result. These counts
+characterize the synthetic fixture only; they are not AgentCanon runtime
+telemetry or a product efficiency result.
+
 ## Sequential work and parallel work
 
 Order a step after the output it consumes; parallelize only steps that have no
@@ -99,6 +113,18 @@ the request. Keep an independent review when the request or owner requires it;
 do not fold every delegated step into one loop. This example applies the
 [workflow article](https://towardsdatascience.com/graph-engineering-for-ai-agents-from-prompts-and-loops-to-workflows/);
 it does not assert a speedup.
+
+A report acceptance flow illustrates the dependency boundary: read the selected
+source first, then run schema and API-result checks that do not depend on each
+other; assemble the final report only after both artifacts exist, then let the
+independent review read that report. In an isolated interruption fixture, a
+completed schema artifact survived while the API callback was interrupted. A
+resume reused that successful result, retried the incomplete callback, and wrote
+the same final artifact as the direct baseline. Replaying schema completion did
+not run the guarded callback again. A separate child-start/exit-0 control with no
+final artifact failed the independent acceptance check. This fixture shows the
+resume and acceptance conditions; it does not measure workflow speed or imply
+that all tasks should be folded into one loop.
 
 ## Optional Spec Kit feature route
 
