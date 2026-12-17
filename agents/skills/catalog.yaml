@@ -1190,12 +1190,12 @@ skill_families:
       name: literature-survey
       description: "Use when a task needs paper search, prior-art mapping, contradictory-source hunting, or a reusable bibliography."
   - id: formal-proof-workflow
-    purpose: Convert natural-language mathematical claims or JIT-canonical implementation claims into formal-proof obligations, existing-proof search packets, proof-assistant scaffolds, and checker-gated evidence.
+    purpose: Formalize mathematical claims directly, bind implementation claims to a JIT-canonical code path, or verify explicitly selected structured RDF/OWL claims; keep checked results distinct from unresolved searches and tool or environment failures.
     canonical_doc: agents/skills/formal-proof-workflow.md
     shim: .codex/personal/skills/formal-proof-workflow/SKILL.md
     discovery:
       name: formal-proof-workflow
-      description: "Use when natural-language mathematical claims, JIT-canonical implementation claims, proof sketches, or theory assumptions should be converted into formal-proof obligations, generated Lean evidence, theorem-graph targets, and checker-gated evidence."
+      description: "Use when mathematical claims need direct formalization, JIT-canonical implementation claims need a checked code-to-theorem link, or explicitly selected RDF/OWL claims need certificate checking; keep failed searches and tool or environment failures separate from checked counterexamples."
   - id: lean-algorithm-design
     purpose: Design candidate algorithms directly in Lean before production implementation, prove or refute the mathematical design contract, and hand checked definitions to implementation.
     canonical_doc: agents/skills/lean-algorithm-design.md

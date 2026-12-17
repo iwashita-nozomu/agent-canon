@@ -559,7 +559,7 @@ entries:
 
   - id: formal-proof
     public: true
-    summary: Builds natural-language or Python AST-sourced formal-proof scaffold plans, Python-package trace modules, existing-proof search queries, and checker commands.
+    summary: Builds mathematical or Python AST-sourced proof scaffolds and optionally verifies selected RDF/OWL claims and read-only ontology previews with pinned Open Ontologies and Lean checkers.
     path: tools/runtime/dispatch/agent-canon/src/formal_proof.rs
     family: agent_tools
     role: helper
@@ -594,6 +594,7 @@ entries:
       - references/agent-canon-technology-bibliography.md
     tests:
       - tests/agent_tools/test_formal_proof.py
+      - tools/runtime/dispatch/agent-canon/tests/open_ontology_acceptance.rs
 
   - id: lean-proof-env
     public: true

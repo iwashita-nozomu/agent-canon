@@ -1,6 +1,6 @@
 ---
 name: formal-proof-workflow
-description: "Use when natural-language mathematical claims, JIT-canonical implementation claims, proof sketches, or theory assumptions should be converted into formal-proof obligations, generated Lean evidence, theorem-graph targets, and checker-gated evidence."
+description: "Use when mathematical claims need direct formalization, JIT-canonical implementation claims need a checked code-to-theorem link, or explicitly selected RDF/OWL claims need certificate checking; keep failed searches and tool or environment failures separate from checked counterexamples."
 ---
 
 <!--
