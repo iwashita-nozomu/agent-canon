@@ -25,7 +25,7 @@ post-create lifecycleを除去し、次の期待構造へ戻します。
 Dockerfile -> canonical image -> docker run <canonical-full-test-command> -> pass
 ```
 
-環境の再構築・置換では、旧環境の実体と専用資源の削除まで同じ作業で閉じます。
+通常更新は復旧世代を保持し、明示された撤去は対象の専用資源まで削除します。
 
 ## Use When
 
@@ -47,8 +47,8 @@ command を変える場合だけその consumer を `environment-maintenance` �
 
 ## Rebuild cleanup
 
-再構築・置換時は、対象環境の既存build/run・停止・削除経路で次を実施します。
-通常実行には適用せず、廃棄のためだけにdependency設計や全profile検証をやり直しません。
+AgentCanon の通常更新では現行と直前の復旧世代を保持し、期限切れの所有資源を GC で整理します。
+完全撤去を依頼された場合は、未送信ログ、必要データ、復旧範囲を確認してから次を実施します。
 
 1. 既存の設定・管理情報から、置換する旧環境と新環境のexact ID/path、専用資源、
    共有資源、必要データの移行先を特定します。imageはtag書換え前のIDも保持し、
@@ -84,7 +84,7 @@ docker run --rm <runtime-wiring> <image> <canonical-full-test-command>
 For an image replacement, the canonical image builds and its configured
 `docker run` test command passes without extra setup. For a narrower cleanup,
 read back the affected alternate construction paths and run the selected
-validation. Any rebuild or replacement also requires exact old-environment and
+validation. Explicit retirement also requires exact old-environment and
 exclusive-resource deletion and absence readback as described above.
 
 ## Boundary

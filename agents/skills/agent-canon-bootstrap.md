@@ -109,9 +109,10 @@ evidence.
   `.runtime/source-sync/source-sync.json`; sync then selects the shared
   `:env-<key>` image through `bootstrap/container/image/digest.sh`.
   An exact local image and resident with current source/cache mounts are
-  reused; otherwise the image is pulled or built once and the resident is
-  replaced. No remote-ref comparison, candidate checkout, Git rollback, or
-  secondary source-sync lock is allowed. The image provides the native tools
+  reused. Sync records source progress separately from activation. When a pull
+  is deferred (`source_image_deferred`), the current resident continues serving
+  until a later sync retries. Only install and update allow a build fallback.
+  The image provides the native tools
   on `PATH`; activation verifies them and seeds the offline Cargo cache.
   For caller compatibility, `sync` accepts and ignores `--remote` and `--branch`;
   the source remote and branch remain fixed to `origin main`.

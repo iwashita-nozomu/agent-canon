@@ -113,11 +113,9 @@ runs `git -C <install-root> fetch origin main` followed by
 installed checkout on local `main` at the fetched remote revision. It then
 writes `.runtime/source-sync/source-sync.json`, selects the shared
 `:env-<key>` image through `digest.sh`, and reuses the resident when
-the environment and source/cache mounts are current. Otherwise it pulls or
-builds the environment once, updates the resident, and refreshes host-owned
-links and the timer. There is no candidate checkout, remote-ref comparison,
-Git rollback, or second source-sync lock. A missing systemd user manager is a
-warning and leaves manual `sync` available.
+the environment and source/cache mounts are current. A successful source update
+can coexist with `source_image_deferred`: sync keeps the current resident and
+retries the pull on the next run. Build fallback belongs to install and update.
 
 The container is for AgentCanon Python, Rust, and LSP tools. Project Docker,
 project `test/testrunner.sh`, GPU, Git, GitHub, and Codex host launch remain in
