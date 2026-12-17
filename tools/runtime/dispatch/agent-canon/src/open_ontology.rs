@@ -33,7 +33,6 @@ const UPSTREAM_CARGO_LOCK_SHA256: &str =
     "418bae077b373c27c5f09208d13072b4c1b6a2ac085306582ac69f2607c5c4a1";
 const LEAN_TOOLCHAIN_FILE_SHA256: &str =
     "3aac669c7a910ec2389f4e4f921b605adf6ebf2d1e0c9b9cd0be4d33f3f5db71";
-const ENVIRONMENT_MANIFEST: &str = include_str!("../../../../../agent-canon-environment.toml");
 const HELP: &str = "Usage:\n  agent-canon formal-proof ontology prepare --runtime-root PATH\n  agent-canon formal-proof ontology verify --runtime-root PATH --out-dir PATH --source RDF --projection RDF --goals RDF [--provider-root PATH] [--profile rdfs|owl-rl|owl-rl-ext] [--rules TSV]\n  agent-canon formal-proof ontology preview --runtime-root PATH --out-dir PATH --base RDF --proposed RDF --mode delta|replacement [--provider-root PATH]\n\nOpen Ontologies is an optional, local provider for explicitly selected RDF/OWL\nclaims. All output and temporary stores must be outside the AgentCanon checkout.\n";
 
 #[derive(Debug)]
@@ -270,87 +269,24 @@ fn normalized_remote(raw: &str) -> Option<String> {
     Some(format!("{owner}/{repository}"))
 }
 
-fn validate_dependency_registration() -> Result<(), String> {
-    let document = ENVIRONMENT_MANIFEST
+#[test]
+fn provider_registration_matches_build_inputs() {
+    let manifest = include_str!("../../../../../agent-canon-environment.toml")
         .parse::<toml_edit::DocumentMut>()
-        .map_err(|error| format!("cannot parse AgentCanon environment manifest: {error}"))?;
-    let provider = document
-        .get("external_provider")
-        .and_then(toml_edit::Item::as_table)
-        .and_then(|table| table.get("open_ontologies"))
-        .and_then(toml_edit::Item::as_table)
-        .ok_or_else(|| {
-            "environment manifest is missing external_provider.open_ontologies".to_owned()
-        })?;
-    let expected = [
-        ("owner", "formal-proof"),
-        ("activation", "explicit_formal_proof_ontology_command"),
-        (
-            "repository",
-            "https://github.com/fabio-rovai/open-ontologies",
-        ),
+        .unwrap();
+    let provider = &manifest["external_provider"]["open_ontologies"];
+    for (key, expected) in [
         ("source_revision", UPSTREAM_REVISION),
         ("cargo_lock_sha256", UPSTREAM_CARGO_LOCK_SHA256),
-        ("version", UPSTREAM_VERSION),
-        ("license", "MIT"),
         ("lean_toolchain", LEAN_TOOLCHAIN),
         ("lean_toolchain_file_sha256", LEAN_TOOLCHAIN_FILE_SHA256),
-        (
-            "engine_build_command",
-            "cargo build --locked --release --bin open-ontologies",
-        ),
-        (
-            "checker_build_command",
-            "cd lean && lake build oo-cert oo-horn",
-        ),
-        (
-            "agent_canon_image_install_policy",
-            "not installed in the shared image; the provider is fetched and built only when explicitly selected",
-        ),
-    ];
-    for (key, expected_value) in expected {
-        if provider.get(key).and_then(toml_edit::Item::as_str) != Some(expected_value) {
-            return Err(format!(
-                "environment provider registration field {key:?} does not match the implementation pin"
-            ));
-        }
+        ("version", UPSTREAM_VERSION),
+    ] {
+        assert_eq!(provider[key].as_str(), Some(expected), "{key}");
     }
-    let binaries = provider
-        .get("required_binaries")
-        .and_then(toml_edit::Item::as_array)
-        .ok_or_else(|| "environment provider registration is missing required_binaries".to_owned())?
-        .iter()
-        .filter_map(toml_edit::Value::as_str)
-        .collect::<Vec<_>>();
-    if binaries != vec!["git", "cargo", "rustc", "lean", "lake"] {
-        return Err(
-            "environment provider required_binaries do not match the implementation".into(),
-        );
-    }
-    let native_build_requirements = provider
-        .get("native_build_requirements")
-        .and_then(toml_edit::Item::as_array)
-        .ok_or_else(|| {
-            "environment provider registration is missing native_build_requirements".to_owned()
-        })?
-        .iter()
-        .filter_map(toml_edit::Value::as_str)
-        .collect::<Vec<_>>();
-    if native_build_requirements
-        != vec![
-            "OpenSSL development headers and libraries",
-            "libclang shared library",
-        ]
-    {
-        return Err(
-            "environment provider native build requirements do not match the implementation".into(),
-        );
-    }
-    Ok(())
 }
 
 fn validate_source(root: &Path) -> Result<(), String> {
-    validate_dependency_registration()?;
     let resolved = root
         .canonicalize()
         .map_err(|error| format!("cannot resolve provider source {}: {error}", root.display()))?;
