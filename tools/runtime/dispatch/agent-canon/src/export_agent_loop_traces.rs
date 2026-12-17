@@ -511,8 +511,9 @@ mod tests {
     #[test]
     fn reads_only_the_selected_external_runtime_directory_and_emits_jsonl() {
         let temporary = tempdir().expect("temporary root");
-        let source = temporary.path().join("source");
-        let runtime = temporary.path().join("runtime");
+        let root = temporary.path().canonicalize().unwrap();
+        let source = root.join("source");
+        let runtime = root.join("runtime");
         let events_dir = runtime.join("spool/hook-events/repo/run-7/posttooluse");
         fs::create_dir_all(&source).expect("source directory");
         fs::create_dir_all(&events_dir).expect("selected event directory");
