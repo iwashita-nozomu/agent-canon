@@ -49,7 +49,7 @@ Read the row that can resolve the current decision. For Skills, use the
 - 新しいbranchや作業場所が必要なら、標準の `git worktree add`、`git clone`、
   `git switch` を依頼された範囲で使います。新規配置の目安は `workspace/<topic>/<repo>`、
   branch名にはIssue番号を含めます。作成済みの配置はそのまま使います。
-- 開始時とPR公開前は [mainの取込みと競合解消](../../documents/rule/repository-topic-clone.md#main取込みと競合解消)
+- 開始時とPR公開前は [baseの取込みと競合解消](../../documents/rule/repository-topic-clone.md#base取込みと競合解消)
   に従います。
 - 衝突する書込みは同じcheckout内で順番に行い、既存の作業状態を保持します。
   他者の変更の採否が必要な部分は保留し、合意済みの独立作業を続けます。
