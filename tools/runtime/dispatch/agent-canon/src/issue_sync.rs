@@ -53,23 +53,48 @@ pub(crate) fn normalized_repository(value: &str) -> String {
     let parts: Vec<_> = value.split('/').filter(|value| !value.is_empty()).collect();
     CaseMapper::new().fold_string(&parts[parts.len().saturating_sub(2)..].join("/"))
 }
-pub(crate) fn repo_path(repository: &str) -> Result<String> {
-    let raw = repository.trim().replace('\\', "/");
-    if raw.split('/').any(|value| ["", ".", ".."].contains(&value)) {
-        return Err(fail(
-            "issue_receipt_repository_invalid",
-            "publication receipt repository contains an empty or dot path component",
-        ));
-    }
-    let value = normalized_repository(repository);
+fn valid_repository_slug(value: &str) -> bool {
     let parts: Vec<_> = value.split('/').collect();
-    if parts.len() != 2
-        || parts.iter().any(|part| {
-            !part.bytes().all(|value| {
-                value.is_ascii_lowercase() || value.is_ascii_digit() || b"_.-".contains(&value)
-            })
+    parts.len() == 2
+        && parts.iter().all(|part| {
+            !part.is_empty()
+                && ![".", ".."].contains(part)
+                && part.bytes().all(|value| {
+                    value.is_ascii_lowercase() || value.is_ascii_digit() || b"_.-".contains(&value)
+                })
         })
-    {
+}
+pub(crate) fn github_repository(value: &str) -> Option<String> {
+    let value = python_strip(value);
+    let path = value
+        .strip_prefix("https://github.com/")
+        .or_else(|| value.strip_prefix("git@github.com:"))
+        .or_else(|| value.strip_prefix("ssh://git@github.com/"))?;
+    let folded = CaseMapper::new().fold_string(path);
+    let repository = folded.strip_suffix(".git").unwrap_or(&folded).to_owned();
+    valid_repository_slug(&repository).then_some(repository)
+}
+pub(crate) fn repo_path(repository: &str) -> Result<String> {
+    let raw = python_strip(repository);
+    let value = if raw.contains("://") || raw.starts_with("git@") {
+        github_repository(&raw).ok_or_else(|| {
+            fail(
+                "issue_receipt_repository_invalid",
+                "repository URL must target github.com and identify owner/repository",
+            )
+        })?
+    } else {
+        let folded = CaseMapper::new().fold_string(&raw);
+        let value = folded.strip_suffix(".git").unwrap_or(&folded).to_owned();
+        if !valid_repository_slug(&value) {
+            return Err(fail(
+                "issue_receipt_repository_invalid",
+                "publication receipt repository must be owner/repository",
+            ));
+        }
+        value
+    };
+    if !valid_repository_slug(&value) {
         return Err(fail(
             "issue_receipt_repository_invalid",
             "publication receipt repository must be owner/repository",
@@ -1408,6 +1433,43 @@ pub fn run(args: &[String]) -> i32 {
                 json!({"status":"error","code":error.code,"detail":error.detail})
             );
             2
+        }
+    }
+}
+
+#[cfg(test)]
+mod repository_tests {
+    use super::{github_repository, repo_path};
+
+    #[test]
+    fn repository_identity_accepts_canonical_https_and_ssh_github_forms() {
+        for (input, expected) in [
+            ("Owner/Repo", "owner/repo"),
+            ("https://github.com/Owner/Repo.git", "owner/repo"),
+            ("https://github.com/Owner/Repo.GIT", "owner/repo"),
+            ("git@github.com:Owner/Repo.git", "owner/repo"),
+            ("ssh://git@github.com/Owner/Repo.git", "owner/repo"),
+        ] {
+            assert_eq!(repo_path(input).unwrap(), expected);
+        }
+    }
+
+    #[test]
+    fn repository_identity_rejects_non_github_hosts_and_extra_paths() {
+        for input in [
+            "https://evil.example/owner/repo.git",
+            "git@evil.example:owner/repo.git",
+            "ssh://git@evil.example/owner/repo.git",
+            "http://github.com/owner/repo.git",
+            "https://github.com/owner/repo/extra.git",
+            "owner/repo/extra",
+            "../repo",
+        ] {
+            assert!(repo_path(input).is_err(), "accepted {input:?}");
+            assert!(
+                github_repository(input).is_none(),
+                "accepted non-canonical GitHub origin {input:?}"
+            );
         }
     }
 }

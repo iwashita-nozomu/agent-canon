@@ -106,25 +106,6 @@ fn slug(value: &str) -> String {
         .unwrap_or(value);
     value.strip_suffix(".git").unwrap_or(value).into()
 }
-fn github_repository(value: &str) -> Option<String> {
-    let value = crate::python_text::python_strip(value);
-    let path = value
-        .strip_prefix("https://github.com/")
-        .or_else(|| value.strip_prefix("git@github.com:"))?;
-    let path = path.strip_suffix(".git").unwrap_or(path);
-    let mut parts = path.split('/');
-    let owner = parts.next()?;
-    let repository = parts.next()?;
-    if owner.is_empty()
-        || repository.is_empty()
-        || parts.next().is_some()
-        || owner.chars().any(char::is_whitespace)
-        || repository.chars().any(char::is_whitespace)
-    {
-        return None;
-    }
-    Some(format!("{owner}/{repository}"))
-}
 fn prepare(
     options: &Options,
     runner: &mut impl Runner,
@@ -333,7 +314,7 @@ fn publish(
     )?;
     let expected_repository = format!("{repository}.wiki");
     let matches_target = |value: &str| {
-        github_repository(value)
+        crate::issue_sync::github_repository(value)
             .is_some_and(|value| value.eq_ignore_ascii_case(&expected_repository))
     };
     if !matches_target(&origin) || !matches_target(&push_origin) {
