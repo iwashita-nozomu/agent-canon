@@ -16,7 +16,7 @@ use serde_json::{json, Value as JsonValue};
 use sha2::{Digest, Sha256};
 use toml_edit::{DocumentMut, Item, TableLike};
 
-const REGISTRY_SCHEMA_ID: &str = "model_profile_registry_v1";
+const REGISTRY_SCHEMA_ID: &str = "model_profile_registry_v2";
 const STATIC_FORBIDDEN_PREFIXES: &[&str] = &[
     "agents/skills/",
     "agents/model_profiles.toml",
@@ -26,9 +26,8 @@ const STATIC_FORBIDDEN_PREFIXES: &[&str] = &[
 ];
 
 const CHECKOUT_IDENTITY_PROMPT: &str = "Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.";
-const CANONICAL_SPAWN_PROMPT: &str = "Spawn only through the canonical AgentTeam dispatch and ToolCall route; raw spawn_agent is not an admission path.";
-
-const CANONICAL_SPAWN_ROLE_IDS: &[&str] = &["sol_parent", "manager", "manager_reviewer"];
+const NATIVE_DELEGATION_PROMPT: &str = "When the parent selects delegation, use the configured native Codex collaboration route. This role instruction does not grant additional delegation authority.";
+const NATIVE_DELEGATION_ROLE_IDS: &[&str] = &["sol_parent", "manager", "manager_reviewer"];
 
 const STATIC_OBLIGATIONS: &[(&str, &str)] = &[
     (
@@ -56,8 +55,6 @@ pub(super) struct GeneratedRoleView {
     pub name: String,
     pub description: String,
     pub nickname_candidates: Vec<String>,
-    pub sandbox_mode: String,
-    pub approval_policy: String,
     pub rendered_instructions: String,
     pub model: String,
     pub reasoning_effort: String,
@@ -70,8 +67,8 @@ pub(super) struct GeneratedRoleView {
     pub checkpoint_policy: String,
     pub continuation_policy: String,
     pub source_canonical_digest: String,
-    pub logical_role_id: String,
-    pub role_contract_ref: String,
+    pub logical_role_ids: Vec<String>,
+    pub role_contract_refs: Vec<String>,
     pub capsule_schema_id: String,
 }
 
@@ -105,20 +102,17 @@ pub(super) struct ModelProfile {
 struct StandaloneRoleMetadata {
     logical_role_id: String,
     role_contract_ref: String,
-    sandbox_mode: String,
 }
 
 #[derive(Clone, Debug)]
 struct TeamRoleMetadata {
-    logical_role_id: String,
-    role_contract_ref: String,
-    sandbox_mode: String,
+    logical_role_ids: Vec<String>,
+    role_contract_refs: Vec<String>,
 }
 
 #[derive(Clone, Debug)]
 pub(super) struct ModelProfileRegistry {
     profile_bindings: BTreeMap<String, String>,
-    sandbox_bindings: BTreeMap<String, String>,
     role_instruction_templates: BTreeMap<String, Vec<InstructionClause>>,
     standalone_role_metadata: BTreeMap<String, StandaloneRoleMetadata>,
     profiles: BTreeMap<String, ModelProfile>,
@@ -134,9 +128,7 @@ impl ModelProfileRegistry {
                 "schema_id",
                 "registry_id",
                 "registry_version",
-                "writer_isolation_policy",
                 "role_profile_bindings",
-                "role_sandbox_bindings",
                 "role_instruction_templates",
                 "standalone_role_metadata",
                 "model_profiles",
@@ -149,36 +141,6 @@ impl ModelProfileRegistry {
         }
         let _registry_id =
             table_string(document.as_table(), "registry_id", "registry.registry_id")?;
-        let writer_policy =
-            required_item(document.as_table(), "writer_isolation_policy", "registry")?
-                .as_table_like()
-                .ok_or_else(|| "writer_isolation_policy:must_be_mapping".to_owned())?;
-        validate_exact_fields(
-            writer_policy,
-            &[
-                "current_checkout_mode",
-                "parallel_requirements",
-                "collision_action",
-                "isolated_worktree_mode",
-            ],
-            "writer_isolation_policy",
-        )?;
-        for field in [
-            "current_checkout_mode",
-            "collision_action",
-            "isolated_worktree_mode",
-        ] {
-            let _ = table_string(
-                writer_policy,
-                field,
-                &format!("writer_isolation_policy.{field}"),
-            )?;
-        }
-        let _ = table_string_array(
-            writer_policy,
-            "parallel_requirements",
-            "writer_isolation_policy.parallel_requirements",
-        )?;
         let version = document
             .get("registry_version")
             .and_then(Item::as_integer)
@@ -193,21 +155,6 @@ impl ModelProfileRegistry {
         if profile_bindings.is_empty() {
             return Err("role_profile_bindings:must_be_nonempty_mapping".to_owned());
         }
-        let sandbox_bindings = string_table(
-            required_item(document.as_table(), "role_sandbox_bindings", "registry")?,
-            "role_sandbox_bindings",
-        )?;
-        if profile_bindings.keys().collect::<BTreeSet<_>>()
-            != sandbox_bindings.keys().collect::<BTreeSet<_>>()
-        {
-            return Err("role_sandbox_bindings:must_exactly_match_role_bindings".to_owned());
-        }
-        for (role_id, sandbox) in &sandbox_bindings {
-            if !matches!(sandbox.as_str(), "read-only" | "workspace-write") {
-                return Err(format!("role_sandbox_bindings.{role_id}:invalid"));
-            }
-        }
-
         let role_instruction_templates = parse_role_instruction_templates(required_item(
             document.as_table(),
             "role_instruction_templates",
@@ -249,7 +196,6 @@ impl ModelProfileRegistry {
 
         Ok(Self {
             profile_bindings,
-            sandbox_bindings,
             role_instruction_templates,
             standalone_role_metadata,
             profiles,
@@ -285,16 +231,10 @@ impl ModelProfileRegistry {
             team_roles.insert(
                 role_id.clone(),
                 TeamRoleMetadata {
-                    logical_role_id: metadata.logical_role_id.clone(),
-                    role_contract_ref: metadata.role_contract_ref.clone(),
-                    sandbox_mode: metadata.sandbox_mode.clone(),
+                    logical_role_ids: vec![metadata.logical_role_id.clone()],
+                    role_contract_refs: vec![metadata.role_contract_ref.clone()],
                 },
             );
-        }
-        if team_roles.keys().collect::<BTreeSet<_>>()
-            != self.sandbox_bindings.keys().collect::<BTreeSet<_>>()
-        {
-            return Err("role_projection:sandbox_binding_set_mismatch".to_owned());
         }
 
         let descriptions = registered_role_descriptions(root)?;
@@ -357,8 +297,6 @@ impl ModelProfileRegistry {
                 name: role_id.clone(),
                 description: descriptions[&role_id].clone(),
                 nickname_candidates: vec![role_id.clone()],
-                sandbox_mode: self.sandbox_bindings[&role_id].clone(),
-                approval_policy: "never".to_owned(),
                 rendered_instructions,
                 model: profile.model.clone(),
                 reasoning_effort: profile.reasoning_effort.clone(),
@@ -371,8 +309,8 @@ impl ModelProfileRegistry {
                 checkpoint_policy: profile.checkpoint_policy.clone(),
                 continuation_policy: profile.continuation_policy.clone(),
                 source_canonical_digest,
-                logical_role_id: metadata.logical_role_id.clone(),
-                role_contract_ref: metadata.role_contract_ref.clone(),
+                logical_role_ids: metadata.logical_role_ids.clone(),
+                role_contract_refs: metadata.role_contract_refs.clone(),
                 capsule_schema_id: profile.capsule_schema_id.clone(),
             };
             result.insert(role_id, view);
@@ -494,7 +432,7 @@ fn write_role_views(
             .collect(),
     ))?;
     let projection_metadata = json!({
-        "schema_id": "generated_role_profile_projection_v1",
+        "schema_id": "generated_role_profile_projection_v2",
         "materializer": "tools/bin/agent-canon evaluate-codex-agent-roles --generate-role-views",
         "registry_ref": "agents/model_profiles.toml",
         "role_count": static_views.len(),
@@ -566,7 +504,7 @@ pub(super) fn check_role_views(
             .collect(),
     ))?;
     let expected_profile = json!({
-        "schema_id": "generated_role_profile_projection_v1",
+        "schema_id": "generated_role_profile_projection_v2",
         "materializer": "tools/bin/agent-canon evaluate-codex-agent-roles --generate-role-views",
         "registry_ref": "agents/model_profiles.toml",
         "role_count": static_views.len(),
@@ -599,13 +537,11 @@ fn projection_records(views: &BTreeMap<String, GeneratedRoleView>) -> (JsonValue
                     "name": view.name,
                     "description": view.description,
                     "nickname_candidates": view.nickname_candidates,
-                    "sandbox_mode": view.sandbox_mode,
-                    "approval_policy": view.approval_policy,
                     "model": view.model,
                     "model_reasoning_effort": view.reasoning_effort,
                     "developer_instructions": view.rendered_instructions,
-                    "logical_role_id": view.logical_role_id,
-                    "role_contract_ref": view.role_contract_ref,
+                    "logical_role_ids": view.logical_role_ids,
+                    "role_contract_refs": view.role_contract_refs,
                     "profile_id": view.profile_id,
                     "capsule_schema_id": view.capsule_schema_id,
                     "capabilities": view.capabilities,
@@ -642,7 +578,7 @@ fn projection_records(views: &BTreeMap<String, GeneratedRoleView>) -> (JsonValue
 fn render_role_view(view: &GeneratedRoleView, consumer_static: bool) -> String {
     let comments = if consumer_static {
         vec![
-            "# generated role view: generated_role_view_v1".to_owned(),
+            "# generated role view: generated_role_view_v2".to_owned(),
             format!(
                 "# source canonical digest: {}",
                 view.source_canonical_digest
@@ -657,8 +593,8 @@ fn render_role_view(view: &GeneratedRoleView, consumer_static: bool) -> String {
             "# upstream implementation ../../tools/runtime/dispatch/agent-canon/src/codex_agent_role_eval/model_profiles.rs materializes this view".to_owned(),
             "# downstream implementation ../../tools/runtime/dispatch/agent-canon/src/runtime_alignment.rs validates projection parity".to_owned(),
             "# @dependency-end".to_owned(),
-            "# generated role view: generated_role_view_v1".to_owned(),
-            "# generated from agents/model_profiles.toml plus canonical team/runtime role metadata".to_owned(),
+            "# generated role view: generated_role_view_v2".to_owned(),
+            "# generated from agents/model_profiles.toml plus registered role metadata".to_owned(),
             "# materializer: tools/bin/agent-canon evaluate-codex-agent-roles --generate-role-views".to_owned(),
             format!("# source canonical digest: {}", view.source_canonical_digest),
         ]
@@ -676,8 +612,6 @@ fn render_role_view(view: &GeneratedRoleView, consumer_static: bool) -> String {
                 .collect::<Vec<_>>()
                 .join(", ")
         ),
-        format!("sandbox_mode = {}", toml_string(&view.sandbox_mode)),
-        format!("approval_policy = {}", toml_string(&view.approval_policy)),
         format!("model = {}", toml_string(&view.model)),
         format!(
             "model_reasoning_effort = {}",
@@ -1006,27 +940,35 @@ fn parse_standalone_metadata(
             .ok_or_else(|| format!("standalone_role_metadata.{role_id}:must_be_mapping"))?;
         validate_exact_fields(
             metadata,
-            &["logical_role_id", "role_contract_ref", "sandbox_mode"],
+            &["logical_role_id", "role_contract_ref"],
             &format!("standalone_role_metadata.{role_id}"),
         )?;
+        let role_contract_ref = table_string(
+            metadata,
+            "role_contract_ref",
+            &format!("standalone_role_metadata.{role_id}.role_contract_ref"),
+        )?;
+        let expected_ref = format!("agents/model_profiles.toml#standalone_role_metadata.{role_id}");
+        if role_contract_ref != expected_ref {
+            return Err(format!(
+                "standalone_role_metadata.{role_id}.role_contract_ref:must_resolve"
+            ));
+        }
+        let logical_role_id = table_string(
+            metadata,
+            "logical_role_id",
+            &format!("standalone_role_metadata.{role_id}.logical_role_id"),
+        )?;
+        if logical_role_id != role_id {
+            return Err(format!(
+                "standalone_role_metadata.{role_id}.logical_role_id:must_match_key"
+            ));
+        }
         result.insert(
             role_id.to_owned(),
             StandaloneRoleMetadata {
-                logical_role_id: table_string(
-                    metadata,
-                    "logical_role_id",
-                    &format!("standalone_role_metadata.{role_id}.logical_role_id"),
-                )?,
-                role_contract_ref: table_string(
-                    metadata,
-                    "role_contract_ref",
-                    &format!("standalone_role_metadata.{role_id}.role_contract_ref"),
-                )?,
-                sandbox_mode: table_string(
-                    metadata,
-                    "sandbox_mode",
-                    &format!("standalone_role_metadata.{role_id}.sandbox_mode"),
-                )?,
+                logical_role_id,
+                role_contract_ref,
             },
         );
     }
@@ -1066,23 +1008,18 @@ fn team_role_metadata(root: &Path) -> Result<BTreeMap<String, TeamRoleMetadata>,
             let agent_ids = agent_ids_value
                 .as_array()
                 .ok_or_else(|| format!("agents_config:{section}[{index}].codex_agents:invalid"))?;
-            let write_policy = entry
-                .get("write_policy")
-                .and_then(JsonValue::as_object)
-                .ok_or_else(|| format!("agents_config:{section}[{index}].write_policy:invalid"))?;
-            let mode = write_policy
-                .get("mode")
+            let pointer = format!("/{section}/{index}");
+            if data
+                .pointer(&pointer)
+                .and_then(|target| target.get("id"))
                 .and_then(JsonValue::as_str)
-                .filter(|value| !value.is_empty())
-                .ok_or_else(|| {
-                    format!("agents_config:{section}[{index}].write_policy.mode:must_be_text")
-                })?;
-            let sandbox = if mode == "read_only" {
-                "read-only"
-            } else {
-                "workspace-write"
-            };
-            let role_contract_ref = format!("agents/agents_config.json#/{section}/{index}");
+                != Some(logical_role)
+            {
+                return Err(format!(
+                    "agents_config:{section}[{index}].role_contract_ref:must_resolve"
+                ));
+            }
+            let role_contract_ref = format!("agents/agents_config.json#{pointer}");
             for agent_id in agent_ids {
                 let agent_id = agent_id
                     .as_str()
@@ -1091,21 +1028,18 @@ fn team_role_metadata(root: &Path) -> Result<BTreeMap<String, TeamRoleMetadata>,
                         format!("agents_config:{section}[{index}].codex_agents:invalid")
                     })?;
                 if let Some(prior) = result.get_mut(agent_id) {
-                    if prior.sandbox_mode != sandbox {
-                        return Err(format!(
-                            "agents_config:shared_codex_agent_sandbox_conflict:{agent_id}"
-                        ));
+                    if !prior.logical_role_ids.iter().any(|id| id == logical_role) {
+                        prior.logical_role_ids.push(logical_role.to_owned());
                     }
-                    prior.logical_role_id = format!("{}+{logical_role}", prior.logical_role_id);
-                    prior.role_contract_ref =
-                        format!("{}+{role_contract_ref}", prior.role_contract_ref);
+                    if !prior.role_contract_refs.contains(&role_contract_ref) {
+                        prior.role_contract_refs.push(role_contract_ref.clone());
+                    }
                 } else {
                     result.insert(
                         agent_id.to_owned(),
                         TeamRoleMetadata {
-                            logical_role_id: logical_role.to_owned(),
-                            role_contract_ref: role_contract_ref.clone(),
-                            sandbox_mode: sandbox.to_owned(),
+                            logical_role_ids: vec![logical_role.to_owned()],
+                            role_contract_refs: vec![role_contract_ref.clone()],
                         },
                     );
                 }
@@ -1192,11 +1126,12 @@ fn role_projection_digest(
 }
 
 fn role_boundary_prompt(role_id: &str) -> String {
-    if CANONICAL_SPAWN_ROLE_IDS.contains(&role_id) {
-        format!("{CHECKOUT_IDENTITY_PROMPT} {CANONICAL_SPAWN_PROMPT}")
-    } else {
-        CHECKOUT_IDENTITY_PROMPT.to_owned()
+    let mut prompt = CHECKOUT_IDENTITY_PROMPT.to_owned();
+    if NATIVE_DELEGATION_ROLE_IDS.contains(&role_id) {
+        prompt.push(' ');
+        prompt.push_str(NATIVE_DELEGATION_PROMPT);
     }
+    prompt
 }
 
 fn format_role_template(

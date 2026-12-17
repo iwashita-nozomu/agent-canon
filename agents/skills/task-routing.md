@@ -28,6 +28,17 @@ Read the [native CLI output](../../documents/tools/route.md).
 `RELATED_SKILL_CANDIDATES` is guidance to consider if the named responsibility
 becomes relevant. Neither list requires additional startup reads.
 
+Only the documented `$skill-name` syntax is an explicit Skill request. A plain
+Skill-name mention or a request not to use that Skill does not select it. The
+route reports only requested IDs from the public catalog; ordinary task context
+remains available to Codex discovery and judgment.
+
+`required_prerequisites` are unconditional contract requirements. Entries in
+`routing_candidates` stay inactive until the task makes that responsibility
+relevant or the user explicitly requests it. For example, read-only delegation
+does not activate the edit workflow, and environment inspection does not
+activate dependency-layout design.
+
 For the separate Local Capability Priority boundary, see
 [Local Capability Priority](./agent-orchestration.md#local-capability-priority).
 

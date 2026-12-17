@@ -16,7 +16,9 @@ Exchange one bounded packet between the parent and a directly selected Luna suba
 
 This Skill owns packet construction and handback semantics. The handoff records the requested model and effort; they do not prove the child's effective runtime. This Skill does not choose the logical role, replace specialist Skills, grant authority, or provide a fallback model.
 
-Permissions follow the native runtime and the agreed handoff scope.
+The handoff's `authority` defines assigned work scope. Effective permissions
+are inherited from the parent session and enforced by the selected runtime;
+this profile classification does not prove a particular permission setting.
 
 ## Inputs
 

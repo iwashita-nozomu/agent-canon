@@ -148,72 +148,6 @@ fn check_profile_policy(root: &Path, findings: &mut Vec<AlignmentFinding>) {
             "common-return-schema-divergence",
         ));
     }
-    let writer = document
-        .get("writer_isolation_policy")
-        .and_then(Item::as_table_like);
-    let expected_requirements = [
-        "disjoint_paths",
-        "no_shared_git_index_or_head",
-        "no_generated_or_formatter_effects",
-    ];
-    let valid_writer = writer.is_some_and(|writer| {
-        writer.get("current_checkout_mode").and_then(Item::as_str)
-            == Some("parallel_only_for_disjoint_paths_without_shared_state")
-            && writer
-                .get("parallel_requirements")
-                .and_then(Item::as_array)
-                .is_some_and(|values| {
-                    values
-                        .iter()
-                        .filter_map(|value| value.as_str())
-                        .collect::<Vec<_>>()
-                        == expected_requirements
-                })
-            && writer.get("collision_action").and_then(Item::as_str)
-                == Some("reject_same_checkout_root_before_spawn")
-            && writer.get("isolated_worktree_mode").and_then(Item::as_str)
-                == Some("explicit_alternative_implementation_experiment_only")
-    });
-    if !valid_writer {
-        findings.push(AlignmentFinding::new(
-            "model-profile",
-            "agents/model_profiles.toml",
-            "writer-isolation-policy-divergence",
-        ));
-    }
-    let expected_write = [
-        "worker",
-        "spark_worker",
-        "integration_executor",
-        "publisher",
-    ]
-    .into_iter()
-    .collect::<BTreeSet<_>>();
-    if let Some(bindings) = document
-        .get("role_sandbox_bindings")
-        .and_then(Item::as_table_like)
-    {
-        for (role, sandbox) in bindings.iter() {
-            let expected = if expected_write.contains(role) {
-                "workspace-write"
-            } else {
-                "read-only"
-            };
-            if sandbox.as_str() != Some(expected) {
-                findings.push(AlignmentFinding::new(
-                    "model-profile",
-                    role,
-                    format!("sandbox-policy-expected-{expected}"),
-                ));
-            }
-        }
-    } else {
-        findings.push(AlignmentFinding::new(
-            "model-profile",
-            "agents/model_profiles.toml",
-            "role-sandbox-bindings-unreadable",
-        ));
-    }
     let project = match parse_toml(root, ".codex/config.toml") {
         Ok(project) => project,
         Err(error) => {
@@ -277,24 +211,6 @@ fn check_profile_policy(root: &Path, findings: &mut Vec<AlignmentFinding>) {
         != Some(4096)
         || project.get("approval_policy").and_then(Item::as_str) != Some("on-request")
         || project.get("sandbox_mode").and_then(Item::as_str) != Some("workspace-write")
-        || project
-            .get("agents")
-            .and_then(Item::as_table_like)
-            .and_then(|agents| agents.get("max_threads"))
-            .and_then(Item::as_integer)
-            != Some(27)
-        || project
-            .get("agents")
-            .and_then(Item::as_table_like)
-            .and_then(|agents| agents.get("max_depth"))
-            .and_then(Item::as_integer)
-            != Some(2)
-        || project
-            .get("agents")
-            .and_then(Item::as_table_like)
-            .and_then(|agents| agents.get("job_max_runtime_seconds"))
-            .and_then(Item::as_integer)
-            != Some(3600)
     {
         findings.push(AlignmentFinding::new(
             "project-config",
@@ -408,6 +324,18 @@ fn check_team_task_catalog(root: &Path, findings: &mut Vec<AlignmentFinding>) {
                     ));
                 }
             }
+            if ["integration_executor", "publisher"].contains(&id)
+                && role
+                    .get("codex_agents")
+                    .and_then(Value::as_array)
+                    .is_none_or(|agents| agents.len() != 1 || agents[0].as_str() != Some(id))
+            {
+                findings.push(AlignmentFinding::new(
+                    "team-config",
+                    id,
+                    "execution-role-must-map-to-named-codex-role",
+                ));
+            }
         }
     }
     let family_ids = yaml_values(yaml_get(&task_yaml, "workflow_families"))
@@ -484,15 +412,23 @@ fn check_team_task_catalog(root: &Path, findings: &mut Vec<AlignmentFinding>) {
                 "test-designer-must-be-post-implementation",
             ));
         }
-        if yaml_string(
-            yaml_get(topology, "same_role_parallel_instances")
-                .and_then(|instance| yaml_get(instance, "identity_key")),
-        ) != Some("role_id+instance_id+agent_type")
+        let instances = yaml_get(topology, "same_role_parallel_instances");
+        if yaml_string(instances.and_then(|instance| yaml_get(instance, "identity_key")))
+            != Some("role_id+instance_id+agent_type")
+            || yaml_string(
+                instances.and_then(|instance| yaml_get(instance, "same_checkout_writers")),
+            ) != Some("sequential_reuse_after_owner_release_only")
+            || yaml_string(instances.and_then(|instance| yaml_get(instance, "collision_policy")))
+                != Some("serialize_same_checkout_writers")
+            || yaml_string(
+                instances
+                    .and_then(|instance| yaml_get(instance, "parallel_writer_checkout_policy")),
+            ) != Some("lifecycle_selected_distinct_checkout_root")
         {
             findings.push(AlignmentFinding::new(
                 "task-catalog",
                 "role_topology_defaults.same_role_parallel_instances.identity_key",
-                "same-role-identity-key-divergence",
+                "same-role-writer-isolation-divergence",
             ));
         }
     }

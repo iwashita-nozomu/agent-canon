@@ -52,15 +52,12 @@ or public prompt-routing skill lists.
 schema for the handoff stays in [agents/COMMUNICATION_PROTOCOL.md](../COMMUNICATION_PROTOCOL.md); this
 routine owns the internal startup route and its child reader instructions.
 
-Generated run artifacts carry the route structurally under:
-
-```text
-run.subagent_prompt_packet.subagent_startup_route
-```
-
-Subagent prompts carry the field when it is present and keep it structural. Do
-not convert the route path or historical startup labels into prompt keywords,
-public skill activation, accepted route aliases, or a second capsule schema.
+When delegation is selected, use the configured native Codex collaboration
+route and the packet contract in
+[COMMUNICATION_PROTOCOL](../COMMUNICATION_PROTOCOL.md#fresh-subagent-context-capsule).
+Keep route-specific context in that existing handoff; do not create a separate
+run startup field or another capsule schema. Role instructions do not authorize
+delegation that the parent task did not select.
 
 ## Guided Debugging Reader
 

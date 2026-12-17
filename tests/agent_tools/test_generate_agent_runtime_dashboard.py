@@ -193,6 +193,40 @@ class GenerateAgentRuntimeDashboardTest(unittest.TestCase):
         self.assertEqual(payload["issue_worker"]["qualified"], 0)
         self.assertEqual(payload["issue_worker"]["handoff"], 0)
 
+    def test_requested_skill_is_not_reported_as_observed_usage(self) -> None:
+        """Requests and candidates stay separate while hook use is unobservable."""
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            self.write_hook(
+                root,
+                "skill_usage.jsonl",
+                [
+                    {
+                        "hook_run_id": "requested-only",
+                        "hook_log_namespace": "test-container",
+                        "event": "UserPromptSubmit",
+                        "status": "pass",
+                        "skills": [],
+                        "selected_skills": ["code-cleanup"],
+                        "skill_selection_kind": "requested_skill",
+                        "skill_observation_status": "unknown",
+                        "candidate_skills": ["dependency-analysis"],
+                        "skill_source_fields": ["prompt"],
+                        "observed_text_field_count": 1,
+                    }
+                ],
+            )
+            report = self.runtime_root / "reports" / "skill-attribution.md"
+            result = self.run_dashboard(root, out=report)
+            report_text = report.read_text(encoding="utf-8")
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn(
+            "## Skill Usage\n\n- skill_usage_observation_status: `unknown`\n- none",
+            report_text,
+        )
+        self.assertIn("| `skill` | `dependency-analysis` |", report_text)
+
     def test_issue_candidate_uses_checkout_identity_and_creates_read_only_action(
         self,
     ) -> None:

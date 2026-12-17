@@ -5,6 +5,7 @@
 // upstream design ../../../../../../agents/skills/skill-dependencies.yaml ordered dependency inputs
 // upstream implementation ../path_expansion.rs shared user-home expansion
 // upstream implementation ../prompt_classifier.rs suggests a read-only diagnosis candidate
+// upstream implementation ../skill_invocation.rs shares explicit Skill invocation recognition
 // upstream implementation ../path_resolution.rs shared non-strict filesystem resolution
 // upstream implementation ../python_text.rs Python-compatible route text normalization
 // downstream implementation ../main.rs native capability-route command
@@ -23,6 +24,7 @@ use std::sync::LazyLock;
 use crate::agent_canon_source_root::{has_catalog, resolve_source_roots};
 use crate::prompt_classifier::prompt_suggests_skill;
 use crate::python_cli_options::{resolve_long_option_prefix, LongOptionError};
+use crate::skill_invocation::classify_skill_references;
 use regex::Regex;
 use serde::ser::SerializeMap;
 use serde::{Deserialize, Serialize, Serializer};
@@ -469,6 +471,11 @@ pub fn load_skill_catalog(root: &Path) -> Result<Yaml, String> {
         return Err(format!("{SKILL_CATALOG_PATH} must parse as a mapping"));
     }
     Ok(document)
+}
+
+/// Load the complete ordered public Skill ID set without requiring routing dependencies.
+pub fn load_public_skill_ids(root: &Path) -> Result<Vec<String>, String> {
+    skill_ids_from_catalog(&load_skill_catalog(root)?)
 }
 
 fn skill_ids_from_catalog(data: &Yaml) -> Result<Vec<String>, String> {
@@ -1218,24 +1225,6 @@ pub fn related_skill_candidates(
     (related_by_source, ordered_unique(&candidates))
 }
 
-fn public_skill_name_mentioned(text: &str, skill: &str) -> bool {
-    let folded = text.to_ascii_lowercase();
-    for (start, _) in folded.match_indices(skill) {
-        let mut boundary_start = start;
-        if start > 0 && folded.as_bytes()[start - 1] == b'$' {
-            boundary_start -= 1;
-        }
-        let before = folded[..boundary_start].chars().next_back();
-        let after = folded[start + skill.len()..].chars().next();
-        if before.is_some_and(is_route_word_character) || after.is_some_and(is_route_word_character)
-        {
-            continue;
-        }
-        return true;
-    }
-    false
-}
-
 fn is_route_word_character(character: char) -> bool {
     character.is_ascii_alphanumeric() || matches!(character, '_' | '-')
 }
@@ -1298,23 +1287,29 @@ fn decide_task_route_skills_projection(
         return Err(format!("invalid-mode:{mode}"));
     }
     let public_prompt = strip_private_route_aliases(prompt);
-    let lower_prompt = public_prompt.to_lowercase();
+    let catalog_ids = rules
+        .iter()
+        .map(|rule| rule.skill.clone())
+        .collect::<Vec<_>>();
+    let references = classify_skill_references(
+        &crate::python_json::JsonString::from_text(&public_prompt),
+        &catalog_ids,
+    );
+    let requested = references.requested.into_iter().collect::<BTreeSet<_>>();
     let matches = rules
         .iter()
-        .filter(|rule| public_skill_name_mentioned(&lower_prompt, &rule.skill))
+        .filter(|rule| requested.contains(&rule.skill))
         .map(|rule| {
             (
                 rule.skill.clone(),
-                "prompt explicitly names public skill".to_owned(),
+                "prompt explicitly invokes public skill".to_owned(),
             )
         })
         .collect::<Vec<_>>();
-    let matched_skills = ordered_unique(
-        &matches
-            .iter()
-            .map(|(skill, _)| skill.clone())
-            .collect::<Vec<_>>(),
-    );
+    let matched_skills = matches
+        .iter()
+        .map(|(skill, _)| skill.clone())
+        .collect::<Vec<_>>();
     let rules_by_skill = freeze_skill_rule_mapping(
         rules
             .iter()
@@ -1358,7 +1353,7 @@ fn decide_task_route_skills_projection(
         .cloned()
         .collect::<Vec<_>>();
     let (related_skills, mut related_skill_candidates) =
-        related_skill_candidates(&matched_skills, &rules_by_skill, &matched_skills);
+        related_skill_candidates(&matched_skills, &rules_by_skill, &active_skills);
     let mut reasons = matches
         .iter()
         .map(|(skill, reason)| format!("{skill}:{reason}"))
@@ -3265,16 +3260,154 @@ mod task_route_tests {
             .iter()
             .position(|skill| skill == "responsibility-cleanup")
             .expect("code cleanup includes its responsibility prerequisite");
-        let dependency = skills
-            .iter()
-            .position(|skill| skill == "dependency-analysis")
-            .expect("code cleanup includes its dependency prerequisite");
         let selected = skills
             .iter()
             .position(|skill| skill == "code-cleanup")
             .expect("explicit code-cleanup skill is retained");
         assert!(prerequisite < selected);
-        assert!(dependency < selected);
+        assert!(decision["related_skill_candidates"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|skill| skill == "dependency-analysis"));
+    }
+
+    #[test]
+    fn explicit_invocation_ignores_skill_mentions_and_declined_requests() {
+        let root = project_root();
+        let rules = load_skill_route_rules(&root).expect("public route catalog is valid");
+        for prompt in [
+            "The code-cleanup Skill is mentioned for context only.",
+            "Do not use $code-cleanup; it is only mentioned here.",
+            "We shouldn't use $code-cleanup for this read-only check.",
+            "There is no need for $code-cleanup in this inspection.",
+            "Avoid $code-cleanup for this read-only check.",
+            "この作業では $code-cleanup を使わない。",
+        ] {
+            let decision = decide_task_route_skills(prompt, "routing-only", &rules)
+                .expect("prompt route resolves");
+            assert_eq!(decision["matched_skills"], json!([]), "prompt: {prompt}");
+            assert!(
+                !decision["active_skills"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|skill| skill == "code-cleanup"),
+                "prompt: {prompt}: {decision}"
+            );
+        }
+
+        let explicit = decide_task_route_skills("Use $code-cleanup", "routing-only", &rules)
+            .expect("explicit invocation routes");
+        assert_eq!(explicit["matched_skills"], json!(["code-cleanup"]));
+        assert!(explicit["active_skills"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|skill| skill == "code-cleanup"));
+    }
+
+    #[test]
+    fn conditional_cleanup_and_environment_relations_do_not_activate_prerequisites() {
+        let root = project_root();
+        let rules = load_skill_route_rules(&root).expect("public route catalog is valid");
+        let decide = |prompt: &str, mode: &str| {
+            decide_task_route_skills(prompt, mode, &rules).expect("prompt route resolves")
+        };
+
+        let delegation = decide("$subagent-bootstrap read-only inspection", "routing-only");
+        assert!(delegation["active_skills"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|skill| skill == "subagent-bootstrap"));
+        assert!(!delegation["active_skills"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|skill| skill == "codex-task-workflow"));
+        assert!(delegation["related_skill_candidates"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|skill| skill == "codex-task-workflow"));
+
+        let direct = decide(
+            "$direct-luna-communication read-only delegation",
+            "routing-only",
+        );
+        let active = direct["active_skills"].as_array().unwrap();
+        assert!(active
+            .iter()
+            .any(|skill| skill == "direct-luna-communication"));
+        assert!(active.iter().any(|skill| skill == "subagent-bootstrap"));
+        assert!(!active.iter().any(|skill| skill == "codex-task-workflow"));
+
+        let editing = decide("$subagent-bootstrap edit the source", "repo-changing");
+        assert!(editing["skills"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|skill| skill == "codex-task-workflow"));
+
+        let known_cleanup = decide("$code-cleanup remove one unused helper", "routing-only");
+        assert!(!known_cleanup["active_skills"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|skill| skill == "dependency-analysis"));
+        assert!(known_cleanup["related_skill_candidates"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|skill| skill == "dependency-analysis"));
+
+        let cleanup_with_analysis = decide(
+            "$code-cleanup $dependency-analysis inspect unknown callers",
+            "routing-only",
+        );
+        assert!(cleanup_with_analysis["active_skills"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|skill| skill == "dependency-analysis"));
+
+        let inspection = decide(
+            "$environment-maintenance inspect installed packages",
+            "routing-only",
+        );
+        assert!(!inspection["active_skills"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|skill| skill == "dependency-design"));
+        assert!(inspection["related_skill_candidates"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|skill| skill == "dependency-design"));
+
+        let cleanup = decide("$environment-cleanup remove an unused tool", "routing-only");
+        assert!(!cleanup["active_skills"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|skill| skill == "dependency-design"));
+
+        let placement_change = decide(
+            "$dependency-design $environment-maintenance change dependency placement",
+            "repo-changing",
+        );
+        let active = placement_change["active_skills"].as_array().unwrap();
+        let design = active
+            .iter()
+            .position(|skill| skill == "dependency-design")
+            .expect("explicit dependency design is active");
+        let maintenance = active
+            .iter()
+            .position(|skill| skill == "environment-maintenance")
+            .expect("environment maintenance is active");
+        assert!(design < maintenance);
     }
 
     #[test]

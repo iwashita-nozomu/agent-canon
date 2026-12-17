@@ -44,6 +44,12 @@ downstream design agent-eval-accumulation.md repairs missing accumulated eval fa
 
 - Return the evidence and conclusion in the requested form, including limits
   from missing or stale records.
+- In Hook behavior events, `selected_skills` with
+  `skill_selection_kind=requested_skill` records explicit `$skill-name` requests;
+  `candidate_skills` records inferred candidates. Neither proves Skill use.
+  `skills` is the observed-use signal, and `skill_observation_status=unknown`
+  means the active Hook did not observe execution. Keep these populations
+  separate in reports. A plain Skill-name mention alone enters none of them.
 - Use evidence that actually covers a claim: event, file, line, or agent counts
   do not establish token use.
 - If dashboard or archive records are involved, follow their owners for

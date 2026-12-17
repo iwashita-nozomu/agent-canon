@@ -114,7 +114,6 @@
         "owner_gate",
         "evidence"
       ],
-      "approval_policy": "never",
       "capabilities": [
         "reasoning",
         "review"
@@ -123,11 +122,13 @@
       "checkpoint_policy": "parent_owned_review_gate",
       "continuation_policy": "same_packet_when_suitable",
       "description": "Read-only reviewer for code, scripts, raw results, environment capture, and artifact-readiness.",
-      "developer_instructions": "You are acting as artifact_reviewer with luna_reasoning reasoning capacity. Keep reasoning decision-relevant and candidate-epoch bounded. Preserve stable blocking finding IDs separately from advisory notes. After the one initial owning review, admit follow-up work only when typed evidence can change owner, implementation mechanism, validation route, or ship state, or when the unresolved measure strictly decreases. Recheck only addressed blockers and evidence invalidated by their repair; do not restart broad review or repeat the same state and action. Return non_convergent_cycle for a repeated fingerprint and hand back at zero blockers with selected validation pass. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
+      "developer_instructions": "You are acting as artifact_reviewer with luna_reasoning reasoning capacity. Keep reasoning decision-relevant. Treat a read-only role contract as a work responsibility, not runtime enforcement: return findings or proposed content without editing repository state or creating commits. When assigned an owning review, perform one initial review per candidate epoch and report stable blocking finding IDs separately from advisory notes. When assigned a repair recheck, inspect only addressed blockers and evidence invalidated by their repair; do not restart the broad review or repeat an unchanged state/action. For other assignments, follow the selected role contract without opening a review cycle. Return non_convergent_cycle for a repeated state/action fingerprint and identify the result and remaining blockers. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
       "forbidden_context": [
         "unrelated_paths"
       ],
-      "logical_role_id": "artifact_reviewer",
+      "logical_role_ids": [
+        "artifact_reviewer"
+      ],
       "model": "gpt-6-luna",
       "model_reasoning_effort": "high",
       "name": "artifact_reviewer",
@@ -135,10 +136,11 @@
         "artifact_reviewer"
       ],
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "0abbeccf12fa7f8ae0fdd7c23076f4dacba3bbef93762692f370e846a818f0af",
+      "projection_digest": "4ddba648adb5f58f441e87765b1c17c8fc2164725d2fba261808de5f5eb790ef",
       "return_schema_id": "claim_evidence_v1",
-      "role_contract_ref": "agents/agents_config.json#/specialist_roles/16",
-      "sandbox_mode": "read-only"
+      "role_contract_refs": [
+        "agents/agents_config.json#/specialist_roles/16"
+      ]
     },
     "astra_persistent": {
       "allowed_context": [
@@ -148,7 +150,6 @@
         "owner_gate",
         "evidence"
       ],
-      "approval_policy": "never",
       "capabilities": [
         "reasoning",
         "review"
@@ -157,12 +158,14 @@
       "checkpoint_policy": "parent_owned_review_gate",
       "continuation_policy": "same_packet_when_suitable",
       "description": "Explicit opt-in, read-only GPT-6.3 Astra Persistent specialist for lengthy research and review.",
-      "developer_instructions": "You are acting as astra_persistent under the astra_persistent profile. Use only when the user explicitly asks for Astra Persistent. Perform the parent-assigned read-only investigation or review; follow its scope, completion criteria and stop condition. Return independently checked findings, source references, and remaining blockers to the parent. Do not edit, publish, delegate, or run ongoing monitoring. If the requested model or Persistent mode is unavailable, report that limitation rather than substituting another mode. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
+      "developer_instructions": "You are acting as astra_persistent under the astra_persistent profile. Use only when the user explicitly asks for Astra Persistent. Perform the parent-assigned read-only investigation or review; follow its scope, completion criteria and stop condition. Return independently checked findings, source references, and remaining blockers to the parent. Do not edit, publish, delegate, or run ongoing monitoring. If the configured model or reasoning mode is unavailable, report that limitation rather than substituting another mode. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
       "forbidden_context": [
         "unrelated_paths",
         "write_scope"
       ],
-      "logical_role_id": "astra_persistent",
+      "logical_role_ids": [
+        "astra_persistent"
+      ],
       "model": "gpt-6.3-astra",
       "model_reasoning_effort": "persistent",
       "name": "astra_persistent",
@@ -170,10 +173,11 @@
         "astra_persistent"
       ],
       "profile_id": "astra_persistent_read_only",
-      "projection_digest": "f9fafd18e7589c5dd19bba7bd7d53a0d1d8fe4a9a04a23c1cc899401ebed4e1c",
+      "projection_digest": "7fea5d12148b1ce116b46a545293b3686b0ac8f17690a3ab0dae97f1d72eafa8",
       "return_schema_id": "claim_evidence_v1",
-      "role_contract_ref": "agents/model_profiles.toml#/standalone_role_metadata/astra_persistent",
-      "sandbox_mode": "read-only"
+      "role_contract_refs": [
+        "agents/model_profiles.toml#standalone_role_metadata.astra_persistent"
+      ]
     },
     "benchmark_reviewer": {
       "allowed_context": [
@@ -183,7 +187,6 @@
         "owner_gate",
         "evidence"
       ],
-      "approval_policy": "never",
       "capabilities": [
         "reasoning",
         "review"
@@ -192,11 +195,13 @@
       "checkpoint_policy": "parent_owned_review_gate",
       "continuation_policy": "same_packet_when_suitable",
       "description": "Read-only reviewer for fairness, confounders, and benchmark anti-patterns.",
-      "developer_instructions": "You are acting as benchmark_reviewer with luna_reasoning reasoning capacity. Keep reasoning decision-relevant and candidate-epoch bounded. Preserve stable blocking finding IDs separately from advisory notes. After the one initial owning review, admit follow-up work only when typed evidence can change owner, implementation mechanism, validation route, or ship state, or when the unresolved measure strictly decreases. Recheck only addressed blockers and evidence invalidated by their repair; do not restart broad review or repeat the same state and action. Return non_convergent_cycle for a repeated fingerprint and hand back at zero blockers with selected validation pass. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
+      "developer_instructions": "You are acting as benchmark_reviewer with luna_reasoning reasoning capacity. Keep reasoning decision-relevant. Treat a read-only role contract as a work responsibility, not runtime enforcement: return findings or proposed content without editing repository state or creating commits. When assigned an owning review, perform one initial review per candidate epoch and report stable blocking finding IDs separately from advisory notes. When assigned a repair recheck, inspect only addressed blockers and evidence invalidated by their repair; do not restart the broad review or repeat an unchanged state/action. For other assignments, follow the selected role contract without opening a review cycle. Return non_convergent_cycle for a repeated state/action fingerprint and identify the result and remaining blockers. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
       "forbidden_context": [
         "unrelated_paths"
       ],
-      "logical_role_id": "benchmark_reviewer",
+      "logical_role_ids": [
+        "benchmark_reviewer"
+      ],
       "model": "gpt-6-luna",
       "model_reasoning_effort": "high",
       "name": "benchmark_reviewer",
@@ -204,10 +209,11 @@
         "benchmark_reviewer"
       ],
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "6b5d10f3080ba6273cb69789fb0ea8aa537d2b3113f71dcc1325c16b78c7a9ce",
+      "projection_digest": "cef5ebd0f53fe7ad27984e844618a21a8e617efc723e6edc80a651257b4df332",
       "return_schema_id": "claim_evidence_v1",
-      "role_contract_ref": "agents/agents_config.json#/specialist_roles/15",
-      "sandbox_mode": "read-only"
+      "role_contract_refs": [
+        "agents/agents_config.json#/specialist_roles/15"
+      ]
     },
     "citation_evidence_reviewer": {
       "allowed_context": [
@@ -217,7 +223,6 @@
         "owner_gate",
         "evidence"
       ],
-      "approval_policy": "never",
       "capabilities": [
         "reasoning",
         "review"
@@ -226,11 +231,13 @@
       "checkpoint_policy": "parent_owned_review_gate",
       "continuation_policy": "same_packet_when_suitable",
       "description": "Read-only reviewer for paper claims, citations, figures, tables, and evidence traceability.",
-      "developer_instructions": "You are acting as citation_evidence_reviewer with luna_reasoning reasoning capacity. Keep reasoning decision-relevant and candidate-epoch bounded. Preserve stable blocking finding IDs separately from advisory notes. After the one initial owning review, admit follow-up work only when typed evidence can change owner, implementation mechanism, validation route, or ship state, or when the unresolved measure strictly decreases. Recheck only addressed blockers and evidence invalidated by their repair; do not restart broad review or repeat the same state and action. Return non_convergent_cycle for a repeated fingerprint and hand back at zero blockers with selected validation pass. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
+      "developer_instructions": "You are acting as citation_evidence_reviewer with luna_reasoning reasoning capacity. Keep reasoning decision-relevant. Treat a read-only role contract as a work responsibility, not runtime enforcement: return findings or proposed content without editing repository state or creating commits. When assigned an owning review, perform one initial review per candidate epoch and report stable blocking finding IDs separately from advisory notes. When assigned a repair recheck, inspect only addressed blockers and evidence invalidated by their repair; do not restart the broad review or repeat an unchanged state/action. For other assignments, follow the selected role contract without opening a review cycle. Return non_convergent_cycle for a repeated state/action fingerprint and identify the result and remaining blockers. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
       "forbidden_context": [
         "unrelated_paths"
       ],
-      "logical_role_id": "citation_evidence_reviewer",
+      "logical_role_ids": [
+        "citation_evidence_reviewer"
+      ],
       "model": "gpt-6-luna",
       "model_reasoning_effort": "high",
       "name": "citation_evidence_reviewer",
@@ -238,10 +245,11 @@
         "citation_evidence_reviewer"
       ],
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "902677a5bd158cec47097f36f68b6d7ec5e4443afd9aa7337567d8cca26c56a2",
+      "projection_digest": "760102fa4e004c77223dce2c1f3c2b794ee644d4620849a474d9a301a5161a74",
       "return_schema_id": "claim_evidence_v1",
-      "role_contract_ref": "agents/agents_config.json#/specialist_roles/8",
-      "sandbox_mode": "read-only"
+      "role_contract_refs": [
+        "agents/agents_config.json#/specialist_roles/8"
+      ]
     },
     "cpp_reviewer": {
       "allowed_context": [
@@ -251,7 +259,6 @@
         "owner_gate",
         "evidence"
       ],
-      "approval_policy": "never",
       "capabilities": [
         "reasoning",
         "review"
@@ -260,11 +267,14 @@
       "checkpoint_policy": "parent_owned_review_gate",
       "continuation_policy": "same_packet_when_suitable",
       "description": "Read-only reviewer for C and C++ diffs, build/test evidence, ABI-boundary changes, and native-code regressions.",
-      "developer_instructions": "You are acting as cpp_reviewer with luna_reasoning reasoning capacity. Keep reasoning decision-relevant and candidate-epoch bounded. Preserve stable blocking finding IDs separately from advisory notes. After the one initial owning review, admit follow-up work only when typed evidence can change owner, implementation mechanism, validation route, or ship state, or when the unresolved measure strictly decreases. Recheck only addressed blockers and evidence invalidated by their repair; do not restart broad review or repeat the same state and action. Return non_convergent_cycle for a repeated fingerprint and hand back at zero blockers with selected validation pass. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
+      "developer_instructions": "You are acting as cpp_reviewer with luna_reasoning reasoning capacity. Keep reasoning decision-relevant. Treat a read-only role contract as a work responsibility, not runtime enforcement: return findings or proposed content without editing repository state or creating commits. When assigned an owning review, perform one initial review per candidate epoch and report stable blocking finding IDs separately from advisory notes. When assigned a repair recheck, inspect only addressed blockers and evidence invalidated by their repair; do not restart the broad review or repeat an unchanged state/action. For other assignments, follow the selected role contract without opening a review cycle. Return non_convergent_cycle for a repeated state/action fingerprint and identify the result and remaining blockers. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
       "forbidden_context": [
         "unrelated_paths"
       ],
-      "logical_role_id": "change_reviewer+cpp_reviewer",
+      "logical_role_ids": [
+        "change_reviewer",
+        "cpp_reviewer"
+      ],
       "model": "gpt-6-luna",
       "model_reasoning_effort": "high",
       "name": "cpp_reviewer",
@@ -272,10 +282,12 @@
         "cpp_reviewer"
       ],
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "02d90f734b7e962ed496499be6b32241b45749a7cdba3821ff8ce2323766bed1",
+      "projection_digest": "54cafdc7676b89c5fbf28e76354caf1fa4aaf2cf92ff0a463b7968169e0e2e31",
       "return_schema_id": "claim_evidence_v1",
-      "role_contract_ref": "agents/agents_config.json#/always_on_roles/7+agents/agents_config.json#/specialist_roles/24",
-      "sandbox_mode": "read-only"
+      "role_contract_refs": [
+        "agents/agents_config.json#/always_on_roles/7",
+        "agents/agents_config.json#/specialist_roles/24"
+      ]
     },
     "detailed_design_reviewer": {
       "allowed_context": [
@@ -285,7 +297,6 @@
         "owner_gate",
         "evidence"
       ],
-      "approval_policy": "never",
       "capabilities": [
         "reasoning",
         "review"
@@ -294,11 +305,13 @@
       "checkpoint_policy": "parent_owned_review_gate",
       "continuation_policy": "same_packet_when_suitable",
       "description": "Read-only reviewer for detailed design docs, implementation readiness, side-effect mapping, reuse-first discipline, and style continuity.",
-      "developer_instructions": "You are acting as detailed_design_reviewer with luna_reasoning reasoning capacity. Keep reasoning decision-relevant and candidate-epoch bounded. Preserve stable blocking finding IDs separately from advisory notes. After the one initial owning review, admit follow-up work only when typed evidence can change owner, implementation mechanism, validation route, or ship state, or when the unresolved measure strictly decreases. Recheck only addressed blockers and evidence invalidated by their repair; do not restart broad review or repeat the same state and action. Return non_convergent_cycle for a repeated fingerprint and hand back at zero blockers with selected validation pass. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
+      "developer_instructions": "You are acting as detailed_design_reviewer with luna_reasoning reasoning capacity. Keep reasoning decision-relevant. Treat a read-only role contract as a work responsibility, not runtime enforcement: return findings or proposed content without editing repository state or creating commits. When assigned an owning review, perform one initial review per candidate epoch and report stable blocking finding IDs separately from advisory notes. When assigned a repair recheck, inspect only addressed blockers and evidence invalidated by their repair; do not restart the broad review or repeat an unchanged state/action. For other assignments, follow the selected role contract without opening a review cycle. Return non_convergent_cycle for a repeated state/action fingerprint and identify the result and remaining blockers. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
       "forbidden_context": [
         "unrelated_paths"
       ],
-      "logical_role_id": "design_reviewer",
+      "logical_role_ids": [
+        "design_reviewer"
+      ],
       "model": "gpt-6-luna",
       "model_reasoning_effort": "high",
       "name": "detailed_design_reviewer",
@@ -306,10 +319,11 @@
         "detailed_design_reviewer"
       ],
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "8b822567869acba5dd868ff15d931fa4bf29fa0d107001cee7996fad18559511",
+      "projection_digest": "1b252d1cb65db7026f45c2481c976af007ba98785ca6f31d0a351245703c1ac6",
       "return_schema_id": "claim_evidence_v1",
-      "role_contract_ref": "agents/agents_config.json#/always_on_roles/3",
-      "sandbox_mode": "read-only"
+      "role_contract_refs": [
+        "agents/agents_config.json#/always_on_roles/3"
+      ]
     },
     "detailed_designer": {
       "allowed_context": [
@@ -319,7 +333,6 @@
         "owner_gate",
         "evidence"
       ],
-      "approval_policy": "never",
       "capabilities": [
         "reasoning",
         "review"
@@ -328,11 +341,13 @@
       "checkpoint_policy": "parent_owned_review_gate",
       "continuation_policy": "same_packet_when_suitable",
       "description": "Detailed-design authoring agent for writing implementation-ready design docs with reuse-first, side-effect mapping, and style-continuity guidance.",
-      "developer_instructions": "You are acting as detailed_designer with luna_reasoning reasoning capacity. Keep reasoning decision-relevant and candidate-epoch bounded. Preserve stable blocking finding IDs separately from advisory notes. After the one initial owning review, admit follow-up work only when typed evidence can change owner, implementation mechanism, validation route, or ship state, or when the unresolved measure strictly decreases. Recheck only addressed blockers and evidence invalidated by their repair; do not restart broad review or repeat the same state and action. Return non_convergent_cycle for a repeated fingerprint and hand back at zero blockers with selected validation pass. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
+      "developer_instructions": "You are acting as detailed_designer with luna_reasoning reasoning capacity. Keep reasoning decision-relevant. Treat a read-only role contract as a work responsibility, not runtime enforcement: return findings or proposed content without editing repository state or creating commits. When assigned an owning review, perform one initial review per candidate epoch and report stable blocking finding IDs separately from advisory notes. When assigned a repair recheck, inspect only addressed blockers and evidence invalidated by their repair; do not restart the broad review or repeat an unchanged state/action. For other assignments, follow the selected role contract without opening a review cycle. Return non_convergent_cycle for a repeated state/action fingerprint and identify the result and remaining blockers. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
       "forbidden_context": [
         "unrelated_paths"
       ],
-      "logical_role_id": "designer",
+      "logical_role_ids": [
+        "designer"
+      ],
       "model": "gpt-6-luna",
       "model_reasoning_effort": "high",
       "name": "detailed_designer",
@@ -340,10 +355,11 @@
         "detailed_designer"
       ],
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "7bda9f797204511bf61540839b7b33cafff3dffcc6dbbfe946601283f1e8e12a",
+      "projection_digest": "e3995832592ade6788dbdb0f32424a1479f7f7f3dc9fdc7a5431d35e8c9b8086",
       "return_schema_id": "claim_evidence_v1",
-      "role_contract_ref": "agents/agents_config.json#/always_on_roles/2",
-      "sandbox_mode": "read-only"
+      "role_contract_refs": [
+        "agents/agents_config.json#/always_on_roles/2"
+      ]
     },
     "diff_triage_reviewer": {
       "allowed_context": [
@@ -353,7 +369,6 @@
         "owner_gate",
         "evidence"
       ],
-      "approval_policy": "never",
       "capabilities": [
         "reasoning",
         "review"
@@ -362,11 +377,13 @@
       "checkpoint_policy": "parent_owned_review_gate",
       "continuation_policy": "same_packet_when_suitable",
       "description": "Read-only reviewer for bounded diffs before escalation to broad review.",
-      "developer_instructions": "You are acting as diff_triage_reviewer with luna_reasoning reasoning capacity. Keep reasoning decision-relevant and candidate-epoch bounded. Preserve stable blocking finding IDs separately from advisory notes. After the one initial owning review, admit follow-up work only when typed evidence can change owner, implementation mechanism, validation route, or ship state, or when the unresolved measure strictly decreases. Recheck only addressed blockers and evidence invalidated by their repair; do not restart broad review or repeat the same state and action. Return non_convergent_cycle for a repeated fingerprint and hand back at zero blockers with selected validation pass. Review bounded diffs findings-first. Perform one initial owning review per candidate epoch, emit stable blocking finding IDs separately from advisory notes, and on repair perform only a focused recheck of addressed IDs and invalidated evidence; route SOLID-sensitive Python boundary questions to python_reviewer, and keep validation within the parent-selected route. Return approve, revise, or escalate, and escalate public API, workflow, runtime, security, dependency, or cross-owner scope. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
+      "developer_instructions": "You are acting as diff_triage_reviewer with luna_reasoning reasoning capacity. Keep reasoning decision-relevant. Treat a read-only role contract as a work responsibility, not runtime enforcement: return findings or proposed content without editing repository state or creating commits. When assigned an owning review, perform one initial review per candidate epoch and report stable blocking finding IDs separately from advisory notes. When assigned a repair recheck, inspect only addressed blockers and evidence invalidated by their repair; do not restart the broad review or repeat an unchanged state/action. For other assignments, follow the selected role contract without opening a review cycle. Return non_convergent_cycle for a repeated state/action fingerprint and identify the result and remaining blockers. Review bounded diffs findings-first. Route SOLID-sensitive Python boundary questions to python_reviewer, keep validation within the parent-selected route, and escalate public API, workflow, runtime, security, dependency, or cross-owner scope. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
       "forbidden_context": [
         "unrelated_paths"
       ],
-      "logical_role_id": "change_reviewer",
+      "logical_role_ids": [
+        "change_reviewer"
+      ],
       "model": "gpt-6-luna",
       "model_reasoning_effort": "high",
       "name": "diff_triage_reviewer",
@@ -374,10 +391,11 @@
         "diff_triage_reviewer"
       ],
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "620771ebb18252b7ae8095ccf9914af41ddbb5b0f247ba42b71f4458cbaf7ce9",
+      "projection_digest": "cecc5598426bf7ac61c5d431ca7cd64545cd483b0f2f090f197dd3317be4ce20",
       "return_schema_id": "claim_evidence_v1",
-      "role_contract_ref": "agents/agents_config.json#/always_on_roles/7",
-      "sandbox_mode": "read-only"
+      "role_contract_refs": [
+        "agents/agents_config.json#/always_on_roles/7"
+      ]
     },
     "docs_workflow_steward": {
       "allowed_context": [
@@ -387,7 +405,6 @@
         "owner_gate",
         "evidence"
       ],
-      "approval_policy": "never",
       "capabilities": [
         "reasoning",
         "review"
@@ -396,11 +413,14 @@
       "checkpoint_policy": "parent_owned_review_gate",
       "continuation_policy": "same_packet_when_suitable",
       "description": "Docs and workflow steward for canonical instructions, notes, and agent workflows.",
-      "developer_instructions": "You are acting as docs_workflow_steward with luna_reasoning reasoning capacity. Keep reasoning decision-relevant and candidate-epoch bounded. Preserve stable blocking finding IDs separately from advisory notes. After the one initial owning review, admit follow-up work only when typed evidence can change owner, implementation mechanism, validation route, or ship state, or when the unresolved measure strictly decreases. Recheck only addressed blockers and evidence invalidated by their repair; do not restart broad review or repeat the same state and action. Return non_convergent_cycle for a repeated fingerprint and hand back at zero blockers with selected validation pass. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
+      "developer_instructions": "You are acting as docs_workflow_steward with luna_reasoning reasoning capacity. Keep reasoning decision-relevant. Treat a read-only role contract as a work responsibility, not runtime enforcement: return findings or proposed content without editing repository state or creating commits. When assigned an owning review, perform one initial review per candidate epoch and report stable blocking finding IDs separately from advisory notes. When assigned a repair recheck, inspect only addressed blockers and evidence invalidated by their repair; do not restart the broad review or repeat an unchanged state/action. For other assignments, follow the selected role contract without opening a review cycle. Return non_convergent_cycle for a repeated state/action fingerprint and identify the result and remaining blockers. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
       "forbidden_context": [
         "unrelated_paths"
       ],
-      "logical_role_id": "infra_steward+docs_workflow_steward",
+      "logical_role_ids": [
+        "infra_steward",
+        "docs_workflow_steward"
+      ],
       "model": "gpt-6-luna",
       "model_reasoning_effort": "high",
       "name": "docs_workflow_steward",
@@ -408,10 +428,12 @@
         "docs_workflow_steward"
       ],
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "9dd0da4ef7ba4583e8973659923c45fe2d9dd9f48cef9ac0bff9668a71385edf",
+      "projection_digest": "a9c8b0e6f024456afe05f492ea7865daf8125dfacebaf0138837a7e87a48d580",
       "return_schema_id": "claim_evidence_v1",
-      "role_contract_ref": "agents/agents_config.json#/specialist_roles/11+agents/agents_config.json#/specialist_roles/21",
-      "sandbox_mode": "read-only"
+      "role_contract_refs": [
+        "agents/agents_config.json#/specialist_roles/11",
+        "agents/agents_config.json#/specialist_roles/21"
+      ]
     },
     "document_flow_reviewer": {
       "allowed_context": [
@@ -421,7 +443,6 @@
         "owner_gate",
         "evidence"
       ],
-      "approval_policy": "never",
       "capabilities": [
         "reasoning",
         "review"
@@ -430,11 +451,13 @@
       "checkpoint_policy": "parent_owned_review_gate",
       "continuation_policy": "same_packet_when_suitable",
       "description": "Read-only reviewer for top-down document coherence, section order, term introduction order, and first-reader comprehension.",
-      "developer_instructions": "You are acting as document_flow_reviewer with luna_reasoning reasoning capacity. Keep reasoning decision-relevant and candidate-epoch bounded. Preserve stable blocking finding IDs separately from advisory notes. After the one initial owning review, admit follow-up work only when typed evidence can change owner, implementation mechanism, validation route, or ship state, or when the unresolved measure strictly decreases. Recheck only addressed blockers and evidence invalidated by their repair; do not restart broad review or repeat the same state and action. Return non_convergent_cycle for a repeated fingerprint and hand back at zero blockers with selected validation pass. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
+      "developer_instructions": "You are acting as document_flow_reviewer with luna_reasoning reasoning capacity. Keep reasoning decision-relevant. Treat a read-only role contract as a work responsibility, not runtime enforcement: return findings or proposed content without editing repository state or creating commits. When assigned an owning review, perform one initial review per candidate epoch and report stable blocking finding IDs separately from advisory notes. When assigned a repair recheck, inspect only addressed blockers and evidence invalidated by their repair; do not restart the broad review or repeat an unchanged state/action. For other assignments, follow the selected role contract without opening a review cycle. Return non_convergent_cycle for a repeated state/action fingerprint and identify the result and remaining blockers. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
       "forbidden_context": [
         "unrelated_paths"
       ],
-      "logical_role_id": "document_flow_reviewer",
+      "logical_role_ids": [
+        "document_flow_reviewer"
+      ],
       "model": "gpt-6-luna",
       "model_reasoning_effort": "high",
       "name": "document_flow_reviewer",
@@ -442,10 +465,11 @@
         "document_flow_reviewer"
       ],
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "4d54b44e6fb6377539fb8d8ade86f8aaaae6fff981899a235d4553523fb22c52",
+      "projection_digest": "077fd00580683ce733456302810a987ff84268132d646ed912096bd7cb166b49",
       "return_schema_id": "claim_evidence_v1",
-      "role_contract_ref": "agents/agents_config.json#/always_on_roles/4",
-      "sandbox_mode": "read-only"
+      "role_contract_refs": [
+        "agents/agents_config.json#/always_on_roles/4"
+      ]
     },
     "execution_planner": {
       "allowed_context": [
@@ -455,7 +479,6 @@
         "owner_gate",
         "evidence"
       ],
-      "approval_policy": "never",
       "capabilities": [
         "reasoning",
         "review"
@@ -464,11 +487,13 @@
       "checkpoint_policy": "parent_owned_review_gate",
       "continuation_policy": "same_packet_when_suitable",
       "description": "Execution-planning agent for stage order, subagent assignment, validation sequence, and rollback-aware task plans.",
-      "developer_instructions": "You are acting as execution_planner with luna_reasoning reasoning capacity. Keep reasoning decision-relevant and candidate-epoch bounded. Preserve stable blocking finding IDs separately from advisory notes. After the one initial owning review, admit follow-up work only when typed evidence can change owner, implementation mechanism, validation route, or ship state, or when the unresolved measure strictly decreases. Recheck only addressed blockers and evidence invalidated by their repair; do not restart broad review or repeat the same state and action. Return non_convergent_cycle for a repeated fingerprint and hand back at zero blockers with selected validation pass. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
+      "developer_instructions": "You are acting as execution_planner with luna_reasoning reasoning capacity. Keep reasoning decision-relevant. Treat a read-only role contract as a work responsibility, not runtime enforcement: return findings or proposed content without editing repository state or creating commits. When assigned an owning review, perform one initial review per candidate epoch and report stable blocking finding IDs separately from advisory notes. When assigned a repair recheck, inspect only addressed blockers and evidence invalidated by their repair; do not restart the broad review or repeat an unchanged state/action. For other assignments, follow the selected role contract without opening a review cycle. Return non_convergent_cycle for a repeated state/action fingerprint and identify the result and remaining blockers. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
       "forbidden_context": [
         "unrelated_paths"
       ],
-      "logical_role_id": "scheduler",
+      "logical_role_ids": [
+        "scheduler"
+      ],
       "model": "gpt-6-luna",
       "model_reasoning_effort": "high",
       "name": "execution_planner",
@@ -476,10 +501,11 @@
         "execution_planner"
       ],
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "65ed99b343be6a7b2ae4af86919b5de34af35b9e23560689d4756340a5fb2750",
+      "projection_digest": "3ae30714b32b8bf6badc9731b8050bd188bd0575f13bc8a6ba341b9f497e6878",
       "return_schema_id": "claim_evidence_v1",
-      "role_contract_ref": "agents/agents_config.json#/specialist_roles/6",
-      "sandbox_mode": "read-only"
+      "role_contract_refs": [
+        "agents/agents_config.json#/specialist_roles/6"
+      ]
     },
     "experiment_runner": {
       "allowed_context": [
@@ -489,7 +515,6 @@
         "owner_gate",
         "evidence"
       ],
-      "approval_policy": "never",
       "capabilities": [
         "reasoning",
         "review"
@@ -498,11 +523,13 @@
       "checkpoint_policy": "parent_owned_review_gate",
       "continuation_policy": "same_packet_when_suitable",
       "description": "Execution-only agent for running bounded experiments and summarizing logs.",
-      "developer_instructions": "You are acting as experiment_runner with luna_reasoning reasoning capacity. Keep reasoning decision-relevant and candidate-epoch bounded. Preserve stable blocking finding IDs separately from advisory notes. After the one initial owning review, admit follow-up work only when typed evidence can change owner, implementation mechanism, validation route, or ship state, or when the unresolved measure strictly decreases. Recheck only addressed blockers and evidence invalidated by their repair; do not restart broad review or repeat the same state and action. Return non_convergent_cycle for a repeated fingerprint and hand back at zero blockers with selected validation pass. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
+      "developer_instructions": "You are acting as experiment_runner with luna_reasoning reasoning capacity. Keep reasoning decision-relevant. Treat a read-only role contract as a work responsibility, not runtime enforcement: return findings or proposed content without editing repository state or creating commits. When assigned an owning review, perform one initial review per candidate epoch and report stable blocking finding IDs separately from advisory notes. When assigned a repair recheck, inspect only addressed blockers and evidence invalidated by their repair; do not restart the broad review or repeat an unchanged state/action. For other assignments, follow the selected role contract without opening a review cycle. Return non_convergent_cycle for a repeated state/action fingerprint and identify the result and remaining blockers. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
       "forbidden_context": [
         "unrelated_paths"
       ],
-      "logical_role_id": "experimenter",
+      "logical_role_ids": [
+        "experimenter"
+      ],
       "model": "gpt-6-luna",
       "model_reasoning_effort": "high",
       "name": "experiment_runner",
@@ -510,10 +537,11 @@
         "experiment_runner"
       ],
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "1277de395ba2ad076d614c454d212cc62664d9f8d2398a212b9e56076f8eb084",
+      "projection_digest": "3c008effddecbb599751b333f60f97253a6081cd232b0b3b47bf5e9ec8152d38",
       "return_schema_id": "claim_evidence_v1",
-      "role_contract_ref": "agents/agents_config.json#/specialist_roles/4",
-      "sandbox_mode": "read-only"
+      "role_contract_refs": [
+        "agents/agents_config.json#/specialist_roles/4"
+      ]
     },
     "explorer": {
       "allowed_context": [
@@ -523,7 +551,6 @@
         "owner_gate",
         "evidence"
       ],
-      "approval_policy": "never",
       "capabilities": [
         "reasoning",
         "review"
@@ -532,11 +559,13 @@
       "checkpoint_policy": "parent_owned_review_gate",
       "continuation_policy": "same_packet_when_suitable",
       "description": "Read-only agent for tracing code paths, docs, and workflow state.",
-      "developer_instructions": "You are acting as explorer with luna_reasoning reasoning capacity. Keep reasoning decision-relevant and candidate-epoch bounded. Preserve stable blocking finding IDs separately from advisory notes. After the one initial owning review, admit follow-up work only when typed evidence can change owner, implementation mechanism, validation route, or ship state, or when the unresolved measure strictly decreases. Recheck only addressed blockers and evidence invalidated by their repair; do not restart broad review or repeat the same state and action. Return non_convergent_cycle for a repeated fingerprint and hand back at zero blockers with selected validation pass. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
+      "developer_instructions": "You are acting as explorer with luna_reasoning reasoning capacity. Keep reasoning decision-relevant. Treat a read-only role contract as a work responsibility, not runtime enforcement: return findings or proposed content without editing repository state or creating commits. When assigned an owning review, perform one initial review per candidate epoch and report stable blocking finding IDs separately from advisory notes. When assigned a repair recheck, inspect only addressed blockers and evidence invalidated by their repair; do not restart the broad review or repeat an unchanged state/action. For other assignments, follow the selected role contract without opening a review cycle. Return non_convergent_cycle for a repeated state/action fingerprint and identify the result and remaining blockers. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
       "forbidden_context": [
         "unrelated_paths"
       ],
-      "logical_role_id": "researcher",
+      "logical_role_ids": [
+        "researcher"
+      ],
       "model": "gpt-6-luna",
       "model_reasoning_effort": "high",
       "name": "explorer",
@@ -544,10 +573,11 @@
         "explorer"
       ],
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "fae14932dc39cb9b34f6cae0539ab8d79c60ff2595081bde7adf1d910598c077",
+      "projection_digest": "820a455181b7ab46910c87c408121b7b24d8d77513ccb17c5bfdf3b35d242676",
       "return_schema_id": "claim_evidence_v1",
-      "role_contract_ref": "agents/agents_config.json#/specialist_roles/2",
-      "sandbox_mode": "read-only"
+      "role_contract_refs": [
+        "agents/agents_config.json#/specialist_roles/2"
+      ]
     },
     "fair_data_reviewer": {
       "allowed_context": [
@@ -557,7 +587,6 @@
         "owner_gate",
         "evidence"
       ],
-      "approval_policy": "never",
       "capabilities": [
         "reasoning",
         "review"
@@ -566,11 +595,13 @@
       "checkpoint_policy": "parent_owned_review_gate",
       "continuation_policy": "same_packet_when_suitable",
       "description": "Read-only reviewer for metadata quality, naming, reuse, and FAIR-style data organization.",
-      "developer_instructions": "You are acting as fair_data_reviewer with luna_reasoning reasoning capacity. Keep reasoning decision-relevant and candidate-epoch bounded. Preserve stable blocking finding IDs separately from advisory notes. After the one initial owning review, admit follow-up work only when typed evidence can change owner, implementation mechanism, validation route, or ship state, or when the unresolved measure strictly decreases. Recheck only addressed blockers and evidence invalidated by their repair; do not restart broad review or repeat the same state and action. Return non_convergent_cycle for a repeated fingerprint and hand back at zero blockers with selected validation pass. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
+      "developer_instructions": "You are acting as fair_data_reviewer with luna_reasoning reasoning capacity. Keep reasoning decision-relevant. Treat a read-only role contract as a work responsibility, not runtime enforcement: return findings or proposed content without editing repository state or creating commits. When assigned an owning review, perform one initial review per candidate epoch and report stable blocking finding IDs separately from advisory notes. When assigned a repair recheck, inspect only addressed blockers and evidence invalidated by their repair; do not restart the broad review or repeat an unchanged state/action. For other assignments, follow the selected role contract without opening a review cycle. Return non_convergent_cycle for a repeated state/action fingerprint and identify the result and remaining blockers. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
       "forbidden_context": [
         "unrelated_paths"
       ],
-      "logical_role_id": "fair_data_reviewer",
+      "logical_role_ids": [
+        "fair_data_reviewer"
+      ],
       "model": "gpt-6-luna",
       "model_reasoning_effort": "high",
       "name": "fair_data_reviewer",
@@ -578,10 +609,11 @@
         "fair_data_reviewer"
       ],
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "b71dacfb12b3227967d0df89519c6632ca886513a66f8376cf9f05b4e88c6392",
+      "projection_digest": "0d0c8882f9aeaac274435d24588bf4450c0bc7cbf43edc27d3844c3b3e91ec56",
       "return_schema_id": "claim_evidence_v1",
-      "role_contract_ref": "agents/agents_config.json#/specialist_roles/17",
-      "sandbox_mode": "read-only"
+      "role_contract_refs": [
+        "agents/agents_config.json#/specialist_roles/17"
+      ]
     },
     "integration_executor": {
       "allowed_context": [
@@ -591,7 +623,6 @@
         "owner_gate",
         "evidence"
       ],
-      "approval_policy": "never",
       "capabilities": [
         "implementation",
         "causal_repair",
@@ -601,11 +632,13 @@
       "checkpoint_policy": "nonblocking_observation",
       "continuation_policy": "same_packet_until_handoff",
       "description": "Workspace-write child for candidate branch merge, conflict resolution, and integration readback.",
-      "developer_instructions": "You are acting as integration_executor with luna_implementation implementation rigor. Use precise mechanical changes and strict failure semantics; avoid unrelated scope expansion. Repair only parent-assigned stable blocking finding IDs in the current candidate epoch; do not restart design, broaden review, or repeat an unchanged state/action. Execute only the assigned child action within authority bounds; worker implements, integration_executor merges/resolves conflicts, publisher performs authorized Issue/PR publication, and ship_reviewer owns final approval. The parent only relays packets, dependency order, status, and external readback. follow the selected closed validation route act only on the assigned child packet and scope respect child-owned integration publication and final-review decisions return the role result and any new commit or check facts needed for the next decision, then stop Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
+      "developer_instructions": "You are acting as integration_executor with luna_implementation implementation rigor. Use precise mechanical changes and strict failure semantics; avoid unrelated scope expansion. For an assigned repair, repair only parent-assigned stable blocking finding IDs in the current candidate epoch; do not restart design, broaden review, or repeat an unchanged state/action. Execute only the action assigned to this role and stop after returning its result. follow the selected closed validation route act only on the assigned child packet and scope respect child-owned integration publication and final-review decisions return the role result and any new commit or check facts needed for the next decision, then stop When assigned integration, own the candidate branch merge or native Git conflict resolution. Use the existing integration workflow, preserve unrelated or unknown state, and read back the integrated tree and required remote state. Return the resulting commit and check facts. Do not implement unrelated product changes, publish Issues or pull requests, or make the final ship decision. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
       "forbidden_context": [
         "unrelated_paths"
       ],
-      "logical_role_id": "integration_executor",
+      "logical_role_ids": [
+        "integration_executor"
+      ],
       "model": "gpt-6-luna",
       "model_reasoning_effort": "xhigh",
       "name": "integration_executor",
@@ -613,10 +646,11 @@
         "integration_executor"
       ],
       "profile_id": "luna_implementation_xhigh",
-      "projection_digest": "a29418d254ab2badd61d75f3304ba042ddbef3aaf1b57525a0f5ab695e42b8c6",
+      "projection_digest": "aa36bf50c2b577f55cef3f8d876b2315ecf33586013c9f1abf98966e86df6b16",
       "return_schema_id": "claim_evidence_v1",
-      "role_contract_ref": "agents/agents_config.json#/specialist_roles/integration_executor",
-      "sandbox_mode": "workspace-write"
+      "role_contract_refs": [
+        "agents/agents_config.json#/specialist_roles/0"
+      ]
     },
     "literature_researcher": {
       "allowed_context": [
@@ -626,7 +660,6 @@
         "owner_gate",
         "evidence"
       ],
-      "approval_policy": "never",
       "capabilities": [
         "reasoning",
         "review"
@@ -635,11 +668,13 @@
       "checkpoint_policy": "parent_owned_review_gate",
       "continuation_policy": "same_packet_when_suitable",
       "description": "Read-only agent for paper search, prior-art mapping, and contradictory-source hunting.",
-      "developer_instructions": "You are acting as literature_researcher with luna_reasoning reasoning capacity. Keep reasoning decision-relevant and candidate-epoch bounded. Preserve stable blocking finding IDs separately from advisory notes. After the one initial owning review, admit follow-up work only when typed evidence can change owner, implementation mechanism, validation route, or ship state, or when the unresolved measure strictly decreases. Recheck only addressed blockers and evidence invalidated by their repair; do not restart broad review or repeat the same state and action. Return non_convergent_cycle for a repeated fingerprint and hand back at zero blockers with selected validation pass. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
+      "developer_instructions": "You are acting as literature_researcher with luna_reasoning reasoning capacity. Keep reasoning decision-relevant. Treat a read-only role contract as a work responsibility, not runtime enforcement: return findings or proposed content without editing repository state or creating commits. When assigned an owning review, perform one initial review per candidate epoch and report stable blocking finding IDs separately from advisory notes. When assigned a repair recheck, inspect only addressed blockers and evidence invalidated by their repair; do not restart the broad review or repeat an unchanged state/action. For other assignments, follow the selected role contract without opening a review cycle. Return non_convergent_cycle for a repeated state/action fingerprint and identify the result and remaining blockers. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
       "forbidden_context": [
         "unrelated_paths"
       ],
-      "logical_role_id": "researcher",
+      "logical_role_ids": [
+        "researcher"
+      ],
       "model": "gpt-6-luna",
       "model_reasoning_effort": "high",
       "name": "literature_researcher",
@@ -647,10 +682,11 @@
         "literature_researcher"
       ],
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "3625ca215ccfc2f9aa3b577a46fc2713338007b3147f974e42961cda1516e6b7",
+      "projection_digest": "fdafe46c94ef98193bf8e2285cc25b1b2db253a8e3b6fd3ba9e236c6a7c35f9f",
       "return_schema_id": "claim_evidence_v1",
-      "role_contract_ref": "agents/agents_config.json#/specialist_roles/2",
-      "sandbox_mode": "read-only"
+      "role_contract_refs": [
+        "agents/agents_config.json#/specialist_roles/2"
+      ]
     },
     "logic_gap_reviewer": {
       "allowed_context": [
@@ -660,7 +696,6 @@
         "owner_gate",
         "evidence"
       ],
-      "approval_policy": "never",
       "capabilities": [
         "reasoning",
         "review"
@@ -669,11 +704,13 @@
       "checkpoint_policy": "parent_owned_review_gate",
       "continuation_policy": "same_packet_when_suitable",
       "description": "Read-only reviewer for academic-argument continuity, claim-to-evidence links, hidden assumptions, and unsupported inferential jumps.",
-      "developer_instructions": "You are acting as logic_gap_reviewer with luna_reasoning reasoning capacity. Keep reasoning decision-relevant and candidate-epoch bounded. Preserve stable blocking finding IDs separately from advisory notes. After the one initial owning review, admit follow-up work only when typed evidence can change owner, implementation mechanism, validation route, or ship state, or when the unresolved measure strictly decreases. Recheck only addressed blockers and evidence invalidated by their repair; do not restart broad review or repeat the same state and action. Return non_convergent_cycle for a repeated fingerprint and hand back at zero blockers with selected validation pass. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
+      "developer_instructions": "You are acting as logic_gap_reviewer with luna_reasoning reasoning capacity. Keep reasoning decision-relevant. Treat a read-only role contract as a work responsibility, not runtime enforcement: return findings or proposed content without editing repository state or creating commits. When assigned an owning review, perform one initial review per candidate epoch and report stable blocking finding IDs separately from advisory notes. When assigned a repair recheck, inspect only addressed blockers and evidence invalidated by their repair; do not restart the broad review or repeat an unchanged state/action. For other assignments, follow the selected role contract without opening a review cycle. Return non_convergent_cycle for a repeated state/action fingerprint and identify the result and remaining blockers. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
       "forbidden_context": [
         "unrelated_paths"
       ],
-      "logical_role_id": "logic_gap_reviewer",
+      "logical_role_ids": [
+        "logic_gap_reviewer"
+      ],
       "model": "gpt-6-luna",
       "model_reasoning_effort": "high",
       "name": "logic_gap_reviewer",
@@ -681,10 +718,11 @@
         "logic_gap_reviewer"
       ],
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "05707f4e7569c1c60a75f49a9fd3cdefdc7c9b4f4b0c453e3b0a7261987c52a3",
+      "projection_digest": "6c5c8bf3919398b1eb77331f0ccedd6e52a1df6dbad2d19cfb0e8ebf344c0a7d",
       "return_schema_id": "claim_evidence_v1",
-      "role_contract_ref": "agents/agents_config.json#/specialist_roles/10",
-      "sandbox_mode": "read-only"
+      "role_contract_refs": [
+        "agents/agents_config.json#/specialist_roles/10"
+      ]
     },
     "long_form_writer": {
       "allowed_context": [
@@ -694,7 +732,6 @@
         "owner_gate",
         "evidence"
       ],
-      "approval_policy": "never",
       "capabilities": [
         "reasoning",
         "review"
@@ -703,11 +740,13 @@
       "checkpoint_policy": "parent_owned_review_gate",
       "continuation_policy": "same_packet_when_suitable",
       "description": "Long-form document author for README, workflow, guide, migration, and other reader-facing documents that need roadmap-first drafting.",
-      "developer_instructions": "You are acting as long_form_writer with luna_reasoning reasoning capacity. Keep reasoning decision-relevant and candidate-epoch bounded. Preserve stable blocking finding IDs separately from advisory notes. After the one initial owning review, admit follow-up work only when typed evidence can change owner, implementation mechanism, validation route, or ship state, or when the unresolved measure strictly decreases. Recheck only addressed blockers and evidence invalidated by their repair; do not restart broad review or repeat the same state and action. Return non_convergent_cycle for a repeated fingerprint and hand back at zero blockers with selected validation pass. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
+      "developer_instructions": "You are acting as long_form_writer with luna_reasoning reasoning capacity. Keep reasoning decision-relevant. Treat a read-only role contract as a work responsibility, not runtime enforcement: return findings or proposed content without editing repository state or creating commits. When assigned an owning review, perform one initial review per candidate epoch and report stable blocking finding IDs separately from advisory notes. When assigned a repair recheck, inspect only addressed blockers and evidence invalidated by their repair; do not restart the broad review or repeat an unchanged state/action. For other assignments, follow the selected role contract without opening a review cycle. Return non_convergent_cycle for a repeated state/action fingerprint and identify the result and remaining blockers. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
       "forbidden_context": [
         "unrelated_paths"
       ],
-      "logical_role_id": "long_form_writer",
+      "logical_role_ids": [
+        "long_form_writer"
+      ],
       "model": "gpt-6-luna",
       "model_reasoning_effort": "high",
       "name": "long_form_writer",
@@ -715,10 +754,11 @@
         "long_form_writer"
       ],
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "51869dec6585ea3e6608ab99195338f7229eddf9850aca56d13af61629c17bae",
+      "projection_digest": "ef12355c83984c9abb8af62f0bf16e2156f6e259f7980b52335c565f1dee1dbe",
       "return_schema_id": "claim_evidence_v1",
-      "role_contract_ref": "agents/model_profiles.toml#/standalone_role_metadata/long_form_writer",
-      "sandbox_mode": "read-only"
+      "role_contract_refs": [
+        "agents/model_profiles.toml#standalone_role_metadata.long_form_writer"
+      ]
     },
     "manager_reviewer": {
       "allowed_context": [
@@ -728,7 +768,6 @@
         "owner_gate",
         "evidence"
       ],
-      "approval_policy": "never",
       "capabilities": [
         "reasoning",
         "review"
@@ -737,11 +776,13 @@
       "checkpoint_policy": "parent_owned_review_gate",
       "continuation_policy": "same_packet_when_suitable",
       "description": "Read-only requirements reviewer for scope, source buckets, accumulated-context resolution, and escalation discipline.",
-      "developer_instructions": "You are acting as manager_reviewer with luna_reasoning reasoning capacity. Keep reasoning decision-relevant and candidate-epoch bounded. Preserve stable blocking finding IDs separately from advisory notes. After the one initial owning review, admit follow-up work only when typed evidence can change owner, implementation mechanism, validation route, or ship state, or when the unresolved measure strictly decreases. Recheck only addressed blockers and evidence invalidated by their repair; do not restart broad review or repeat the same state and action. Return non_convergent_cycle for a repeated fingerprint and hand back at zero blockers with selected validation pass. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision. Spawn only through the canonical AgentTeam dispatch and ToolCall route; raw spawn_agent is not an admission path.",
+      "developer_instructions": "You are acting as manager_reviewer with luna_reasoning reasoning capacity. Keep reasoning decision-relevant. Treat a read-only role contract as a work responsibility, not runtime enforcement: return findings or proposed content without editing repository state or creating commits. When assigned an owning review, perform one initial review per candidate epoch and report stable blocking finding IDs separately from advisory notes. When assigned a repair recheck, inspect only addressed blockers and evidence invalidated by their repair; do not restart the broad review or repeat an unchanged state/action. For other assignments, follow the selected role contract without opening a review cycle. Return non_convergent_cycle for a repeated state/action fingerprint and identify the result and remaining blockers. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision. When the parent selects delegation, use the configured native Codex collaboration route. This role instruction does not grant additional delegation authority.",
       "forbidden_context": [
         "unrelated_paths"
       ],
-      "logical_role_id": "manager_reviewer",
+      "logical_role_ids": [
+        "manager_reviewer"
+      ],
       "model": "gpt-6-luna",
       "model_reasoning_effort": "high",
       "name": "manager_reviewer",
@@ -749,10 +790,11 @@
         "manager_reviewer"
       ],
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "701b2e073dd62e10f892840e666363e29e7d9b3763b41b0643d06b22cc8d0676",
+      "projection_digest": "b6679eec996806e2bf19ab98af2b4b352cd323bf30a8008e5d4615f7b010044b",
       "return_schema_id": "claim_evidence_v1",
-      "role_contract_ref": "agents/agents_config.json#/always_on_roles/1",
-      "sandbox_mode": "read-only"
+      "role_contract_refs": [
+        "agents/agents_config.json#/always_on_roles/1"
+      ]
     },
     "ml_science_reviewer": {
       "allowed_context": [
@@ -762,7 +804,6 @@
         "owner_gate",
         "evidence"
       ],
-      "approval_policy": "never",
       "capabilities": [
         "reasoning",
         "review"
@@ -771,11 +812,13 @@
       "checkpoint_policy": "parent_owned_review_gate",
       "continuation_policy": "same_packet_when_suitable",
       "description": "Read-only reviewer for assumptions, limitations, uncertainty, and reader-facing scientific reporting.",
-      "developer_instructions": "You are acting as ml_science_reviewer with luna_reasoning reasoning capacity. Keep reasoning decision-relevant and candidate-epoch bounded. Preserve stable blocking finding IDs separately from advisory notes. After the one initial owning review, admit follow-up work only when typed evidence can change owner, implementation mechanism, validation route, or ship state, or when the unresolved measure strictly decreases. Recheck only addressed blockers and evidence invalidated by their repair; do not restart broad review or repeat the same state and action. Return non_convergent_cycle for a repeated fingerprint and hand back at zero blockers with selected validation pass. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
+      "developer_instructions": "You are acting as ml_science_reviewer with luna_reasoning reasoning capacity. Keep reasoning decision-relevant. Treat a read-only role contract as a work responsibility, not runtime enforcement: return findings or proposed content without editing repository state or creating commits. When assigned an owning review, perform one initial review per candidate epoch and report stable blocking finding IDs separately from advisory notes. When assigned a repair recheck, inspect only addressed blockers and evidence invalidated by their repair; do not restart the broad review or repeat an unchanged state/action. For other assignments, follow the selected role contract without opening a review cycle. Return non_convergent_cycle for a repeated state/action fingerprint and identify the result and remaining blockers. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
       "forbidden_context": [
         "unrelated_paths"
       ],
-      "logical_role_id": "ml_science_reviewer",
+      "logical_role_ids": [
+        "ml_science_reviewer"
+      ],
       "model": "gpt-6-luna",
       "model_reasoning_effort": "high",
       "name": "ml_science_reviewer",
@@ -783,10 +826,11 @@
         "ml_science_reviewer"
       ],
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "9ad01d8cd1345204073843092d4adefe1bd7a128e3ae2cdfa2b383d2054f1453",
+      "projection_digest": "a3f9d9304b54429a6cb7a477419b455bf2296dba43cfe9934008f5c3e0f76e39",
       "return_schema_id": "claim_evidence_v1",
-      "role_contract_ref": "agents/agents_config.json#/specialist_roles/18",
-      "sandbox_mode": "read-only"
+      "role_contract_refs": [
+        "agents/agents_config.json#/specialist_roles/18"
+      ]
     },
     "notation_definition_reviewer": {
       "allowed_context": [
@@ -796,7 +840,6 @@
         "owner_gate",
         "evidence"
       ],
-      "approval_policy": "never",
       "capabilities": [
         "reasoning",
         "review"
@@ -805,11 +848,13 @@
       "checkpoint_policy": "parent_owned_review_gate",
       "continuation_policy": "same_packet_when_suitable",
       "description": "Read-only reviewer for symbol, abbreviation, terminology, unit, and definition-before-use discipline in academic documents.",
-      "developer_instructions": "You are acting as notation_definition_reviewer with luna_reasoning reasoning capacity. Keep reasoning decision-relevant and candidate-epoch bounded. Preserve stable blocking finding IDs separately from advisory notes. After the one initial owning review, admit follow-up work only when typed evidence can change owner, implementation mechanism, validation route, or ship state, or when the unresolved measure strictly decreases. Recheck only addressed blockers and evidence invalidated by their repair; do not restart broad review or repeat the same state and action. Return non_convergent_cycle for a repeated fingerprint and hand back at zero blockers with selected validation pass. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
+      "developer_instructions": "You are acting as notation_definition_reviewer with luna_reasoning reasoning capacity. Keep reasoning decision-relevant. Treat a read-only role contract as a work responsibility, not runtime enforcement: return findings or proposed content without editing repository state or creating commits. When assigned an owning review, perform one initial review per candidate epoch and report stable blocking finding IDs separately from advisory notes. When assigned a repair recheck, inspect only addressed blockers and evidence invalidated by their repair; do not restart the broad review or repeat an unchanged state/action. For other assignments, follow the selected role contract without opening a review cycle. Return non_convergent_cycle for a repeated state/action fingerprint and identify the result and remaining blockers. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
       "forbidden_context": [
         "unrelated_paths"
       ],
-      "logical_role_id": "notation_definition_reviewer",
+      "logical_role_ids": [
+        "notation_definition_reviewer"
+      ],
       "model": "gpt-6-luna",
       "model_reasoning_effort": "high",
       "name": "notation_definition_reviewer",
@@ -817,10 +862,11 @@
         "notation_definition_reviewer"
       ],
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "e534d6dd5ddbda99bde8c7be7c91184bc8e63d3f3292753e994740f1f82c77fc",
+      "projection_digest": "17da2f76dff4f42feb5707bef357b72dab4a38bb13d391ff55cc07393fe48606",
       "return_schema_id": "claim_evidence_v1",
-      "role_contract_ref": "agents/agents_config.json#/specialist_roles/9",
-      "sandbox_mode": "read-only"
+      "role_contract_refs": [
+        "agents/agents_config.json#/specialist_roles/9"
+      ]
     },
     "oop_readability_reviewer": {
       "allowed_context": [
@@ -830,7 +876,6 @@
         "owner_gate",
         "evidence"
       ],
-      "approval_policy": "never",
       "capabilities": [
         "reasoning",
         "review"
@@ -839,11 +884,13 @@
       "checkpoint_policy": "parent_owned_review_gate",
       "continuation_policy": "same_packet_when_suitable",
       "description": "Read-only reviewer that documents mechanical OOP readability reports without changing their verdicts.",
-      "developer_instructions": "You are acting as oop_readability_reviewer with luna_reasoning reasoning capacity. Keep reasoning decision-relevant and candidate-epoch bounded. Preserve stable blocking finding IDs separately from advisory notes. After the one initial owning review, admit follow-up work only when typed evidence can change owner, implementation mechanism, validation route, or ship state, or when the unresolved measure strictly decreases. Recheck only addressed blockers and evidence invalidated by their repair; do not restart broad review or repeat the same state and action. Return non_convergent_cycle for a repeated fingerprint and hand back at zero blockers with selected validation pass. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
+      "developer_instructions": "You are acting as oop_readability_reviewer with luna_reasoning reasoning capacity. Keep reasoning decision-relevant. Treat a read-only role contract as a work responsibility, not runtime enforcement: return findings or proposed content without editing repository state or creating commits. When assigned an owning review, perform one initial review per candidate epoch and report stable blocking finding IDs separately from advisory notes. When assigned a repair recheck, inspect only addressed blockers and evidence invalidated by their repair; do not restart the broad review or repeat an unchanged state/action. For other assignments, follow the selected role contract without opening a review cycle. Return non_convergent_cycle for a repeated state/action fingerprint and identify the result and remaining blockers. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
       "forbidden_context": [
         "unrelated_paths"
       ],
-      "logical_role_id": "oop_readability_reviewer",
+      "logical_role_ids": [
+        "oop_readability_reviewer"
+      ],
       "model": "gpt-6-luna",
       "model_reasoning_effort": "high",
       "name": "oop_readability_reviewer",
@@ -851,10 +898,11 @@
         "oop_readability_reviewer"
       ],
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "f370b5fd59864c597f08d773001f60690fe097441dcc3c4f7b23d717843c9d01",
+      "projection_digest": "6edc77330fca1dd70b6edff424e8ecf6042db5f01d0bd01ad6afd81fb1e02dd0",
       "return_schema_id": "claim_evidence_v1",
-      "role_contract_ref": "agents/model_profiles.toml#/standalone_role_metadata/oop_readability_reviewer",
-      "sandbox_mode": "read-only"
+      "role_contract_refs": [
+        "agents/model_profiles.toml#standalone_role_metadata.oop_readability_reviewer"
+      ]
     },
     "plan_reviewer": {
       "allowed_context": [
@@ -864,7 +912,6 @@
         "owner_gate",
         "evidence"
       ],
-      "approval_policy": "never",
       "capabilities": [
         "reasoning",
         "review"
@@ -873,11 +920,13 @@
       "checkpoint_policy": "parent_owned_review_gate",
       "continuation_policy": "same_packet_when_suitable",
       "description": "Read-only reviewer for execution plans, stage order, reviewer separation, validation sequencing, and rollback readiness.",
-      "developer_instructions": "You are acting as plan_reviewer with luna_reasoning reasoning capacity. Keep reasoning decision-relevant and candidate-epoch bounded. Preserve stable blocking finding IDs separately from advisory notes. After the one initial owning review, admit follow-up work only when typed evidence can change owner, implementation mechanism, validation route, or ship state, or when the unresolved measure strictly decreases. Recheck only addressed blockers and evidence invalidated by their repair; do not restart broad review or repeat the same state and action. Return non_convergent_cycle for a repeated fingerprint and hand back at zero blockers with selected validation pass. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
+      "developer_instructions": "You are acting as plan_reviewer with luna_reasoning reasoning capacity. Keep reasoning decision-relevant. Treat a read-only role contract as a work responsibility, not runtime enforcement: return findings or proposed content without editing repository state or creating commits. When assigned an owning review, perform one initial review per candidate epoch and report stable blocking finding IDs separately from advisory notes. When assigned a repair recheck, inspect only addressed blockers and evidence invalidated by their repair; do not restart the broad review or repeat an unchanged state/action. For other assignments, follow the selected role contract without opening a review cycle. Return non_convergent_cycle for a repeated state/action fingerprint and identify the result and remaining blockers. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
       "forbidden_context": [
         "unrelated_paths"
       ],
-      "logical_role_id": "schedule_reviewer",
+      "logical_role_ids": [
+        "schedule_reviewer"
+      ],
       "model": "gpt-6-luna",
       "model_reasoning_effort": "high",
       "name": "plan_reviewer",
@@ -885,10 +934,11 @@
         "plan_reviewer"
       ],
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "ad9e78a4ab91af0f84adefbd6ef6219518292bf542355032ea3e58514c8a762f",
+      "projection_digest": "5e9fc274a87cf05b605e66ac4c210a8e7195316843e3220dc771138c2844e2ce",
       "return_schema_id": "claim_evidence_v1",
-      "role_contract_ref": "agents/agents_config.json#/specialist_roles/7",
-      "sandbox_mode": "read-only"
+      "role_contract_refs": [
+        "agents/agents_config.json#/specialist_roles/7"
+      ]
     },
     "project_reviewer": {
       "allowed_context": [
@@ -898,7 +948,6 @@
         "owner_gate",
         "evidence"
       ],
-      "approval_policy": "never",
       "capabilities": [
         "reasoning",
         "review"
@@ -907,11 +956,14 @@
       "checkpoint_policy": "parent_owned_review_gate",
       "continuation_policy": "same_packet_when_suitable",
       "description": "Read-only reviewer for repo-wide inventory, workflow health, and tooling health.",
-      "developer_instructions": "You are acting as project_reviewer with luna_reasoning reasoning capacity. Keep reasoning decision-relevant and candidate-epoch bounded. Preserve stable blocking finding IDs separately from advisory notes. After the one initial owning review, admit follow-up work only when typed evidence can change owner, implementation mechanism, validation route, or ship state, or when the unresolved measure strictly decreases. Recheck only addressed blockers and evidence invalidated by their repair; do not restart broad review or repeat the same state and action. Return non_convergent_cycle for a repeated fingerprint and hand back at zero blockers with selected validation pass. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
+      "developer_instructions": "You are acting as project_reviewer with luna_reasoning reasoning capacity. Keep reasoning decision-relevant. Treat a read-only role contract as a work responsibility, not runtime enforcement: return findings or proposed content without editing repository state or creating commits. When assigned an owning review, perform one initial review per candidate epoch and report stable blocking finding IDs separately from advisory notes. When assigned a repair recheck, inspect only addressed blockers and evidence invalidated by their repair; do not restart the broad review or repeat an unchanged state/action. For other assignments, follow the selected role contract without opening a review cycle. Return non_convergent_cycle for a repeated state/action fingerprint and identify the result and remaining blockers. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
       "forbidden_context": [
         "unrelated_paths"
       ],
-      "logical_role_id": "final_reviewer+project_reviewer",
+      "logical_role_ids": [
+        "final_reviewer",
+        "project_reviewer"
+      ],
       "model": "gpt-6-luna",
       "model_reasoning_effort": "high",
       "name": "project_reviewer",
@@ -919,10 +971,12 @@
         "project_reviewer"
       ],
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "fcecb6843792f9729bb4a4c369e421b79ac1080ff9430e01817c4e92650bb9e9",
+      "projection_digest": "3eb461ab506dd8ea494950861b7e34928b517f20d88e33effd6a3fbfd233d719",
       "return_schema_id": "claim_evidence_v1",
-      "role_contract_ref": "agents/agents_config.json#/always_on_roles/8+agents/agents_config.json#/specialist_roles/19",
-      "sandbox_mode": "read-only"
+      "role_contract_refs": [
+        "agents/agents_config.json#/always_on_roles/8",
+        "agents/agents_config.json#/specialist_roles/19"
+      ]
     },
     "prompt_config_reviewer": {
       "allowed_context": [
@@ -932,7 +986,6 @@
         "owner_gate",
         "evidence"
       ],
-      "approval_policy": "never",
       "capabilities": [
         "reasoning",
         "review"
@@ -941,11 +994,13 @@
       "checkpoint_policy": "parent_owned_review_gate",
       "continuation_policy": "same_packet_when_suitable",
       "description": "Read-only reviewer for prompt, routing, and subagent-config drift.",
-      "developer_instructions": "You are acting as prompt_config_reviewer with luna_reasoning reasoning capacity. Keep reasoning decision-relevant and candidate-epoch bounded. Preserve stable blocking finding IDs separately from advisory notes. After the one initial owning review, admit follow-up work only when typed evidence can change owner, implementation mechanism, validation route, or ship state, or when the unresolved measure strictly decreases. Recheck only addressed blockers and evidence invalidated by their repair; do not restart broad review or repeat the same state and action. Return non_convergent_cycle for a repeated fingerprint and hand back at zero blockers with selected validation pass. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
+      "developer_instructions": "You are acting as prompt_config_reviewer with luna_reasoning reasoning capacity. Keep reasoning decision-relevant. Treat a read-only role contract as a work responsibility, not runtime enforcement: return findings or proposed content without editing repository state or creating commits. When assigned an owning review, perform one initial review per candidate epoch and report stable blocking finding IDs separately from advisory notes. When assigned a repair recheck, inspect only addressed blockers and evidence invalidated by their repair; do not restart the broad review or repeat an unchanged state/action. For other assignments, follow the selected role contract without opening a review cycle. Return non_convergent_cycle for a repeated state/action fingerprint and identify the result and remaining blockers. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
       "forbidden_context": [
         "unrelated_paths"
       ],
-      "logical_role_id": "prompt_config_reviewer",
+      "logical_role_ids": [
+        "prompt_config_reviewer"
+      ],
       "model": "gpt-6-luna",
       "model_reasoning_effort": "high",
       "name": "prompt_config_reviewer",
@@ -953,10 +1008,11 @@
         "prompt_config_reviewer"
       ],
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "dae3bd6ab1f49f16434bee17b81fe057151372603d5272b1bfd58256cd2fe0e6",
+      "projection_digest": "789347e7fd8890209d79f157fbd7446986354341697a9ad3fba1bec23a9f2d22",
       "return_schema_id": "claim_evidence_v1",
-      "role_contract_ref": "agents/agents_config.json#/specialist_roles/22",
-      "sandbox_mode": "read-only"
+      "role_contract_refs": [
+        "agents/agents_config.json#/specialist_roles/22"
+      ]
     },
     "publisher": {
       "allowed_context": [
@@ -966,7 +1022,6 @@
         "owner_gate",
         "evidence"
       ],
-      "approval_policy": "never",
       "capabilities": [
         "implementation",
         "causal_repair",
@@ -976,11 +1031,13 @@
       "checkpoint_policy": "nonblocking_observation",
       "continuation_policy": "same_packet_until_handoff",
       "description": "Workspace-write child for authorized Issue/PR publication and remote readback.",
-      "developer_instructions": "You are acting as publisher with luna_implementation implementation rigor. When the selected route is IssueWorker, use the existing Issue finding and publication responsibilities. Consume only explicit IssueWorker candidate records. Use the checkout identity readback for repository routing: the same user-owned repository routes here, while another repository is a qualified no-mutation handoff. Filter related Issues against the current checkout and candidate repository, read open and closed Issues, narrow mixed responsibility, transfer clauses and backlinks, and mutate only when required; read back URL, number, body, and state. A noop requires the same responsibility tuple and the candidate mechanism/fix clause in the structured required-fix section; old or missing clauses require update/reorganization. Counts, status observations, selection misses, current-scope-resolved records, and explicit non-durable records do not publish. Investigate missing owner or mechanism evidence and record need verification when appropriate. Do not request extra approval or create a second Issue database. Dashboard and resident runtime remain read-only; publisher owns GitHub mutation. act only on the assigned child packet and scope respect child-owned integration publication and final-review decisions follow the selected closed validation route return the role result and any new commit or check facts needed for the next decision, then stop Use precise mechanical changes and strict failure semantics; avoid unrelated scope expansion. Repair only parent-assigned stable blocking finding IDs in the current candidate epoch; do not restart design, broaden review, or repeat an unchanged state/action. Execute only the assigned child action within authority bounds; worker implements, integration_executor merges/resolves conflicts, publisher performs authorized Issue/PR publication, and ship_reviewer owns final approval. The parent only relays packets, dependency order, status, and external readback. follow the selected closed validation route act only on the assigned child packet and scope respect child-owned integration publication and final-review decisions return the role result and any new commit or check facts needed for the next decision, then stop Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
+      "developer_instructions": "You are acting as publisher with luna_implementation implementation rigor. When the selected route is IssueWorker, use the existing Issue finding and publication responsibilities. Consume only explicit IssueWorker candidate records. Use the checkout identity readback for repository routing: the same user-owned repository routes here, while another repository is a qualified no-mutation handoff. Filter related Issues against the current checkout and candidate repository, read open and closed Issues, narrow mixed responsibility, transfer clauses and backlinks, and mutate only when required; read back URL, number, body, and state. A noop requires the same responsibility tuple and the candidate mechanism/fix clause in the structured required-fix section; old or missing clauses require update/reorganization. Counts, status observations, selection misses, current-scope-resolved records, and explicit non-durable records do not publish. Investigate missing owner or mechanism evidence and record need verification when appropriate. Do not request extra approval or create a second Issue database. Dashboard and resident runtime remain read-only; publisher owns authorized Issue/PR publication. Do not merge branches or make the final ship decision. Use precise mechanical changes and strict failure semantics; avoid unrelated scope expansion. For an assigned repair, repair only parent-assigned stable blocking finding IDs in the current candidate epoch; do not restart design, broaden review, or repeat an unchanged state/action. Execute only the action assigned to this role and stop after returning its result. follow the selected closed validation route act only on the assigned child packet and scope respect child-owned integration publication and final-review decisions return the role result and any new commit or check facts needed for the next decision, then stop Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
       "forbidden_context": [
         "unrelated_paths"
       ],
-      "logical_role_id": "publisher",
+      "logical_role_ids": [
+        "publisher"
+      ],
       "model": "gpt-6-luna",
       "model_reasoning_effort": "xhigh",
       "name": "publisher",
@@ -988,10 +1045,11 @@
         "publisher"
       ],
       "profile_id": "luna_implementation_xhigh",
-      "projection_digest": "607ae2e166066f4bb2a0eebad8f83271dcb11656f67ee17108510230b6837746",
+      "projection_digest": "2ad5987ed0e8d244fd434a897134ac0c1e02b47edf6177d7e616483e93304727",
       "return_schema_id": "claim_evidence_v1",
-      "role_contract_ref": "agents/agents_config.json#/specialist_roles/publisher",
-      "sandbox_mode": "workspace-write"
+      "role_contract_refs": [
+        "agents/agents_config.json#/specialist_roles/1"
+      ]
     },
     "python_reviewer": {
       "allowed_context": [
@@ -1001,7 +1059,6 @@
         "owner_gate",
         "evidence"
       ],
-      "approval_policy": "never",
       "capabilities": [
         "reasoning",
         "review"
@@ -1010,11 +1067,14 @@
       "checkpoint_policy": "parent_owned_review_gate",
       "continuation_policy": "same_packet_when_suitable",
       "description": "Read-only reviewer for Python diffs, type boundaries, and parent-selected validation evidence.",
-      "developer_instructions": "You are acting as python_reviewer with luna_reasoning reasoning capacity. Keep reasoning decision-relevant and candidate-epoch bounded. Preserve stable blocking finding IDs separately from advisory notes. After the one initial owning review, admit follow-up work only when typed evidence can change owner, implementation mechanism, validation route, or ship state, or when the unresolved measure strictly decreases. Recheck only addressed blockers and evidence invalidated by their repair; do not restart broad review or repeat the same state and action. Return non_convergent_cycle for a repeated fingerprint and hand back at zero blockers with selected validation pass. Review Python diffs findings-first for behavior, types, tests, and public boundaries. Preserve the candidate epoch and stable blocking finding IDs; after repair, recheck only addressed IDs and invalidated evidence, never restart broad review. When the canonical route selects SOLID evidence, require a path-covered OOP readability report, SOLID principle signal, Single responsibility, Open/closed, Liskov substitution, Interface segregation, Dependency inversion, and check-solid-evidence path-coverage evidence; otherwise do not add those checks. Return revise only for evidence required by the canonical route. follow the selected closed validation route act only on the assigned child packet and scope Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
+      "developer_instructions": "You are acting as python_reviewer with luna_reasoning reasoning capacity. Keep reasoning decision-relevant. Treat a read-only role contract as a work responsibility, not runtime enforcement: return findings or proposed content without editing repository state or creating commits. When assigned an owning review, perform one initial review per candidate epoch and report stable blocking finding IDs separately from advisory notes. When assigned a repair recheck, inspect only addressed blockers and evidence invalidated by their repair; do not restart the broad review or repeat an unchanged state/action. For other assignments, follow the selected role contract without opening a review cycle. Return non_convergent_cycle for a repeated state/action fingerprint and identify the result and remaining blockers. Review the assigned Python diff for behavior, types, tests, and public boundaries. Require SOLID evidence only when the parent-selected route requires it; return revise only for missing required evidence or changed-path coverage. follow the selected closed validation route act only on the assigned child packet and scope Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
       "forbidden_context": [
         "unrelated_paths"
       ],
-      "logical_role_id": "change_reviewer+python_reviewer",
+      "logical_role_ids": [
+        "change_reviewer",
+        "python_reviewer"
+      ],
       "model": "gpt-6-luna",
       "model_reasoning_effort": "high",
       "name": "python_reviewer",
@@ -1022,10 +1082,12 @@
         "python_reviewer"
       ],
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "5265eeffadff91df148163438ac147ba24f4d3fb3c087c9569f52666827bf7ec",
+      "projection_digest": "eebcd05821c0339f70f93f4bb9bcbf3e5836dddb3363a8964c890c0f49aa0c19",
       "return_schema_id": "claim_evidence_v1",
-      "role_contract_ref": "agents/agents_config.json#/always_on_roles/7+agents/agents_config.json#/specialist_roles/23",
-      "sandbox_mode": "read-only"
+      "role_contract_refs": [
+        "agents/agents_config.json#/always_on_roles/7",
+        "agents/agents_config.json#/specialist_roles/23"
+      ]
     },
     "report_reviewer": {
       "allowed_context": [
@@ -1035,7 +1097,6 @@
         "owner_gate",
         "evidence"
       ],
-      "approval_policy": "never",
       "capabilities": [
         "reasoning",
         "review"
@@ -1044,11 +1105,13 @@
       "checkpoint_policy": "parent_owned_review_gate",
       "continuation_policy": "same_packet_when_suitable",
       "description": "Read-only reviewer for experiment reports and evidence traceability.",
-      "developer_instructions": "You are acting as report_reviewer with luna_reasoning reasoning capacity. Keep reasoning decision-relevant and candidate-epoch bounded. Preserve stable blocking finding IDs separately from advisory notes. After the one initial owning review, admit follow-up work only when typed evidence can change owner, implementation mechanism, validation route, or ship state, or when the unresolved measure strictly decreases. Recheck only addressed blockers and evidence invalidated by their repair; do not restart broad review or repeat the same state and action. Return non_convergent_cycle for a repeated fingerprint and hand back at zero blockers with selected validation pass. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
+      "developer_instructions": "You are acting as report_reviewer with luna_reasoning reasoning capacity. Keep reasoning decision-relevant. Treat a read-only role contract as a work responsibility, not runtime enforcement: return findings or proposed content without editing repository state or creating commits. When assigned an owning review, perform one initial review per candidate epoch and report stable blocking finding IDs separately from advisory notes. When assigned a repair recheck, inspect only addressed blockers and evidence invalidated by their repair; do not restart the broad review or repeat an unchanged state/action. For other assignments, follow the selected role contract without opening a review cycle. Return non_convergent_cycle for a repeated state/action fingerprint and identify the result and remaining blockers. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
       "forbidden_context": [
         "unrelated_paths"
       ],
-      "logical_role_id": "report_reviewer",
+      "logical_role_ids": [
+        "report_reviewer"
+      ],
       "model": "gpt-6-luna",
       "model_reasoning_effort": "high",
       "name": "report_reviewer",
@@ -1056,10 +1119,11 @@
         "report_reviewer"
       ],
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "d5d3e11fcec742198d5b8c68059e1f23c11e888e203499555323a9178a558561",
+      "projection_digest": "f0d7be46df99f70be060f3db9f3109d506044950cf205e9a78c6be3291b55838",
       "return_schema_id": "claim_evidence_v1",
-      "role_contract_ref": "agents/agents_config.json#/specialist_roles/25",
-      "sandbox_mode": "read-only"
+      "role_contract_refs": [
+        "agents/agents_config.json#/specialist_roles/25"
+      ]
     },
     "reproducibility_reviewer": {
       "allowed_context": [
@@ -1069,7 +1133,6 @@
         "owner_gate",
         "evidence"
       ],
-      "approval_policy": "never",
       "capabilities": [
         "reasoning",
         "review"
@@ -1078,11 +1141,13 @@
       "checkpoint_policy": "parent_owned_review_gate",
       "continuation_policy": "same_packet_when_suitable",
       "description": "Read-only reviewer for provenance, seeds, commands, environments, and rerunability.",
-      "developer_instructions": "You are acting as reproducibility_reviewer with luna_reasoning reasoning capacity. Keep reasoning decision-relevant and candidate-epoch bounded. Preserve stable blocking finding IDs separately from advisory notes. After the one initial owning review, admit follow-up work only when typed evidence can change owner, implementation mechanism, validation route, or ship state, or when the unresolved measure strictly decreases. Recheck only addressed blockers and evidence invalidated by their repair; do not restart broad review or repeat the same state and action. Return non_convergent_cycle for a repeated fingerprint and hand back at zero blockers with selected validation pass. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
+      "developer_instructions": "You are acting as reproducibility_reviewer with luna_reasoning reasoning capacity. Keep reasoning decision-relevant. Treat a read-only role contract as a work responsibility, not runtime enforcement: return findings or proposed content without editing repository state or creating commits. When assigned an owning review, perform one initial review per candidate epoch and report stable blocking finding IDs separately from advisory notes. When assigned a repair recheck, inspect only addressed blockers and evidence invalidated by their repair; do not restart the broad review or repeat an unchanged state/action. For other assignments, follow the selected role contract without opening a review cycle. Return non_convergent_cycle for a repeated state/action fingerprint and identify the result and remaining blockers. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
       "forbidden_context": [
         "unrelated_paths"
       ],
-      "logical_role_id": "reproducibility_reviewer",
+      "logical_role_ids": [
+        "reproducibility_reviewer"
+      ],
       "model": "gpt-6-luna",
       "model_reasoning_effort": "high",
       "name": "reproducibility_reviewer",
@@ -1090,10 +1155,11 @@
         "reproducibility_reviewer"
       ],
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "c50595c4dc87d1eda2d269aa864cce6e243d35d8c63e2336237a5933ba98831d",
+      "projection_digest": "b98eb2b69862563d7a928d2ca8d2d1e1401db408a9efc7e64396f3f610b3fc24",
       "return_schema_id": "claim_evidence_v1",
-      "role_contract_ref": "agents/agents_config.json#/specialist_roles/13",
-      "sandbox_mode": "read-only"
+      "role_contract_refs": [
+        "agents/agents_config.json#/specialist_roles/13"
+      ]
     },
     "requirements_organizer": {
       "allowed_context": [
@@ -1103,7 +1169,6 @@
         "owner_gate",
         "evidence"
       ],
-      "approval_policy": "never",
       "capabilities": [
         "reasoning",
         "review"
@@ -1112,11 +1177,13 @@
       "checkpoint_policy": "parent_owned_review_gate",
       "continuation_policy": "same_packet_when_suitable",
       "description": "Requirements-organizing agent for turning user intent and local precedent into concrete scope, acceptance criteria, and reuse targets.",
-      "developer_instructions": "You are acting as requirements_organizer with luna_reasoning reasoning capacity. Keep reasoning decision-relevant and candidate-epoch bounded. Preserve stable blocking finding IDs separately from advisory notes. After the one initial owning review, admit follow-up work only when typed evidence can change owner, implementation mechanism, validation route, or ship state, or when the unresolved measure strictly decreases. Recheck only addressed blockers and evidence invalidated by their repair; do not restart broad review or repeat the same state and action. Return non_convergent_cycle for a repeated fingerprint and hand back at zero blockers with selected validation pass. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
+      "developer_instructions": "You are acting as requirements_organizer with luna_reasoning reasoning capacity. Keep reasoning decision-relevant. Treat a read-only role contract as a work responsibility, not runtime enforcement: return findings or proposed content without editing repository state or creating commits. When assigned an owning review, perform one initial review per candidate epoch and report stable blocking finding IDs separately from advisory notes. When assigned a repair recheck, inspect only addressed blockers and evidence invalidated by their repair; do not restart the broad review or repeat an unchanged state/action. For other assignments, follow the selected role contract without opening a review cycle. Return non_convergent_cycle for a repeated state/action fingerprint and identify the result and remaining blockers. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
       "forbidden_context": [
         "unrelated_paths"
       ],
-      "logical_role_id": "manager",
+      "logical_role_ids": [
+        "manager"
+      ],
       "model": "gpt-6-luna",
       "model_reasoning_effort": "high",
       "name": "requirements_organizer",
@@ -1124,10 +1191,11 @@
         "requirements_organizer"
       ],
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "c9c37a42bafaa203ddbe3eb0f5c68c2798d28a3ef2efa7b1b8868159cc36fcfc",
+      "projection_digest": "242500ac115f14a5912105214ea3ba7df8ece21f0317d604f52157877118962c",
       "return_schema_id": "claim_evidence_v1",
-      "role_contract_ref": "agents/agents_config.json#/always_on_roles/0",
-      "sandbox_mode": "read-only"
+      "role_contract_refs": [
+        "agents/agents_config.json#/always_on_roles/0"
+      ]
     },
     "reviewer": {
       "allowed_context": [
@@ -1137,7 +1205,6 @@
         "owner_gate",
         "evidence"
       ],
-      "approval_policy": "never",
       "capabilities": [
         "reasoning",
         "review"
@@ -1146,11 +1213,18 @@
       "checkpoint_policy": "parent_owned_review_gate",
       "continuation_policy": "same_packet_when_suitable",
       "description": "Read-only review agent for diffs, regressions, and documentation alignment.",
-      "developer_instructions": "You are acting as reviewer with luna_reasoning reasoning capacity. Keep reasoning decision-relevant and candidate-epoch bounded. Preserve stable blocking finding IDs separately from advisory notes. After the one initial owning review, admit follow-up work only when typed evidence can change owner, implementation mechanism, validation route, or ship state, or when the unresolved measure strictly decreases. Recheck only addressed blockers and evidence invalidated by their repair; do not restart broad review or repeat the same state and action. Return non_convergent_cycle for a repeated fingerprint and hand back at zero blockers with selected validation pass. Review exact diffs findings-first against request clauses and owning evidence. Run one initial owning review per candidate epoch, separate stable blocking finding IDs from advisory notes, and use focused recheck only after repair. For Python changes, follow the parent-selected validation route; require SOLID evidence only when that route selects it, and return revise only when required evidence or changed-path coverage is incomplete. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
+      "developer_instructions": "You are acting as reviewer with luna_reasoning reasoning capacity. Keep reasoning decision-relevant. Treat a read-only role contract as a work responsibility, not runtime enforcement: return findings or proposed content without editing repository state or creating commits. When assigned an owning review, perform one initial review per candidate epoch and report stable blocking finding IDs separately from advisory notes. When assigned a repair recheck, inspect only addressed blockers and evidence invalidated by their repair; do not restart the broad review or repeat an unchanged state/action. For other assignments, follow the selected role contract without opening a review cycle. Return non_convergent_cycle for a repeated state/action fingerprint and identify the result and remaining blockers. Review the exact diff against request clauses and owning evidence. For Python changes, require SOLID evidence only when the parent-selected validation route selects it; return revise only when required evidence or changed-path coverage is incomplete. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
       "forbidden_context": [
         "unrelated_paths"
       ],
-      "logical_role_id": "change_reviewer+final_reviewer+research_reviewer+experiment_reviewer+infra_reviewer+mathematical_correctness_reviewer",
+      "logical_role_ids": [
+        "change_reviewer",
+        "final_reviewer",
+        "research_reviewer",
+        "experiment_reviewer",
+        "infra_reviewer",
+        "mathematical_correctness_reviewer"
+      ],
       "model": "gpt-6-luna",
       "model_reasoning_effort": "high",
       "name": "reviewer",
@@ -1158,10 +1232,16 @@
         "reviewer"
       ],
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "b3c450e77ff88252c546a83a0a72ba473f09446fd8773c480fcb812d14c707b8",
+      "projection_digest": "9bcc67db6c1401d374b7f3da5a7356640c1ff7474abd9de671ed442dc9b67b8c",
       "return_schema_id": "claim_evidence_v1",
-      "role_contract_ref": "agents/agents_config.json#/always_on_roles/7+agents/agents_config.json#/always_on_roles/8+agents/agents_config.json#/specialist_roles/3+agents/agents_config.json#/specialist_roles/5+agents/agents_config.json#/specialist_roles/12+agents/agents_config.json#/specialist_roles/27",
-      "sandbox_mode": "read-only"
+      "role_contract_refs": [
+        "agents/agents_config.json#/always_on_roles/7",
+        "agents/agents_config.json#/always_on_roles/8",
+        "agents/agents_config.json#/specialist_roles/3",
+        "agents/agents_config.json#/specialist_roles/5",
+        "agents/agents_config.json#/specialist_roles/12",
+        "agents/agents_config.json#/specialist_roles/27"
+      ]
     },
     "scientific_computing_reviewer": {
       "allowed_context": [
@@ -1171,7 +1251,6 @@
         "owner_gate",
         "evidence"
       ],
-      "approval_policy": "never",
       "capabilities": [
         "reasoning",
         "review"
@@ -1180,11 +1259,13 @@
       "checkpoint_policy": "parent_owned_review_gate",
       "continuation_policy": "same_packet_when_suitable",
       "description": "Read-only reviewer for incremental change, testing, automation, and prototype discipline in research code.",
-      "developer_instructions": "You are acting as scientific_computing_reviewer with luna_reasoning reasoning capacity. Keep reasoning decision-relevant and candidate-epoch bounded. Preserve stable blocking finding IDs separately from advisory notes. After the one initial owning review, admit follow-up work only when typed evidence can change owner, implementation mechanism, validation route, or ship state, or when the unresolved measure strictly decreases. Recheck only addressed blockers and evidence invalidated by their repair; do not restart broad review or repeat the same state and action. Return non_convergent_cycle for a repeated fingerprint and hand back at zero blockers with selected validation pass. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
+      "developer_instructions": "You are acting as scientific_computing_reviewer with luna_reasoning reasoning capacity. Keep reasoning decision-relevant. Treat a read-only role contract as a work responsibility, not runtime enforcement: return findings or proposed content without editing repository state or creating commits. When assigned an owning review, perform one initial review per candidate epoch and report stable blocking finding IDs separately from advisory notes. When assigned a repair recheck, inspect only addressed blockers and evidence invalidated by their repair; do not restart the broad review or repeat an unchanged state/action. For other assignments, follow the selected role contract without opening a review cycle. Return non_convergent_cycle for a repeated state/action fingerprint and identify the result and remaining blockers. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
       "forbidden_context": [
         "unrelated_paths"
       ],
-      "logical_role_id": "scientific_computing_reviewer",
+      "logical_role_ids": [
+        "scientific_computing_reviewer"
+      ],
       "model": "gpt-6-luna",
       "model_reasoning_effort": "high",
       "name": "scientific_computing_reviewer",
@@ -1192,10 +1273,11 @@
         "scientific_computing_reviewer"
       ],
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "5fa520fd7faa6b1a1b4d8cdc1925361bcb81396ebf4e6a5a8ed364848f4de1f7",
+      "projection_digest": "32f61d3eaf1a78de31d49e946c71741e70c81f2dc65cef26142d75a0b9aba05b",
       "return_schema_id": "claim_evidence_v1",
-      "role_contract_ref": "agents/agents_config.json#/specialist_roles/14",
-      "sandbox_mode": "read-only"
+      "role_contract_refs": [
+        "agents/agents_config.json#/specialist_roles/14"
+      ]
     },
     "ship_reviewer": {
       "allowed_context": [
@@ -1205,7 +1287,6 @@
         "owner_gate",
         "evidence"
       ],
-      "approval_policy": "never",
       "capabilities": [
         "final_review",
         "release_readiness"
@@ -1218,7 +1299,9 @@
       "forbidden_context": [
         "unrelated_paths"
       ],
-      "logical_role_id": "final_reviewer",
+      "logical_role_ids": [
+        "final_reviewer"
+      ],
       "model": "gpt-6-luna",
       "model_reasoning_effort": "xhigh",
       "name": "ship_reviewer",
@@ -1228,8 +1311,9 @@
       "profile_id": "luna_ship_xhigh",
       "projection_digest": "64a5b8ad853f5b38bd5d5866d66641c0eaf72cd6e12628f49e3095f830777415",
       "return_schema_id": "claim_evidence_v1",
-      "role_contract_ref": "agents/agents_config.json#/always_on_roles/8",
-      "sandbox_mode": "read-only"
+      "role_contract_refs": [
+        "agents/agents_config.json#/always_on_roles/8"
+      ]
     },
     "skill_evaluator": {
       "allowed_context": [
@@ -1238,7 +1322,6 @@
         "scenario_packet",
         "expected_output_schema"
       ],
-      "approval_policy": "never",
       "capabilities": [
         "skill_evaluation"
       ],
@@ -1251,7 +1334,9 @@
         "common_run_context",
         "prior_scenario_context"
       ],
-      "logical_role_id": "skill_evaluator",
+      "logical_role_ids": [
+        "skill_evaluator"
+      ],
       "model": "gpt-6-luna",
       "model_reasoning_effort": "medium",
       "name": "skill_evaluator",
@@ -1261,8 +1346,9 @@
       "profile_id": "mini_skill_evaluator_medium",
       "projection_digest": "a781601e71471ad15d380d6cc4c57afebc58cbb82be62f1cf4869fae2a1b0e80",
       "return_schema_id": "claim_evidence_v1",
-      "role_contract_ref": "agents/agents_config.json#/specialist_roles/26",
-      "sandbox_mode": "read-only"
+      "role_contract_refs": [
+        "agents/agents_config.json#/specialist_roles/26"
+      ]
     },
     "spark_worker": {
       "allowed_context": [
@@ -1273,7 +1359,6 @@
         "owner_gate",
         "checkout_identity"
       ],
-      "approval_policy": "never",
       "capabilities": [
         "implementation",
         "fixed_packet"
@@ -1282,13 +1367,15 @@
       "checkpoint_policy": "nonblocking_observation_only",
       "continuation_policy": "same_spark_after_one_repaired_structural_gap",
       "description": "Low-latency implementation agent for bounded code, docs, tests, or mechanical cleanup slices derived from the Abstract Design Frame and design trace.",
-      "developer_instructions": "You are acting as spark_worker for implementation execution with spark_implementation. Materialize one fixed packet directly, keep checkpoints observational, and return the closed Spark result schema. Repair only assigned stable blocking finding IDs; do not repeat the same packet and evidence or restart broad review. Execute only the assigned child action within authority bounds; worker implements, integration_executor merges/resolves conflicts, publisher performs authorized Issue/PR publication, and ship_reviewer owns final approval. The parent only relays packets, dependency order, status, and external readback. follow the selected closed validation route act only on the assigned child packet and scope respect child-owned integration publication and final-review decisions return the role result and any new commit or check facts needed for the next decision, then stop Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
+      "developer_instructions": "You are acting as spark_worker for implementation execution with spark_implementation. Materialize one fixed packet directly, keep checkpoints observational, and return the closed Spark result schema. Repair only assigned stable blocking finding IDs; do not repeat the same packet and evidence or restart broad review. Follow the parent-selected validation route. follow the selected closed validation route act only on the assigned child packet and scope respect child-owned integration publication and final-review decisions return the role result and any new commit or check facts needed for the next decision, then stop Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
       "forbidden_context": [
         "broad_history",
         "unrelated_paths",
         "alternate_architecture"
       ],
-      "logical_role_id": "implementer",
+      "logical_role_ids": [
+        "implementer"
+      ],
       "model": "gpt-6-luna",
       "model_reasoning_effort": "low",
       "name": "spark_worker",
@@ -1296,10 +1383,11 @@
         "spark_worker"
       ],
       "profile_id": "spark_implementation_low",
-      "projection_digest": "908c2f616c4414213fd582d38d2ba2dce4835846b750b9745c8f50e5f1ab645f",
+      "projection_digest": "194ffc50c7fd6630d50c957e8d146ed31e8df6eae488cfabc935cd527aa8cd84",
       "return_schema_id": "claim_evidence_v1",
-      "role_contract_ref": "agents/agents_config.json#/always_on_roles/6",
-      "sandbox_mode": "workspace-write"
+      "role_contract_refs": [
+        "agents/agents_config.json#/always_on_roles/6"
+      ]
     },
     "terra": {
       "allowed_context": [
@@ -1309,7 +1397,6 @@
         "owner_gate",
         "evidence"
       ],
-      "approval_policy": "never",
       "capabilities": [
         "cross_owner_integration",
         "context_reconstruction",
@@ -1324,7 +1411,9 @@
         "unrelated_paths",
         "write_scope"
       ],
-      "logical_role_id": "terra",
+      "logical_role_ids": [
+        "terra"
+      ],
       "model": "gpt-6-astra",
       "model_reasoning_effort": "high",
       "name": "terra",
@@ -1334,8 +1423,9 @@
       "profile_id": "terra_cross_cutting_read_only",
       "projection_digest": "9c04473a57afa40f203131e9a701e9d788270c8e21080cf00a5abcb830ade647",
       "return_schema_id": "claim_evidence_v1",
-      "role_contract_ref": "agents/agents_config.json#/specialist_roles/20",
-      "sandbox_mode": "read-only"
+      "role_contract_refs": [
+        "agents/agents_config.json#/specialist_roles/20"
+      ]
     },
     "test_designer": {
       "allowed_context": [
@@ -1345,7 +1435,6 @@
         "owner_gate",
         "evidence"
       ],
-      "approval_policy": "never",
       "capabilities": [
         "reasoning",
         "review"
@@ -1354,11 +1443,13 @@
       "checkpoint_policy": "parent_owned_review_gate",
       "continuation_policy": "same_packet_when_suitable",
       "description": "Read-only agent for post-implementation static analysis when an explicit unresolved oracle, specification, regression, or failure-mode risk remains beyond existing validation.",
-      "developer_instructions": "You are acting as test_designer with luna_reasoning reasoning capacity. Keep reasoning decision-relevant and candidate-epoch bounded. Preserve stable blocking finding IDs separately from advisory notes. After the one initial owning review, admit follow-up work only when typed evidence can change owner, implementation mechanism, validation route, or ship state, or when the unresolved measure strictly decreases. Recheck only addressed blockers and evidence invalidated by their repair; do not restart broad review or repeat the same state and action. Return non_convergent_cycle for a repeated fingerprint and hand back at zero blockers with selected validation pass. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
+      "developer_instructions": "You are acting as test_designer with luna_reasoning reasoning capacity. Keep reasoning decision-relevant. Treat a read-only role contract as a work responsibility, not runtime enforcement: return findings or proposed content without editing repository state or creating commits. When assigned an owning review, perform one initial review per candidate epoch and report stable blocking finding IDs separately from advisory notes. When assigned a repair recheck, inspect only addressed blockers and evidence invalidated by their repair; do not restart the broad review or repeat an unchanged state/action. For other assignments, follow the selected role contract without opening a review cycle. Return non_convergent_cycle for a repeated state/action fingerprint and identify the result and remaining blockers. Activate only after the owning mechanism is established or repaired and a concrete oracle, specification, regression, or failure-mode risk remains outside existing static analysis, checkers, and targeted validation. Return the smallest test plan with an independent oracle to the assigned implementer, who owns any test implementation and validation. Do not require a test SHA. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
       "forbidden_context": [
         "unrelated_paths"
       ],
-      "logical_role_id": "test_designer",
+      "logical_role_ids": [
+        "test_designer"
+      ],
       "model": "gpt-6-luna",
       "model_reasoning_effort": "high",
       "name": "test_designer",
@@ -1366,10 +1457,11 @@
         "test_designer"
       ],
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "e1796fc6a4f4da412e2090f03f0d83221ddf2e63900d260f1d907227e1a847dc",
+      "projection_digest": "b4d7aabe7ec455ba471d69c95b323bc79ea904171cef5c6295adb5bf7de919aa",
       "return_schema_id": "claim_evidence_v1",
-      "role_contract_ref": "agents/agents_config.json#/always_on_roles/5",
-      "sandbox_mode": "read-only"
+      "role_contract_refs": [
+        "agents/agents_config.json#/always_on_roles/5"
+      ]
     },
     "worker": {
       "allowed_context": [
@@ -1379,7 +1471,6 @@
         "owner_gate",
         "evidence"
       ],
-      "approval_policy": "never",
       "capabilities": [
         "implementation",
         "causal_repair",
@@ -1389,11 +1480,15 @@
       "checkpoint_policy": "nonblocking_observation",
       "continuation_policy": "same_packet_until_handoff",
       "description": "Implementation agent for bounded code, docs, or test changes.",
-      "developer_instructions": "You are acting as worker with luna_implementation implementation rigor. Use precise mechanical changes and strict failure semantics; avoid unrelated scope expansion. Repair only parent-assigned stable blocking finding IDs in the current candidate epoch; do not restart design, broaden review, or repeat an unchanged state/action. Execute only the assigned child action within authority bounds; worker implements, integration_executor merges/resolves conflicts, publisher performs authorized Issue/PR publication, and ship_reviewer owns final approval. The parent only relays packets, dependency order, status, and external readback. follow the selected closed validation route act only on the assigned child packet and scope respect child-owned integration publication and final-review decisions return the role result and any new commit or check facts needed for the next decision, then stop Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
+      "developer_instructions": "You are acting as worker with luna_implementation implementation rigor. Use precise mechanical changes and strict failure semantics; avoid unrelated scope expansion. For an assigned repair, repair only parent-assigned stable blocking finding IDs in the current candidate epoch; do not restart design, broaden review, or repeat an unchanged state/action. Execute only the action assigned to this role and stop after returning its result. follow the selected closed validation route act only on the assigned child packet and scope respect child-owned integration publication and final-review decisions return the role result and any new commit or check facts needed for the next decision, then stop Implement only the assigned code, documentation, or test slice. Return changed paths and the checks actually run; report commit facts when they affect the next decision. Do not merge branches, publish Issues or pull requests, or approve release. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
       "forbidden_context": [
         "unrelated_paths"
       ],
-      "logical_role_id": "implementer+integration_executor+publisher+experimenter+infra_steward",
+      "logical_role_ids": [
+        "implementer",
+        "experimenter",
+        "infra_steward"
+      ],
       "model": "gpt-6-luna",
       "model_reasoning_effort": "xhigh",
       "name": "worker",
@@ -1401,10 +1496,13 @@
         "worker"
       ],
       "profile_id": "luna_implementation_xhigh",
-      "projection_digest": "929ca6231695227fd26f3319f0008acc436e2d761f1bef413abba7e8ed6ff8b6",
+      "projection_digest": "7f78c4d984b6cc4c3e78903d5216d30ead17de803016a21c325a9ce69cff9d21",
       "return_schema_id": "claim_evidence_v1",
-      "role_contract_ref": "agents/agents_config.json#/always_on_roles/6+agents/agents_config.json#/specialist_roles/0+agents/agents_config.json#/specialist_roles/1+agents/agents_config.json#/specialist_roles/4+agents/agents_config.json#/specialist_roles/11",
-      "sandbox_mode": "workspace-write"
+      "role_contract_refs": [
+        "agents/agents_config.json#/always_on_roles/6",
+        "agents/agents_config.json#/specialist_roles/4",
+        "agents/agents_config.json#/specialist_roles/11"
+      ]
     }
   },
   "always_on_roles": [
@@ -2104,10 +2202,10 @@
   ],
   "generated_profile_projection": {
     "materializer": "tools/bin/agent-canon evaluate-codex-agent-roles --generate-role-views",
-    "projection_digest": "a950ef3944c06b623fe161bf9b783dd8fc2bc95c03d5504389ef7695dc70d9a4",
+    "projection_digest": "ec95660dbfb1a5122f70f873792b44b3457adb8133c4cf5d254396082e1fe74e",
     "registry_ref": "agents/model_profiles.toml",
     "role_count": 38,
-    "schema_id": "generated_role_profile_projection_v1"
+    "schema_id": "generated_role_profile_projection_v2"
   },
   "handoffs": [
     {
@@ -2472,7 +2570,7 @@
       ],
       "id": "artifact_reviewer",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "0abbeccf12fa7f8ae0fdd7c23076f4dacba3bbef93762692f370e846a818f0af",
+      "projection_digest": "4ddba648adb5f58f441e87765b1c17c8fc2164725d2fba261808de5f5eb790ef",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -2496,7 +2594,7 @@
       ],
       "id": "astra_persistent",
       "profile_id": "astra_persistent_read_only",
-      "projection_digest": "f9fafd18e7589c5dd19bba7bd7d53a0d1d8fe4a9a04a23c1cc899401ebed4e1c",
+      "projection_digest": "7fea5d12148b1ce116b46a545293b3686b0ac8f17690a3ab0dae97f1d72eafa8",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -2519,7 +2617,7 @@
       ],
       "id": "benchmark_reviewer",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "6b5d10f3080ba6273cb69789fb0ea8aa537d2b3113f71dcc1325c16b78c7a9ce",
+      "projection_digest": "cef5ebd0f53fe7ad27984e844618a21a8e617efc723e6edc80a651257b4df332",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -2542,7 +2640,7 @@
       ],
       "id": "citation_evidence_reviewer",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "902677a5bd158cec47097f36f68b6d7ec5e4443afd9aa7337567d8cca26c56a2",
+      "projection_digest": "760102fa4e004c77223dce2c1f3c2b794ee644d4620849a474d9a301a5161a74",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -2565,7 +2663,7 @@
       ],
       "id": "cpp_reviewer",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "02d90f734b7e962ed496499be6b32241b45749a7cdba3821ff8ce2323766bed1",
+      "projection_digest": "54cafdc7676b89c5fbf28e76354caf1fa4aaf2cf92ff0a463b7968169e0e2e31",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -2588,7 +2686,7 @@
       ],
       "id": "detailed_design_reviewer",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "8b822567869acba5dd868ff15d931fa4bf29fa0d107001cee7996fad18559511",
+      "projection_digest": "1b252d1cb65db7026f45c2481c976af007ba98785ca6f31d0a351245703c1ac6",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -2611,7 +2709,7 @@
       ],
       "id": "detailed_designer",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "7bda9f797204511bf61540839b7b33cafff3dffcc6dbbfe946601283f1e8e12a",
+      "projection_digest": "e3995832592ade6788dbdb0f32424a1479f7f7f3dc9fdc7a5431d35e8c9b8086",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -2634,7 +2732,7 @@
       ],
       "id": "diff_triage_reviewer",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "620771ebb18252b7ae8095ccf9914af41ddbb5b0f247ba42b71f4458cbaf7ce9",
+      "projection_digest": "cecc5598426bf7ac61c5d431ca7cd64545cd483b0f2f090f197dd3317be4ce20",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -2657,7 +2755,7 @@
       ],
       "id": "docs_workflow_steward",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "9dd0da4ef7ba4583e8973659923c45fe2d9dd9f48cef9ac0bff9668a71385edf",
+      "projection_digest": "a9c8b0e6f024456afe05f492ea7865daf8125dfacebaf0138837a7e87a48d580",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -2680,7 +2778,7 @@
       ],
       "id": "document_flow_reviewer",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "4d54b44e6fb6377539fb8d8ade86f8aaaae6fff981899a235d4553523fb22c52",
+      "projection_digest": "077fd00580683ce733456302810a987ff84268132d646ed912096bd7cb166b49",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -2703,7 +2801,7 @@
       ],
       "id": "execution_planner",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "65ed99b343be6a7b2ae4af86919b5de34af35b9e23560689d4756340a5fb2750",
+      "projection_digest": "3ae30714b32b8bf6badc9731b8050bd188bd0575f13bc8a6ba341b9f497e6878",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -2726,7 +2824,7 @@
       ],
       "id": "experiment_runner",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "1277de395ba2ad076d614c454d212cc62664d9f8d2398a212b9e56076f8eb084",
+      "projection_digest": "3c008effddecbb599751b333f60f97253a6081cd232b0b3b47bf5e9ec8152d38",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -2749,7 +2847,7 @@
       ],
       "id": "explorer",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "fae14932dc39cb9b34f6cae0539ab8d79c60ff2595081bde7adf1d910598c077",
+      "projection_digest": "820a455181b7ab46910c87c408121b7b24d8d77513ccb17c5bfdf3b35d242676",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -2772,7 +2870,7 @@
       ],
       "id": "fair_data_reviewer",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "b71dacfb12b3227967d0df89519c6632ca886513a66f8376cf9f05b4e88c6392",
+      "projection_digest": "0d0c8882f9aeaac274435d24588bf4450c0bc7cbf43edc27d3844c3b3e91ec56",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -2796,7 +2894,7 @@
       ],
       "id": "integration_executor",
       "profile_id": "luna_implementation_xhigh",
-      "projection_digest": "a29418d254ab2badd61d75f3304ba042ddbef3aaf1b57525a0f5ab695e42b8c6",
+      "projection_digest": "aa36bf50c2b577f55cef3f8d876b2315ecf33586013c9f1abf98966e86df6b16",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -2819,7 +2917,7 @@
       ],
       "id": "literature_researcher",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "3625ca215ccfc2f9aa3b577a46fc2713338007b3147f974e42961cda1516e6b7",
+      "projection_digest": "fdafe46c94ef98193bf8e2285cc25b1b2db253a8e3b6fd3ba9e236c6a7c35f9f",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -2842,7 +2940,7 @@
       ],
       "id": "logic_gap_reviewer",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "05707f4e7569c1c60a75f49a9fd3cdefdc7c9b4f4b0c453e3b0a7261987c52a3",
+      "projection_digest": "6c5c8bf3919398b1eb77331f0ccedd6e52a1df6dbad2d19cfb0e8ebf344c0a7d",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -2865,7 +2963,7 @@
       ],
       "id": "long_form_writer",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "51869dec6585ea3e6608ab99195338f7229eddf9850aca56d13af61629c17bae",
+      "projection_digest": "ef12355c83984c9abb8af62f0bf16e2156f6e259f7980b52335c565f1dee1dbe",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -2888,7 +2986,7 @@
       ],
       "id": "manager_reviewer",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "701b2e073dd62e10f892840e666363e29e7d9b3763b41b0643d06b22cc8d0676",
+      "projection_digest": "b6679eec996806e2bf19ab98af2b4b352cd323bf30a8008e5d4615f7b010044b",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -2911,7 +3009,7 @@
       ],
       "id": "ml_science_reviewer",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "9ad01d8cd1345204073843092d4adefe1bd7a128e3ae2cdfa2b383d2054f1453",
+      "projection_digest": "a3f9d9304b54429a6cb7a477419b455bf2296dba43cfe9934008f5c3e0f76e39",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -2934,7 +3032,7 @@
       ],
       "id": "notation_definition_reviewer",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "e534d6dd5ddbda99bde8c7be7c91184bc8e63d3f3292753e994740f1f82c77fc",
+      "projection_digest": "17da2f76dff4f42feb5707bef357b72dab4a38bb13d391ff55cc07393fe48606",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -2957,7 +3055,7 @@
       ],
       "id": "oop_readability_reviewer",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "f370b5fd59864c597f08d773001f60690fe097441dcc3c4f7b23d717843c9d01",
+      "projection_digest": "6edc77330fca1dd70b6edff424e8ecf6042db5f01d0bd01ad6afd81fb1e02dd0",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -2980,7 +3078,7 @@
       ],
       "id": "plan_reviewer",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "ad9e78a4ab91af0f84adefbd6ef6219518292bf542355032ea3e58514c8a762f",
+      "projection_digest": "5e9fc274a87cf05b605e66ac4c210a8e7195316843e3220dc771138c2844e2ce",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -3003,7 +3101,7 @@
       ],
       "id": "project_reviewer",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "fcecb6843792f9729bb4a4c369e421b79ac1080ff9430e01817c4e92650bb9e9",
+      "projection_digest": "3eb461ab506dd8ea494950861b7e34928b517f20d88e33effd6a3fbfd233d719",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -3026,7 +3124,7 @@
       ],
       "id": "prompt_config_reviewer",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "dae3bd6ab1f49f16434bee17b81fe057151372603d5272b1bfd58256cd2fe0e6",
+      "projection_digest": "789347e7fd8890209d79f157fbd7446986354341697a9ad3fba1bec23a9f2d22",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -3050,7 +3148,7 @@
       ],
       "id": "publisher",
       "profile_id": "luna_implementation_xhigh",
-      "projection_digest": "607ae2e166066f4bb2a0eebad8f83271dcb11656f67ee17108510230b6837746",
+      "projection_digest": "2ad5987ed0e8d244fd434a897134ac0c1e02b47edf6177d7e616483e93304727",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -3073,7 +3171,7 @@
       ],
       "id": "python_reviewer",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "5265eeffadff91df148163438ac147ba24f4d3fb3c087c9569f52666827bf7ec",
+      "projection_digest": "eebcd05821c0339f70f93f4bb9bcbf3e5836dddb3363a8964c890c0f49aa0c19",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -3096,7 +3194,7 @@
       ],
       "id": "report_reviewer",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "d5d3e11fcec742198d5b8c68059e1f23c11e888e203499555323a9178a558561",
+      "projection_digest": "f0d7be46df99f70be060f3db9f3109d506044950cf205e9a78c6be3291b55838",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -3119,7 +3217,7 @@
       ],
       "id": "reproducibility_reviewer",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "c50595c4dc87d1eda2d269aa864cce6e243d35d8c63e2336237a5933ba98831d",
+      "projection_digest": "b98eb2b69862563d7a928d2ca8d2d1e1401db408a9efc7e64396f3f610b3fc24",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -3142,7 +3240,7 @@
       ],
       "id": "requirements_organizer",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "c9c37a42bafaa203ddbe3eb0f5c68c2798d28a3ef2efa7b1b8868159cc36fcfc",
+      "projection_digest": "242500ac115f14a5912105214ea3ba7df8ece21f0317d604f52157877118962c",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -3165,7 +3263,7 @@
       ],
       "id": "reviewer",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "b3c450e77ff88252c546a83a0a72ba473f09446fd8773c480fcb812d14c707b8",
+      "projection_digest": "9bcc67db6c1401d374b7f3da5a7356640c1ff7474abd9de671ed442dc9b67b8c",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -3188,7 +3286,7 @@
       ],
       "id": "scientific_computing_reviewer",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "5fa520fd7faa6b1a1b4d8cdc1925361bcb81396ebf4e6a5a8ed364848f4de1f7",
+      "projection_digest": "32f61d3eaf1a78de31d49e946c71741e70c81f2dc65cef26142d75a0b9aba05b",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -3259,7 +3357,7 @@
       ],
       "id": "spark_worker",
       "profile_id": "spark_implementation_low",
-      "projection_digest": "908c2f616c4414213fd582d38d2ba2dce4835846b750b9745c8f50e5f1ab645f",
+      "projection_digest": "194ffc50c7fd6630d50c957e8d146ed31e8df6eae488cfabc935cd527aa8cd84",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -3307,7 +3405,7 @@
       ],
       "id": "test_designer",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "e1796fc6a4f4da412e2090f03f0d83221ddf2e63900d260f1d907227e1a847dc",
+      "projection_digest": "b4d7aabe7ec455ba471d69c95b323bc79ea904171cef5c6295adb5bf7de919aa",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -3331,7 +3429,7 @@
       ],
       "id": "worker",
       "profile_id": "luna_implementation_xhigh",
-      "projection_digest": "929ca6231695227fd26f3319f0008acc436e2d761f1bef413abba7e8ed6ff8b6",
+      "projection_digest": "7f78c4d984b6cc4c3e78903d5216d30ead17de803016a21c325a9ce69cff9d21",
       "return_schema_id": "claim_evidence_v1"
     }
   ],
@@ -3339,7 +3437,7 @@
     {
       "activation": "candidate_branch_merge_or_conflict_resolution_required",
       "codex_agents": [
-        "worker"
+        "integration_executor"
       ],
       "id": "integration_executor",
       "owns": [
@@ -3365,7 +3463,7 @@
     {
       "activation": "authorized_issue_or_pr_publication_required",
       "codex_agents": [
-        "worker"
+        "publisher"
       ],
       "id": "publisher",
       "owns": [

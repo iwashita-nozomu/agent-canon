@@ -1437,6 +1437,15 @@ fn full(summary: &Value) -> String {
         ("Hook Quality Counters", "quality"),
     ] {
         heading(&mut lines, title);
+        if title == "Skill Usage" {
+            lines.push(format!(
+                "- skill_usage_observation_status: `{}`",
+                value(
+                    summary,
+                    "evidence.hook_counts.skill_usage_observation_status"
+                )
+            ));
+        }
         let values = counters(summary, &format!("evidence.hook_counts.{path}"), 20);
         if values.is_empty() {
             lines.push("- none".into());

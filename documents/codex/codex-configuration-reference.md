@@ -492,7 +492,9 @@ Use hooks for deterministic runtime checks, not for replacing workflow policy:
 
 - Start or verify repo-local MCP surfaces early.
 - Inject stable environment/context hints.
-- Record hook invocations, OOP guard results, and skill usage signals for later audit.
+- Record hook invocations, OOP guard results, Skill requests, inferred candidates,
+  and independently observed Skill use as separate evidence. A prompt request is
+  not proof of execution; use is `unknown` when the Hook cannot observe it.
 - Avoid long-running logic in hooks unless timeouts are explicit.
 - Keep pre-tool hooks out of the shared default unless they can deterministically
   repair state or prevent high-confidence secret/destructive actions without

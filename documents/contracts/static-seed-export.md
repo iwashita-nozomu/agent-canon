@@ -48,13 +48,13 @@ instruction file、AgentCanon checkout、source symlink は seed に混ぜませ
 
 ## Consumer-static role projection
 
-37 個の role file は、単一の `agents/model_profiles.toml` を読む materializer の
+38 個の role file は、単一の `agents/model_profiles.toml` を読む materializer の
 in-memory `consumer-static` mode から生成します。live mode の
 `developer_instructions` と executable role fields は変更せず、static mode だけが
 producer path を source-neutral な clause と閉じた obligation fragment に置き換えます。
-`generated_role_view_v1`、`generated_role_profile_projection_v1`、既存の TOML/JSON
-field set、`projection_digest` は維持し、static role TOML のコメントは schema marker と
-digest だけに限定します。
+`generated_role_view_v2`、`generated_role_profile_projection_v2` と
+generator-owned TOML/JSON fields を source から materialize し、static role TOML
+のコメントは schema marker と digest だけに限定します。
 
 materializer は `ConsumerStaticClauseProjection` と閉じた obligation table を検証し、
 prose keyword 探索を行いません。exporter と consumer checker は TOML の parsed key と
