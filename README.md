@@ -154,45 +154,39 @@ current hook integration still uses the shared runtime described below.
 
 ## Quick install
 
-The following commands manage the shared tool runtime. Plugin build and
-registration use the separate distribution route above. The native Rust CLI
-described earlier runs directly from its downloaded executable.
-
-`bootstrap.sh` は `BASH_SOURCE` の script location から repository root を解決するため、
-どの current working directory から呼び出しても同じ install root を使います。
-共有 runtime の操作では、install root と認可された control root を指定します。
-
-Shared-runtime lifecycle and generic catalog commands use top-level
-bootstrap.sh. These routes require an authorized control root and the ignored
-control-root `.runtime/` state described below.
-
-source は install root、runtime の状態は明示した control root 配下の
-`.runtime/` に置きます。`install` は image と resident を構築し、
-`update` は同じ resident を検証済み checkout で置き換え、`status` はその状態を
-読み取ります。`gc --dry-run` はこの経路を読み取り専用で確認し、`gc` は lock の下で
-host Docker の stale owned resource と resident の state/cache/lease GC を同じ receipt
-にまとめます。
+The commands below manage the shared tool runtime. The native Rust CLI and
+Codex plugin use the separate distribution routes above. Set the paths to the
+existing AgentCanon installation, authorized control root, and target project.
 
 ```bash
 INSTALL_ROOT=/absolute/path/to/agent-canon
-CONTROL_ROOT=<authorized-control-root>
+CONTROL_ROOT=/absolute/path/to/authorized-control-root
+PROJECT_ROOT=/absolute/path/to/project
 BOOTSTRAP="$INSTALL_ROOT/bootstrap.sh"
 COMMON=(--repository-root "$INSTALL_ROOT" --control-parent-root "$CONTROL_ROOT")
-
-"$BOOTSTRAP" "${COMMON[@]}" install
-"$BOOTSTRAP" "${COMMON[@]}" update
-"$BOOTSTRAP" "${COMMON[@]}" start
-"$BOOTSTRAP" "${COMMON[@]}" target add --root <project-root> --mode read-only
-"$BOOTSTRAP" "${COMMON[@]}" status
-"$BOOTSTRAP" "${COMMON[@]}" codex prepare
-"$BOOTSTRAP" "${COMMON[@]}" codex launch --project-root <project-root>
-"$BOOTSTRAP" "${COMMON[@]}" tool run --root <project-root> <verified-catalog-id> -- <args...>
-"$BOOTSTRAP" "${COMMON[@]}" eval collect --root <project-root> --run-id <run-id>
-"$BOOTSTRAP" "${COMMON[@]}" eval sync --run-id <run-id>
-"$BOOTSTRAP" "${COMMON[@]}" stop
-"$BOOTSTRAP" "${COMMON[@]}" gc
-"$BOOTSTRAP" "${COMMON[@]}" uninstall
 ```
+
+For a new runtime only, install it and register the target. Reuse both on
+later sessions. Runtime state is under the control root's `.runtime/`.
+
+```bash
+"$BOOTSTRAP" "${COMMON[@]}" install
+"$BOOTSTRAP" "${COMMON[@]}" target add --root "$PROJECT_ROOT" --mode read-only
+```
+
+For a normal Codex session, run only the launch command. It prepares and
+exports the isolated Codex home itself.
+
+```bash
+"$BOOTSTRAP" "${COMMON[@]}" codex launch --project-root "$PROJECT_ROOT"
+```
+
+Choose other operations only for their purpose: `codex prepare` for preparation
+without launching, `status` for diagnosis, `update` for an intentional update,
+and `eval collect`/`eval sync` for selected evidence collection and delivery.
+`stop`, `gc`, and `uninstall` are separate lifecycle actions. Use `gc --dry-run`
+to inspect cleanup targets before an authorized cleanup; ordinary startup and
+completion do not require cleanup.
 
 The complete user journey, target modes, generation rollback, limits, failure
 codes, cleanup, and archive handoff are in
