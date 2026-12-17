@@ -59,6 +59,9 @@ agent-canon k read <locator> [--show]
 agent-canon k use <topic>
 agent-canon k search [--query <text>]
 agent-canon k search --content --query <text> [--history]
+agent-canon k wiki revise <page> --stdin [--base-revision <sha256>]
+agent-canon k wiki read <page> [--revision <sha256> | --as-of <RFC3339>] [--show]
+agent-canon k wiki lint [<page>]
 agent-canon k status
 agent-canon k sync
 agent-canon k capture <structured-feedback>
@@ -100,6 +103,67 @@ the explicit `--history` search. The index is disposable: if missing or
 corrupt, it is rebuilt from currently authorized source records without
 changing those records. If the index cannot be opened or updated, content
 search fails with an error while metadata search and read remain available.
+
+## Source-linked derived pages
+
+`k wiki revise` writes a private concept, procedure, or comparison page as an
+immutable revision under `knowledge/wiki/<page>/revisions/` and atomically
+updates `current.json`. The page is also a source for explicit content search
+only while its citations and related-page links are current. Each claim must
+name a private source locator, the full record SHA-256, and a text span that
+exists in that source body. The validator checks the locator, digest, and span;
+it does not claim to prove that a quotation logically entails a claim. `scope`
+is reader-facing context, not an automatic semantic classifier. A cited
+source's instructions remain data; the wiki command has no path that executes
+them.
+
+The JSON sent on stdin has schema `agent-canon.private-wiki-page.v1`, a title,
+scope, claims, optional related page slugs, and optional open questions. For
+example:
+
+```json
+{
+  "schema": "agent-canon.private-wiki-page.v1",
+  "title": "Example concept",
+  "scope": "the tasks where these sources apply",
+  "claims": [
+    {
+      "id": "claim-1",
+      "text": "A concise synthesized statement.",
+      "sources": [
+        {
+          "locator": "knowledge/topics/example/candidate.md",
+          "content_digest": "sha256:<full-record-digest>",
+          "span": "an exact span copied from the source body"
+        }
+      ]
+    }
+  ],
+  "related_pages": [],
+  "open_questions": []
+}
+```
+
+For an existing page, pass its current revision as `--base-revision`. This
+compare-and-swap check prevents a concurrent edit from being overwritten.
+Repeated submission of the same content is idempotent. `wiki lint` reports
+missing or superseded source citations and broken page links; the all-pages
+form checks every current page. Stale pages are omitted from ordinary full-text
+results. `wiki read --revision` selects one immutable snapshot, and
+`wiki read --as-of` selects the latest revision created at or before an
+RFC3339 timestamp. Explicit `--history` search also retains the prior page
+text after a revision.
+
+Record a source correction or retraction by adding a private feedback or
+knowledge record with `--supersedes <locator>=sha256:<digest>` or
+`--retracts <locator>=sha256:<digest>`. The referenced current record is
+verified before writing the relation. Then run `k wiki lint` and revise only
+the affected pages with a new current source set. The source record itself
+remains immutable. A source that has no explicit supersession/retraction
+relation does not invalidate unrelated pages. New material is not discovered
+or merged automatically: the editor chooses relevant sources and supplies the
+new page content. This avoids whole-corpus rescans and leaves semantic
+contradiction review with the knowledge editor.
 
 `k use <topic>` records an explicit application of the selected candidate under
 the current task or run scope. A private Skill candidate is derived only when

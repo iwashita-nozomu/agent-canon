@@ -828,6 +828,256 @@ def test_memvid_hit_carries_archived_source_revision_and_time(
     assert hit["source_time"] == timestamp
 
 
+def test_private_wiki_revisions_track_sources_and_hide_stale_pages(
+    native: str, tmp_path: Path
+) -> None:
+    runtime, log_root = tmp_path / "runtime", tmp_path / "private-log"
+    source_a = metadata(
+        invoke(
+            native, runtime, "k", "add", "source-a", "original lighthouse observation"
+        )
+    )
+    source_a_path = runtime / "spool/private-feedback" / source_a["locator"]
+    source_a_digest = "sha256:" + hashlib.sha256(source_a_path.read_bytes()).hexdigest()
+    initial_draft = {
+        "schema": "agent-canon.private-wiki-page.v1",
+        "title": "Lighthouse concept",
+        "scope": "private fixture synthesis",
+        "claims": [
+            {
+                "id": "claim-1",
+                "text": "Original synthesis statement.",
+                "sources": [
+                    {
+                        "locator": source_a["locator"],
+                        "content_digest": source_a_digest,
+                        "span": "original lighthouse observation",
+                    }
+                ],
+            }
+        ],
+        "related_pages": [],
+        "open_questions": [],
+    }
+    created = invoke(
+        native,
+        runtime,
+        "k",
+        "wiki",
+        "revise",
+        "lighthouse-concept",
+        "--stdin",
+        body=json.dumps(initial_draft),
+        log_root=log_root,
+    )
+    assert created.returncode == 0, created.stderr
+    first_page = json.loads(created.stdout)
+    assert first_page["status"] == "created"
+    page_locator = "knowledge/wiki/lighthouse-concept/current.json"
+
+    read_metadata = invoke(
+        native,
+        runtime,
+        "k",
+        "wiki",
+        "read",
+        "lighthouse-concept",
+        log_root=log_root,
+    )
+    assert read_metadata.returncode == 0, read_metadata.stderr
+    assert "content" not in json.loads(read_metadata.stdout)
+    shown = invoke(
+        native,
+        runtime,
+        "k",
+        "wiki",
+        "read",
+        "lighthouse-concept",
+        "--show",
+        log_root=log_root,
+    )
+    assert json.loads(shown.stdout)["content"]["claims"][0]["text"] == (
+        "Original synthesis statement."
+    )
+
+    old_search = invoke(
+        native,
+        runtime,
+        "k",
+        "search",
+        "--content",
+        "--query",
+        "Original synthesis",
+        log_root=log_root,
+    )
+    assert page_locator in [
+        row["locator"] for row in json.loads(old_search.stdout)["results"]
+    ]
+
+    source_b = metadata(
+        invoke(
+            native,
+            runtime,
+            "k",
+            "add",
+            "source-b",
+            "--supersedes",
+            f"{source_a['locator']}={source_a_digest}",
+            "--stdin",
+            body="corrected lighthouse observation",
+            log_root=log_root,
+        )
+    )
+    source_b_path = runtime / "spool/private-feedback" / source_b["locator"]
+    source_b_digest = "sha256:" + hashlib.sha256(source_b_path.read_bytes()).hexdigest()
+
+    stale = invoke(
+        native,
+        runtime,
+        "k",
+        "wiki",
+        "lint",
+        "lighthouse-concept",
+        log_root=log_root,
+    )
+    assert stale.returncode == 0, stale.stderr
+    stale_payload = json.loads(stale.stdout)
+    assert stale_payload["status"] == "stale"
+    assert stale_payload["pages"][0]["stale_sources"] == [
+        f"{source_a['locator']}={source_a_digest}"
+    ]
+    stale_search = invoke(
+        native,
+        runtime,
+        "k",
+        "search",
+        "--content",
+        "--query",
+        "Original synthesis",
+        log_root=log_root,
+    )
+    assert page_locator not in [
+        row["locator"] for row in json.loads(stale_search.stdout)["results"]
+    ]
+
+    revised_draft = {
+        **initial_draft,
+        "claims": [
+            {
+                "id": "claim-1",
+                "text": "Revised synthesis statement.",
+                "sources": [
+                    {
+                        "locator": source_b["locator"],
+                        "content_digest": source_b_digest,
+                        "span": "corrected lighthouse observation",
+                    }
+                ],
+            }
+        ],
+    }
+    revised = invoke(
+        native,
+        runtime,
+        "k",
+        "wiki",
+        "revise",
+        "lighthouse-concept",
+        "--base-revision",
+        first_page["revision"],
+        "--stdin",
+        body=json.dumps(revised_draft),
+        log_root=log_root,
+    )
+    assert revised.returncode == 0, revised.stderr
+    second_page = json.loads(revised.stdout)
+    assert second_page["status"] == "updated"
+    assert second_page["created_at"] != first_page["created_at"]
+    conflict = invoke(
+        native,
+        runtime,
+        "k",
+        "wiki",
+        "revise",
+        "lighthouse-concept",
+        "--base-revision",
+        first_page["revision"],
+        "--stdin",
+        body=json.dumps(revised_draft),
+        log_root=log_root,
+    )
+    assert conflict.returncode == 2
+    assert json.loads(conflict.stderr)["code"] == "wiki_revision_conflict"
+
+    old_revision = invoke(
+        native,
+        runtime,
+        "k",
+        "wiki",
+        "read",
+        "lighthouse-concept",
+        "--revision",
+        first_page["revision"],
+        "--show",
+        log_root=log_root,
+    )
+    assert old_revision.returncode == 0, old_revision.stderr
+    old_payload = json.loads(old_revision.stdout)
+    assert old_payload["historical"] is True
+    assert old_payload["content"]["claims"][0]["text"] == (
+        "Original synthesis statement."
+    )
+    as_of = invoke(
+        native,
+        runtime,
+        "k",
+        "wiki",
+        "read",
+        "lighthouse-concept",
+        "--as-of",
+        first_page["created_at"],
+        "--show",
+        log_root=log_root,
+    )
+    assert as_of.returncode == 0, as_of.stderr
+    as_of_payload = json.loads(as_of.stdout)
+    assert as_of_payload["historical"] is True
+    assert as_of_payload["revision"] == first_page["revision"]
+    current_lint = invoke(
+        native,
+        runtime,
+        "k",
+        "wiki",
+        "lint",
+        log_root=log_root,
+    )
+    assert json.loads(current_lint.stdout)["status"] == "current"
+
+    retraction = invoke(
+        native,
+        runtime,
+        "f",
+        "add",
+        "withdrawal",
+        "--retracts",
+        f"{source_b['locator']}={source_b_digest}",
+        "--stdin",
+        body="source withdrawn by owner",
+        log_root=log_root,
+    )
+    assert retraction.returncode == 0, retraction.stderr
+    retracted_page = invoke(
+        native,
+        runtime,
+        "k",
+        "wiki",
+        "lint",
+        "lighthouse-concept",
+        log_root=log_root,
+    )
+    assert json.loads(retracted_page.stdout)["status"] == "stale"
+
+
 def test_corrupt_memvid_index_rebuilds_from_authorized_sources(
     native: str, tmp_path: Path
 ) -> None:
