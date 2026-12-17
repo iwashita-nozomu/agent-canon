@@ -3,6 +3,9 @@
 contract agent-runtime
 responsibility Defines the private feedback/knowledge command boundary and its external agent-canon-log storage route.
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/private_feedback.rs owns native private storage and sync semantics
+downstream implementation ../../tools/runtime/dispatch/agent-canon/src/private_feedback/wiki.rs owns source-linked wiki revisions and linting
+downstream implementation ../../tools/runtime/dispatch/agent-canon/src/private_feedback_records.rs owns provider-neutral source record identity
+downstream implementation ../../tools/runtime/dispatch/agent-canon/src/private_feedback_index.rs owns the optional local content-search index
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/runtime_boundary.rs owns handle-relative files and spool locks
 @dependency-end
 -->
@@ -59,6 +62,7 @@ agent-canon k read <locator> [--show]
 agent-canon k use <topic>
 agent-canon k search [--query <text>]
 agent-canon k search --content --query <text> [--history]
+agent-canon k search --compare --query <text>
 agent-canon k wiki revise <page> --stdin [--base-revision <sha256>]
 agent-canon k wiki read <page> [--revision <sha256> | --as-of <RFC3339>] [--show]
 agent-canon k wiki lint [<page>]
@@ -93,6 +97,40 @@ locator-only behavior. Use `k read <locator>` to inspect a returned record and
 add `--show` only when the body is needed. Reading by locator does not create a
 use receipt.
 
+The standard AgentCanon binary is built without the content-search provider.
+Metadata search, `k read`, and `k wiki` work in that binary; requesting
+`--content` returns `content_search_unavailable`. Install a separate local
+binary with the optional feature when body search is needed:
+
+```bash
+export AGENT_CANON_CONTENT_ROOT=/absolute/path/to/agent-canon-content-search
+cargo install --locked \
+  --path tools/runtime/dispatch/agent-canon \
+  --features private-content-search \
+  --root "$AGENT_CANON_CONTENT_ROOT"
+"$AGENT_CANON_CONTENT_ROOT/bin/agent-canon" k search \
+  --runtime-root "$AGENT_CANON_RUNTIME_ROOT" \
+  --log-root "$AGENT_CANON_LOG_ROOT" \
+  --content --query <text>
+```
+
+`AGENT_CANON_CONTENT_ROOT` is a caller-selected install directory outside the
+source checkout. The stable `tools/bin/agent-canon` wrapper can select this
+binary with `AGENT_CANON_NATIVE_BIN` when callers need to keep using the
+wrapper. The optional feature links only local `memvid-core@2.0.140` lexical
+search; it does not enable embeddings or network access. The default binary
+does not compile this dependency. `AGENT_CANON_RUNTIME_ROOT` and
+`AGENT_CANON_LOG_ROOT` must identify the already authorized private runtime and
+readable private log checkout; the optional install does not create or migrate
+either store.
+
+`k search --compare --query <text>` runs metadata locator search and local
+content search against the same locked snapshot. Its body-free output reports
+result counts, shared/content-only/metadata-only records, baseline and content
+latency, index build time, and derived index bytes. The metadata path uses zero
+bytes of derived index storage. This opt-in fixture measurement is not a general
+performance claim.
+
 The full-text index is the private runtime file
 `private-feedback-search/private-feedback.mv2`, outside the source checkout and
 separate from the private log. It uses the pinned local `memvid-core@2.0.140`
@@ -103,6 +141,9 @@ the explicit `--history` search. The index is disposable: if missing or
 corrupt, it is rebuilt from currently authorized source records without
 changing those records. If the index cannot be opened or updated, content
 search fails with an error while metadata search and read remain available.
+The pinned MV2 remains one file; an abandoned staging file is removed before
+rebuild and after publication, with no external WAL or temporary sidecar left
+behind.
 
 ## Source-linked derived pages
 

@@ -132,7 +132,9 @@ pub mod parent_repository_audit;
 pub mod path_expansion;
 pub mod path_resolution;
 pub mod private_feedback;
+#[cfg(feature = "private-content-search")]
 pub(crate) mod private_feedback_index;
+pub(crate) mod private_feedback_records;
 pub mod prompt_capture;
 pub mod prompt_classifier;
 pub(crate) mod prompt_revision_candidates;

@@ -1,13 +1,15 @@
 // @dependency-start
 // contract implementation
-// responsibility Owns the rebuildable private Memvid v2 search index derived from existing authorized feedback and knowledge records.
+// responsibility Owns the optional rebuildable private Memvid v2 content-search provider derived from authorized feedback and knowledge records.
 // upstream design ../../../../../documents/runtime/private-feedback-knowledge.md owns private storage and body-free result boundaries.
+// upstream implementation private_feedback_records.rs owns provider-neutral source records.
 // upstream implementation runtime_boundary.rs owns external runtime files, directory permissions, and atomic replacement.
 // downstream implementation private_feedback.rs selects this backend only for explicit body search.
 // downstream implementation ../../../../../tests/agent_tools/test_private_feedback.py verifies search/read behavior.
 // @dependency-end
 //! Local full-text search over authorized private feedback and knowledge records.
 
+use crate::private_feedback_records::SourceRecord;
 use crate::runtime_boundary::RuntimeDirectory;
 use memvid_core::memvid::search::max_index_payload;
 use memvid_core::types::{AclEnforcementMode, FrameStatus, VerificationStatus};
@@ -35,16 +37,6 @@ impl IndexError {
     fn new(code: &'static str, detail: &'static str) -> Self {
         Self { code, detail }
     }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct SourceRecord {
-    pub(crate) locator: String,
-    pub(crate) content_digest: String,
-    pub(crate) bytes: Vec<u8>,
-    pub(crate) storage: BTreeSet<String>,
-    pub(crate) source_revision: BTreeSet<String>,
-    pub(crate) source_time: BTreeSet<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -370,7 +362,16 @@ fn parse_uri(uri: &str) -> Option<IndexIdentity> {
         "history" => IndexKind::History,
         _ => return None,
     };
-    let (locator, digest) = suffix.split_once('/')?;
+    let (locator, digest_and_chunk) = suffix.split_once('/')?;
+    let digest = if let Some((digest, chunk)) = digest_and_chunk.split_once('#') {
+        let page = chunk.strip_prefix("page-")?;
+        if page.is_empty() || !page.bytes().all(|byte| byte.is_ascii_digit()) {
+            return None;
+        }
+        digest
+    } else {
+        digest_and_chunk
+    };
     if digest.len() != 64 || !digest.bytes().all(|byte| byte.is_ascii_hexdigit()) {
         return None;
     }

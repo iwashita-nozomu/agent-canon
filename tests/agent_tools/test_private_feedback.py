@@ -115,6 +115,8 @@ def test_parse_failure_before_help_is_not_success(
     [
         (("k", "search", "--content"), "query_required"),
         (("k", "search", "--history"), "usage"),
+        (("k", "search", "--compare"), "query_required"),
+        (("k", "search", "--compare", "--content", "--query", "topic"), "usage"),
     ],
 )
 def test_content_search_requires_an_explicit_query_and_backend(
@@ -481,6 +483,37 @@ def test_explicit_memvid_content_search_stays_local_and_body_free(
     assert metadata_only.returncode == 0, metadata_only.stderr
     assert json.loads(metadata_only.stdout)["results"] == []
 
+    index_directory = runtime / "private-feedback-search"
+    assert not index_directory.exists()
+    comparison = invoke(
+        native,
+        runtime,
+        "k",
+        "search",
+        "--compare",
+        "--query",
+        "lighthouse",
+        log_root=log_root,
+    )
+    assert comparison.returncode == 0, comparison.stderr
+    comparison_payload = json.loads(comparison.stdout)
+    assert comparison_payload["mode"] == "comparison"
+    assert comparison_payload["baseline"]["result_count"] == 0
+    assert comparison_payload["baseline"]["derived_index_storage_bytes"] == 0
+    assert comparison_payload["baseline"]["latency_ms"] >= 0
+    assert comparison_payload["content"]["total_hits"] == 1
+    assert comparison_payload["content"]["index_storage_bytes"] > 0
+    assert comparison_payload["content"]["index_build_ms"] >= 0
+    assert comparison_payload["content"]["query_elapsed_ms"] >= 0
+    assert comparison_payload["content"]["wall_elapsed_ms"] >= 0
+    assert comparison_payload["comparison"] == {
+        "shared_records": 0,
+        "metadata_only_records": 0,
+        "content_only_records": 1,
+    }
+    assert body not in comparison.stdout + comparison.stderr
+    assert "lighthouse" not in comparison.stdout + comparison.stderr
+
     content = invoke(
         native,
         runtime,
@@ -510,8 +543,10 @@ def test_explicit_memvid_content_search_stays_local_and_body_free(
     ]
     assert body not in content.stdout + content.stderr
     assert "lighthouse" not in content.stdout + content.stderr
-    index = runtime / "private-feedback-search/private-feedback.mv2"
+    index = index_directory / "private-feedback.mv2"
     assert index.is_file()
+    assert comparison_payload["content"]["index_storage_bytes"] == index.stat().st_size
+    assert not (index_directory / ".private-feedback.stage.mv2").exists()
 
     reopened = invoke(
         native,
@@ -770,6 +805,55 @@ def test_memvid_index_deduplicates_sources_tracks_revisions_and_separates_histor
         item["locator"] == locator
         for item in json.loads(removed_history.stdout)["results"]
     )
+
+
+def test_memvid_wal_growth_reopens_and_leaves_no_staging_sidecar(
+    native: str, tmp_path: Path
+) -> None:
+    runtime = tmp_path / "runtime"
+    body = ("ordinary fixture words " * 7000) + "walmarker sentinel phrase\n"
+    added = metadata(
+        invoke(native, runtime, "k", "add", "large-fixture", "--stdin", body=body)
+    )
+    first = invoke(
+        native,
+        runtime,
+        "k",
+        "search",
+        "--content",
+        "--query",
+        "walmarker",
+        log_root=tmp_path / "private-log",
+    )
+    assert first.returncode == 0, first.stderr
+    first_payload = json.loads(first.stdout)
+    assert first_payload["results"][0]["locator"] == added["locator"]
+    index_directory = runtime / "private-feedback-search"
+    index = index_directory / "private-feedback.mv2"
+    assert index.stat().st_size > 64 * 1024
+    # The pinned MV2 header stores the little-endian embedded WAL size at [24, 32).
+    wal_size = int.from_bytes(index.read_bytes()[24:32], "little")
+    assert wal_size > 64 * 1024
+    first_frames = first_payload["index_frames"]
+    assert first_payload["index_bytes"] > 64 * 1024
+
+    reopened = invoke(
+        native,
+        runtime,
+        "k",
+        "search",
+        "--content",
+        "--query",
+        "walmarker",
+        log_root=tmp_path / "private-log",
+    )
+    assert reopened.returncode == 0, reopened.stderr
+    reopened_payload = json.loads(reopened.stdout)
+    assert reopened_payload["results"][0]["locator"] == added["locator"]
+    assert reopened_payload["index_frames"] == first_frames
+    assert reopened_payload["index_bytes"] == index.stat().st_size
+    assert reopened_payload["index_bytes"] > 64 * 1024
+    assert {path.name for path in index_directory.iterdir()} == {index.name}
 
 
 def test_memvid_hit_carries_archived_source_revision_and_time(
@@ -1096,7 +1180,11 @@ def test_corrupt_memvid_index_rebuilds_from_authorized_sources(
     )
     assert first.returncode == 0, first.stderr
     index = runtime / "private-feedback-search/private-feedback.mv2"
-    index.write_bytes(b"invalid mv2")
+    committed = index.read_bytes()
+    assert len(committed) > 4096 + 128
+    index.write_bytes(committed[: 4096 + 128])
+    staging = index.parent / ".private-feedback.stage.mv2"
+    staging.write_bytes(b"left by interrupted rebuild")
     rebuilt = invoke(
         native,
         runtime,
@@ -1109,6 +1197,8 @@ def test_corrupt_memvid_index_rebuilds_from_authorized_sources(
     )
     assert rebuilt.returncode == 0, rebuilt.stderr
     assert json.loads(rebuilt.stdout)["results"] == json.loads(first.stdout)["results"]
+    assert not staging.exists()
+    assert {path.name for path in index.parent.iterdir()} == {index.name}
 
 
 def test_use_requires_same_digest_in_distinct_scopes(
