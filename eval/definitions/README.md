@@ -144,3 +144,18 @@ Issues or authorize repairs. Candidate, feedback, and selection counts overlap
 and have no shared required-selection denominator, so the guide is a diagnostic
 index rather than a routing-gap score. Confirm a violated contract and its
 cause before choosing a repair owner.
+
+For one explicitly selected completed run, pass `--observation <path>` to
+`generate-agent-improvement-guide`. The path must name one public or synthetic
+`agent-canon.completed-run-observation.v1` artifact under the external runtime.
+The default guide run does not scan for these observations. The artifact carries
+step identities, fingerprints, evidence locators, and any selected review; it
+does not carry transcripts or tool-output text. Repeated query/result
+fingerprints and recovery remain observations until a selected review cites a
+supported cause with a specific reason. Optional measured latency, retry, tool
+call, and token counts are reported only when supplied; missing metrics remain
+unknown. A prompt-gap review is a read-only input
+to `empirical-prompt-tuning`; its supplied instruction revision and nearby cases
+are required, and the guide does not apply or retain a candidate.
+The strict input contract is implemented in
+[`prompt_revision_candidates.rs`](../../tools/runtime/dispatch/agent-canon/src/prompt_revision_candidates.rs).

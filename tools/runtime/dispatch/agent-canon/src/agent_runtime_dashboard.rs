@@ -3,6 +3,7 @@
 // responsibility Collects and renders read-only AgentCanon improvement-guide and runtime-dashboard evidence.
 // upstream implementation eval_archive_paths.rs owns mounted hook/eval archive resolution
 // upstream implementation historical_skill_usage.rs owns archived skill-usage JSONL parsing
+// upstream implementation prompt_revision_candidates.rs analyzes one explicitly selected completed run observation
 // upstream implementation issue_sync.rs owns Issue identity and finding qualification
 // upstream implementation runtime_boundary.rs owns external runtime reads and writes
 // downstream implementation main.rs exposes the guide and dashboard CLI routes
@@ -196,6 +197,7 @@ struct Evidence {
 struct Options {
     root: PathBuf,
     runtime_root: Option<PathBuf>,
+    observation: Option<PathBuf>,
     output: PathBuf,
     compact_output: Option<PathBuf>,
     api_output: Option<PathBuf>,
@@ -207,6 +209,7 @@ fn parse_options(args: &[String], dashboard: bool) -> Result<Options, String> {
     let mut options = Options {
         root: env::current_dir().map_err(|error| error.to_string())?,
         runtime_root: None,
+        observation: None,
         output: PathBuf::from(if dashboard {
             "reports/agent-runtime-dashboard/agent-runtime-dashboard.md"
         } else {
@@ -238,6 +241,7 @@ fn parse_options(args: &[String], dashboard: bool) -> Result<Options, String> {
         match name {
             "--root" => options.root = PathBuf::from(value),
             "--runtime-root" => options.runtime_root = Some(PathBuf::from(value)),
+            "--observation" if !dashboard => options.observation = Some(PathBuf::from(value)),
             "--out" | "--output" => options.output = PathBuf::from(value),
             "--compact-out" => options.compact_output = Some(PathBuf::from(value)),
             "--api-out" | "--api-output" => options.api_output = Some(PathBuf::from(value)),
@@ -968,7 +972,7 @@ fn named_section(name: &str, lines: Vec<String>) -> Vec<String> {
     output
 }
 
-fn render_guide(evidence: &Evidence) -> String {
+fn render_guide(evidence: &Evidence, observation: Option<&[String]>) -> String {
     let mut lines = vec![
         "# Agent Improvement Guide".into(), String::new(), "<!--".into(), "@dependency-start".into(),
         "responsibility Records generated AgentCanon improvement guidance.".into(),
@@ -980,6 +984,12 @@ fn render_guide(evidence: &Evidence) -> String {
     ];
     lines.extend(evidence_summary_lines(evidence));
     lines.push(String::new());
+    if let Some(observation) = observation {
+        lines.extend(named_section(
+            "Selected Completed Run Observation",
+            observation.to_vec(),
+        ));
+    }
     let mut guidance = Vec::new();
     if !evidence.issue_refs.is_empty() || evidence.pending_issue_packet_count > 0 {
         guidance.push("- Use linked Issues to confirm the current owner and authorized scope; their presence does not make resolving every Issue part of this task.".to_owned());
@@ -2745,9 +2755,31 @@ fn run_guide(options: Options) -> Result<PathBuf, String> {
         fs::canonicalize(&options.root).map_err(|error| format!("resolve source root: {error}"))?;
     let boundary = runtime_boundary(&source_root, options.runtime_root.as_deref())?;
     let evidence = collect_evidence(&source_root, Some(boundary.root()), None)?;
+    let observation = options
+        .observation
+        .as_deref()
+        .map(|path| {
+            let bytes = boundary
+                .read_bytes(path)?
+                .ok_or_else(|| format!("selected observation is missing: {}", path.display()))?;
+            if bytes.len() > crate::prompt_revision_candidates::MAX_OBSERVATION_BYTES {
+                return Err(format!(
+                    "selected observation exceeds {} bytes",
+                    crate::prompt_revision_candidates::MAX_OBSERVATION_BYTES
+                ));
+            }
+            let value = serde_json::from_slice(&bytes)
+                .map_err(|error| format!("selected observation is invalid JSON: {error}"))?;
+            crate::prompt_revision_candidates::render_selected_observation(
+                &value,
+                &evidence.records,
+                &known_skill_ids(&evidence.root),
+            )
+        })
+        .transpose()?;
     boundary.atomic_write_text(
         &options.output,
-        &render_guide(&evidence),
+        &render_guide(&evidence, observation.as_deref()),
         options.output_mode,
     )
 }
@@ -2760,7 +2792,7 @@ pub fn run_guide_cli(args: &[String]) -> i32 {
             0
         }
         Err(error) if error.is_empty() => {
-            println!("usage: agent-canon {GUIDE_SELECTOR} [--root ROOT] [--runtime-root ROOT] [--out PATH] [--output-mode 600|644]");
+            println!("usage: agent-canon {GUIDE_SELECTOR} [--root ROOT] [--runtime-root ROOT] [--observation PATH] [--out PATH] [--output-mode 600|644]");
             0
         }
         Err(error) => {

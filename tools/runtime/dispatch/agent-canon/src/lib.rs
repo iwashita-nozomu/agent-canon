@@ -14,6 +14,7 @@
 // downstream implementation authority/mod.rs owns authenticated parent-root and child-handoff APIs
 // upstream implementation environment_dependencies.rs owns complete environment dependency plans and executable receipts
 // downstream implementation historical_skill_usage.rs reads archived skill-use history without writes
+// downstream implementation prompt_revision_candidates.rs analyzes selected completed run observations for the improvement guide
 // upstream implementation docs.rs owns Markdown checks, formatting, and link repair
 // downstream implementation entrypoint_owner_map.rs owns the entrypoint grammar used by shared docs
 // upstream implementation source_mutation.rs owns exact-path source mutation capabilities
@@ -133,6 +134,7 @@ pub mod path_resolution;
 pub mod private_feedback;
 pub mod prompt_capture;
 pub mod prompt_classifier;
+pub(crate) mod prompt_revision_candidates;
 #[allow(dead_code)]
 pub(crate) mod python_ast;
 pub mod python_cli_integer;
