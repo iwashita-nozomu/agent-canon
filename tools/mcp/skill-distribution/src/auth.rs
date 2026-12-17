@@ -36,7 +36,7 @@ pub struct OAuthIntrospector {
     client: Client,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq, Eq)]
 enum TokenStatus {
     Valid,
     Invalid,
@@ -86,6 +86,10 @@ impl OAuthIntrospector {
         let Ok(result) = response.json::<IntrospectionResponse>().await else {
             return TokenStatus::Unavailable;
         };
+        self.validate_introspection(result)
+    }
+
+    fn validate_introspection(&self, result: IntrospectionResponse) -> TokenStatus {
         if !result.active
             || !audience_contains(result.aud.as_ref(), &self.config.resource)
             || result.exp.is_some_and(|expires| expires <= unix_seconds())
@@ -228,8 +232,20 @@ pub fn config_from_env() -> Result<Option<OAuthConfig>, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::audience_contains;
+    use super::{
+        audience_contains, authenticate, IntrospectionResponse, OAuthConfig, OAuthIntrospector,
+        TokenStatus,
+    };
+    use axum::{
+        body::Body,
+        http::{header, Request, StatusCode},
+        middleware,
+        routing::get,
+        Router,
+    };
     use serde_json::json;
+    use std::sync::Arc;
+    use tower::ServiceExt;
 
     #[test]
     fn audience_must_match_the_mcp_resource_exactly() {
@@ -246,5 +262,78 @@ mod tests {
             "https://canon.example/mcp"
         ));
         assert!(!audience_contains(None, "https://canon.example/mcp"));
+    }
+
+    fn verifier() -> OAuthIntrospector {
+        OAuthIntrospector::new(OAuthConfig {
+            issuer: "https://auth.example".to_owned(),
+            resource: "https://canon.example/mcp".to_owned(),
+            metadata_url: "https://canon.example/.well-known/oauth-protected-resource".to_owned(),
+            introspection_url: "https://auth.example/introspect".to_owned(),
+            client_id: "resource-server".to_owned(),
+            client_secret: "test-only-secret".to_owned(),
+            required_scope: "mcp:read".to_owned(),
+        })
+        .unwrap()
+    }
+
+    fn active_token() -> IntrospectionResponse {
+        IntrospectionResponse {
+            active: true,
+            scope: Some("mcp:read".to_owned()),
+            aud: Some(json!("https://canon.example/mcp")),
+            exp: None,
+            iss: Some("https://auth.example".to_owned()),
+        }
+    }
+
+    #[test]
+    fn introspection_rejects_inactive_wrong_audience_expired_and_under_scoped_tokens() {
+        let verifier = verifier();
+        assert_eq!(
+            verifier.validate_introspection(active_token()),
+            TokenStatus::Valid
+        );
+
+        let mut token = active_token();
+        token.active = false;
+        assert_eq!(verifier.validate_introspection(token), TokenStatus::Invalid);
+
+        let mut token = active_token();
+        token.aud = Some(json!("https://other.example/mcp"));
+        assert_eq!(verifier.validate_introspection(token), TokenStatus::Invalid);
+
+        let mut token = active_token();
+        token.exp = Some(0);
+        assert_eq!(verifier.validate_introspection(token), TokenStatus::Invalid);
+
+        let mut token = active_token();
+        token.scope = Some("mcp:write".to_owned());
+        assert_eq!(
+            verifier.validate_introspection(token),
+            TokenStatus::InsufficientScope
+        );
+    }
+
+    #[tokio::test]
+    async fn missing_bearer_token_returns_oauth_metadata_challenge() {
+        let verifier = Arc::new(verifier());
+        let app = Router::new()
+            .route("/mcp", get(|| async { "unexpectedly authorized" }))
+            .layer(middleware::from_fn_with_state(verifier, authenticate));
+        let response = app
+            .oneshot(Request::builder().uri("/mcp").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+        assert!(response
+            .headers()
+            .get(header::WWW_AUTHENTICATE)
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .contains(
+                "resource_metadata=\"https://canon.example/.well-known/oauth-protected-resource\""
+            ));
     }
 }

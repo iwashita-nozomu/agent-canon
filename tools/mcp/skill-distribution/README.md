@@ -128,7 +128,13 @@ the authorization-server implementation, OAuth client registration or redirect
 configuration, a GitHub source updater, or any deployment configuration. The
 official Cloudflare guide uses its Workers OAuth Provider package; that
 provider integration remains unimplemented under the Rust/shell-only tool
-constraint. No client was connected beyond the local MCP protocol readback.
+constraint. Cloudflare's Rust Worker guide requires the `wasm32-unknown-unknown`
+target, which is not installed in the validation environment. Completing the
+Cloudflare adapter therefore requires a choice: authorize a JavaScript Worker
+wrapper using Cloudflare's official OAuth Provider package, or select an
+existing OAuth 2.1 issuer and build/test a Rust Worker resource adapter against
+its discovery and introspection endpoints. No client was connected beyond the
+local MCP protocol readback.
 
 The official MCP protocol and transport contracts are documented at
 [MCP transports](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports),

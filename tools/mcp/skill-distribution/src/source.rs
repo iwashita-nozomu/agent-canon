@@ -647,7 +647,15 @@ mod tests {
         is_relative_link, load_snapshot, percent_decode, relative_markdown_links,
         resolve_relative_path, validate_source_path, AllowedSkill, DistributionAllowlist,
     };
+    use crate::server::SkillMcpServer;
     use crate::state::SharedState;
+    use bytes::Bytes;
+    use http::{header, Method, Request};
+    use http_body_util::{BodyExt, Full};
+    use rmcp::transport::streamable_http_server::{
+        session::local::LocalSessionManager, StreamableHttpServerConfig, StreamableHttpService,
+    };
+    use std::sync::Arc;
     use std::{fs, path::Path, process::Command};
     use tempfile::tempdir;
 
@@ -850,6 +858,66 @@ mod tests {
         );
         assert!(!state.refresh().unwrap());
         assert!(!state.status().stale);
+    }
+
+    #[tokio::test]
+    async fn streamable_http_resource_read_returns_the_pinned_git_blob_bytes() {
+        let root = fixture_repo();
+        let allowlist_path = root.path().join("distribution-allowlist.json");
+        let allowlist = DistributionAllowlist {
+            version: 1,
+            skills: vec![AllowedSkill {
+                id: "sample-skill".to_owned(),
+                resources: vec!["documents/guide.md".to_owned()],
+            }],
+        };
+        fs::write(&allowlist_path, serde_json::to_vec(&allowlist).unwrap()).unwrap();
+        let state = Arc::new(
+            SharedState::load(root.path(), "refs/heads/main", &allowlist_path, 3600).unwrap(),
+        );
+        let snapshot = state.snapshot(None, None).unwrap();
+        let uri = format!(
+            "agentcanon://{}/skill/sample-skill",
+            snapshot.snapshot_revision
+        );
+        let server = SkillMcpServer::new(state.clone());
+        let service = StreamableHttpService::new(
+            move || Ok(server.clone()),
+            Arc::new(LocalSessionManager::default()),
+            StreamableHttpServerConfig::default()
+                .with_legacy_session_mode(false)
+                .with_json_response(true),
+        );
+        let request_body = serde_json::json!({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "resources/read",
+            "params": {"uri": uri},
+        });
+        let request = Request::builder()
+            .method(Method::POST)
+            .uri("http://localhost/mcp")
+            .header(header::HOST, "localhost")
+            .header(header::ACCEPT, "application/json, text/event-stream")
+            .header(header::CONTENT_TYPE, "application/json")
+            .header("MCP-Protocol-Version", "2025-06-18")
+            .body(Full::new(Bytes::from(request_body.to_string())))
+            .unwrap();
+        let response = service.handle(request).await;
+        assert_eq!(response.status(), http::StatusCode::OK);
+        let body = response.into_body().collect().await.unwrap().to_bytes();
+        let result: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        let read_text = result["result"]["contents"][0]["text"].as_str().unwrap();
+        let canonical = snapshot.document("skill/sample-skill").unwrap().bytes();
+        assert_eq!(read_text.as_bytes(), canonical);
+        assert_eq!(
+            result["result"]["contents"][0]["_meta"]["sourceRevision"],
+            snapshot.revision
+        );
+        assert_eq!(
+            result["result"]["contents"][0]["_meta"]["snapshotRevision"],
+            snapshot.snapshot_revision
+        );
     }
 
     fn fixture_repo() -> tempfile::TempDir {
