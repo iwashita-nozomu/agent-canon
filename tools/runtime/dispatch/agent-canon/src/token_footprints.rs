@@ -63,6 +63,11 @@ struct CliOptions {
     report_out: Option<String>,
 }
 
+struct SessionCollection {
+    footprints: Vec<TokenFootprint>,
+    excluded_count: usize,
+}
+
 impl Default for CliOptions {
     fn default() -> Self {
         Self {
@@ -123,21 +128,21 @@ pub fn run(args: &[String]) -> i32 {
     };
     let baseline = match parse_token_usage(&baseline_path) {
         Ok(footprint) => footprint,
-        Err(error) => return command_error(error.message().to_owned()),
+        Err(error) => return print_unmeasured_comparison("baseline", 0, 1, error.message()),
     };
     let candidate = match parse_token_usage(&candidate_path) {
         Ok(footprint) => footprint,
-        Err(error) => return command_error(error.message().to_owned()),
+        Err(error) => return print_unmeasured_comparison("candidate", 1, 1, error.message()),
     };
     let (value, status) = if let Some(report_path) = options.report_out.as_deref() {
+        let value = match ratio(&candidate.total_tokens, &baseline.total_tokens) {
+            Ok(value) => value,
+            Err(error) => return print_unmeasured_comparison("comparison", 2, 0, &error),
+        };
+        let status = comparison_status(value);
         if let Err(error) = prepare_report_parent(Path::new(report_path)) {
             return command_error(error);
         }
-        let value = match ratio(&candidate.total_tokens, &baseline.total_tokens) {
-            Ok(value) => value,
-            Err(error) => return command_error(error),
-        };
-        let status = comparison_status(value);
         let report = render_report(&baseline, &candidate, value, status);
         if let Err(error) = write_report(Path::new(report_path), &report) {
             return command_error(error);
@@ -146,7 +151,7 @@ pub fn run(args: &[String]) -> i32 {
     } else {
         let value = match ratio(&candidate.total_tokens, &baseline.total_tokens) {
             Ok(value) => value,
-            Err(error) => return command_error(error),
+            Err(error) => return print_unmeasured_comparison("comparison", 2, 0, &error),
         };
         (value, comparison_status(value))
     };
@@ -162,17 +167,37 @@ pub fn run(args: &[String]) -> i32 {
 }
 
 fn run_summary(options: CliOptions) -> i32 {
-    let footprints = match read_session_globs(&options.session_globs, options.recent_days.as_ref())
+    let collection = match read_session_globs(&options.session_globs, options.recent_days.as_ref())
     {
-        Ok(footprints) => footprints,
+        Ok(collection) => collection,
         Err(error) => return command_error(error),
     };
+    if collection.footprints.is_empty() {
+        let status = format!(
+            "TOKEN_USAGE_SUMMARY=unmeasured\nTOKEN_USAGE_SESSION_COUNT=0\nTOKEN_USAGE_VALID_SESSION_COUNT=0\nTOKEN_USAGE_EXCLUDED_SESSION_COUNT={}\nNEXT_ACTION=inspect_excluded_session_evidence\n",
+            collection.excluded_count
+        );
+        if let Some(report_path) = options.report_out.as_deref() {
+            if let Err(error) = prepare_report_parent(Path::new(report_path)) {
+                return command_error(error);
+            }
+            if let Err(error) = write_report(
+                Path::new(report_path),
+                &unmeasured_summary_report(collection.excluded_count),
+            ) {
+                return command_error(error);
+            }
+        }
+        print!("{status}");
+        return 1;
+    }
     if let Some(report_path) = options.report_out.as_deref() {
         if let Err(error) = prepare_report_parent(Path::new(report_path)) {
             return command_error(error);
         }
         let report = match render_summary_report(
-            &footprints,
+            &collection.footprints,
+            collection.excluded_count,
             &options.moving_average_window,
             options.recent_days.as_ref(),
         ) {
@@ -184,7 +209,8 @@ fn run_summary(options: CliOptions) -> i32 {
         }
     }
     let status = match summary_status_text(
-        &footprints,
+        &collection.footprints,
+        collection.excluded_count,
         &options.moving_average_window,
         options.recent_days.as_ref(),
     ) {
@@ -192,6 +218,11 @@ fn run_summary(options: CliOptions) -> i32 {
         Err(error) => return command_error(error),
     };
     print!("{status}");
+    print!(
+        "TOKEN_USAGE_VALID_SESSION_COUNT={}\nTOKEN_USAGE_EXCLUDED_SESSION_COUNT={}\n",
+        collection.footprints.len(),
+        collection.excluded_count
+    );
     0
 }
 
@@ -287,6 +318,20 @@ fn command_error(message: String) -> i32 {
     1
 }
 
+fn print_unmeasured_comparison(
+    input: &str,
+    valid_count: usize,
+    excluded_count: usize,
+    reason: &str,
+) -> i32 {
+    println!("TOKEN_FOOTPRINT_COMPARISON=unmeasured");
+    println!("TOKEN_FOOTPRINT_INVALID_INPUT={input}");
+    println!("TOKEN_FOOTPRINT_VALID_INPUT_COUNT={valid_count}");
+    println!("TOKEN_FOOTPRINT_EXCLUDED_INPUT_COUNT={excluded_count}");
+    eprintln!("compare-codex-token-footprints: unmeasured: {reason}");
+    1
+}
+
 fn parse_token_usage(session_file: &Path) -> Result<TokenFootprint, SessionError> {
     if !session_file.is_file() {
         return Err(SessionError::Io(format!(
@@ -303,6 +348,7 @@ fn parse_token_usage(session_file: &Path) -> Result<TokenFootprint, SessionError
         }
     })?;
     let mut last = None;
+    let mut last_total_tokens = None;
     let mut token_event_count = BigInt::from(0_u8);
     for raw_line in python_splitlines(&source) {
         let line = python_strip(raw_line);
@@ -320,38 +366,41 @@ fn parse_token_usage(session_file: &Path) -> Result<TokenFootprint, SessionError
         {
             continue;
         }
-        let Some(info) = object_member(payload, "info") else {
-            continue;
-        };
-        let Some(total_usage) = object_member(info, "total_token_usage") else {
-            continue;
-        };
-        if !matches!(total_usage, JsonValue::Object(_)) {
-            continue;
-        }
         token_event_count += BigInt::from(1_u8);
+        let total_usage = object_member(payload, "info")
+            .and_then(|info| object_member(info, "total_token_usage"));
+        last_total_tokens = Some(nonnegative_json_integer(
+            total_usage.and_then(|usage| object_member(usage, "total_tokens")),
+        ));
         last = Some(TokenUsage {
-            input_tokens: token_int(object_member(total_usage, "input_tokens"))
-                .map_err(SessionError::Value)?,
-            cached_input_tokens: token_int(object_member(total_usage, "cached_input_tokens"))
-                .map_err(SessionError::Value)?,
-            output_tokens: token_int(object_member(total_usage, "output_tokens"))
-                .map_err(SessionError::Value)?,
-            reasoning_output_tokens: token_int(object_member(
-                total_usage,
-                "reasoning_output_tokens",
-            ))
+            input_tokens: token_int(
+                total_usage.and_then(|usage| object_member(usage, "input_tokens")),
+            )
             .map_err(SessionError::Value)?,
-            total_tokens: token_int(object_member(total_usage, "total_tokens"))
-                .map_err(SessionError::Value)?,
+            cached_input_tokens: token_int(
+                total_usage.and_then(|usage| object_member(usage, "cached_input_tokens")),
+            )
+            .map_err(SessionError::Value)?,
+            output_tokens: token_int(
+                total_usage.and_then(|usage| object_member(usage, "output_tokens")),
+            )
+            .map_err(SessionError::Value)?,
+            reasoning_output_tokens: token_int(
+                total_usage.and_then(|usage| object_member(usage, "reasoning_output_tokens")),
+            )
+            .map_err(SessionError::Value)?,
+            total_tokens: BigInt::from(0_u8),
         });
     }
-    let Some(last) = last else {
+    let Some(mut last) = last else {
         return Err(SessionError::Value(format!(
             "no token_count event found in {}",
             session_file.display()
         )));
     };
+    last.total_tokens = last_total_tokens
+        .expect("token total accompanies every counted token event")
+        .map_err(SessionError::Value)?;
     Ok(TokenFootprint {
         session_file: session_file.to_path_buf(),
         input_tokens: last.input_tokens,
@@ -398,6 +447,19 @@ fn token_int(value: Option<&JsonValue>) -> Result<BigInt, String> {
         }
         _ => Ok(BigInt::from(0_u8)),
     }
+}
+
+fn nonnegative_json_integer(value: Option<&JsonValue>) -> Result<BigInt, String> {
+    let Some(JsonValue::Number(JsonNumber::Integer(value))) = value else {
+        return Err("total_tokens must be a non-negative JSON integer".to_owned());
+    };
+    let parsed = value
+        .parse::<BigInt>()
+        .map_err(|_| "total_tokens must be a non-negative JSON integer".to_owned())?;
+    if parsed < BigInt::from(0_u8) {
+        return Err("total_tokens must be a non-negative JSON integer".to_owned());
+    }
+    Ok(parsed)
 }
 
 fn float_to_integer(value: f64) -> Option<BigInt> {
@@ -588,19 +650,24 @@ fn session_glob_paths(
 fn read_session_globs(
     patterns: &[String],
     recent_days: Option<&BigInt>,
-) -> Result<Vec<TokenFootprint>, String> {
+) -> Result<SessionCollection, String> {
     let mut footprints = Vec::new();
-    for path in session_glob_paths(patterns, recent_days)? {
+    let mut excluded_count = 0;
+    let paths = session_glob_paths(patterns, recent_days)?;
+    if paths.is_empty() {
+        return Err("no session files matched --session-glob".to_owned());
+    }
+    for path in paths {
         match parse_token_usage(&path) {
             Ok(footprint) => footprints.push(footprint),
-            Err(SessionError::Value(_)) => {}
+            Err(SessionError::Value(_)) => excluded_count += 1,
             Err(SessionError::Io(error)) => return Err(error),
         }
     }
-    if footprints.is_empty() {
-        return Err("no session files with token_count events matched --session-glob".to_owned());
-    }
-    Ok(footprints)
+    Ok(SessionCollection {
+        footprints,
+        excluded_count,
+    })
 }
 
 fn path_posix(path: &Path) -> String {
@@ -690,6 +757,7 @@ fn latest_moving_average(footprints: &[TokenFootprint], window: &BigInt) -> Resu
 
 fn render_summary_report(
     footprints: &[TokenFootprint],
+    excluded_count: usize,
     window: &BigInt,
     recent_days: Option<&BigInt>,
 ) -> Result<String, String> {
@@ -704,6 +772,16 @@ fn render_summary_report(
     let latest_average = latest_moving_average(footprints, window)?;
     let recent_days_text = recent_days.map_or_else(|| "all".to_owned(), ToString::to_string);
     let effective_window = effective_window(window);
+    let summary_status = if excluded_count == 0 {
+        "present"
+    } else {
+        "partial"
+    };
+    let machine_status = if excluded_count == 0 {
+        "pass"
+    } else {
+        "partial"
+    };
     let mut lines = vec![
         "# Codex Token Usage Summary".to_owned(),
         "<!--".to_owned(),
@@ -715,8 +793,10 @@ fn render_summary_report(
         "".to_owned(),
         "## Summary".to_owned(),
         "".to_owned(),
-        "- token_usage_summary_status: present".to_owned(),
+        format!("- token_usage_summary_status: {summary_status}"),
         format!("- token_session_count: {}", footprints.len()),
+        format!("- token_valid_session_count: {}", footprints.len()),
+        format!("- token_excluded_session_count: {excluded_count}"),
         format!("- token_event_count: {event_total}"),
         format!("- total_tokens: {total}"),
         format!("- recent_days: {recent_days_text}"),
@@ -746,8 +826,10 @@ fn render_summary_report(
         "".to_owned(),
         "## Machine Status".to_owned(),
         "".to_owned(),
-        "- TOKEN_USAGE_SUMMARY=pass".to_owned(),
+        format!("- TOKEN_USAGE_SUMMARY={machine_status}"),
         format!("- TOKEN_USAGE_SESSION_COUNT={}", footprints.len()),
+        format!("- TOKEN_USAGE_VALID_SESSION_COUNT={}", footprints.len()),
+        format!("- TOKEN_USAGE_EXCLUDED_SESSION_COUNT={excluded_count}"),
         format!("- TOKEN_USAGE_TOKEN_EVENT_COUNT={event_total}"),
         format!("- TOKEN_USAGE_TOTAL_TOKENS={total}"),
         format!("- TOKEN_USAGE_RECENT_DAYS={recent_days_text}"),
@@ -767,6 +849,7 @@ fn render_summary_report(
 
 fn summary_status_text(
     footprints: &[TokenFootprint],
+    excluded_count: usize,
     window: &BigInt,
     recent_days: Option<&BigInt>,
 ) -> Result<String, String> {
@@ -776,10 +859,26 @@ fn summary_status_text(
     let effective_window = effective_window(window);
     let average_per_event = fixed(tokens_per_event(footprints)?);
     let latest_average = fixed(latest_moving_average(footprints, window)?);
+    let status = if excluded_count == 0 {
+        "pass"
+    } else {
+        "partial"
+    };
+    let next_action = if excluded_count == 0 {
+        "record_token_usage_summary"
+    } else {
+        "inspect_excluded_session_evidence"
+    };
     Ok(format!(
-        "TOKEN_USAGE_SUMMARY=pass\nTOKEN_USAGE_SESSION_COUNT={}\nTOKEN_USAGE_TOKEN_EVENT_COUNT={event_total}\nTOKEN_USAGE_TOTAL_TOKENS={total}\nTOKEN_USAGE_RECENT_DAYS={recent_days_text}\nTOKEN_USAGE_AVERAGE_TOKENS_PER_EVENT={average_per_event}\nTOKEN_USAGE_MOVING_AVERAGE_WINDOW={effective_window}\nTOKEN_USAGE_LATEST_MOVING_AVERAGE_TOTAL={latest_average}\nNEXT_ACTION=record_token_usage_summary\n",
+        "TOKEN_USAGE_SUMMARY={status}\nTOKEN_USAGE_SESSION_COUNT={}\nTOKEN_USAGE_TOKEN_EVENT_COUNT={event_total}\nTOKEN_USAGE_TOTAL_TOKENS={total}\nTOKEN_USAGE_RECENT_DAYS={recent_days_text}\nTOKEN_USAGE_AVERAGE_TOKENS_PER_EVENT={average_per_event}\nTOKEN_USAGE_MOVING_AVERAGE_WINDOW={effective_window}\nTOKEN_USAGE_LATEST_MOVING_AVERAGE_TOTAL={latest_average}\nNEXT_ACTION={next_action}\n",
         footprints.len()
     ))
+}
+
+fn unmeasured_summary_report(excluded_count: usize) -> String {
+    format!(
+        "# Codex Token Usage Summary\n\n## Summary\n\n- token_usage_summary_status: unmeasured\n- token_session_count: 0\n- token_valid_session_count: 0\n- token_excluded_session_count: {excluded_count}\n\n## Machine Status\n\n- TOKEN_USAGE_SUMMARY=unmeasured\n- TOKEN_USAGE_SESSION_COUNT=0\n- TOKEN_USAGE_VALID_SESSION_COUNT=0\n- TOKEN_USAGE_EXCLUDED_SESSION_COUNT={excluded_count}\n- NEXT_ACTION=inspect_excluded_session_evidence\n"
+    )
 }
 
 fn write_report(path: &Path, report: &str) -> Result<(), String> {

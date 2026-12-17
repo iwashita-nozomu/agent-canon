@@ -3387,8 +3387,10 @@ def test_volume_copy_lists_only_explicit_eval_sync_requests(tmp_path: Path) -> N
     assert result.stdout.splitlines() == ["pending-run"]
 
 
-def test_eval_archive_deferral_retains_the_requested_bundle(tmp_path: Path) -> None:
-    """Missing target ownership remains a retryable failure, not an ACK."""
+def test_eval_archive_deferral_retains_bundle_for_retry_until_archive_ack(
+    tmp_path: Path,
+) -> None:
+    """A missing target preserves the run; registered retry cleans it after ACK."""
     install = tmp_path / "agent-canon"
     runtime = tmp_path / "container-state"
     private_log = tmp_path / "agent-canon-log"
@@ -3426,6 +3428,46 @@ def test_eval_archive_deferral_retains_the_requested_bundle(tmp_path: Path) -> N
     assert '"status":"warning"' in result.stderr
     assert request.read_text(encoding="utf-8") == request_contents
     assert (spool / "sync-request.tsv").is_file()
+
+    target = tmp_path / "project"
+    target.mkdir()
+    archive_cli = tmp_path / "archive-cli"
+    archive_cli.write_text(
+        "#!/bin/sh\n"
+        'if [ "${1:-}" = "--version" ]; then exit 0; fi\n'
+        'printf "%s\\n" "$*" > "$AGENT_CANON_TEST_ARCHIVE_CALL"\n',
+        encoding="utf-8",
+    )
+    archive_cli.chmod(0o700)
+    archive_call = tmp_path / "archive-call.txt"
+    (runtime / "mounts.tsv").write_text(
+        f"target\tmissing-target\t{target}\t/targets/missing-target\tread-only\n",
+        encoding="utf-8",
+    )
+    retry_command = (
+        f"source {str(ADAPTER)!r}; "
+        f"AGENT_CANON_STATE_ROOT={str(runtime)!r}; "
+        f"AGENT_CANON_RUNTIME_ROOT={str(tmp_path / '.runtime')!r}; "
+        f"AGENT_CANON_REPOSITORY_ROOT={str(install)!r}; "
+        f"AGENT_CANON_PRIVATE_LOG_ROOT={str(private_log)!r}; "
+        f"AGENT_CANON_NATIVE_BIN={str(archive_cli)!r}; "
+        f"AGENT_CANON_TEST_ARCHIVE_CALL={str(archive_call)!r}; "
+        "export AGENT_CANON_NATIVE_BIN AGENT_CANON_TEST_ARCHIVE_CALL; "
+        "_agent_canon_volume_copy() { "
+        'case "$1:$2" in import:private-log|clear:eval) return 0 ;; *) return 99 ;; esac; }; '
+        "_agent_canon_archive_eval_sync eval-run"
+    )
+    retry = subprocess.run(
+        ["bash", "-c", retry_command],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert retry.returncode == 0, retry.stderr
+    assert "archive-eval" in archive_call.read_text(encoding="utf-8")
+    assert "eval-run" in archive_call.read_text(encoding="utf-8")
+    assert not spool.exists()
+    (runtime / "mounts.tsv").write_text("", encoding="utf-8")
 
 
 def test_codex_volume_copy_rejects_unexpected_symlink_target(tmp_path: Path) -> None:

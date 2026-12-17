@@ -28,7 +28,11 @@ downstream design ./agent-eval-accumulation.md accumulated eval evidence route
 
 1. Run `agent-canon compare-codex-token-footprints --session-glob '<path>/*.jsonl'`
    for a selected period. Its summary
-   counts each session's final cumulative total once. Inspect the highest-total
+   counts each session's final cumulative total once when `total_tokens` is a
+   present, non-negative JSON integer. Missing, negative, boolean, fractional,
+   or otherwise invalid totals are unmeasured and excluded; inspect the reported
+   valid and excluded counts before interpreting the aggregate. A summary with
+   exclusions is marked `partial`. Inspect the highest-total
    sessions in the optional `--report-out` table, then read their session
    metadata and tool calls. Separate cached input, fresh input, output and
    repeated work before choosing an owner. Include session preparation when

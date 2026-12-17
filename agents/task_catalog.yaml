@@ -446,7 +446,15 @@ workflow_families:
       workflow_focus:
         - Use the skill_evaluator role only for an explicitly selected skill-evaluation task.
         - Keep skill_evaluator fresh, read-only, artifact-only, and scoped to the packet-listed scenario.
-        - The parent owns the standard run-coordination and closeout artifacts, scoring, iteration, convergence, and any implementation follow-up; those artifacts remain outside evaluator context.
+        - >-
+          The parent owns run coordination and closeout; the evaluation reviewer
+          scores and applies the two-packet iteration and convergence rules in
+          documents/codex/prompt-skill-evaluation-checklist.md.
+        - >-
+          Do not infer a third-scenario or hold-out pass. Define an independent
+          fixture and acceptance criteria before making an unknown-case
+          generalization claim.
+        - Keep coordination and evaluation artifacts outside evaluator context.
       reviewer_prompt:
         - Verify that the evaluation route is not mixed with implementation or review roles.
         - Verify that the evaluator model and read-only/fresh policy remain unchanged.

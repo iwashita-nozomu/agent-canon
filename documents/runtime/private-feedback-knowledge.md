@@ -55,6 +55,7 @@ commands need no Python adapter. `k` and `f` are short aliases:
 agent-canon k add <topic> <prose>
 agent-canon k add <topic> --stdin
 agent-canon k read <topic> [--show]
+agent-canon k use <topic>
 agent-canon k search [--query <text>]
 agent-canon k status
 agent-canon k sync
@@ -72,6 +73,19 @@ Direct prose is convenient but can be retained in shell history. Use
 headers, private keys, raw datasets, private source files, and embedding
 payloads are rejected. Bodies do not appear in ordinary receipts, dashboards,
 Issues, PRs, or agent handoffs.
+
+`k read` returns the selected record's locator and content digest; it does not
+write a receipt or prove that the record was applied. `k search --query` matches
+record locators, not candidate bodies, and tags each result as `pending` or
+`archived` in its `storage` field. This makes a pending copy and an archived
+copy of the same locator distinguishable.
+
+`k use <topic>` records an explicit application of the selected candidate under
+the current task or run scope. A private Skill candidate is derived only when
+the same candidate digest is applied in two distinct scopes. Repeated uses in
+one scope, lookup/readback alone, and receipts for a different digest do not
+qualify. The use receipt and candidate stay private and are delivered through
+the existing body-free sync request.
 
 `capture` uses the existing `runtime-feedback` topic. The monitor's
 `--structured-log --stdin` mode preserves structured-log provenance, explicit
@@ -91,7 +105,7 @@ The published paths are used without a second schema:
 ```text
 feedback/<topic>/<digest>.md
 knowledge/topics/<topic>/candidate.md
-knowledge/topics/<topic>/read-receipt.md
+knowledge/topics/<topic>/use-receipt.md
 runtime/skills/<topic>/SKILL.md
 raw/<topic>/<payload>
 ```
@@ -105,13 +119,20 @@ Git blob or deleted on that basis.
 
 ## Read and private derivation
 
-`read` writes a metadata-only read receipt. A task scope is counted once even
-if it is read repeatedly. When the same topic and content digest has been read
-in two distinct task/run scopes, the adapter writes a private
+`read` compares the selected record metadata and optionally displays its body;
+it does not create use evidence. `use` writes a metadata-only receipt. A task
+scope is counted once for a specific candidate digest. When that same digest
+has been applied in two distinct task/run scopes, the adapter writes a private
 `runtime/skills/<topic>/SKILL.md` candidate with evidence, use, and limits. A
-read receipt, a single worker-written document, or a written candidate is not
-approval, truth, or public publication. No evaluator loop, approval registry,
-new global ID, or public skill-catalog/shim mutation is performed.
+use receipt or written candidate is not approval, truth, or public publication.
+No evaluator loop, approval registry, new global ID, or public
+skill-catalog/shim mutation is performed.
+
+Knowledge candidates use immutable topic locators: writing different content
+to an occupied locator fails with `content_conflict`. Preserve the existing
+verification by recording later correction or counterevidence in a new
+content-addressed feedback record or a new knowledge topic that links the
+prior locator. Do not overwrite the existing candidate.
 
 The runtime-local Codex managed-link route may install the private candidate
 for the next session. Existing sessions do not reload it. Public publication

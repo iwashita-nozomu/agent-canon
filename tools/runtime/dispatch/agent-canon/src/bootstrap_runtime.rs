@@ -3155,15 +3155,19 @@ impl BootstrapRuntime {
             }
             if !target_digest.is_empty() { validate_safe_id(&target_digest, "eval_collection_invalid")?; }
             let request = spool.join("sync-request.tsv");
-            if self.fs.read(&request, "eval sync request")?.is_some() {
-                return Err(BootstrapError::new("eval_sync_request_exists", "eval sync request already exists"));
-            }
             if source_root.chars().any(char::is_control) || !Path::new(&source_root).is_absolute() {
                 return Err(BootstrapError::new("eval_sync_request_invalid", "source root is not a safe absolute path"));
             }
             let lines = format!("schema\tagent-canon.eval-sync-request.v1\noperation\tsync\nexecution-plane\tagentcanon_tool_container\nrun-id\t{run_id}\ntarget-digest\t{target_digest}\nsource-root\t{source_root}\n");
-            self.fs.atomic_write(&request, lines.as_bytes(), 0o600)?;
-            self.result(self.receipt("eval_sync", "ok", "host_archive_requested", (None, None), json!({"execution_plane":"host_archive_adapter", "status":"requested", "run_id":run_id}), Some(&state)))
+            let request_reused = match self.fs.read(&request, "eval sync request")? {
+                Some(existing) if existing.as_slice() == lines.as_bytes() => true,
+                Some(_) => return Err(BootstrapError::new("eval_sync_request_conflict", "existing eval sync request differs from the selected run")),
+                None => {
+                    self.fs.atomic_write(&request, lines.as_bytes(), 0o600)?;
+                    false
+                }
+            };
+            self.result(self.receipt("eval_sync", "ok", "host_archive_requested", (None, None), json!({"execution_plane":"host_archive_adapter", "status":"requested", "run_id":run_id, "request_reused":if request_reused { "yes" } else { "no" }}), Some(&state)))
         })
     }
 
@@ -5233,6 +5237,7 @@ mod tests {
 
     #[test]
     fn eval_sync_requires_matching_success_and_writes_only_a_body_free_request() {
+        let _environment = EnvGuard::new();
         let fixture = Fixture::new();
         fixture.install();
         let state = fixture.runtime.read_state().expect("state");
@@ -5253,10 +5258,37 @@ mod tests {
             .eval_sync_prepare(&options)
             .expect("sync request");
         assert_eq!(result["code"], "host_archive_requested");
-        let request = fs::read_to_string(spool.join("sync-request.tsv")).expect("request content");
+        assert_eq!(result["details"]["request_reused"], "no");
+        let request_path = spool.join("sync-request.tsv");
+        let request = fs::read_to_string(&request_path).expect("request content");
         assert!(request.contains("schema\tagent-canon.eval-sync-request.v1\n"));
         assert!(request.contains("target-digest\tfixture\n"));
         assert!(!request.contains("producer_matrix"));
+
+        let retry = fixture
+            .runtime
+            .eval_sync_prepare(&options)
+            .expect("identical request resumes publication");
+        assert_eq!(retry["details"]["request_reused"], "yes");
+        assert_eq!(fs::read_to_string(&request_path).unwrap(), request);
+
+        fixture
+            .runtime
+            .atomic_json(
+                &spool.join("collection.json"),
+                &json!({
+                    "run_id":"eval-sync-test","status":"collected","source_tree_unchanged":true,
+                    "manifest_digest":state["manifest_digest"],"source_repository":"/targets/other",
+                }),
+                0o600,
+            )
+            .expect("changed-source collection fixture");
+        let conflict = fixture
+            .runtime
+            .eval_sync_prepare(&options)
+            .expect_err("same run id with different request identity is rejected");
+        assert_eq!(conflict.code, "eval_sync_request_conflict");
+        assert_eq!(fs::read_to_string(&request_path).unwrap(), request);
     }
 
     #[test]

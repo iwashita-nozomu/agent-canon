@@ -86,17 +86,30 @@ logical commands carried through the current context's
    from a failure observation. Resolve a cause needed for the current decision through
    the owning investigation and add the result to the same topic.
 2. Before adopting or rejecting a candidate, use `agent-canon k search --query
-   <relevant-evidence>` and `k read <topic>` for relevant existing private knowledge.
+   <topic>` and `k read <topic>` for relevant existing private knowledge. Search
+   matches record locators, not body text; its `storage` field distinguishes
+   pending spool records from archived records, including duplicate locators.
+   `read` returns the target record metadata and displays the body only with
+   `--show`; neither search nor read records that the knowledge was used.
    Compare inputs, revisions, configuration, and guarantees. Reuse results under
-   unchanged premises; verify changed decision-relevant premises. Search failure or
-   an unperformed search is not evidence that no topic exists.
+   unchanged premises; verify changed decision-relevant premises. Search failure
+   or an unperformed search is not evidence that no topic exists.
 3. Choose one existing capture. Independent feedback uses `agent-canon f add <topic>
    --stdin`; reusable knowledge uses `agent-canon k add <topic> --stdin`. Use the
    behavior owner's runtime-feedback operation for its structured events, without
-   duplicating the same observation into runtime-feedback, f, and k. Update an
-   existing topic for the same problem and link later correction or counterevidence.
-4. Read back this record and its operation receipt with `k/f status` and targeted
-   `k read` or the owner-supported feedback readback. A spool write is not remote
+   duplicating the same observation into runtime-feedback, f, and k. Preserve
+   the existing verification when recording later correction or
+   counterevidence: knowledge candidate locators are immutable, and different
+   content at an occupied locator fails with `content_conflict`. Use a new
+   content-addressed feedback record or a new knowledge topic linked to the
+   prior locator.
+   After a task actually applies private knowledge, record that use with
+   `agent-canon k use <topic>` under the task or run scope. Lookup or readback
+   alone is not use evidence. A private Skill candidate requires the same
+   candidate digest to be applied in two distinct task/run scopes; repeated use
+   in one scope or a different digest does not qualify.
+4. Read back the saved record and use receipt with `k/f status`, targeted
+   `k read`, and the `k use` receipt as applicable. A spool write is not remote
    publication. When synchronization is needed, execute existing `k/f sync` and
    verify that operation's result; a healthy global status or another record's
    success does not prove this record arrived.

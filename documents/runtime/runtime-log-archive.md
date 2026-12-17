@@ -262,9 +262,13 @@ adapter; the resident tool container remains `network=none`.
 
 Publication is complete only after remote readback. A network, authentication,
 branch, collision, or readback failure leaves the original spool and a typed
-failure receipt in place. Retrying the same bytes is idempotent; different
-bytes at an occupied identity fail closed. A pending spool is not silently
-deleted and is not counted as successful publication.
+sync request in place. Re-run the same `eval sync --run-id <run-id>` command to
+resume it. The controller reuses the request only when its bytes still identify
+the same run, target, and source root; a request that differs under the same run
+ID fails closed. The archive publisher deduplicates an already published run,
+checks its remote blobs again, and reports `duplicate_noop` without appending a
+second copy. A pending spool is not silently deleted and is not counted as
+successful publication.
 
 ## Branch and retention ownership
 
@@ -322,12 +326,26 @@ Docker/Git cleanup command.
 
 ## Status and recovery
 
-`tools/bin/agent-canon runtime-log-archive-git status` and the bootstrap `status` operation show
-the resolved runtime root, archive branch/lease, pending spool, and latest
-publication receipt without generating a new report. A held lease or an
-archive branch mismatch fails closed. Resolve the owning lease or branch
-explicitly, then retry `eval sync`; do not silently fall back to source-local
-storage.
+`bootstrap status` reports resident state and its returned `receipt_path`;
+`runtime-log-archive-git status` reports archive branch match, dirty keys, and
+the next archive action. Neither command reports a selected eval run's remote
+publication result. Capture the exact `eval sync` output: its controller JSON
+includes the request status and `receipt_path`, while the archive adapter prints
+`RUNTIME_LOG_ARCHIVE_EVAL_RUN_ID`, `RUNTIME_LOG_ARCHIVE_EVAL_STATUS`,
+`RUNTIME_LOG_ARCHIVE_EVAL_COMMIT`, `RUNTIME_LOG_ARCHIVE_EVAL_TREE`,
+`RUNTIME_LOG_ARCHIVE_EVAL_REMOTE_REF`, and `RUNTIME_LOG_ARCHIVE_EVAL_BLOBS`.
+Check that exact output and receipt after retry. A held lease or an archive
+branch mismatch fails closed. Resolve the owning lease or branch
+explicitly, then retry the same `eval sync --run-id`; do not silently fall back
+to source-local storage.
+
+If the registered target mount is missing, the sync request and spool remain
+pending. Restore the original source checkout and register it through the
+existing target owner before retrying. If that checkout is unavailable, report
+the target digest and `/targets/<digest>` from the request as required recovery
+identity; keep the pending run intact. Remove a target registration created
+only for this retry after remote readback confirms publication, and preserve
+registrations that predate the retry.
 
 Bootstrap `eval sync` supplies a repository-qualified source identity.
 `archive-eval` selects that stable branch while holding the archive transaction
