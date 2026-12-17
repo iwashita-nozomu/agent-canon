@@ -111,11 +111,24 @@ logical commands carried through the current context's
    <topic>` and `k read <topic>` for relevant existing private knowledge. Search
    matches record locators, not body text; its `storage` field distinguishes
    pending spool records from archived records, including duplicate locators.
-   `read` returns the target record metadata and displays the body only with
-   `--show`; neither search nor read records that the knowledge was used.
+   When locator search cannot identify a content-only match, select the local
+   full-text backend explicitly with `k search --content --query <text>`; use
+   `--history` only when searching superseded or removed records. Content search
+   returns locators and digests without snippets. Read a returned locator with
+   `k read <locator>` and add `--show` only when its body is needed. Neither
+   search nor read records that the knowledge was used.
+   For a selected raw-vs-derived memory comparison, run
+   `k search --compare --query <text>` on the same snapshot and compare its
+   `raw_evidence` and `derived_pages` partitions. Check every returned locator's
+   storage state and scope before reading it; the comparison reports retrieval
+   and cost/latency evidence, not answer quality or automatic scope filtering.
    Compare inputs, revisions, configuration, and guarantees. Reuse results under
    unchanged premises; verify changed decision-relevant premises. Search failure
    or an unperformed search is not evidence that no topic exists.
+   For cross-source derived pages, inspect `k wiki lint [<page>]` and use
+   `k wiki read <page>`; a stale page is excluded from current content search.
+   Select its exact immutable revision with `--revision` or `--as-of` when an
+   earlier synthesis matters.
 3. Choose one existing capture. Independent feedback uses `agent-canon f add <topic>
    --stdin`; reusable knowledge uses `agent-canon k add <topic> --stdin`. Use the
    behavior owner's runtime-feedback operation for its structured events, without
@@ -125,6 +138,16 @@ logical commands carried through the current context's
    content at an occupied locator fails with `content_conflict`. Use a new
    content-addressed feedback record or a new knowledge topic linked to the
    prior locator.
+   For a concept or comparison synthesized from multiple sources, use
+   `k wiki revise <page> --allow-source <locator>=sha256:<digest> --stdin` and
+   repeat `--allow-source` for each selected source. Each claim must use a
+   locator and digest from that allowlist and an exact source span. Updates to
+   an existing page require its current
+   `--base-revision`; this preserves concurrent and user edits. Mark a correction
+   with `--supersedes` or a withdrawal with `--retracts` when adding its private
+   source record, then run `k wiki lint` and revise only pages the lint reports
+   stale. Citation checks validate source identity and span presence, not logical
+   entailment, so review the relation between each claim and its cited text.
    After a task actually applies private knowledge, record that use with
    `agent-canon k use <topic>` under the task or run scope. Lookup or readback
    alone is not use evidence. A private Skill candidate requires the same
