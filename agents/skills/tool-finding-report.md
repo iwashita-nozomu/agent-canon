@@ -57,8 +57,10 @@ priority order、reader-facing report、before / after impact は依頼または
 
 ## Finding Packet
 
-Normalize findings through the host GitHub adapter
-`agent-canon issue-sync` when an Issue handoff requires it. Use
+When an authorized Issue handoff is ready, stage it through the host GitHub adapter
+`agent-canon issue-sync`; resume only the requested repository queue with
+`--sync-pending --repo <owner>/<repo>`. The adapter owns packet readback and retry
+behavior; this report does not create an Issue or select a different repository. Use
 the request, changed paths, or current owner boundary to select scope; use
 `repo-wide` only when requested or authorized by the parent scope and needed to
 answer the question. Preserve every result within the selected scope. Group identical

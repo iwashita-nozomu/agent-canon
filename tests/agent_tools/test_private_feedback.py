@@ -305,7 +305,9 @@ def test_capture_limit_is_utf8_bytes(native: str, tmp_path: Path) -> None:
     assert not (tmp_path / "runtime").exists()
 
 
-def test_two_tasks_promote_and_same_task_dedupes(native: str, tmp_path: Path) -> None:
+def test_two_task_uses_promote_and_same_task_dedupes(
+    native: str, tmp_path: Path
+) -> None:
     runtime, log_root = tmp_path / "runtime", tmp_path / "missing-log"
     metadata(
         invoke(
@@ -326,7 +328,7 @@ def test_two_tasks_promote_and_same_task_dedupes(native: str, tmp_path: Path) ->
             native,
             runtime,
             "k",
-            "read",
+            "use",
             "promotion",
             "--run",
             "r1",
@@ -340,7 +342,7 @@ def test_two_tasks_promote_and_same_task_dedupes(native: str, tmp_path: Path) ->
             native,
             runtime,
             "k",
-            "read",
+            "use",
             "promotion",
             "--run",
             "r1b",
@@ -349,7 +351,7 @@ def test_two_tasks_promote_and_same_task_dedupes(native: str, tmp_path: Path) ->
             log_root=log_root,
         )
     )
-    assert first["status"] == "read"
+    assert first["status"] == "used"
     assert duplicate["status"] == "duplicate"
     assert not (runtime / "private-skills/promotion/SKILL.md").exists()
     second = metadata(
@@ -357,7 +359,7 @@ def test_two_tasks_promote_and_same_task_dedupes(native: str, tmp_path: Path) ->
             native,
             runtime,
             "k",
-            "read",
+            "use",
             "promotion",
             "--run",
             "r2",
@@ -387,8 +389,20 @@ def test_read_show_is_opt_in_and_search_hashes_file(
     read = invoke(
         native, runtime, "k", "read", "topic", "--task", "t1", log_root=log_root
     )
-    assert metadata(read)["status"] == "read"
+    assert metadata(read)["status"] == "present"
     assert "archived body" not in read.stdout
+    assert not (
+        runtime / "spool/private-feedback/knowledge/topics/topic/use-receipt.md"
+    ).exists()
+    assert not (runtime / "private-skills/topic/SKILL.md").exists()
+    second_read = invoke(
+        native, runtime, "k", "read", "topic", "--task", "t2", log_root=log_root
+    )
+    assert metadata(second_read)["status"] == "present"
+    assert not (
+        runtime / "spool/private-feedback/knowledge/topics/topic/use-receipt.md"
+    ).exists()
+    assert not (runtime / "private-skills/topic/SKILL.md").exists()
     shown = invoke(
         native,
         runtime,
@@ -411,7 +425,89 @@ def test_read_show_is_opt_in_and_search_hashes_file(
         == "sha256:" + hashlib.sha256(archived.read_bytes()).hexdigest()
         for record in records
     )
+    candidate_records = [
+        record
+        for record in records
+        if record["locator"] == "knowledge/topics/topic/candidate.md"
+    ]
+    assert {record["storage"] for record in candidate_records} == {
+        "pending",
+        "archived",
+    }
     assert "archived body" not in result.stdout
+    body_search = invoke(
+        native, runtime, "k", "search", "--query", "archived body", log_root=log_root
+    )
+    assert json.loads(body_search.stdout)["results"] == []
+
+
+def test_use_requires_same_digest_in_distinct_scopes(
+    native: str, tmp_path: Path
+) -> None:
+    runtime, log_root = tmp_path / "runtime", tmp_path / "private-log"
+    candidate = log_root / "knowledge/topics/topic/candidate.md"
+    candidate.parent.mkdir(parents=True)
+    candidate.write_text("candidate A\n", encoding="utf-8")
+
+    first = metadata(
+        invoke(native, runtime, "k", "use", "topic", "--task", "t1", log_root=log_root)
+    )
+    repeated = metadata(
+        invoke(
+            native,
+            runtime,
+            "k",
+            "use",
+            "topic",
+            "--run",
+            "r1b",
+            "--task",
+            "t1",
+            log_root=log_root,
+        )
+    )
+    assert first["status"] == "used"
+    assert repeated["status"] == "duplicate"
+    assert not (runtime / "private-skills/topic/SKILL.md").exists()
+
+    candidate.write_text("candidate B\n", encoding="utf-8")
+    different_digest = metadata(
+        invoke(native, runtime, "k", "use", "topic", "--task", "t2", log_root=log_root)
+    )
+    assert different_digest["promotion"] == "none"
+    assert not (runtime / "private-skills/topic/SKILL.md").exists()
+
+    second_scope = metadata(
+        invoke(native, runtime, "k", "use", "topic", "--task", "t3", log_root=log_root)
+    )
+    assert second_scope["promotion"] == "private-skill-candidate"
+    skill = (runtime / "private-skills/topic/SKILL.md").read_text(encoding="utf-8")
+    assert "candidate B" in skill
+    assert "candidate A" not in skill
+    assert "Repeated explicit uses" in skill
+
+
+def test_use_requires_an_explicit_task_or_run_scope(
+    native: str, tmp_path: Path
+) -> None:
+    runtime, log_root = tmp_path / "runtime", tmp_path / "private-log"
+    candidate = log_root / "knowledge/topics/topic/candidate.md"
+    candidate.parent.mkdir(parents=True)
+    candidate.write_text("candidate\n", encoding="utf-8")
+    result = invoke(
+        native,
+        runtime,
+        "k",
+        "use",
+        "topic",
+        log_root=log_root,
+        extra_env={"AGENT_CANON_RUN_ID": "", "AGENT_CANON_TASK_ID": ""},
+    )
+    assert result.returncode == 2
+    assert json.loads(result.stderr)["code"] == "scope_required"
+    assert not (
+        runtime / "spool/private-feedback/knowledge/topics/topic/use-receipt.md"
+    ).exists()
 
 
 def test_invalid_request_and_existing_content_are_preserved(

@@ -148,7 +148,7 @@ fn parse(raw: &[String]) -> Result<Option<Args>> {
     if !(matches!(
         args.operation.as_str(),
         "add" | "capture" | "status" | "sync"
-    ) || knowledge && matches!(args.operation.as_str(), "read" | "search"))
+    ) || knowledge && matches!(args.operation.as_str(), "read" | "search" | "use"))
     {
         return Err(fail("usage", "unknown private feedback operation"));
     }
@@ -192,7 +192,7 @@ fn parse(raw: &[String]) -> Result<Option<Args>> {
                 _ => {}
             }
         }
-        if !topic_present && matches!(args.operation.as_str(), "add" | "read") {
+        if !topic_present && matches!(args.operation.as_str(), "add" | "read" | "use") {
             args.topic = value.clone();
             topic_present = true;
         } else if matches!(args.operation.as_str(), "add" | "capture") {
@@ -202,7 +202,7 @@ fn parse(raw: &[String]) -> Result<Option<Args>> {
         }
         index += 1;
     }
-    if matches!(args.operation.as_str(), "add" | "read") && !topic_present {
+    if matches!(args.operation.as_str(), "add" | "read" | "use") && !topic_present {
         return Err(fail("usage", "topic required"));
     }
     if unknown {
@@ -612,22 +612,25 @@ fn text(bytes: Vec<u8>) -> Result<String> {
     String::from_utf8(bytes).map_err(|_| fail("record_invalid", "private record is not UTF-8"))
 }
 
-fn distinct_scopes(contents: &str) -> BTreeSet<String> {
+fn distinct_use_scopes(contents: &str, digest: &str) -> BTreeSet<String> {
     let mut scopes = BTreeSet::new();
-    let (mut run, mut task) = (String::new(), String::new());
-    for line in contents.lines().chain(std::iter::once("## Read receipt")) {
-        if let Some(value) = line.strip_prefix("run:") {
+    let (mut run, mut task, mut candidate_digest) = (String::new(), String::new(), String::new());
+    for line in contents.lines().chain(std::iter::once("## Use receipt")) {
+        if let Some(value) = line.strip_prefix("candidate_digest:") {
+            candidate_digest = value.trim().to_string();
+        } else if let Some(value) = line.strip_prefix("run:") {
             run = value.trim().to_string();
         } else if let Some(value) = line.strip_prefix("task:") {
             task = value.trim().to_string();
-        } else if line == "## Read receipt" {
-            if !task.is_empty() {
-                scopes.insert(format!("task:{task}"));
-            } else if !run.is_empty() {
-                scopes.insert(format!("run:{run}"));
+        } else if line == "## Use receipt" {
+            if candidate_digest == format!("sha256:{digest}") {
+                if !task.is_empty() {
+                    scopes.insert(format!("task:{task}"));
+                } else if !run.is_empty() {
+                    scopes.insert(format!("run:{run}"));
+                }
             }
-            run.clear();
-            task.clear();
+            (run, task, candidate_digest) = (String::new(), String::new(), String::new());
         }
     }
     scopes
@@ -635,7 +638,7 @@ fn distinct_scopes(contents: &str) -> BTreeSet<String> {
 
 fn skill_content(topic: &str, body: &str, hash: &str, scopes: &BTreeSet<String>) -> String {
     format!(
-        "---\nkind: skill-candidate\ntopic: {topic}\nsource_locator: knowledge/topics/{topic}/candidate.md\nsource_digest: sha256:{hash}\nrun: private-feedback-promotion\ninput_mode: structured-log\nstatus: candidate\n---\n\n# {topic}\n\n{}\n\n## Evidence\n\nRepeated private reads in distinct task/run scopes:\n{}\n\n## Use and limits\n\nUse only for the private runtime context represented by the source feedback.\nThis candidate is not public AgentCanon policy and is not approval or proof.\n",
+        "---\nkind: skill-candidate\ntopic: {topic}\nsource_locator: knowledge/topics/{topic}/candidate.md\nsource_digest: sha256:{hash}\nrun: private-feedback-promotion\ninput_mode: structured-log\nstatus: candidate\n---\n\n# {topic}\n\n{}\n\n## Evidence\n\nRepeated explicit uses in distinct task/run scopes for this source digest:\n{}\n\n## Use and limits\n\nUse only for the private runtime context represented by the source feedback.\nThis candidate is not public AgentCanon policy and is not approval or proof.\n",
         body.trim_end(), scopes.iter().map(|scope| format!("- {scope}")).collect::<Vec<_>>().join("\n")
     )
 }
@@ -651,41 +654,117 @@ fn read(args: &Args) -> Result<()> {
             Err(error) if error.kind() == io::ErrorKind::NotFound => None,
             Err(error) => return Err(storage(error)),
         };
-        let bytes = match archived {
-            Some(bytes) => Some(bytes),
-            None => store.spool.read_candidate(&relative).map_err(storage)?,
-        }
-            .ok_or_else(|| fail("knowledge_not_found", "private knowledge candidate is unavailable"))?;
+        let bytes = archived
+            .or(store.spool.read_candidate(&relative).map_err(storage)?)
+            .ok_or_else(|| {
+                fail(
+                    "knowledge_not_found",
+                    "private knowledge candidate is unavailable",
+                )
+            })?;
         let contents = text(bytes)?;
-        let body = if contents.starts_with("---") { contents.splitn(3, "---").last().unwrap_or("").trim() } else { contents.trim() };
+        let body = candidate_body(&contents)?;
         let hash = digest(body.as_bytes());
         let (run, task) = scope(args);
-        let receipt_path = PathBuf::from(format!("knowledge/topics/{topic}/read-receipt.md"));
+        let meta = metadata(
+            "knowledge-record-metadata",
+            &topic,
+            &relative.to_string_lossy().replace('\\', "/"),
+            &hash,
+            (&run, &task),
+            "read",
+            "present",
+        );
+        emit(&meta)?;
+        if args.show {
+            let mut output = io::stdout().lock();
+            writeln!(output, "{}", body.trim_end())
+                .map_err(|_| fail("output_failed", "private display failed"))?;
+        }
+        Ok(())
+    })
+}
+
+fn candidate_body(contents: &str) -> Result<&str> {
+    if contents.starts_with("---\n") {
+        contents
+            .split_once("\n---\n\n")
+            .map(|(_, body)| body)
+            .ok_or_else(|| fail("record_invalid", "private candidate metadata is invalid"))
+    } else {
+        Ok(contents)
+    }
+}
+
+fn use_knowledge(args: &Args) -> Result<()> {
+    let topic = topic_slug(&args.topic)?;
+    let store = Store::open(args)?;
+    let log = log_root(args)?;
+    store.locked(|| {
+        let relative = PathBuf::from(format!("knowledge/topics/{topic}/candidate.md"));
+        let archived = match RuntimeDirectory::open(&log, false) {
+            Ok(root) => root.read_candidate(&relative).map_err(storage)?,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+            Err(error) => return Err(storage(error)),
+        };
+        let bytes = archived
+            .or(store.spool.read_candidate(&relative).map_err(storage)?)
+            .ok_or_else(|| fail("knowledge_not_found", "private knowledge candidate is unavailable"))?;
+        let contents = text(bytes)?;
+        let body = candidate_body(&contents)?;
+        let hash = digest(body.as_bytes());
+        let (run, task) = scope(args);
+        let scope_id = if !task.is_empty() {
+            format!("task:{task}")
+        } else if !run.is_empty() {
+            format!("run:{run}")
+        } else {
+            return Err(fail("scope_required", "knowledge use requires a task or run scope"));
+        };
+        let receipt_path = PathBuf::from(format!("knowledge/topics/{topic}/use-receipt.md"));
+        let archived_receipts = match RuntimeDirectory::open(&log, false) {
+            Ok(root) => root.read_candidate(&receipt_path).map_err(storage)?,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+            Err(error) => return Err(storage(error)),
+        }
+        .map(text)
+        .transpose()?
+        .unwrap_or_default();
         let old = text(store.spool.read(&receipt_path).map_err(storage)?.unwrap_or_default())?;
-        let duplicate = if !task.is_empty() { old.contains(&format!("task: {task}")) } else if !run.is_empty() { old.contains(&format!("run: {run}")) } else { false };
+        let all_receipts = format!("{archived_receipts}\n{old}");
+        let scopes = distinct_use_scopes(&all_receipts, &hash);
+        let duplicate = scopes.contains(&scope_id);
         let receipt = format!(
-            "## Read receipt\nkind: knowledge-read-receipt\ntopic: {topic}\ncandidate_locator: knowledge/topics/{topic}/candidate.md\ncandidate_digest: sha256:{hash}\nreader: agent-canon\nread_at: {}\nrun: {run}\ntask: {task}\nsource_commit: {}\nresult: read\n",
+            "## Use receipt\nkind: knowledge-use-receipt\ntopic: {topic}\ncandidate_locator: knowledge/topics/{topic}/candidate.md\ncandidate_digest: sha256:{hash}\nreader: agent-canon\nused_at: {}\nrun: {run}\ntask: {task}\nsource_commit: {}\nresult: applied\n",
             now()?, source_commit()
         );
         if !duplicate {
             let separator = if !old.is_empty() && !old.ends_with('\n') { "\n" } else { "" };
             store.spool.append(&receipt_path, format!("{separator}{receipt}").as_bytes()).map_err(storage)?;
         }
-        let scopes = distinct_scopes(&format!("{old}{}", if duplicate { String::new() } else { format!("\n{receipt}") }));
+        let scopes = distinct_use_scopes(
+            &format!("{all_receipts}{}", if duplicate { String::new() } else { format!("\n{receipt}") }),
+            &hash,
+        );
         let promoted = scopes.len() >= 2;
         if promoted {
             let skill = skill_content(&topic, body, &hash, &scopes);
             store.spool.write_once(Path::new(&format!("runtime/skills/{topic}/SKILL.md")), skill.as_bytes()).map_err(write_error)?;
             store.runtime.write_once(Path::new(&format!("private-skills/{topic}/SKILL.md")), skill.as_bytes()).map_err(write_error)?;
         }
-        let mut meta = metadata("knowledge-read-receipt", &topic, &relative.to_string_lossy().replace('\\', "/"), &hash, (&run, &task), "read", if duplicate { "duplicate" } else { "read" });
+        let request_reused = store.sync_request()?;
+        let mut meta = metadata(
+            "knowledge-use-receipt",
+            &topic,
+            &relative.to_string_lossy().replace('\\', "/"),
+            &hash,
+            (&run, &task),
+            "use",
+            if duplicate { "duplicate" } else { "used" },
+        );
         meta.insert("promotion".to_string(), if promoted { "private-skill-candidate" } else { "none" }.to_string());
-        emit(&meta)?;
-        if args.show {
-            let mut output = io::stdout().lock();
-            writeln!(output, "{body}").map_err(|_| fail("output_failed", "private display failed"))?;
-        }
-        Ok(())
+        meta.insert("sync_request".to_string(), if request_reused { "reused" } else { "created" }.to_string());
+        emit(&meta)
     })
 }
 
@@ -736,7 +815,7 @@ fn search(args: &Args) -> Result<()> {
     let log = log_root(args)?;
     let query = args.query.trim().to_lowercase();
     let mut results = Vec::new();
-    let mut collect = |root: &RuntimeDirectory| -> Result<()> {
+    let mut collect = |root: &RuntimeDirectory, location: &str| -> Result<()> {
         for family in ["knowledge", "feedback"] {
             for path in root.files(Path::new(family)).map_err(storage)? {
                 let locator = path.to_string_lossy().replace('\\', "/");
@@ -746,15 +825,15 @@ fn search(args: &Args) -> Result<()> {
                     continue;
                 }
                 if let Some(bytes) = root.read(&path).map_err(storage)? {
-                    results.push(json!({"locator": locator, "content_digest": format!("sha256:{}", digest(&bytes)), "status": "spooled"}));
+                    results.push(json!({"locator": locator, "content_digest": format!("sha256:{}", digest(&bytes)), "status": "spooled", "storage": location}));
                 }
             }
         }
         Ok(())
     };
-    collect(&store.spool)?;
+    collect(&store.spool, "pending")?;
     match RuntimeDirectory::open(&log, false) {
-        Ok(root) => collect(&root)?,
+        Ok(root) => collect(&root, "archived")?,
         Err(error) if error.kind() == io::ErrorKind::NotFound => {}
         Err(error) => return Err(storage(error)),
     }
@@ -765,6 +844,7 @@ fn execute(args: &Args) -> Result<()> {
     match args.operation.as_str() {
         "add" | "capture" => add(args),
         "read" => read(args),
+        "use" => use_knowledge(args),
         "status" => status(args),
         "search" => search(args),
         "sync" => {
@@ -784,7 +864,7 @@ fn execute(args: &Args) -> Result<()> {
 pub fn run(args: &[String]) -> i32 {
     let outcome = match parse(args) {
         Ok(None) => {
-            println!("Private AgentCanon feedback and knowledge\nagent-canon <knowledge|k|feedback|f> <add|capture|read|search|status|sync>\nGlobal options: --runtime-root PATH --log-root PATH --run ID --task ID\nadd TOPIC [TEXT ... | --stdin]; capture [TEXT ... | --stdin] [--structured-log]\nknowledge read TOPIC [--show]; knowledge search [--query TEXT]");
+            println!("Private AgentCanon feedback and knowledge\nagent-canon <knowledge|k> <add|read|use|search|status|sync>\nagent-canon <feedback|f> <add|capture|status|sync>\nGlobal options: --runtime-root PATH --log-root PATH --run ID --task ID\nadd TOPIC [TEXT ... | --stdin]; capture [TEXT ... | --stdin] [--structured-log]\nknowledge read TOPIC [--show]; knowledge use TOPIC; knowledge search [--query TEXT]");
             return 0;
         }
         Ok(Some(args)) => execute(&args),

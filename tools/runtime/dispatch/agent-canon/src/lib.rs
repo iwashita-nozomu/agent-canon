@@ -101,6 +101,7 @@ pub mod eval_archive_paths;
 pub mod eval_manifest_paths;
 pub mod git_dependency_diff_summary;
 pub mod hook_dispatcher;
+mod hook_event_input;
 pub mod hook_event_log;
 pub mod hook_safety;
 pub mod html_artifact_access;

@@ -13,30 +13,24 @@ Use this skill when agent-runtime updates should not be mixed into ordinary feat
 
 ## Branch Reuse
 
-Do not create an `agent-updates/*` branch when the current branch / PR already
-owns the same lane. Continue the existing branch / PR for added user
-instructions, bounded follow-ups, checklist evidence, and parent pin updates
-that belong to the same route. A new branch requires a recorded
-`branch_creation_reason=<reason>`, current-task user approval, and one of:
-
-- the current branch / PR is merged, closed, or unpushable;
-- the update belongs to a different lane or ownership surface;
-- explicit review isolation is required;
-- continuing would mix incompatible pin, private knowledge, eval, or protected-surface work; or
-- the user explicitly asks for a separate branch.
-
-The reason and workflow condition only bound the approval request. Normal
-creation requires creation authority/reason in the same command segment.
-Force-create or ref-overwrite routes additionally require destructive
-authority/reason in that segment. A collision keeps the current checkout
-unchanged and returns to the user.
+Reuse the current branch / PR when it owns the same selected update and its scope
+remains compatible. Create an `agent-updates/*` branch only when the selected
+source or private-record update needs its own checkout. Use standard Git and the
+repository's checkout owner to choose a worktree or clone and an Issue-qualified
+branch name. The task's selected operation supplies its scope; no extra
+`branch_creation_reason` record or command-segment approval is required.
+Preserve existing checkout state. Force, overwrite, or deletion operations still
+follow the owning Git contract for destructive changes.
 
 ## Lanes
 
 - `knowledge-eval`: private knowledge/feedback, eval manifests, eval results,
-  and skill prompt feedback only.
-- `integration`: combines update branches before `main`; local merge ordering,
-  conflict preservation, and integrated-head readback belong to `$integration`.
+  and local skill prompt feedback only. These records do not update shared source.
+- shared source: only selected, reusable improvements intended for AgentCanon's
+  canonical skills or tools go through `$agent-canon-update`. Parent adoption is
+  a separate consumer operation under its own dependency contract.
+- `integration`: combines selected source branches into a local base; local merge
+  ordering, conflict preservation, and integrated-head readback belong to `$integration`.
 
 The parent repository never becomes an AgentCanon update hub and no source pin
 or projection is maintained. Standard Git owns checkout creation, reuse, merge,
@@ -62,10 +56,11 @@ PR, runtime validation, and `main` readback; do not duplicate that route here.
 
 ## Integration Handoff
 
-When update branches must be combined, hand the branch set and dependency order
-to `$integration`. That skill owns fetching, merge/conflict resolution,
-integrated-head validation, push/readback, and the final `main` merge. This
-skill does not repeat integration commands or merge gates.
+When selected source branches must be combined locally, hand the branch set and
+dependency order to `$integration`. That skill owns local merge/conflict
+resolution and integrated-head readback. Push/share, GitHub PR publication, and
+remote PR merge are separate selected operations owned by `$pr-processing`.
+This skill does not repeat integration commands or merge gates.
 
 ## Validation
 

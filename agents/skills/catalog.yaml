@@ -608,12 +608,12 @@ skill_families:
         - ["branch protection"]
         - ["required checks"]
   - id: agent-update-branch
-    purpose: Isolate private knowledge, eval result, AgentCanon pin, and other agent-runtime updates on template-derived update branches before controlled integration.
+    purpose: Route private knowledge and eval records separately from selected shared-source improvements, and isolate only updates that need their own checkout before local integration.
     canonical_doc: agents/skills/agent-update-branch.md
     shim: .codex/personal/skills/agent-update-branch/SKILL.md
     discovery:
       name: agent-update-branch
-      description: "Use when private knowledge, eval results, AgentCanon pins, or other agent-runtime updates should be isolated on template-derived update branches and later integrated through a controlled branch workflow."
+      description: "Use when private knowledge or eval records need a local update route, or selected shared-source improvements need an isolated update branch and local integration; parent adoption remains a separate consumer operation."
   - id: report-writing
     purpose: Draft reader-facing reports, experiment summaries, decision briefs, and presentation/PPT storyboards from evidence with explicit source packets, visual asset plans, limitations, actionability, and quality checklist gates.
     canonical_doc: agents/skills/report-writing.md

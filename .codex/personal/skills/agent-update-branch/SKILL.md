@@ -1,6 +1,6 @@
 ---
 name: agent-update-branch
-description: "Use when private knowledge, eval results, AgentCanon pins, or other agent-runtime updates should be isolated on template-derived update branches and later integrated through a controlled branch workflow."
+description: "Use when private knowledge or eval records need a local update route, or selected shared-source improvements need an isolated update branch and local integration; parent adoption remains a separate consumer operation."
 ---
 
 <!--

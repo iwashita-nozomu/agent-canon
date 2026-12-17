@@ -63,6 +63,31 @@ def write_session(path: Path, total_tokens: int) -> None:
     )
 
 
+def write_session_total(
+    path: Path,
+    total_tokens: int | float | bool | None = None,
+    *,
+    include_total: bool = True,
+) -> None:
+    """Write a token_count event with a selected total_tokens JSON shape."""
+    total_usage: dict[str, object] = {
+        "input_tokens": 10,
+        "cached_input_tokens": 2,
+        "output_tokens": 3,
+        "reasoning_output_tokens": 1,
+    }
+    if include_total:
+        total_usage["total_tokens"] = total_tokens
+    event = {
+        "type": "event_msg",
+        "payload": {
+            "type": "token_count",
+            "info": {"total_token_usage": total_usage},
+        },
+    }
+    path.write_text(json.dumps(event, separators=(",", ":")) + "\n", encoding="utf-8")
+
+
 def write_two_event_session(path: Path, total_tokens: int) -> None:
     """Write a session with two token_count observations."""
     write_session(path, total_tokens=total_tokens // 2)
@@ -209,6 +234,111 @@ class CompareCodexTokenFootprintsTest(unittest.TestCase):
             self.assertEqual(result.returncode, 1)
             self.assertIn("TOKEN_FOOTPRINT_COMPARISON=fail", result.stdout)
             self.assertIn("TOKEN_FOOTPRINT_BELOW_TARGET=no", result.stdout)
+
+    def test_comparison_requires_a_nonnegative_json_integer_total(self) -> None:
+        """Invalid cumulative totals stay unmeasured; valid threshold controls remain."""
+        invalid = [
+            ("missing", None, False),
+            ("negative", -1, True),
+            ("boolean", False, True),
+            ("fractional", 50.5, True),
+        ]
+        valid = [(50, "pass", "0.500", "yes"), (51, "fail", "0.510", "no")]
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            baseline = root / "baseline.jsonl"
+            write_session_total(baseline, 100)
+            for name, total, include_total in invalid:
+                with self.subTest(candidate=name):
+                    candidate = root / f"{name}.jsonl"
+                    report = root / f"{name}.md"
+                    write_session_total(candidate, total, include_total=include_total)
+                    result = subprocess.run(
+                        [
+                            NATIVE_CLI,
+                            "compare-codex-token-footprints",
+                            "--baseline-session",
+                            str(baseline),
+                            "--candidate-session",
+                            str(candidate),
+                            "--report-out",
+                            str(report),
+                        ],
+                        cwd=PROJECT_ROOT,
+                        check=False,
+                        capture_output=True,
+                        text=True,
+                    )
+                    self.assertEqual(result.returncode, 1)
+                    self.assertIn(
+                        "TOKEN_FOOTPRINT_COMPARISON=unmeasured", result.stdout
+                    )
+                    self.assertIn("TOKEN_FOOTPRINT_VALID_INPUT_COUNT=1", result.stdout)
+                    self.assertIn(
+                        "TOKEN_FOOTPRINT_EXCLUDED_INPUT_COUNT=1", result.stdout
+                    )
+                    self.assertNotIn("TOKEN_FOOTPRINT_RATIO=", result.stdout)
+                    self.assertNotIn("TOKEN_FOOTPRINT_BELOW_TARGET=", result.stdout)
+                    self.assertFalse(report.exists())
+            for total, status, ratio, below in valid:
+                with self.subTest(candidate=total):
+                    candidate = root / f"valid-{total}.jsonl"
+                    write_session_total(candidate, total)
+                    result = subprocess.run(
+                        [
+                            NATIVE_CLI,
+                            "compare-codex-token-footprints",
+                            "--baseline-session",
+                            str(baseline),
+                            "--candidate-session",
+                            str(candidate),
+                        ],
+                        cwd=PROJECT_ROOT,
+                        check=False,
+                        capture_output=True,
+                        text=True,
+                    )
+                    self.assertEqual(result.returncode, 0 if status == "pass" else 1)
+                    self.assertIn(f"TOKEN_FOOTPRINT_COMPARISON={status}", result.stdout)
+                    self.assertIn(f"TOKEN_FOOTPRINT_RATIO={ratio}", result.stdout)
+                    self.assertIn(
+                        f"TOKEN_FOOTPRINT_BELOW_TARGET={below}", result.stdout
+                    )
+
+    def test_summary_reports_valid_and_excluded_session_counts(self) -> None:
+        """A mixed glob summarizes only valid files and counts excluded inputs."""
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            sessions = root / "sessions"
+            sessions.mkdir()
+            write_session_total(sessions / "valid.jsonl", 100)
+            write_session_total(sessions / "missing.jsonl", include_total=False)
+            write_session_total(sessions / "negative.jsonl", -1)
+            (sessions / "malformed.jsonl").write_text("not json\n", encoding="utf-8")
+            report = root / "summary.md"
+            result = subprocess.run(
+                [
+                    NATIVE_CLI,
+                    "compare-codex-token-footprints",
+                    "--session-glob",
+                    str(sessions / "*.jsonl"),
+                    "--report-out",
+                    str(report),
+                ],
+                cwd=PROJECT_ROOT,
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("TOKEN_USAGE_SUMMARY=partial", result.stdout)
+            self.assertIn("TOKEN_USAGE_VALID_SESSION_COUNT=1", result.stdout)
+            self.assertIn("TOKEN_USAGE_EXCLUDED_SESSION_COUNT=3", result.stdout)
+            self.assertIn("TOKEN_USAGE_TOTAL_TOKENS=100", result.stdout)
+            report_text = report.read_text(encoding="utf-8")
+            self.assertIn("token_valid_session_count: 1", report_text)
+            self.assertIn("token_excluded_session_count: 3", report_text)
 
     def test_session_glob_summary_records_moving_average(self) -> None:
         """Summary mode should turn Codex sessions into moving-average evidence."""

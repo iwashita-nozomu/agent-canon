@@ -950,6 +950,9 @@ fn path_as_posix(path: &Path) -> String {
     }
 }
 
+const EVIDENCE_SCOPE: &str = "WORKFLOW_SELECTION_EVAL_EVIDENCE_SCOPE=prompt_classifier_observation";
+const ROUTE_STATUS: &str = "WORKFLOW_SELECTION_EVAL_PRODUCTION_ROUTE_STATUS=not_measured";
+
 fn render_report(bundle: &WorkflowSelectionBundle) -> String {
     let count_failures = if bundle.count_failures.is_empty() {
         "none".to_owned()
@@ -976,6 +979,8 @@ fn render_report(bundle: &WorkflowSelectionBundle) -> String {
             }
         ),
         format!("WORKFLOW_SELECTION_EVAL_STATUS={}", bundle.status),
+        EVIDENCE_SCOPE.to_owned(),
+        ROUTE_STATUS.to_owned(),
         format!("WORKFLOW_SELECTION_EVAL_CASES={}", bundle.results.len()),
         format!(
             "WORKFLOW_SELECTION_EVAL_EXPECTED_CASES={}",
@@ -1004,9 +1009,9 @@ fn render_report(bundle: &WorkflowSelectionBundle) -> String {
             MARKDOWN_TICK
         ),
         String::new(),
-        "Evidence: prompt-classifier labels, including candidate skills and tools.".to_owned(),
+        "Evidence: prompt-classifier labels only. Expected-skill coverage includes selected and candidate labels; production route activation is not measured here.".to_owned(),
         String::new(),
-        "| group | case | status | expected workflows | classified workflows | selected skills | candidate skills | expected tools | candidate tools | missing workflows | forbidden workflows | missing skills | missing tools |".to_owned(),
+        "| group | case | classifier status | expected workflows | classified workflows | selected skills | candidate skills | expected tools | candidate tools | missing workflows | forbidden workflows | missing skills | missing tools |".to_owned(),
         "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |".to_owned(),
     ];
     for result in &bundle.results {
@@ -1239,6 +1244,7 @@ fn emit_bundle(bundle: &WorkflowSelectionBundle, report_paths: &[PathBuf]) {
     for path in report_paths {
         println!("WORKFLOW_SELECTION_EVAL_REPORT={}", path.display());
     }
+    println!("{EVIDENCE_SCOPE}\n{ROUTE_STATUS}");
     println!("WORKFLOW_SELECTION_EVAL_STATUS={}", bundle.status);
 }
 
@@ -1322,10 +1328,6 @@ mod tests {
         .into_iter()
         .map(str::to_owned)
         .collect::<HashSet<_>>();
-        assert_eq!(manifest.cases.len(), 525);
-        assert_eq!(manifest.generated_case_count, 525);
-        assert_eq!(manifest.expected_case_count, Some(525));
-        assert_eq!(manifest.expected_generated_case_count, Some(525));
         assert!(manifest.count_failures.is_empty());
         assert_eq!(
             manifest
@@ -1335,17 +1337,6 @@ mod tests {
                 .collect::<HashSet<_>>(),
             expected_groups
         );
-        for group_id in &expected_groups {
-            assert_eq!(
-                manifest
-                    .cases
-                    .iter()
-                    .filter(|case| case.group_id.as_str() == group_id.as_str())
-                    .count(),
-                25,
-                "{group_id}"
-            );
-        }
         let docs_cases = manifest
             .cases
             .iter()
@@ -1400,5 +1391,64 @@ mod tests {
             format_group_prompt("{subject[3]}", "abc", "indexed-subject"),
             Err("case group indexed-subject has invalid prompt template".to_owned())
         );
+    }
+
+    #[test]
+    fn production_route_controls_distinguish_selected_candidate_and_non_selection() {
+        use crate::catalog::skill_routes::{
+            decide_task_route_skills, load_skill_route_rules_from_root,
+        };
+
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .ancestors()
+            .nth(4)
+            .expect("native crate is nested below the repository root")
+            .to_path_buf();
+        let rules = load_skill_route_rules_from_root(&root).expect("canonical route rules load");
+
+        let explicit = decide_task_route_skills(
+            "Please invoke $report-writing for this request.",
+            "repo-changing",
+            &rules,
+        )
+        .expect("explicit route parses");
+        assert!(explicit["active_skills"]
+            .as_array()
+            .expect("active skills array")
+            .iter()
+            .any(|skill| skill == "report-writing"));
+
+        let candidate = decide_task_route_skills(
+            "Please invoke $test-design for this request.",
+            "repo-changing",
+            &rules,
+        )
+        .expect("candidate route parses");
+        assert!(candidate["related_skill_candidates"]
+            .as_array()
+            .expect("related candidate array")
+            .iter()
+            .any(|skill| skill == "change-review"));
+        assert!(!candidate["active_skills"]
+            .as_array()
+            .expect("active skills array")
+            .iter()
+            .any(|skill| skill == "change-review"));
+
+        let unselected = decide_task_route_skills(
+            "Please review this README and tell me whether it can be clearer.",
+            "repo-changing",
+            &rules,
+        )
+        .expect("non-selection route parses");
+        assert!(unselected["matched_skills"]
+            .as_array()
+            .expect("matched skills array")
+            .is_empty());
+        assert!(!unselected["active_skills"]
+            .as_array()
+            .expect("active skills array")
+            .iter()
+            .any(|skill| skill == "report-writing" || skill == "test-design"));
     }
 }

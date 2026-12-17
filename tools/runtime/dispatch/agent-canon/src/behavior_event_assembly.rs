@@ -113,7 +113,6 @@ const PARITY_FIELDS: &[&str] = &[
 /// The final dispatcher status and safe metadata; safe fields remain unconsumed here.
 pub struct FinalHandlerResult {
     pub status: JsonString,
-    pub output_kind: JsonString,
     pub safe_fields: JsonValue,
 }
 
@@ -121,7 +120,6 @@ impl Default for FinalHandlerResult {
     fn default() -> Self {
         Self {
             status: JsonString::from_text("pass"),
-            output_kind: JsonString::default(),
             safe_fields: empty_object(),
         }
     }

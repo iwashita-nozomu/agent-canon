@@ -30,10 +30,10 @@ Use the flow below for a selected manual collection or repair.
    run ID. Reuse the installed bootstrap and authorized control root from
    [agent-canon-bootstrap](agent-canon-bootstrap.md#command-shape). Keep this
    run's command output and receipts under the explicit external runtime root.
-2. Run the registered `eval-accumulation-check` through `tool run` for the target
-   and retain its bounded summary. Its pass establishes archive structure and
-   family coverage; freshness requires the selected collection's revision and
-   timestamp. Classify transport metadata separately from actual hook events.
+2. Run the registered `eval-accumulation-check` through `tool run` only when
+   full-archive health or an independent archive repair is requested. It scans
+   all registered families and hook evidence. A single collection does not need
+   this whole-archive check before or after it.
 3. Collect through the existing bootstrap entrypoint:
 
 ```bash
@@ -51,12 +51,14 @@ Use the flow below for a selected manual collection or repair.
 "$BOOTSTRAP" "${COMMON[@]}" eval sync --run-id "$RUN_ID"
 ```
 
-6. Verify the publisher's remote ref/tree/blob readback and the archived
-   collection identity. Recheck accumulation with the same owner, then run the
-   selected source-artifact guard. Report `published`, `pending`, or
+6. For this run, verify the publisher's remote ref/tree/blob readback, run ID,
+   and archived collection identity from the sync output and its receipt. Then
+   run the selected source-artifact guard. Report `published`, `pending`, or
    `not-required` from evidence. A local collection or commit is not publication.
-   A completed repair requires `EVAL_ACCUMULATION=pass` and zero blocking
-   findings; unresolved work remains explicit.
+   A selected whole-archive health check or repair requires
+   `EVAL_ACCUMULATION=pass` and zero blocking findings. A one-run collection
+   reports only its producer, source, and publication evidence; it does not
+   claim a whole-archive pass.
 
 `BOOTSTRAP`, `COMMON`, and `TARGET` use the observed install/control/target
 bindings; `RUN_ID` is unique to this selected run. Use returned spool paths.
@@ -72,9 +74,10 @@ artifacts, unrelated failures, and an unresolved governing-contract conflict.
 Repair the supported cause through its owner and rerun the affected operation.
 Preserve unresolved failures and pending spool for continuation.
 
-Do not omit registered families, weaken an oracle or validation scope, replace
-producer output with handwritten reports, or delete unpublished evidence to
-obtain a pass. Final evidence includes the selected source revision, actual
-producer/checker outcomes, source unchanged result, and archive publication
-state. Raw/summary placement uses [result-artifact-writeout](result-artifact-writeout.md);
+Do not omit registered families when a whole-archive check is selected, weaken
+an oracle or validation scope, replace producer output with handwritten
+reports, or delete unpublished evidence to obtain a pass. Final evidence
+includes the selected source revision, actual producer outcome, source unchanged
+result, and archive publication state; include checker outcomes when the global
+checker is selected. Raw/summary placement uses [result-artifact-writeout](result-artifact-writeout.md);
 a requested narrative report uses [report-writing](report-writing.md).

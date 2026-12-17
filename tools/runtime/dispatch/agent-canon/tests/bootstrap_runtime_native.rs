@@ -79,6 +79,30 @@ impl Fixture {
     }
 }
 
+#[test]
+fn inactive_codex_hook_events_exit_quietly_before_runtime_work() {
+    let fixture = Fixture::new();
+    for event in ["PreToolUse", "Stop"] {
+        let output = fixture.run(&["codex", "hook", "--event", event], &[]);
+        assert!(
+            output.status.success(),
+            "{event}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert!(output.stdout.is_empty(), "{event} writes no stdout");
+        assert!(output.stderr.is_empty(), "{event} writes no diagnostic");
+        assert!(
+            !fixture.runtime.exists(),
+            "{event} creates no runtime state"
+        );
+    }
+
+    let unknown = fixture.run(&["codex", "hook", "--event", "UnknownEvent"], &[]);
+    assert!(!unknown.status.success());
+    assert!(String::from_utf8_lossy(&unknown.stderr).contains("unsupported Codex hook event"));
+    assert!(!fixture.runtime.exists());
+}
+
 fn payload(output: &Output) -> Value {
     serde_json::from_slice(if output.status.success() {
         &output.stdout

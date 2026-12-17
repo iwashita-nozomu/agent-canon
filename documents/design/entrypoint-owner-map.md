@@ -145,14 +145,16 @@ for changed code with prose or require full agent-behavior measurement for a lin
 | Selected full-staging coordination | persisted design packet and selected review/closeout | a second packet or terminal predicate |
 | C++ Docstring/convention-only change | semantic documentation/static evidence | native build and performance benchmark |
 | Numerical C++ solver performance question | computational-optimization candidate under solver condition | mandatory solver record for unrelated C++ work |
-| Public failed verification | immediate topic record, exact-record readback, reuse | private capture and behavior evaluation |
+| Public failed verification | current conversation or existing task record; requested failure note follows Notes Lifecycle | private capture and behavior evaluation |
 | Private knowledge lookup | agent-learning private record/search route | automatic behavior-eval run |
 | Ordinary task/Issue report | ROOT_DELIVERY reporting owner | experiment-only report style |
 | Selected local branch integration | integration candidate and its Git owner | activation merely from listing the Skill |
 
 For connected-session validation failures, preserve the operation and its limits in
-the existing [failure topic](../notes/failures/connected-rule-routing-validation.md).
-A draft with pending materialization or unavailable formatting is not merge-ready.
+the current conversation or existing task record. Create or update the
+[failure topic](../notes/failures/connected-rule-routing-validation.md) when it is
+requested as an artifact. A draft with pending materialization or unavailable
+formatting is not merge-ready.
 
 These checks establish source contracts and candidate behavior, not measured token
 savings, speed, compliance frequency, all-run coverage, or deployment to consumers.

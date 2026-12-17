@@ -8,6 +8,7 @@
 // @dependency-end
 //! Pure observation of subagent selection and collaboration-result receipts.
 
+use crate::hook_event_input::PostToolUseInput;
 use crate::python_json::{JsonArray, JsonNumber, JsonObject, JsonString, JsonValue};
 use icu_casemap::CaseMapper;
 use sha2::{Digest, Sha256};
@@ -263,55 +264,7 @@ pub fn select_subagents(
     })
 }
 
-fn object_has_exact_keys(value: &JsonValue, expected: &[&str]) -> bool {
-    let JsonValue::Object(object) = value else {
-        return false;
-    };
-    expected.iter().all(|key| {
-        object
-            .0
-            .iter()
-            .any(|(candidate, _)| candidate.equals_text(key))
-    }) && object
-        .0
-        .iter()
-        .all(|(candidate, _)| expected.iter().any(|key| candidate.equals_text(key)))
-}
-
-fn exact_post_tool_payload(payload: &JsonValue) -> bool {
-    object_has_exact_keys(
-        payload,
-        &["hookEventName", "tool_name", "tool_input", "tool_response"],
-    ) && matches!(
-        object_field(payload, "hookEventName"),
-        Some(JsonValue::String(event)) if event.equals_text("PostToolUse")
-    ) && matches!(
-        object_field(payload, "tool_name"),
-        Some(JsonValue::String(_))
-    ) && matches!(
-        object_field(payload, "tool_input"),
-        Some(JsonValue::Object(_))
-    )
-}
-
-fn result_exit_status(payload: &JsonValue) -> Option<bool> {
-    if !exact_post_tool_payload(payload) {
-        return None;
-    }
-    let response = object_field(payload, "tool_response")?;
-    if !object_has_exact_keys(response, &["exit_code", "stderr", "stdout"])
-        || !matches!(object_field(response, "stderr"), Some(JsonValue::String(_)))
-        || !matches!(object_field(response, "stdout"), Some(JsonValue::String(_)))
-    {
-        return None;
-    }
-    match object_field(response, "exit_code") {
-        Some(JsonValue::Number(JsonNumber::Integer(value))) => Some(value == "0"),
-        _ => None,
-    }
-}
-
-/// Build one honest receipt from the exact PostToolUse payload and real tool result.
+/// Build one receipt without inferring success from Codex's textual tool response.
 pub fn build_coordination_receipt(
     payload: &JsonValue,
     selection: Option<&SubagentSelection>,
@@ -328,10 +281,9 @@ pub fn build_coordination_receipt(
     {
         return None;
     }
-    let status = match result_exit_status(payload) {
-        Some(true) => "succeeded",
-        Some(false) => "failed",
-        None => "invalid_tool_result",
+    let status = match PostToolUseInput::parse(payload) {
+        Ok(_) => "unverified",
+        Err(_) => "invalid_tool_result",
     };
     Some(JsonValue::Object(JsonObject(vec![
         (

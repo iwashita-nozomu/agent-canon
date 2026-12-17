@@ -212,6 +212,24 @@ fn publish(
             "pin_an_exact_full_sha1_source_commit",
         ));
     }
+    let repository = slug(&options.repo);
+    let repository_parts = repository.split('/').collect::<Vec<_>>();
+    if repository_parts.len() != 2 || repository_parts.iter().any(|part| part.is_empty()) {
+        return Err(failure(
+            "invalid source repository slug",
+            "pass_repo_in_owner_name_form",
+        ));
+    }
+    let configured = configured_runtime.ok_or_else(|| {
+        failure(
+            "wiki-publication: explicit runtime root is required",
+            "investigate_failure",
+        )
+    })?;
+    let runtime = RuntimeArtifactBoundary::for_source(&options.source, Some(configured), false)
+        .map_err(storage)?;
+    let mut options = options.clone();
+    options.wiki = runtime.resolve(&options.wiki).map_err(storage)?;
     if git(
         runner,
         &["cat-file", "-t", &options.commit],
@@ -225,13 +243,6 @@ fn publish(
                 options.commit
             ),
             "source_commit_not_found_in_source_repo",
-        ));
-    }
-    let repository = slug(&options.repo);
-    if repository.is_empty() {
-        return Err(failure(
-            "invalid source repository slug",
-            "pass_repo_in_owner_name_form",
         ));
     }
     let remote = format!("https://github.com/{repository}.wiki.git");
@@ -273,44 +284,95 @@ fn publish(
             &options.source,
             "prepare_wiki_sidecar_clone",
         )?;
-    } else {
-        if git(
-            runner,
-            &["rev-parse", "--is-inside-work-tree"],
-            &options.wiki,
-            "wiki_root_not_a_git_worktree",
-        )? != "true"
-        {
-            return Err(failure(
-                format!(
-                    "wiki_root is not a git repository: {}",
-                    options.wiki.display()
-                ),
-                "wiki_root_not_a_git_worktree",
-            ));
-        }
-        let current = git(
-            runner,
-            &["branch", "--show-current"],
-            &options.wiki,
-            "ensure_default_wiki_branch_is_active",
-        )?;
-        if current != branch {
-            return Err(failure(
-                format!("expected default branch {branch:?}, but checked out {current:?}"),
-                "checkout_default_wiki_branch_before_publish",
-            ));
-        }
     }
-    let configured = configured_runtime.ok_or_else(|| {
-        failure(
-            "wiki-publication: explicit runtime root is required",
-            "investigate_failure",
-        )
-    })?;
-    let runtime = RuntimeArtifactBoundary::for_source(&options.source, Some(configured), true)
-        .map_err(storage)?;
-    let (digest, prepared) = prepare(options, runner)?;
+    if git(
+        runner,
+        &["rev-parse", "--is-inside-work-tree"],
+        &options.wiki,
+        "wiki_root_not_a_git_worktree",
+    )? != "true"
+    {
+        return Err(failure(
+            format!(
+                "wiki_root is not a git repository: {}",
+                options.wiki.display()
+            ),
+            "wiki_root_not_a_git_worktree",
+        ));
+    }
+    let origin = git(
+        runner,
+        &["remote", "get-url", "origin"],
+        &options.wiki,
+        "wiki_target_unavailable",
+    )?;
+    let push_origin = git(
+        runner,
+        &["remote", "get-url", "--push", "origin"],
+        &options.wiki,
+        "wiki_target_unavailable",
+    )?;
+    let expected_repository = format!("{repository}.wiki");
+    let matches_target = |value: &str| {
+        crate::issue_sync::github_repository(value)
+            .is_some_and(|value| value.eq_ignore_ascii_case(&expected_repository))
+    };
+    if !matches_target(&origin) || !matches_target(&push_origin) {
+        return Err(failure(
+            format!(
+                "wiki fetch/push origin ({origin:?}, {push_origin:?}) does not match expected remote {remote:?}"
+            ),
+            "wiki_target_mismatch",
+        ));
+    }
+    let current = git(
+        runner,
+        &["branch", "--show-current"],
+        &options.wiki,
+        "ensure_default_wiki_branch_is_active",
+    )?;
+    if current != branch {
+        return Err(failure(
+            format!("expected default branch {branch:?}, but checked out {current:?}"),
+            "checkout_default_wiki_branch_before_publish",
+        ));
+    }
+    let local = git(
+        runner,
+        &["rev-parse", "HEAD"],
+        &options.wiki,
+        "read_local_wiki_head",
+    )?;
+    let remote_head = git(
+        runner,
+        &["ls-remote", &remote, &format!("refs/heads/{branch}")],
+        &cwd,
+        "read_remote_wiki_head",
+    )?;
+    let remote_head = remote_head
+        .split_whitespace()
+        .next()
+        .ok_or_else(|| failure("remote wiki head is unavailable", "read_remote_wiki_head"))?;
+    if local != remote_head {
+        return Err(failure(
+            format!("local wiki head {local:?} does not match remote {remote_head:?}"),
+            "wiki_sidecar_head_mismatch",
+        ));
+    }
+    if !git(
+        runner,
+        &["status", "--porcelain", "--untracked-files=all"],
+        &options.wiki,
+        "inspect_wiki_worktree",
+    )?
+    .is_empty()
+    {
+        return Err(failure(
+            "wiki sidecar contains existing local changes",
+            "preserve_or_resolve_wiki_sidecar_changes",
+        ));
+    }
+    let (digest, prepared) = prepare(&options, runner)?;
     let mut summary = json!({"action":"publish","repo":repository,"wiki_root":options.wiki,"wiki_remote":remote,"default_branch":branch,"source_commit":options.commit,"page_set_digest":digest,"page_count":prepared.len(),"writer":options.writer,"reviewer":options.reviewer});
     let Some(expected) = &options.digest else {
         summary["state"] = json!("PREPARE_OK");
@@ -322,6 +384,17 @@ fn publish(
             "wiki page-set digest does not match reviewer-approved digest",
             "page_set_digest_mismatch",
         ));
+    }
+    let mut changed = Vec::new();
+    for (page, bytes) in &prepared {
+        if fs::read(page).map_err(storage)?.as_slice() != bytes.as_slice() {
+            changed.push(page.clone());
+        }
+    }
+    if changed.is_empty() {
+        summary["state"] = json!("NO_CHANGES");
+        summary["next_action"] = json!("no_wiki_publication_needed");
+        return Ok(summary);
     }
     for (page, bytes) in &prepared {
         runtime
@@ -346,30 +419,21 @@ fn publish(
     )?;
     let mut add = vec!["git".into(), "add".into(), "--".into()];
     add.extend(
-        prepared
-            .keys()
+        changed
+            .iter()
             .map(|page| page.file_name().unwrap_or_default().to_owned()),
     );
     command(runner, &add, &options.wiki, "stage_wiki_page_set")?;
-    if !git(
+    git(
         runner,
-        &["status", "--porcelain"],
+        &[
+            "commit",
+            "-m",
+            &format!("Publish wiki pages for source {}", options.commit),
+        ],
         &options.wiki,
-        "inspect_git_status",
-    )?
-    .is_empty()
-    {
-        git(
-            runner,
-            &[
-                "commit",
-                "-m",
-                &format!("Publish wiki pages for source {}", options.commit),
-            ],
-            &options.wiki,
-            "commit_formatted_wiki_pages",
-        )?;
-    }
+        "commit_formatted_wiki_pages",
+    )?;
     let local = git(
         runner,
         &["rev-parse", "HEAD"],
@@ -482,15 +546,23 @@ pub fn run(args: &[String]) -> i32 {
         let configured = std::env::var_os("AGENT_CANON_RUNTIME_ROOT")
             .filter(|value| !value.is_empty())
             .map(PathBuf::from);
+        let summary_runtime = if let Some(path) = &options.summary {
+            let configured = configured.as_deref().ok_or_else(|| {
+                failure(
+                    "wiki-publication: explicit runtime root is required",
+                    "investigate_failure",
+                )
+            })?;
+            let runtime =
+                RuntimeArtifactBoundary::for_source(&options.source, Some(configured), false)
+                    .map_err(storage)?;
+            runtime.resolve(path).map_err(storage)?;
+            Some(runtime)
+        } else {
+            None
+        };
         let summary = publish(&options, configured.as_deref(), &mut SystemRunner)?;
-        if let Some(path) = &options.summary {
-            let configured = std::env::var("AGENT_CANON_RUNTIME_ROOT").map_err(storage)?;
-            let runtime = RuntimeArtifactBoundary::for_source(
-                &options.source,
-                Some(Path::new(&configured)),
-                true,
-            )
-            .map_err(storage)?;
+        if let (Some(path), Some(runtime)) = (&options.summary, summary_runtime) {
             runtime
                 .atomic_write_bytes(
                     path,
@@ -525,6 +597,11 @@ mod tests {
         heads: String,
         local: String,
         remote: String,
+        origin: String,
+        status: String,
+        format_output: bool,
+        remote_after_push: Option<String>,
+        remote_reads: usize,
         calls: Vec<Vec<String>>,
     }
     impl Runner for FakeRunner {
@@ -535,12 +612,28 @@ mod tests {
                     .collect(),
             );
             let stdout = match args.get(1).and_then(|argument| argument.to_str()) {
-                Some("pandoc") => fs::read_to_string(args.last().unwrap())?,
+                Some("pandoc") => {
+                    let text = fs::read_to_string(args.last().unwrap())?;
+                    if self.format_output {
+                        format!("{text}\n<!-- formatted -->\n")
+                    } else {
+                        text
+                    }
+                }
                 Some("cat-file") => self.kind.clone(),
                 Some("ls-remote") if args.get(2).is_some_and(|value| value == "--symref") => {
                     self.heads.clone()
                 }
-                Some("ls-remote") => self.remote.clone(),
+                Some("ls-remote") => {
+                    self.remote_reads += 1;
+                    if self.remote_reads > 1 {
+                        self.remote_after_push
+                            .clone()
+                            .unwrap_or_else(|| self.remote.clone())
+                    } else {
+                        self.remote.clone()
+                    }
+                }
                 Some("rev-parse")
                     if args
                         .get(2)
@@ -549,7 +642,9 @@ mod tests {
                     "true".into()
                 }
                 Some("rev-parse") => self.local.clone(),
+                Some("remote") => self.origin.clone(),
                 Some("branch") => "main".into(),
+                Some("status") => self.status.clone(),
                 _ => String::new(),
             };
             Ok(Output {
@@ -586,6 +681,7 @@ mod tests {
             heads: "ref: refs/heads/main\tHEAD\n".into(),
             local: "c".repeat(40),
             remote: format!("{}\trefs/heads/main\n", "c".repeat(40)),
+            origin: "https://github.com/iwashita-nozomu/agent-canon.wiki.git".into(),
             ..Default::default()
         };
         (temporary, options, runtime, runner)
@@ -596,6 +692,18 @@ mod tests {
             let bytes = fs::read(options.wiki.join(name)).unwrap();
             digest.update(format!("{name}\0{}\0", bytes.len()));
             digest.update(bytes);
+        }
+        format!("{:x}", digest.finalize())
+    }
+    fn formatted_digest(options: &Options) -> String {
+        let mut digest = Sha256::new();
+        for name in ["Home.md", "_Footer.md", "_Sidebar.md"] {
+            let bytes = format!(
+                "{}\n<!-- formatted -->\n",
+                fs::read_to_string(options.wiki.join(name)).unwrap()
+            );
+            digest.update(format!("{name}\0{}\0", bytes.len()));
+            digest.update(bytes.as_bytes());
         }
         format!("{:x}", digest.finalize())
     }
@@ -621,6 +729,48 @@ mod tests {
                 .next_action,
             "default_branch_unavailable"
         );
+    }
+    #[test]
+    fn runtime_boundary_is_checked_before_any_wiki_side_effect() {
+        let (_temporary, options, _runtime, mut runner) = fixture();
+        fs::remove_dir_all(&options.wiki).unwrap();
+        let missing = publish(&options, None, &mut runner).unwrap_err();
+        assert_eq!(missing.next_action, "investigate_failure");
+        assert!(runner.calls.is_empty());
+        assert!(!options.wiki.exists());
+
+        let out_of_scope = publish(&options, Some(&options.source), &mut runner).unwrap_err();
+        assert_eq!(out_of_scope.next_action, "investigate_failure");
+        assert!(runner.calls.is_empty());
+        assert!(!options.wiki.exists());
+    }
+    #[test]
+    fn existing_wiki_target_and_worktree_are_checked_before_writes() {
+        let (_temporary, options, runtime, mut runner) = fixture();
+        runner.origin = "https://github.com/other/repo.wiki.git".into();
+        assert_eq!(
+            publish(&options, Some(&runtime), &mut runner)
+                .unwrap_err()
+                .next_action,
+            "wiki_target_mismatch"
+        );
+        assert!(!runner
+            .calls
+            .iter()
+            .any(|args| ["push", "add", "commit", "config"].contains(&args[1].as_str())));
+
+        let (_temporary, options, runtime, mut runner) = fixture();
+        runner.status = " M Home.md".into();
+        assert_eq!(
+            publish(&options, Some(&runtime), &mut runner)
+                .unwrap_err()
+                .next_action,
+            "preserve_or_resolve_wiki_sidecar_changes"
+        );
+        assert!(!runner
+            .calls
+            .iter()
+            .any(|args| ["push", "add", "commit", "config"].contains(&args[1].as_str())));
     }
     #[test]
     fn required_top_level_pages_are_enforced() {
@@ -666,7 +816,8 @@ mod tests {
     #[test]
     fn publish_pushes_only_default_branch_and_checks_exact_head() {
         let (_temporary, mut options, runtime, mut runner) = fixture();
-        options.digest = Some(independent_digest(&options));
+        runner.format_output = true;
+        options.digest = Some(formatted_digest(&options));
         let summary = publish(&options, Some(&runtime), &mut runner).unwrap();
         assert_eq!(summary["state"], "PUBLISHED");
         assert_eq!(summary["local_head"], "c".repeat(40));
@@ -687,7 +838,33 @@ mod tests {
             publish(&options, Some(&runtime), &mut runner)
                 .unwrap_err()
                 .next_action,
+            "wiki_sidecar_head_mismatch"
+        );
+    }
+    #[test]
+    fn post_push_remote_head_mismatch_is_reported() {
+        let (_temporary, mut options, runtime, mut runner) = fixture();
+        runner.format_output = true;
+        runner.remote_after_push = Some("different\trefs/heads/main".into());
+        options.digest = Some(formatted_digest(&options));
+        assert_eq!(
+            publish(&options, Some(&runtime), &mut runner)
+                .unwrap_err()
+                .next_action,
             "retry_with_exact_default_branch_readback"
         );
+        assert!(runner.calls.iter().any(|args| args[1] == "push"));
+    }
+    #[test]
+    fn unchanged_page_set_skips_all_publication_mutations() {
+        let (_temporary, mut options, runtime, mut runner) = fixture();
+        options.digest = Some(independent_digest(&options));
+        let summary = publish(&options, Some(&runtime), &mut runner).unwrap();
+        assert_eq!(summary["state"], "NO_CHANGES");
+        assert_eq!(summary["next_action"], "no_wiki_publication_needed");
+        assert!(!runner
+            .calls
+            .iter()
+            .any(|args| ["push", "add", "commit", "config"].contains(&args[1].as_str())));
     }
 }

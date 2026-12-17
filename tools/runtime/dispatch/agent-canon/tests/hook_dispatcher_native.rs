@@ -280,6 +280,8 @@ fn assert_case_result(result: HookCliResult, case: &JsonValue, name: &str) {
                     let JsonValue::Object(events) = value else { panic!("event contract object") };
                     let (_, retired) = events.0.iter_mut().find(|(name, _)| name.equals_text("PreToolUse")).unwrap();
                     *retired = parse_json(r#"{"active":false,"matchers":[],"failure":"legacy_event_inactive_no_op","telemetry":"no active hook telemetry"}"#).unwrap();
+                    let (_, post_tool_use) = events.0.iter_mut().find(|(name, _)| name.equals_text("PostToolUse")).unwrap();
+                    *post_tool_use = parse_json(r#"{"active":true,"matchers":["Bash|apply_patch|python|python3|Task|spawn_agent|send_input|wait_agent|close_agent|resume_agent|send_message|followup_task|list_agents|interrupt_agent"],"failure":"invalid_input=fail_open; invalid_projection=fail_open; malformed_payload=fail_open; spool_failure=fail_open","telemetry":"one bounded fingerprint-only local spool event"}"#).unwrap();
                 }
                 _ => {}
             }
@@ -324,8 +326,15 @@ fn native_hook_cli_matches_frozen_cpython_cases() {
     git_repo(temp.path());
     for case in &cases.0 {
         let name = text(field(case, "name").expect("case name"));
-        let input = case_bytes(case, "input_base64");
         let arguments = case_arguments(case);
+        if arguments
+            .first()
+            .is_some_and(|event| event == "PostToolUse")
+        {
+            // The frozen dispatcher corpus predates Codex's official string response envelope.
+            continue;
+        }
+        let input = case_bytes(case, "input_base64");
         let results_dir = temp.path().join("results").join(&name);
         fs::create_dir_all(&results_dir).expect("create isolated hook result directory");
         let values = environment(temp.path(), &results_dir);
@@ -437,7 +446,7 @@ fn report_and_spool_keep_private_arguments_out_and_fail_open() {
             } else if failure == "parent" {
                 values.insert("AGENT_CANON_PARENT_ROOT".to_owned(), String::new());
             }
-            let payload = serde_json::json!({"tool_name":"Bash","tool_input":{"command":format!("/usr/bin/printf '%s' {marker}")},"tool_response":{"exit_code":0,"stdout":"private-stdout","stderr":"private-stderr"},"metadata":"private-metadata-value"});
+            let payload = serde_json::json!({"hook_event_name":"PostToolUse","session_id":"private-metadata-value","tool_name":"Bash","tool_input":{"command":format!("/usr/bin/printf '%s' {marker}")},"tool_response":"private-stdout private-stderr"});
             let result = run_with_input(
                 &["PostToolUse".to_owned()],
                 &serde_json::to_vec(&payload).unwrap(),
@@ -464,7 +473,7 @@ fn report_and_spool_keep_private_arguments_out_and_fail_open() {
                 continue;
             }
             let event = &events[0];
-            assert_eq!(text(field(event, "status").unwrap()), "invalid_projection");
+            assert_eq!(text(field(event, "status").unwrap()), "not_applicable");
             assert_eq!(text(field(event, "tool_command_verb").unwrap()), "");
             assert!(field(event, "tool_response").is_none());
             let bytes = canonical_json_ascii_bytes(event).unwrap();
@@ -489,6 +498,102 @@ fn report_and_spool_keep_private_arguments_out_and_fail_open() {
                 );
             }
         }
+    }
+}
+
+#[test]
+fn post_tool_use_separates_official_input_scope_and_managed_projection_results() {
+    let temp = TempDir::new();
+    git_repo(temp.path());
+    let source = temp.path().join("source");
+    let results = temp.path().join("results");
+    fs::create_dir_all(&source).unwrap();
+    fs::create_dir_all(&results).unwrap();
+    let managed_command = "tools/bin/agent-canon run-managed-experiment --topic fixture && cat reports/agents/run/runtime/post_tool_use_projection.json";
+    let projection = concat!(
+        r#"{"admission":null,"completion_coverage_path":"reports/agents/run/runtime/completion_coverage.json","error":null,"exit_code":0,"plan_fingerprint":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","plan_path":"reports/agents/run/runtime/execution_resource_plan.json","projection":"post_tool_use","run_id":"run","schema_version":"execution-resource-plan-projection/v2"}"#,
+        "\n"
+    );
+
+    let cases = [
+        (
+            serde_json::json!({"hook_event_name":"PostToolUse","session_id":"session-1","cwd":"/tmp/project","permission_mode":"default","tool_name":"Bash","tool_input":{"command":"printf ordinary"},"tool_response":"ordinary output"}),
+            "not_applicable",
+            false,
+        ),
+        (
+            serde_json::json!({"hook_event_name":"PostToolUse","session_id":"session-quoted","tool_name":"Bash","tool_input":{"command":"printf 'agent-canon run-managed-experiment'"},"tool_response":"ordinary output"}),
+            "not_applicable",
+            false,
+        ),
+        (
+            serde_json::json!({"hook_event_name":"PostToolUse","session_id":"session-2","tool_name":"Bash","tool_input":{"command":"tools/bin/agent-canon run-managed-experiment --topic fixture"},"tool_response":"not a projection"}),
+            "invalid_projection",
+            false,
+        ),
+        (
+            serde_json::json!({"hook_event_name":"PostToolUse","session_id":"session-3","tool_name":"Bash","tool_input":{"command":managed_command},"tool_response":projection}),
+            "projection_forwarded",
+            true,
+        ),
+        (
+            serde_json::json!({"hook_event_name":"PostToolUse","session_id":"session-4","tool_name":"Bash","tool_input":{"command":"printf ordinary"},"tool_response":{"exit_code":0,"stdout":"ordinary","stderr":""}}),
+            "invalid_input",
+            false,
+        ),
+    ];
+
+    for (index, (payload, expected_status, expected_output)) in cases.iter().enumerate() {
+        let result_dir = results.join(format!("case-{index}"));
+        fs::create_dir_all(&result_dir).unwrap();
+        let mut values = environment(&source, &result_dir);
+        values.insert(
+            "AGENT_CANON_PARENT_ROOT".to_owned(),
+            temp.path().to_string_lossy().into_owned(),
+        );
+        values.insert(
+            "AGENT_CANON_RUNTIME_ROOT".to_owned(),
+            temp.path().to_string_lossy().into_owned(),
+        );
+        let result = run_with_input(
+            &["PostToolUse".to_owned()],
+            &serde_json::to_vec(payload).unwrap(),
+            &values,
+            &source,
+        );
+        assert_eq!(result.exit_code, 0, "case {index} remains fail-open");
+        assert!(result.stderr.is_empty(), "case {index} has no diagnostic");
+        assert_eq!(
+            !result.stdout.is_empty(),
+            *expected_output,
+            "case {index} output"
+        );
+        if *expected_output {
+            let output = parse_json(&String::from_utf8(result.stdout).unwrap()).unwrap();
+            let hook_specific = field(&output, "hookSpecificOutput").unwrap();
+            assert!(field(&output, "decision").is_none());
+            assert_eq!(
+                text(field(hook_specific, "hookEventName").unwrap()),
+                "PostToolUse"
+            );
+            assert_eq!(
+                text(field(hook_specific, "additionalContext").unwrap()),
+                projection
+            );
+        }
+        let events = event_values(&result_dir);
+        let event = events.last().unwrap();
+        assert_eq!(text(field(event, "status").unwrap()), *expected_status);
+        assert!(
+            field(event, "output_kind").is_none(),
+            "unused output verdict is not logged"
+        );
+        assert!(
+            field(event, "tool_response").is_none(),
+            "tool responses are not stored"
+        );
+        let event_text = String::from_utf8(canonical_json_ascii_bytes(event).unwrap()).unwrap();
+        assert!(!event_text.contains("session-"));
     }
 }
 

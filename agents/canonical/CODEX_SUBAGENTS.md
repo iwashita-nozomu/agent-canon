@@ -228,16 +228,18 @@ family and selected role guidance when that route is chosen. Keep the evaluator
 read-only and artifact-only; the evaluation reviewer owns scoring and
 convergence. The evaluator prompt uses
 the current Scenario Packet, packet-listed files, `do_not_read`, and fixed
-output schema.
+output schema. The [Prompt and Skill Evaluation
+Checklist](../../documents/codex/prompt-skill-evaluation-checklist.md) is the
+single owner for report scoring, convergence, and completion criteria.
 The evaluator's `mini_skill_evaluator_medium` profile (`gpt-6-luna/medium`) is
 reserved for this explicit T14 lane; no permanent team role uses that profile.
 
-1. Parent Iteration 0 freezes one answer-free Scenario Packet for each frozen
-   scenario: `full` and `changed`. The packet carries
-   the full Prompt Under Test text and path, Canonical Target Files, Prompt
-   Dependency Files, the frozen scenario, requirements/checklist, method, and
-   fixed report grammar. Expected commands, expected artifacts, answers, prior
-   evaluator reasoning, and prior results stay in parent-local evidence.
+1. Parent Iteration 0 freezes two answer-free Scenario Packets: `full` and
+   `changed`. Each packet carries the full Prompt Under Test text and path,
+   Canonical Target Files, Prompt Dependency Files, requirements/checklist,
+   method, and fixed report grammar. Expected commands, expected artifacts,
+   answers, prior evaluator reasoning, and prior results stay in parent-local
+   evidence.
 2. Each iteration launches a fresh `skill_evaluator` instance for exactly one
    scenario. Every scenario, iteration, and malformed-report rerun receives a
    new instance. Fresh provenance includes a unique instance ID,
@@ -245,22 +247,21 @@ reserved for this explicit T14 lane; no permanent team role uses that profile.
 3. A malformed report is unscored and rerun with a new fresh evaluator on the
    same frozen packet. It is neither a pass nor a convergence iteration.
 4. After every return, the evaluation reviewer scores the observed `Output` and
-   requirement observations against the frozen checklist. The evaluator emits report
-   validity through `evaluation_status` and initializes feedback / learning
-   fields as unresolved. It emits no reviewer score or convergence status; the
-   evaluation reviewer artifact owns `parent_score_percent`, `parent_critical_pass`,
-   and the final feedback / learning resolution.
-6. An iteration converges only when all three scenarios have valid reports,
-   parent-passing requirements, `ambiguity=none`, and the exact renderer-route
-   requirements. Completion requires two consecutive converged iterations,
-   matching per-scenario retry counts, zero retries, and a hold-out gap below
-   15 percentage points in both iterations.
+   requirement observations by the checklist. The evaluator's
+   `evaluation_status` reports validity only; it emits no reviewer score or
+   convergence status. The evaluation reviewer artifact owns
+   `parent_score_percent`, `parent_critical_pass`, and feedback / learning
+   resolution.
+5. Use the checklist's two frozen packets for each iteration and its stated
+   convergence and completion rules. Do not add an implicit third case or infer
+   a hold-out result. A claim about unknown-case generalization requires an
+   independent fixture and acceptance criteria defined before evaluation.
 
 The evaluation reviewer records packet digest, evaluator provenance, raw report,
 parsed requirements, `parent_score_percent`, `parent_critical_pass`, retry count,
-ambiguity, and convergence decision.
-The evaluator receives exactly the packet-listed files. Team context and prior
-reports stay in parent-local evidence.
+ambiguity, and convergence decision as specified by the checklist. The evaluator
+receives exactly the packet-listed files. Team context and prior reports stay in
+parent-local evidence.
 
 ## Skill-Level Responsibility Boundaries
 
