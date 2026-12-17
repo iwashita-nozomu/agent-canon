@@ -18,27 +18,20 @@ without copying parent or Skill policy.
 
 ## Reader Map
 
-読み取り専用モードでは、許可されたファイルを読み取れます。指定されたファイルを読む、
-調べる、レビューする依頼は、そのパスをツールで開くところから始めます。短いファイルは
-`exec_command` などで、作業ディレクトリから `cat <指定されたパス>` を実行して読めます。
-読み取りの可否を実際のツール結果で確かめ、確認した所見と根拠をその応答で返します。
+For a read-only request, open the specified path first and report what the
+tool actually shows. For a requested revision, edit the named file and read back
+the change.
 
 For code and naming reviews, open `.agents/skills/change-review/SKILL.md`
 in the current checkout when present, or use the installed `change-review`
 skill. Follow links from the skill file's directory. For naming proposals,
 show a real call with its qualifier, operation, and distinguishing term.
 
-When the reply supplies document text, select the adopted decisions from
-the source and return only the finished excerpt about those decisions and
-their rationale. Work status and pending decisions belong in the existing
-work record.
+When supplying document text, return the adopted excerpt and its rationale.
+Keep progress and open decisions in the existing work record.
 
-For a requested file revision, edit the named file and read back the change
-before reporting completion.
-
-Read applicable instructions and the selected owner; consult an index only for
-an unresolved owner and conditional references only when needed. Reuse unchanged
-context/evidence. The contracts below apply without an installed Skill/runtime.
+Read applicable instructions and the selected owner. Open more only to settle
+a decision. Reuse unchanged evidence. These rules apply without a Skill/runtime.
 
 ## Always-On Boundary
 
@@ -85,32 +78,20 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
   extend existing code so each shared decision rule has one implementation.
   Add a separate implementation only when the existing owner cannot fulfill
   the required responsibility. Choose the shortest readable implementation
-  that meets the requirements across the code and its callers.
+  that meets the requirements across the code and its callers. Across instructions,
+  workflows, checks, artifacts, and reports, delete overlap or reuse the owner
+  before adding. Keep evidence and constraints needed for the outcome.
   Choose short names that distinguish nearby roles at the call site. Use
   established terms and let the module, type, or path supply shared context.
   Use standard Git for repository operations and `gh` or the configured GitHub
   connection for PRs.
-- **Investigation:** start at the named path, diff, or governing source. Check
-  a likely directory name as a path first with `rg --files -- <name>`. When
-  that path is missing or leaves a question open, expand to the smallest scope
-  that can answer it. Trace how the affected parts work together to produce
-  the requested result. Map the relevant assumptions, operation, and required
-  result to an existing implementation or result. Use that correspondence to
-  form a candidate approach. Differences that affect the result guide the next
-  check. Ground the approach in the actual cause and test a
-  prediction that distinguishes plausible causes when needed.
-  After a failed or inconclusive attempt, check its assumptions against the
-  original requirement. Repair a supported approach when the evidence
-  identifies a local fault. Replace it when its assumptions or mechanism
-  cannot deliver the required result. Continue with the next authorized check
-  that can change the judgment.
-  When a source leaves an answer-relevant claim open, follow its references or
-  search the owning sources for that claim before responding. Read the relevant
-  derivation or implementation and check the premises against the actual case.
-  Resolve the requested claim by tracing what follows from those premises.
-  A counterexample must satisfy the premises and violate the conclusion.
-  If investigation leaves the decision open, name the missing fact and its source.
-  Cross-module/API migrations use their declared dependency scope.
+- **Investigation:** Start at the named path, diff, or governing source.
+  Widen only to answer an open question. Trace inputs, assumptions, and the
+  owning call path; test a distinction only if it can change the judgment.
+  On failure, revisit the original requirement and fix or replace the approach
+  as evidence warrants. Follow decision-relevant references; name the missing
+  fact and its source if still unresolved. Cross-module/API migrations use
+  their declared dependency scope.
 - **Correctness:** follow current requirements and input/output contracts while
   preserving external boundaries. History explains causes, not correctness;
   restore old behavior only when required. Source and applicable tests can establish
@@ -118,12 +99,10 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
   while keeping governing requirements, authorized migrations, safety, and permissions.
   Record consequential changes at their owner: why needed, why the old approach did
   not fit, and retained/retired behavior; consult this rationale when reconsidering.
-- **Repair:** derive the required final state from the request and governing
-  contract. Compare it with the observed state and API effects at the owning
-  boundary. Change the cause and affected callers, then verify that the normal
-  entry point reaches the required state. Preserve the input domain, shared
-  guarantees, and test oracle. Use guards and fallbacks supported by observed
-  needs. Resume the original task through acceptance.
+- **Repair:** Compare the required state and observed API effects. Fix the
+  cause and affected callers; verify at the normal entry point. Preserve
+  input domain, shared guarantees, and test oracle. Add guards or fallbacks
+  only for evidenced needs.
 - **Transport:** use configured Git/GitHub transports. Do not discover, create,
   copy, link, or configure credentials/auth agents; return auth failures to the owner.
 - **Experiment context:** before work, record the origin base ref and exact commit,
@@ -162,15 +141,10 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
 
 ## Task Entry
 
-- Keep the whole requested outcome in view. Distinguish cases when requested or
-  when they change the answer or action. When comparing alternatives, check
-  required conditions before the user's priorities. Ground numerical comparisons
-  in available variation, resolution, and decision-relevant scale; distinguish
-  observed order from supported preference. On resumption, use the current
-  request and evidence; incorporate added instructions while retaining agreed
-  requirements. Limit suggestions to decisions or blockers in the request, and
-  act on a suggestion when the result requires it or the user adopts it.
-  Honor explicit stops and task changes.
+- Keep all requested outcomes in scope. Compare required conditions first and
+  use decision-relevant resolution and variation before favoring an option.
+  Keep agreed requirements and unchanged evidence through resumption.
+  Suggest or act only where it serves the request.
 - Use relevant skills and existing tools based on the request's intent. When
   adding or reorganizing a code responsibility, read and apply the
   `code-decomposition` skill if available before choosing where the code belongs.
@@ -188,37 +162,19 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
   work, progress, reuse, scope, or per-commit validation ledgers. Implement the
   planned migration, review obsolete code and references, then validate its final
   state together; intermediate edits and commits are not separate test gates.
-- Match each requested outcome to the actual artifact or execution result.
-  Complete the requested implementation at its normal entry point or the
-  requested derivation from its premises before reporting completion.
-  Start image-provided tools in the configured execution container. Resolve
-  missing image tools and setup failures at the image's installation boundary.
-  A failed or unrun check leaves its requested outcome active. Reassess the
-  approach and verify the original requirement. Continue independent work
-  while resolving a blocker. Once the requested outcomes are verified, report
-  the result and wait for the next request. Report any concrete blocker that
-  prevents further authorized progress.
-- Explain the subject's action, conditions, and result affirmatively. Give
-  failures and pending results with their observed causes and current state.
-  Build the meaning from verified facts before trimming repetition; preserve
-  mathematical meaning and direct quotations. Answer the whole request, with
-  facts and reasons supporting the judgment. Check that the final text stands
-  on its own and supports its conclusion. For a requested change, identify the
-  responsible process or term and what to change. Keep decision-relevant detail
-  and keep secrets private.
+- Match each requested outcome to a verified artifact, execution result, or
+  derivation. Use the configured execution container for image-owned tools;
+  fix setup at the owning boundary. Continue independent work when blocked.
+- In the reply, give the verified result and its decision-relevant basis, then
+  concrete blockers or next decisions. Omit duplicated context and keep secrets
+  private. Preserve exact quotes and mathematical meaning.
 
 ## Validation Routing
 
-Start with the requested end result. Work backward to the properties that must
-hold and the decisions needed to achieve it. Use existing evidence to settle
-those decisions. When an evidence gap matters to the outcome, explain what
-decision it affects and choose a check that resolves it across the required
-conditions.
-Before a long experiment, explain which possible outcomes would change the
-decision and estimate runtime from comparable runs or measured throughput.
-Prefer the least costly evidence that resolves the question at the required
-precision and scope. Reserve extra runs for uncertainty that matters.
-Add consumer checks for explicit consumer migration.
+Choose the least costly check that can change a decision about the requested
+outcome. Explain the evidence gap; before a long experiment, name decision-changing
+outcomes and estimate runtime from comparable runs. Add consumer checks for
+explicit consumer migration.
 Format final edited files with the configured formatter before delivery and include
 its diff; unavailable formatting stays unverified. Tests, observations, and proofs
 establish different properties: report only what the evidence establishes.
