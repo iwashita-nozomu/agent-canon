@@ -111,6 +111,24 @@ def test_parse_failure_before_help_is_not_success(
 
 
 @pytest.mark.parametrize(
+    ("argv", "expected_code"),
+    [
+        (("k", "search", "--content"), "query_required"),
+        (("k", "search", "--history"), "usage"),
+    ],
+)
+def test_content_search_requires_an_explicit_query_and_backend(
+    native: str, tmp_path: Path, argv: tuple[str, ...], expected_code: str
+) -> None:
+    runtime = tmp_path / "runtime"
+    result = invoke(native, runtime, *argv)
+    assert result.returncode == 2
+    assert json.loads(result.stderr)["code"] == expected_code
+    assert result.stdout == ""
+    assert not runtime.exists()
+
+
+@pytest.mark.parametrize(
     "argv",
     [
         ("k", "--help"),
@@ -439,6 +457,408 @@ def test_read_show_is_opt_in_and_search_hashes_file(
         native, runtime, "k", "search", "--query", "archived body", log_root=log_root
     )
     assert json.loads(body_search.stdout)["results"] == []
+
+
+def test_explicit_memvid_content_search_stays_local_and_body_free(
+    native: str, tmp_path: Path
+) -> None:
+    runtime, log_root = tmp_path / "runtime", tmp_path / "private-log"
+    body = "Private sentence with the unique English lighthouse phrase and こんにちは indexing.\n"
+    added = metadata(invoke(native, runtime, "k", "add", "topic", body.rstrip()))
+    locator = added["locator"]
+    candidate = runtime / "spool/private-feedback" / locator
+    digest = "sha256:" + hashlib.sha256(candidate.read_bytes()).hexdigest()
+
+    metadata_only = invoke(
+        native,
+        runtime,
+        "k",
+        "search",
+        "--query",
+        "lighthouse",
+        log_root=log_root,
+    )
+    assert metadata_only.returncode == 0, metadata_only.stderr
+    assert json.loads(metadata_only.stdout)["results"] == []
+
+    content = invoke(
+        native,
+        runtime,
+        "k",
+        "search",
+        "--content",
+        "--query",
+        "lighthouse",
+        log_root=log_root,
+    )
+    assert content.returncode == 0, content.stderr
+    payload = json.loads(content.stdout)
+    assert payload["backend"] == "memvid-core@2.0.140"
+    assert payload["mode"] == "content"
+    assert payload["history"] is False
+    assert payload["results"] == [
+        {
+            "locator": locator,
+            "content_digest": digest,
+            "status": "indexed",
+            "storage": ["pending"],
+            "source_revision": digest,
+            "source_time": "unavailable",
+            "historical": False,
+            "rank": 1,
+        }
+    ]
+    assert body not in content.stdout + content.stderr
+    assert "lighthouse" not in content.stdout + content.stderr
+    index = runtime / "private-feedback-search/private-feedback.mv2"
+    assert index.is_file()
+
+    reopened = invoke(
+        native,
+        runtime,
+        "k",
+        "search",
+        "--content",
+        "--query",
+        "こんにちは",
+        log_root=tmp_path / "offline-log-not-mounted",
+    )
+    assert reopened.returncode == 0, reopened.stderr
+    assert json.loads(reopened.stdout)["results"][0]["locator"] == locator
+    assert body not in reopened.stdout + reopened.stderr
+
+    copied_runtime = tmp_path / "copied-runtime"
+    (copied_runtime / "spool").mkdir(parents=True)
+    shutil.copytree(
+        runtime / "spool/private-feedback",
+        copied_runtime / "spool/private-feedback",
+    )
+    shutil.copytree(
+        runtime / "private-feedback-search",
+        copied_runtime / "private-feedback-search",
+    )
+    copied = invoke(
+        native,
+        copied_runtime,
+        "k",
+        "search",
+        "--content",
+        "--query",
+        "lighthouse",
+        log_root=tmp_path / "copy-has-no-mounted-log",
+    )
+    assert copied.returncode == 0, copied.stderr
+    assert json.loads(copied.stdout)["results"][0]["locator"] == locator
+    assert body not in copied.stdout + copied.stderr
+
+    direct_read = invoke(
+        native,
+        runtime,
+        "k",
+        "read",
+        locator,
+        "--task",
+        "read-1",
+        log_root=log_root,
+    )
+    assert metadata(direct_read)["locator"] == locator
+    assert body not in direct_read.stdout + direct_read.stderr
+    assert not (
+        runtime / "spool/private-feedback/knowledge/topics/topic/use-receipt.md"
+    ).exists()
+    shown = invoke(
+        native,
+        runtime,
+        "k",
+        "read",
+        locator,
+        "--show",
+        "--task",
+        "read-1",
+        log_root=log_root,
+    )
+    assert body.strip() in shown.stdout
+
+    feedback_body = "feedback-only retrieval phrase"
+    feedback_meta = metadata(
+        invoke(native, runtime, "f", "add", "review", feedback_body)
+    )
+    feedback_search = invoke(
+        native,
+        runtime,
+        "k",
+        "search",
+        "--content",
+        "--query",
+        "retrieval",
+        log_root=log_root,
+    )
+    feedback_hit = next(
+        item
+        for item in json.loads(feedback_search.stdout)["results"]
+        if item["locator"] == feedback_meta["locator"]
+    )
+    feedback_record = runtime / "spool/private-feedback" / feedback_meta["locator"]
+    assert (
+        feedback_hit["content_digest"]
+        == "sha256:" + hashlib.sha256(feedback_record.read_bytes()).hexdigest()
+    )
+    feedback_read = invoke(
+        native,
+        runtime,
+        "k",
+        "read",
+        feedback_meta["locator"],
+        "--task",
+        "read-feedback",
+        log_root=log_root,
+    )
+    assert metadata(feedback_read)["kind"] == "feedback-record-metadata"
+    assert feedback_body not in feedback_read.stdout
+    feedback_shown = invoke(
+        native,
+        runtime,
+        "k",
+        "read",
+        feedback_meta["locator"],
+        "--show",
+        "--task",
+        "read-feedback",
+        log_root=log_root,
+    )
+    assert feedback_shown.stdout.splitlines()[1:] == [feedback_body]
+
+
+def test_memvid_index_deduplicates_sources_tracks_revisions_and_separates_history(
+    native: str, tmp_path: Path
+) -> None:
+    runtime, log_root = tmp_path / "runtime", tmp_path / "private-log"
+    metadata(invoke(native, runtime, "k", "add", "topic", "old revision lighthouse"))
+    locator = "knowledge/topics/topic/candidate.md"
+    pending = runtime / "spool/private-feedback" / locator
+    archived = log_root / locator
+    archived.parent.mkdir(parents=True)
+    archived.write_bytes(pending.read_bytes())
+
+    first = invoke(
+        native,
+        runtime,
+        "k",
+        "search",
+        "--content",
+        "--query",
+        "lighthouse",
+        log_root=log_root,
+    )
+    assert first.returncode == 0, first.stderr
+    first_payload = json.loads(first.stdout)
+    first_record = next(
+        item for item in first_payload["results"] if item["locator"] == locator
+    )
+    assert first_record["storage"] == ["archived", "pending"]
+    assert (
+        len([item for item in first_payload["results"] if item["locator"] == locator])
+        == 1
+    )
+    old_digest = first_record["content_digest"]
+    index = runtime / "private-feedback-search/private-feedback.mv2"
+    first_frames = first_payload["index_frames"]
+
+    # Fixture mutation represents an authorized source revision delivered by the host owner.
+    revised = pending.read_text(encoding="utf-8").replace(
+        "old revision lighthouse", "new revision seaglass"
+    )
+    pending.write_text(revised, encoding="utf-8")
+    archived.write_text(revised, encoding="utf-8")
+    updated = invoke(
+        native,
+        runtime,
+        "k",
+        "search",
+        "--content",
+        "--query",
+        "seaglass",
+        log_root=log_root,
+    )
+    assert updated.returncode == 0, updated.stderr
+    updated_payload = json.loads(updated.stdout)
+    current = next(
+        item for item in updated_payload["results"] if item["locator"] == locator
+    )
+    assert current["content_digest"] != old_digest
+    assert current["historical"] is False
+    assert updated_payload["index_frames"] > first_frames
+
+    stale = invoke(
+        native,
+        runtime,
+        "k",
+        "search",
+        "--content",
+        "--query",
+        "lighthouse",
+        log_root=log_root,
+    )
+    assert stale.returncode == 0, stale.stderr
+    assert all(
+        item["locator"] != locator for item in json.loads(stale.stdout)["results"]
+    )
+
+    historical = invoke(
+        native,
+        runtime,
+        "k",
+        "search",
+        "--content",
+        "--history",
+        "--query",
+        "lighthouse",
+        log_root=log_root,
+    )
+    assert historical.returncode == 0, historical.stderr
+    history_rows = json.loads(historical.stdout)["results"]
+    assert len([item for item in history_rows if item["locator"] == locator]) == 1
+    assert next(item for item in history_rows if item["locator"] == locator)[
+        "historical"
+    ]
+
+    # Same source snapshot is idempotent: the current frame is not reinserted.
+    repeated = invoke(
+        native,
+        runtime,
+        "k",
+        "search",
+        "--content",
+        "--query",
+        "seaglass",
+        log_root=log_root,
+    )
+    assert repeated.returncode == 0, repeated.stderr
+    assert (
+        json.loads(repeated.stdout)["index_frames"] == updated_payload["index_frames"]
+    )
+
+    pending.unlink()
+    archived.unlink()
+    removed = invoke(
+        native,
+        runtime,
+        "k",
+        "search",
+        "--content",
+        "--query",
+        "seaglass",
+        log_root=log_root,
+    )
+    assert removed.returncode == 0, removed.stderr
+    assert all(
+        item["locator"] != locator for item in json.loads(removed.stdout)["results"]
+    )
+    removed_history = invoke(
+        native,
+        runtime,
+        "k",
+        "search",
+        "--content",
+        "--history",
+        "--query",
+        "seaglass",
+        log_root=log_root,
+    )
+    assert removed_history.returncode == 0, removed_history.stderr
+    assert any(
+        item["locator"] == locator
+        for item in json.loads(removed_history.stdout)["results"]
+    )
+
+
+def test_memvid_hit_carries_archived_source_revision_and_time(
+    native: str, tmp_path: Path
+) -> None:
+    runtime, log_root = tmp_path / "runtime", tmp_path / "private-log"
+    meta = metadata(invoke(native, runtime, "k", "add", "topic", "source anchor"))
+    locator = meta["locator"]
+    archived = log_root / locator
+    archived.parent.mkdir(parents=True)
+    archived.write_bytes((runtime / "spool/private-feedback" / locator).read_bytes())
+    subprocess.run(["git", "-C", str(log_root), "init", "-q"], check=True)
+    subprocess.run(
+        ["git", "-C", str(log_root), "config", "user.name", "Fixture"], check=True
+    )
+    subprocess.run(
+        ["git", "-C", str(log_root), "config", "user.email", "fixture@example.invalid"],
+        check=True,
+    )
+    environment = {
+        **os.environ,
+        "GIT_AUTHOR_DATE": "2026-10-01T00:00:00+00:00",
+        "GIT_COMMITTER_DATE": "2026-10-01T00:00:00+00:00",
+    }
+    subprocess.run(
+        ["git", "-C", str(log_root), "add", "--", locator],
+        check=True,
+        env=environment,
+    )
+    subprocess.run(
+        ["git", "-C", str(log_root), "commit", "-q", "-m", "fixture source"],
+        check=True,
+        env=environment,
+    )
+    revision = subprocess.check_output(
+        ["git", "-C", str(log_root), "rev-parse", "HEAD"], text=True
+    ).strip()
+    timestamp = subprocess.check_output(
+        ["git", "-C", str(log_root), "show", "-s", "--format=%cI", "HEAD"],
+        text=True,
+    ).strip()
+
+    result = invoke(
+        native,
+        runtime,
+        "k",
+        "search",
+        "--content",
+        "--query",
+        "anchor",
+        log_root=log_root,
+    )
+    assert result.returncode == 0, result.stderr
+    hit = json.loads(result.stdout)["results"][0]
+    assert hit["source_revision"] == revision
+    assert hit["source_time"] == timestamp
+
+
+def test_corrupt_memvid_index_rebuilds_from_authorized_sources(
+    native: str, tmp_path: Path
+) -> None:
+    runtime = tmp_path / "runtime"
+    metadata(invoke(native, runtime, "f", "add", "topic", "rebuildable anchor phrase"))
+    log_root = tmp_path / "private-log"
+    first = invoke(
+        native,
+        runtime,
+        "k",
+        "search",
+        "--content",
+        "--query",
+        "anchor",
+        log_root=log_root,
+    )
+    assert first.returncode == 0, first.stderr
+    index = runtime / "private-feedback-search/private-feedback.mv2"
+    index.write_bytes(b"invalid mv2")
+    rebuilt = invoke(
+        native,
+        runtime,
+        "k",
+        "search",
+        "--content",
+        "--query",
+        "anchor",
+        log_root=log_root,
+    )
+    assert rebuilt.returncode == 0, rebuilt.stderr
+    assert json.loads(rebuilt.stdout)["results"] == json.loads(first.stdout)["results"]
 
 
 def test_use_requires_same_digest_in_distinct_scopes(

@@ -6,6 +6,7 @@
 // downstream implementation ../../../../../tests/agent_tools/test_private_feedback.py verifies public behavior
 // @dependency-end
 
+use crate::private_feedback_index;
 use crate::runtime_boundary::RuntimeDirectory;
 use regex::Regex;
 use serde_json::{json, Value};
@@ -62,6 +63,8 @@ struct Args {
     show: bool,
     structured: bool,
     query: String,
+    content_search: bool,
+    history_search: bool,
 }
 
 fn looks_like_option(value: &str) -> bool {
@@ -184,6 +187,16 @@ fn parse(raw: &[String]) -> Result<Option<Args>> {
                     index += 2;
                     continue;
                 }
+                "--content" if args.operation == "search" => {
+                    args.content_search = true;
+                    index += 1;
+                    continue;
+                }
+                "--history" if args.operation == "search" => {
+                    args.history_search = true;
+                    index += 1;
+                    continue;
+                }
                 _ if looks_like_option(value) => {
                     unknown = true;
                     index += 1;
@@ -212,6 +225,18 @@ fn parse(raw: &[String]) -> Result<Option<Args>> {
         return Err(fail(
             "input_required",
             "structured capture requires --stdin",
+        ));
+    }
+    if args.history_search && !args.content_search {
+        return Err(fail(
+            "usage",
+            "--history requires the explicit --content search backend",
+        ));
+    }
+    if args.content_search && args.query.trim().is_empty() {
+        return Err(fail(
+            "query_required",
+            "content search requires --query with non-empty text",
         ));
     }
     Ok(Some(args))
@@ -410,6 +435,7 @@ fn log_root(args: &Args) -> Result<PathBuf> {
 }
 
 struct Store {
+    runtime_root: PathBuf,
     runtime: RuntimeDirectory,
     spool: RuntimeDirectory,
 }
@@ -432,11 +458,16 @@ impl Store {
             })?;
         let path = expanded_absolute(configured.trim(), "runtime_root_invalid")?;
         let runtime = RuntimeDirectory::open(&path, true).map_err(storage)?;
+        let runtime_root = std::fs::canonicalize(&path).map_err(storage)?;
         let spool = runtime
             .child(Path::new("spool/private-feedback"), true)
             .map_err(storage)?;
         spool.make_private().map_err(storage)?;
-        Ok(Self { runtime, spool })
+        Ok(Self {
+            runtime_root,
+            runtime,
+            spool,
+        })
     }
 
     fn locked<T>(&self, operation: impl FnOnce() -> Result<T>) -> Result<T> {
@@ -643,31 +674,150 @@ fn skill_content(topic: &str, body: &str, hash: &str, scopes: &BTreeSet<String>)
     )
 }
 
+struct ReadLocator {
+    path: PathBuf,
+    kind: &'static str,
+    topic: String,
+    feedback: bool,
+}
+
+fn read_locator(value: &str) -> Result<Option<ReadLocator>> {
+    if !value.contains('/') && !value.contains('\\') {
+        return Ok(None);
+    }
+    let normalized = value.replace('\\', "/");
+    let path = PathBuf::from(&normalized);
+    if path.is_absolute()
+        || path
+            .components()
+            .any(|part| !matches!(part, Component::Normal(_)))
+    {
+        return Err(fail("locator_invalid", "private record locator is invalid"));
+    }
+    let components = path
+        .components()
+        .map(|part| part.as_os_str().to_str().unwrap_or_default())
+        .collect::<Vec<_>>();
+    let (kind, topic, feedback) = match components.as_slice() {
+        ["knowledge", "topics", topic, "candidate.md"] => {
+            ("knowledge-record-metadata", *topic, false)
+        }
+        ["feedback", topic, file]
+            if Path::new(file).extension().and_then(|ext| ext.to_str()) == Some("md") =>
+        {
+            let stem = Path::new(file)
+                .file_stem()
+                .and_then(|name| name.to_str())
+                .unwrap_or_default();
+            if stem.len() != 16 || !stem.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+                return Err(fail(
+                    "locator_invalid",
+                    "private feedback locator digest is invalid",
+                ));
+            }
+            ("feedback-record-metadata", *topic, true)
+        }
+        _ => {
+            return Err(fail(
+                "locator_invalid",
+                "private record locator is outside readable records",
+            ))
+        }
+    };
+    let normalized_topic = topic_slug(topic)?;
+    if normalized_topic != topic {
+        return Err(fail(
+            "locator_invalid",
+            "private record locator is not canonical",
+        ));
+    }
+    Ok(Some(ReadLocator {
+        path,
+        kind,
+        topic: normalized_topic,
+        feedback,
+    }))
+}
+
+fn read_record_bytes(
+    spool: &RuntimeDirectory,
+    log: &Path,
+    relative: &Path,
+) -> Result<(Vec<u8>, &'static str)> {
+    let pending = spool.read_candidate(relative).map_err(storage)?;
+    let archived = match RuntimeDirectory::open(log, false) {
+        Ok(root) => root.read_candidate(relative).map_err(storage)?,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+        Err(error) => return Err(storage(error)),
+    };
+    match (pending, archived) {
+        (Some(pending), Some(archived)) if pending == archived => Ok((pending, "pending,archived")),
+        (Some(_), Some(_)) => Err(fail(
+            "content_conflict",
+            "private record locator has conflicting content",
+        )),
+        (Some(bytes), None) => Ok((bytes, "pending")),
+        (None, Some(bytes)) => Ok((bytes, "archived")),
+        (None, None) => Err(fail("knowledge_not_found", "private record is unavailable")),
+    }
+}
+
 fn read(args: &Args) -> Result<()> {
-    let topic = topic_slug(&args.topic)?;
+    let direct = read_locator(&args.topic)?;
+    let topic = if let Some(target) = direct.as_ref() {
+        target.topic.clone()
+    } else {
+        topic_slug(&args.topic)?
+    };
     let store = Store::open(args)?;
     let log = log_root(args)?;
     store.locked(|| {
-        let relative = PathBuf::from(format!("knowledge/topics/{topic}/candidate.md"));
-        let archived = match RuntimeDirectory::open(&log, false) {
-            Ok(root) => root.read_candidate(&relative).map_err(storage)?,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => None,
-            Err(error) => return Err(storage(error)),
+        let (relative, kind, direct_feedback) = match direct.as_ref() {
+            Some(target) => (target.path.clone(), target.kind, target.feedback),
+            None => (
+                PathBuf::from(format!("knowledge/topics/{topic}/candidate.md")),
+                "knowledge-record-metadata",
+                false,
+            ),
         };
-        let bytes = archived
-            .or(store.spool.read_candidate(&relative).map_err(storage)?)
-            .ok_or_else(|| {
-                fail(
-                    "knowledge_not_found",
-                    "private knowledge candidate is unavailable",
-                )
-            })?;
+        let (bytes, storage) = if direct.is_some() {
+            read_record_bytes(&store.spool, &log, &relative)?
+        } else {
+            let archived = match RuntimeDirectory::open(&log, false) {
+                Ok(root) => root.read_candidate(&relative).map_err(storage)?,
+                Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+                Err(error) => return Err(storage(error)),
+            };
+            (
+                archived
+                    .or(store.spool.read_candidate(&relative).map_err(storage)?)
+                    .ok_or_else(|| {
+                        fail(
+                            "knowledge_not_found",
+                            "private knowledge candidate is unavailable",
+                        )
+                    })?,
+                "",
+            )
+        };
         let contents = text(bytes)?;
         let body = candidate_body(&contents)?;
         let hash = digest(body.as_bytes());
+        if direct_feedback {
+            let file_digest = relative
+                .file_stem()
+                .and_then(|value| value.to_str())
+                .unwrap_or_default();
+            if !hash.starts_with(&file_digest.to_ascii_lowercase()) {
+                return Err(fail(
+                    "record_invalid",
+                    "private feedback content digest does not match its locator",
+                ));
+            }
+        }
         let (run, task) = scope(args);
-        let meta = metadata(
-            "knowledge-record-metadata",
+        let mut meta = metadata(
+            kind,
             &topic,
             &relative.to_string_lossy().replace('\\', "/"),
             &hash,
@@ -675,6 +825,9 @@ fn read(args: &Args) -> Result<()> {
             "read",
             "present",
         );
+        if direct.is_some() {
+            meta.insert("storage".to_owned(), storage.to_owned());
+        }
         emit(&meta)?;
         if args.show {
             let mut output = io::stdout().lock();
@@ -810,7 +963,177 @@ fn status(args: &Args) -> Result<()> {
     emit(&meta)
 }
 
+fn is_content_record(family: &str, path: &Path) -> bool {
+    let Ok(relative) = path.strip_prefix(family) else {
+        return false;
+    };
+    let components = relative.components().collect::<Vec<_>>();
+    match (family, components.as_slice()) {
+        (
+            "knowledge",
+            [Component::Normal(section), Component::Normal(topic), Component::Normal(file)],
+        ) => {
+            section.to_str() == Some("topics")
+                && topic.to_string_lossy().len() <= 96
+                && file.to_str() == Some("candidate.md")
+        }
+        ("feedback", [Component::Normal(topic), Component::Normal(file)]) => {
+            topic.to_string_lossy().len() <= 96
+                && Path::new(file).extension().and_then(|value| value.to_str()) == Some("md")
+        }
+        _ => false,
+    }
+}
+
+fn archived_source_revision(log: &Path, locator: &str) -> (String, String) {
+    let output = Command::new("git")
+        .arg("-C")
+        .arg(log)
+        .args(["log", "-1", "--format=%H%x1f%cI", "--"])
+        .arg(locator)
+        .output();
+    let Ok(output) = output else {
+        return ("unavailable".to_owned(), "unavailable".to_owned());
+    };
+    if !output.status.success() {
+        return ("unavailable".to_owned(), "unavailable".to_owned());
+    }
+    let value = String::from_utf8_lossy(&output.stdout);
+    let Some((revision, timestamp)) = value.trim().split_once('\u{1f}') else {
+        return ("unavailable".to_owned(), "unavailable".to_owned());
+    };
+    if revision.len() < 40
+        || !revision.bytes().all(|byte| byte.is_ascii_hexdigit())
+        || timestamp.is_empty()
+    {
+        return ("unavailable".to_owned(), "unavailable".to_owned());
+    }
+    (revision.to_owned(), timestamp.to_owned())
+}
+
+fn collect_content_sources(
+    store: &Store,
+    log: &Path,
+) -> Result<Vec<private_feedback_index::SourceRecord>> {
+    let mut records = BTreeMap::<String, private_feedback_index::SourceRecord>::new();
+    let mut collect = |root: &RuntimeDirectory, storage_location: &str| -> Result<()> {
+        for family in ["knowledge", "feedback"] {
+            for path in root.files(Path::new(family)).map_err(storage)? {
+                if !is_content_record(family, &path) {
+                    continue;
+                }
+                let locator = path.to_string_lossy().replace('\\', "/");
+                let Some(bytes) = root.read_candidate(&path).map_err(storage)? else {
+                    continue;
+                };
+                let content_digest = format!("sha256:{}", digest(&bytes));
+                let (source_revision, source_time) = if storage_location == "archived" {
+                    let (revision, timestamp) = archived_source_revision(log, &locator);
+                    (
+                        if revision == "unavailable" {
+                            content_digest.clone()
+                        } else {
+                            revision
+                        },
+                        timestamp,
+                    )
+                } else {
+                    (content_digest.clone(), "unavailable".to_owned())
+                };
+                match records.get_mut(&locator) {
+                    Some(record)
+                        if record.content_digest == content_digest && record.bytes == bytes =>
+                    {
+                        record.storage.insert(storage_location.to_owned());
+                        if storage_location == "archived" {
+                            record.source_revision = BTreeSet::from([source_revision]);
+                            record.source_time = BTreeSet::from([source_time]);
+                        }
+                    }
+                    Some(_) => {
+                        return Err(fail(
+                            "content_conflict",
+                            "private source locator has conflicting content",
+                        ));
+                    }
+                    None => {
+                        records.insert(
+                            locator.clone(),
+                            private_feedback_index::SourceRecord {
+                                locator,
+                                content_digest,
+                                bytes,
+                                storage: BTreeSet::from([storage_location.to_owned()]),
+                                source_revision: BTreeSet::from([source_revision]),
+                                source_time: BTreeSet::from([source_time]),
+                            },
+                        );
+                    }
+                }
+            }
+        }
+        Ok(())
+    };
+    collect(&store.spool, "pending")?;
+    match RuntimeDirectory::open(log, false) {
+        Ok(root) => collect(&root, "archived")?,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+        Err(error) => return Err(storage(error)),
+    }
+    Ok(records.into_values().collect())
+}
+
+fn search_content(args: &Args) -> Result<()> {
+    let store = Store::open(args)?;
+    let log = log_root(args)?;
+    store.locked(|| {
+        let sources = collect_content_sources(&store, &log)?;
+        let result = private_feedback_index::search(
+            &store.runtime,
+            &store.runtime_root,
+            &sources,
+            &args.query,
+            args.history_search,
+        )
+        .map_err(|error| fail(error.code, error.detail))?;
+        let results = result
+            .hits
+            .iter()
+            .map(|hit| {
+                json!({
+                    "locator":hit.locator,
+                    "content_digest":hit.content_digest,
+                    "status":"indexed",
+                    "storage":hit.storage,
+                    "source_revision":hit.source_revision,
+                    "source_time":hit.source_time,
+                    "historical":hit.historical,
+                    "rank":hit.rank
+                })
+            })
+            .collect::<Vec<_>>();
+        emit(&json!({
+            "schema": SCHEMA,
+            "status": "ok",
+            "mode": "content",
+            "backend": "memvid-core@2.0.140",
+            "history": args.history_search,
+            "total_hits": result.total_hits,
+            "returned_hits": results.len(),
+            "truncated": result.truncated,
+            "index_bytes": result.index_bytes,
+            "index_frames": result.index_frames,
+            "index_build_ms": result.index_build_ms,
+            "search_elapsed_ms": result.search_elapsed_ms,
+            "results": results
+        }))
+    })
+}
+
 fn search(args: &Args) -> Result<()> {
+    if args.content_search {
+        return search_content(args);
+    }
     let store = Store::open(args)?;
     let log = log_root(args)?;
     let query = args.query.trim().to_lowercase();
@@ -864,7 +1187,7 @@ fn execute(args: &Args) -> Result<()> {
 pub fn run(args: &[String]) -> i32 {
     let outcome = match parse(args) {
         Ok(None) => {
-            println!("Private AgentCanon feedback and knowledge\nagent-canon <knowledge|k> <add|read|use|search|status|sync>\nagent-canon <feedback|f> <add|capture|status|sync>\nGlobal options: --runtime-root PATH --log-root PATH --run ID --task ID\nadd TOPIC [TEXT ... | --stdin]; capture [TEXT ... | --stdin] [--structured-log]\nknowledge read TOPIC [--show]; knowledge use TOPIC; knowledge search [--query TEXT]");
+            println!("Private AgentCanon feedback and knowledge\nagent-canon <knowledge|k> <add|read|use|search|status|sync>\nagent-canon <feedback|f> <add|capture|status|sync>\nGlobal options: --runtime-root PATH --log-root PATH --run ID --task ID\nadd TOPIC [TEXT ... | --stdin]; capture [TEXT ... | --stdin] [--structured-log]\nknowledge read TOPIC [--show]; knowledge use TOPIC; knowledge search [--query TEXT] [--content [--history]]");
             return 0;
         }
         Ok(Some(args)) => execute(&args),

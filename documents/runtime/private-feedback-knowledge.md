@@ -55,8 +55,10 @@ commands need no Python adapter. `k` and `f` are short aliases:
 agent-canon k add <topic> <prose>
 agent-canon k add <topic> --stdin
 agent-canon k read <topic> [--show]
+agent-canon k read <locator> [--show]
 agent-canon k use <topic>
 agent-canon k search [--query <text>]
+agent-canon k search --content --query <text> [--history]
 agent-canon k status
 agent-canon k sync
 agent-canon k capture <structured-feedback>
@@ -79,6 +81,25 @@ write a receipt or prove that the record was applied. `k search --query` matches
 record locators, not candidate bodies, and tags each result as `pending` or
 `archived` in its `storage` field. This makes a pending copy and an archived
 copy of the same locator distinguishable.
+
+Full-text search is opt-in: `k search --content --query <text>` searches the
+authorized knowledge candidates and feedback records. It returns locators,
+record digests, storage state, source revision/time metadata, and rank; it never
+returns snippets or bodies. The metadata-only command above keeps its existing
+locator-only behavior. Use `k read <locator>` to inspect a returned record and
+add `--show` only when the body is needed. Reading by locator does not create a
+use receipt.
+
+The full-text index is the private runtime file
+`private-feedback-search/private-feedback.mv2`, outside the source checkout and
+separate from the private log. It uses the pinned local `memvid-core@2.0.140`
+lexical feature; embeddings, models, and network calls are disabled. Identical
+pending and archived copies produce one result with both storage states. A
+changed or removed record leaves ordinary results and is available only through
+the explicit `--history` search. The index is disposable: if missing or
+corrupt, it is rebuilt from currently authorized source records without
+changing those records. If the index cannot be opened or updated, content
+search fails with an error while metadata search and read remain available.
 
 `k use <topic>` records an explicit application of the selected candidate under
 the current task or run scope. A private Skill candidate is derived only when

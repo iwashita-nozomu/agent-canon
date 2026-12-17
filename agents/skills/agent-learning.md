@@ -111,8 +111,12 @@ logical commands carried through the current context's
    <topic>` and `k read <topic>` for relevant existing private knowledge. Search
    matches record locators, not body text; its `storage` field distinguishes
    pending spool records from archived records, including duplicate locators.
-   `read` returns the target record metadata and displays the body only with
-   `--show`; neither search nor read records that the knowledge was used.
+   When locator search cannot identify a content-only match, select the local
+   full-text backend explicitly with `k search --content --query <text>`; use
+   `--history` only when searching superseded or removed records. Content search
+   returns locators and digests without snippets. Read a returned locator with
+   `k read <locator>` and add `--show` only when its body is needed. Neither
+   search nor read records that the knowledge was used.
    Compare inputs, revisions, configuration, and guarantees. Reuse results under
    unchanged premises; verify changed decision-relevant premises. Search failure
    or an unperformed search is not evidence that no topic exists.
