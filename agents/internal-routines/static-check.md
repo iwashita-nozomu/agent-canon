@@ -43,21 +43,27 @@ route に進みます。
 
 ## Read-only Full Confidence
 
-`tools/validation/ci/runners/run_all_checks.sh` は full-confidence body であり、caller checkout 上から直接起動しません。既存 bootstrap runtime に source checkout を read-only targetとして登録し、image-owned unit runnerの `full` unitから起動します。
+Use the installed bootstrap and its existing control root. From the checkout
+being tested, run the image-owned `full` unit against the existing read-only
+target. Do not install or sync the candidate checkout as a prerequisite.
 
 ```bash
 SOURCE_ROOT="$(git rev-parse --show-toplevel)"
-CONTROL_PARENT_ROOT="$(cd "${SOURCE_ROOT}/.." && pwd -P)"
-COMMON=(--control-parent-root "${CONTROL_PARENT_ROOT}")
+INSTALL_ROOT=/absolute/path/to/installed-agent-canon
+CONTROL_PARENT_ROOT=/absolute/path/to/existing-control-root
+BOOTSTRAP="$INSTALL_ROOT/bootstrap.sh"
 
-./bootstrap.sh "${COMMON[@]}" install
-./bootstrap.sh "${COMMON[@]}" target add \
-  --root "${SOURCE_ROOT}" \
-  --mode read-only
-./bootstrap.sh "${COMMON[@]}" exec \
-  --root "${SOURCE_ROOT}" \
-  -- bash /usr/local/share/agent-canon/runtime/tools/validation/ci/runners/run_standalone_static_gate_unit.sh \
+"$BOOTSTRAP" --repository-root "$INSTALL_ROOT" \
+  --control-parent-root "$CONTROL_PARENT_ROOT" exec \
+  --root "$SOURCE_ROOT" \
+  -- bash /opt/agent-canon/source/tools/validation/ci/runners/run_standalone_static_gate_unit.sh \
   full --quick
 ```
+
+If the target has not been registered, use the installed bootstrap's
+[read-only target registration](../../documents/runtime/bootstrap-runtime.md)
+only when authorized; reuse the registration otherwise. If the shared runtime
+or read-only target is unavailable, report that prerequisite rather than
+installing, syncing, or rewriting the target as part of validation.
 
 `full` の後ろの引数は `run_all_checks.sh` に渡ります。実行結果は同スクリプトの診断と終了状態で確認します。

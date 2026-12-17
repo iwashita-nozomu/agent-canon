@@ -31,6 +31,10 @@ max_threads = 27
 max_depth = 2
 job_max_runtime_seconds = 3600
 
+[agents.astra_persistent]
+description = "Explicit opt-in, read-only GPT-6.3 Astra Persistent specialist for lengthy research and review."
+config_file = "agents/astra_persistent.toml"
+
 [agents.terra]
 description = "Conditional read-only cross-cutting specialist for owner closure, context reconstruction, and adversarial contradiction validation."
 config_file = "agents/terra.toml"

@@ -8,7 +8,7 @@
 // downstream implementation docs.rs routes the docs check-entrypoints command
 // downstream implementation lib.rs registers this owner for the shared docs module
 // downstream implementation ../../../../../tests/agent_tools/test_check_entrypoint_owner_map.py preserves entrypoint behavior oracles
-// downstream implementation ../../../../../.github/workflows/entrypoint-owner-map.yml verifies the exact built source binary
+// downstream implementation ../../../../../.github/workflows/agent-canon-static-gates.yml verifies the exact built source binary
 // @dependency-end
 
 use crate::python_text::{python_splitlines, python_strip};

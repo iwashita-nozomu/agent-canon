@@ -123,10 +123,9 @@ handoff では、この言語方針を必要な文脈とともに伝えます。
 - ユーザー要求から変更対象と acceptance criteria を短く固定する
 - その範囲で必要な context sweep と library sweep を行い、owner・変更面から
   route と検証を選ぶ。調査結果による具体化を、要求範囲の無断拡張と混同しない
-- must-do、must-not-do、completion-evidence の clause ID は既存 task record に残し、
-  coordination/resumption が要求する場合だけ選択 owner の artifact route を使います。
-  bounded one-writer task は owner/path/validation note で閉じます。
-- 各 clause に source bucket を付け、`current_request`、`durable_user_preference`、`repo_or_code_precedent`、`domain_or_external_constraint`、`unknown_or_open_question` を混ぜずに扱う
+- 単独作業では責務・対象・検証を会話で示し、依頼、既存の好み、先例、外部制約、未確定事項を区別する。
+  調整・設計・再開で追跡が必要な場合だけ、[引継ぎの正本](../COMMUNICATION_PROTOCOL.md#pre-edit-repository-investigation)
+  に従って既存記録に clause ID と出典を残す。
 - 質問・deferred / escalation の前に [Decision Order](../skills/agent-orchestration.md#decision-order) で Goal 全体の有効な合意・進捗・残件を確認し、取得できる根拠から不明点を解決する
 - 本人の判断・入力・必要な権限が残る場合は、確認済みの根拠と依存する clause を既存記録に明示し、その clause を未完了として保持する。独立した認可済み作業は継続する
 - durable user preference は今回 request や repo evidence と結び付いたときだけ task requirement へ昇格する
