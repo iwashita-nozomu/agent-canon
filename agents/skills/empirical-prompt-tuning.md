@@ -55,6 +55,28 @@ instructions that change decisions and preserve the agreed outcome, authority,
 and safety. Keep the existing version when the candidate regresses or the
 evidence leaves the decision open.
 
+Before retaining a behavior edit, use the evidence-backed scope/action gate:
+localize the failure and inspect its run and revision references; choose
+no-change when the evidence is insufficient or the event is an isolated
+execution slip; map a recurring failure to its responsible controller, base
+prompt, specialization, or skill; and check the actual write target, changed
+region, preserved authority clauses, candidate digest, fresh training and
+selection readbacks, regressions, and retained final holdout. Evaluate inherited
+roles before changing a base prompt. Try a skill before adding an agent for a
+missing capability, and repartition only incomplete steps after overflow while
+preserving completed artifacts. Repeated revisions at one level return the
+decision to diagnosis. Keep measured success, regressions, run counts, token and
+cost totals, and memory use separate; keep counters unknown when the run did not
+measure them.
+
+The opt-in `run-evaluation --scenario-fixtures` route checks this contract on
+synthetic fixtures through the existing scenario runner and Markdown Eval
+report. Its size and retention limits are fixture policy, not settings copied
+from [EMMA](https://arxiv.org/html/2610.35966v1) or universal runtime defaults.
+Fixture approval does not adopt a live candidate: use the retained-version
+workflow above with a fresh independent evaluation and keep inference memory
+frozen.
+
 Recheck the failed case and neighboring cases whose guarantees could change.
 Continue while another run can resolve the adoption decision. Report evidence
 from comparable runs for behavior changes and use static checks for source

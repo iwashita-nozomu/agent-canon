@@ -31,6 +31,7 @@ separate and are not implied by collection.
 | Source | Evidence | Route |
 | --- | --- | --- |
 | [`agent_behavior_eval.toml`](agent_behavior_eval.toml) | Scores recorded behavior and closeout evidence for one selected run. It checks the evidence in the report or run bundle, not unrecorded actions. | `tools/bin/agent-canon run-evaluation` with one of `--run-id` or `--report-dir`; see the native [CLI entrypoint](../../tools/runtime/dispatch/agent-canon/src/main.rs) for options. |
+| [`../fixtures/agent-behavior/scenarios.json`](../fixtures/agent-behavior/scenarios.json) | Fixed synthetic positive and negative cases for target/revision, grounding, artifact completion, delegation progress/scope, implementation contracts, metric missingness, and EMMA scope/action decisions. The opt-in route performs bounded local file operations, records actual before/after bytes and artifact readbacks, and calibrates the machine oracles; it does not run an agent or adopt a live candidate. Unmeasured token, cost, and memory counters remain unknown. | `tools/bin/agent-canon run-evaluation --scenario-fixtures`; add `--write --runtime-root <external-root>` to store the existing `agent_evaluation.md` report. `cargo test --test agent_behavior_scenarios_native` exercises the generic operations; `cargo test --test run_evaluation_native opt_in_scenario_fixture_mode_executes_and_reads_back_the_existing_report_artifact` exercises the EMMA gate through that same route. |
 | [`workflow_selection_eval.toml`](workflow_selection_eval.toml) | Deterministic prompt-intake cases for expected workflow, skill, and tool labels; the manifest fixes 525 generated cases. Classification output does not prove that a live session invoked the selected skill or tool. | Included in bootstrap `eval collect`; the direct producer is `tools/bin/agent-canon evaluate-workflow-selection`. Use session evidence for actual invocations. |
 | [`evaluate-codex-agent-roles`](../../tools/runtime/dispatch/agent-canon/src/codex_agent_role_eval/mod.rs) | Registered role TOMLs, cost buckets, required prohibitions, routing order, and optional bounded runtime metrics. | Included in bootstrap `eval collect`; the direct producer is `tools/bin/agent-canon evaluate-codex-agent-roles`. |
 | [`skill_runtime_shim_eval.toml`](skill_runtime_shim_eval.toml) | Six answer-free packets for route-golden and fresh-packet evaluation. The checked-in [measurement JSON](../fixtures/skill-runtime-shim/measurements/fixture-measurement.json) is a static fixture, not a generated measurement. | `tools/bin/agent-canon skill-shim-evaluation` supports `route-golden`, `packets`, and `tokens`; see the [shim materialization contract](../../documents/design/skill-runtime-shim-materialization.md) for inputs and outputs. |
@@ -58,6 +59,14 @@ separate and are not implied by collection.
   and `prompt_capture_status` to match redacted excerpt, digest, character-count,
   and truncation fields. Legacy behavior-shaped rows remain migration warnings,
   not canonical evidence. See the [workflow monitoring event fields](../../templates/agents/workflow_monitoring.md).
+- **Synthetic behavior scenarios:** `scenarios.json` separates request inputs,
+  fixture actions, and expected verdicts for a bounded calibration suite. The
+  opt-in route performs the fixture reads/writes in a temporary directory,
+  derives hashes and state readbacks from those results, and writes only through
+  the existing Eval report boundary. It checks fixed facts, readbacks, progress
+  changes, scope, typed-boundary contracts, and recorded metrics. Abstraction
+  judgments remain `review_required`; this execution validates the oracles, not
+  live-agent behavior, repeated-trial reliability, or an archived run result.
 - **Shim and issue cases:** the checked-in shim measurement JSON is a fixture;
   generated measurements are external artifacts. The `packets` route keeps the
   expected-route oracle separate from evaluator-facing prompts, and `tokens`
@@ -135,3 +144,18 @@ Issues or authorize repairs. Candidate, feedback, and selection counts overlap
 and have no shared required-selection denominator, so the guide is a diagnostic
 index rather than a routing-gap score. Confirm a violated contract and its
 cause before choosing a repair owner.
+
+For one explicitly selected completed run, pass `--observation <path>` to
+`generate-agent-improvement-guide`. The path must name one public or synthetic
+`agent-canon.completed-run-observation.v1` artifact under the external runtime.
+The default guide run does not scan for these observations. The artifact carries
+step identities, fingerprints, evidence locators, and any selected review; it
+does not carry transcripts or tool-output text. Repeated query/result
+fingerprints and recovery remain observations until a selected review cites a
+supported cause with a specific reason. Optional measured latency, retry, tool
+call, and token counts are reported only when supplied; missing metrics remain
+unknown. A prompt-gap review is a read-only input
+to `empirical-prompt-tuning`; its supplied instruction revision and nearby cases
+are required, and the guide does not apply or retain a candidate.
+The strict input contract is implemented in
+[`prompt_revision_candidates.rs`](../../tools/runtime/dispatch/agent-canon/src/prompt_revision_candidates.rs).
