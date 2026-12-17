@@ -615,15 +615,15 @@ skill_families:
       name: agent-update-branch
       description: "Use when private knowledge or eval records need a local update route, or selected shared-source improvements need an isolated update branch and local integration; parent adoption remains a separate consumer operation."
   - id: report-writing
-    purpose: Draft reader-facing reports, experiment summaries, decision briefs, and presentation/PPT storyboards from evidence with explicit source packets, visual asset plans, limitations, actionability, and quality checklist gates.
+    purpose: Draft reader-facing reports and evidence summaries while preserving claim grounding, limitations, and next actions.
     canonical_doc: agents/skills/report-writing.md
     shim: .codex/personal/skills/report-writing/SKILL.md
     discovery:
       name: report-writing
-      description: "Use when drafting or revising reader-facing reports, decision briefs, experiment summaries, presentation narratives, PPT/storyboard plans, or slide-ready visual asset plans from tool, hook, eval, experiment, review, audit, or operational evidence; separates raw-result writeout from report narrative and applies the report quality checklist."
+      description: "Use when drafting or revising a reader-facing report, decision brief, or evidence summary. Keep raw artifacts with their owner; invoke other Skills only for needed structure, figures, or format-specific writing."
     routing:
       stage_policy: active
-      reason: reader-facing report, decision brief, evaluation summary, or presentation narrative is in scope
+      reason: reader-facing report, decision brief, or evidence summary is in scope
       triggers:
         - ["reader-facing", "synthesis"]
         - ["audit", "findings"]
@@ -644,8 +644,6 @@ skill_families:
         - ["experiment", "report"]
         - ["evaluation", "report"]
         - ["reader-facing", "report"]
-        - ["presentation", "narrative"]
-        - ["ppt", "storyboard"]
   - id: prose-reasoning-graph
     purpose: Convert prose into a SQLite-backed structure graph under an explicit external runtime, diagnose discourse/argument/evidence/experiment gaps, explain findings, and emit writing-skill handoff packets without source-tree or HOME cache fallback.
     canonical_doc: agents/skills/prose-reasoning-graph.md
@@ -667,15 +665,15 @@ skill_families:
         - ["rewrite", "packet"]
         - ["claim", "evidence", "graph"]
   - id: structure-planning
-    purpose: Build structure contracts for reports, experiments, presentations/PPT decks, documents, papers, HTML views, and refactors before prose, rendering, interpretation, runs, or edits.
+    purpose: Resolve missing or unsettled structure for a requested document or artifact; reuse an adequate outline for bounded edits.
     canonical_doc: agents/skills/structure-planning.md
     shim: .codex/personal/skills/structure-planning/SKILL.md
     discovery:
       name: structure-planning
-      description: "Use when a report, experiment plan, Eval output, presentation storyboard, PPT/deck plan, document, paper, HTML view, or refactor needs a structure contract before prose, rendering, interpretation, follow-up runs, or edits."
+      description: "Use when a needed outline is missing or a structural choice such as split, order, ownership, or validation topology is unsettled. Reuse existing structure for bounded edits."
     routing:
       stage_policy: active
-      reason: nontrivial design or document structure must be fixed before edits
+      reason: a usable outline is missing or a structural choice must be resolved before work
       triggers:
         - ["構造解析"]
         - ["文書", "構造", "解析"]
@@ -907,15 +905,15 @@ skill_families:
       name: long-form-writing
       description: "Revise README files and write settled design or specification text. Also use for explanatory guides, workflows, and migration documents."
   - id: academic-writing
-    purpose: Draft academic documents with explicit claim mapping and mandatory multi-agent review for notation and logic.
+    purpose: Draft academic documents with claim mapping and notation, logic, and reader-flow review selected for actual document risks.
     canonical_doc: agents/skills/academic-writing.md
     shim: .codex/personal/skills/academic-writing/SKILL.md
     discovery:
       name: academic-writing
-      description: "Use when drafting a paper, thesis chapter, scholarly note, or other academic document that needs mandatory multi-agent review for notation, logic, and reader flow."
+      description: "Use when drafting or revising academic prose where claim support, notation, argument, or reader flow needs attention; select review for the actual scope and risk."
     routing:
       stage_policy: active
-      reason: academic or scholarly writing needs notation, logic, and evidence review
+      reason: academic or scholarly writing raises a notation, logic, evidence, or reader-flow risk owned by this skill
       triggers:
         - ["academic", "writing"]
         - ["notation", "logic"]
@@ -928,12 +926,12 @@ skill_families:
         - ["thesis", "chapter"]
         - ["paper", "draft"]
   - id: paper-writing
-    purpose: Draft papers and thesis chapters with section contracts and mandatory citation/evidence review.
+    purpose: Draft or revise paper-style manuscripts with paper-specific section roles and citation/evidence trace; select independent review for material manuscript risks.
     canonical_doc: agents/skills/paper-writing.md
     shim: .codex/personal/skills/paper-writing/SKILL.md
     discovery:
       name: paper-writing
-      description: "Use when drafting a submission paper, thesis chapter, or other paper-style manuscript that needs section contracts, citation-evidence review, notation review, and logic-gap review."
+      description: "Use when creating or revising a paper-style manuscript and paper-specific section roles or claim-to-source trace matter; match independent review to the requested scope and material risks."
   - id: md-style-check
     purpose: Check Markdown formatting, heading structure, and link hygiene; use the changed document's owner for substantive meaning and invoke structural skills only when their applicability conditions identify a genuine structural decision.
     canonical_doc: agents/skills/md-style-check.md

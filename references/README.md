@@ -11,10 +11,11 @@ downstream design ../documents/experiments/experiment-report-style.md points rep
 @dependency-end
 -->
 
-This directory holds durable reference material that supports AgentCanon
-workflow, review, and research guidance. If an agent consults an external PDF
-or HTML source, the source URL must be registered here as a Markdown reference
-file before the work is closed.
+This directory indexes durable reference material that supports AgentCanon
+workflow, review, and research guidance. For a material claim, keep a durable
+source URL and passage locator in an existing Markdown source note. Add a new
+reference file only when it materially helps preserve or reuse the source record;
+consulting a PDF or HTML page does not require copying or materializing it.
 
 Use [agents/workflows/workflow-references.md](../agents/workflows/workflow-references.md) for workflow-level bibliography
 and source notes. Put large external artifacts outside the tracked tree unless a
@@ -35,7 +36,7 @@ or cite the existing note when one exists.
   workflow, review, research, and reporting sources.
 
 When a task uses an external source in an answer, report, design, benchmark, or
-workflow rule, leave a durable source record. At minimum record URL or DOI,
+workflow rule, record it once in an existing durable source note. At minimum record URL or DOI,
 access date, the claim used, known limitations, adoption or exclusion decision,
 and whether a downloaded artifact was retained or intentionally left outside the
 tracked tree.
@@ -57,38 +58,53 @@ Text matching alone establishes neither context nor support for a claim.
 Full-text retention and sharing follow the source's permissions and the
 destination's visibility; a locator and a permitted short excerpt may suffice.
 
-## DOI Metadata Capture
+## DOI Metadata Lookup
 
-When a DOI is already known, run this lookup from the host shell to retrieve
-bibliographic metadata from Crossref as raw CSL JSON:
+When a DOI is already known and bibliographic identification is useful, run this
+lookup from the host shell. By default, it uses DOI Foundation content
+negotiation, which selects the registration agency for the DOI, and requests
+CSL JSON:
 
 ```bash
 bash tools/analysis/documents/literature_metadata.sh "10.1234/example.doi" \
   > /tmp/example.csl.json 2> /tmp/example.provenance.md
 ```
 
+Use `--provider crossref` only when the DOI is known to be registered with
+Crossref and the Crossref REST API is the intended source:
+
+```bash
+bash tools/analysis/documents/literature_metadata.sh --provider crossref "10.1234/example.doi" \
+  > /tmp/example.csl.json 2> /tmp/example.provenance.md
+```
+
 The host shell is the network caller for this command; it does not change the
-shared tool runtime's network configuration. It sends the DOI to Crossref's
-versioned `/v1/works/{doi}/transform` route with
-`Accept: application/vnd.citationstyles.csl+json`. It writes the
-provider response bytes unchanged to stdout and writes provider, DOI, source URL,
-and retrieval time to stderr. It uses the host's existing `curl`; it does not
-perform broader discovery, maintain a cache, or fetch full text. A nonzero exit
-means retrieval failed; discard any response bytes already written to stdout.
+shared tool runtime's network configuration. It sends the DOI to the selected
+provider with `Accept: application/vnd.citationstyles.csl+json`, writes response
+bytes unchanged to stdout, and writes the selected route, DOI, request URL, and
+retrieval time to stderr. It uses the host's existing `curl`; it does not perform
+broader discovery, maintain a cache, or fetch full text. A nonzero exit means
+retrieval failed; discard any response bytes already written to stdout.
 
-Keep the raw response only when it is useful to the research record, and record
-its path and the provenance fields in the existing Markdown source note. Add
-the claim used, limitations, and adoption or exclusion decision there as usual.
-The Crossref REST API serves metadata deposited by members, so verify the source
-identity against the publication and do not treat metadata as evidence for its
-claims. See [Crossref content negotiation](https://www.crossref.org/documentation/retrieve-metadata/content-negotiation/)
-for the CSL media type and single-record response, and the
-[Crossref REST API](https://www.crossref.org/documentation/retrieve-metadata/rest-api/)
-for its metadata source (both accessed 2026-10-11).
+Keep the raw response only when it helps the research record. Otherwise record
+the source URL, retrieval time, and source identity check in the existing
+Markdown source note; do not create an artifact for every lookup. Metadata is a
+source identity aid, not evidence for a publication's claims. Crossref documents
+that the DOI resolver selects among registration agencies and that its own
+REST endpoint does not return a DataCite-registered DOI; see [Crossref content
+negotiation](https://www.crossref.org/documentation/retrieve-metadata/content-negotiation/)
+and the [Crossref REST API](https://www.crossref.org/documentation/retrieve-metadata/rest-api/)
+(accessed 2026-12-17). Verify the identity against the publication before use.
 
-## External PDF / HTML Capture
+## Optional PDF / HTML Materialization
 
-Use the reference materializer for consulted PDF or HTML sources:
+For a material claim, a retrievable source URL and passage locator in the
+existing note are usually enough. Materialize PDF or HTML only when retaining
+extracted source text is requested or materially helps later work, and the
+source and destination permissions allow it. Do not capture every page or
+download every consulted source by default.
+
+When materialization is useful, use the existing tool:
 
 ```bash
 AGENT_CANON_PARENT_ROOT=/abs/path/to/parent-repository \
@@ -113,9 +129,6 @@ published into the parent-owned `references/` tree.
 The output is a Markdown file under `references/external/` with source URL,
 kind, retrieval time, content hash, extraction method, and extracted text. HTML
 sources are acceptable when they carry the same source material as the PDF.
-
-The Codex reference-capture hook logs observed source URLs and blocks
-PostToolUse / Stop events when a consulted URL is not present in
-`references/**/*.md`. UserPromptSubmit events are logged without blocking so
-later dashboard and prompt-eval work can measure which prompts created
-reference-capture obligations.
+Source recording uses the existing Markdown source note; a URL-capture hook is
+not required. Keep only the passage and artifact detail needed to support the
+claim and reproduce the selected extraction.

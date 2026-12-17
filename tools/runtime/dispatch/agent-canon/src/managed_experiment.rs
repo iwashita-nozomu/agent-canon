@@ -1226,10 +1226,41 @@ mod linux {
         optional.retain(|pattern| !required.contains(pattern));
         Ok(EvalPatterns { required, optional })
     }
-    fn hash_file(root: &Path, path: &Path) -> Result<(String, u64, u64)> {
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    struct ArtifactIdentity {
+        device: u64,
+        inode: u64,
+        size_bytes: u64,
+        modified_ns: i128,
+        changed_ns: i128,
+    }
+    impl ArtifactIdentity {
+        fn from_metadata(metadata: &cap_std::fs::Metadata) -> Self {
+            use cap_std::fs::MetadataExt;
+            Self {
+                device: metadata.dev(),
+                inode: metadata.ino(),
+                size_bytes: metadata.len(),
+                modified_ns: metadata.mtime() as i128 * 1_000_000_000
+                    + metadata.mtime_nsec() as i128,
+                changed_ns: metadata.ctime() as i128 * 1_000_000_000
+                    + metadata.ctime_nsec() as i128,
+            }
+        }
+    }
+    #[derive(Clone, Debug)]
+    struct ArtifactDigest {
+        sha256: String,
+        size_bytes: u64,
+        line_count: u64,
+    }
+    #[derive(Clone, Debug)]
+    struct CachedArtifactDigest {
+        digest: ArtifactDigest,
+        identity: ArtifactIdentity,
+    }
+    fn open_artifact(root: &Path, path: &Path) -> Result<cap_std::fs::File> {
         use cap_fs_ext::{FollowSymlinks, OpenOptionsFollowExt};
-        use sha2::{Digest, Sha256};
-        use std::io::Read;
         let resolved = contained(root, path)?;
         let directory =
             crate::source_mutation::open_root_nofollow(root).map_err(|error| error.to_string())?;
@@ -1239,7 +1270,7 @@ mod linux {
         let (parent, name) = parent_for(&directory, relative, false)?;
         let mut options = cap_std::fs::OpenOptions::new();
         options.read(true).follow(FollowSymlinks::No);
-        let mut file = parent
+        let file = parent
             .open_with(name, &options)
             .map_err(|error| error.to_string())?;
         if !file
@@ -1252,6 +1283,20 @@ mod linux {
                 path.display()
             ));
         }
+        Ok(file)
+    }
+    fn artifact_identity(root: &Path, path: &Path) -> Result<ArtifactIdentity> {
+        let file = open_artifact(root, path)?;
+        Ok(ArtifactIdentity::from_metadata(
+            &file.metadata().map_err(|error| error.to_string())?,
+        ))
+    }
+    fn hash_file(root: &Path, path: &Path) -> Result<ArtifactDigest> {
+        use sha2::{Digest, Sha256};
+        use std::io::Read;
+        let mut file = open_artifact(root, path)?;
+        let before =
+            ArtifactIdentity::from_metadata(&file.metadata().map_err(|error| error.to_string())?);
         let mut hash = Sha256::new();
         let mut size = 0u64;
         let mut lines = 0u64;
@@ -1270,15 +1315,191 @@ mod linux {
         if last.is_some_and(|byte| byte != b'\n') {
             lines += 1;
         }
-        Ok((format!("{:x}", hash.finalize()), size, lines))
+        let after =
+            ArtifactIdentity::from_metadata(&file.metadata().map_err(|error| error.to_string())?);
+        if before != after || size != after.size_bytes {
+            return Err(format!(
+                "artifact changed while hashing: {}",
+                path.display()
+            ));
+        }
+        Ok(ArtifactDigest {
+            sha256: format!("{:x}", hash.finalize()),
+            size_bytes: size,
+            line_count: lines,
+        })
     }
-    fn file_record(context: &RunContext, path: &Path, base: &Path) -> Result<Value> {
-        let (sha256, bytes, _) = hash_file(&context.root, path)?;
+    fn cached_artifact_digests(context: &RunContext) -> BTreeMap<PathBuf, CachedArtifactDigest> {
+        use std::io::Read;
+        let manifest_path = context
+            .paths
+            .result
+            .join("summary")
+            .join("artifact-manifest.json");
+        let Ok(mut file) = open_artifact(&context.root, &manifest_path) else {
+            return BTreeMap::new();
+        };
+        let Ok(metadata) = file.metadata() else {
+            return BTreeMap::new();
+        };
+        let published = ArtifactIdentity::from_metadata(&metadata).modified_ns;
+        let mut bytes = Vec::new();
+        if file.read_to_end(&mut bytes).is_err() {
+            return BTreeMap::new();
+        }
+        let Ok(value) = serde_json::from_slice::<Value>(&bytes) else {
+            return BTreeMap::new();
+        };
+        let Some(state) = value.get("state").and_then(Value::as_str) else {
+            return BTreeMap::new();
+        };
+        if value.get("schema_version").and_then(Value::as_u64) != Some(2)
+            || value.get("run_id").and_then(Value::as_str)
+                != Some(context.identity.run_name.as_str())
+            || value.get("readback").and_then(Value::as_str)
+                != Some("hash every materialized file except this manifest")
+            || !matches!(state, "incomplete" | "success" | "failed" | "blocked")
+        {
+            return BTreeMap::new();
+        }
+        let summary_path = context.paths.result.join("summary/summary.json");
+        let Ok(mut summary_file) = open_artifact(&context.root, &summary_path) else {
+            return BTreeMap::new();
+        };
+        let mut summary_bytes = Vec::new();
+        if summary_file.read_to_end(&mut summary_bytes).is_err() {
+            return BTreeMap::new();
+        }
+        let Ok(summary) = serde_json::from_slice::<Value>(&summary_bytes) else {
+            return BTreeMap::new();
+        };
+        if summary.get("run_id").and_then(Value::as_str) != Some(context.identity.run_name.as_str())
+            || summary.get("state").and_then(Value::as_str) != Some(state)
+        {
+            return BTreeMap::new();
+        }
+        let Some(entries) = value.get("artifacts").and_then(Value::as_array) else {
+            return BTreeMap::new();
+        };
+        if value.get("artifact_count").and_then(Value::as_u64) != Some(entries.len() as u64) {
+            return BTreeMap::new();
+        }
+        let mut cache = BTreeMap::new();
+        for entry in entries {
+            let Some(path_text) = entry.get("path").and_then(Value::as_str) else {
+                return BTreeMap::new();
+            };
+            let relative = PathBuf::from(path_text);
+            let normalized = relative
+                .components()
+                .map(|component| match component {
+                    std::path::Component::Normal(name) => name.to_str(),
+                    _ => None,
+                })
+                .collect::<Option<Vec<_>>>()
+                .map(|parts| parts.join("/"));
+            if path_text.is_empty()
+                || path_text.starts_with('/')
+                || path_text.contains('\\')
+                || relative.to_str() != Some(path_text)
+                || normalized.as_deref() != Some(path_text)
+                || normalized.as_deref() == Some("")
+                || relative
+                    .components()
+                    .any(|component| !matches!(component, std::path::Component::Normal(_)))
+            {
+                return BTreeMap::new();
+            }
+            let Some(sha256) = entry.get("sha256").and_then(Value::as_str) else {
+                return BTreeMap::new();
+            };
+            let Some(size_bytes) = entry.get("size_bytes").and_then(Value::as_u64) else {
+                return BTreeMap::new();
+            };
+            let Some(line_count) = entry.get("line_count").and_then(Value::as_u64) else {
+                return BTreeMap::new();
+            };
+            let Some(snapshot) = entry.get("snapshot") else {
+                return BTreeMap::new();
+            };
+            let (Some(device), Some(inode), Some(modified_ns), Some(changed_ns)) = (
+                snapshot.get("device").and_then(Value::as_u64),
+                snapshot.get("inode").and_then(Value::as_u64),
+                snapshot.get("modified_ns").and_then(Value::as_i64),
+                snapshot.get("changed_ns").and_then(Value::as_i64),
+            ) else {
+                return BTreeMap::new();
+            };
+            if sha256.len() != 64
+                || !sha256.bytes().all(|byte| byte.is_ascii_hexdigit())
+                || sha256.bytes().any(|byte| byte.is_ascii_uppercase())
+                || relative == Path::new("summary/artifact-manifest.json")
+            {
+                return BTreeMap::new();
+            }
+            if cache.contains_key(&relative) {
+                return BTreeMap::new();
+            }
+            let identity = ArtifactIdentity {
+                device,
+                inode,
+                size_bytes,
+                modified_ns: modified_ns as i128,
+                changed_ns: changed_ns as i128,
+            };
+            // Writes within one filesystem tick can share size, inode and timestamps.
+            if identity.modified_ns < published
+                && artifact_identity(&context.root, &context.paths.result.join(&relative))
+                    .is_ok_and(|current| current == identity)
+            {
+                cache.insert(
+                    relative,
+                    CachedArtifactDigest {
+                        digest: ArtifactDigest {
+                            sha256: sha256.to_owned(),
+                            size_bytes,
+                            line_count,
+                        },
+                        identity,
+                    },
+                );
+            }
+        }
+        cache
+    }
+    fn artifact_digest(
+        context: &RunContext,
+        path: &Path,
+        cache: &BTreeMap<PathBuf, CachedArtifactDigest>,
+    ) -> Result<ArtifactDigest> {
+        let relative = path
+            .strip_prefix(&context.paths.result)
+            .map_err(|error| error.to_string())?;
+        if let Some(cached) = cache.get(relative) {
+            if artifact_identity(&context.root, path)
+                .is_ok_and(|current| current == cached.identity)
+            {
+                return Ok(cached.digest.clone());
+            }
+        }
+        hash_file(&context.root, path)
+    }
+    fn file_record(
+        context: &RunContext,
+        path: &Path,
+        base: &Path,
+        cache: &BTreeMap<PathBuf, CachedArtifactDigest>,
+    ) -> Result<Value> {
+        let digest = artifact_digest(context, path, cache)?;
         Ok(
-            json!({"relative_path":path.strip_prefix(base).map_err(|error|error.to_string())?,"bytes":bytes,"sha256":sha256}),
+            json!({"relative_path":path.strip_prefix(base).map_err(|error|error.to_string())?,"bytes":digest.size_bytes,"sha256":digest.sha256}),
         )
     }
-    fn collect_eval_artifacts(context: &RunContext, patterns: &EvalPatterns) -> Result<Value> {
+    fn collect_eval_artifacts(
+        context: &RunContext,
+        patterns: &EvalPatterns,
+        cache: &BTreeMap<PathBuf, CachedArtifactDigest>,
+    ) -> Result<Value> {
         let reserved = [
             "run_manifest.json",
             "eval_manifest.json",
@@ -1330,10 +1551,10 @@ mod linux {
                 "png" | "jpg" | "jpeg" | "svg" | "pdf" | "html" => "rendered",
                 _ => "file",
             };
-            let (hash, size, lines) = hash_file(&context.root, &path)?;
-            let mut record = json!({"relative_path":path.strip_prefix(&context.paths.result).map_err(|error|error.to_string())?,"kind":kind,"bytes":size,"sha256":hash,"matched_patterns":matched});
+            let digest = artifact_digest(context, &path, cache)?;
+            let mut record = json!({"relative_path":path.strip_prefix(&context.paths.result).map_err(|error|error.to_string())?,"kind":kind,"bytes":digest.size_bytes,"sha256":digest.sha256,"matched_patterns":matched});
             if ["jsonl", "text", "csv"].contains(&kind) {
-                record["line_count"] = json!(lines);
+                record["line_count"] = json!(digest.line_count);
             }
             artifacts.push(record);
         }
@@ -1341,7 +1562,10 @@ mod linux {
         value.as_object_mut().expect("identity object").extend(json!({"result_dir":context.paths.result,"collected_at_utc":utc_now()?,"required_patterns":patterns.required,"optional_patterns":patterns.optional,"missing_required_patterns":missing,"artifact_count":artifacts.len(),"artifacts":artifacts}).as_object().expect("eval manifest").clone());
         Ok(value)
     }
-    fn artifact_manifest(context: &RunContext) -> Result<Value> {
+    fn artifact_manifest(
+        context: &RunContext,
+        cache: &BTreeMap<PathBuf, CachedArtifactDigest>,
+    ) -> Result<Value> {
         let files = crate::path_resolution::python_pathlib_glob_paths(
             &context.paths.result.join("**/*").to_string_lossy(),
         )?
@@ -1350,7 +1574,7 @@ mod linux {
         .collect::<Vec<_>>();
         let artifacts = files
             .iter()
-            .map(|path| file_record(context, path, &context.paths.result))
+            .map(|path| file_record(context, path, &context.paths.result, cache))
             .collect::<Result<Vec<_>>>()?;
         let mut value = context.identity.to_value();
         value.as_object_mut().expect("identity object").extend(json!({"schema_version":1,"captured_at_utc":utc_now()?,"result_dir":context.paths.result,"self_excluded":context.paths.artifacts,"artifact_count":artifacts.len(),"artifacts":artifacts}).as_object().expect("artifact manifest").clone());
@@ -1366,9 +1590,9 @@ mod linux {
         artifact_capability(context)?
             .copy_file_from_root_with_metadata(&context.root, &source, &context.paths.source_config)
             .map_err(|error| error.to_string())?;
-        let (sha256, bytes, _) = hash_file(&context.root, &context.paths.source_config)?;
+        let digest = hash_file(&context.root, &context.paths.source_config)?;
         Ok(
-            json!({"status":"copied","source_path":source,"snapshot_path":context.paths.source_config,"sha256":sha256,"bytes":bytes}),
+            json!({"status":"copied","source_path":source,"snapshot_path":context.paths.source_config,"sha256":digest.sha256,"bytes":digest.size_bytes}),
         )
     }
     fn clone_json(value: &JsonValue) -> Result<JsonValue> {
@@ -1405,6 +1629,41 @@ mod linux {
         )?;
         Ok(source_config)
     }
+    fn validate_eval_artifact_digests(eval: &Value, artifacts: &Value) -> Result<()> {
+        let eval_entries = eval
+            .get("artifacts")
+            .and_then(Value::as_array)
+            .ok_or("eval manifest artifacts must be an array")?;
+        let artifact_entries = artifacts
+            .get("artifacts")
+            .and_then(Value::as_array)
+            .ok_or("artifact manifest artifacts must be an array")?;
+        let hashes = artifact_entries
+            .iter()
+            .filter_map(|entry| {
+                Some((
+                    entry.get("relative_path")?.as_str()?,
+                    entry.get("sha256")?.as_str()?,
+                ))
+            })
+            .collect::<BTreeMap<_, _>>();
+        for entry in eval_entries {
+            let path = entry
+                .get("relative_path")
+                .and_then(Value::as_str)
+                .ok_or("eval artifact path must be a string")?;
+            let sha256 = entry
+                .get("sha256")
+                .and_then(Value::as_str)
+                .ok_or("eval artifact digest must be a string")?;
+            if hashes.get(path).copied() != Some(sha256) {
+                return Err(format!(
+                    "eval artifact changed during manifest finalization: {path}"
+                ));
+            }
+        }
+        Ok(())
+    }
     fn finalize_manifest(
         context: &RunContext,
         manifest: &mut JsonValue,
@@ -1412,7 +1671,8 @@ mod linux {
         exit_code: i32,
         patterns: &EvalPatterns,
     ) -> Result<()> {
-        let eval = collect_eval_artifacts(context, patterns)?;
+        let cache = cached_artifact_digests(context);
+        let eval = collect_eval_artifacts(context, patterns, &cache)?;
         write_value(context, &context.paths.eval, &eval)?;
         let duration = format!("{:.3}", start.elapsed().as_secs_f64())
             .parse::<f64>()
@@ -1441,11 +1701,9 @@ mod linux {
             set_field(manifest, key, as_python(&value)?)?;
         }
         write_json(context, &context.paths.manifest, manifest)?;
-        write_value(
-            context,
-            &context.paths.artifacts,
-            &artifact_manifest(context)?,
-        )
+        let artifacts = artifact_manifest(context, &cache)?;
+        validate_eval_artifact_digests(&eval, &artifacts)?;
+        write_value(context, &context.paths.artifacts, &artifacts)
     }
 
     const PROVIDER_EXECUTABLE: &str = "experiment-runner-admitted";
@@ -3006,6 +3264,175 @@ mod linux {
             }
         }
 
+        fn template_artifact_entry(root: &Path, relative: &str) -> Value {
+            use sha2::{Digest, Sha256};
+            use std::os::unix::fs::MetadataExt;
+            let path = root.join(relative);
+            let bytes = std::fs::read(&path).expect("template artifact reads");
+            let metadata = std::fs::metadata(&path).expect("template artifact metadata");
+            let line_count = bytes.iter().filter(|byte| **byte == b'\n').count() as u64
+                + u64::from(bytes.last().is_some_and(|byte| *byte != b'\n'));
+            json!({
+                "path": relative,
+                "sha256": format!("{:x}", Sha256::digest(&bytes)),
+                "size_bytes": bytes.len(),
+                "line_count": line_count,
+                "snapshot": {
+                    "device": metadata.dev(),
+                    "inode": metadata.ino(),
+                    "modified_ns": metadata.mtime() * 1_000_000_000 + metadata.mtime_nsec(),
+                    "changed_ns": metadata.ctime() * 1_000_000_000 + metadata.ctime_nsec(),
+                },
+            })
+        }
+
+        fn write_template_artifact_manifest(context: &RunContext, entries: Vec<Value>) {
+            let value = json!({
+                "schema_version": 2,
+                "run_id": context.identity.run_name,
+                "state": "success",
+                "artifact_count": entries.len(),
+                "artifacts": entries,
+                "readback": "hash every materialized file except this manifest",
+            });
+            let path = context.paths.result.join("summary/artifact-manifest.json");
+            std::fs::write(path, serde_json::to_vec(&value).unwrap())
+                .expect("template manifest writes");
+        }
+
+        #[test]
+        fn template_digest_cache_is_path_scoped_and_rejects_changed_files() {
+            use sha2::{Digest, Sha256};
+            let temporary = tempfile::tempdir().expect("repository fixture");
+            let root = std::fs::canonicalize(temporary.path()).expect("repository resolves");
+            let context = reservation_context(&root, "digest-cache");
+            std::fs::create_dir_all(context.paths.result.join("summary"))
+                .expect("summary directory creates");
+            std::fs::create_dir_all(context.paths.result.join("logs"))
+                .expect("logs directory creates");
+            std::fs::write(context.paths.result.join("summary/same.txt"), b"old\n")
+                .expect("nested summary artifact writes");
+            std::fs::write(context.paths.result.join("logs/same.txt"), b"log\n")
+                .expect("nested log artifact writes");
+            std::fs::write(
+                context.paths.result.join("summary/summary.json"),
+                br#"{"run_id":"digest-cache","state":"success"}"#,
+            )
+            .expect("terminal summary writes");
+            std::fs::write(&context.paths.manifest, b"initial\n")
+                .expect("initial run manifest writes");
+            // Establish an older snapshot without depending on clock resolution.
+            for path in [
+                "summary/same.txt",
+                "logs/same.txt",
+                "summary/summary.json",
+                "run_manifest.json",
+            ] {
+                std::fs::File::open(context.paths.result.join(path))
+                    .unwrap()
+                    .set_modified(std::time::SystemTime::UNIX_EPOCH)
+                    .unwrap();
+            }
+            write_template_artifact_manifest(
+                &context,
+                vec![
+                    template_artifact_entry(&context.paths.result, "summary/same.txt"),
+                    template_artifact_entry(&context.paths.result, "logs/same.txt"),
+                    template_artifact_entry(&context.paths.result, "summary/summary.json"),
+                    template_artifact_entry(&context.paths.result, "run_manifest.json"),
+                ],
+            );
+
+            let cache = cached_artifact_digests(&context);
+            assert_eq!(cache.len(), 4);
+            assert_ne!(
+                cache[Path::new("summary/same.txt")].digest.sha256,
+                cache[Path::new("logs/same.txt")].digest.sha256
+            );
+
+            std::fs::write(context.paths.result.join("summary/same.txt"), b"new\n")
+                .expect("summary artifact changes");
+            std::fs::write(&context.paths.manifest, b"final\n")
+                .expect("terminal run manifest replaces initial manifest");
+            let cache = cached_artifact_digests(&context);
+            assert!(!cache.contains_key(Path::new("summary/same.txt")));
+            assert!(!cache.contains_key(Path::new("run_manifest.json")));
+            assert!(cache.contains_key(Path::new("logs/same.txt")));
+
+            std::fs::File::open(context.paths.result.join("summary/artifact-manifest.json"))
+                .unwrap()
+                .set_modified(std::time::SystemTime::UNIX_EPOCH)
+                .unwrap();
+            assert!(cached_artifact_digests(&context).is_empty());
+
+            let digest = artifact_digest(
+                &context,
+                &context.paths.result.join("summary/same.txt"),
+                &cache,
+            )
+            .expect("changed artifact is read again");
+            assert_eq!(digest.sha256, format!("{:x}", Sha256::digest(b"new\n")));
+            let artifacts = artifact_manifest(&context, &cache)
+                .expect("final artifact manifest reads changed files");
+            let run_manifest = artifacts["artifacts"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|entry| entry["relative_path"] == "run_manifest.json")
+                .expect("terminal run manifest is listed");
+            assert_eq!(
+                run_manifest["sha256"],
+                format!("{:x}", Sha256::digest(b"final\n"))
+            );
+        }
+
+        #[test]
+        fn incomplete_template_manifest_is_not_a_digest_cache() {
+            let temporary = tempfile::tempdir().expect("repository fixture");
+            let root = std::fs::canonicalize(temporary.path()).expect("repository resolves");
+            let context = reservation_context(&root, "partial-template-manifest");
+            std::fs::create_dir_all(context.paths.result.join("summary"))
+                .expect("summary directory creates");
+            std::fs::write(context.paths.result.join("summary/value.txt"), b"current\n")
+                .expect("result artifact writes");
+            std::fs::write(
+                context.paths.result.join("summary/artifact-manifest.json"),
+                b"{ partial",
+            )
+            .expect("partial template manifest writes");
+
+            assert!(cached_artifact_digests(&context).is_empty());
+        }
+
+        #[test]
+        fn failed_eval_manifest_publication_does_not_write_outer_manifest() {
+            let temporary = tempfile::tempdir().expect("repository fixture");
+            let root = std::fs::canonicalize(temporary.path()).expect("repository resolves");
+            let context = reservation_context(&root, "failed-finalization");
+            std::fs::create_dir_all(context.paths.result.join("summary"))
+                .expect("summary directory creates");
+            std::fs::write(context.paths.result.join("summary/summary.json"), b"{}\n")
+                .expect("summary artifact writes");
+            std::fs::create_dir(&context.paths.eval)
+                .expect("eval target is an unexpected directory");
+            let patterns = EvalPatterns {
+                required: vec!["summary/summary.json".into()],
+                optional: Vec::new(),
+            };
+            let mut manifest = as_python(&context.identity.to_value()).unwrap();
+
+            let result = finalize_manifest(
+                &context,
+                &mut manifest,
+                std::time::Instant::now(),
+                0,
+                &patterns,
+            );
+
+            assert!(result.is_err());
+            assert!(!context.paths.artifacts.exists());
+        }
+
         fn protocol_request() -> Value {
             ExperimentIdentity::new("demo_topic", "formal", "managed-run")
             .unwrap()
@@ -3145,12 +3572,35 @@ mod linux {
             assert!(!empty.paths.report.exists());
 
             let nonempty = reservation_context(&root, "nonempty-run");
-            let receipt = reserve_paths(&nonempty, false).expect("second reservation creates");
+            let receipt = reserve_paths(&nonempty, true).expect("second reservation creates");
             let artifact = nonempty.paths.result.join("partial.json");
             std::fs::write(&artifact, b"{}\n").expect("partial artifact writes");
             assert!(!receipt.rollback());
             assert_eq!(std::fs::read(&artifact).unwrap(), b"{}\n");
-            assert!(nonempty.paths.report.is_file());
+            assert!(!nonempty.paths.report.exists());
+        }
+
+        #[test]
+        fn skip_report_init_preserves_existing_report_collision() {
+            let temporary = tempfile::tempdir().expect("repository fixture");
+            let root = std::fs::canonicalize(temporary.path()).expect("repository resolves");
+            let context = reservation_context(&root, "existing-report");
+            std::fs::create_dir_all(context.paths.report.parent().unwrap())
+                .expect("report directory creates");
+            std::fs::write(&context.paths.report, "existing report\n")
+                .expect("existing report writes");
+
+            let error = reserve_paths(&context, true)
+                .err()
+                .expect("existing report blocks reservation");
+
+            assert!(error.contains("report already exists for identity"));
+            assert!(!context.paths.result.exists());
+            assert!(!context.paths.raw.exists());
+            assert_eq!(
+                std::fs::read_to_string(&context.paths.report).unwrap(),
+                "existing report\n"
+            );
         }
 
         #[test]

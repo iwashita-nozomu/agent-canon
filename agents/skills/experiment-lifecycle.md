@@ -83,7 +83,7 @@ managed formal or verified route is selected, its existing invocation is:
 
 ```bash
 tools/bin/agent-canon run-managed-experiment \
-  --topic <topic> --variant <variant> -- <project run command>
+  --topic <topic> --variant <variant> --skip-report-init -- <project run command>
 ```
 
 ## Conditional owner routes

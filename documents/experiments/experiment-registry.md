@@ -40,8 +40,10 @@ run の主キーは topic だけではなく、`(topic, variant, run_name)` の�
 manifest、report、result pointer に一度だけ記録します。managed run root の canonical path は
 `experiments/<topic>/result/<run-id>/` とし、topic-produced artifact はその run root の
 `raw/` と `summary/` に分けます。report は
-`experiments/<topic>/report/<run-id>.md`、archive は annex worktree の
-`experiments/<topic>/result/<run-id>.tar.gz` です。旧 topic-only layout は
+`experiments/<topic>/report/<run-id>.md`、raw archive は annex worktree の
+`experiments/<topic>/raw/<variant>/<run-id>.tar.gz` です。raw archive には raw 出力だけを収め、
+summary と `run_manifest.json` は checksum を manifest に記録します。report が必要な場合は
+別途 report owner が作成し、raw archive へ二重に保存しません。旧 topic-only layout は
 新しい runner、annex retention、LATEST updater から読み替えません。
 
 ## CMake profile
@@ -150,7 +152,7 @@ tools/bin/agent-canon create-experiment-topic <topic>
 実行、publication、LATEST 更新には variant を必ず明示します。
 
 ```bash
-tools/bin/agent-canon run-managed-experiment --topic <topic> --variant <variant> -- python3 experiments/<topic>/run.py
+tools/bin/agent-canon run-managed-experiment --topic <topic> --variant <variant> --skip-report-init -- python3 experiments/<topic>/run.py
 agent-canon save-experiment-result-annex --raw-dir experiments/<topic>/result/<run-id>/raw --annex-repo "$EXPERIMENT_RAW_ANNEX_REPO"
 agent-canon update-latest-result experiments/<topic>/result --variant <variant>
 ```

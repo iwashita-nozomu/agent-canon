@@ -161,6 +161,9 @@ a decision. Reuse unchanged evidence. These rules apply without a Skill/runtime.
   use decision-relevant resolution and variation before favoring an option.
   Keep agreed requirements and unchanged evidence through resumption.
   Suggest or act only where it serves the request.
+- Organize updates and final responses around the request as a whole: state what
+  the checked evidence answers, then include details that explain that answer.
+  Add classifications when requested or when they change the answer or next action.
 - Use relevant skills and existing tools based on the request's intent. When
   adding or reorganizing a code responsibility, read and apply the
   `code-decomposition` skill if available before choosing where the code belongs.

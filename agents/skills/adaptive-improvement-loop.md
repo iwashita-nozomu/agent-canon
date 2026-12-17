@@ -4,6 +4,7 @@
 contract skill
 responsibility Documents adaptive-improvement-loop for this repository.
 upstream design ../canonical/skills.md skill canon registry
+upstream design ../../documents/design/responsibility-rationale.md existing-evidence reuse and validation-selection boundaries
 @dependency-end
 -->
 
@@ -36,6 +37,8 @@ upstream design ../canonical/skills.md skill canon registry
 数値の改善では、[Before optional changes](computational-optimization.md#before-optional-changes)
 に従って、合意済みの基本実装の数値・失敗を先に確認します。最初の結果前に任意策を混ぜず、
 有効な既存baselineは再利用し、実行保留・不能なら未観測と残して推測のtuningを足しません。
+直前のrunやreviewが次の判断を支える場合は再利用します。追加実行やreviewは、既存結果にない観測が
+次のactionを変え得る場合だけ選びます。
 
 各意味のある変更・比較は、解釈可能な単位と run identity で記録し、選択された owner
 route で実行します。結果から改善、反証、追加調査、

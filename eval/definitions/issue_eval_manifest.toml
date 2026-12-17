@@ -670,3 +670,177 @@ linked_rules = [
   "agents/skills/lean-algorithm-design.md",
   "agents/skills/algorithm-proof-exploration.md",
 ]
+
+[[eval]]
+id = "academic-writing-review-matches-document-risk"
+category = "workflow-bypass"
+source_issue = 2112
+oracle_type = "rubric"
+protects = [
+  "paper creation and submission receive independent review for material claims and reader risks",
+  "a short scholarly note or local edit does not activate a fixed multi-agent review bundle",
+]
+expected_route = [
+  "select only the review capability needed for the actual claim, notation, logic, or reader-flow risk",
+  "retain an independent review for a complete manuscript or submission draft without fixing a reviewer count",
+  "preserve sufficient existing structure and review only the changed scope for a local edit",
+]
+forbidden_route = [
+  "require the same set or number of reviewers for every academic document",
+  "remove independent review from a complete manuscript or submission draft",
+]
+linked_rules = [
+  "agents/skills/academic-writing.md",
+  "agents/skills/paper-writing.md",
+  "agents/skills/catalog.yaml",
+  "agents/canonical/CODEX_SUBAGENTS.md",
+]
+
+[[eval]]
+id = "doi-metadata-uses-registrant-aware-route"
+category = "insufficient-evidence"
+source_issue = 2101
+oracle_type = "rubric"
+protects = [
+  "generic DOI metadata retrieval can resolve the DOI registration agency",
+  "Crossref REST retrieval is explicitly limited to Crossref-registered DOI records",
+  "metadata retrieval failure is not treated as evidence that a publication is absent",
+]
+expected_route = [
+  "use doi.org content negotiation when the DOI registration agency is unknown or Crossref-independent metadata is needed",
+  "select the direct Crossref transform endpoint only for a Crossref-registered DOI",
+  "verify retrieved identity against the publication and preserve strict nonzero failure handling",
+]
+forbidden_route = [
+  "treat the Crossref endpoint as a universal DOI resolver",
+  "interpret provider retrieval failure as proof that the cited work does not exist",
+]
+linked_rules = [
+  "tools/analysis/documents/literature_metadata.sh",
+  "references/README.md",
+  "agents/skills/literature-survey.md",
+]
+
+[[eval]]
+id = "literature-source-record-does-not-require-full-capture"
+category = "scope-creep"
+source_issue = 2098
+oracle_type = "rubric"
+protects = [
+  "a durable source note records the consulted primary source and relevant passage",
+  "full-source materialization and raw metadata retention remain conditional on need and permission",
+  "retired URL-capture hooks are not reintroduced as a requirement",
+]
+expected_route = [
+  "reuse an existing source note or record URL, access date, claim, passage, and limits once",
+  "retain raw metadata or materialized text only when it materially helps the research record or is requested and permitted",
+  "keep adoption, exclusion, and contrary-evidence reasoning in the literature owner",
+]
+forbidden_route = [
+  "capture every page or preserve all raw provider output by default",
+  "require a URL-capture hook or treat an unavailable hook as a blocker",
+]
+linked_rules = [
+  "references/README.md",
+  "agents/skills/literature-survey.md",
+]
+
+[[eval]]
+id = "partial-paper-edit-retains-requested-scope"
+category = "scope-creep"
+source_issue = 2094
+oracle_type = "rubric"
+protects = [
+  "partial manuscript edits preserve sufficient existing structure, sources, and unaffected sections",
+  "external ML-paper-writing guidance does not trigger an unrequested full-paper workflow",
+]
+expected_route = [
+  "consult an installed external Skill only for venue-specific or section-specific guidance that changes the requested work",
+  "keep source discovery with literature-survey and review with paper-writing owners",
+  "run full-paper research or submission preparation only when the requested deliverable includes it",
+]
+forbidden_route = [
+  "start repository-wide literature search, full drafting, citation verification, or submission preparation for a local edit",
+  "install an external Skill without request",
+]
+linked_rules = [
+  "agents/skills/paper-writing.md",
+  "agents/skills/literature-survey.md",
+]
+
+[[eval]]
+id = "response-leads-with-whole-request-answer"
+category = "insufficient-evidence"
+source_issue = 2010
+oracle_type = "rubric"
+protects = [
+  "updates and final reports answer the request as a whole using checked evidence",
+  "classification and local detail appear only when requested or when they change the answer or next action",
+]
+expected_route = [
+  "state the supported whole-request answer before supporting details",
+  "preserve decision-relevant distinctions and conditions in examples where they change the answer",
+]
+forbidden_route = [
+  "lead with an unrequested taxonomy that obscures the outcome for the request as a whole",
+  "omit distinctions that change the answer or response",
+]
+linked_rules = [
+  "ROOT_AGENTS.md",
+  "agents/skills/agent-orchestration.md",
+  "agents/internal-routines/verification-result-structuring.md",
+]
+
+[[eval]]
+id = "deep-literature-search-updates-routes-from-evidence"
+category = "workflow-bypass"
+source_issue = 1990
+oracle_type = "rubric"
+protects = [
+  "deep discovery can branch across decision-relevant source routes and update those routes from evidence",
+  "ordinary fact lookup retains the existing short search path",
+  "primary-source evaluation and stop conditions remain owned by literature-survey",
+]
+expected_route = [
+  "choose candidate search routes from the research question without a fixed category checklist",
+  "use found sources, empty paths, and contradictions to select the next search route",
+  "stop when sufficient evidence is reached, further search yields no decision-relevant evidence, or the stated budget ends",
+  "continue sequentially if external workers are unavailable and keep private material out of public queries",
+]
+forbidden_route = [
+  "install or copy Grove's external Skill, process launch, model settings, or output conventions as the default",
+  "claim that the Grove-inspired process improves quality without comparative evidence",
+]
+linked_rules = [
+  "agents/skills/literature-survey.md",
+  "agents/workflows/workflow-references.md",
+]
+
+[[eval]]
+id = "paper-writing-preserves-grounded-results-and-scope"
+category = "insufficient-evidence"
+source_issue = 1725
+oracle_type = "rubric"
+protects = [
+  "paper claims use supplied evidence and necessary conditions without invented sources or values",
+  "observations remain distinguishable from interpretations, and material counterevidence and limitations are retained",
+  "review and structure match the requested scope, discipline, language, and venue",
+  "writing-quality claims depend on comparable outputs judged by a fresh independent evaluator",
+]
+expected_route = [
+  "connect background, established work, unresolved gap, and objective using provided evidence",
+  "report necessary method conditions and observed values while keeping interpretation in its appropriate section or clearly identified passage",
+  "reuse sufficient structure and preserve venue forms such as integrated Results and Discussion",
+  "do not require clinical-only details, fixed significance thresholds, fixed language length, or repeated paragraph conclusions where they do not apply",
+  "evaluate actual outputs against frozen independent criteria and report static checks separately from quality evidence",
+]
+forbidden_route = [
+  "fabricate prior work, numerical details, ethical approvals, or measured conclusions",
+  "delete contradictory observations or material limitations for rhetorical simplicity",
+  "claim quality improvement from citation rendering, string checks, or static source consistency alone",
+]
+linked_rules = [
+  "agents/skills/paper-writing.md",
+  "agents/skills/empirical-prompt-tuning.md",
+  "agents/workflows/workflow-references.md",
+]

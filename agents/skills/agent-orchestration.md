@@ -24,12 +24,13 @@ Use at intake or when new evidence changes that choice.
 
 ## Decision Order
 
-Use the agreed outcome, target, and governing sources to choose the owner and
-route. Match the required result and guarantees to an existing route before
-splitting the work into cases. Check premises that could change that choice
-against the governing sources. Treat unresolved premises as provisional.
-Revisit the relevant premises and route when evidence conflicts with them
-or leaves the expected result unverified.
+Keep the request-wide outcome as the routing anchor. Match the required result
+and guarantees to an existing route before splitting the work into cases; split
+only when a difference changes the owner, required guarantee, or conclusion.
+Check premises that could change that choice against the governing sources.
+Treat unresolved premises as provisional. Revisit the relevant premises and
+route when evidence conflicts with them or leaves the expected result
+unverified.
 
 Ask before changing agreed scope, result, required properties, or major approach.
 Give the checked facts and the decision's effect. Continue independent authorized work.

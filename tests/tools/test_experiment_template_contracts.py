@@ -178,7 +178,6 @@ def _summary() -> RunSummary:
             "summary/config_snapshot.json",
             "summary/environment.json",
             "summary/provenance_snapshot.toml",
-            "summary/visualization-status.json",
         ),
         close_condition="not_applicable",
         execution_evidence="complete provenance and artifact readback",
@@ -229,6 +228,37 @@ def test_artifact_manifest_reads_nested_regular_files(tmp_path: Path) -> None:
     assert "logs/nested/trace.txt" in manifest
     assert "logs/artifact-manifest.json" in manifest
     assert expected_digest in manifest
+
+
+def test_artifact_manifest_records_digest_snapshot_and_line_count(
+    tmp_path: Path,
+) -> None:
+    """Manifest digest data identifies the exact file snapshot it read."""
+    (tmp_path / "summary").mkdir()
+    path = tmp_path / "summary" / "same-name.txt"
+    path.write_bytes(b"one\ntwo")
+
+    write_artifact_manifest(tmp_path, _summary())
+
+    manifest = json.loads(
+        (tmp_path / "summary" / "artifact-manifest.json").read_text(encoding="utf-8")
+    )
+    assert manifest["schema_version"] == 2
+    entry = next(
+        item
+        for item in manifest["artifacts"]
+        if item["path"] == "summary/same-name.txt"
+    )
+    metadata = path.stat()
+    assert entry["sha256"] == hashlib.sha256(b"one\ntwo").hexdigest()
+    assert entry["size_bytes"] == len(b"one\ntwo")
+    assert entry["line_count"] == 2
+    assert entry["snapshot"] == {
+        "device": metadata.st_dev,
+        "inode": metadata.st_ino,
+        "modified_ns": metadata.st_mtime_ns,
+        "changed_ns": metadata.st_ctime_ns,
+    }
 
 
 def test_completion_gate_rejects_malformed_yaml(tmp_path: Path) -> None:
@@ -328,7 +358,7 @@ def _write_minimal_topic(topic_dir: Path) -> str:
 
 
 def _run_topic(
-    topic_dir: Path,
+    topic_dir: Path, *, visualization: bool = False
 ) -> tuple[subprocess.CompletedProcess[str], dict[str, object]]:
     """Run one copied topic and read its operational summary."""
     run_dir = topic_dir / "result" / "run"
@@ -338,6 +368,8 @@ def _run_topic(
         "EXPERIMENT_RUN_MANIFEST": str(run_dir / "run-manifest.json"),
         "EXPERIMENT_VARIANT": "default",
     }
+    if visualization:
+        environment["EXPERIMENT_RUN_VISUALIZATION"] = "1"
     result = subprocess.run(
         [sys.executable, str(topic_dir / "run.py")],
         cwd=topic_dir,
@@ -416,6 +448,13 @@ def test_minimal_plan_runs_without_research_verdict_or_review(tmp_path: Path) ->
     )
     assert config_snapshot["completion"] == summary["completion_provenance"]
     assert "summary/config_snapshot.json" in summary["preserved_artifacts"]
+    assert summary["visualization_status"] == "not_requested"
+    assert "summary/visualization-status.json" not in summary["preserved_artifacts"]
+    assert not (run_dir / "summary" / "visualization-status.json").exists()
+    assert not any(
+        artifact["path"] == "summary/visualization-status.json"
+        for artifact in artifact_manifest["artifacts"]
+    )
     config_snapshot_bytes = config_snapshot_path.read_bytes()
     assert (
         config_snapshot_artifact["sha256"]
@@ -456,6 +495,98 @@ def test_failed_case_preserves_failure_evidence_and_artifact_readback(
         for entry in manifest["artifacts"]
     )
     assert "summary/artifact-manifest.json" in summary["preserved_artifacts"]
+
+
+def _set_renderer(topic_dir: Path, body: str) -> None:
+    """Replace only the template render hook in a copied topic."""
+    path = topic_dir / "visualization.py"
+    source = path.read_text(encoding="utf-8")
+    placeholder = '    del run_dir, template_dir\n    raise NotImplementedError("implement render in this experiment topic")'
+    assert placeholder in source
+    path.write_text(source.replace(placeholder, body), encoding="utf-8")
+
+
+def test_requested_visualization_records_success_status(tmp_path: Path) -> None:
+    """Requested rendering produces a status artifact and remains a successful run."""
+    topic_dir = tmp_path / "visualized-topic"
+    shutil.copytree(TEMPLATE_ROOT, topic_dir)
+    _write_minimal_topic(topic_dir)
+    _set_renderer(
+        topic_dir,
+        '    (run_dir / "plot.svg").write_text("<svg/>\\n", encoding="utf-8")',
+    )
+
+    result, summary = _run_topic(topic_dir, visualization=True)
+    run_dir = topic_dir / "result" / "run"
+    status = json.loads(
+        (run_dir / "summary" / "visualization-status.json").read_text(encoding="utf-8")
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert summary["state"] == "success"
+    assert summary["visualization_status"] == "success"
+    assert "summary/visualization-status.json" in summary["preserved_artifacts"]
+    assert status["state"] == "success"
+    assert (run_dir / "summary" / "plot.svg").is_file()
+
+
+def test_visualization_exception_does_not_replace_body_failure(
+    tmp_path: Path,
+) -> None:
+    """A renderer failure is recorded while the case failure remains primary."""
+    topic_dir = tmp_path / "failed-and-unrenderable-topic"
+    shutil.copytree(TEMPLATE_ROOT, topic_dir)
+    _write_minimal_topic(topic_dir)
+    cases_path = topic_dir / "cases.py"
+    cases_path.write_text(
+        cases_path.read_text(encoding="utf-8").replace(
+            '"values": [1.0, 2.0, 3.0]', '"values": []'
+        ),
+        encoding="utf-8",
+    )
+    _set_renderer(topic_dir, '    raise RuntimeError("visualization failed")')
+
+    result, summary = _run_topic(topic_dir, visualization=True)
+    run_dir = topic_dir / "result" / "run"
+    failure = json.loads(
+        (run_dir / "summary" / "failure-evidence.json").read_text(encoding="utf-8")
+    )
+    status = json.loads(
+        (run_dir / "summary" / "visualization-status.json").read_text(encoding="utf-8")
+    )
+
+    assert result.returncode == 1
+    assert summary["state"] == "failed"
+    assert summary["failure_class"] == "expected_contract"
+    assert summary["visualization_status"] == "blocked"
+    assert failure["failure_class"] == "expected_contract"
+    assert failure["records"][0]["state"] == "failed"
+    assert "visualization failed" in failure["visualization_error"]
+    assert status["state"] == "blocked"
+    assert status["failure_class"] == "infrastructure_environment"
+
+
+def test_visualization_exception_fails_an_otherwise_successful_run(
+    tmp_path: Path,
+) -> None:
+    """A renderer exception turns successful cases into a failed run."""
+    topic_dir = tmp_path / "unrenderable-topic"
+    shutil.copytree(TEMPLATE_ROOT, topic_dir)
+    _write_minimal_topic(topic_dir)
+    _set_renderer(topic_dir, '    raise RuntimeError("visualization failed")')
+
+    result, summary = _run_topic(topic_dir, visualization=True)
+    run_dir = topic_dir / "result" / "run"
+    failure = json.loads(
+        (run_dir / "summary" / "failure-evidence.json").read_text(encoding="utf-8")
+    )
+
+    assert result.returncode == 1
+    assert summary["state"] == "failed"
+    assert summary["failure_class"] == "infrastructure_environment"
+    assert summary["visualization_status"] == "blocked"
+    assert failure["records"] == []
+    assert "visualization failed" in failure["visualization_error"]
 
 
 def test_blocked_and_incomplete_states_remain_distinct_without_verdicts(
