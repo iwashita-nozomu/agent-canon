@@ -126,12 +126,9 @@ container process uses a non-root UID in either mode.
 
 ## Codex and skills
 
-Run:
-
-```bash
-"$BOOTSTRAP" "${COMMON[@]}" codex prepare
-"$BOOTSTRAP" "${COMMON[@]}" codex launch --project-root <project-root>
-```
+Run `codex launch --project-root <project-root>` with the existing bootstrap
+arguments for a normal session. Launch prepares and exports the isolated home;
+use standalone `codex prepare` only when preparing without starting a session.
 
 `prepare` writes only manifest-managed links beneath runtime-local isolated
 `codex-home/`; it remains separate from the global link lifecycle. When the
