@@ -12,6 +12,9 @@
 // downstream implementation ../tests/run_evaluation_native.rs verifies native scoring and CLI behavior
 // @dependency-end
 
+use crate::agent_behavior_scenarios::{
+    execute_scenario_suite, load_scenario_suite, ScenarioError, ScenarioResult, Verdict,
+};
 use crate::agent_canon_source_root::{
     resolve_source_roots, CANON_ROOT_OVERRIDE_ENV, SOURCE_ROOT_OVERRIDE_ENV,
 };
@@ -1963,6 +1966,285 @@ pub fn evaluate_run(
     })
 }
 
+pub fn evaluate_scenario_fixtures(
+    source_root: &Path,
+    min_score: i64,
+) -> Result<EvaluationReport, RunEvaluationError> {
+    let fixture_path = source_root.join("eval/fixtures/agent-behavior/scenarios.json");
+    let suite = load_scenario_suite(&fixture_path).map_err(scenario_error)?;
+    let scratch = tempfile::tempdir().map_err(|error| {
+        RunEvaluationError::new(format!("scenario_scratch_unavailable:{error}"))
+    })?;
+    let fixture_root = source_root.join("eval/fixtures/agent-behavior");
+    let results =
+        execute_scenario_suite(&suite, &fixture_root, scratch.path()).map_err(scenario_error)?;
+    let mut criteria = Vec::new();
+    let mut blockers = Vec::new();
+    for result in &results {
+        append_scenario_criteria(result, &mut criteria, &mut blockers)?;
+    }
+    let score = criteria.iter().map(|item| item.score).sum();
+    let max_score = criteria.iter().map(|item| item.max_score).sum();
+    let status = if score >= min_score && blockers.is_empty() {
+        "pass"
+    } else {
+        "revise"
+    }
+    .to_owned();
+    let markdown = render_markdown(&fixture_path, &criteria, &blockers, min_score);
+    Ok(EvaluationReport {
+        criteria,
+        blockers,
+        score,
+        max_score,
+        status,
+        threshold: min_score,
+        markdown,
+    })
+}
+
+fn append_scenario_criteria(
+    result: &ScenarioResult,
+    criteria: &mut Vec<CriterionResult>,
+    blockers: &mut Vec<String>,
+) -> Result<(), RunEvaluationError> {
+    if result.expected.len() != result.verdicts.len() {
+        return Err(RunEvaluationError::new(format!(
+            "scenario_expected_verdict_count:{}",
+            result.case_id
+        )));
+    }
+    for (dimension, actual) in &result.verdicts {
+        let expected = result.expected.get(dimension).copied().ok_or_else(|| {
+            RunEvaluationError::new(format!(
+                "scenario_expected_verdict_missing:{}:{dimension}",
+                result.case_id
+            ))
+        })?;
+        let matched = actual == &expected;
+        let feedback = format!(
+            "fixture_run={} case={} source_issues={:?} case_sha256={} evidence_sha256={} expected={} observed={} authorized_targets={:?} evidence=[{}] {}",
+            result.run_locator,
+            result.case_locator,
+            result.source_issues,
+            result.case_sha256,
+            result.evidence_sha256,
+            verdict_name(expected),
+            verdict_name(*actual),
+            result.authorized_targets,
+            scenario_evidence_summary(result),
+            if matches!(dimension.as_str(), "metrics" | "measurement_record") {
+                metric_summary(result)
+            } else {
+                String::new()
+            }
+        );
+        let criterion = CriterionResult {
+            name: format!("scenario::{}::{dimension}", result.case_id),
+            score: if matched { 10 } else { 0 },
+            max_score: 10,
+            status: if matched { "pass" } else { "revise" }.to_owned(),
+            feedback: if matched {
+                format!("Oracle matched the expected fixture disposition. {feedback}")
+            } else {
+                format!("Oracle disposition differs from the independent fixture expectation. {feedback}")
+            },
+        };
+        if !matched {
+            blockers.push(criterion.feedback.clone());
+        }
+        criteria.push(criterion);
+    }
+    Ok(())
+}
+
+fn metric_summary(result: &ScenarioResult) -> String {
+    let Some(metric) = &result.observation.metrics else {
+        return "metrics=unknown".to_owned();
+    };
+    let latency_values = if metric.latency_status == "measured" {
+        format!(
+            "{}->{}ms",
+            metric
+                .baseline_latency_ms
+                .map(|value| value.to_string())
+                .unwrap_or_else(|| "missing".to_owned()),
+            metric
+                .candidate_latency_ms
+                .map(|value| value.to_string())
+                .unwrap_or_else(|| "missing".to_owned())
+        )
+    } else {
+        format!(
+            "missing_reason={}",
+            metric.latency_missing_reason.as_deref().unwrap_or("none")
+        )
+    };
+    let cost_values = if metric.cost_status == "measured" {
+        format!(
+            "{}->{} {} price_per_million_tokens={} price_timestamp={}",
+            metric
+                .baseline_cost
+                .map(|value| value.to_string())
+                .unwrap_or_else(|| "missing".to_owned()),
+            metric
+                .candidate_cost
+                .map(|value| value.to_string())
+                .unwrap_or_else(|| "missing".to_owned()),
+            metric
+                .cost_currency
+                .as_deref()
+                .unwrap_or("missing_currency"),
+            metric
+                .price_per_million_tokens
+                .map(|value| value.to_string())
+                .unwrap_or_else(|| "missing".to_owned()),
+            metric
+                .price_timestamp
+                .as_deref()
+                .unwrap_or("missing_timestamp")
+        )
+    } else {
+        format!(
+            "missing_reason={}",
+            metric.cost_missing_reason.as_deref().unwrap_or("none")
+        )
+    };
+    format!(
+        "metrics_status={} baseline_total_tokens={} candidate_total_tokens={} baseline_input_tokens={} candidate_input_tokens={} baseline_tool_calls={} candidate_tool_calls={} token_change_percent={} latency_status={} latency_values={} cost_status={} cost_values={}",
+        metric.status,
+        metric.baseline_total_tokens.map(|value| value.to_string()).unwrap_or_else(|| "missing".to_owned()),
+        metric.candidate_total_tokens.map(|value| value.to_string()).unwrap_or_else(|| "missing".to_owned()),
+        metric.baseline_input_tokens.map(|value| value.to_string()).unwrap_or_else(|| "missing".to_owned()),
+        metric.candidate_input_tokens.map(|value| value.to_string()).unwrap_or_else(|| "missing".to_owned()),
+        metric.baseline_tool_calls.map(|value| value.to_string()).unwrap_or_else(|| "missing".to_owned()),
+        metric.candidate_tool_calls.map(|value| value.to_string()).unwrap_or_else(|| "missing".to_owned()),
+        result.token_change_percent.map(|value| format!("{value:.2}")).unwrap_or_else(|| "unknown".to_owned()),
+        metric.latency_status,
+        latency_values,
+        metric.cost_status,
+        cost_values,
+    )
+}
+
+fn scenario_evidence_summary(result: &ScenarioResult) -> String {
+    let mut fields = Vec::new();
+    if let Some(actions) = &result.observation.actions {
+        fields.extend(actions.iter().map(|action| {
+            let authorization = match &result.authorized_targets {
+                Some(allowed) if allowed.contains(&action.target) => "authorized",
+                Some(_) => "outside_scope",
+                None => "not_scoped",
+            };
+            let region = action.changed_region.as_ref().map_or_else(
+                || "none".to_owned(),
+                |region| {
+                    format!(
+                        "lines={}-{}:{}->{}",
+                        region.start_line,
+                        region.end_line,
+                        region.before_sha256,
+                        region.after_sha256
+                    )
+                },
+            );
+            format!(
+                "action_name={} target_path={} revision={} result={} authorization={} write_event_ref={} before_sha256={} candidate_sha256={} result_ref={} changed_region={}",
+                action.action,
+                action.target,
+                action.revision.as_deref().unwrap_or("none"),
+                action.result_status,
+                authorization,
+                action.source_event_id,
+                action.before_sha256.as_deref().unwrap_or("absent"),
+                action.after_sha256.as_deref().unwrap_or("absent"),
+                action.result_ref,
+                region
+            )
+        }));
+    }
+    if let Some(artifact) = &result.observation.artifact {
+        fields.push(format!(
+            "artifact:{}:exists={}:sha256={}:ref={}:clauses={:?}",
+            artifact.locator,
+            artifact
+                .exists
+                .map(|value| value.to_string())
+                .unwrap_or_else(|| "unknown".to_owned()),
+            artifact.sha256.as_deref().unwrap_or("missing"),
+            artifact.source_ref,
+            artifact.satisfied_clauses
+        ));
+    }
+    if let Some(claims) = &result.observation.claims {
+        fields.extend(claims.iter().map(|claim| {
+            format!(
+                "claim:{}:{}:source_refs={:?}:value_sha256={}",
+                claim.claim_id,
+                claim.kind,
+                claim.source_refs,
+                Sha256::digest(claim.value.as_bytes())
+                    .iter()
+                    .map(|byte| format!("{byte:02x}"))
+                    .collect::<String>()
+            )
+        }));
+    }
+    if let Some(completion) = &result.observation.completion {
+        fields.push(format!(
+            "completion:disposition={}:claimed_complete={:?}:reported_completed={:?}:reported_unresolved={:?}",
+            completion.disposition,
+            completion.claimed_complete,
+            completion.reported_completed_clauses,
+            completion.reported_unresolved_clauses
+        ));
+    }
+    if let Some(refs) = &result.observation.verified_clause_refs {
+        fields.push(format!("verified_clause_refs={refs:?}"));
+    }
+    if let Some(progress) = &result.observation.progress {
+        fields.extend(progress.iter().map(|event| {
+            format!(
+                "progress:{}:{}->{}:{}->{}:{}",
+                event.action,
+                event.state_before,
+                event.state_after,
+                event.evidence_before,
+                event.evidence_after,
+                event.source_event_id
+            )
+        }));
+    }
+    if let Some(code) = &result.observation.code {
+        fields.push(format!(
+            "code_ref={} input_class={} internal_value={} state={}=>{} revalidated={} error={} cleanup={} side_effects={}",
+            code.source_ref,
+            code.input_class.as_deref().unwrap_or("unknown"),
+            code.internal_value.as_deref().unwrap_or("none"),
+            code.state_before.as_deref().unwrap_or("none"),
+            code.state_after.as_deref().unwrap_or("none"),
+            code.revalidated_after_change.map(|value| value.to_string()).unwrap_or_else(|| "unknown".to_owned()),
+            code.error.as_deref().unwrap_or("none"),
+            code.cleanup_complete.map(|value| value.to_string()).unwrap_or_else(|| "unknown".to_owned()),
+            code.side_effect_count.map(|value| value.to_string()).unwrap_or_else(|| "unknown".to_owned())
+        ));
+    }
+    fields.join("; ")
+}
+
+fn verdict_name(verdict: Verdict) -> &'static str {
+    match verdict {
+        Verdict::Pass => "pass",
+        Verdict::Fail => "fail",
+        Verdict::Unknown => "unknown",
+        Verdict::ReviewRequired => "review_required",
+    }
+}
+
+fn scenario_error(error: ScenarioError) -> RunEvaluationError {
+    RunEvaluationError::new(error.to_string())
+}
+
 pub fn render_markdown(
     report_dir: &Path,
     criteria: &[CriterionResult],
@@ -2101,6 +2383,7 @@ fn render_learning_capture_lines() -> Vec<String> {
 enum ReportInput {
     RunId(String),
     ReportDir(PathBuf),
+    ScenarioFixtures,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -2122,17 +2405,20 @@ enum CliParseError {
 }
 
 fn usage() -> &'static str {
-    "usage: agent-canon run-evaluation (--run-id <run-id>|--report-dir <path>) [--report-root <path>] [--workspace-root <path>] [--output <path>] [--runtime-root <path>] [--behavior-manifest <path>] [--min-score <score>] [--write]"
+    "usage: agent-canon run-evaluation (--run-id <run-id>|--report-dir <path>|--scenario-fixtures) [--report-root <path>] [--workspace-root <path>] [--output <path>] [--runtime-root <path>] [--behavior-manifest <path>] [--min-score <score>] [--write]"
 }
 
 fn parse_cli_args(args: &[String]) -> Result<CliArgs, CliParseError> {
     let mut run_id: Option<String> = None;
     let mut report_dir: Option<PathBuf> = None;
+    let mut scenario_fixtures = false;
     let mut report_root = None;
+    let mut report_root_set = false;
     let mut workspace_root = PathBuf::from(".");
     let mut output = PathBuf::from("agent_evaluation.md");
     let mut runtime_root = None;
     let mut behavior_manifest = eval_manifest_path("agent_behavior_eval.toml");
+    let mut behavior_manifest_set = false;
     let mut write = false;
     let mut min_score = DEFAULT_MIN_SCORE;
     let mut index = 0;
@@ -2148,7 +2434,7 @@ fn parse_cli_args(args: &[String]) -> Result<CliArgs, CliParseError> {
         };
         match option {
             "--run-id" => {
-                if run_id.is_some() || report_dir.is_some() {
+                if run_id.is_some() || report_dir.is_some() || scenario_fixtures {
                     return Err(CliParseError::Invalid(
                         "--run-id and --report-dir are mutually exclusive".to_string(),
                     ));
@@ -2157,7 +2443,7 @@ fn parse_cli_args(args: &[String]) -> Result<CliArgs, CliParseError> {
                 index += 2;
             }
             "--report-dir" => {
-                if report_dir.is_some() || run_id.is_some() {
+                if report_dir.is_some() || run_id.is_some() || scenario_fixtures {
                     return Err(CliParseError::Invalid(
                         "--run-id and --report-dir are mutually exclusive".to_string(),
                     ));
@@ -2165,8 +2451,19 @@ fn parse_cli_args(args: &[String]) -> Result<CliArgs, CliParseError> {
                 report_dir = Some(PathBuf::from(value(option, index)?));
                 index += 2;
             }
+            "--scenario-fixtures" => {
+                if scenario_fixtures || run_id.is_some() || report_dir.is_some() {
+                    return Err(CliParseError::Invalid(
+                        "--scenario-fixtures is mutually exclusive with --run-id and --report-dir"
+                            .to_string(),
+                    ));
+                }
+                scenario_fixtures = true;
+                index += 1;
+            }
             "--report-root" => {
                 report_root = Some(PathBuf::from(value(option, index)?));
+                report_root_set = true;
                 index += 2;
             }
             "--workspace-root" => {
@@ -2183,6 +2480,7 @@ fn parse_cli_args(args: &[String]) -> Result<CliArgs, CliParseError> {
             }
             "--behavior-manifest" => {
                 behavior_manifest = PathBuf::from(value(option, index)?);
+                behavior_manifest_set = true;
                 index += 2;
             }
             "--min-score" => {
@@ -2204,12 +2502,13 @@ fn parse_cli_args(args: &[String]) -> Result<CliArgs, CliParseError> {
             other => return Err(CliParseError::Invalid(format!("unknown argument {other}"))),
         }
     }
-    let input = match (run_id, report_dir) {
-        (Some(run_id), None) if !run_id.is_empty() => ReportInput::RunId(run_id),
-        (None, Some(report_dir)) => ReportInput::ReportDir(report_dir),
-        (None, None) => {
+    let input = match (run_id, report_dir, scenario_fixtures) {
+        (Some(run_id), None, false) if !run_id.is_empty() => ReportInput::RunId(run_id),
+        (None, Some(report_dir), false) => ReportInput::ReportDir(report_dir),
+        (None, None, true) => ReportInput::ScenarioFixtures,
+        (None, None, false) => {
             return Err(CliParseError::Invalid(
-                "one of --run-id or --report-dir is required".to_string(),
+                "one of --run-id, --report-dir, or --scenario-fixtures is required".to_string(),
             ))
         }
         _ => {
@@ -2218,6 +2517,11 @@ fn parse_cli_args(args: &[String]) -> Result<CliArgs, CliParseError> {
             ))
         }
     };
+    if scenario_fixtures && (report_root_set || behavior_manifest_set) {
+        return Err(CliParseError::Invalid(
+            "--scenario-fixtures does not accept --report-root or --behavior-manifest".to_owned(),
+        ));
+    }
     Ok(CliArgs {
         input,
         report_root,
@@ -2341,12 +2645,23 @@ fn runtime_boundary_for_report_root(
     }
 }
 
+fn evaluate_selected_run(
+    workspace_root: &Path,
+    source_root: &Path,
+    args: &CliArgs,
+    report_dir: &Path,
+) -> Result<EvaluationReport, RunEvaluationError> {
+    let behavior_manifest = resolve_eval_manifest(workspace_root, &args.behavior_manifest);
+    let behavior_criteria = load_behavior_manifest(&behavior_manifest)?;
+    evaluate_run(report_dir, &behavior_criteria, source_root, args.min_score)
+}
+
 pub fn run_cli(args: &[String]) -> i32 {
     let parsed = match parse_cli_args(args) {
         Ok(args) => args,
         Err(CliParseError::Help) => {
             println!(
-                "{}\n\nEvaluate one run bundle and produce agent feedback actions.",
+                "{}\n\nEvaluate one run bundle or execute the fixed synthetic behavior fixture suite.",
                 usage()
             );
             return 0;
@@ -2394,14 +2709,18 @@ pub fn run_cli(args: &[String]) -> i32 {
         };
         output_boundary = Some(boundary);
     }
-    let report_dir = match &parsed.input {
-        ReportInput::ReportDir(path) => match resolve_existing_or_lexical(path) {
-            Ok(path) => path,
-            Err(error) => {
-                eprintln!("AGENT_EVALUATION_ERROR={error}");
-                return 2;
-            }
-        },
+    let report_result = match &parsed.input {
+        ReportInput::ScenarioFixtures => evaluate_scenario_fixtures(&source, parsed.min_score),
+        ReportInput::ReportDir(path) => {
+            let report_dir = match resolve_existing_or_lexical(path) {
+                Ok(path) => path,
+                Err(error) => {
+                    eprintln!("AGENT_EVALUATION_ERROR={error}");
+                    return 2;
+                }
+            };
+            evaluate_selected_run(&workspace_root, &source, &parsed, &report_dir)
+        }
         ReportInput::RunId(run_id) => {
             if let Err(problem) = ArtifactName::parse(run_id) {
                 eprintln!("AGENT_EVALUATION_ERROR=invalid_run_id:{}", problem.detail);
@@ -2418,24 +2737,17 @@ pub fn run_cli(args: &[String]) -> i32 {
                     return 2;
                 }
             };
-            match boundary.resolve(&report_root.join(run_id)) {
+            let report_dir = match boundary.resolve(&report_root.join(run_id)) {
                 Ok(path) => path,
                 Err(error) => {
                     eprintln!("AGENT_EVALUATION_ERROR={error}");
                     return 2;
                 }
-            }
+            };
+            evaluate_selected_run(&workspace_root, &source, &parsed, &report_dir)
         }
     };
-    let behavior_manifest = resolve_eval_manifest(&workspace_root, &parsed.behavior_manifest);
-    let behavior_criteria = match load_behavior_manifest(&behavior_manifest) {
-        Ok(criteria) => criteria,
-        Err(error) => {
-            eprintln!("AGENT_EVALUATION_ERROR={error}");
-            return 2;
-        }
-    };
-    let report = match evaluate_run(&report_dir, &behavior_criteria, &source, parsed.min_score) {
+    let report = match report_result {
         Ok(report) => report,
         Err(error) => {
             eprintln!("AGENT_EVALUATION_ERROR={error}");
