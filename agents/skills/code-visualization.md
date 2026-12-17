@@ -33,11 +33,18 @@ Start from the reader's question and requested scope. Identify the existing skil
 For an in-chat interactive exploration, use the conditional
 [`visualize:visualize` handoff](README.md#installed-external-skill-handoffs)
 when interaction materially helps the reader. For a browsable Nessa system map,
-use its handoff there; source facts remain with this Skill's selected owners.
-For a Nessa handoff, pass the source files and revision reviewed for each page
-with its selected diagram relationships. Match each returned page's source
-metadata to that review scope and its diagram bindings to actual nodes and pages
-before accepting it. Use the provider's catalog check when available.
+use the registered `$nessa-docs` handoff directly; do not search for or install
+another provider. Source facts remain with this Skill's selected owners. Pass
+the reviewed source files, exact source revision per page, and selected diagram
+relationships.
+
+Compare each page’s YAML frontmatter with its reviewed commit and source files.
+Each page supplies its own `sourceRevision`, project-relative `sources`, and
+`diagramLinks` mapping actual Mermaid nodes to pages. Read the cited sources
+to verify the relationships. Run `npm run --silent validate:docs -- --project <absolute-path>`
+from the installed renderer and inspect all issues. Nessa Docs 0.1.0 can return
+`ok: true` with missing revisions, checks hash syntax only, and skips unused
+node checks for the root README. Verify these fields directly before acceptance.
 
 For recursive architecture trees, service catalogs, or requested before/after
 flow comparisons, select the matching optional provider below when it is
