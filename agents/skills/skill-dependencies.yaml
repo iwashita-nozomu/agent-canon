@@ -429,9 +429,7 @@ skill_dependencies:
     - experiment-lifecycle
   code-visualization:
     responsibility_group: documents
-    required_prerequisites:
-    - dependency-analysis
-    - structure-refactor
+    required_prerequisites: []
     routing_candidates:
     - dependency-analysis
     - structure-planning
@@ -575,13 +573,13 @@ skill_dependencies:
     parallel_independent: []
   parent-repository-audit:
     responsibility_group: delivery
-    required_prerequisites:
+    required_prerequisites: []
+    routing_candidates:
     - agent-orchestration
     - codex-task-workflow
     - structure-refactor
     - dependency-analysis
     - subagent-bootstrap
-    routing_candidates:
     - change-review
     - document-canon-cleanup
     - tool-finding-report
@@ -748,8 +746,7 @@ skill_dependencies:
     - code-visualization
   research-workflow:
     responsibility_group: research
-    required_prerequisites:
-    - literature-survey
+    required_prerequisites: []
     routing_candidates:
     - literature-survey
     - experiment-lifecycle
