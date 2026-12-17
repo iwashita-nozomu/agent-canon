@@ -71,8 +71,8 @@ and validation constraints; source AGENTS does not restate them under matching
 headings. Its Skill-path and formatter links identify AgentCanon-specific owners.
 
 `CODEX_WORKFLOW.md` owns phase selection and active auxiliary routes, not a second
-common policy or repository-entry description. Its `Reader Map` and
-`Completion Readiness` anchors remain available to existing callers. A changed
+common policy or repository-entry description. The phase map owns the `Reader Map`;
+[Completion Readiness](../../agents/canonical/CODEX_COMPLETION.md#completion-readiness) belongs to the closeout owner. A changed
 context or observed failure selects its existing owner without copying that
 owner's procedure or ROOT's shared constraints into the phase map.
 

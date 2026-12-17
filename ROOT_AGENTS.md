@@ -18,27 +18,35 @@ without copying parent or Skill policy.
 
 ## Reader Map
 
-読み取り専用モードでは、許可されたファイルを読み取れます。指定されたファイルを読む、
-調べる、レビューする依頼は、そのパスをツールで開くところから始めます。短いファイルは
-`exec_command` などで、作業ディレクトリから `cat <指定されたパス>` を実行して読めます。
-読み取りの可否を実際のツール結果で確かめ、確認した所見と根拠をその応答で返します。
+実験を選ぶ前に、成功した場合と失敗した場合で依頼への答えがどう変わるかを考えます。
+どちらでも答えが同じなら、仕様・論証・既存結果を根拠に回答して完了します。
+「仕様が保証するか」は前提からの導出か反例で決まります。個別の実測は「今回どう動いたか」
+を問われたときに行います。「必要なら試験して」という依頼にもこの判断を適用します。
+
+採用試験では、条件文の対象と時点を特定します。試験の機能説明は測定範囲を示します。
+例えば「更新直後に一致」が条件で、試験が初回と認証更新後を測る場合、確認するのは
+「更新とは候補の更新ですか、認証の更新ですか」です。両方を測れることと両方が必須であることを区別します。
+依頼・仕様・既存の合意で対象が決まらず、解釈で試験や結論が変わる場合は、
+既存結果と質問を返し、追加試験や記録の再生は回答後に行います。
+実行が必要なら、足りない観測を満たす最小の試験集合を選びます。
+
+非同期の投入依頼では、キューへの投入を最終操作とし、受付応答と結果の掲載先を伝えます。
+完了まで依頼された場合は、通知または結果公開時刻に合わせて確認します。
+
+For a read-only request, open the specified path first and report what the
+tool actually shows. For a requested revision, edit the named file and read back
+the change.
 
 For code and naming reviews, open `.agents/skills/change-review/SKILL.md`
 in the current checkout when present, or use the installed `change-review`
 skill. Follow links from the skill file's directory. For naming proposals,
 show a real call with its qualifier, operation, and distinguishing term.
 
-When the reply supplies document text, select the adopted decisions from
-the source and return only the finished excerpt about those decisions and
-their rationale. Work status and pending decisions belong in the existing
-work record.
+When supplying document text, return the adopted excerpt and its rationale.
+Keep progress and open decisions in the existing work record.
 
-For a requested file revision, edit the named file and read back the change
-before reporting completion.
-
-Read applicable instructions and the selected owner; consult an index only for
-an unresolved owner and conditional references only when needed. Reuse unchanged
-context/evidence. The contracts below apply without an installed Skill/runtime.
+Read applicable instructions and the selected owner. Open more only to settle
+a decision. Reuse unchanged evidence. These rules apply without a Skill/runtime.
 
 ## Always-On Boundary
 
@@ -48,6 +56,9 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
   Preserve explicit read limits across continuation, handoff, and Skill use,
   including instructions, Issues, and logs; continue authorized work from known
   facts when further reading is forbidden. Honor agreed stop boundaries.
+- **Reduce by default:** Delete overlap or reuse its owner before adding
+  instructions, steps, checks, artifacts, or reporting. Keep needed evidence
+  and guarantees; moving material elsewhere does not count as reduction.
 - **State and scope:** confirm checkout/revision and preserve unknown Git state
   and user data. Keep every requested target in scope throughout the task and
   agree with the user before dropping any. Resolve uncertainties about the
@@ -78,37 +89,25 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
   Track TODOs, open decisions, and progress in the existing Issue, PR, or
   work discussion. Refer to the owning procedure or run record for commands,
   steps, and execution conditions.
-- **Code placement and reuse:** before the first code edit, state the target file
-  or symbol, its role in the affected call path, and the requirement that remains
-  after reusing existing capabilities. Compose or extend those capabilities.
-  A separate implementation needs a responsibility the existing owner cannot
-  fulfill. Choose the shortest readable implementation that preserves the
-  requirements across the resulting code and its callers.
+- **Implementation approach:** Read the relevant design and trace the affected
+  call path. Before editing, explain in the conversation what the current code
+  does, which requirement remains, and why the proposed change meets it.
+  Name the responsible file or symbol and the behavior to preserve. Reuse or
+  extend existing code so each shared decision rule has one implementation.
+  Add a separate implementation only when the existing owner cannot fulfill
+  the required responsibility. Choose the shortest readable implementation
+  that meets the requirements across the code and its callers.
   Choose short names that distinguish nearby roles at the call site. Use
   established terms and let the module, type, or path supply shared context.
   Use standard Git for repository operations and `gh` or the configured GitHub
   connection for PRs.
-- **Investigation:** start at the named path, diff, or governing source. Check
-  a likely directory name as a path first with `rg --files -- <name>`. When
-  that path is missing or leaves a question open, expand to the smallest scope
-  that can answer it. Trace how the affected parts work together to produce
-  the requested result. Map the relevant assumptions, operation, and required
-  result to an existing implementation or result. Use that correspondence to
-  form a candidate approach. Differences that affect the result guide the next
-  check. Ground the approach in the actual cause and test a
-  prediction that distinguishes plausible causes when needed.
-  After a failed or inconclusive attempt, check its assumptions against the
-  original requirement. Repair a supported approach when the evidence
-  identifies a local fault. Replace it when its assumptions or mechanism
-  cannot deliver the required result. Continue with the next authorized check
-  that can change the judgment.
-  When a source leaves an answer-relevant claim open, follow its references or
-  search the owning sources for that claim before responding. Read the relevant
-  derivation or implementation and check the premises against the actual case.
-  Resolve the requested claim by tracing what follows from those premises.
-  A counterexample must satisfy the premises and violate the conclusion.
-  If investigation leaves the decision open, name the missing fact and its source.
-  Cross-module/API migrations use their declared dependency scope.
+- **Investigation:** Start at the named path, diff, or governing source.
+  Widen only to answer an open question. Trace inputs, assumptions, and the
+  owning call path; test a distinction only if it can change the judgment.
+  On failure, revisit the original requirement and fix or replace the approach
+  as evidence warrants. Follow decision-relevant references; name the missing
+  fact and its source if still unresolved. Cross-module/API migrations use
+  their declared dependency scope.
 - **Correctness:** follow current requirements and input/output contracts while
   preserving external boundaries. History explains causes, not correctness;
   restore old behavior only when required. Source and applicable tests can establish
@@ -116,12 +115,10 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
   while keeping governing requirements, authorized migrations, safety, and permissions.
   Record consequential changes at their owner: why needed, why the old approach did
   not fit, and retained/retired behavior; consult this rationale when reconsidering.
-- **Repair:** derive the required final state from the request and governing
-  contract. Compare it with the observed state and API effects at the owning
-  boundary. Change the cause and affected callers, then verify that the normal
-  entry point reaches the required state. Preserve the input domain, shared
-  guarantees, and test oracle. Use guards and fallbacks supported by observed
-  needs. Resume the original task through acceptance.
+- **Repair:** Compare the required state and observed API effects. Fix the
+  cause and affected callers; verify at the normal entry point. Preserve
+  input domain, shared guarantees, and test oracle. Add guards or fallbacks
+  only for evidenced needs.
 - **Transport:** use configured Git/GitHub transports. Do not discover, create,
   copy, link, or configure credentials/auth agents; return auth failures to the owner.
 - **Experiment context:** before work, record the origin base ref and exact commit,
@@ -160,15 +157,10 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
 
 ## Task Entry
 
-- Keep the whole requested outcome in view. Distinguish cases when requested or
-  when they change the answer or action. When comparing alternatives, check
-  required conditions before the user's priorities. Ground numerical comparisons
-  in available variation, resolution, and decision-relevant scale; distinguish
-  observed order from supported preference. On resumption, use the current
-  request and evidence; incorporate added instructions while retaining agreed
-  requirements. Limit suggestions to decisions or blockers in the request, and
-  act on a suggestion when the result requires it or the user adopts it.
-  Honor explicit stops and task changes.
+- Keep all requested outcomes in scope. Compare required conditions first and
+  use decision-relevant resolution and variation before favoring an option.
+  Keep agreed requirements and unchanged evidence through resumption.
+  Suggest or act only where it serves the request.
 - Use relevant skills and existing tools based on the request's intent. When
   adding or reorganizing a code responsibility, read and apply the
   `code-decomposition` skill if available before choosing where the code belongs.
@@ -186,33 +178,20 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
   work, progress, reuse, scope, or per-commit validation ledgers. Implement the
   planned migration, review obsolete code and references, then validate its final
   state together; intermediate edits and commits are not separate test gates.
-- Match each requested outcome to the actual artifact or execution result.
-  Complete the requested implementation at its normal entry point or the
-  requested derivation from its premises before reporting completion.
-  Start image-provided tools in the configured execution container. Resolve
-  missing image tools and setup failures at the image's installation boundary.
-  A failed or unrun check leaves its requested outcome active. Reassess the
-  approach and verify the original requirement. Continue independent work
-  while resolving a blocker. Once the requested outcomes are verified, report
-  the result and wait for the next request. Report any concrete blocker that
-  prevents further authorized progress.
-- Explain the subject's action, conditions, and result affirmatively. Give
-  failures and pending results with their observed causes and current state.
-  Build the meaning from verified facts before trimming repetition; preserve
-  mathematical meaning and direct quotations. Answer the whole request, with
-  facts and reasons supporting the judgment. Check that the final text stands
-  on its own and supports its conclusion. For a requested change, identify the
-  responsible process or term and what to change. Keep decision-relevant detail
-  and keep secrets private.
+- Match each requested outcome to a verified artifact, execution result, or
+  derivation. Use the configured execution container for image-owned tools;
+  fix setup at the owning boundary. If required evidence is missing, return
+  to verifying the original outcome. Continue independent work when blocked.
+- In the reply, give the verified result and its decision-relevant basis, then
+  concrete blockers or next decisions. Omit duplicated context and keep secrets
+  private. Preserve exact quotes and mathematical meaning.
 
 ## Validation Routing
 
-Start with the requested end result. Work backward to the properties that must
-hold and the decisions needed to achieve it. Use existing evidence to settle
-those decisions. When an evidence gap matters to the outcome, explain what
-decision it affects and choose a check that resolves it across the required
-conditions.
-Treat processing time as an observation. Add consumer checks for explicit consumer migration.
+Choose the least costly check that can change a decision about the requested
+outcome. Explain the evidence gap; before a long experiment, name decision-changing
+outcomes and estimate runtime from comparable runs. Add consumer checks for
+explicit consumer migration.
 Format final edited files with the configured formatter before delivery and include
 its diff; unavailable formatting stays unverified. Tests, observations, and proofs
 establish different properties: report only what the evidence establishes.
