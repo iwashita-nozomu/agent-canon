@@ -733,7 +733,6 @@ mod tests {
     #[test]
     fn runtime_boundary_is_checked_before_any_wiki_side_effect() {
         let (_temporary, options, _runtime, mut runner) = fixture();
-        let mut options = options;
         fs::remove_dir_all(&options.wiki).unwrap();
         let missing = publish(&options, None, &mut runner).unwrap_err();
         assert_eq!(missing.next_action, "investigate_failure");

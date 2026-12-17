@@ -5237,7 +5237,6 @@ mod tests {
 
     #[test]
     fn eval_sync_requires_matching_success_and_writes_only_a_body_free_request() {
-        let _environment = EnvGuard::new();
         let fixture = Fixture::new();
         fixture.install();
         let state = fixture.runtime.read_state().expect("state");

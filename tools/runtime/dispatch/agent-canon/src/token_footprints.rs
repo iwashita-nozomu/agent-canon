@@ -218,11 +218,13 @@ fn run_summary(options: CliOptions) -> i32 {
         Err(error) => return command_error(error),
     };
     print!("{status}");
-    print!(
-        "TOKEN_USAGE_VALID_SESSION_COUNT={}\nTOKEN_USAGE_EXCLUDED_SESSION_COUNT={}\n",
-        collection.footprints.len(),
-        collection.excluded_count
-    );
+    if collection.excluded_count > 0 {
+        print!(
+            "TOKEN_USAGE_VALID_SESSION_COUNT={}\nTOKEN_USAGE_EXCLUDED_SESSION_COUNT={}\n",
+            collection.footprints.len(),
+            collection.excluded_count
+        );
+    }
     0
 }
 
@@ -794,9 +796,11 @@ fn render_summary_report(
         "## Summary".to_owned(),
         "".to_owned(),
         format!("- token_usage_summary_status: {summary_status}"),
-        format!("- token_session_count: {}", footprints.len()),
-        format!("- token_valid_session_count: {}", footprints.len()),
-        format!("- token_excluded_session_count: {excluded_count}"),
+        if excluded_count == 0 {
+            format!("- token_session_count: {}", footprints.len())
+        } else {
+            format!("- token_session_count: {0}\n- token_valid_session_count: {0}\n- token_excluded_session_count: {excluded_count}", footprints.len())
+        },
         format!("- token_event_count: {event_total}"),
         format!("- total_tokens: {total}"),
         format!("- recent_days: {recent_days_text}"),
@@ -828,8 +832,6 @@ fn render_summary_report(
         "".to_owned(),
         format!("- TOKEN_USAGE_SUMMARY={machine_status}"),
         format!("- TOKEN_USAGE_SESSION_COUNT={}", footprints.len()),
-        format!("- TOKEN_USAGE_VALID_SESSION_COUNT={}", footprints.len()),
-        format!("- TOKEN_USAGE_EXCLUDED_SESSION_COUNT={excluded_count}"),
         format!("- TOKEN_USAGE_TOKEN_EVENT_COUNT={event_total}"),
         format!("- TOKEN_USAGE_TOTAL_TOKENS={total}"),
         format!("- TOKEN_USAGE_RECENT_DAYS={recent_days_text}"),
@@ -844,6 +846,16 @@ fn render_summary_report(
         ),
         "".to_owned(),
     ]);
+    if excluded_count > 0 {
+        lines.push(format!(
+            "- TOKEN_USAGE_VALID_SESSION_COUNT={}",
+            footprints.len()
+        ));
+        lines.push(format!(
+            "- TOKEN_USAGE_EXCLUDED_SESSION_COUNT={excluded_count}"
+        ));
+        lines.push(String::new());
+    }
     Ok(lines.join("\n"))
 }
 

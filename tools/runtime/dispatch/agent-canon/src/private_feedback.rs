@@ -192,7 +192,7 @@ fn parse(raw: &[String]) -> Result<Option<Args>> {
                 _ => {}
             }
         }
-        if !topic_present && matches!(args.operation.as_str(), "add" | "read") {
+        if !topic_present && matches!(args.operation.as_str(), "add" | "read" | "use") {
             args.topic = value.clone();
             topic_present = true;
         } else if matches!(args.operation.as_str(), "add" | "capture") {
@@ -202,7 +202,7 @@ fn parse(raw: &[String]) -> Result<Option<Args>> {
         }
         index += 1;
     }
-    if matches!(args.operation.as_str(), "add" | "read") && !topic_present {
+    if matches!(args.operation.as_str(), "add" | "read" | "use") && !topic_present {
         return Err(fail("usage", "topic required"));
     }
     if unknown {

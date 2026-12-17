@@ -77,14 +77,14 @@ pub(crate) fn github_repository(value: &str) -> Option<String> {
 pub(crate) fn repo_path(repository: &str) -> Result<String> {
     let raw = python_strip(repository);
     let value = if raw.contains("://") || raw.starts_with("git@") {
-        github_repository(&raw).ok_or_else(|| {
+        github_repository(raw).ok_or_else(|| {
             fail(
                 "issue_receipt_repository_invalid",
                 "repository URL must target github.com and identify owner/repository",
             )
         })?
     } else {
-        let folded = CaseMapper::new().fold_string(&raw);
+        let folded = CaseMapper::new().fold_string(raw);
         let value = folded.strip_suffix(".git").unwrap_or(&folded).to_owned();
         if !valid_repository_slug(&value) {
             return Err(fail(

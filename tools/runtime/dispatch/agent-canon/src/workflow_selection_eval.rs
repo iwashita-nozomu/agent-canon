@@ -950,6 +950,9 @@ fn path_as_posix(path: &Path) -> String {
     }
 }
 
+const EVIDENCE_SCOPE: &str = "WORKFLOW_SELECTION_EVAL_EVIDENCE_SCOPE=prompt_classifier_observation";
+const ROUTE_STATUS: &str = "WORKFLOW_SELECTION_EVAL_PRODUCTION_ROUTE_STATUS=not_measured";
+
 fn render_report(bundle: &WorkflowSelectionBundle) -> String {
     let count_failures = if bundle.count_failures.is_empty() {
         "none".to_owned()
@@ -976,8 +979,8 @@ fn render_report(bundle: &WorkflowSelectionBundle) -> String {
             }
         ),
         format!("WORKFLOW_SELECTION_EVAL_STATUS={}", bundle.status),
-        "WORKFLOW_SELECTION_EVAL_EVIDENCE_SCOPE=prompt_classifier_observation".to_owned(),
-        "WORKFLOW_SELECTION_EVAL_PRODUCTION_ROUTE_STATUS=not_measured".to_owned(),
+        EVIDENCE_SCOPE.to_owned(),
+        ROUTE_STATUS.to_owned(),
         format!("WORKFLOW_SELECTION_EVAL_CASES={}", bundle.results.len()),
         format!(
             "WORKFLOW_SELECTION_EVAL_EXPECTED_CASES={}",
@@ -1241,6 +1244,7 @@ fn emit_bundle(bundle: &WorkflowSelectionBundle, report_paths: &[PathBuf]) {
     for path in report_paths {
         println!("WORKFLOW_SELECTION_EVAL_REPORT={}", path.display());
     }
+    println!("{EVIDENCE_SCOPE}\n{ROUTE_STATUS}");
     println!("WORKFLOW_SELECTION_EVAL_STATUS={}", bundle.status);
 }
 

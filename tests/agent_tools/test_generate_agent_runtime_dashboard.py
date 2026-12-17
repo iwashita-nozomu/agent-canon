@@ -65,6 +65,11 @@ DASHBOARD_PROMPT_CHAR_COUNT = 27
 
 class GenerateAgentRuntimeDashboardTest(unittest.TestCase):
     def setUp(self) -> None:
+        identity = patch.dict(
+            os.environ, AGENT_CANON_SOURCE_REPOSITORY_REMOTE="https://github.com/example/dashboard.git"
+        )
+        identity.start()
+        self.addCleanup(identity.stop)
         self._runtime_temp = tempfile.TemporaryDirectory()
         self._previous_runtime = os.environ.get("AGENT_CANON_RUNTIME_ROOT")
         self._previous_archive_dir = os.environ.pop(HOOK_ARCHIVE_DIR_ENV, None)
