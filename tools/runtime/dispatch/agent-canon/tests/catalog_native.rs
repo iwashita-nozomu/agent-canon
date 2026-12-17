@@ -932,3 +932,71 @@ fn main() {
             && finding.detail == "rust_dispatch_invalid:status"
     }));
 }
+
+#[test]
+fn routing_only_activates_selected_skills_not_conditional_work() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .ancestors()
+        .nth(4)
+        .unwrap();
+    let decide = |prompt: &str| {
+        let result = Command::new(env!("CARGO_BIN_EXE_agent-canon"))
+            .args(["route", "--root"])
+            .arg(root)
+            .args([
+                "--prompt",
+                prompt,
+                "--mode",
+                "routing-only",
+                "--format",
+                "json",
+            ])
+            .output()
+            .unwrap();
+        assert!(result.status.success(), "{:?}", result);
+        serde_json::from_slice::<serde_json::Value>(&result.stdout).unwrap()
+    };
+    for (prompt, selected, optional) in [
+        (
+            "$parent-repository-audit inspect and report only; no edits or delegation",
+            "parent-repository-audit",
+            &[
+                "codex-task-workflow",
+                "structure-refactor",
+                "dependency-analysis",
+                "subagent-bootstrap",
+            ][..],
+        ),
+        (
+            "$code-visualization visualize an existing execution trace only",
+            "code-visualization",
+            &["dependency-analysis", "structure-refactor"][..],
+        ),
+        (
+            "$research-workflow reread existing experiment results; no literature review",
+            "research-workflow",
+            &["literature-survey"][..],
+        ),
+    ] {
+        let decision = decide(prompt);
+        let active = decision["active_skills"].as_array().unwrap();
+        let related = decision["related_skill_candidates"].as_array().unwrap();
+        assert!(active.iter().any(|skill| skill == selected));
+        for candidate in optional {
+            assert!(
+                !active.iter().any(|skill| skill == *candidate),
+                "{decision}"
+            );
+            assert!(
+                related.iter().any(|skill| skill == *candidate),
+                "{decision}"
+            );
+        }
+    }
+    let explicit = decide("$research-workflow $literature-survey review related papers");
+    assert!(explicit["active_skills"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|skill| skill == "literature-survey"));
+}

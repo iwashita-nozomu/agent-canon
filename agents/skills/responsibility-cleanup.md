@@ -40,11 +40,12 @@ specialist dispatch、統合、再レビューを
 
 ## Tool Commands
 
-For a requested repository-wide inventory, choose from these commands; they are
-not a required batch:
+Read the existing inventory first. If a path list is still needed, start with tracked paths in scope (`git ls-files` without a path for the full tracked tree).
+Add untracked or ignored paths only when the task needs them. Choose one relevant
+check below, not a batch:
 
 ```bash
-tree -a -J --noreport
+git ls-files -- <affected-path>
 agent-canon repo-structure-contract --root . --contract documents/structure/repo-structure-contract.toml
 tools/bin/agent-canon responsibility-scope --root .
 tools/bin/agent-canon skill-dependency-map check --root .

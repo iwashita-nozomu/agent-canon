@@ -20,6 +20,7 @@ collision_action = "reject_same_checkout_root_before_spawn"
 isolated_worktree_mode = "explicit_alternative_implementation_experiment_only"
 
 [role_profile_bindings]
+astra_persistent = "astra_persistent_read_only"
 artifact_reviewer = "luna_reasoning_high"
 benchmark_reviewer = "luna_reasoning_high"
 citation_evidence_reviewer = "luna_reasoning_high"
@@ -61,6 +62,7 @@ integration_executor = "luna_implementation_xhigh"
 publisher = "luna_implementation_xhigh"
 
 [role_sandbox_bindings]
+astra_persistent = "read-only"
 artifact_reviewer = "read-only"
 benchmark_reviewer = "read-only"
 citation_evidence_reviewer = "read-only"
@@ -125,10 +127,15 @@ priority = 1
 consumer_static_text = "When the selected route is IssueWorker, use the existing Issue finding and publication responsibilities. Consume only explicit IssueWorker candidate records. Use the checkout identity readback for repository routing: the same user-owned repository routes here, while another repository is a qualified no-mutation handoff. Filter related Issues against the current checkout and candidate repository, read open and closed Issues, narrow mixed responsibility, transfer clauses and backlinks, and mutate only when required; read back URL, number, body, and state. A noop requires the same responsibility tuple and the candidate mechanism/fix clause in the structured required-fix section; old or missing clauses require update/reorganization. Counts, status observations, selection misses, current-scope-resolved records, and explicit non-durable records do not publish. Investigate missing owner or mechanism evidence and record need verification when appropriate. Do not request extra approval or create a second Issue database. Dashboard and resident runtime remain read-only; publisher owns GitHub mutation."
 static_obligations = ["parent_assignment", "parent_authority", "validation_owner", "stop_handback"]
 
+[standalone_role_metadata.astra_persistent]
+logical_role_id = "astra_persistent"
+role_contract_ref = "agents/model_profiles.toml#/standalone_role_metadata/astra_persistent"
+sandbox_mode = "read-only"
+
 [standalone_role_metadata.long_form_writer]
 logical_role_id = "long_form_writer"
 role_contract_ref = "agents/model_profiles.toml#/standalone_role_metadata/long_form_writer"
-sandbox_mode = "workspace-write"
+sandbox_mode = "read-only"
 
 [standalone_role_metadata.oop_readability_reviewer]
 logical_role_id = "oop_readability_reviewer"
@@ -348,4 +355,32 @@ close_tool_target_binding = "terminal_agent_id"
 [[model_profiles.role_instructions]]
 id = "skill_eval"
 text = "Evaluate policy conformance with explicit evidence and typed outputs."
+priority = 1
+
+[[model_profiles]]
+id = "astra_persistent_read_only"
+model_alias = "astra_persistent"
+model = "gpt-6.3-astra"
+reasoning_effort = "persistent"
+owner = "astra_persistent"
+capabilities = ["reasoning", "review"]
+allowed_context = ["objective", "context", "request_clause_ids", "owner_gate", "evidence"]
+forbidden_context = ["unrelated_paths", "write_scope"]
+return_schema_id = "claim_evidence_v1"
+checkpoint_policy = "parent_owned_review_gate"
+continuation_policy = "same_packet_when_suitable"
+projection_digest = "computed_sha256_v1"
+role_template = "You are acting as {role_id} under the {model_alias} profile. {base_prompt}"
+prompt_capsule_schema_id = "prompt_capsule_v1"
+prompt_capsule_template = "ASTRA_PERSISTENT::[{model_alias}]\nRole: {role_id}\nContext:\n{context_block}\nObjective:\n{objective}\n"
+prompt_capsule_required_context = ["objective", "context"]
+close_skill_id = "subagent-bootstrap"
+close_tool_id = "close_agent"
+close_tool_argument_schema_id = "close_agent_args_v1"
+close_tool_failure_schema_id = "close_agent_failure_v1"
+close_tool_target_binding = "terminal_agent_id"
+
+[[model_profiles.role_instructions]]
+id = "astra_persistent_read_only"
+text = "Use only when the user explicitly asks for Astra Persistent. Perform the parent-assigned read-only investigation or review; follow its scope, completion criteria and stop condition. Return independently checked findings, source references, and remaining blockers to the parent. Do not edit, publish, delegate, or run ongoing monitoring. If the requested model or Persistent mode is unavailable, report that limitation rather than substituting another mode."
 priority = 1

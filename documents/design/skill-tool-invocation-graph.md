@@ -32,7 +32,7 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/conventio
 
 The graph materializes records from the current catalog and dependency map. Counts describe the graph produced for that snapshot; they are not a separate coverage authority.
 
-The native graph owner hashes `agents/canonical/skills.md` as a source-snapshot input but does not require specific link substrings. It owns both artifact generation and readback; ordinary graph output uses an explicit external runtime root, and the tracked reader pair remains an explicit capability-bound source mutation.
+The native graph owner hashes `agents/canonical/skills.md` as a source-snapshot input but does not require specific link substrings. It owns both artifact generation and readback. JSON and Mermaid are generated on demand, not tracked by Git.
 
 ## Data / State Model
 
@@ -55,19 +55,11 @@ SkillDependencyGraph {
 
 ### Artifact side-effect boundary
 
-Graph construction and `check` are read-only with respect to the source
-checkout.  A `graph` invocation without `--output` requires an explicit
-`--runtime-root` (or `AGENT_CANON_RUNTIME_ROOT`) and writes the Markdown/JSON
-projection below that external runtime root.  It never falls back to the
-tracked `documents/runtime/` pair.  An explicit output must likewise be
-external unless it names exactly `documents/runtime/skill-dependency-graph.md`
-and its derived `.json` pair with a source-mutation capability.  That
-capability has the exact `allowed_paths`, `purpose`, and `authority` fields;
-the allowed paths are fixed to the two tracked graph files.  Source mutation
-also requires an external runtime root and publishes a before/after evidence
-record there.  The record identifies the capability, changed paths, and the
-two source snapshots.  A capability cannot authorize an arbitrary source
-path, and a runtime artifact is never treated as source mutation authority.
+Graph construction and check do not write files. With no `--output`,
+graph writes Markdown and JSON below `--runtime-root` (or
+`AGENT_CANON_RUNTIME_ROOT`). An explicit Markdown output must also be outside
+the checkout; the JSON sibling shares its basename. No graph operation grants
+source-mutation authority.
 
 ### Canonical identity records, references, and projection envelopes
 
@@ -122,7 +114,7 @@ Mermaid metadataはgraph digestを保持し、JSON digestやfull JSON payloadは
 - `SG-008` dependency, order, routing, and parallel edges come from their source owner, not hand-authored Mermaid.
 - `SG-009` source and generated projections share the graph identity; `skills.md` bytes are bound into the source snapshot and never define the skill count. The native read-only checker does not add a separate fixed-link substring gate.
 - `SG-010` Mermaid node and edge statements are parsed and compared with the graph projection.
-- `SG-011` the checker compares source-derived graph data with generated JSON and Mermaid and reports stale or malformed artifacts.
+- `SG-011` the checker validates source-derived JSON and actual Mermaid syntax in memory; an explicitly selected saved pair must also match the current source.
 - `SG-012` #461 で固定された log command order は immutable edge/order として `ensure → status → stage → snapshot → commit → compare/rebase → push → readback → check-clean` を保持する。外部 preflight と内部 transaction の境界を graph が混ぜない。
 - `SG-013` graph、manifest、readback、design handoff refer to the same source snapshot and graph identity.
 - `SG-014` selected design clause fingerprint は graph snapshot に結び付き、implementation handoff の target/evidence と forward/reverse coverage を持つ。
@@ -150,7 +142,7 @@ Routing selection remains owned by `agents/skills/catalog.yaml`, `agents/skills/
 
 checkerは`agent_canon.skill_tool_invocation_check.v1`のJSONを出力する。pass時は`skill_count`, `command_count`, `tool_count`, `edge_count`, `graph_digest`, `json_digest`, `mermaid_digest`を含む。fail時は`error`を含み、exit statusは2となる。
 
-The read-only native checker remains `tools/bin/agent-canon check-skill-tool-invocation-graph --root .`. The native graph writer is `tools/bin/agent-canon skill-dependency-map graph`; it reconstructs the v2 graph from native catalog/route/dependency owners and writes to an explicit external runtime root by default. Updating the tracked pair requires the exact two-path source mutation capability and writes its evidence under that external runtime root. Both routes use the same graph and Mermaid owners.
+The read-only checker is `tools/bin/agent-canon check-skill-tool-invocation-graph --root .`. To compare a saved pair, pass `--artifact <external-markdown>`; its JSON sibling is read alongside it. Use `skill-dependency-map graph` to generate the pair on demand.
 
 
 ## Current Catalog Inventory (readback evidence)
@@ -159,8 +151,7 @@ The read-only native checker remains `tools/bin/agent-canon check-skill-tool-inv
 `agents/skills/skill-dependencies.yaml` から読みます。件数と生成 projection の一致は
 上記 [Checker Contract](#checker-contract-inputs--outputs--equality) の実際の出力で確認します。
 この設計文書へ全件一覧の snapshot を複写せず、追加・廃止に追従する別の一覧を保守しません。
-生成・readback の証拠は対象 source snapshot とともに既存 artifact owner へ保存し、
-[Artifact side-effect boundary](#artifact-side-effect-boundary) の外部出力と tracked pair の境界を保持します。
+必要なときだけ、対象 source snapshot と対応する外部出力を保存します。
 
 ## Mermaid Projection
 
@@ -185,13 +176,13 @@ flowchart LR
 | `SG-009..SG-011` | native projection/readback owner | `tools/runtime/dispatch/agent-canon/src/catalog/skill_dependency_graph.rs:render_graph_mermaid`, `readback_mermaid`, `check_artifacts` | any JSON/Mermaid/source digest, stale, count, or generated-node change maps to these clauses |
 | `SG-012` | current log lifecycle owner | `tools/runtime/dispatch/agent-canon/src/runtime_log_archive.rs`, [documents/design/runtime-log-repository-lifecycle.md](runtime-log-repository-lifecycle.md) | command order or preflight/transaction boundary changes map to SG-012 and the corresponding RL clause |
 | `SG-013..SG-014` | current handoff and review owners | `tools/runtime/dispatch/agent-canon/src/catalog/skill_dependency_graph.rs:build_graph`, `validate_design_correspondence`, [agents/internal-routines/design-implementation-correspondence.md](../../agents/internal-routines/design-implementation-correspondence.md) | manifest/readback/design-fingerprint changes map to the clause before implementation |
-| `SG-015` | native graph digest/readback owner | `tools/runtime/dispatch/agent-canon/src/catalog/skill_dependency_graph.rs:identity_preimage`, `digest_value`, `readback_mermaid`; `tools/runtime/dispatch/agent-canon/src/source_mutation.rs:SourceMutationCapability::atomic_write_text` | digest preimage, DAG layer, JSON self-digest/readback/Mermaid-digest exclusion, Mermaid ref-only metadata, tracked-pair write boundary, or circular-readback changes map to SG-015 |
+| `SG-015` | native graph digest/readback owner | `tools/runtime/dispatch/agent-canon/src/catalog/skill_dependency_graph.rs:identity_preimage`, `digest_value`, `readback_mermaid`; `tools/runtime/dispatch/agent-canon/src/runtime_boundary.rs:RuntimeArtifactBoundary::atomic_write_text` | digest preimage, DAG layer, JSON self-digest/readback/Mermaid-digest exclusion, Mermaid ref-only metadata, external output boundary, or circular-readback changes map to SG-015 |
 
 ### Implementation record and forward/reverse mapping
 
 この実装は AgentCanon final main `eeb451bd4b829e5417b810804a9d67dfb4ba570d` を設計入力として、設計文書の trace を変更する前の SHA-256 `a28cf776915d006aaffe868185816601c8feb11c7c4375b00b6caf18805c1506` に対応付けて記録します。生成 schema は `agent_canon.skill_tool_invocation_graph.v2` です。実装時点の design SHA-256 は generated graph の `design_correspondence.design_sha256` に保存し、DIC-001..DIC-009 のtarget pathsとclause fingerprintをこの表で追跡します。
 
-The correspondence checker covers `DIC-001`, `DIC-002`, `DIC-003`, `DIC-004`, `DIC-005`, `DIC-006`, `DIC-007`, `DIC-008`, and `DIC-009`, plus these changed paths in both forward and reverse mappings: `agents/skills/catalog.yaml`; `documents/design/skill-tool-invocation-graph.md`; `documents/runtime/skill-dependency-graph.json`; `documents/runtime/skill-dependency-graph.md`; `tests/agent_tools/test_route.py`; `tests/agent_tools/test_skill_dependency_map.py`; `tools/runtime/dispatch/agent-canon/src/catalog/skill_dependency_graph.rs`; `tools/runtime/dispatch/agent-canon/src/catalog/skill_routes.rs`; and `tools/runtime/dispatch/agent-canon/src/source_mutation.rs`. Missing clause, DIC, or path references are reported as `design_correspondence_missing`.
+The correspondence checker covers `DIC-001`, `DIC-002`, `DIC-003`, `DIC-004`, `DIC-005`, `DIC-006`, `DIC-007`, `DIC-008`, and `DIC-009`, plus these changed paths in both forward and reverse mappings: `agents/skills/catalog.yaml`; `documents/design/skill-tool-invocation-graph.md`; `tests/agent_tools/test_route.py`; `tests/agent_tools/test_skill_dependency_map.py`; `tools/runtime/dispatch/agent-canon/src/catalog/skill_dependency_graph.rs`; `tools/runtime/dispatch/agent-canon/src/catalog/skill_routes.rs`; and `tools/runtime/dispatch/agent-canon/src/runtime_boundary.rs`. Missing clause, DIC, or path references are reported as `design_correspondence_missing`.
 
 | forward clause | implementation target (logical locator / symbol) | focused evidence / validation route | reverse trigger |
 | --- | --- | --- | --- |
