@@ -82,14 +82,28 @@ jobs:
           fi
           "${AGENT_CANON_CANDIDATE_SOURCE}/bootstrap.sh" --control-parent-root "${AGENT_CANON_CONTROL_PARENT_ROOT}" \
             tool export guide --destination "${guide_dir}"
-          cat "${guide_path}" >> "${GITHUB_STEP_SUMMARY}"
+          [[ -s "${guide_path}" && ! -L "${guide_path}" ]]
           echo "guide_path=${guide_path}" >> "$GITHUB_OUTPUT"
 
       - name: Upload improvement guide
+        id: artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: agent-improvement-guide-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ steps.guide.outputs.guide_path }}
+
+      - name: Summarize improvement guide
+        if: always()
+        env:
+          GUIDE_OUTCOME: ${{ steps.guide.outcome }}
+          GUIDE_ARTIFACT_URL: ${{ steps.artifact.outputs.artifact-url }}
+        run: |
+          {
+            printf '## Agent improvement guide\n\nGeneration and export: %s.\n' "${GUIDE_OUTCOME}"
+            if [[ -n "${GUIDE_ARTIFACT_URL}" ]]; then
+              printf '\n[Download the guide](%s).\n' "${GUIDE_ARTIFACT_URL}"
+            fi
+          } >> "${GITHUB_STEP_SUMMARY}"
 
       - name: Release shared tool runtime
         if: always()

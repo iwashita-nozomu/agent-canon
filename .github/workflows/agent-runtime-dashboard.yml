@@ -132,7 +132,6 @@ jobs:
           fi
           dashboard_path="${AGENT_CANON_DASHBOARD_EXPORT_ROOT}/agent-runtime-dashboard-${AGENT_CANON_DASHBOARD_RUN_ID}.md"
           [[ -s "${dashboard_path}" && ! -L "${dashboard_path}" ]]
-          cat "${dashboard_path}" >> "${GITHUB_STEP_SUMMARY}"
 
       - name: Build and read back canonical graph
         if: always() && steps.runtime.outcome == 'success' && github.event_name != 'pull_request'
@@ -176,6 +175,7 @@ jobs:
             "${AGENT_CANON_DASHBOARD_EVIDENCE_ROOT}/runtime-task-output.tar"
 
       - name: Upload runtime dashboard
+        id: artifact
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -186,6 +186,32 @@ jobs:
             ${{ runner.temp }}/agent-canon-dashboard-control-${{ github.run_id }}-${{ github.run_attempt }}/.runtime/container-state/spool/agent-runtime-dashboard-${{ github.run_id }}-${{ github.run_attempt }}/
           if-no-files-found: warn
           retention-days: 7
+
+      - name: Summarize runtime dashboard
+        if: always()
+        env:
+          DASHBOARD_OUTCOME: ${{ steps.dashboard.outcome }}
+          DASHBOARD_ARTIFACT_URL: ${{ steps.artifact.outputs.artifact-url }}
+        run: |
+          set -euo pipefail
+          {
+            printf '## Agent runtime dashboard\n\nReport generation and export: %s.\n' "${DASHBOARD_OUTCOME}"
+            if [[ "${DASHBOARD_OUTCOME}" == success ]]; then
+              dashboard_path="${AGENT_CANON_DASHBOARD_EXPORT_ROOT}/agent-runtime-dashboard-${AGENT_CANON_DASHBOARD_RUN_ID}.md"
+              awk -F= '
+                /^## Machine Summary$/ { in_summary = 1; next }
+                in_summary && /^## / { exit }
+                in_summary && $2 ~ /^[0-9]+$/ {
+                  if ($1 == "AGENT_RUNTIME_DASHBOARD_HOOK_ENTRIES") printf "- Hook entries: %s\n", $2
+                  if ($1 == "AGENT_RUNTIME_DASHBOARD_PROBLEM_COMPONENTS") printf "- Components to review: %s\n", $2
+                  if ($1 == "AGENT_RUNTIME_DASHBOARD_BLOCKING_NEXT_ACTIONS") printf "- P0/P1 next actions: %s\n", $2
+                }
+              ' "${dashboard_path}"
+            fi
+            if [[ -n "${DASHBOARD_ARTIFACT_URL}" ]]; then
+              printf '\n[Download the full report and evidence](%s).\n' "${DASHBOARD_ARTIFACT_URL}"
+            fi
+          } >> "${GITHUB_STEP_SUMMARY}"
 
       - name: Release shared tool runtime
         if: always()

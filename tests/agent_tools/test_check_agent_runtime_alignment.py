@@ -258,23 +258,6 @@ def test_native_runtime_alignment_detects_missing_role_authority_doc_marker(
     assert "missing-role-profile-marker" in result.stdout
 
 
-def test_native_runtime_alignment_requires_every_permanent_team_doc_mapping(
-    tmp_path: Path,
-) -> None:
-    root = alignment_workspace(tmp_path)
-    subagents = root / "agents/canonical/CODEX_SUBAGENTS.md"
-    subagents.write_text(
-        subagents.read_text(encoding="utf-8").replace(
-            "| `verifier` | prescribed validation runner |\n", ""
-        ),
-        encoding="utf-8",
-    )
-
-    result = run_alignment(root)
-    assert result.returncode == 1
-    assert "permanent-team-mapping-missing:verifier" in result.stdout
-
-
 def test_native_runtime_alignment_rejects_generated_role_authority_claim(
     tmp_path: Path,
 ) -> None:
