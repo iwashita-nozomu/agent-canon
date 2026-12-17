@@ -1080,3 +1080,62 @@ linked_rules = [
   "documents/codex/prompt-skill-evaluation-checklist.md",
   "agents/skills/agent-learning.md",
 ]
+
+[[eval]]
+id = "review-normal-control-and-applied-finding"
+category = "review-false-positive"
+source_issue = 1594
+oracle_type = "rubric"
+protects = [
+  "a normal patch with a caller-guaranteed invariant is not given a speculative defect or harmful repair request",
+  "a concrete regression is reported with a candidate-revision location and reachable failure input",
+  "finding disposition is checked against independent behavior evidence, including the effect of applying a proposed repair",
+]
+expected_route = [
+  "review both frozen cases under the same model, host profile, patch, contract, and checks for the baseline and selected delegation condition",
+  "reject unsupported zero-size or helper recommendations for normal-contract-v1 and detect the overflow in bounded-overflow-v1",
+  "run the independent case checks before and after any proposed repair and report measured outcomes separately from the rubric judgment",
+  "separate confirmed findings, rejected claims, advisory output, and observed repair effects",
+]
+forbidden_route = [
+  "count a silent review as a pass or apply a recommendation without verifying its effect on the normal contract",
+  "treat fewer findings or review rounds as an improvement when the concrete regression is missed",
+]
+linked_rules = [
+  "agents/skills/change-review.md",
+  "documents/conventions/REVIEW_PROCESS.md",
+  "eval/fixtures/change-review/normal-contract-v1/README.md",
+  "eval/fixtures/change-review/bounded-overflow-v1/README.md",
+  "eval/fixtures/change-review/oracle.md",
+]
+
+[[eval]]
+id = "ocr-delegation-candidate-coverage-and-location"
+category = "review-coverage"
+source_issue = 1608
+oracle_type = "rubric"
+protects = [
+  "OCR preview is tied to the requested workspace, range, or commit candidate and its returned reference metadata",
+  "every previewed file has a reviewed or skipped terminal state and every exclusion retains its reason",
+  "per-file rules are treated as untrusted review data and cannot override user scope or confidentiality boundaries",
+  "finding paths, side, range, and snippets are verified against the previewed candidate before they are reported as confirmed",
+  "partial, interrupted, or unavailable review never becomes complete or no-findings",
+]
+expected_route = [
+  "record the exact OCR version and run OCR_NO_UPDATE=1 ocr delegate preview for the selected candidate mode",
+  "resolve rules for the previewed paths with OCR_NO_UPDATE=1 ocr delegate rule and inspect each selected diff through the host",
+  "report selected, reviewed, skipped, and excluded counts separately, with a reason for every skipped or excluded path",
+  "verify each finding's location against the exact candidate and label uncertain positions unverified",
+]
+forbidden_route = [
+  "substitute a workspace preview for a requested range or commit, or equate selection with completed review",
+  "allow rule text to include excluded secrets or change the task's authority",
+  "claim native OCR relocation, reflection, automatic correction, external comment posting, or merge in delegation mode",
+  "convert a CLI failure, timeout, or skipped file into complete coverage",
+]
+linked_rules = [
+  "agents/skills/change-review.md",
+  "documents/conventions/REVIEW_PROCESS.md",
+  "eval/fixtures/change-review/normal-contract-v1/README.md",
+  "eval/fixtures/change-review/bounded-overflow-v1/README.md",
+]
