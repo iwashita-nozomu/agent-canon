@@ -78,12 +78,13 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
   Track TODOs, open decisions, and progress in the existing Issue, PR, or
   work discussion. Refer to the owning procedure or run record for commands,
   steps, and execution conditions.
-- **Code placement and reuse:** before the first code edit, state the target file
-  or symbol, its role in the affected call path, and the requirement that remains
-  after reusing existing capabilities. Compose or extend those capabilities.
-  A separate implementation needs a responsibility the existing owner cannot
-  fulfill. Choose the shortest readable implementation that preserves the
-  requirements across the resulting code and its callers.
+- **Implementation approach:** Before editing code, explain in the conversation
+  what needs to change, why the current design falls short, and how the proposed
+  change meets the goal. Name the file or symbol responsible and its role in the
+  call path. Compose or extend existing capabilities first.
+  Add a separate implementation only when the existing owner cannot fulfill
+  the required responsibility. Choose the shortest readable implementation
+  that meets the requirements across the code and its callers.
   Choose short names that distinguish nearby roles at the call site. Use
   established terms and let the module, type, or path supply shared context.
   Use standard Git for repository operations and `gh` or the configured GitHub
