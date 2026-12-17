@@ -49,6 +49,7 @@
 // downstream implementation extract_docx.rs owns native DOCX bundle extraction
 // downstream implementation path_expansion.rs owns shared user-home path expansion
 // downstream implementation scip_index.rs owns the native generated-index reader and SCIP command
+// downstream implementation skill_document_reader.rs owns reusable bounded Skill document reads
 // downstream implementation git_dependency_diff_summary.rs owns native Git dependency summaries
 // downstream implementation main.rs consumes the shared runtime and CLI library APIs
 // downstream implementation ../tests/artifacts_native.rs validates the shared artifact API
@@ -93,6 +94,7 @@ pub mod gpu_command_admission;
 pub mod historical_skill_usage;
 pub mod managed_experiment;
 pub mod server_readiness;
+pub mod skill_document_reader;
 pub mod skill_frontmatter;
 pub mod skill_shim_evaluation;
 // This shared source module also serves the CLI's AST tools; the reusable LSP

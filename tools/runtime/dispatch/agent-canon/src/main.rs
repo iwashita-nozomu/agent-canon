@@ -56,6 +56,7 @@
 // downstream implementation lsp_code_analysis.rs serves the native LSP CLI and provider API
 // downstream implementation tool_dispatch.rs routes typed catalog commands through the native CLI
 // downstream implementation catalog/skill_routes.rs routes explicit skill capabilities
+// downstream implementation skill_document_reader.rs serves the bounded Skill document reader CLI
 // upstream implementation lib.rs exposes native SCIP index and Git dependency summary APIs
 // downstream implementation extract_docx.rs routes the native DOCX extraction command
 // @dependency-end
@@ -96,7 +97,6 @@ mod runtime_log_archive;
 mod rust_migration_plan;
 mod semantic_index;
 mod semantic_responsibility;
-pub mod skill_document_reader;
 mod skill_projection_registry;
 pub mod source_dependency_graph;
 mod structured_analysis;
@@ -112,9 +112,9 @@ use agent_canon::{
     catalog, codex_runtime_summary, compare_agent_run_paths, cpp_source_canonical_ir,
     cpp_template_to_lean, entrypoint_composer, export_agent_loop_traces, extract_docx,
     formal_proof, jit_canonical_ir, lean_recursive_proof_search, native_release,
-    operational_ir_to_lean, report_artifact_checks, run_evaluation, stablehlo_value_closure,
-    template_bundle, theorem_graph_board, theorem_graph_circularity_check, tool_dispatch,
-    tool_proof_coverage,
+    operational_ir_to_lean, report_artifact_checks, run_evaluation, skill_document_reader,
+    stablehlo_value_closure, template_bundle, theorem_graph_board, theorem_graph_circularity_check,
+    tool_dispatch, tool_proof_coverage,
 };
 use std::env;
 
