@@ -65,6 +65,7 @@ fn default_binary_keeps_wiki_and_metadata_search_without_memvid() {
     let locator = source["locator"].as_str().expect("source locator");
     let source_record = runtime.join("spool/private-feedback").join(locator);
     let content_digest = format!("sha256:{}", sha256(&std::fs::read(source_record).unwrap()));
+    let source_allowlist = format!("{locator}={content_digest}");
     let draft = json!({
         "schema": "agent-canon.private-wiki-page.v1",
         "title": "Source-backed concept",
@@ -84,7 +85,15 @@ fn default_binary_keeps_wiki_and_metadata_search_without_memvid() {
     let revised = invoke(
         &runtime,
         &log,
-        &["k", "wiki", "revise", "source-backed", "--stdin"],
+        &[
+            "k",
+            "wiki",
+            "revise",
+            "source-backed",
+            "--allow-source",
+            &source_allowlist,
+            "--stdin",
+        ],
         Some(serde_json::to_vec(&draft).unwrap().as_slice()),
     );
     assert!(

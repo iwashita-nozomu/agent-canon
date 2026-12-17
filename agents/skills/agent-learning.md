@@ -139,8 +139,10 @@ logical commands carried through the current context's
    content-addressed feedback record or a new knowledge topic linked to the
    prior locator.
    For a concept or comparison synthesized from multiple sources, use
-   `k wiki revise <page> --stdin` with a source locator, full digest, and exact
-   source span for every claim. Updates to an existing page require its current
+   `k wiki revise <page> --allow-source <locator>=sha256:<digest> --stdin` and
+   repeat `--allow-source` for each selected source. Each claim must use a
+   locator and digest from that allowlist and an exact source span. Updates to
+   an existing page require its current
    `--base-revision`; this preserves concurrent and user edits. Mark a correction
    with `--supersedes` or a withdrawal with `--retracts` when adding its private
    source record, then run `k wiki lint` and revise only pages the lint reports

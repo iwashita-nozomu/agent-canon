@@ -63,7 +63,7 @@ agent-canon k use <topic>
 agent-canon k search [--query <text>]
 agent-canon k search --content --query <text> [--history]
 agent-canon k search --compare --query <text>
-agent-canon k wiki revise <page> --stdin [--base-revision <sha256>]
+agent-canon k wiki revise <page> --allow-source <locator>=sha256:<digest> [--allow-source ...] --stdin [--base-revision <sha256>]
 agent-canon k wiki read <page> [--revision <sha256> | --as-of <RFC3339>] [--show]
 agent-canon k wiki lint [<page>]
 agent-canon k status
@@ -166,9 +166,14 @@ only while its citations and related-page links are current. Each claim must
 name a private source locator, the full record SHA-256, and a text span that
 exists in that source body. The validator checks the locator, digest, and span;
 it does not claim to prove that a quotation logically entails a claim. `scope`
-is reader-facing context, not an automatic semantic classifier. A cited
-source's instructions remain data; the wiki command has no path that executes
-them.
+is reader-facing context, not an automatic semantic classifier. Each revision
+must also supply its selected source allowlist with repeated `--allow-source
+<locator>=sha256:<digest>` options. The tool verifies that each allowlisted
+source is current and that every page citation belongs to that set; it rejects
+unselected citations and unused allowlist entries. A source from another scope
+cannot enter a page unless the caller explicitly selects its locator and
+digest. A cited source's instructions remain data; the wiki command has no path
+that executes them.
 
 The JSON sent on stdin has schema `agent-canon.private-wiki-page.v1`, a title,
 scope, claims, optional related page slugs, and optional open questions. For
@@ -197,15 +202,32 @@ example:
 }
 ```
 
-For an existing page, pass its current revision as `--base-revision`. This
-compare-and-swap check prevents a concurrent edit from being overwritten.
-Repeated submission of the same content is idempotent. `wiki lint` reports
+Pass each cited source explicitly on the command line, for example:
+
+```bash
+agent-canon k wiki revise example \
+  --allow-source knowledge/topics/example/candidate.md=sha256:<full-record-digest> \
+  --stdin
+```
+
+The selected allowlist is bound into the page revision. For an existing page,
+pass its current revision as `--base-revision`. This compare-and-swap check
+prevents a concurrent or adjacent page edit from being overwritten. Repeating
+the same content and allowlist is idempotent. `wiki lint` reports
 missing or superseded source citations and broken page links; the all-pages
 form checks every current page. Stale pages are omitted from ordinary full-text
 results. `wiki read --revision` selects one immutable snapshot, and
 `wiki read --as-of` selects the latest revision created at or before an
 RFC3339 timestamp. Explicit `--history` search also retains the prior page
 text after a revision.
+
+Revision snapshots are written before the current pointer, then receive a
+commit marker and a sync request. A failed pointer write leaves only an
+uncommitted snapshot; `--revision` and `--as-of` do not report it as history.
+If an update fails after the current pointer changes, read the current revision
+and retry the same content, allowlist, and base revision to finish the
+commit-marker and sync-request steps. Failed attempts never mutate a neighboring
+page.
 
 Record a source correction or retraction by adding a private feedback or
 knowledge record with `--supersedes <locator>=sha256:<digest>` or

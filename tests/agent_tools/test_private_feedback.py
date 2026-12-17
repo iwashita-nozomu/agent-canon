@@ -979,6 +979,8 @@ def test_private_wiki_revisions_track_sources_and_hide_stale_pages(
         "wiki",
         "revise",
         "lighthouse-concept",
+        "--allow-source",
+        f"{source_a['locator']}={source_a_digest}",
         "--stdin",
         body=json.dumps(initial_draft),
         log_root=log_root,
@@ -1096,6 +1098,8 @@ def test_private_wiki_revisions_track_sources_and_hide_stale_pages(
         "wiki",
         "revise",
         "lighthouse-concept",
+        "--allow-source",
+        f"{source_b['locator']}={source_b_digest}",
         "--base-revision",
         first_page["revision"],
         "--stdin",
@@ -1113,6 +1117,8 @@ def test_private_wiki_revisions_track_sources_and_hide_stale_pages(
         "wiki",
         "revise",
         "lighthouse-concept",
+        "--allow-source",
+        f"{source_b['locator']}={source_b_digest}",
         "--base-revision",
         first_page["revision"],
         "--stdin",
@@ -1254,7 +1260,7 @@ def test_raw_and_derived_search_comparison_tracks_scope_corrections_and_sources(
         "raw-d",
         "Scope fleet-alpha. Sensor B reads five psi above sensor A.\n",
     )
-    source_c, digest_c = add_source(
+    source_c, _ = add_source(
         "raw-c",
         "Scope fleet-beta. Isolated deployment marker is crossscopegamma.\n",
     )
@@ -1313,6 +1319,10 @@ def test_raw_and_derived_search_comparison_tracks_scope_corrections_and_sources(
         "wiki",
         "revise",
         "fleet-alpha-comparison",
+        "--allow-source",
+        f"{source_a['locator']}={digest_a}",
+        "--allow-source",
+        f"{source_d['locator']}={digest_d}",
         "--stdin",
         body=json.dumps(initial_draft),
         log_root=log_root,
@@ -1434,6 +1444,10 @@ def test_raw_and_derived_search_comparison_tracks_scope_corrections_and_sources(
         "wiki",
         "revise",
         "fleet-alpha-comparison",
+        "--allow-source",
+        f"{source_b['locator']}={digest_b}",
+        "--allow-source",
+        f"{source_d['locator']}={digest_d}",
         "--base-revision",
         initial_revision["revision"],
         "--stdin",
@@ -1514,12 +1528,14 @@ def test_raw_and_derived_search_comparison_tracks_scope_corrections_and_sources(
         "wiki",
         "revise",
         "missing-bytes",
+        "--allow-source",
+        f"{missing_locator}={'sha256:' + '0' * 64}",
         "--stdin",
         body=json.dumps(missing_draft),
         log_root=log_root,
     )
     assert missing_page.returncode == 2
-    assert json.loads(missing_page.stderr)["code"] == "wiki_source_stale"
+    assert json.loads(missing_page.stderr)["code"] == "knowledge_not_found"
     assert not (
         runtime / "spool/private-feedback/knowledge/wiki/missing-bytes/current.json"
     ).exists()
@@ -1600,8 +1616,14 @@ def test_private_raw_vs_derived_fixture_records_correction_scope_asof_and_missin
             "open_questions": [],
         }
 
-    def revise(body: dict[str, object], base_revision: str | None = None):
+    def revise(
+        body: dict[str, object],
+        allow_sources: list[str],
+        base_revision: str | None = None,
+    ):
         args = ["k", "wiki", "revise", "fleet-alpha-comparison"]
+        for source in allow_sources:
+            args.extend(["--allow-source", source])
         if base_revision is not None:
             args.extend(["--base-revision", base_revision])
         args.append("--stdin")
@@ -1692,10 +1714,90 @@ def test_private_raw_vs_derived_fixture_records_correction_scope_asof_and_missin
             },
         ]
     )
-    created = revise(initial_draft)
+    neighbor_draft = draft(
+        [
+            {
+                "id": "neighbor-sensor-offset",
+                "text": "Sensor B reads five psi above sensor A.",
+                "sources": [
+                    {
+                        "locator": source_d["locator"],
+                        "content_digest": digest_d,
+                        "span": "Sensor B reads five psi above sensor A.",
+                    }
+                ],
+            }
+        ]
+    )
+    neighbor_draft["title"] = "Fleet alpha sensor note"
+    neighbor_written = invoke(
+        content_native,
+        runtime,
+        "k",
+        "wiki",
+        "revise",
+        "fleet-alpha-sensor-note",
+        "--allow-source",
+        f"{source_d['locator']}={digest_d}",
+        "--stdin",
+        body=json.dumps(neighbor_draft),
+        log_root=log_root,
+    )
+    assert neighbor_written.returncode == 0, neighbor_written.stderr
+    neighbor_revision = json.loads(neighbor_written.stdout)["revision"]
+    neighbor_path = (
+        runtime
+        / "spool/private-feedback/knowledge/wiki/fleet-alpha-sensor-note/current.json"
+    )
+    neighbor_bytes_before = neighbor_path.read_bytes()
+    initial_draft["related_pages"] = ["fleet-alpha-sensor-note"]
+    created = revise(
+        initial_draft,
+        [f"{source_a['locator']}={digest_a}", f"{source_d['locator']}={digest_d}"],
+    )
     assert created.returncode == 0, created.stderr
     initial_revision = json.loads(created.stdout)
     page_locator = "knowledge/wiki/fleet-alpha-comparison/current.json"
+    cross_scope_draft = draft(
+        [
+            {
+                "id": "out-of-scope",
+                "text": "A fleet-alpha claim cannot cite fleet-beta material.",
+                "sources": [
+                    {
+                        "locator": source_c["locator"],
+                        "content_digest": "sha256:"
+                        + hashlib.sha256(
+                            (
+                                runtime / "spool/private-feedback" / source_c["locator"]
+                            ).read_bytes()
+                        ).hexdigest(),
+                        "span": "crossscopegamma",
+                    }
+                ],
+            }
+        ]
+    )
+    rejected_cross_scope = invoke(
+        content_native,
+        runtime,
+        "k",
+        "wiki",
+        "revise",
+        "scope-violation",
+        "--allow-source",
+        f"{source_a['locator']}={digest_a}",
+        "--allow-source",
+        f"{source_d['locator']}={digest_d}",
+        "--stdin",
+        body=json.dumps(cross_scope_draft),
+        log_root=log_root,
+    )
+    assert rejected_cross_scope.returncode == 2
+    assert json.loads(rejected_cross_scope.stderr)["code"] == "wiki_source_not_allowed"
+    assert not (
+        runtime / "spool/private-feedback/knowledge/wiki/scope-violation/current.json"
+    ).exists()
 
     initial = compare("raw-and-derived-before-correction", "obsoleteomega")
     assert [
@@ -1711,9 +1813,9 @@ def test_private_raw_vs_derived_fixture_records_correction_scope_asof_and_missin
     assert [
         item["locator"] for item in multi_source["content"]["raw_evidence"]["results"]
     ] == [source_d["locator"]]
-    assert [
+    assert {
         item["locator"] for item in multi_source["content"]["derived_pages"]["results"]
-    ] == [page_locator]
+    } == {page_locator, "knowledge/wiki/fleet-alpha-sensor-note/current.json"}
 
     direct_read = invoke(
         content_native, runtime, "k", "read", source_a["locator"], log_root=log_root
@@ -1746,6 +1848,43 @@ def test_private_raw_vs_derived_fixture_records_correction_scope_asof_and_missin
         "Scope fleet-alpha. Correction: current threshold is seventy-four from 2026-02-01. Current marker is correctedtheta.\n",
         f"{source_a['locator']}={digest_a}",
     )
+    contradictory_draft = draft(
+        [
+            {
+                "id": "contradictory-threshold",
+                "text": "The threshold is both seventy and seventy-four.",
+                "sources": [
+                    {
+                        "locator": source_a["locator"],
+                        "content_digest": digest_a,
+                        "span": "Original threshold is seventy.",
+                    },
+                    {
+                        "locator": source_b["locator"],
+                        "content_digest": digest_b,
+                        "span": "Current marker is correctedtheta.",
+                    },
+                ],
+            }
+        ]
+    )
+    contradictory = invoke(
+        content_native,
+        runtime,
+        "k",
+        "wiki",
+        "revise",
+        "contradictory-page",
+        "--allow-source",
+        f"{source_a['locator']}={digest_a}",
+        "--allow-source",
+        f"{source_b['locator']}={digest_b}",
+        "--stdin",
+        body=json.dumps(contradictory_draft),
+        log_root=log_root,
+    )
+    assert contradictory.returncode == 2
+    assert json.loads(contradictory.stderr)["code"] == "wiki_source_not_current"
     stale = invoke(
         content_native,
         runtime,
@@ -1756,6 +1895,13 @@ def test_private_raw_vs_derived_fixture_records_correction_scope_asof_and_missin
         log_root=log_root,
     )
     assert json.loads(stale.stdout)["status"] == "stale"
+    all_pages = invoke(content_native, runtime, "k", "wiki", "lint", log_root=log_root)
+    all_page_rows = {
+        item["page"]: item for item in json.loads(all_pages.stdout)["pages"]
+    }
+    assert all_page_rows["fleet-alpha-comparison"]["status"] == "stale"
+    assert all_page_rows["fleet-alpha-sensor-note"]["status"] == "current"
+    assert neighbor_path.read_bytes() == neighbor_bytes_before
     old_current = compare("old-fact-after-correction", "obsoleteomega")
     assert old_current["content"]["raw_evidence"]["results"] == []
     assert old_current["content"]["derived_pages"]["results"] == []
@@ -1809,7 +1955,11 @@ def test_private_raw_vs_derived_fixture_records_correction_scope_asof_and_missin
             },
         ]
     )
-    updated = revise(corrected_draft, initial_revision["revision"])
+    updated = revise(
+        corrected_draft,
+        [f"{source_b['locator']}={digest_b}", f"{source_d['locator']}={digest_d}"],
+        initial_revision["revision"],
+    )
     assert updated.returncode == 0, updated.stderr
     updated_read = invoke(
         content_native,
@@ -1824,6 +1974,17 @@ def test_private_raw_vs_derived_fixture_records_correction_scope_asof_and_missin
     assert json.loads(updated_read.stdout)["status"] == "current"
     assert "crossscopegamma" not in updated_read.stdout
     assert "obsoleteomega" not in updated_read.stdout
+    neighbor_after = invoke(
+        content_native,
+        runtime,
+        "k",
+        "wiki",
+        "read",
+        "fleet-alpha-sensor-note",
+        log_root=log_root,
+    )
+    assert json.loads(neighbor_after.stdout)["revision"] == neighbor_revision
+    assert neighbor_path.read_bytes() == neighbor_bytes_before
 
     corrected = compare("corrected-current-fact", "correctedtheta")
     assert [
@@ -1885,23 +2046,33 @@ def test_private_raw_vs_derived_fixture_records_correction_scope_asof_and_missin
         "wiki",
         "revise",
         "missing-source",
+        "--allow-source",
+        f"{missing_locator}={'sha256:' + '0' * 64}",
         "--stdin",
         body=json.dumps(missing_page_draft),
         log_root=log_root,
     )
     assert missing_page.returncode == 2
-    assert json.loads(missing_page.stderr)["code"] == "wiki_source_stale"
+    assert json.loads(missing_page.stderr)["code"] == "knowledge_not_found"
     assert not (
         runtime / "spool/private-feedback/knowledge/wiki/missing-source/current.json"
     ).exists()
 
+    permissions_checked = os.name != "posix"
     if os.name == "posix":
         spool = runtime / "spool/private-feedback"
         index_directory = runtime / "private-feedback-search"
-        current_page_path = spool / "knowledge/wiki/fleet-alpha-comparison/current.json"
-        assert spool.stat().st_mode & 0o077 == 0
-        assert index_directory.stat().st_mode & 0o077 == 0
-        assert current_page_path.stat().st_mode & 0o077 == 0
+        protected_paths = [
+            spool,
+            spool / source_a["locator"],
+            index_directory,
+            index_directory / "private-feedback.mv2",
+            spool / "knowledge/wiki/fleet-alpha-comparison/current.json",
+        ]
+        permissions_checked = all(
+            path.stat().st_mode & 0o077 == 0 for path in protected_paths
+        )
+        assert permissions_checked
     assert not log_root.exists()
 
     source_root = Path(__file__).resolve().parents[2]
@@ -1921,9 +2092,20 @@ def test_private_raw_vs_derived_fixture_records_correction_scope_asof_and_missin
             "old_revision_available_in_history_and_as_of": True,
             "different_scope_raw_candidate_recorded": True,
             "different_scope_absent_from_derived_page": True,
+            "selected_allowlist_rejected_cross_scope_citation": json.loads(
+                rejected_cross_scope.stderr
+            )["code"]
+            == "wiki_source_not_allowed",
+            "superseded_contradictory_source_rejected": json.loads(
+                contradictory.stderr
+            )["code"]
+            == "wiki_source_not_current",
+            "adjacent_page_revision_and_bytes_unchanged": neighbor_path.read_bytes()
+            == neighbor_bytes_before
+            and json.loads(neighbor_after.stdout)["revision"] == neighbor_revision,
             "missing_bytes_rejected": True,
             "locator_readback_supported": True,
-            "private_runtime_permissions_checked": os.name == "posix",
+            "private_runtime_permissions_checked": permissions_checked,
         },
     }
     artifact_path = tmp_path / "raw-derived-comparison.json"
@@ -1932,6 +2114,155 @@ def test_private_raw_vs_derived_fixture_records_correction_scope_asof_and_missin
     )
     artifact_path.write_bytes(artifact_bytes)
     assert json.loads(artifact_path.read_bytes()) == result_artifact
+
+
+def test_private_wiki_partial_current_write_can_retry_without_exposing_orphan_revision(
+    native: str, tmp_path: Path
+) -> None:
+    runtime, log_root = tmp_path / "runtime", tmp_path / "private-log"
+    source_meta = metadata(
+        invoke(native, runtime, "k", "add", "retry-source", "retryable source fact")
+    )
+    source_path = runtime / "spool/private-feedback" / source_meta["locator"]
+    source_digest = "sha256:" + hashlib.sha256(source_path.read_bytes()).hexdigest()
+    source_ref = f"{source_meta['locator']}={source_digest}"
+    draft = {
+        "schema": "agent-canon.private-wiki-page.v1",
+        "title": "Retryable page",
+        "scope": "retry fixture",
+        "claims": [
+            {
+                "id": "claim-1",
+                "text": "The retryable source fact is present.",
+                "sources": [
+                    {
+                        "locator": source_meta["locator"],
+                        "content_digest": source_digest,
+                        "span": "retryable source fact",
+                    }
+                ],
+            }
+        ],
+        "related_pages": [],
+        "open_questions": [],
+    }
+    page_root = runtime / "spool/private-feedback/knowledge/wiki/retryable-page"
+    current_directory = page_root / "current.json"
+    current_directory.mkdir(parents=True)
+    request_path = runtime / "spool/private-feedback/sync-request.json"
+    request_before = request_path.read_bytes()
+
+    interrupted = invoke(
+        native,
+        runtime,
+        "k",
+        "wiki",
+        "revise",
+        "retryable-page",
+        "--allow-source",
+        source_ref,
+        "--stdin",
+        body=json.dumps(draft),
+        log_root=log_root,
+    )
+    assert interrupted.returncode == 2
+    assert json.loads(interrupted.stderr)["code"] == "storage_failed"
+    snapshots = list((page_root / "revisions").glob("*.json"))
+    assert len(snapshots) == 1
+    orphan = json.loads(snapshots[0].read_text(encoding="utf-8"))
+    revision = orphan["revision"]
+    marker = page_root / "events" / f"{revision.removeprefix('sha256:')}.json"
+    assert not marker.exists()
+    assert request_path.read_bytes() == request_before
+
+    explicit_pending = invoke(
+        native,
+        runtime,
+        "k",
+        "wiki",
+        "read",
+        "retryable-page",
+        "--revision",
+        revision,
+        log_root=log_root,
+    )
+    assert explicit_pending.returncode == 2
+    assert json.loads(explicit_pending.stderr)["code"] == "wiki_revision_pending"
+    as_of_pending = invoke(
+        native,
+        runtime,
+        "k",
+        "wiki",
+        "read",
+        "retryable-page",
+        "--as-of",
+        orphan["created_at"],
+        log_root=log_root,
+    )
+    assert as_of_pending.returncode == 2
+    assert json.loads(as_of_pending.stderr)["code"] == "wiki_revision_not_found"
+
+    current_directory.rmdir()
+    retried = invoke(
+        native,
+        runtime,
+        "k",
+        "wiki",
+        "revise",
+        "retryable-page",
+        "--allow-source",
+        source_ref,
+        "--stdin",
+        body=json.dumps(draft),
+        log_root=log_root,
+    )
+    assert retried.returncode == 0, retried.stderr
+    receipt = json.loads(retried.stdout)
+    assert receipt["status"] == "created"
+    assert receipt["revision"] == revision
+    assert receipt["sync_request"] == "reused"
+    assert marker.is_file()
+    current = invoke(
+        native,
+        runtime,
+        "k",
+        "wiki",
+        "read",
+        "retryable-page",
+        log_root=log_root,
+    )
+    assert json.loads(current.stdout)["revision"] == revision
+    assert request_path.read_bytes() == request_before
+    source_root = Path(__file__).resolve().parents[2]
+    source_commit = subprocess.check_output(
+        ["git", "-C", str(source_root), "rev-parse", "HEAD"], text=True
+    ).strip()
+    result = {
+        "schema": "agent-canon.private-wiki-retry-fixture.v1",
+        "run_id": str(time.time_ns()),
+        "source_commit": source_commit,
+        "private_corpus_used": False,
+        "partial_write": {
+            "observed_error": json.loads(interrupted.stderr)["code"],
+            "orphan_snapshot_sha256": hashlib.sha256(
+                snapshots[0].read_bytes()
+            ).hexdigest(),
+            "commit_marker_absent_before_retry": not marker.exists(),
+            "explicit_revision_read_error": json.loads(explicit_pending.stderr)["code"],
+            "as_of_read_error": json.loads(as_of_pending.stderr)["code"],
+        },
+        "retry": {
+            "status": receipt["status"],
+            "revision_matches_orphan": receipt["revision"] == revision,
+            "commit_marker_present": marker.is_file(),
+            "sync_request_reused": receipt["sync_request"] == "reused",
+            "current_readback_revision": json.loads(current.stdout)["revision"],
+        },
+    }
+    artifact_path = tmp_path / "wiki-partial-write-retry.json"
+    artifact_bytes = json.dumps(result, indent=2, sort_keys=True).encode() + b"\n"
+    artifact_path.write_bytes(artifact_bytes)
+    assert json.loads(artifact_path.read_bytes()) == result
 
 
 def test_corrupt_memvid_index_rebuilds_from_authorized_sources(

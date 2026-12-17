@@ -82,6 +82,7 @@ struct Args {
     compare_search: bool,
     history_search: bool,
     base_revision: Option<String>,
+    allow_sources: Vec<String>,
     revision: Option<String>,
     as_of: Option<String>,
     supersedes: Vec<String>,
@@ -234,6 +235,11 @@ fn parse(raw: &[String]) -> Result<Option<Args>> {
                     index += 2;
                     continue;
                 }
+                "--allow-source" if args.operation == "wiki" && args.wiki_action == "revise" => {
+                    args.allow_sources.push(option_value(&rest, index)?);
+                    index += 2;
+                    continue;
+                }
                 "--revision" if args.operation == "wiki" && args.wiki_action == "read" => {
                     args.revision = Some(option_value(&rest, index)?);
                     index += 2;
@@ -324,6 +330,12 @@ fn parse(raw: &[String]) -> Result<Option<Args>> {
     }
     if args.operation == "wiki" && args.wiki_action == "revise" && !args.stdin {
         return Err(fail("input_required", "wiki revise requires --stdin JSON"));
+    }
+    if args.operation == "wiki" && args.wiki_action == "revise" && args.allow_sources.is_empty() {
+        return Err(fail(
+            "wiki_scope_required",
+            "wiki revise requires an explicit --allow-source locator=digest list",
+        ));
     }
     if args.revision.is_some() && args.as_of.is_some() {
         return Err(fail(
@@ -1587,7 +1599,7 @@ fn execute(args: &Args) -> Result<()> {
 pub fn run(args: &[String]) -> i32 {
     let outcome = match parse(args) {
         Ok(None) => {
-            println!("Private AgentCanon feedback and knowledge\nagent-canon <knowledge|k> <add|read|use|search|wiki|status|sync>\nagent-canon <feedback|f> <add|capture|status|sync>\nGlobal options: --runtime-root PATH --log-root PATH --run ID --task ID\nadd TOPIC [TEXT ... | --stdin] [--supersedes LOCATOR=SHA256] [--retracts LOCATOR=SHA256]; capture [TEXT ... | --stdin] [--structured-log]\nknowledge read TOPIC|LOCATOR [--show]; knowledge use TOPIC; knowledge search [--query TEXT] [--content --query TEXT [--history] | --compare --query TEXT]\nknowledge wiki revise PAGE --stdin --base-revision SHA256; wiki read PAGE [--revision SHA256] [--show]; wiki lint [PAGE]");
+            println!("Private AgentCanon feedback and knowledge\nagent-canon <knowledge|k> <add|read|use|search|wiki|status|sync>\nagent-canon <feedback|f> <add|capture|status|sync>\nGlobal options: --runtime-root PATH --log-root PATH --run ID --task ID\nadd TOPIC [TEXT ... | --stdin] [--supersedes LOCATOR=SHA256] [--retracts LOCATOR=SHA256]; capture [TEXT ... | --stdin] [--structured-log]\nknowledge read TOPIC|LOCATOR [--show]; knowledge use TOPIC; knowledge search [--query TEXT] [--content --query TEXT [--history] | --compare --query TEXT]\nknowledge wiki revise PAGE --allow-source LOCATOR=SHA256 [--allow-source ...] --stdin [--base-revision SHA256]; wiki read PAGE [--revision SHA256] [--show]; wiki lint [PAGE]");
             return 0;
         }
         Ok(Some(args)) => execute(&args),

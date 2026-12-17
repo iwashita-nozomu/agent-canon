@@ -8,8 +8,8 @@
 
 use super::{
     active_source_records, candidate_body, collect_source_records, digest, emit, fail, log_root,
-    read_record_bytes, sensitive, source_relation_ref, storage, text, topic_slug, write_error,
-    Args, Result, SourceIdentity, Store, SCHEMA,
+    read_record_bytes, sensitive, source_relation_ref, storage, text, topic_slug,
+    validate_source_relation, write_error, Args, Result, SourceIdentity, Store, SCHEMA,
 };
 use crate::private_feedback_records::SourceRecord;
 use crate::runtime_boundary::RuntimeDirectory;
@@ -51,12 +51,21 @@ struct WikiCitation {
     span: String,
 }
 
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq, PartialOrd, Ord)]
+#[serde(deny_unknown_fields)]
+struct WikiSourceIdentity {
+    locator: String,
+    content_digest: String,
+}
+
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct StoredWikiPage {
     schema: String,
     page: String,
     revision: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    authorized_sources: Vec<WikiSourceIdentity>,
     parent_revision: Option<String>,
     created_at: String,
     content: WikiDraft,
@@ -65,6 +74,8 @@ struct StoredWikiPage {
 #[derive(Serialize)]
 struct WikiRevisionIdentity<'a> {
     parent_revision: Option<&'a str>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    authorized_sources: Vec<WikiSourceIdentity>,
     content: &'a WikiDraft,
 }
 
@@ -92,8 +103,12 @@ pub(super) fn collect_content_sources(store: &Store, log: &Path) -> Result<Vec<S
         .collect::<BTreeSet<_>>();
     let mut stale_pages = BTreeSet::new();
     for (page, _, _) in &pages {
-        let (stale_sources, missing_pages) = wiki_staleness(page, &sources, &page_ids);
-        if !stale_sources.is_empty() || !missing_pages.is_empty() {
+        let (stale_sources, unauthorized_sources, missing_pages) =
+            wiki_staleness(page, &sources, &page_ids);
+        if !stale_sources.is_empty()
+            || !unauthorized_sources.is_empty()
+            || !missing_pages.is_empty()
+        {
             stale_pages.insert(page.page.clone());
         }
     }
@@ -148,9 +163,14 @@ fn wiki_revision_marker_locator(page: &str, revision: &str) -> String {
     format!("knowledge/wiki/{page}/events/{revision}.json")
 }
 
-fn wiki_revision(draft: &WikiDraft, parent_revision: Option<&str>) -> Result<String> {
+fn wiki_revision(
+    draft: &WikiDraft,
+    parent_revision: Option<&str>,
+    authorized_sources: &[WikiSourceIdentity],
+) -> Result<String> {
     let bytes = serde_json::to_vec(&WikiRevisionIdentity {
         parent_revision,
+        authorized_sources: authorized_sources.to_vec(),
         content: draft,
     })
     .map_err(|_| {
@@ -166,7 +186,12 @@ fn validate_wiki_page(page: &StoredWikiPage, expected_slug: &str) -> Result<()> 
     if page.schema != WIKI_SCHEMA
         || page.page != expected_slug
         || page.content.schema != WIKI_SCHEMA
-        || page.revision != wiki_revision(&page.content, page.parent_revision.as_deref())?
+        || page.revision
+            != wiki_revision(
+                &page.content,
+                page.parent_revision.as_deref(),
+                &page.authorized_sources,
+            )?
         || OffsetDateTime::parse(&page.created_at, &Rfc3339).is_err()
     {
         return Err(fail(
@@ -278,7 +303,7 @@ fn wiki_staleness(
     page: &StoredWikiPage,
     sources: &[SourceRecord],
     pages: &BTreeSet<&str>,
-) -> (Vec<String>, Vec<String>) {
+) -> (Vec<String>, Vec<String>, Vec<String>) {
     let source_map = sources
         .iter()
         .map(|source| {
@@ -292,11 +317,25 @@ fn wiki_staleness(
         })
         .collect::<BTreeMap<_, _>>();
     let mut stale_sources = BTreeSet::new();
+    let allowed = page
+        .authorized_sources
+        .iter()
+        .map(|source| SourceIdentity {
+            locator: source.locator.clone(),
+            content_digest: source.content_digest.clone(),
+        })
+        .collect::<BTreeSet<_>>();
+    let mut unauthorized_sources = BTreeSet::new();
     for citation in page.content.claims.iter().flat_map(|claim| &claim.sources) {
         let key = SourceIdentity {
             locator: citation.locator.clone(),
             content_digest: citation.content_digest.to_ascii_lowercase(),
         };
+        if !allowed.contains(&key) {
+            unauthorized_sources
+                .insert(format!("{}={}", citation.locator, citation.content_digest));
+            continue;
+        }
         let Some(source) = source_map.get(&key) else {
             stale_sources.insert(format!("{}={}", citation.locator, citation.content_digest));
             continue;
@@ -316,11 +355,58 @@ fn wiki_staleness(
         .collect::<BTreeSet<_>>();
     (
         stale_sources.into_iter().collect(),
+        unauthorized_sources.into_iter().collect(),
         missing_pages.into_iter().collect(),
     )
 }
 
-fn validate_wiki_draft(draft: &WikiDraft, page: &str, sources: &[SourceRecord]) -> Result<()> {
+fn validate_authorized_sources(
+    requested: &[String],
+    store: &Store,
+    log: &Path,
+    sources: &[SourceRecord],
+) -> Result<Vec<WikiSourceIdentity>> {
+    if requested.is_empty() || requested.len() > 512 {
+        return Err(fail(
+            "wiki_scope_required",
+            "wiki revision requires a bounded explicit source allowlist",
+        ));
+    }
+    let current = sources
+        .iter()
+        .map(|source| SourceIdentity {
+            locator: source.locator.clone(),
+            content_digest: source.content_digest.clone(),
+        })
+        .collect::<BTreeSet<_>>();
+    let mut allowed = BTreeSet::new();
+    for reference in requested {
+        let canonical = validate_source_relation(reference, &store.spool, log)?;
+        let (_, locator, content_digest) = source_relation_ref(&canonical)?;
+        let key = SourceIdentity {
+            locator: locator.clone(),
+            content_digest: content_digest.clone(),
+        };
+        if !current.contains(&key) {
+            return Err(fail(
+                "wiki_source_not_current",
+                "allowlisted source is superseded or retracted",
+            ));
+        }
+        allowed.insert(WikiSourceIdentity {
+            locator,
+            content_digest,
+        });
+    }
+    Ok(allowed.into_iter().collect())
+}
+
+fn validate_wiki_draft(
+    draft: &WikiDraft,
+    page: &str,
+    authorized_sources: &[WikiSourceIdentity],
+    sources: &[SourceRecord],
+) -> Result<()> {
     let serialized = serde_json::to_vec(draft)
         .map_err(|_| fail("wiki_page_invalid", "private wiki page JSON is invalid"))?;
     if serialized.len() > WIKI_PAGE_LIMIT
@@ -351,6 +437,20 @@ fn validate_wiki_draft(draft: &WikiDraft, page: &str, sources: &[SourceRecord]) 
             )
         })
         .collect::<BTreeMap<_, _>>();
+    let allowed = authorized_sources
+        .iter()
+        .map(|source| SourceIdentity {
+            locator: source.locator.clone(),
+            content_digest: source.content_digest.clone(),
+        })
+        .collect::<BTreeSet<_>>();
+    if allowed.is_empty() {
+        return Err(fail(
+            "wiki_scope_required",
+            "wiki revision requires at least one authorized source",
+        ));
+    }
+    let mut cited = BTreeSet::new();
     let mut citation_count = 0;
     for claim in &draft.claims {
         if claim.id.trim().is_empty()
@@ -371,6 +471,12 @@ fn validate_wiki_draft(draft: &WikiDraft, page: &str, sources: &[SourceRecord]) 
                 locator,
                 content_digest,
             };
+            if !allowed.contains(&identity) {
+                return Err(fail(
+                    "wiki_source_not_allowed",
+                    "wiki citation is outside the selected source allowlist",
+                ));
+            }
             let Some(source) = source_map.get(&identity) else {
                 return Err(fail(
                     "wiki_source_stale",
@@ -385,12 +491,19 @@ fn validate_wiki_draft(draft: &WikiDraft, page: &str, sources: &[SourceRecord]) 
                     "wiki citation span is not present in its source",
                 ));
             }
+            cited.insert(identity);
         }
     }
     if citation_count > 2048 {
         return Err(fail(
             "wiki_page_invalid",
             "private wiki page has too many citations",
+        ));
+    }
+    if cited != allowed {
+        return Err(fail(
+            "wiki_scope_has_unused_source",
+            "every selected source must support at least one cited claim",
         ));
     }
     let mut related = BTreeSet::new();
@@ -425,6 +538,32 @@ fn wiki_revision_path(page: &str, revision: &str) -> Result<PathBuf> {
         ));
     }
     Ok(PathBuf::from(wiki_revision_locator(page, revision)))
+}
+
+fn wiki_revision_marker_bytes(page: &StoredWikiPage) -> Result<Vec<u8>> {
+    serde_json::to_vec(&WikiRevisionCommit {
+        schema: WIKI_SCHEMA,
+        page: &page.page,
+        revision: &page.revision,
+        created_at: &page.created_at,
+    })
+    .map_err(|_| {
+        fail(
+            "serialization_failed",
+            "private wiki commit marker serialization failed",
+        )
+    })
+}
+
+fn wiki_revision_committed(store: &Store, log: &Path, page: &StoredWikiPage) -> Result<bool> {
+    let path = PathBuf::from(wiki_revision_marker_locator(&page.page, &page.revision));
+    let expected = wiki_revision_marker_bytes(page)?;
+    match read_record_bytes(&store.spool, log, &path) {
+        Ok((actual, _)) if actual == expected => Ok(true),
+        Ok(_) => Err(fail("wiki_page_invalid", "wiki commit marker is invalid")),
+        Err(error) if error.code == "knowledge_not_found" => Ok(false),
+        Err(error) => Err(error),
+    }
 }
 
 fn verify_wiki_snapshot(
@@ -463,7 +602,9 @@ fn wiki_revise(args: &Args) -> Result<()> {
     let log = log_root(args)?;
     store.locked(|| {
         let sources = active_source_records(collect_source_records(&store, &log)?)?;
-        validate_wiki_draft(&draft, &page_slug, &sources)?;
+        let authorized_sources =
+            validate_authorized_sources(&args.allow_sources, &store, &log, &sources)?;
+        validate_wiki_draft(&draft, &page_slug, &authorized_sources, &sources)?;
         let path = PathBuf::from(wiki_current_locator(&page_slug));
         let current = wiki_current_bytes(&store, &log, &page_slug)?;
         let previous_page = match current.as_ref() {
@@ -478,6 +619,9 @@ fn wiki_revise(args: &Args) -> Result<()> {
                             "wiki page changed since the supplied base revision",
                         ));
                     }
+                    None
+                        if stored.content == draft
+                            && stored.authorized_sources == authorized_sources => {}
                     None => {
                         return Err(fail(
                             "wiki_base_revision_required",
@@ -497,7 +641,9 @@ fn wiki_revise(args: &Args) -> Result<()> {
         };
         let unchanged = previous_page
             .as_ref()
-            .is_some_and(|previous| previous.content == draft);
+            .is_some_and(|previous| {
+                previous.content == draft && previous.authorized_sources == authorized_sources
+            });
         let parent_revision = if unchanged {
             previous_page
                 .as_ref()
@@ -513,7 +659,7 @@ fn wiki_revise(args: &Args) -> Result<()> {
                 .map(|previous| previous.revision.clone())
                 .ok_or_else(|| fail("wiki_page_invalid", "unchanged page has no prior revision"))?
         } else {
-            wiki_revision(&draft, parent_revision.as_deref())?
+            wiki_revision(&draft, parent_revision.as_deref(), &authorized_sources)?
         };
         let state = if unchanged {
             "unchanged"
@@ -534,6 +680,7 @@ fn wiki_revise(args: &Args) -> Result<()> {
                 let old = parse_wiki_page(&bytes, &page_slug)?;
                 if old.revision != revision
                     || old.parent_revision != parent_revision
+                    || old.authorized_sources != authorized_sources
                     || old.content != draft
                 {
                     return Err(fail(
@@ -551,6 +698,7 @@ fn wiki_revise(args: &Args) -> Result<()> {
             schema: WIKI_SCHEMA.to_owned(),
             page: page_slug.clone(),
             revision: revision.clone(),
+            authorized_sources,
             parent_revision,
             created_at,
             content: draft,
@@ -568,24 +716,15 @@ fn wiki_revise(args: &Args) -> Result<()> {
                 .map_err(storage)?;
         }
         let marker_path = PathBuf::from(wiki_revision_marker_locator(&page_slug, &revision));
-        let marker_bytes = serde_json::to_vec(&WikiRevisionCommit {
-            schema: WIKI_SCHEMA,
-            page: &page_slug,
-            revision: &revision,
-            created_at: &stored.created_at,
-        })
-        .map_err(|_| fail("serialization_failed", "private wiki commit marker serialization failed"))?;
-        let marker_created = match read_record_bytes(&store.spool, &log, &marker_path) {
-            Ok((existing, _)) if existing == marker_bytes => false,
-            Ok(_) => return Err(fail("wiki_revision_conflict", "wiki commit marker differs")),
-            Err(error) if error.code == "knowledge_not_found" => {
-                store
-                    .spool
-                    .write_once(&marker_path, &marker_bytes)
-                    .map_err(write_error)?;
-                true
-            }
-            Err(error) => return Err(error),
+        let marker_created = if wiki_revision_committed(&store, &log, &stored)? {
+            false
+        } else {
+            let marker_bytes = wiki_revision_marker_bytes(&stored)?;
+            store
+                .spool
+                .write_once(&marker_path, &marker_bytes)
+                .map_err(write_error)?;
+            true
         };
         let request_reused = if state == "unchanged" && !marker_created {
             true
@@ -600,6 +739,7 @@ fn wiki_revise(args: &Args) -> Result<()> {
             "revision": revision,
             "created_at": stored.created_at,
             "claim_count": stored.content.claims.len(),
+            "authorized_source_count": stored.authorized_sources.len(),
             "source_count": stored.content.claims.iter().map(|claim| claim.sources.len()).sum::<usize>(),
             "sync_request": if request_reused { "reused" } else { "created" },
         }))
@@ -656,26 +796,10 @@ fn wiki_revisions(
                 "wiki revision locator does not match content",
             ));
         }
-        let marker_path = PathBuf::from(wiki_revision_marker_locator(page, &stored.revision));
-        let marker_bytes = serde_json::to_vec(&WikiRevisionCommit {
-            schema: WIKI_SCHEMA,
-            page,
-            revision: &stored.revision,
-            created_at: &stored.created_at,
-        })
-        .map_err(|_| {
-            fail(
-                "serialization_failed",
-                "private wiki commit marker serialization failed",
-            )
-        })?;
-        let committed = match read_record_bytes(&store.spool, log, &marker_path) {
-            Ok((existing, _)) if existing == marker_bytes => true,
-            Ok(_) => return Err(fail("wiki_page_invalid", "wiki commit marker is invalid")),
-            Err(error) if error.code == "knowledge_not_found" => {
-                current_revision.as_deref() == Some(revision.as_str())
-            }
-            Err(error) => return Err(error),
+        let committed = if current_revision.as_deref() == Some(revision.as_str()) {
+            true
+        } else {
+            wiki_revision_committed(store, log, &stored)?
         };
         if !committed {
             continue;
@@ -697,7 +821,14 @@ fn wiki_read(args: &Args) -> Result<()> {
             let current = wiki_current_bytes(&store, &log, &page_slug)?
                 .map(|(bytes, _)| parse_wiki_page(&bytes, &page_slug))
                 .transpose()?;
-            let historical = current.is_none_or(|current| current.revision != page.revision);
+            let is_current = current.is_some_and(|current| current.revision == page.revision);
+            if !is_current && !wiki_revision_committed(&store, &log, &page)? {
+                return Err(fail(
+                    "wiki_revision_pending",
+                    "wiki revision snapshot has no completed commit marker",
+                ));
+            }
+            let historical = !is_current;
             (bytes, storage.to_owned(), historical)
         } else if let Some(as_of) = args.as_of.as_deref() {
             let cutoff = OffsetDateTime::parse(as_of, &Rfc3339)
@@ -729,17 +860,20 @@ fn wiki_read(args: &Args) -> Result<()> {
         let sources = active_source_records(collect_source_records(&store, &log)?)?;
         let pages = collect_wiki_pages(&store, &log)?;
         let page_ids = pages.iter().map(|(page, _, _)| page.page.as_str()).collect();
-        let (stale_sources, missing_pages) = wiki_staleness(&stored, &sources, &page_ids);
+        let (stale_sources, unauthorized_sources, missing_pages) =
+            wiki_staleness(&stored, &sources, &page_ids);
         let mut output = json!({
             "schema": SCHEMA,
-            "status": if stale_sources.is_empty() && missing_pages.is_empty() { "current" } else { "stale" },
+            "status": if stale_sources.is_empty() && unauthorized_sources.is_empty() && missing_pages.is_empty() { "current" } else { "stale" },
             "page": stored.page,
             "locator": if historical { wiki_revision_locator(&page_slug, stored.revision.trim_start_matches("sha256:")) } else { wiki_current_locator(&page_slug) },
             "revision": stored.revision,
             "created_at": stored.created_at,
+            "authorized_source_count": stored.authorized_sources.len(),
             "historical": historical,
             "storage": storage,
             "stale_sources": stale_sources,
+            "unauthorized_sources": unauthorized_sources,
             "missing_pages": missing_pages,
         });
         if args.show {
@@ -771,8 +905,12 @@ fn wiki_lint(args: &Args) -> Result<()> {
         let mut stale_pages = BTreeSet::new();
         let mut details = BTreeMap::new();
         for (page, _, storage) in &pages {
-            let (stale_sources, missing_pages) = wiki_staleness(page, &sources, &page_ids);
-            if !stale_sources.is_empty() || !missing_pages.is_empty() {
+            let (stale_sources, unauthorized_sources, missing_pages) =
+                wiki_staleness(page, &sources, &page_ids);
+            if !stale_sources.is_empty()
+                || !unauthorized_sources.is_empty()
+                || !missing_pages.is_empty()
+            {
                 stale_pages.insert(page.page.clone());
             }
             details.insert(
@@ -781,9 +919,11 @@ fn wiki_lint(args: &Args) -> Result<()> {
                     "page": page.page,
                     "revision": page.revision,
                     "created_at": page.created_at,
+                    "authorized_source_count": page.authorized_sources.len(),
                     "storage": storage,
-                    "status": if stale_sources.is_empty() && missing_pages.is_empty() { "current" } else { "stale" },
+                    "status": if stale_sources.is_empty() && unauthorized_sources.is_empty() && missing_pages.is_empty() { "current" } else { "stale" },
                     "stale_sources": stale_sources,
+                    "unauthorized_sources": unauthorized_sources,
                     "missing_pages": missing_pages,
                 }),
             );
