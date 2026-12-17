@@ -39,6 +39,7 @@ second omission/granularity policy.
 - skill の目的・使う場面・関連正本は `agents/skills/<skill>.md` に置きます。
 - ユーザーが skill を明示する構文は `$skill-name` です。曖昧な prose より優先します。
   例: `$research-workflow`、`$adaptive-improvement-loop`、`$paper-writing`。
+- Skill 名の単なる言及や不使用の指示は明示起動ではなく、候補・利用の計測に混ぜません。
 - 文書間参照は [Markdown リンク規約](../../documents/conventions/common/05_docs.md) に従い、
   [md-style-check](md-style-check.md) のように正本へリンクします。呼出し構文とは区別します。
 - public skill はユーザーが直接選ぶ価値のあるものに限定します。細粒度の review checklist、

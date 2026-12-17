@@ -767,7 +767,21 @@ fn add_hook_entry(
     {
         add_quality(counts, "feedback_detected_without_labels");
     }
-    let skills = field_values(entry, "skills");
+    let skill_selection_kind = str_field(entry, "skill_selection_kind");
+    let skill_observation_status = str_field(entry, "skill_observation_status");
+    let skill_usage_unobserved = match skill_observation_status {
+        "observed" => false,
+        "unknown" => true,
+        _ => matches!(skill_selection_kind, "requested_skill" | "declared_skill"),
+    };
+    if skill_usage_unobserved {
+        add_quality(counts, "skill_usage_unobserved");
+    }
+    let skills = if skill_usage_unobserved {
+        Vec::new()
+    } else {
+        field_values(entry, "skills")
+    };
     let has_candidates = !field_values(entry, "candidate_skills").is_empty()
         || !field_values(entry, "candidate_workflows").is_empty()
         || !field_values(entry, "candidate_tools").is_empty()
@@ -794,7 +808,7 @@ fn add_hook_entry(
             );
         }
     }
-    if accepted.is_empty() && !has_candidates {
+    if accepted.is_empty() && !has_candidates && !skill_usage_unobserved {
         add_quality(counts, "empty_skill_usage");
     }
     for skill in accepted {
@@ -906,6 +920,14 @@ fn evidence_summary_lines(evidence: &Evidence) -> Vec<String> {
         format!("- hook_namespace_counts: `{}`", c.namespaces.python_repr()),
         format!("- hook_tool_counts: `{}`", c.tools.python_repr()),
         format!("- skill_usage_counts: `{}`", c.skills.python_repr()),
+        format!(
+            "- skill_usage_observation_status: `{}`",
+            if c.skills.total() == 0 {
+                "unknown"
+            } else {
+                "observed"
+            }
+        ),
         format!(
             "- prompt_candidate_skill_counts: `{}`",
             c.candidate_skills.python_repr()
@@ -1244,7 +1266,19 @@ fn selected_values(entry: &Value, path: &Path, responsibility: &str) -> Vec<Stri
     };
     match responsibility {
         "skill" => {
-            add(entry.get("skills"));
+            let requested = values(entry.get("selected_skills"));
+            let has_requested = !requested.is_empty();
+            add(entry.get("selected_skills"));
+            let skill_selection_kind = str_field(entry, "skill_selection_kind");
+            let skill_observation_status = str_field(entry, "skill_observation_status");
+            if skill_observation_status == "observed"
+                || (skill_observation_status != "unknown"
+                    && !matches!(skill_selection_kind, "requested_skill" | "declared_skill"))
+            {
+                add(entry.get("skills"));
+            } else if !has_requested && skill_selection_kind == "declared_skill" {
+                add(entry.get("skills"));
+            }
             if hook_family(path) == "oop_readability_guard" {
                 result.push("oop-readability-check".into());
             }
@@ -2364,7 +2398,7 @@ fn dashboard_outputs(
     ));
     let families = result_families(&evidence.root, options.runtime_root.as_deref(), cutoff)?;
     let family_values = families.iter().map(|family| json!({"family":family.family,"directory":family.directory,"reports":family.reports,"failed_reports":family.reports.iter().filter(|path| report_status(path) == "fail").collect::<Vec<_>>(),"status_counts":family.statuses.json()})).collect::<Vec<_>>();
-    let count_value = |counts: &EvidenceCounts| json!({"statuses":counts.statuses.json(),"failures":counts.failures.json(),"files":counts.files.json(),"events":counts.events.json(),"namespaces":counts.namespaces.json(),"tools":counts.tools.json(),"skills":counts.skills.json(),"candidate_skills":counts.candidate_skills.json(),"candidate_workflows":counts.candidate_workflows.json(),"candidate_tools":counts.candidate_tools.json(),"skill_events":counts.skill_events.json(),"skill_sources":counts.skill_sources.json(),"feedback_labels":counts.feedback_labels.json(),"feedback_targets":counts.feedback_targets.json(),"feedback_actions":counts.feedback_actions.json(),"checker_targets":counts.checker_targets.json(),"failure_targets":counts.failure_targets.json(),"quality":counts.quality.json()});
+    let count_value = |counts: &EvidenceCounts| json!({"statuses":counts.statuses.json(),"failures":counts.failures.json(),"files":counts.files.json(),"events":counts.events.json(),"namespaces":counts.namespaces.json(),"tools":counts.tools.json(),"skills":counts.skills.json(),"skill_usage_observation_status":if counts.skills.total()==0{"unknown"}else{"observed"},"candidate_skills":counts.candidate_skills.json(),"candidate_workflows":counts.candidate_workflows.json(),"candidate_tools":counts.candidate_tools.json(),"skill_events":counts.skill_events.json(),"skill_sources":counts.skill_sources.json(),"feedback_labels":counts.feedback_labels.json(),"feedback_targets":counts.feedback_targets.json(),"feedback_actions":counts.feedback_actions.json(),"checker_targets":counts.checker_targets.json(),"failure_targets":counts.failure_targets.json(),"quality":counts.quality.json()});
     let timed_int = |values: &[crate::dashboard_token_usage::TimedIntMetric]| {
         values
             .iter()
@@ -2794,9 +2828,11 @@ pub fn run_dashboard_cli(args: &[String]) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::{
-        pending_issue_packets, valid_source_sync, Counter, ISSUE_PACKET_DIR, SOURCE_SYNC_SCHEMA,
+        add_hook_entry, pending_issue_packets, selected_values, valid_source_sync, Counter,
+        EvidenceCounts, ISSUE_PACKET_DIR, SOURCE_SYNC_SCHEMA,
     };
     use serde_json::json;
+    use std::collections::{BTreeMap, BTreeSet};
     use std::fs;
     use std::path::Path;
 
@@ -2807,6 +2843,44 @@ mod tests {
         counter.add("a");
         counter.add("z");
         assert_eq!(counter.sorted(), vec![("z", 2), ("a", 1)]);
+    }
+
+    #[test]
+    fn requested_skill_is_selection_evidence_but_not_observed_usage() {
+        let entry = json!({
+            "hook_run_id": "requested-only",
+            "hook_log_namespace": "test",
+            "event": "UserPromptSubmit",
+            "status": "pass",
+            "skills": [],
+            "selected_skills": ["code-cleanup"],
+            "skill_selection_kind": "requested_skill",
+            "skill_observation_status": "unknown",
+            "candidate_skills": ["dependency-analysis"],
+            "skill_source_fields": ["prompt"],
+            "observed_text_field_count": 1
+        });
+        let path = Path::new("skill_usage.jsonl");
+        let selected = selected_values(&entry, path, "skill");
+        assert_eq!(selected, vec!["code-cleanup"]);
+
+        let mut counts = EvidenceCounts::default();
+        let mut reset_epochs = BTreeMap::new();
+        let known_skills =
+            BTreeSet::from(["code-cleanup".to_owned(), "dependency-analysis".to_owned()]);
+        let root = Path::new(".");
+        add_hook_entry(
+            &mut counts,
+            path,
+            &entry,
+            &known_skills,
+            &mut reset_epochs,
+            root,
+        );
+
+        assert_eq!(counts.skills.total(), 0);
+        assert_eq!(counts.candidate_skills.get("dependency-analysis"), 1);
+        assert_eq!(counts.quality.get("skill_usage_unobserved"), 1);
     }
 
     #[test]

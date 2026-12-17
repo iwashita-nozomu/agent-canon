@@ -2,6 +2,7 @@
 // contract implementation
 // responsibility Classifies immutable prompt evidence into workflow, skill, tool, and feedback signals.
 // upstream implementation ./skill_lane_detector.rs owns structural and validation-repair lane evidence.
+// upstream implementation ./skill_invocation.rs owns explicit Skill request and mention recognition.
 // upstream implementation ./python_json.rs owns Python-compatible JSON strings and values.
 // upstream implementation ./python_text.rs owns Python-compatible Unicode whitespace.
 // downstream implementation ../tests/prompt_classifier_native.rs checks the frozen CPython 3.12.3 classifier corpus.
@@ -11,6 +12,7 @@
 
 use crate::python_json::{JsonString, JsonValue};
 use crate::python_text::is_python_whitespace;
+use crate::skill_invocation::{classify_skill_references, strip_catalog_skill_names};
 use crate::skill_lane_detector::SkillLaneEvidence;
 use icu_casemap::CaseMapper;
 use regex::Regex;
@@ -42,14 +44,11 @@ const FIELD_NAMES: [&str; 16] = [
 ];
 const FIELD_KEY_PATTERN: &str = r"\A(skills?|skill_invocation|workflow|workflow_family|selected_workflow|candidate_skills?|candidate_workflows?|candidate_tools?|feedback_labels?|feedback_action|tool)\z";
 const SKILL_ID_PATTERN: &str = r"\A[a-z][a-z0-9]*(?:-[a-z0-9]+)*\z";
-const SKILL_TOKEN_PATTERN: &str = r"\$([A-Za-z0-9][A-Za-z0-9_-]*)";
 
 static FIELD_KEY_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(FIELD_KEY_PATTERN).expect("static field-key regex is valid"));
 static SKILL_ID_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(SKILL_ID_PATTERN).expect("static skill-id regex is valid"));
-static SKILL_TOKEN_RE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(SKILL_TOKEN_PATTERN).expect("static skill-token regex is valid"));
 
 const SKILL_KEYWORDS: &[SkillKeywordRule] = &[
     (
@@ -776,7 +775,7 @@ pub struct PromptClassifierInputs<'a> {
 /// One pure classification result.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct PromptIntakeSignals {
-    pub skills: Vec<JsonString>,
+    pub requested_skills: Vec<JsonString>,
     pub selected_workflows: Vec<JsonString>,
     pub candidate_skills: Vec<JsonString>,
     pub candidate_skill_reasons: Vec<JsonString>,
@@ -788,7 +787,7 @@ pub struct PromptIntakeSignals {
 
 impl PromptIntakeSignals {
     pub fn should_log(&self) -> bool {
-        !self.skills.is_empty()
+        !self.requested_skills.is_empty()
             || !self.selected_workflows.is_empty()
             || !self.candidate_skills.is_empty()
             || !self.candidate_workflows.is_empty()
@@ -957,31 +956,6 @@ fn contains_folded(text: &JsonString, needle: &str, case_mapper: &CaseMapper) ->
     )
 }
 
-fn skill_tokens(prompt: &JsonString) -> Vec<JsonString> {
-    let mut output = Vec::new();
-    let mut valid_run = String::new();
-    for &codepoint in &prompt.0 {
-        if let Some(character) = char::from_u32(codepoint) {
-            valid_run.push(character);
-        } else {
-            output.extend(
-                SKILL_TOKEN_RE
-                    .captures_iter(&valid_run)
-                    .filter_map(|capture| capture.get(1))
-                    .map(|capture| JsonString::from_text(capture.as_str())),
-            );
-            valid_run.clear();
-        }
-    }
-    output.extend(
-        SKILL_TOKEN_RE
-            .captures_iter(&valid_run)
-            .filter_map(|capture| capture.get(1))
-            .map(|capture| JsonString::from_text(capture.as_str())),
-    );
-    output
-}
-
 fn valid_skill_id(value: &JsonString) -> bool {
     value
         .to_text()
@@ -1013,38 +987,16 @@ fn collect_catalog_skill_ids(catalog: &JsonValue) -> BTreeSet<JsonString> {
     known
 }
 
-fn is_known_skill(value: &JsonString, catalog_ids: &BTreeSet<JsonString>) -> bool {
+fn is_known_skill(
+    value: &JsonString,
+    catalog_ids: &BTreeSet<JsonString>,
+    catalog_authoritative: bool,
+) -> bool {
     catalog_ids.contains(value)
-        || SKILL_KEYWORDS
-            .iter()
-            .any(|(skill, _)| value.equals_text(skill))
-}
-
-fn has_ascii_skill_boundary(text: &JsonString, skill: &str) -> bool {
-    let needle: Vec<u32> = skill.bytes().map(u32::from).collect();
-    if needle.is_empty() || needle.len() > text.0.len() {
-        return false;
-    }
-    for start in 0..=text.0.len() - needle.len() {
-        if text.0[start..start + needle.len()] != needle {
-            continue;
-        }
-        let left_boundary = start == 0 || !is_ascii_skill_word(text.0[start - 1]);
-        let end = start + needle.len();
-        let right_boundary = end == text.0.len() || !is_ascii_skill_word(text.0[end]);
-        if left_boundary && right_boundary {
-            return true;
-        }
-    }
-    false
-}
-
-fn is_ascii_skill_word(codepoint: u32) -> bool {
-    (u32::from(b'a')..=u32::from(b'z')).contains(&codepoint)
-        || (u32::from(b'A')..=u32::from(b'Z')).contains(&codepoint)
-        || (u32::from(b'0')..=u32::from(b'9')).contains(&codepoint)
-        || codepoint == u32::from(b'_')
-        || codepoint == u32::from(b'-')
+        || (!catalog_authoritative
+            && SKILL_KEYWORDS
+                .iter()
+                .any(|(skill, _)| value.equals_text(skill)))
 }
 
 fn keyword_matches(
@@ -1120,35 +1072,55 @@ pub fn prompt_intake_signals(inputs: &PromptClassifierInputs<'_>) -> PromptIntak
     let lowered = fold_json_string(inputs.prompt, &case_mapper);
     let fields = field_values(inputs.prompt);
     let catalog_ids = collect_catalog_skill_ids(inputs.catalog);
+    let catalog_authoritative =
+        !catalog_ids.is_empty() || matches!(inputs.catalog, JsonValue::Array(_));
+    let catalog_names = if !catalog_authoritative {
+        SKILL_KEYWORDS
+            .iter()
+            .map(|(skill, _)| (*skill).to_owned())
+            .collect::<Vec<_>>()
+    } else {
+        catalog_ids
+            .iter()
+            .filter_map(JsonString::to_text)
+            .collect::<Vec<_>>()
+    };
+    let references = classify_skill_references(inputs.prompt, &catalog_names);
+    let inference_prompt = strip_catalog_skill_names(inputs.prompt, &catalog_names);
+    let inference_text = fold_json_string(&inference_prompt, &case_mapper);
+    let declined = references.declined.iter().collect::<BTreeSet<_>>();
 
-    let mut skills = Vec::new();
+    let mut requested_skills = Vec::new();
     for value in values_for(&fields, &["skill", "skills", "skill_invocation"]) {
         let value = if value.0.first() == Some(&u32::from(b'$')) {
             JsonString(value.0[1..].to_vec())
         } else {
             value
         };
-        if is_known_skill(&value, &catalog_ids) {
-            skills.push(value);
+        if is_known_skill(&value, &catalog_ids, catalog_authoritative)
+            && !value.to_text().is_some_and(|text| declined.contains(&text))
+        {
+            requested_skills.push(value);
         }
     }
-    for skill in skill_tokens(inputs.prompt) {
-        if is_known_skill(&skill, &catalog_ids) {
-            skills.push(skill);
-        }
-    }
-    // The old DEFAULT_SKILLS frozenset has no defined iteration order. Keep this
-    // native inferred slice deterministic in the source declaration order.
-    for (skill, _) in SKILL_KEYWORDS {
-        if has_ascii_skill_boundary(&lowered, skill) {
-            skills.push(JsonString::from_text(skill));
-        }
-    }
+    requested_skills.extend(
+        references
+            .requested
+            .iter()
+            .map(|skill| JsonString::from_text(skill)),
+    );
+    let requested_skills = unique(requested_skills);
 
     let mut candidate_skills = Vec::new();
     let mut candidate_skill_reasons = Vec::new();
-    for skill in keyword_matches(SKILL_KEYWORDS, &lowered, &case_mapper) {
-        if !skills.contains(&skill) {
+    for skill in keyword_matches(SKILL_KEYWORDS, &inference_text, &case_mapper) {
+        if (catalog_authoritative && !catalog_ids.contains(&skill))
+            || requested_skills.contains(&skill)
+            || candidate_skills.contains(&skill)
+        {
+            continue;
+        }
+        if !declined.contains(&string_text(&skill)) {
             candidate_skill_reasons.push(JsonString::from_text(&format!(
                 "{}:keyword",
                 string_text(&skill)
@@ -1161,11 +1133,7 @@ pub fn prompt_intake_signals(inputs: &PromptClassifierInputs<'_>) -> PromptIntak
             continue;
         }
         candidate_skill_reasons.push(prefix_text("structural_concept=", &lane.lane));
-        if lane.status.equals_text("observed") {
-            skills.extend(lane.route_skills.iter().cloned());
-        } else {
-            candidate_skills.extend(lane.route_skills.iter().cloned());
-        }
+        candidate_skills.extend(lane.route_skills.iter().cloned());
     }
     for evidence in inputs.validation_repair_evidence {
         if !evidence.is_empty() {
@@ -1201,16 +1169,15 @@ pub fn prompt_intake_signals(inputs: &PromptClassifierInputs<'_>) -> PromptIntak
         .next()
         .unwrap_or_default();
 
-    let skills = unique(skills);
     let candidate_skills = unique(
         candidate_skills
             .into_iter()
-            .filter(|item| !skills.contains(item))
+            .filter(|item| !requested_skills.contains(item))
             .collect(),
     );
 
     PromptIntakeSignals {
-        skills,
+        requested_skills,
         selected_workflows: unique(selected_workflows),
         candidate_skills,
         candidate_skill_reasons: unique(candidate_skill_reasons),

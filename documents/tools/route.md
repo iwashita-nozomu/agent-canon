@@ -25,7 +25,8 @@ is an alias label for the `surface` area, not a Python command, while
 `change-review` is a canonical Skill name. Use `--prompt` with task text or an
 explicit `$skill-id` to select Skills. Prompt routing returns a skill decision
 and preserves the caller's `--mode`; the prompt itself does not grant write
-authority.
+authority. Only `$skill-id` explicitly requests a public Skill. Plain name
+mentions and declined requests remain inactive.
 
 Explicit `--capability` selection delegates preflight and decision-making to
 the native `agent-canon capability-route` command.
@@ -74,6 +75,13 @@ Prompt skill routing is owned by the native route
 triggers. It also returns `RELATED_SKILL_CANDIDATES` and `RELATED_SKILLS` from
 the public skill catalog; use those as next-stage candidates after matching
 evidence appears, not as extra initial reads.
+
+Required prerequisites expand with the selected Skill. Routing candidates do
+not expand automatically; consider them when task context establishes the
+corresponding responsibility. For example, read-only delegation leaves the edit
+workflow inactive, and environment inspection leaves dependency-layout design
+as a candidate. Explicitly selected candidates retain the dependency map's
+catalog order.
 
 For a read-only failure investigation, the prompt classifier can suggest
 `dependency-analysis` in `RELATED_SKILL_CANDIDATES`. The caller checks the

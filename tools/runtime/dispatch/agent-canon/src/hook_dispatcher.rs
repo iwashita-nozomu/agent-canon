@@ -4,19 +4,24 @@
 // upstream reference ../../../../../tests/fixtures/hook_dispatcher/python_golden.json freezes the previous active CLI and event contract.
 // upstream implementation ./hook_safety.rs owns prompt secret decisions.
 // upstream implementation ./hook_event_log.rs owns append-only hook event publication.
+// upstream implementation ./catalog/skill_routes.rs provides public Skill catalog IDs to prompt classification.
 // downstream implementation main.rs exposes the native codex-hook CLI route.
 // downstream implementation ../tests/hook_dispatcher_native.rs checks the captured CPython CLI corpus.
 // downstream reference ../../../../../tests/fixtures/hook_dispatcher/python_golden.json freezes old CLI inputs and outputs.
 // @dependency-end
 //! Native active Codex hook CLI and event dispatcher.
 
-use crate::agent_canon_source_root::resolve_agent_canon_source_root;
+use crate::agent_canon_source_root::{
+    resolve_agent_canon_source_root, resolve_source_roots, CANON_ROOT_OVERRIDE_ENV,
+    SOURCE_ROOT_OVERRIDE_ENV,
+};
 use crate::authority::{
     AttestationRequest, AttestedParent, NonEmptyTrimmedString, Nonce128, ParentRootAttestor,
 };
 use crate::behavior_event_assembly::{
     record_hook_invocation, FinalHandlerResult, HookInvocationParts,
 };
+use crate::catalog::skill_routes::load_public_skill_ids;
 use crate::execution_resource_projection::{projection_context_payload, validate_projection_bytes};
 use crate::hook_event_input::PostToolUseInput;
 use crate::hook_event_log::{utc_now, HookLogContext};
@@ -586,6 +591,31 @@ fn hook_root(
     Ok(source_root_fallback())
 }
 
+fn classifier_skill_catalog(
+    active_root: &Path,
+    environment: &BTreeMap<String, String>,
+) -> JsonValue {
+    let source_root = match resolve_source_roots(active_root, environment) {
+        Ok(roots) => Some(roots.source_root),
+        Err(_)
+            if env_value(environment, SOURCE_ROOT_OVERRIDE_ENV).is_empty()
+                && env_value(environment, CANON_ROOT_OVERRIDE_ENV).is_empty() =>
+        {
+            Some(source_root_fallback())
+        }
+        Err(_) => None,
+    };
+    let skill_ids = source_root
+        .and_then(|root| load_public_skill_ids(&root).ok())
+        .unwrap_or_default();
+    JsonValue::Array(JsonArray(
+        skill_ids
+            .into_iter()
+            .map(|skill| JsonValue::String(JsonString::from_text(&skill)))
+            .collect(),
+    ))
+}
+
 fn source_root_fallback() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .ancestors()
@@ -697,6 +727,7 @@ fn dispatch_event(
     let classifier_prompt = object_string(payload_data, "prompt")
         .cloned()
         .unwrap_or_default();
+    let classifier_catalog = classifier_skill_catalog(&active_root, environment);
     let empty_classifier_mapping = empty_object();
     let no_lane_evidence = Vec::new();
     let no_validation_evidence = Vec::new();
@@ -712,7 +743,7 @@ fn dispatch_event(
             let rules = PromptClassifierInputs {
                 prompt: &classifier_prompt,
                 repo_root: &active_root,
-                catalog: &empty_classifier_mapping,
+                catalog: &classifier_catalog,
                 routing_rules: &empty_classifier_mapping,
                 structural_lane_evidence: &no_lane_evidence,
                 validation_repair_evidence: &no_validation_evidence,
@@ -865,4 +896,35 @@ fn merge_object_fields(destination: &mut JsonObject, source: JsonValue) -> Resul
 fn parse_canonical_event(bytes: &[u8]) -> Result<JsonValue, String> {
     let text = std::str::from_utf8(bytes).map_err(|error| error.to_string())?;
     parse_json(text)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{classifier_skill_catalog, CANON_ROOT_OVERRIDE_ENV, SOURCE_ROOT_OVERRIDE_ENV};
+    use crate::python_json::{JsonString, JsonValue};
+    use std::collections::BTreeMap;
+    use std::path::Path;
+
+    #[test]
+    fn hook_classifier_receives_catalog_ids_instead_of_an_empty_placeholder() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .ancestors()
+            .nth(4)
+            .expect("crate is nested below AgentCanon root");
+        let root_text = root.to_string_lossy().into_owned();
+        let environment = BTreeMap::from([
+            (SOURCE_ROOT_OVERRIDE_ENV.to_owned(), root_text.clone()),
+            (CANON_ROOT_OVERRIDE_ENV.to_owned(), root_text),
+        ]);
+
+        let catalog = classifier_skill_catalog(root, &environment);
+        let JsonValue::Array(skill_ids) = catalog else {
+            panic!("classifier catalog is an array");
+        };
+        assert!(skill_ids
+            .0
+            .iter()
+            .any(|skill| matches!(skill, JsonValue::String(skill) if skill == &JsonString::from_text("code-cleanup"))));
+        assert!(!skill_ids.0.is_empty());
+    }
 }

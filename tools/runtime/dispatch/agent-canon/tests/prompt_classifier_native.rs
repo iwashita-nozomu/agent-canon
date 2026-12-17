@@ -12,6 +12,7 @@ use agent_canon::prompt_classifier::{
 use agent_canon::python_json::{
     canonical_json_ascii_bytes, parse_json, JsonArray, JsonObject, JsonString, JsonValue,
 };
+use agent_canon::skill_invocation::classify_skill_references;
 use agent_canon::skill_lane_detector::SkillLaneEvidence;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
@@ -149,7 +150,7 @@ fn signals_value(signals: &PromptIntakeSignals) -> JsonValue {
     JsonValue::Object(JsonObject(vec![
         (
             JsonString::from_text("skills"),
-            string_array(&signals.skills),
+            string_array(&signals.requested_skills),
         ),
         (
             JsonString::from_text("selected_workflows"),
@@ -206,6 +207,28 @@ fn classify_without_context(prompt_text: &str) -> PromptIntakeSignals {
     })
 }
 
+fn classify_with_catalog(prompt_text: &str, skill_ids: &[&str]) -> PromptIntakeSignals {
+    let prompt = JsonString::from_text(prompt_text);
+    let repo_root = PathBuf::from(".");
+    let catalog = JsonValue::Array(JsonArray(
+        skill_ids
+            .iter()
+            .map(|skill| JsonValue::String(JsonString::from_text(skill)))
+            .collect(),
+    ));
+    let empty_context = JsonValue::Object(JsonObject(Vec::new()));
+    let lanes = Vec::<SkillLaneEvidence>::new();
+    let validation_repair = Vec::<JsonString>::new();
+    prompt_intake_signals(&PromptClassifierInputs {
+        prompt: &prompt,
+        repo_root: &repo_root,
+        catalog: &catalog,
+        routing_rules: &empty_context,
+        structural_lane_evidence: &lanes,
+        validation_repair_evidence: &validation_repair,
+    })
+}
+
 fn has_text(values: &[JsonString], expected: &str) -> bool {
     values.iter().any(|value| value.equals_text(expected))
 }
@@ -235,16 +258,13 @@ fn assert_skills_prefix(actual: &JsonValue, expected_prefix: &JsonValue, name: &
     }
 }
 
-fn assert_non_skill_fields_exact(actual: &JsonValue, expected: &JsonValue, name: &str) {
+fn assert_non_skill_fields_except_candidates(actual: &JsonValue, expected: &JsonValue, name: &str) {
     for field in [
         "selected_workflows",
-        "candidate_skills",
-        "candidate_skill_reasons",
         "candidate_workflows",
         "candidate_tools",
         "feedback_labels",
         "feedback_action",
-        "should_log",
         "feedback_targets",
     ] {
         assert_eq!(
@@ -253,6 +273,49 @@ fn assert_non_skill_fields_exact(actual: &JsonValue, expected: &JsonValue, name:
             "field {field} for {name}"
         );
     }
+}
+
+fn expected_requests_from_legacy_skills(prompt: &str, legacy_skills: &JsonValue) -> JsonValue {
+    let mut explicit = BTreeSet::new();
+    for token in prompt.split(|character: char| {
+        character.is_whitespace() || matches!(character, ',' | ';' | '[' | ']' | '(' | ')')
+    }) {
+        if let Some(skill) = token.strip_prefix('$') {
+            if !skill.is_empty() {
+                explicit.insert(skill.to_ascii_lowercase());
+            }
+        }
+    }
+    for token in prompt.split_whitespace() {
+        let Some((key, value)) = token.split_once('=') else {
+            continue;
+        };
+        if !matches!(key, "skill" | "skills" | "skill_invocation") {
+            continue;
+        }
+        for skill in
+            value.split(|character: char| matches!(character, ',' | ';' | '[' | ']' | '(' | ')'))
+        {
+            let skill = skill.strip_prefix('$').unwrap_or(skill);
+            if !skill.is_empty() {
+                explicit.insert(skill.to_ascii_lowercase());
+            }
+        }
+    }
+    JsonValue::Array(JsonArray(
+        array(legacy_skills)
+            .expect("legacy skills are an array")
+            .iter()
+            .filter_map(string)
+            .filter(|skill| {
+                skill
+                    .to_text()
+                    .is_some_and(|skill| explicit.contains(&skill.to_ascii_lowercase()))
+            })
+            .cloned()
+            .map(JsonValue::String)
+            .collect(),
+    ))
 }
 
 #[test]
@@ -320,6 +383,20 @@ fn prompt_classifier_matches_frozen_cpython_outputs_and_order_contract() {
             object_field(case, "output").expect("expected output exists"),
         );
         let expected = &expected_storage;
+        if name == "lane-observed" {
+            assert!(array(object_field(&actual, "skills").unwrap())
+                .unwrap()
+                .is_empty());
+            assert_eq!(
+                skill_set(object_field(&actual, "candidate_skills").unwrap()),
+                BTreeSet::from([
+                    JsonString::from_text("custom-a").0,
+                    JsonString::from_text("custom-z").0,
+                ])
+            );
+            assert_non_skill_fields_except_candidates(&actual, expected, &name);
+            continue;
+        }
         assert_skills_prefix(
             &actual,
             object_field(case, "required_skills_prefix").expect("required skill prefix exists"),
@@ -329,13 +406,15 @@ fn prompt_classifier_matches_frozen_cpython_outputs_and_order_contract() {
         match text_field(case, "skills_comparison").to_text().as_deref() {
             Some("exact") => assert_eq!(canonical(&actual), canonical(expected), "case {name}"),
             Some("skills-membership") => {
-                assert_non_skill_fields_exact(&actual, expected, &name);
+                assert_non_skill_fields_except_candidates(&actual, expected, &name);
                 let actual_skills = object_field(&actual, "skills").expect("actual skills exist");
-                let expected_skills =
-                    object_field(expected, "skills").expect("expected skills exist");
+                let expected_skills = expected_requests_from_legacy_skills(
+                    &prompt.to_text().expect("prompt is valid text"),
+                    object_field(expected, "skills").expect("expected skills exist"),
+                );
                 assert_eq!(
                     skill_set(actual_skills),
-                    skill_set(expected_skills),
+                    skill_set(&expected_skills),
                     "skills membership for {name}"
                 );
                 assert_eq!(
@@ -402,7 +481,7 @@ fn prompt_classifier_preserves_direct_python_classifier_cases() {
         let signals = classify_without_context(prompt);
         for expected in *expected_selected {
             assert!(
-                has_text(&signals.skills, expected),
+                has_text(&signals.requested_skills, expected),
                 "selected {expected} in {name}"
             );
         }
@@ -418,7 +497,10 @@ fn prompt_classifier_preserves_direct_python_classifier_cases() {
 #[test]
 fn prompt_classifier_preserves_focused_python_routing_oracles() {
     let declared = classify_without_context("use $task-routing");
-    assert_eq!(declared.skills, vec![JsonString::from_text("task-routing")]);
+    assert_eq!(
+        declared.requested_skills,
+        vec![JsonString::from_text("task-routing")]
+    );
 
     for prompt in [
         "Use the parent/same-repository branch with linked-worktree for the AgentCanon update.",
@@ -437,6 +519,56 @@ fn prompt_classifier_preserves_focused_python_routing_oracles() {
     );
     assert!(has_text(&refactor.candidate_workflows, "large-delivery"));
     assert!(has_text(&refactor.candidate_skills, "refactor-loop"));
+}
+
+#[test]
+fn catalog_skill_references_separate_requests_mentions_and_declines() {
+    let requested = classify_with_catalog("Use $new-skill", &["new-skill", "code-cleanup"]);
+    assert_eq!(
+        requested.requested_skills,
+        vec![JsonString::from_text("new-skill")]
+    );
+    assert!(requested.candidate_skills.is_empty());
+
+    let mentioned = classify_with_catalog(
+        "The code-cleanup Skill is mentioned for context only.",
+        &["new-skill", "code-cleanup"],
+    );
+    assert!(mentioned.requested_skills.is_empty());
+    assert!(mentioned.candidate_skills.is_empty());
+    assert!(!mentioned.should_log());
+    let references = classify_skill_references(
+        &JsonString::from_text("The code-cleanup Skill is mentioned for context only."),
+        &["new-skill".to_owned(), "code-cleanup".to_owned()],
+    );
+    assert_eq!(references.mentioned, vec!["code-cleanup"]);
+    assert!(references.requested.is_empty());
+
+    let keyword_name =
+        classify_with_catalog("adaptive-improvement-loop", &["adaptive-improvement-loop"]);
+    assert!(keyword_name.requested_skills.is_empty());
+    assert!(keyword_name.candidate_skills.is_empty());
+    assert!(!keyword_name.should_log());
+
+    let declined = classify_with_catalog(
+        "Do not use $new-skill; it is only mentioned here.",
+        &["new-skill", "code-cleanup"],
+    );
+    assert!(declined.requested_skills.is_empty());
+    assert!(declined.candidate_skills.is_empty());
+
+    let unknown = classify_with_catalog("Use $unknown-skill", &["new-skill"]);
+    assert!(unknown.requested_skills.is_empty());
+
+    let unavailable_catalog = classify_with_catalog("Use $task-routing", &[]);
+    assert!(unavailable_catalog.requested_skills.is_empty());
+
+    let ordinary = classify_with_catalog(
+        "Review recent papers on numerical optimization.",
+        &["new-skill", "code-cleanup"],
+    );
+    assert!(ordinary.requested_skills.is_empty());
+    assert!(ordinary.candidate_skills.is_empty());
 }
 
 #[test]

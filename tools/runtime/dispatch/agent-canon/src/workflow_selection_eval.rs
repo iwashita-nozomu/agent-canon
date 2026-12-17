@@ -723,7 +723,7 @@ fn evaluate_case(root: &Path, case: &WorkflowSelectionCase) -> WorkflowSelection
             .chain(&candidate_workflows)
             .cloned(),
     );
-    let selected_skills = json_strings(signals.skills);
+    let selected_skills = json_strings(signals.requested_skills);
     let candidate_skills = json_strings(signals.candidate_skills);
     let observed_skills = deduplicate(selected_skills.iter().chain(&candidate_skills).cloned());
     let observed_tools = json_strings(signals.candidate_tools);

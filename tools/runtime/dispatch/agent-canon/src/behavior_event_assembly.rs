@@ -47,6 +47,7 @@ const PARITY_FIELDS: &[&str] = &[
     "selected_skills",
     "skill_selection_kind",
     "skill_count",
+    "skill_observation_status",
     "selected_workflow",
     "selected_workflows",
     "workflow",
@@ -363,25 +364,31 @@ fn assemble_fields(
         JsonValue::String(path_text(&parts.root)),
     );
     set_field(&mut fields, "event_declared", JsonValue::Bool(true));
-    set_field(&mut fields, "skills", string_array(&classifier.skills));
+    // Prompt hooks observe requests and candidates, but cannot observe Skill execution.
+    set_field(
+        &mut fields,
+        "skills",
+        JsonValue::Array(JsonArray(Vec::new())),
+    );
     set_field(
         &mut fields,
         "selected_skills",
-        string_array(&classifier.skills),
+        string_array(&classifier.requested_skills),
     );
     set_field(
         &mut fields,
         "skill_selection_kind",
-        text_value(if classifier.skills.is_empty() {
+        text_value(if classifier.requested_skills.is_empty() {
             ""
         } else {
-            "declared_skill"
+            "requested_skill"
         }),
     );
+    set_field(&mut fields, "skill_count", integer_value(0));
     set_field(
         &mut fields,
-        "skill_count",
-        integer_value(classifier.skills.len()),
+        "skill_observation_status",
+        text_value("unknown"),
     );
     set_field(
         &mut fields,
@@ -728,7 +735,9 @@ fn set_workflow_context_fields(
 fn default_fields() -> JsonObject {
     let mut fields = JsonObject(Vec::with_capacity(PARITY_FIELDS.len()));
     for name in PARITY_FIELDS {
-        let value = if name.ends_with('s')
+        let value = if *name == "skill_observation_status" {
+            text_value("unknown")
+        } else if name.ends_with('s')
             || [
                 "selected_tools",
                 "skills",
