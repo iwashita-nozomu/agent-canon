@@ -12,9 +12,10 @@ downstream implementation tools/runtime/dispatch/agent-canon/src/entrypoint_comp
 ## Repository Role
 
 Consumers own their product, environment, tests, credentials, and local
-instructions. Their generated [AGENTS.md](AGENTS.md) is self-contained and needs
-no AgentCanon checkout/runtime. Subtree instructions add local requirements
-without copying parent or Skill policy.
+instructions. A repository `AGENTS.md` can reference this shared file in an
+AgentCanon installation, or include it through static composition for use
+without an installation. Subtree instructions add local requirements without
+copying parent or Skill policy.
 
 ## Reader Map
 
@@ -67,6 +68,10 @@ a decision. Reuse unchanged evidence. These rules apply without a Skill/runtime.
   must reduce the owning implementation while preserving guarantees; unrelated
   document/artifact deletion does not offset source growth. Functional expansion
   needs separate current-user agreement.
+- **Branches:** Keep one topic per branch and only that topic's changes in its
+  commits and PR. Follow the repository's branch rules before creating,
+  publishing, integrating, or deleting a branch. Read-only work and Issue-only
+  work do not require a branch or checkout synchronization.
 - **Memory safety:** preserve ownership, lifetimes, access bounds, and
   synchronization before performance or implementation convenience.
 - **Tool implementation:** write agent-authored tools and task automation in
