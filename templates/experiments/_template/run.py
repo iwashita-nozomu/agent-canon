@@ -1009,23 +1009,19 @@ def snapshot_file(path: Path) -> tuple[str, int, int, dict[str, int]]:
         for chunk in iter(lambda: handle.read(1024 * 1024), b""):
             digest.update(chunk)
             lines += chunk.count(b"\n")
-            if chunk:
-                last_byte = chunk[-1]
+            last_byte = chunk[-1]
         after = os.fstat(handle.fileno())
+    if before.st_size != after.st_size or (before.st_mtime_ns, before.st_ctime_ns) != (
+        after.st_mtime_ns,
+        after.st_ctime_ns,
+    ):
+        raise OSError(f"artifact changed while hashing: {path}")
     snapshot = {
         "device": after.st_dev,
         "inode": after.st_ino,
         "modified_ns": after.st_mtime_ns,
         "changed_ns": after.st_ctime_ns,
     }
-    before_snapshot = {
-        "device": before.st_dev,
-        "inode": before.st_ino,
-        "modified_ns": before.st_mtime_ns,
-        "changed_ns": before.st_ctime_ns,
-    }
-    if before_snapshot != snapshot:
-        raise OSError(f"artifact changed while hashing: {path}")
     if last_byte is not None and last_byte != ord("\n"):
         lines += 1
     return digest.hexdigest(), after.st_size, lines, snapshot
