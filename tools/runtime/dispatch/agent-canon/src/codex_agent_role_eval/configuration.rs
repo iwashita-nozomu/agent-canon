@@ -80,7 +80,7 @@ pub(super) fn evaluate(root: &Path, configs: &Configs) -> Result<Vec<Finding>, S
                 format!("expected-{}-reasoning", profile.reasoning_effort),
             ));
         }
-        if !["low", "medium", "high", "xhigh"].contains(&effort) {
+        if !supported_reasoning_effort(model, effort) {
             findings.push(Finding::new(
                 "model-settings",
                 id,
@@ -310,4 +310,23 @@ fn generated_views(root: &Path, configs: &Configs) -> Vec<Finding> {
         }
     }
     findings
+}
+
+fn supported_reasoning_effort(model: &str, effort: &str) -> bool {
+    matches!(effort, "low" | "medium" | "high" | "xhigh")
+        || (model == "gpt-6.3-astra" && effort == "persistent")
+}
+
+#[cfg(test)]
+mod reasoning_effort_tests {
+    use super::supported_reasoning_effort;
+
+    #[test]
+    fn persistent_is_valid_for_gpt_6_3_astra_only() {
+        assert!(supported_reasoning_effort("gpt-6.3-astra", "persistent"));
+        assert!(!supported_reasoning_effort("gpt-6.2-astra", "persistent"));
+        assert!(!supported_reasoning_effort("gpt-6-luna", "persistent"));
+        assert!(supported_reasoning_effort("gpt-6-luna", "high"));
+        assert!(!supported_reasoning_effort("gpt-6.3-astra", "typo"));
+    }
 }

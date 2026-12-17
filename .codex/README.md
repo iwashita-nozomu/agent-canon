@@ -143,9 +143,18 @@ waive workflow gates and do not authorize dropping decision-relevant context.
   model / reasoning authority は `agents/model_profiles.toml`、role TOML は
   materialized readback view です
 
+## Astra Persistent を明示して使う
+
+長時間の調査・レビューだけを任せたいときは、AgentCanon のロールを読み込んだ新しい
+Codex チャットで「`astra_persistent` にこの範囲をレビューさせて。根拠が揃ったら終了」と指定します。
+このロールは読み取り専用の `gpt-6.3-astra` / `persistent` です。
+親モデル・Terra・通常のサブエージェントの割当は変わりません。未対応の実行環境では別の設定へ
+自動で置き換えず、利用できないことを報告します。
+
 ## Current Agents
 
 - `artifact_reviewer`
+- `astra_persistent`（明示起動のみ）
 - `benchmark_reviewer`
 - `citation_evidence_reviewer`
 - `cpp_reviewer`
