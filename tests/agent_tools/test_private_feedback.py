@@ -36,6 +36,27 @@ def native() -> str:
     return executable
 
 
+@pytest.fixture(scope="session")
+def content_native(native: str, tmp_path_factory: pytest.TempPathFactory) -> str:
+    probe_root = tmp_path_factory.mktemp("private-content-provider")
+    probe = invoke(
+        native,
+        probe_root / "runtime",
+        "k",
+        "search",
+        "--content",
+        "--query",
+        "provider-probe",
+        log_root=probe_root / "missing-log",
+    )
+    if probe.returncode == 2 and json.loads(probe.stderr).get("code") == (
+        "content_search_unavailable"
+    ):
+        pytest.skip("candidate CLI was built without private-content-search")
+    assert probe.returncode == 0, probe.stderr
+    return native
+
+
 def invoke(
     native: str,
     runtime: Path,
@@ -462,8 +483,9 @@ def test_read_show_is_opt_in_and_search_hashes_file(
 
 
 def test_explicit_memvid_content_search_stays_local_and_body_free(
-    native: str, tmp_path: Path
+    content_native: str, tmp_path: Path
 ) -> None:
+    native = content_native
     runtime, log_root = tmp_path / "runtime", tmp_path / "private-log"
     body = "Private sentence with the unique English lighthouse phrase and こんにちは indexing.\n"
     added = metadata(invoke(native, runtime, "k", "add", "topic", body.rstrip()))
@@ -502,6 +524,8 @@ def test_explicit_memvid_content_search_stays_local_and_body_free(
     assert comparison_payload["baseline"]["derived_index_storage_bytes"] == 0
     assert comparison_payload["baseline"]["latency_ms"] >= 0
     assert comparison_payload["content"]["total_hits"] == 1
+    assert comparison_payload["content"]["raw_evidence"]["unique_record_count"] == 1
+    assert comparison_payload["content"]["derived_pages"]["unique_page_count"] == 0
     assert comparison_payload["content"]["index_storage_bytes"] > 0
     assert comparison_payload["content"]["index_build_ms"] >= 0
     assert comparison_payload["content"]["query_elapsed_ms"] >= 0
@@ -510,6 +534,7 @@ def test_explicit_memvid_content_search_stays_local_and_body_free(
         "shared_records": 0,
         "metadata_only_records": 0,
         "content_only_records": 1,
+        "raw_derived_shared_records": 0,
     }
     assert body not in comparison.stdout + comparison.stderr
     assert "lighthouse" not in comparison.stdout + comparison.stderr
@@ -665,8 +690,9 @@ def test_explicit_memvid_content_search_stays_local_and_body_free(
 
 
 def test_memvid_index_deduplicates_sources_tracks_revisions_and_separates_history(
-    native: str, tmp_path: Path
+    content_native: str, tmp_path: Path
 ) -> None:
+    native = content_native
     runtime, log_root = tmp_path / "runtime", tmp_path / "private-log"
     metadata(invoke(native, runtime, "k", "add", "topic", "old revision lighthouse"))
     locator = "knowledge/topics/topic/candidate.md"
@@ -808,8 +834,9 @@ def test_memvid_index_deduplicates_sources_tracks_revisions_and_separates_histor
 
 
 def test_memvid_wal_growth_reopens_and_leaves_no_staging_sidecar(
-    native: str, tmp_path: Path
+    content_native: str, tmp_path: Path
 ) -> None:
+    native = content_native
     runtime = tmp_path / "runtime"
     body = ("ordinary fixture words " * 7000) + "walmarker sentinel phrase\n"
     added = metadata(
@@ -857,8 +884,9 @@ def test_memvid_wal_growth_reopens_and_leaves_no_staging_sidecar(
 
 
 def test_memvid_hit_carries_archived_source_revision_and_time(
-    native: str, tmp_path: Path
+    content_native: str, tmp_path: Path
 ) -> None:
+    native = content_native
     runtime, log_root = tmp_path / "runtime", tmp_path / "private-log"
     meta = metadata(invoke(native, runtime, "k", "add", "topic", "source anchor"))
     locator = meta["locator"]
@@ -913,8 +941,9 @@ def test_memvid_hit_carries_archived_source_revision_and_time(
 
 
 def test_private_wiki_revisions_track_sources_and_hide_stale_pages(
-    native: str, tmp_path: Path
+    content_native: str, tmp_path: Path
 ) -> None:
+    native = content_native
     runtime, log_root = tmp_path / "runtime", tmp_path / "private-log"
     source_a = metadata(
         invoke(
@@ -1162,9 +1191,752 @@ def test_private_wiki_revisions_track_sources_and_hide_stale_pages(
     assert json.loads(retracted_page.stdout)["status"] == "stale"
 
 
-def test_corrupt_memvid_index_rebuilds_from_authorized_sources(
-    native: str, tmp_path: Path
+def test_raw_and_derived_search_comparison_tracks_scope_corrections_and_sources(
+    content_native: str, tmp_path: Path
 ) -> None:
+    native = content_native
+    runtime, log_root = tmp_path / "runtime", tmp_path / "private-log"
+    measurements: list[dict[str, object]] = []
+
+    def add_source(
+        topic: str, body: str, supersedes: str | None = None
+    ) -> tuple[dict[str, str], str]:
+        args = ["k", "add", topic]
+        if supersedes is not None:
+            args.extend(["--supersedes", supersedes])
+        args.append("--stdin")
+        result = metadata(invoke(native, runtime, *args, body=body, log_root=log_root))
+        path = runtime / "spool/private-feedback" / result["locator"]
+        return result, "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
+
+    def compare(label: str, query: str) -> dict[str, object]:
+        result = invoke(
+            native,
+            runtime,
+            "k",
+            "search",
+            "--compare",
+            "--query",
+            query,
+            log_root=log_root,
+        )
+        assert result.returncode == 0, result.stderr
+        assert "crossscopegamma" not in result.stdout + result.stderr
+        payload = json.loads(result.stdout)
+        assert payload["mode"] == "comparison"
+        assert payload["query_fingerprint"].startswith("sha256:")
+        measurements.append(
+            {
+                "case": label,
+                "query_fingerprint": payload["query_fingerprint"],
+                "baseline": payload["baseline"],
+                "content": {
+                    "total_hits": payload["content"]["total_hits"],
+                    "raw_evidence": payload["content"]["raw_evidence"],
+                    "derived_pages": payload["content"]["derived_pages"],
+                    "index_storage_bytes": payload["content"]["index_storage_bytes"],
+                    "index_frames": payload["content"]["index_frames"],
+                    "index_build_ms": payload["content"]["index_build_ms"],
+                    "query_elapsed_ms": payload["content"]["query_elapsed_ms"],
+                    "wall_elapsed_ms": payload["content"]["wall_elapsed_ms"],
+                },
+                "comparison": payload["comparison"],
+            }
+        )
+        return payload
+
+    source_a, digest_a = add_source(
+        "raw-a",
+        "Scope fleet-alpha. Original threshold is seventy. Legacy marker is obsoleteomega.\n",
+    )
+    source_d, digest_d = add_source(
+        "raw-d",
+        "Scope fleet-alpha. Sensor B reads five psi above sensor A.\n",
+    )
+    source_c, digest_c = add_source(
+        "raw-c",
+        "Scope fleet-beta. Isolated deployment marker is crossscopegamma.\n",
+    )
+
+    initial_draft = {
+        "schema": "agent-canon.private-wiki-page.v1",
+        "title": "Fleet alpha threshold comparison",
+        "scope": "fleet-alpha",
+        "claims": [
+            {
+                "id": "threshold",
+                "text": "The fleet-alpha baseline uses the obsoleteomega threshold.",
+                "sources": [
+                    {
+                        "locator": source_a["locator"],
+                        "content_digest": digest_a,
+                        "span": "Legacy marker is obsoleteomega.",
+                    }
+                ],
+            },
+            {
+                "id": "sensor-offset",
+                "text": "Sensor B reads five psi above sensor A.",
+                "sources": [
+                    {
+                        "locator": source_d["locator"],
+                        "content_digest": digest_d,
+                        "span": "Sensor B reads five psi above sensor A.",
+                    }
+                ],
+            },
+            {
+                "id": "comparison",
+                "text": "The threshold and sensor offset are separate measures.",
+                "sources": [
+                    {
+                        "locator": source_a["locator"],
+                        "content_digest": digest_a,
+                        "span": "Original threshold is seventy.",
+                    },
+                    {
+                        "locator": source_d["locator"],
+                        "content_digest": digest_d,
+                        "span": "Sensor B reads five psi above sensor A.",
+                    },
+                ],
+            },
+        ],
+        "related_pages": [],
+        "open_questions": [],
+    }
+    initial_write = invoke(
+        native,
+        runtime,
+        "k",
+        "wiki",
+        "revise",
+        "fleet-alpha-comparison",
+        "--stdin",
+        body=json.dumps(initial_draft),
+        log_root=log_root,
+    )
+    assert initial_write.returncode == 0, initial_write.stderr
+    initial_revision = json.loads(initial_write.stdout)
+
+    initial_threshold = compare("initial-current", "obsoleteomega")
+    raw_initial = initial_threshold["content"]["raw_evidence"]["results"]
+    derived_initial = initial_threshold["content"]["derived_pages"]["results"]
+    assert [item["locator"] for item in raw_initial] == [source_a["locator"]]
+    assert [item["locator"] for item in derived_initial] == [
+        "knowledge/wiki/fleet-alpha-comparison/current.json"
+    ]
+    assert raw_initial[0]["storage"] == ["pending"]
+    assert initial_threshold["baseline"]["derived_index_storage_bytes"] == 0
+
+    multi_source = compare("multi-source-comparison", "five psi")
+    assert [
+        item["locator"] for item in multi_source["content"]["raw_evidence"]["results"]
+    ] == [source_d["locator"]]
+    assert len(multi_source["content"]["derived_pages"]["results"]) == 1
+
+    raw_read = invoke(
+        native,
+        runtime,
+        "k",
+        "read",
+        source_a["locator"],
+        log_root=log_root,
+    )
+    assert metadata(raw_read)["locator"] == source_a["locator"]
+    assert "obsoleteomega" not in raw_read.stdout
+    raw_shown = invoke(
+        native,
+        runtime,
+        "k",
+        "read",
+        source_a["locator"],
+        "--show",
+        log_root=log_root,
+    )
+    assert "obsoleteomega" in raw_shown.stdout
+
+    source_b, digest_b = add_source(
+        "raw-b",
+        "Scope fleet-alpha. Correction: current threshold is seventy-four from 2026-02-01. Current marker is correctedtheta.\n",
+        f"{source_a['locator']}={digest_a}",
+    )
+    stale_page = invoke(
+        native,
+        runtime,
+        "k",
+        "wiki",
+        "lint",
+        "fleet-alpha-comparison",
+        log_root=log_root,
+    )
+    assert json.loads(stale_page.stdout)["status"] == "stale"
+    after_correction = compare("corrected-current-before-revision", "obsoleteomega")
+    assert after_correction["content"]["raw_evidence"]["results"] == []
+    assert after_correction["content"]["derived_pages"]["results"] == []
+
+    history = invoke(
+        native,
+        runtime,
+        "k",
+        "search",
+        "--content",
+        "--history",
+        "--query",
+        "obsoleteomega",
+        log_root=log_root,
+    )
+    assert history.returncode == 0, history.stderr
+    history_locators = {
+        item["locator"] for item in json.loads(history.stdout)["results"]
+    }
+    assert source_a["locator"] in history_locators
+    assert "knowledge/wiki/fleet-alpha-comparison/current.json" in history_locators
+
+    corrected_draft = {
+        **initial_draft,
+        "claims": [
+            {
+                "id": "threshold",
+                "text": "The current fleet-alpha threshold uses correctedtheta.",
+                "sources": [
+                    {
+                        "locator": source_b["locator"],
+                        "content_digest": digest_b,
+                        "span": "Current marker is correctedtheta.",
+                    }
+                ],
+            },
+            initial_draft["claims"][1],
+            {
+                "id": "comparison",
+                "text": "The corrected threshold and sensor offset are separate measures.",
+                "sources": [
+                    {
+                        "locator": source_b["locator"],
+                        "content_digest": digest_b,
+                        "span": "current threshold is seventy-four from 2026-02-01",
+                    },
+                    {
+                        "locator": source_d["locator"],
+                        "content_digest": digest_d,
+                        "span": "Sensor B reads five psi above sensor A.",
+                    },
+                ],
+            },
+        ],
+    }
+    revised = invoke(
+        native,
+        runtime,
+        "k",
+        "wiki",
+        "revise",
+        "fleet-alpha-comparison",
+        "--base-revision",
+        initial_revision["revision"],
+        "--stdin",
+        body=json.dumps(corrected_draft),
+        log_root=log_root,
+    )
+    assert revised.returncode == 0, revised.stderr
+    corrected_read = invoke(
+        native,
+        runtime,
+        "k",
+        "wiki",
+        "read",
+        "fleet-alpha-comparison",
+        "--show",
+        log_root=log_root,
+    )
+    assert json.loads(corrected_read.stdout)["status"] == "current"
+    assert "crossscopegamma" not in corrected_read.stdout
+    assert "obsoleteomega" not in corrected_read.stdout
+
+    corrected = compare("corrected-current", "correctedtheta")
+    assert [
+        item["locator"] for item in corrected["content"]["raw_evidence"]["results"]
+    ] == [source_b["locator"]]
+    assert [
+        item["locator"] for item in corrected["content"]["derived_pages"]["results"]
+    ] == ["knowledge/wiki/fleet-alpha-comparison/current.json"]
+
+    cross_scope = compare("cross-scope-candidate", "crossscopegamma")
+    assert [
+        item["locator"] for item in cross_scope["content"]["raw_evidence"]["results"]
+    ] == [source_c["locator"]]
+    assert cross_scope["content"]["derived_pages"]["results"] == []
+    corrected_as_of = invoke(
+        native,
+        runtime,
+        "k",
+        "wiki",
+        "read",
+        "fleet-alpha-comparison",
+        "--as-of",
+        initial_revision["created_at"],
+        "--show",
+        log_root=log_root,
+    )
+    as_of_payload = json.loads(corrected_as_of.stdout)
+    assert as_of_payload["historical"] is True
+    assert as_of_payload["revision"] == initial_revision["revision"]
+    assert as_of_payload["status"] == "stale"
+
+    missing_locator = "feedback/missing/0123456789abcdef.md"
+    missing_read = invoke(
+        native, runtime, "k", "read", missing_locator, log_root=log_root
+    )
+    assert missing_read.returncode == 2
+    assert json.loads(missing_read.stderr)["code"] == "knowledge_not_found"
+    missing_draft = {
+        **corrected_draft,
+        "claims": [
+            {
+                "id": "missing",
+                "text": "A source whose bytes are absent cannot support this claim.",
+                "sources": [
+                    {
+                        "locator": missing_locator,
+                        "content_digest": "sha256:" + "0" * 64,
+                        "span": "unavailable span",
+                    }
+                ],
+            }
+        ],
+    }
+    missing_page = invoke(
+        native,
+        runtime,
+        "k",
+        "wiki",
+        "revise",
+        "missing-bytes",
+        "--stdin",
+        body=json.dumps(missing_draft),
+        log_root=log_root,
+    )
+    assert missing_page.returncode == 2
+    assert json.loads(missing_page.stderr)["code"] == "wiki_source_stale"
+    assert not (
+        runtime / "spool/private-feedback/knowledge/wiki/missing-bytes/current.json"
+    ).exists()
+
+    if os.name == "posix":
+        spool = runtime / "spool/private-feedback"
+        index_directory = runtime / "private-feedback-search"
+        page_path = spool / "knowledge/wiki/fleet-alpha-comparison/current.json"
+        assert spool.stat().st_mode & 0o077 == 0
+        assert index_directory.stat().st_mode & 0o077 == 0
+        assert page_path.stat().st_mode & 0o077 == 0
+    assert not log_root.exists()
+
+    source_root = Path(__file__).resolve().parents[2]
+    source_commit = subprocess.check_output(
+        ["git", "-C", str(source_root), "rev-parse", "HEAD"], text=True
+    ).strip()
+    artifact = {
+        "schema": "agent-canon.private-memory-comparison.v1",
+        "run_id": str(time.time_ns()),
+        "source_commit": source_commit,
+        "fixture": "synthetic fleet-alpha/fleet-beta private-feedback records and source-linked wiki page",
+        "private_corpus_used": False,
+        "remote_log_present": False,
+        "comparisons": measurements,
+        "checks": {
+            "correction_removed_from_current": True,
+            "old_version_available_in_history": True,
+            "as_of_retrieved_initial_revision": True,
+            "cross_scope_source_absent_from_derived_page": True,
+            "missing_bytes_rejected": True,
+            "source_locator_readback_available": True,
+            "runtime_directories_private": os.name != "posix"
+            or all(
+                path.stat().st_mode & 0o077 == 0
+                for path in [
+                    runtime / "spool/private-feedback",
+                    runtime / "private-feedback-search",
+                    runtime
+                    / "spool/private-feedback/knowledge/wiki/fleet-alpha-comparison/current.json",
+                ]
+            ),
+        },
+    }
+    artifact_path = tmp_path / "raw-derived-comparison.json"
+    artifact_bytes = json.dumps(artifact, indent=2, sort_keys=True).encode() + b"\n"
+    artifact_path.write_bytes(artifact_bytes)
+    assert json.loads(artifact_path.read_bytes()) == artifact
+
+
+def test_private_raw_vs_derived_fixture_records_correction_scope_asof_and_missing_bytes(
+    content_native: str, tmp_path: Path
+) -> None:
+    runtime, log_root = tmp_path / "runtime", tmp_path / "private-log"
+    measurements: list[dict[str, object]] = []
+
+    def add_source(
+        topic: str, body: str, supersedes: str | None = None
+    ) -> tuple[dict[str, str], str]:
+        args = ["k", "add", topic]
+        if supersedes is not None:
+            args.extend(["--supersedes", supersedes])
+        args.append("--stdin")
+        receipt = metadata(
+            invoke(content_native, runtime, *args, body=body, log_root=log_root)
+        )
+        record_path = runtime / "spool/private-feedback" / receipt["locator"]
+        record_digest = "sha256:" + hashlib.sha256(record_path.read_bytes()).hexdigest()
+        return receipt, record_digest
+
+    def draft(claims: list[dict[str, object]]) -> dict[str, object]:
+        return {
+            "schema": "agent-canon.private-wiki-page.v1",
+            "title": "Fleet alpha threshold comparison",
+            "scope": "fleet-alpha",
+            "claims": claims,
+            "related_pages": [],
+            "open_questions": [],
+        }
+
+    def revise(body: dict[str, object], base_revision: str | None = None):
+        args = ["k", "wiki", "revise", "fleet-alpha-comparison"]
+        if base_revision is not None:
+            args.extend(["--base-revision", base_revision])
+        args.append("--stdin")
+        return invoke(
+            content_native,
+            runtime,
+            *args,
+            body=json.dumps(body),
+            log_root=log_root,
+        )
+
+    def compare(label: str, query: str) -> dict[str, object]:
+        result = invoke(
+            content_native,
+            runtime,
+            "k",
+            "search",
+            "--compare",
+            "--query",
+            query,
+            log_root=log_root,
+        )
+        assert result.returncode == 0, result.stderr
+        assert query not in result.stdout + result.stderr
+        payload = json.loads(result.stdout)
+        measurements.append(
+            {
+                "case": label,
+                "query_fingerprint": payload["query_fingerprint"],
+                "baseline": payload["baseline"],
+                "content": payload["content"],
+                "comparison": payload["comparison"],
+            }
+        )
+        return payload
+
+    source_a, digest_a = add_source(
+        "raw-a",
+        "Scope fleet-alpha. Original threshold is seventy. Legacy marker is obsoleteomega.\n",
+    )
+    source_d, digest_d = add_source(
+        "raw-d",
+        "Scope fleet-alpha. Sensor B reads five psi above sensor A.\n",
+    )
+    source_c, _ = add_source(
+        "raw-c",
+        "Scope fleet-beta. Isolated deployment marker is crossscopegamma.\n",
+    )
+    initial_draft = draft(
+        [
+            {
+                "id": "threshold",
+                "text": "The fleet-alpha baseline uses the obsoleteomega threshold.",
+                "sources": [
+                    {
+                        "locator": source_a["locator"],
+                        "content_digest": digest_a,
+                        "span": "Legacy marker is obsoleteomega.",
+                    }
+                ],
+            },
+            {
+                "id": "sensor-offset",
+                "text": "Sensor B reads five psi above sensor A.",
+                "sources": [
+                    {
+                        "locator": source_d["locator"],
+                        "content_digest": digest_d,
+                        "span": "Sensor B reads five psi above sensor A.",
+                    }
+                ],
+            },
+            {
+                "id": "comparison",
+                "text": "The threshold and sensor offset are separate measures.",
+                "sources": [
+                    {
+                        "locator": source_a["locator"],
+                        "content_digest": digest_a,
+                        "span": "Original threshold is seventy.",
+                    },
+                    {
+                        "locator": source_d["locator"],
+                        "content_digest": digest_d,
+                        "span": "Sensor B reads five psi above sensor A.",
+                    },
+                ],
+            },
+        ]
+    )
+    created = revise(initial_draft)
+    assert created.returncode == 0, created.stderr
+    initial_revision = json.loads(created.stdout)
+    page_locator = "knowledge/wiki/fleet-alpha-comparison/current.json"
+
+    initial = compare("raw-and-derived-before-correction", "obsoleteomega")
+    assert [
+        item["locator"] for item in initial["content"]["raw_evidence"]["results"]
+    ] == [source_a["locator"]]
+    assert [
+        item["locator"] for item in initial["content"]["derived_pages"]["results"]
+    ] == [page_locator]
+    assert initial["content"]["raw_evidence"]["results"][0]["storage"] == ["pending"]
+    assert initial["baseline"]["result_count"] == 0
+
+    multi_source = compare("multi-record-comparison", "five psi")
+    assert [
+        item["locator"] for item in multi_source["content"]["raw_evidence"]["results"]
+    ] == [source_d["locator"]]
+    assert [
+        item["locator"] for item in multi_source["content"]["derived_pages"]["results"]
+    ] == [page_locator]
+
+    direct_read = invoke(
+        content_native, runtime, "k", "read", source_a["locator"], log_root=log_root
+    )
+    assert metadata(direct_read)["locator"] == source_a["locator"]
+    assert "obsoleteomega" not in direct_read.stdout
+    shown = invoke(
+        content_native,
+        runtime,
+        "k",
+        "read",
+        source_a["locator"],
+        "--show",
+        log_root=log_root,
+    )
+    assert "obsoleteomega" in shown.stdout
+    page_metadata = invoke(
+        content_native,
+        runtime,
+        "k",
+        "wiki",
+        "read",
+        "fleet-alpha-comparison",
+        log_root=log_root,
+    )
+    assert "obsoleteomega" not in page_metadata.stdout
+
+    source_b, digest_b = add_source(
+        "raw-b",
+        "Scope fleet-alpha. Correction: current threshold is seventy-four from 2026-02-01. Current marker is correctedtheta.\n",
+        f"{source_a['locator']}={digest_a}",
+    )
+    stale = invoke(
+        content_native,
+        runtime,
+        "k",
+        "wiki",
+        "lint",
+        "fleet-alpha-comparison",
+        log_root=log_root,
+    )
+    assert json.loads(stale.stdout)["status"] == "stale"
+    old_current = compare("old-fact-after-correction", "obsoleteomega")
+    assert old_current["content"]["raw_evidence"]["results"] == []
+    assert old_current["content"]["derived_pages"]["results"] == []
+    old_history = invoke(
+        content_native,
+        runtime,
+        "k",
+        "search",
+        "--content",
+        "--history",
+        "--query",
+        "obsoleteomega",
+        log_root=log_root,
+    )
+    assert old_history.returncode == 0, old_history.stderr
+    old_history_locators = {
+        item["locator"] for item in json.loads(old_history.stdout)["results"]
+    }
+    assert source_a["locator"] in old_history_locators
+    assert page_locator in old_history_locators
+
+    corrected_draft = draft(
+        [
+            {
+                "id": "threshold",
+                "text": "The current fleet-alpha threshold uses correctedtheta.",
+                "sources": [
+                    {
+                        "locator": source_b["locator"],
+                        "content_digest": digest_b,
+                        "span": "Current marker is correctedtheta.",
+                    }
+                ],
+            },
+            initial_draft["claims"][1],
+            {
+                "id": "comparison",
+                "text": "The corrected threshold and sensor offset are separate measures.",
+                "sources": [
+                    {
+                        "locator": source_b["locator"],
+                        "content_digest": digest_b,
+                        "span": "current threshold is seventy-four from 2026-02-01",
+                    },
+                    {
+                        "locator": source_d["locator"],
+                        "content_digest": digest_d,
+                        "span": "Sensor B reads five psi above sensor A.",
+                    },
+                ],
+            },
+        ]
+    )
+    updated = revise(corrected_draft, initial_revision["revision"])
+    assert updated.returncode == 0, updated.stderr
+    updated_read = invoke(
+        content_native,
+        runtime,
+        "k",
+        "wiki",
+        "read",
+        "fleet-alpha-comparison",
+        "--show",
+        log_root=log_root,
+    )
+    assert json.loads(updated_read.stdout)["status"] == "current"
+    assert "crossscopegamma" not in updated_read.stdout
+    assert "obsoleteomega" not in updated_read.stdout
+
+    corrected = compare("corrected-current-fact", "correctedtheta")
+    assert [
+        item["locator"] for item in corrected["content"]["raw_evidence"]["results"]
+    ] == [source_b["locator"]]
+    assert [
+        item["locator"] for item in corrected["content"]["derived_pages"]["results"]
+    ] == [page_locator]
+    cross_scope = compare("different-scope-candidate", "crossscopegamma")
+    assert [
+        item["locator"] for item in cross_scope["content"]["raw_evidence"]["results"]
+    ] == [source_c["locator"]]
+    assert cross_scope["content"]["derived_pages"]["results"] == []
+
+    as_of = invoke(
+        content_native,
+        runtime,
+        "k",
+        "wiki",
+        "read",
+        "fleet-alpha-comparison",
+        "--as-of",
+        initial_revision["created_at"],
+        "--show",
+        log_root=log_root,
+    )
+    assert as_of.returncode == 0, as_of.stderr
+    as_of_payload = json.loads(as_of.stdout)
+    assert as_of_payload["historical"] is True
+    assert as_of_payload["revision"] == initial_revision["revision"]
+    assert as_of_payload["status"] == "stale"
+    assert "obsoleteomega" in as_of.stdout
+
+    missing_locator = "feedback/missing/0123456789abcdef.md"
+    missing_read = invoke(
+        content_native, runtime, "k", "read", missing_locator, log_root=log_root
+    )
+    assert missing_read.returncode == 2
+    assert json.loads(missing_read.stderr)["code"] == "knowledge_not_found"
+    missing_page_draft = draft(
+        [
+            {
+                "id": "missing-source",
+                "text": "This claim has no available source bytes.",
+                "sources": [
+                    {
+                        "locator": missing_locator,
+                        "content_digest": "sha256:" + "0" * 64,
+                        "span": "missing bytes",
+                    }
+                ],
+            }
+        ]
+    )
+    missing_page = invoke(
+        content_native,
+        runtime,
+        "k",
+        "wiki",
+        "revise",
+        "missing-source",
+        "--stdin",
+        body=json.dumps(missing_page_draft),
+        log_root=log_root,
+    )
+    assert missing_page.returncode == 2
+    assert json.loads(missing_page.stderr)["code"] == "wiki_source_stale"
+    assert not (
+        runtime / "spool/private-feedback/knowledge/wiki/missing-source/current.json"
+    ).exists()
+
+    if os.name == "posix":
+        spool = runtime / "spool/private-feedback"
+        index_directory = runtime / "private-feedback-search"
+        current_page_path = spool / "knowledge/wiki/fleet-alpha-comparison/current.json"
+        assert spool.stat().st_mode & 0o077 == 0
+        assert index_directory.stat().st_mode & 0o077 == 0
+        assert current_page_path.stat().st_mode & 0o077 == 0
+    assert not log_root.exists()
+
+    source_root = Path(__file__).resolve().parents[2]
+    source_commit = subprocess.check_output(
+        ["git", "-C", str(source_root), "rev-parse", "HEAD"], text=True
+    ).strip()
+    result_artifact = {
+        "schema": "agent-canon.private-memory-comparison.v1",
+        "run_id": str(time.time_ns()),
+        "source_commit": source_commit,
+        "fixture": "synthetic fleet-alpha/fleet-beta records and source-linked wiki revisions",
+        "private_corpus_used": False,
+        "remote_log_present": False,
+        "comparisons": measurements,
+        "checks": {
+            "correction_removed_from_current": True,
+            "old_revision_available_in_history_and_as_of": True,
+            "different_scope_raw_candidate_recorded": True,
+            "different_scope_absent_from_derived_page": True,
+            "missing_bytes_rejected": True,
+            "locator_readback_supported": True,
+            "private_runtime_permissions_checked": os.name == "posix",
+        },
+    }
+    artifact_path = tmp_path / "raw-derived-comparison.json"
+    artifact_bytes = (
+        json.dumps(result_artifact, indent=2, sort_keys=True).encode() + b"\n"
+    )
+    artifact_path.write_bytes(artifact_bytes)
+    assert json.loads(artifact_path.read_bytes()) == result_artifact
+
+
+def test_corrupt_memvid_index_rebuilds_from_authorized_sources(
+    content_native: str, tmp_path: Path
+) -> None:
+    native = content_native
     runtime = tmp_path / "runtime"
     metadata(invoke(native, runtime, "f", "add", "topic", "rebuildable anchor phrase"))
     log_root = tmp_path / "private-log"

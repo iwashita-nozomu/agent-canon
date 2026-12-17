@@ -117,6 +117,11 @@ logical commands carried through the current context's
    returns locators and digests without snippets. Read a returned locator with
    `k read <locator>` and add `--show` only when its body is needed. Neither
    search nor read records that the knowledge was used.
+   For a selected raw-vs-derived memory comparison, run
+   `k search --compare --query <text>` on the same snapshot and compare its
+   `raw_evidence` and `derived_pages` partitions. Check every returned locator's
+   storage state and scope before reading it; the comparison reports retrieval
+   and cost/latency evidence, not answer quality or automatic scope filtering.
    Compare inputs, revisions, configuration, and guarantees. Reuse results under
    unchanged premises; verify changed decision-relevant premises. Search failure
    or an unperformed search is not evidence that no topic exists.

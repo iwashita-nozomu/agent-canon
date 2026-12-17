@@ -129,7 +129,18 @@ content search against the same locked snapshot. Its body-free output reports
 result counts, shared/content-only/metadata-only records, baseline and content
 latency, index build time, and derived index bytes. The metadata path uses zero
 bytes of derived index storage. This opt-in fixture measurement is not a general
-performance claim.
+performance claim. The content results are also partitioned into
+`raw_evidence` (private source records) and `derived_pages` (current wiki pages),
+so the same query can show which tier supplied each locator. A raw-only result
+can be an out-of-scope retrieval candidate; `scope` is curator-provided context,
+not an automatic scope classifier.
+
+The raw-vs-derived fixture uses an old source, its explicit correction, a
+comparison source, and an unrelated-scope source. It checks the corrected
+current view, prior-version history and as-of page read, multi-source citations,
+locator readback, and rejection of a citation whose bytes are missing. A raw
+source result remains `pending` until the existing private-log owner confirms
+remote bytes; the comparison does not treat a spool record as synchronized.
 
 The full-text index is the private runtime file
 `private-feedback-search/private-feedback.mv2`, outside the source checkout and

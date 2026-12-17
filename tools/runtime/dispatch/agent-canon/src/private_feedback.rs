@@ -1398,11 +1398,34 @@ fn search_comparison(args: &Args) -> Result<()> {
         let content = content_search_result(&store, &log, args)?;
         let content_wall_elapsed_ms = elapsed_ms(content_start);
         let content_results = content_hit_values(&content);
+        let raw_results = content_results
+            .iter()
+            .filter(|result| {
+                result
+                    .get("locator")
+                    .and_then(Value::as_str)
+                    .is_some_and(|locator| !locator.starts_with("knowledge/wiki/"))
+            })
+            .cloned()
+            .collect::<Vec<_>>();
+        let derived_results = content_results
+            .iter()
+            .filter(|result| {
+                result
+                    .get("locator")
+                    .and_then(Value::as_str)
+                    .is_some_and(|locator| locator.starts_with("knowledge/wiki/"))
+            })
+            .cloned()
+            .collect::<Vec<_>>();
         let baseline_pairs = result_pairs(&baseline);
         let content_pairs = result_pairs(&content_results);
+        let raw_pairs = result_pairs(&raw_results);
+        let derived_pairs = result_pairs(&derived_results);
         let shared_pairs = baseline_pairs.intersection(&content_pairs).count();
         let baseline_only_pairs = baseline_pairs.difference(&content_pairs).count();
         let content_only_pairs = content_pairs.difference(&baseline_pairs).count();
+        let raw_derived_shared_pairs = raw_pairs.intersection(&derived_pairs).count();
         emit(&json!({
             "schema": SCHEMA,
             "status": "ok",
@@ -1427,12 +1450,21 @@ fn search_comparison(args: &Args) -> Result<()> {
                 "index_build_ms": content.index_build_ms,
                 "query_elapsed_ms": content.search_elapsed_ms,
                 "wall_elapsed_ms": content_wall_elapsed_ms,
+                "raw_evidence": {
+                    "unique_record_count": raw_pairs.len(),
+                    "results": raw_results,
+                },
+                "derived_pages": {
+                    "unique_page_count": derived_pairs.len(),
+                    "results": derived_results,
+                },
                 "results": content_results,
             },
             "comparison": {
                 "shared_records": shared_pairs,
                 "metadata_only_records": baseline_only_pairs,
                 "content_only_records": content_only_pairs,
+                "raw_derived_shared_records": raw_derived_shared_pairs,
             }
         }))
     })
