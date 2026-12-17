@@ -86,6 +86,8 @@ agent-canon parent-repository-audit check \
 
 `failed|deferred` が一件でもあれば failed、blocked があれば blocked、全 receipt が
 `pass|closed` の場合だけ pass とします。未実行 command を pass に昇格しません。
+`list` が対象 unit と tracked evidence を選択し、`check` は受け取った receipt だけを集約します。
+scope を明示した `check` ではその scope だけを Git に照会し、全 tracked path を再列挙しません。
 
 ## Audit And Repair Loop
 

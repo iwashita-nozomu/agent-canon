@@ -20,9 +20,10 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/catalog/s
 
 ## Reader path and boundary
 
-この stage は owning design の read、clause ID/fingerprint、responsibility map
-を [../internal-routines/design-implementation-correspondence.md](../internal-routines/design-implementation-correspondence.md) の record に
-接続します。universal invariant と failure semantics は routine 側にあり、
+この stage は、選択された owning design と責務を既存の作業記録に接続します。
+design section の同一性を検証する場合だけ clause ID/fingerprint を記録します。
+[../internal-routines/design-implementation-correspondence.md](../internal-routines/design-implementation-correspondence.md)
+が選択条件と記録先を定めます。universal invariant と failure semantics は routine 側にあり、
 ここでは OOP/type contract owner の設計 packet だけを定義します。
 
 This is the pre-implementation OOP/type-design route. Invoke it explicitly with

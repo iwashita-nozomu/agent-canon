@@ -7,7 +7,6 @@ upstream design ./environment-maintenance.md expected environment structure owne
 downstream implementation environment-maintenance.md consumes the dependency placement decision
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/environment_dependencies.rs native typed build-input manifest validator and installer
 downstream implementation ../../tools/validation/dependencies/docker_dependency_validator.sh validates dependency placement
-downstream implementation ../../tests/agent_tools/test_environment_skill_expected_structure.py expected-structure contract
 @dependency-end
 -->
 

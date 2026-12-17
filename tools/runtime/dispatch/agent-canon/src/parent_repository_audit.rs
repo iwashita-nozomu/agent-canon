@@ -242,36 +242,45 @@ fn evaluate(args: &Args) -> Result<Value, Failure> {
         .map_err(|error| Failure::new("parent_repository_audit_path_escape", error.to_string()))?;
     let parent = resolve_non_strict(&expanded)
         .map_err(|detail| Failure::new("parent_repository_audit_path_escape", detail))?;
-    let output = Command::new("git")
-        .arg("-C")
-        .arg(&parent)
-        .args(["ls-files", "-z"])
-        .output()
-        .map_err(|error| {
-            Failure::new(
-                "parent_repository_audit_parent_git_missing",
-                error.to_string(),
-            )
-        })?;
-    if !output.status.success() {
+    if !parent.is_dir() {
         return Err(Failure::new(
             "parent_repository_audit_parent_git_missing",
-            String::from_utf8_lossy(&output.stderr).trim(),
+            format!("parent root is not a directory: {}", parent.display()),
         ));
     }
-    let raw = String::from_utf8(output.stdout).map_err(|_| {
-        Failure::new(
-            "parent_repository_audit_parent_git_invalid",
-            format!("non-UTF8 tracked path output: {}", parent.display()),
-        )
-    })?;
-    let tracked: BTreeSet<_> = raw
-        .split('\0')
-        .filter(|item| !item.is_empty())
-        .map(str::to_owned)
-        .collect();
+    let mut tracked = BTreeSet::new();
+    if args.command == "list" || !args.scopes.is_empty() {
+        if args.command == "list" {
+            tracked.extend(read_tracked_paths(&parent, None)?);
+        } else {
+            for scope in &args.scopes {
+                let candidate = Path::new(scope);
+                let absolute = if candidate.is_absolute() {
+                    candidate.to_owned()
+                } else {
+                    parent.join(candidate)
+                };
+                let safe = safe_child(&absolute, &parent)?;
+                let relative = safe
+                    .strip_prefix(&parent)
+                    .expect("checked parent containment")
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                if safe != parent && !safe.is_dir() && !safe.is_file() {
+                    return Err(Failure::new(
+                        "parent_repository_audit_scope_missing",
+                        format!("scope={scope} parent={}", parent.display()),
+                    ));
+                }
+                tracked.extend(read_tracked_paths(
+                    &parent,
+                    (safe != parent).then_some(relative.as_str()),
+                )?);
+            }
+        }
+    }
     let mut selected = BTreeSet::new();
-    if args.scopes.is_empty() {
+    if args.command == "list" && args.scopes.is_empty() {
         selected.clone_from(&tracked);
     }
     for scope in &args.scopes {
@@ -346,7 +355,11 @@ fn evaluate(args: &Args) -> Result<Value, Failure> {
     } else {
         "pass"
     };
-    let mut value = json!({"schema": SCHEMA, "status":status, "source_root":resolution.source_root, "parent_root":parent, "tracked_path_count":selected.len(), "unit_paths":units.iter().map(|unit| &unit.path).collect::<Vec<_>>(), "unit_records":units, "scope_paths":selected, "unit_statuses":statuses});
+    let mut value = json!({"schema": SCHEMA, "status":status, "source_root":resolution.source_root, "parent_root":parent, "unit_paths":units.iter().map(|unit| &unit.path).collect::<Vec<_>>(), "unit_records":units, "unit_statuses":statuses});
+    if args.command == "list" || !args.scopes.is_empty() {
+        value["tracked_path_count"] = json!(selected.len());
+        value["scope_paths"] = json!(selected);
+    }
     if !args.surfaces.is_empty() {
         value["selected_surfaces"] = json!(args.surfaces);
     }
@@ -354,6 +367,40 @@ fn evaluate(args: &Args) -> Result<Value, Failure> {
         value["failure_code"] = json!("parent_repository_audit_unit_status_failed");
     }
     Ok(value)
+}
+
+fn read_tracked_paths(parent: &Path, scope: Option<&str>) -> Result<BTreeSet<String>, Failure> {
+    let mut command = Command::new("git");
+    command.arg("-C").arg(parent);
+    if let Some(scope) = scope {
+        command.arg("--literal-pathspecs");
+        command.args(["ls-files", "-z", "--", scope]);
+    } else {
+        command.args(["ls-files", "-z"]);
+    }
+    let output = command.output().map_err(|error| {
+        Failure::new(
+            "parent_repository_audit_parent_git_missing",
+            error.to_string(),
+        )
+    })?;
+    if !output.status.success() {
+        return Err(Failure::new(
+            "parent_repository_audit_parent_git_missing",
+            String::from_utf8_lossy(&output.stderr).trim(),
+        ));
+    }
+    let raw = String::from_utf8(output.stdout).map_err(|_| {
+        Failure::new(
+            "parent_repository_audit_parent_git_invalid",
+            format!("non-UTF8 tracked path output: {}", parent.display()),
+        )
+    })?;
+    Ok(raw
+        .split('\0')
+        .filter(|item| !item.is_empty())
+        .map(str::to_owned)
+        .collect())
 }
 
 pub fn run(args: &[String]) -> i32 {

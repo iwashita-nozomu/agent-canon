@@ -201,10 +201,16 @@ readback は実ファイルを生成した内容と比較し、projection digest
   の property です。初回は legacy body から content delta が発生し得ます。初回完了後、
   source が不変なら（`tools/runtime/dispatch/agent-canon/src/catalog/skill_materialization.rs`）、二回目は同じ record digest、catalog-sized projection digest map、readback
   digest/status を返し、`content_delta_count=0`、`content_delta_paths=[]` になります。
-  canonical doc を含む record source が一件でも変わった場合は、acceptance fixture を
-  更新する前に catalog-derived な全 target を materialize/readback して target tree を収束させます。その
+  canonical source が変わった場合は、acceptance fixture を更新する前に全 catalog row の
+  source identity と expected bytes を再構成して readback します。source snapshot digest は
+  全入力の整合性を示し、`content_delta_paths` は実際に変わった shim bytes だけを示します。
+  materializer は全 target を確認しますが、書き換えるのは content delta のある target だけです。その
   収束済み tree から fixture producer を二回実行し、first/second とも
   `content_delta_count=0`、`content_delta_paths=[]` を固定します。
+
+全 catalog row の digest が更新された場合も、Git diff と個別の動作確認は
+`content_delta_paths` または変更された契約に絞ります。全件 readback と global
+`source_snapshot_digest` は provenance/整合性を確認するために維持します。
 
 `agent-canon check-skill-frontmatter` は read-only native readback route です。
 既存の Rust catalog/route/dependency owners から v3 record と expected shim bytes を再構成し、

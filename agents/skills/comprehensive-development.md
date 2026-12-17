@@ -17,9 +17,11 @@ upstream design ../../documents/design/entrypoint-owner-map.md root entrypoint r
 
 ## Purpose
 
-複数 surface を束ねるときは、各 bounded slice の design locator、clause
-fingerprint、implementation target、review evidence を
-[../internal-routines/design-implementation-correspondence.md](../internal-routines/design-implementation-correspondence.md) に接続します。
+複数 surface を束ねるときは、各 bounded slice の design locator、implementation
+target、review evidence を既存の conversation または Issue/PR に残します。
+design section の同一性確認が実際に必要な場合だけ fingerprint を使います。
+[../internal-routines/design-implementation-correspondence.md](../internal-routines/design-implementation-correspondence.md)
+が選択条件と記録先を定めます。
 この skill は選択された場合の cross-surface integration guidance であり、共通 policy の別実装
 を作りません。
 

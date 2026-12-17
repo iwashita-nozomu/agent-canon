@@ -69,8 +69,10 @@ tools/bin/agent-canon oop-python-readability \
   <paths>
 ```
 
-Use `--language all` unless the user explicitly asks for Python-only or
-C++-only. The tool should decide which files are relevant by suffix.
+Choose `--language python` or `--language cpp` when all requested source targets
+use that language. Use `--language all` for mixed-language targets or when the
+user requests an all-language report. The selected language also bounds source
+and baseline reads; retain same-language references needed to evaluate usage.
 
 ## Scope Rules
 
@@ -78,6 +80,8 @@ C++-only. The tool should decide which files are relevant by suffix.
 - If the user says "Pythonそのまま", use `python` as the path. Do not silently
   remove tests or `_test` files.
 - If no paths are provided, use active repo source paths and the excludes above.
+- Apply the selected language and excludes before reading baseline contents.
+  An invalid `--baseline-ref` is an error, not an empty baseline.
 - Do not add `vendor/agent-canon` unless the user asks for AgentCanon.
 - Do not run Markdown and JSON variants unless both are needed for the requested
   output.

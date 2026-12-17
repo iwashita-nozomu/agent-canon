@@ -20,8 +20,8 @@ downstream design ../tools/runtime/dispatch/agent-canon/src/hook_dispatcher.rs R
 ## この文書の読み方
 
 - この文書は、`.codex/` の project-scoped 設定、subagent 定義、hook、runtime cap、model 設定の入口です。
-- `Layout` と `Shared Canon` で設定 file と shared canon への接続を確認し、goal、token profile、spawn limit、hook context、agents、smoke test は目的別に読みます。
-- Codex runtime の設定確認、hook や subagent inventory の確認、project-local Codex smoke test の前に読みます。
+- `Layout` と `Shared Canon` で設定 file と shared canon への接続を確認し、goal、token profile、spawn limit、hook context、agent registry は目的別に読みます。
+- Codex runtime の設定確認、hook contract や agent registry の readback 前に読みます。
 
 ## Layout
 
@@ -31,8 +31,7 @@ downstream design ../tools/runtime/dispatch/agent-canon/src/hook_dispatcher.rs R
   - Codex 用 subagent 定義
 - `hooks.json`
   - Codex lifecycle hook 定義
-- `hooks/*.sh`
-  - repo-local hook script
+- active hook の入口は `hooks.json` です。host shell adapter の実装は runtime owner が管理します。
 
 ## Shared Canon
 
@@ -42,7 +41,7 @@ downstream design ../tools/runtime/dispatch/agent-canon/src/hook_dispatcher.rs R
 - `.codex/config.toml` の `[agents].max_threads = 27` は direct frontier `21` と nested reservation `6` から生成した requested/configured readback です。platform-effective / current-available capacity は別入力であり、27 を runtime の普遍的な cap とは扱いません
 - `[agents]` は上限と timeout の設定であり、上位 runtime / developer instruction が要求する explicit subagent authorization を上書きしません。明示許可が無い session では fan-out plan と handoff packet を作り、実際の spawn は許可後に行います
 - plan mode や permissions のような mode は session 単位です。official Codex CLI では `/plan`、`/model`、`/permissions` を使います
-- runtime が `/agent` を提供する場合は inventory 確認に使い、使えない場合は `.codex/agents/*.toml` を直接見ます
+- agent registration は `.codex/config.toml` の `[agents.<name>]` が所有します。`.codex/agents/*.toml` は個別 role の generated view で、readback には下記の native command を使います
 - 最初の作業 update では `workflow=<family>`, `skills=<...>`, `review=<...>` を宣言します
 - `/goal <objective>` を使う task でも goal は session runtime state に留め、repository へ mirror file を作りません。durable lifecycle evidence が必要な場合は run bundle の `schedule.md` / `work_log.md` を使います
 - token 消費を見直す場合は [agents/skills/tokens.md](../agents/skills/tokens.md) を overlay とし、既存 session / role metric から重複 fan-out、再読、過大 tool output を特定します。task 名や見積もり規模から profile / agent mode を先に固定しません
@@ -52,9 +51,8 @@ downstream design ../tools/runtime/dispatch/agent-canon/src/hook_dispatcher.rs R
 - stable な goal 機能は Codex runtime の既定を使い、project config で feature flag を再列挙しません。
 - TUI の user-facing command surface は `/goal`, `/goal <objective>`, `/goal pause`, `/goal resume`, `/goal clear` です。
 - `/goal` は session runtime state です。repository-owned durable state が必要な run は `schedule.md`、`work_log.md`、validation evidence を正本にします。
-- goal-driven task では `/goal <objective>` の直後に `/plan <goal-driven task summary>` を使い、Plan-mode output に `Goal Contract`、`Exit Criteria Mapping`、`Source Packet`、`Reuse Survey`、`Execution Slices`、`Budget Policy` を出します。
-- pre-goal subagent fan-out は active runtime の authorization に従います。明示許可がある場合は read-only wave を起動し、無い場合は `PRE_GOAL_SUBAGENT_AUTHORIZATION=required` と handoff packet を artifact に残します。
-- 上記が揃うまで implementation、subagent write handoff、closeout は開始しません。
+- `/goal <objective>` は session runtime state を記録します。通常の task と同じ workflow selection と実行経路を使い、必要な計画がある場合に `/plan` を選びます。
+- subagent coordination が選択経路で必要な場合は、その owner の handoff と lifecycle 手順に従います。
 
 ## User-Level Token Profiles
 
@@ -123,9 +121,6 @@ waive workflow gates and do not authorize dropping decision-relevant context.
   and continuation field.
 - `tools/bin/agent-canon evaluate-codex-agent-roles` materializes and checks
   closed `.codex/agents/*.toml` and `agents/agents_config.json` generated views.
-- `tools/validation/semantic/runtime/check_agent_runtime_alignment.py` and
-  `eval/producers/evaluate_codex_agent_roles.py` validate the materialized
-  agent TOML files directly.
 - `agents/model_profiles.toml` が child model、reasoning、capability、context、
   return schema、continuation を所有し、canonical materializer が
   `.codex/agents/*.toml` と `agents/agents_config.json` の role projection を生成します。
@@ -153,49 +148,13 @@ Codex チャットで「`astra_persistent` にこの範囲をレビューさせ�
 親モデル・Terra・通常のサブエージェントの割当は変わりません。未対応の実行環境では別の設定へ
 自動で置き換えず、利用できないことを報告します。
 
-## Current Agents
+## Native Readback
 
-- `artifact_reviewer`
-- `astra_persistent`（明示起動のみ）
-- `benchmark_reviewer`
-- `citation_evidence_reviewer`
-- `cpp_reviewer`
-- `detailed_design_reviewer`
-- `detailed_designer`
-- `diff_triage_reviewer`
-- `docs_workflow_steward`
-- `document_flow_reviewer`
-- `execution_planner`
-- `experiment_runner`
-- `explorer`
-- `fair_data_reviewer`
-- `literature_researcher`
-- `logic_gap_reviewer`
-- `long_form_writer`
-- `manager_reviewer`
-- `ml_science_reviewer`
-- `notation_definition_reviewer`
-- `oop_readability_reviewer`
-- `plan_reviewer`
-- `project_reviewer`
-- `python_reviewer`
-- `report_reviewer`
-- `reproducibility_reviewer`
-- `requirements_organizer`
-- `reviewer`
-- `scientific_computing_reviewer`
-- `ship_reviewer`
-- `spark_worker`
-- `test_designer`
-- `terra`
-- `worker`
-
-## Smoke Test
-
-subagent inventory や research perspective pack を触ったら、次で bundle と runtime surface を確認します。
+`.codex/config.toml` owns the project agent registry, and `hooks.json` owns the
+active hook declarations. Read back only the changed surface:
 
 ```bash
-python3 eval/checkers/smoke_test_research_perspective_pack.py
-python3 tools/runtime/lifecycle/bootstrap_agent_run.py --help
-python3 tools/analysis/documents/doc_start.py --task "paper writing task" --kind paper --owner "codex" --dry-run
+tools/bin/agent-canon check-agent-runtime-alignment --root .
+tools/bin/agent-canon evaluate-codex-agent-roles --root . --check-role-views
+tools/bin/agent-canon codex-hook --contract
 ```

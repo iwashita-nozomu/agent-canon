@@ -9,7 +9,6 @@ upstream design ./gpu-execution.md ordinary GPU Docker execution and optional ad
 downstream implementation ./dependency-design.md dependency placement under the expected structure
 downstream implementation ./environment-cleanup.md environment cleanup route
 downstream implementation ./devcontainer-exec.md targeted running-container execution boundary
-downstream implementation ../../tests/agent_tools/test_environment_skill_expected_structure.py expected-structure contract
 downstream implementation ../../tests/agent_tools/test_gpu_execution_docker_all_contract.py GPU wiring documentation regression contract
 @dependency-end
 -->

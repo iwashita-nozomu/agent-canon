@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import json
 import os
+import shlex
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -20,7 +22,11 @@ from pathlib import Path
 from types import MappingProxyType
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-NATIVE_CLI = os.environ.get("AGENT_CANON_NATIVE_BIN") or os.environ.get("AGENT_CANON_CLI") or str(PROJECT_ROOT / "tools/bin/agent-canon")
+NATIVE_CLI = (
+    os.environ.get("AGENT_CANON_NATIVE_BIN")
+    or os.environ.get("AGENT_CANON_CLI")
+    or str(PROJECT_ROOT / "tools/bin/agent-canon")
+)
 EMPTY_ENV: Mapping[str, str] = MappingProxyType({})
 
 
@@ -44,7 +50,7 @@ class AnalyzeOopReadabilityTest(unittest.TestCase):
         )
 
     def run_cpp_analyzer(
-        self, root: Path, *args: str
+        self, root: Path, *args: str, env: Mapping[str, str] = EMPTY_ENV
     ) -> subprocess.CompletedProcess[str]:
         """Run the C++ analyzer against a temporary root."""
         return subprocess.run(
@@ -53,6 +59,7 @@ class AnalyzeOopReadabilityTest(unittest.TestCase):
             check=False,
             capture_output=True,
             text=True,
+            env={**os.environ, **env},
         )
 
     def git(self, root: Path, *args: str) -> None:
@@ -321,6 +328,70 @@ class AnalyzeOopReadabilityTest(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("module_helper_name:calculate_helper", result.stdout)
             self.assertIn("OOP_READABILITY=fail", result.stdout)
+
+    def test_cpp_baseline_reads_only_selected_language_and_nonexcluded_sources(
+        self,
+    ) -> None:
+        """A C++ baseline does not retrieve Python or excluded source bytes."""
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            self.git(root, "init")
+            self.git(root, "config", "user.email", "test@example.invalid")
+            self.git(root, "config", "user.name", "Test User")
+            source = root / "main.cpp"
+            source.write_text("class Runner { public: int run() { return 1; } };\n")
+            (root / "excluded.cpp").write_text(
+                "class Ignored { public: int run() { return 1; } };\n"
+            )
+            (root / "unreadable.py").write_bytes(b"\xff\xfe")
+            self.commit_all(root)
+
+            real_git = shutil.which("git")
+            assert real_git is not None
+            log = root / "git-show.log"
+            fake_bin = root / "fake-bin"
+            fake_bin.mkdir()
+            wrapper = fake_bin / "git"
+            wrapper.write_text(
+                "#!/bin/sh\n"
+                f'if [ "$1" = "-C" ] && [ "$3" = "show" ]; then printf \'%s\\n\' "$4" >> {shlex.quote(str(log))}; fi\n'
+                f'exec {shlex.quote(str(real_git))} "$@"\n',
+                encoding="utf-8",
+            )
+            wrapper.chmod(0o755)
+            result = self.run_cpp_analyzer(
+                root,
+                "--baseline-ref",
+                "HEAD",
+                "--exclude",
+                "excluded.cpp",
+                str(source),
+                env={"PATH": f"{fake_bin}:{os.environ['PATH']}"},
+            )
+
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            shown = log.read_text(encoding="utf-8").splitlines()
+            self.assertEqual(shown, ["HEAD:main.cpp"])
+
+    def test_invalid_baseline_ref_fails_instead_of_clearing_existing_findings(
+        self,
+    ) -> None:
+        """An invalid comparison ref is reported as an error, not an empty baseline."""
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            self.git(root, "init")
+            self.git(root, "config", "user.email", "test@example.invalid")
+            self.git(root, "config", "user.name", "Test User")
+            source = root / "main.cpp"
+            source.write_text("class Runner { public: int run() { return 1; } };\n")
+            self.commit_all(root)
+
+            result = self.run_cpp_analyzer(
+                root, "--baseline-ref", "missing-ref", str(source)
+            )
+
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("invalid baseline ref missing-ref", result.stderr)
 
     def test_private_and_nested_functions_are_not_public_boundary_findings(
         self,
