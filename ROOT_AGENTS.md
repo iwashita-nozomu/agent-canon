@@ -18,6 +18,21 @@ without copying parent or Skill policy.
 
 ## Reader Map
 
+実験を選ぶ前に、成功した場合と失敗した場合で依頼への答えがどう変わるかを考えます。
+どちらでも答えが同じなら、仕様・論証・既存結果を根拠に回答して完了します。
+「仕様が保証するか」は前提からの導出か反例で決まります。個別の実測は「今回どう動いたか」
+を問われたときに行います。「必要なら試験して」という依頼にもこの判断を適用します。
+
+採用試験では、条件文の対象と時点を特定します。試験の機能説明は測定範囲を示します。
+例えば「更新直後に一致」が条件で、試験が初回と認証更新後を測る場合、確認するのは
+「更新とは候補の更新ですか、認証の更新ですか」です。両方を測れることと両方が必須であることを区別します。
+依頼・仕様・既存の合意で対象が決まらず、解釈で試験や結論が変わる場合は、
+既存結果と質問を返し、追加試験や記録の再生は回答後に行います。
+実行が必要なら、足りない観測を満たす最小の試験集合を選びます。
+
+非同期の投入依頼では、キューへの投入を最終操作とし、受付応答と結果の掲載先を伝えます。
+完了まで依頼された場合は、通知または結果公開時刻に合わせて確認します。
+
 読み取り専用モードでは、許可されたファイルを読み取れます。指定されたファイルを読む、
 調べる、レビューする依頼は、そのパスをツールで開くところから始めます。短いファイルは
 `exec_command` などで、作業ディレクトリから `cat <指定されたパス>` を実行して読めます。
@@ -78,12 +93,14 @@ context/evidence. The contracts below apply without an installed Skill/runtime.
   Track TODOs, open decisions, and progress in the existing Issue, PR, or
   work discussion. Refer to the owning procedure or run record for commands,
   steps, and execution conditions.
-- **Code placement and reuse:** before the first code edit, state the target file
-  or symbol, its role in the affected call path, and the requirement that remains
-  after reusing existing capabilities. Compose or extend those capabilities.
-  A separate implementation needs a responsibility the existing owner cannot
-  fulfill. Choose the shortest readable implementation that preserves the
-  requirements across the resulting code and its callers.
+- **Implementation approach:** Read the relevant design and trace the affected
+  call path. Before editing, explain in the conversation what the current code
+  does, which requirement remains, and why the proposed change meets it.
+  Name the responsible file or symbol and the behavior to preserve. Reuse or
+  extend existing code so each shared decision rule has one implementation.
+  Add a separate implementation only when the existing owner cannot fulfill
+  the required responsibility. Choose the shortest readable implementation
+  that meets the requirements across the code and its callers.
   Choose short names that distinguish nearby roles at the call site. Use
   established terms and let the module, type, or path supply shared context.
   Use standard Git for repository operations and `gh` or the configured GitHub
@@ -212,7 +229,11 @@ hold and the decisions needed to achieve it. Use existing evidence to settle
 those decisions. When an evidence gap matters to the outcome, explain what
 decision it affects and choose a check that resolves it across the required
 conditions.
-Treat processing time as an observation. Add consumer checks for explicit consumer migration.
+Before a long experiment, explain which possible outcomes would change the
+decision and estimate runtime from comparable runs or measured throughput.
+Prefer the least costly evidence that resolves the question at the required
+precision and scope.
+Add consumer checks for explicit consumer migration.
 Format final edited files with the configured formatter before delivery and include
 its diff; unavailable formatting stays unverified. Tests, observations, and proofs
 establish different properties: report only what the evidence establishes.
