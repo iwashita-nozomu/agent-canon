@@ -135,7 +135,7 @@ sandbox_mode = "read-only"
 [standalone_role_metadata.long_form_writer]
 logical_role_id = "long_form_writer"
 role_contract_ref = "agents/model_profiles.toml#/standalone_role_metadata/long_form_writer"
-sandbox_mode = "workspace-write"
+sandbox_mode = "read-only"
 
 [standalone_role_metadata.oop_readability_reviewer]
 logical_role_id = "oop_readability_reviewer"

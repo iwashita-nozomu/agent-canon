@@ -48,7 +48,9 @@ and assumptions so the reader can implement the formula.
 
 For a question about a specification, first state the implication to decide
 from its premises to the requested property. Check each premise used in the
-reasoning against the governing definitions, assumptions, and domain.
+reasoning against the governing definitions, assumptions, and domain. When a
+condition is left open in the starting material, follow relevant terms or
+equations to the owning source before deciding.
 Derive the implication or construct a counterexample. State the direction
 proved. A condition shown to imply the property is sufficient. Claim
 necessity only after deriving that condition from the property. When the
