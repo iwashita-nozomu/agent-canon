@@ -322,7 +322,9 @@ mod reasoning_effort_tests {
             fs::copy(source.join(file), root.join(file)).unwrap();
         }
         let registry = "agents/model_profiles.toml";
-        let contents = fs::read_to_string(source.join(registry)).unwrap();
+        let contents = fs::read_to_string(source.join(registry))
+            .unwrap()
+            .replace("\r\n", "\n");
         let expected = "future_reasoning_mode";
         let fixture_registry = contents.replace(
             "model = \"gpt-6.3-astra\"\nreasoning_effort = \"persistent\"",
