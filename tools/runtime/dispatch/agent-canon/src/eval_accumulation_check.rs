@@ -1,10 +1,10 @@
 // @dependency-start
 // contract implementation
-// responsibility Validates append-only hook and registered eval-family accumulation from the read-only external archive.
+// responsibility Validates append-only hook, archived Eval, and optional runtime-local family accumulation.
 // upstream design ../../../../../eval/definitions/README.md eval usage contract
 // upstream design ../../../../../eval/definitions/eval_result_families.toml eval family artifact registry
 // upstream design ../../../../../documents/runtime/runtime-log-archive.md eval archive contract
-// upstream implementation eval_archive_paths.rs resolves the checker's mounted archive search paths
+// upstream implementation eval_archive_paths.rs resolves archive and optional runtime-local family paths
 // upstream implementation eval_manifest_paths.rs resolves canonical and legacy registry paths
 // upstream implementation runtime_boundary.rs owns external artifact reads and compact summary writes
 // upstream implementation prompt_capture.rs owns prompt secret redaction patterns
@@ -114,7 +114,12 @@ struct EvalFamilyContract {
     check_id: String,
     count_label: String,
     filename_regex: String,
-    run_id_regex: String,
+    format: String,
+    storage: String,
+    required: bool,
+    run_id_regex: Option<String>,
+    run_id_field: Option<String>,
+    record_schema: Option<String>,
     missing_reports_detail: String,
     missing_run_id_detail: String,
     duplicate_run_id_detail: String,
@@ -945,7 +950,12 @@ fn hook_result_findings(
     Ok((files.len(), entries, legacy_missing_namespace, findings))
 }
 
-fn markdown_reports(results_dirs: &[PathBuf]) -> Result<Vec<PathBuf>, String> {
+fn eval_result_files(results_dirs: &[PathBuf], format: &str) -> Result<Vec<PathBuf>, String> {
+    let extension = match format {
+        "markdown" => "md",
+        "jsonl" => "jsonl",
+        _ => return Err(format!("unsupported eval result format: {format}")),
+    };
     let mut reports = HashSet::new();
     for directory in results_dirs {
         if !directory.is_dir() {
@@ -965,7 +975,17 @@ fn markdown_reports(results_dirs: &[PathBuf]) -> Result<Vec<PathBuf>, String> {
                 )
             })?;
             let path = entry.path();
-            if path.extension().and_then(|extension| extension.to_str()) == Some("md")
+            let file_type = entry
+                .file_type()
+                .map_err(|error| format!("inspect eval result {}: {error}", path.display()))?;
+            if file_type.is_symlink() {
+                return Err(format!(
+                    "eval result must not be a symlink: {}",
+                    path.display()
+                ));
+            }
+            if file_type.is_file()
+                && path.extension().and_then(|value| value.to_str()) == Some(extension)
                 && path.file_name().and_then(|name| name.to_str()) != Some("README.md")
             {
                 reports.insert(path);
@@ -997,6 +1017,28 @@ fn registry_string(table: &dyn TableLike, field: &str) -> Result<String, String>
         .filter(|value| !value.is_empty())
         .map(str::to_owned)
         .ok_or_else(|| format!("eval family registry entry missing string field: {field}"))
+}
+
+fn registry_optional_string(table: &dyn TableLike, field: &str) -> Result<Option<String>, String> {
+    let Some(item) = table.get(field) else {
+        return Ok(None);
+    };
+    let value = item
+        .as_str()
+        .map(python_strip)
+        .filter(|value| !value.is_empty())
+        .map(str::to_owned)
+        .ok_or_else(|| format!("eval family registry field {field} must be non-empty text"))?;
+    Ok(Some(value))
+}
+
+fn registry_bool(table: &dyn TableLike, field: &str, default: bool) -> Result<bool, String> {
+    match table.get(field) {
+        None => Ok(default),
+        Some(value) => value
+            .as_bool()
+            .ok_or_else(|| format!("eval family registry field {field} must be boolean")),
+    }
 }
 
 fn load_family_contracts(registry_path: &Path) -> Result<Vec<EvalFamilyContract>, String> {
@@ -1046,7 +1088,31 @@ fn load_family_contracts(registry_path: &Path) -> Result<Vec<EvalFamilyContract>
         let _summary = registry_string(family, "summary")?;
         let _producer = registry_string(family, "producer")?;
         let filename_regex = registry_string(family, "filename_regex")?;
-        let run_id_regex = registry_string(family, "run_id_regex")?;
+        let format =
+            registry_optional_string(family, "format")?.unwrap_or_else(|| "markdown".into());
+        let storage =
+            registry_optional_string(family, "storage")?.unwrap_or_else(|| "archive".into());
+        let required = registry_bool(family, "required", true)?;
+        if !matches!(format.as_str(), "markdown" | "jsonl")
+            || !matches!(storage.as_str(), "archive" | "runtime")
+            || (storage == "runtime" && format != "jsonl")
+        {
+            return Err(format!(
+                "unsupported eval family format/storage: {}/{}",
+                format, storage
+            ));
+        }
+        let run_id_regex = registry_optional_string(family, "run_id_regex")?;
+        let run_id_field = registry_optional_string(family, "run_id_field")?;
+        let record_schema = registry_optional_string(family, "record_schema")?;
+        if format == "markdown" && run_id_regex.is_none()
+            || format == "jsonl" && (run_id_field.is_none() || record_schema.is_none())
+        {
+            return Err(format!(
+                "eval family {} has incomplete run-ID/schema fields",
+                family_id
+            ));
+        }
         let missing_reports_detail = registry_string(family, "missing_reports_detail")?;
         let missing_run_id_detail = registry_string(family, "missing_run_id_detail")?;
         let duplicate_run_id_detail = registry_string(family, "duplicate_run_id_detail")?;
@@ -1055,7 +1121,12 @@ fn load_family_contracts(registry_path: &Path) -> Result<Vec<EvalFamilyContract>
             check_id,
             count_label,
             filename_regex,
+            format,
+            storage,
+            required,
             run_id_regex,
+            run_id_field,
+            record_schema,
             missing_reports_detail,
             missing_run_id_detail,
             duplicate_run_id_detail,
@@ -1072,8 +1143,11 @@ fn load_family_contracts(registry_path: &Path) -> Result<Vec<EvalFamilyContract>
         Regex::new(&contract.filename_regex).map_err(|error| {
             format!("invalid filename regex for {}: {error}", contract.family_id)
         })?;
-        Regex::new(&contract.run_id_regex)
-            .map_err(|error| format!("invalid run-id regex for {}: {error}", contract.family_id))?;
+        if let Some(run_id_regex) = &contract.run_id_regex {
+            Regex::new(run_id_regex).map_err(|error| {
+                format!("invalid run-id regex for {}: {error}", contract.family_id)
+            })?;
+        }
         contracts.push(contract);
     }
     Ok(contracts)
@@ -1085,13 +1159,18 @@ fn eval_family_findings(
     results_dirs: &[PathBuf],
     require_reports: bool,
 ) -> Result<(usize, Vec<Finding>), String> {
-    let reports = markdown_reports(results_dirs)?;
+    let reports = eval_result_files(results_dirs, &contract.format)?;
     let filename_pattern = Regex::new(&contract.filename_regex)
         .map_err(|error| format!("invalid filename regex for {}: {error}", contract.family_id))?;
-    let run_id_pattern = Regex::new(&contract.run_id_regex)
+    let run_id_pattern = contract
+        .run_id_regex
+        .as_ref()
+        .map(|pattern| Regex::new(pattern))
+        .transpose()
         .map_err(|error| format!("invalid run-id regex for {}: {error}", contract.family_id))?;
     let mut findings = Vec::new();
     let mut seen_run_ids: HashMap<String, String> = HashMap::new();
+    let mut record_count = 0usize;
     if reports.is_empty() && require_reports {
         findings.push(finding(
             &contract.check_id,
@@ -1113,29 +1192,70 @@ fn eval_family_findings(
         }
         let text = fs::read_to_string(path)
             .map_err(|error| format!("read eval report {}: {error}", path.display()))?;
-        let run_id = run_id_pattern
-            .captures(&text)
-            .and_then(|captures| captures.get(1))
-            .map(|capture| capture.as_str().to_owned());
-        let Some(run_id) = run_id else {
-            findings.push(finding(
-                &contract.check_id,
-                &label,
-                &contract.missing_run_id_detail,
-            ));
-            continue;
+        let run_ids = if contract.format == "markdown" {
+            record_count += 1;
+            let run_id = run_id_pattern
+                .as_ref()
+                .and_then(|pattern| pattern.captures(&text))
+                .and_then(|captures| captures.get(1))
+                .map(|capture| capture.as_str().to_owned());
+            if run_id.is_none() {
+                findings.push(finding(
+                    &contract.check_id,
+                    &label,
+                    &contract.missing_run_id_detail,
+                ));
+            }
+            run_id.into_iter().collect()
+        } else {
+            let mut ids = Vec::new();
+            for line in text.lines().filter(|line| !line.trim().is_empty()) {
+                record_count += 1;
+                let Ok(record) = serde_json::from_str::<JsonOutput>(line) else {
+                    findings.push(finding(&contract.check_id, &label, "invalid-jsonl-record"));
+                    continue;
+                };
+                if record.get("schema").and_then(JsonOutput::as_str)
+                    != contract.record_schema.as_deref()
+                    || !matches!(
+                        record.get("status").and_then(JsonOutput::as_str),
+                        Some("complete" | "partial")
+                    )
+                {
+                    findings.push(finding(&contract.check_id, &label, "invalid-jsonl-record"));
+                    continue;
+                }
+                if let Some(run_id) = contract
+                    .run_id_field
+                    .as_deref()
+                    .and_then(|field| record.get(field))
+                    .and_then(JsonOutput::as_str)
+                    .filter(|value| !value.is_empty())
+                {
+                    ids.push(run_id.to_owned());
+                } else {
+                    findings.push(finding(
+                        &contract.check_id,
+                        &label,
+                        &contract.missing_run_id_detail,
+                    ));
+                }
+            }
+            ids
         };
-        if let Some(previous) = seen_run_ids.get(&run_id) {
-            findings.push(finding(
-                &contract.check_id,
-                &label,
-                format!("{}:{previous}", contract.duplicate_run_id_detail),
-            ));
+        for run_id in run_ids {
+            if let Some(previous) = seen_run_ids.get(&run_id) {
+                findings.push(finding(
+                    &contract.check_id,
+                    &label,
+                    format!("{}:{previous}", contract.duplicate_run_id_detail),
+                ));
+            }
+            seen_run_ids.insert(run_id, label.clone());
         }
-        seen_run_ids.insert(run_id, label);
     }
     findings.extend(ignored_path_findings(root, &reports)?);
-    Ok((reports.len(), findings))
+    Ok((record_count, findings))
 }
 
 fn validate(
@@ -1158,15 +1278,24 @@ fn validate(
     let mut eval_report_counts = BTreeMap::new();
     let mut findings = hook_findings;
     for contract in &contracts {
-        let results_dirs = eval_result_search_dirs(&canon_root, &contract.family_id, runtime_root)
-            .map_err(ValidationError::Archive)?;
-        let (report_count, family_findings) = eval_family_findings(
-            &canon_root,
-            contract,
-            &results_dirs,
-            reports_required(&results_dirs, archive_mounted),
-        )
-        .map_err(ValidationError::Other)?;
+        let results_dirs = if contract.storage == "runtime" {
+            crate::eval_archive_paths::runtime_eval_result_search_dir(
+                &canon_root,
+                runtime_root,
+                &contract.family_id,
+            )
+            .map_err(ValidationError::Archive)?
+            .into_iter()
+            .collect::<Vec<_>>()
+        } else {
+            eval_result_search_dirs(&canon_root, &contract.family_id, runtime_root)
+                .map_err(ValidationError::Archive)?
+        };
+        let require_reports = contract.required
+            && (contract.storage == "runtime" || reports_required(&results_dirs, archive_mounted));
+        let (report_count, family_findings) =
+            eval_family_findings(&canon_root, contract, &results_dirs, require_reports)
+                .map_err(ValidationError::Other)?;
         eval_report_counts.insert(contract.family_id.clone(), report_count);
         findings.extend(family_findings);
     }
@@ -1497,4 +1626,100 @@ pub fn run_cli(args: &[String]) -> i32 {
         );
     }
     i32::from(!blocking_findings(&report).is_empty())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{eval_family_findings, load_family_contracts};
+    use serde_json::json;
+    use std::fs;
+
+    fn oat_family_registry() -> &'static str {
+        r#"[[families]]
+id = "oat-step-diagnosis"
+check_id = "oat_step_diagnosis"
+count_label = "OAT_STEP_DIAGNOSIS_RECORDS"
+summary = "Optional local OAT diagnoses."
+producer = "agent-canon oat-step-diagnosis"
+format = "jsonl"
+storage = "runtime"
+required = false
+filename_regex = '^diagnoses\.jsonl$'
+record_schema = "agent_canon.oat_diagnosis.v1"
+run_id_field = "diagnostic_id"
+missing_reports_detail = "no-oat-step-diagnosis-records"
+missing_run_id_detail = "missing-oat-step-diagnosis-id"
+duplicate_run_id_detail = "duplicate-oat-step-diagnosis-id"
+"#
+    }
+
+    fn oat_record(diagnostic_id: &str) -> serde_json::Value {
+        json!({
+            "schema": "agent_canon.oat_diagnosis.v1",
+            "diagnostic_id": diagnostic_id,
+            "status": "partial",
+        })
+    }
+
+    #[test]
+    fn optional_jsonl_family_counts_valid_local_diagnostics_and_allows_absence() {
+        let root = tempfile::tempdir().expect("source root");
+        let registry = root.path().join("families.toml");
+        fs::write(&registry, oat_family_registry()).expect("write registry");
+        let family_dir = root.path().join("eval-results/oat-step-diagnosis");
+        fs::create_dir_all(&family_dir).expect("create runtime family fixture");
+        let report = family_dir.join("diagnoses.jsonl");
+        let contents = format!(
+            "{}\n{}\n",
+            serde_json::to_string(&oat_record("diag-1")).unwrap(),
+            serde_json::to_string(&oat_record("diag-2")).unwrap()
+        );
+        fs::write(&report, contents).expect("write local OAT fixture");
+
+        let families = load_family_contracts(&registry).expect("load family registry");
+        let (count, findings) = eval_family_findings(
+            root.path(),
+            &families[0],
+            std::slice::from_ref(&family_dir),
+            families[0].required,
+        )
+        .expect("validate JSONL family");
+        assert_eq!(count, 2);
+        assert!(findings.is_empty());
+
+        let empty = tempfile::tempdir().expect("empty runtime family");
+        let (count, findings) = eval_family_findings(
+            root.path(),
+            &families[0],
+            &[empty.path().to_path_buf()],
+            families[0].required,
+        )
+        .expect("optional absent family remains valid");
+        assert_eq!(count, 0);
+        assert!(findings.is_empty());
+    }
+
+    #[test]
+    fn jsonl_family_reports_duplicate_diagnostic_ids() {
+        let root = tempfile::tempdir().expect("source root");
+        let registry = root.path().join("families.toml");
+        fs::write(&registry, oat_family_registry()).expect("write registry");
+        let family_dir = root.path().join("eval-results/oat-step-diagnosis");
+        fs::create_dir_all(&family_dir).expect("create runtime family fixture");
+        let report = family_dir.join("diagnoses.jsonl");
+        let record = serde_json::to_string(&oat_record("diag-1")).unwrap();
+        fs::write(&report, format!("{record}\n{record}\n")).expect("write duplicate fixture");
+        let families = load_family_contracts(&registry).expect("load family registry");
+        let (count, findings) = eval_family_findings(
+            root.path(),
+            &families[0],
+            &[family_dir],
+            families[0].required,
+        )
+        .expect("validate JSONL family");
+        assert_eq!(count, 2);
+        assert!(findings.iter().any(|finding| finding
+            .detail
+            .starts_with("duplicate-oat-step-diagnosis-id")));
+    }
 }

@@ -26,6 +26,12 @@ struct Options {
     device: String,
 }
 
+struct SimpleBaseline {
+    revision: String,
+    threshold: f64,
+    targets: Vec<Value>,
+}
+
 #[derive(Clone)]
 struct PreparedTrace<'py> {
     values: Bound<'py, PyDict>,
@@ -285,10 +291,11 @@ fn python_trace<'py>(
         "complete"
     };
     let observed_step_ids = observed_step_ids[..extracted_step_count].to_vec();
-    let slices = py
-        .import("builtins")?
-        .getattr("slice")?
-        .call1((None, None, None))?;
+    let slices = py.import("builtins")?.getattr("slice")?.call1((
+        None::<usize>,
+        None::<usize>,
+        None::<usize>,
+    ))?;
     let selected_layer = hidden.get_item((slices.clone(), -1, slices))?;
     let values = PyDict::new(py);
     values.set_item("id", run_id)?;
@@ -414,6 +421,147 @@ fn model_fingerprint<'py>(
     bundle.set_item("control_gate", true)?;
     bundle.set_item("torch_version", torch.getattr("__version__")?)?;
     sha256_python(py, &bundle)
+}
+
+fn action_states<'py>(py: Python<'py>, trace: &PreparedTrace<'py>) -> PyResult<Bound<'py, PyAny>> {
+    let latent = trace.values.get_item("latent_states")?.ok_or_else(|| {
+        pyo3::exceptions::PyRuntimeError::new_err("OAT latent states are unavailable")
+    })?;
+    let slice = py.import("builtins")?.getattr("slice")?;
+    let steps = slice.call1((1_usize, None::<usize>, None::<usize>))?;
+    let dimensions = slice.call1((None::<usize>, None::<usize>, None::<usize>))?;
+    latent.get_item((steps, dimensions))
+}
+
+fn representation_scores<'py>(
+    py: Python<'py>,
+    trace: &PreparedTrace<'py>,
+    centroid: &Bound<'py, PyAny>,
+    train: &Bound<'py, PyModule>,
+    numpy: &Bound<'py, PyModule>,
+) -> PyResult<Vec<f64>> {
+    if !trace.scorable {
+        return Ok(Vec::new());
+    }
+    let actions = action_states(py, trace)?;
+    let difference = actions.call_method1("__sub__", (centroid,))?;
+    let squared = difference.call_method1("__mul__", (difference.clone(),))?;
+    let distances = squared.call_method1("sum", (1,))?.call_method0("tolist")?;
+    let raw_scores = numpy.getattr("asarray")?.call1((distances,))?;
+    let normalized = train.getattr("_normalize_scores")?.call1((raw_scores,))?;
+    let normalized = normalized.call_method0("tolist")?.extract::<Vec<f64>>()?;
+    if normalized.len() != trace.observed_step_ids.len()
+        || normalized.iter().any(|score| !score.is_finite())
+    {
+        return Err(pyo3::exceptions::PyValueError::new_err(format!(
+            "representation baseline score mapping is invalid for {}",
+            trace.run_id
+        )));
+    }
+    Ok(normalized)
+}
+
+fn train_success_centroid<'py>(
+    training: &[PreparedTrace<'py>],
+    calibration: &[PreparedTrace<'py>],
+    targets: &[PreparedTrace<'py>],
+    train: &Bound<'py, PyModule>,
+    numpy: &Bound<'py, PyModule>,
+    torch: &Bound<'py, PyModule>,
+    request: &Value,
+) -> PyResult<SimpleBaseline> {
+    let py = train.py();
+    let train_steps = training
+        .iter()
+        .map(|trace| action_states(py, trace))
+        .collect::<PyResult<Vec<_>>>()?;
+    let train_steps = PyList::new(py, &train_steps)?;
+    let cat_kwargs = PyDict::new(py);
+    cat_kwargs.set_item("dim", 0)?;
+    let all_train_steps = torch
+        .getattr("cat")?
+        .call((train_steps,), Some(&cat_kwargs))?;
+    let centroid = all_train_steps.call_method1("mean", (0,))?;
+    let alpha = request
+        .get("conformal_alpha")
+        .and_then(Value::as_f64)
+        .ok_or_else(|| pyo3::exceptions::PyValueError::new_err("conformal_alpha is invalid"))?;
+
+    let mut calibration_scores = Vec::new();
+    for trace in calibration {
+        calibration_scores.extend(representation_scores(py, trace, &centroid, train, numpy)?);
+    }
+    if calibration_scores.is_empty() {
+        return Err(pyo3::exceptions::PyValueError::new_err(
+            "representation baseline has no calibration step scores",
+        ));
+    }
+    let calibration_array = numpy.getattr("asarray")?.call1((calibration_scores,))?;
+    let threshold_kwargs = PyDict::new(py);
+    threshold_kwargs.set_item("alpha", alpha)?;
+    let threshold = train
+        .getattr("conformal_quantile_threshold")?
+        .call((calibration_array,), Some(&threshold_kwargs))?
+        .extract::<f64>()?;
+    if !threshold.is_finite() {
+        return Err(pyo3::exceptions::PyValueError::new_err(
+            "representation baseline calibration produced no finite threshold",
+        ));
+    }
+
+    let scores = targets
+        .iter()
+        .map(|trace| {
+            let values = representation_scores(py, trace, &centroid, train, numpy)?;
+            let scored = trace
+                .observed_step_ids
+                .iter()
+                .zip(values)
+                .map(|(step_id, score)| {
+                    json!({"step_id":step_id,"score":score,"selected":score > threshold})
+                })
+                .collect::<Vec<_>>();
+            Ok(json!({
+                "run_id": trace.run_id,
+                "extraction_status": trace.extraction_status,
+                "scored": scored,
+            }))
+        })
+        .collect::<PyResult<Vec<_>>>()?;
+    let identity = PyDict::new(py);
+    identity.set_item("centroid", centroid.call_method1("cpu", ())?)?;
+    identity.set_item("threshold", threshold)?;
+    identity.set_item("conformal_alpha", alpha)?;
+    identity.set_item(
+        "corpus_revision",
+        get_str(request, &["corpus_revision"]).unwrap_or(""),
+    )?;
+    identity.set_item(
+        "proxy_model_revision",
+        get_str(request, &["proxy_model_revision"]).unwrap_or(""),
+    )?;
+    let train_run_ids = request["splits"]["train"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|trace| trace.get("run_id").and_then(Value::as_str))
+        .map(str::to_owned)
+        .collect::<Vec<_>>();
+    identity.set_item("training_run_ids", train_run_ids)?;
+    let calibration_run_ids = request["splits"]["calibration"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|trace| trace.get("run_id").and_then(Value::as_str))
+        .map(str::to_owned)
+        .collect::<Vec<_>>();
+    identity.set_item("calibration_run_ids", calibration_run_ids)?;
+    let revision = sha256_python(py, &identity)?;
+    Ok(SimpleBaseline {
+        revision,
+        threshold,
+        targets: scores,
+    })
 }
 
 fn score_target<'py>(
@@ -593,6 +741,7 @@ fn run_python<'py>(
     let preprocessing_ms = preprocessing_started.elapsed().as_secs_f64() * 1000.0;
 
     let torch = py.import("torch")?;
+    let numpy = py.import("numpy")?;
     let seed = request
         .get("seed")
         .and_then(Value::as_u64)
@@ -619,6 +768,18 @@ fn run_python<'py>(
             .getattr("manual_seed_all")?
             .call1((seed,))?;
     }
+
+    let baseline_started = Instant::now();
+    let simple_baseline = train_success_centroid(
+        &training,
+        &calibration,
+        &targets,
+        &train,
+        &numpy,
+        &torch,
+        request,
+    )?;
+    let baseline_ms = baseline_started.elapsed().as_secs_f64() * 1000.0;
 
     let model = train.getattr("build_model")?.call1((64,))?;
     let train_kwargs = PyDict::new(py);
@@ -707,9 +868,18 @@ fn run_python<'py>(
             "model_load_ms": model_load_ms,
             "extraction_ms": extraction_ms,
             "preprocessing_ms": preprocessing_ms,
+            "baseline_ms": baseline_ms,
             "training_ms": training_ms,
             "calibration_ms": calibration_ms,
             "scoring_ms": scoring_ms,
+        },
+        "simple_representation": {
+            "revision": simple_baseline.revision,
+            "method": "train_success_centroid_l2",
+            "threshold": simple_baseline.threshold,
+            "fallback_min_detections": 0,
+            "score_normalization": "trajectory_median_mad",
+            "targets": simple_baseline.targets,
         },
         "targets": scores,
     }))

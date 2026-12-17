@@ -56,9 +56,9 @@ D_\alpha(p\|q)=\alpha\,\mathrm{KL}(q\|m)+(1-\alpha)\,\mathrm{KL}(p\|m),
 {\sum_t M_{i,t}}.
 $$
 
-The default coefficient is \(\alpha=0.8\). Teacher parameters are initialized
+The default coefficient is $\alpha=0.8$. Teacher parameters are initialized
 from the student and, after each student optimizer step, updated as
-\(\phi\leftarrow(1-\beta)\phi+\beta\theta\), with default \(\beta=0.05\).
+$\phi\leftarrow(1-\beta)\phi+\beta\theta$, with default $\beta=0.05$.
 The returned and evaluated checkpoint is the EMA teacher. The implementation
 computes the exact derivative of the displayed objective with respect to student
 logits; teacher distributions are constants during each update. No gradient is

@@ -22,6 +22,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::env;
 use std::io::Read;
 use std::path::Path;
+type TokenizedProblem = (String, Vec<usize>, Vec<usize>, Vec<usize>);
 
 pub const CHECKPOINT_VERSION: u32 = 1;
 pub const DEFAULT_SKEW_ALPHA: f64 = 0.8;
@@ -280,12 +281,14 @@ pub fn run_curriculum_round<B: CurriculumBackend, C: AnswerComparator>(
     }
 
     let mut rows = Vec::new();
-    let mut counts = CurriculumCounts::default();
-    counts.usage = CallUsage {
-        calls: 0,
-        input_tokens: Some(0),
-        output_tokens: Some(0),
-        estimated_cost_microunits: Some(0),
+    let mut counts = CurriculumCounts {
+        usage: CallUsage {
+            calls: 0,
+            input_tokens: Some(0),
+            output_tokens: Some(0),
+            estimated_cost_microunits: Some(0),
+        },
+        ..Default::default()
     };
     for topic in topics {
         if topic.trim().is_empty() {
@@ -751,9 +754,9 @@ impl CpuLinearCausalLm {
                 .get_mut(2 * size + previous)
                 .ok_or_else(|| format!("prefix token id out of range: {previous}"))?;
             *slot = 1.0;
-            for output in 0..size {
+            for (output, bias) in bias_gradient.iter_mut().enumerate() {
                 let delta = item.gradient[output];
-                bias_gradient[output] += delta;
+                *bias += delta;
                 let row = output * width;
                 for input in 0..width {
                     weight_gradient[row + input] += delta * features[input];
@@ -1369,7 +1372,7 @@ impl OpstTrainer {
     fn train_batch(
         &mut self,
         objective: TrainingObjective,
-        problems: &[(String, Vec<usize>, Vec<usize>, Vec<usize>)],
+        problems: &[TokenizedProblem],
     ) -> Result<(f64, usize), String> {
         let problem_count = problems.len();
         let rollout_count = 1;
@@ -1736,7 +1739,7 @@ fn run_train_cli(args: &[String]) -> i32 {
     };
     let boundary = match crate::runtime_boundary::RuntimeArtifactBoundary::for_source(
         &source_root,
-        runtime_root.as_deref().map(|path| Path::new(path)),
+        runtime_root.as_deref().map(Path::new),
         true,
     ) {
         Ok(boundary) => boundary,

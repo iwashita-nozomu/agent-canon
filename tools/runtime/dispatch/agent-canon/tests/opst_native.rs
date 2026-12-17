@@ -267,8 +267,7 @@ fn case(
     rationale: &str,
     answer: &str,
     fresh: &str,
-    paraphrase: &str,
-    paraphrase_answer: &str,
+    (paraphrase, paraphrase_answer): (&str, &str),
     rollouts: &[&str],
     oracle: Option<&str>,
 ) -> FixtureCase {
@@ -311,8 +310,7 @@ fn paraphrase_answer_change_is_rejected_separately() {
         "Count the red dots.",
         "red",
         "red",
-        "Compare the dot colors.",
-        "blue",
+        ("Compare the dot colors.", "blue"),
         &["red", "blue"],
         None,
     )]);
@@ -345,8 +343,7 @@ fn unstable_candidate_and_oracle_disagreement_are_reported_without_leaking_answe
         "The candidate rationale says red.",
         "red",
         "red",
-        "Compare the number of dots by color.",
-        "red",
+        ("Compare the number of dots by color.", "red"),
         &["red", "blue"],
         Some("blue"),
     )]);
@@ -387,8 +384,7 @@ fn self_consistent_wrong_candidate_is_not_called_correct() {
         "The generated candidate claims red.",
         "red",
         "red",
-        "Compare the number of dots by color.",
-        "red",
+        ("Compare the number of dots by color.", "red"),
         &["red", "red"],
         Some("blue"),
     )]);
@@ -421,8 +417,7 @@ fn exact_problem_text_is_deduplicated_across_topics_and_rounds() {
         "Count the red dots.",
         "three",
         "three",
-        "Count red dots.",
-        "three",
+        ("Count red dots.", "three"),
         &[],
         None,
     );

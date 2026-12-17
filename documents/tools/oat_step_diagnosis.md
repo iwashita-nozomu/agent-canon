@@ -3,6 +3,7 @@
 contract tool
 responsibility Defines the opt-in OAT step-diagnosis request, provider, and artifact contract.
 upstream design ../../agents/skills/agent-log-analysis.md owns evidence interpretation and repair boundary
+upstream design ../../eval/definitions/eval_result_families.toml owns the optional local result family
 upstream design ../runtime/runtime-log-archive.md keeps runtime artifacts outside source trees
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/oat_diagnosis.rs validates cohorts and writes diagnosis records
 upstream implementation ../../tools/runtime/python-provider/src/oat_runtime.rs invokes the pinned OAT implementation
@@ -23,7 +24,9 @@ logs. The caller supplies one JSON request with the selected visible fields.
 The input bundle includes only question text, structured tool-event summaries,
 assistant output, original step IDs, evidence locators, and outcome-rubric
 references. Hidden reasoning and private session storage are outside the
-request contract.
+request contract. A metadata-only approved trace export can anchor `run_id` and
+task grouping, but it does not supply question or step text; the caller must
+provide those allowed visible fields in this cohort.
 
 ## Request
 
@@ -87,6 +90,12 @@ values must be disjoint from each other and every target group. A
 `failure_attribution` target must have a rubric-confirmed failure. `detection`
 may include successful, failed, or unknown outcomes.
 
+Use the approved exported `trace_id` as `run_id` when the trace is qualified by
+the existing agent-loop trace export. That export contains only trace identity,
+agent label, and timestamp; it does not supply the question or visible step
+summaries, so those remain explicit cohort fields and are never recovered from
+session files.
+
 An annotated failure target may include `contributing_step_ids`. These IDs are
 used only for step precision, recall, F1, and AUPRC when target coverage is
 complete; the Rust adapter removes them before sending the request to OAT.
@@ -120,6 +129,17 @@ uses `calibration` for its conformal threshold. It uses the pinned OAT
 question-conditioned gated Neural CDE, cubic control interpolation, Euler
 solver, and trajectory median/MAD score normalization.
 
+The offline comparators use the same supplied target set. `status_rule` selects
+steps whose visible tool-event status is `error`, `fail`, `failed`, `failure`,
+`timeout`, or `exception`, or whose visible `error_summary` is non-empty.
+`simple_representation` computes squared L2 distance from the centroid of
+train-success step vectors in the same train-fitted PCA space, applies the
+same per-trajectory median/MAD score normalization, and calibrates its own
+conformal threshold on the separate calibration split. Both comparators allow
+empty predictions and have no top-k fallback. An LLM review baseline is marked
+`not_run_offline`; this command does not call a remote or additional large
+model for comparison.
+
 Selection uses only `score > threshold`. There is no top-k fallback, including
 for normal detection traces, so an empty candidate set is a valid result.
 Target-batch CORAL alignment is disabled. The CP threshold is recorded, but the
@@ -131,8 +151,9 @@ before selecting a repair owner.
 
 ## Artifact and limits
 
-The command appends one JSON record to
-`oat-diagnoses/diagnoses.jsonl` under the explicit external runtime root, with
+The command appends one JSON record to the selected `oat-step-diagnosis`
+Eval family at
+`eval-results/oat-step-diagnosis/diagnoses.jsonl` under the explicit external runtime root, with
 mode `0600`. The record contains step IDs, scores, thresholds, selected flags,
 evidence locators, coverage, outcome-rubric references, model/calibration
 revisions, split fingerprints, available annotated-target metrics, and phase
@@ -151,10 +172,10 @@ selected Python environment must already provide the pinned OAT dependencies
 declared dependencies). If the provider, packages, model, or calibration data
 are unavailable, the command fails without writing a diagnosis record.
 
-This producer does not run benchmark comparisons or claim performance for
-AgentCanon traces. It computes OAT-only step metrics when an annotated target
-is explicitly supplied, but no such held-out evaluation was run for this
-implementation. Published OAT benchmark figures are not local results.
-Comparisons with status rules, simple representation checks, and LLM review,
-as well as cold and warm latency or peak-memory studies, remain unmeasured
-until an approved held-out evaluation is selected and executed.
+This producer computes OAT, status-rule, and centroid-baseline metrics on the
+same supplied target set when required annotations are present. It does not run
+published benchmark reproduction or claim performance for AgentCanon traces;
+no model was trained and no held-out trace evaluation was run for this change.
+LLM review comparisons, cold/warm cache timing, end-to-end latency, and peak
+memory remain unmeasured. Published OAT benchmark figures are not local
+results.

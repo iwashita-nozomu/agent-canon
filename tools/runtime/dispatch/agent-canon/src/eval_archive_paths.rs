@@ -1,6 +1,6 @@
 // @dependency-start
 // contract implementation
-// responsibility Resolves the native eval checker's read-only mounted archive and family search paths.
+// responsibility Resolves read-only archived Eval family paths and selected runtime-local family paths.
 // upstream design ../../../../../documents/runtime/runtime-log-archive.md owns archive root and family layout
 // upstream implementation log_repository_identity.rs owns stable repository identities after the archive path migration
 // upstream implementation runtime_boundary.rs owns external runtime path containment and no-create resolution
@@ -11,14 +11,16 @@
 // downstream implementation eval_accumulation_check.rs reads accumulated hook and eval results
 // @dependency-end
 
-//! Read-only archive paths used by the native eval accumulation checker.
+//! Read-only archive and runtime-local Eval family paths used by native readers.
 
 use crate::log_repository_identity::{
     repo_log_key, SOURCE_REMOTE_ENV, SOURCE_REMOTE_NAME_ENV, STABLE_ID_ENV,
 };
 use crate::python_text::python_strip;
 use crate::runtime_boundary::RuntimeSpoolBoundary;
-use crate::runtime_boundary::{resolve_external_artifact_path, RuntimeArtifactBoundary};
+use crate::runtime_boundary::{
+    resolve_external_artifact_path, RuntimeArtifactBoundary, RUNTIME_ROOT_ENV,
+};
 use std::collections::{BTreeMap, HashSet};
 use std::env;
 use std::path::{Path, PathBuf};
@@ -563,6 +565,22 @@ pub fn eval_result_search_dirs(
     ]))
 }
 
+/// Resolve one optional Eval result directory owned by the external runtime root.
+///
+/// This location is local runtime evidence, separate from the `agent-canon-log` archive.
+pub fn runtime_eval_result_search_dir(
+    canon_root: &Path,
+    runtime_root: Option<&Path>,
+    family: &str,
+) -> Result<Option<PathBuf>, String> {
+    if runtime_root.is_none() && env::var_os(RUNTIME_ROOT_ENV).is_none_or(|value| value.is_empty())
+    {
+        return Ok(None);
+    }
+    let path = Path::new("eval-results").join(archive_safe_slug(family));
+    RuntimeArtifactBoundary::resolve_read_path(canon_root, runtime_root, &path).map(Some)
+}
+
 /// Return repository-scoped, legacy-import, and unscoped hook result directories.
 pub fn hook_result_search_dirs(
     requested_root: &Path,
@@ -637,6 +655,21 @@ mod source_root_tests {
         fs::create_dir_all(&nested).unwrap();
         fs::write(nested.join("README.md"), "marker\n").unwrap();
         assert_eq!(agent_canon_root(&source).unwrap(), source);
+    }
+
+    #[test]
+    fn optional_runtime_eval_family_stays_inside_the_selected_runtime_root() {
+        let temporary = tempfile::tempdir().unwrap();
+        let source = temporary.path().join("source");
+        let runtime = temporary.path().join("runtime");
+        fs::create_dir_all(&source).unwrap();
+        fs::create_dir_all(&runtime).unwrap();
+        let source = fs::canonicalize(source).unwrap();
+        let runtime = fs::canonicalize(runtime).unwrap();
+        assert_eq!(
+            runtime_eval_result_search_dir(&source, Some(&runtime), "oat-step-diagnosis").unwrap(),
+            Some(runtime.join("eval-results/oat-step-diagnosis"))
+        );
     }
 
     #[cfg(unix)]

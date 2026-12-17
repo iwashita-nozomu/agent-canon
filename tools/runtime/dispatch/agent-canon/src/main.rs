@@ -183,7 +183,7 @@ Commands:
   historical-skill-usage-read --path <skill_usage.jsonl>
   generate-agent-improvement-guide [--root ROOT] [--runtime-root ROOT] [--out PATH] [--output-mode 600|644]
   generate-agent-runtime-dashboard [--root ROOT] [--runtime-root ROOT] [--out PATH] [--compact-out PATH] [--api-out PATH] [--recent-days DAYS]
-  oat-step-diagnosis --input PATH --oat-root PATH --proxy-model LOCAL_DIR [--provider PATH] [--device cpu|cuda] [--root PATH] [--runtime-root PATH] [--out RELATIVE_PATH]
+  oat-step-diagnosis --input PATH --oat-root PATH --proxy-model LOCAL_SNAPSHOTS/REVISION [--provider PATH] [--device cpu|cuda] [--root PATH] [--runtime-root PATH]
   issue-sync [--repo OWNER/REPO] [--issue-url URL] [options]
   eval-accumulation-check [--root ROOT] [--runtime-root ROOT] [--family-registry PATH] [--format text|json] [--compact-out PATH]
   oop-python-rule-inventory|oop-cpp-rule-inventory [--root <repo-root>] [--format text|json|markdown]

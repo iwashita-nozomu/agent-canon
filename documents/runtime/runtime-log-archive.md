@@ -7,6 +7,7 @@ upstream implementation ../../tools/runtime/dispatch/agent-canon/src/eval_archiv
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/runtime_log_archive.rs canonical native archive publisher
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/eval_accumulation_check.rs eval completeness gate
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/codex_runtime_summary.rs exports bounded Codex runtime summaries
+downstream implementation ../../tools/runtime/dispatch/agent-canon/src/oat_diagnosis.rs writes a selected local-only Eval family
 downstream design runtime-log-archive-migration.md archive migration route
 @dependency-end
 -->
@@ -68,7 +69,7 @@ $RUNTIME/
     spool/private-feedback/       # host staging copy for private feedback
   tasks/<task-id>/                # logs, reports, locks, receipts
   codex-home/                     # managed isolated Codex surfaces
-  oat-diagnoses/diagnoses.jsonl   # explicitly selected local OAT score artifacts
+  eval-results/oat-step-diagnosis/diagnoses.jsonl  # optional local OAT Eval-family artifacts
 
 $INSTALL_ROOT_PARENT/agent-canon-log/  # host-owned operational archive checkout
 ```
@@ -115,9 +116,9 @@ archive checkout (`agent-reports/<repo-key>/...`); `$RUNTIME` holds producer
 spools, staging data, and the explicitly selected local OAT diagnosis artifact.
 
 The optional `oat-step-diagnosis` command writes its score/step-locator records
-to the runtime-local `oat-diagnoses/diagnoses.jsonl`. It stores no trace text or
-model weights and is read by the existing runtime dashboard. It is not an
-archive publication request or an eval-family benchmark result.
+to the optional runtime-local `oat-step-diagnosis` Eval family. It stores no
+trace text or model weights and is read by the existing runtime dashboard. It
+does not publish the local family to the log archive.
 
 ## Operational responsibility and delivery routing
 

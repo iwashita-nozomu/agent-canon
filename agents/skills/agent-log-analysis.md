@@ -66,7 +66,7 @@ downstream design agent-eval-accumulation.md repairs missing accumulated eval fa
 
 When OAT diagnosis was explicitly selected, read its records from the dashboard's
 `oat_step_diagnostics` field or the external runtime artifact at
-`oat-diagnoses/diagnoses.jsonl`. It is a local, offline producer over the caller's
+`eval-results/oat-step-diagnosis/diagnoses.jsonl`. It is a local, offline producer over the caller's
 explicit trace bundle; it does not discover sessions or collect logs. Its input
 contains the question, visible tool-event summaries, visible assistant output,
 and rubric outcome references. Hidden reasoning and private session storage are

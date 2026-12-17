@@ -45,6 +45,7 @@ struct ResultFamily {
     family: String,
     directory: PathBuf,
     reports: Vec<PathBuf>,
+    report_count: usize,
     statuses: Counter,
 }
 
@@ -185,6 +186,7 @@ impl HookParseErrors {
 #[derive(Clone, Debug)]
 struct Evidence {
     root: PathBuf,
+    runtime_root: Option<PathBuf>,
     issue_refs: Vec<String>,
     pending_issue_packet_count: usize,
     unnumbered_pending_issue_packet_count: usize,
@@ -901,6 +903,7 @@ fn collect_evidence(
         issue_refs: pending_issue_packets.issue_refs,
         pending_issue_packet_count: pending_issue_packets.packet_count,
         unnumbered_pending_issue_packet_count: pending_issue_packets.unnumbered_count,
+        runtime_root: runtime_root.map(Path::to_path_buf),
         knowledge_entries: knowledge_entries(),
         records,
         oat_diagnoses,
@@ -922,7 +925,9 @@ fn read_oat_diagnoses(
         Some(runtime_root),
         false,
     )?;
-    let Some(bytes) = boundary.read_bytes(Path::new("oat-diagnoses/diagnoses.jsonl"))? else {
+    let Some(bytes) =
+        boundary.read_bytes(Path::new("eval-results/oat-step-diagnosis/diagnoses.jsonl"))?
+    else {
         return Ok(Vec::new());
     };
     let mut diagnoses = Vec::new();
@@ -938,6 +943,100 @@ fn read_oat_diagnoses(
         diagnoses.push(value);
     }
     Ok(diagnoses)
+}
+
+fn project_oat_baseline_steps(value: &Value, method: &str) -> Option<Vec<Value>> {
+    value
+        .get("baselines")?
+        .get(method)?
+        .get("steps")?
+        .as_array()?
+        .iter()
+        .filter(|step| step.get("selected") == Some(&Value::Bool(true)))
+        .map(|step| {
+            Some(json!({
+                "step_id": step.get("step_id")?.as_str()?,
+                "score": step.get("score")?.as_f64()?,
+                "threshold": step.get("threshold")?.as_f64()?,
+                "evidence_locator": step.get("evidence_locator")?.as_str()?,
+            }))
+        })
+        .collect()
+}
+
+fn project_eval_metrics(value: &Value) -> Option<Value> {
+    let status = value.get("status")?.as_str()?;
+    if ![
+        "complete",
+        "incomplete_coverage",
+        "labels_unavailable",
+        "no_positive_labels",
+        "no_scored_steps",
+        "outcome_unknown",
+    ]
+    .contains(&status)
+    {
+        return None;
+    }
+    Some(json!({
+        "status": status,
+        "step_precision": value.get("step_precision").and_then(Value::as_f64),
+        "step_recall": value.get("step_recall").and_then(Value::as_f64),
+        "step_f1": value.get("step_f1").and_then(Value::as_f64),
+        "step_auprc": value.get("step_auprc").and_then(Value::as_f64),
+        "normal_run_false_alarm": value.get("normal_run_false_alarm").and_then(Value::as_bool),
+        "normal_step_false_positive_rate": value.get("normal_step_false_positive_rate").and_then(Value::as_f64),
+        "annotations_available": value.get("annotations_available").and_then(Value::as_bool),
+    }))
+}
+
+fn project_normal_detection(value: &Value) -> Option<Value> {
+    if value.is_null() {
+        return Some(Value::Null);
+    }
+    let result = |method: &str| -> Option<Value> {
+        let value = value.get(method)?;
+        Some(json!({
+            "complete_normal_runs": value.get("complete_normal_runs")?.as_u64()?,
+            "normal_runs_with_candidates": value.get("normal_runs_with_candidates")?.as_u64()?,
+            "normal_run_false_alarm_rate": value.get("normal_run_false_alarm_rate").and_then(Value::as_f64),
+            "scored_normal_steps": value.get("scored_normal_steps")?.as_u64()?,
+            "selected_normal_steps": value.get("selected_normal_steps")?.as_u64()?,
+            "normal_step_false_positive_rate": value.get("normal_step_false_positive_rate").and_then(Value::as_f64),
+        }))
+    };
+    let llm_status = value.get("llm_review")?.get("status")?.as_str()?;
+    Some(json!({
+        "oat": result("oat")?,
+        "status_rule": result("status_rule")?,
+        "simple_representation": result("simple_representation")?,
+        "llm_review": {"status": llm_status},
+    }))
+}
+
+fn project_failure_summary(value: &Value) -> Option<Value> {
+    let result = |method: &str| -> Option<Value> {
+        let value = value.get(method)?;
+        let status = value.get("status")?.as_str()?;
+        if !["complete", "unavailable"].contains(&status) {
+            return None;
+        }
+        Some(json!({
+            "status": status,
+            "annotated_failure_runs": value.get("annotated_failure_runs")?.as_u64()?,
+            "evaluated_failure_runs": value.get("evaluated_failure_runs")?.as_u64()?,
+            "macro_step_precision": value.get("macro_step_precision").and_then(Value::as_f64),
+            "macro_step_recall": value.get("macro_step_recall").and_then(Value::as_f64),
+            "macro_step_f1": value.get("macro_step_f1").and_then(Value::as_f64),
+            "macro_step_auprc": value.get("macro_step_auprc").and_then(Value::as_f64),
+        }))
+    };
+    Some(json!({
+        "oat": result("oat")?,
+        "status_rule": result("status_rule")?,
+        "simple_representation": result("simple_representation")?,
+        "llm_review": {"status": value.get("llm_review")?.get("status")?.as_str()?},
+    }))
 }
 
 fn project_oat_diagnosis(value: Value) -> Option<Value> {
@@ -984,19 +1083,15 @@ fn project_oat_diagnosis(value: Value) -> Option<Value> {
                 })
                 .collect::<Option<Vec<_>>>()?;
             let evaluation = target.get("evaluation")?;
-            let evaluation_status = evaluation.get("status")?.as_str()?;
-            if ![
-                "complete",
-                "incomplete_coverage",
-                "labels_unavailable",
-                "no_positive_labels",
-                "no_scored_steps",
-                "outcome_unknown",
-            ]
-            .contains(&evaluation_status)
-            {
-                return None;
-            }
+            let evaluation = project_eval_metrics(evaluation)?;
+            let baseline_evaluation = target.get("baseline_evaluation")?;
+            let status_rule_evaluation =
+                project_eval_metrics(baseline_evaluation.get("status_rule")?)?;
+            let simple_representation_evaluation =
+                project_eval_metrics(baseline_evaluation.get("simple_representation")?)?;
+            let status_rule_selected_steps = project_oat_baseline_steps(target, "status_rule")?;
+            let simple_representation_selected_steps =
+                project_oat_baseline_steps(target, "simple_representation")?;
             if target.get("selected_step_count")?.as_u64()? != selected.len() as u64
                 || target.get("original_step_count")?.as_u64()?
                     != target.get("scored_step_count")?.as_u64()? + unknown_step_ids.len() as u64
@@ -1018,20 +1113,22 @@ fn project_oat_diagnosis(value: Value) -> Option<Value> {
                 "unknown_steps": unknown_steps,
                 "selected_step_count": target.get("selected_step_count")?.as_u64()?,
                 "selected_steps": selected,
-                "evaluation": {
-                    "status": evaluation_status,
-                    "step_precision": evaluation.get("step_precision").and_then(Value::as_f64),
-                    "step_recall": evaluation.get("step_recall").and_then(Value::as_f64),
-                    "step_f1": evaluation.get("step_f1").and_then(Value::as_f64),
-                    "step_auprc": evaluation.get("step_auprc").and_then(Value::as_f64),
-                    "normal_run_false_alarm": evaluation.get("normal_run_false_alarm").and_then(Value::as_bool),
-                    "normal_step_false_positive_rate": evaluation.get("normal_step_false_positive_rate").and_then(Value::as_f64),
+                "evaluation": evaluation,
+                "baseline_evaluation": {
+                    "status_rule": status_rule_evaluation,
+                    "simple_representation": simple_representation_evaluation,
+                },
+                "baseline_selected_steps": {
+                    "status_rule": status_rule_selected_steps,
+                    "simple_representation": simple_representation_selected_steps,
                 },
             }))
         })
         .collect::<Option<Vec<_>>>()?;
     let coverage = value.get("coverage_summary")?;
     let normal_detection = value.get("normal_detection_summary")?;
+    let failure_summary = value.get("failure_attribution_summary")?;
+    let baselines = value.get("baselines")?;
     let coverage_summary = json!({
         "target_runs": coverage.get("target_runs")?.as_u64()?,
         "complete_target_runs": coverage.get("complete_target_runs")?.as_u64()?,
@@ -1041,18 +1138,21 @@ fn project_oat_diagnosis(value: Value) -> Option<Value> {
         "unknown_steps": coverage.get("unknown_steps")?.as_u64()?,
         "step_coverage": coverage.get("step_coverage").and_then(Value::as_f64),
     });
-    let normal_detection_summary = if normal_detection.is_null() {
-        Value::Null
-    } else {
-        json!({
-            "complete_normal_runs": normal_detection.get("complete_normal_runs")?.as_u64()?,
-            "normal_runs_with_candidates": normal_detection.get("normal_runs_with_candidates")?.as_u64()?,
-            "normal_run_false_alarm_rate": normal_detection.get("normal_run_false_alarm_rate").and_then(Value::as_f64),
-            "scored_normal_steps": normal_detection.get("scored_normal_steps")?.as_u64()?,
-            "selected_normal_steps": normal_detection.get("selected_normal_steps")?.as_u64()?,
-            "normal_step_false_positive_rate": normal_detection.get("normal_step_false_positive_rate").and_then(Value::as_f64),
-        })
-    };
+    let normal_detection_summary = project_normal_detection(normal_detection)?;
+    let failure_attribution_summary = project_failure_summary(failure_summary)?;
+    let baseline_summary = json!({
+        "status_rule": {
+            "method": baselines.get("status_rule")?.get("method")?.as_str()?,
+            "threshold": baselines.get("status_rule")?.get("threshold")?.as_f64()?,
+        },
+        "simple_representation": {
+            "method": baselines.get("simple_representation")?.get("method")?.as_str()?,
+            "revision": baselines.get("simple_representation")?.get("revision")?.as_str()?,
+            "threshold": baselines.get("simple_representation")?.get("threshold")?.as_f64()?,
+            "fallback_min_detections": baselines.get("simple_representation")?.get("fallback_min_detections")?.as_u64()?,
+        },
+        "llm_review": {"status": baselines.get("llm_review")?.get("status")?.as_str()?},
+    });
     Some(json!({
         "diagnostic_id": value.get("diagnostic_id")?.as_str()?,
         "created_at": value.get("created_at")?.as_str()?,
@@ -1063,6 +1163,8 @@ fn project_oat_diagnosis(value: Value) -> Option<Value> {
         "calibration_revision": value.get("calibration")?.get("revision")?.as_str()?,
         "coverage_summary": coverage_summary,
         "normal_detection_summary": normal_detection_summary,
+        "failure_attribution_summary": failure_attribution_summary,
+        "baselines": baseline_summary,
         "targets": targets,
     }))
 }
@@ -1305,11 +1407,43 @@ fn result_families(
             Ok(ResultFamily {
                 family: family.into(),
                 directory: directories[0].clone(),
+                report_count: reports.len(),
                 reports: reports.into_iter().collect(),
                 statuses,
             })
         })
         .collect()
+}
+
+fn oat_result_family(
+    evidence: &Evidence,
+    diagnoses: &[Value],
+) -> Result<Option<ResultFamily>, String> {
+    let Some(directory) = crate::eval_archive_paths::runtime_eval_result_search_dir(
+        &evidence.root,
+        evidence.runtime_root.as_deref(),
+        "oat-step-diagnosis",
+    )?
+    else {
+        return Ok(None);
+    };
+    let report = directory.join("diagnoses.jsonl");
+    let reports = if report.is_file() {
+        vec![report]
+    } else {
+        Vec::new()
+    };
+    let mut statuses = Counter::default();
+    for diagnosis in diagnoses {
+        statuses.add(str_field(diagnosis, "status"));
+    }
+    Ok(Some(ResultFamily {
+        family: "oat-step-diagnosis".into(),
+        directory,
+        report_count: diagnoses.len(),
+        reports,
+        statuses,
+    }))
 }
 
 fn valid_source_sync(path: &Path) -> Option<Value> {
@@ -2581,9 +2715,12 @@ fn dashboard_outputs(
     let source_sync = valid_source_sync(Path::new(
         "/var/lib/agent-canon/source-sync/source-sync.json",
     ));
-    let families = result_families(&evidence.root, options.runtime_root.as_deref(), cutoff)?;
-    let family_values = families.iter().map(|family| json!({"family":family.family,"directory":family.directory,"reports":family.reports,"failed_reports":family.reports.iter().filter(|path| report_status(path) == "fail").collect::<Vec<_>>(),"status_counts":family.statuses.json()})).collect::<Vec<_>>();
     let count_value = |counts: &EvidenceCounts| json!({"statuses":counts.statuses.json(),"failures":counts.failures.json(),"files":counts.files.json(),"events":counts.events.json(),"namespaces":counts.namespaces.json(),"tools":counts.tools.json(),"skills":counts.skills.json(),"skill_usage_observation_status":if counts.skills.total()==0{"unknown"}else{"observed"},"candidate_skills":counts.candidate_skills.json(),"candidate_workflows":counts.candidate_workflows.json(),"candidate_tools":counts.candidate_tools.json(),"skill_events":counts.skill_events.json(),"skill_sources":counts.skill_sources.json(),"feedback_labels":counts.feedback_labels.json(),"feedback_targets":counts.feedback_targets.json(),"feedback_actions":counts.feedback_actions.json(),"checker_targets":counts.checker_targets.json(),"failure_targets":counts.failure_targets.json(),"quality":counts.quality.json()});
+    let mut families = result_families(&evidence.root, options.runtime_root.as_deref(), cutoff)?;
+    if let Some(oat_family) = oat_result_family(evidence, &oat_diagnostics)? {
+        families.push(oat_family);
+    }
+    let family_values = families.iter().map(|family| json!({"family":family.family,"directory":family.directory,"reports":family.reports,"report_count":family.report_count,"failed_reports":family.reports.iter().filter(|path| report_status(path) == "fail").collect::<Vec<_>>(),"status_counts":family.statuses.json()})).collect::<Vec<_>>();
     let timed_int = |values: &[crate::dashboard_token_usage::TimedIntMetric]| {
         values
             .iter()
@@ -3103,7 +3240,23 @@ mod tests {
             "model": {"revision":"model-v1"},
             "calibration": {"revision":"calibration-v1"},
             "coverage_summary":{"target_runs":1,"complete_target_runs":0,"partial_target_runs":1,"original_steps":2,"scored_steps":1,"unknown_steps":1,"step_coverage":0.5},
-            "normal_detection_summary":null,
+            "normal_detection_summary":{
+                "oat":{"complete_normal_runs":0,"normal_runs_with_candidates":0,"normal_run_false_alarm_rate":null,"scored_normal_steps":0,"selected_normal_steps":0,"normal_step_false_positive_rate":null},
+                "status_rule":{"complete_normal_runs":0,"normal_runs_with_candidates":0,"normal_run_false_alarm_rate":null,"scored_normal_steps":0,"selected_normal_steps":0,"normal_step_false_positive_rate":null},
+                "simple_representation":{"complete_normal_runs":0,"normal_runs_with_candidates":0,"normal_run_false_alarm_rate":null,"scored_normal_steps":0,"selected_normal_steps":0,"normal_step_false_positive_rate":null},
+                "llm_review":{"status":"not_run_offline"}
+            },
+            "failure_attribution_summary":{
+                "oat":{"status":"unavailable","annotated_failure_runs":0,"evaluated_failure_runs":0},
+                "status_rule":{"status":"unavailable","annotated_failure_runs":0,"evaluated_failure_runs":0},
+                "simple_representation":{"status":"unavailable","annotated_failure_runs":0,"evaluated_failure_runs":0},
+                "llm_review":{"status":"not_run_offline"}
+            },
+            "baselines":{
+                "status_rule":{"method":"visible_tool_event_error_status","threshold":0.5},
+                "simple_representation":{"method":"train_success_centroid_l2","revision":"centroid-v1","threshold":1.0,"fallback_min_detections":0},
+                "llm_review":{"status":"not_run_offline"}
+            },
             "targets": [{
                 "run_id":"run-1","outcome":"success","rubric_id":"rubric-v1",
                 "outcome_locator":"rubric/result","coverage":"partial",
@@ -3111,6 +3264,11 @@ mod tests {
                 "unknown_step_ids":["step-b"],
                 "unknown_steps":[{"step_id":"step-b","reason":"input_unobservable","evidence_locator":"trace/steps/1"}],
                 "evaluation":{"status":"incomplete_coverage"},
+                "baseline_evaluation":{"status_rule":{"status":"incomplete_coverage"},"simple_representation":{"status":"incomplete_coverage"}},
+                "baselines":{
+                    "status_rule":{"steps":[{"step_id":"step-a","score":0.0,"threshold":0.5,"selected":false,"status":"scored"},{"step_id":"step-b","status":"unknown","selected":false}]},
+                    "simple_representation":{"steps":[{"step_id":"step-a","score":0.5,"threshold":1.0,"selected":false,"status":"scored"},{"step_id":"step-b","status":"unknown","selected":false}]}
+                },
                 "steps":[
                     {"step_id":"step-a","score":2.0,"threshold":1.0,"selected":true,"evidence_locator":"trace/steps/0"},
                     {"step_id":"step-b","status":"unknown","selected":false,"evidence_locator":"trace/steps/1"}
@@ -3140,7 +3298,18 @@ mod tests {
             "incomplete_coverage"
         );
         assert_eq!(projected["coverage_summary"]["step_coverage"], 0.5);
-        assert!(projected["normal_detection_summary"].is_null());
+        assert_eq!(
+            projected["baselines"]["llm_review"]["status"],
+            "not_run_offline"
+        );
+        assert_eq!(
+            projected["normal_detection_summary"]["oat"]["complete_normal_runs"],
+            0
+        );
+        assert_eq!(
+            projected["failure_attribution_summary"]["oat"]["status"],
+            "unavailable"
+        );
         assert!(projected.get("trace_text").is_none());
         assert!(projected["targets"][0].get("steps").is_none());
     }

@@ -40,6 +40,9 @@ PyTorch, TorchCDE, TorchDiffEq, Transformers, scikit-learn, and NumPy. Only
 AgentCanon's Rust request and response adapters are in this crate; the OAT
 implementation remains third-party source at revision
 `7aeefc14c7eacb53560b154fbf7e7ac112e980d2` under its upstream MIT license.
+The provider also runs a calibrated train-success centroid L2 comparator on the
+same PCA representation; the caller-side native adapter supplies the visible
+tool-status baseline. Neither baseline uses a minimum-detection fallback.
 
 The caller owns its provider environment and input/output filesystem authority.
 Retire an old Python owner after its consumer and independent validation move to

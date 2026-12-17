@@ -2393,6 +2393,7 @@ entries:
     docs:
       - tools/README.md
       - documents/tools/oat_step_diagnosis.md
+      - eval/definitions/README.md
       - agents/skills/agent-log-analysis.md
       - documents/runtime/runtime-log-archive.md
     tests:

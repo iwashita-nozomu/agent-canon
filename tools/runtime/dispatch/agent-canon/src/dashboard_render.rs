@@ -172,6 +172,73 @@ fn family<'a>(summary: &'a Value, name: &str) -> &'a Value {
         .unwrap_or(&Value::Null)
 }
 
+fn oat_metric_summary(metrics: &Value) -> String {
+    let values = [
+        ("F1", "step_f1"),
+        ("recall", "step_recall"),
+        ("AUPRC", "step_auprc"),
+        ("run_alarm", "normal_run_false_alarm"),
+        ("step_FPR", "normal_step_false_positive_rate"),
+    ]
+    .iter()
+    .filter_map(|(name, key)| {
+        metrics[key]
+            .as_f64()
+            .map(|value| format!("{name}={value:.3}"))
+            .or_else(|| {
+                metrics[key]
+                    .as_bool()
+                    .map(|value| format!("{name}={value}"))
+            })
+    })
+    .collect::<Vec<_>>();
+    if values.is_empty() {
+        text(&metrics["status"])
+    } else {
+        values.join(", ")
+    }
+}
+
+fn oat_baseline_candidates(values: &Value) -> String {
+    let candidates = list(values)
+        .iter()
+        .take(5)
+        .map(|step| format!("{} ({})", text(&step["step_id"]), text(&step["score"])))
+        .collect::<Vec<_>>();
+    if candidates.is_empty() {
+        "none".into()
+    } else {
+        candidates.join(", ")
+    }
+}
+
+fn oat_macro_metrics(value: &Value) -> String {
+    let values = [
+        ("F1", "macro_step_f1"),
+        ("recall", "macro_step_recall"),
+        ("AUPRC", "macro_step_auprc"),
+    ]
+    .iter()
+    .filter_map(|(name, key)| {
+        value[key]
+            .as_f64()
+            .map(|metric| format!("{name}={metric:.3}"))
+    })
+    .collect::<Vec<_>>();
+    if values.is_empty() {
+        text(&value["status"])
+    } else {
+        values.join(", ")
+    }
+}
+
+fn report_count(family: &Value) -> usize {
+    family["report_count"]
+        .as_u64()
+        .map(|value| value as usize)
+        .unwrap_or_else(|| count(&family["reports"]))
+}
+
 pub(crate) fn machine_summary_lines(summary: &Value) -> Vec<String> {
     let mut lines = vec!["AGENT_RUNTIME_DASHBOARD_STATUS=pass".into()];
     let mut add =
@@ -189,11 +256,11 @@ pub(crate) fn machine_summary_lines(summary: &Value) -> Vec<String> {
     add("HOOK_ENTRIES", value(summary, "hook_entries"));
     add(
         "WORKFLOW_SELECTION_REPORTS",
-        count(&family(summary, "workflow-selection")["reports"]).to_string(),
+        report_count(family(summary, "workflow-selection")).to_string(),
     );
     add(
         "CODEX_AGENT_ROLE_REPORTS",
-        count(&family(summary, "codex-agent-role")["reports"]).to_string(),
+        report_count(family(summary, "codex-agent-role")).to_string(),
     );
     let oat_diagnostics = list(&summary["oat_step_diagnostics"]);
     add("OAT_STEP_DIAGNOSES", oat_diagnostics.len().to_string());
@@ -1266,11 +1333,11 @@ fn visual(lines: &mut Vec<String>, summary: &Value) {
         ),
         format!(
             "  WorkflowEval[\"Workflow selection evals<br/>reports: {}\"]",
-            count(&family(summary, "workflow-selection")["reports"])
+            report_count(family(summary, "workflow-selection"))
         ),
         format!(
             "  RoleEval[\"Codex role evals<br/>reports: {}\"]",
-            count(&family(summary, "codex-agent-role")["reports"])
+            report_count(family(summary, "codex-agent-role"))
         ),
         format!(
             "  Issues[\"GitHub Issues<br/>refs: {}\"]",
@@ -1368,7 +1435,7 @@ fn full(summary: &Value) -> String {
         lines.push(row([
             text(&item["family"]),
             relative(&text(&item["directory"]), &root),
-            count(&item["reports"]).to_string(),
+            report_count(item).to_string(),
             count(&item["failed_reports"]).to_string(),
             statuses,
         ]));
@@ -1376,14 +1443,42 @@ fn full(summary: &Value) -> String {
     lines.push(String::new());
     heading(&mut lines, "Optional OAT Step Diagnostics");
     lines.extend([
-        "OAT scores prioritize investigation steps; they do not establish causes or trigger repairs.".into(),
+        "Scores prioritize investigation steps; they do not establish causes or trigger repairs. The status and centroid baselines are offline comparators; LLM review is not run by this producer.".into(),
         String::new(),
-        "| diagnostic | run | mode | outcome | coverage | selected steps | unknown steps | OAT metrics |".into(),
-        "| --- | --- | --- | --- | --- | --- | --- | --- |".into(),
+        "Macro step metrics use only fully covered, caller-annotated failure targets.".into(),
+        "| method | annotated failures | evaluated failures | macro metrics |".into(),
+        "| --- | ---: | ---: | --- |".into(),
+    ]);
+    for (name, method) in [
+        ("OAT", "oat"),
+        ("status rule", "status_rule"),
+        ("success centroid", "simple_representation"),
+    ] {
+        let metrics = &summary["failure_attribution_summary"][method];
+        lines.push(row([
+            name.into(),
+            text(&metrics["annotated_failure_runs"]),
+            text(&metrics["evaluated_failure_runs"]),
+            oat_macro_metrics(metrics),
+        ]));
+    }
+    lines.push(row([
+        "LLM review".into(),
+        "none".into(),
+        "none".into(),
+        text(&summary["failure_attribution_summary"]["llm_review"]["status"]),
+    ]));
+    lines.extend([
+        String::new(),
+        "| diagnostic | run | mode | outcome | coverage | OAT steps | unknown steps | OAT metrics | status-rule baseline | centroid baseline |".into(),
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |".into(),
     ]);
     let diagnoses = list(&summary["oat_step_diagnostics"]);
     if diagnoses.is_empty() {
-        lines.push("| `none` | `none` | `none` | `none` | `none` | `0` | `0` | `none` |".into());
+        lines.push(
+            "| `none` | `none` | `none` | `none` | `none` | `0` | `0` | `none` | `none` | `none` |"
+                .into(),
+        );
     }
     for diagnosis in diagnoses {
         for target in list(&diagnosis["targets"]) {
@@ -1409,27 +1504,18 @@ fn full(summary: &Value) -> String {
                         .unwrap_or_else(|| text(step_id))
                 })
                 .collect::<Vec<_>>();
-            let evaluation = &target["evaluation"];
-            let metrics = [
-                ("F1", "step_f1"),
-                ("recall", "step_recall"),
-                ("AUPRC", "step_auprc"),
-                ("normal_step_FPR", "normal_step_false_positive_rate"),
-            ]
-            .iter()
-            .filter_map(|(name, key)| {
-                evaluation[*key]
-                    .as_f64()
-                    .map(|value| format!("{name}={value:.3}"))
-            })
-            .collect::<Vec<_>>();
-            let normal_alarm = evaluation["normal_run_false_alarm"]
-                .as_bool()
-                .map(|value| format!("normal_run_alarm={value}"));
-            let mut metrics = metrics;
-            if let Some(normal_alarm) = normal_alarm {
-                metrics.push(normal_alarm);
-            }
+            let baseline_evaluation = &target["baseline_evaluation"];
+            let baseline_candidates = &target["baseline_selected_steps"];
+            let status_rule = format!(
+                "{}; {}",
+                oat_metric_summary(&baseline_evaluation["status_rule"]),
+                oat_baseline_candidates(&baseline_candidates["status_rule"])
+            );
+            let centroid = format!(
+                "{}; {}",
+                oat_metric_summary(&baseline_evaluation["simple_representation"]),
+                oat_baseline_candidates(&baseline_candidates["simple_representation"])
+            );
             lines.push(row([
                 text(&diagnosis["diagnostic_id"]),
                 text(&target["run_id"]),
@@ -1446,11 +1532,9 @@ fn full(summary: &Value) -> String {
                 } else {
                     unknown.join(", ")
                 },
-                if metrics.is_empty() {
-                    text(&evaluation["status"])
-                } else {
-                    metrics.join(", ")
-                },
+                oat_metric_summary(&target["evaluation"]),
+                status_rule,
+                centroid,
             ]));
         }
     }
