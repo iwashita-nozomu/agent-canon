@@ -293,9 +293,7 @@ fn expected_requests_from_legacy_skills(prompt: &str, legacy_skills: &JsonValue)
         if !matches!(key, "skill" | "skills" | "skill_invocation") {
             continue;
         }
-        for skill in
-            value.split(|character: char| matches!(character, ',' | ';' | '[' | ']' | '(' | ')'))
-        {
+        for skill in value.split([',', ';', '[', ']', '(', ')']) {
             let skill = skill.strip_prefix('$').unwrap_or(skill);
             if !skill.is_empty() {
                 explicit.insert(skill.to_ascii_lowercase());

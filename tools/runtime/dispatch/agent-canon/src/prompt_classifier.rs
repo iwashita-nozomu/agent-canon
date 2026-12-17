@@ -102,7 +102,7 @@ const SKILL_KEYWORDS: &[SkillKeywordRule] = &[
     (
         "adaptive-improvement-loop",
         &[
-            &["adaptive-improvement-loop"],
+            &["backlog", "実行記録"],
             &["next_action", "iteration"],
             &["改善ループ"],
             &["backlog", "iteration"],
@@ -220,6 +220,7 @@ const SKILL_KEYWORDS: &[SkillKeywordRule] = &[
             &["oop", "可読"],
             &["オブジェクト指向", "可読"],
             &["readability", "guard"],
+            &["readability", "mechanical verdict"],
             &["readability", "check"],
             &["可読性", "class"],
             &["可読性", "method"],

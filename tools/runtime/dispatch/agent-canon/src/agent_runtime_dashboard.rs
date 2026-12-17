@@ -1274,9 +1274,8 @@ fn selected_values(entry: &Value, path: &Path, responsibility: &str) -> Vec<Stri
             if skill_observation_status == "observed"
                 || (skill_observation_status != "unknown"
                     && !matches!(skill_selection_kind, "requested_skill" | "declared_skill"))
+                || (!has_requested && skill_selection_kind == "declared_skill")
             {
-                add(entry.get("skills"));
-            } else if !has_requested && skill_selection_kind == "declared_skill" {
                 add(entry.get("skills"));
             }
             if hook_family(path) == "oop_readability_guard" {
