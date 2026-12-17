@@ -22,20 +22,14 @@ paths, or explicit area.
 
 ## Canonical output
 
-Routing has two authoritative concepts:
+Read the [native CLI output](../../documents/tools/route.md).
+`ACTIVE_SKILLS` (`active_skills` in JSON) is the current selection.
+`DEFERRED_SKILLS` is a later wave with an activation condition;
+`RELATED_SKILL_CANDIDATES` is guidance to consider if the named responsibility
+becomes relevant. Neither list requires additional startup reads.
 
-```text
-SELECTED_SKILLS=<ordered skills that should execute now>
-DEFERRED_CANDIDATES=<candidate skills + activation evidence still required>
-```
-
-`SELECTED_SKILLS` lists the Skills to use now. A deferred candidate activates
-when its condition is met.
-
-LCPの `DEFERRED_SKILLS` 境界は [`agent-orchestration.md#Local Capability Priority`](./agent-orchestration.md#local-capability-priority) を参照します。ここではskill candidateの状態だけを投影します。
-
-Legacy output names are compatibility views of these two states. New callers
-use the canonical selected and candidate states.
+For the separate Local Capability Priority boundary, see
+[Local Capability Priority](./agent-orchestration.md#local-capability-priority).
 
 ## Operation
 

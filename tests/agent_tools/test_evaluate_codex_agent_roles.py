@@ -35,6 +35,15 @@ SECOND_RUNTIME_TOKENS = 50
 SECOND_RUNTIME_LATENCY_MS = 15
 EXPECTED_RUNTIME_TOKENS = FIRST_RUNTIME_TOKENS + SECOND_RUNTIME_TOKENS
 EXPECTED_LIVE_ROLE_METADATA = {
+    "astra_persistent": {
+        "name": "astra_persistent",
+        "description": "Explicit opt-in, read-only GPT-6.3 Astra Persistent specialist for lengthy research and review.",
+        "nickname_candidates": ["astra_persistent"],
+        "sandbox_mode": "read-only",
+        "approval_policy": "never",
+        "model": "gpt-6.3-astra",
+        "model_reasoning_effort": "persistent",
+    },
     "artifact_reviewer": {
         "name": "artifact_reviewer",
         "description": "Read-only reviewer for code, scripts, raw results, environment capture, and artifact-readiness.",
@@ -528,7 +537,7 @@ class CodexAgentRoleEvalTest(unittest.TestCase):
         self.assertNotIn("R<integer>", evaluator_text)
         self.assertNotIn("score_percent=", evaluator_text)
 
-    def test_live_role_views_match_reviewed_baseline_for_all_37_roles(self) -> None:
+    def test_live_role_views_match_reviewed_baseline_for_all_roles(self) -> None:
         """Live generation preserves reviewed metadata and the handback contract."""
         with tempfile.TemporaryDirectory() as tmp_dir:
             root = Path(tmp_dir) / "root"
@@ -548,7 +557,6 @@ class CodexAgentRoleEvalTest(unittest.TestCase):
                 for path in (root / ".codex/agents").glob("*.toml")
             }
         self.assertEqual(set(views), set(EXPECTED_LIVE_ROLE_METADATA))
-        self.assertEqual(len(views), 37)
         fields = (
             "name",
             "description",
@@ -778,7 +786,7 @@ class CodexAgentRoleEvalTest(unittest.TestCase):
             self.assertIsNone(payload["runtime_totals"])
             self.assertEqual(
                 payload["model_counts"],
-                {"gpt-6-astra": 1, "gpt-6-luna": 36},
+                {"gpt-6-astra": 1, "gpt-6-luna": 36, "gpt-6.3-astra": 1},
             )
 
     def test_empty_runtime_log_reports_missing_metrics(self) -> None:

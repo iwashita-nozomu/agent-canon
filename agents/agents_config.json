@@ -140,6 +140,41 @@
       "role_contract_ref": "agents/agents_config.json#/specialist_roles/16",
       "sandbox_mode": "read-only"
     },
+    "astra_persistent": {
+      "allowed_context": [
+        "objective",
+        "context",
+        "request_clause_ids",
+        "owner_gate",
+        "evidence"
+      ],
+      "approval_policy": "never",
+      "capabilities": [
+        "reasoning",
+        "review"
+      ],
+      "capsule_schema_id": "prompt_capsule_v1",
+      "checkpoint_policy": "parent_owned_review_gate",
+      "continuation_policy": "same_packet_when_suitable",
+      "description": "Explicit opt-in, read-only GPT-6.3 Astra Persistent specialist for lengthy research and review.",
+      "developer_instructions": "You are acting as astra_persistent under the astra_persistent profile. Use only when the user explicitly asks for Astra Persistent. Perform the parent-assigned read-only investigation or review; follow its scope, completion criteria and stop condition. Return independently checked findings, source references, and remaining blockers to the parent. Do not edit, publish, delegate, or run ongoing monitoring. If the requested model or Persistent mode is unavailable, report that limitation rather than substituting another mode. Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.",
+      "forbidden_context": [
+        "unrelated_paths",
+        "write_scope"
+      ],
+      "logical_role_id": "astra_persistent",
+      "model": "gpt-6.3-astra",
+      "model_reasoning_effort": "persistent",
+      "name": "astra_persistent",
+      "nickname_candidates": [
+        "astra_persistent"
+      ],
+      "profile_id": "astra_persistent_read_only",
+      "projection_digest": "f9fafd18e7589c5dd19bba7bd7d53a0d1d8fe4a9a04a23c1cc899401ebed4e1c",
+      "return_schema_id": "claim_evidence_v1",
+      "role_contract_ref": "agents/model_profiles.toml#/standalone_role_metadata/astra_persistent",
+      "sandbox_mode": "read-only"
+    },
     "benchmark_reviewer": {
       "allowed_context": [
         "objective",
@@ -2069,9 +2104,9 @@
   ],
   "generated_profile_projection": {
     "materializer": "tools/bin/agent-canon evaluate-codex-agent-roles --generate-role-views",
-    "projection_digest": "6a4ad303424291957edaf8f8ee8b291eba3d4fa8a98620f81ca0a882edfdfcc7",
+    "projection_digest": "a950ef3944c06b623fe161bf9b783dd8fc2bc95c03d5504389ef7695dc70d9a4",
     "registry_ref": "agents/model_profiles.toml",
-    "role_count": 37,
+    "role_count": 38,
     "schema_id": "generated_role_profile_projection_v1"
   },
   "handoffs": [
@@ -2438,6 +2473,30 @@
       "id": "artifact_reviewer",
       "profile_id": "luna_reasoning_high",
       "projection_digest": "0abbeccf12fa7f8ae0fdd7c23076f4dacba3bbef93762692f370e846a818f0af",
+      "return_schema_id": "claim_evidence_v1"
+    },
+    {
+      "allowed_context": [
+        "objective",
+        "context",
+        "request_clause_ids",
+        "owner_gate",
+        "evidence"
+      ],
+      "capabilities": [
+        "reasoning",
+        "review"
+      ],
+      "capsule_schema_id": "prompt_capsule_v1",
+      "checkpoint_policy": "parent_owned_review_gate",
+      "continuation_policy": "same_packet_when_suitable",
+      "forbidden_context": [
+        "unrelated_paths",
+        "write_scope"
+      ],
+      "id": "astra_persistent",
+      "profile_id": "astra_persistent_read_only",
+      "projection_digest": "f9fafd18e7589c5dd19bba7bd7d53a0d1d8fe4a9a04a23c1cc899401ebed4e1c",
       "return_schema_id": "claim_evidence_v1"
     },
     {

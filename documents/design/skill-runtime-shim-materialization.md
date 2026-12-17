@@ -449,10 +449,7 @@ catalog-derived row readback は各 row で次を検査します。
 
 ## Graph and Route Golden Preservation
 
-現 snapshot の skill/command/tool/edge 件数と graph/JSON/Mermaid digest は、この設計へ
-埋め込みません。`documents/runtime/skill-dependency-graph.json` の catalog-derived
-projection と `tools/runtime/dispatch/agent-canon/src/catalog/skill_dependency_graph.rs` の readback が
-current value の owner です。
+現 snapshot の件数と digest は catalog と dependency map から生成し、native graph checker で検証します。出力は Git に収録しません。
 
 shim の body は graph source ではないため、shim materialization だけでは graph の
 skill/command/edge/order membership を変更しません。implementation で catalog に
@@ -468,12 +465,7 @@ projection equality とします。raw digest の変化は別の `source_digest_
   deferred/matched skill IDs、invocation order、reason/evidence refs、responsibility
   groups、ToolCall refs を exact canonical JSON として比較する。表示用 absolute path、
   run ID、timestamp は projection から除外する。
-- graph JSON/Mermaid は `skill_dependency_map.py graph --root . --runtime-root
-  <external-runtime-root>` で外部 runtime artifact として再生成し、
-  skill_dependency_graph.rs の source/materialized/readback equality を
-  通す。tracked reader pair を更新する保守操作だけは、固定2ファイルの
-  source-mutation capability と外部 before/after evidence を明示する。generated graph を
-  手編集しない。
+- 保存した図が必要な場合だけ `skill-dependency-map graph --root . --runtime-root <external-runtime-root>` を使います。保存済みの図は `check-skill-tool-invocation-graph --root . --artifact <external-markdown>` で照合します。
 
 route golden は実在する `eval/definitions/workflow_selection_eval.toml` の
 `expected_case_count=525`、`expected_generated_case_count=525` を読み、manifest loader
@@ -830,7 +822,6 @@ Wave 4 design の validation evidence は次です。
 ~~~bash
 tools/bin/agent-canon check-agent-runtime-alignment
 tools/bin/agent-canon check-skill-frontmatter --root .
-tools/bin/agent-canon skill-dependency-map check --root .
 tools/bin/agent-canon check-skill-tool-invocation-graph --root .
 tools/bin/agent-canon evaluate-workflow-selection \
   --root . --manifest eval/definitions/workflow_selection_eval.toml \
@@ -838,7 +829,7 @@ tools/bin/agent-canon evaluate-workflow-selection \
 ~~~
 
 implementation acceptance では上記に materializer の check/readback、catalog-derived migration
-receipt、route golden diff、graph regeneration/readback、fresh mini packet/token
+receipt、route golden diff、graph readback、fresh mini packet/token
 producer reports を追加します。固定点 acceptance は次の focused test で検証します。
 
 ~~~bash
@@ -855,15 +846,14 @@ tools/bin/agent-canon skill-shim-evaluation tokens \
 ~~~
 
 上記の producer/test は native `agent-canon route` と native `skill-shim-materializer` の
-既存 owner を使います。fresh clone の graph DB unavailable は別の制約として記録し、
-graph checker の pass output と source artifact を使います。
+既存 owner を使います。依存グラフの検査は、生成ペアを保存していない fresh clone でも実行できます。
 
 ## Evidence And Assumption Ledger
 
 | kind | statement | evidence / owner | status |
 | --- | --- | --- | --- |
 | fact | public shim と canonical skill doc は catalog の skill id 集合で照合される | current find inventory、agent-canon check-agent-runtime-alignment、graph checker | observed |
-| fact | graph projection の skill/command/tool/edge counts は source snapshot から生成される（`documents/runtime/skill-dependency-graph.json`） | `agent-canon check-skill-tool-invocation-graph --root .` | observed |
+| fact | graph projection の skill/command/tool/edge counts は source snapshot から生成される | `agent-canon check-skill-tool-invocation-graph --root .` | observed |
 | fact | shim frontmatter は catalog-derived な全件で readback され、body size は不均一になり得る | `agent-canon check-skill-frontmatter`、catalog-sized inventory | observed |
 | assumption | discovery metadata を catalog に追加しても graph semantic payload は変わらない | graph builder の skill payload は id/doc/shim/command/capability/phase だけを投影 | explicit; implementation readback required |
 | assumption | Codex の `.agents/skills` 自動探索（bootstrap の固定 directory link 経由）は frontmatter を読み、fresh gpt-5.4-mini evaluator は adapter の canonical relative link を辿れる | official discovery contract、fresh packet artifact と observation reportで検証 | pending implementation eval |
@@ -876,11 +866,11 @@ graph checker の pass output と source artifact を使います。
 | SHIM-001 one schema and fixed field order | shim materializer | tools/runtime/dispatch/agent-canon/src/catalog/skill_materialization.rs / v3 record types | schema/version/field order and canonical JSON digest |
 | SHIM-002 catalog-owned discovery metadata | catalog reader | agents/skills/catalog.yaml / skill_families[].discovery | catalog-sized frontmatter pairs equal generated records |
 | SHIM-003 canonical prose stays out of runtime adapter | human skill canon | agents/skills/<skill>.md and generated template | adapter links to the canonical doc and stays byte-stable across prose-only changes |
-| SHIM-004 owner/dependency/route identity | route/dependency readers | `agents/skills/catalog.yaml`、`tools/runtime/dispatch/agent-canon/src/catalog/skill_routes.rs`、`documents/runtime/skill-dependency-graph.json`、`tools/runtime/dispatch/agent-canon/src/catalog/skill_dependency_graph.rs` | catalog-derived route/dependency digests and semantic edge golden |
+| SHIM-004 owner/dependency/route identity | route/dependency readers | `agents/skills/catalog.yaml`、`tools/runtime/dispatch/agent-canon/src/catalog/skill_routes.rs`、`tools/runtime/dispatch/agent-canon/src/catalog/skill_dependency_graph.rs` | catalog-derived route/dependency digests and semantic edge golden |
 | SHIM-005b native owner preservation | graph/native-route owner | native CLI/API/script owner and [skill-tool-invocation-graph.md](skill-tool-invocation-graph.md) | native route and process guarantees remain owner-owned; no private command schema in shim |
 | SHIM-006 host discovery preservation | runtime alignment | `.codex/personal/skills/*/SKILL.md`, `agent-canon check-agent-runtime-alignment` | catalog-sized shim paths、frontmatter pass、project config skill registry absent |
 | SHIM-008 all-catalog migration/readback | migration route | `tools/bin/agent-canon skill-shim-materializer materialize/readback` and tests | catalog-sized row receipt, unresolved=0 |
-| SHIM-009 graph/route golden | graph and route checkers | skill_dependency_map.py, skill_dependency_graph.rs, frozen route cases | typed identity/edge/order/route equality |
+| SHIM-009 graph/route golden | graph and route checkers | tests/agent_tools/test_skill_dependency_map.py, skill_dependency_graph.rs, frozen route cases | typed identity/edge/order/route equality |
 | SHIM-010 token reduction | prompt eval owner | existing prompt/workflow CLIs plus native skill-shim evaluation tokens | observed host usage, UTF-8 bytes/Unicode scalars, envelope/cache observation, percentile/paired rows; metric status uses aggregate >=70% |
 | SHIM-011 fresh mini usability | evaluator route | native skill-shim evaluation packets; checklist full/changed packet classes | three scenario variants in two packet classes, no prior context, fixed report grammar |
 | SHIM-012 no keyword/duplicate policy | route and checker tests | route tests plus shim materializer negative tests | keyword-only route and canonical-prose-in-adapter both fail |

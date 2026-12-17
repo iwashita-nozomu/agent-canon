@@ -4,10 +4,7 @@
 # contract test
 # responsibility Verifies the public native graph writer and its external/source boundaries.
 # upstream implementation ../../tools/runtime/dispatch/agent-canon/src/catalog/skill_dependency_graph.rs owns graph construction, serialization, and writing
-# upstream implementation ../../tools/runtime/dispatch/agent-canon/src/source_mutation.rs owns capability-bound tracked writes
 # upstream design ../../documents/design/skill-tool-invocation-graph.md owns graph identity and readback clauses
-# downstream implementation ../../documents/runtime/skill-dependency-graph.json is the generated machine-readable graph projection
-# downstream implementation ../../documents/runtime/skill-dependency-graph.md is the generated Mermaid reader projection
 # @dependency-end
 
 from __future__ import annotations
@@ -23,8 +20,6 @@ from typing import Any
 import yaml
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-GRAPH_MARKDOWN = Path("documents/runtime/skill-dependency-graph.md")
-GRAPH_JSON = Path("documents/runtime/skill-dependency-graph.json")
 GRAPH_SCHEMA = "agent_canon.skill_tool_invocation_graph.v2"
 
 
@@ -41,8 +36,6 @@ def _copy_graph_inputs(root: Path) -> None:
         "agents/skills/skill-dependencies.yaml",
         "agents/canonical/skills.md",
         "documents/design/skill-tool-invocation-graph.md",
-        GRAPH_MARKDOWN.as_posix(),
-        GRAPH_JSON.as_posix(),
     ):
         source = PROJECT_ROOT / relative
         target = root / relative
@@ -80,19 +73,6 @@ def _run(
         capture_output=True,
         text=True,
         check=False,
-    )
-
-
-def _capability(path: Path, allowed_paths: list[str]) -> None:
-    path.write_text(
-        json.dumps(
-            {
-                "allowed_paths": allowed_paths,
-                "purpose": "refresh the canonical graph reader pair",
-                "authority": "test-maintainer",
-            }
-        ),
-        encoding="utf-8",
     )
 
 
@@ -192,90 +172,24 @@ def test_graph_writer_publishes_external_pair_without_changing_source(
     assert _tree_snapshot(root) == before
 
 
-def test_tracked_graph_pair_requires_exact_capability_and_external_evidence(
-    tmp_path: Path,
-) -> None:
+def test_default_checks_do_not_need_any_generated_files(tmp_path: Path) -> None:
+    _copy_graph_inputs(tmp_path)
+    before = _tree_snapshot(tmp_path)
+    result = _run(tmp_path, "check")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "readback=in-memory" in result.stdout
+    assert _tree_snapshot(tmp_path) == before
+
+
+def test_rejects_explicit_output_in_source_checkout(tmp_path: Path) -> None:
     root = tmp_path / "source"
-    runtime = tmp_path / "runtime"
-    root.mkdir()
     _copy_graph_inputs(root)
-    (root / GRAPH_MARKDOWN).write_text("before\n", encoding="utf-8")
-    (root / GRAPH_JSON).write_text("before\n", encoding="utf-8")
-    capability = tmp_path / "capability.json"
-    _capability(capability, [GRAPH_JSON.as_posix(), GRAPH_MARKDOWN.as_posix()])
     before = _tree_snapshot(root)
-
     result = _run(
-        root,
-        "graph",
-        "--output",
-        GRAPH_MARKDOWN.as_posix(),
-        "--runtime-root",
-        str(runtime),
-        "--source-mutation-capability-json",
-        str(capability),
+        root, "graph", "--output", "graph.md", "--runtime-root",
+        str(tmp_path / "runtime"),
     )
-
-    output = result.stdout + result.stderr
-    assert result.returncode == 0, output
-    after = _tree_snapshot(root)
-    changed = {
-        path for path in set(before) | set(after) if before.get(path) != after.get(path)
-    }
-    assert changed == {GRAPH_MARKDOWN.as_posix(), GRAPH_JSON.as_posix()}
-    evidence_path = runtime / "graphs/skill-dependency-graph-source-mutation.json"
-    evidence = json.loads(evidence_path.read_text(encoding="utf-8"))
-    assert evidence["schema"] == "agent_canon.skill_graph_source_mutation.v1"
-    assert evidence["allowed_paths"] == [
-        GRAPH_MARKDOWN.as_posix(),
-        GRAPH_JSON.as_posix(),
-    ]
-    assert set(evidence["changed_paths"]) == changed
-    checker = subprocess.run(
-        [_native_cli(), "check-skill-tool-invocation-graph", "--root", str(root)],
-        cwd=PROJECT_ROOT,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert checker.returncode == 0, checker.stdout + checker.stderr
-    markdown = root / GRAPH_MARKDOWN
-    generated = markdown.read_text(encoding="utf-8")
-    edge_line = next(
-        line
-        for line in generated.splitlines()
-        if line.lstrip().startswith("n_") and "-->" in line
-    )
-    markdown.write_text(generated.replace(f"{edge_line}\n", "", 1), encoding="utf-8")
-    stale = _run(root, "check")
-    assert stale.returncode == 2
-    assert "readback" in stale.stderr
-
-
-def test_tracked_graph_writer_rejects_capability_for_an_unrelated_path(
-    tmp_path: Path,
-) -> None:
-    root = tmp_path / "source"
-    runtime = tmp_path / "runtime"
-    root.mkdir()
-    _copy_graph_inputs(root)
-    capability = tmp_path / "capability.json"
-    _capability(capability, ["README.md"])
-    before = _tree_snapshot(root)
-
-    result = _run(
-        root,
-        "graph",
-        "--output",
-        GRAPH_MARKDOWN.as_posix(),
-        "--runtime-root",
-        str(runtime),
-        "--source-mutation-capability-json",
-        str(capability),
-    )
-
     assert result.returncode == 2
-    assert "source_mutation_capability_target_mismatch" in result.stderr
     assert _tree_snapshot(root) == before
 
 
