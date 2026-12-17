@@ -15,7 +15,8 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/dependenc
 
 ## Purpose
 
-新規文書や構成に影響する改稿で、読者が必要な情報と根拠を追える構成を決めます。
+新規文書や構成が未決の改稿で、読者が必要な情報と根拠を追える構成を決めます。
+既存構成を保つ小さな修正では、十分な見出しや構成を再利用します。
 
 ## Before prose
 

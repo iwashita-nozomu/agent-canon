@@ -25,14 +25,14 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/dependenc
 依頼が求める答えと資料の仮定を確かめ、[結論の組み立て](../internal-routines/verification-result-structuring.md#structure-before-writeout)
 に従って、判断を決める観測とその理由を整理します。
 
-1. 章立てを決めます。使える構成は再利用し、不足する構成は
+1. 使える構成を再利用します。必要な章立てがないか、分割・統合・順序などが未決の場合だけ、
    [structure-planning](structure-planning.md#before-prose) で決めます。
-2. 伝える結果と配置を決めます。単発・低頻度で提示する結果は、
-   [図表の選び方](result-visualize.md#chart-families) に従って本文で図・グラフを優先します。
-3. 必要な図を再利用するか、[result-visualize](result-visualize.md) や
-   [code-visualization](code-visualization.md) で作ります。
-4. [long-form-writing](long-form-writing.md)、[paper-writing](paper-writing.md)、
-   [academic-writing](academic-writing.md) から文書に合う執筆スキルで本文を書きます。
+2. 結果の理解に図表が役立つ場合は、[図表の選び方](result-visualize.md#chart-families) に従い、
+   必要な図だけを再利用または作成します。図表を使わない報告では可視化 Skill を起動しません。
+   図を作る場合は [result-visualize](result-visualize.md) を、コードや構造の図が必要な場合は
+   [code-visualization](code-visualization.md) を選びます。
+3. [long-form-writing](long-form-writing.md)、[paper-writing](paper-writing.md)、
+   [academic-writing](academic-writing.md) から文書に合う執筆スキルを一つ選び、本文を書きます。
 
 実験branchを報告する場合は起点・目的・差分を示します。数理の仮定の選択が残る場合は
 [数理予備検討](academic-writing.md#mathematical-preliminary-preparation) を参照します。
