@@ -4620,7 +4620,7 @@ fn hook_admission() -> Result<i32> {
 }
 
 fn run_codex_hook(event: &str) -> Result<i32> {
-    if event == "PreToolUse" {
+    if matches!(event, "PreToolUse" | "Stop") {
         return Ok(0);
     }
     if !["UserPromptSubmit", "PostToolUse"].contains(&event) {

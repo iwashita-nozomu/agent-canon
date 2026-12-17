@@ -4,7 +4,7 @@
 # contract test
 # responsibility Tests active codex hook behavior and retired-route contract.
 # upstream implementation ../../.codex/config.toml enables hooks
-# upstream implementation ../../.codex/hooks.json declares the three active hooks
+# upstream implementation ../../.codex/hooks.json declares the two active events
 # upstream implementation ../../tools/runtime/dispatch/agent-canon/src/hook_safety.rs owns active safety leaves
 # upstream implementation ../../tools/runtime/dispatch/agent-canon/src/hook_dispatcher.rs owns the native typed event contract
 # downstream implementation ../../tests/agent_tools/test_hook_event_log.py validates hook telemetry
@@ -296,7 +296,7 @@ class CodexHooksTest(unittest.TestCase):
         secret = "sk-abcdefghijklmnopqrstuvwxyz1234567890"
         result = self._run_hook(
             "UserPromptSubmit",
-            {"hookEventName": "UserPromptSubmit", "prompt": f"use {secret}"},
+            {"hook_event_name": "UserPromptSubmit", "prompt": f"use {secret}"},
         )
         payload = cast("dict[str, object]", json.loads(result.stdout))
         self.assertEqual(payload["decision"], "block")
@@ -326,14 +326,15 @@ class CodexHooksTest(unittest.TestCase):
             json.dumps(projection, sort_keys=True, separators=(",", ":")) + "\n"
         )
         raw = {
-            "hookEventName": "PostToolUse",
+            "hook_event_name": "PostToolUse",
+            "session_id": "fixture-session",
+            "cwd": "/tmp/project",
+            "permission_mode": "default",
             "tool_name": "Bash",
-            "tool_input": {"command": "python3 experiments/demo_topic/run.py"},
-            "tool_response": {
-                "exit_code": 0,
-                "stderr": "",
-                "stdout": projection_stdout,
+            "tool_input": {
+                "command": "tools/bin/agent-canon run-managed-experiment --topic demo && cat reports/agents/r5-dispatch/runtime/post_tool_use_projection.json"
             },
+            "tool_response": projection_stdout,
         }
         result = self._run_hook("PostToolUse", raw)
         payload = cast("dict[str, object]", json.loads(result.stdout))
@@ -341,6 +342,7 @@ class CodexHooksTest(unittest.TestCase):
         self.assertEqual(payload["schema"], "agent-canon.posttooluse-stop.v1")
         self.assertEqual(hook_output["hookEventName"], "PostToolUse")
         self.assertEqual(hook_output["additionalContext"], projection_stdout)
+        self.assertNotIn("decision", payload)
 
     def test_post_tool_projection_failure_keeps_one_redacted_behavior_event(
         self,
@@ -350,17 +352,17 @@ class CodexHooksTest(unittest.TestCase):
             (
                 "Bash",
                 {"command": "printf 'private-command-value'"},
-                {"exit_code": 0, "stderr": "private-stderr", "stdout": "ok\n"},
+                "ok\n",
             ),
             (
                 "Bash",
                 {"command": "printf 'private-command-value'"},
-                {"exit_code": 0, "stderr": "", "stdout": "private-stdout"},
+                "private-stdout",
             ),
             (
                 "apply_patch",
                 {"patch": "private-patch-value"},
-                {"result": "private-result-value"},
+                "private-result-value",
             ),
         )
         for tool, tool_input, response in cases:
@@ -374,7 +376,7 @@ class CodexHooksTest(unittest.TestCase):
                     root,
                     "PostToolUse",
                     {
-                        "hookEventName": "PostToolUse",
+                        "hook_event_name": "PostToolUse",
                         "tool_name": tool,
                         "tool_input": tool_input,
                         "tool_response": response,
@@ -383,7 +385,7 @@ class CodexHooksTest(unittest.TestCase):
                 self.assertEqual(result.stdout, "")
                 self.assertEqual(result.stderr, "")
                 event = self._spooled_event(root)
-                self.assertEqual(event["status"], "invalid_projection")
+                self.assertEqual(event["status"], "not_applicable")
                 self.assertEqual(event["record_kind"], "behavior_event")
                 self.assertEqual(event["tool_name"], tool)
                 self.assertEqual(event["selected_tools"], [tool])
@@ -398,16 +400,18 @@ class CodexHooksTest(unittest.TestCase):
                     self.assertNotIn(value, serialized)
                 self.assertNotIn("tool_response", event)
 
-    def test_coordination_receipt_uses_real_posttool_result(self) -> None:
-        """Coordination receipts live in the base spool event, not behavior snapshots."""
+    def test_coordination_receipt_does_not_infer_status_from_tool_response(
+        self,
+    ) -> None:
+        """Textual tool responses remain unverified in the base spool event."""
         with tempfile.TemporaryDirectory() as tmp_dir:
             root = Path(tmp_dir) / "source"
             root.mkdir()
             payload = {
-                "hookEventName": "PostToolUse",
+                "hook_event_name": "PostToolUse",
                 "tool_name": "send_message",
                 "tool_input": {"to": "worker"},
-                "tool_response": {"exit_code": 0, "stderr": "", "stdout": "sent"},
+                "tool_response": "sent",
             }
             self._run_hook_in_root(root, "PostToolUse", payload)
             event = self._spooled_event(root)
@@ -427,7 +431,7 @@ class CodexHooksTest(unittest.TestCase):
             )
             self.assertEqual(receipt["schema"], "agent-canon.coordination-receipt.v1")
             self.assertEqual(receipt["operation"], "send_message")
-            self.assertEqual(receipt["status"], "succeeded")
+            self.assertEqual(receipt["status"], "unverified")
             self.assertEqual(receipt["capability_status"], "unverified")
             self.assertEqual(receipt["transport"], "durable_artifact")
             self.assertFalse(receipt["direct_peer"])
@@ -437,7 +441,7 @@ class CodexHooksTest(unittest.TestCase):
             root = Path(tmp_dir) / "source"
             root.mkdir()
             payload = {
-                "hookEventName": "PostToolUse",
+                "hook_event_name": "PostToolUse",
                 "tool_name": "send_message",
                 "tool_input": {"to": "worker"},
                 "tool_response": {"exit_code": 1, "stderr": "failed", "stdout": ""},
@@ -445,10 +449,12 @@ class CodexHooksTest(unittest.TestCase):
             self._run_hook_in_root(root, "PostToolUse", payload)
             event = self._spooled_event(root)
             receipt = cast("dict[str, object]", event["coordination_receipt"])
-            self.assertEqual(receipt["status"], "failed")
+            self.assertEqual(receipt["status"], "invalid_tool_result")
 
-    def test_post_tool_malformed_json_and_schema_matrix_is_noop(self) -> None:
-        """Malformed PostToolUse JSON, raw schema, and projection schema fail open quietly."""
+    def test_post_tool_official_schema_classifies_invalid_and_out_of_scope_inputs(
+        self,
+    ) -> None:
+        """Official PostToolUse inputs distinguish ordinary responses from invalid projections."""
         valid_projection = {
             "admission": None,
             "completion_coverage_path": "reports/agents/r5/runtime/completion_coverage.json",
@@ -464,86 +470,83 @@ class CodexHooksTest(unittest.TestCase):
             json.dumps(valid_projection, sort_keys=True, separators=(",", ":")) + "\n"
         )
         base = {
-            "hookEventName": "PostToolUse",
+            "hook_event_name": "PostToolUse",
+            "session_id": "session",
+            "cwd": "/tmp/project",
             "tool_name": "Bash",
-            "tool_input": {"command": "python3 run.py"},
-            "tool_response": {
-                "exit_code": 0,
-                "stderr": "",
-                "stdout": projection_stdout,
+            "tool_input": {
+                "command": "tools/bin/agent-canon run-managed-experiment --topic fixture"
             },
+            "tool_response": projection_stdout,
         }
         invalid_projection_schema = dict(valid_projection)
         invalid_projection_schema["schema_version"] = "wrong/v1"
-        cases: tuple[tuple[str, object], ...] = (
-            ("malformed-json", '{"hookEventName":'),
-            ("json-array", []),
-            ("missing-raw-key", {"hookEventName": "PostToolUse"}),
-            ("extra-raw-key", {**base, "unexpected": True}),
-            ("wrong-event", {**base, "hookEventName": "PreToolUse"}),
-            ("tool-name-type", {**base, "tool_name": 1}),
-            ("tool-input-type", {**base, "tool_input": []}),
+        invalid_projection_stdout = (
+            json.dumps(invalid_projection_schema, sort_keys=True, separators=(",", ":"))
+            + "\n"
+        )
+        cases: tuple[tuple[str, object, str], ...] = (
+            ("malformed-json", '{"hook_event_name":', "malformed_payload"),
+            ("json-array", [], "malformed_payload"),
             (
-                "response-extra-key",
-                {
-                    **base,
-                    "tool_response": {
-                        **cast("dict[str, object]", base["tool_response"]),
-                        "extra": True,
-                    },
-                },
+                "missing-event",
+                {key: value for key, value in base.items() if key != "hook_event_name"},
+                "invalid_input",
             ),
             (
-                "response-exit-bool",
-                {
-                    **base,
-                    "tool_response": {
-                        **cast("dict[str, object]", base["tool_response"]),
-                        "exit_code": False,
-                    },
-                },
+                "extra-common-metadata",
+                {**base, "transcript_path": "/tmp/session.jsonl"},
+                "projection_forwarded",
             ),
+            ("wrong-event", {**base, "hook_event_name": "PreToolUse"}, "invalid_input"),
+            ("tool-name-type", {**base, "tool_name": 1}, "invalid_input"),
+            ("tool-input-type", {**base, "tool_input": []}, "invalid_input"),
             (
-                "response-stdout-type",
-                {
-                    **base,
-                    "tool_response": {
-                        **cast("dict[str, object]", base["tool_response"]),
-                        "stdout": [],
-                    },
-                },
+                "tool-response-type",
+                {**base, "tool_response": {"stdout": projection_stdout}},
+                "invalid_input",
             ),
             (
                 "projection-schema",
-                {
-                    **base,
-                    "tool_response": {
-                        **cast("dict[str, object]", base["tool_response"]),
-                        "stdout": json.dumps(
-                            invalid_projection_schema,
-                            sort_keys=True,
-                            separators=(",", ":"),
-                        )
-                        + "\n",
-                    },
-                },
+                {**base, "tool_response": invalid_projection_stdout},
+                "invalid_projection",
             ),
             (
                 "projection-json",
+                {**base, "tool_response": "not-json\n"},
+                "invalid_projection",
+            ),
+            (
+                "ordinary-response",
                 {
                     **base,
-                    "tool_response": {
-                        **cast("dict[str, object]", base["tool_response"]),
-                        "stdout": "not-json\n",
-                    },
+                    "tool_input": {"command": "printf ordinary"},
+                    "tool_response": "ordinary output",
                 },
+                "not_applicable",
             ),
         )
-        for name, payload in cases:
+        for name, payload, expected_status in cases:
             with self.subTest(case=name):
-                result = self._run_hook("PostToolUse", payload)
-                self.assertEqual(result.stdout, "")
-                self.assertEqual(result.stderr, "")
+                with tempfile.TemporaryDirectory() as tmp:
+                    root = Path(tmp) / "source"
+                    root.mkdir()
+                    result = self._run_hook_in_root(root, "PostToolUse", payload)
+                    if expected_status == "projection_forwarded":
+                        hook_payload = cast(
+                            "dict[str, object]", json.loads(result.stdout)
+                        )
+                        hook_specific = cast(
+                            "dict[str, object]", hook_payload["hookSpecificOutput"]
+                        )
+                        self.assertEqual(
+                            hook_specific["additionalContext"], projection_stdout
+                        )
+                    else:
+                        self.assertEqual(result.stdout, "")
+                    self.assertEqual(result.stderr, "")
+                    event = self._spooled_event(root)
+                    self.assertEqual(event["status"], expected_status)
 
     def test_retired_pretooluse_is_quiet_for_git_commands(self) -> None:
         for command in [
@@ -587,7 +590,7 @@ def test_hook_report_requires_parent_capability() -> None:
         result = fixture._run_hook_in_root(
             root,
             "UserPromptSubmit",
-            {"hookEventName": "UserPromptSubmit", "prompt": "use $task-routing"},
+            {"hook_event_name": "UserPromptSubmit", "prompt": "use $task-routing"},
             extra_env={
                 "AGENT_CANON_PARENT_ROOT": "",
                 "AGENT_CANON_WORKFLOW_MONITOR_REPORT_DIR": str(target),

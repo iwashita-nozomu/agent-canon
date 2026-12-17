@@ -484,8 +484,9 @@ Hooks can be configured inline under `[hooks]` or in `hooks.json`. Official even
 - `PreToolUse`
 - `PostToolUse`
 - `PermissionRequest`
-- `Stop` is a legacy event accepted by the dispatcher as an inactive no-op; it
-  is not registered in this repository's `hooks.json`.
+- `PreToolUse` and `Stop` are legacy events handled as inactive no-ops by both
+  the bootstrap adapter and native dispatcher; neither is registered in this
+  repository's `hooks.json`.
 
 Use hooks for deterministic runtime checks, not for replacing workflow policy:
 
@@ -543,25 +544,25 @@ Template-specific hook behavior:
   in-process, without child processes, Git, or network access.
 - `HOOK_EVENT_CONTRACTS` is the canonical typed table for active/inactive
   events, matchers, failure semantics, and telemetry. Read it with
-  `agent-canon hook-dispatcher --contract`.
+  `tools/bin/agent-canon codex-hook --contract`.
 - `UserPromptSubmit` uses the pure `hook_safety.rs` leaf for high-confidence
   secret matching. Git operations use standard Git and the agreed work scope.
-  Retired `PreToolUse` invocations return an empty result before runtime work.
-- `PostToolUse` forwards only a validator-approved exact execution-resource
-  projection from the managed producer. Invalid or malformed input is quiet
-  and fail-open. The producer uses only the coarse error constants
+  Inactive `PreToolUse` and `Stop` invocations return an empty result before
+  runtime work. Unknown event names are rejected by both the bootstrap adapter
+  and native dispatcher.
+- The dispatcher reads `PostToolUse`'s official `hook_event_name`, `tool_name`,
+  `tool_input`, and string `tool_response` fields and ignores additional
+  metadata. Ordinary tool responses are logged as `not_applicable`. A managed
+  execution command may forward only its validator-approved exact
+  execution-resource projection as additional context. Invalid input and
+  projection data remain quiet and fail-open; success is not inferred from
+  arbitrary output. The producer uses only the coarse error constants
   `managed_gpu_failure`, `managed_gpu_execution`, and
   `see_execution_resource_plan`, plus the exact admission guarantee and
   bounded opaque namespace required by the validator.
 - Each active event creates one `HookLogContext` and writes one bounded,
   fingerprint-only local spool record. Prompt, command, stdout, and stderr
   are not stored; spool failure is independent of the safety decision.
-- Former active child routes remain available as standalone analyzers or
-  wrappers. `RETIRED_HOOK_ROUTES` maps each one exactly once to its owner,
-  explicit command or skill, profile trigger, decision semantics, and artifact.
-- Former OOP, notebook, style, log-archive, summary, and auto-sync behavior is
-  still available through the explicit owner routes recorded in
-  `RETIRED_HOOK_ROUTES`; it is not part of active hook telemetry or blocking.
 
 ## Skills
 

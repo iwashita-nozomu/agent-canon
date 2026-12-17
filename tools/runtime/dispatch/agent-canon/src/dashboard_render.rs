@@ -695,14 +695,14 @@ fn markdown(lines: &mut Vec<String>, summary: &Value) {
         > BigInt::from(0);
     lines.push(format!(
         "- markdown_hook_signal_status: `{}`",
-        if present { "present" } else { "missing" }
+        if present { "observed" } else { "not-observed" }
     ));
     lines.push(format!(
         "- markdown_hook_signal_reason: `{}`",
         if present {
             "Markdown/docs prompt or tool signals are present in hook JSONL."
         } else {
-            "No Markdown/docs candidate skill or docs-tool signal is present in hook JSONL yet."
+            "No Markdown/docs prompt or tool signal was observed in the selected hook records."
         }
     ));
     scalar_bullets(
@@ -730,9 +730,16 @@ fn references(lines: &mut Vec<String>, summary: &Value) {
     let present = integer(&data["entries"]) > BigInt::from(0);
     lines.push(format!(
         "- reference_capture_status: `{}`",
-        if present { "present" } else { "missing" }
+        if present { "observed" } else { "not-observed" }
     ));
-    lines.push(format!("- reference_capture_reason: `{}`",if present{"Reference-capture hook entries are present in accumulated hook JSONL."}else{"No reference-capture hook entries are present yet; consulted external sources may be invisible to later prompt improvement."}));
+    lines.push(format!(
+        "- reference_capture_reason: `{}`",
+        if present {
+            "Reference-capture records are present in the selected hook evidence."
+        } else {
+            "No reference-capture records were observed in the selected hook evidence."
+        }
+    ));
     scalar_bullets(
         lines,
         data,
@@ -912,6 +919,8 @@ fn drilldown(lines: &mut Vec<String>, summary: &Value) {
         "unknown_event_count",
         text(&summary["hook_schema"]["unknown_event_count"]),
     );
+    hook_event_coverage(lines, summary);
+    hook_parse_errors(lines, summary);
     for key in [
         "namespace_debt_by_hook_family",
         "status_by_hook_family",
@@ -1044,6 +1053,41 @@ fn drilldown(lines: &mut Vec<String>, summary: &Value) {
             compact_counter(summary, &format!("reference_capture_breakdown.{key}")),
         );
     }
+}
+
+fn hook_event_coverage(lines: &mut Vec<String>, summary: &Value) {
+    subheading(lines, "Hook Event Coverage");
+    lines.extend([
+        "| event | contract | project config | observation | entries |".into(),
+        "| --- | --- | --- | --- | ---: |".into(),
+    ]);
+    for item in list(&summary["hook_schema"]["hook_event_coverage"]) {
+        lines.push(row([
+            text(&item["event"]),
+            text(&item["contract_state"]),
+            text(&item["project_selection"]),
+            text(&item["observation"]),
+            text(&item["observed_entries"]),
+        ]));
+    }
+    lines.push(String::new());
+}
+
+fn hook_parse_errors(lines: &mut Vec<String>, summary: &Value) {
+    subheading(lines, "Untimed Hook Log Lines");
+    lines.extend(["| kind | lines |".into(), "| --- | ---: |".into()]);
+    for (label, key) in [
+        ("invalid_json", "invalid_json_lines"),
+        ("non_object", "non_object_lines"),
+        ("total", "untimed_lines"),
+    ] {
+        metric(
+            lines,
+            label,
+            text(&summary["hook_schema"]["log_parse_errors"][key]),
+        );
+    }
+    lines.push(String::new());
 }
 
 fn compact(summary: &Value) -> String {
@@ -1382,6 +1426,8 @@ fn full(summary: &Value) -> String {
         ),
         String::new(),
     ]);
+    hook_event_coverage(&mut lines, summary);
+    hook_parse_errors(&mut lines, summary);
     for (title, path) in [
         ("Hook Runtime Namespaces", "namespaces"),
         ("Skill Usage", "skills"),

@@ -122,7 +122,6 @@ fn parts<'a>(
         payload_status,
         handler_result: FinalHandlerResult {
             status: text_field(case_input, "status").clone(),
-            output_kind: JsonString::default(),
             safe_fields: empty_object(),
         },
         classifier_rules,

@@ -44,21 +44,45 @@ fn object(fields: Vec<(&str, JsonValue)>) -> JsonValue {
     ))
 }
 
-fn native_output(case: &JsonValue, selection: &SubagentSelection) -> JsonValue {
-    let payload = field(case, "payload");
-    let hook_event_name = field(case, "hook_event_name");
-    let mut result = selection.to_json_value();
-    if !matches!(hook_event_name, JsonValue::Null) {
-        let receipt = build_coordination_receipt(payload, Some(selection), hook_event_name)
-            .unwrap_or(JsonValue::Null);
-        let JsonValue::Object(result) = &mut result else {
-            panic!("native selection serializes as an object");
-        };
-        result
+fn native_output(selection: &SubagentSelection) -> JsonValue {
+    object(vec![
+        ("ok", JsonValue::Bool(true)),
+        ("result", selection.to_json_value()),
+    ])
+}
+
+fn assert_selection_output(actual: &JsonValue, expected: &JsonValue) {
+    assert_eq!(
+        canonical_json_ascii_bytes(field(actual, "ok")).unwrap(),
+        canonical_json_ascii_bytes(field(expected, "ok")).unwrap()
+    );
+    let actual_result = field(actual, "result");
+    let expected_result = field(expected, "result");
+    let (JsonValue::Object(actual_fields), JsonValue::Object(expected_fields)) =
+        (actual_result, expected_result)
+    else {
+        panic!("selection results are objects");
+    };
+    for (key, actual_value) in &actual_fields.0 {
+        let expected_value = expected_fields
             .0
-            .push((JsonString::from_text("coordination_receipt"), receipt));
+            .iter()
+            .find_map(|(candidate, value)| (candidate == key).then_some(value))
+            .unwrap_or_else(|| panic!("frozen selection field is present: {key:?}"));
+        assert_eq!(
+            canonical_json_ascii_bytes(actual_value).unwrap(),
+            canonical_json_ascii_bytes(expected_value).unwrap()
+        );
     }
-    object(vec![("ok", JsonValue::Bool(true)), ("result", result)])
+    assert_eq!(
+        actual_fields.0.len(),
+        expected_fields
+            .0
+            .iter()
+            .filter(|(key, _)| !key.equals_text("coordination_receipt"))
+            .count(),
+        "only the retired receipt projection is excluded from the frozen selection result"
+    );
 }
 
 #[test]
@@ -89,12 +113,8 @@ fn subagent_selection_and_receipt_match_all_frozen_cpython_cases() {
                     expected_success,
                     "native selection unexpectedly accepted {case_name}"
                 );
-                let actual = native_output(case, &selection);
-                assert_eq!(
-                    canonical_json_ascii_bytes(&actual).expect("native result serializes"),
-                    canonical_json_ascii_bytes(expected).expect("frozen old result serializes"),
-                    "subagent selection case {case_name}"
-                );
+                let actual = native_output(&selection);
+                assert_selection_output(&actual, expected);
             }
             Err(_) => assert!(
                 !expected_success,
@@ -102,6 +122,35 @@ fn subagent_selection_and_receipt_match_all_frozen_cpython_cases() {
             ),
         }
     }
+}
+
+#[test]
+fn coordination_receipt_does_not_infer_success_from_textual_tool_response() {
+    let payload = parse_json(
+        r#"{"hook_event_name":"PostToolUse","session_id":"session","tool_name":"send_message","tool_input":{},"tool_response":"sent"}"#,
+    )
+    .expect("official PostToolUse input parses");
+    let selection = select_subagents(&payload, None).expect("collaboration selection parses");
+    let event = JsonValue::String(JsonString::from_text("PostToolUse"));
+    let receipt = build_coordination_receipt(&payload, Some(&selection), &event)
+        .expect("collaboration receipt is produced");
+    assert_eq!(
+        text(field(&receipt, "status")).to_text().as_deref(),
+        Some("unverified")
+    );
+
+    let malformed = parse_json(
+        r#"{"hook_event_name":"PostToolUse","tool_name":"send_message","tool_input":{},"tool_response":{"exit_code":0}}"#,
+    )
+    .expect("malformed result fixture parses");
+    let malformed_receipt = build_coordination_receipt(&malformed, Some(&selection), &event)
+        .expect("malformed collaboration receipt is produced");
+    assert_eq!(
+        text(field(&malformed_receipt, "status"))
+            .to_text()
+            .as_deref(),
+        Some("invalid_tool_result")
+    );
 }
 
 #[test]
