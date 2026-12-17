@@ -97,6 +97,31 @@ Distinguish a guarantee derived for the intended domain from one conditional
 on a proposed restriction. A probability-zero event can still be a witness
 against a claim about every case.
 
+### Model, extracted kernel, and implementation boundary example
+
+For an authorization claim, state separately what is established at each
+boundary:
+
+- A model theorem establishes the property for the modeled requests, state,
+  and permission relation under its named assumptions.
+- An extracted Rust kernel establishes the selected kernel's property only
+  when its proof artifact and source revision are current. A differential test
+  against the original implementation is empirical agreement for its exercised
+  inputs; it is not a proof of equivalence.
+- HTTP, database, storage, and adapter code remain trusted or unproven unless
+  their behavior is included in a checked model or linked by a checked theorem.
+- The set of proved targets is formal-proof coverage. It is not source-code
+  coverage and does not imply that every branch or operation has the property.
+
+Report the theorem and assumptions, extracted path and revision, correspondence
+evidence, and trusted boundary separately. A source change invalidates any
+proof-to-source correspondence that no longer names the current revision;
+checker failure, extraction failure, or a missing link leaves the claim
+incomplete rather than refuted or safe. This distinction is illustrated by
+[Nyxis's assumptions](https://github.com/NyxFoundation/nyxis/blob/main/ASSUMPTIONS.md)
+and [h5i's verification coverage](https://github.com/h5i-dev/h5i-app-bench/blob/main/prove/docs/VERIFICATION.md);
+neither establishes arbitrary application-wide safety.
+
 ## Boundaries And Related Skills
 
 - If proving the claim requires choosing or changing an algorithm, use

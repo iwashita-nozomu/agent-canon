@@ -74,6 +74,28 @@ calibration decision, selected validation, and unresolved handoff in the existin
 task record. Do not duplicate event fields, require a new decision token, or run
 all behavior evaluations to save an ordinary knowledge topic.
 
+### Raw and derived evidence comparison
+
+When comparing raw history retrieval with derived knowledge, use the same
+authorized or synthetic corpus and the same frozen questions on both paths.
+Include a latest-correction question, a time-qualified question, a question that
+needs relations across multiple records, and a different-scope control. Keep
+the expected answer and the source locations independent of either search
+result. Evaluate both answer correctness and whether the retrieved evidence
+contains the necessary value, correction, time, or relation.
+
+Classify each miss at the observed boundary: retrieval did not return the needed
+source; the source was returned but interpreted incorrectly; or derivation
+discarded information that the raw record retains. Keep those outcomes separate
+from an unavailable raw-byte route. The current private-log owner does not
+publish raw payloads as ordinary Git files, and missing remote bytes are not
+searchable evidence. Do not send private corpora to an external embedder under
+this comparison. If the selected route cannot read both representations, report
+the comparison as unmeasured instead of substituting a different retriever or
+inferring that either representation is better. The cited Raw-RAG paper is a
+benchmark result for its evaluated conversation tasks, not a general memory
+quality guarantee ([paper](https://arxiv.org/abs/2610.30755v1)).
+
 ## Operating Route
 
 Use this section for authorized private knowledge/feedback operations. Commands are
