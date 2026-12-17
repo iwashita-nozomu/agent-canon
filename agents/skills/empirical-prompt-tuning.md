@@ -32,6 +32,15 @@ the skill's added value, include a control without it. Use an unused final
 evaluation set for claims about unseen tasks. See
 [Selection and Final Evaluation](research-workflow.md#selection-and-final-evaluation).
 
+For writing or generation Skills, compare the actual outputs produced for the
+same source material and requested scope. Have an independent evaluator cite
+artifact locations when judging claim accuracy and support, preservation of
+provided information, observation versus interpretation, material limitations,
+fit to the language / field / venue, and changes beyond the request. Keep the
+criteria separate from the writer's prompt. Static checks establish source
+consistency, not improved writing quality; word, heading, or token counts are
+not quality oracles.
+
 Use the existing evaluation route and the needed runtime surfaces. The
 `skill_evaluator` handles one scenario in a fresh, read-only, artifact-only
 session. Give it the task and its dependencies, keeping the expected answer

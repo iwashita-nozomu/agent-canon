@@ -433,9 +433,9 @@ launch work or require a particular sequence.
   判断が残る場合は [Decision Order](../skills/agent-orchestration.md#decision-order) に従います。
   書き込み対象は実際の責務から決め、別の責務に及ぶ変更はその owner とともに扱います
 - workflow family ごとの prompt 正本は `agents/task_catalog.yaml` の `workflow_families[].subagent_prompt` です
-- 一般説明 prose adapter を使う文書では `document_flow_reviewer` に加えて別 reviewer で `docs-completeness-review` を通します
-- 学術文章では `document_flow_reviewer` に加えて `notation_definition_reviewer`、`logic_gap_reviewer`、別 reviewer の `docs-completeness-review` を通します
-- 論文 draft では `citation_evidence_reviewer` も追加します
+- 一般説明 prose は、読者の構造上のリスクがある場合に `document_flow_reviewer`、要求された範囲が複数 section / 文書に及ぶ場合に `docs-completeness-review` を選びます
+- 学術文章では、実際の reader risk に応じて `document_flow_reviewer`、`notation_definition_reviewer`、`logic_gap_reviewer` を選び、複数の reviewer は別々の判断が必要な場合だけ使います
+- 作成・投稿段階の論文では、material claim の根拠と読者上の主要なリスクを少なくとも一つの独立した review で確認します。reviewer の人数は固定せず、軽微な研究ノートや箇所修正に全体 review を求めません
 - research-driven change では `report_reviewer` と perspective reviewers を default にします
 
 ## Checkout Identity at Git Boundaries

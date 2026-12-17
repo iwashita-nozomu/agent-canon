@@ -1,6 +1,6 @@
 ---
 name: academic-writing
-description: "Use when drafting a paper, thesis chapter, scholarly note, or other academic document that needs mandatory multi-agent review for notation, logic, and reader flow."
+description: "Use when drafting or revising academic prose where claim support, notation, argument, or reader flow needs attention; select review for the actual scope and risk."
 ---
 
 <!--

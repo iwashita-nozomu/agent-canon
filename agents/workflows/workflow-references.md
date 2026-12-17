@@ -111,6 +111,17 @@ OpenAI / Codex の current product evidence をこの文書へ source-by-source 
 - [REFORMS: Consensus-based Recommendations for Machine-learning-based Science](https://reforms.cs.princeton.edu/)
   - ML-science reporting review の根拠です。
 
+### Literature Search And Writing Guidance
+
+- [Crossref Content Negotiation](https://www.crossref.org/documentation/retrieve-metadata/content-negotiation/)
+  - doi.org content negotiation は複数の DOI 登録機関から書誌情報を取得し、DOI Foundation が登録機関を判定して転送します。Crossref 自身の transform API は Crossref 登録 DOI 用です。登録機関共通の経路と provider 固有 API を区別する根拠です。DataCite の例は Crossref REST API では取得できず、resolver では取得できます。フィールドの写像には機関間の違いがあります。2026-12-17 閲覧。
+- [科学論文作成上のルール, 荒瀬康司, 人間ドック 34(1), 6–26 (2019), DOI 10.11320/ningendock.34.6](https://www.jstage.jst.go.jp/article/ningendock/34/1/34_6/_article/-char/ja) ([publisher PDF](https://www.jstage.jst.go.jp/article/ningendock/34/1/34_6/_pdf/-char/ja))
+  - pp. 6–10, rules 6–7, 10–20, 27–30 support connecting background, prior work, gap, and purpose; reporting necessary method details; separating observed results from interpretation; and keeping paragraph focus. The article describes editorial experience in a clinical journal, not a comparative evaluation or universal requirement. Its clinical design/ethics guidance, fixed numeric writing advice, and absolute rule about counterarguments after a conclusion are not generalized. No source text or PDF is redistributed. 2026-12-17 閲覧。
+- [Grove author article](https://zenn.dev/holy_fox/articles/016f9efb4eb4d6) and [Grove Deep Research source repository](https://github.com/foxn2000/grove-deep-research)
+  - Used only as a first-party reference for the idea of revising search routes from findings, empty paths, and contradictions. The article and repository are author descriptions, not independent evidence of quality or cost-effectiveness; their installed Skills, process launch behavior, model settings, parallelism, and output locations are not adopted. 2026-12-17 閲覧。
+- [Orchestra Research `ml-paper-writing` Skill](https://github.com/Orchestra-Research/AI-Research-SKILLs/blob/main/20-ml-paper-writing/ml-paper-writing/SKILL.md)
+  - Its use conditions include both full-paper work and revising specific sections. AgentCanon consults it only for venue-specific advice that affects the requested scope; external workflow steps for repository-wide literature discovery, full drafts, or submission remain conditional on the task. The `main` branch is mutable, and no external text is copied into AgentCanon. 2026-12-17 閲覧。
+
 ## Long-Form Writing And Revision
 
 - [Reverse Outlining | John S. Knight Institute for Writing in the Disciplines](https://knight.as.cornell.edu/reverse-outlining)

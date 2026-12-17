@@ -907,15 +907,15 @@ skill_families:
       name: long-form-writing
       description: "Revise README files and write settled design or specification text. Also use for explanatory guides, workflows, and migration documents."
   - id: academic-writing
-    purpose: Draft academic documents with explicit claim mapping and mandatory multi-agent review for notation and logic.
+    purpose: Draft academic documents with claim mapping and notation, logic, and reader-flow review selected for actual document risks.
     canonical_doc: agents/skills/academic-writing.md
     shim: .codex/personal/skills/academic-writing/SKILL.md
     discovery:
       name: academic-writing
-      description: "Use when drafting a paper, thesis chapter, scholarly note, or other academic document that needs mandatory multi-agent review for notation, logic, and reader flow."
+      description: "Use when drafting or revising academic prose where claim support, notation, argument, or reader flow needs attention; select review for the actual scope and risk."
     routing:
       stage_policy: active
-      reason: academic or scholarly writing needs notation, logic, and evidence review
+      reason: academic or scholarly writing raises a notation, logic, evidence, or reader-flow risk owned by this skill
       triggers:
         - ["academic", "writing"]
         - ["notation", "logic"]
@@ -928,12 +928,12 @@ skill_families:
         - ["thesis", "chapter"]
         - ["paper", "draft"]
   - id: paper-writing
-    purpose: Draft papers and thesis chapters with section contracts and mandatory citation/evidence review.
+    purpose: Draft or revise paper-style manuscripts with paper-specific section roles and citation/evidence trace; select independent review for material manuscript risks.
     canonical_doc: agents/skills/paper-writing.md
     shim: .codex/personal/skills/paper-writing/SKILL.md
     discovery:
       name: paper-writing
-      description: "Use when drafting a submission paper, thesis chapter, or other paper-style manuscript that needs section contracts, citation-evidence review, notation review, and logic-gap review."
+      description: "Use when creating or revising a paper-style manuscript and paper-specific section roles or claim-to-source trace matter; match independent review to the requested scope and material risks."
   - id: md-style-check
     purpose: Check Markdown formatting, heading structure, and link hygiene; use the changed document's owner for substantive meaning and invoke structural skills only when their applicability conditions identify a genuine structural decision.
     canonical_doc: agents/skills/md-style-check.md
