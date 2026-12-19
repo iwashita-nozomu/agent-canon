@@ -136,7 +136,7 @@ run_contracts() {
     tests.agent_tools.test_check_algorithm_config_partition \
     tests.agent_tools.test_tool_drift \
     tests/agent_tools/test_dependency_*.py
-  python3 -m pytest -p no:cacheprovider -q tests/agent_tools/test_evaluate_agent_run.py
+  run_rust test run_evaluation_native
   python3 -m pytest -p no:cacheprovider \
     tests/agent_tools/test_prose_reasoning_graph.py::ProseReasoningGraphTest::test_check_document_preserves_missing_manifest_severity
   "${AGENT_CANON_CLI}" tool-catalog

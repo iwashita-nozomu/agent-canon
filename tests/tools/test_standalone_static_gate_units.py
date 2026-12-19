@@ -850,7 +850,10 @@ def test_contract_unit_passes_selected_native_cli_to_alignment(
         + text.split("run_contracts() {", 1)[1].split("\n}\n\nrun_eval()", 1)[0]
         + "\n}\n"
     )
-    setup = "unset AGENT_CANON_NATIVE_BIN\npython3() { :; }\n"
+    setup = (
+        "unset AGENT_CANON_NATIVE_BIN\npython3() { :; }\n"
+        'run_rust() { printf "RUST_TEST=%s\\n" "$*"; }\n'
+    )
     if explicit_cli:
         setup += (
             "export AGENT_CANON_CLI="
@@ -876,6 +879,7 @@ def test_contract_unit_passes_selected_native_cli_to_alignment(
         SELECTED=str(selected),
     )
     assert result.returncode == checker_exit, result.stderr
+    assert result.stdout.splitlines().count("RUST_TEST=test run_evaluation_native") == 1
     assert selected.read_text().strip() == ("explicit" if explicit_cli else "default")
     assert calls.read_text().splitlines() == [
         "check-agent-runtime-alignment",

@@ -2258,7 +2258,7 @@ entries:
       - documents/tools/README.md
       - documents/tools/run_evaluation.md
     tests:
-      - tests/agent_tools/test_evaluate_agent_run.py
+      - tools/runtime/dispatch/agent-canon/tests/run_evaluation_native.rs
       - tools/runtime/dispatch/agent-canon/tests/run_evaluation_native.rs
 
   - id: opst-training-fixture
