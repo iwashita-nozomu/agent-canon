@@ -6,7 +6,6 @@ responsibility Documents adaptive-improvement-loop for this repository.
 upstream design ../canonical/skills.md skill canon registry
 upstream design ../../documents/design/responsibility-rationale.md existing-evidence reuse and validation-selection boundaries
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/workflow_selection_eval.rs current prompt-level route evaluation
-upstream implementation ../../tools/runtime/dispatch/agent-canon/src/compare_agent_run_paths.rs current monitoring-path summary comparator
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/token_footprints.rs current Codex token comparison
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/export_agent_loop_traces.rs read-only selected-run hook trace projection
 @dependency-end
@@ -59,6 +58,11 @@ iteration 数や run status だけでは完了を示しません。
 behavior/eval/path/token evidence とその command/schema は各 owner に委譲します。
 
 ## Agent-path comparisons
+
+For a simple path comparison, inspect the existing two monitoring records with
+`git diff --no-index -- <baseline>/workflow_monitoring.md <candidate>/workflow_monitoring.md`.
+Read `execution_path`, `route_efficiency`, and `static_analysis_feedback` in their
+task context; a missing record is unobserved, not a passing comparison.
 
 For a selected agent-path comparison, use the existing [tokens](tokens.md)
 measurement route. If a change merges roles or replaces a subagent with a tool,
