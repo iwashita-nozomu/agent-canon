@@ -85,7 +85,6 @@ jobs:
             target add --root "${GITHUB_WORKSPACE}" --mode read-only
 
       - name: Run accumulated eval producers
-        if: github.event_name != 'pull_request'
         run: |
           set -euo pipefail
           log="${AGENT_CANON_DASHBOARD_EVIDENCE_ROOT}/eval-collect.log"
@@ -134,7 +133,7 @@ jobs:
           [[ -s "${dashboard_path}" && ! -L "${dashboard_path}" ]]
 
       - name: Build and read back canonical graph
-        if: always() && steps.runtime.outcome == 'success' && github.event_name != 'pull_request'
+        if: always() && steps.runtime.outcome == 'success'
         run: |
           set -euo pipefail
           build_log="${AGENT_CANON_DASHBOARD_EVIDENCE_ROOT}/graph-build.log"

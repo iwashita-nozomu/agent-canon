@@ -1,6 +1,6 @@
 ---
 name: comprehensive-development
-description: "Use when a repo-wide task spans code, docs, tools, workflows, and runtime surfaces and needs explicit subagent routing."
+description: "Use when repo-wide work spans code, docs, tools, workflows, or runtime and needs integrated delivery."
 ---
 
 <!--

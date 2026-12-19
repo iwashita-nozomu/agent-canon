@@ -1,6 +1,6 @@
 ---
 name: dependency-design
-description: "Define and validate the typed declarative devcontainer dependency design packet before changing mounted developer or agent tools, manifests, bootstrap, or dependency installation order."
+description: "Use for dependency design across tools, manifests, bootstrap, or install order; use an existing typed manifest when applicable."
 ---
 
 <!--

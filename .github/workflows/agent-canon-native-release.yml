@@ -66,6 +66,13 @@ jobs:
         shell: bash
         run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component rustfmt --component clippy
 
+      - name: Check formatting for both native crates
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo fmt --manifest-path tools/runtime/python-provider/Cargo.toml -- --check
+          cargo fmt --manifest-path tools/runtime/dispatch/agent-canon/Cargo.toml -- --check
+
       - name: Select the matrix and validate publication input
         id: plan
         env:
@@ -170,7 +177,6 @@ jobs:
         run: |
           set -euo pipefail
           manifest=tools/runtime/python-provider/Cargo.toml
-          cargo fmt --manifest-path "$manifest" -- --check
           cargo clippy --locked --manifest-path "$manifest" --all-targets -- -D warnings
           cargo test --locked --manifest-path "$manifest"
           cargo build --locked --manifest-path "$manifest"
@@ -185,7 +191,6 @@ jobs:
           set -euo pipefail
           manifest=tools/runtime/dispatch/agent-canon/Cargo.toml
           log="$RUNNER_TEMP/native-checks.log"
-          cargo fmt --manifest-path "$manifest" -- --check 2>&1 | tee "$log"
           cargo clippy --locked --release --manifest-path "$manifest" --all-targets -- -D warnings 2>&1 | tee -a "$log"
           # Lease tests own process-wide file descriptors; keep harness cases isolated.
           cargo test --locked --release --manifest-path "$manifest" -- --test-threads=1 2>&1 | tee -a "$log"

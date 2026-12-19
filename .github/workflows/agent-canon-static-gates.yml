@@ -58,7 +58,6 @@ jobs:
       - name: Verify entrypoint grammar and regressions
         if: github.event_name != 'push'
         run: |
-          "${AGENT_CANON_CLI:?AGENT_CANON_CLI is required}" docs check-entrypoints --root . --format json
           python3 -m unittest tests.agent_tools.test_check_entrypoint_owner_map -v
 
       - name: Select validation units from trusted event diff

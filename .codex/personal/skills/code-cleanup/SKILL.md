@@ -1,6 +1,6 @@
 ---
 name: code-cleanup
-description: "Use when public or module code cleanup must be bounded by responsibility and reachability, then passed through dependency-analysis, refactor-loop, and change-review."
+description: "Use for bounded code cleanup; expand dependency analysis, structural refactoring, or review only when the change requires it."
 ---
 
 <!--

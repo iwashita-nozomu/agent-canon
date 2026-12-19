@@ -19,9 +19,7 @@ downstream implementation ../../.codex/agents/oop_readability_reviewer.toml OOP 
 この文書は、Codex を primary runtime とする場合の subagent routing と inventory の正本です。
 shared workflow は [agents/canonical/CODEX_WORKFLOW.md](CODEX_WORKFLOW.md) に置き、この文書は inventory、mapping、activation に寄せます。
 permanent team role ownership、required output、write policy は `agents/agents_config.json` を正本にします。
-role profile/instruction authority は `agents/model_profiles.toml` と
-`tools/bin/agent-canon evaluate-codex-agent-roles` が所有し、`.codex/agents/*.toml`
-は closed generated readback view です。
+モデル・推論設定の正本と確認手順は [モデル設定](../../.codex/README.md#model-settings) を参照します。
 project-level subagent registration と runtime limits は `.codex/config.toml` の `[agents]` と `[agents.<name>]` を正本にします。
 prompt、routing、subagent-config drift の監査は `prompt_config_reviewer` を先に通し、
 この file は inventory と activation の入口に保ちます。
@@ -48,14 +46,7 @@ owner、scope、result と必要な cleanup を根拠に判断します。
 
 - この文書は委任・引継ぎ・起動を扱います。担当と実行設定は [Runtime Surfaces](#runtime-surfaces) を参照します。
 - parent agent、writer、reviewer は現在の判断に関係する節と選択済み role の案内を参照します。
-- この文書の `parent Sol` は `.codex/config.toml` の parent role projection を
-  指すprofile aliasで、physical model名ではありません。child profile authorityは
-  `agents/model_profiles.toml` が所有します。
-  `.codex/agents/*.toml` と `agents/agents_config.json` の profile fields は
-  canonical materializer が生成する readback view です。
-- chunked reading では、現在の作業に関係する policy 節だけを開き、
-  profile/instruction authority は `agents/model_profiles.toml`、生成済みの
-  runtime readback は `.codex/agents/*.toml` で確認します。
+- `parent Sol` は `.codex/config.toml` の親ロールを指す別名で、実際のモデル名ではありません。
 
 ## Principles
 
@@ -64,14 +55,8 @@ before assigning a child. The role and profile inventory below describes selecte
 delegation; responsibilities can remain with the current agent when the workflow
 does not require separation.
 
-- role profile/instruction は `agents/model_profiles.toml` を優先し、
-  `.codex/agents/*.toml` は generated readback として扱います
 - logical role、selected Skills、profile alias、authority は別々に選びます。Direct child を選ぶ場合は `$direct-luna-communication` の bounded packet を使います。
 - permanent team ownership、artifact output、write policy は `agents/agents_config.json` を優先します
-- role registration は `.codex/config.toml`、configured model/reasoning は
-  `agents/model_profiles.toml` を正本にします。Profile alias はrouting labelです。
-  実際のmodelとreasoningはregistryおよび生成済みrole viewで確認し、active
-  sessionの設定が別にある場合はそのruntime readbackを使います。
 - prompt / config drift の reviewer output は hypothesis です。decision-owning
   reviewer または ship reviewer が current snapshot、reachable path、contract、
   witness/static proof を確認して adjudicate し、distinct unresolved risk の
@@ -109,7 +94,6 @@ does not require separation.
   実装者から独立させます。修正後は、割り当てられた同じreviewerで addressed
   blockerと無効化された根拠だけを再確認し、広いreviewを繰り返しません。
 - 実装では既存コード、既存の命名、既存の文書スタイルの踏襲を優先する
-- Codex の role ごとの model / reasoning 設定は `agents/model_profiles.toml` を正本にし、`.codex/agents/*.toml` は registry-generated view とする
 - `implementer.codex_agents` は canonical model/profile registry の generated view です。選択済み typed route の implementer role/profile と必要な owning review を使います。選択した reasoning profile は ambiguous design、causal repair、cross-owner integration、review を所有します。
 - 分割境界は差し替え可能性で判断します。別実装、別証明、別 validation oracle、別 review decision に置き換えられる単位なら worker scope にできます。数理的に差し替えが起きない境界、記法だけの境界、固定 context、同じ oracle を共有する連続導出は、過剰な subagent 分割を避けて同じ input packet に残します。
 - capacity や model の制約に遭遇したら、実際に得られた情報に基づき owner と次の作業を選び直します。

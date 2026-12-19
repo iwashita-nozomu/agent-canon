@@ -1,6 +1,6 @@
 ---
 name: refactor-loop
-description: "Use when a large refactor should run as a behavior-preserving refactor loop with explicit path mapping, semantic-delta controls, repair slices, and strong review gates."
+description: "Use for a large refactor that needs repair slices and evidence that behavior is preserved; map paths when useful and review the changed guarantees."
 ---
 
 <!--
