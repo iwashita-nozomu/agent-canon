@@ -13,7 +13,7 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/dependenc
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/tool_drift.rs consumes source-derived dependency facts
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/agent_search.rs routes selected dependency requests through the source graph owner
 downstream implementation ../../tools/analysis/dependencies/run_repo_dependency_review.sh owns source review and opt-in graph preparation
-downstream implementation ../../tests/agent_tools/test_graph_client_source_projection.py verifies source projection invariants
+downstream implementation ../../tools/runtime/dispatch/agent-canon/tests/graph_client_source_projection_native.rs verifies source projection invariants
 downstream implementation ../../tests/agent_tools/test_check_dependency_headers.py verifies source header regression coverage
 @dependency-end
 -->

@@ -1225,7 +1225,7 @@ entries:
       - documents/design/dependency-manifest-design.md
       - documents/design/source-owned-dependency-validation.md
     tests:
-      - tests/agent_tools/test_graph_client_source_projection.py
+      - tools/runtime/dispatch/agent-canon/tests/graph_client_source_projection_native.rs
       - tests/agent_tools/test_dependency_graph_cycles.py
       - tests/agent_tools/test_check_dependency_headers.py
       - tests/agent_tools/test_prose_reasoning_graph.py
@@ -2000,7 +2000,7 @@ entries:
       - tools/README.md
       - documents/conventions/coding-conventions-logging.md
     tests:
-      - tests/agent_tools/test_check_run_log_contract.py
+      - tools/runtime/dispatch/agent-canon/tests/contract_cli_native.rs
 
   - id: python-algorithm-contract-check
     summary: Validates amp algorithm module public surface, callable Algorithm, nested ownership, and concrete Info schema with Rust analysis over Python AST JSON.
@@ -2627,4 +2627,4 @@ entries:
       - documents/tools/README.md
       - documents/tools/extract_docx.md
     tests:
-      - tests/tools/test_extract_docx.py
+      - tools/runtime/dispatch/agent-canon/tests/extract_docx_native.rs
