@@ -87,6 +87,7 @@ const SKILL_KEYWORDS: &[SkillKeywordRule] = &[
             &["generate-agent-runtime-dashboard"],
             &["runtime dashboard"],
             &["生ログ", "要約"],
+            &["実行ログ", "確認"],
             &["routing", "coverage"],
             &["toolcall", "skillcall", "coverage"],
             &["toolcall", "skillcall", "routing"],

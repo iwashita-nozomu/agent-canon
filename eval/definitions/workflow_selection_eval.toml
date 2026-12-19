@@ -290,7 +290,8 @@ subjects = [
 [[case_groups]]
 id = "agent-log-analysis"
 description = "Accumulated runtime log analysis should use selected raw log evidence."
-expected_workflows = ["codex-task-workflow"]
+expected_workflows = []
+forbidden_workflows = ["codex-task-workflow"]
 expected_skills = ["agent-log-analysis"]
 expected_tools = []
 limit = 25

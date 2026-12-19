@@ -617,7 +617,7 @@ ordering subgraph. A writing skill may inspect this as a candidate order when
 graph analysis is selected; it is not a mandatory sentence sequence or writing
 input. Ordinary writing uses source text, headings, and brief structure notes
 directly. Graph consistency cannot establish claim validity, and sound prose does
-not require graph registration. The [optional analysis boundary](../../agents/skills/prose-reasoning-graph.md#optional-analysis-boundary)
+not require graph registration. The [optional analysis boundary](../../agents/skills/prose-reasoning-graph.md)
 keeps graph artifacts, fixed packets, zero-finding checks, and projection round
 trips out of normal writing admission. Projection-view implementations should
 extend that export with derived
