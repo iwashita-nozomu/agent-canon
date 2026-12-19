@@ -103,12 +103,6 @@ runtime_schema:
       public: true
       selector: capability-route
       path: tools/runtime/dispatch/agent-canon/src/catalog/skill_routes.rs
-    - id: rust-rust-migration-audit
-      selector: rust-migration-audit
-      path: tools/runtime/dispatch/agent-canon/src/migration_audit.rs
-    - id: rust-rust-migration-plan
-      selector: rust-migration-plan
-      path: tools/runtime/dispatch/agent-canon/src/rust_migration_plan.rs
     - id: rust-native-release
       selector: native-release
       path: tools/runtime/dispatch/agent-canon/src/native_release.rs

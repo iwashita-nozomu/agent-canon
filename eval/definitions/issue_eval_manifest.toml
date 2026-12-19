@@ -417,8 +417,6 @@ forbidden_route = [
 ]
 linked_rules = [
   "documents/design/rust-agent-tool-migration.md",
-  "tools/runtime/dispatch/agent-canon/src/rust_migration_plan.rs",
-  "tools/runtime/dispatch/agent-canon/src/migration_audit.rs",
 ]
 
 [[eval]]
