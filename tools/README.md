@@ -40,7 +40,7 @@ bootstrap-owned ignored `.runtime/` under the explicit control root:
 
 | Plane | Owner | Examples | Side-effect rule |
 | --- | --- | --- | --- |
-| `tool-container` | shared AgentCanon runtime | Rust CLI, Python tools, LSP, catalog-native CLI | one non-root container; source read-only; external artifacts |
+| `tool-container` | shared AgentCanon runtime | Rust CLI, Python tools, catalog-native CLI | one non-root container; source read-only; external artifacts |
 | `host-adapter` | bootstrap/host | Docker, Git/archive, Codex launch | typed allowlist; credentials stay host-side |
 | `project-container` | parent project | product build, test runner, GPU | project-owned Docker/test contract |
 | `source` | AgentCanon checkout | policy/docs/design edits | explicit mutation only; no runtime output |
@@ -163,7 +163,6 @@ catalog/checker owners rather than adding a second README registry.
 | Codex runtime summary export | `tools/bin/agent-canon export-codex-runtime-summary` |
 | eval archive structure | `tools/bin/agent-canon eval-accumulation-check` |
 | path-risk/profile selection | `tools/bin/agent-canon classify-path-risk` |
-| one-shot LSP code analysis | `tools/bin/agent-canon lsp-code-analysis analyze --root <root> --format json` |
 | Markdown/links/Mermaid | `tools/bin/agent-canon docs check` |
 | semantic repository search | `tools/bin/agent-canon semantic-index ...` |
 | notebook quality | `tools/bin/agent-canon notebook-quality [--changed|--all] [paths...]` |

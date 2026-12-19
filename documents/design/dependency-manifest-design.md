@@ -77,15 +77,11 @@ toolchain など、owner が version pin を要求する method では version �
 第三者 artifact や compatibility が pin を必要とする dependency は明示 pin を
 保持し、distribution-managed mode を代用しません。
 
-## Mounted Language-Server Dependency Contract
+## Mounted Developer Tool Dependencies
 
-共有 code analysis の LSP サーバーは product image の依存ではなく、
-`.devcontainer/dependencies.toml` の mounted developer/agent tool record
-として管理します。各 record は registry/repository の exact version、
-source、provider、typed executable verification、`failure_policy = "fail"`
-を持ち、検証済みの executable 以外を PATH から選択しません。Canonical
-mapping は `python → pyright-langserver --stdio`、`c`/`cpp → clangd-18`、
-`shellscript → bash-language-server start`、`rust → rust-analyzer` です。
+The project owns its editor and language-server setup. AgentCanon does not start
+or proxy language-server sessions. Developer tools used directly retain the
+dependency manifest's verification and failure policy.
 
 `apt-repository` には `repository_suite` と
 `repository_components` を明示します。`repository_packages_sha256` がある
@@ -616,8 +612,7 @@ Code dependency evidence remains separate from dependency-manifest validation.
 `agent-canon scip-index` writes the standard SCIP artifact using a selected native
 producer and projects bounded definitions, references, and explicitly declared
 implementation relationships through the official SCIP SDK. Point LSP
-analysis and diagnostics remain owned by
-`agent-canon lsp-code-analysis analyze` and are not repository-wide SCIP indexing.
+analysis and diagnostics belong to the project editor or language tooling; they are not repository-wide SCIP indexing.
 The manifest tools read only `@dependency-start` / `@dependency-end` blocks.
 Keep the evidence meanings separate: SCIP records indexed symbol occurrences,
 while header dependency evidence answers which design, implementation,

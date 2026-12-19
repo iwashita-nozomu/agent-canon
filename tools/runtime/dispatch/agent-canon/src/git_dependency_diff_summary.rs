@@ -2,13 +2,11 @@
 // contract implementation
 // responsibility Summarizes Git changes with optional native SCIP impact and the existing dependency-header review provider.
 // upstream implementation scip_index.rs owns official SCIP index/query projection
-// upstream implementation lsp_code_analysis.rs owns the native source-language suffix map
 // upstream implementation runtime_boundary.rs owns external report paths and root capabilities
 // downstream implementation main.rs exposes the existing git-dependency-diff-summary command
 // downstream implementation ../tests/git_dependency_diff_summary_native.rs preserves Git parsing and CLI behavior
 // @dependency-end
 
-use crate::lsp_code_analysis::language_for_path;
 use crate::python_text::python_strip;
 use crate::runtime_boundary::{root_capability_environment, RuntimeArtifactBoundary};
 use serde::Serialize;
@@ -421,7 +419,28 @@ pub fn scip_target_paths(rows: &[ChangedPath]) -> Vec<OsString> {
     let mut candidates = BTreeSet::new();
     for row in rows {
         for path in std::iter::once(&row.path).chain(row.old_path.iter()) {
-            if language_for_path(Path::new(path)).is_some() {
+            if Path::new(path)
+                .extension()
+                .and_then(|v| v.to_str())
+                .is_some_and(|v| {
+                    matches!(
+                        v.to_ascii_lowercase().as_str(),
+                        "py" | "pyi"
+                            | "c"
+                            | "cc"
+                            | "cpp"
+                            | "cxx"
+                            | "h"
+                            | "hh"
+                            | "hpp"
+                            | "hxx"
+                            | "sh"
+                            | "bash"
+                            | "zsh"
+                            | "rs"
+                    )
+                })
+            {
                 candidates.insert((*path).clone());
             }
         }

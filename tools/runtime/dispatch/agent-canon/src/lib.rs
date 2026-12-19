@@ -45,7 +45,6 @@
 // downstream implementation catalog/mod.rs owns catalog, route, path, and source-span behavior
 // downstream implementation tool_proof_coverage.rs owns catalog-backed proof coverage reports
 // downstream implementation theorem_graph_board.rs owns theorem-graph route-board classification and rendering
-// downstream implementation lsp_code_analysis.rs owns the reusable native LSP analysis API
 // downstream implementation extract_docx.rs owns native DOCX bundle extraction
 // downstream implementation path_expansion.rs owns shared user-home path expansion
 // downstream implementation scip_index.rs owns the native generated-index reader and SCIP command
@@ -123,7 +122,6 @@ pub mod lean_recursive_proof_search;
 pub mod learning_scope;
 pub mod log_policy;
 pub mod log_repository_identity;
-pub mod lsp_code_analysis;
 pub mod native_release;
 pub mod oat_diagnosis;
 #[path = "oop/cpp/readability.rs"]
