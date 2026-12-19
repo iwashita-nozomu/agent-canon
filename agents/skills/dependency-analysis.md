@@ -8,7 +8,6 @@ upstream design ../canonical/skills.md skill canon registry
 upstream design ../canonical/CODEX_WORKFLOW.md defines workflow gate usage
 upstream design ./catalog.yaml registers this public skill
 upstream design ../../documents/tools/lsp_code_analysis.md owns LSP relation evidence and capability limits
-upstream implementation ../../tools/runtime/dispatch/agent-canon/src/scip_index.rs owns native SCIP index and bounded query operations
 @dependency-end
 -->
 
@@ -92,21 +91,10 @@ or a suspected missing predecessor could change the repair.
 - For dependency-header format, graph semantics, or owner-tool questions, use
   [dependency-manifest-design](../../documents/design/dependency-manifest-design.md)
   and its existing check commands.
-- When repository-wide symbol/reference evidence could change scope, use the
-  project's supported native relation source. AgentCanon's bounded SCIP query
-  is available when a suitable index exists:
-
-  ```bash
-  tools/bin/agent-canon scip-index query \
-    --root . \
-    --runtime-root <external-runtime-root> \
-    --index <runtime-relative-path>/index.scip \
-    --path <source-path>
-  ```
-
-  Index creation and language support follow the existing
-  [SCIP owner](../../documents/tools/scip_index.md). An unavailable or partial
-  relation source leaves that relation unverified; it does not prove absence.
+- If symbol/reference evidence could change scope, install the project’s supported
+  indexer or language server through its usual toolchain, and use the
+  [upstream tools directly](../../documents/tools/scip_index.md).
+  Missing or partial evidence is not proof of no references.
 - When source search is the starting point, treat matches as candidates. Expand
   to a responsible edit scope only when source ownership or the governing
   contract requires it.

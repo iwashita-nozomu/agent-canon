@@ -483,7 +483,7 @@ entries:
 
   - id: git-dependency-diff-summary
     public: true
-    summary: Summarizes Git diffs with optional SCIP impact references and dependency-header edit-scope artifacts.
+    summary: Summarizes Git diffs with dependency-header edit-scope artifacts.
     path: tools/runtime/dispatch/agent-canon/src/git_dependency_diff_summary.rs
     family: agent_tools
     role: checker
@@ -500,27 +500,6 @@ entries:
       - documents/design/dependency-manifest-design.md
     tests:
       - tools/runtime/dispatch/agent-canon/tests/git_dependency_diff_summary_native.rs
-
-  - id: scip-index
-    public: true
-    summary: Writes standard SCIP protobuf indexes with verified native producers and projects bounded definitions, references, and declared implementations.
-    path: tools/runtime/dispatch/agent-canon/src/scip_index.rs
-    family: agent_tools
-    role: checker
-    status: canonical
-    command: tools/bin/agent-canon scip-index query --root . --runtime-root <external-runtime-root> --index <index.scip> --path <source-path>
-    dispatch: {runtime: rust, argv: [tools/bin/agent-canon, scip-index]}
-    writes: true
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/scip_index.md
-      - documents/design/dependency-manifest-design.md
-      - agents/skills/dependency-analysis.md
-    tests:
-      - tools/runtime/dispatch/agent-canon/tests/scip_index_native.rs
 
   - id: classify-path-risk
     public: true

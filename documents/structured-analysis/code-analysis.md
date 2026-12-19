@@ -6,7 +6,6 @@ upstream design README.md structured analysis package index
 upstream design database-design.md defines SQLite tables and DB artifact placement
 upstream design ../design/dependency-manifest-design.md separates code dependency evidence from manifest graph evidence
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/lsp_code_analysis.rs extracts canonical LSP code facts
-upstream implementation ../../tools/runtime/dispatch/agent-canon/src/scip_index.rs owns optional native SCIP index/query evidence
 downstream design dependency-header-analysis.md joins code evidence with report trace without merging edge semantics
 @dependency-end
 -->
@@ -31,8 +30,7 @@ SCIP query は external `index.scip` から bounded evidence を返すだけで�
 Point code analysis uses LSP 3.17 JSON-RPC through
 `agent-canon lsp-code-analysis analyze --format json`; it remains distinct from
 dependency-header evidence. Repository-wide symbol/reference evidence is an
-optional native SCIP index/query path selected through
-`agent-canon scip-index` and the bounded Change Impact consumer. This path is distinct
+optional SCIP evidence obtained through the project’s native indexer and upstream viewer. This path is distinct
 from LSP diagnostics and dependency-header evidence.
 
 Canonical report schema は `agent-canon.lsp-code-analysis.v1` である。report は
@@ -59,9 +57,8 @@ claim source freshness or call-graph completeness.
 - Evidence sources: `tools/runtime/dispatch/agent-canon/src/lsp_code_analysis.rs` owns the LSP adapter and report.
 - Evidence sources: `bootstrap/container/image/dependencies.toml` and [documents/design/dependency-manifest-design.md](../design/dependency-manifest-design.md) provide manifest, receipt, and live-verification evidence.
 - Evidence sources: `tools/runtime/dispatch/agent-canon/tests/lsp_code_analysis_native.rs`,
-  `tools/runtime/dispatch/agent-canon/tests/scip_index_native.rs`, `tests/agent_tools/test_search.py`, and
   `tools/runtime/dispatch/agent-canon/tests/git_dependency_diff_summary_native.rs` cover LSP protocol,
-  SCIP index/query, consumer, and summary behavior.
+  and summary behavior.
 - Assumptions: the manifest receipt/live verifier is the authority for executable selection.
 - Assumptions: LSP 3.17 server responses are runtime evidence.
 - Assumptions: selected SCIP artifacts are reference evidence, not proof of

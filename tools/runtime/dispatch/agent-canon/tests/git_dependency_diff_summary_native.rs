@@ -2,13 +2,12 @@
 // contract test
 // responsibility Preserves Git diff parsing, source-language selection, external summary artifacts, and CLI schema.
 // upstream implementation ../src/git_dependency_diff_summary.rs owns diff and report behavior
-// upstream implementation ../src/scip_index.rs owns optional native SCIP impact
 // upstream implementation ../src/runtime_boundary.rs owns external report paths
 // @dependency-end
 
 use agent_canon::git_dependency_diff_summary::{
     changed_file_list, parse_name_status, parse_name_status_z, parse_numstat, parse_numstat_z,
-    scip_target_paths, ChangedPath,
+    ChangedPath,
 };
 #[cfg(unix)]
 use agent_canon::git_dependency_diff_summary::{collect_changed_paths, DiffSpec};
@@ -199,31 +198,6 @@ fn changed_file_list_includes_rename_source() {
 }
 
 #[test]
-fn scip_targets_include_recognized_old_and_new_source_suffixes() {
-    let rows = [
-        changed("M", "main.rs", None),
-        changed("D", "old.py", None),
-        changed("M", "typing.pyi", None),
-        changed("M", "native.cxx", None),
-        changed("M", "include/native.hxx", None),
-        changed("R100", "current.rs", Some("previous.rs")),
-    ];
-
-    assert_eq!(
-        scip_target_paths(&rows),
-        vec![
-            OsString::from("current.rs"),
-            OsString::from("include/native.hxx"),
-            OsString::from("main.rs"),
-            OsString::from("native.cxx"),
-            OsString::from("old.py"),
-            OsString::from("previous.rs"),
-            OsString::from("typing.pyi"),
-        ]
-    );
-}
-
-#[test]
 fn cli_summarizes_worktree_diff_as_json() {
     let fixture = Fixture::new();
     init_repository(&fixture.source());
@@ -242,7 +216,7 @@ fn cli_summarizes_worktree_diff_as_json() {
     let payload = summary_json(&output);
     assert_eq!(
         payload["schema"],
-        "agent_canon.git_dependency_diff_summary.v2"
+        "agent_canon.git_dependency_diff_summary.v3"
     );
     assert_eq!(
         payload["changed_files"]
@@ -253,9 +227,6 @@ fn cli_summarizes_worktree_diff_as_json() {
             .collect::<std::collections::BTreeSet<_>>(),
         ["alpha.py", "beta.py"].into_iter().collect()
     );
-    let impact_path = PathBuf::from(payload["artifacts"]["scip_impact"].as_str().unwrap());
-    let impact: Value = serde_json::from_slice(&fs::read(impact_path).unwrap()).unwrap();
-    assert_eq!(impact["status"], "not-selected");
     assert!(payload["artifacts"].get("code_dependencies").is_none());
     assert!(fixture.report().join("summary.md").is_file());
 }
@@ -271,15 +242,7 @@ fn cli_preserves_rename_stats_and_seed_paths() {
         .success());
     fs::write(fixture.source().join("new.py"), "value = 1\nextra = 2\n").unwrap();
 
-    let output = summary_cli(
-        &fixture,
-        &[
-            "--skip-scip-impact",
-            "--skip-dependency-review",
-            "--format",
-            "json",
-        ],
-    );
+    let output = summary_cli(&fixture, &["--skip-dependency-review", "--format", "json"]);
 
     assert!(
         output.status.success(),
@@ -318,15 +281,7 @@ fn cli_preserves_tab_path_stats() {
     commit_paths(&fixture.source(), "initial", &["tab\tname.py"]);
     fs::write(&path, "value = 1\nextra = 2\n").unwrap();
 
-    let output = summary_cli(
-        &fixture,
-        &[
-            "--skip-scip-impact",
-            "--skip-dependency-review",
-            "--format",
-            "json",
-        ],
-    );
+    let output = summary_cli(&fixture, &["--skip-dependency-review", "--format", "json"]);
 
     assert!(
         output.status.success(),
@@ -409,7 +364,6 @@ fn cli_fails_at_changed_file_utf8_boundary_before_report_or_provider_writes() {
     assert!(rows[0].exists_in_worktree);
     assert_eq!((rows[0].additions, rows[0].deletions), (Some(1), Some(1)));
     assert_eq!(changed_file_list(&rows), vec![raw_path.clone()]);
-    assert_eq!(scip_target_paths(&rows), vec![raw_path]);
 
     let output = summary_cli(&fixture, &["--format", "json"]);
 
@@ -421,7 +375,6 @@ fn cli_fails_at_changed_file_utf8_boundary_before_report_or_provider_writes() {
     assert!(fixture.report().is_dir());
     assert!(!fixture.report().join("changed_files.txt").exists());
     assert!(!fixture.report().join("git_stat.txt").exists());
-    assert!(!fixture.report().join("scip_impact.json").exists());
     assert!(!fixture.report().join("dependency-review").exists());
     assert!(!fixture.report().join("summary.json").exists());
     assert!(!fixture.report().join("summary.md").exists());

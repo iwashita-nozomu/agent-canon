@@ -2,7 +2,6 @@
 // contract implementation
 // responsibility Expands user-home paths from captured platform environment and injected account lookup.
 // upstream implementation agent_search.rs shares query-file path expansion
-// upstream implementation scip_index.rs expands manifest and receipt overrides
 // @dependency-end
 
 #[cfg(unix)]

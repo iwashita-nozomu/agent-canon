@@ -48,7 +48,6 @@
 // downstream implementation lsp_code_analysis.rs owns the reusable native LSP analysis API
 // downstream implementation extract_docx.rs owns native DOCX bundle extraction
 // downstream implementation path_expansion.rs owns shared user-home path expansion
-// downstream implementation scip_index.rs owns the native generated-index reader and SCIP command
 // downstream implementation skill_document_reader.rs owns reusable bounded Skill document reads
 // downstream implementation git_dependency_diff_summary.rs owns native Git dependency summaries
 // downstream implementation main.rs consumes the shared runtime and CLI library APIs
@@ -159,7 +158,6 @@ pub mod run_evaluation;
 pub mod runtime_alignment;
 pub mod runtime_boundary;
 pub mod runtime_paths;
-pub mod scip_index;
 pub mod skill_invocation;
 pub mod skill_lane_detector;
 pub mod source_mutation;

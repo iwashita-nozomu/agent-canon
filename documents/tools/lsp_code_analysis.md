@@ -6,7 +6,6 @@ upstream design ../structured-analysis/code-analysis.md structured-analysis boun
 upstream design ../design/dependency-manifest-design.md dependency evidence separation
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/lsp_code_analysis.rs owns the native API, process lifecycle, and report
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/agent_search.rs consumes selected native facts for code-deps
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/git_dependency_diff_summary.rs reuses the native language mapper
 downstream implementation ../../tools/runtime/dispatch/agent-canon/tests/lsp_code_analysis_native.rs verifies the native provider
 @dependency-end
 -->
@@ -75,7 +74,6 @@ Native callers use this library API for one-shot analysis and receive unfiltered
 `agent-canon agent-search --providers code-deps` invokes this API in-process
 only when selected, then filters facts under the Search owner's Unicode case-folded literal
 query contract and returns an independent provider result. LSP failures remain failures,
-without AST heuristics or fallback to another provider. The native Git-diff summary
-reuses `language_for_path` for its source-language selection. Generic text search, the header
+without AST heuristics or fallback to another provider. Generic text search, the header
 dependency graph, and manifest evidence stay with their respective owners; LSP edges and
 manifest edges remain distinct.
