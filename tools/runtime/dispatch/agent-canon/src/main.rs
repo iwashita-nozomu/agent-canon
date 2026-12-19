@@ -109,12 +109,11 @@ mod tool_rejection_preflight;
 #[cfg(not(test))]
 use agent_canon::runtime_boundary;
 use agent_canon::{
-    catalog, codex_runtime_summary, cpp_source_canonical_ir,
-    cpp_template_to_lean, entrypoint_composer, export_agent_loop_traces, extract_docx,
-    formal_proof, jit_canonical_ir, lean_recursive_proof_search, native_release,
-    operational_ir_to_lean, report_artifact_checks, run_evaluation, skill_document_reader,
-    stablehlo_value_closure, template_bundle, theorem_graph_board, theorem_graph_circularity_check,
-    tool_dispatch, tool_proof_coverage,
+    catalog, codex_runtime_summary, cpp_source_canonical_ir, cpp_template_to_lean,
+    entrypoint_composer, export_agent_loop_traces, extract_docx, formal_proof, jit_canonical_ir,
+    lean_recursive_proof_search, native_release, operational_ir_to_lean, report_artifact_checks,
+    run_evaluation, skill_document_reader, stablehlo_value_closure, template_bundle,
+    theorem_graph_board, theorem_graph_circularity_check, tool_dispatch, tool_proof_coverage,
 };
 use std::env;
 
@@ -295,7 +294,6 @@ fn main() {
     if args.len() >= 2 && args[1] == "numeric-performance" {
         std::process::exit(numeric_performance::run(&args[2..]));
     }
-
 
     if args.len() >= 2 && args[1] == "compare-codex-token-footprints" {
         std::process::exit(token_footprints::run(&args[2..]));
