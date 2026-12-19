@@ -1,6 +1,6 @@
 ---
 name: result-artifact-writeout
-description: "Use when writing, exporting, saving, accumulating, or reporting tool/checker/hook/skill/eval/experiment results; creates durable raw and summary artifacts with unique IDs and no accidental overwrite."
+description: "Save raw results and summaries for tools, reviews or evals."
 ---
 
 <!--

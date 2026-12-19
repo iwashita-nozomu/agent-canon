@@ -1,6 +1,6 @@
 ---
 name: environment-cleanup
-description: "Use when environment dependencies or runtime capabilities need cleanup through dependency-design and environment-maintenance with version, scope, security, and rollback evidence."
+description: "Remove obsolete environment dependencies and tools."
 ---
 
 <!--

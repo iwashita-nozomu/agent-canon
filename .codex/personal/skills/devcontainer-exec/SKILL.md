@@ -1,6 +1,6 @@
 ---
 name: devcontainer-exec
-description: "Use only when an explicitly selected existing project Dev Container needs a targeted command through devcontainer exec; AgentCanon's shared tools and LSPs use agent-canon-bootstrap, and project tests use the project Docker/test runner."
+description: "Run commands in an explicitly chosen project Dev Container."
 ---
 
 <!--

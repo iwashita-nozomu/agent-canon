@@ -1,6 +1,6 @@
 ---
 name: dependency-module-change
-description: "Use standard Git to change dependency source, publish its PR, and adopt the selected commit through the consumer's existing dependency declarations."
+description: "Publish dependency changes and update the consumer pin."
 ---
 
 <!--

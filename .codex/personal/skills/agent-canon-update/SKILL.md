@@ -1,6 +1,6 @@
 ---
 name: agent-canon-update
-description: "Use when updating standalone AgentCanon source, its bootstrap/runtime, skills, eval/archive route, or publishing a qualified AgentCanon branch and PR."
+description: "Update or publish AgentCanon source and runtime changes."
 ---
 
 <!--

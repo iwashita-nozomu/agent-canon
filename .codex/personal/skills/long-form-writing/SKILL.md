@@ -1,6 +1,6 @@
 ---
 name: long-form-writing
-description: "Revise README files and write settled design or specification text. Also use for explanatory guides, workflows, and migration documents."
+description: "Write README, design documents, specs and guides."
 ---
 
 <!--

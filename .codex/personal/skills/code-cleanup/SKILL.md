@@ -1,6 +1,6 @@
 ---
 name: code-cleanup
-description: "Use for bounded code cleanup; expand dependency analysis, structural refactoring, or review only when the change requires it."
+description: "Remove redundant code using callers and reachability."
 ---
 
 <!--

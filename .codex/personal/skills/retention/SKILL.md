@@ -1,6 +1,6 @@
 ---
 name: retention
-description: "Use when planning whether existing experiment results should be retained, archived, externalized, or deleted before mutation."
+description: "Decide which experiment results to keep, archive or delete."
 ---
 
 <!--

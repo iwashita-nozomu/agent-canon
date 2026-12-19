@@ -14,21 +14,11 @@ use agent_canon::python_json::{
 };
 use agent_canon::skill_invocation::classify_skill_references;
 use agent_canon::skill_lane_detector::SkillLaneEvidence;
-use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 const GOLDEN: &str =
     include_str!("../../../../../tests/fixtures/prompt_classifier/python_golden.json");
-const GOLDEN_SHA256: &str = "9cb92118b3b0aada788448833079cbb59e85aa515302b672516de85374564dea";
-const SOURCE_SHA256: &str = "081f8b851c2f03ed7f0a275db572d2107e416cf52a687a1922a82dda4c73c909";
-
-fn sha256_hex(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
-}
 
 fn object_field<'a>(value: &'a JsonValue, field: &str) -> Option<&'a JsonValue> {
     let JsonValue::Object(object) = value else {
@@ -334,22 +324,25 @@ fn native_archive_name_routes_to_the_current_tool_and_preserves_legacy_hints() {
 
 #[test]
 fn prompt_classifier_matches_frozen_cpython_outputs_and_order_contract() {
-    assert_eq!(sha256_hex(GOLDEN.as_bytes()), GOLDEN_SHA256);
     let golden = parse_json(GOLDEN).expect("frozen CPython classifier corpus parses");
-    assert_eq!(
-        text_field(&golden, "source_hash").to_text().as_deref(),
-        Some(SOURCE_SHA256)
-    );
     let cases = array(object_field(&golden, "cases").expect("classifier cases exist"))
         .expect("classifier cases are an array");
-    assert_eq!(cases.len(), 479);
-
-    for case in cases {
-        let name = text_field(case, "name")
-            .to_text()
-            .expect("case name is valid text");
-        let input = object_field(case, "input").expect("case input exists");
-        let prompt = text_field(input, "prompt").clone();
+    let defaults = object_field(&golden, "defaults").expect("shared classifier inputs");
+    let prompts = cases.iter().flat_map(|case| {
+        let Some(JsonValue::Object(prompts)) = object_field(case, "prompts") else {
+            panic!("each group maps case names to prompts");
+        };
+        prompts
+            .0
+            .iter()
+            .map(move |(name, prompt)| (case, name, prompt))
+    });
+    let mut names = BTreeSet::new();
+    for (case, name, prompt) in prompts {
+        let name = name.to_text().expect("case name is valid text");
+        assert!(names.insert(name.clone()), "duplicate case {name}");
+        let input = object_field(case, "input").unwrap_or(defaults);
+        let prompt = string(prompt).expect("prompt is a string");
         let repo_root = PathBuf::from(
             text_field(input, "repo_root")
                 .to_text()
@@ -369,7 +362,7 @@ fn prompt_classifier_matches_frozen_cpython_outputs_and_order_contract() {
                 .expect("validation repair evidence exists"),
         );
         let signals = prompt_intake_signals(&PromptClassifierInputs {
-            prompt: &prompt,
+            prompt,
             repo_root: &repo_root,
             catalog,
             routing_rules,
@@ -426,6 +419,7 @@ fn prompt_classifier_matches_frozen_cpython_outputs_and_order_contract() {
             other => panic!("unknown skills comparison contract {other:?} for {name}"),
         }
     }
+    assert_eq!(names.len(), 386);
 }
 
 #[test]

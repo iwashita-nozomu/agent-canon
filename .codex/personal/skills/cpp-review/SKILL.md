@@ -1,6 +1,6 @@
 ---
 name: cpp-review
-description: "Use when C or C++ code changes need strict review for build evidence, header boundaries, ownership, and native-code behavior."
+description: "Review C/C++ changes, ABI, ownership and builds."
 ---
 
 <!--

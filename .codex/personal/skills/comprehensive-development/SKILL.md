@@ -1,6 +1,6 @@
 ---
 name: comprehensive-development
-description: "Use when repo-wide work spans code, docs, tools, workflows, or runtime and needs integrated delivery."
+description: "Coordinate cross-cutting repository development."
 ---
 
 <!--

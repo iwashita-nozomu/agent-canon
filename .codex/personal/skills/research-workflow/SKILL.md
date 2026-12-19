@@ -1,6 +1,6 @@
 ---
 name: research-workflow
-description: "Use when a task needs external research, comparison design, iterative implementation and runs, and explicit review decisions before claims are accepted."
+description: "Research methods and evaluate implementation evidence."
 ---
 
 <!--

@@ -1,6 +1,6 @@
 ---
 name: tokens
-description: "Use when token budget, role footprint, context reuse, or token-efficiency evidence is an explicit decision."
+description: "Analyze token use, role overhead and context reuse."
 ---
 
 <!--

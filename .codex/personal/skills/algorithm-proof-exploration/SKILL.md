@@ -1,6 +1,6 @@
 ---
 name: algorithm-proof-exploration
-description: "Use when exploring or choosing algorithms under proof obligations; generate implementation evidence only when the question depends on code."
+description: "Explore algorithm changes against proof obligations."
 ---
 
 <!--

@@ -1,6 +1,6 @@
 ---
 name: structure-refactor
-description: "Use for repository layout, ownership, or runtime boundary changes; address known drift directly and expand beyond affected owners and consumers only when needed."
+description: "Reorganize repository layout, ownership and generated views."
 ---
 
 <!--

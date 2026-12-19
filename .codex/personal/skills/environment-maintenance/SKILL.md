@@ -1,6 +1,6 @@
 ---
 name: environment-maintenance
-description: "Use when touching Docker, CI, dependencies, runtime compatibility, or repository-level development environment instructions."
+description: "Maintain Docker, CI, dependencies and runtime compatibility."
 ---
 
 <!--

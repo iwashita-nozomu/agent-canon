@@ -1,6 +1,6 @@
 ---
 name: oop-type-design
-description: "Use before implementation to define language-neutral OOP/type contracts, responsibility boundaries, and explicit capability-owned design packets."
+description: "Design types, interfaces and ownership before implementation."
 ---
 
 <!--

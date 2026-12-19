@@ -1,6 +1,6 @@
 ---
 name: grilling
-description: "Use when the user explicitly asks to grill a plan, decision, or idea; ask the settled prerequisite frontier in rounds with recommendations, inspect facts through the agent, and wait for shared understanding before any action."
+description: "Use only on an explicit request to grill a plan or decision interactively."
 ---
 
 <!--

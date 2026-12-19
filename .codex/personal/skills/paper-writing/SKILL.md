@@ -1,6 +1,6 @@
 ---
 name: paper-writing
-description: "Use when creating or revising a paper-style manuscript and paper-specific section roles or claim-to-source trace matter; match independent review to the requested scope and material risks."
+description: "Draft papers or theses and review citations and logic."
 ---
 
 <!--

@@ -1,6 +1,6 @@
 ---
 name: test-design
-description: "Use after the owning implementation mechanism exists to proactively design a logically minimal test set; classify unresolved oracle, specification, regression, and failure-mode risk before adding cases."
+description: "Design tests for remaining risks after implementation."
 ---
 
 <!--

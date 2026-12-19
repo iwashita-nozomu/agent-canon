@@ -1,6 +1,6 @@
 ---
 name: refactor-loop
-description: "Use for a large refactor that needs repair slices and evidence that behavior is preserved; map paths when useful and review the changed guarantees."
+description: "Refactor large changes while preserving behavior."
 ---
 
 <!--

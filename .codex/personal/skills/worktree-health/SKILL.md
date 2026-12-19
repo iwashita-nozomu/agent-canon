@@ -1,6 +1,6 @@
 ---
 name: worktree-health
-description: "Use standard Git to inspect a checkout, preserve existing changes, resolve its worktree state, or remove an unused checkout after preserving needed content."
+description: "Inspect or repair Git checkout state and protect local edits."
 ---
 
 <!--

@@ -1,6 +1,6 @@
 ---
 name: code-decomposition
-description: "Use to decide where code belongs and whether functions, types, files, or modules should be split, combined, or kept together."
+description: "Choose code placement, module boundaries and consolidation."
 ---
 
 <!--

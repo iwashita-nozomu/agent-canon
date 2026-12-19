@@ -1,6 +1,6 @@
 ---
 name: dependency-design
-description: "Use for dependency design across tools, manifests, bootstrap, or install order; use an existing typed manifest when applicable."
+description: "Design devcontainer dependencies and installation order."
 ---
 
 <!--

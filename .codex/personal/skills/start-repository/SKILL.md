@@ -1,6 +1,6 @@
 ---
 name: start-repository
-description: "Use when starting a template clone and discovering its project-owned setup or optional static seed."
+description: "Set up a project from a template clone."
 ---
 
 <!--

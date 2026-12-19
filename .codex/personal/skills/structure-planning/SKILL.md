@@ -1,6 +1,6 @@
 ---
 name: structure-planning
-description: "Use when a needed outline is missing or a structural choice such as split, order, ownership, or validation topology is unsettled. Reuse existing structure for bounded edits."
+description: "Plan an outline, ownership or validation structure."
 ---
 
 <!--
