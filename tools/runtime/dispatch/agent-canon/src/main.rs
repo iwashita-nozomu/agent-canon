@@ -623,7 +623,7 @@ mod runtime_boundary {
 
     pub(crate) use agent_canon::runtime_boundary::{
         runtime_root_is_explicit, stable_source_key, test_runtime_root_path,
-        validate_external_target, RUNTIME_ROOT_ENV,
+        validate_external_target,
     };
 
     // Cargo builds the library as a normal dependency of the binary test target, without `cfg(test)`.
