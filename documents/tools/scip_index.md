@@ -92,7 +92,7 @@ that target unindexed. Neither result is complete shell coverage.
 
 SCIP indexing is not a default gate for small documentation/configuration
 changes, direct point-LSP queries, or tasks whose owner is already known.
-Point LSP analysis and diagnostics remain with `agent-canon lsp-code-analysis analyze`. The
+For point symbol inspection, use the project editor or language tooling directly. The
 dependency-header graph remains a separate evidence source.
 
 scip-python 0.6.6 currently emits unspecified SymbolInformation kinds, so

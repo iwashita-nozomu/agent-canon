@@ -723,7 +723,7 @@ fn index_project_root(value: &str) -> Result<PathBuf, ScipError> {
         None => value.to_string(),
     };
     let path = if uri_scheme(value).is_some() {
-        crate::lsp_code_analysis::uri_path_buf(&path_text)
+        crate::path_resolution::uri_path_buf(&path_text)
     } else {
         PathBuf::from(path_text)
     };

@@ -7,7 +7,6 @@ responsibility Documents dependency-analysis for this repository.
 upstream design ../canonical/skills.md skill canon registry
 upstream design ../canonical/CODEX_WORKFLOW.md defines workflow gate usage
 upstream design ./catalog.yaml registers this public skill
-upstream design ../../documents/tools/lsp_code_analysis.md owns LSP relation evidence and capability limits
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/scip_index.rs owns native SCIP index and bounded query operations
 @dependency-end
 -->
@@ -77,7 +76,7 @@ contract for new implementation and explicitly agreed replacements.
    state from its governing contract and change the supported cause at its
    owner.
    For code changes, check affected definitions, references, and callers, and
-   fix concrete related problems within scope. Use the [LSP route](../../documents/tools/lsp_code_analysis.md)
+   fix concrete related problems within scope. Use the project editor’s definition/reference navigation
    only if unresolved symbol relations could change the repair or its validation.
    Compare the resulting diff with changed and retained guarantees, and use the
    selected validation route.
@@ -129,8 +128,7 @@ source location, causal reasoning, and remaining uncertainty in the current
 context when they affect the action. Before reporting a link to the cause,
 read the current source with line numbers (for example, `nl -ba <file>`).
 Match the link's path and line to the statement that the finding describes.
-If LSP relation evidence is selected, follow its capability limits in
-[lsp_code_analysis.md](../../documents/tools/lsp_code_analysis.md).
+Do not infer the absence of a relation from unsupported editor navigation.
 
 ## Conditional review
 

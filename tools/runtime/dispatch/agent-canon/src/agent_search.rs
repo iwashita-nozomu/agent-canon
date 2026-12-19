@@ -1,37 +1,30 @@
 // @dependency-start
 // contract implementation
-// responsibility Routes explicit repository-search requests to native text, semantic-index, catalog, dependency, or LSP owners without combining their results.
+// responsibility Routes explicit repository-search requests to native text, semantic-index, catalog, or dependency owners without combining their results.
 // upstream design ../../../../../documents/tools/search-coordination.md staged search owner contract
 // upstream implementation graph_client.rs owns typed source-derived dependency context
 // upstream implementation semantic_index/mod.rs owns semantic-index search
-// upstream environment ../../../../../bootstrap/container/image/dependencies.toml owns LSP server tool inputs
-// upstream implementation lsp_code_analysis.rs owns bounded code facts and LSP discovery
 // upstream implementation lib.rs exposes shared user-home path expansion
 // upstream design ../../../../../tools/catalog.yaml owns structured tool metadata
 // downstream implementation ../../../../../tests/agent_tools/test_search.py validates CLI provider routing and failure semantics
-// downstream implementation agent_search_tests.rs validates in-process owner composition with independent source and LSP fixtures
+// downstream implementation agent_search_tests.rs validates in-process owner composition with independent source fixtures
 // @dependency-end
 
 use crate::graph_client::GraphClient;
-use agent_canon::lsp_code_analysis::{
-    self, LanguageId, LspServerSpec, DEFAULT_TIMEOUT as LSP_DEFAULT_TIMEOUT,
-};
 pub(crate) use agent_canon::path_expansion::{
     expand_user_path_with, native_home_lookup, HomeLookupRequest,
     PathExpansionEnvironment as SearchPathEnvironment, PathExpansionError,
     PathPlatform as SearchPathPlatform,
 };
-use icu_casemap::CaseMapper;
 use serde::Serialize;
 use serde_json::{json, Value};
-use std::collections::BTreeMap;
 use std::fs;
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus, Stdio};
 
 pub const DEFAULT_TOP: usize = 12;
-pub const PROVIDERS: &[&str] = &["text", "semantic", "tool", "header-deps", "code-deps"];
+pub const PROVIDERS: &[&str] = &["text", "semantic", "tool", "header-deps"];
 const HELP: &str = "Usage: agent-canon agent-search [options]
 
 Route an explicit repository search to independent providers.
@@ -43,7 +36,7 @@ Options:
   --query-stdin        read query text from standard input
   --purpose TEXT       search purpose; takes precedence over --query
   --providers LIST     comma-separated providers (default: text)
-                       text, semantic, tool, header-deps, code-deps
+                       text, semantic, tool, header-deps
   --surface PATH       selected repository surface; repeatable
   --exclude PATH       excluded path; repeatable
   --regex              use Git extended regex for text/catalog providers
@@ -614,91 +607,12 @@ fn run_dependency_provider(request: &SearchRequest) -> ProviderResult {
     ProviderResult::new("header-deps", "pass", 0, Value::Array(contexts), "")
 }
 
-fn python_json_text(value: &Value) -> String {
-    let serialized = serde_json::to_string(value).unwrap_or_default();
-    let mut text = String::with_capacity(serialized.len() + 8);
-    let mut in_string = false;
-    let mut escaped = false;
-    for character in serialized.chars() {
-        text.push(character);
-        if in_string {
-            if escaped {
-                escaped = false;
-            } else if character == '\\' {
-                escaped = true;
-            } else if character == '"' {
-                in_string = false;
-            }
-        } else if character == '"' {
-            in_string = true;
-        } else if matches!(character, ',' | ':') {
-            text.push(' ');
-        }
-    }
-    text
-}
-
-fn run_code_provider_with_overrides(
-    request: &SearchRequest,
-    overrides: &BTreeMap<LanguageId, LspServerSpec>,
-) -> ProviderResult {
-    let files = match lsp_code_analysis::discover_lsp_files(
-        &request.root,
-        &request.surfaces,
-        &request.excludes,
-    ) {
-        Ok(files) => files,
-        Err(error) => {
-            return ProviderResult::new(
-                "code-deps",
-                "fail",
-                1,
-                json!({
-                    "status": "failed",
-                    "error": {"code": error.code, "message": error.message}
-                }),
-                "",
-            )
-        }
-    };
-    let report = lsp_code_analysis::analyze(&request.root, &files, overrides, LSP_DEFAULT_TIMEOUT);
-    let status = if report.status == "complete" {
-        "pass"
-    } else {
-        "fail"
-    };
-    let mut result = report.as_json(&request.root);
-    let case_mapper = CaseMapper::new();
-    let query = case_mapper.fold_string(&request.query);
-    for field in ["symbols", "relations", "lexical_candidates"] {
-        if let Some(items) = result.get_mut(field).and_then(Value::as_array_mut) {
-            items.retain(|item| {
-                case_mapper
-                    .fold_string(&python_json_text(item))
-                    .contains(&query)
-            });
-        }
-    }
-    ProviderResult::new(
-        "code-deps",
-        status,
-        if status == "pass" { 0 } else { 1 },
-        result,
-        "",
-    )
-}
-
-fn run_provider(
-    request: &SearchRequest,
-    provider: &str,
-    lsp_overrides: &BTreeMap<LanguageId, LspServerSpec>,
-) -> ProviderResult {
+fn run_provider(request: &SearchRequest, provider: &str) -> ProviderResult {
     match provider {
         "text" => run_text_provider(request),
         "semantic" => run_semantic_provider(request),
         "tool" => run_tool_provider(request),
         "header-deps" => run_dependency_provider(request),
-        "code-deps" => run_code_provider_with_overrides(request, lsp_overrides),
         _ => ProviderResult::new(
             provider,
             "fail",
@@ -709,28 +623,13 @@ fn run_provider(
     }
 }
 
-fn run_search_with_overrides(
-    request: &SearchRequest,
-    lsp_overrides: &BTreeMap<LanguageId, LspServerSpec>,
-) -> SearchReport {
+pub(crate) fn run_search(request: &SearchRequest) -> SearchReport {
     let results = request
         .providers
         .iter()
-        .map(|provider| run_provider(request, provider, lsp_overrides))
+        .map(|provider| run_provider(request, provider))
         .collect();
     SearchReport::new(request.query.clone(), request.providers.clone(), results)
-}
-
-fn run_search(request: &SearchRequest) -> SearchReport {
-    run_search_with_overrides(request, &BTreeMap::new())
-}
-
-#[cfg(test)]
-pub(crate) fn run_search_with_lsp_overrides(
-    request: &SearchRequest,
-    lsp_overrides: &BTreeMap<LanguageId, LspServerSpec>,
-) -> SearchReport {
-    run_search_with_overrides(request, lsp_overrides)
 }
 
 fn print_text(report: &SearchReport) {

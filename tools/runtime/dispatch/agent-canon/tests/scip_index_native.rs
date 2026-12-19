@@ -7,7 +7,7 @@
 // upstream implementation ../src/environment_dependencies.rs owns verified executable receipts
 // @dependency-end
 
-use agent_canon::lsp_code_analysis::file_uri;
+use agent_canon::path_resolution::file_uri;
 use protobuf::{EnumOrUnknown, Message, MessageField};
 use scip::types::occurrence::Typed_range;
 use scip::types::{

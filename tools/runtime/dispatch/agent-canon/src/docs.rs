@@ -2472,7 +2472,7 @@ fn consumer_link_audit(root: &Path) -> i32 {
             }
             let (path, _) = split_link_anchor(&target);
             let path = path.split('?').next().unwrap_or(path);
-            let destination = parent.join(crate::lsp_code_analysis::uri_path_buf(path));
+            let destination = parent.join(crate::path_resolution::uri_path_buf(path));
             if file_url
                 || !destination
                     .canonicalize()

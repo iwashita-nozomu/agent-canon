@@ -53,7 +53,6 @@
 // downstream implementation codex_runtime_summary.rs routes bounded Codex runtime summary export
 // downstream implementation export_agent_loop_traces.rs projects selected task-scoped hook events into upstream trace JSONL
 // downstream implementation lib.rs exposes the selected native Lean proof environment API
-// downstream implementation lsp_code_analysis.rs serves the native LSP CLI and provider API
 // downstream implementation tool_dispatch.rs routes typed catalog commands through the native CLI
 // downstream implementation catalog/skill_routes.rs routes explicit skill capabilities
 // downstream implementation skill_document_reader.rs serves the bounded Skill document reader CLI
@@ -175,7 +174,6 @@ Commands:
   theorem-graph-board --graph <path> [--out <path>] [--format json|markdown] [--fail-on-open] [--fail-on-unknown]
   check-run-log-contract [paths...] [--root <repo-root>] [--exclude PATTERN]... [--format text|json] [--fail-on-finding]
   skill-document-reader <index|chunk|admit> [options]
-  lsp-code-analysis analyze [--root ROOT] [--files FILES...] [--server LANGUAGE=COMMAND] [--timeout SECONDS] [--format json|text]
   scip-index <index|query> [options]
   git-dependency-diff-summary [options] [pathspecs...]
   jsonl-to-md <input> <output>
@@ -439,10 +437,6 @@ fn main() {
 
     if args.len() >= 2 && args[1] == "classify-path-risk" {
         std::process::exit(classify_path_risk::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == "lsp-code-analysis" {
-        std::process::exit(agent_canon::lsp_code_analysis::run(&args[2..]));
     }
 
     if args.len() >= 2 && args[1] == "scip-index" {
