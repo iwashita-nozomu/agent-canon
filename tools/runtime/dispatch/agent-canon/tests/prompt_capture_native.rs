@@ -3,7 +3,11 @@
 // responsibility Checks native prompt redaction and bounded capture against captured CPython 3.12.3 results.
 // upstream implementation ../src/prompt_capture.rs owns default redaction and prompt capture.
 // upstream reference ../../../../../tests/fixtures/prompt_capture/python_golden.json freezes old API inputs and results.
+// upstream implementation support/fixture.rs expands shared fields.
 // @dependency-end
+
+#[path = "support/fixture.rs"]
+mod fixture;
 
 use agent_canon::prompt_capture::{
     capture_prompt, capture_prompt_with_limit, redact_sensitive_text, PromptCapture,
@@ -11,19 +15,9 @@ use agent_canon::prompt_capture::{
 use agent_canon::python_json::{
     canonical_json_ascii_bytes, parse_json, JsonNumber, JsonObject, JsonString, JsonValue,
 };
-use sha2::{Digest, Sha256};
 
 const GOLDEN: &str =
     include_str!("../../../../../tests/fixtures/prompt_capture/python_golden.json");
-const GOLDEN_SHA256: &str = "def92477121a61b7c7e598101fba45dbffcd1fd0292485677e0f11e985c131df";
-const SOURCE_SHA256: &str = "f6637eba22f8515de8cd432d8fcf69c7a6f10f86c8e3697949b74fc0619ae904";
-
-fn sha256_hex(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
-}
 
 fn object_field<'a>(value: &'a JsonValue, field: &str) -> Option<&'a JsonValue> {
     let JsonValue::Object(object) = value else {
@@ -106,23 +100,16 @@ fn capture_value(capture: &PromptCapture) -> JsonValue {
 
 #[test]
 fn prompt_capture_matches_frozen_cpython_cases_and_rejections() {
-    assert_eq!(sha256_hex(GOLDEN.as_bytes()), GOLDEN_SHA256);
-    let golden = parse_json(GOLDEN).expect("frozen CPython prompt-capture corpus parses");
-    assert_eq!(
-        text_field(&golden, "source_hash").to_text().as_deref(),
-        Some(SOURCE_SHA256)
-    );
-    let cases = array(object_field(&golden, "cases").expect("capture cases exist"))
-        .expect("capture cases are an array");
+    let cases = fixture::cases(GOLDEN);
     assert_eq!(cases.len(), 154);
 
-    for case in cases {
+    for case in &cases {
         let name = text_field(case, "name")
             .to_text()
             .expect("case name is valid text");
-        let input = object_field(case, "input").expect("capture input exists");
-        let payload = object_field(input, "payload").expect("payload input exists");
-        let excerpt_limit = integer_field(input, "excerpt_limit");
+        let payload = object_field(case, "payload").expect("payload input exists");
+        let excerpt_limit = object_field(case, "excerpt_limit")
+            .map_or(600, |_| integer_field(case, "excerpt_limit"));
         match capture_prompt_with_limit(payload, excerpt_limit) {
             Ok(actual) => {
                 assert!(

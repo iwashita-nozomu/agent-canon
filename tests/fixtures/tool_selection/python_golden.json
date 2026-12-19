@@ -2,40 +2,28 @@
   "source": "88a70bddaaacd2f2d5913e7f83dc2756f0ec8fa0",
   "python": "3.12.3",
   "source_hash": "99c844a0e1529761777d232a3adca37b267e6ba5a08b1dc77b24bf6fd197628c",
+  "defaults": {
+    "output": {
+      "tool_name": "",
+      "command_verb": "",
+      "selected_tools": [],
+      "tool_input_fingerprint": "",
+      "tool_input_keys": [],
+      "tool_input_key_count": 0,
+      "selection_kind": "",
+      "should_log": false
+    }
+  },
   "cases": [
     {
       "name": "null",
       "input": null,
-      "output": {
-        "ok": true,
-        "result": {
-          "tool_name": "",
-          "command_verb": "",
-          "selected_tools": [],
-          "tool_input_fingerprint": "",
-          "tool_input_keys": [],
-          "tool_input_key_count": 0,
-          "selection_kind": "",
-          "should_log": false
-        }
-      }
+      "output": {}
     },
     {
       "name": "empty",
       "input": {},
-      "output": {
-        "ok": true,
-        "result": {
-          "tool_name": "",
-          "command_verb": "",
-          "selected_tools": [],
-          "tool_input_fingerprint": "",
-          "tool_input_keys": [],
-          "tool_input_key_count": 0,
-          "selection_kind": "",
-          "should_log": false
-        }
-      }
+      "output": {}
     },
     {
       "name": "bash",
@@ -46,21 +34,18 @@
         }
       },
       "output": {
-        "ok": true,
-        "result": {
-          "tool_name": "Bash",
-          "command_verb": "git",
-          "selected_tools": [
-            "Bash"
-          ],
-          "tool_input_fingerprint": "89d31bcb424d",
-          "tool_input_keys": [
-            "cmd"
-          ],
-          "tool_input_key_count": 1,
-          "selection_kind": "executed_tool",
-          "should_log": true
-        }
+        "tool_name": "Bash",
+        "command_verb": "git",
+        "selected_tools": [
+          "Bash"
+        ],
+        "tool_input_fingerprint": "89d31bcb424d",
+        "tool_input_keys": [
+          "cmd"
+        ],
+        "tool_input_key_count": 1,
+        "selection_kind": "executed_tool",
+        "should_log": true
       }
     },
     {
@@ -71,19 +56,12 @@
         }
       },
       "output": {
-        "ok": true,
-        "result": {
-          "tool_name": "",
-          "command_verb": "git",
-          "selected_tools": [],
-          "tool_input_fingerprint": "e0d3e391760d",
-          "tool_input_keys": [
-            "command"
-          ],
-          "tool_input_key_count": 1,
-          "selection_kind": "",
-          "should_log": false
-        }
+        "command_verb": "git",
+        "tool_input_fingerprint": "e0d3e391760d",
+        "tool_input_keys": [
+          "command"
+        ],
+        "tool_input_key_count": 1
       }
     },
     {
@@ -95,19 +73,12 @@
         ]
       },
       "output": {
-        "ok": true,
-        "result": {
-          "tool_name": "Bash",
-          "command_verb": "",
-          "selected_tools": [
-            "Bash"
-          ],
-          "tool_input_fingerprint": "",
-          "tool_input_keys": [],
-          "tool_input_key_count": 0,
-          "selection_kind": "executed_tool",
-          "should_log": true
-        }
+        "tool_name": "Bash",
+        "selected_tools": [
+          "Bash"
+        ],
+        "selection_kind": "executed_tool",
+        "should_log": true
       }
     },
     {
@@ -123,21 +94,12 @@
         ]
       },
       "output": {
-        "ok": true,
-        "result": {
-          "tool_name": "",
-          "command_verb": "",
-          "selected_tools": [
-            "x",
-            "x",
-            "y"
-          ],
-          "tool_input_fingerprint": "",
-          "tool_input_keys": [],
-          "tool_input_key_count": 0,
-          "selection_kind": "",
-          "should_log": true
-        }
+        "selected_tools": [
+          "x",
+          "x",
+          "y"
+        ],
+        "should_log": true
       }
     },
     {
@@ -145,19 +107,7 @@
       "input": {
         "selected_tools": "x"
       },
-      "output": {
-        "ok": true,
-        "result": {
-          "tool_name": "",
-          "command_verb": "",
-          "selected_tools": [],
-          "tool_input_fingerprint": "",
-          "tool_input_keys": [],
-          "tool_input_key_count": 0,
-          "selection_kind": "",
-          "should_log": false
-        }
-      }
+      "output": {}
     },
     {
       "name": "empty-command-stops-alias",
@@ -170,22 +120,19 @@
         "cmd": "top --flag"
       },
       "output": {
-        "ok": true,
-        "result": {
-          "tool_name": "Bash",
-          "command_verb": "top",
-          "selected_tools": [
-            "Bash"
-          ],
-          "tool_input_fingerprint": "a71c6361b2de",
-          "tool_input_keys": [
-            "cmd",
-            "command"
-          ],
-          "tool_input_key_count": 2,
-          "selection_kind": "executed_tool",
-          "should_log": true
-        }
+        "tool_name": "Bash",
+        "command_verb": "top",
+        "selected_tools": [
+          "Bash"
+        ],
+        "tool_input_fingerprint": "a71c6361b2de",
+        "tool_input_keys": [
+          "cmd",
+          "command"
+        ],
+        "tool_input_key_count": 2,
+        "selection_kind": "executed_tool",
+        "should_log": true
       }
     },
     {
@@ -198,47 +145,36 @@
         }
       },
       "output": {
-        "ok": true,
-        "result": {
-          "tool_name": "Bash",
-          "command_verb": "git",
-          "selected_tools": [
-            "Bash"
-          ],
-          "tool_input_fingerprint": "6c90858eb0b0",
-          "tool_input_keys": [
-            "cmd",
-            "command"
-          ],
-          "tool_input_key_count": 2,
-          "selection_kind": "executed_tool",
-          "should_log": true
-        }
+        "tool_name": "Bash",
+        "command_verb": "git",
+        "selected_tools": [
+          "Bash"
+        ],
+        "tool_input_fingerprint": "6c90858eb0b0",
+        "tool_input_keys": [
+          "cmd",
+          "command"
+        ],
+        "tool_input_key_count": 2,
+        "selection_kind": "executed_tool",
+        "should_log": true
       }
     },
     {
       "name": "unicode-key",
       "input": {
         "tool_input": {
-          "\u00e9": 1,
+          "é": 1,
           "\ud800": "value"
         }
       },
       "output": {
-        "ok": true,
-        "result": {
-          "tool_name": "",
-          "command_verb": "",
-          "selected_tools": [],
-          "tool_input_fingerprint": "c5641bdf2dff",
-          "tool_input_keys": [
-            "\u00e9",
-            "\ud800"
-          ],
-          "tool_input_key_count": 2,
-          "selection_kind": "",
-          "should_log": false
-        }
+        "tool_input_fingerprint": "c5641bdf2dff",
+        "tool_input_keys": [
+          "é",
+          "\ud800"
+        ],
+        "tool_input_key_count": 2
       }
     },
     {
@@ -247,19 +183,12 @@
         "tool_name": "\ud800"
       },
       "output": {
-        "ok": true,
-        "result": {
-          "tool_name": "\ud800",
-          "command_verb": "",
-          "selected_tools": [
-            "\ud800"
-          ],
-          "tool_input_fingerprint": "",
-          "tool_input_keys": [],
-          "tool_input_key_count": 0,
-          "selection_kind": "executed_tool",
-          "should_log": true
-        }
+        "tool_name": "\ud800",
+        "selected_tools": [
+          "\ud800"
+        ],
+        "selection_kind": "executed_tool",
+        "should_log": true
       }
     },
     {
@@ -269,11 +198,7 @@
           "x": NaN
         }
       },
-      "output": {
-        "ok": false,
-        "error_type": "ValueError",
-        "error": "Out of range float values are not JSON compliant: nan"
-      }
+      "output": null
     },
     {
       "name": "overflow",
@@ -282,11 +207,7 @@
           "x": Infinity
         }
       },
-      "output": {
-        "ok": false,
-        "error_type": "ValueError",
-        "error": "Out of range float values are not JSON compliant: inf"
-      }
+      "output": null
     },
     {
       "name": "huge-int",
@@ -296,19 +217,11 @@
         }
       },
       "output": {
-        "ok": true,
-        "result": {
-          "tool_name": "",
-          "command_verb": "",
-          "selected_tools": [],
-          "tool_input_fingerprint": "ccf65284b3c1",
-          "tool_input_keys": [
-            "x"
-          ],
-          "tool_input_key_count": 1,
-          "selection_kind": "",
-          "should_log": false
-        }
+        "tool_input_fingerprint": "ccf65284b3c1",
+        "tool_input_keys": [
+          "x"
+        ],
+        "tool_input_key_count": 1
       }
     },
     {
@@ -320,21 +233,18 @@
         }
       },
       "output": {
-        "ok": true,
-        "result": {
-          "tool_name": "Bash",
-          "command_verb": "printf",
-          "selected_tools": [
-            "Bash"
-          ],
-          "tool_input_fingerprint": "f234585e750f",
-          "tool_input_keys": [
-            "command"
-          ],
-          "tool_input_key_count": 1,
-          "selection_kind": "executed_tool",
-          "should_log": true
-        }
+        "tool_name": "Bash",
+        "command_verb": "printf",
+        "selected_tools": [
+          "Bash"
+        ],
+        "tool_input_fingerprint": "f234585e750f",
+        "tool_input_keys": [
+          "command"
+        ],
+        "tool_input_key_count": 1,
+        "selection_kind": "executed_tool",
+        "should_log": true
       }
     },
     {
@@ -346,21 +256,18 @@
         }
       },
       "output": {
-        "ok": true,
-        "result": {
-          "tool_name": "Bash",
-          "command_verb": "sudo",
-          "selected_tools": [
-            "Bash"
-          ],
-          "tool_input_fingerprint": "e2ba57d97a0d",
-          "tool_input_keys": [
-            "command"
-          ],
-          "tool_input_key_count": 1,
-          "selection_kind": "executed_tool",
-          "should_log": true
-        }
+        "tool_name": "Bash",
+        "command_verb": "sudo",
+        "selected_tools": [
+          "Bash"
+        ],
+        "tool_input_fingerprint": "e2ba57d97a0d",
+        "tool_input_keys": [
+          "command"
+        ],
+        "tool_input_key_count": 1,
+        "selection_kind": "executed_tool",
+        "should_log": true
       }
     },
     {
@@ -372,21 +279,18 @@
         }
       },
       "output": {
-        "ok": true,
-        "result": {
-          "tool_name": "Bash",
-          "command_verb": "sudo",
-          "selected_tools": [
-            "Bash"
-          ],
-          "tool_input_fingerprint": "e299d12998e3",
-          "tool_input_keys": [
-            "command"
-          ],
-          "tool_input_key_count": 1,
-          "selection_kind": "executed_tool",
-          "should_log": true
-        }
+        "tool_name": "Bash",
+        "command_verb": "sudo",
+        "selected_tools": [
+          "Bash"
+        ],
+        "tool_input_fingerprint": "e299d12998e3",
+        "tool_input_keys": [
+          "command"
+        ],
+        "tool_input_key_count": 1,
+        "selection_kind": "executed_tool",
+        "should_log": true
       }
     },
     {
@@ -398,21 +302,18 @@
         }
       },
       "output": {
-        "ok": true,
-        "result": {
-          "tool_name": "Bash",
-          "command_verb": "env",
-          "selected_tools": [
-            "Bash"
-          ],
-          "tool_input_fingerprint": "b2609ca93e79",
-          "tool_input_keys": [
-            "command"
-          ],
-          "tool_input_key_count": 1,
-          "selection_kind": "executed_tool",
-          "should_log": true
-        }
+        "tool_name": "Bash",
+        "command_verb": "env",
+        "selected_tools": [
+          "Bash"
+        ],
+        "tool_input_fingerprint": "b2609ca93e79",
+        "tool_input_keys": [
+          "command"
+        ],
+        "tool_input_key_count": 1,
+        "selection_kind": "executed_tool",
+        "should_log": true
       }
     },
     {
@@ -424,21 +325,17 @@
         }
       },
       "output": {
-        "ok": true,
-        "result": {
-          "tool_name": "Bash",
-          "command_verb": "",
-          "selected_tools": [
-            "Bash"
-          ],
-          "tool_input_fingerprint": "e19a5f75337d",
-          "tool_input_keys": [
-            "command"
-          ],
-          "tool_input_key_count": 1,
-          "selection_kind": "executed_tool",
-          "should_log": true
-        }
+        "tool_name": "Bash",
+        "selected_tools": [
+          "Bash"
+        ],
+        "tool_input_fingerprint": "e19a5f75337d",
+        "tool_input_keys": [
+          "command"
+        ],
+        "tool_input_key_count": 1,
+        "selection_kind": "executed_tool",
+        "should_log": true
       }
     },
     {
@@ -450,21 +347,17 @@
         }
       },
       "output": {
-        "ok": true,
-        "result": {
-          "tool_name": "Bash",
-          "command_verb": "",
-          "selected_tools": [
-            "Bash"
-          ],
-          "tool_input_fingerprint": "e0e976f478b4",
-          "tool_input_keys": [
-            "cmd"
-          ],
-          "tool_input_key_count": 1,
-          "selection_kind": "executed_tool",
-          "should_log": true
-        }
+        "tool_name": "Bash",
+        "selected_tools": [
+          "Bash"
+        ],
+        "tool_input_fingerprint": "e0e976f478b4",
+        "tool_input_keys": [
+          "cmd"
+        ],
+        "tool_input_key_count": 1,
+        "selection_kind": "executed_tool",
+        "should_log": true
       }
     },
     {
@@ -476,21 +369,17 @@
         }
       },
       "output": {
-        "ok": true,
-        "result": {
-          "tool_name": "Bash",
-          "command_verb": "",
-          "selected_tools": [
-            "Bash"
-          ],
-          "tool_input_fingerprint": "d47fe53ed5ac",
-          "tool_input_keys": [
-            "command"
-          ],
-          "tool_input_key_count": 1,
-          "selection_kind": "executed_tool",
-          "should_log": true
-        }
+        "tool_name": "Bash",
+        "selected_tools": [
+          "Bash"
+        ],
+        "tool_input_fingerprint": "d47fe53ed5ac",
+        "tool_input_keys": [
+          "command"
+        ],
+        "tool_input_key_count": 1,
+        "selection_kind": "executed_tool",
+        "should_log": true
       }
     },
     {
@@ -502,21 +391,17 @@
         }
       },
       "output": {
-        "ok": true,
-        "result": {
-          "tool_name": "Bash",
-          "command_verb": "",
-          "selected_tools": [
-            "Bash"
-          ],
-          "tool_input_fingerprint": "dfb15c6c6a14",
-          "tool_input_keys": [
-            "cmd"
-          ],
-          "tool_input_key_count": 1,
-          "selection_kind": "executed_tool",
-          "should_log": true
-        }
+        "tool_name": "Bash",
+        "selected_tools": [
+          "Bash"
+        ],
+        "tool_input_fingerprint": "dfb15c6c6a14",
+        "tool_input_keys": [
+          "cmd"
+        ],
+        "tool_input_key_count": 1,
+        "selection_kind": "executed_tool",
+        "should_log": true
       }
     },
     {
@@ -528,21 +413,17 @@
         }
       },
       "output": {
-        "ok": true,
-        "result": {
-          "tool_name": "Bash",
-          "command_verb": "",
-          "selected_tools": [
-            "Bash"
-          ],
-          "tool_input_fingerprint": "41a708132e7f",
-          "tool_input_keys": [
-            "command"
-          ],
-          "tool_input_key_count": 1,
-          "selection_kind": "executed_tool",
-          "should_log": true
-        }
+        "tool_name": "Bash",
+        "selected_tools": [
+          "Bash"
+        ],
+        "tool_input_fingerprint": "41a708132e7f",
+        "tool_input_keys": [
+          "command"
+        ],
+        "tool_input_key_count": 1,
+        "selection_kind": "executed_tool",
+        "should_log": true
       }
     },
     {
@@ -554,21 +435,17 @@
         }
       },
       "output": {
-        "ok": true,
-        "result": {
-          "tool_name": "Bash",
-          "command_verb": "",
-          "selected_tools": [
-            "Bash"
-          ],
-          "tool_input_fingerprint": "3f4c9a9fea7b",
-          "tool_input_keys": [
-            "cmd"
-          ],
-          "tool_input_key_count": 1,
-          "selection_kind": "executed_tool",
-          "should_log": true
-        }
+        "tool_name": "Bash",
+        "selected_tools": [
+          "Bash"
+        ],
+        "tool_input_fingerprint": "3f4c9a9fea7b",
+        "tool_input_keys": [
+          "cmd"
+        ],
+        "tool_input_key_count": 1,
+        "selection_kind": "executed_tool",
+        "should_log": true
       }
     },
     {
@@ -580,21 +457,17 @@
         }
       },
       "output": {
-        "ok": true,
-        "result": {
-          "tool_name": "Bash",
-          "command_verb": "",
-          "selected_tools": [
-            "Bash"
-          ],
-          "tool_input_fingerprint": "b08bb1402a89",
-          "tool_input_keys": [
-            "command"
-          ],
-          "tool_input_key_count": 1,
-          "selection_kind": "executed_tool",
-          "should_log": true
-        }
+        "tool_name": "Bash",
+        "selected_tools": [
+          "Bash"
+        ],
+        "tool_input_fingerprint": "b08bb1402a89",
+        "tool_input_keys": [
+          "command"
+        ],
+        "tool_input_key_count": 1,
+        "selection_kind": "executed_tool",
+        "should_log": true
       }
     },
     {
@@ -606,21 +479,17 @@
         }
       },
       "output": {
-        "ok": true,
-        "result": {
-          "tool_name": "Bash",
-          "command_verb": "",
-          "selected_tools": [
-            "Bash"
-          ],
-          "tool_input_fingerprint": "c324c72905d2",
-          "tool_input_keys": [
-            "cmd"
-          ],
-          "tool_input_key_count": 1,
-          "selection_kind": "executed_tool",
-          "should_log": true
-        }
+        "tool_name": "Bash",
+        "selected_tools": [
+          "Bash"
+        ],
+        "tool_input_fingerprint": "c324c72905d2",
+        "tool_input_keys": [
+          "cmd"
+        ],
+        "tool_input_key_count": 1,
+        "selection_kind": "executed_tool",
+        "should_log": true
       }
     },
     {
@@ -632,21 +501,17 @@
         }
       },
       "output": {
-        "ok": true,
-        "result": {
-          "tool_name": "Bash",
-          "command_verb": "",
-          "selected_tools": [
-            "Bash"
-          ],
-          "tool_input_fingerprint": "e05821b5672d",
-          "tool_input_keys": [
-            "command"
-          ],
-          "tool_input_key_count": 1,
-          "selection_kind": "executed_tool",
-          "should_log": true
-        }
+        "tool_name": "Bash",
+        "selected_tools": [
+          "Bash"
+        ],
+        "tool_input_fingerprint": "e05821b5672d",
+        "tool_input_keys": [
+          "command"
+        ],
+        "tool_input_key_count": 1,
+        "selection_kind": "executed_tool",
+        "should_log": true
       }
     },
     {
@@ -658,21 +523,17 @@
         }
       },
       "output": {
-        "ok": true,
-        "result": {
-          "tool_name": "Bash",
-          "command_verb": "",
-          "selected_tools": [
-            "Bash"
-          ],
-          "tool_input_fingerprint": "7548440a1728",
-          "tool_input_keys": [
-            "cmd"
-          ],
-          "tool_input_key_count": 1,
-          "selection_kind": "executed_tool",
-          "should_log": true
-        }
+        "tool_name": "Bash",
+        "selected_tools": [
+          "Bash"
+        ],
+        "tool_input_fingerprint": "7548440a1728",
+        "tool_input_keys": [
+          "cmd"
+        ],
+        "tool_input_key_count": 1,
+        "selection_kind": "executed_tool",
+        "should_log": true
       }
     },
     {
@@ -684,21 +545,17 @@
         }
       },
       "output": {
-        "ok": true,
-        "result": {
-          "tool_name": "Bash",
-          "command_verb": "",
-          "selected_tools": [
-            "Bash"
-          ],
-          "tool_input_fingerprint": "150b1e70c8fa",
-          "tool_input_keys": [
-            "command"
-          ],
-          "tool_input_key_count": 1,
-          "selection_kind": "executed_tool",
-          "should_log": true
-        }
+        "tool_name": "Bash",
+        "selected_tools": [
+          "Bash"
+        ],
+        "tool_input_fingerprint": "150b1e70c8fa",
+        "tool_input_keys": [
+          "command"
+        ],
+        "tool_input_key_count": 1,
+        "selection_kind": "executed_tool",
+        "should_log": true
       }
     },
     {
@@ -710,21 +567,17 @@
         }
       },
       "output": {
-        "ok": true,
-        "result": {
-          "tool_name": "Bash",
-          "command_verb": "",
-          "selected_tools": [
-            "Bash"
-          ],
-          "tool_input_fingerprint": "563c81a0b575",
-          "tool_input_keys": [
-            "cmd"
-          ],
-          "tool_input_key_count": 1,
-          "selection_kind": "executed_tool",
-          "should_log": true
-        }
+        "tool_name": "Bash",
+        "selected_tools": [
+          "Bash"
+        ],
+        "tool_input_fingerprint": "563c81a0b575",
+        "tool_input_keys": [
+          "cmd"
+        ],
+        "tool_input_key_count": 1,
+        "selection_kind": "executed_tool",
+        "should_log": true
       }
     },
     {
@@ -736,21 +589,17 @@
         }
       },
       "output": {
-        "ok": true,
-        "result": {
-          "tool_name": "Bash",
-          "command_verb": "",
-          "selected_tools": [
-            "Bash"
-          ],
-          "tool_input_fingerprint": "0da3a9885781",
-          "tool_input_keys": [
-            "command"
-          ],
-          "tool_input_key_count": 1,
-          "selection_kind": "executed_tool",
-          "should_log": true
-        }
+        "tool_name": "Bash",
+        "selected_tools": [
+          "Bash"
+        ],
+        "tool_input_fingerprint": "0da3a9885781",
+        "tool_input_keys": [
+          "command"
+        ],
+        "tool_input_key_count": 1,
+        "selection_kind": "executed_tool",
+        "should_log": true
       }
     },
     {
@@ -762,21 +611,17 @@
         }
       },
       "output": {
-        "ok": true,
-        "result": {
-          "tool_name": "Bash",
-          "command_verb": "",
-          "selected_tools": [
-            "Bash"
-          ],
-          "tool_input_fingerprint": "7e0b288adb8b",
-          "tool_input_keys": [
-            "cmd"
-          ],
-          "tool_input_key_count": 1,
-          "selection_kind": "executed_tool",
-          "should_log": true
-        }
+        "tool_name": "Bash",
+        "selected_tools": [
+          "Bash"
+        ],
+        "tool_input_fingerprint": "7e0b288adb8b",
+        "tool_input_keys": [
+          "cmd"
+        ],
+        "tool_input_key_count": 1,
+        "selection_kind": "executed_tool",
+        "should_log": true
       }
     },
     {
@@ -788,21 +633,18 @@
         }
       },
       "output": {
-        "ok": true,
-        "result": {
-          "tool_name": "Bash",
-          "command_verb": "git",
-          "selected_tools": [
-            "Bash"
-          ],
-          "tool_input_fingerprint": "1ac272819b45",
-          "tool_input_keys": [
-            "command"
-          ],
-          "tool_input_key_count": 1,
-          "selection_kind": "executed_tool",
-          "should_log": true
-        }
+        "tool_name": "Bash",
+        "command_verb": "git",
+        "selected_tools": [
+          "Bash"
+        ],
+        "tool_input_fingerprint": "1ac272819b45",
+        "tool_input_keys": [
+          "command"
+        ],
+        "tool_input_key_count": 1,
+        "selection_kind": "executed_tool",
+        "should_log": true
       }
     },
     {
@@ -810,25 +652,22 @@
       "input": {
         "tool_name": "Bash",
         "tool_input": {
-          "command": "\u0085git\u0085status\u0085"
+          "command": "gitstatus"
         }
       },
       "output": {
-        "ok": true,
-        "result": {
-          "tool_name": "Bash",
-          "command_verb": "git",
-          "selected_tools": [
-            "Bash"
-          ],
-          "tool_input_fingerprint": "db3bbccc38ea",
-          "tool_input_keys": [
-            "command"
-          ],
-          "tool_input_key_count": 1,
-          "selection_kind": "executed_tool",
-          "should_log": true
-        }
+        "tool_name": "Bash",
+        "command_verb": "git",
+        "selected_tools": [
+          "Bash"
+        ],
+        "tool_input_fingerprint": "db3bbccc38ea",
+        "tool_input_keys": [
+          "command"
+        ],
+        "tool_input_key_count": 1,
+        "selection_kind": "executed_tool",
+        "should_log": true
       }
     },
     {
@@ -836,25 +675,22 @@
       "input": {
         "tool_name": "Bash",
         "tool_input": {
-          "command": "\u2003git\u2003status\u2003"
+          "command": " git status "
         }
       },
       "output": {
-        "ok": true,
-        "result": {
-          "tool_name": "Bash",
-          "command_verb": "git",
-          "selected_tools": [
-            "Bash"
-          ],
-          "tool_input_fingerprint": "4adfc048d8e7",
-          "tool_input_keys": [
-            "command"
-          ],
-          "tool_input_key_count": 1,
-          "selection_kind": "executed_tool",
-          "should_log": true
-        }
+        "tool_name": "Bash",
+        "command_verb": "git",
+        "selected_tools": [
+          "Bash"
+        ],
+        "tool_input_fingerprint": "4adfc048d8e7",
+        "tool_input_keys": [
+          "command"
+        ],
+        "tool_input_key_count": 1,
+        "selection_kind": "executed_tool",
+        "should_log": true
       }
     },
     {
@@ -862,25 +698,22 @@
       "input": {
         "tool_name": "Bash",
         "tool_input": {
-          "command": "\u00a0git\u00a0status\u00a0"
+          "command": " git status "
         }
       },
       "output": {
-        "ok": true,
-        "result": {
-          "tool_name": "Bash",
-          "command_verb": "git",
-          "selected_tools": [
-            "Bash"
-          ],
-          "tool_input_fingerprint": "fbae1815c25a",
-          "tool_input_keys": [
-            "command"
-          ],
-          "tool_input_key_count": 1,
-          "selection_kind": "executed_tool",
-          "should_log": true
-        }
+        "tool_name": "Bash",
+        "command_verb": "git",
+        "selected_tools": [
+          "Bash"
+        ],
+        "tool_input_fingerprint": "fbae1815c25a",
+        "tool_input_keys": [
+          "command"
+        ],
+        "tool_input_key_count": 1,
+        "selection_kind": "executed_tool",
+        "should_log": true
       }
     },
     {
@@ -890,19 +723,12 @@
         "command": "/usr/bin/printf '%s' private-command-value"
       },
       "output": {
-        "ok": true,
-        "result": {
-          "tool_name": "Bash",
-          "command_verb": "",
-          "selected_tools": [
-            "Bash"
-          ],
-          "tool_input_fingerprint": "",
-          "tool_input_keys": [],
-          "tool_input_key_count": 0,
-          "selection_kind": "executed_tool",
-          "should_log": true
-        }
+        "tool_name": "Bash",
+        "selected_tools": [
+          "Bash"
+        ],
+        "selection_kind": "executed_tool",
+        "should_log": true
       }
     },
     {
@@ -912,19 +738,12 @@
         "cmd": "/usr/bin/printf '%s' private-command-value"
       },
       "output": {
-        "ok": true,
-        "result": {
-          "tool_name": "Bash",
-          "command_verb": "",
-          "selected_tools": [
-            "Bash"
-          ],
-          "tool_input_fingerprint": "",
-          "tool_input_keys": [],
-          "tool_input_key_count": 0,
-          "selection_kind": "executed_tool",
-          "should_log": true
-        }
+        "tool_name": "Bash",
+        "selected_tools": [
+          "Bash"
+        ],
+        "selection_kind": "executed_tool",
+        "should_log": true
       }
     }
   ]

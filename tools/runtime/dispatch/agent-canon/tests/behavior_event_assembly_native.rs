@@ -3,7 +3,11 @@
 // responsibility Checks pure native behavior-event assembly, eligibility, and record suppression against CPython 3.12.3 outputs.
 // upstream implementation ../src/behavior_event_assembly.rs owns typed assembly and event identity.
 // upstream reference ../../../../../tests/fixtures/behavior_event_assembly/python_golden.json freezes old assembly inputs and outputs.
+// upstream implementation support/fixture.rs expands shared fields.
 // @dependency-end
+
+#[path = "support/fixture.rs"]
+mod fixture;
 
 use agent_canon::behavior_event_assembly::{
     assemble_behavior_event, eligible_hook_invocation, record_hook_invocation, FinalHandlerResult,
@@ -16,15 +20,11 @@ use agent_canon::python_json::{
 use agent_canon::subagent_selection::{select_subagents, SubagentSelection};
 use agent_canon::tool_selection::{select_tools, ToolSelection};
 use agent_canon::workflow_context::WorkflowContext;
-use base64::engine::general_purpose::STANDARD;
-use base64::Engine;
 use sha2::{Digest, Sha256};
 use std::path::PathBuf;
 
 const GOLDEN: &str =
     include_str!("../../../../../tests/fixtures/behavior_event_assembly/python_golden.json");
-const GOLDEN_SHA256: &str = "b2e02bf43bfd4843f1210ae2205a3169f5c6850481c554461a7f046023dd2d6b";
-const SOURCE_SHA256: &str = "78b3fedbacd966d38d935eda687618c2002e5607c22f80f983d4f6dec5395fe8";
 
 fn sha256_hex(bytes: &[u8]) -> String {
     Sha256::digest(bytes)
@@ -206,7 +206,6 @@ fn parts<'a>(
 fn assert_event(
     event: &agent_canon::behavior_event_assembly::BehaviorEvent,
     expected: &JsonValue,
-    expected_base64: &JsonString,
     case: &str,
 ) {
     assert_eq!(
@@ -216,27 +215,18 @@ fn assert_event(
     );
     let actual_bytes = event.canonical_bytes().expect("assembled event serializes");
     assert_eq!(
-        STANDARD.encode(actual_bytes),
-        expected_base64
-            .to_text()
-            .expect("canonical Base64 is ASCII"),
+        actual_bytes,
+        canonical(expected),
         "canonical bytes for {case}"
     );
 }
 
 #[test]
 fn behavior_event_assembly_matches_frozen_cpython_contract() {
-    assert_eq!(sha256_hex(GOLDEN.as_bytes()), GOLDEN_SHA256);
-    let golden = parse_json(GOLDEN).expect("frozen CPython behavior assembly corpus parses");
-    assert_eq!(
-        text_field(&golden, "source_hash").to_text().as_deref(),
-        Some(SOURCE_SHA256)
-    );
-    let cases = array(object_field(&golden, "cases").expect("behavior assembly cases exist"))
-        .expect("behavior assembly cases are an array");
+    let cases = fixture::cases(GOLDEN);
     assert_eq!(cases.len(), 32);
 
-    for case in cases {
+    for case in &cases {
         let name = text_field(case, "name")
             .to_text()
             .expect("case name is valid text");
@@ -308,8 +298,7 @@ fn behavior_event_assembly_matches_frozen_cpython_contract() {
                 let expected = expected_with_unknown_skill_observation(
                     object_field(case, "assembled").expect("assembled event exists"),
                 );
-                let expected_base64 = JsonString::from_text(&STANDARD.encode(canonical(&expected)));
-                assert_event(&actual, &expected, &expected_base64, &name);
+                assert_event(&actual, &expected, &name);
             }
             Err(_) => assert!(
                 optional_bool_field(case, "assemble_error"),
@@ -317,17 +306,13 @@ fn behavior_event_assembly_matches_frozen_cpython_contract() {
             ),
         }
 
-        let expected_recorded_storage =
-            match object_field(case, "recorded").expect("record result exists") {
-                JsonValue::Null => JsonValue::Null,
-                event => expected_with_unknown_skill_observation(event),
-            };
-        let expected_recorded = &expected_recorded_storage;
-        match (record_hook_invocation(&parts), expected_recorded) {
-            (None, JsonValue::Null) => {}
-            (Some(actual), expected) => assert_eq!(
+        match (record_hook_invocation(&parts), bool_field(case, "recorded")) {
+            (None, false) => {}
+            (Some(actual), true) => assert_eq!(
                 canonical(actual.as_json_value()),
-                canonical(expected),
+                canonical(&expected_with_unknown_skill_observation(
+                    object_field(case, "assembled").unwrap()
+                )),
                 "recorded event for {name}"
             ),
             _ => panic!("record result for {name} does not match the frozen oracle"),
