@@ -128,7 +128,6 @@ struct Evidence {
     unnumbered_pending_issue_packet_count: usize,
     knowledge_entries: BTreeMap<String, u64>,
     records: Vec<(PathBuf, Value)>,
-    oat_diagnoses: Vec<Value>,
     counts: EvidenceCounts,
 }
 
@@ -800,7 +799,7 @@ fn collect_evidence(
         add_malformed_hook_lines(&mut counts, name, invalid_json, non_object);
     }
     let pending_issue_packets = add_pending_issue_packets(requested_root, runtime_root);
-    let oat_diagnoses = read_oat_diagnoses(&root, runtime_root, &mut counts)?;
+    count_invalid_oat_diagnoses(&root, runtime_root, &mut counts)?;
     Ok(Evidence {
         root,
         issue_refs: pending_issue_packets.issue_refs,
@@ -808,18 +807,17 @@ fn collect_evidence(
         unnumbered_pending_issue_packet_count: pending_issue_packets.unnumbered_count,
         knowledge_entries: knowledge_entries(),
         records,
-        oat_diagnoses,
         counts,
     })
 }
 
-fn read_oat_diagnoses(
+fn count_invalid_oat_diagnoses(
     source_root: &Path,
     runtime_root: Option<&Path>,
     counts: &mut EvidenceCounts,
-) -> Result<Vec<Value>, String> {
+) -> Result<(), String> {
     let Some(runtime_root) = runtime_root else {
-        return Ok(Vec::new());
+        return Ok(());
     };
     let boundary = crate::runtime_boundary::RuntimeArtifactBoundary::for_source(
         source_root,
@@ -829,21 +827,18 @@ fn read_oat_diagnoses(
     let Some(bytes) =
         boundary.read_bytes(Path::new("eval-results/oat-step-diagnosis/diagnoses.jsonl"))?
     else {
-        return Ok(Vec::new());
+        return Ok(());
     };
-    let mut diagnoses = Vec::new();
     for line in bytes
         .split(|byte| *byte == b'\n')
         .filter(|line| !line.is_empty())
     {
         let parsed = serde_json::from_slice::<Value>(line).ok();
-        let Some(value) = parsed.and_then(project_oat_diagnosis) else {
+        if parsed.and_then(project_oat_diagnosis).is_none() {
             counts.quality.add("invalid_oat_diagnosis_entry");
-            continue;
-        };
-        diagnoses.push(value);
+        }
     }
-    Ok(diagnoses)
+    Ok(())
 }
 
 fn project_oat_baseline_steps(value: &Value, method: &str) -> Option<Vec<Value>> {
