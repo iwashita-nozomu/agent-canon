@@ -13,6 +13,8 @@ use std::path::{Path, PathBuf};
 
 use crate::python_module_groups::{group_for_path, load_default_contract, ModuleGroupContract};
 
+use crate::python_structure_hash::{add_from_import_names, imported_modules};
+
 const INTERNAL_STRUCT_INLINE_FIELD_LIMIT: usize = 6;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -724,23 +726,6 @@ fn collect_import_facts(root: &Path, relative_path: &str) -> Vec<String> {
     facts.sort();
     facts.dedup();
     facts
-}
-
-fn add_from_import_names(facts: &mut Vec<String>, module: &str, names: &str) {
-    let cleaned = names
-        .split('#')
-        .next()
-        .unwrap_or("")
-        .trim()
-        .trim_start_matches('(')
-        .trim_end_matches(')')
-        .trim();
-    for item in cleaned.split(',') {
-        let name = item.split_whitespace().next().unwrap_or("");
-        if !module.is_empty() && !name.is_empty() && name != "(" && name != ")" {
-            facts.push(format!("from:{module}:{name}"));
-        }
-    }
 }
 
 fn split_required<'a>(
@@ -2836,88 +2821,11 @@ fn repo_import_targets_for_instance(root: &Path, instance: &Instance) -> Vec<Str
     targets.into_iter().collect()
 }
 
-fn imported_modules(current_module: &str, fact: &str) -> Vec<String> {
-    if let Some(module) = fact.strip_prefix("import:") {
-        return vec![module.to_string()];
-    }
-    let Some(rest) = fact.strip_prefix("from:") else {
-        return Vec::new();
-    };
-    let Some((module, name)) = rest.split_once(':') else {
-        return Vec::new();
-    };
-    let Some(resolved) = resolve_import_module(current_module, module) else {
-        return Vec::new();
-    };
-    let mut modules = vec![resolved.clone()];
-    if !name.is_empty() && name != "*" {
-        modules.push(format!("{resolved}.{name}"));
-    }
-    modules
-}
-
-fn resolve_import_module(current_module: &str, module: &str) -> Option<String> {
-    if !module.starts_with('.') {
-        return Some(module.to_string());
-    }
-    let dots = module.chars().take_while(|value| *value == '.').count();
-    let suffix = module.trim_start_matches('.');
-    let mut package = current_module
-        .split('.')
-        .map(str::to_string)
-        .collect::<Vec<_>>();
-    package.pop();
-    let drop_count = dots.saturating_sub(1);
-    if drop_count > package.len() {
-        return None;
-    }
-    let keep = package.len() - drop_count;
-    package.truncate(keep);
-    if !suffix.is_empty() {
-        package.extend(suffix.split('.').map(str::to_string));
-    }
-    if package.is_empty() {
-        None
-    } else {
-        Some(package.join("."))
-    }
-}
-
 fn module_file_candidates(root: &Path, module: &str) -> Vec<String> {
-    let relative = module.replace('.', "/");
-    let mut candidates = Vec::new();
-    for source_root in ["", "python", "src"] {
-        let base = if source_root.is_empty() {
-            root.to_path_buf()
-        } else {
-            root.join(source_root)
-        };
-        candidates.push(base.join(format!("{relative}.py")));
-        candidates.push(base.join(&relative).join("__init__.py"));
-    }
-    candidates
+    crate::python_structure_hash::module_file_candidates(root, module)
         .into_iter()
-        .filter(|path| exact_file_exists(path))
         .map(|path| relative_path(root, &path))
         .collect()
-}
-
-fn exact_file_exists(path: &Path) -> bool {
-    if !path.is_file() {
-        return false;
-    }
-    let Some(parent) = path.parent() else {
-        return false;
-    };
-    let Some(file_name) = path.file_name() else {
-        return false;
-    };
-    let Ok(entries) = fs::read_dir(parent) else {
-        return false;
-    };
-    entries
-        .flatten()
-        .any(|entry| entry.file_name() == file_name)
 }
 
 fn relative_path(root: &Path, path: &Path) -> String {

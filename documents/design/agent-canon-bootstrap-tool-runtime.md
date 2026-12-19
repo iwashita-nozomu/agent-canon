@@ -511,7 +511,7 @@ native runtime と container contract の既存テストを使います。複数
 | --- | --- | --- |
 | evidence | lifecycle and cleanup behavior | `tools/runtime/dispatch/agent-canon/tests/bootstrap_runtime_native.rs` |
 | evidence | image and typed entrypoint | `tests/tools/test_bootstrap_container_contract.py` |
-| evidence | eval archive publication | `tests/agent_tools/test_runtime_log_archive_git.py` |
+| evidence | eval archive publication | `tools/runtime/dispatch/agent-canon/tests/runtime_log_archive_native.rs` |
 | boundary | Docker build/runtime capability | Docker CLI/daemon is a host capability; AgentCanon reports Docker exit/stderr and does not preflight host architecture or UID/GID |
 | assumption | remote embedding authority | `AGENT_CANON_EMBEDDING_ALLOWED_ENDPOINTS` is explicit and empty by default |
 
