@@ -18,6 +18,12 @@ without copying parent or Skill policy.
 
 ## Reader Map
 
+対象と必要な資料を一度に確認します。スキルは登録済みのパスを直接開き、
+リンクはそのファイルの位置から解決します。長い規約の参照は `rg -n '^##'` で節を特定し、
+`sed -n` で該当範囲だけ読みます。既存の呼び出し方で判断がつく小変更はその例を使います。
+同じ版の確認結果を使い回し、編集後は変更箇所を読み戻します。探索を広げるのは
+判断に必要な情報が足りないときです。
+
 実験を選ぶ前に、成功した場合と失敗した場合で依頼への答えがどう変わるかを考えます。
 どちらでも答えが同じなら、仕様・論証・既存結果を根拠に回答して完了します。
 「仕様が保証するか」は前提からの導出か反例で決まります。個別の実測は「今回どう動いたか」
@@ -33,9 +39,7 @@ without copying parent or Skill policy.
 非同期の投入依頼では、キューへの投入を最終操作とし、受付応答と結果の掲載先を伝えます。
 完了まで依頼された場合は、通知または結果公開時刻に合わせて確認します。
 
-For a read-only request, open the specified path first and report what the
-tool actually shows. For a requested revision, edit the named file and read back
-the change.
+Open the specified path first. For a requested revision, edit the named file.
 
 For code and naming reviews, open `.agents/skills/change-review/SKILL.md`
 in the current checkout when present, or use the installed `change-review`
@@ -48,8 +52,7 @@ show a real call with its qualifier, operation, and distinguishing term.
 削ります。独立した要約が必要な場合だけ、要約にも根拠を簡潔に示します。
 作業経過と未決事項は既存の作業記録で扱います。
 
-Read applicable instructions and the selected owner. Open more only to settle
-a decision. Reuse unchanged evidence. These rules apply without a Skill/runtime.
+These rules apply without a Skill/runtime.
 
 ## Always-On Boundary
 
@@ -175,9 +178,7 @@ a decision. Reuse unchanged evidence. These rules apply without a Skill/runtime.
 - Apply the coding conventions relevant to the edit or review. Use the
   repository's `documents/conventions/README.md` when present. For shared
   guidance when editing code, open the registered `codex-task-workflow`
-  skill and follow its links from the skill file's directory.
-  If a reference is unavailable, continue from established requirements and
-  investigate only a missing rule that could change the decision.
+  skill and follow the applicable convention link.
 - Prefer the current agent. Delegate when explicit requirements, needed independent
   judgment, or separable parallel work justify transfer/integration cost.
 - Keep the plan and handoff in the current conversation. Do not create or maintain

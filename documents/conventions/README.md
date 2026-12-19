@@ -15,9 +15,13 @@ downstream design ./object-oriented-design.md OOP and SOLID specialization
 
 ## 共通規約
 
-- [ソフトウェア工学原則](software-engineering-principles.md)
-  - contract、責務、依存、KISS / YAGNI / DRY、変更単位、検証、failure、traceability の正本
-  - 原則が競合するときの判断順序と、原則を checklist 化しない evidence model
+- ソフトウェア工学原則は該当節だけを開きます。
+  [契約](software-engineering-principles.md#sep-01-contract-first)、
+  [責務](software-engineering-principles.md#sep-03-separation-of-concerns-and-single-responsibility)、
+  [再利用](software-engineering-principles.md#sep-08-dry-and-abstraction-admission)、
+  [変更単位](software-engineering-principles.md#sep-09-evidence-bounded-complete-owning-unit)、
+  [検証](software-engineering-principles.md#sep-11-testability-and-validation-selection)。
+  その他は[原則一覧](software-engineering-principles.md#原則一覧)から選びます。
 - [文書規約](../rule/README.md)
   - filename、配置、構成判断の共通規約
 - [coding-conventions-project.md](coding-conventions-project.md)
