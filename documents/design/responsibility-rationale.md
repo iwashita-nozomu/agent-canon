@@ -154,7 +154,7 @@ and decision boundaries.
 
 Visualization exists when a diagram materially reduces ambiguity in state, ownership, dependency, or many-to-many flow. Mermaid is an available representation, not a default tax on every nontrivial paragraph or process. Text or a table is sufficient when it represents the relation unambiguously; only selected diagrams require render/readback validation.
 
-Semantic-index and prose-graph tools are diagnostics for unresolved reader-flow hypotheses. They are not default acceptance gates for paragraph ordering, routine README edits, or every structure change.
+Text review and optional diagrams are diagnostics for unresolved reader-flow hypotheses. They are not default acceptance gates for paragraph ordering, routine README edits, or every structure change.
 
 ## Experiment and object-design responsibility
 

@@ -5,7 +5,6 @@
 // upstream implementation lib.rs exposes shared user-home path expansion
 // upstream implementation graph_client.rs owns source-derived dependency context
 // upstream implementation lsp_code_analysis.rs owns bounded LSP analysis
-// upstream implementation semantic_index/mod.rs owns semantic retrieval
 // @dependency-end
 
 use crate::agent_search::{

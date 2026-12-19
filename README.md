@@ -288,7 +288,6 @@ The Markdown checker runs with Quarto, markdownlint-cli2, and lychee in the
 Other native commands include:
 
 ```bash
-agent-canon semantic-index ...
 agent-canon structured-analysis ...
 ```
 

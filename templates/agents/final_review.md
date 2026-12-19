@@ -50,7 +50,7 @@ upstream design ../../documents/design/dependency-manifest-design.md dependency 
 
 ## Semantic Search And Responsibility Evidence（semantic search と責務証拠）
 
-<!-- この task に review-time semantic-index artifact が必要だったか確認します。存在すれば responsibility-scoped merge candidate、thin-doc candidate、long-query search hit を accepted、fixed、rejected にした根拠を記録します。関連 candidate を無視した場合、または dependency/structure evidence なしに semantic output だけを merge/delete authority にした場合は revise とします。 -->
+<!-- 重複や責務の衝突は、対象文書・差分・参照元を直接確認し、判断に関係する根拠だけを記録します。 -->
 
 ## Post-Fix Full Review Rerun Review（修正後 full review rerun）
 

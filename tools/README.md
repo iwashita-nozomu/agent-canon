@@ -72,7 +72,6 @@ Rust first-class commands retain their existing public shape:
 
 ```bash
 agent-canon docs check ...
-agent-canon semantic-index ...
 agent-canon structured-analysis ...
 agent-canon oat-step-diagnosis --input <explicit-cohort.json> --oat-root <pinned-OAT-checkout> --proxy-model <local-snapshots/revision>
 agent-canon scip-index index ...
@@ -165,7 +164,6 @@ catalog/checker owners rather than adding a second README registry.
 | path-risk/profile selection | `tools/bin/agent-canon classify-path-risk` |
 | one-shot LSP code analysis | `tools/bin/agent-canon lsp-code-analysis analyze --root <root> --format json` |
 | Markdown/links/Mermaid | `tools/bin/agent-canon docs check` |
-| semantic repository search | `tools/bin/agent-canon semantic-index ...` |
 | notebook quality | `tools/bin/agent-canon notebook-quality [--changed|--all] [paths...]` |
 | bounded Skill read and EOF admission | `bootstrap.sh ... tool run --root <registered-project> skill-document-reader -- ...` (shared tool container) |
 

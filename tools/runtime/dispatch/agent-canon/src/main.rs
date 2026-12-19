@@ -95,7 +95,6 @@ mod rule_inventory;
 mod run_log_contract;
 mod runtime_log_archive;
 mod rust_migration_plan;
-mod semantic_index;
 mod semantic_responsibility;
 mod skill_projection_registry;
 pub mod source_dependency_graph;
@@ -196,7 +195,6 @@ Commands:
   check-solid-evidence [paths...] [--root ROOT] [--changed] [--base-ref BASE_REF] [--evidence EVIDENCE] [--exclude EXCLUDE] [--verbose] [--format text|json]
   save-experiment-result-annex --raw-dir PATH [--annex-repo PATH] [options]
   github-status-lifecycle --repo OWNER/REPO --issue NUMBER --facts-json PATH [options]
-  semantic-provider-html-report --compare-json PATH --output PATH [options]
   check-proof-trace-alignment --trace-module PATH [options]
   reference-materializer --url URL [--input PATH|--fetch] [options]
   repo-structure-contract [--root ROOT] [--contract PATH] [options]
@@ -218,7 +216,6 @@ Commands:
   surface-manifest [--root PATH] [--prefix PREFIX] [--manifest PATH] <normalized-snapshot|check-doc|projection-forbidden-roots>
   file-surface-inventory --root <repo-root> [--root-only|--agentcanon-only] [--json-out <path>] [--markdown-out <path>] [--max-markdown-entries N]
   extract-docx <input.docx> --output-dir <directory>
-  semantic-index <operation>
   structured-analysis <operation>
   prose-reasoning-graph <ingest|ingest-set|analyze|lint|project|outline|explain|integrate|rewrite-packet|skill-handoff|check-document> [options]
   python-structure-hash --root <repo-root> [paths...]
@@ -531,11 +528,6 @@ fn main() {
     if args.len() >= 2 && args[1] == "github-status-lifecycle" {
         std::process::exit(agent_canon::github_status_lifecycle::run(&args[2..]));
     }
-    if args.len() >= 2 && args[1] == "semantic-provider-html-report" {
-        std::process::exit(semantic_index::semantic_provider_html_report::run(
-            &args[2..],
-        ));
-    }
     if args.len() >= 2 && args[1] == "check-proof-trace-alignment" {
         std::process::exit(agent_canon::check_proof_trace_alignment::run(&args[2..]));
     }
@@ -645,9 +637,6 @@ fn main() {
         std::process::exit(agent_canon::historical_skill_usage::run(&args[2..]));
     }
 
-    if args.len() >= 2 && args[1] == "semantic-index" {
-        std::process::exit(semantic_index::run(&args[2..]));
-    }
 
     if args.len() >= 2 && args[1] == "structured-analysis" {
         std::process::exit(structured_analysis::run(&args[2..]));

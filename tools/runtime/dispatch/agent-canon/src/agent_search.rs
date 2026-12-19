@@ -1,9 +1,8 @@
 // @dependency-start
 // contract implementation
-// responsibility Routes explicit repository-search requests to native text, semantic-index, catalog, dependency, or LSP owners without combining their results.
+// responsibility Routes explicit repository-search requests to native text, catalog, dependency, or LSP owners without combining their results.
 // upstream design ../../../../../documents/tools/search-coordination.md staged search owner contract
 // upstream implementation graph_client.rs owns typed source-derived dependency context
-// upstream implementation semantic_index/mod.rs owns semantic-index search
 // upstream environment ../../../../../bootstrap/container/image/dependencies.toml owns LSP server tool inputs
 // upstream implementation lsp_code_analysis.rs owns bounded code facts and LSP discovery
 // upstream implementation lib.rs exposes shared user-home path expansion
@@ -31,7 +30,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus, Stdio};
 
 pub const DEFAULT_TOP: usize = 12;
-pub const PROVIDERS: &[&str] = &["text", "semantic", "tool", "header-deps", "code-deps"];
+pub const PROVIDERS: &[&str] = &["text", "tool", "header-deps", "code-deps"];
 const HELP: &str = "Usage: agent-canon agent-search [options]
 
 Route an explicit repository search to independent providers.
@@ -43,13 +42,13 @@ Options:
   --query-stdin        read query text from standard input
   --purpose TEXT       search purpose; takes precedence over --query
   --providers LIST     comma-separated providers (default: text)
-                       text, semantic, tool, header-deps, code-deps
+                       text, tool, header-deps, code-deps
   --surface PATH       selected repository surface; repeatable
   --exclude PATH       excluded path; repeatable
   --regex              use Git extended regex for text/catalog providers
   --word-regexp        use Git whole-word matching for text/catalog providers
   --case-sensitive     use case-sensitive Git matching
-  --top N              per-file Git limit and semantic top-k (default: 12)
+  --top N              per-file Git limit (default: 12)
   --format FORMAT      output format: text or json (default: text)
   -h, --help           show this help message";
 
@@ -565,31 +564,6 @@ fn run_tool_provider(request: &SearchRequest) -> ProviderResult {
     git_provider_result(request, "tool", &["tools/catalog.yaml".to_string()])
 }
 
-fn run_semantic_provider(request: &SearchRequest) -> ProviderResult {
-    match crate::semantic_index::search_for_agent(&request.root, &request.query, request.top) {
-        Ok(result) => match serde_json::to_string(&result) {
-            Ok(mut stdout) => {
-                stdout.push('\n');
-                ProviderResult::new("semantic", "pass", 0, Value::String(stdout), "")
-            }
-            Err(error) => ProviderResult::new(
-                "semantic",
-                "fail",
-                1,
-                Value::String(String::new()),
-                format!("SEMANTIC_INDEX_SEARCH=fail\nSEMANTIC_INDEX_ERROR={error}\n"),
-            ),
-        },
-        Err(error) => ProviderResult::new(
-            "semantic",
-            "fail",
-            1,
-            Value::String(String::new()),
-            format!("SEMANTIC_INDEX_SEARCH=fail\nSEMANTIC_INDEX_ERROR={error}\n"),
-        ),
-    }
-}
-
 fn run_dependency_provider(request: &SearchRequest) -> ProviderResult {
     let client = match GraphClient::new(&request.root) {
         Ok(client) => client,
@@ -695,7 +669,6 @@ fn run_provider(
 ) -> ProviderResult {
     match provider {
         "text" => run_text_provider(request),
-        "semantic" => run_semantic_provider(request),
         "tool" => run_tool_provider(request),
         "header-deps" => run_dependency_provider(request),
         "code-deps" => run_code_provider_with_overrides(request, lsp_overrides),

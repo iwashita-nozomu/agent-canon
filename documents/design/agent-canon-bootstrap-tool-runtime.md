@@ -111,7 +111,7 @@ Docker label readback で既存 owner を検出し、`shared_runtime_owned_elsew
   source-sync/source-sync.json  # host-written, resident read-only view
   spool/
 
-<control-root>/.runtime/cache/{cargo,pycache,semantic-index,tool-metadata}/
+<control-root>/.runtime/cache/{cargo,pycache,tool-metadata}/
 ```
 
 Bootstrap lifecycle codeだけが固定された `.runtime/` surfaces を直接管理します。
@@ -323,7 +323,6 @@ state、control manifest は置きません。container process identity は Hos
 
 ```bash
 agent-canon docs check ...
-agent-canon semantic-index ...
 agent-canon structured-analysis ...
 ```
 
