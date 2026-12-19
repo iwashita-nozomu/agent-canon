@@ -1,14 +1,12 @@
 // @dependency-start
 // contract implementation
-// responsibility Summarizes Git changes with optional native SCIP impact and the existing dependency-header review provider.
-// upstream implementation scip_index.rs owns official SCIP index/query projection
+// responsibility Summarizes Git changes with the existing dependency-header review provider.
 // upstream implementation lsp_code_analysis.rs owns the native source-language suffix map
 // upstream implementation runtime_boundary.rs owns external report paths and root capabilities
 // downstream implementation main.rs exposes the existing git-dependency-diff-summary command
 // downstream implementation ../tests/git_dependency_diff_summary_native.rs preserves Git parsing and CLI behavior
 // @dependency-end
 
-use crate::lsp_code_analysis::language_for_path;
 use crate::python_text::python_strip;
 use crate::runtime_boundary::{root_capability_environment, RuntimeArtifactBoundary};
 use serde::Serialize;
@@ -24,7 +22,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 
-pub const SCHEMA: &str = "agent_canon.git_dependency_diff_summary.v2";
+pub const SCHEMA: &str = "agent_canon.git_dependency_diff_summary.v3";
 const GIT_RENAME_OR_COPY_FIELD_COUNT: usize = 3;
 const GIT_NUMSTAT_FIELD_COUNT: usize = 3;
 
@@ -84,7 +82,6 @@ struct DiffArtifacts {
 
 #[derive(Debug, Clone)]
 struct DependencyArtifacts {
-    scip_impact_path: PathBuf,
     dependency_dir: PathBuf,
     commands: BTreeMap<String, Value>,
     status_code: i32,
@@ -417,20 +414,6 @@ pub fn changed_file_list(rows: &[ChangedPath]) -> Vec<OsString> {
     paths
 }
 
-pub fn scip_target_paths(rows: &[ChangedPath]) -> Vec<OsString> {
-    let mut candidates = BTreeSet::new();
-    for row in rows {
-        for path in std::iter::once(&row.path).chain(row.old_path.iter()) {
-            if language_for_path(Path::new(path)).is_some() {
-                candidates.insert((*path).clone());
-            }
-        }
-    }
-    let mut candidates = candidates.into_iter().collect::<Vec<_>>();
-    candidates.sort_by(|left, right| path_order(left, right));
-    candidates
-}
-
 fn source_repository_root() -> Result<PathBuf, String> {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .ancestors()
@@ -559,87 +542,6 @@ fn write_diff_artifacts(
         changed_files_path,
         git_stat_path,
     })
-}
-
-fn scip_impact(
-    root: &Path,
-    report_dir: &Path,
-    rows: &[ChangedPath],
-    index_paths: &[PathBuf],
-    skip: bool,
-    boundary: &RuntimeArtifactBoundary,
-    environment: &BTreeMap<String, String>,
-) -> Result<(PathBuf, BTreeMap<String, Value>, i32), String> {
-    let impact_path = report_dir.join("scip_impact.json");
-    let mut commands = BTreeMap::new();
-    if skip {
-        write_text(
-            boundary,
-            &impact_path,
-            &format!(
-                "{}\n",
-                json!({"status": "skipped", "capabilities": {"scip": "not-selected"}})
-            ),
-        )?;
-        return Ok((impact_path, commands, 0));
-    }
-    let target_paths = scip_target_paths(rows);
-    if target_paths.is_empty() {
-        write_text(
-            boundary,
-            &impact_path,
-            &format!(
-                "{}\n",
-                json!({"status": "no-selected-targets", "capabilities": {"scip": "not-needed"}})
-            ),
-        )?;
-        return Ok((impact_path, commands, 0));
-    }
-    if index_paths.is_empty() {
-        write_text(
-            boundary,
-            &impact_path,
-            &format!(
-                "{}\n",
-                json!({"status": "not-selected", "capabilities": {"scip": "not-selected"}})
-            ),
-        )?;
-        return Ok((impact_path, commands, 0));
-    }
-    let executable = std::env::current_exe()
-        .map_err(|error| format!("native agent-canon executable is unavailable: {error}"))?;
-    let mut command = vec![
-        executable.to_string_lossy().into_owned(),
-        "scip-index".to_string(),
-        "query".to_string(),
-        "--root".to_string(),
-        root.to_string_lossy().into_owned(),
-        "--runtime-root".to_string(),
-        boundary.root().to_string_lossy().into_owned(),
-    ];
-    for index_path in index_paths {
-        command.extend([
-            "--index".to_string(),
-            index_path.to_string_lossy().into_owned(),
-        ]);
-    }
-    for path in target_paths {
-        command.extend([
-            "--path".to_string(),
-            git_path_utf8(&path, "SCIP target path")?.to_string(),
-        ]);
-    }
-    let record = run_capture(
-        root,
-        &command,
-        &impact_path,
-        &report_dir.join("scip_impact.stderr.txt"),
-        boundary,
-        environment,
-    )?;
-    let status = record.returncode;
-    commands.insert("scip_impact".to_string(), command_value(&record));
-    Ok((impact_path, commands, status))
 }
 
 fn run_dependency_review(
@@ -790,7 +692,6 @@ fn render_markdown(summary: &Value) -> Result<String, String> {
         String::new(),
         format!("- Changed file list: `{}`", artifact("changed_files")),
         format!("- Git stat: `{}`", artifact("git_stat")),
-        format!("- SCIP impact projection: {}", artifact("scip_impact")),
         format!(
             "- Dependency review directory: `{}`",
             artifact("dependency_review_dir")
@@ -861,7 +762,6 @@ fn build_summary(
             "report_dir": path_as_posix(report_dir),
             "changed_files": path_as_posix(&diff_artifacts.changed_files_path),
             "git_stat": path_as_posix(&diff_artifacts.git_stat_path),
-            "scip_impact": path_as_posix(&dependency_artifacts.scip_impact_path),
             "dependency_review_dir": path_as_posix(dependency_dir),
             "dependency_graph": path_as_posix(&dependency_dir.join("dependency_graph.tsv")),
             "dependency_edit_scope": path_as_posix(&dependency_dir.join("dependency_edit_scope.txt"))
@@ -971,8 +871,6 @@ struct CliOptions {
     runtime_root: Option<PathBuf>,
     format: String,
     output: Option<PathBuf>,
-    scip_indexes: Vec<PathBuf>,
-    skip_scip_impact: bool,
     skip_dependency_review: bool,
     strict_dependency_review: bool,
     paths: Vec<String>,
@@ -986,8 +884,6 @@ const USAGE: &str = "usage: agent-canon git-dependency-diff-summary [options] [p
   --runtime-root PATH\n\
   --format text|json|markdown\n\
   --output PATH\n\
-  --scip-index PATH ...\n\
-  --skip-scip-impact\n\
   --skip-dependency-review\n\
   --strict-dependency-review\n\
   -h, --help";
@@ -1020,8 +916,6 @@ fn parse_options(args: &[String]) -> Result<CliOptions, String> {
         runtime_root: None,
         format: "text".to_string(),
         output: None,
-        scip_indexes: Vec::new(),
-        skip_scip_impact: false,
         skip_dependency_review: false,
         strict_dependency_review: false,
         paths: Vec::new(),
@@ -1037,7 +931,6 @@ fn parse_options(args: &[String]) -> Result<CliOptions, String> {
         }
         match argument.as_str() {
             "-h" | "--help" => return Err("__help__".to_string()),
-            "--skip-scip-impact" => options.skip_scip_impact = true,
             "--skip-dependency-review" => options.skip_dependency_review = true,
             "--strict-dependency-review" => options.strict_dependency_review = true,
             "--" => {
@@ -1074,7 +967,6 @@ fn parse_options(args: &[String]) -> Result<CliOptions, String> {
                             ))
                         }
                         "--output" => options.output = Some(PathBuf::from(value)),
-                        "--scip-index" => options.scip_indexes.push(PathBuf::from(value)),
                         _ => return Err(format!("unrecognized arguments: {argument}")),
                     }
                 } else {
@@ -1140,15 +1032,6 @@ fn execute(
     };
     let diff_artifacts = write_diff_artifacts(&root, &report_dir, &diff, &boundary)?;
     let dependency_dir = report_dir.join("dependency-review");
-    let (scip_impact_path, mut commands, scip_status) = scip_impact(
-        &root,
-        &report_dir,
-        &diff_artifacts.rows,
-        &options.scip_indexes,
-        options.skip_scip_impact,
-        &boundary,
-        &environment,
-    )?;
     let (dependency_commands, dependency_status) = run_dependency_review(
         &root,
         &diff_artifacts,
@@ -1158,12 +1041,10 @@ fn execute(
         &boundary,
         &environment,
     )?;
-    commands.extend(dependency_commands);
     let dependency_artifacts = DependencyArtifacts {
-        scip_impact_path,
         dependency_dir,
-        commands,
-        status_code: scip_status.max(dependency_status),
+        commands: dependency_commands,
+        status_code: dependency_status,
     };
     let summary = build_summary(
         &root,

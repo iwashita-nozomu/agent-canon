@@ -156,7 +156,7 @@ classification = "public"
 tool = "tools/runtime/dispatch/agent-canon/src/git_dependency_diff_summary.rs"
 doc = "documents/tools/git_dependency_diff_summary.md"
 language = "rust"
-summary = "Git diff, optional SCIP impact, and dependency-header expansion summary documentation."
+summary = "Git diff and dependency-header expansion summary documentation."
 
 [[tool]]
 id = "export-codex-runtime-summary"
@@ -173,14 +173,6 @@ tool = "tools/runtime/dispatch/agent-canon/src/oat_diagnosis.rs"
 doc = "documents/tools/oat_step_diagnosis.md"
 language = "rust"
 summary = "Optional offline learned step diagnosis through the pinned OAT provider."
-
-[[tool]]
-id = "scip-index"
-classification = "public"
-tool = "tools/runtime/dispatch/agent-canon/src/scip_index.rs"
-doc = "documents/tools/scip_index.md"
-language = "rust"
-summary = "Native SCIP index writing and bounded standard-index query documentation."
 
 [[tool]]
 id = "check-semantic-responsibility-contract"

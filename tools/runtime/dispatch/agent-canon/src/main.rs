@@ -57,7 +57,7 @@
 // downstream implementation tool_dispatch.rs routes typed catalog commands through the native CLI
 // downstream implementation catalog/skill_routes.rs routes explicit skill capabilities
 // downstream implementation skill_document_reader.rs serves the bounded Skill document reader CLI
-// upstream implementation lib.rs exposes native SCIP index and Git dependency summary APIs
+// upstream implementation lib.rs exposes native Git dependency summary APIs
 // downstream implementation extract_docx.rs routes the native DOCX extraction command
 // @dependency-end
 
@@ -176,7 +176,6 @@ Commands:
   check-run-log-contract [paths...] [--root <repo-root>] [--exclude PATTERN]... [--format text|json] [--fail-on-finding]
   skill-document-reader <index|chunk|admit> [options]
   lsp-code-analysis analyze [--root ROOT] [--files FILES...] [--server LANGUAGE=COMMAND] [--timeout SECONDS] [--format json|text]
-  scip-index <index|query> [options]
   git-dependency-diff-summary [options] [pathspecs...]
   jsonl-to-md <input> <output>
   summarize-hlo-jsonl [--top N] [--only-case CASE] <jsonl>
@@ -443,10 +442,6 @@ fn main() {
 
     if args.len() >= 2 && args[1] == "lsp-code-analysis" {
         std::process::exit(agent_canon::lsp_code_analysis::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == "scip-index" {
-        std::process::exit(agent_canon::scip_index::run(&args[2..]));
     }
 
     if args.len() >= 2 && args[1] == "git-dependency-diff-summary" {
