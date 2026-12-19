@@ -1,6 +1,6 @@
 ---
 name: integration
-description: "Use when a completed local branch must be integrated into its base or a conflict must be resolved."
+description: "Merge branches and resolve conflicts."
 ---
 
 <!--

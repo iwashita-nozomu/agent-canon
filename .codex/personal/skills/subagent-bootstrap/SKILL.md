@@ -1,6 +1,6 @@
 ---
 name: subagent-bootstrap
-description: "Use when a selected route needs child delegation or durable coordination/resumption."
+description: "Delegate work and resume coordinated tasks."
 ---
 
 <!--

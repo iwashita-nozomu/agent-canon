@@ -1,6 +1,6 @@
 ---
 name: codex-task-workflow
-description: "Use for repository-changing execution after workflow and owners are selected."
+description: "Execute repository changes after selecting the workflow."
 ---
 
 <!--

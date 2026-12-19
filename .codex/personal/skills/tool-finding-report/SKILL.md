@@ -1,6 +1,6 @@
 ---
 name: tool-finding-report
-description: "Use when running tools or checkers to report findings for the requested scope. Preserve raw or structured evidence as needed; prioritize findings when triage requires it and compare before/after impact only when requested."
+description: "Run checks and report findings for the requested scope."
 ---
 
 <!--

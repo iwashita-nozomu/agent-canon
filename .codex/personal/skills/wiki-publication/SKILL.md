@@ -1,6 +1,6 @@
 ---
 name: wiki-publication
-description: "Use this when publishing AgentCanon wiki pages to a dedicated wiki sidecar with default-branch-only, source-bound publication checks."
+description: "Publish repository wiki pages to the wiki sidecar."
 ---
 
 <!--

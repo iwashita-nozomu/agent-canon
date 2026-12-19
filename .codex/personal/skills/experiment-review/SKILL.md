@@ -1,6 +1,6 @@
 ---
 name: experiment-review
-description: "Use when reviewing experiment topics, run.py files, experiment registries, GPU/JAX environment ownership, visualization.py artifacts, or experiment README/report readiness."
+description: "Review experiment code, registries, figures and reports."
 ---
 
 <!--

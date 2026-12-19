@@ -1,6 +1,6 @@
 ---
 name: literature-survey
-description: "Use when a task needs paper search, prior-art mapping, contradictory-source hunting, or a reusable bibliography."
+description: "Search papers, prior work and conflicting evidence."
 ---
 
 <!--

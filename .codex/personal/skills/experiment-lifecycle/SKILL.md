@@ -1,6 +1,6 @@
 ---
 name: experiment-lifecycle
-description: "Use for requested experiment planning, execution, validation, result interpretation, reruns, or topic setup."
+description: "Plan, run, validate and interpret experiments."
 ---
 
 <!--

@@ -1,6 +1,6 @@
 ---
 name: task-routing
-description: "Use when choosing short AgentCanon tool, skill, profile, check, runtime, closeout, or evidence routes from long candidate names, broad workflow text, routing misses, over-constrained related-skill candidates, public/system skill delegation, skill splitting, or skill/tool routing refactors."
+description: "Find skill, workflow or tool routes and fix routing gaps."
 ---
 
 <!--

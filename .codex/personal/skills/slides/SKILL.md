@@ -1,6 +1,6 @@
 ---
 name: slides
-description: "Create or revise PowerPoint/PPTX, other slide decks, and presentation-oriented Markdown with editable content and rendered layout review."
+description: "Create or revise PowerPoint decks and slide assets."
 ---
 
 <!--

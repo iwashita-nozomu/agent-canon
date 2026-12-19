@@ -1,6 +1,6 @@
 ---
 name: issue-finding-report
-description: "Use to record AgentCanon defect evidence or reorganize related Issues by owner and completion responsibility."
+description: "Record AgentCanon defects and organize related issues."
 ---
 
 <!--

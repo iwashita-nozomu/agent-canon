@@ -1,6 +1,6 @@
 ---
 name: gpu-execution
-description: "Use when planning, running, validating, or diagnosing GPU/CUDA/JAX/XLA/IREE execution, selecting an available GPU index or UUID for native Docker, optional free-GPU admission or reservation, nvidia-smi evidence, arbitrary pytest/benchmark/diagnostic argv, managed ExperimentRunner runs, GPU validation blockers, or preallocation-disabled JAX/XLA execution."
+description: "Select GPUs and run CUDA, JAX or XLA workloads."
 ---
 
 <!--

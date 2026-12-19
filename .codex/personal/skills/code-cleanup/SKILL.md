@@ -1,6 +1,6 @@
 ---
 name: code-cleanup
-description: "Use when public or module code cleanup must be bounded by responsibility and reachability, then passed through dependency-analysis, refactor-loop, and change-review."
+description: "Remove redundant code using callers and reachability."
 ---
 
 <!--

@@ -1,6 +1,6 @@
 ---
 name: lean-algorithm-design
-description: "Use when an algorithm should be designed and checked in Lean before production implementation; models candidate algorithms independently of existing code paths, proves or refutes convergence, stopping, certificate, filter/restoration, and inner-solver contracts, then hands a checked design contract to implementation or implementation-derived proof workflows."
+description: "Design and verify algorithms in Lean before implementation."
 ---
 
 <!--

@@ -1,6 +1,6 @@
 ---
 name: mvp-skeleton
-description: "Use for an explicitly requested MVP, prototype, runnable vertical slice, product skeleton, or v0. Deliver the requested paths with observable acceptance."
+description: "Deliver a requested MVP, prototype or runnable skeleton."
 ---
 
 <!--
