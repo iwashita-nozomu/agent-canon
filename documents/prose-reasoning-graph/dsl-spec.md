@@ -7,9 +7,6 @@ upstream design ../structured-analysis/graph-dsl.md shared Graph DSL Core storag
 upstream design ../../agents/workflows/workflow-references.md writing and discourse prior art
 coverage dsl_design_trace requires source-truth anchor|source truth|source span; lower graph|lower text unit; typed relation; projection view|derived projection|reader-state|macro-claim
 coverage graph_format_trace requires node record|nodes table; edge record|edges table; payload_json|payload json
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/prose_reasoning_graph.rs current MVP implementation
-downstream implementation ../../tests/agent_tools/test_prose_reasoning_graph.py validates current graph behavior
-downstream design ../../tools/runtime/dispatch/agent-canon/src/prose_reasoning_graph.rs documents CLI usage
 downstream design ../../tools/README.md documents graph visualization tool routing from the documentation hub
 downstream design ../../tools/runtime/dispatch/agent-canon/src/dependency_manifest_graph.rs documents dependency graph visualization adapter
 downstream design ../tools/semantic_provider_html_report.md documents semantic provider visualization adapter
