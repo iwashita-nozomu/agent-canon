@@ -231,14 +231,6 @@ language = "rust"
 summary = "Lean Mathlib/Aesop proof environment setup and checker routing documentation."
 
 [[tool]]
-id = "lean-recursive-proof-search"
-classification = "public"
-tool = "tools/runtime/dispatch/agent-canon/src/lean_recursive_proof_search.rs"
-doc = "documents/tools/lean_recursive_proof_search.md"
-language = "rust"
-summary = "Configured Lean proof attempts and unresolved-goal frontier reporting."
-
-[[tool]]
 id = "tool-proof-coverage"
 classification = "public"
 tool = "tools/runtime/dispatch/agent-canon/src/tool_proof_coverage.rs"
