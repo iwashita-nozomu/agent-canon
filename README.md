@@ -133,7 +133,8 @@ This keeps the source and artifact identity established by CI through publicatio
 公式Notion MCPの接続先を一緒に配布します。標準のAgentCanonプラグインや起動・同期には追加しません。
 
 既存のNotion接続で作業できる環境は、上記スキル本文を参照し、MCPを二重に追加しません。
-スキルと接続先をまとめて導入する環境では、次を実行します。
+スキルと接続先をまとめて導入するときは、対象のCodexが使う `CODEX_HOME` で次を実行します。
+AgentCanonの分離起動を使う場合は、その起動用に用意した `codex-home/` を選びます。
 
 ```bash
 codex plugin marketplace add iwashita-nozomu/agent-canon
