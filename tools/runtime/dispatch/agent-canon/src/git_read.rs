@@ -54,7 +54,7 @@ pub(crate) fn index_entries(root: &Path) -> Result<Vec<IndexEntry>, String> {
         .collect()
 }
 
-pub(crate) fn repository_bytes(root: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
+pub fn repository_bytes(root: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
     let command = args.first().copied().unwrap_or("command");
     let result = Command::new("git")
         .arg("-C")

@@ -397,7 +397,7 @@ their project-owned execution route; target admission and mount permissions appl
 to both cases.
 
 Rust first-class commands keep their existing public shape inside the shared
-runtime, for example `agent-canon docs check` and `agent-canon semantic-index`.
+runtime, for example `agent-canon docs check`.
 The [Markdown execution route](../design/formatting.md#markdown-execution)
 starts the shared runtime and executes the document checker with its image
 dependencies. Python tools do not

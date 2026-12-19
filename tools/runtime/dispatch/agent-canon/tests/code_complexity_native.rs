@@ -157,18 +157,6 @@ fn shorter_names_and_packed_lines_cannot_earn_a_quality_verdict() {
     let json: Value = serde_json::from_slice(&measurement.stdout).unwrap();
     assert!(json["delta"]["bound_difference_bits"].as_i64().unwrap() < 0);
     assert_eq!(json["code_quality"], "unassessed");
-
-    let view = tool(
-        &root.join("src"),
-        &["--review", "--base", "HEAD^", "--", "src/total.rs"],
-    );
-    assert!(view.status.success(), "{view:?}");
-    let diff = String::from_utf8(view.stdout).unwrap();
-    assert!(diff.contains("Review names and units"));
-    assert!(diff.contains("-    unit_price * quantity"));
-    assert!(diff.contains(&format!("+{}", packed.trim_end())));
-    assert!(!diff.contains("upper_bound_bits"));
-    assert!(!tool(root, &["--review"]).status.success());
 }
 
 #[cfg(unix)]

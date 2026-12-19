@@ -8,7 +8,6 @@ upstream implementation task_catalog.yaml workflow family defaults.
 upstream implementation agents_config.json permanent team and role mapping.
 upstream design canonical/CODEX_SUBAGENTS.md subagent role contract.
 downstream design skills/codex-task-workflow.md implementation stage and closeout flow.
-downstream implementation ../tools/runtime/dispatch/agent-canon/src/compare_agent_run_paths.rs compares expected and actual routes.
 @dependency-end
 -->
 

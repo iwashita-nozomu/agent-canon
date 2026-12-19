@@ -1,9 +1,8 @@
 // @dependency-start
 // contract implementation
 // responsibility Validates parent-repo Python module group contracts and maps Python files to design groups.
-// upstream design ../../../../../documents/design/python-structure-hash.md Python module-group contract policy
+// upstream design ../../../../../documents/design/python-module-group-contract.md Python module-group contract policy
 // downstream implementation main.rs exposes python-module-groups-check
-// downstream implementation python_structure_hash_report.rs uses contract-backed group names
 // @dependency-end
 
 use serde_json::json;
@@ -191,37 +190,10 @@ fn render_report(report: &CheckReport) {
     }
 }
 
-pub fn load_default_contract(root: &Path) -> Option<ModuleGroupContract> {
-    load_contract(&root.join(DEFAULT_CONTRACT_PATH)).ok()
-}
-
 pub fn load_contract(path: &Path) -> Result<ModuleGroupContract, String> {
     let text = fs::read_to_string(path)
         .map_err(|error| format!("failed to read {}: {error}", path.display()))?;
     parse_contract(&text)
-}
-
-pub fn group_for_path(path: &str, contract: Option<&ModuleGroupContract>) -> String {
-    if let Some(contract) = contract {
-        let normalized = normalize_path(path);
-        let mut best: Option<(&ModuleGroup, usize)> = None;
-        for group in &contract.groups {
-            for submodule in &group.submodules {
-                let prefix = format!("{}/", submodule.trim_end_matches('/'));
-                if normalized == *submodule || normalized.starts_with(&prefix) {
-                    let len = submodule.len();
-                    if best.map(|(_, best_len)| len > best_len).unwrap_or(true) {
-                        best = Some((group, len));
-                    }
-                }
-            }
-        }
-        if let Some((group, _)) = best {
-            return group.id.clone();
-        }
-        return "__unassigned__".to_string();
-    }
-    "__missing_contract__".to_string()
 }
 
 fn parse_contract(text: &str) -> Result<ModuleGroupContract, String> {
@@ -402,32 +374,6 @@ submodules = ["python/pkg/base", "python/pkg/protocols"]
         .expect("contract parses");
         assert_eq!(contract.groups[0].id, "base");
         assert_eq!(contract.groups[0].submodules.len(), 2);
-    }
-
-    #[test]
-    fn maps_path_to_longest_matching_group() {
-        let contract = parse_contract(
-            r#"
-[[module_group]]
-id = "pkg"
-label = "Package"
-submodules = ["python/pkg"]
-
-[[module_group]]
-id = "pkg_base"
-label = "Base"
-submodules = ["python/pkg/base"]
-"#,
-        )
-        .expect("contract parses");
-        assert_eq!(
-            group_for_path("python/pkg/base/operators.py", Some(&contract)),
-            "pkg_base"
-        );
-        assert_eq!(
-            group_for_path("python/tests/base/test_operators.py", Some(&contract)),
-            "__unassigned__"
-        );
     }
 
     #[test]

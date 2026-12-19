@@ -1,7 +1,6 @@
 // @dependency-start
 // contract implementation
 // responsibility Resolves unique Python argparse-compatible prefixes for native long options.
-// downstream implementation compare_agent_run_paths.rs preserves its run-path CLI option contract
 // downstream implementation docs.rs preserves duplicate-design CLI option compatibility
 // @dependency-end
 

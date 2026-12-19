@@ -6,7 +6,6 @@ upstream design README.md structured analysis package index
 upstream design graph-dsl.md Graph DSL Core storage contract
 upstream design ../prose-reasoning-graph/dsl-spec.md prose graph DSL and projection contract
 upstream design ../design/dependency-manifest-design.md dependency manifest DSL and validation model
-upstream implementation ../../tools/runtime/dispatch/agent-canon/src/prose_reasoning_graph.rs current prose graph SQLite implementation
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/structured_analysis.rs Rust structured-analysis CLI implementation
 upstream implementation ../../tools/analysis/dependencies/check_dependency_graph.sh emits dependency manifest graph artifacts
 downstream design dependency-header-analysis.md maps dependency header graph data into this DB model

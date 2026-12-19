@@ -7,12 +7,8 @@ upstream design ../structured-analysis/graph-dsl.md shared Graph DSL Core storag
 upstream design ../../agents/workflows/workflow-references.md writing and discourse prior art
 coverage dsl_design_trace requires source-truth anchor|source truth|source span; lower graph|lower text unit; typed relation; projection view|derived projection|reader-state|macro-claim
 coverage graph_format_trace requires node record|nodes table; edge record|edges table; payload_json|payload json
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/prose_reasoning_graph.rs current MVP implementation
-downstream implementation ../../tests/agent_tools/test_prose_reasoning_graph.py validates current graph behavior
-downstream design ../../tools/runtime/dispatch/agent-canon/src/prose_reasoning_graph.rs documents CLI usage
 downstream design ../../tools/README.md documents graph visualization tool routing from the documentation hub
 downstream design ../../tools/runtime/dispatch/agent-canon/src/dependency_manifest_graph.rs documents dependency graph visualization adapter
-downstream design ../tools/semantic_provider_html_report.md documents semantic provider visualization adapter
 downstream design ../../documents/tools/jit_canonical_ir.md documents JIT-canonical source facts available to future graph visualization adapters
 downstream design ../../tools/README.md documents graph visualization tool routing from the execution hub
 downstream design ../../agents/skills/prose-reasoning-graph.md documents skill handoff workflow
@@ -644,7 +640,7 @@ still own source-specific extraction. For example, dependency-manifest graph
 TSV, semantic-provider comparison JSON, runtime-dashboard decision flows, and
 JIT-canonical IR / Lean evidence records are adapter inputs. Their visual
 reports are review projections over source facts, while the source checker,
-proof checker, semantic-index command, or dashboard producer keeps domain
+proof checker or dashboard producer keeps domain
 validation authority.
 
 Every graph visualization adapter records this boundary:

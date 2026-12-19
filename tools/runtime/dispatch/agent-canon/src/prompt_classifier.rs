@@ -718,15 +718,6 @@ const TOOL_KEYWORDS: &[SimpleKeywordRule] = &[
         &["improvement guide", "改善指南", "githubaction"],
     ),
     (
-        "generate-agent-runtime-dashboard",
-        &[
-            "generate-agent-runtime-dashboard",
-            "runtime dashboard",
-            "agent dashboard",
-            "dashboard",
-        ],
-    ),
-    (
         "log_surface_inventory.rs",
         &["ログ項目", "log surface", "hook log"],
     ),
