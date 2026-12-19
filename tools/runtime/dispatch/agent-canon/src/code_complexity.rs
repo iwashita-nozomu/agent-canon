@@ -2,10 +2,10 @@
 // contract implementation
 // responsibility Measures the compressed size of selected Git snapshot contents.
 // upstream design ../../../../../documents/tools/code_complexity.md input and measurement contract
-// upstream implementation git_dependency_diff_summary.rs shared Git output adapters
+// upstream implementation git_read.rs shared Git output adapter
 // @dependency-end
 
-use agent_canon::git_dependency_diff_summary::{git_stdout, git_stdout_bytes};
+use agent_canon::git_read::repository_bytes;
 use flate2::{write::GzEncoder, Compression};
 use serde::Serialize;
 use std::io::{self, BufRead, BufReader, Read, Write};
@@ -13,11 +13,10 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 const HELP: &str = "Usage: agent-canon code-complexity [--root ROOT] [--base REV] \
-[--target REV] [--review] [-- PATH ...]\n\n\
+[--target REV] [-- PATH ...]\n\n\
 Measure the gzip description length of selected committed files, including paths and modes.\n\
 The target defaults to HEAD.\n\
 Supply --base to compare two snapshots with the same repository-relative paths.\n\
-For code review use --review with --base: inspect the committed diff without a numeric reward.\n\
 Measurement output is JSON. upper_bound_bits bounds plain Kolmogorov complexity on the documented tagged machine.\n\
 The delta compares description lengths; the exact shortest program is uncomputable in general.";
 
@@ -25,7 +24,6 @@ struct Options<'a> {
     root: PathBuf,
     base: Option<&'a str>,
     target: &'a str,
-    review: bool,
     paths: &'a [String],
 }
 
@@ -35,7 +33,6 @@ impl<'a> Options<'a> {
             root: PathBuf::from("."),
             base: None,
             target: "HEAD",
-            review: false,
             paths: &[],
         };
         let mut remaining = args.iter();
@@ -49,7 +46,6 @@ impl<'a> Options<'a> {
                 "--root" => options.root = PathBuf::from(remaining.next().ok_or_else(value)?),
                 "--base" => options.base = Some(remaining.next().ok_or_else(value)?),
                 "--target" => options.target = remaining.next().ok_or_else(value)?,
-                "--review" => options.review = true,
                 _ => return Err(format!("unexpected argument {argument:?}")),
             }
         }
@@ -107,6 +103,11 @@ impl Write for ByteCount {
     }
 }
 
+fn git_stdout(root: &Path, args: &[String]) -> Result<String, String> {
+    let bytes = repository_bytes(root, &args.iter().map(String::as_str).collect::<Vec<_>>())?;
+    String::from_utf8(bytes).map_err(|error| format!("Git stdout is not UTF-8: {error}"))
+}
+
 fn resolve_commit(root: &Path, revision: &str) -> Result<String, String> {
     git_stdout(
         root,
@@ -133,7 +134,7 @@ fn measure(root: &Path, revision: &str, paths: &[String]) -> Result<Snapshot, St
         "--".into(),
     ];
     args.extend_from_slice(paths);
-    let entries = git_stdout_bytes(root, &args)?;
+    let entries = repository_bytes(root, &args.iter().map(String::as_str).collect::<Vec<_>>())?;
     let files = entries.split(|&byte| byte == 0).filter_map(|entry| {
         let (executable, metadata) = if let Some(metadata) = entry.strip_prefix(b"100644 blob ") {
             (false, metadata)
@@ -250,53 +251,12 @@ fn report(options: Options<'_>) -> Result<Report<'_>, String> {
     })
 }
 
-fn show_review(options: &Options<'_>) -> Result<(), String> {
-    let base = options.base.ok_or("--review requires --base")?;
-    let base = resolve_commit(&options.root, base)?;
-    let target = resolve_commit(&options.root, options.target)?;
-    let to_root = git_stdout(&options.root, &["rev-parse".into(), "--show-cdup".into()])?;
-    writeln!(
-        io::stdout().lock(),
-        "Source diff: {base} -> {target}\nReview names and units, control flow, and caller obligations against the required behavior."
-    )
-    .map_err(|error| error.to_string())?;
-    let status = Command::new("git")
-        .current_dir(options.root.join(to_root.trim_end()))
-        .args([
-            "--no-pager",
-            "--no-replace-objects",
-            "--literal-pathspecs",
-            "diff",
-            "--patch",
-            "--no-color",
-            "--no-ext-diff",
-            "--no-textconv",
-            "--no-renames",
-            "--no-relative",
-            "--ignore-submodules=none",
-            &base,
-            &target,
-            "--",
-        ])
-        .args(options.paths)
-        .status()
-        .map_err(|error| error.to_string())?;
-    if status.success() {
-        Ok(())
-    } else {
-        Err(format!("git diff failed: {status}"))
-    }
-}
-
 pub fn run(args: &[String]) -> i32 {
     if matches!(args, [arg] if matches!(arg.as_str(), "--help" | "-h")) {
         println!("{HELP}");
         return 0;
     }
     let result = Options::parse(args).and_then(|options| {
-        if options.review {
-            return show_review(&options);
-        }
         let report = report(options)?;
         let mut stdout = io::stdout().lock();
         serde_json::to_writer_pretty(&mut stdout, &report).map_err(|error| error.to_string())?;

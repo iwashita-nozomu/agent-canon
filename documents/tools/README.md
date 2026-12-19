@@ -44,7 +44,7 @@ global Python executable, or Host Cargo fallback.
 | Family | Canonical owner |
 | --- | --- |
 | typed dispatch and route selection | `tools/runtime/dispatch/agent-canon/src/tool_dispatch.rs`, `tools/catalog.yaml` |
-| search and source/dependency analysis | Rust `agent_search.rs`, source graph, GraphClient, LSP API, and semantic index; Python LSP and graph adapters remain for other callers |
+| search and source/dependency analysis | Git, source graph, GraphClient, and semantic index |
 | runtime artifact and bootstrap boundaries | Rust `runtime_paths.rs`, `runtime_boundary.rs`, `bootstrap_runtime.rs` |
 | eval and archive | [Eval commands and evidence](../../eval/definitions/README.md), native `runtime-log-archive-git` and `codex-runtime-summary` |
 | docs and structure | Rust `agent-canon docs`, `repo-structure-contract` |
@@ -69,13 +69,13 @@ promote an internal tool, require a check, or revalidate a historical record.
 | Select a task route or inspect the CLI | [Task routing](route.md), [AgentCanon CLI and docs formatting](agent-canon.md) |
 | Export bounded Codex runtime summaries | [Codex runtime summary export](codex_runtime_summary.md), [Runtime Log Archive](../runtime/runtime-log-archive.md) |
 | Diagnose selected agent trace steps | [OAT step diagnosis](oat_step_diagnosis.md), [Runtime Log Archive](../runtime/runtime-log-archive.md) |
-| Search and inspect source | [Repository search](search-coordination.md), [LSP analysis](lsp_code_analysis.md), [Semantic index](semantic_index.md), [Provider comparison reports](semantic_provider_html_report.md) |
-| Plan dependency or repository changes | [SCIP code impact](scip_index.md), [Dependency diff summary](git_dependency_diff_summary.md), [Dependency changes](../rule/dependency-module-changes.md), [Standard Git checkouts](../rule/repository-topic-clone.md) |
+| Search and inspect source | [Repository search](search-coordination.md) |
+| Plan dependency or repository changes | [SCIP code impact](scip_index.md), [Dependency changes](../rule/dependency-module-changes.md), [Standard Git checkouts](../rule/repository-topic-clone.md) |
 | Inspect repository structure and design evidence | [Repository structure](repo_structure_contract.md), [Path-risk classification](classify_path_risk.md), [Semantic responsibility contracts](semantic_responsibility.md) |
 | Review object contracts and test design | [Python readability](oop/python/readability.md), [Python rule inventory](oop/python/rule_inventory.md), [C++ readability](oop/cpp/readability.md), [C++ rule inventory](oop/cpp/rule_inventory.md), [Test design](test_design.md) |
 | Inspect OPST curriculum and CPU training fixture | [OPST tool](opst.md), [OPST implementation boundary](../design/opst-implementation.md) |
-| Extract, analyze, or visualize documents | [DOCX extraction](extract_docx.md), [Prose reasoning graph](prose_reasoning_graph.md), [Dependency graph rendering](render_dependency_manifest_graph.md) |
-| Plan and check formal proofs | [Formal proof](formal_proof.md), [Lean capabilities](lean_capability_matrix.md), [Lean proof environment](lean_proof_env.md), [Recursive proof search](lean_recursive_proof_search.md), [Tool proof coverage](tool_proof_coverage.md) |
+| Extract, analyze, or visualize documents | [DOCX extraction](extract_docx.md), [Dependency graph rendering](render_dependency_manifest_graph.md) |
+| Plan and check formal proofs | [Formal proof](formal_proof.md), [Lean capabilities](lean_capability_matrix.md), [Lean proof environment](lean_proof_env.md), [Tool proof coverage](tool_proof_coverage.md) |
 | Trace source and intermediate representations into proofs | [C++ source IR](cpp_source_canonical_ir.md), [C++ templates to Lean](cpp_template_to_lean.md), [JIT canonical IR](jit_canonical_ir.md), [StableHLO value closure](stablehlo_value_closure.md), [Operational IR to Lean](operational_ir_to_lean.md), [JIT IR to Lean](jit_ir_to_lean.md), [Proof trace alignment](check_proof_trace_alignment.md) |
 | Publish changes and share artifacts | [GitHub publication](../../agents/internal-routines/github-connected-work.md), [Wiki publication](wiki_publish.md), [HTML artifact access](html_artifact_access.md) |
 | Maintain the native CLI release workflow | [Native CLI release workflow](../../tools/README.md#native-cli-release-workflow) |

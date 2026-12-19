@@ -22,7 +22,6 @@
 // downstream implementation entrypoint_composer.rs owns consumer entrypoint composition
 // downstream implementation native_release.rs owns source-bound native releases
 // downstream implementation open_ontology.rs owns optional Open Ontologies provider integration
-// downstream implementation compare_agent_run_paths.rs owns the run-path comparison API
 // downstream implementation codex_runtime_summary.rs owns bounded Codex runtime summary export
 // downstream implementation export_agent_loop_traces.rs projects selected completed subagent events into the single-agent-loop trace format
 // downstream implementation template_bundle.rs owns native template package operations
@@ -44,19 +43,14 @@
 // downstream implementation tool_selection.rs owns pure tool-selection evidence
 // downstream implementation catalog/mod.rs owns catalog, route, path, and source-span behavior
 // downstream implementation tool_proof_coverage.rs owns catalog-backed proof coverage reports
-// downstream implementation theorem_graph_board.rs owns theorem-graph route-board classification and rendering
-// downstream implementation lsp_code_analysis.rs owns the reusable native LSP analysis API
 // downstream implementation extract_docx.rs owns native DOCX bundle extraction
 // downstream implementation path_expansion.rs owns shared user-home path expansion
-// downstream implementation scip_index.rs owns the native generated-index reader and SCIP command
 // downstream implementation skill_document_reader.rs owns reusable bounded Skill document reads
-// downstream implementation git_dependency_diff_summary.rs owns native Git dependency summaries
 // downstream implementation main.rs consumes the shared runtime and CLI library APIs
 // downstream implementation ../tests/artifacts_native.rs validates the shared artifact API
 // downstream implementation ../tests/catalog_native.rs validates the shared catalog API
 // downstream implementation template_tests.rs validates native Template APIs
 // downstream implementation ../tests/lean_proof_env_native.rs validates native Lean proof environment planning
-// downstream implementation ../tests/theorem_graph_board_native.rs validates theorem-board API and CLI behavior
 // @dependency-end
 
 pub mod agent_runtime_dashboard;
@@ -68,13 +62,10 @@ pub mod check_proof_trace_alignment;
 pub mod code_template_rendering;
 pub mod codex_agent_role_eval;
 pub mod codex_runtime_summary;
-pub mod compare_agent_run_paths;
 pub mod container_runtime;
 pub mod convention_compliance;
 pub mod cpp_source_canonical_ir;
 pub mod cpp_template_to_lean;
-mod dashboard_render;
-mod dashboard_token_usage;
 pub mod dependency_manifest_graph;
 pub mod docs;
 pub mod entrypoint_composer;
@@ -86,7 +77,6 @@ pub mod experiment_identity;
 pub mod experiment_registry;
 pub mod export_agent_loop_traces;
 pub mod extract_docx;
-pub mod file_surface_inventory;
 pub mod formal_proof;
 pub mod git_read;
 pub mod github_status_lifecycle;
@@ -109,7 +99,6 @@ pub mod eval_accumulation;
 pub mod eval_accumulation_check;
 pub mod eval_archive_paths;
 pub mod eval_manifest_paths;
-pub mod git_dependency_diff_summary;
 pub mod hook_dispatcher;
 mod hook_event_input;
 pub mod hook_event_log;
@@ -119,11 +108,9 @@ pub mod issue_sync;
 pub mod jit_canonical_ir;
 pub mod latest_result;
 pub mod lean_proof_env;
-pub mod lean_recursive_proof_search;
 pub mod learning_scope;
 pub mod log_policy;
 pub mod log_repository_identity;
-pub mod lsp_code_analysis;
 pub mod native_release;
 pub mod oat_diagnosis;
 #[path = "oop/cpp/readability.rs"]
@@ -159,14 +146,12 @@ pub mod run_evaluation;
 pub mod runtime_alignment;
 pub mod runtime_boundary;
 pub mod runtime_paths;
-pub mod scip_index;
 pub mod skill_invocation;
 pub mod skill_lane_detector;
 pub mod source_mutation;
 pub mod stablehlo_value_closure;
 pub mod subagent_selection;
 pub mod template_bundle;
-pub mod theorem_graph_board;
 pub mod theorem_graph_circularity_check;
 pub mod tool_dispatch;
 pub mod tool_proof_coverage;

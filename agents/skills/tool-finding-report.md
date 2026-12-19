@@ -115,13 +115,9 @@ stages every tool run must complete.
    `evidence` を finding packet に含めます。
 1. Create the structured artifacts for the selected tool families and scope.
    Do not truncate results within that scope; omit unrelated tool families.
-   - Python structural analysis: `python-structure-hash` ->
-     `python-structure-hash-report`
-   - Python structural planning: `python-structure-hash-scope-plan` after
-     dependency review exists; this creates the full Change Impact Packet with
-     `impact_blocks`, `scope_candidates`, `selected_scope`, and
-     `repair_batches`
-   - Before / after diff: `python-structure-hash-impact`。比較が明示されたときだけ使う
+   - Python structure changes: review the scoped `git diff -- PATH`. Use the
+     project's installed Ruff for selected lint rules and inspect callers with
+     `git grep`; use dependency review only if the edit may cross module boundaries.
    - Algorithm modules: `python-algorithm-contract-check`
    - Module groups: `python-module-groups-check`
    - OOP readability: `tools/bin/agent-canon oop-<language>-readability --format json`

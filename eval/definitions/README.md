@@ -34,7 +34,7 @@ separate and are not implied by collection.
 | [`../fixtures/agent-behavior/scenarios.json`](../fixtures/agent-behavior/scenarios.json) | Fixed synthetic positive and negative cases for target/revision, grounding, artifact completion, delegation progress/scope, implementation contracts, metric missingness, and EMMA scope/action decisions. The opt-in route performs bounded local file operations, records actual before/after bytes and artifact readbacks, and calibrates the machine oracles; it does not run an agent or adopt a live candidate. Unmeasured token, cost, and memory counters remain unknown. | `tools/bin/agent-canon run-evaluation --scenario-fixtures`; add `--write --runtime-root <external-root>` to store the existing `agent_evaluation.md` report. `cargo test --test agent_behavior_scenarios_native` exercises the generic operations; `cargo test --test run_evaluation_native opt_in_scenario_fixture_mode_executes_and_reads_back_the_existing_report_artifact` exercises the EMMA gate through that same route. |
 | [`workflow_selection_eval.toml`](workflow_selection_eval.toml) | Deterministic prompt-intake cases for expected workflow, skill, and tool labels; the manifest fixes 525 generated cases. Classification output does not prove that a live session invoked the selected skill or tool. | Included in bootstrap `eval collect`; the direct producer is `tools/bin/agent-canon evaluate-workflow-selection`. Use session evidence for actual invocations. |
 | [`evaluate-codex-agent-roles`](../../tools/runtime/dispatch/agent-canon/src/codex_agent_role_eval/mod.rs) | Registered role TOMLs, cost buckets, required prohibitions, routing order, and optional bounded runtime metrics. | Included in bootstrap `eval collect`; the direct producer is `tools/bin/agent-canon evaluate-codex-agent-roles`. |
-| [`skill_runtime_shim_eval.toml`](skill_runtime_shim_eval.toml) | Six answer-free packets for route-golden and fresh-packet evaluation. The tokens command generates paired measurements from the host evaluations. | `tools/bin/agent-canon skill-shim-evaluation` supports `route-golden`, `packets`, and `tokens`; see the [shim materialization contract](../../documents/design/skill-runtime-shim-materialization.md) for inputs and outputs. |
+| [`skill_runtime_shim_eval.toml`](skill_runtime_shim_eval.toml) | Historical six-case Skill shim migration study; not a current validation gate. |
 | [`issue_eval_manifest.toml`](issue_eval_manifest.toml) | Issue-derived expected and forbidden routes, oracle types, and linked rules. This is a regression-case registry, not a runtime producer. | Follow the [issue-feedback route](#protocol-feedback-boundary); `eval collect` does not execute these cases. |
 | [`eval_result_families.toml`](eval_result_families.toml) | Filename, run-ID, and checker contracts for accumulated Markdown reports plus the optional runtime-local OAT JSONL family. | Validated by native `eval-accumulation-check`; the OAT family is selected explicitly, remains local, and is not a benchmark report or archive publication. |
 
@@ -111,8 +111,7 @@ artifact identity; it does not prove that a route was followed in a live task.
 
 The CI route follows the same boundary: [static gates](../../.github/workflows/agent-canon-static-gates.yml)
 collect on `push` to `main`, while pull requests run the selected static `eval`
-unit. The [runtime dashboard workflow](../../.github/workflows/agent-runtime-dashboard.yml)
-collects on scheduled or manual runs and skips pull requests. CI collection is
+unit. CI collection is
 not remote publication; the host archive adapter owns that step. See the
 [main-change collection contract](../../documents/runtime/runtime-log-archive.md#main-change-eval-collection).
 

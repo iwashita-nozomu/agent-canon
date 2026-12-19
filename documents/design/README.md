@@ -50,7 +50,7 @@ role と model の参照先は
   - single-source experiment topic scaffold、case/visualization owner、raw/summary result layout
 - [opst-implementation.md](opst-implementation.md)
   - OPST curriculum selection, answer-free skill-evaluation handoff, local CPU training objective, EMA, and checkpoint limits
-- [python-structure-hash.md](python-structure-hash.md)
+- [python-module-group-contract.md](python-module-group-contract.md)
   - Python の structural duplicate analysis と module-group dependency priority
 - [entrypoint-owner-map.md](entrypoint-owner-map.md)
   - repository entrypoint の責務と canonical owner への接続
@@ -87,8 +87,6 @@ role と model の参照先は
   - 独自 task 管理の廃止後に残る role・数理入力・tool-call の責務境界
 - [rust-agent-tool-migration.md](rust-agent-tool-migration.md)
   - Agent tool の Rust 移行設計
-- [semantic-index-module-boundaries.md](semantic-index-module-boundaries.md)
-  - semantic-index CLI/cache/report pipeline の Rust module boundary、schema、atomic publish、検証責任
 - [../contracts/remote-execution-repo-contract.md](../contracts/remote-execution-repo-contract.md)
   - remote execution を受ける repo の最小契約
 
