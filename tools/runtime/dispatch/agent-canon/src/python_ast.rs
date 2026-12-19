@@ -1,7 +1,6 @@
 // @dependency-start
 // contract implementation
 // responsibility Shares Python source normalization, module naming, source spans, and CPython-compatible AST dumps.
-// downstream implementation python_structure_hash.rs extracts native AST structural-hash evidence
 // downstream implementation python_algorithm_contract.rs extracts native algorithm-module contracts
 // downstream implementation python_helper_function_inventory.rs extracts normalized helper-function signatures
 // @dependency-end

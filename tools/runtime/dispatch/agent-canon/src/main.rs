@@ -84,10 +84,6 @@ mod prose_reasoning_graph;
 mod python_cli_options;
 mod python_helper_function_inventory;
 mod python_module_groups;
-mod python_structure_hash;
-mod python_structure_hash_impact;
-mod python_structure_hash_report;
-mod python_structure_hash_scope_plan;
 use agent_canon::python_text;
 mod responsibility_scope;
 mod result_logs;
@@ -221,10 +217,6 @@ Commands:
   semantic-index <operation>
   structured-analysis <operation>
   prose-reasoning-graph <ingest|ingest-set|analyze|lint|project|outline|explain|integrate|rewrite-packet|skill-handoff|check-document> [options]
-  python-structure-hash --root <repo-root> [paths...]
-  python-structure-hash-report --input <path> [--output <path>]
-  python-structure-hash-impact --before <path> --after <path> [--output <path>]
-  python-structure-hash-scope-plan --input <path> --dependency-report-dir <dir> [--output <path>]
   python-algorithm-contract-check --root <repo-root> [paths...]
   helper-function-inventory [paths...] [--root <repo-root>] [--format text|json|markdown]
   python-module-groups-check --root <repo-root> [--contract path]
@@ -687,22 +679,6 @@ fn main() {
 
     if args.len() >= 2 && args[1] == "notebook-quality" {
         std::process::exit(notebook_quality::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == "python-structure-hash" {
-        std::process::exit(python_structure_hash::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == "python-structure-hash-report" {
-        std::process::exit(python_structure_hash_report::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == "python-structure-hash-impact" {
-        std::process::exit(python_structure_hash_impact::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == "python-structure-hash-scope-plan" {
-        std::process::exit(python_structure_hash_scope_plan::run(&args[2..]));
     }
 
     if args.len() >= 2 && args[1] == "python-algorithm-contract-check" {
