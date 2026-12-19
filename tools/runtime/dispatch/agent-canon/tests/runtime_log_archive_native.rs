@@ -5,7 +5,7 @@ use std::process::{Command, Output};
 
 const NATIVE: &str = env!("CARGO_BIN_EXE_agent-canon");
 
-fn git(root: &Path, args: &[&str]) {
+fn git(root: &Path, args: &[&str]) -> String {
     let output = Command::new("git")
         .arg("-C")
         .arg(root)
@@ -17,6 +17,7 @@ fn git(root: &Path, args: &[&str]) {
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
+    String::from_utf8(output.stdout).unwrap()
 }
 
 fn init_repo(root: &Path) {
@@ -65,6 +66,19 @@ fn archive_command(
         command.env_remove("AGENT_CANON_CODEX_SESSION_ROOT");
     }
     command.output().unwrap()
+}
+
+fn bare_archive_remote(root: &Path) -> PathBuf {
+    let remote = root.join("archive-remote.git");
+    git(root, &["init", "-q", "--bare", remote.to_str().unwrap()]);
+    let seed = root.join("archive-seed");
+    init_repo(&seed);
+    git(
+        &seed,
+        &["remote", "add", "origin", remote.to_str().unwrap()],
+    );
+    git(&seed, &["push", "-u", "origin", "main"]);
+    remote
 }
 
 fn fixture() -> (
@@ -280,37 +294,130 @@ fn append_and_materialize_bind_the_exact_rollout_or_reject_unsupported_publicati
 }
 
 #[test]
-fn sync_publishes_to_the_selected_local_archive_branch_and_reads_back_clean_state() {
-    let temporary = tempfile::tempdir().unwrap();
-    let root = temporary.path();
-    let source = root.join("source");
-    let canon = root.join("agent-canon");
-    let runtime = root.join("runtime");
-    let archive = root.join("archive-clone");
-    let remote = root.join("archive-remote.git");
-    init_repo(&source);
-    init_repo(&canon);
-    fs::create_dir_all(&runtime).unwrap();
-    git(
-        &source,
-        &[
-            "remote",
-            "add",
-            "origin",
-            "https://github.com/example/source.git",
-        ],
-    );
-    Command::new("git")
-        .args(["init", "-q", "--bare", remote.to_str().unwrap()])
-        .status()
+fn archive_retention_reports_and_eval_publication_preserve_contracts() {
+    let (temporary, source, canon, archive, runtime, _) = fixture();
+    let remote = bare_archive_remote(temporary.path());
+    let run = |args: &[&str]| {
+        archive_command(
+            &source,
+            &canon,
+            &archive,
+            &runtime,
+            remote.to_str().unwrap(),
+            args,
+            None,
+        )
+    };
+    let status = || {
+        git(
+            &source,
+            &["status", "--porcelain=v1", "--untracked-files=all"],
+        )
+    };
+    let key = run(&["repo-key"]);
+    assert!(key.status.success());
+    assert!(String::from_utf8_lossy(&key.stdout)
+        .contains("RUNTIME_LOG_ARCHIVE_REPO_KEY=github.com-example-source-"));
+    let before = status();
+    let retained = run(&["sync", "--no-agent-reports", "--no-push"]);
+    assert!(retained.status.success());
+    assert!(String::from_utf8_lossy(&retained.stdout)
+        .contains("RUNTIME_LOG_ARCHIVE_SYNC=partial_retained"));
+    assert_eq!(status(), before);
+
+    let reports = source.join("reports/agents");
+    fs::create_dir_all(reports.join("run-1")).unwrap();
+    fs::write(reports.join("run-1/review.md"), "durable report\n").unwrap();
+    let marker = |output: &Output, key: &str| {
+        assert!(output.status.success(), "{output:?}");
+        String::from_utf8_lossy(&output.stdout)
+            .lines()
+            .find_map(|line| line.strip_prefix(key))
+            .unwrap()
+            .to_owned()
+    };
+    let snapshot = run(&[
+        "archive-agent-reports",
+        "--report-root",
+        reports.to_str().unwrap(),
+    ]);
+    marker(&snapshot, "RUNTIME_LOG_ARCHIVE_AGENT_REPORTS=pass");
+    let key = marker(&snapshot, "RUNTIME_LOG_ARCHIVE_REPO_KEY=");
+    let snapshots = fs::read_dir(archive.join("agent-reports").join(key).join("run-1"))
+        .unwrap()
+        .collect::<Result<Vec<_>, _>>()
         .unwrap();
-    let seed = root.join("archive-seed");
-    init_repo(&seed);
-    git(
-        &seed,
-        &["remote", "add", "origin", remote.to_str().unwrap()],
+    assert_eq!(snapshots.len(), 1);
+    assert_eq!(
+        fs::read(snapshots[0].path().join("review.md")).unwrap(),
+        b"durable report\n"
     );
-    git(&seed, &["push", "-u", "origin", "main"]);
+
+    let spool = runtime.join("spool/eval-run-1");
+    fs::create_dir_all(spool.join("eval-results")).unwrap();
+    fs::create_dir_all(spool.join("producer-logs")).unwrap();
+    fs::write(
+        spool.join("collection.json"),
+        r#"{"schema":"agent_canon.eval_collection.v1","run_id":"eval-run-1"}"#,
+    )
+    .unwrap();
+    let file = spool.join("eval-results/result.json");
+    let bytes = br#"{"schema":"fixture.result.v1","status":"pass"}"#;
+    fs::write(&file, bytes).unwrap();
+    let publish = || {
+        run(&[
+            "archive-eval",
+            "--spool-root",
+            spool.to_str().unwrap(),
+            "--run-id",
+            "eval-run-1",
+        ])
+    };
+    let published = publish();
+    assert_eq!(
+        marker(&published, "RUNTIME_LOG_ARCHIVE_EVAL_STATUS="),
+        "committed"
+    );
+    assert_eq!(
+        fs::read(archive.join("eval-results/result.json")).unwrap(),
+        bytes
+    );
+    let branch = marker(&published, "RUNTIME_LOG_ARCHIVE_BRANCH=");
+    let head = || {
+        git(
+            &remote,
+            &["rev-parse", "--verify", &format!("refs/heads/{branch}")],
+        )
+    };
+    let committed = head();
+    fs::write(
+        &file,
+        br#"{"schema":"fixture.result.v1","status":"different"}"#,
+    )
+    .unwrap();
+    let conflict = publish();
+    assert!(!conflict.status.success());
+    assert!(format!(
+        "{}{}",
+        String::from_utf8_lossy(&conflict.stdout),
+        String::from_utf8_lossy(&conflict.stderr)
+    )
+    .contains("eval_archive_conflict"));
+    fs::write(&file, bytes).unwrap();
+    let retry = publish();
+    assert_eq!(
+        marker(&retry, "RUNTIME_LOG_ARCHIVE_EVAL_STATUS="),
+        "duplicate_noop"
+    );
+    assert_eq!(marker(&retry, "RUNTIME_LOG_ARCHIVE_EVAL_NEW_FILES="), "0");
+    assert_eq!(head(), committed);
+}
+
+#[test]
+fn sync_publishes_to_the_selected_local_archive_branch_and_reads_back_clean_state() {
+    let (temporary, source, canon, archive, runtime, _) = fixture();
+    let root = temporary.path();
+    let remote = bare_archive_remote(root);
 
     let ensure = archive_command(
         &source,

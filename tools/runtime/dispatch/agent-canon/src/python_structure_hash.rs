@@ -521,7 +521,7 @@ fn collect_import_facts(text: &str) -> Vec<String> {
     facts
 }
 
-fn add_from_import_names(facts: &mut Vec<String>, module: &str, names: &str) {
+pub(crate) fn add_from_import_names(facts: &mut Vec<String>, module: &str, names: &str) {
     let cleaned = names
         .split('#')
         .next()
@@ -538,7 +538,7 @@ fn add_from_import_names(facts: &mut Vec<String>, module: &str, names: &str) {
     }
 }
 
-fn imported_modules(current_module: &str, fact: &str) -> Vec<String> {
+pub(crate) fn imported_modules(current_module: &str, fact: &str) -> Vec<String> {
     if let Some(module) = fact.strip_prefix("import:") {
         return vec![module.to_string()];
     }
@@ -599,7 +599,7 @@ fn module_name_from_path(root: &Path, path: &Path) -> Option<String> {
     )
 }
 
-fn module_file_candidates(root: &Path, module: &str) -> Vec<PathBuf> {
+pub(crate) fn module_file_candidates(root: &Path, module: &str) -> Vec<PathBuf> {
     let relative = module.replace('.', "/");
     let mut candidates = Vec::new();
     for source_root in ["", "python", "src"] {
