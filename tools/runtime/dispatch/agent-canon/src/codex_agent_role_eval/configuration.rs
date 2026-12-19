@@ -337,5 +337,10 @@ mod reasoning_effort_tests {
             finding.target == "astra_persistent"
                 && finding.detail == format!("expected-{expected}-reasoning")
         }));
+        assert!(findings.iter().any(|finding| {
+            finding.target == "astra_persistent"
+                && finding.check == "profile-attribution"
+                && finding.detail == "runtime-view-divergence"
+        }));
     }
 }

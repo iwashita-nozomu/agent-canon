@@ -26,7 +26,7 @@ AgentCanon-owned shared docs は standalone AgentCanon source checkout の正本
 - [documents/tools/oop/cpp/rule_inventory.md](rule_inventory.md) が存在すること。
 - `.codex/agents/oop_readability_reviewer.toml` が存在すること。
 - `tests/agent_tools/test_analyze_oop_readability.py` が存在すること。
-- `tests/agent_tools/test_oop_rule_inventory.py` が存在すること。
+- `tools/runtime/dispatch/agent-canon/tests/catalog_surfaces_native.rs` が存在すること。
 
 ## 実行例
 

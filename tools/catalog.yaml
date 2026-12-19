@@ -457,7 +457,7 @@ entries:
       - documents/runtime/SHARED_RUNTIME_SURFACES.md
       - documents/runtime/shared-runtime-surfaces.toml
     tests:
-      - tests/agent_tools/test_surface_manifest.py
+      - tools/runtime/dispatch/agent-canon/tests/catalog_surfaces_native.rs
 
   - id: render-dependency-manifest-graph
     public: true
@@ -2079,7 +2079,7 @@ entries:
       - documents/tools/oop/python/rule_inventory.md
       - documents/conventions/object-oriented-design.md
     tests:
-      - tests/agent_tools/test_oop_rule_inventory.py
+      - tools/runtime/dispatch/agent-canon/tests/catalog_surfaces_native.rs
 
   - id: oop-cpp-readability
     public: true
@@ -2117,7 +2117,7 @@ entries:
       - documents/tools/oop/cpp/rule_inventory.md
       - documents/conventions/object-oriented-design.md
     tests:
-      - tests/agent_tools/test_oop_rule_inventory.py
+      - tools/runtime/dispatch/agent-canon/tests/catalog_surfaces_native.rs
 
   - id: review-backlog-scan
     summary: Runs root plus AgentCanon cross-repo inspection, semantic review artifacts, and optional provider-comparison reports into a run-bundle report.

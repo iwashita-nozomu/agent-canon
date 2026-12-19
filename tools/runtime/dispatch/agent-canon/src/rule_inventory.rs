@@ -2,7 +2,7 @@
 // contract implementation
 // responsibility Inventories Python and C++ OOP policy, tool, document, and test surfaces.
 // upstream design ../../../../../documents/conventions/object-oriented-design.md OOP policy and inventory contract
-// downstream implementation ../../../../../tests/agent_tools/test_oop_rule_inventory.py preserves CLI behavior
+// downstream implementation ../tests/catalog_surfaces_native.rs preserves CLI behavior
 // @dependency-end
 
 use serde::Serialize;
@@ -89,7 +89,7 @@ const PYTHON_ENTRIES: &[InventoryEntry] = &[
     },
     InventoryEntry {
         kind: "test",
-        path: "tests/agent_tools/test_oop_rule_inventory.py",
+        path: "tools/runtime/dispatch/agent-canon/tests/catalog_surfaces_native.rs",
         purpose: "Regression tests for OOP inventory behavior.",
     },
 ];
@@ -137,7 +137,7 @@ const CPP_ENTRIES: &[InventoryEntry] = &[
     },
     InventoryEntry {
         kind: "test",
-        path: "tests/agent_tools/test_oop_rule_inventory.py",
+        path: "tools/runtime/dispatch/agent-canon/tests/catalog_surfaces_native.rs",
         purpose: "Regression tests for OOP inventory behavior.",
     },
 ];
