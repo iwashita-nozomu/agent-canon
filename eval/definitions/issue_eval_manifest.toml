@@ -509,7 +509,7 @@ protects = [
   "native inventory CLI accepts the supported --option=value form",
 ]
 expected_route = [
-  "exercise the native CLI through the existing inventory and review-backlog fixtures",
+  "exercise the native CLI through the direct inventory CLI fixtures",
   "compare native output and behavior against the established inventory contract",
 ]
 forbidden_route = [
@@ -520,7 +520,6 @@ linked_rules = [
   "tools/runtime/dispatch/agent-canon/src/file_surface_inventory.rs",
   "tools/runtime/dispatch/agent-canon/src/main.rs",
   "tests/agent_tools/test_file_surface_inventory.py",
-  "tests/agent_tools/test_review_backlog_scan.py",
 ]
 
 [[eval]]

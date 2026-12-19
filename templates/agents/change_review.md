@@ -35,7 +35,7 @@ upstream design ../../documents/design/dependency-manifest-design.md dependency 
 
 ## Semantic Responsibility Candidate Review（意味的責務候補レビュー）
 
-<!-- 存在する場合は `review_backlog_scan.sh` の `semantic_index_merge_candidates_*.jsonl`、`semantic_index_thin_docs_*.jsonl`、任意の `semantic_index_search_*.jsonl` を確認します。この diff に影響する同一責務の重複、統合候補、thin wrapper、隣接検索 hit を記録します。semantic-index output は advisory な review evidence とし、merge や deletion を要求する前に dependency review、exact search、structure check、source inspection で確認します。 -->
+<!-- 存在する場合は 直接実行した `semantic-index` の統合候補・薄い文書・検索の出力 を確認します。この diff に影響する同一責務の重複、統合候補、thin wrapper、隣接検索 hit を記録します。semantic-index output は advisory な review evidence とし、merge や deletion を要求する前に dependency review、exact search、structure check、source inspection で確認します。 -->
 
 ## Cross-Doc Coverage Review（文書横断 coverage レビュー）
 

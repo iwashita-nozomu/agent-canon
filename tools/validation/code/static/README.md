@@ -19,13 +19,4 @@ Use this split for routing:
 
 - [python/](python/README.md): Python type, logging, OOP/readability, Ruff, and BasedPyright checks.
 - [C++ OOP readability](../../../../documents/tools/oop/cpp/readability.md): C and C++ object-oriented design/readability review signals.
-- [common/](common/README.md): cross-language dependency, native magic-value, and repo review scans.
-
-The integrated repo entrypoint is:
-
-```bash
-./bootstrap.sh --control-parent-root <root> \
-  exec --root <target> -- bash \
-  /opt/agent-canon/source/tools/repository/github/review_backlog_scan.sh \
-  --report-dir /var/lib/agent-canon/runtime/reports/<run-id>/cross_repo_inspection
-```
+- [common/](common/README.md): cross-language dependency, and case-specific review tools.
