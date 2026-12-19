@@ -2180,25 +2180,6 @@ entries:
     tests:
       - tools/runtime/dispatch/agent-canon/src/structured_analysis.rs
 
-  - id: helper-function-inventory
-    summary: Inventories Python helper functions/classes with functional AST facts and role/action name tokens.
-    path: tools/runtime/dispatch/agent-canon/src/python_helper_function_inventory.rs
-    family: agent_tools
-    role: inventory
-    status: canonical
-    command: tools/bin/agent-canon helper-function-inventory
-    dispatch: {argv: ["tools/bin/agent-canon", "helper-function-inventory"]}
-    writes: false
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-      - documents/conventions/coding-conventions-python.md
-    tests:
-      - tests/agent_tools/test_helper_function_inventory.py
-
   - id: log-surface-inventory
     summary: Inventories hook, skill, and tool machine-readable output fields.
     path: tools/runtime/dispatch/agent-canon/src/log_surface_inventory.rs
