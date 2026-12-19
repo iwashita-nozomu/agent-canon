@@ -60,7 +60,7 @@ fn run_log_reports_only_contract_violations() {
 
 #[test]
 fn document_inventory_blocks_duplicates_not_missing_headers() {
-    let temp = tempfile::tempdir().unwrap();
+    let temp = tempfile::tempdir_in(std::env::temp_dir().canonicalize().unwrap()).unwrap();
     let root = temp.path().join("repo");
     let runtime = temp.path().join("runtime");
     let command = ["structured-analysis", "document-inventory"];
