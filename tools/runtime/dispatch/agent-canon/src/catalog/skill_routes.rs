@@ -1046,8 +1046,15 @@ pub fn freeze_skill_rule_mapping(
 /// Loads prompt-routing rules and their cross-catalog relationships.
 pub fn load_skill_route_rules(root: &Path) -> Result<Vec<SkillRoutingRule>, String> {
     let data = load_skill_catalog(root)?;
-    let families = yaml_sequence(yaml_get(&data, "skill_families"), "skill_families")?;
-    let public_skill_ids = skill_ids_from_catalog(&data)?;
+    parse_skill_route_rules(root, &data)
+}
+
+pub(crate) fn parse_skill_route_rules(
+    root: &Path,
+    data: &Yaml,
+) -> Result<Vec<SkillRoutingRule>, String> {
+    let families = yaml_sequence(yaml_get(data, "skill_families"), "skill_families")?;
+    let public_skill_ids = skill_ids_from_catalog(data)?;
     let dependency_rules = load_skill_dependency_map(root, Some(&public_skill_ids))?;
     let mut rules = Vec::new();
     let mut observed = BTreeSet::new();
@@ -3252,36 +3259,40 @@ mod task_route_tests {
     }
 
     #[test]
-    fn native_prompt_route_preserves_explicit_skills_and_dependency_order() {
+    fn known_routes_offer_optional_coordination_without_activating_it() {
         let root = project_root();
         let rules = load_skill_route_rules(&root).expect("public route catalog is valid");
-        let decision = decide_task_route_skills(
-            "Please use $code-cleanup for the changed implementation",
-            "repo-changing",
-            &rules,
-        )
-        .expect("prompt route resolves");
-        assert_eq!(decision["schema"], "agent_canon.route.skill_route.v1");
-        assert_eq!(decision["route"], "skill-selection");
-        assert_eq!(decision["mode"], "repo-changing");
-        assert_eq!(decision["matched_skills"], json!(["code-cleanup"]));
-        let skills = decision["skills"]
-            .as_array()
-            .expect("skills serialize as an array");
-        let prerequisite = skills
-            .iter()
-            .position(|skill| skill == "responsibility-cleanup")
-            .expect("code cleanup includes its responsibility prerequisite");
-        let selected = skills
-            .iter()
-            .position(|skill| skill == "code-cleanup")
-            .expect("explicit code-cleanup skill is retained");
-        assert!(prerequisite < selected);
-        assert!(decision["related_skill_candidates"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|skill| skill == "dependency-analysis"));
+        for (skill, candidates) in [
+            ("dependency-analysis", &["task-routing"][..]),
+            ("responsibility-cleanup", &["task-routing"][..]),
+            ("environment-cleanup", &["responsibility-cleanup"][..]),
+            (
+                "code-cleanup",
+                &["responsibility-cleanup", "dependency-analysis"][..],
+            ),
+        ] {
+            let decision = decide_task_route_skills(
+                &format!("Use ${skill} for this known task"),
+                "routing-only",
+                &rules,
+            )
+            .expect("prompt route resolves");
+            assert_eq!(decision["schema"], "agent_canon.route.skill_route.v1");
+            assert_eq!(decision["route"], "skill-selection");
+            assert_eq!(decision["mode"], "routing-only");
+            assert_eq!(decision["matched_skills"], json!([skill]));
+            assert_eq!(
+                decision["active_skills"],
+                json!(["agent-orchestration", skill])
+            );
+            let observed = decision["related_skill_candidates"].as_array().unwrap();
+            for candidate in candidates {
+                assert!(
+                    observed.iter().any(|item| item == *candidate),
+                    "{skill} should offer {candidate}"
+                );
+            }
+        }
     }
 
     #[test]

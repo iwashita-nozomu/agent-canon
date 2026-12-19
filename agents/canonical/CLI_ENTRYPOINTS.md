@@ -88,12 +88,11 @@ starting Codex.
 
 ```bash
 "$BOOTSTRAP" "${COMMON[@]}" eval collect --root "$TARGET" --run-id <run-id>
-"$BOOTSTRAP" "${COMMON[@]}" eval sync --run-id <run-id>
 ```
 
-Collection runs the registered producers inside the tool image. Sync is the
-Host Git publication adapter and completes only after remote ref/tree/blob
-readback from `agent-canon-log`.
+Collection runs the registered producers inside the tool image. Use the
+[Eval publication route](../skills/agent-eval-accumulation.md) only when archive
+publication is selected. It completes after remote ref/tree/blob readback.
 
 ## Closeout
 

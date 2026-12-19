@@ -21,12 +21,8 @@ selected and authorized, publish it through the existing route. If parent
 adoption is also requested, the parent consumes the selected revision through
 its own update contract, without vendoring or copying AgentCanon internals.
 
-Issue ownership must come from the current task or its active source Issue.
-Historical `iwashita-nozomu/agent-canon#841` documents the former local-bootstrap
-and runtime lifecycle scope; `#821` documents prebuilt artifact distribution.
-They are context for those boundaries, not default assignees for new work. Do not
-place local lifecycle work under the distribution owner or treat a distribution
-artifact as the lifecycle implementation.
+Issue ownership comes from the current task or its active source Issue.
+Keep the lifecycle and release-distribution owners distinct.
 
 ## Source checkout and workspace
 
@@ -84,64 +80,16 @@ parent behavior is established by its owning validation.
 
 ## Runtime bootstrap
 
-The only lifecycle entrypoint is top-level `bootstrap.sh`. It requires an
-authorized parent control root; the runtime is the ignored,
-reconstructible `<control-parent-root>/.runtime/`:
-
-```bash
-INSTALL_ROOT=<absolute-installed-agent-canon-root>
-BOOTSTRAP="$INSTALL_ROOT/bootstrap.sh"
-ROOT=<authorized-parent-root>
-COMMON=(--repository-root "$INSTALL_ROOT" --control-parent-root "$ROOT")
-
-"$BOOTSTRAP" "${COMMON[@]}" install
-"$BOOTSTRAP" "${COMMON[@]}" start
-"$BOOTSTRAP" "${COMMON[@]}" target add --root <project-root> --mode read-only
-"$BOOTSTRAP" "${COMMON[@]}" status
-```
-
-There is no implicit `$HOME`, `$HOME/.cache`, `$HOME/.local`, global
-`CODEX_HOME`, source-tree general artifact directory, or project-local fallback.
-Runtime state belongs to the explicit control root; runtime roots must not
-escape through a symlink. One control root uses one
-shared image and at most one resident tool container; task directories and
-exact target mounts provide isolation. Never create a project/task-specific
-AgentCanon image, container, virtualenv, Cargo toolchain, or volume.
-
-`sync` is the automatic-update route. It acquires `replacement.lock` once and
-runs `git -C <install-root> fetch origin main` followed by
-`git -C <install-root> checkout --force -B main FETCH_HEAD`; this leaves the
-installed checkout on local `main` at the fetched remote revision. It then
-writes `.runtime/source-sync/source-sync.json`, selects the shared
-`:env-<key>` image through `digest.sh`, and reuses the resident when
-the environment and source/cache mounts are current. A successful source update
-can coexist with `source_image_deferred`: sync keeps the current resident and
-retries the pull on the next run. Build fallback belongs to install and update.
-
-The container is for AgentCanon Python, Rust, and LSP tools. Project Docker,
-project `test/testrunner.sh`, GPU, Git, GitHub, and Codex host launch remain in
-their owning environment. Rootful/rootless Docker mode is not a branch; the
-container process uses a non-root UID in either mode.
+Do not install, start, register targets, or update the running environment just
+because the source changed. If runtime work is selected and authorized,
+use [agent-canon-bootstrap](agent-canon-bootstrap.md#user-flow) for the installed
+entrypoint, explicit control root, and the operation the task requires.
+Keep project builds and tests in their owning environment.
 
 ## Codex and skills
 
-Run `codex launch --project-root <project-root>` with the existing bootstrap
-arguments for a normal session. Launch prepares and exports the isolated home;
-use standalone `codex prepare` only when preparing without starting a session.
-
-`prepare` writes only manifest-managed links beneath runtime-local isolated
-`codex-home/`; it remains separate from the global link lifecycle. When the
-explicit control root is `$HOME`, install/update manage one `~/.agents/skills`
-directory link, per-agent, and personal `~/.codex/config.toml` links. A regular
-config is copied to the ignored personal source before the canonical
-`model_context_window = 1050000` and
-`model_auto_compact_token_limit = 900000` settings are applied; other personal
-TOML remains intact. Uninstall restores a regular file from that source. Hooks,
-authentication, sessions, history, cache, plugins, rules,
-MCP, and TUI/trust state remain outside the link set. The host shell owns
-global link projection; the resident does not enumerate or validate global
-skills. Uninstall removes the AgentCanon-owned skills directory link only.
-After update, launch a new session.
+Use that same bootstrap's [Codex launch route](agent-canon-bootstrap.md#command-shape)
+when a new session is needed. Global link changes belong to the bootstrap lifecycle.
 
 ## Tool route
 
@@ -195,8 +143,8 @@ archive state into the AgentCanon source checkout.
 ## Change route
 
 Resolve the owning Issue, current remote `main`, relevant PRs, and checkout
-identity from the task. Keep #841 and #821 with their separate owners. Reuse or
-create an Issue-qualified topic branch with standard Git in the
+identity from the task. Reuse or create an Issue-qualified topic branch with
+standard Git in the
 standalone source checkout; choose worktree or clone from the repository
 relationship and use `$agent-update-branch` for lane selection. The parent does
 not become the AgentCanon source checkout.

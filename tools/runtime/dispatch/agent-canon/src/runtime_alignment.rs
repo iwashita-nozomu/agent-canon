@@ -717,29 +717,6 @@ fn check_hooks(root: &Path, findings: &mut Vec<AlignmentFinding>) {
         ));
         return;
     };
-    for (event, _) in HOOK_EVENT_CONTRACTS
-        .into_iter()
-        .filter(|(_, contract)| contract.active)
-    {
-        if hooks
-            .get(event)
-            .and_then(Value::as_array)
-            .is_none_or(Vec::is_empty)
-        {
-            findings.push(AlignmentFinding::new(
-                "hook",
-                event,
-                "hook-must-be-configured",
-            ));
-        }
-    }
-    if hooks.contains_key("Stop") {
-        findings.push(AlignmentFinding::new(
-            "hook",
-            "Stop",
-            "inactive-event-must-not-be-registered",
-        ));
-    }
     if read_text(root, ".codex/hooks.json")
         .is_ok_and(|text| text.contains("mcp_session_context.sh"))
     {
@@ -750,12 +727,21 @@ fn check_hooks(root: &Path, findings: &mut Vec<AlignmentFinding>) {
         ));
     }
     for (event, contract) in HOOK_EVENT_CONTRACTS {
-        if hooks.contains_key(event) != contract.active {
-            findings.push(AlignmentFinding::new(
-                "hook",
-                event,
-                "hook-registration-contract-divergence",
-            ));
+        let registration = hooks.get(event);
+        let diagnostic = if contract.active
+            && (registration.is_none()
+                || registration
+                    .and_then(Value::as_array)
+                    .is_some_and(Vec::is_empty))
+        {
+            Some("hook-must-be-configured")
+        } else if !contract.active && registration.is_some() {
+            Some("inactive-event-must-not-be-registered")
+        } else {
+            None
+        };
+        if let Some(detail) = diagnostic {
+            findings.push(AlignmentFinding::new("hook", event, detail));
         }
     }
     for (event, groups) in hooks {
@@ -822,33 +808,19 @@ fn check_skill_surface(root: &Path, findings: &mut Vec<AlignmentFinding>) {
             return;
         }
     };
-    let rules = match skill_routes::load_skill_route_rules(root) {
-        Ok(rules) => rules,
-        Err(error) => {
-            findings.push(AlignmentFinding::new(
-                "skill-catalog",
-                "agents/skills/catalog.yaml",
-                format!("blocked-by=catalog-gate:{error}"),
-            ));
-            return;
-        }
-    };
-    let families = yaml_get(&catalog, "skill_families")
-        .and_then(Yaml::as_vec)
-        .map(Vec::as_slice)
-        .unwrap_or(&[]);
-    if families.len() != rules.len() {
+    if let Err(error) = skill_routes::parse_skill_route_rules(root, &catalog) {
         findings.push(AlignmentFinding::new(
             "skill-catalog",
             "agents/skills/catalog.yaml",
-            "catalog-rule-source-order-mismatch",
+            format!("blocked-by=catalog-gate:{error}"),
         ));
         return;
     }
+    let families = yaml_values(yaml_get(&catalog, "skill_families"));
     let mut skill_ids = BTreeSet::new();
     let mut canonical_docs = BTreeSet::new();
     let shim_root = root.join(".codex/personal/skills");
-    for (index, (entry, rule)) in families.iter().zip(&rules).enumerate() {
+    for (index, entry) in families.iter().enumerate() {
         let Some(id) = yaml_string(yaml_get(entry, "id")) else {
             findings.push(AlignmentFinding::new(
                 "skill-catalog",
@@ -865,13 +837,6 @@ fn check_skill_surface(root: &Path, findings: &mut Vec<AlignmentFinding>) {
             ));
         }
         skill_ids.insert(id.to_owned());
-        if id != rule.skill {
-            findings.push(AlignmentFinding::new(
-                "skill-catalog",
-                id,
-                "catalog-rule-source-order-mismatch",
-            ));
-        }
         let Some(canonical) = yaml_string(yaml_get(entry, "canonical_doc")) else {
             findings.push(AlignmentFinding::new(
                 "skill-catalog",
@@ -881,13 +846,6 @@ fn check_skill_surface(root: &Path, findings: &mut Vec<AlignmentFinding>) {
             continue;
         };
         let canonical_path = root.join(canonical);
-        if canonical != rule.canonical_doc {
-            findings.push(AlignmentFinding::new(
-                "skill-catalog",
-                id,
-                "canonical-doc-route-divergence",
-            ));
-        }
         if !canonical_path.is_file() {
             findings.push(AlignmentFinding::new(
                 "skill-doc",
@@ -1100,21 +1058,12 @@ fn check_protocol_docs(root: &Path, findings: &mut Vec<AlignmentFinding>) {
                     "launch-completion-results-not-distinguished",
                 ));
             }
-            let required_registry_markers = [
-                "agents/model_profiles.toml",
-                "tools/bin/agent-canon evaluate-codex-agent-roles",
-                "generated",
-                "readback",
-                "restart",
-            ];
-            for marker in required_registry_markers {
-                if !text.contains(marker) {
-                    findings.push(AlignmentFinding::new(
-                        "protocol-doc",
-                        "agents/canonical/CODEX_SUBAGENTS.md",
-                        format!("missing-role-profile-marker:{marker}"),
-                    ));
-                }
+            if !text.contains("](../../.codex/README.md#model-settings)") {
+                findings.push(AlignmentFinding::new(
+                    "protocol-doc",
+                    "agents/canonical/CODEX_SUBAGENTS.md",
+                    "missing-model-settings-owner-link",
+                ));
             }
             for marker in TOOL_RESULT_ROUTE_MARKERS {
                 if !text.contains(marker) {
@@ -1142,6 +1091,7 @@ fn check_protocol_docs(root: &Path, findings: &mut Vec<AlignmentFinding>) {
     match read_text(root, ".codex/README.md") {
         Ok(text) => {
             let required = [
+                "## Model Settings",
                 "agents/model_profiles.toml",
                 "tools/bin/agent-canon evaluate-codex-agent-roles",
                 "generated",

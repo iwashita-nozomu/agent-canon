@@ -14,7 +14,7 @@ upstream implementation ../../agents/skills/parent-repository-audit.md owns the 
 ## Reader Map
 
 この directory は、親 repository の監査を責務単位で進める正本です。最初に本 README で
-選択と証拠の境界を固定し、次に `audit-unit/*.md` を path の昇順で読みます。各 unit は
+選択と証拠の境界を確認し、`list` が選んだ `audit-unit/*.md` を使います。各 unit は
 owner responsibility、invariant、evidence、repair route、validation、close condition、
 semantic change surface、legacy migration ID を自己完結して持ちます。
 
@@ -55,9 +55,10 @@ agent-canon parent-repository-audit check \
   --root <parent-root> --unit-status pass --unit-status closed --format text
 ```
 
-## Sequential Repair And Closure
+## Unit Repair And Closure
 
-public workflow は selected unit を一つずつ読み、次の遷移を完了してから次へ進みます。
+[監査・修正手順](../../agents/skills/parent-repository-audit.md#audit-and-repair-loop) に従います。
+path の昇順は一覧表示の順です。依存がある unit、または同じ対象へ書く unit だけ実行順を揃えます。
 
 ```text
 selected -> evidence read -> pass
@@ -65,7 +66,7 @@ selected -> evidence read -> pass
 ```
 
 finding があっても全監査を途中で捨てません。repair が blocked または deferred の unit は
-閉じず、owner、blocker、attempted repair、欠けている readback を残して次へ進みます。
+閉じず、owner、blocker、attempted repair、欠けている readback を残し、独立した作業を進めます。
 failed/deferred が一件でもあれば全体を pass/closed に昇格させません。static evidence で
 十分な unit に無関係な runtime build や全 suite を要求しません。
 

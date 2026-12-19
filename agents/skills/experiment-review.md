@@ -78,13 +78,17 @@ AgentCanon managed Python topic が対象の場合は、以下の手順で既存
 
 ## Static Search
 
-managed Python topic の実装・環境レビューを選んだ場合だけ、対象 topic に絞って検索します。
+managed Python topic の実装・環境レビューを選んだ場合だけ、確認済みの対象 topic と関連パスを検索します。
 既存結果の比較だけなら、この検索は実行しません。
 
 ```bash
 git grep -n -E "ExperimentRunner|EXPERIMENT_RUN_DIR|JAX_|XLA_|CUDA_VISIBLE|PREALLOC|prealloc|gpu_max_slots|max_workers|subprocess|ProcessPool|multiprocessing|env=" -- \
-  experiments/<topic> experiments/registry.toml tools/experiments || true
+  "experiments/${topic}" experiments/registry.toml tools/experiments
 ```
+
+終了コード 1 は、対象パスが実在し検索できた場合に限り、該当する文字列がなかったことを示します。
+対象パスが確認できない場合や Git が失敗した場合は、検索範囲やエラーを確認し、未確認として扱います。
+文字列が見つからなくても、実装に問題がないことまでは確定しません。
 
 ## Findings
 

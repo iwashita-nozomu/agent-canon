@@ -55,10 +55,12 @@ when their changed diff already owns that language surface.
 
 ## Default Command
 
+Set `SELECTED_LANGUAGE` to the language required by the scope below before running:
+
 ```bash
 tools/bin/agent-canon oop-python-readability \
   --root . \
-  --language all \
+  --language "${SELECTED_LANGUAGE:?select python, cpp, or all}" \
   --format json \
   --exclude vendor \
   --exclude reports \
@@ -106,7 +108,7 @@ report file is needed:
 ```bash
 tools/bin/agent-canon oop-python-readability \
   --root . \
-  --language all \
+  --language "${SELECTED_LANGUAGE:?select python, cpp, or all}" \
   --format markdown \
   --max-report-findings 80 \
   --exclude vendor \
@@ -122,23 +124,12 @@ If JSON is needed for post-processing, save it as a sibling implementation
 artifact and derive the Markdown tables from that same JSON result. Do not rerun
 with different flags and merge counts from multiple outputs.
 
-The Markdown report must include mechanical tables for:
-
-- command and exit status
-- summary metrics
-- severity counts
-- SOLID principle signal counts
-- dimension counts
-- finding kind counts
-- hotspot files
-- first relevant finding rows
-
-SOLID principle signal counts are mechanical projections from finding kind to
-review heading. The source mapping lives in
-`tools/runtime/dispatch/agent-canon/src/oop/readability.rs`; keep the skill as routing and report
-usage guidance.
-Reports should preserve all five headings when present: Single responsibility,
-Open/closed, Liskov substitution, Interface segregation, and Dependency inversion.
+Return the requested command status, counts, and finding evidence. Include
+complete mechanical tables when a full report is requested or consumed. Use
+the checker's output for metrics, severity, SOLID, dimensions, kinds, hotspots,
+and findings; do not recreate tables already provided by the native Markdown
+result or add them to an answer that only needs a headline. The SOLID mapping
+is owned by `tools/runtime/dispatch/agent-canon/src/oop/readability.rs`.
 
 When a report artifact is created, include its path, status, and headline counts
 in the user-facing response. For a chat-only answer, return the requested status

@@ -178,10 +178,10 @@ handoffs; use an authorized locator and a publishable finding instead.
 
 ## Closeout Decision
 
-Read back the exact record saved or reused in this task. Preserve the operation,
-result, evidence location, conclusion and reuse conditions, and distinguish saved,
-synchronized, and verified remote states. `no_op` requires evidence such as an
-already-saved identical observation; write failure is not a no-op.
+Report the operation, evidence, conclusion, and reuse conditions. Reuse the
+targeted readback for an unchanged record; verify changed revisions or unverified
+remote results when in scope. Distinguish saved, synchronized, and verified remote
+states. `no_op` needs evidence of no change; a write failure is not a no-op.
 
 For the selected behavior-learning branch, also resolve or explicitly hand off the
 feedback action (`prompt_repair`, `eval_update`, `knowledge_record`, or `no_op`),

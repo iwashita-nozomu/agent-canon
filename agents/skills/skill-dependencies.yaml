@@ -76,7 +76,6 @@ skill_dependencies:
     required_prerequisites:
     - agent-orchestration
     routing_candidates:
-    - agent-orchestration
     - task-routing
     - result-artifact-writeout
     - change-review
@@ -94,7 +93,6 @@ skill_dependencies:
     required_prerequisites:
     - agent-orchestration
     routing_candidates:
-    - agent-orchestration
     - codex-task-workflow
     - result-artifact-writeout
     successors: []
@@ -107,9 +105,7 @@ skill_dependencies:
     required_prerequisites:
     - agent-orchestration
     - subagent-bootstrap
-    routing_candidates:
-    - agent-orchestration
-    - subagent-bootstrap
+    routing_candidates: []
     successors: []
     order_constraints: []
     parallel_independent: []
@@ -315,7 +311,6 @@ skill_dependencies:
     required_prerequisites:
     - agent-orchestration
     routing_candidates:
-    - agent-orchestration
     - agent-eval-accumulation
     - environment-maintenance
     - dependency-design
@@ -604,10 +599,10 @@ skill_dependencies:
     - md-style-check
   dependency-analysis:
     responsibility_group: analysis
-    required_prerequisites:
+    required_prerequisites: []
+    routing_candidates:
     - agent-orchestration
     - task-routing
-    routing_candidates: []
     successors: []
     order_constraints: []
     parallel_independent:
@@ -804,10 +799,10 @@ skill_dependencies:
     - gpu-execution
   responsibility-cleanup:
     responsibility_group: cleanup
-    required_prerequisites:
+    required_prerequisites: []
+    routing_candidates:
     - agent-orchestration
     - task-routing
-    routing_candidates:
     - structure-refactor
     - environment-cleanup
     - code-cleanup
@@ -821,9 +816,9 @@ skill_dependencies:
     parallel_independent: []
   environment-cleanup:
     responsibility_group: cleanup
-    required_prerequisites:
-    - responsibility-cleanup
+    required_prerequisites: []
     routing_candidates:
+    - responsibility-cleanup
     - dependency-design
     - environment-maintenance
     successors: []
@@ -832,9 +827,9 @@ skill_dependencies:
     - code-cleanup
   code-cleanup:
     responsibility_group: cleanup
-    required_prerequisites:
-    - responsibility-cleanup
+    required_prerequisites: []
     routing_candidates:
+    - responsibility-cleanup
     - dependency-analysis
     - structure-refactor
     - refactor-loop

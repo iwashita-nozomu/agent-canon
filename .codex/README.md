@@ -85,32 +85,16 @@ prove completion. Writer isolation follows
 
 ## Model Settings
 
-- `agents/model_profiles.toml` is the canonical typed authority for every
-  parent and child model, reasoning, capability, context, return, checkpoint,
-  and continuation field.
-- `tools/bin/agent-canon evaluate-codex-agent-roles` materializes and checks
-  closed `.codex/agents/*.toml` and `agents/agents_config.json` generated views.
-- `agents/model_profiles.toml` が child model、reasoning、capability、context、
-  return schema、continuation を所有し、canonical materializer が
-  `.codex/agents/*.toml` と `agents/agents_config.json` の role projection を生成します。
-  role view を手動の model authority として編集しません。
-  静的検査は登録したモデル・推論設定と生成結果の一致を確認します。
-  各モデルで選べる推論設定は実行時の Codex が判断し、AgentCanon は固定リストを持ちません。
-- generated view の更新後は alignment readback を確認し、load 済み session
-  との不一致は手動編集せず restart して canonical projection を再読込します。
-- Profile aliases describe configured role selections. `integration_executor`
-  owns assigned merge/conflict resolution, `publisher` owns authorized Issue/PR
-  publication, and `ship_reviewer` owns final approval; the parent selects and
-  reviews the route. To confirm a model and reasoning mode, read
-  `agents/model_profiles.toml`, its generated `.codex/agents/<role>.toml` view,
-  and the active session's model setting. Do not infer the effective model or
-  limits from a role alias.
-- mode の扱い
-  - plan mode や permissions は session 単位で、per-agent TOML には書きません
-  - official Codex CLI では `/plan`、`/model`、`/permissions` を使います
-- `.codex/config.toml` の `[agents.<name>]` は role registration を所有し、
-  model / reasoning authority は `agents/model_profiles.toml`、role TOML は
-  materialized readback view です
+- `agents/model_profiles.toml` がモデル・推論設定・役割能力・コンテキスト・返却形式・継続条件の正本です。
+  `tools/bin/agent-canon evaluate-codex-agent-roles` が `.codex/agents/*.toml` と
+  `agents/agents_config.json` の generated view を作成し、登録との一致を検査します。
+  生成済みファイルは手で変更せず、更新後に readback を確認します。読み込み済みの
+  セッションと不一致なら restart し、実際のモデル・推論設定を再確認します。
+  利用できる組み合わせは実行中の Codex が判断します。
+- `.codex/config.toml` の `[agents.<name>]` がロール登録を管理します。
+  プロファイル別名は選択用のラベルであり、実際のモデルや制限を保証しません。
+- plan mode と permissions はセッション単位です。Codex CLI では
+  `/plan`、`/model`、`/permissions` を使います。
 
 ## Astra Persistent を明示して使う
 
