@@ -87,7 +87,8 @@ source の版が変われば照合し直し、収まらなければ作業単位�
 
 構成を掴む段階で、既存の inventory から本文読取の対象を列挙します。Git なら
 `git ls-files -z --cached --others --exclude-standard` と `git status --short --ignored`、Git がなければ
-`rg --files --hidden` などを使い、列挙手段の除外規則も確認します。ソース・文書・テスト・
+`rg --files --hidden` などを使い、列挙手段の除外規則も確認します。Git のモードが必要なら `git ls-files --stage -z`、
+削除は `git ls-files --deleted -z` で確認します。区切りが必要な処理では NUL を使います。ソース・文書・テスト・
 設定・隠しファイル・CI・補助ツールを含め、現在の話題との関連の薄さだけで落としません。
 ignored、generated、vendor、binary、symlink、nested repository / submodule の扱いを
 明示し、生成元で代表させた内容や取得できない内容は、本文読了へ数えません。

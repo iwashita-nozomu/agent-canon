@@ -2077,26 +2077,6 @@ entries:
     tests:
       - tools/runtime/dispatch/agent-canon/tests/catalog_surfaces_native.rs
 
-  - id: file-surface-inventory
-    summary: Classifies root and selected AgentCanon source file surfaces, including gitlinks.
-    path: tools/runtime/dispatch/agent-canon/src/file_surface_inventory.rs
-    family: agent_tools
-    role: inventory
-    status: canonical
-    command: tools/bin/agent-canon file-surface-inventory
-    dispatch: {argv: ["tools/bin/agent-canon", "file-surface-inventory"]}
-    # Preserve stdout-only admission; optional report capability selection
-    # remains a dispatcher-owned gap documented in rust-agent-tool-migration.md.
-    writes: false
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-    tests:
-      - tests/agent_tools/test_file_surface_inventory.py
-
   - id: structured-document-inventory
     summary: Builds the structured-analysis SQLite cache, emits and validates the Graph DSL Core storage contract, writes a separate warning DB, and finds document-canon cleanup candidates.
     path: tools/runtime/dispatch/agent-canon/src/structured_analysis.rs

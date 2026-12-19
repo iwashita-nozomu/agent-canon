@@ -84,7 +84,6 @@ pub mod experiment_identity;
 pub mod experiment_registry;
 pub mod export_agent_loop_traces;
 pub mod extract_docx;
-pub mod file_surface_inventory;
 pub mod formal_proof;
 pub mod git_read;
 pub mod github_status_lifecycle;
