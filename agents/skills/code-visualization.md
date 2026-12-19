@@ -50,8 +50,6 @@ For recursive architecture trees, service catalogs, or requested before/after
 flow comparisons, select the matching optional provider below when it is
 available and its execution boundary is authorized.
 
-For an embedded diagram, identify the local claim and reader action. Use `structure-planning` when document structure or reader path changes, and `md-style-check` for the changed Markdown properties.
-
 ## Question-To-Diagram Projection
 
 | Reader question | Visualization | Typical use | Source owner |
@@ -115,38 +113,16 @@ source revision, read scope, and unverified claims with the existing document
 owner. The generated catalog and diagrams are agent-authored evidence to
 check, not a deterministic dependency analysis.
 
-Use the Lens review boundary in [`change-review`](change-review.md#optional-uigraph-lens-evidence).
-The [UIGraph README](https://github.com/uigraph-oss/uigraph/blob/c95782f2a532c141dc8097156bcd53f56fe98843/README.md)
-states that the viewer listens on loopback and Lens sends reviewed code to its
-selected agent's model provider. Treat the agent/model, code scope, GitHub
-authentication, and run reuse as part of the execution boundary. Keep cloud
-sync and PR posting outside this route. Do not add upstream root
-`AGENTS.md` / `CLAUDE.md` pointers or replace existing instructions without an
-explicit project-file change request.
-UIGraph keeps project registrations, Lens runs, and settings under
-`~/.uigraph/`; treat that as local runtime state with an explicit owner and
-retention boundary, separate from versioned project artifacts.
+For Lens, follow [the review and data-transfer boundary](change-review.md#optional-uigraph-lens-evidence).
+Do not run cloud sync or PR posting as part of visualization. Do not add upstream
+root `AGENTS.md` / `CLAUDE.md` pointers or replace instructions without an explicit
+project-file change request. Treat `~/.uigraph/` as local runtime state with its
+own retention boundary.
 
-The references below identify the investigated source snapshots, not installed
-or resolved versions. The 2026-10-27 OMM snapshot was revision
-[`38ccdb6`](https://github.com/oh-my-mermaid/oh-my-mermaid/tree/38ccdb69298adec949177c92c88d6e3ddfb5bab7)
-(package [0.2.0, Node 18 or later](https://github.com/oh-my-mermaid/oh-my-mermaid/blob/38ccdb69298adec949177c92c88d6e3ddfb5bab7/package.json),
-[MIT license](https://github.com/oh-my-mermaid/oh-my-mermaid/blob/38ccdb69298adec949177c92c88d6e3ddfb5bab7/LICENSE)); its [scan Skill](https://github.com/oh-my-mermaid/oh-my-mermaid/blob/38ccdb69298adec949177c92c88d6e3ddfb5bab7/skills/omm-scan/SKILL.md),
-[server](https://github.com/oh-my-mermaid/oh-my-mermaid/blob/38ccdb69298adec949177c92c88d6e3ddfb5bab7/src/server/index.ts),
-and [viewer](https://github.com/oh-my-mermaid/oh-my-mermaid/blob/38ccdb69298adec949177c92c88d6e3ddfb5bab7/src/server/viewer.html)
-show the artifact and runtime behavior. The investigated UIGraph source snapshot
-was revision
-[`c95782f`](https://github.com/uigraph-oss/uigraph/tree/c95782f2a532c141dc8097156bcd53f56fe98843)
-(package [1.0.6, Node 20 or later](https://github.com/uigraph-oss/uigraph/blob/c95782f2a532c141dc8097156bcd53f56fe98843/package.json),
-[Apache-2.0 license](https://github.com/uigraph-oss/uigraph/blob/c95782f2a532c141dc8097156bcd53f/LICENSE)),
-with its [Skill](https://github.com/uigraph-oss/skills/tree/1911a27e3d1160fc198ec45d04b602552497c16f).
-These references do not pin an installation: the existing dependency owner
-must record the selected source revision, actual resolved versions, and license
-for any authorized deployment. In the investigated UIGraph set,
-[`@uigraph/sdk` 1.2.19 declares BUSL-1.1](https://registry.npmjs.org/@uigraph/sdk/1.2.19),
-so the repository's Apache-2.0 license alone does not settle the dependency
-terms. The Skill repository's redistribution terms were not established; use
-its existing installer rather than copying its contents.
+For an authorized deployment, the dependency owner verifies and records the
+resolved source, versions, and licenses, including transitive packages. Check
+the UIGraph SDK terms separately from the repository license. Use the existing
+Skill installer rather than copying provider content with unverified redistribution terms.
 
 ## State-Transition Semantics
 

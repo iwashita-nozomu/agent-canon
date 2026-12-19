@@ -31,8 +31,9 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/dependenc
    必要な図だけを再利用または作成します。図表を使わない報告では可視化 Skill を起動しません。
    図を作る場合は [result-visualize](result-visualize.md) を、コードや構造の図が必要な場合は
    [code-visualization](code-visualization.md) を選びます。
-3. [long-form-writing](long-form-writing.md)、[paper-writing](paper-writing.md)、
-   [academic-writing](academic-writing.md) から文書に合う執筆スキルを一つ選び、本文を書きます。
+3. 報告の本文を書きます。長文の解説、論文、学術ノートなど形式固有の執筆が必要な場合だけ、
+   [long-form-writing](long-form-writing.md)、[paper-writing](paper-writing.md)、
+   [academic-writing](academic-writing.md) の該当するものに委ねます。判断に使った根拠は引き継ぎます。
 
 実験branchを報告する場合は起点・目的・差分を示します。数理の仮定の選択が残る場合は
 [数理予備検討](academic-writing.md#mathematical-preliminary-preparation) を参照します。

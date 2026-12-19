@@ -33,9 +33,6 @@ agent-canon structured-analysis document-inventory --root .
 保存が必要なときだけ、`--runtime-root` で指定した外部ランタイム内に
 `--json-out`（後続ツール向け）か `--markdown-out`（人が読む場合）を指定します。
 
-Old Python document-inventory entrypoints have been retired. Update any caller
-that still names one to the Rust command before returning to the original task.
-
 `--fail-on-findings` は gate 用です。通常の整理 pass では、まず report を出して分類を読みます。
 
 ## Classification Rules
@@ -53,8 +50,8 @@ or source/evidence/generated boundary is unresolved, or when the request asks fo
 an inventory report. Classify only the findings in that selected scope. Leave
 accumulated evaluation results, generated reports, and closed Issue records with
 their source owners; if one must change, update its generator, manifest, open
-Issue record, or canonical document instead. Resolve a duplicate heading only
-when present in the changed surface. Re-run inventory
+Issue record, or canonical document instead. Fix stale command references or
+duplicate headings only in the affected surface. Re-run inventory
 only when the cleanup changes the inventory result or the selected validation
 requires that readback.
 
