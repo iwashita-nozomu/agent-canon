@@ -28,7 +28,6 @@ forbidden_route = [
 ]
 linked_rules = [
   "documents/conventions/coding-conventions-python.md",
-  "tools/runtime/dispatch/agent-canon/src/python_helper_function_inventory.rs",
   "tools/runtime/dispatch/agent-canon/src/responsibility_scope.rs",
 ]
 

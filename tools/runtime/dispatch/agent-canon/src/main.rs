@@ -37,7 +37,6 @@
 // downstream implementation python_ast.rs shares native Python AST helper behavior
 // downstream implementation python_cli_integer.rs shares Python-compatible CLI integer parsing
 // downstream implementation python_text.rs shares Python-compatible Unicode string trimming
-// downstream implementation python_helper_function_inventory.rs inventories Python helper roles
 // downstream implementation surface_manifest.rs provides native source classification snapshots
 // downstream implementation file_surface_inventory.rs preserves Git file-surface inventory and explicit report outputs
 // downstream implementation rust_migration_plan.rs prints sequential Rust migration candidates
@@ -82,7 +81,6 @@ mod python_ast;
 use agent_canon::python_cli_integer;
 mod prose_reasoning_graph;
 mod python_cli_options;
-mod python_helper_function_inventory;
 mod python_module_groups;
 mod python_structure_hash;
 mod python_structure_hash_impact;
@@ -226,7 +224,6 @@ Commands:
   python-structure-hash-impact --before <path> --after <path> [--output <path>]
   python-structure-hash-scope-plan --input <path> --dependency-report-dir <dir> [--output <path>]
   python-algorithm-contract-check --root <repo-root> [paths...]
-  helper-function-inventory [paths...] [--root <repo-root>] [--format text|json|markdown]
   python-module-groups-check --root <repo-root> [--contract path]
   compose-consumer-entrypoint --base <path> --specific <path> --output <path> [--source-root <path>]
   template-bundle <export|committed-tree|verify> [options]
@@ -711,10 +708,6 @@ fn main() {
 
     if args.len() >= 2 && args[1] == "check-algorithm-config-partition" {
         std::process::exit(check_algorithm_config_partition::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == "helper-function-inventory" {
-        std::process::exit(python_helper_function_inventory::run(&args[2..]));
     }
 
     if args.len() >= 2 && args[1] == "python-module-groups-check" {

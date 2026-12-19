@@ -334,8 +334,7 @@ fn family_for(path: &str) -> &'static str {
     {
         return "authority-foundation";
     }
-    if path.ends_with("/helper_function_inventory.py")
-        || path.ends_with("/log_surface_inventory.py")
+    if path.ends_with("/log_surface_inventory.py")
         || path.starts_with("tools/validation/code/oop/")
         || path.ends_with("/python_structure_hash.rs")
         || path.ends_with("/python_algorithm_contract.rs")
