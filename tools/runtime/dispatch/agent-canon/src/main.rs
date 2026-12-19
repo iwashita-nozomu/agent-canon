@@ -39,7 +39,6 @@
 // downstream implementation python_text.rs shares Python-compatible Unicode string trimming
 // downstream implementation python_helper_function_inventory.rs inventories Python helper roles
 // downstream implementation surface_manifest.rs provides native source classification snapshots
-// downstream implementation file_surface_inventory.rs preserves Git file-surface inventory and explicit report outputs
 // downstream implementation rust_migration_plan.rs prints sequential Rust migration candidates
 // downstream implementation structured_analysis.rs routes structured prose/document analysis commands
 // downstream implementation test_design.rs routes test design resilience diagnostics
@@ -213,7 +212,6 @@ Commands:
   check-skill-frontmatter [--root ROOT] [--format text|json]
   chatgpt-codex-route --input <packet.json|->
   surface-manifest [--root PATH] [--prefix PREFIX] [--manifest PATH] <normalized-snapshot|check-doc|projection-forbidden-roots>
-  file-surface-inventory --root <repo-root> [--root-only|--agentcanon-only] [--json-out <path>] [--markdown-out <path>] [--max-markdown-entries N]
   extract-docx <input.docx> --output-dir <directory>
   semantic-index <operation>
   structured-analysis <operation>
@@ -576,9 +574,6 @@ fn main() {
         std::process::exit(tool_rejection_preflight::run(&args[2..]));
     }
 
-    if args.len() >= 2 && args[1] == "file-surface-inventory" {
-        std::process::exit(agent_canon::file_surface_inventory::run(&args[2..]));
-    }
 
     if args.len() >= 2 && args[1] == "extract-docx" {
         std::process::exit(extract_docx::run(&args[2..]));

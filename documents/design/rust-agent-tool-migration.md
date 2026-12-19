@@ -8,7 +8,6 @@ upstream design ../../tools/catalog.yaml public commands and external provider i
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/main.rs native command registration
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/migration_audit.rs shared source foundation checks
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/rust_migration_plan.rs discovered implementation inventory and family ordering
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/file_surface_inventory.rs native file-surface inventory owner
 downstream implementation ../../tools/bin/agent-canon stable native entrypoint
 @dependency-end
 -->
@@ -196,35 +195,6 @@ execution of consumer code. A remaining prerequisite produces `dependency-first`
 a selected native parser/provider/capability design produces `contract-first`.
 Other candidates are `port-now`, subject to their existing authority and
 behavior contracts. No `keep-python` class remains.
-
-## Native File-Surface Port and Caller Closure
-
-File-surface inventory is implemented by
-`agent-canon file-surface-inventory`; its former Python implementation is
-retired. The CLI and catalog route select the Rust owner. The command retains
-default `root-only`, mutually exclusive `--root-only`/`--agentcanon-only`,
-explicit `--json-out` and `--markdown-out`, and `--max-markdown-entries`.
-Its behavior and caller checks establish this command's migration evidence.
-
-Inventory indexed and untracked nonignored Git paths, preserving gitlinks,
-executable and symlink modes, deleted-index exclusion, dangling symlink
-presence, path exclusions, classifications, and deterministic sorting. Retain
-the JSON fields, Markdown structure, machine-readable stdout markers, and
-success/inventory-failure/argument-error exits 0/1/2. Markdown truncation must
-not truncate JSON. Reports remain explicit; stdout-only inspection creates no
-report or implicit cache.
-
-Use the retained `file-surface-inventory` catalog entry or the native CLI
-directly. The standalone inventory fixtures cover the CLI contract.
-
-The catalog's current fixed `ToolSpec` cannot express optional report-output
-capabilities: changing `writes` to true requires an output root even for
-stdout-only use, and `explicit-target-write` asks for source-target authority.
-Keep stdout-only admission free of report or source-write requirements.
-Argument-sensitive artifact admission belongs to the dispatcher Rust port; a
-report destination is not a source mutation capability. The native command
-retains explicit report destinations. This pre-existing catalog limitation is
-not proof that report-producing calls are read-only.
 
 Document-canon inventory is already implemented by native
 `structured-analysis document-inventory`. Its generic responsibility findings

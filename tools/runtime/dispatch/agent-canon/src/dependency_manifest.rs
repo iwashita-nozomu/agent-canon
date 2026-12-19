@@ -2021,8 +2021,8 @@ mod tests {
         assert!(parsed.declarations.is_empty());
 
         let inventory_path =
-            Path::new("tools/runtime/dispatch/agent-canon/src/file_surface_inventory.rs");
-        let inventory = "// @dependency-start\n// contract implementation\n// responsibility Builds machine-readable file-surface inventories for repo review.\n// downstream test ../../../../../../tests/agent_tools/test_file_surface_inventory.py exercises the inventory CLI\n// @dependency-end\n";
+            Path::new("tools/runtime/dispatch/agent-canon/src/fixture_source.rs");
+        let inventory = "// @dependency-start\n// contract implementation\n// responsibility Fixture source for malformed dependency edge.\n// downstream test ../../../../../../tests/agent_tools/test_fixture_source.py exercises the source boundary\n// @dependency-end\n";
         let parsed = parse_dependency_header(
             inventory_path.to_str().expect("UTF-8 path"),
             inventory_path,
