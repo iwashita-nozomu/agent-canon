@@ -337,7 +337,6 @@ fn family_for(path: &str) -> &'static str {
     if path.ends_with("/helper_function_inventory.py")
         || path.ends_with("/log_surface_inventory.py")
         || path.starts_with("tools/validation/code/oop/")
-        || path.ends_with("/python_structure_hash.rs")
         || path.ends_with("/python_algorithm_contract.rs")
     {
         return "ast-analysis";
@@ -386,9 +385,7 @@ fn python_delegation(path: &str, text: &str) -> Option<&'static str> {
             "tools/runtime/manifest/surface_manifest.py",
             "owned surface-manifest Python snapshot producer",
         )
-    } else if path.ends_with("/python_structure_hash.rs")
-        || path.ends_with("/python_algorithm_contract.rs")
-    {
+    } else if path.ends_with("/python_algorithm_contract.rs") {
         (
             ".rs",
             "Command::new(\"python3\")",

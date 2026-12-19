@@ -50,7 +50,7 @@ role と model の参照先は
   - single-source experiment topic scaffold、case/visualization owner、raw/summary result layout
 - [opst-implementation.md](opst-implementation.md)
   - OPST curriculum selection, answer-free skill-evaluation handoff, local CPU training objective, EMA, and checkpoint limits
-- [python-structure-hash.md](python-structure-hash.md)
+- [python-module-group-contract.md](python-module-group-contract.md)
   - Python の structural duplicate analysis と module-group dependency priority
 - [entrypoint-owner-map.md](entrypoint-owner-map.md)
   - repository entrypoint の責務と canonical owner への接続

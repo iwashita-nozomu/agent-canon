@@ -70,10 +70,6 @@ The planner does not exhaustively detect arbitrary Python execution. An absent
 known marker does not establish completion. The plan always leaves overall
 completion unverified; a port needs the evidence below.
 
-`python_structure_hash.rs` now parses and normalizes Python ASTs natively with
-RustPython. Source presence alone does not establish parity with the frozen
-CPython extractor and CLI outputs.
-
 The `python-algorithm-contract-check` extractor is ported to the registry
 `rustpython-parser` and `rustpython-ast` 0.4.0 crates. The existing Rust file
 selection, analyzer, CLI, and report schema remain the owner contract. Selected

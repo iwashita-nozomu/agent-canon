@@ -123,25 +123,6 @@ runtime_schema:
       selector: structured-analysis
       path: tools/runtime/dispatch/agent-canon/src/structured_analysis.rs
       writes: true
-    - id: rust-python-structure-hash
-      public: true
-      selector: python-structure-hash
-      path: tools/runtime/dispatch/agent-canon/src/python_structure_hash.rs
-    - id: rust-python-structure-hash-report
-      public: true
-      selector: python-structure-hash-report
-      path: tools/runtime/dispatch/agent-canon/src/python_structure_hash_report.rs
-      writes: true
-    - id: rust-python-structure-hash-impact
-      public: true
-      selector: python-structure-hash-impact
-      path: tools/runtime/dispatch/agent-canon/src/python_structure_hash_impact.rs
-      writes: true
-    - id: rust-python-structure-hash-scope-plan
-      public: true
-      selector: python-structure-hash-scope-plan
-      path: tools/runtime/dispatch/agent-canon/src/python_structure_hash_scope_plan.rs
-      writes: true
     - id: rust-python-module-groups-check
       public: true
       selector: python-module-groups-check
