@@ -55,6 +55,7 @@ upstream design prose-reasoning-graph.md prose graph claim and evidence handoff 
 - 回答、report、design に使う source は tracked note / packet に残し、URL / DOI、
   access date、利用した claim、limitation、保存 artifact の場所を記録します。
   重要な claim は [原文位置](../../references/README.md#source-passages) へ結び付けます。
+  Notionが文献の正本なら、記録先はその既存ページ・DBとし、[Notionへのまとめ方](../../plugins/notion-summary/skills/notion-summary/SKILL.md)に従います。
   query、探索日、採否理由は、探索範囲や除外判断を再現するのに
   必要な場合に残します。
 - `prose-reasoning-graph` handoff がある場合は、その unsupported-claim や
