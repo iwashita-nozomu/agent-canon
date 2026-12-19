@@ -1,6 +1,6 @@
 // @dependency-start
 // contract implementation
-// responsibility Applies the canonical context defaults to a personal Codex TOML document.
+// responsibility Merges context defaults and the installed RTK hook into personal Codex TOML.
 // upstream implementation ../../../../../.codex/config.toml owns the context default values
 // downstream implementation ../../../../../bootstrap/host/lifecycle/entrypoint.sh owns the stdin, temporary-file, and replacement transaction
 // @dependency-end
@@ -46,24 +46,87 @@ fn apply_context_defaults(personal: &str, canonical: &str) -> Result<String, &'s
     Ok(personal.to_string())
 }
 
+// Codex hooks/list for RTK 1.3.0's standard Bash declaration. A different
+// command or group must never inherit trust from the current array position.
+const RTK_HASH: &str = "sha256:be6c6fcb2978ea348dd05101efed0afcf00efcbfb5d7e78949108142c875a77d";
+
+fn apply_rtk(input: &str, home: &str) -> Result<String, &'static str> {
+    let (hooks, personal) = input.split_once('\0').ok_or("missing RTK hook input")?;
+    let hooks: serde_json::Value = serde_json::from_str(hooks).map_err(|_| "invalid hooks JSON")?;
+    let groups = hooks["hooks"]["PreToolUse"]
+        .as_array()
+        .ok_or("missing PreToolUse")?;
+    let expected = serde_json::json!({"type":"command","command":"rtk hook codex"});
+    let (group, index) = groups
+        .iter()
+        .enumerate()
+        .find_map(|(group, item)| {
+            if item["matcher"] != "Bash" || item.as_object()?.len() != 2 {
+                return None;
+            }
+            item["hooks"]
+                .as_array()?
+                .iter()
+                .position(|hook| hook == &expected)
+                .map(|i| (group, i))
+        })
+        .ok_or("standard RTK Bash hook missing")?;
+    let mut doc = personal
+        .parse::<DocumentMut>()
+        .map_err(|_| "invalid personal TOML")?;
+    let key = format!("{home}/.codex/hooks.json:pre_tool_use:{group}:{index}");
+    let table = || Item::Table(toml_edit::Table::new());
+    let mut state = doc.as_table_mut();
+    for part in ["hooks", "state", &key] {
+        state = state
+            .entry(part)
+            .or_insert_with(table)
+            .as_table_mut()
+            .ok_or("invalid hook state")?;
+    }
+    if state.get("enabled").and_then(Item::as_bool) == Some(false)
+        || state
+            .get("trusted_hash")
+            .is_some_and(|v| v.as_str() != Some(RTK_HASH))
+    {
+        return Err("existing RTK decision preserved; review /hooks");
+    }
+    state.entry("trusted_hash").or_insert(toml_value(RTK_HASH));
+    let sandbox = doc
+        .entry("sandbox_workspace_write")
+        .or_insert_with(table)
+        .as_table_mut()
+        .ok_or("invalid sandbox settings")?;
+    let roots = sandbox
+        .entry("writable_roots")
+        .or_insert(toml_value(toml_edit::Array::new()))
+        .as_array_mut()
+        .ok_or("invalid writable_roots")?;
+    let history = format!("{home}/.local/share/rtk");
+    if !roots.iter().any(|v| v.as_str() == Some(history.as_str())) {
+        roots.push(history);
+    }
+    Ok(doc.to_string())
+}
+
 pub fn run(args: &[String]) -> i32 {
-    let Some(source_config) = parse_args(args) else {
-        eprintln!("usage: agent-canon codex-config --source-config <path>");
+    let [flag, path] = args else {
+        eprintln!("usage: agent-canon codex-config --source-config PATH | --rtk-home HOME");
         return 2;
-    };
-    let canonical = match fs::read_to_string(source_config) {
-        Ok(content) => content,
-        Err(_) => {
-            eprintln!("codex-config: canonical config could not be read");
-            return 2;
-        }
     };
     let mut personal = String::new();
     if io::stdin().read_to_string(&mut personal).is_err() {
         eprintln!("codex-config: personal config could not be read");
         return 2;
     }
-    let updated = match apply_context_defaults(&personal, &canonical) {
+    let result = match flag.as_str() {
+        "--source-config" => fs::read_to_string(path)
+            .map_err(|_| "canonical config could not be read")
+            .and_then(|canonical| apply_context_defaults(&personal, &canonical)),
+        "--rtk-home" if Path::new(path).is_absolute() => apply_rtk(&personal, path),
+        _ => Err("expected --source-config PATH or --rtk-home HOME"),
+    };
+    let updated = match result {
         Ok(updated) => updated,
         Err(error) => {
             eprintln!("codex-config: {error}");
@@ -77,19 +140,44 @@ pub fn run(args: &[String]) -> i32 {
     0
 }
 
-fn parse_args(args: &[String]) -> Option<&Path> {
-    match args {
-        [flag, path] if flag == "--source-config" => Some(Path::new(path)),
-        _ => None,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     const CANONICAL: &str =
         "model_context_window = 1050000\nmodel_auto_compact_token_limit = 900000\n";
+
+    #[test]
+    fn rtk_preserves_existing_hooks_roots_and_user_decisions() {
+        let hooks = r#"{"hooks":{"PreToolUse":[{"matcher":"Edit","hooks":[]},
+            {"matcher":"Bash","hooks":[{"type":"command","command":"other"},
+            {"type":"command","command":"rtk hook codex"}]}]}}"#;
+        let personal = "[sandbox_workspace_write]\nwritable_roots=['/data']\n[hooks.state.other]\nenabled=false\n";
+        let apply = |config: &str| apply_rtk(&format!("{hooks}\0{config}"), "/home/test user");
+        let first = apply(personal).unwrap();
+        assert_eq!(apply(&first).unwrap(), first);
+        let doc = first.parse::<DocumentMut>().unwrap();
+        let state = &doc["hooks"]["state"];
+        assert_eq!(state.as_table().unwrap().len(), 2);
+        assert_eq!(state["other"]["enabled"].as_bool(), Some(false));
+        let key = "/home/test user/.codex/hooks.json:pre_tool_use:1:1";
+        assert_eq!(state[key]["trusted_hash"].as_str(), Some(RTK_HASH));
+        let roots = doc["sandbox_workspace_write"]["writable_roots"]
+            .as_array()
+            .unwrap();
+        assert_eq!(
+            roots.iter().filter_map(|v| v.as_str()).collect::<Vec<_>>(),
+            ["/data", "/home/test user/.local/share/rtk"]
+        );
+        for decision in ["enabled=false", "trusted_hash='other'"] {
+            assert!(apply(&format!("[hooks.state.'{key}']\n{decision}")).is_err());
+        }
+        assert!(apply_rtk(
+            &format!("{}\0", hooks.replace("rtk hook codex", "other")),
+            "/home/test"
+        )
+        .is_err());
+    }
 
     #[test]
     fn updates_only_root_context_values_and_preserves_multiline_provider_data() {
