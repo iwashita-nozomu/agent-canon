@@ -214,28 +214,14 @@ class SearchRouteTest(unittest.TestCase):
         self.assertEqual(no_match_payload["status"], "pass")
         self.assertEqual(no_match_payload["results"][0]["status"], "no_match")
 
-    def test_semantic_provider_fails_without_text_fallback(self) -> None:
-        """A missing index remains a semantic failure with no Git result."""
+    def test_retired_provider_is_not_silently_replaced(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
             root = Path(tmp_dir)
             self.new_repository(root)
-            (root / "docs.md").write_text("responsibility scope\n", encoding="utf-8")
-            result = self.run_search(
-                root,
-                "--purpose",
-                "responsibility scope",
-                "--providers",
-                "semantic",
-                "--format",
-                "json",
-            )
-
-        self.assertEqual(result.returncode, 1, result.stderr)
-        payload = json.loads(result.stdout)
-        self.assertEqual(payload["status"], "fail")
-        self.assertEqual(payload["providers"], ["semantic"])
-        self.assertEqual(payload["results"][0]["status"], "fail")
-        self.assertNotIn("text", [item["provider"] for item in payload["results"]])
+            result = self.run_search(root, "--query", "token", "--providers", "semantic")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "")
+        self.assertIn("semantic", result.stderr)
 
     def test_selected_providers_remain_separate_and_ordered(self) -> None:
         """Explicit results preserve provider order without ranking or fusion."""

@@ -63,22 +63,6 @@ language = "cpp"
 summary = "C++ OOP rule inventory documentation."
 
 [[tool]]
-id = "semantic-index"
-classification = "public"
-tool = "tools/runtime/dispatch/agent-canon/src/semantic_index/mod.rs"
-doc = "documents/tools/semantic_index.md"
-language = "rust"
-summary = "Semantic vector index and Eval harness documentation."
-
-[[tool]]
-id = "semantic-provider-html-report"
-classification = "public"
-tool = "tools/runtime/dispatch/agent-canon/src/semantic_index/semantic_provider_html_report.rs"
-doc = "documents/tools/semantic_provider_html_report.md"
-language = "rust"
-summary = "HTML renderer for semantic-index provider comparison evidence."
-
-[[tool]]
 id = "prose-reasoning-graph"
 classification = "public"
 tool = "tools/runtime/dispatch/agent-canon/src/prose_reasoning_graph.rs"

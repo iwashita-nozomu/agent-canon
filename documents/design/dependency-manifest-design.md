@@ -524,18 +524,12 @@ visible as review debt instead of silently blocking unrelated PR work.
 
 ## Responsibility-First Search-To-Edit-Scope Expansion
 
-Repo-wide search must run responsibility-based context first and must feed
+Repo-wide search starts with the applicable ownership documents and must feed
 dependency triage instead of stopping at raw text-search hits. When the responsibility
 pass and bounded text search find relevant files or folders, pass those hit
 paths to the graph checker:
 
 ```bash
-printf '%s\n' "search purpose or user request" > reports/search_query.txt
-agent-canon semantic-index context-pack \
-  --query-file reports/search_query.txt \
-  --max-cells 12 \
-  --format text \
-  > reports/search_responsibility_context.txt
 git grep -l "search phrase" -- <responsibility-scoped dirs> > reports/search_hits.txt
 bash tools/analysis/dependencies/run_repo_dependency_review.sh \
   --report-dir reports/dependency-review \

@@ -1276,7 +1276,7 @@ entries:
       - tools/runtime/dispatch/agent-canon/src/test_design.rs
 
   - id: agent-search
-    summary: Routes explicit text, semantic-index, tool-catalog, dependency, or LSP searches to separate native owners.
+    summary: Routes explicit text, tool-catalog, dependency, or LSP searches to separate native owners.
     path: tools/runtime/dispatch/agent-canon/src/agent_search.rs
     family: agent_tools
     role: inventory
@@ -1328,51 +1328,6 @@ entries:
       - documents/structured-analysis/code-analysis.md
     tests:
       - tools/runtime/dispatch/agent-canon/tests/lsp_code_analysis_native.rs
-
-  - id: semantic-index
-    public: true
-    summary: Builds ignored SQLite semantic-vector indexes, adds provider-scoped embeddings, and reports search, bounded context-pack, directory responsibility-tree coverage, merge, natural-relation, discourse-relation, thin-doc, provider-comparison, and Eval results.
-    path: tools/runtime/dispatch/agent-canon/src/semantic_index/mod.rs
-    family: root
-    role: inventory
-    status: canonical
-    command: tools/bin/agent-canon semantic-index build --include documents --include agents
-    dispatch: {argv: ["tools/bin/agent-canon", "semantic-index", "build", "--include", "documents", "--include", "agents"]}
-    writes: true
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-      - documents/tools/search-coordination.md
-      - documents/tools/semantic_index.md
-      - .gitignore
-    tests:
-      - tools/runtime/dispatch/agent-canon/src/semantic_index/tests.rs
-
-  - id: semantic-provider-html-report
-    public: true
-    summary: Renders semantic-index compare-providers JSON through Quarto as a static HTML projection report with the provider-delta-to-shared-candidate-logic SVG; local resources stay beside the HTML unless --embed-resources is requested.
-    path: tools/runtime/dispatch/agent-canon/src/semantic_index/semantic_provider_html_report.rs
-    family: agent_tools
-    role: docs
-    status: canonical
-    command: tools/bin/agent-canon semantic-provider-html-report --compare-json reports/agents/<run-id>/semantic_provider_compare.json --output reports/agents/<run-id>/semantic_provider_compare.html
-    dispatch: {runtime: rust, argv: ["tools/bin/agent-canon", "semantic-provider-html-report", "--compare-json", "reports/agents/<run-id>/semantic_provider_compare.json", "--output", "reports/agents/<run-id>/semantic_provider_compare.html"]}
-    writes: true
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-      - documents/tools/semantic_provider_html_report.md
-      - agents/skills/html-output.md
-      - documents/tools/semantic_index.md
-      - documents/prose-reasoning-graph/dsl-spec.md
-    tests:
-      - tests/agent_tools/test_semantic_provider_html_report.py
 
   - id: quarto
     summary: Runs Quarto's native CLI in the shared tool container for registered project inputs and external artifacts.

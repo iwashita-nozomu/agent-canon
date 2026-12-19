@@ -356,20 +356,20 @@ class RouteToolTest(unittest.TestCase):
         self.assertEqual(decision["mode"], "routing-only")
         self.assertIn("change-review", decision["matched_skills"])
 
-    def test_search_area_exposes_native_text_and_explicit_semantic_routes(self) -> None:
-        """Search routing should select text or semantic owners explicitly."""
+    def test_search_area_exposes_native_text_route(self) -> None:
+        """Search routing should expose the supported text route."""
         result = self.run_route("--area", "search", "--risk", "focused")
 
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("AREA=search", result.stdout)
         self.assertIn("NEXT_ACTION=select_search_provider", result.stdout)
         self.assertIn("--providers text --regex", result.stdout)
-        self.assertIn("--providers semantic", result.stdout)
+        self.assertNotIn("--providers semantic", result.stdout)
         self.assertNotIn("--refresh-index", result.stdout)
 
     def test_search_alias_resolves_to_search_area(self) -> None:
-        """Legacy vector-search names should route to the retained search entrypoint."""
-        result = self.run_route("--name", "vector_search.py")
+        """Tool-search names should route to the retained search entrypoint."""
+        result = self.run_route("--name", "tool-search")
 
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("CANONICAL_AREA=search", result.stdout)

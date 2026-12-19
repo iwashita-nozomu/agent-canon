@@ -139,7 +139,7 @@ and BasedPyright via the [image dependency manifest](../../bootstrap/container/i
 - Literal or regex search: `rg -n PATTERN -- PATH` (tracked files only: `git grep -n -e PATTERN -- PATH`).
 - Python lint and type diagnostics: `ruff check PATH` or `basedpyright PATH`
   with the project's configuration.
-- Use the owning dependency or semantic-index command only for evidence
+- Use the owning dependency command only for evidence
   these tools do not provide. Do not run all checks or generate a shared
   report bundle by default.
 
