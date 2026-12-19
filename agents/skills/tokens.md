@@ -52,8 +52,10 @@ comparison is needed unless usage or efficiency is being measured.
 3. For a measured reduction, compare equivalent requests, source, model,
    authority and required outcomes under
    [empirical-prompt-tuning](empirical-prompt-tuning.md#workflow). Use actual
-   session counters and completed outputs. Record the result and limits in
-   the existing Issue or report.
+   session counters and completed outputs. For equivalent results, prioritize
+   the largest avoidable cost across the whole task, including retries and
+   delegated work. Compare tool output with the corresponding RTK history
+   (`rtk gain -H`) before attributing savings to automatic filtering.
 
 ## Quantitative claims
 
@@ -61,6 +63,13 @@ A reduction claim needs equivalent before-and-after sessions with usable
 outputs and actual counters. Include the full workflow, including handoff
 preparation. Smaller text alone is a candidate mechanism. Report missing
 measurements as `unmeasured`.
+
+Use the applicable [Codex rates](https://help.openai.com/en/articles/12642688-chatgpt-rate-card-for-plus-pro-and-business)
+for each model and service tier. With rates per million tokens, estimate
+`((input - cached) * input_rate + cached * cached_rate + output * output_rate) / 1_000_000`.
+Reasoning tokens already count toward output. Sum per-run costs, including
+failed attempts. State the rate basis and unit. If rates or usage are missing,
+report the known components and mark the total unmeasured.
 
 ## Conditional owner routes
 

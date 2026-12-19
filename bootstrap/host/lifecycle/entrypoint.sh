@@ -3833,6 +3833,10 @@ _agent_canon_codex_bundle_uninstall() {
 }
 
 _agent_canon_apply_context_defaults() {
+  _agent_canon_update_personal_config "$1" "$2" --source-config "$AGENT_CANON_SOURCE_DESTINATION/.codex/config.toml"
+}
+
+_agent_canon_update_personal_config() {
   local container=$1 config_source=$2 config_mode config_tmp
   [[ -f "$config_source" && ! -L "$config_source" ]] || {
     _agent_canon_json_error config_source_invalid \
@@ -3841,13 +3845,16 @@ _agent_canon_apply_context_defaults() {
   }
   config_mode=$(stat -c '%a' -- "$config_source")
   config_tmp=$(mktemp "${config_source%/*}/.config.toml.context.XXXXXX") || return $?
-  if ! _agent_canon_container_exec "$container" --stdin \
-    agent-canon codex-config \
-    --source-config "$AGENT_CANON_SOURCE_DESTINATION/.codex/config.toml" \
-    < "$config_source" > "$config_tmp"; then
+  if ! {
+    if [[ "$3" == --rtk-home ]]; then
+      cat -- "$4/.codex/hooks.json" && printf '\0'
+    fi
+    cat -- "$config_source"
+  } | _agent_canon_container_exec "$container" --stdin \
+    agent-canon codex-config "$3" "$4" > "$config_tmp"; then
     rm -f -- "$config_tmp"
     _agent_canon_json_error config_update_failed \
-      "managed context defaults could not be produced"
+      "personal Codex settings could not be produced"
     return 2
   fi
   if ! chmod "$config_mode" "$config_tmp" ||
@@ -4237,12 +4244,22 @@ _agent_canon_install_rtk() {
     rm -f -- "$staged"
   fi
   [[ -x "$target" ]] || return 2
+  local config="$AGENT_CANON_REPOSITORY_ROOT/.codex/personal/config.toml"
+  local history="$home_root/.local/share/rtk"
+  [[ "${CODEX_HOME:-$home_root/.codex}" == "$home_root/.codex" &&
+     ! -L "$home_root/.codex/hooks.json" && "$home_root/.codex/config.toml" -ef "$config" ]] || return 2
   if [[ -L "$home_root/.codex/AGENTS.md" ]]; then
-    _agent_canon_json_warning rtk_codex_instruction_link \
-      "RTK Codex hook setup follows a symlinked global AGENTS.md; preserving that file"
-    return 0
+    "$target" init -g --codex --hook-only >/dev/null || return $?
+  else
+    "$target" init -g --codex >/dev/null || return $?
   fi
-  "$target" init -g --codex
+  [[ "$(command -v rtk)" -ef "$target" ]] || {
+    _agent_canon_json_warning rtk_path_missing "Add $home_root/.local/bin to the Codex PATH"
+    return 2
+  }
+  _agent_canon_validate_new_path "$history" "RTK history" || return 2
+  mkdir -p -m 700 -- "$history" || return $?
+  _agent_canon_update_personal_config "$container" "$config" --rtk-home "$home_root"
 }
 
 _agent_canon_install_global_links() {

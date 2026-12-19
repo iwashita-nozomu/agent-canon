@@ -57,8 +57,10 @@ child; available slots and role inventories do not require filling them.
 
 ## Owner-First Read Trace
 
-Start with the target and its governing source. Follow references that establish
-an assumption or could change the decision, including after a contradictory result.
+Use the registered path for the selected Skill. Resolve its links relative to
+that file. Read the target and the relevant section together when independent.
+Reuse this evidence across implementation and review. Follow a new reference
+when an assumption, a conflicting result, or a changed file requires it.
 
 ## Skill and tool cooperation
 
