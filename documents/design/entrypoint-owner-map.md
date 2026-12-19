@@ -10,7 +10,6 @@ downstream design ../../.github/AGENTS.md GitHub subtree overlay
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/entrypoint_composer.rs consumer root composition
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/entrypoint_owner_map.rs structural verification
 downstream implementation ../../tools/validation/semantic/convention/convention_compliance_contracts.toml canonical marker ownership
-downstream implementation ../../tests/agent_tools/test_check_entrypoint_owner_map.py entrypoint regression
 downstream implementation ../../tools/runtime/dispatch/agent-canon/tests/catalog_native.rs conditional candidate regression
 downstream design ../../agents/canonical/ROOT_DELIVERY.md source delivery detail
 downstream design ../../agents/canonical/ROOT_EXECUTION.md source execution detail
@@ -63,12 +62,11 @@ The ordered headings follow each surface's responsibility:
 | source `AGENTS.md` | `Repository Role`, `Runtime Owner Map` |
 | common `ROOT_AGENTS.md` and optional `SOURCE_ROUTING.md` | `Repository Role`, `Reader Map`, `Always-On Boundary`, `Runtime Owner Map`, `Task Entry`, `Validation Routing` |
 
-Source AGENTS applies when editing AgentCanon itself. It starts with literal
-`@ROOT_AGENTS.md` and adds source scope and owner links, including one optional-map
-route for unknown owners. That directive is an explicit reading request, not a
-native include implementation. ROOT already supplies common reading, execution,
-and validation constraints; source AGENTS does not restate them under matching
-headings. Its Skill-path and formatter links identify AgentCanon-specific owners.
+Source AGENTS applies when editing AgentCanon itself. The literal `@ROOT_AGENTS.md` is
+a locator, not a Codex include. Immediately below the title, the visible shared
+block is copied from ROOT's Always-On Boundary. Edit the canonical block once,
+then project the matching marked block into source AGENTS. The existing checker
+rejects missing, repeated, or different blocks. Subsequent text is local routing.
 
 `CODEX_WORKFLOW.md` owns phase selection and active auxiliary routes, not a second
 common policy or repository-entry description. The phase map owns the `Reader Map`;
@@ -85,12 +83,12 @@ Relative destinations are resolved from the containing document, not the product
 
 | Surface | Owns | Reading / distribution boundary |
 | --- | --- | --- |
-| source `AGENTS.md` | AgentCanon editing scope, common-base read, source owner links | read for AgentCanon changes; excluded from consumer composition and common/phase policy |
+| source `AGENTS.md` | visible shared block plus AgentCanon-specific owner links | automatically read from the source repo; not an input to consumer composition |
 | optional `SOURCE_ROUTING.md` | source-specific owner and starting section | only the matching unresolved decision |
 | `CODEX_WORKFLOW.md` | Codex phase selection and active auxiliary routes | selected task phase; shared constraints remain in ROOT |
 | `ROOT_AGENTS.md` | portable common behavior and consumer owner roles | self-contained without an AgentCanon checkout |
 | consumer-specific fragment | product, build/test, placement and local instructions | maintained by the consumer |
-| referencing consumer `AGENTS.md` | reference to installed ROOT and product-specific instructions | read the reference explicitly if the client does not expand it |
+| referencing consumer `AGENTS.md` | optional reference plus product-specific instructions | include indispensable common rules visibly; a pointer alone is not a deployment |
 | generated consumer `AGENTS.md` | exact ROOT plus consumer-specific text | one regular tracked file, no live source dependency |
 
 Common constraints cannot be replaced by links to source-only Skills: a source-free
@@ -121,8 +119,8 @@ Runtime Contract Clauses. Its existing named anchors remain routing surfaces.
 procedure-syntax, required-row, optional-map, and operational-marker ownership
 checks. It also verifies:
 
-- source AGENTS begins with the explicit common-base directive and accepts only
-  its source-scope and owner-map headings, rather than requiring ROOT's structure;
+- source AGENTS contains the exact visible common block from ROOT, in addition
+  to its source-scope and owner-map headings;
 - required document rows actually link to their canonical destinations, rather than
   merely displaying those names or sending the reader to a different file;
 - those required document targets exist.
@@ -172,10 +170,10 @@ live projection, or alternate singular `AGENT.md` alias is added.
 ## Template boundary
 
 [`project_template`](https://github.com/iwashita-nozomu/project_template/blob/main/AGENTS.md)
-references the installed `~/agent-canon/ROOT_AGENTS.md` and owns its local
-instructions. It does not track a generated copy or require an AgentCanon
-checkout for its build/CI. Source-free consumers may still use static
-composition; the composer and its tests remain independent of the template.
+has used an installed ROOT pointer and owns its local instructions. That pointer
+is optional navigation, not an automatically delivered rule. Migrate downstream
+entrypoints explicitly via their owners; this source change does not edit them.
+The source-free composer remains independent of the template.
 
 ## Responsibility-based document split
 
@@ -200,8 +198,11 @@ owning Notes Lifecycle rather than widening private-learning discovery metadata.
 The discovery distinction is documented by the existing
 [AGENTS guidance](https://developers.openai.com/codex/guides/agents-md/) and
 [Skill progressive disclosure](https://developers.openai.com/codex/skills/).
-This design relies on explicit common-base reading and static consumer composition;
-it does not reinterpret ROOT's name or `@` as a native include.
+This design puts the shared boundary in content that Codex discovers directly.
+It does not reinterpret ROOT's name or `@` as a native include. Codex discovers
+project instructions from the repository root to its working directory, not
+automatically for each target path. Root-launched work under `.github/` uses the
+local overlay only for that subtree.
 
 For entry `A` and needed, not-yet-read sections `S(task)`, the design reading amount
 is `bytes(A) + sum(bytes(s) for s in S(task))`. This counts selected document bytes,

@@ -3,6 +3,7 @@
 // responsibility Checks the native prompt classifier against captured CPython 3.12.3 input/output cases.
 // upstream implementation ../src/prompt_classifier.rs owns pure prompt classification.
 // upstream reference ../../../../../tests/fixtures/prompt_classifier/python_golden.json freezes old API inputs and results.
+// upstream implementation support/fixture.rs restores shared captured output fields.
 // @dependency-end
 
 use agent_canon::prompt_classifier::{
@@ -17,6 +18,8 @@ use agent_canon::skill_lane_detector::SkillLaneEvidence;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
+#[path = "support/fixture.rs"]
+mod fixture;
 const GOLDEN: &str =
     include_str!("../../../../../tests/fixtures/prompt_classifier/python_golden.json");
 
@@ -325,8 +328,7 @@ fn native_archive_name_routes_to_the_current_tool_and_preserves_legacy_hints() {
 #[test]
 fn prompt_classifier_matches_frozen_cpython_outputs_and_order_contract() {
     let golden = parse_json(GOLDEN).expect("frozen CPython classifier corpus parses");
-    let cases = array(object_field(&golden, "cases").expect("classifier cases exist"))
-        .expect("classifier cases are an array");
+    let cases = fixture::cases_with_defaults_key(GOLDEN, "case_defaults");
     let defaults = object_field(&golden, "defaults").expect("shared classifier inputs");
     let prompts = cases.iter().flat_map(|case| {
         let Some(JsonValue::Object(prompts)) = object_field(case, "prompts") else {

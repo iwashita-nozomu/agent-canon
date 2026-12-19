@@ -12,6 +12,7 @@ import json
 import os
 import shutil
 import subprocess
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -64,26 +65,21 @@ def test_canonical_role_data_uses_distinct_integration_and_publisher_roles() -> 
     specialists = {str(role["id"]): role for role in config["specialist_roles"]}
     for role_id in ("integration_executor", "publisher"):
         assert specialists[role_id]["codex_agents"] == [role_id]
-        role_index = next(
-            index
-            for index, role in enumerate(config["specialist_roles"])
-            if role["id"] == role_id
-        )
-        role_view = config["agent_views"][role_id]
-        assert role_view["role_contract_refs"] == [
-            f"agents/agents_config.json#/specialist_roles/{role_index}"
+        role_config = PROJECT_ROOT / ".codex" / "agents" / f"{role_id}.toml"
+        instructions = tomllib.loads(role_config.read_text(encoding="utf-8"))[
+            "developer_instructions"
         ]
-        assert config["specialist_roles"][role_index]["id"] == role_id
-        instructions = role_view["developer_instructions"]
         if role_id == "integration_executor":
             assert "candidate branch merge" in instructions
             assert "Do not implement unrelated product changes" in instructions
         else:
             assert "Issue finding and publication responsibilities" in instructions
             assert "authorized Issue/PR publication" in instructions
-        role_config = PROJECT_ROOT / ".codex" / "agents" / f"{role_id}.toml"
-        assert role_config.is_file()
-    manager_prompt = config["agent_views"]["manager_reviewer"]["developer_instructions"]
+    assert "agent_views" not in config
+    manager_path = PROJECT_ROOT / ".codex/agents/manager_reviewer.toml"
+    manager_prompt = tomllib.loads(manager_path.read_text(encoding="utf-8"))[
+        "developer_instructions"
+    ]
     assert "configured native Codex collaboration route" in manager_prompt
     assert "does not grant additional delegation authority" in manager_prompt
     assert "AgentTeam" not in manager_prompt

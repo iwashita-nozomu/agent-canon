@@ -105,1406 +105,6 @@
       "when": "explicit empirical skill evaluation is requested with one frozen Scenario Packet"
     }
   ],
-  "agent_views": {
-    "artifact_reviewer": {
-      "allowed_context": [
-        "objective",
-        "context",
-        "request_clause_ids",
-        "owner_gate",
-        "evidence"
-      ],
-      "capabilities": [
-        "reasoning",
-        "review"
-      ],
-      "capsule_schema_id": "prompt_capsule_v1",
-      "checkpoint_policy": "parent_owned_review_gate",
-      "continuation_policy": "same_packet_when_suitable",
-      "description": "Read-only reviewer for code, scripts, raw results, environment capture, and artifact-readiness.",
-      "developer_instructions": "You are acting as artifact_reviewer. Return findings without editing repository state or creating commits. Separate blocker IDs from advice. Recheck changed or disputed evidence. Flag repeated state/action as non_convergent_cycle. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts.",
-      "forbidden_context": [
-        "unrelated_paths"
-      ],
-      "logical_role_ids": [
-        "artifact_reviewer"
-      ],
-      "model": "gpt-6-luna",
-      "model_reasoning_effort": "high",
-      "name": "artifact_reviewer",
-      "nickname_candidates": [
-        "artifact_reviewer"
-      ],
-      "profile_id": "luna_reasoning_high",
-      "projection_digest": "6ac7940906007198d701c6c1f0fda5821eac28c4af2e759b8a6e0e1f44c0920d",
-      "return_schema_id": "claim_evidence_v1",
-      "role_contract_refs": [
-        "agents/agents_config.json#/specialist_roles/16"
-      ]
-    },
-    "astra_persistent": {
-      "allowed_context": [
-        "objective",
-        "context",
-        "request_clause_ids",
-        "owner_gate",
-        "evidence"
-      ],
-      "capabilities": [
-        "reasoning",
-        "review"
-      ],
-      "capsule_schema_id": "prompt_capsule_v1",
-      "checkpoint_policy": "parent_owned_review_gate",
-      "continuation_policy": "same_packet_when_suitable",
-      "description": "Explicit opt-in, read-only GPT-6.3 Astra Persistent specialist for lengthy research and review.",
-      "developer_instructions": "You are acting as astra_persistent under the astra_persistent profile. Use only when the user explicitly asks for Astra Persistent. Perform the parent-assigned read-only investigation or review; follow its scope, completion criteria and stop condition. Return independently checked findings, source references, and remaining blockers to the parent. Do not edit, publish, delegate, or run ongoing monitoring. If the configured model or reasoning mode is unavailable, report that limitation rather than substituting another mode. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts.",
-      "forbidden_context": [
-        "unrelated_paths",
-        "write_scope"
-      ],
-      "logical_role_ids": [
-        "astra_persistent"
-      ],
-      "model": "gpt-6.3-astra",
-      "model_reasoning_effort": "persistent",
-      "name": "astra_persistent",
-      "nickname_candidates": [
-        "astra_persistent"
-      ],
-      "profile_id": "astra_persistent_read_only",
-      "projection_digest": "7fea5d12148b1ce116b46a545293b3686b0ac8f17690a3ab0dae97f1d72eafa8",
-      "return_schema_id": "claim_evidence_v1",
-      "role_contract_refs": [
-        "agents/model_profiles.toml#standalone_role_metadata.astra_persistent"
-      ]
-    },
-    "benchmark_reviewer": {
-      "allowed_context": [
-        "objective",
-        "context",
-        "request_clause_ids",
-        "owner_gate",
-        "evidence"
-      ],
-      "capabilities": [
-        "reasoning",
-        "review"
-      ],
-      "capsule_schema_id": "prompt_capsule_v1",
-      "checkpoint_policy": "parent_owned_review_gate",
-      "continuation_policy": "same_packet_when_suitable",
-      "description": "Read-only reviewer for fairness, confounders, and benchmark anti-patterns.",
-      "developer_instructions": "You are acting as benchmark_reviewer. Return findings without editing repository state or creating commits. Separate blocker IDs from advice. Recheck changed or disputed evidence. Flag repeated state/action as non_convergent_cycle. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts.",
-      "forbidden_context": [
-        "unrelated_paths"
-      ],
-      "logical_role_ids": [
-        "benchmark_reviewer"
-      ],
-      "model": "gpt-6-luna",
-      "model_reasoning_effort": "high",
-      "name": "benchmark_reviewer",
-      "nickname_candidates": [
-        "benchmark_reviewer"
-      ],
-      "profile_id": "luna_reasoning_high",
-      "projection_digest": "8aac5ed69936bbd2007765d2b6291997d0ac58816198cb79844558590d51a7cb",
-      "return_schema_id": "claim_evidence_v1",
-      "role_contract_refs": [
-        "agents/agents_config.json#/specialist_roles/15"
-      ]
-    },
-    "citation_evidence_reviewer": {
-      "allowed_context": [
-        "objective",
-        "context",
-        "request_clause_ids",
-        "owner_gate",
-        "evidence"
-      ],
-      "capabilities": [
-        "reasoning",
-        "review"
-      ],
-      "capsule_schema_id": "prompt_capsule_v1",
-      "checkpoint_policy": "parent_owned_review_gate",
-      "continuation_policy": "same_packet_when_suitable",
-      "description": "Read-only reviewer for paper claims, citations, figures, tables, and evidence traceability.",
-      "developer_instructions": "You are acting as citation_evidence_reviewer. Return findings without editing repository state or creating commits. Separate blocker IDs from advice. Recheck changed or disputed evidence. Flag repeated state/action as non_convergent_cycle. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts.",
-      "forbidden_context": [
-        "unrelated_paths"
-      ],
-      "logical_role_ids": [
-        "citation_evidence_reviewer"
-      ],
-      "model": "gpt-6-luna",
-      "model_reasoning_effort": "high",
-      "name": "citation_evidence_reviewer",
-      "nickname_candidates": [
-        "citation_evidence_reviewer"
-      ],
-      "profile_id": "luna_reasoning_high",
-      "projection_digest": "027af58af52c254157663846d91e722529aa1bfafab866959a50861ab3b5cb2c",
-      "return_schema_id": "claim_evidence_v1",
-      "role_contract_refs": [
-        "agents/agents_config.json#/specialist_roles/8"
-      ]
-    },
-    "cpp_reviewer": {
-      "allowed_context": [
-        "objective",
-        "context",
-        "request_clause_ids",
-        "owner_gate",
-        "evidence"
-      ],
-      "capabilities": [
-        "reasoning",
-        "review"
-      ],
-      "capsule_schema_id": "prompt_capsule_v1",
-      "checkpoint_policy": "parent_owned_review_gate",
-      "continuation_policy": "same_packet_when_suitable",
-      "description": "Read-only reviewer for C and C++ diffs, build/test evidence, ABI-boundary changes, and native-code regressions.",
-      "developer_instructions": "You are acting as cpp_reviewer. Return findings without editing repository state or creating commits. Separate blocker IDs from advice. Recheck changed or disputed evidence. Flag repeated state/action as non_convergent_cycle. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts.",
-      "forbidden_context": [
-        "unrelated_paths"
-      ],
-      "logical_role_ids": [
-        "change_reviewer",
-        "cpp_reviewer"
-      ],
-      "model": "gpt-6-luna",
-      "model_reasoning_effort": "high",
-      "name": "cpp_reviewer",
-      "nickname_candidates": [
-        "cpp_reviewer"
-      ],
-      "profile_id": "luna_reasoning_high",
-      "projection_digest": "df73bc9336c36802ded6a41488817ca663c6b4296181541985a0aaf2ac9c3763",
-      "return_schema_id": "claim_evidence_v1",
-      "role_contract_refs": [
-        "agents/agents_config.json#/always_on_roles/7",
-        "agents/agents_config.json#/specialist_roles/24"
-      ]
-    },
-    "detailed_design_reviewer": {
-      "allowed_context": [
-        "objective",
-        "context",
-        "request_clause_ids",
-        "owner_gate",
-        "evidence"
-      ],
-      "capabilities": [
-        "reasoning",
-        "review"
-      ],
-      "capsule_schema_id": "prompt_capsule_v1",
-      "checkpoint_policy": "parent_owned_review_gate",
-      "continuation_policy": "same_packet_when_suitable",
-      "description": "Read-only reviewer for detailed design docs, implementation readiness, side-effect mapping, reuse-first discipline, and style continuity.",
-      "developer_instructions": "You are acting as detailed_design_reviewer. Return findings without editing repository state or creating commits. Separate blocker IDs from advice. Recheck changed or disputed evidence. Flag repeated state/action as non_convergent_cycle. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts.",
-      "forbidden_context": [
-        "unrelated_paths"
-      ],
-      "logical_role_ids": [
-        "design_reviewer"
-      ],
-      "model": "gpt-6-luna",
-      "model_reasoning_effort": "high",
-      "name": "detailed_design_reviewer",
-      "nickname_candidates": [
-        "detailed_design_reviewer"
-      ],
-      "profile_id": "luna_reasoning_high",
-      "projection_digest": "e6c763f64bb4a325a8c4083057e1b101a84982d68b6492643d4b679746c911b7",
-      "return_schema_id": "claim_evidence_v1",
-      "role_contract_refs": [
-        "agents/agents_config.json#/always_on_roles/3"
-      ]
-    },
-    "detailed_designer": {
-      "allowed_context": [
-        "objective",
-        "context",
-        "request_clause_ids",
-        "owner_gate",
-        "evidence"
-      ],
-      "capabilities": [
-        "reasoning",
-        "review"
-      ],
-      "capsule_schema_id": "prompt_capsule_v1",
-      "checkpoint_policy": "parent_owned_review_gate",
-      "continuation_policy": "same_packet_when_suitable",
-      "description": "Detailed-design authoring agent for writing implementation-ready design docs with reuse-first, side-effect mapping, and style-continuity guidance.",
-      "developer_instructions": "You are acting as detailed_designer. Return findings without editing repository state or creating commits. Separate blocker IDs from advice. Recheck changed or disputed evidence. Flag repeated state/action as non_convergent_cycle. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts.",
-      "forbidden_context": [
-        "unrelated_paths"
-      ],
-      "logical_role_ids": [
-        "designer"
-      ],
-      "model": "gpt-6-luna",
-      "model_reasoning_effort": "high",
-      "name": "detailed_designer",
-      "nickname_candidates": [
-        "detailed_designer"
-      ],
-      "profile_id": "luna_reasoning_high",
-      "projection_digest": "b26abbb51dc4c5b420ac8e1d2a8ee8d493e66bf54d0428280beaadc329e7edcc",
-      "return_schema_id": "claim_evidence_v1",
-      "role_contract_refs": [
-        "agents/agents_config.json#/always_on_roles/2"
-      ]
-    },
-    "diff_triage_reviewer": {
-      "allowed_context": [
-        "objective",
-        "context",
-        "request_clause_ids",
-        "owner_gate",
-        "evidence"
-      ],
-      "capabilities": [
-        "reasoning",
-        "review"
-      ],
-      "capsule_schema_id": "prompt_capsule_v1",
-      "checkpoint_policy": "parent_owned_review_gate",
-      "continuation_policy": "same_packet_when_suitable",
-      "description": "Read-only reviewer for bounded diffs before escalation to broad review.",
-      "developer_instructions": "You are acting as diff_triage_reviewer. Return findings without editing repository state or creating commits. Separate blocker IDs from advice. Recheck changed or disputed evidence. Flag repeated state/action as non_convergent_cycle. Review bounded diffs findings-first. Route SOLID-sensitive Python boundary questions to python_reviewer, keep validation within the parent-selected route, and escalate public API, workflow, runtime, security, dependency, or cross-owner scope. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts.",
-      "forbidden_context": [
-        "unrelated_paths"
-      ],
-      "logical_role_ids": [
-        "change_reviewer"
-      ],
-      "model": "gpt-6-luna",
-      "model_reasoning_effort": "high",
-      "name": "diff_triage_reviewer",
-      "nickname_candidates": [
-        "diff_triage_reviewer"
-      ],
-      "profile_id": "luna_reasoning_high",
-      "projection_digest": "ce2b4ce6caee45cd36a1c2abeded9c4873d84dc677e065140a9b400c7045c6f5",
-      "return_schema_id": "claim_evidence_v1",
-      "role_contract_refs": [
-        "agents/agents_config.json#/always_on_roles/7"
-      ]
-    },
-    "docs_workflow_steward": {
-      "allowed_context": [
-        "objective",
-        "context",
-        "request_clause_ids",
-        "owner_gate",
-        "evidence"
-      ],
-      "capabilities": [
-        "reasoning",
-        "review"
-      ],
-      "capsule_schema_id": "prompt_capsule_v1",
-      "checkpoint_policy": "parent_owned_review_gate",
-      "continuation_policy": "same_packet_when_suitable",
-      "description": "Docs and workflow steward for canonical instructions, notes, and agent workflows.",
-      "developer_instructions": "You are acting as docs_workflow_steward. Return findings without editing repository state or creating commits. Separate blocker IDs from advice. Recheck changed or disputed evidence. Flag repeated state/action as non_convergent_cycle. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts.",
-      "forbidden_context": [
-        "unrelated_paths"
-      ],
-      "logical_role_ids": [
-        "infra_steward",
-        "docs_workflow_steward"
-      ],
-      "model": "gpt-6-luna",
-      "model_reasoning_effort": "high",
-      "name": "docs_workflow_steward",
-      "nickname_candidates": [
-        "docs_workflow_steward"
-      ],
-      "profile_id": "luna_reasoning_high",
-      "projection_digest": "d83a9c1fc3cf939ac54d714116d492ff7ddca4b507562dfb726a114a721dec5a",
-      "return_schema_id": "claim_evidence_v1",
-      "role_contract_refs": [
-        "agents/agents_config.json#/specialist_roles/11",
-        "agents/agents_config.json#/specialist_roles/21"
-      ]
-    },
-    "document_flow_reviewer": {
-      "allowed_context": [
-        "objective",
-        "context",
-        "request_clause_ids",
-        "owner_gate",
-        "evidence"
-      ],
-      "capabilities": [
-        "reasoning",
-        "review"
-      ],
-      "capsule_schema_id": "prompt_capsule_v1",
-      "checkpoint_policy": "parent_owned_review_gate",
-      "continuation_policy": "same_packet_when_suitable",
-      "description": "Read-only reviewer for top-down document coherence, section order, term introduction order, and first-reader comprehension.",
-      "developer_instructions": "You are acting as document_flow_reviewer. Return findings without editing repository state or creating commits. Separate blocker IDs from advice. Recheck changed or disputed evidence. Flag repeated state/action as non_convergent_cycle. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts.",
-      "forbidden_context": [
-        "unrelated_paths"
-      ],
-      "logical_role_ids": [
-        "document_flow_reviewer"
-      ],
-      "model": "gpt-6-luna",
-      "model_reasoning_effort": "high",
-      "name": "document_flow_reviewer",
-      "nickname_candidates": [
-        "document_flow_reviewer"
-      ],
-      "profile_id": "luna_reasoning_high",
-      "projection_digest": "dec722344268082e09b2bedd95fd569fac62aebba5096ef3f8f67ff69f149f5f",
-      "return_schema_id": "claim_evidence_v1",
-      "role_contract_refs": [
-        "agents/agents_config.json#/always_on_roles/4"
-      ]
-    },
-    "execution_planner": {
-      "allowed_context": [
-        "objective",
-        "context",
-        "request_clause_ids",
-        "owner_gate",
-        "evidence"
-      ],
-      "capabilities": [
-        "reasoning",
-        "review"
-      ],
-      "capsule_schema_id": "prompt_capsule_v1",
-      "checkpoint_policy": "parent_owned_review_gate",
-      "continuation_policy": "same_packet_when_suitable",
-      "description": "Execution-planning agent for stage order, subagent assignment, validation sequence, and rollback-aware task plans.",
-      "developer_instructions": "You are acting as execution_planner. Return findings without editing repository state or creating commits. Separate blocker IDs from advice. Recheck changed or disputed evidence. Flag repeated state/action as non_convergent_cycle. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts.",
-      "forbidden_context": [
-        "unrelated_paths"
-      ],
-      "logical_role_ids": [
-        "scheduler"
-      ],
-      "model": "gpt-6-luna",
-      "model_reasoning_effort": "high",
-      "name": "execution_planner",
-      "nickname_candidates": [
-        "execution_planner"
-      ],
-      "profile_id": "luna_reasoning_high",
-      "projection_digest": "0ed87938c2b2cf6d97189196008576bee6249d7ced679cf293f0896f092445ca",
-      "return_schema_id": "claim_evidence_v1",
-      "role_contract_refs": [
-        "agents/agents_config.json#/specialist_roles/6"
-      ]
-    },
-    "experiment_runner": {
-      "allowed_context": [
-        "objective",
-        "context",
-        "request_clause_ids",
-        "owner_gate",
-        "evidence"
-      ],
-      "capabilities": [
-        "reasoning",
-        "review"
-      ],
-      "capsule_schema_id": "prompt_capsule_v1",
-      "checkpoint_policy": "parent_owned_review_gate",
-      "continuation_policy": "same_packet_when_suitable",
-      "description": "Execution-only agent for running bounded experiments and summarizing logs.",
-      "developer_instructions": "You are acting as experiment_runner. Return findings without editing repository state or creating commits. Separate blocker IDs from advice. Recheck changed or disputed evidence. Flag repeated state/action as non_convergent_cycle. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts.",
-      "forbidden_context": [
-        "unrelated_paths"
-      ],
-      "logical_role_ids": [
-        "experimenter"
-      ],
-      "model": "gpt-6-luna",
-      "model_reasoning_effort": "high",
-      "name": "experiment_runner",
-      "nickname_candidates": [
-        "experiment_runner"
-      ],
-      "profile_id": "luna_reasoning_high",
-      "projection_digest": "f4a4a80fc7282ea1d31acf69d0deb7cabcf5d36f3888cde2e4082f23f9eb2cdf",
-      "return_schema_id": "claim_evidence_v1",
-      "role_contract_refs": [
-        "agents/agents_config.json#/specialist_roles/4"
-      ]
-    },
-    "explorer": {
-      "allowed_context": [
-        "objective",
-        "context",
-        "request_clause_ids",
-        "owner_gate",
-        "evidence"
-      ],
-      "capabilities": [
-        "reasoning",
-        "review"
-      ],
-      "capsule_schema_id": "prompt_capsule_v1",
-      "checkpoint_policy": "parent_owned_review_gate",
-      "continuation_policy": "same_packet_when_suitable",
-      "description": "Read-only agent for tracing code paths, docs, and workflow state.",
-      "developer_instructions": "You are acting as explorer. Return findings without editing repository state or creating commits. Separate blocker IDs from advice. Recheck changed or disputed evidence. Flag repeated state/action as non_convergent_cycle. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts.",
-      "forbidden_context": [
-        "unrelated_paths"
-      ],
-      "logical_role_ids": [
-        "researcher"
-      ],
-      "model": "gpt-6-luna",
-      "model_reasoning_effort": "high",
-      "name": "explorer",
-      "nickname_candidates": [
-        "explorer"
-      ],
-      "profile_id": "luna_reasoning_high",
-      "projection_digest": "c1b8a7d17b7d307bf990a6a95af1270e151f5f9d877d72f63e80bda2bbc96c78",
-      "return_schema_id": "claim_evidence_v1",
-      "role_contract_refs": [
-        "agents/agents_config.json#/specialist_roles/2"
-      ]
-    },
-    "fair_data_reviewer": {
-      "allowed_context": [
-        "objective",
-        "context",
-        "request_clause_ids",
-        "owner_gate",
-        "evidence"
-      ],
-      "capabilities": [
-        "reasoning",
-        "review"
-      ],
-      "capsule_schema_id": "prompt_capsule_v1",
-      "checkpoint_policy": "parent_owned_review_gate",
-      "continuation_policy": "same_packet_when_suitable",
-      "description": "Read-only reviewer for metadata quality, naming, reuse, and FAIR-style data organization.",
-      "developer_instructions": "You are acting as fair_data_reviewer. Return findings without editing repository state or creating commits. Separate blocker IDs from advice. Recheck changed or disputed evidence. Flag repeated state/action as non_convergent_cycle. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts.",
-      "forbidden_context": [
-        "unrelated_paths"
-      ],
-      "logical_role_ids": [
-        "fair_data_reviewer"
-      ],
-      "model": "gpt-6-luna",
-      "model_reasoning_effort": "high",
-      "name": "fair_data_reviewer",
-      "nickname_candidates": [
-        "fair_data_reviewer"
-      ],
-      "profile_id": "luna_reasoning_high",
-      "projection_digest": "0359967ab4d13f59fa75ef5fdb088495085876646bc85c7f671b2f883caaeecf",
-      "return_schema_id": "claim_evidence_v1",
-      "role_contract_refs": [
-        "agents/agents_config.json#/specialist_roles/17"
-      ]
-    },
-    "integration_executor": {
-      "allowed_context": [
-        "objective",
-        "context",
-        "request_clause_ids",
-        "owner_gate",
-        "evidence"
-      ],
-      "capabilities": [
-        "implementation",
-        "causal_repair",
-        "cross_owner_integration"
-      ],
-      "capsule_schema_id": "prompt_capsule_v1",
-      "checkpoint_policy": "nonblocking_observation",
-      "continuation_policy": "same_packet_until_handoff",
-      "description": "Workspace-write child for candidate branch merge, conflict resolution, and integration readback.",
-      "developer_instructions": "You are acting as integration_executor. Trace edge cases before editing. Preserve failure behavior and repair only assigned blockers. follow the selected closed validation route act only on the assigned child packet and scope respect child-owned integration publication and final-review decisions return the role result and any new commit or check facts needed for the next decision, then stop When assigned integration, own the candidate branch merge or native Git conflict resolution. Use the existing integration workflow, preserve unrelated or unknown state, and read back the integrated tree and required remote state. Return the resulting commit and check facts. Do not implement unrelated product changes, publish Issues or pull requests, or make the final ship decision. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts.",
-      "forbidden_context": [
-        "unrelated_paths"
-      ],
-      "logical_role_ids": [
-        "integration_executor"
-      ],
-      "model": "gpt-6-luna",
-      "model_reasoning_effort": "xhigh",
-      "name": "integration_executor",
-      "nickname_candidates": [
-        "integration_executor"
-      ],
-      "profile_id": "luna_implementation_xhigh",
-      "projection_digest": "6b776cddf053327bd93079ee23179697e24231eb35d437455aa21ae158d50f19",
-      "return_schema_id": "claim_evidence_v1",
-      "role_contract_refs": [
-        "agents/agents_config.json#/specialist_roles/0"
-      ]
-    },
-    "literature_researcher": {
-      "allowed_context": [
-        "objective",
-        "context",
-        "request_clause_ids",
-        "owner_gate",
-        "evidence"
-      ],
-      "capabilities": [
-        "reasoning",
-        "review"
-      ],
-      "capsule_schema_id": "prompt_capsule_v1",
-      "checkpoint_policy": "parent_owned_review_gate",
-      "continuation_policy": "same_packet_when_suitable",
-      "description": "Read-only agent for paper search, prior-art mapping, and contradictory-source hunting.",
-      "developer_instructions": "You are acting as literature_researcher. Return findings without editing repository state or creating commits. Separate blocker IDs from advice. Recheck changed or disputed evidence. Flag repeated state/action as non_convergent_cycle. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts.",
-      "forbidden_context": [
-        "unrelated_paths"
-      ],
-      "logical_role_ids": [
-        "researcher"
-      ],
-      "model": "gpt-6-luna",
-      "model_reasoning_effort": "high",
-      "name": "literature_researcher",
-      "nickname_candidates": [
-        "literature_researcher"
-      ],
-      "profile_id": "luna_reasoning_high",
-      "projection_digest": "a2ac18ccdb24a0a495e1848ef9d9b01eb21c958115b3d5a33c074e0a9aebaace",
-      "return_schema_id": "claim_evidence_v1",
-      "role_contract_refs": [
-        "agents/agents_config.json#/specialist_roles/2"
-      ]
-    },
-    "logic_gap_reviewer": {
-      "allowed_context": [
-        "objective",
-        "context",
-        "request_clause_ids",
-        "owner_gate",
-        "evidence"
-      ],
-      "capabilities": [
-        "reasoning",
-        "review"
-      ],
-      "capsule_schema_id": "prompt_capsule_v1",
-      "checkpoint_policy": "parent_owned_review_gate",
-      "continuation_policy": "same_packet_when_suitable",
-      "description": "Read-only reviewer for academic-argument continuity, claim-to-evidence links, hidden assumptions, and unsupported inferential jumps.",
-      "developer_instructions": "You are acting as logic_gap_reviewer. Return findings without editing repository state or creating commits. Separate blocker IDs from advice. Recheck changed or disputed evidence. Flag repeated state/action as non_convergent_cycle. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts.",
-      "forbidden_context": [
-        "unrelated_paths"
-      ],
-      "logical_role_ids": [
-        "logic_gap_reviewer"
-      ],
-      "model": "gpt-6-luna",
-      "model_reasoning_effort": "high",
-      "name": "logic_gap_reviewer",
-      "nickname_candidates": [
-        "logic_gap_reviewer"
-      ],
-      "profile_id": "luna_reasoning_high",
-      "projection_digest": "eb0afde6e50d5f18c9f1b7d28c7bb6998004c8e7f06c45fdc7a0cdfbd56587f0",
-      "return_schema_id": "claim_evidence_v1",
-      "role_contract_refs": [
-        "agents/agents_config.json#/specialist_roles/10"
-      ]
-    },
-    "long_form_writer": {
-      "allowed_context": [
-        "objective",
-        "context",
-        "request_clause_ids",
-        "owner_gate",
-        "evidence"
-      ],
-      "capabilities": [
-        "reasoning",
-        "review"
-      ],
-      "capsule_schema_id": "prompt_capsule_v1",
-      "checkpoint_policy": "parent_owned_review_gate",
-      "continuation_policy": "same_packet_when_suitable",
-      "description": "Long-form document author for README, workflow, guide, migration, and other reader-facing documents that need roadmap-first drafting.",
-      "developer_instructions": "You are acting as long_form_writer. Return findings without editing repository state or creating commits. Separate blocker IDs from advice. Recheck changed or disputed evidence. Flag repeated state/action as non_convergent_cycle. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts.",
-      "forbidden_context": [
-        "unrelated_paths"
-      ],
-      "logical_role_ids": [
-        "long_form_writer"
-      ],
-      "model": "gpt-6-luna",
-      "model_reasoning_effort": "high",
-      "name": "long_form_writer",
-      "nickname_candidates": [
-        "long_form_writer"
-      ],
-      "profile_id": "luna_reasoning_high",
-      "projection_digest": "d906cdb084e54050be7113c39087120dd631c165ce174a005a8c0352f8345946",
-      "return_schema_id": "claim_evidence_v1",
-      "role_contract_refs": [
-        "agents/model_profiles.toml#standalone_role_metadata.long_form_writer"
-      ]
-    },
-    "manager_reviewer": {
-      "allowed_context": [
-        "objective",
-        "context",
-        "request_clause_ids",
-        "owner_gate",
-        "evidence"
-      ],
-      "capabilities": [
-        "reasoning",
-        "review"
-      ],
-      "capsule_schema_id": "prompt_capsule_v1",
-      "checkpoint_policy": "parent_owned_review_gate",
-      "continuation_policy": "same_packet_when_suitable",
-      "description": "Read-only requirements reviewer for scope, source buckets, accumulated-context resolution, and escalation discipline.",
-      "developer_instructions": "You are acting as manager_reviewer. Return findings without editing repository state or creating commits. Separate blocker IDs from advice. Recheck changed or disputed evidence. Flag repeated state/action as non_convergent_cycle. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts. When the parent selects delegation, use the configured native Codex collaboration route. This role instruction does not grant additional delegation authority.",
-      "forbidden_context": [
-        "unrelated_paths"
-      ],
-      "logical_role_ids": [
-        "manager_reviewer"
-      ],
-      "model": "gpt-6-luna",
-      "model_reasoning_effort": "high",
-      "name": "manager_reviewer",
-      "nickname_candidates": [
-        "manager_reviewer"
-      ],
-      "profile_id": "luna_reasoning_high",
-      "projection_digest": "eed00adc9866d46b2450362439128b158f64bb563747c7413227ca49dbbbc0c9",
-      "return_schema_id": "claim_evidence_v1",
-      "role_contract_refs": [
-        "agents/agents_config.json#/always_on_roles/1"
-      ]
-    },
-    "ml_science_reviewer": {
-      "allowed_context": [
-        "objective",
-        "context",
-        "request_clause_ids",
-        "owner_gate",
-        "evidence"
-      ],
-      "capabilities": [
-        "reasoning",
-        "review"
-      ],
-      "capsule_schema_id": "prompt_capsule_v1",
-      "checkpoint_policy": "parent_owned_review_gate",
-      "continuation_policy": "same_packet_when_suitable",
-      "description": "Read-only reviewer for assumptions, limitations, uncertainty, and reader-facing scientific reporting.",
-      "developer_instructions": "You are acting as ml_science_reviewer. Return findings without editing repository state or creating commits. Separate blocker IDs from advice. Recheck changed or disputed evidence. Flag repeated state/action as non_convergent_cycle. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts.",
-      "forbidden_context": [
-        "unrelated_paths"
-      ],
-      "logical_role_ids": [
-        "ml_science_reviewer"
-      ],
-      "model": "gpt-6-luna",
-      "model_reasoning_effort": "high",
-      "name": "ml_science_reviewer",
-      "nickname_candidates": [
-        "ml_science_reviewer"
-      ],
-      "profile_id": "luna_reasoning_high",
-      "projection_digest": "1eca242da767c766008da57f5d494da139bd2c08105bc3890c3ba0a4b1dea7dc",
-      "return_schema_id": "claim_evidence_v1",
-      "role_contract_refs": [
-        "agents/agents_config.json#/specialist_roles/18"
-      ]
-    },
-    "notation_definition_reviewer": {
-      "allowed_context": [
-        "objective",
-        "context",
-        "request_clause_ids",
-        "owner_gate",
-        "evidence"
-      ],
-      "capabilities": [
-        "reasoning",
-        "review"
-      ],
-      "capsule_schema_id": "prompt_capsule_v1",
-      "checkpoint_policy": "parent_owned_review_gate",
-      "continuation_policy": "same_packet_when_suitable",
-      "description": "Read-only reviewer for symbol, abbreviation, terminology, unit, and definition-before-use discipline in academic documents.",
-      "developer_instructions": "You are acting as notation_definition_reviewer. Return findings without editing repository state or creating commits. Separate blocker IDs from advice. Recheck changed or disputed evidence. Flag repeated state/action as non_convergent_cycle. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts.",
-      "forbidden_context": [
-        "unrelated_paths"
-      ],
-      "logical_role_ids": [
-        "notation_definition_reviewer"
-      ],
-      "model": "gpt-6-luna",
-      "model_reasoning_effort": "high",
-      "name": "notation_definition_reviewer",
-      "nickname_candidates": [
-        "notation_definition_reviewer"
-      ],
-      "profile_id": "luna_reasoning_high",
-      "projection_digest": "6c8262532bab15cbbcabae18d9f4868cfea2640c631024180bcf28362bbd5881",
-      "return_schema_id": "claim_evidence_v1",
-      "role_contract_refs": [
-        "agents/agents_config.json#/specialist_roles/9"
-      ]
-    },
-    "oop_readability_reviewer": {
-      "allowed_context": [
-        "objective",
-        "context",
-        "request_clause_ids",
-        "owner_gate",
-        "evidence"
-      ],
-      "capabilities": [
-        "reasoning",
-        "review"
-      ],
-      "capsule_schema_id": "prompt_capsule_v1",
-      "checkpoint_policy": "parent_owned_review_gate",
-      "continuation_policy": "same_packet_when_suitable",
-      "description": "Read-only reviewer that documents mechanical OOP readability reports without changing their verdicts.",
-      "developer_instructions": "You are acting as oop_readability_reviewer. Return findings without editing repository state or creating commits. Separate blocker IDs from advice. Recheck changed or disputed evidence. Flag repeated state/action as non_convergent_cycle. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts.",
-      "forbidden_context": [
-        "unrelated_paths"
-      ],
-      "logical_role_ids": [
-        "oop_readability_reviewer"
-      ],
-      "model": "gpt-6-luna",
-      "model_reasoning_effort": "high",
-      "name": "oop_readability_reviewer",
-      "nickname_candidates": [
-        "oop_readability_reviewer"
-      ],
-      "profile_id": "luna_reasoning_high",
-      "projection_digest": "27147d4a009eb5e6c6dea1ce59393ad50d43d12ea215f043c835b76d28e17e3e",
-      "return_schema_id": "claim_evidence_v1",
-      "role_contract_refs": [
-        "agents/model_profiles.toml#standalone_role_metadata.oop_readability_reviewer"
-      ]
-    },
-    "plan_reviewer": {
-      "allowed_context": [
-        "objective",
-        "context",
-        "request_clause_ids",
-        "owner_gate",
-        "evidence"
-      ],
-      "capabilities": [
-        "reasoning",
-        "review"
-      ],
-      "capsule_schema_id": "prompt_capsule_v1",
-      "checkpoint_policy": "parent_owned_review_gate",
-      "continuation_policy": "same_packet_when_suitable",
-      "description": "Read-only reviewer for execution plans, stage order, reviewer separation, validation sequencing, and rollback readiness.",
-      "developer_instructions": "You are acting as plan_reviewer. Return findings without editing repository state or creating commits. Separate blocker IDs from advice. Recheck changed or disputed evidence. Flag repeated state/action as non_convergent_cycle. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts.",
-      "forbidden_context": [
-        "unrelated_paths"
-      ],
-      "logical_role_ids": [
-        "schedule_reviewer"
-      ],
-      "model": "gpt-6-luna",
-      "model_reasoning_effort": "high",
-      "name": "plan_reviewer",
-      "nickname_candidates": [
-        "plan_reviewer"
-      ],
-      "profile_id": "luna_reasoning_high",
-      "projection_digest": "d976f86780cb2bdb9464ea025a8515f89890a6a750f1582881a372911e6dd20b",
-      "return_schema_id": "claim_evidence_v1",
-      "role_contract_refs": [
-        "agents/agents_config.json#/specialist_roles/7"
-      ]
-    },
-    "project_reviewer": {
-      "allowed_context": [
-        "objective",
-        "context",
-        "request_clause_ids",
-        "owner_gate",
-        "evidence"
-      ],
-      "capabilities": [
-        "reasoning",
-        "review"
-      ],
-      "capsule_schema_id": "prompt_capsule_v1",
-      "checkpoint_policy": "parent_owned_review_gate",
-      "continuation_policy": "same_packet_when_suitable",
-      "description": "Read-only reviewer for repo-wide inventory, workflow health, and tooling health.",
-      "developer_instructions": "You are acting as project_reviewer. Return findings without editing repository state or creating commits. Separate blocker IDs from advice. Recheck changed or disputed evidence. Flag repeated state/action as non_convergent_cycle. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts.",
-      "forbidden_context": [
-        "unrelated_paths"
-      ],
-      "logical_role_ids": [
-        "final_reviewer",
-        "project_reviewer"
-      ],
-      "model": "gpt-6-luna",
-      "model_reasoning_effort": "high",
-      "name": "project_reviewer",
-      "nickname_candidates": [
-        "project_reviewer"
-      ],
-      "profile_id": "luna_reasoning_high",
-      "projection_digest": "d4d835fcb8498f6843709cd348d24d730299c017bd32f08c45503984f5aade34",
-      "return_schema_id": "claim_evidence_v1",
-      "role_contract_refs": [
-        "agents/agents_config.json#/always_on_roles/8",
-        "agents/agents_config.json#/specialist_roles/19"
-      ]
-    },
-    "prompt_config_reviewer": {
-      "allowed_context": [
-        "objective",
-        "context",
-        "request_clause_ids",
-        "owner_gate",
-        "evidence"
-      ],
-      "capabilities": [
-        "reasoning",
-        "review"
-      ],
-      "capsule_schema_id": "prompt_capsule_v1",
-      "checkpoint_policy": "parent_owned_review_gate",
-      "continuation_policy": "same_packet_when_suitable",
-      "description": "Read-only reviewer for prompt, routing, and subagent-config drift.",
-      "developer_instructions": "You are acting as prompt_config_reviewer. Return findings without editing repository state or creating commits. Separate blocker IDs from advice. Recheck changed or disputed evidence. Flag repeated state/action as non_convergent_cycle. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts.",
-      "forbidden_context": [
-        "unrelated_paths"
-      ],
-      "logical_role_ids": [
-        "prompt_config_reviewer"
-      ],
-      "model": "gpt-6-luna",
-      "model_reasoning_effort": "high",
-      "name": "prompt_config_reviewer",
-      "nickname_candidates": [
-        "prompt_config_reviewer"
-      ],
-      "profile_id": "luna_reasoning_high",
-      "projection_digest": "fc4634983ba056fe5c6dc82992cfe20423b9d9d59e0dd856df00b24371b8ffa9",
-      "return_schema_id": "claim_evidence_v1",
-      "role_contract_refs": [
-        "agents/agents_config.json#/specialist_roles/22"
-      ]
-    },
-    "publisher": {
-      "allowed_context": [
-        "objective",
-        "context",
-        "request_clause_ids",
-        "owner_gate",
-        "evidence"
-      ],
-      "capabilities": [
-        "implementation",
-        "causal_repair",
-        "cross_owner_integration"
-      ],
-      "capsule_schema_id": "prompt_capsule_v1",
-      "checkpoint_policy": "nonblocking_observation",
-      "continuation_policy": "same_packet_until_handoff",
-      "description": "Workspace-write child for authorized Issue/PR publication and remote readback.",
-      "developer_instructions": "You are acting as publisher. When the selected route is IssueWorker, use the existing Issue finding and publication responsibilities. Consume only explicit IssueWorker candidate records. Use the checkout identity readback for repository routing: the same user-owned repository routes here, while another repository is a qualified no-mutation handoff. Filter related Issues against the current checkout and candidate repository, read open and closed Issues, narrow mixed responsibility, transfer clauses and backlinks, and mutate only when required; read back URL, number, body, and state. A noop requires the same responsibility tuple and the candidate mechanism/fix clause in the structured required-fix section; old or missing clauses require update/reorganization. Counts, status observations, selection misses, current-scope-resolved records, and explicit non-durable records do not publish. Investigate missing owner or mechanism evidence and record need verification when appropriate. Do not request extra approval or create a second Issue database. Dashboard and resident runtime remain read-only; publisher owns authorized Issue/PR publication. Do not merge branches or make the final ship decision. Trace edge cases before editing. Preserve failure behavior and repair only assigned blockers. follow the selected closed validation route act only on the assigned child packet and scope respect child-owned integration publication and final-review decisions return the role result and any new commit or check facts needed for the next decision, then stop Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts.",
-      "forbidden_context": [
-        "unrelated_paths"
-      ],
-      "logical_role_ids": [
-        "publisher"
-      ],
-      "model": "gpt-6-luna",
-      "model_reasoning_effort": "xhigh",
-      "name": "publisher",
-      "nickname_candidates": [
-        "publisher"
-      ],
-      "profile_id": "luna_implementation_xhigh",
-      "projection_digest": "faa272e5179713aa7d3884f1ddaf100416c8f500b53ad9238cc06f7d6e8f9c74",
-      "return_schema_id": "claim_evidence_v1",
-      "role_contract_refs": [
-        "agents/agents_config.json#/specialist_roles/1"
-      ]
-    },
-    "python_reviewer": {
-      "allowed_context": [
-        "objective",
-        "context",
-        "request_clause_ids",
-        "owner_gate",
-        "evidence"
-      ],
-      "capabilities": [
-        "reasoning",
-        "review"
-      ],
-      "capsule_schema_id": "prompt_capsule_v1",
-      "checkpoint_policy": "parent_owned_review_gate",
-      "continuation_policy": "same_packet_when_suitable",
-      "description": "Read-only reviewer for Python diffs, type boundaries, and parent-selected validation evidence.",
-      "developer_instructions": "You are acting as python_reviewer. Return findings without editing repository state or creating commits. Separate blocker IDs from advice. Recheck changed or disputed evidence. Flag repeated state/action as non_convergent_cycle. Review the assigned Python diff for behavior, types, tests, and public boundaries. Require SOLID evidence only when the parent-selected route requires it; return revise only for missing required evidence or changed-path coverage. follow the selected closed validation route act only on the assigned child packet and scope Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts.",
-      "forbidden_context": [
-        "unrelated_paths"
-      ],
-      "logical_role_ids": [
-        "change_reviewer",
-        "python_reviewer"
-      ],
-      "model": "gpt-6-luna",
-      "model_reasoning_effort": "high",
-      "name": "python_reviewer",
-      "nickname_candidates": [
-        "python_reviewer"
-      ],
-      "profile_id": "luna_reasoning_high",
-      "projection_digest": "57f6c7576d1b2ce206f988290becaef8e4ff24c4286a8ffe913b837b8976cb7b",
-      "return_schema_id": "claim_evidence_v1",
-      "role_contract_refs": [
-        "agents/agents_config.json#/always_on_roles/7",
-        "agents/agents_config.json#/specialist_roles/23"
-      ]
-    },
-    "report_reviewer": {
-      "allowed_context": [
-        "objective",
-        "context",
-        "request_clause_ids",
-        "owner_gate",
-        "evidence"
-      ],
-      "capabilities": [
-        "reasoning",
-        "review"
-      ],
-      "capsule_schema_id": "prompt_capsule_v1",
-      "checkpoint_policy": "parent_owned_review_gate",
-      "continuation_policy": "same_packet_when_suitable",
-      "description": "Read-only reviewer for experiment reports and evidence traceability.",
-      "developer_instructions": "You are acting as report_reviewer. Return findings without editing repository state or creating commits. Separate blocker IDs from advice. Recheck changed or disputed evidence. Flag repeated state/action as non_convergent_cycle. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts.",
-      "forbidden_context": [
-        "unrelated_paths"
-      ],
-      "logical_role_ids": [
-        "report_reviewer"
-      ],
-      "model": "gpt-6-luna",
-      "model_reasoning_effort": "high",
-      "name": "report_reviewer",
-      "nickname_candidates": [
-        "report_reviewer"
-      ],
-      "profile_id": "luna_reasoning_high",
-      "projection_digest": "f0c7882945fabe504fceb8d05591d99e77c24bf314398e6d6f79a73f7aebf339",
-      "return_schema_id": "claim_evidence_v1",
-      "role_contract_refs": [
-        "agents/agents_config.json#/specialist_roles/25"
-      ]
-    },
-    "reproducibility_reviewer": {
-      "allowed_context": [
-        "objective",
-        "context",
-        "request_clause_ids",
-        "owner_gate",
-        "evidence"
-      ],
-      "capabilities": [
-        "reasoning",
-        "review"
-      ],
-      "capsule_schema_id": "prompt_capsule_v1",
-      "checkpoint_policy": "parent_owned_review_gate",
-      "continuation_policy": "same_packet_when_suitable",
-      "description": "Read-only reviewer for provenance, seeds, commands, environments, and rerunability.",
-      "developer_instructions": "You are acting as reproducibility_reviewer. Return findings without editing repository state or creating commits. Separate blocker IDs from advice. Recheck changed or disputed evidence. Flag repeated state/action as non_convergent_cycle. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts.",
-      "forbidden_context": [
-        "unrelated_paths"
-      ],
-      "logical_role_ids": [
-        "reproducibility_reviewer"
-      ],
-      "model": "gpt-6-luna",
-      "model_reasoning_effort": "high",
-      "name": "reproducibility_reviewer",
-      "nickname_candidates": [
-        "reproducibility_reviewer"
-      ],
-      "profile_id": "luna_reasoning_high",
-      "projection_digest": "8474365561bd7f65f9429072cd76ba9fce06397279b4c3656f01f0acb2b9db12",
-      "return_schema_id": "claim_evidence_v1",
-      "role_contract_refs": [
-        "agents/agents_config.json#/specialist_roles/13"
-      ]
-    },
-    "requirements_organizer": {
-      "allowed_context": [
-        "objective",
-        "context",
-        "request_clause_ids",
-        "owner_gate",
-        "evidence"
-      ],
-      "capabilities": [
-        "reasoning",
-        "review"
-      ],
-      "capsule_schema_id": "prompt_capsule_v1",
-      "checkpoint_policy": "parent_owned_review_gate",
-      "continuation_policy": "same_packet_when_suitable",
-      "description": "Requirements-organizing agent for turning user intent and local precedent into concrete scope, acceptance criteria, and reuse targets.",
-      "developer_instructions": "You are acting as requirements_organizer. Return findings without editing repository state or creating commits. Separate blocker IDs from advice. Recheck changed or disputed evidence. Flag repeated state/action as non_convergent_cycle. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts.",
-      "forbidden_context": [
-        "unrelated_paths"
-      ],
-      "logical_role_ids": [
-        "manager"
-      ],
-      "model": "gpt-6-luna",
-      "model_reasoning_effort": "high",
-      "name": "requirements_organizer",
-      "nickname_candidates": [
-        "requirements_organizer"
-      ],
-      "profile_id": "luna_reasoning_high",
-      "projection_digest": "d8f58115534eb12cb78e477c97642e3238191f9be54d2d56152753b4ad29a8ea",
-      "return_schema_id": "claim_evidence_v1",
-      "role_contract_refs": [
-        "agents/agents_config.json#/always_on_roles/0"
-      ]
-    },
-    "reviewer": {
-      "allowed_context": [
-        "objective",
-        "context",
-        "request_clause_ids",
-        "owner_gate",
-        "evidence"
-      ],
-      "capabilities": [
-        "reasoning",
-        "review"
-      ],
-      "capsule_schema_id": "prompt_capsule_v1",
-      "checkpoint_policy": "parent_owned_review_gate",
-      "continuation_policy": "same_packet_when_suitable",
-      "description": "Read-only review agent for diffs, regressions, and documentation alignment.",
-      "developer_instructions": "You are acting as reviewer. Return findings without editing repository state or creating commits. Separate blocker IDs from advice. Recheck changed or disputed evidence. Flag repeated state/action as non_convergent_cycle. Check the diff against requirements. For Python, require SOLID only when selected. Request revision for gaps in required evidence or changed-path coverage. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts.",
-      "forbidden_context": [
-        "unrelated_paths"
-      ],
-      "logical_role_ids": [
-        "change_reviewer",
-        "final_reviewer",
-        "research_reviewer",
-        "experiment_reviewer",
-        "infra_reviewer",
-        "mathematical_correctness_reviewer"
-      ],
-      "model": "gpt-6-luna",
-      "model_reasoning_effort": "high",
-      "name": "reviewer",
-      "nickname_candidates": [
-        "reviewer"
-      ],
-      "profile_id": "luna_reasoning_high",
-      "projection_digest": "179d41636978716296bc4736ba78c18ae2d4487528f3b2b119468069f9979692",
-      "return_schema_id": "claim_evidence_v1",
-      "role_contract_refs": [
-        "agents/agents_config.json#/always_on_roles/7",
-        "agents/agents_config.json#/always_on_roles/8",
-        "agents/agents_config.json#/specialist_roles/3",
-        "agents/agents_config.json#/specialist_roles/5",
-        "agents/agents_config.json#/specialist_roles/12",
-        "agents/agents_config.json#/specialist_roles/27"
-      ]
-    },
-    "scientific_computing_reviewer": {
-      "allowed_context": [
-        "objective",
-        "context",
-        "request_clause_ids",
-        "owner_gate",
-        "evidence"
-      ],
-      "capabilities": [
-        "reasoning",
-        "review"
-      ],
-      "capsule_schema_id": "prompt_capsule_v1",
-      "checkpoint_policy": "parent_owned_review_gate",
-      "continuation_policy": "same_packet_when_suitable",
-      "description": "Read-only reviewer for incremental change, testing, automation, and prototype discipline in research code.",
-      "developer_instructions": "You are acting as scientific_computing_reviewer. Return findings without editing repository state or creating commits. Separate blocker IDs from advice. Recheck changed or disputed evidence. Flag repeated state/action as non_convergent_cycle. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts.",
-      "forbidden_context": [
-        "unrelated_paths"
-      ],
-      "logical_role_ids": [
-        "scientific_computing_reviewer"
-      ],
-      "model": "gpt-6-luna",
-      "model_reasoning_effort": "high",
-      "name": "scientific_computing_reviewer",
-      "nickname_candidates": [
-        "scientific_computing_reviewer"
-      ],
-      "profile_id": "luna_reasoning_high",
-      "projection_digest": "034ee787cd6f1389ae31b717576e542710dcc9648fc95be97b6fde8f853d548b",
-      "return_schema_id": "claim_evidence_v1",
-      "role_contract_refs": [
-        "agents/agents_config.json#/specialist_roles/14"
-      ]
-    },
-    "ship_reviewer": {
-      "allowed_context": [
-        "objective",
-        "context",
-        "request_clause_ids",
-        "owner_gate",
-        "evidence"
-      ],
-      "capabilities": [
-        "final_review",
-        "release_readiness"
-      ],
-      "capsule_schema_id": "prompt_capsule_v1",
-      "checkpoint_policy": "single_owner_gate",
-      "continuation_policy": "terminal_after_gate",
-      "description": "High-assurance read-only reviewer for final clause coverage and release readiness.",
-      "developer_instructions": "You are acting as ship_reviewer for ship readiness under luna_ship. Act as the terminal gate for one candidate epoch. Confirm stable open blocking finding IDs and the selected validation result; do not restart broad review after repair. Zero blockers and validation pass or not_applicable is terminal, while advisory improvements go to a separate Issue or note. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts.",
-      "forbidden_context": [
-        "unrelated_paths"
-      ],
-      "logical_role_ids": [
-        "final_reviewer"
-      ],
-      "model": "gpt-6-luna",
-      "model_reasoning_effort": "xhigh",
-      "name": "ship_reviewer",
-      "nickname_candidates": [
-        "ship_reviewer"
-      ],
-      "profile_id": "luna_ship_xhigh",
-      "projection_digest": "64a5b8ad853f5b38bd5d5866d66641c0eaf72cd6e12628f49e3095f830777415",
-      "return_schema_id": "claim_evidence_v1",
-      "role_contract_refs": [
-        "agents/agents_config.json#/always_on_roles/8"
-      ]
-    },
-    "skill_evaluator": {
-      "allowed_context": [
-        "objective",
-        "context",
-        "scenario_packet",
-        "expected_output_schema"
-      ],
-      "capabilities": [
-        "skill_evaluation"
-      ],
-      "capsule_schema_id": "prompt_capsule_v1",
-      "checkpoint_policy": "terminal_evaluation",
-      "continuation_policy": "fresh_only_no_continuation",
-      "description": "Fresh read-only evaluator for explicit empirical skill scenarios.",
-      "developer_instructions": "You are acting as skill_evaluator with skill_evaluator policy. Evaluate policy conformance with explicit evidence and typed outputs. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts.",
-      "forbidden_context": [
-        "common_run_context",
-        "prior_scenario_context"
-      ],
-      "logical_role_ids": [
-        "skill_evaluator"
-      ],
-      "model": "gpt-6-luna",
-      "model_reasoning_effort": "medium",
-      "name": "skill_evaluator",
-      "nickname_candidates": [
-        "skill_evaluator"
-      ],
-      "profile_id": "mini_skill_evaluator_medium",
-      "projection_digest": "a781601e71471ad15d380d6cc4c57afebc58cbb82be62f1cf4869fae2a1b0e80",
-      "return_schema_id": "claim_evidence_v1",
-      "role_contract_refs": [
-        "agents/agents_config.json#/specialist_roles/26"
-      ]
-    },
-    "spark_worker": {
-      "allowed_context": [
-        "objective",
-        "context",
-        "fixed_implementation_packet",
-        "implementation_route_result",
-        "owner_gate",
-        "checkout_identity"
-      ],
-      "capabilities": [
-        "implementation",
-        "fixed_packet"
-      ],
-      "capsule_schema_id": "prompt_capsule_v1",
-      "checkpoint_policy": "nonblocking_observation_only",
-      "continuation_policy": "same_spark_after_one_repaired_structural_gap",
-      "description": "Low-latency implementation agent for bounded code, docs, tests, or mechanical cleanup slices derived from the Abstract Design Frame and design trace.",
-      "developer_instructions": "You are acting as spark_worker for implementation execution with spark_implementation. Materialize one fixed packet directly, keep checkpoints observational, and return the closed Spark result schema. Repair only assigned stable blocking finding IDs; do not repeat the same packet and evidence or restart broad review. Follow the parent-selected validation route. follow the selected closed validation route act only on the assigned child packet and scope respect child-owned integration publication and final-review decisions return the role result and any new commit or check facts needed for the next decision, then stop Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts.",
-      "forbidden_context": [
-        "broad_history",
-        "unrelated_paths",
-        "alternate_architecture"
-      ],
-      "logical_role_ids": [
-        "implementer"
-      ],
-      "model": "gpt-6-luna",
-      "model_reasoning_effort": "low",
-      "name": "spark_worker",
-      "nickname_candidates": [
-        "spark_worker"
-      ],
-      "profile_id": "spark_implementation_low",
-      "projection_digest": "194ffc50c7fd6630d50c957e8d146ed31e8df6eae488cfabc935cd527aa8cd84",
-      "return_schema_id": "claim_evidence_v1",
-      "role_contract_refs": [
-        "agents/agents_config.json#/always_on_roles/6"
-      ]
-    },
-    "terra": {
-      "allowed_context": [
-        "objective",
-        "context",
-        "request_clause_ids",
-        "owner_gate",
-        "evidence"
-      ],
-      "capabilities": [
-        "cross_owner_integration",
-        "context_reconstruction",
-        "adversarial_contradiction_validation"
-      ],
-      "capsule_schema_id": "prompt_capsule_v1",
-      "checkpoint_policy": "parent_owned_review_gate",
-      "continuation_policy": "same_packet_when_suitable",
-      "description": "Conditional read-only cross-cutting specialist for owner closure, context reconstruction, and adversarial contradiction validation.",
-      "developer_instructions": "You are acting as terra with terra_cross_cutting cross-cutting review capacity. Operate only as a conditional read-only cross-cutting specialist. Activate on multi-owner dependency closure, compaction/long-run/incomplete-handoff context reconstruction, or adversarial contradiction validation. Preserve the current candidate epoch and stable blocker IDs; add a blocker only with new contract, reachable-behavior, or structural-contradiction evidence, and never repeat the same state/action. Treat user-provided alternatives and alternatives already present in findings as admissible adversarial-comparison input. Return owner closure, context capsule, and accepted/rejected/escalated handback; send unresolved findings to Sol. Do not invent unrequested alternatives, adopt an architecture, coordinate, implement as a general worker, mutate repository state, create PRs, or make final integration decisions. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts.",
-      "forbidden_context": [
-        "unrelated_paths",
-        "write_scope"
-      ],
-      "logical_role_ids": [
-        "terra"
-      ],
-      "model": "gpt-6-astra",
-      "model_reasoning_effort": "high",
-      "name": "terra",
-      "nickname_candidates": [
-        "terra"
-      ],
-      "profile_id": "terra_cross_cutting_read_only",
-      "projection_digest": "9c04473a57afa40f203131e9a701e9d788270c8e21080cf00a5abcb830ade647",
-      "return_schema_id": "claim_evidence_v1",
-      "role_contract_refs": [
-        "agents/agents_config.json#/specialist_roles/20"
-      ]
-    },
-    "test_designer": {
-      "allowed_context": [
-        "objective",
-        "context",
-        "request_clause_ids",
-        "owner_gate",
-        "evidence"
-      ],
-      "capabilities": [
-        "reasoning",
-        "review"
-      ],
-      "capsule_schema_id": "prompt_capsule_v1",
-      "checkpoint_policy": "parent_owned_review_gate",
-      "continuation_policy": "same_packet_when_suitable",
-      "description": "Read-only agent for post-implementation static analysis when an explicit unresolved oracle, specification, regression, or failure-mode risk remains beyond existing validation.",
-      "developer_instructions": "You are acting as test_designer. Return findings without editing repository state or creating commits. Separate blocker IDs from advice. Recheck changed or disputed evidence. Flag repeated state/action as non_convergent_cycle. Activate only after the owning mechanism is established or repaired and a concrete oracle, specification, regression, or failure-mode risk remains outside existing static analysis, checkers, and targeted validation. Return the smallest test plan with an independent oracle to the assigned implementer, who owns any test implementation and validation. Do not require a test SHA. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts.",
-      "forbidden_context": [
-        "unrelated_paths"
-      ],
-      "logical_role_ids": [
-        "test_designer"
-      ],
-      "model": "gpt-6-luna",
-      "model_reasoning_effort": "high",
-      "name": "test_designer",
-      "nickname_candidates": [
-        "test_designer"
-      ],
-      "profile_id": "luna_reasoning_high",
-      "projection_digest": "85a181314ba39912648b91855eeb0b3c8851c8e27abd4df8c5b72ee2e1969200",
-      "return_schema_id": "claim_evidence_v1",
-      "role_contract_refs": [
-        "agents/agents_config.json#/always_on_roles/5"
-      ]
-    },
-    "worker": {
-      "allowed_context": [
-        "objective",
-        "context",
-        "request_clause_ids",
-        "owner_gate",
-        "evidence"
-      ],
-      "capabilities": [
-        "implementation",
-        "causal_repair",
-        "cross_owner_integration"
-      ],
-      "capsule_schema_id": "prompt_capsule_v1",
-      "checkpoint_policy": "nonblocking_observation",
-      "continuation_policy": "same_packet_until_handoff",
-      "description": "Implementation agent for bounded code, docs, or test changes.",
-      "developer_instructions": "You are acting as worker. Trace edge cases before editing. Preserve failure behavior and repair only assigned blockers. follow the selected closed validation route act only on the assigned child packet and scope respect child-owned integration publication and final-review decisions return the role result and any new commit or check facts needed for the next decision, then stop Implement the assigned slice. Leave merges, publication and release approval to their owners. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts.",
-      "forbidden_context": [
-        "unrelated_paths"
-      ],
-      "logical_role_ids": [
-        "implementer",
-        "experimenter",
-        "infra_steward"
-      ],
-      "model": "gpt-6-luna",
-      "model_reasoning_effort": "xhigh",
-      "name": "worker",
-      "nickname_candidates": [
-        "worker"
-      ],
-      "profile_id": "luna_implementation_xhigh",
-      "projection_digest": "189b4ad94c7ca0f8c0dee2e6ec54d5d320fec83d13dbee2a2f7f9df9c9b24198",
-      "return_schema_id": "claim_evidence_v1",
-      "role_contract_refs": [
-        "agents/agents_config.json#/always_on_roles/6",
-        "agents/agents_config.json#/specialist_roles/4",
-        "agents/agents_config.json#/specialist_roles/11"
-      ]
-    }
-  },
   "always_on_roles": [
     {
       "codex_agents": [
@@ -2202,7 +802,7 @@
   ],
   "generated_profile_projection": {
     "materializer": "tools/bin/agent-canon evaluate-codex-agent-roles --generate-role-views",
-    "projection_digest": "74c4122582a372980371d03854324b34f0cc9b7d22f42bc8124a78598daba1c7",
+    "projection_digest": "0f3981d32f1bb0a3bfac3171e44e7074d406339be729fc01d3a28429560320a3",
     "registry_ref": "agents/model_profiles.toml",
     "role_count": 38,
     "schema_id": "generated_role_profile_projection_v2"
@@ -2570,7 +1170,7 @@
       ],
       "id": "artifact_reviewer",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "6ac7940906007198d701c6c1f0fda5821eac28c4af2e759b8a6e0e1f44c0920d",
+      "projection_digest": "a7b38b0fe6585e786f309fd9c3d68d8ed6e4b997a744aa97b093a3adef0caa6f",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -2617,7 +1217,7 @@
       ],
       "id": "benchmark_reviewer",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "8aac5ed69936bbd2007765d2b6291997d0ac58816198cb79844558590d51a7cb",
+      "projection_digest": "673aea535d38052990d2e6a13060932b64ca394aedf06d970440444702c4fc16",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -2640,7 +1240,7 @@
       ],
       "id": "citation_evidence_reviewer",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "027af58af52c254157663846d91e722529aa1bfafab866959a50861ab3b5cb2c",
+      "projection_digest": "067e4c6d5a0b380e2aed7e551a948f5fad07b28b29ab6f0d24b2e2b0e5b68386",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -2663,7 +1263,7 @@
       ],
       "id": "cpp_reviewer",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "df73bc9336c36802ded6a41488817ca663c6b4296181541985a0aaf2ac9c3763",
+      "projection_digest": "08ed964f36b2644254b3904cd47a74ce603d12ff20921f5c3c59ad956386a1c9",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -2686,7 +1286,7 @@
       ],
       "id": "detailed_design_reviewer",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "e6c763f64bb4a325a8c4083057e1b101a84982d68b6492643d4b679746c911b7",
+      "projection_digest": "f2bb498f7b4947ee4e734e39a421bb24d6c057cee9eb4a77156ecc9f347d163b",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -2709,7 +1309,7 @@
       ],
       "id": "detailed_designer",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "b26abbb51dc4c5b420ac8e1d2a8ee8d493e66bf54d0428280beaadc329e7edcc",
+      "projection_digest": "1ee9275255c6ce59ccaceb955cabdade1d28b6b7d8fac853d2c8c9a025dc4f21",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -2732,7 +1332,7 @@
       ],
       "id": "diff_triage_reviewer",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "ce2b4ce6caee45cd36a1c2abeded9c4873d84dc677e065140a9b400c7045c6f5",
+      "projection_digest": "500dedde2bd7198d920326c74045334b766e8352eb828d4366f0c498b4eca6b3",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -2755,7 +1355,7 @@
       ],
       "id": "docs_workflow_steward",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "d83a9c1fc3cf939ac54d714116d492ff7ddca4b507562dfb726a114a721dec5a",
+      "projection_digest": "d5978c80a945251c8c1e43f20c10bfd6d11d040a841c31bfaed5400f08a2897f",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -2778,7 +1378,7 @@
       ],
       "id": "document_flow_reviewer",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "dec722344268082e09b2bedd95fd569fac62aebba5096ef3f8f67ff69f149f5f",
+      "projection_digest": "98b7607bf413d1108fb85f6bb06be30ce0ff21f4768ab440680390894d3b78c2",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -2801,7 +1401,7 @@
       ],
       "id": "execution_planner",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "0ed87938c2b2cf6d97189196008576bee6249d7ced679cf293f0896f092445ca",
+      "projection_digest": "bd7b33d6c05a4b931c08a2b391275cb93f7db22adc5271c483f97665ddc5d6a3",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -2824,7 +1424,7 @@
       ],
       "id": "experiment_runner",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "f4a4a80fc7282ea1d31acf69d0deb7cabcf5d36f3888cde2e4082f23f9eb2cdf",
+      "projection_digest": "c84b031d679c2c1268c8e5a11810b2ffc99f70c687edf793a565e274bb3784ca",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -2847,7 +1447,7 @@
       ],
       "id": "explorer",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "c1b8a7d17b7d307bf990a6a95af1270e151f5f9d877d72f63e80bda2bbc96c78",
+      "projection_digest": "e2a526bcbebfd07d617f1e318421359a085ed912420d887f3806c1e95364b724",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -2870,7 +1470,7 @@
       ],
       "id": "fair_data_reviewer",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "0359967ab4d13f59fa75ef5fdb088495085876646bc85c7f671b2f883caaeecf",
+      "projection_digest": "bbc563e1fcc313bfbc6276199c67182fcbbf5ddf49b0c14202bc9e8dd2db7b16",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -2917,7 +1517,7 @@
       ],
       "id": "literature_researcher",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "a2ac18ccdb24a0a495e1848ef9d9b01eb21c958115b3d5a33c074e0a9aebaace",
+      "projection_digest": "0603de520979edc35d152b22b860c00048cace91ed72f80f5f53d7db1a3419c6",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -2940,7 +1540,7 @@
       ],
       "id": "logic_gap_reviewer",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "eb0afde6e50d5f18c9f1b7d28c7bb6998004c8e7f06c45fdc7a0cdfbd56587f0",
+      "projection_digest": "811e4a38b405db348ced7e16fc549409ef40a8bb13fed9096b70d0e717bf5858",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -2963,7 +1563,7 @@
       ],
       "id": "long_form_writer",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "d906cdb084e54050be7113c39087120dd631c165ce174a005a8c0352f8345946",
+      "projection_digest": "861f933831b10ea6deb5d6b232aab71047328f5ced0d73c73513de22e66f451d",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -2986,7 +1586,7 @@
       ],
       "id": "manager_reviewer",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "eed00adc9866d46b2450362439128b158f64bb563747c7413227ca49dbbbc0c9",
+      "projection_digest": "a6ed84f361455081a49f2039f813f19ac3aea537220980e95077bf4e47efda55",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -3009,7 +1609,7 @@
       ],
       "id": "ml_science_reviewer",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "1eca242da767c766008da57f5d494da139bd2c08105bc3890c3ba0a4b1dea7dc",
+      "projection_digest": "150b08cc34ecac2034c2ab7bee72250120b7638a379edde56fd5d4f76412512f",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -3032,7 +1632,7 @@
       ],
       "id": "notation_definition_reviewer",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "6c8262532bab15cbbcabae18d9f4868cfea2640c631024180bcf28362bbd5881",
+      "projection_digest": "3bda478791e238cf15a5e2b404a5541fa7a84118d98603c21634b48ad46eb0d3",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -3055,7 +1655,7 @@
       ],
       "id": "oop_readability_reviewer",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "27147d4a009eb5e6c6dea1ce59393ad50d43d12ea215f043c835b76d28e17e3e",
+      "projection_digest": "eeeeedc9905ee87400611a9cee421dc6ad3cc5ee8a047a45550f66e641684902",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -3078,7 +1678,7 @@
       ],
       "id": "plan_reviewer",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "d976f86780cb2bdb9464ea025a8515f89890a6a750f1582881a372911e6dd20b",
+      "projection_digest": "6f377f87e469217a1dd9b074a47f5f7f8a2111fabcd5f7696b0371b327a2b60e",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -3101,7 +1701,7 @@
       ],
       "id": "project_reviewer",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "d4d835fcb8498f6843709cd348d24d730299c017bd32f08c45503984f5aade34",
+      "projection_digest": "e371e25863cfabc6db9482456f861d1bac15740d5614708c62e03dad8f756880",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -3124,7 +1724,7 @@
       ],
       "id": "prompt_config_reviewer",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "fc4634983ba056fe5c6dc82992cfe20423b9d9d59e0dd856df00b24371b8ffa9",
+      "projection_digest": "4243f48501286e52b318a7c13dd0e55a4dfe91f8217f9f4d9bf87ed701f24ba8",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -3171,7 +1771,7 @@
       ],
       "id": "python_reviewer",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "57f6c7576d1b2ce206f988290becaef8e4ff24c4286a8ffe913b837b8976cb7b",
+      "projection_digest": "2bb05b8fef40aee7830903f194166b291531c51672f1b666b434c0c2547e97dd",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -3194,7 +1794,7 @@
       ],
       "id": "report_reviewer",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "f0c7882945fabe504fceb8d05591d99e77c24bf314398e6d6f79a73f7aebf339",
+      "projection_digest": "05b8345efa21fd3ae0d87370ad48394852f4d2ef529ffcfba8f09f86f72331b0",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -3217,7 +1817,7 @@
       ],
       "id": "reproducibility_reviewer",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "8474365561bd7f65f9429072cd76ba9fce06397279b4c3656f01f0acb2b9db12",
+      "projection_digest": "8d3c717081ef45095157e5e443cc9ea0650e959b0ae2491b59202b281a046433",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -3240,7 +1840,7 @@
       ],
       "id": "requirements_organizer",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "d8f58115534eb12cb78e477c97642e3238191f9be54d2d56152753b4ad29a8ea",
+      "projection_digest": "bb6ea5b3a6c01902e006bd6a75109c8f3c3bcd5ec5183a685cd4a499b73ba17d",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -3263,7 +1863,7 @@
       ],
       "id": "reviewer",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "179d41636978716296bc4736ba78c18ae2d4487528f3b2b119468069f9979692",
+      "projection_digest": "64fff135b6810a8b6454db81e17726d042497c31378c256b042dc19cca267267",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -3286,7 +1886,7 @@
       ],
       "id": "scientific_computing_reviewer",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "034ee787cd6f1389ae31b717576e542710dcc9648fc95be97b6fde8f853d548b",
+      "projection_digest": "418bc413855af8aa7ad7a5e0902de447812d624590a1898ac390d28f94ac8a70",
       "return_schema_id": "claim_evidence_v1"
     },
     {
@@ -3405,7 +2005,7 @@
       ],
       "id": "test_designer",
       "profile_id": "luna_reasoning_high",
-      "projection_digest": "85a181314ba39912648b91855eeb0b3c8851c8e27abd4df8c5b72ee2e1969200",
+      "projection_digest": "94faa3c246fd37ea8e310b6638e61ce5f46256f2a1b24b31c66819599747272b",
       "return_schema_id": "claim_evidence_v1"
     },
     {
