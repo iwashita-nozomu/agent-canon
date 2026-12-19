@@ -13,11 +13,10 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 const HELP: &str = "Usage: agent-canon code-complexity [--root ROOT] [--base REV] \
-[--target REV] [--review] [-- PATH ...]\n\n\
+[--target REV] [-- PATH ...]\n\n\
 Measure the gzip description length of selected committed files, including paths and modes.\n\
 The target defaults to HEAD.\n\
 Supply --base to compare two snapshots with the same repository-relative paths.\n\
-For code review use --review with --base: inspect the committed diff without a numeric reward.\n\
 Measurement output is JSON. upper_bound_bits bounds plain Kolmogorov complexity on the documented tagged machine.\n\
 The delta compares description lengths; the exact shortest program is uncomputable in general.";
 
@@ -25,7 +24,6 @@ struct Options<'a> {
     root: PathBuf,
     base: Option<&'a str>,
     target: &'a str,
-    review: bool,
     paths: &'a [String],
 }
 
@@ -35,7 +33,6 @@ impl<'a> Options<'a> {
             root: PathBuf::from("."),
             base: None,
             target: "HEAD",
-            review: false,
             paths: &[],
         };
         let mut remaining = args.iter();
@@ -49,7 +46,6 @@ impl<'a> Options<'a> {
                 "--root" => options.root = PathBuf::from(remaining.next().ok_or_else(value)?),
                 "--base" => options.base = Some(remaining.next().ok_or_else(value)?),
                 "--target" => options.target = remaining.next().ok_or_else(value)?,
-                "--review" => options.review = true,
                 _ => return Err(format!("unexpected argument {argument:?}")),
             }
         }
@@ -250,53 +246,12 @@ fn report(options: Options<'_>) -> Result<Report<'_>, String> {
     })
 }
 
-fn show_review(options: &Options<'_>) -> Result<(), String> {
-    let base = options.base.ok_or("--review requires --base")?;
-    let base = resolve_commit(&options.root, base)?;
-    let target = resolve_commit(&options.root, options.target)?;
-    let to_root = git_stdout(&options.root, &["rev-parse".into(), "--show-cdup".into()])?;
-    writeln!(
-        io::stdout().lock(),
-        "Source diff: {base} -> {target}\nReview names and units, control flow, and caller obligations against the required behavior."
-    )
-    .map_err(|error| error.to_string())?;
-    let status = Command::new("git")
-        .current_dir(options.root.join(to_root.trim_end()))
-        .args([
-            "--no-pager",
-            "--no-replace-objects",
-            "--literal-pathspecs",
-            "diff",
-            "--patch",
-            "--no-color",
-            "--no-ext-diff",
-            "--no-textconv",
-            "--no-renames",
-            "--no-relative",
-            "--ignore-submodules=none",
-            &base,
-            &target,
-            "--",
-        ])
-        .args(options.paths)
-        .status()
-        .map_err(|error| error.to_string())?;
-    if status.success() {
-        Ok(())
-    } else {
-        Err(format!("git diff failed: {status}"))
-    }
-}
-
 pub fn run(args: &[String]) -> i32 {
     if matches!(args, [arg] if matches!(arg.as_str(), "--help" | "-h")) {
         println!("{HELP}");
         return 0;
     }
     let result = Options::parse(args).and_then(|options| {
-        if options.review {
-            return show_review(&options);
-        }
         let report = report(options)?;
         let mut stdout = io::stdout().lock();
         serde_json::to_writer_pretty(&mut stdout, &report).map_err(|error| error.to_string())?;

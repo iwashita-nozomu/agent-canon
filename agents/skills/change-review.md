@@ -119,8 +119,8 @@ from this Skill file's directory.
    branches and upstream-guaranteed checks are deletion candidates.
    For generated-code comparisons, establish behavior and supported-input
    equivalence, then inspect the changed identifiers, control flow, and caller
-   responsibilities. The [code-complexity review view](../../documents/tools/code_complexity.md#生成コードのレビュー)
-   shows the source diff without a score. Base acceptance on concrete findings.
+   responsibilities. Use the committed source diff from `git diff` and base
+   acceptance on concrete findings, not a compression score.
 5. Check generated views against their source. Reuse applicable validation;
    select a language, numerical, or
    document specialist only for unresolved risk in that changed surface.
