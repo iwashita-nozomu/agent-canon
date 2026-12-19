@@ -49,6 +49,7 @@ impl Counter {
         }
     }
 
+    #[cfg(test)]
     fn get(&self, key: &str) -> u64 {
         self.0
             .iter()
