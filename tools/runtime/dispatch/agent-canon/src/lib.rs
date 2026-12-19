@@ -22,7 +22,6 @@
 // downstream implementation entrypoint_composer.rs owns consumer entrypoint composition
 // downstream implementation native_release.rs owns source-bound native releases
 // downstream implementation open_ontology.rs owns optional Open Ontologies provider integration
-// downstream implementation compare_agent_run_paths.rs owns the run-path comparison API
 // downstream implementation codex_runtime_summary.rs owns bounded Codex runtime summary export
 // downstream implementation export_agent_loop_traces.rs projects selected completed subagent events into the single-agent-loop trace format
 // downstream implementation template_bundle.rs owns native template package operations
@@ -68,7 +67,6 @@ pub mod check_proof_trace_alignment;
 pub mod code_template_rendering;
 pub mod codex_agent_role_eval;
 pub mod codex_runtime_summary;
-pub mod compare_agent_run_paths;
 pub mod container_runtime;
 pub mod convention_compliance;
 pub mod cpp_source_canonical_ir;
