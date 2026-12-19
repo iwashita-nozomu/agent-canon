@@ -1,6 +1,6 @@
 ---
 name: report-writing
-description: "Use when drafting or revising a reader-facing report, decision brief, or evidence summary. Keep raw artifacts with their owner; invoke other Skills only for needed structure, figures, or format-specific writing."
+description: "Write reports, decision briefs and evidence summaries from existing results."
 ---
 
 <!--

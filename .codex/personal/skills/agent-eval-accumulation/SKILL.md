@@ -1,6 +1,6 @@
 ---
 name: agent-eval-accumulation
-description: "Use when AgentCanon eval collection or repair is selected to establish required evidence; runs registered producers, validates family accumulation, and archives reports. Read-only observation of missing, stale, or failing evidence alone does not activate this repair loop."
+description: "Collect, repair or archive selected AgentCanon Eval results. Use log analysis for inspection."
 ---
 
 <!--

@@ -48,7 +48,7 @@ skill_families:
     shim: .codex/personal/skills/task-routing/SKILL.md
     discovery:
       name: task-routing
-      description: "Use when choosing short AgentCanon tool, skill, profile, check, runtime, closeout, or evidence routes from long candidate names, broad workflow text, routing misses, over-constrained related-skill candidates, public/system skill delegation, skill splitting, or skill/tool routing refactors."
+      description: "Choose an AgentCanon command or Skill from ambiguous routes, or repair routing rules."
     routing:
       stage_policy: active
       reason: skill/tool routing architecture or route contract design is in scope
@@ -348,7 +348,7 @@ skill_families:
     shim: .codex/personal/skills/tool-finding-report/SKILL.md
     discovery:
       name: tool-finding-report
-      description: "Use when running tools or checkers to report findings for the requested scope. Preserve raw or structured evidence as needed; prioritize findings when triage requires it and compare before/after impact only when requested."
+      description: "Report tool findings with the evidence needed for the requested decision."
     routing:
       stage_policy: active
       reason: tool warning, checker finding, hardcoded guard, or static-analysis finding must become a typed finding packet
@@ -403,7 +403,7 @@ skill_families:
     shim: .codex/personal/skills/agent-log-analysis/SKILL.md
     discovery:
       name: agent-log-analysis
-      description: "Use when analyzing accumulated AgentCanon skill/tool/workflow/hook/eval logs, missed or late skill invocation, routing misses, weak skills, over-constrained related-skill coverage, or selection gaps; reuse existing structured summaries and use bounded snapshot-qualified drilldown when needed. Archive maintenance, dashboard repair, and eval reruns are separate selected operations, not analysis prerequisites."
+      description: "Analyze recorded Skill, workflow, hook and Eval usage, routing misses, and repeated work."
     routing:
       stage_policy: active
       reason: skill/tool/workflow routing misses or selection coverage require runtime log analysis
@@ -454,7 +454,7 @@ skill_families:
     shim: .codex/personal/skills/runtime-log-repair/SKILL.md
     discovery:
       name: runtime-log-repair
-      description: "Use when AgentCanon runtime dashboard evidence should be turned into owner-routed repair work, including dashboard next actions, repair failing hook evidence, hook entries status=fail, workflow attribution gaps, consulted source URLs, reference missing URLs, AGENT_RUNTIME_DASHBOARD_HOOK_WORKFLOW_MISSING, or AGENT_RUNTIME_DASHBOARD_REFERENCE_MISSING_URLS."
+      description: "Repair observed dashboard, hook, workflow attribution or reference-capture failures."
     routing:
       stage_policy: active
       reason: structured runtime dashboard evidence needs owner-routed repair work
@@ -484,7 +484,7 @@ skill_families:
     shim: .codex/personal/skills/agent-eval-accumulation/SKILL.md
     discovery:
       name: agent-eval-accumulation
-      description: "Use when AgentCanon eval collection or repair is selected to establish required evidence; runs registered producers, validates family accumulation, and archives reports. Read-only observation of missing, stale, or failing evidence alone does not activate this repair loop."
+      description: "Collect, repair or archive selected AgentCanon Eval results. Use log analysis for inspection."
   - id: agent-canon-update
     purpose: Update and publish standalone AgentCanon source and its shared bootstrap runtime through a qualified source PR.
     canonical_doc: agents/skills/agent-canon-update.md
@@ -510,7 +510,7 @@ skill_families:
     shim: .codex/personal/skills/agent-canon-bootstrap/SKILL.md
     discovery:
       name: agent-canon-bootstrap
-      description: "Use when AgentCanon's shared Python, Rust, or LSP tool runtime must be installed, started, targeted, inspected, updated, evaluated, or removed; project builds and tests remain in the project Docker/test-runner plane."
+      description: "Install, target, inspect, update or remove the shared AgentCanon tool runtime."
     routing:
       stage_policy: active
       reason: AgentCanon shared tool-runtime lifecycle, target admission, typed dispatch, eval archive, or cleanup is in scope
@@ -613,14 +613,14 @@ skill_families:
     shim: .codex/personal/skills/agent-update-branch/SKILL.md
     discovery:
       name: agent-update-branch
-      description: "Use when private knowledge or eval records need a local update route, or selected shared-source improvements need an isolated update branch and local integration; parent adoption remains a separate consumer operation."
+      description: "Route private records or isolate shared AgentCanon updates on a Git branch."
   - id: report-writing
     purpose: Draft reader-facing reports and evidence summaries while preserving claim grounding, limitations, and next actions.
     canonical_doc: agents/skills/report-writing.md
     shim: .codex/personal/skills/report-writing/SKILL.md
     discovery:
       name: report-writing
-      description: "Use when drafting or revising a reader-facing report, decision brief, or evidence summary. Keep raw artifacts with their owner; invoke other Skills only for needed structure, figures, or format-specific writing."
+      description: "Write reports, decision briefs and evidence summaries from existing results."
     routing:
       stage_policy: active
       reason: reader-facing report, decision brief, or evidence summary is in scope
@@ -650,7 +650,7 @@ skill_families:
     shim: .codex/personal/skills/prose-reasoning-graph/SKILL.md
     discovery:
       name: prose-reasoning-graph
-      description: "Use when existing prose should be converted into a SQLite-backed structure graph under an explicit external runtime, diagnosed for discourse/argument/evidence/experiment gaps, explained in natural language, and handed off to writing or review skills with split/merge/bridge/reorder rewrite packets."
+      description: "Analyze document structure, claims and evidence in an external graph, or request a rewrite plan."
     routing:
       stage_policy: deferred
       reason: prose structure graphing, diagnostics, or rewrite handoff is in scope
@@ -686,7 +686,7 @@ skill_families:
     shim: .codex/personal/skills/code-visualization/SKILL.md
     discovery:
       name: code-visualization
-      description: "Use when visualizing code, repository structure, runtime behavior, state, data movement, dependencies, types, proof status, or document diagrams; also selects for OMM recursive architecture trees and UIGraph service catalogs or Lens flows. Chooses source owner, view, and native renderer or conditional external provider."
+      description: "Visualize code, dependencies or runtime flows, including OMM, UIGraph and Lens."
     routing:
       stage_policy: active
       triggers:
@@ -785,7 +785,7 @@ skill_families:
     shim: .codex/personal/skills/structure-refactor/SKILL.md
     discovery:
       name: structure-refactor
-      description: "Use when repository structure review, repo-refactor requests, expected AgentCanon layout, directory responsibilities, canonical README ownership, path layout, root views, project .codex/.agents views, personal ~/.codex runtime boundaries, or responsibility-scope maps must be reviewed, repaired, or refactored using structure contracts, recursive directory README analysis, source/view ownership checks, stale-surface sweeps, dependency manifests, and behavior-preserving move/rename gates."
+      description: "Review or reorganize repository layout, source ownership, generated views, and affected references."
     routing:
       stage_policy: active
       reason: repository structure, source ownership, path responsibility, or Codex runtime surface boundaries are in scope
@@ -848,7 +848,7 @@ skill_families:
     shim: .codex/personal/skills/user-guided-debugging/SKILL.md
     discovery:
       name: user-guided-debugging
-      description: "Use when the user explicitly requests one-issue-at-a-time debugging with visible pre-edit problems. Present the next issue after each fix while continuing agreed work and validation unless the user sets a stop or wait boundary."
+      description: "Debug one issue at a time with visible pre-edit evidence when explicitly requested."
     routing:
       stage_policy: active
       reason: user explicitly asks for one-issue-at-a-time debugging or visible problem statements before each edit
@@ -886,7 +886,7 @@ skill_families:
     shim: .codex/personal/skills/grilling/SKILL.md
     discovery:
       name: grilling
-      description: "Use when the user explicitly asks to grill a plan, decision, or idea; ask the settled prerequisite frontier in rounds with recommendations, inspect facts through the agent, and wait for shared understanding before any action."
+      description: "Use only on an explicit request to grill a plan or decision interactively."
     routing:
       stage_policy: active
       reason: user explicitly requests a read-only design-tree grilling interview
@@ -1008,7 +1008,7 @@ skill_families:
     shim: .codex/personal/skills/parent-repository-audit/SKILL.md
     discovery:
       name: parent-repository-audit
-      description: "Use when auditing an AgentCanon-consuming parent repository across structure, ownership, environment, dependencies, code and types, OOP, tests, docs and design trace, CI/hooks/skills, templates, or Git/PR lifecycle, with owner-routed repair and finding closure."
+      description: "Audit an AgentCanon consumer repository across ownership, implementation, tests and operations."
     routing:
       stage_policy: active
       reason: parent repository audit capability requires deterministic unit selection and owner-routed finding closure
@@ -1092,7 +1092,7 @@ skill_families:
     shim: .codex/personal/skills/gpu-execution/SKILL.md
     discovery:
       name: gpu-execution
-      description: "Use when planning, running, validating, or diagnosing GPU/CUDA/JAX/XLA/IREE execution, selecting an available GPU index or UUID for native Docker, optional free-GPU admission or reservation, nvidia-smi evidence, arbitrary pytest/benchmark/diagnostic argv, managed ExperimentRunner runs, GPU validation blockers, or preallocation-disabled JAX/XLA execution."
+      description: "Plan, run or diagnose GPU workloads, CUDA/JAX toolchains, device selection and resource allocation."
     routing:
       stage_policy: active
       reason: GPU/CUDA/JAX/XLA/IREE execution, native Docker device selection, optional strict admission, managed experiment execution, or preallocation-disabled validation is in scope
@@ -1129,7 +1129,7 @@ skill_families:
     shim: .codex/personal/skills/computational-optimization/SKILL.md
     discovery:
       name: computational-optimization
-      description: "Use to check the premises and conclusions of a mathematical specification. Also use for loss functions and changes to their terms, numerical optimization, solvers, preconditioners, convergence, gradients, Jacobians, Hessians, KKT conditions, tolerances, and optimization benchmarks."
+      description: "Check mathematical premises and derivations, losses, gradients, solvers and numerical performance."
     routing:
       stage_policy: active
       reason: numerical optimization, solver, convergence, derivative, or KKT validation contract is in scope
@@ -1195,21 +1195,21 @@ skill_families:
     shim: .codex/personal/skills/formal-proof-workflow/SKILL.md
     discovery:
       name: formal-proof-workflow
-      description: "Use when mathematical claims need direct formalization, JIT-canonical implementation claims need a checked code-to-theorem link, or explicitly selected RDF/OWL claims need certificate checking; keep failed searches and tool or environment failures separate from checked counterexamples."
+      description: "Formalize claims, check JIT proof links, or verify explicitly selected ontology certificates."
   - id: lean-algorithm-design
     purpose: Design candidate algorithms directly in Lean before production implementation, prove or refute the mathematical design contract, and hand checked definitions to implementation.
     canonical_doc: agents/skills/lean-algorithm-design.md
     shim: .codex/personal/skills/lean-algorithm-design/SKILL.md
     discovery:
       name: lean-algorithm-design
-      description: "Use when an algorithm should be designed and checked in Lean before production implementation; models candidate algorithms independently of existing code paths, proves or refutes convergence, stopping, certificate, filter/restoration, and inner-solver contracts, then hands a checked design contract to implementation or implementation-derived proof workflows."
+      description: "Design an algorithm in Lean before implementation and check its mathematical guarantees."
   - id: algorithm-proof-exploration
     purpose: Explore algorithm choices under proof obligations by building JIT-canonical IR, theorem graphs, algorithmic blocker frontiers, and algorithm-change handoffs for formal-proof adoption.
     canonical_doc: agents/skills/algorithm-proof-exploration.md
     shim: .codex/personal/skills/algorithm-proof-exploration/SKILL.md
     discovery:
       name: algorithm-proof-exploration
-      description: "Use when exploring, refactoring, or choosing an algorithm under proof obligations; builds JIT-canonical IR, lemma dependency graphs, algorithmic blocker frontiers, and algorithm-change guidance before handing terminal proof work to formal-proof-workflow."
+      description: "Explore algorithm changes under proof obligations using implementation IR and theorem dependencies."
     routing:
       stage_policy: active
       reason: algorithm repair, proof obligations, theorem frontiers, or algorithm-change guidance are in scope
@@ -1297,7 +1297,7 @@ skill_families:
     shim: .codex/personal/skills/devcontainer-exec/SKILL.md
     discovery:
       name: devcontainer-exec
-      description: "Use only when an explicitly selected existing project Dev Container needs a targeted command through devcontainer exec; AgentCanon's shared tools and LSPs use agent-canon-bootstrap, and project tests use the project Docker/test runner."
+      description: "Run a targeted command in an explicitly selected existing project Dev Container."
     routing:
       stage_policy: active
       reason: explicit compatibility execution belongs in an already-running project Dev Container; AgentCanon runtime work belongs in agent-canon-bootstrap

@@ -1,6 +1,6 @@
 ---
 name: formal-proof-workflow
-description: "Use when mathematical claims need direct formalization, JIT-canonical implementation claims need a checked code-to-theorem link, or explicitly selected RDF/OWL claims need certificate checking; keep failed searches and tool or environment failures separate from checked counterexamples."
+description: "Formalize claims, check JIT proof links, or verify explicitly selected ontology certificates."
 ---
 
 <!--

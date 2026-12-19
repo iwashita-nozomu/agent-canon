@@ -1,6 +1,6 @@
 ---
 name: user-guided-debugging
-description: "Use when the user explicitly requests one-issue-at-a-time debugging with visible pre-edit problems. Present the next issue after each fix while continuing agreed work and validation unless the user sets a stop or wait boundary."
+description: "Debug one issue at a time with visible pre-edit evidence when explicitly requested."
 ---
 
 <!--

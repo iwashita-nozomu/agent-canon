@@ -4248,10 +4248,16 @@ _agent_canon_install_rtk() {
   local history="$home_root/.local/share/rtk"
   [[ "${CODEX_HOME:-$home_root/.codex}" == "$home_root/.codex" &&
      ! -L "$home_root/.codex/hooks.json" && "$home_root/.codex/config.toml" -ef "$config" ]] || return 2
-  if [[ -L "$home_root/.codex/AGENTS.md" ]]; then
-    "$target" init -g --codex --hook-only >/dev/null || return $?
-  else
+  local guidance="$home_root/.codex/AGENTS.md"
+  local brief="RTK condenses command output automatically. Use rtk bypass only for missing evidence. For small edits, read the target and tests together, trace boundary inputs through the existing code, then verify the change. Report the result and essential evidence once."
+  if [[ ! -L "$guidance" ]]; then
     "$target" init -g --codex >/dev/null || return $?
+    # Only replace RTK's standalone pointer or its re-addition to our own brief.
+    if printf '@%s/.codex/RTK.md\n' "$home_root" | cmp -s - "$guidance" ||
+       printf '%s\n\n@%s/.codex/RTK.md\n' "$brief" "$home_root" | cmp -s - "$guidance"; then
+      staged=$(mktemp "$home_root/.codex/.rtk-guidance.XXXXXX") || return $?
+      printf '%s\n' "$brief" > "$staged" && mv -f -- "$staged" "$guidance" || return 2
+    fi
   fi
   [[ "$(command -v rtk)" -ef "$target" ]] || {
     _agent_canon_json_warning rtk_path_missing "Add $home_root/.local/bin to the Codex PATH"

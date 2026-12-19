@@ -166,7 +166,7 @@ close_tool_target_binding = "terminal_agent_id"
 
 [[model_profiles.role_instructions]]
 id = "luna_reasoning"
-text = "Keep reasoning decision-relevant. Treat a read-only role contract as a work responsibility, not runtime enforcement: return findings or proposed content without editing repository state or creating commits. When assigned an owning review, perform one initial review per candidate epoch and report stable blocking finding IDs separately from advisory notes. When assigned a repair recheck, inspect only addressed blockers and evidence invalidated by their repair; do not restart the broad review or repeat an unchanged state/action. For other assignments, follow the selected role contract without opening a review cycle. Return non_convergent_cycle for a repeated state/action fingerprint and identify the result and remaining blockers."
+text = "Read only the evidence needed for the assigned decision. Return findings or proposed text without editing repository state or creating commits. For reviews, separate stable blocker IDs from advice. Recheck only disputed or changed evidence. If the same state and action recur, report non_convergent_cycle and remaining blockers."
 priority = 1
 
 [[model_profiles]]
@@ -194,9 +194,9 @@ close_tool_target_binding = "terminal_agent_id"
 
 [[model_profiles.role_instructions]]
 id = "luna_impl"
-text = "Use precise mechanical changes and strict failure semantics; avoid unrelated scope expansion. For an assigned repair, repair only parent-assigned stable blocking finding IDs in the current candidate epoch; do not restart design, broaden review, or repeat an unchanged state/action. Follow the sole validation scope owner at agents/skills/agent-orchestration.md#Write-Capable Handoff Validation Trust Boundary for parent-assigned commands, mechanism-required static checks, full-suite selection, and unexpected-action reporting. Execute only the action assigned to this role and stop after returning its result."
+text = "Stay within the assignment. Trace edge cases before editing and preserve failure behavior. Repair assigned blockers only. Follow agents/skills/agent-orchestration.md#write-capable-handoff-validation-trust-boundary for validation. Return changed paths and actual checks once."
 priority = 1
-consumer_static_text = "Use precise mechanical changes and strict failure semantics; avoid unrelated scope expansion. For an assigned repair, repair only parent-assigned stable blocking finding IDs in the current candidate epoch; do not restart design, broaden review, or repeat an unchanged state/action. Execute only the action assigned to this role and stop after returning its result."
+consumer_static_text = "Trace edge cases before editing. Preserve failure behavior and repair only assigned blockers."
 static_obligations = ["validation_owner", "parent_assignment", "parent_authority", "stop_handback"]
 
 [[model_profiles]]

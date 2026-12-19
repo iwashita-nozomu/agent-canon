@@ -1,6 +1,6 @@
 ---
 name: runtime-log-repair
-description: "Use when AgentCanon runtime dashboard evidence should be turned into owner-routed repair work, including dashboard next actions, repair failing hook evidence, hook entries status=fail, workflow attribution gaps, consulted source URLs, reference missing URLs, AGENT_RUNTIME_DASHBOARD_HOOK_WORKFLOW_MISSING, or AGENT_RUNTIME_DASHBOARD_REFERENCE_MISSING_URLS."
+description: "Repair observed dashboard, hook, workflow attribution or reference-capture failures."
 ---
 
 <!--

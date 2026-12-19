@@ -1,6 +1,6 @@
 ---
 name: algorithm-proof-exploration
-description: "Use when exploring, refactoring, or choosing an algorithm under proof obligations; builds JIT-canonical IR, lemma dependency graphs, algorithmic blocker frontiers, and algorithm-change guidance before handing terminal proof work to formal-proof-workflow."
+description: "Explore algorithm changes under proof obligations using implementation IR and theorem dependencies."
 ---
 
 <!--

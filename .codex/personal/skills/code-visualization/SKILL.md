@@ -1,6 +1,6 @@
 ---
 name: code-visualization
-description: "Use when visualizing code, repository structure, runtime behavior, state, data movement, dependencies, types, proof status, or document diagrams; also selects for OMM recursive architecture trees and UIGraph service catalogs or Lens flows. Chooses source owner, view, and native renderer or conditional external provider."
+description: "Visualize code, dependencies or runtime flows, including OMM, UIGraph and Lens."
 ---
 
 <!--
