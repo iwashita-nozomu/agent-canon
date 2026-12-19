@@ -90,7 +90,11 @@ or a suspected missing predecessor could change the repair.
 
 - For dependency-header format, graph semantics, or owner-tool questions, use
   [dependency-manifest-design](../../documents/design/dependency-manifest-design.md)
-  and its existing check commands.
+  and its existing check commands. Use `git diff --name-status -M` and
+  `git diff --stat` for the diff itself. When dependency expansion is needed,
+  run `tools/analysis/dependencies/run_repo_dependency_review.sh` directly for
+  the selected checkout; use `--fail-missing` when manifests are mandatory.
+  A rename can affect dependencies of both the old and new path.
 - If symbol/reference evidence could change scope, install the project’s supported
   indexer or language server through its usual toolchain, and use the
   [upstream tools directly](../../documents/tools/scip_index.md).

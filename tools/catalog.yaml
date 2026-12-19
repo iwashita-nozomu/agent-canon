@@ -481,26 +481,6 @@ entries:
     tests:
       - tests/agent_tools/test_render_dependency_manifest_graph.py
 
-  - id: git-dependency-diff-summary
-    public: true
-    summary: Summarizes Git diffs with dependency-header edit-scope artifacts.
-    path: tools/runtime/dispatch/agent-canon/src/git_dependency_diff_summary.rs
-    family: agent_tools
-    role: checker
-    status: canonical
-    command: tools/bin/agent-canon git-dependency-diff-summary
-    dispatch: {runtime: rust, argv: [tools/bin/agent-canon, git-dependency-diff-summary]}
-    writes: true
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/git_dependency_diff_summary.md
-      - documents/design/dependency-manifest-design.md
-    tests:
-      - tools/runtime/dispatch/agent-canon/tests/git_dependency_diff_summary_native.rs
-
   - id: classify-path-risk
     public: true
     summary: Classifies changed paths into runtime profiles and targeted validation checks.

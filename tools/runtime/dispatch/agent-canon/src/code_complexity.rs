@@ -2,10 +2,10 @@
 // contract implementation
 // responsibility Measures the compressed size of selected Git snapshot contents.
 // upstream design ../../../../../documents/tools/code_complexity.md input and measurement contract
-// upstream implementation git_dependency_diff_summary.rs shared Git output adapters
+// upstream implementation git_read.rs shared Git output adapter
 // @dependency-end
 
-use agent_canon::git_dependency_diff_summary::{git_stdout, git_stdout_bytes};
+use agent_canon::git_read::repository_bytes;
 use flate2::{write::GzEncoder, Compression};
 use serde::Serialize;
 use std::io::{self, BufRead, BufReader, Read, Write};
@@ -107,6 +107,11 @@ impl Write for ByteCount {
     }
 }
 
+fn git_stdout(root: &Path, args: &[String]) -> Result<String, String> {
+    let bytes = repository_bytes(root, &args.iter().map(String::as_str).collect::<Vec<_>>())?;
+    String::from_utf8(bytes).map_err(|error| format!("Git stdout is not UTF-8: {error}"))
+}
+
 fn resolve_commit(root: &Path, revision: &str) -> Result<String, String> {
     git_stdout(
         root,
@@ -133,7 +138,7 @@ fn measure(root: &Path, revision: &str, paths: &[String]) -> Result<Snapshot, St
         "--".into(),
     ];
     args.extend_from_slice(paths);
-    let entries = git_stdout_bytes(root, &args)?;
+    let entries = repository_bytes(root, &args.iter().map(String::as_str).collect::<Vec<_>>())?;
     let files = entries.split(|&byte| byte == 0).filter_map(|entry| {
         let (executable, metadata) = if let Some(metadata) = entry.strip_prefix(b"100644 blob ") {
             (false, metadata)

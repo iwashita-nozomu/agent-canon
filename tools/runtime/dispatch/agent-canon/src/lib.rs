@@ -49,7 +49,6 @@
 // downstream implementation extract_docx.rs owns native DOCX bundle extraction
 // downstream implementation path_expansion.rs owns shared user-home path expansion
 // downstream implementation skill_document_reader.rs owns reusable bounded Skill document reads
-// downstream implementation git_dependency_diff_summary.rs owns native Git dependency summaries
 // downstream implementation main.rs consumes the shared runtime and CLI library APIs
 // downstream implementation ../tests/artifacts_native.rs validates the shared artifact API
 // downstream implementation ../tests/catalog_native.rs validates the shared catalog API
@@ -108,7 +107,6 @@ pub mod eval_accumulation;
 pub mod eval_accumulation_check;
 pub mod eval_archive_paths;
 pub mod eval_manifest_paths;
-pub mod git_dependency_diff_summary;
 pub mod hook_dispatcher;
 mod hook_event_input;
 pub mod hook_event_log;
