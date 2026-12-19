@@ -51,6 +51,9 @@ from its premises to the requested property. Check each premise used in the
 reasoning against the governing definitions, assumptions, and domain. When a
 condition is left open in the starting material, follow relevant terms or
 equations to the owning source before deciding.
+Match symbols, domains and assumptions to existing results. Cite the applicable
+equation or lemma and derive the remaining step. When the task asks for a
+self-contained proof, give the shared derivation once and refer back to it.
 Derive the implication or construct a counterexample. State the direction
 proved. A condition shown to imply the property is sufficient. Claim
 necessity only after deriving that condition from the property. When the

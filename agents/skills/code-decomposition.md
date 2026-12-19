@@ -29,13 +29,11 @@ it can own a distinct responsibility that the existing owner cannot provide.
   focused interface. Let callers express what they need while the owner hides
   representation, algorithm, or external protocol details. Extend an existing
   owner when it already provides the needed responsibility.
-- **Compare the resulting code.** Put behavior with a shared meaning, contract,
-  and reason to change behind one owner. Compare the completed implementation,
-  including caller work, dependencies, state, and failure paths. Prefer designs
-  that share a single guarantee or state transition and thereby remove redundant
-  wrappers or branches. Choose the shortest readable arrangement that preserves
-  the required inputs, results, failure behavior, and safety. Use file length as
-  a cue to inspect the code and follow the repository's layout conventions.
+- **Compare the resulting code.** Trace the same input through existing and
+  new callers. If the same rule would need the same fix in several places,
+  implement it once, migrate the callers, and remove superseded branches.
+  Keep independently changing policies and independent test oracles separate.
+  Choose the simplest readable design across callers, state, and failure paths.
 
 For example, keep the steps that validate and commit an update with the state
 that owns its invariant. An input format that can change independently can live
