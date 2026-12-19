@@ -6,8 +6,6 @@ upstream design README.md AgentCanon documentation index
 upstream design ../../CONTAINER_OPERATIONS.md consumer and shared-runtime ownership
 upstream design ../../tools/catalog.yaml public commands and external provider identities
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/main.rs native command registration
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/migration_audit.rs shared source foundation checks
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/rust_migration_plan.rs discovered implementation inventory and family ordering
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/file_surface_inventory.rs native file-surface inventory owner
 downstream implementation ../../tools/bin/agent-canon stable native entrypoint
 @dependency-end
@@ -309,32 +307,12 @@ tests keep the late-failure and output transaction oracles. The XML corpus
 continues to freeze the old ElementTree events and Markdown projection. This
 closes the known DOCX caller set.
 
-## Plan and Audit Interfaces
+## Remaining migration work
 
-```bash
-agent-canon rust-migration-audit --root <agent-canon-source>
-agent-canon rust-migration-plan --root <agent-canon-source> --limit 12
-agent-canon rust-migration-plan --root <agent-canon-source> --format json
-```
-
-The audit and planner share source foundation checks for the native crate,
-entrypoint, wrapper, shell bootstrap, image, and lifecycle. They do not require
-retired files or permanent Python implementation paths. The audit also retains
-the source check against agent-tool Cargo/rustup provisioning in the consumer
-`docker/Dockerfile`.
-
-The read-only plan reports classifications, catalog coverage, known native
-Python delegations, declared external providers, and dependency-ordered
-candidates. JSON schema `agent-canon.rust-migration-plan.v2` includes the full
-inventory; `--limit` bounds only candidate presentation. Missing scan roots,
-missing catalog source paths, unreadable source, and invalid registry inputs
-are reported rather than silently counted as empty success. Foundation status
-is reported separately from inventory status and overall migration completion.
-
-Candidate ordering no longer derives from basename matches in feedback logs.
-The old planner read only a legacy log directory despite prose claiming mounted
-archive coverage. This planner uses observed source and registry evidence and
-does not claim to inspect those logs.
+Use the live tool catalog and Git references to identify owned implementations
+and their callers when a remaining port is requested. Validate the affected
+CLI and runtime using the existing release and environment checks; a dedicated
+migration inventory or source-layout audit is not part of runtime admission.
 
 ## Port Acceptance and Validation
 

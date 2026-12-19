@@ -29,7 +29,6 @@
 // downstream implementation jit_ir_to_lean.rs routes JIT-canonical JSON to Lean evidence generation
 // downstream implementation stablehlo_value_closure.rs exposes scoped SSA dependency closure APIs
 // downstream implementation theorem_graph_circularity_check.rs validates theorem graph proof frontiers
-// downstream implementation migration_audit.rs validates migration boundaries
 // downstream implementation classify_path_risk.rs owns native path-risk and static-gate selection
 // downstream implementation semantic_responsibility.rs validates contract schemas, identities, and references
 // downstream implementation check_solid_evidence.rs validates SOLID evidence coverage for Python changes
@@ -40,7 +39,6 @@
 // downstream implementation python_helper_function_inventory.rs inventories Python helper roles
 // downstream implementation surface_manifest.rs provides native source classification snapshots
 // downstream implementation file_surface_inventory.rs preserves Git file-surface inventory and explicit report outputs
-// downstream implementation rust_migration_plan.rs prints sequential Rust migration candidates
 // downstream implementation structured_analysis.rs routes structured prose/document analysis commands
 // downstream implementation test_design.rs routes test design resilience diagnostics
 // downstream implementation entrypoint_owner_map.rs checks root entrypoint owner-map contracts within docs
@@ -74,7 +72,6 @@ mod graph;
 pub mod graph_client;
 mod jit_ir_to_lean;
 pub mod log_surface_inventory;
-mod migration_audit;
 mod notebook_quality;
 mod numeric_performance;
 mod python_algorithm_contract;
@@ -94,7 +91,6 @@ mod result_logs;
 mod rule_inventory;
 mod run_log_contract;
 mod runtime_log_archive;
-mod rust_migration_plan;
 mod semantic_index;
 mod semantic_responsibility;
 mod skill_projection_registry;
@@ -525,9 +521,6 @@ fn main() {
             agent_canon::experiment_registry::create_experiment_topic::run(&args[2..]),
         );
     }
-    if args.len() >= 2 && args[1] == "rust-migration-audit" {
-        std::process::exit(migration_audit::run(&args[2..]));
-    }
     if args.len() >= 2 && args[1] == "github-status-lifecycle" {
         std::process::exit(agent_canon::github_status_lifecycle::run(&args[2..]));
     }
@@ -567,9 +560,6 @@ fn main() {
         std::process::exit(agent_canon::chatgpt_codex_routing::run_cli(&args[2..]));
     }
 
-    if args.len() >= 2 && args[1] == "rust-migration-plan" {
-        std::process::exit(rust_migration_plan::run(&args[2..]));
-    }
 
     if args.len() >= 2 && args[1] == "check-dependency-headers" {
         std::process::exit(dependency_headers::run(&args[2..]));

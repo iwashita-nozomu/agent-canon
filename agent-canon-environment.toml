@@ -47,8 +47,6 @@ compatibility_symlink = "forbidden; no host /usr/local projection"
 rebuild_command = "bash bootstrap.sh --control-parent-root <root> install"
 validation_commands = [
   "agent-canon --version",
-  "agent-canon rust-migration-audit --root .",
-  "agent-canon rust-migration-plan --root . --limit 12",
   "agent-canon semantic-index --help",
   "agent-canon structured-analysis build --root . --profile manual --out-dir ${TMPDIR:-/tmp}/agent-canon-structured-analysis-smoke",
 ]
