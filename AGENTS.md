@@ -1,6 +1,7 @@
 @ROOT_AGENTS.md
 # AgentCanon Repository Instructions
 
+[共通指示](ROOT_AGENTS.md) に続いて、本体固有の指示を適用します。
 不具合には[原因調査](agents/skills/dependency-analysis.md#method)、数理の問いには
 [数理の確認](agents/skills/computational-optimization.md#mathematical-fidelity)を使います。
 
@@ -34,7 +35,7 @@ operation.
 
 | Operation | Canonical owner | Required action / reader route |
 | --- | --- | --- |
-| Branch lifecycle | [branch contract](documents/operations/BRANCH_SCOPE.md), [standard Git checkouts](documents/rule/repository-topic-clone.md) | Use standard Git with an Issue-qualified branch. Reuse existing checkouts, preserve user state, merge current main, and read back publication/cleanup. |
+| Branch lifecycle | [branch contract](documents/operations/BRANCH_SCOPE.md), [standard Git checkouts](documents/rule/repository-topic-clone.md) | ブランチを作成・公開・統合・削除する前に該当箇所を適用する。AgentCanon 本体の変更は Issue 番号入りの作業ブランチで扱う。 |
 | Skill improvement cycle | [empirical revision](agents/skills/empirical-prompt-tuning.md), [source delivery](agents/skills/agent-canon-update.md) | Define outcome/evidence, revise the canonical Skill, validate/review/evaluate as selected, and record adoption/rejection. Selected delivery includes publication/readback; static checks cannot prove improved agent behavior. |
 | Report writing | [report-writing](agents/skills/report-writing.md) | Use the report owner for source-backed prose. Select structure, figures, or format-specific writing only when the requested deliverable needs them. |
 | Specification or mathematical claim | [Mathematical fidelity](agents/skills/computational-optimization.md#mathematical-fidelity) | Check the governing premises and the implication being decided. |
