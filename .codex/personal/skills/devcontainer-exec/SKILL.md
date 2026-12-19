@@ -1,6 +1,6 @@
 ---
 name: devcontainer-exec
-description: "Run a targeted command in an explicitly selected existing project Dev Container."
+description: "Run commands in an explicitly chosen project Dev Container."
 ---
 
 <!--

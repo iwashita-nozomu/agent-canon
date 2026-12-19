@@ -1,6 +1,6 @@
 ---
 name: agent-update-branch
-description: "Route private records or isolate shared AgentCanon updates on a Git branch."
+description: "Isolate and integrate private agent updates on branches."
 ---
 
 <!--

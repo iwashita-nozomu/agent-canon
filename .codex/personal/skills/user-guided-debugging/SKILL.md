@@ -1,6 +1,6 @@
 ---
 name: user-guided-debugging
-description: "Debug one issue at a time with visible pre-edit evidence when explicitly requested."
+description: "Debug one issue at a time on explicit request."
 ---
 
 <!--

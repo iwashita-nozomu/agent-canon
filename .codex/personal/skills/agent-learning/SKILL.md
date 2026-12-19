@@ -1,6 +1,6 @@
 ---
 name: agent-learning
-description: "Use when private knowledge/feedback curation or runtime agent behavior learning should capture recurrence evidence without mixing it into user preferences."
+description: "Curate private feedback and recurring behavior evidence."
 ---
 
 <!--

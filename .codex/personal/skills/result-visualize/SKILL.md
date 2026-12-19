@@ -1,6 +1,6 @@
 ---
 name: result-visualize
-description: "Use when designing reusable result visualizations that bind each figure to its exact calculation, coverage, and chart geometry in one contract."
+description: "Design reproducible plots and figure data."
 ---
 
 <!--

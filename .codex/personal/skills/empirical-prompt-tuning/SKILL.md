@@ -1,6 +1,6 @@
 ---
 name: empirical-prompt-tuning
-description: "Use when a reusable instruction has an observed or consequential behavior question that needs evidence-based evaluation and revision."
+description: "Evaluate and improve instructions with observed behavior."
 ---
 
 <!--

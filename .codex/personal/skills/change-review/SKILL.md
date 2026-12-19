@@ -1,6 +1,6 @@
 ---
 name: change-review
-description: "Use for code or doc reviews, source comparisons such as changes in code complexity, and AI-generated diffs to assess regressions, missing tests, or broken assumptions."
+description: "Review code, docs, generated diffs or complexity changes."
 ---
 
 <!--

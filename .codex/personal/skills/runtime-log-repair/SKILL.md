@@ -1,6 +1,6 @@
 ---
 name: runtime-log-repair
-description: "Repair observed dashboard, hook, workflow attribution or reference-capture failures."
+description: "Repair runtime dashboard findings and hook failures."
 ---
 
 <!--

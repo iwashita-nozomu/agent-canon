@@ -1,6 +1,6 @@
 ---
 name: task-routing
-description: "Choose an AgentCanon command or Skill from ambiguous routes, or repair routing rules."
+description: "Find skill, workflow or tool routes and fix routing gaps."
 ---
 
 <!--

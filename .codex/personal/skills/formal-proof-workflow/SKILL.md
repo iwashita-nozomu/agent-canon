@@ -1,6 +1,6 @@
 ---
 name: formal-proof-workflow
-description: "Formalize claims, check JIT proof links, or verify explicitly selected ontology certificates."
+description: "Formalize claims, proof obligations and counterexamples."
 ---
 
 <!--

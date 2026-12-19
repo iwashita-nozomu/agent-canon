@@ -1,6 +1,6 @@
 ---
 name: report-writing
-description: "Write reports, decision briefs and evidence summaries from existing results."
+description: "Write reports, decision briefs and experiment summaries."
 ---
 
 <!--

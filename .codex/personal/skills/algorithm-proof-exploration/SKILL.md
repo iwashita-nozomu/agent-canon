@@ -1,6 +1,6 @@
 ---
 name: algorithm-proof-exploration
-description: "Explore algorithm changes under proof obligations using implementation IR and theorem dependencies."
+description: "Explore algorithm changes against proof obligations."
 ---
 
 <!--

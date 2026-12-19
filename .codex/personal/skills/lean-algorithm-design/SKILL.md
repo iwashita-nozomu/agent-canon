@@ -1,6 +1,6 @@
 ---
 name: lean-algorithm-design
-description: "Design an algorithm in Lean before implementation and check its mathematical guarantees."
+description: "Design and verify algorithms in Lean before implementation."
 ---
 
 <!--

@@ -1,6 +1,6 @@
 ---
 name: python-review
-description: "Python 差分を pyright、pytest、ruff、型境界、API 挙動、OOP 可読性根拠で厳密に確認する。"
+description: "Review Python behavior, types, tests and API boundaries."
 ---
 
 <!--

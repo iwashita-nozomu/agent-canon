@@ -1,6 +1,6 @@
 ---
 name: academic-writing
-description: "Use when drafting or revising academic prose where claim support, notation, argument, or reader flow needs attention; select review for the actual scope and risk."
+description: "Revise scholarly arguments, notation and evidence."
 ---
 
 <!--

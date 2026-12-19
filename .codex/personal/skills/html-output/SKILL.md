@@ -1,6 +1,6 @@
 ---
 name: html-output
-description: "Use when the user explicitly asks for HTML output, a browser-readable page, dashboard/report HTML, external browser publication, or local preview server; defaults reports to Markdown unless HTML is explicit."
+description: "Publish requested HTML pages, dashboards or previews."
 ---
 
 <!--

@@ -1,6 +1,6 @@
 ---
 name: tool-finding-report
-description: "Report tool findings with the evidence needed for the requested decision."
+description: "Run checks and report findings for the requested scope."
 ---
 
 <!--

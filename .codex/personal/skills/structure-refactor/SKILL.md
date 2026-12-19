@@ -1,6 +1,6 @@
 ---
 name: structure-refactor
-description: "Review or reorganize repository layout, source ownership, generated views, and affected references."
+description: "Reorganize repository layout, ownership and generated views."
 ---
 
 <!--

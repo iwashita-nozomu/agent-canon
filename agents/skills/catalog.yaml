@@ -41,14 +41,14 @@ skill_families:
     shim: .codex/personal/skills/repo-onboarding/SKILL.md
     discovery:
       name: repo-onboarding
-      description: "Use when entering an unfamiliar repository or subdirectory and you need the fastest safe path to the repo overview, commands, conventions, and agent canon."
+      description: "Learn an unfamiliar repo’s layout, commands and conventions."
   - id: task-routing
     purpose: Resolve long proposed tool or skill names into short routing areas and compact commands.
     canonical_doc: agents/skills/task-routing.md
     shim: .codex/personal/skills/task-routing/SKILL.md
     discovery:
       name: task-routing
-      description: "Choose an AgentCanon command or Skill from ambiguous routes, or repair routing rules."
+      description: "Find skill, workflow or tool routes and fix routing gaps."
     routing:
       stage_policy: active
       reason: skill/tool routing architecture or route contract design is in scope
@@ -132,21 +132,21 @@ skill_families:
     shim: .codex/personal/skills/start-repository/SKILL.md
     discovery:
       name: start-repository
-      description: "Use when starting a template clone and discovering its project-owned setup or optional static seed."
+      description: "Set up a project from a template clone."
   - id: codex-task-workflow
     purpose: Carry a selected repository change through its current owners and closeout.
     canonical_doc: agents/skills/codex-task-workflow.md
     shim: .codex/personal/skills/codex-task-workflow/SKILL.md
     discovery:
       name: codex-task-workflow
-      description: "Use for repository-changing execution after workflow and owners are selected."
+      description: "Execute repository changes after selecting the workflow."
   - id: subagent-bootstrap
     purpose: Launch selected child handoffs and durable coordination without duplicating role policy.
     canonical_doc: agents/skills/subagent-bootstrap.md
     shim: .codex/personal/skills/subagent-bootstrap/SKILL.md
     discovery:
       name: subagent-bootstrap
-      description: "Use when a selected route needs child delegation or durable coordination/resumption."
+      description: "Delegate work and resume coordinated tasks."
     routing:
       stage_policy: deferred
       reason: repo-changing implementation, patch, doc-edit, or explicit subagent execution requires write-capable handoff routing
@@ -173,7 +173,7 @@ skill_families:
     shim: .codex/personal/skills/direct-luna-communication/SKILL.md
     discovery:
       name: direct-luna-communication
-      description: "Use after orchestration selects a Luna execution profile and needs bounded context, explicit authority, and truthful handback about requested versus unverified effective runtime."
+      description: "Brief Luna on scope, authority and handoff."
     routing:
       stage_policy: deferred
       reason: logical role, Skill set, Luna profile, and authority must be selected before direct communication
@@ -189,7 +189,7 @@ skill_families:
     shim: .codex/personal/skills/change-review/SKILL.md
     discovery:
       name: change-review
-      description: "Use for code or doc reviews, source comparisons such as changes in code complexity, and AI-generated diffs to assess regressions, missing tests, or broken assumptions."
+      description: "Review code, docs, generated diffs or complexity changes."
     routing:
       stage_policy: active
       reason: review findings or implementation changes need findings-first review
@@ -213,7 +213,7 @@ skill_families:
     shim: .codex/personal/skills/python-review/SKILL.md
     discovery:
       name: python-review
-      description: "Python 差分を pyright、pytest、ruff、型境界、API 挙動、OOP 可読性根拠で厳密に確認する。"
+      description: "Review Python behavior, types, tests and API boundaries."
     routing:
       stage_policy: deferred
       reason: Python implementation review is in scope
@@ -234,7 +234,7 @@ skill_families:
     shim: .codex/personal/skills/cpp-review/SKILL.md
     discovery:
       name: cpp-review
-      description: "Use when C or C++ code changes need strict review for build evidence, header boundaries, ownership, and native-code behavior."
+      description: "Review C/C++ changes, ABI, ownership and builds."
     routing:
       stage_policy: deferred
       reason: C or C++ changed-path evidence selects the native review route.
@@ -252,7 +252,7 @@ skill_families:
     shim: .codex/personal/skills/oop-readability-check/SKILL.md
     discovery:
       name: oop-readability-check
-      description: "Use to run or interpret the Python or C++ OOP readability and SOLID checker when mechanical evidence is requested."
+      description: "Measure Python or C++ OOP readability and SOLID."
     routing:
       stage_policy: active
       reason: OOP readability or readability guard evidence is in scope
@@ -283,7 +283,7 @@ skill_families:
     shim: .codex/personal/skills/oop-type-design/SKILL.md
     discovery:
       name: oop-type-design
-      description: "Use before implementation to define language-neutral OOP/type contracts, responsibility boundaries, and explicit capability-owned design packets."
+      description: "Design types, interfaces and ownership before implementation."
     routing:
       stage_policy: active
       reason: explicit pre-implementation OOP/type design capability owns responsibility and boundary modeling
@@ -299,7 +299,7 @@ skill_families:
     shim: .codex/personal/skills/result-artifact-writeout/SKILL.md
     discovery:
       name: result-artifact-writeout
-      description: "Use when writing, exporting, saving, accumulating, or reporting tool/checker/hook/skill/eval/experiment results; creates durable raw and summary artifacts with unique IDs and no accidental overwrite."
+      description: "Save raw results and summaries for tools, reviews or evals."
     routing:
       stage_policy: active
       reason: raw results, reports, manifests, or accumulated evidence must be written out
@@ -324,7 +324,7 @@ skill_families:
     shim: .codex/personal/skills/result-visualize/SKILL.md
     discovery:
       name: result-visualize
-      description: "Use when designing reusable result visualizations that bind each figure to its exact calculation, coverage, and chart geometry in one contract."
+      description: "Design reproducible plots and figure data."
     routing:
       stage_policy: active
       reason: result figure design, metric calculation, coverage denominator handling, or reusable visualization planning is in scope
@@ -348,7 +348,7 @@ skill_families:
     shim: .codex/personal/skills/tool-finding-report/SKILL.md
     discovery:
       name: tool-finding-report
-      description: "Report tool findings with the evidence needed for the requested decision."
+      description: "Run checks and report findings for the requested scope."
     routing:
       stage_policy: active
       reason: tool warning, checker finding, hardcoded guard, or static-analysis finding must become a typed finding packet
@@ -375,7 +375,7 @@ skill_families:
     shim: .codex/personal/skills/issue-finding-report/SKILL.md
     discovery:
       name: issue-finding-report
-      description: "Use to record AgentCanon defect evidence or reorganize related Issues by owner and completion responsibility."
+      description: "Record AgentCanon defects and organize related issues."
     routing:
       stage_policy: active
       reason: a finding or related Issue set needs cause-qualified publication or responsibility reorganization
@@ -403,7 +403,7 @@ skill_families:
     shim: .codex/personal/skills/agent-log-analysis/SKILL.md
     discovery:
       name: agent-log-analysis
-      description: "Analyze recorded Skill, workflow, hook and Eval usage, routing misses, and repeated work."
+      description: "Analyze hook, skill, workflow and eval logs for routing gaps."
     routing:
       stage_policy: active
       reason: skill/tool/workflow routing misses or selection coverage require runtime log analysis
@@ -454,7 +454,7 @@ skill_families:
     shim: .codex/personal/skills/runtime-log-repair/SKILL.md
     discovery:
       name: runtime-log-repair
-      description: "Repair observed dashboard, hook, workflow attribution or reference-capture failures."
+      description: "Repair runtime dashboard findings and hook failures."
     routing:
       stage_policy: active
       reason: structured runtime dashboard evidence needs owner-routed repair work
@@ -484,14 +484,14 @@ skill_families:
     shim: .codex/personal/skills/agent-eval-accumulation/SKILL.md
     discovery:
       name: agent-eval-accumulation
-      description: "Collect, repair or archive selected AgentCanon Eval results. Use log analysis for inspection."
+      description: "Collect, repair and archive registered AgentCanon evals."
   - id: agent-canon-update
     purpose: Update and publish standalone AgentCanon source and its shared bootstrap runtime through a qualified source PR.
     canonical_doc: agents/skills/agent-canon-update.md
     shim: .codex/personal/skills/agent-canon-update/SKILL.md
     discovery:
       name: agent-canon-update
-      description: "Use when updating standalone AgentCanon source, its bootstrap/runtime, skills, eval/archive route, or publishing a qualified AgentCanon branch and PR."
+      description: "Update or publish AgentCanon source and runtime changes."
     routing:
       stage_policy: active
       reason: Standalone AgentCanon source, bootstrap, runtime, eval, or source PR workflow is in scope
@@ -510,7 +510,7 @@ skill_families:
     shim: .codex/personal/skills/agent-canon-bootstrap/SKILL.md
     discovery:
       name: agent-canon-bootstrap
-      description: "Install, target, inspect, update or remove the shared AgentCanon tool runtime."
+      description: "Install, run or inspect shared AgentCanon tools and LSPs."
     routing:
       stage_policy: active
       reason: AgentCanon shared tool-runtime lifecycle, target admission, typed dispatch, eval archive, or cleanup is in scope
@@ -533,7 +533,7 @@ skill_families:
     shim: .codex/personal/skills/repository-topic-clone/SKILL.md
     discovery:
       name: repository-topic-clone
-      description: "Use standard Git to create or reuse a task checkout, merge current main, and remove an unused worktree or clone while preserving existing work."
+      description: "Prepare or clean up Git task checkouts with current main."
     routing:
       stage_policy: active
       reason: a requested repository clone, branch reuse, origin/main merge, or reconstructibility cleanup operation is in scope
@@ -554,7 +554,7 @@ skill_families:
     shim: .codex/personal/skills/dependency-module-change/SKILL.md
     discovery:
       name: dependency-module-change
-      description: "Use standard Git to change dependency source, publish its PR, and adopt the selected commit through the consumer's existing dependency declarations."
+      description: "Publish dependency changes and update the consumer pin."
     routing:
       stage_policy: active
       reason: dependency source, gitlink, or consumer pin changes are in scope
@@ -573,7 +573,7 @@ skill_families:
     shim: .codex/personal/skills/pr-processing/SKILL.md
     discovery:
       name: pr-processing
-      description: "Use for an authorized GitHub Issue or PR operation; build a queue only when candidates depend on or conflict with each other."
+      description: "Process authorized GitHub issues and pull requests."
     routing:
       stage_policy: active
       reason: pull request, merge queue, conflict repair, or issue triage processing is in scope
@@ -613,14 +613,14 @@ skill_families:
     shim: .codex/personal/skills/agent-update-branch/SKILL.md
     discovery:
       name: agent-update-branch
-      description: "Route private records or isolate shared AgentCanon updates on a Git branch."
+      description: "Isolate and integrate private agent updates on branches."
   - id: report-writing
     purpose: Draft reader-facing reports and evidence summaries while preserving claim grounding, limitations, and next actions.
     canonical_doc: agents/skills/report-writing.md
     shim: .codex/personal/skills/report-writing/SKILL.md
     discovery:
       name: report-writing
-      description: "Write reports, decision briefs and evidence summaries from existing results."
+      description: "Write reports, decision briefs and experiment summaries."
     routing:
       stage_policy: active
       reason: reader-facing report, decision brief, or evidence summary is in scope
@@ -650,7 +650,7 @@ skill_families:
     shim: .codex/personal/skills/prose-reasoning-graph/SKILL.md
     discovery:
       name: prose-reasoning-graph
-      description: "Analyze document structure, claims and evidence in an external graph, or request a rewrite plan."
+      description: "Analyze prose structure, claims and evidence with SQLite."
     routing:
       stage_policy: deferred
       reason: prose structure graphing, diagnostics, or rewrite handoff is in scope
@@ -670,7 +670,7 @@ skill_families:
     shim: .codex/personal/skills/structure-planning/SKILL.md
     discovery:
       name: structure-planning
-      description: "Use when a needed outline is missing or a structural choice such as split, order, ownership, or validation topology is unsettled. Reuse existing structure for bounded edits."
+      description: "Plan an outline, ownership or validation structure."
     routing:
       stage_policy: active
       reason: a usable outline is missing or a structural choice must be resolved before work
@@ -686,7 +686,7 @@ skill_families:
     shim: .codex/personal/skills/code-visualization/SKILL.md
     discovery:
       name: code-visualization
-      description: "Visualize code, dependencies or runtime flows, including OMM, UIGraph and Lens."
+      description: "Visualize code, dependencies, data flow or service maps."
     routing:
       stage_policy: active
       triggers:
@@ -709,7 +709,7 @@ skill_families:
     shim: .codex/personal/skills/html-output/SKILL.md
     discovery:
       name: html-output
-      description: "Use when the user explicitly asks for HTML output, a browser-readable page, dashboard/report HTML, external browser publication, or local preview server; defaults reports to Markdown unless HTML is explicit."
+      description: "Publish requested HTML pages, dashboards or previews."
     routing:
       stage_policy: active
       reason: explicit HTML or browser-readable output is in scope
@@ -726,7 +726,7 @@ skill_families:
     shim: .codex/personal/skills/test-design/SKILL.md
     discovery:
       name: test-design
-      description: "Use after the owning implementation mechanism exists to proactively design a logically minimal test set; classify unresolved oracle, specification, regression, and failure-mode risk before adding cases."
+      description: "Design tests for remaining risks after implementation."
     routing:
       stage_policy: active
       reason: explicit unresolved oracle, specification, regression, or failure-mode risk remains after the owning implementation mechanism exists
@@ -746,14 +746,14 @@ skill_families:
     shim: .codex/personal/skills/code-decomposition/SKILL.md
     discovery:
       name: code-decomposition
-      description: "Use to decide where code belongs and whether functions, types, files, or modules should be split, combined, or kept together."
+      description: "Choose code placement, module boundaries and consolidation."
   - id: refactor-loop
     purpose: Run large refactors as behavior-preserving looped structural change with explicit safety contracts and repair slices.
     canonical_doc: agents/skills/refactor-loop.md
     shim: .codex/personal/skills/refactor-loop/SKILL.md
     discovery:
       name: refactor-loop
-      description: "Use when a large refactor should run as a behavior-preserving refactor loop with explicit path mapping, semantic-delta controls, repair slices, and strong review gates."
+      description: "Refactor large changes while preserving behavior."
     routing:
       stage_policy: active
       reason: behavior-preserving refactor work needs an explicit loop and review gates
@@ -785,7 +785,7 @@ skill_families:
     shim: .codex/personal/skills/structure-refactor/SKILL.md
     discovery:
       name: structure-refactor
-      description: "Review or reorganize repository layout, source ownership, generated views, and affected references."
+      description: "Reorganize repository layout, ownership and generated views."
     routing:
       stage_policy: active
       reason: repository structure, source ownership, path responsibility, or Codex runtime surface boundaries are in scope
@@ -848,7 +848,7 @@ skill_families:
     shim: .codex/personal/skills/user-guided-debugging/SKILL.md
     discovery:
       name: user-guided-debugging
-      description: "Debug one issue at a time with visible pre-edit evidence when explicitly requested."
+      description: "Debug one issue at a time on explicit request."
     routing:
       stage_policy: active
       reason: user explicitly asks for one-issue-at-a-time debugging or visible problem statements before each edit
@@ -903,14 +903,14 @@ skill_families:
     shim: .codex/personal/skills/long-form-writing/SKILL.md
     discovery:
       name: long-form-writing
-      description: "Revise README files and write settled design or specification text. Also use for explanatory guides, workflows, and migration documents."
+      description: "Write README, design documents, specs and guides."
   - id: academic-writing
     purpose: Draft academic documents with claim mapping and notation, logic, and reader-flow review selected for actual document risks.
     canonical_doc: agents/skills/academic-writing.md
     shim: .codex/personal/skills/academic-writing/SKILL.md
     discovery:
       name: academic-writing
-      description: "Use when drafting or revising academic prose where claim support, notation, argument, or reader flow needs attention; select review for the actual scope and risk."
+      description: "Revise scholarly arguments, notation and evidence."
     routing:
       stage_policy: active
       reason: academic or scholarly writing raises a notation, logic, evidence, or reader-flow risk owned by this skill
@@ -931,14 +931,14 @@ skill_families:
     shim: .codex/personal/skills/paper-writing/SKILL.md
     discovery:
       name: paper-writing
-      description: "Use when creating or revising a paper-style manuscript and paper-specific section roles or claim-to-source trace matter; match independent review to the requested scope and material risks."
+      description: "Draft papers or theses and review citations and logic."
   - id: md-style-check
     purpose: Check Markdown formatting, heading structure, and link hygiene; use the changed document's owner for substantive meaning and invoke structural skills only when their applicability conditions identify a genuine structural decision.
     canonical_doc: agents/skills/md-style-check.md
     shim: .codex/personal/skills/md-style-check/SKILL.md
     discovery:
       name: md-style-check
-      description: "Use when Markdown files changed, docs formatter/fixer output must be checked, or `agent-canon docs` formatting, heading, math, Mermaid, and link checks are in scope."
+      description: "Format or check Markdown, math, Mermaid and links."
     routing:
       stage_policy: active
       reason: Markdown style, links, headings, or docs lint are in scope
@@ -968,14 +968,14 @@ skill_families:
     shim: .codex/personal/skills/mvp-skeleton/SKILL.md
     discovery:
       name: mvp-skeleton
-      description: "Use for an explicitly requested MVP, prototype, runnable vertical slice, product skeleton, or v0. Deliver the requested paths with observable acceptance."
+      description: "Deliver a requested MVP, prototype or runnable skeleton."
   - id: document-canon-cleanup
     purpose: Find non-canonical documents and route edits to source canon instead of mirrors, generated evidence, or stale copies.
     canonical_doc: agents/skills/document-canon-cleanup.md
     shim: .codex/personal/skills/document-canon-cleanup/SKILL.md
     discovery:
       name: document-canon-cleanup
-      description: "Use when organizing repository documents, finding non-canonical docs, separating source canon from generated reports, eval results, closed issues, duplicate headings, or stale document paths."
+      description: "Consolidate duplicate, stale and misplaced documentation."
     routing:
       stage_policy: active
       reason: Document-canon cleanup, stale docs, old docs, or generated-report/document inventory cleanup is in scope
@@ -1008,7 +1008,7 @@ skill_families:
     shim: .codex/personal/skills/parent-repository-audit/SKILL.md
     discovery:
       name: parent-repository-audit
-      description: "Audit an AgentCanon consumer repository across ownership, implementation, tests and operations."
+      description: "Audit a repository that consumes AgentCanon."
     routing:
       stage_policy: active
       reason: parent repository audit capability requires deterministic unit selection and owner-routed finding closure
@@ -1024,21 +1024,21 @@ skill_families:
     shim: .codex/personal/skills/dependency-analysis/SKILL.md
     discovery:
       name: dependency-analysis
-      description: "Use to trace the cause of a reported repository problem, assess code and manifest dependencies, or resolve change impact before repair or review."
+      description: "Trace defects, callers, dependencies and change impact."
   - id: worktree-health
     purpose: Use standard Git to inspect checkout state and safely remove unused worktrees or clones.
     canonical_doc: agents/skills/worktree-health.md
     shim: .codex/personal/skills/worktree-health/SKILL.md
     discovery:
       name: worktree-health
-      description: "Use standard Git to inspect a checkout, preserve existing changes, resolve its worktree state, or remove an unused checkout after preserving needed content."
+      description: "Inspect or repair Git checkout state and protect local edits."
   - id: retention
     purpose: Plan retention, archive, externalization, or deletion of existing experiment results without owning execution or serialization.
     canonical_doc: agents/skills/retention.md
     shim: .codex/personal/skills/retention/SKILL.md
     discovery:
       name: retention
-      description: "Use when planning whether existing experiment results should be retained, archived, externalized, or deleted before mutation."
+      description: "Decide which experiment results to keep, archive or delete."
     routing:
       stage_policy: active
       reason: explicit retention planning for existing experiment results is in scope
@@ -1048,7 +1048,7 @@ skill_families:
     shim: .codex/personal/skills/experiment-lifecycle/SKILL.md
     discovery:
       name: experiment-lifecycle
-      description: "Use for requested experiment planning, execution, validation, result interpretation, reruns, or topic setup."
+      description: "Plan, run, validate and interpret experiments."
     routing:
       stage_policy: active
       reason: experiment run, lifecycle, artifacts, results, or rerun workflow is in scope
@@ -1072,7 +1072,7 @@ skill_families:
     shim: .codex/personal/skills/experiment-review/SKILL.md
     discovery:
       name: experiment-review
-      description: "Use when reviewing experiment topics, run.py files, experiment registries, GPU/JAX environment ownership, visualization.py artifacts, or experiment README/report readiness."
+      description: "Review experiment code, registries, figures and reports."
     routing:
       stage_policy: active
       reason: experiment topic review, managed runner route, environment ownership, artifact schema, or visualization.py readiness is in scope
@@ -1092,7 +1092,7 @@ skill_families:
     shim: .codex/personal/skills/gpu-execution/SKILL.md
     discovery:
       name: gpu-execution
-      description: "Plan, run or diagnose GPU workloads, CUDA/JAX toolchains, device selection and resource allocation."
+      description: "Select GPUs and run CUDA, JAX or XLA workloads."
     routing:
       stage_policy: active
       reason: GPU/CUDA/JAX/XLA/IREE execution, native Docker device selection, optional strict admission, managed experiment execution, or preallocation-disabled validation is in scope
@@ -1129,7 +1129,7 @@ skill_families:
     shim: .codex/personal/skills/computational-optimization/SKILL.md
     discovery:
       name: computational-optimization
-      description: "Check mathematical premises and derivations, losses, gradients, solvers and numerical performance."
+      description: "Verify math, losses, solvers, gradients and convergence."
     routing:
       stage_policy: active
       reason: numerical optimization, solver, convergence, derivative, or KKT validation contract is in scope
@@ -1159,7 +1159,7 @@ skill_families:
     shim: .codex/personal/skills/adaptive-improvement-loop/SKILL.md
     discovery:
       name: adaptive-improvement-loop
-      description: "Use when experiments, research, tuning, and iterative code improvement must be managed as one backlog-driven agile outer loop."
+      description: "Coordinate iterative research, experiments and tuning."
     routing:
       stage_policy: active
       reason: backlog-driven iterative experiment, tuning, or code improvement loop is in scope
@@ -1188,28 +1188,28 @@ skill_families:
     shim: .codex/personal/skills/literature-survey/SKILL.md
     discovery:
       name: literature-survey
-      description: "Use when a task needs paper search, prior-art mapping, contradictory-source hunting, or a reusable bibliography."
+      description: "Search papers, prior work and conflicting evidence."
   - id: formal-proof-workflow
     purpose: Formalize mathematical claims directly, bind implementation claims to a JIT-canonical code path, or verify explicitly selected structured RDF/OWL claims; keep checked results distinct from unresolved searches and tool or environment failures.
     canonical_doc: agents/skills/formal-proof-workflow.md
     shim: .codex/personal/skills/formal-proof-workflow/SKILL.md
     discovery:
       name: formal-proof-workflow
-      description: "Formalize claims, check JIT proof links, or verify explicitly selected ontology certificates."
+      description: "Formalize claims, proof obligations and counterexamples."
   - id: lean-algorithm-design
     purpose: Design candidate algorithms directly in Lean before production implementation, prove or refute the mathematical design contract, and hand checked definitions to implementation.
     canonical_doc: agents/skills/lean-algorithm-design.md
     shim: .codex/personal/skills/lean-algorithm-design/SKILL.md
     discovery:
       name: lean-algorithm-design
-      description: "Design an algorithm in Lean before implementation and check its mathematical guarantees."
+      description: "Design and verify algorithms in Lean before implementation."
   - id: algorithm-proof-exploration
     purpose: Explore algorithm choices under proof obligations by building JIT-canonical IR, theorem graphs, algorithmic blocker frontiers, and algorithm-change handoffs for formal-proof adoption.
     canonical_doc: agents/skills/algorithm-proof-exploration.md
     shim: .codex/personal/skills/algorithm-proof-exploration/SKILL.md
     discovery:
       name: algorithm-proof-exploration
-      description: "Explore algorithm changes under proof obligations using implementation IR and theorem dependencies."
+      description: "Explore algorithm changes against proof obligations."
     routing:
       stage_policy: active
       reason: algorithm repair, proof obligations, theorem frontiers, or algorithm-change guidance are in scope
@@ -1226,14 +1226,14 @@ skill_families:
     shim: .codex/personal/skills/algorithm-flowchart/SKILL.md
     discovery:
       name: algorithm-flowchart
-      description: "Use when rendering JIT-canonical IR records, generated Lean evidence modules, and theorem-graph proof overlays into Mermaid block charts that show the implemented iterative algorithm and proof state."
+      description: "Render JIT algorithms and proof graphs in Mermaid."
   - id: research-workflow
     purpose: Manage the outer loop of question framing, external research, iterative changes, runs, and explicit review decisions.
     canonical_doc: agents/skills/research-workflow.md
     shim: .codex/personal/skills/research-workflow/SKILL.md
     discovery:
       name: research-workflow
-      description: "Use when a task needs external research, comparison design, iterative implementation and runs, and explicit review decisions before claims are accepted."
+      description: "Research methods and evaluate implementation evidence."
     routing:
       stage_policy: active
       reason: research-backed, prior-art, benchmark, or external research workflow is in scope
@@ -1254,7 +1254,7 @@ skill_families:
     shim: .codex/personal/skills/comprehensive-development/SKILL.md
     discovery:
       name: comprehensive-development
-      description: "Use when a repo-wide task spans code, docs, tools, workflows, and runtime surfaces and needs explicit subagent routing."
+      description: "Coordinate cross-cutting repository development."
     routing:
       stage_policy: deferred
       reason: repo-wide architecture redesign spans workflow, tools, docs, runtime, or validation
@@ -1278,7 +1278,7 @@ skill_families:
     shim: .codex/personal/skills/dependency-design/SKILL.md
     discovery:
       name: dependency-design
-      description: "Define and validate the typed declarative devcontainer dependency design packet before changing mounted developer or agent tools, manifests, bootstrap, or dependency installation order."
+      description: "Design devcontainer dependencies and installation order."
     routing:
       stage_policy: active
       reason: declarative devcontainer dependency design must precede environment maintenance
@@ -1297,7 +1297,7 @@ skill_families:
     shim: .codex/personal/skills/devcontainer-exec/SKILL.md
     discovery:
       name: devcontainer-exec
-      description: "Run a targeted command in an explicitly selected existing project Dev Container."
+      description: "Run commands in an explicitly chosen project Dev Container."
     routing:
       stage_policy: active
       reason: explicit compatibility execution belongs in an already-running project Dev Container; AgentCanon runtime work belongs in agent-canon-bootstrap
@@ -1315,7 +1315,7 @@ skill_families:
     shim: .codex/personal/skills/environment-maintenance/SKILL.md
     discovery:
       name: environment-maintenance
-      description: "Use when touching Docker, CI, dependencies, runtime compatibility, or repository-level development environment instructions."
+      description: "Maintain Docker, CI, dependencies and runtime compatibility."
     routing:
       stage_policy: active
       reason: Docker, CI, dependency, or runtime environment maintenance is in scope
@@ -1339,7 +1339,7 @@ skill_families:
     shim: .codex/personal/skills/agent-learning/SKILL.md
     discovery:
       name: agent-learning
-      description: "Use when private knowledge/feedback curation or runtime agent behavior learning should capture recurrence evidence without mixing it into user preferences."
+      description: "Curate private feedback and recurring behavior evidence."
     routing:
       stage_policy: deferred
       reason: user feedback or recurrence prevention should become durable agent learning
@@ -1370,14 +1370,14 @@ skill_families:
     shim: .codex/personal/skills/wiki-publication/SKILL.md
     discovery:
       name: wiki-publication
-      description: "Use this when publishing AgentCanon wiki pages to a dedicated wiki sidecar with default-branch-only, source-bound publication checks."
+      description: "Publish repository wiki pages to the wiki sidecar."
   - id: responsibility-cleanup
     purpose: Route responsibility-unit cleanup from tree observation through owner dispatch, integration, and re-review.
     canonical_doc: agents/skills/responsibility-cleanup.md
     shim: .codex/personal/skills/responsibility-cleanup/SKILL.md
     discovery:
       name: responsibility-cleanup
-      description: "Use when cleanup requires tree observation, source/view/generated/project/personal boundary classification, dependency closure, responsibility-unit dispatch, integration, or re-review."
+      description: "Separate source, generated views and personal state."
     routing:
       stage_policy: active
       reason: responsibility-unit cleanup, ownership boundary, dependency closure, or specialist dispatch is in scope
@@ -1387,7 +1387,7 @@ skill_families:
     shim: .codex/personal/skills/environment-cleanup/SKILL.md
     discovery:
       name: environment-cleanup
-      description: "Use when environment dependencies or runtime capabilities need cleanup through dependency-design and environment-maintenance with version, scope, security, and rollback evidence."
+      description: "Remove obsolete environment dependencies and tools."
     routing:
       stage_policy: active
       reason: environment dependency or runtime-capability cleanup is in scope
@@ -1397,7 +1397,7 @@ skill_families:
     shim: .codex/personal/skills/code-cleanup/SKILL.md
     discovery:
       name: code-cleanup
-      description: "Use when public or module code cleanup must be bounded by responsibility and reachability, then passed through dependency-analysis, refactor-loop, and change-review."
+      description: "Remove redundant code using callers and reachability."
     routing:
       stage_policy: active
       reason: public/module responsibility, reachability, or behavior-preserving code cleanup is in scope
@@ -1407,7 +1407,7 @@ skill_families:
     shim: .codex/personal/skills/empirical-prompt-tuning/SKILL.md
     discovery:
       name: empirical-prompt-tuning
-      description: "Use when a reusable instruction has an observed or consequential behavior question that needs evidence-based evaluation and revision."
+      description: "Evaluate and improve instructions with observed behavior."
     routing:
       stage_policy: active
       reason: reusable prompt or skill evaluation with frozen scenarios and iterative convergence is in scope
@@ -1427,7 +1427,7 @@ skill_families:
     shim: .codex/personal/skills/slides/SKILL.md
     discovery:
       name: slides
-      description: "Create or revise PowerPoint/PPTX, other slide decks, and presentation-oriented Markdown with editable content and rendered layout review."
+      description: "Create or revise PowerPoint decks and slide assets."
     routing:
       stage_policy: active
       reason: an explicitly requested presentation artifact needs a canonical deck owner
@@ -1447,7 +1447,7 @@ skill_families:
     shim: .codex/personal/skills/tokens/SKILL.md
     discovery:
       name: tokens
-      description: "Use when token budget, role footprint, context reuse, or token-efficiency evidence is an explicit decision."
+      description: "Analyze token use, role overhead and context reuse."
     routing:
       stage_policy: active
       reason: token budget or efficiency is an explicit runtime decision or evidence-backed claim
@@ -1466,7 +1466,7 @@ skill_families:
     shim: .codex/personal/skills/integration/SKILL.md
     discovery:
       name: integration
-      description: "Use when a completed local branch must be integrated into its base or a conflict must be resolved."
+      description: "Merge branches and resolve conflicts."
     routing:
       stage_policy: active
       reason: a completed branch integration or conflict-resolution operation is explicitly in scope
@@ -1484,4 +1484,4 @@ skill_families:
     shim: .codex/personal/skills/repository-reading/SKILL.md
     discovery:
       name: repository-reading
-      description: "Use when asked to read or scan an entire repository, define reading order, track file-content coverage, and preserve contract maps through handoff or context compaction."
+      description: "Read a whole repo and retain its contracts across handoffs."

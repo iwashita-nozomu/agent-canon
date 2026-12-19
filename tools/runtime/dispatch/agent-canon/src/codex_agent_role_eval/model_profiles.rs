@@ -25,7 +25,7 @@ const STATIC_FORBIDDEN_PREFIXES: &[&str] = &[
     "../../tools/",
 ];
 
-const CHECKOUT_IDENTITY_PROMPT: &str = "Use the assignment's checkout_identity (cwd, git_root, branch or detached, head, and normalized remote owner/repository). Refresh it when the checkout changes. In the result include new checkout, commit, or check facts when they affect the next decision.";
+const CHECKOUT_IDENTITY_PROMPT: &str = "Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts.";
 const NATIVE_DELEGATION_PROMPT: &str = "When the parent selects delegation, use the configured native Codex collaboration route. This role instruction does not grant additional delegation authority.";
 const NATIVE_DELEGATION_ROLE_IDS: &[&str] = &["sol_parent", "manager", "manager_reviewer"];
 

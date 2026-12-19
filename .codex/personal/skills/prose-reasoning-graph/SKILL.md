@@ -1,6 +1,6 @@
 ---
 name: prose-reasoning-graph
-description: "Analyze document structure, claims and evidence in an external graph, or request a rewrite plan."
+description: "Analyze prose structure, claims and evidence with SQLite."
 ---
 
 <!--

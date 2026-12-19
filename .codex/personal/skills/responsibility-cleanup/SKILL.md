@@ -1,6 +1,6 @@
 ---
 name: responsibility-cleanup
-description: "Use when cleanup requires tree observation, source/view/generated/project/personal boundary classification, dependency closure, responsibility-unit dispatch, integration, or re-review."
+description: "Separate source, generated views and personal state."
 ---
 
 <!--

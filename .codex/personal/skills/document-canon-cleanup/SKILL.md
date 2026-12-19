@@ -1,6 +1,6 @@
 ---
 name: document-canon-cleanup
-description: "Use when organizing repository documents, finding non-canonical docs, separating source canon from generated reports, eval results, closed issues, duplicate headings, or stale document paths."
+description: "Consolidate duplicate, stale and misplaced documentation."
 ---
 
 <!--

@@ -1,6 +1,6 @@
 ---
 name: agent-eval-accumulation
-description: "Collect, repair or archive selected AgentCanon Eval results. Use log analysis for inspection."
+description: "Collect, repair and archive registered AgentCanon evals."
 ---
 
 <!--

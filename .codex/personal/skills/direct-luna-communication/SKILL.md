@@ -1,6 +1,6 @@
 ---
 name: direct-luna-communication
-description: "Use after orchestration selects a Luna execution profile and needs bounded context, explicit authority, and truthful handback about requested versus unverified effective runtime."
+description: "Brief Luna on scope, authority and handoff."
 ---
 
 <!--

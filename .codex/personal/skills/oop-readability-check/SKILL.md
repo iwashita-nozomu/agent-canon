@@ -1,6 +1,6 @@
 ---
 name: oop-readability-check
-description: "Use to run or interpret the Python or C++ OOP readability and SOLID checker when mechanical evidence is requested."
+description: "Measure Python or C++ OOP readability and SOLID."
 ---
 
 <!--

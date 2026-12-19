@@ -1,6 +1,6 @@
 ---
 name: agent-log-analysis
-description: "Analyze recorded Skill, workflow, hook and Eval usage, routing misses, and repeated work."
+description: "Analyze hook, skill, workflow and eval logs for routing gaps."
 ---
 
 <!--

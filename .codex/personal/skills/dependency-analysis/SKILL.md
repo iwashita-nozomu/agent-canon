@@ -1,6 +1,6 @@
 ---
 name: dependency-analysis
-description: "Use to trace the cause of a reported repository problem, assess code and manifest dependencies, or resolve change impact before repair or review."
+description: "Trace defects, callers, dependencies and change impact."
 ---
 
 <!--

@@ -1,6 +1,6 @@
 ---
 name: md-style-check
-description: "Use when Markdown files changed, docs formatter/fixer output must be checked, or `agent-canon docs` formatting, heading, math, Mermaid, and link checks are in scope."
+description: "Format or check Markdown, math, Mermaid and links."
 ---
 
 <!--

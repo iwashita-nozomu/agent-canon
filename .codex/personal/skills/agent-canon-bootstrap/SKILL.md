@@ -1,6 +1,6 @@
 ---
 name: agent-canon-bootstrap
-description: "Install, target, inspect, update or remove the shared AgentCanon tool runtime."
+description: "Install, run or inspect shared AgentCanon tools and LSPs."
 ---
 
 <!--

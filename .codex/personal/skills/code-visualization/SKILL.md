@@ -1,6 +1,6 @@
 ---
 name: code-visualization
-description: "Visualize code, dependencies or runtime flows, including OMM, UIGraph and Lens."
+description: "Visualize code, dependencies, data flow or service maps."
 ---
 
 <!--

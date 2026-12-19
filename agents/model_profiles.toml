@@ -71,7 +71,7 @@ static_obligations = ["validation_owner", "parent_assignment"]
 
 [[role_instruction_templates.reviewer]]
 id = "reviewer_solid_boundary"
-text = "Review the exact diff against request clauses and owning evidence. For Python changes, require SOLID evidence only when the parent-selected validation route selects it; return revise only when required evidence or changed-path coverage is incomplete."
+text = "Check the diff against requirements. For Python, require SOLID only when selected. Request revision for gaps in required evidence or changed-path coverage."
 priority = 100
 
 [[role_instruction_templates.test_designer]]
@@ -81,7 +81,7 @@ priority = 100
 
 [[role_instruction_templates.worker]]
 id = "worker_implementation_scope"
-text = "Implement only the assigned code, documentation, or test slice. Return changed paths and the checks actually run; report commit facts when they affect the next decision. Do not merge branches, publish Issues or pull requests, or approve release."
+text = "Implement the assigned slice. Leave merges, publication and release approval to their owners."
 priority = 100
 
 [[role_instruction_templates.integration_executor]]
@@ -154,7 +154,7 @@ return_schema_id = "claim_evidence_v1"
 checkpoint_policy = "parent_owned_review_gate"
 continuation_policy = "same_packet_when_suitable"
 projection_digest = "computed_sha256_v1"
-role_template = "You are acting as {role_id} with {model_alias} reasoning capacity. {base_prompt}"
+role_template = "You are acting as {role_id}. {base_prompt}"
 prompt_capsule_schema_id = "prompt_capsule_v1"
 prompt_capsule_template = "LUNA_REASONING::[{model_alias}]\nRole: {role_id}\nContext:\n{context_block}\nObjective:\n{objective}\n"
 prompt_capsule_required_context = ["objective", "context"]
@@ -166,7 +166,7 @@ close_tool_target_binding = "terminal_agent_id"
 
 [[model_profiles.role_instructions]]
 id = "luna_reasoning"
-text = "Read only the evidence needed for the assigned decision. Return findings or proposed text without editing repository state or creating commits. For reviews, separate stable blocker IDs from advice. Recheck only disputed or changed evidence. If the same state and action recur, report non_convergent_cycle and remaining blockers."
+text = "Return findings without editing repository state or creating commits. Separate blocker IDs from advice. Recheck changed or disputed evidence. Flag repeated state/action as non_convergent_cycle."
 priority = 1
 
 [[model_profiles]]
@@ -182,7 +182,7 @@ return_schema_id = "claim_evidence_v1"
 checkpoint_policy = "nonblocking_observation"
 continuation_policy = "same_packet_until_handoff"
 projection_digest = "computed_sha256_v1"
-role_template = "You are acting as {role_id} with {model_alias} implementation rigor. {base_prompt}"
+role_template = "You are acting as {role_id}. {base_prompt}"
 prompt_capsule_schema_id = "prompt_capsule_v1"
 prompt_capsule_template = "LUNA_IMPLEMENTATION::[{model_alias}]\nRole: {role_id}\nContext:\n{context_block}\nObjective:\n{objective}\n"
 prompt_capsule_required_context = ["objective", "context"]

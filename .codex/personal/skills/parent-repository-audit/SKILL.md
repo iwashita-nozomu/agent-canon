@@ -1,6 +1,6 @@
 ---
 name: parent-repository-audit
-description: "Audit an AgentCanon consumer repository across ownership, implementation, tests and operations."
+description: "Audit a repository that consumes AgentCanon."
 ---
 
 <!--

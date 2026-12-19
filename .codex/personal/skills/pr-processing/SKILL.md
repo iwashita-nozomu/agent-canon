@@ -1,6 +1,6 @@
 ---
 name: pr-processing
-description: "Use for an authorized GitHub Issue or PR operation; build a queue only when candidates depend on or conflict with each other."
+description: "Process authorized GitHub issues and pull requests."
 ---
 
 <!--

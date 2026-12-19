@@ -1,6 +1,6 @@
 ---
 name: repository-reading
-description: "Use when asked to read or scan an entire repository, define reading order, track file-content coverage, and preserve contract maps through handoff or context compaction."
+description: "Read a whole repo and retain its contracts across handoffs."
 ---
 
 <!--

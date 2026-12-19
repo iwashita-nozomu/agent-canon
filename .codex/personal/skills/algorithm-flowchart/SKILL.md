@@ -1,6 +1,6 @@
 ---
 name: algorithm-flowchart
-description: "Use when rendering JIT-canonical IR records, generated Lean evidence modules, and theorem-graph proof overlays into Mermaid block charts that show the implemented iterative algorithm and proof state."
+description: "Render JIT algorithms and proof graphs in Mermaid."
 ---
 
 <!--

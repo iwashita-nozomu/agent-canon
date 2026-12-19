@@ -1,6 +1,6 @@
 ---
 name: gpu-execution
-description: "Plan, run or diagnose GPU workloads, CUDA/JAX toolchains, device selection and resource allocation."
+description: "Select GPUs and run CUDA, JAX or XLA workloads."
 ---
 
 <!--

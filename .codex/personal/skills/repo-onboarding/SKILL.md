@@ -1,6 +1,6 @@
 ---
 name: repo-onboarding
-description: "Use when entering an unfamiliar repository or subdirectory and you need the fastest safe path to the repo overview, commands, conventions, and agent canon."
+description: "Learn an unfamiliar repo’s layout, commands and conventions."
 ---
 
 <!--
