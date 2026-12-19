@@ -24,6 +24,7 @@ use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::UNIX_EPOCH;
 
 pub const GUIDE_SELECTOR: &str = "generate-agent-improvement-guide";
 const ISSUE_PACKET_DIR: &str = "feedback/issue-packets";
