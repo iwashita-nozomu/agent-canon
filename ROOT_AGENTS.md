@@ -12,7 +12,7 @@ downstream implementation tools/runtime/dispatch/agent-canon/src/entrypoint_comp
 ## Repository Role
 
 Consumers own their product, environment, tests, credentials, and local
-instructions. A repository `AGENTS.md` can reference this shared file in an
+instructions. A repository [AGENTS.md](AGENTS.md) can reference this shared file in an
 AgentCanon installation, or include it through static composition for use
 without an installation. Subtree instructions add local requirements without
 copying parent or Skill policy.
