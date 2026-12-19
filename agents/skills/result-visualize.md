@@ -76,7 +76,8 @@ silently change the population or direction of the claim.
 When the claim is about a complete expected population, make coverage explicit:
 - every expected key has either `observed` or explicit status (`missing`, `failed`, `not_applicable`),
 - no silent exclusion from figures.
-- complete coverage is represented through density/ECDF/quantile/heatmap outputs, not by plotting every raw series.
+- select the geometry that answers the question; the complete-population claim
+  does not by itself require an aggregate or a raw-series view.
 
 For other claims, define the population the figure actually represents and
 state material exclusions. For each figure, describe aggregation coverage only

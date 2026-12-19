@@ -57,10 +57,8 @@ priority order、reader-facing report、before / after impact は依頼または
 
 ## Finding Packet
 
-When an authorized Issue handoff is ready, stage it through the host GitHub adapter
-`agent-canon issue-sync`; resume only the requested repository queue with
-`--sync-pending --repo <owner>/<repo>`. The adapter owns packet readback and retry
-behavior; this report does not create an Issue or select a different repository. Use
+For an authorized Issue operation, use [issue-finding-report](issue-finding-report.md#publish-and-close).
+This finding packet does not publish or select a repository. Use
 the request, changed paths, or current owner boundary to select scope; use
 `repo-wide` only when requested or authorized by the parent scope and needed to
 answer the question. Preserve every result within the selected scope. Group identical
@@ -92,8 +90,7 @@ inactive な比較、priority、warning、prompt feedback の空 placeholder は
 - `priority_policy`: deterministic ranking inputs and weights when this run ranks
   findings
 - `interpretation`: agent の解釈。観測事実と推論を分ける
-- `prompt_feedback_decision`: `not_required`、`handoff_prompt_gap`、
-  `shared_skill_or_workflow_gap`、`tool_gap`、`test_or_design_gap`
+- `prompt_feedback_decision`: 根拠のある再発要因や、選択した downstream schema が要求する場合のみ記録
 - `handoff_boundary`: this skill reports findings and ranks them when needed;
   the consumer skill decides repair slices, implementation, deferral, or
   prompt/tool repair
@@ -144,19 +141,10 @@ stages every tool run must complete.
      not require a separate structure contract.
    - report は full structured artifact を参照してよいですが、underlying artifact
      は削らず、report 側に full table の保存先と取捨選択境界を明記します。
-1. finding を分類します。
-   - `implementation_bug`: 実装を直す
-   - `missing_test_or_design_evidence`: test / design artifact を直す
-   - `missing_design_claim_evidence`: design claim を code、dependency header、parent-doc evidence に接続する
-   - `handoff_prompt_gap`: 次の subagent handoff prompt を直す
-   - `shared_skill_or_workflow_gap`: skill / workflow / task catalog prompt を直す
-   - `tool_gap`: tool rule、false positive、structured output を直す
-   - `review_required`: 機械判定だけでは採否を決めない
-1. Track an actionable warning with its existing owner and report its repair evidence. Non-blocking warnings may remain in raw output.
-1. `handoff_prompt_gap` または `shared_skill_or_workflow_gap` は、次の
-   write-capable subagent を起動する前に prompt を修正します。closeout へ先送り
-   しません。
-1. Repair reusable prompt gaps at their owning Skill or workflow when the evidence supports that change.
+1. 判断に必要な finding の原因・根拠・不確実性を担当へ返します。固定の分類は
+   選択した downstream schema が必要とする場合に限ります。継続対応が必要な warning は
+   既存の担当記録へ戻します。prompt / Skill / tool の変更は、この読み取り役ではなく
+   認可された担当が決めて実施します。
 
 ## Refactor Integration
 

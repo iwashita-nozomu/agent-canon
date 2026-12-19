@@ -45,20 +45,21 @@ Use the flow below for a selected manual collection or repair.
    identity. Source unchanged and producer success need their actual evidence.
    Read only relevant failure details; keep the original stdout/stderr and
    failure receipts until their owning retention/publication route permits cleanup.
-5. Publish the successful collection through the existing host archive owner:
+5. If archive publication is selected and authorized, use the existing host
+   archive owner:
 
 ```bash
 "$BOOTSTRAP" "${COMMON[@]}" eval sync --run-id "$RUN_ID"
 ```
 
-6. For this run, verify the publisher's remote ref/tree/blob readback, run ID,
-   and archived collection identity from the sync output and its receipt. Then
-   run the selected source-artifact guard. Report `published`, `pending`, or
-   `not-required` from evidence. A local collection or commit is not publication.
-   A selected whole-archive health check or repair requires
-   `EVAL_ACCUMULATION=pass` and zero blocking findings. A one-run collection
-   reports only its producer, source, and publication evidence; it does not
-   claim a whole-archive pass.
+   Verify that run's ID, collection identity, and remote ref/tree/blob readback
+   from the publisher receipt. Report publication as `published` or `pending`
+   from evidence; local collection or commit does not prove publication. For
+   collection-only work, report publication as `not-required`; do not run
+   manual sync. Preserve existing automatic delivery.
+6. Run the applicable source-artifact guard. Only a selected whole-archive check
+   or repair requires `EVAL_ACCUMULATION=pass` and zero blocking findings. A
+   one-run collection does not establish whole-archive health.
 
 `BOOTSTRAP`, `COMMON`, and `TARGET` use the observed install/control/target
 bindings; `RUN_ID` is unique to this selected run. Use returned spool paths.
