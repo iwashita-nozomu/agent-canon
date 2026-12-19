@@ -1,9 +1,23 @@
 @ROOT_AGENTS.md
 # AgentCanon Repository Instructions
 
-[共通指示](ROOT_AGENTS.md) に続いて、本体固有の指示を適用します。
-不具合には[原因調査](agents/skills/dependency-analysis.md#method)、数理の問いには
-[数理の確認](agents/skills/computational-optimization.md#mathematical-fidelity)を使います。
+<!-- common-start -->
+- Follow the current authorized request and any explicit scope, read and stop
+  limits. Preserve user data and unknown changes; keep unrelated work out.
+- Before changing repository state, identify the checkout and apply its branch
+  rules, including when resuming. Read-only and Issue-only work needs no branch.
+- Use configured tools and transports. Protect credentials; do not invent permissions
+  or set up credentials as a workaround for authorization failures.
+- Preserve input contracts, memory safety and valid behavior. Do not change the agreed
+  mathematical model, guarantees or acceptance criteria without agreement.
+- Prefer existing owners and the simplest complete change. Keep instructions,
+  logic and evidence in one owning location; remove superseded copies.
+- Verify the requested result through its normal entry point or the appropriate
+  derivation. Report only what the evidence establishes and identify any gap.
+<!-- common-end -->
+
+[Shared instruction source](ROOT_AGENTS.md). The block above is projected from it;
+Codex does not expand the leading pointer.
 
 <!--
 @dependency-start
@@ -18,32 +32,24 @@ upstream design agents/skills/empirical-prompt-tuning.md evidence-based Skill re
 upstream design agents/skills/report-writing.md report outline and figure workflow
 upstream design agents/skills/dependency-analysis.md reported problem diagnosis
 upstream design agents/skills/computational-optimization.md mathematical fidelity
-upstream design agents/internal-routines/verification-result-structuring.md replies and reports
 downstream design agents/canonical/SOURCE_ROUTING.md optional source owner index
 @dependency-end
 -->
 
 ## Repository Role
 
-These source-only rules extend `@ROOT_AGENTS.md`. Apply the row for the selected
-operation.
-
-返答は確認した事実から判断へ進め、判断に必要な補足を添えます。
-[数値と根拠の示し方](agents/internal-routines/verification-result-structuring.md#structure-before-writeout)
+These routes apply to AgentCanon itself. For changes under `.github/`, consult
+[its local instructions](.github/AGENTS.md) if they were not already loaded.
 
 ## Runtime Owner Map
 
 | Operation | Canonical owner | Required action / reader route |
 | --- | --- | --- |
-| Branch lifecycle | [branch contract](documents/operations/BRANCH_SCOPE.md), [standard Git checkouts](documents/rule/repository-topic-clone.md) | ブランチを作成・公開・統合・削除する前に該当箇所を適用する。AgentCanon 本体の変更は Issue 番号入りの作業ブランチで扱う。 |
-| Skill improvement cycle | [empirical revision](agents/skills/empirical-prompt-tuning.md), [source delivery](agents/skills/agent-canon-update.md) | Define outcome/evidence, revise the canonical Skill, validate/review/evaluate as selected, and record adoption/rejection. Selected delivery includes publication/readback; static checks cannot prove improved agent behavior. |
-| Report writing | [report-writing](agents/skills/report-writing.md) | Use the report owner for source-backed prose. Select structure, figures, or format-specific writing only when the requested deliverable needs them. |
-| Specification or mathematical claim | [Mathematical fidelity](agents/skills/computational-optimization.md#mathematical-fidelity) | Check the governing premises and the implication being decided. |
-| Failure or causal-source citation | [Cause localization](agents/skills/dependency-analysis.md#method), [evidence interpretation](agents/skills/dependency-analysis.md#interpretation) | Use the target and its reproduction; verify the cited source location before reporting. |
-| Test responsibility | [test-role contract](documents/conventions/coding-conventions-testing.md#3-unit-test-contract) | Setup supplies inputs, the product API performs the action, and an independent oracle checks the result. Repair the owning failure; do not implement the product in tests, weaken the oracle, or infer defects from unrun tests. Changes to input assumptions, scope, required properties, or major approach need prior agreement. |
-| AgentCanon tool migration | [tool migration](documents/design/rust-agent-tool-migration.md) | Follow the ROOT tool-authoring rule. Migrate all AgentCanon-owned Python tool implementations, including orchestration, to Rust through the existing owner in bounded units. Preserve command/output contracts and retire replaced implementations. Consumer product and test code keep their own language choices. |
+| Branch lifecycle | [branch contract](documents/operations/BRANCH_SCOPE.md) | Apply before changing, resuming, publishing, integrating or deleting a work branch. Use an Issue-qualified branch for AgentCanon edits. |
+| Skill improvement | [empirical revision](agents/skills/empirical-prompt-tuning.md), [source delivery](agents/skills/agent-canon-update.md) | Use the selected operation. |
+| Report writing | [report-writing](agents/skills/report-writing.md) | Read for a report, not a routine reply. |
+| Mathematical claim | [Mathematical fidelity](agents/skills/computational-optimization.md#mathematical-fidelity) | Check the governing assumptions and implication. |
+| Failure diagnosis | [Cause localization](agents/skills/dependency-analysis.md#method) | Trace the observed failure to its owner. |
+| Test change | [test-role contract](documents/conventions/coding-conventions-testing.md#3-unit-test-contract) | Preserve the independent oracle. |
+| AgentCanon tool change | [tool migration](documents/design/rust-agent-tool-migration.md) | Use shell or Rust for AgentCanon-owned tools; preserve existing command contracts. |
 | unresolved source owner | [source map](agents/canonical/SOURCE_ROUTING.md) | selected row only |
-
-When a selected Skill's adapter or command context is unresolved, use
-[Skill Paths](agents/canonical/skills.md#skill-paths). For formatting AgentCanon
-files, use [formatter settings](documents/design/formatting.md#ownership-and-purpose).

@@ -85,7 +85,9 @@ does not require separation.
   Use its selected-task context and role boundary; attach route-specific artifacts
   and gate status only when that route requires them. Reuse an active agent only
   when its owner, context, authority, and validation remain compatible.
-- reviewer には判断に必要な対象範囲・根拠を渡します。checker summary や dashboard は、その判断で使う場合だけ添えます。
+- 選んだレビューの依頼に、対象範囲・根拠・初回か再確認かを含めます。
+  指摘は修正必須項目と助言に分け、修正必須項目には再確認用の ID を付けます。
+  同じ状態と操作の反復は `non_convergent_cycle` として親へ返します。
 - theorem-driven、algorithm、implementation handoff では、同 protocol に従って対象の性質と public entrypoint を示します。親は選択した検証で返却結果を確認します。
 - `計画レビュー`、`詳細設計レビュー`、`文書通読レビュー`、論文 draft の
   reviewer、学術文章の notation/logic reviewer は、owner-critical な

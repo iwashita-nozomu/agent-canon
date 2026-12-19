@@ -3,21 +3,33 @@
   "python": "3.12.3",
   "source_hash": "081f8b851c2f03ed7f0a275db572d2107e416cf52a687a1922a82dda4c73c909",
   "comparison_contract": "Only the naturally unordered DEFAULT_SKILLS-derived skills slice uses membership comparison. Explicit field/token and lane order plus every other field remain ordered. Dedicated exact cases and required prefix protect explicit ordering.",
+  "defaults": {
+    "catalog": {},
+    "routing_rules": {},
+    "structural_lane_evidence": [],
+    "validation_repair_evidence": [],
+    "repo_root": "."
+  },
+  "case_defaults": {
+    "output": {
+      "skills": [],
+      "selected_workflows": [],
+      "candidate_skills": [],
+      "candidate_skill_reasons": [],
+      "candidate_workflows": [],
+      "candidate_tools": [],
+      "feedback_labels": [],
+      "feedback_action": "",
+      "should_log": true,
+      "feedback_targets": []
+    }
+  },
   "cases": [
     {
       "skills_comparison": "exact",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
-        "candidate_skills": [],
-        "candidate_skill_reasons": [],
-        "candidate_workflows": [],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": false,
-        "feedback_targets": []
+        "should_log": false
       },
       "prompts": {
         "empty": ""
@@ -27,16 +39,7 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
-        "candidate_skills": [],
-        "candidate_skill_reasons": [],
-        "candidate_workflows": [],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": false,
-        "feedback_targets": []
+        "should_log": false
       },
       "prompts": {
         "boundary/3": "notknownskill 日本語プロンプト",
@@ -65,16 +68,7 @@
       "output": {
         "skills": [
           "adaptive-improvement-loop"
-        ],
-        "selected_workflows": [],
-        "candidate_skills": [],
-        "candidate_skill_reasons": [],
-        "candidate_workflows": [],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/adaptive-improvement-loop/0": "adaptive-improvement-loop"
@@ -86,16 +80,7 @@
       "output": {
         "skills": [
           "change-review"
-        ],
-        "selected_workflows": [],
-        "candidate_skills": [],
-        "candidate_skill_reasons": [],
-        "candidate_workflows": [],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/change-review/0": "change-review"
@@ -107,16 +92,7 @@
       "output": {
         "skills": [
           "dependency-analysis"
-        ],
-        "selected_workflows": [],
-        "candidate_skills": [],
-        "candidate_skill_reasons": [],
-        "candidate_workflows": [],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/dependency-analysis/0": "dependency-analysis"
@@ -128,16 +104,7 @@
       "output": {
         "skills": [
           "task-routing"
-        ],
-        "selected_workflows": [],
-        "candidate_skills": [],
-        "candidate_skill_reasons": [],
-        "candidate_workflows": [],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "single-known": "use $task-routing"
@@ -150,16 +117,7 @@
         "skills": [
           "task-routing",
           "refactor-loop"
-        ],
-        "selected_workflows": [],
-        "candidate_skills": [],
-        "candidate_skill_reasons": [],
-        "candidate_workflows": [],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "boundary/2": "$task-routing,$refactor-loop",
@@ -170,18 +128,9 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
-        "candidate_skills": [],
-        "candidate_skill_reasons": [],
         "candidate_workflows": [
           "adaptive-improvement-loop"
-        ],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "workflow-keyword/adaptive-improvement-loop/1": "backlog",
@@ -193,18 +142,9 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
-        "candidate_skills": [],
-        "candidate_skill_reasons": [],
         "candidate_workflows": [
           "agent-canon-update"
-        ],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "workflow-keyword/agent-canon-update/11": "merge",
@@ -215,19 +155,10 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
-        "candidate_skills": [],
-        "candidate_skill_reasons": [],
         "candidate_workflows": [
           "agent-canon-update",
           "agent-canon-update-route"
-        ],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "workflow-keyword/agent-canon-update/5": "dependency repository",
@@ -242,18 +173,9 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
-        "candidate_skills": [],
-        "candidate_skill_reasons": [],
         "candidate_workflows": [
           "codex-task-workflow"
-        ],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "workflow-keyword/codex-task-workflow/27": "cause_classification",
@@ -276,17 +198,9 @@
         "skills": [
           "codex-task-workflow"
         ],
-        "selected_workflows": [],
-        "candidate_skills": [],
-        "candidate_skill_reasons": [],
         "candidate_workflows": [
           "codex-task-workflow"
-        ],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "workflow-keyword/codex-task-workflow/0": "codex-task-workflow"
@@ -299,17 +213,9 @@
         "skills": [
           "oop-readability-check"
         ],
-        "selected_workflows": [],
-        "candidate_skills": [],
-        "candidate_skill_reasons": [],
         "candidate_workflows": [
           "codex-task-workflow"
-        ],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "workflow-keyword/codex-task-workflow/15": "oop-readability-check"
@@ -319,18 +225,9 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
-        "candidate_skills": [],
-        "candidate_skill_reasons": [],
         "candidate_workflows": [
           "comprehensive-development"
-        ],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "workflow-keyword/comprehensive-development/3": "500",
@@ -343,19 +240,10 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
-        "candidate_skills": [],
-        "candidate_skill_reasons": [],
         "candidate_workflows": [
           "environment-maintenance",
           "platform-and-environment"
-        ],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "workflow-keyword/environment-maintenance/4": "ci"
@@ -365,18 +253,9 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
-        "candidate_skills": [],
-        "candidate_skill_reasons": [],
         "candidate_workflows": [
           "large-delivery"
-        ],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "workflow-keyword/large-delivery/0": "large-delivery",
@@ -391,18 +270,9 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
-        "candidate_skills": [],
-        "candidate_skill_reasons": [],
         "candidate_workflows": [
           "owner-bounded-change"
-        ],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "workflow-keyword/owner-bounded-change/6": "flaky test",
@@ -417,18 +287,9 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
-        "candidate_skills": [],
-        "candidate_skill_reasons": [],
         "candidate_workflows": [
           "research-driven-change"
-        ],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "workflow-keyword/research-driven-change/5": "benchmark",
@@ -443,18 +304,9 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
-        "candidate_skills": [],
-        "candidate_skill_reasons": [],
         "candidate_workflows": [
           "routing-only-advisory"
-        ],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "workflow-keyword/routing-only-advisory/3": "advisory",
@@ -466,18 +318,9 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
-        "candidate_skills": [],
-        "candidate_skill_reasons": [],
         "candidate_workflows": [
           "scoped-change"
-        ],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "workflow-keyword/scoped-change/3": "cross-module"
@@ -487,18 +330,9 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
-        "candidate_skills": [],
-        "candidate_skill_reasons": [],
-        "candidate_workflows": [],
         "candidate_tools": [
           "agent-canon-cli"
-        ],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "tool-keyword/agent-canon-cli/5": "broken link",
@@ -512,18 +346,9 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
-        "candidate_skills": [],
-        "candidate_skill_reasons": [],
-        "candidate_workflows": [],
         "candidate_tools": [
           "behavior_event_assembly.py"
-        ],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "tool-keyword/behavior_event_assembly.py/2": "behavior event",
@@ -536,18 +361,9 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
-        "candidate_skills": [],
-        "candidate_skill_reasons": [],
-        "candidate_workflows": [],
         "candidate_tools": [
           "evaluate_workflow_selection.py"
-        ],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "tool-keyword/evaluate_workflow_selection.py/0": "evaluate_workflow_selection.py",
@@ -559,18 +375,9 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
-        "candidate_skills": [],
-        "candidate_skill_reasons": [],
-        "candidate_workflows": [],
         "candidate_tools": [
           "generate-agent-improvement-guide"
-        ],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "tool-keyword/generate-agent-improvement-guide/2": "githubaction",
@@ -582,18 +389,9 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
-        "candidate_skills": [],
-        "candidate_skill_reasons": [],
-        "candidate_workflows": [],
         "candidate_tools": [
           "log_surface_inventory.rs"
-        ],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "tool-keyword/log_surface_inventory.rs/2": "hook log",
@@ -605,18 +403,9 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
-        "candidate_skills": [],
-        "candidate_skill_reasons": [],
-        "candidate_workflows": [],
         "candidate_tools": [
           "runtime_log_archive_git.py"
-        ],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "tool-keyword/runtime_log_archive_git.py/3": "archive path",
@@ -627,18 +416,9 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
-        "candidate_skills": [],
-        "candidate_skill_reasons": [],
-        "candidate_workflows": [],
         "candidate_tools": [
           "tool_rejection_preflight.py"
-        ],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "tool-keyword/tool_rejection_preflight.py/1": "preflight",
@@ -650,18 +430,9 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
-        "candidate_skills": [],
-        "candidate_skill_reasons": [],
-        "candidate_workflows": [],
         "candidate_tools": [
           "workflow_monitor.py"
-        ],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "tool-keyword/workflow_monitor.py/1": "runtime-feedback",
@@ -672,24 +443,16 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
         "selected_workflows": [
           "a",
           "b",
           "c"
         ],
-        "candidate_skills": [],
-        "candidate_skill_reasons": [],
-        "candidate_workflows": [],
         "candidate_tools": [
           "x",
           "y",
           "z"
-        ],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "boundary/5": "workflow=a,b workflow=a,c candidate_tools=x,y candidate_tools=y,z"
@@ -699,20 +462,12 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "academic-writing"
         ],
         "candidate_skill_reasons": [
           "academic-writing:keyword"
-        ],
-        "candidate_workflows": [],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/academic-writing/3": "logic gap",
@@ -725,8 +480,6 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "academic-writing"
         ],
@@ -736,12 +489,7 @@
         "candidate_workflows": [
           "environment-maintenance",
           "platform-and-environment"
-        ],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/academic-writing/2": "citation evidence"
@@ -751,8 +499,6 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "academic-writing"
         ],
@@ -761,12 +507,7 @@
         ],
         "candidate_workflows": [
           "research-driven-change"
-        ],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/academic-writing/0": "academic writing",
@@ -777,8 +518,6 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "adaptive-improvement-loop"
         ],
@@ -787,12 +526,7 @@
         ],
         "candidate_workflows": [
           "adaptive-improvement-loop"
-        ],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/adaptive-improvement-loop/3": "backlog iteration",
@@ -804,20 +538,12 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "agent-canon-update"
         ],
         "candidate_skill_reasons": [
           "agent-canon-update:keyword"
-        ],
-        "candidate_workflows": [],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/agent-canon-update/4": "agent-canon latest",
@@ -832,8 +558,6 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "agent-canon-update"
         ],
@@ -845,11 +569,7 @@
         ],
         "candidate_tools": [
           "agent-canon-cli"
-        ],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/agent-canon-update/2": "agent-canon pr"
@@ -859,8 +579,6 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "agent-canon-update"
         ],
@@ -873,11 +591,7 @@
         ],
         "candidate_tools": [
           "agent-canon-cli"
-        ],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/agent-canon-update/6": "agentcanon 最新"
@@ -887,20 +601,12 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "agent-learning"
         ],
         "candidate_skill_reasons": [
           "agent-learning:keyword"
-        ],
-        "candidate_workflows": [],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/agent-learning/5": "feedback repair",
@@ -916,22 +622,15 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "agent-learning"
         ],
         "candidate_skill_reasons": [
           "agent-learning:keyword"
         ],
-        "candidate_workflows": [],
         "candidate_tools": [
           "workflow_monitor.py"
-        ],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/agent-learning/1": "runtime feedback"
@@ -945,7 +644,6 @@
           "task-routing",
           "refactor-loop"
         ],
-        "selected_workflows": [],
         "candidate_skills": [
           "agent-learning",
           "agent-orchestration"
@@ -954,12 +652,7 @@
           "agent-learning:keyword",
           "agent-orchestration:keyword"
         ],
-        "candidate_workflows": [],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "repair",
-        "should_log": true,
-        "feedback_targets": []
+        "feedback_action": "repair"
       },
       "prompts": {
         "boundary/4": "skills=task-routing;refactor-loop feedback_action=repair"
@@ -969,7 +662,6 @@
       "skills_comparison": "exact",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
         "selected_workflows": [
           "second",
           "first",
@@ -987,7 +679,6 @@
           "agent-orchestration:keyword",
           "task-routing:keyword"
         ],
-        "candidate_workflows": [],
         "candidate_tools": [
           "tool-z",
           "tool-a"
@@ -997,7 +688,6 @@
           "quality"
         ],
         "feedback_action": "fix",
-        "should_log": true,
         "feedback_targets": [
           "repair",
           "quality"
@@ -1011,20 +701,12 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "agent-log-analysis"
         ],
         "candidate_skill_reasons": [
           "agent-log-analysis:keyword"
-        ],
-        "candidate_workflows": [],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/agent-log-analysis/5": "routing coverage",
@@ -1043,8 +725,6 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "agent-log-analysis",
           "html-output"
@@ -1053,14 +733,9 @@
           "agent-log-analysis:keyword",
           "html-output:keyword"
         ],
-        "candidate_workflows": [],
         "candidate_tools": [
           "generate-agent-runtime-dashboard"
-        ],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/agent-log-analysis/3": "runtime dashboard"
@@ -1070,8 +745,6 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "agent-log-analysis",
           "html-output"
@@ -1085,11 +758,7 @@
         ],
         "candidate_tools": [
           "generate-agent-runtime-dashboard"
-        ],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/agent-log-analysis/2": "generate-agent-runtime-dashboard"
@@ -1099,8 +768,6 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "agent-log-analysis",
           "task-routing"
@@ -1108,13 +775,7 @@
         "candidate_skill_reasons": [
           "agent-log-analysis:keyword",
           "task-routing:keyword"
-        ],
-        "candidate_workflows": [],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/agent-log-analysis/14": "toolcall skillcall ルーティング",
@@ -1125,20 +786,12 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "agent-orchestration"
         ],
         "candidate_skill_reasons": [
           "agent-orchestration:keyword"
-        ],
-        "candidate_workflows": [],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/agent-orchestration/4": "routing skill",
@@ -1154,20 +807,13 @@
         "skills": [
           "task-routing"
         ],
-        "selected_workflows": [],
         "candidate_skills": [
           "agent-orchestration",
           "unknown-skill"
         ],
         "candidate_skill_reasons": [
           "agent-orchestration:keyword"
-        ],
-        "candidate_workflows": [],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "invalid-declarations": "skill=$unknown-skill workflow=$task-routing candidate_skills=unknown-skill"
@@ -1177,8 +823,6 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "agent-orchestration",
           "agent-log-analysis",
@@ -1188,13 +832,7 @@
           "agent-orchestration:keyword",
           "agent-log-analysis:keyword",
           "task-routing:keyword"
-        ],
-        "candidate_workflows": [],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/agent-log-analysis/7": "toolcall skillcall routing"
@@ -1204,8 +842,6 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "agent-orchestration",
           "subagent-bootstrap"
@@ -1213,13 +849,7 @@
         "candidate_skill_reasons": [
           "agent-orchestration:keyword",
           "subagent-bootstrap:keyword"
-        ],
-        "candidate_workflows": [],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/agent-orchestration/8": "subagent routing",
@@ -1230,8 +860,6 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "agent-orchestration",
           "task-routing"
@@ -1239,13 +867,7 @@
         "candidate_skill_reasons": [
           "agent-orchestration:keyword",
           "task-routing:keyword"
-        ],
-        "candidate_workflows": [],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/agent-orchestration/3": "skill selection",
@@ -1258,8 +880,6 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "agent-orchestration",
           "task-routing"
@@ -1270,12 +890,7 @@
         ],
         "candidate_workflows": [
           "routing-only-advisory"
-        ],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/agent-orchestration/0": "どのスキル"
@@ -1285,20 +900,12 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "change-review"
         ],
         "candidate_skill_reasons": [
           "change-review:keyword"
-        ],
-        "candidate_workflows": [],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/change-review/1": "code review",
@@ -1311,20 +918,12 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "codex-task-workflow"
         ],
         "candidate_skill_reasons": [
           "codex-task-workflow:keyword"
-        ],
-        "candidate_workflows": [],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/codex-task-workflow/3": "implementation fix",
@@ -1337,8 +936,6 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "codex-task-workflow"
         ],
@@ -1347,12 +944,7 @@
         ],
         "candidate_workflows": [
           "codex-task-workflow"
-        ],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/codex-task-workflow/29": "do not delete tests",
@@ -1378,8 +970,6 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "codex-task-workflow"
         ],
@@ -1389,12 +979,7 @@
         "candidate_workflows": [
           "codex-task-workflow",
           "owner-bounded-change"
-        ],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/codex-task-workflow/6": "bounded fix",
@@ -1407,8 +992,6 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "codex-task-workflow"
         ],
@@ -1418,12 +1001,7 @@
         "candidate_workflows": [
           "codex-task-workflow",
           "routing-only-advisory"
-        ],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "workflow-keyword/routing-only-advisory/1": "patch しないで"
@@ -1433,8 +1011,6 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "codex-task-workflow"
         ],
@@ -1444,12 +1020,7 @@
         "candidate_workflows": [
           "codex-task-workflow",
           "scoped-change"
-        ],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/codex-task-workflow/17": "bounded behavior"
@@ -1459,8 +1030,6 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "codex-task-workflow"
         ],
@@ -1469,12 +1038,7 @@
         ],
         "candidate_workflows": [
           "owner-bounded-change"
-        ],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/codex-task-workflow/8": "typo 修正",
@@ -1485,8 +1049,6 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "codex-task-workflow"
         ],
@@ -1495,12 +1057,7 @@
         ],
         "candidate_workflows": [
           "scoped-change"
-        ],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/codex-task-workflow/19": "bounded scope"
@@ -1510,8 +1067,6 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "codex-task-workflow",
           "test-design"
@@ -1523,12 +1078,7 @@
         "candidate_workflows": [
           "codex-task-workflow",
           "scoped-change"
-        ],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/codex-task-workflow/18": "regression case"
@@ -1538,8 +1088,6 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "codex-task-workflow",
           "test-design"
@@ -1550,12 +1098,7 @@
         ],
         "candidate_workflows": [
           "scoped-change"
-        ],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/codex-task-workflow/16": "public behavior",
@@ -1566,8 +1109,6 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "codex-task-workflow",
           "user-guided-debugging"
@@ -1578,12 +1119,7 @@
         ],
         "candidate_workflows": [
           "codex-task-workflow"
-        ],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/user-guided-debugging/5": "原因説明 patch"
@@ -1593,8 +1129,6 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "comprehensive-development"
         ],
@@ -1603,12 +1137,7 @@
         ],
         "candidate_workflows": [
           "comprehensive-development"
-        ],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/comprehensive-development/4": "500 タスク",
@@ -1622,20 +1151,12 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "computational-optimization"
         ],
         "candidate_skill_reasons": [
           "computational-optimization:keyword"
-        ],
-        "candidate_workflows": [],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/computational-optimization/0": "computational optimization",
@@ -1657,8 +1178,6 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "computational-optimization"
         ],
@@ -1667,12 +1186,7 @@
         ],
         "candidate_workflows": [
           "codex-task-workflow"
-        ],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "workflow-keyword/codex-task-workflow/29": "optimizer convergence"
@@ -1682,8 +1196,6 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "computational-optimization",
           "codex-task-workflow"
@@ -1691,13 +1203,7 @@
         "candidate_skill_reasons": [
           "computational-optimization:keyword",
           "codex-task-workflow:keyword"
-        ],
-        "candidate_workflows": [],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/codex-task-workflow/21": "optimizer 修正"
@@ -1707,20 +1213,12 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "dependency-analysis"
         ],
         "candidate_skill_reasons": [
           "dependency-analysis:keyword"
-        ],
-        "candidate_workflows": [],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/dependency-analysis/4": "依存 graph",
@@ -1731,22 +1229,15 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "dependency-analysis"
         ],
         "candidate_skill_reasons": [
           "dependency-analysis:keyword"
         ],
-        "candidate_workflows": [],
         "candidate_tools": [
           "run_repo_dependency_review.sh"
-        ],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/dependency-analysis/1": "dependency review"
@@ -1756,8 +1247,6 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "dependency-analysis",
           "tool-finding-report"
@@ -1766,14 +1255,9 @@
           "dependency-analysis:keyword",
           "tool-finding-report:keyword"
         ],
-        "candidate_workflows": [],
         "candidate_tools": [
           "run_repo_dependency_review.sh"
-        ],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/dependency-analysis/2": "dependency graph"
@@ -1783,8 +1267,6 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "dependency-analysis",
           "tool-finding-report"
@@ -1798,11 +1280,7 @@
         ],
         "candidate_tools": [
           "run_repo_dependency_review.sh"
-        ],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/dependency-analysis/3": "run_repo_dependency_review.sh"
@@ -1812,8 +1290,6 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "environment-maintenance"
         ],
@@ -1822,12 +1298,7 @@
         ],
         "candidate_workflows": [
           "environment-maintenance"
-        ],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/environment-maintenance/6": "lockfile"
@@ -1837,8 +1308,6 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "environment-maintenance"
         ],
@@ -1848,12 +1317,7 @@
         "candidate_workflows": [
           "environment-maintenance",
           "platform-and-environment"
-        ],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/environment-maintenance/4": "ci 修正",
@@ -1867,8 +1331,6 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "environment-maintenance"
         ],
@@ -1877,12 +1339,7 @@
         ],
         "candidate_workflows": [
           "platform-and-environment"
-        ],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/environment-maintenance/5": "dependency upgrade"
@@ -1892,20 +1349,12 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "experiment-lifecycle"
         ],
         "candidate_skill_reasons": [
           "experiment-lifecycle:keyword"
-        ],
-        "candidate_workflows": [],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/experiment-lifecycle/4": "experiment execution",
@@ -1922,8 +1371,6 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "experiment-lifecycle"
         ],
@@ -1932,12 +1379,7 @@
         ],
         "candidate_workflows": [
           "research-driven-change"
-        ],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/experiment-lifecycle/5": "benchmark run",
@@ -1949,20 +1391,12 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "gpu-execution"
         ],
         "candidate_skill_reasons": [
           "gpu-execution:keyword"
-        ],
-        "candidate_workflows": [],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/gpu-execution/3": "cuda backend",
@@ -1984,8 +1418,6 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "gpu-execution",
           "experiment-lifecycle"
@@ -1993,13 +1425,7 @@
         "candidate_skill_reasons": [
           "gpu-execution:keyword",
           "experiment-lifecycle:keyword"
-        ],
-        "candidate_workflows": [],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/gpu-execution/10": "experiment_runner",
@@ -2011,20 +1437,12 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "html-output"
         ],
         "candidate_skill_reasons": [
           "html-output:keyword"
-        ],
-        "candidate_workflows": [],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/html-output/1": "browser-readable",
@@ -2037,22 +1455,15 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "html-output"
         ],
         "candidate_skill_reasons": [
           "html-output:keyword"
         ],
-        "candidate_workflows": [],
         "candidate_tools": [
           "generate-agent-runtime-dashboard"
-        ],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "tool-keyword/generate-agent-runtime-dashboard/2": "agent dashboard",
@@ -2063,8 +1474,6 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "html-output",
           "report-writing"
@@ -2075,12 +1484,7 @@
         ],
         "candidate_workflows": [
           "research-driven-change"
-        ],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "workflow-keyword/research-driven-change/11": "html eval report"
@@ -2090,20 +1494,12 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "literature-survey"
         ],
         "candidate_skill_reasons": [
           "literature-survey:keyword"
-        ],
-        "candidate_workflows": [],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/literature-survey/0": "literature survey"
@@ -2113,8 +1509,6 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "literature-survey"
         ],
@@ -2123,12 +1517,7 @@
         ],
         "candidate_workflows": [
           "research-driven-change"
-        ],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/literature-survey/1": "prior art",
@@ -2140,20 +1529,12 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "long-form-writing"
         ],
         "candidate_skill_reasons": [
           "long-form-writing:keyword"
-        ],
-        "candidate_workflows": [],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/long-form-writing/2": "migration guide",
@@ -2167,20 +1548,12 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "md-style-check"
         ],
         "candidate_skill_reasons": [
           "md-style-check:keyword"
-        ],
-        "candidate_workflows": [],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/md-style-check/11": "formatter adjacent",
@@ -2200,22 +1573,15 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "md-style-check"
         ],
         "candidate_skill_reasons": [
           "md-style-check:keyword"
         ],
-        "candidate_workflows": [],
         "candidate_tools": [
           "agent-canon-cli"
-        ],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/md-style-check/1": "docs-check",
@@ -2226,8 +1592,6 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "md-style-check"
         ],
@@ -2239,11 +1603,7 @@
         ],
         "candidate_tools": [
           "agent-canon-cli"
-        ],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/md-style-check/4": "docs check",
@@ -2254,8 +1614,6 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "md-style-check",
           "codex-task-workflow"
@@ -2269,11 +1627,7 @@
         ],
         "candidate_tools": [
           "agent-canon-cli"
-        ],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/md-style-check/2": "agent-canon docs"
@@ -2283,20 +1637,12 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "oop-readability-check"
         ],
         "candidate_skill_reasons": [
           "oop-readability-check:keyword"
-        ],
-        "candidate_workflows": [],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/oop-readability-check/0": "oop readability",
@@ -2312,8 +1658,6 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "paper-writing"
         ],
@@ -2322,12 +1666,7 @@
         ],
         "candidate_workflows": [
           "research-driven-change"
-        ],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/paper-writing/0": "paper draft",
@@ -2340,20 +1679,12 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "pr-processing"
         ],
         "candidate_skill_reasons": [
           "pr-processing:keyword"
-        ],
-        "candidate_workflows": [],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/pr-processing/3": "checks pr",
@@ -2364,8 +1695,6 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "pr-processing"
         ],
@@ -2374,12 +1703,7 @@
         ],
         "candidate_workflows": [
           "agent-canon-update"
-        ],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/pr-processing/2": "merge pr",
@@ -2391,20 +1715,12 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "prose-reasoning-graph"
         ],
         "candidate_skill_reasons": [
           "prose-reasoning-graph:keyword"
-        ],
-        "candidate_workflows": [],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/prose-reasoning-graph/4": "claim evidence",
@@ -2418,20 +1734,12 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "refactor-loop"
         ],
         "candidate_skill_reasons": [
           "refactor-loop:keyword"
-        ],
-        "candidate_workflows": [],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/refactor-loop/2": "behavior-preserving",
@@ -2443,8 +1751,6 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "refactor-loop"
         ],
@@ -2453,12 +1759,7 @@
         ],
         "candidate_workflows": [
           "large-delivery"
-        ],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "workflow-keyword/large-delivery/1": "large refactor",
@@ -2469,20 +1770,12 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "report-writing"
         ],
         "candidate_skill_reasons": [
           "report-writing:keyword"
-        ],
-        "candidate_workflows": [],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/report-writing/0": "report",
@@ -2495,8 +1788,6 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "report-writing"
         ],
@@ -2506,12 +1797,7 @@
         "candidate_workflows": [
           "environment-maintenance",
           "platform-and-environment"
-        ],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/report-writing/2": "decision brief"
@@ -2521,8 +1807,6 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "report-writing"
         ],
@@ -2531,12 +1815,7 @@
         ],
         "candidate_workflows": [
           "research-driven-change"
-        ],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "workflow-keyword/research-driven-change/9": "experiment report"
@@ -2546,22 +1825,15 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "report-writing"
         ],
         "candidate_skill_reasons": [
           "report-writing:keyword"
         ],
-        "candidate_workflows": [],
         "candidate_tools": [
           "runtime_log_archive_git.py"
-        ],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "tool-keyword/runtime_log_archive_git.py/1": "agent report archive"
@@ -2571,8 +1843,6 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "report-writing",
           "tool-finding-report"
@@ -2580,13 +1850,7 @@
         "candidate_skill_reasons": [
           "report-writing:keyword",
           "tool-finding-report:keyword"
-        ],
-        "candidate_workflows": [],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/tool-finding-report/6": "complete report"
@@ -2596,8 +1860,6 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "research-workflow"
         ],
@@ -2606,12 +1868,7 @@
         ],
         "candidate_workflows": [
           "research-driven-change"
-        ],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/research-workflow/4": "benchmark compare",
@@ -2625,20 +1882,12 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "result-artifact-writeout"
         ],
         "candidate_skill_reasons": [
           "result-artifact-writeout:keyword"
-        ],
-        "candidate_workflows": [],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/result-artifact-writeout/4": "artifact evidence",
@@ -2652,8 +1901,6 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "result-artifact-writeout"
         ],
@@ -2665,11 +1912,7 @@
         ],
         "candidate_tools": [
           "runtime_log_archive_git.py"
-        ],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/result-artifact-writeout/3": "runtime_log_archive_git.py"
@@ -2679,8 +1922,6 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "result-artifact-writeout",
           "experiment-lifecycle"
@@ -2688,13 +1929,7 @@
         "candidate_skill_reasons": [
           "result-artifact-writeout:keyword",
           "experiment-lifecycle:keyword"
-        ],
-        "candidate_workflows": [],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/experiment-lifecycle/9": "experiment artifact evidence"
@@ -2704,8 +1939,6 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "result-artifact-writeout",
           "report-writing"
@@ -2713,13 +1946,7 @@
         "candidate_skill_reasons": [
           "result-artifact-writeout:keyword",
           "report-writing:keyword"
-        ],
-        "candidate_workflows": [],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/result-artifact-writeout/5": "artifact report",
@@ -2731,20 +1958,12 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "structure-planning"
         ],
         "candidate_skill_reasons": [
           "structure-planning:keyword"
-        ],
-        "candidate_workflows": [],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/structure-planning/4": "first figure",
@@ -2758,20 +1977,12 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "structure-refactor"
         ],
         "candidate_skill_reasons": [
           "structure-refactor:keyword"
-        ],
-        "candidate_workflows": [],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/structure-refactor/5": "構造 drift"
@@ -2781,8 +1992,6 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "structure-refactor"
         ],
@@ -2791,12 +2000,7 @@
         ],
         "candidate_workflows": [
           "large-delivery"
-        ],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/structure-refactor/2": "directory layout",
@@ -2810,20 +2014,12 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "subagent-bootstrap"
         ],
         "candidate_skill_reasons": [
           "subagent-bootstrap:keyword"
-        ],
-        "candidate_workflows": [],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/subagent-bootstrap/4": "agent fan-out",
@@ -2836,20 +2032,12 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "task-routing"
         ],
         "candidate_skill_reasons": [
           "task-routing:keyword"
-        ],
-        "candidate_workflows": [],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/task-routing/3": "public skill set",
@@ -2864,8 +2052,6 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "task-routing"
         ],
@@ -2874,12 +2060,7 @@
         ],
         "candidate_workflows": [
           "routing-only-advisory"
-        ],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/task-routing/8": "which workflow"
@@ -2889,20 +2070,12 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "test-design"
         ],
         "candidate_skill_reasons": [
           "test-design:keyword"
-        ],
-        "candidate_workflows": [],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/test-design/12": "brittle test",
@@ -2920,8 +2093,6 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "test-design"
         ],
@@ -2930,12 +2101,7 @@
         ],
         "candidate_workflows": [
           "codex-task-workflow"
-        ],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "workflow-keyword/codex-task-workflow/30": "solver regression"
@@ -2945,8 +2111,6 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "test-design"
         ],
@@ -2955,12 +2119,7 @@
         ],
         "candidate_workflows": [
           "scoped-change"
-        ],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/test-design/7": "仕様解釈",
@@ -2971,20 +2130,12 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "tool-finding-report"
         ],
         "candidate_skill_reasons": [
           "tool-finding-report:keyword"
-        ],
-        "candidate_workflows": [],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/tool-finding-report/1": "checker finding",
@@ -2998,20 +2149,12 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "user-guided-debugging"
         ],
         "candidate_skill_reasons": [
           "user-guided-debugging:keyword"
-        ],
-        "candidate_workflows": [],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/user-guided-debugging/0": "one issue at a time",
@@ -3024,8 +2167,6 @@
       "skills_comparison": "skills-membership",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "user-guided-debugging"
         ],
@@ -3034,12 +2175,7 @@
         ],
         "candidate_workflows": [
           "codex-task-workflow"
-        ],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "skill-keyword/user-guided-debugging/3": "デバッグ 一件"
@@ -3074,8 +2210,6 @@
       "skills_comparison": "exact",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
         "candidate_skills": [
           "custom-z",
           "custom-a"
@@ -3083,13 +2217,7 @@
         "candidate_skill_reasons": [
           "structural_concept=injected-lane",
           "validation_repair=same-intent"
-        ],
-        "candidate_workflows": [],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "lane-candidate": ""
@@ -3124,18 +2252,10 @@
       "skills_comparison": "exact",
       "required_skills_prefix": [],
       "output": {
-        "skills": [],
-        "selected_workflows": [],
-        "candidate_skills": [],
         "candidate_skill_reasons": [
           "validation_repair=same-intent"
         ],
-        "candidate_workflows": [],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": false,
-        "feedback_targets": []
+        "should_log": false
       },
       "prompts": {
         "lane-ignored": ""
@@ -3174,18 +2294,10 @@
           "custom-z",
           "custom-a"
         ],
-        "selected_workflows": [],
-        "candidate_skills": [],
         "candidate_skill_reasons": [
           "structural_concept=injected-lane",
           "validation_repair=same-intent"
-        ],
-        "candidate_workflows": [],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "lane-observed": ""
@@ -3204,16 +2316,7 @@
       "output": {
         "skills": [
           "task-routing"
-        ],
-        "selected_workflows": [],
-        "candidate_skills": [],
-        "candidate_skill_reasons": [],
-        "candidate_workflows": [],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "ignored-path": "use $task-routing"
@@ -3238,16 +2341,7 @@
         "skills": [
           "custom-z",
           "custom-a"
-        ],
-        "selected_workflows": [],
-        "candidate_skills": [],
-        "candidate_skill_reasons": [],
-        "candidate_workflows": [],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "unicode-whitespace": "skills=custom-z\u001cskills=custom-a"
@@ -3278,19 +2372,12 @@
           "task-routing",
           "refactor-loop"
         ],
-        "selected_workflows": [],
         "candidate_skills": [
           "agent-orchestration"
         ],
         "candidate_skill_reasons": [
           "agent-orchestration:keyword"
-        ],
-        "candidate_workflows": [],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "explicit-prefix-with-set-slice": "skills=custom-z,custom-a task-routing refactor-loop"
@@ -3317,27 +2404,11 @@
           "custom-z",
           "custom-a",
           "custom-m"
-        ],
-        "selected_workflows": [],
-        "candidate_skills": [],
-        "candidate_skill_reasons": [],
-        "candidate_workflows": [],
-        "candidate_tools": [],
-        "feedback_labels": [],
-        "feedback_action": "",
-        "should_log": true,
-        "feedback_targets": []
+        ]
       },
       "prompts": {
         "explicit-custom-order": "skill=$custom-z skills=[$custom-a,$custom-z] skill_invocation=custom-m"
       }
     }
-  ],
-  "defaults": {
-    "catalog": {},
-    "routing_rules": {},
-    "structural_lane_evidence": [],
-    "validation_repair_evidence": [],
-    "repo_root": "."
-  }
+  ]
 }

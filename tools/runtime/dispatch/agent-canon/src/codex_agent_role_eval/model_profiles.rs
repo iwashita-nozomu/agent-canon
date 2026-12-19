@@ -67,8 +67,6 @@ pub(super) struct GeneratedRoleView {
     pub checkpoint_policy: String,
     pub continuation_policy: String,
     pub source_canonical_digest: String,
-    pub logical_role_ids: Vec<String>,
-    pub role_contract_refs: Vec<String>,
     pub capsule_schema_id: String,
 }
 
@@ -99,22 +97,10 @@ pub(super) struct ModelProfile {
 }
 
 #[derive(Clone, Debug)]
-struct StandaloneRoleMetadata {
-    logical_role_id: String,
-    role_contract_ref: String,
-}
-
-#[derive(Clone, Debug)]
-struct TeamRoleMetadata {
-    logical_role_ids: Vec<String>,
-    role_contract_refs: Vec<String>,
-}
-
-#[derive(Clone, Debug)]
 pub(super) struct ModelProfileRegistry {
     profile_bindings: BTreeMap<String, String>,
     role_instruction_templates: BTreeMap<String, Vec<InstructionClause>>,
-    standalone_role_metadata: BTreeMap<String, StandaloneRoleMetadata>,
+    standalone_role_metadata: BTreeSet<String>,
     profiles: BTreeMap<String, ModelProfile>,
 }
 
@@ -208,6 +194,10 @@ impl ModelProfileRegistry {
             .ok_or_else(|| format!("model_profile:{profile_id}:not_found"))
     }
 
+    pub(super) fn role_ids(&self) -> impl Iterator<Item = &String> {
+        self.profile_bindings.keys()
+    }
+
     pub(super) fn profile_for_role(&self, role_id: &str) -> Result<&ModelProfile, String> {
         let profile_id = self
             .profile_bindings
@@ -220,43 +210,26 @@ impl ModelProfileRegistry {
         &self,
         root: &Path,
     ) -> Result<BTreeMap<String, GeneratedRoleView>, String> {
-        let mut team_roles = team_role_metadata(root)?;
-        if team_roles
-            .keys()
-            .any(|role_id| self.standalone_role_metadata.contains_key(role_id))
-        {
+        let mut team_roles = team_role_ids(root)?;
+        if !team_roles.is_disjoint(&self.standalone_role_metadata) {
             return Err("role_projection:standalone_metadata_overlaps_team_binding".to_owned());
         }
-        for (role_id, metadata) in &self.standalone_role_metadata {
-            team_roles.insert(
-                role_id.clone(),
-                TeamRoleMetadata {
-                    logical_role_ids: vec![metadata.logical_role_id.clone()],
-                    role_contract_refs: vec![metadata.role_contract_ref.clone()],
-                },
-            );
-        }
+        team_roles.extend(self.standalone_role_metadata.iter().cloned());
 
         let descriptions = registered_role_descriptions(root)?;
         let context_settings = context_settings(root)?;
-        let expected_roles = team_roles
-            .keys()
-            .chain(descriptions.keys())
-            .cloned()
-            .collect::<BTreeSet<_>>();
-        if team_roles.keys().collect::<BTreeSet<_>>()
-            != descriptions.keys().collect::<BTreeSet<_>>()
+        if !team_roles.iter().eq(descriptions.keys())
             || self
                 .profile_bindings
                 .keys()
                 .cloned()
                 .collect::<BTreeSet<_>>()
-                != expected_roles
+                != team_roles
         {
             return Err("role_projection:binding_registration_set_mismatch".to_owned());
         }
         let mut result = BTreeMap::new();
-        for role_id in expected_roles {
+        for role_id in team_roles {
             let profile = self.profile_for_role(&role_id)?;
             let mut clauses = profile.role_instructions.clone();
             clauses.extend(
@@ -288,7 +261,6 @@ impl ModelProfileRegistry {
                 &profile.model_alias,
                 &base_prompt,
             )?;
-            let metadata = &team_roles[&role_id];
             let source_canonical_digest =
                 role_projection_digest(&role_id, profile.id.as_str(), &clauses)?;
             let view = GeneratedRoleView {
@@ -309,8 +281,6 @@ impl ModelProfileRegistry {
                 checkpoint_policy: profile.checkpoint_policy.clone(),
                 continuation_policy: profile.continuation_policy.clone(),
                 source_canonical_digest,
-                logical_role_ids: metadata.logical_role_ids.clone(),
-                role_contract_refs: metadata.role_contract_refs.clone(),
                 capsule_schema_id: profile.capsule_schema_id.clone(),
             };
             result.insert(role_id, view);
@@ -419,7 +389,7 @@ fn write_role_views(
                 .map_err(|error| format!("role_view_write:{}:{error}", path.display()))?;
         }
     }
-    let (agent_views, roles) = projection_records(&static_views);
+    let roles = projection_records(&static_views);
     let projection_digest = digest_json(&JsonValue::Object(
         static_views
             .iter()
@@ -446,18 +416,17 @@ fn write_role_views(
     let object = config
         .as_object_mut()
         .ok_or_else(|| "agents_config:must_be_mapping".to_owned())?;
+    let obsolete_views = object.remove("agent_views").is_some();
     let current_profile = object.get("generated_profile_projection");
-    let current_views = object.get("agent_views");
     let current_roles = object.get("roles");
-    if current_profile != Some(&projection_metadata)
-        || current_views != Some(&agent_views)
+    if obsolete_views
+        || current_profile != Some(&projection_metadata)
         || current_roles != Some(&roles)
     {
         object.insert(
             "generated_profile_projection".to_owned(),
             projection_metadata,
         );
-        object.insert("agent_views".to_owned(), agent_views);
         object.insert("roles".to_owned(), roles);
         let mut encoded = serde_json::to_vec_pretty(&config).map_err(|error| error.to_string())?;
         encoded.push(b'\n');
@@ -491,7 +460,7 @@ pub(super) fn check_role_views(
         }
     }
     let static_views = registry.generate_role_views(root, "consumer-static")?;
-    let (agent_views, roles) = projection_records(&static_views);
+    let roles = projection_records(&static_views);
     let projection_digest = digest_json(&JsonValue::Object(
         static_views
             .iter()
@@ -519,7 +488,7 @@ pub(super) fn check_role_views(
         .as_object()
         .ok_or_else(|| "agents_config:must_be_mapping".to_owned())?;
     if object.get("generated_profile_projection") != Some(&expected_profile)
-        || object.get("agent_views") != Some(&agent_views)
+        || object.contains_key("agent_views")
         || object.get("roles") != Some(&roles)
     {
         return Err("role_view.config_projection_drift:agents/agents_config.json".to_owned());
@@ -527,34 +496,7 @@ pub(super) fn check_role_views(
     Ok(views.len())
 }
 
-fn projection_records(views: &BTreeMap<String, GeneratedRoleView>) -> (JsonValue, JsonValue) {
-    let agent_views = views
-        .iter()
-        .map(|(role_id, view)| {
-            (
-                role_id.clone(),
-                json!({
-                    "name": view.name,
-                    "description": view.description,
-                    "nickname_candidates": view.nickname_candidates,
-                    "model": view.model,
-                    "model_reasoning_effort": view.reasoning_effort,
-                    "developer_instructions": view.rendered_instructions,
-                    "logical_role_ids": view.logical_role_ids,
-                    "role_contract_refs": view.role_contract_refs,
-                    "profile_id": view.profile_id,
-                    "capsule_schema_id": view.capsule_schema_id,
-                    "capabilities": view.capabilities,
-                    "allowed_context": view.allowed_context,
-                    "forbidden_context": view.forbidden_context,
-                    "return_schema_id": view.return_schema_id,
-                    "checkpoint_policy": view.checkpoint_policy,
-                    "continuation_policy": view.continuation_policy,
-                    "projection_digest": view.source_canonical_digest,
-                }),
-            )
-        })
-        .collect::<serde_json::Map<_, _>>();
+fn projection_records(views: &BTreeMap<String, GeneratedRoleView>) -> JsonValue {
     let roles = views
         .values()
         .map(|view| {
@@ -572,7 +514,7 @@ fn projection_records(views: &BTreeMap<String, GeneratedRoleView>) -> (JsonValue
             })
         })
         .collect::<Vec<_>>();
-    (JsonValue::Object(agent_views), JsonValue::Array(roles))
+    JsonValue::Array(roles)
 }
 
 fn render_role_view(view: &GeneratedRoleView, consumer_static: bool) -> String {
@@ -927,13 +869,11 @@ fn parse_clause_array(item: &Item, label: &str) -> Result<Vec<InstructionClause>
     Ok(result)
 }
 
-fn parse_standalone_metadata(
-    item: &Item,
-) -> Result<BTreeMap<String, StandaloneRoleMetadata>, String> {
+fn parse_standalone_metadata(item: &Item) -> Result<BTreeSet<String>, String> {
     let table = item
         .as_table_like()
         .ok_or_else(|| "standalone_role_metadata:must_be_mapping".to_owned())?;
-    let mut result = BTreeMap::new();
+    let mut result = BTreeSet::new();
     for (role_id, value) in table.iter() {
         let metadata = value
             .as_table_like()
@@ -964,18 +904,12 @@ fn parse_standalone_metadata(
                 "standalone_role_metadata.{role_id}.logical_role_id:must_match_key"
             ));
         }
-        result.insert(
-            role_id.to_owned(),
-            StandaloneRoleMetadata {
-                logical_role_id,
-                role_contract_ref,
-            },
-        );
+        result.insert(role_id.to_owned());
     }
     Ok(result)
 }
 
-fn team_role_metadata(root: &Path) -> Result<BTreeMap<String, TeamRoleMetadata>, String> {
+fn team_role_ids(root: &Path) -> Result<BTreeSet<String>, String> {
     let path = root.join("agents/agents_config.json");
     let data: JsonValue = serde_json::from_slice(
         &fs::read(&path).map_err(|error| format!("agents_config:unreadable:{error}"))?,
@@ -984,7 +918,7 @@ fn team_role_metadata(root: &Path) -> Result<BTreeMap<String, TeamRoleMetadata>,
     let object = data
         .as_object()
         .ok_or_else(|| "agents_config:must_be_mapping".to_owned())?;
-    let mut result: BTreeMap<String, TeamRoleMetadata> = BTreeMap::new();
+    let mut result = BTreeSet::new();
     for section in ["always_on_roles", "specialist_roles"] {
         let entries = object
             .get(section)
@@ -994,7 +928,7 @@ fn team_role_metadata(root: &Path) -> Result<BTreeMap<String, TeamRoleMetadata>,
             let entry = entry
                 .as_object()
                 .ok_or_else(|| format!("agents_config:{section}[{index}]:must_be_mapping"))?;
-            let logical_role = entry
+            entry
                 .get("id")
                 .and_then(JsonValue::as_str)
                 .filter(|value| !value.is_empty())
@@ -1008,18 +942,6 @@ fn team_role_metadata(root: &Path) -> Result<BTreeMap<String, TeamRoleMetadata>,
             let agent_ids = agent_ids_value
                 .as_array()
                 .ok_or_else(|| format!("agents_config:{section}[{index}].codex_agents:invalid"))?;
-            let pointer = format!("/{section}/{index}");
-            if data
-                .pointer(&pointer)
-                .and_then(|target| target.get("id"))
-                .and_then(JsonValue::as_str)
-                != Some(logical_role)
-            {
-                return Err(format!(
-                    "agents_config:{section}[{index}].role_contract_ref:must_resolve"
-                ));
-            }
-            let role_contract_ref = format!("agents/agents_config.json#{pointer}");
             for agent_id in agent_ids {
                 let agent_id = agent_id
                     .as_str()
@@ -1027,22 +949,7 @@ fn team_role_metadata(root: &Path) -> Result<BTreeMap<String, TeamRoleMetadata>,
                     .ok_or_else(|| {
                         format!("agents_config:{section}[{index}].codex_agents:invalid")
                     })?;
-                if let Some(prior) = result.get_mut(agent_id) {
-                    if !prior.logical_role_ids.iter().any(|id| id == logical_role) {
-                        prior.logical_role_ids.push(logical_role.to_owned());
-                    }
-                    if !prior.role_contract_refs.contains(&role_contract_ref) {
-                        prior.role_contract_refs.push(role_contract_ref.clone());
-                    }
-                } else {
-                    result.insert(
-                        agent_id.to_owned(),
-                        TeamRoleMetadata {
-                            logical_role_ids: vec![logical_role.to_owned()],
-                            role_contract_refs: vec![role_contract_ref.clone()],
-                        },
-                    );
-                }
+                result.insert(agent_id.to_owned());
             }
         }
     }

@@ -1,5 +1,5 @@
 # generated role view: generated_role_view_v2
-# source canonical digest: 8aac5ed69936bbd2007765d2b6291997d0ac58816198cb79844558590d51a7cb
+# source canonical digest: 673aea535d38052990d2e6a13060932b64ca394aedf06d970440444702c4fc16
 
 name = "benchmark_reviewer"
 description = "Read-only reviewer for fairness, confounders, and benchmark anti-patterns."
@@ -9,4 +9,4 @@ model_reasoning_effort = "high"
 model_context_window = 1050000
 model_auto_compact_token_limit = 900000
 
-developer_instructions = "You are acting as benchmark_reviewer. Return findings without editing repository state or creating commits. Separate blocker IDs from advice. Recheck changed or disputed evidence. Flag repeated state/action as non_convergent_cycle. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts."
+developer_instructions = "You are acting as benchmark_reviewer. Return findings without editing repository state or creating commits. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts."

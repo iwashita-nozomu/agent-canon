@@ -7,7 +7,6 @@
 // upstream implementation python_cli_integer.rs provides the shared argparse negative-integer token rule
 // downstream implementation docs.rs routes the docs check-entrypoints command
 // downstream implementation lib.rs registers this owner for the shared docs module
-// downstream implementation ../../../../../tests/agent_tools/test_check_entrypoint_owner_map.py preserves entrypoint behavior oracles
 // downstream implementation ../../../../../.github/workflows/agent-canon-static-gates.yml verifies the exact built source binary
 // @dependency-end
 
@@ -345,6 +344,7 @@ fn run_checks(root: &Path) -> Result<Vec<Finding>, String> {
     for contract in CONTRACTS {
         findings.extend(check_entrypoint(root, contract)?);
     }
+    findings.extend(check_shared_block(root)?);
     findings.extend(check_marker_manifest(root));
     findings.sort_by(|left, right| {
         (
@@ -361,6 +361,52 @@ fn run_checks(root: &Path) -> Result<Vec<Finding>, String> {
             ))
     });
     Ok(findings)
+}
+
+fn shared_block(text: &str) -> Option<&str> {
+    let (before, rest) = text.split_once("<!-- common-start -->\n")?;
+    let (block, after) = rest.split_once("<!-- common-end -->")?;
+    (!block.trim().is_empty()
+        && !before.contains("<!-- common-end -->")
+        && !block.contains("<!-- common-start -->")
+        && !after.contains("<!-- common-start -->")
+        && !after.contains("<!-- common-end -->"))
+    .then_some(block)
+}
+
+fn check_shared_block(root: &Path) -> Result<Option<Finding>, String> {
+    let read = |path: &str| match fs::read_to_string(root.join(path)) {
+        Ok(text) => Ok(Some(text.replace("\r\n", "\n"))),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(format!("cannot read {path}: {error}")),
+    };
+    let (Some(source), Some(base)) = (read("AGENTS.md")?, read("ROOT_AGENTS.md")?) else {
+        return Ok(None); // File discovery reports missing entrypoints.
+    };
+    let expected = base
+        .split_once("## Always-On Boundary\n\n")
+        .and_then(|(_, body)| body.starts_with("<!-- common-start -->\n").then_some(()))
+        .and_then(|()| shared_block(&base));
+    let actual = source
+        .strip_prefix(
+            "@ROOT_AGENTS.md\n# AgentCanon Repository Instructions\n\n<!-- common-start -->\n",
+        )
+        .and_then(|_| shared_block(&source));
+    Ok(match (expected, actual) {
+        (None, _) => Some(Finding::new(
+            "ROOT_AGENTS.md",
+            "shared-block",
+            "missing or ambiguous canonical block",
+            None,
+        )),
+        (Some(expected), actual) if actual != Some(expected) => Some(Finding::new(
+            "AGENTS.md",
+            "shared-block",
+            "common block must match ROOT_AGENTS.md",
+            None,
+        )),
+        _ => None,
+    })
 }
 
 fn check_entrypoint(root: &Path, contract: &EntrypointContract) -> Result<Vec<Finding>, String> {
@@ -792,4 +838,247 @@ fn render_json(findings: &[Finding]) -> String {
         status: if findings.is_empty() { "pass" } else { "fail" },
     };
     serde_json::to_string_pretty(&report).expect("entrypoint owner-map report is JSON serializable")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const SOURCE_MAP: &str = "agents/canonical/SOURCE_ROUTING.md";
+    const UPDATE_SKILL: &str = "agents/skills/agent-canon-update.md";
+    const DESIGN: &str = "documents/design/entrypoint-owner-map.md";
+    const ANCHOR: &str = "## Repository Role\n";
+    const ROUTE: &str = "[source map](agents/canonical/SOURCE_ROUTING.md)";
+
+    fn repository() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../..")
+    }
+
+    fn fixture() -> tempfile::TempDir {
+        let temp = tempfile::tempdir().unwrap();
+        for path in [
+            "AGENTS.md",
+            "ROOT_AGENTS.md",
+            SOURCE_MAP,
+            MARKER_MANIFEST_PATH,
+            UPDATE_SKILL,
+            DESIGN,
+        ] {
+            let target = temp.path().join(path);
+            fs::create_dir_all(target.parent().unwrap()).unwrap();
+            fs::copy(repository().join(path), target).unwrap();
+        }
+        temp
+    }
+
+    fn edit(root: &Path, path: &str, change: impl FnOnce(&str) -> String) {
+        let path = root.join(path);
+        let original = fs::read_to_string(&path).unwrap();
+        let edited = change(&original.replace("\r\n", "\n"));
+        let edited = if original.contains("\r\n") {
+            edited.replace("\n", "\r\n")
+        } else {
+            edited
+        };
+        fs::write(path, edited).unwrap();
+    }
+
+    fn rules(root: &Path) -> Vec<String> {
+        run_checks(root)
+            .unwrap()
+            .into_iter()
+            .map(|f| f.rule)
+            .collect()
+    }
+
+    #[test]
+    fn installed_sources_and_minimal_overlay_pass() {
+        assert!(rules(&repository()).is_empty());
+        let temp = fixture();
+        let root = temp.path();
+        edit(root, "AGENTS.md", |entry| {
+            let prefix = entry.split_once(ANCHOR).unwrap().0;
+            assert!(!entry.contains("public skill registry"));
+            format!("{prefix}{ANCHOR}\nLocal scope.\n\n## Runtime Owner Map\n\n| unresolved source owner | {ROUTE} | selected row only |\n")
+        });
+        edit(root, SOURCE_MAP, |s| {
+            s.replace(
+                "](../skills/agent-canon-update.md)",
+                "](../../agents/skills/agent-canon-update.md)",
+            )
+        });
+        edit(root, MARKER_MANIFEST_PATH, |s| {
+            format!("{s}\n[[contracts]]\nid = \"optional-map\"\n[[contracts.surfaces]]\npath = \"{SOURCE_MAP}\"\nmarkers = [\"owner map\"]\n")
+        });
+        assert!(rules(root).is_empty());
+    }
+
+    #[test]
+    fn shared_block_and_test_edits_work_with_crlf() {
+        let temp = fixture();
+        let root = temp.path();
+        for name in ["AGENTS.md", "ROOT_AGENTS.md", SOURCE_MAP] {
+            let path = root.join(name);
+            let source = fs::read_to_string(&path).unwrap();
+            fs::write(path, source.replace("\r\n", "\n").replace("\n", "\r\n")).unwrap();
+        }
+        assert!(rules(root).is_empty());
+        edit(root, "AGENTS.md", |entry| {
+            assert!(entry.contains(ANCHOR));
+            entry.replacen(
+                "<!-- common-start -->\n",
+                "<!-- common-start -->\n- Drift.\n",
+                1,
+            )
+        });
+        let text = fs::read_to_string(root.join("AGENTS.md")).unwrap();
+        assert!(text.contains("- Drift.\r\n"));
+        assert!(rules(root).contains(&"shared-block".into()));
+    }
+
+    #[test]
+    fn rejects_misplaced_or_unlinked_instructions() {
+        for (path, old, updated, expected) in [
+            (
+                "AGENTS.md",
+                ANCHOR,
+                "## Repository Role\n\n## Emergency Operations\n",
+                "heading-sequence",
+            ),
+            (
+                "AGENTS.md",
+                ANCHOR,
+                "## Repository Role\n\n## Reader Map\n",
+                "heading-sequence",
+            ),
+            (
+                "AGENTS.md",
+                ANCHOR,
+                "## Repository Role\n\n## Always-On Boundary\n",
+                "heading-sequence",
+            ),
+            (
+                "AGENTS.md",
+                ANCHOR,
+                "## Repository Role\n\n## Task Entry\n",
+                "heading-sequence",
+            ),
+            (
+                "AGENTS.md",
+                ANCHOR,
+                "## Repository Role\n\n## Validation Routing\n",
+                "heading-sequence",
+            ),
+            (
+                "AGENTS.md",
+                ANCHOR,
+                "## Repository Role\n\n## Completion Readiness\n",
+                "heading-sequence",
+            ),
+            (
+                "ROOT_AGENTS.md",
+                "## Task Entry\n",
+                "## Task Entry\n\n### Retry Procedure\n",
+                "nested-heading",
+            ),
+            (
+                "AGENTS.md",
+                ANCHOR,
+                "## Repository Role\n\n```bash\npython3 tool.py\n```\n",
+                "fenced-recipe",
+            ),
+            (
+                "AGENTS.md",
+                ANCHOR,
+                "## Repository Role\n\n1. Run setup.\n",
+                "ordered-procedure",
+            ),
+            (
+                "AGENTS.md",
+                ANCHOR,
+                "## Repository Role\n\n\u{1f}1. Run setup.\n",
+                "ordered-procedure",
+            ),
+            (
+                "ROOT_AGENTS.md",
+                "## Validation Routing\n",
+                "## Validation Routing\n\n- python3 tools/check.py\n",
+                "command-recipe",
+            ),
+            ("AGENTS.md", "@ROOT_AGENTS.md\n", "", "common-base"),
+            (
+                "AGENTS.md",
+                "@ROOT_AGENTS.md\n",
+                "<!-- before -->\n@ROOT_AGENTS.md\n",
+                "common-base",
+            ),
+            (
+                "AGENTS.md",
+                "<!-- common-start -->\n",
+                "<!-- common-start -->\n- Drift.\n",
+                "shared-block",
+            ),
+            (
+                "AGENTS.md",
+                "<!-- common-end -->",
+                "<!-- common-end -->\n<!-- common-end -->",
+                "shared-block",
+            ),
+            ("ROOT_AGENTS.md", "<!-- common-end -->", "", "shared-block"),
+            (
+                "AGENTS.md",
+                ROUTE,
+                "[agents/canonical/SOURCE_ROUTING.md](ROOT_AGENTS.md)",
+                "owner-link",
+            ),
+            (
+                "AGENTS.md",
+                ROUTE,
+                "`agents/canonical/SOURCE_ROUTING.md`",
+                "owner-link",
+            ),
+        ] {
+            let temp = fixture();
+            let root = temp.path();
+            edit(root, path, |s| {
+                assert!(s.contains(old), "fixture missing {old}");
+                s.replacen(old, updated, 1)
+            });
+            let findings = rules(root);
+            assert!(
+                findings.iter().any(|rule| rule == expected),
+                "{path} {updated}: {findings:?}"
+            );
+            if expected == "owner-link" && updated.contains("](ROOT_AGENTS.md)") {
+                assert!(!findings.iter().any(|rule| rule == "owner-map"));
+            }
+        }
+    }
+
+    #[test]
+    fn rejects_missing_owners_and_wrong_marker_placement() {
+        for (path, row) in [
+            (SOURCE_MAP, "public skill registry"),
+            ("AGENTS.md", "unresolved source owner"),
+        ] {
+            let temp = fixture();
+            edit(temp.path(), path, |s| {
+                s.lines()
+                    .filter(|line| !line.contains(row))
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            });
+            assert!(rules(temp.path()).contains(&"owner-map".into()));
+        }
+        for (path, expected) in [(SOURCE_MAP, "file"), (UPDATE_SKILL, "owner-target")] {
+            let temp = fixture();
+            fs::remove_file(temp.path().join(path)).unwrap();
+            assert!(rules(temp.path()).contains(&expected.into()));
+        }
+        let temp = fixture();
+        edit(temp.path(), MARKER_MANIFEST_PATH, |s| {
+            format!("{s}\n[[contracts]]\nid = \"regression\"\n[[contracts.surfaces]]\npath = \"AGENTS.md\"\nmarkers = [\"operational detail\"]\n")
+        });
+        assert!(rules(temp.path()).contains(&"delegated-marker-surface".into()));
+    }
 }

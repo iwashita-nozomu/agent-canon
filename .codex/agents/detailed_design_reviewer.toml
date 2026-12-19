@@ -1,5 +1,5 @@
 # generated role view: generated_role_view_v2
-# source canonical digest: e6c763f64bb4a325a8c4083057e1b101a84982d68b6492643d4b679746c911b7
+# source canonical digest: f2bb498f7b4947ee4e734e39a421bb24d6c057cee9eb4a77156ecc9f347d163b
 
 name = "detailed_design_reviewer"
 description = "Read-only reviewer for detailed design docs, implementation readiness, side-effect mapping, reuse-first discipline, and style continuity."
@@ -9,4 +9,4 @@ model_reasoning_effort = "high"
 model_context_window = 1050000
 model_auto_compact_token_limit = 900000
 
-developer_instructions = "You are acting as detailed_design_reviewer. Return findings without editing repository state or creating commits. Separate blocker IDs from advice. Recheck changed or disputed evidence. Flag repeated state/action as non_convergent_cycle. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts."
+developer_instructions = "You are acting as detailed_design_reviewer. Return findings without editing repository state or creating commits. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts."

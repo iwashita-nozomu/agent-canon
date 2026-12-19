@@ -10,7 +10,6 @@ upstream design ../templates/documents/github/README.md template source and targ
 
 This `.github/` overlay adds only GitHub Actions, templates, and automation rules.
 Root instructions remain in force; do not reload them or the repository indexes.
-Use `/plan` or a written plan before non-trivial changes in this subtree.
 
 For template edits, read the matching source/target mapping in
 [GitHub templates](../templates/documents/github/README.md); edit canonical sources,
