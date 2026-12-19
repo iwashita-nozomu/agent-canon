@@ -17,6 +17,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
+try:
+    import tomllib
+except ModuleNotFoundError:
+    import tomli as tomllib
+
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 AGENT_CANON_CLI = Path(
     os.environ.get("AGENT_CANON_CLI", str(PROJECT_ROOT / "tools/bin/agent-canon"))
@@ -75,7 +80,19 @@ class SkillShimEvaluationTest(unittest.TestCase):
             self.assertEqual(envelope["status"], "pass")
             self.assertEqual(envelope["schema"], "agent_canon.route_golden")
             payload = json.loads(output.read_text(encoding="utf-8"))
-            self.assertEqual(payload["case_count"], 525)
+            manifest = tomllib.loads(ROUTE_MANIFEST.read_text(encoding="utf-8"))
+            expected_ids = [case["id"] for case in manifest.get("cases", [])]
+            for group in manifest.get("case_groups", []):
+                combinations = len(group["prompt_templates"]) * len(group["subjects"])
+                limit = min(group.get("limit", combinations), combinations)
+                expected_ids.extend(
+                    f"{group['id']}-{index:03d}" for index in range(1, limit + 1)
+                )
+            self.assertTrue(expected_ids)
+            self.assertCountEqual(
+                (case["case_id"] for case in payload["cases"]), expected_ids
+            )
+            self.assertEqual(payload["case_count"], len(expected_ids))
             self.assertEqual(payload["schema"], "agent_canon.route_golden")
             self.assertEqual(
                 payload["cases"][0]["invocation"]["cli"], "tools/bin/agent-canon route"

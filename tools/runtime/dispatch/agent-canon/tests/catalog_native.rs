@@ -75,17 +75,14 @@ fn capability_index_owns_independent_catalog_values() {
     let index = build_capability_index(&rules);
     let rule = rules
         .iter_mut()
-        .find(|rule| rule.skill == "oop-type-design")
+        .find(|rule| !rule.capabilities.is_empty())
         .unwrap();
     let original = rule.clone();
     rule.related_skills.clear();
     rule.capabilities.clear();
+    assert_eq!(index.rules_by_skill.get(&original.skill), Some(&original));
     assert_eq!(
-        index.rules_by_skill.get(&"oop-type-design".to_owned()),
-        Some(&original)
-    );
-    assert_eq!(
-        index.routes.get(&"oop_type_design".to_owned()),
+        index.routes.get(&original.capabilities[0].capability_id),
         original.capabilities.first()
     );
 }

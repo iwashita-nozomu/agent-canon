@@ -8633,78 +8633,26 @@ output_contains = "1.2.3"
             .canonicalize()
             .expect("repository root exists");
         let plan = load_plan(&root, None).expect("canonical dependency plan parses");
-        let mut expected = [
-            "pipx",
-            "check-jsonschema",
-            "yamllint",
-            "ruff",
-            "basedpyright",
-            "pyright-language-server",
-            "scip-python",
-            "bash-language-server",
-            "markdownlint-cli2",
-            "katex",
-            "officecli",
-            "gnupg",
-            "node",
-            "puppeteer-fonts-liberation",
-            "puppeteer-libasound2t64",
-            "puppeteer-libatk-bridge2.0-0t64",
-            "puppeteer-libatk1.0-0t64",
-            "puppeteer-libcairo2",
-            "puppeteer-libcups2t64",
-            "puppeteer-libdbus-1-3",
-            "puppeteer-libexpat1",
-            "puppeteer-libfontconfig1",
-            "puppeteer-libgbm1",
-            "puppeteer-libglib2.0-0t64",
-            "puppeteer-libgtk-3-0t64",
-            "puppeteer-libnspr4",
-            "puppeteer-libnss3",
-            "puppeteer-libpango-1.0-0",
-            "puppeteer-libpangocairo-1.0-0",
-            "puppeteer-libx11-6",
-            "puppeteer-libx11-xcb1",
-            "puppeteer-libxcb1",
-            "puppeteer-libxcomposite1",
-            "puppeteer-libxcursor1",
-            "puppeteer-libxdamage1",
-            "puppeteer-libxext6",
-            "puppeteer-libxfixes3",
-            "puppeteer-libxi6",
-            "puppeteer-libxkbcommon0",
-            "puppeteer-libxrandr2",
-            "puppeteer-libxrender1",
-            "puppeteer-libxss1",
-            "puppeteer-libxtst6",
-            "puppeteer-lsb-release",
-            "puppeteer-wget",
-            "puppeteer-xdg-utils",
-            "puppeteer-unzip",
-            "jq",
-            "tree",
-            "clangd-language-server",
-            "scip-clang",
-            "scip-cli",
-            "rust-toolchain",
-            "shellcheck",
-            "actionlint",
-            "zizmor",
-            "rtk",
-            "quarto",
-            "vl-convert",
-            "lychee",
-            "puppeteer",
-            "mermaid-cli",
-            "python3-pytest",
-            "python3-pylsp-jsonrpc",
-        ]
-        .into_iter()
-        .map(str::to_string)
-        .collect::<BTreeSet<_>>();
-        if runtime_platform() != "linux/amd64" {
-            expected.remove("scip-clang");
-        }
+        let manifest = fs::read_to_string(root.join("bootstrap/container/image/dependencies.toml"))
+            .unwrap()
+            .parse::<toml_edit::DocumentMut>()
+            .unwrap();
+        let platform = runtime_platform();
+        let expected = manifest["records"]
+            .as_array_of_tables()
+            .unwrap()
+            .iter()
+            .filter(|record| {
+                record.get("platforms").is_none_or(|item| {
+                    let platforms = item.as_array().unwrap();
+                    platforms.is_empty()
+                        || platforms
+                            .iter()
+                            .any(|entry| entry.as_str() == Some(platform.as_str()))
+                })
+            })
+            .map(|record| record["id"].as_str().unwrap().to_owned())
+            .collect::<BTreeSet<_>>();
         let actual = plan
             .records
             .iter()

@@ -1729,13 +1729,14 @@ mod tests {
             &std::fs::read(fixture_root().join("manifest.json")).expect("fixture manifest"),
         )
         .expect("manifest JSON");
-        let mut count = 0;
+        let mut covered = BTreeSet::new();
         for record in manifest["records"].as_array().expect("records") {
             let parser = record["parser"].as_str().expect("parser");
+            let name = record["raw_file"].as_str().expect("raw filename");
+            assert!(covered.insert(name.to_owned()), "duplicate fixture: {name}");
             if parser == "serializer_only" {
                 continue;
             }
-            let name = record["raw_file"].as_str().expect("raw filename");
             let evidence = fixture(name);
             assert_eq!(
                 evidence.sha256,
@@ -1789,9 +1790,15 @@ mod tests {
                     "{name}"
                 );
             }
-            count += 1;
         }
-        assert_eq!(count, 18);
+        let raw_files = std::fs::read_dir(fixture_root())
+            .unwrap()
+            .map(|entry| entry.unwrap())
+            .filter(|entry| entry.file_type().unwrap().is_file())
+            .map(|entry| entry.file_name().into_string().unwrap())
+            .filter(|name| !matches!(name.as_str(), "README.md" | "manifest.json"))
+            .collect::<BTreeSet<_>>();
+        assert_eq!(covered, raw_files);
     }
     #[test]
     fn historical_accounting_is_excluded_from_live_occupancy() {

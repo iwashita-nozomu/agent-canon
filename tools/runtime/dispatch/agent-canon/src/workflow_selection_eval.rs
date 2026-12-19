@@ -1284,7 +1284,6 @@ pub fn run(args: &[String]) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::{format_group_prompt, load_manifest, WorkflowSelectionManifest};
-    use std::collections::HashSet;
     use std::path::PathBuf;
 
     fn canonical_manifest() -> PathBuf {
@@ -1302,79 +1301,60 @@ mod tests {
     #[test]
     fn current_manifest_expands_all_expected_workflow_groups() {
         let manifest = load_canonical();
-        let expected_groups = [
-            "routing-advisory",
-            "scoped-lite-code",
-            "scoped-change-behavior",
-            "validation-failure-cause-analysis",
-            "docs-structure",
-            "markdown-style",
-            "large-refactor",
-            "platform-environment",
-            "research-benchmark",
-            "adaptive-loop",
-            "computational-optimization",
-            "experiment-html-report",
-            "tool-finding-report",
-            "agent-log-analysis",
-            "agent-canon-update",
-            "pr-processing",
-            "repo-structure-drift",
-            "academic-paper",
-            "oop-readability",
-            "user-guided-debugging",
-            "run-report-archive",
-        ]
-        .into_iter()
-        .map(str::to_owned)
-        .collect::<HashSet<_>>();
-        assert!(manifest.count_failures.is_empty());
-        assert_eq!(
-            manifest
-                .cases
-                .iter()
-                .map(|case| case.group_id.clone())
-                .collect::<HashSet<_>>(),
-            expected_groups
-        );
-        let docs_cases = manifest
-            .cases
-            .iter()
-            .filter(|case| case.group_id == "docs-structure")
-            .collect::<Vec<_>>();
-        let large_cases = manifest
-            .cases
-            .iter()
-            .filter(|case| case.group_id == "large-refactor")
-            .collect::<Vec<_>>();
-        let validation_cases = manifest
-            .cases
-            .iter()
-            .filter(|case| case.group_id == "validation-failure-cause-analysis")
-            .collect::<Vec<_>>();
-        assert!(docs_cases.iter().all(|case| {
-            ["structure-planning", "prose-reasoning-graph"]
-                .iter()
-                .all(|required| {
-                    case.expected_skills
+        let source = std::fs::read_to_string(canonical_manifest())
+            .unwrap()
+            .parse::<toml_edit::DocumentMut>()
+            .unwrap();
+        let mut expected = std::collections::BTreeMap::new();
+        for group in source["case_groups"].as_array_of_tables().unwrap() {
+            let id = group["id"].as_str().unwrap();
+            let available = group["subjects"].as_array().unwrap().len()
+                * group["prompt_templates"].as_array().unwrap().len();
+            let limit = group.get("limit").map_or(available, |item| {
+                usize::try_from(item.as_integer().unwrap()).unwrap()
+            });
+            let skills = group.get("expected_skills").map_or_else(Vec::new, |item| {
+                item.as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|value| value.as_str().unwrap().to_owned())
+                    .collect()
+            });
+            for index in 1..=limit {
+                assert!(expected
+                    .insert(format!("{id}-{index:03}"), (id, skills.clone()))
+                    .is_none());
+            }
+        }
+        if let Some(cases) = source
+            .get("cases")
+            .and_then(toml_edit::Item::as_array_of_tables)
+        {
+            for case in cases.iter() {
+                let id = case["id"].as_str().unwrap();
+                let group = case
+                    .get("group_id")
+                    .and_then(toml_edit::Item::as_str)
+                    .unwrap_or("explicit");
+                let skills = case.get("expected_skills").map_or_else(Vec::new, |item| {
+                    item.as_array()
+                        .unwrap()
                         .iter()
-                        .any(|skill| skill.as_str() == *required)
-                })
-        }));
-        assert!(large_cases.iter().all(|case| {
-            case.expected_skills.len() == 1 && case.expected_skills[0] == "refactor-loop"
-        }));
-        assert!(validation_cases.iter().all(|case| {
-            case.expected_skills
-                .iter()
-                .any(|skill| skill == "codex-task-workflow")
-        }));
-        assert!(validation_cases.iter().all(|case| {
-            !case
-                .expected_skills
-                .iter()
-                .any(|skill| skill == "test-design")
-        }));
+                        .map(|value| value.as_str().unwrap().to_owned())
+                        .collect()
+                });
+                assert!(expected.insert(id.to_owned(), (group, skills)).is_none());
+            }
+        }
+        assert!(manifest.count_failures.is_empty());
+        assert_eq!(manifest.cases.len(), expected.len());
+        for case in manifest.cases {
+            let (group, skills) = expected
+                .remove(&case.case_id)
+                .expect("declared unique case");
+            assert_eq!(case.group_id, group, "{}", case.case_id);
+            assert_eq!(case.expected_skills, skills, "{}", case.case_id);
+        }
     }
 
     #[test]

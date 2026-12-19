@@ -190,7 +190,13 @@ def test_workflow_triggers_and_one_authoritative_selector() -> None:
     assert set(config["on"]) == {"pull_request", "push", "workflow_dispatch"}
     assert config["on"]["push"]["branches"] == ["main"]
     assert config["permissions"] == {"contents": "read"}
-    assert set(config["jobs"]) == {"select-static-units", "static-gates"}
+    classifier_steps = [
+        (job_id, item.get("id"))
+        for job_id, job in config["jobs"].items()
+        for item in job.get("steps", [])
+        if '" classify-path-risk' in item.get("run", "")
+    ]
+    assert classifier_steps == [("select-static-units", "select")]
     selector = config["jobs"]["select-static-units"]
     assert "if" not in selector
     assert "--full-confidence" in str(selector)

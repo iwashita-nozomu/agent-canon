@@ -14,8 +14,11 @@ import os
 import subprocess
 import tempfile
 import unittest
+
 from pathlib import Path
 from typing import cast
+
+import yaml
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 AGENT_CANON_CLI = os.environ.get("AGENT_CANON_CLI")
@@ -50,21 +53,51 @@ class SurfaceManifestTest(unittest.TestCase):
                 for entry in payload["entries"]
             )
         )
-        projections = {
-            entry["path"]: entry for entry in payload["generated_projections"]
-        }
-        self.assertEqual(
-            projections[".codex/personal/skills/agent-orchestration/SKILL.md"][
-                "source"
-            ],
-            "agents/skills/agent-orchestration.md",
+        catalog = yaml.safe_load(
+            (PROJECT_ROOT / "agents/skills/catalog.yaml").read_text()
         )
         self.assertEqual(
-            projections[".codex/personal/skills/_chatgpt-codex-routing/SKILL.md"][
-                "source"
-            ],
-            "agents/internal-routines/chatgpt-codex-routing.md",
+            {
+                p["path"]: p["source"]
+                for p in projections
+                if p["projection_kind"] == "skill_shim"
+            },
+            {
+                skill["shim"]: skill["canonical_doc"]
+                for skill in catalog["skill_families"]
+            },
         )
+        for p in projections:
+            source = PROJECT_ROOT / p["source"]
+            self.assertTrue(source.is_file(), p["source"])
+            if p["projection_kind"] != "skill_shim":
+                self.assertIn(p["path"], source.read_text(), p)
+
+    def test_private_projection_uses_its_declared_owner(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            owner = root / "agents/internal-routines/synthetic.md"
+            owner.parent.mkdir(parents=True)
+            shim = ".codex/personal/skills/_example/SKILL.md"
+            owner.write_text(f"downstream implementation ../../{shim} private view\n")
+            (root / "manifest.toml").write_text(
+                'version = 1\nintegration_mode = "agent-canon-runtime"\nselection = "explicit-opt-in"\n'
+            )
+            result = self.run_surface(
+                "--root",
+                str(root),
+                "--manifest",
+                "manifest.toml",
+                "normalized-snapshot",
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(
+                [
+                    (p["path"], p["source"])
+                    for p in json.loads(result.stdout)["generated_projections"]
+                ],
+                [(shim, owner.relative_to(root).as_posix())],
+            )
 
     def test_sync_commands_are_not_exposed(self) -> None:
         result = self.run_surface("link-specs")

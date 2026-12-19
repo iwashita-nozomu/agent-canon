@@ -73,14 +73,12 @@ class ParentRepositoryAuditTests(unittest.TestCase):
         migration_ids = [
             legacy_id for unit in units for legacy_id in unit["legacy_ids"]
         ]
-        self.assertEqual(len(migration_ids), len(set(migration_ids)))
         expected_ids = {
             *(f"PRA-M{index:02d}" for index in range(1, 9)),
             *(f"PRA-C{index:03d}" for index in range(1, 111)),
             *(f"PRA-X{index:03d}" for index in range(1, 54)),
         }
-        self.assertEqual(set(migration_ids), expected_ids)
-        self.assertEqual(len(migration_ids), 171)
+        self.assertCountEqual(migration_ids, expected_ids)
 
     def test_design_ledger_maps_each_legacy_id_to_one_unit(self) -> None:
         """The one-time design ledger and unit metadata remain a bijective mapping."""

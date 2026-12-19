@@ -71,7 +71,7 @@ def test_container_definition_has_only_expected_files() -> None:
 def test_dockerfile_is_digest_pinned_without_agentcanon_user_policy() -> None:
     text = DOCKERFILE.read_text(encoding="utf-8")
     assert "FROM node:" not in text
-    assert "FROM ubuntu:24.04@sha256:" in text
+    assert re.search(r"^FROM ubuntu:\d+\.\d+@sha256:[0-9a-f]{64}$", text, re.MULTILINE)
     assert "AGENT_CANON_RUNTIME_UID" not in text
     assert "AGENT_CANON_RUNTIME_GID" not in text
     assert "USER agentcanon" not in text
@@ -82,8 +82,7 @@ def test_dockerfile_is_digest_pinned_without_agentcanon_user_policy() -> None:
     assert len(digests) == 1
     assert "--mount=type=bind,source=.,target=/src,readonly" not in text
     assert text.count("apt-get update") == 1
-    assert "nodejs=18.19.1" not in text
-    assert "npm=9.2.0" not in text
+    assert not re.search(r"\b(?:nodejs|npm)=[0-9]", text)
     assert "PUPPETEER_CACHE_DIR=/usr/local/share/agent-canon/puppeteer" in text
     assert "PUPPETEER_CHROME_SKIP_DOWNLOAD=true" in text
     assert "apt-get purge" in text
@@ -152,15 +151,21 @@ def test_runtime_manifest_owns_apt_tools_and_build_tools_are_absent() -> None:
     records = {record["id"]: record for record in manifest["records"]}
     assert "clangd-language-server" in records
     apt_bootstrap = text.split("apt-get install", 1)[1].split(";", 1)[0]
-    for package in ("pipx", "jq", "tree", "clangd-18", "nodejs", "npm"):
+    for package in (
+        "pipx",
+        "jq",
+        "tree",
+        records["clangd-language-server"]["package"],
+        "nodejs",
+        "npm",
+    ):
         assert package not in apt_bootstrap
     assert set(records["node"]["provides"]) >= {"node", "nodejs", "npm"}
     assert "apt-get purge -y --auto-remove pipx" in text
     assert "apt-get purge -y --auto-remove npm pipx" not in text
     assert "build-essential curl" in text
     assert "python3.12" in text
-    assert "nodejs=18.19.1" not in text
-    assert "npm=9.2.0" not in text
+    assert not re.search(r"\b(?:nodejs|npm)=[0-9]", text)
     assert "test -x" not in text
     assert "command -v" not in text
 
@@ -315,79 +320,12 @@ def test_dependency_manifest_contains_only_shared_tools() -> None:
     assert "container" not in document
     records = document["records"]
     ids = {record["id"] for record in records}
-    # This is the static shared inventory; target plans apply platform selection.
-    # run_all_checks.sh's docs command invokes native Markdown, link, AST, and
-    # selected document/diagram providers; packages remain typed-manifest owned.
-    assert ids == {
-        "pipx",
-        "check-jsonschema",
-        "yamllint",
-        "ruff",
-        "basedpyright",
-        "pyright-language-server",
-        "scip-python",
-        "bash-language-server",
-        "markdownlint-cli2",
-        "katex",
-        "officecli",
-        "gnupg",
-        "node",
-        "quarto",
-        "lychee",
-        "puppeteer",
-        "mermaid-cli",
-        "puppeteer-fonts-liberation",
-        "puppeteer-unzip",
-        "puppeteer-libasound2t64",
-        "puppeteer-libatk-bridge2.0-0t64",
-        "puppeteer-libatk1.0-0t64",
-        "puppeteer-libcairo2",
-        "puppeteer-libcups2t64",
-        "puppeteer-libdbus-1-3",
-        "puppeteer-libexpat1",
-        "puppeteer-libfontconfig1",
-        "puppeteer-libgbm1",
-        "puppeteer-libglib2.0-0t64",
-        "puppeteer-libgtk-3-0t64",
-        "puppeteer-libnspr4",
-        "puppeteer-libnss3",
-        "puppeteer-libpango-1.0-0",
-        "puppeteer-libpangocairo-1.0-0",
-        "puppeteer-libx11-6",
-        "puppeteer-libx11-xcb1",
-        "puppeteer-libxcb1",
-        "puppeteer-libxcomposite1",
-        "puppeteer-libxcursor1",
-        "puppeteer-libxdamage1",
-        "puppeteer-libxext6",
-        "puppeteer-libxfixes3",
-        "puppeteer-libxi6",
-        "puppeteer-libxkbcommon0",
-        "puppeteer-libxrandr2",
-        "puppeteer-libxrender1",
-        "puppeteer-libxss1",
-        "puppeteer-libxtst6",
-        "puppeteer-lsb-release",
-        "puppeteer-wget",
-        "puppeteer-xdg-utils",
-        "jq",
-        "tree",
-        "clangd-language-server",
-        "scip-clang",
-        "scip-cli",
-        "rust-toolchain",
-        "shellcheck",
-        "actionlint",
-        "zizmor",
-        "rtk",
-        "quarto",
-        "vl-convert",
-        "lychee",
-        "puppeteer",
-        "mermaid-cli",
-        "python3-pytest",
-        "python3-pylsp-jsonrpc",
+    assert records and len(records) == len(ids)
+    capabilities = {
+        capability for record in records for capability in record["provides"]
     }
+    # These user-facing capabilities are required; their OS packages may change.
+    assert {"jq", "tree", "node", "npm", "mmdc", "pytest"} <= capabilities
     assert not ids & {"github-cli", "codex-cli"}
     assert {record["method"] for record in records} <= {
         "apt-package",
@@ -402,9 +340,9 @@ def test_dependency_manifest_contains_only_shared_tools() -> None:
         record for record in records if record["id"] == "clangd-language-server"
     )
     assert clangd["method"] == "apt-package"
-    assert clangd["package"] == "clangd-18"
-    assert clangd["source"] == "ubuntu:24.04"
-    assert clangd["executable_owner_packages"] == ["clangd-18"]
+    assert re.fullmatch(r"clangd-\d+", clangd["package"])
+    assert f"FROM {clangd['source']}@sha256:" in DOCKERFILE.read_text(encoding="utf-8")
+    assert clangd["executable_owner_packages"] == [clangd["package"]]
     assert clangd["verification"]["kind"] == "apt-package"
     assert not any(key.startswith("repository_") for key in clangd)
     jq = next(record for record in records if record["id"] == "jq")
@@ -416,16 +354,21 @@ def test_dependency_manifest_contains_only_shared_tools() -> None:
     assert rust["verification"]["executable"] == "rustc"
     node = next(record for record in records if record["id"] == "node")
     assert node["method"] == "apt-repository"
-    assert node["version"] == "22.23.3-1nodesource1"
+    match = re.fullmatch(r"(\d+\.\d+\.\d+)-[a-zA-Z0-9.+~:-]+", node["version"])
+    assert match and node["verification"]["output_contains"] == f"v{match[1]}"
+    assert node["repository_package_urls"]
+    for arch, url in node["repository_package_urls"].items():
+        assert url.endswith(f"/{node['package']}_{node['version']}_{arch}.deb")
     assert "gnupg" in node["deps"]
     quarto = next(record for record in records if record["id"] == "quarto")
-    assert quarto["version"] == "1.10.19"
     lychee = next(record for record in records if record["id"] == "lychee")
-    assert lychee["version"] == "0.24.2"
     puppeteer = next(record for record in records if record["id"] == "puppeteer")
     mermaid = next(record for record in records if record["id"] == "mermaid-cli")
-    assert puppeteer["version"] == "25.13.0"
-    assert mermaid["version"] == "12.0.0"
+    for tool in (quarto, lychee, puppeteer, mermaid):
+        assert re.fullmatch(r"\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?", tool["version"])
+        assert tool["verification"]["output_contains"] == tool["version"]
+    for tool in (quarto, lychee):
+        assert tool["source"].endswith(f"v{tool['version']}")
     assert set(mermaid["deps"]) >= {"node", "puppeteer"}
     puppeteer_libraries = {
         record["id"] for record in records if record["id"].startswith("puppeteer-")

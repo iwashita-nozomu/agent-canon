@@ -44,34 +44,30 @@ class OopRuleInventoryTest(unittest.TestCase):
 
     def test_current_repository_passes(self) -> None:
         """The AgentCanon repo contains required OOP rule and analyzer surfaces."""
-        python_result = run_inventory(PYTHON_SELECTOR, PROJECT_ROOT)
-        cpp_result = run_inventory(CPP_SELECTOR, PROJECT_ROOT)
-
-        self.assertEqual(
-            python_result.returncode,
-            0,
-            python_result.stdout + python_result.stderr,
-        )
-        self.assertEqual(
-            cpp_result.returncode, 0, cpp_result.stdout + cpp_result.stderr
-        )
-        self.assertIn("OOP_PYTHON_RULE_INVENTORY=pass", python_result.stdout)
-        self.assertIn(
-            "tools/runtime/dispatch/agent-canon/src/oop/python/readability.rs", python_result.stdout
-        )
-        self.assertIn("documents/tools/oop/python/readability.md", python_result.stdout)
-        self.assertIn(
-            "tools/runtime/dispatch/agent-canon/src/rule_inventory.rs",
-            python_result.stdout,
-        )
-        self.assertIn("OOP_CPP_RULE_INVENTORY=pass", cpp_result.stdout)
-        self.assertIn("tools/runtime/dispatch/agent-canon/src/oop/cpp/readability.rs", cpp_result.stdout)
-        self.assertIn("documents/tools/oop/cpp/readability.md", cpp_result.stdout)
-        self.assertIn(
-            "tools/runtime/dispatch/agent-canon/src/rule_inventory.rs",
-            cpp_result.stdout,
-        )
-        self.assertIn("resolved=", cpp_result.stdout)
+        for selector, prefix in (
+            (PYTHON_SELECTOR, "OOP_PYTHON"),
+            (CPP_SELECTOR, "OOP_CPP"),
+        ):
+            with self.subTest(selector=selector):
+                result = run_inventory(selector, PROJECT_ROOT)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn(f"{prefix}_RULE_INVENTORY=pass", result.stdout)
+                rows = [
+                    line.split("=", 1)[1].split("\t")
+                    for line in result.stdout.splitlines()
+                    if line.startswith(f"{prefix}_RULE_SOURCE=")
+                ]
+                self.assertTrue(
+                    {"policy", "tool", "document", "reviewer", "test"}
+                    <= {row[0] for row in rows}
+                )
+                for kind, path, exists, resolved, purpose in rows:
+                    self.assertEqual(exists, "exists=yes", path)
+                    self.assertTrue(resolved.startswith("resolved="), path)
+                    resolved_path = resolved.removeprefix("resolved=")
+                    self.assertIn(resolved_path, (path, f"vendor/agent-canon/{path}"))
+                    self.assertTrue((PROJECT_ROOT / resolved_path).is_file(), path)
+                    self.assertTrue(purpose.strip(), path)
 
     def test_missing_required_policy_fails(self) -> None:
         """Missing required rule sources fail closed."""
@@ -89,21 +85,13 @@ class OopRuleInventoryTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         payload = json.loads(result.stdout)
         self.assertEqual(payload["status"], "pass")
-        paths = {entry["path"] for entry in payload["entries"]}
-        self.assertIn("documents/conventions/coding-conventions-cpp.md", paths)
-        self.assertIn(
-            "tools/runtime/dispatch/agent-canon/src/rule_inventory.rs", paths
-        )
-        resolved_paths = {
-            entry["path"]: entry["resolved_path"] for entry in payload["entries"]
-        }
-        self.assertIn(
-            resolved_paths["documents/conventions/coding-conventions-cpp.md"],
-            {
-                "documents/conventions/coding-conventions-cpp.md",
-                "vendor/agent-canon/documents/conventions/coding-conventions-cpp.md",
-            },
-        )
+        entries = payload["entries"]
+        self.assertTrue(entries)
+        self.assertEqual(len({e["path"] for e in entries}), len(entries))
+        self.assertEqual(payload["missing"], [])
+        for entry in entries:
+            self.assertTrue(entry["exists"], entry["path"])
+            self.assertTrue((PROJECT_ROOT / entry["resolved_path"]).is_file(), entry)
 
     def test_cpp_readability_doc_covers_boundary_exemptions(self) -> None:
         """C++ tool docs should describe the implemented allowed boundaries."""

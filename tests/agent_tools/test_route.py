@@ -566,8 +566,19 @@ class RouteToolTest(unittest.TestCase):
                 encoding="utf-8"
             )
         )
-        self.assertEqual(reviewer_view["model"], "gpt-6-luna")
-        self.assertEqual(reviewer_view["model_reasoning_effort"], "high")
+        registry = tomllib.loads(
+            (PROJECT_ROOT / "agents/model_profiles.toml").read_text()
+        )
+        binding = registry["role_profile_bindings"]["reviewer"]
+        expected = next(
+            profile
+            for profile in registry["model_profiles"]
+            if profile["id"] == binding
+        )
+        self.assertEqual(reviewer_view["model"], expected["model"])
+        self.assertEqual(
+            reviewer_view["model_reasoning_effort"], expected["reasoning_effort"]
+        )
 
     def test_prompt_routes_direct_review_to_change_review_without_bootstrap(
         self,
@@ -1211,7 +1222,9 @@ class RouteToolTest(unittest.TestCase):
             decision["active_skills"].index("environment-maintenance"),
         )
 
-    def test_environment_inspection_keeps_dependency_design_candidate_only(self) -> None:
+    def test_environment_inspection_keeps_dependency_design_candidate_only(
+        self,
+    ) -> None:
         """Inspecting installed packages does not select dependency layout design."""
         result = self.run_route(
             "--prompt",
