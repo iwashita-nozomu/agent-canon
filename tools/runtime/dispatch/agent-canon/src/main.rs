@@ -146,7 +146,7 @@ Commands:
   test-design <check> [paths...]
   run-evaluation (--run-id ID|--report-dir PATH) [options]
   opst train --input REQUEST.json --checkpoint-out PATH [--resume PATH] [--runtime-root PATH]
-  code-complexity [--root ROOT] [--base REV] [--target REV] [--review] [-- PATH ...]
+  code-complexity [--root ROOT] [--base REV] [--target REV] [-- PATH ...]
   codex-hook [EVENT|--group EVENT] [--contract|--list]
   notebook-quality [paths...] [--root <repo-root>] [--changed|--all] [--format text|json]
   generated-artifact-guard [--root <repo-root>]
