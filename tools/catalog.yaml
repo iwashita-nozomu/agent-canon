@@ -1275,26 +1275,6 @@ entries:
     tests:
       - tools/runtime/dispatch/agent-canon/src/test_design.rs
 
-  - id: agent-search
-    summary: Routes explicit text, semantic-index, tool-catalog, or dependency searches to separate native owners.
-    path: tools/runtime/dispatch/agent-canon/src/agent_search.rs
-    family: agent_tools
-    role: inventory
-    status: canonical
-    command: tools/bin/agent-canon agent-search --query "<literal>" --providers text
-    dispatch: {argv: ["tools/bin/agent-canon", "agent-search", "--query", "<literal>", "--providers", "text"]}
-    writes: false
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-      - documents/tools/search-coordination.md
-    tests:
-      - tests/agent_tools/test_search.py
-      - tools/runtime/dispatch/agent-canon/src/agent_search_tests.rs
-
   - id: semantic-index
     public: true
     summary: Builds ignored SQLite semantic-vector indexes, adds provider-scoped embeddings, and reports search, bounded context-pack, directory responsibility-tree coverage, merge, natural-relation, discourse-relation, thin-doc, provider-comparison, and Eval results.

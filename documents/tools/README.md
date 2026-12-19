@@ -44,7 +44,7 @@ global Python executable, or Host Cargo fallback.
 | Family | Canonical owner |
 | --- | --- |
 | typed dispatch and route selection | `tools/runtime/dispatch/agent-canon/src/tool_dispatch.rs`, `tools/catalog.yaml` |
-| search and source/dependency analysis | Rust `agent_search.rs`, source graph, GraphClient, and semantic index |
+| search and source/dependency analysis | Git, source graph, GraphClient, and semantic index |
 | runtime artifact and bootstrap boundaries | Rust `runtime_paths.rs`, `runtime_boundary.rs`, `bootstrap_runtime.rs` |
 | eval and archive | [Eval commands and evidence](../../eval/definitions/README.md), native `runtime-log-archive-git` and `codex-runtime-summary` |
 | docs and structure | Rust `agent-canon docs`, `repo-structure-contract` |
