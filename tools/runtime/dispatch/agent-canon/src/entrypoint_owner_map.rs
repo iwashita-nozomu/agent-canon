@@ -873,7 +873,14 @@ mod tests {
 
     fn edit(root: &Path, path: &str, change: impl FnOnce(&str) -> String) {
         let path = root.join(path);
-        fs::write(&path, change(&fs::read_to_string(&path).unwrap())).unwrap();
+        let original = fs::read_to_string(&path).unwrap();
+        let edited = change(&original.replace("\r\n", "\n"));
+        let edited = if original.contains("\r\n") {
+            edited.replace("\n", "\r\n")
+        } else {
+            edited
+        };
+        fs::write(path, edited).unwrap();
     }
 
     fn rules(root: &Path) -> Vec<String> {
@@ -904,6 +911,29 @@ mod tests {
             format!("{s}\n[[contracts]]\nid = \"optional-map\"\n[[contracts.surfaces]]\npath = \"{SOURCE_MAP}\"\nmarkers = [\"owner map\"]\n")
         });
         assert!(rules(root).is_empty());
+    }
+
+    #[test]
+    fn shared_block_and_test_edits_work_with_crlf() {
+        let temp = fixture();
+        let root = temp.path();
+        for name in ["AGENTS.md", "ROOT_AGENTS.md", SOURCE_MAP] {
+            let path = root.join(name);
+            let source = fs::read_to_string(&path).unwrap();
+            fs::write(path, source.replace("\r\n", "\n").replace("\n", "\r\n")).unwrap();
+        }
+        assert!(rules(root).is_empty());
+        edit(root, "AGENTS.md", |entry| {
+            assert!(entry.contains(ANCHOR));
+            entry.replacen(
+                "<!-- common-start -->\n",
+                "<!-- common-start -->\n- Drift.\n",
+                1,
+            )
+        });
+        let text = fs::read_to_string(root.join("AGENTS.md")).unwrap();
+        assert!(text.contains("- Drift.\r\n"));
+        assert!(rules(root).contains(&"shared-block".into()));
     }
 
     #[test]
