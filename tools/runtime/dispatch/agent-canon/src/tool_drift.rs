@@ -139,7 +139,7 @@ const CONTRACTS: &[ToolContract] = &[
             direct_link("documents/tools/tool-docs.toml"),
             direct_link("documents/tools/repo-local-tool-imports.md"),
             direct_link("tools/validation/ci/runners/run_all_checks.sh"),
-            direct_link("tests/agent_tools/test_tool_catalog.py"),
+            direct_link("tools/runtime/dispatch/agent-canon/tests/catalog_native.rs"),
         ],
         text_checks: &[
             TextCheck {
@@ -234,7 +234,6 @@ const CONTRACTS: &[ToolContract] = &[
             direct_link("documents/tools/README.md"),
             direct_link("tools/catalog.yaml"),
             direct_link("tools/validation/ci/checks/check_agent_canon_pr.sh"),
-            direct_link("tests/agent_tools/test_generated_artifact_guard.py"),
             direct_link("tests/agent_tools/test_tool_drift.py"),
             direct_link(
                 "tools/runtime/dispatch/agent-canon/tests/generated_artifact_guard_native.rs",

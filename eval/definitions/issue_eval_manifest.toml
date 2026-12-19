@@ -310,7 +310,7 @@ forbidden_route = [
 linked_rules = [
   "tools/runtime/dispatch/agent-canon/src/catalog/tool_catalog.rs",
   "tools/runtime/dispatch/agent-canon/src/tool_drift.rs",
-  "tests/agent_tools/test_tool_catalog.py",
+  "tools/runtime/dispatch/agent-canon/tests/catalog_native.rs",
 ]
 
 [[eval]]

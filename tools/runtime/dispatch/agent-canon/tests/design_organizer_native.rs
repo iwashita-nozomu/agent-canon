@@ -97,6 +97,64 @@ fn native_organizer_cli_matches_frozen_python_oracle() {
     );
 }
 
+#[test]
+fn design_tools_require_external_output_and_explicit_mutation_authority() {
+    let temp = TempRoot::new();
+    let source = temp.source();
+    let runtime = temp.runtime();
+    let design = source.join("documents/design");
+    fs::create_dir_all(&design).unwrap();
+    for file in ["a.md", "b.md"] {
+        fs::write(design.join(file), "# Shared\n`foo/bar.py`\n").unwrap();
+    }
+    let before = content_snapshot(&source);
+    let invoke = |tool: &str, args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_agent-canon"))
+            .args(["docs", tool])
+            .args(args)
+            .current_dir(&source)
+            .env_remove("AGENT_CANON_RUNTIME_ROOT")
+            .env_remove("AGENT_CANON_SOURCE_ROOT")
+            .output()
+            .unwrap()
+    };
+    let runtime_args = ["--runtime-root", runtime.to_str().unwrap()];
+    for tool in [
+        "find-redundant-designs",
+        "find-similar-designs",
+        "organize-designs",
+    ] {
+        let denied = invoke(tool, &[]);
+        let stderr = String::from_utf8_lossy(&denied.stderr);
+        assert_eq!(denied.status.code(), Some(2), "{tool}: {stderr}");
+        assert!(
+            stderr.contains("explicit runtime root required"),
+            "{tool}: {stderr}"
+        );
+        assert_eq!(content_snapshot(&source), before, "{tool}");
+
+        let allowed = invoke(tool, &runtime_args);
+        assert!(
+            allowed.status.success(),
+            "{tool}: {}",
+            String::from_utf8_lossy(&allowed.stderr)
+        );
+        assert!(
+            String::from_utf8_lossy(&allowed.stdout).contains(runtime_args[1]),
+            "{tool}"
+        );
+        assert_eq!(content_snapshot(&source), before, "{tool}");
+    }
+
+    let denied = invoke(
+        "organize-designs",
+        &[runtime_args[0], runtime_args[1], "--apply"],
+    );
+    assert_eq!(denied.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&denied.stderr).contains("mutation capability"));
+    assert_eq!(content_snapshot(&source), before);
+}
+
 fn run_oracle_case(case: &Value) -> bool {
     let name = case["name"].as_str().expect("case has a name");
     let temp = TempRoot::new();
