@@ -56,9 +56,7 @@ claim source freshness or call-graph completeness.
 - Evidence sources: [documents/structured-analysis/code-analysis.md](code-analysis.md) owns this scope.
 - Evidence sources: `tools/runtime/dispatch/agent-canon/src/lsp_code_analysis.rs` owns the LSP adapter and report.
 - Evidence sources: `bootstrap/container/image/dependencies.toml` and [documents/design/dependency-manifest-design.md](../design/dependency-manifest-design.md) provide manifest, receipt, and live-verification evidence.
-- Evidence sources: `tools/runtime/dispatch/agent-canon/tests/lsp_code_analysis_native.rs`,
-  `tools/runtime/dispatch/agent-canon/tests/git_dependency_diff_summary_native.rs` cover LSP protocol,
-  and summary behavior.
+- Evidence sources: `tools/runtime/dispatch/agent-canon/tests/lsp_code_analysis_native.rs` covers point-analysis protocol.
 - Assumptions: the manifest receipt/live verifier is the authority for executable selection.
 - Assumptions: LSP 3.17 server responses are runtime evidence.
 - Assumptions: selected SCIP artifacts are reference evidence, not proof of
