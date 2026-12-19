@@ -7,7 +7,6 @@
 // downstream implementation main.rs exposes the native GraphClient API to in-process callers
 // downstream implementation prose_reasoning_graph.rs consumes the native typed source query route
 // downstream implementation tool_drift.rs consumes source-derived dependency facts
-// downstream implementation agent_search.rs consumes selected source-derived dependency facts
 // downstream implementation source_dependency_tests.rs verifies source and persisted client behavior
 // @dependency-end
 
