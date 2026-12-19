@@ -14,14 +14,17 @@
 // downstream implementation authority/mod.rs owns authenticated parent-root and child-handoff APIs
 // upstream implementation environment_dependencies.rs owns complete environment dependency plans and executable receipts
 // downstream implementation historical_skill_usage.rs reads archived skill-use history without writes
+// downstream implementation prompt_revision_candidates.rs analyzes selected completed run observations for the improvement guide
 // upstream implementation docs.rs owns Markdown checks, formatting, and link repair
 // downstream implementation entrypoint_owner_map.rs owns the entrypoint grammar used by shared docs
 // upstream implementation source_mutation.rs owns exact-path source mutation capabilities
 // downstream implementation code_template_rendering.rs owns code template rendering
 // downstream implementation entrypoint_composer.rs owns consumer entrypoint composition
 // downstream implementation native_release.rs owns source-bound native releases
+// downstream implementation open_ontology.rs owns optional Open Ontologies provider integration
 // downstream implementation compare_agent_run_paths.rs owns the run-path comparison API
 // downstream implementation codex_runtime_summary.rs owns bounded Codex runtime summary export
+// downstream implementation export_agent_loop_traces.rs projects selected completed subagent events into the single-agent-loop trace format
 // downstream implementation template_bundle.rs owns native template package operations
 // downstream implementation python_text.rs shares Python-compatible Unicode whitespace semantics
 // downstream implementation python_cli_integer.rs parses Python-compatible integer options
@@ -33,6 +36,9 @@
 // downstream implementation eval_accumulation_check.rs validates native eval and hook result accumulation
 // downstream implementation report_artifact_checks.rs owns pure report artifact checks
 // downstream implementation run_evaluation.rs evaluates one selected run bundle
+// downstream implementation opst.rs owns OPST curriculum selection and explicit trainable CPU backend
+// downstream implementation ../tests/opst_native.rs validates OPST data isolation, updates, EMA, and checkpoint resume
+// downstream implementation oat_diagnosis.rs routes selected observable traces to the pinned optional OAT provider
 // downstream implementation python_sequence_matcher.rs owns CPython-compatible sequence similarity
 // downstream implementation python_json.rs owns shared Python-compatible JSON values and canonical bytes
 // downstream implementation tool_selection.rs owns pure tool-selection evidence
@@ -43,6 +49,7 @@
 // downstream implementation extract_docx.rs owns native DOCX bundle extraction
 // downstream implementation path_expansion.rs owns shared user-home path expansion
 // downstream implementation scip_index.rs owns the native generated-index reader and SCIP command
+// downstream implementation skill_document_reader.rs owns reusable bounded Skill document reads
 // downstream implementation git_dependency_diff_summary.rs owns native Git dependency summaries
 // downstream implementation main.rs consumes the shared runtime and CLI library APIs
 // downstream implementation ../tests/artifacts_native.rs validates the shared artifact API
@@ -77,6 +84,7 @@ pub mod execution_resource_projection;
 pub mod execution_source_freeze;
 pub mod experiment_identity;
 pub mod experiment_registry;
+pub mod export_agent_loop_traces;
 pub mod extract_docx;
 pub mod file_surface_inventory;
 pub mod formal_proof;
@@ -86,10 +94,12 @@ pub mod gpu_command_admission;
 pub mod historical_skill_usage;
 pub mod managed_experiment;
 pub mod server_readiness;
+pub mod skill_document_reader;
 pub mod skill_frontmatter;
 pub mod skill_shim_evaluation;
 // This shared source module also serves the CLI's AST tools; the reusable LSP
 // API uses only the newline and source-offset helpers from this owner.
+pub mod agent_behavior_scenarios;
 pub mod agent_canon_source_root;
 pub mod annex_retention;
 pub mod behavior_event_assembly;
@@ -110,23 +120,31 @@ pub mod jit_canonical_ir;
 pub mod latest_result;
 pub mod lean_proof_env;
 pub mod lean_recursive_proof_search;
+pub mod learning_scope;
 pub mod log_policy;
 pub mod log_repository_identity;
 pub mod lsp_code_analysis;
 pub mod native_release;
+pub mod oat_diagnosis;
 #[path = "oop/cpp/readability.rs"]
 mod oop_cpp;
 #[path = "oop/python/readability.rs"]
 mod oop_python;
 #[path = "oop/readability.rs"]
 pub mod oop_readability;
+pub mod open_ontology;
 pub mod operational_ir_to_lean;
+pub mod opst;
 pub mod parent_repository_audit;
 pub mod path_expansion;
 pub mod path_resolution;
 pub mod private_feedback;
+#[cfg(feature = "private-content-search")]
+pub(crate) mod private_feedback_index;
+pub(crate) mod private_feedback_records;
 pub mod prompt_capture;
 pub mod prompt_classifier;
+pub(crate) mod prompt_revision_candidates;
 #[allow(dead_code)]
 pub(crate) mod python_ast;
 pub mod python_cli_integer;

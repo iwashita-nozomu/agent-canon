@@ -1,10 +1,11 @@
 // @dependency-start
 // contract implementation
-// responsibility Builds formal-proof scaffold plans and writes their retained runtime artifacts.
+// responsibility Builds formal-proof scaffold plans and provides the optional structured RDF/OWL verification route.
 // upstream implementation python_ast.rs owns native source parsing utilities
 // upstream implementation ../../../python-provider/src/proof_trace_alignment.rs owns safe CPython AST-unparse access
 // upstream implementation lean_proof_env.rs owns the native Lean environment command contract
 // upstream implementation runtime_boundary.rs owns external artifact writes
+// downstream implementation open_ontology.rs owns the pinned optional RDF/OWL provider route
 // downstream implementation main.rs exposes the formal-proof selector
 // downstream implementation ../../../../../tests/agent_tools/test_formal_proof.py preserves the CLI and artifact contract
 // @dependency-end
@@ -1100,6 +1101,9 @@ fn write_outputs(
 }
 
 pub fn run(args: &[String]) -> i32 {
+    if args.first().is_some_and(|arg| arg == "ontology") {
+        return crate::open_ontology::run(&args[1..]);
+    }
     let options = match parse_args(args) {
         Ok(ParsedOptions::Help) => {
             print!("{HELP}");

@@ -68,6 +68,28 @@ your report" caption when hierarchy makes it redundant; retain "Sample interval
 (ms)" and its validation error beside the input. Record source/layout inspection
 and actual browser checks with their respective coverage.
 
+When a request says only that a screen “feels off,” identify one visible cause
+before changing it. For example, if a dashboard screenshot shows the main action
+at the same visual weight as secondary links, diagnose the hierarchy and change
+only the existing primary-action treatment. Compare before and after at the same
+viewport and on the action's entry path. Keep labels, errors, keyboard focus,
+and readable contrast intact; stop when the main action is clear. A more colorful
+screen or a passing static check alone is not evidence that the requested
+interaction improved. The example uses the local diagnostic approach described
+in [CASCA](https://x.com/i/article/2114510046587691008); its reported practice
+is not a measured improvement claim.
+
+A small rendered control used a report form whose `Save report` and `Cancel`
+buttons had identical fill, text, and border colors at 1280×800. The visible
+cause was weak primary-action hierarchy. One CSS rule gave the existing Save
+button a dark fill and white text; the fixture's contrast check measured 12.65:1.
+Playwright rendered the same local entry path and viewport before and after, and
+confirmed that the required title label and error, empty-submit blocking,
+keyboard focus order and outline, Enter-to-save behavior, and Cancel reset still
+worked. This synthetic fixture had no product palette to preserve; real UI work
+must use the owning design system's existing action token. The example does not
+claim that this color or a general redesign is the right treatment elsewhere.
+
 ## Standard document rendering
 
 For AgentCanon's document and report route, delegate ordinary Markdown-to-HTML

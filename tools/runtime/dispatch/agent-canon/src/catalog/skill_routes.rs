@@ -10,6 +10,7 @@
 // upstream implementation ../python_text.rs Python-compatible route text normalization
 // downstream implementation ../main.rs native capability-route command
 // downstream implementation ../../../../../../tests/agent_tools/test_route.py native route and capability contract tests
+// downstream implementation ../../../../../mcp/skill-distribution/src/source.rs reads allowlisted canonical Skill metadata
 // @dependency-end
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
@@ -306,6 +307,8 @@ pub struct SkillDependencyRule {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct SkillRoutingRule {
     pub skill: String,
+    #[serde(skip)]
+    pub purpose: String,
     pub canonical_doc: String,
     pub reason: String,
     pub stage_policy: String,
@@ -1077,6 +1080,13 @@ pub fn load_skill_route_rules(root: &Path) -> Result<Vec<SkillRoutingRule>, Stri
                 .ok_or_else(|| format!("{skill_id}.canonical_doc is required"))?,
             &format!("{skill_id}.canonical_doc"),
         )?;
+        // Keep the routing reader tolerant of pre-schema fixtures; consumers
+        // that publish summaries enforce the canonical purpose field at their
+        // distribution boundary.
+        let purpose = yaml_get(entry, "purpose")
+            .and_then(Yaml::as_str)
+            .unwrap_or_default()
+            .to_owned();
         let reason = yaml_get(routing.unwrap_or(&Yaml::Null), "reason")
             .and_then(Yaml::as_str)
             .unwrap_or("prompt explicitly names public skill")
@@ -1108,6 +1118,7 @@ pub fn load_skill_route_rules(root: &Path) -> Result<Vec<SkillRoutingRule>, Stri
         })?;
         rules.push(SkillRoutingRule {
             skill: skill_id.clone(),
+            purpose,
             canonical_doc,
             reason,
             stage_policy,
@@ -2971,6 +2982,7 @@ mod capability_route_tests {
         };
         let rule = SkillRoutingRule {
             skill: "oop-type-design".to_owned(),
+            purpose: "fixture purpose".to_owned(),
             canonical_doc: "agents/skills/oop-type-design.md".to_owned(),
             reason: "fixture".to_owned(),
             stage_policy: "active".to_owned(),

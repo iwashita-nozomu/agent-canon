@@ -71,10 +71,18 @@ inputs to this work; they are not proof evidence.
 | Status | Meaning |
 | --- | --- |
 | `verified` | The declared target checks under the stated assumptions and trusted base. |
-| `refuted` | A checked counterexample violates the target in its declared scope. |
-| `unprovable_under_assumptions` | A checked model satisfies the assumptions while making the target false, showing it is not entailed by those assumptions. |
-| `unproven` | The target remains open; failed search or a difficult proof is not a refutation. |
-| `incomplete` | Required formalization, checker execution, or implementation-to-theorem link has not been completed. |
+| `refuted` | A checked counterexample violates the target in its declared scope and is realizable in the intended setting. |
+| `unprovable_under_assumptions` | A checked model satisfies the formal assumptions and falsifies the target, showing only that those assumptions do not entail it. |
+| `unproven` | The target remains open; an unsuccessful or timed-out proof search is not a refutation. |
+| `incomplete` | Required formalization, implementation link, checker, or execution environment failed or is not ready, so no checked mathematical result exists. |
+
+Keep proof-tool failures separate from mathematical outcomes. A missing
+toolchain, failed launch, unreadable artifact, or failed implementation
+extraction leaves the work `incomplete` and belongs to that mechanism's owner.
+A proof search that runs but returns no checked proof or model leaves the target
+`unproven`. A model supports `unprovable_under_assumptions` only after a checker
+confirms that it satisfies the assumptions and falsifies the formal target;
+`refuted` also requires that the witness fits the full intended scope.
 
 Route checker, extraction, build, and environment failures to the owner of the
 failing mechanism.
@@ -96,6 +104,31 @@ property under the strengthened premises. Repeat for each surviving witness.
 Distinguish a guarantee derived for the intended domain from one conditional
 on a proposed restriction. A probability-zero event can still be a witness
 against a claim about every case.
+
+### Model, extracted kernel, and implementation boundary example
+
+For an authorization claim, state separately what is established at each
+boundary:
+
+- A model theorem establishes the property for the modeled requests, state,
+  and permission relation under its named assumptions.
+- An extracted Rust kernel establishes the selected kernel's property only
+  when its proof artifact and source revision are current. A differential test
+  against the original implementation is empirical agreement for its exercised
+  inputs; it is not a proof of equivalence.
+- HTTP, database, storage, and adapter code remain trusted or unproven unless
+  their behavior is included in a checked model or linked by a checked theorem.
+- The set of proved targets is formal-proof coverage. It is not source-code
+  coverage and does not imply that every branch or operation has the property.
+
+Report the theorem and assumptions, extracted path and revision, correspondence
+evidence, and trusted boundary separately. A source change invalidates any
+proof-to-source correspondence that no longer names the current revision;
+checker failure, extraction failure, or a missing link leaves the claim
+incomplete rather than refuted or safe. This distinction is illustrated by
+[Nyxis's assumptions](https://github.com/NyxFoundation/nyxis/blob/main/ASSUMPTIONS.md)
+and [h5i's verification coverage](https://github.com/h5i-dev/h5i-app-bench/blob/main/prove/docs/VERIFICATION.md);
+neither establishes arbitrary application-wide safety.
 
 ## Boundaries And Related Skills
 
@@ -120,3 +153,8 @@ to make a theorem pass. If a checked mismatch indicates the algorithm itself mus
 change, return that evidence to its mathematical owner. Report the target,
 assumptions, checker and result, relevant proof artifact, and unresolved limits;
 include the implementation path only when the claim depends on it.
+
+For explicitly selected structured RDF/OWL claims, the optional provider route
+is documented in the [formal-proof CLI guide](../../documents/tools/formal_proof.md#optional-structured-rdfowl-provider).
+Keep its positive certificate checks, rule assumptions, un-derived claims, and
+read-only change previews within the limits of the selected rule table.

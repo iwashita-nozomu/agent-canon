@@ -431,6 +431,7 @@ skill_dependencies:
     required_prerequisites: []
     routing_candidates:
     - dependency-analysis
+    - change-review
     - structure-planning
     - structure-refactor
     - algorithm-flowchart

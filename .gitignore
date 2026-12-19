@@ -18,6 +18,7 @@ __pycache__/
 .agent-canon/knowledge-graph/
 .agent-canon/writer-target.json
 tools/runtime/dispatch/agent-canon/target/
+tools/mcp/skill-distribution/target/
 
 # Local run artifacts
 reports/agents/

@@ -1,0 +1,3 @@
+[workspace]
+members = ["services/checkout", "services/billing"]
+resolver = "2"

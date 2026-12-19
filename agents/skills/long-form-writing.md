@@ -59,6 +59,59 @@ to check the reader path and completeness against the request. Use
 cross-document consistency review only when the changed material requires it.
 Run `tools/bin/agent-canon docs check` when selected for the document.
 
+## Specification input
+
+When source material is a specification, preserve how each statement is used
+before rewriting it. Record enough to return to the source (document, revision
+or date, and section/page/element locator when available). Keep current
+requirements separate from superseded text, recommendations, examples, and
+unresolved values. Reuse a source requirement ID if it has one; a local
+heading or page locator is enough when it does not. Do not add fixed front
+matter or assign IDs to every paragraph.
+
+Use `MUST`, `SHOULD`, and `MAY` with their [RFC 8174](https://www.rfc-editor.org/rfc/rfc8174.html)
+meaning only when the source adopts those terms. Ordinary prose can still state
+a requirement, so determine force from the source context rather than keyword
+search alone. Preserve `TBD` and unclear references until the owner resolves
+them; do not silently choose a default.
+
+For API, data, or database constraints, link the selected OpenAPI operation,
+JSON Schema, type, or DDL instead of restating its fields in prose. A
+[JSON Schema](https://json-schema.org/understanding-json-schema/reference)
+describes the data shape it covers; it does not replace behavioral
+requirements, state transitions, or an independent check of implementation
+behavior. Keep the original source when color, strike-through, cell layout,
+arrows, or other visual marks carry meaning. If extraction loses such meaning,
+mark it unconfirmed until the original is checked.
+
+A short input-to-acceptance example can use this form; its labels classify the
+source and are not a required template. The source excerpt below is synthetic
+and illustrates classification only; it does not specify AgentCanon behavior.
+
+```text
+Before:
+  “Handle empty results like the sample and show a label.”
+
+Source excerpt:
+  “Every response includes the number of returned rows. A short label is
+   recommended. If there are no rows, use the project's empty-state message.
+   Example: no rows -> record_count: 0.”
+
+After reading the source:
+  Source: <document revision>, § <locator>
+  Requirement: every response's record_count equals the returned row count
+  Recommendation: include a short label
+  Example only: [] -> record_count: 0; this does not define the label
+  Unresolved: the project empty-state message is not identified; ask its owner
+  Contract: <link to the existing API/type/schema/DDL, if applicable>
+  Acceptance: Given a query returning no rows, when the real response API runs,
+              then record_count is 0
+```
+
+Keep only the fields needed for the selected requirement. A source example can
+suggest a case, but it is not necessarily normative and one passing case does
+not establish the whole requirement.
+
 ## Boundary
 
 この skill は selected structure を prose にする owner です。構造 decision、paper/academic prose、report

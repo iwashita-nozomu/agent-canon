@@ -1,0 +1,4 @@
+focus: Check request fields, authorize outcomes, persisted payments, and source tests.
+steps:
+  impact: true
+diagrams: 2

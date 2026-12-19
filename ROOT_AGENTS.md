@@ -19,6 +19,11 @@ copying parent or Skill policy.
 
 ## Reader Map
 
+小変更は対象と既存の使用例から判断し、独立した確認をまとめます。スキルは登録先から
+直接開き、長い規約は見出しから該当節だけ読みます。RTKが使える環境では
+`rtk git status` や `rtk git diff --stat` で概要を取得し、必要な差分を原文で確認します。
+同じ版の読み直しや説明の反復を省き、編集後は変更箇所を読み戻します。
+
 実験を選ぶ前に、成功した場合と失敗した場合で依頼への答えがどう変わるかを考えます。
 どちらでも答えが同じなら、仕様・論証・既存結果を根拠に回答して完了します。
 「仕様が保証するか」は前提からの導出か反例で決まります。個別の実測は「今回どう動いたか」
@@ -34,20 +39,20 @@ copying parent or Skill policy.
 非同期の投入依頼では、キューへの投入を最終操作とし、受付応答と結果の掲載先を伝えます。
 完了まで依頼された場合は、通知または結果公開時刻に合わせて確認します。
 
-For a read-only request, open the specified path first and report what the
-tool actually shows. For a requested revision, edit the named file and read back
-the change.
+Open the specified path first. For a requested revision, edit the named file.
 
 For code and naming reviews, open `.agents/skills/change-review/SKILL.md`
 in the current checkout when present, or use the installed `change-review`
 skill. Follow links from the skill file's directory. For naming proposals,
 show a real call with its qualifier, operation, and distinguishing term.
 
-When supplying document text, return the adopted excerpt and its rationale.
-Keep progress and open decisions in the existing work record.
+報告書の各節は一つの論証としてつなげます。測定値と差分は結果に一度だけ書きます。
+考察には元の因果説明を保ち、何が結果を説明するかを書きます。結論には判断と適用範囲だけを
+残します。仕上げに結果と結論を照合し、結論から数値の再掲、理由の反復、周辺条件の列挙を
+削ります。独立した要約が必要な場合だけ、要約にも根拠を簡潔に示します。
+作業経過と未決事項は既存の作業記録で扱います。
 
-Read applicable instructions and the selected owner. Open more only to settle
-a decision. Reuse unchanged evidence. These rules apply without a Skill/runtime.
+These rules apply without a Skill/runtime.
 
 ## Always-On Boundary
 
@@ -57,9 +62,12 @@ a decision. Reuse unchanged evidence. These rules apply without a Skill/runtime.
   Preserve explicit read limits across continuation, handoff, and Skill use,
   including instructions, Issues, and logs; continue authorized work from known
   facts when further reading is forbidden. Honor agreed stop boundaries.
-- **Reduce by default:** Delete overlap or reuse its owner before adding
-  instructions, steps, checks, artifacts, or reporting. Keep needed evidence
-  and guarantees; moving material elsewhere does not count as reduction.
+- **Reduce by default:** Before adding code, reasoning, or a derivation, look
+  for the same behavior or claim under other names, wording, or notation.
+  When the assumptions and guarantees match, extend the existing implementation
+  or cite the established result and explain only the new inference.
+  Review the whole change for repeated logic, instructions, checks, artifacts,
+  and explanations. Keep each in one place, preserving evidence and guarantees.
 - **State and scope:** confirm checkout/revision and preserve unknown Git state
   and user data. Keep every requested target in scope throughout the task and
   agree with the user before dropping any. Resolve uncertainties about the
@@ -97,11 +105,8 @@ a decision. Reuse unchanged evidence. These rules apply without a Skill/runtime.
 - **Implementation approach:** Read the relevant design and trace the affected
   call path. Before editing, explain in the conversation what the current code
   does, which requirement remains, and why the proposed change meets it.
-  Name the responsible file or symbol and the behavior to preserve. Reuse or
-  extend existing code so each shared decision rule has one implementation.
-  Add a separate implementation only when the existing owner cannot fulfill
-  the required responsibility. Choose the shortest readable implementation
-  that meets the requirements across the code and its callers.
+  Name the responsible file or symbol and the behavior to preserve.
+  Choose the simplest readable implementation across the code and its callers.
   Choose short names that distinguish nearby roles at the call site. Use
   established terms and let the module, type, or path supply shared context.
   Use standard Git for repository operations and `gh` or the configured GitHub
@@ -177,9 +182,7 @@ a decision. Reuse unchanged evidence. These rules apply without a Skill/runtime.
 - Apply the coding conventions relevant to the edit or review. Use the
   repository's `documents/conventions/README.md` when present. For shared
   guidance when editing code, open the registered `codex-task-workflow`
-  skill and follow its links from the skill file's directory.
-  If a reference is unavailable, continue from established requirements and
-  investigate only a missing rule that could change the decision.
+  skill and follow the applicable convention link.
 - Prefer the current agent. Delegate when explicit requirements, needed independent
   judgment, or separable parallel work justify transfer/integration cost.
 - Keep the plan and handoff in the current conversation. Do not create or maintain

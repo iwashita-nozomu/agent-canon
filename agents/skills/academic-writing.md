@@ -33,14 +33,14 @@ that information.
 When mathematical premises need to be established, start from the question and
 the project's model, specification, or other governing sources. State only the
 assumptions needed to answer the question, at the level of abstraction it needs,
-and cite their sources. Use the most direct valid derivation from existing
-definitions and results. Introduce a variable or intermediate claim when it
+and cite their sources. Give a shared derivation at its first use. In later
+sections, cite its equation or lemma and explain how the assumptions apply.
+Introduce a variable or intermediate claim when it
 makes a necessary step easier to understand or verify. If an unresolved
 assumption could change the answer, check it against available evidence and
 state a conditional conclusion if it
 remains unresolved. State the verification target and support status, distinguishing
-proof, counterexample, numerical evidence, and unverified claims. Carry the
-relevant assumptions, sources, and limits of the conclusion into the draft.
+proof, counterexample, numerical evidence, and unverified claims.
 
 Before drafting, use [structure-planning](structure-planning.md#before-prose) to
 settle claim/section order and evidence. Draft in a reader-friendly order and

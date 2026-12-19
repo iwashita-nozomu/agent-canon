@@ -30,10 +30,8 @@ owner and tools. Use [Decision Order](agent-orchestration.md#decision-order) for
 a missing decision and [cause localization](dependency-analysis.md#method) when
 the failure owner is unclear.
 
-Before editing code, read the applicable
-[shared coding conventions](../../documents/conventions/README.md).
-Open `../../documents/conventions/README.md` from this file's directory.
-Apply the relevant guidance alongside the target repository's rules.
+Use the [shared index](../../documents/conventions/README.md) to locate the
+specific convention relevant to the edit. Reuse the section during review.
 
 ## Implementation and deletion
 
