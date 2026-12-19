@@ -81,31 +81,16 @@ experiments/<topic>/report/
 
 ### 4.5 naming
 
-- run_name は `<topic>_<variant>_<YYYYMMDDTHHMMSSZ>` に固定します。
-- `result/` の主要生成物は次でそろえます。
-  - `result/<run-id>/run_manifest.json`
-  - `result/<run-id>/eval_manifest.json`
-  - `result/<run-id>/summary/summary.json`
-  - `result/<run-id>/summary/cases.jsonl`
-  - `result/<run-id>/run.log`
-- topic README には、run_name 形式、report パス、result ディレクトリ構成を明記します。
-- topic の canonical entrypoint と smoke / formal command は `experiments/registry.toml` にも書きます。
-- server 実行では、`tools/bin/agent-canon run-managed-experiment` で host / command / commit metadata を残すことを推奨します。
-
+- run 名、registry、正式な実行入口、設定と成果物の契約は [実験運用規約](../coding-conventions-experiments.md) に従います。
 ### 5. テスト
 
-- 汎用 runtime のテストは外部 `experiment_runner` package 側に置きます。
-- topic 固有 helper のうち再利用価値が高いものは、対応する unit test を `tests/` 側へ追加します。
-- 一回限りの実行スクリプトは、README の smoke command と集計結果の形式保証を優先し、無理にライブラリ級の API にしません。
-- 実行スクリプトは、指定した条件を 1 回の invocation で完走する責務を持たせます。
-- 途中停止した場合は、同じ結果ファイルへ継ぎ足さず、新しい run_name と出力先で 0 から再実行します。
+- 汎用 runtime のテストは外部 `experiment_runner` package の責務です。topic で追加した保証は、その挙動を通る選択済みの検証で確かめます。
 
 ### 6. `main` への統合
 
-- `main` へ統合するときは、コードだけでなく test と document を同時にそろえます。
-- 隔離環境で削除した冗長ファイルは、`main` 側でも不要なら削除します。
-- 実行結果そのものは raw のまま全部を `main` へ戻さず、必要な最終 JSON と note を残します。
-- `main` へ持ち帰るのは完走 run の `result/<run-id>/` と report だけにします。partial run は診断用に留めます。
+### 6. `main` への統合
+
+- `main` と実験branchの境界、保存する実行commit・設定・論文・結果参照は [Branch Scope](../../operations/BRANCH_SCOPE.md#experiment-topic-branch-scope) に従います。
 
 ## 補足
 

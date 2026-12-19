@@ -95,12 +95,12 @@ commit/push gate or a new receipt requirement.
 
 ## Formatting and validation
 
-Apply the common root's [Validation Routing](../../ROOT_AGENTS.md#validation-routing)
-at each editing-batch boundary and before final validation, staging, commit,
-publication, or handoff. Source configuration and direct commands belong to
-[Formatter settings](../../documents/design/formatting.md#ownership-and-purpose).
-Record the actual command, target files, and result, including success, in the
-existing task/Issue. Run the affected check on the final files after any later edits.
+Format the final edited files under [Validation Routing](../../ROOT_AGENTS.md#validation-routing).
+[Formatter settings](../../documents/design/formatting.md#ownership-and-purpose)
+owns configuration and commands. Record the actual command, targets, and result in
+existing task evidence. Reuse that result through staging, commit, publication,
+and handoff while the checked content and settings are unchanged. Recheck after a
+relevant change.
 
 Select the current result's [validation and delivery route](CODEX_COMPLETION.md#reader-map).
 The changed contract and its failure semantics determine the checks. A bounded route

@@ -56,7 +56,7 @@ upstream design ../experiments/gpu-admission-r5-source-packet.md exact managed G
 - 複数 run をまたぐ要約や知見は `documents/notes/experiments/` や `documents/notes/themes/` に置きます。
 - C++ native target の build は project-owned CMake command から行い、run は build 済み executable
   または選択された managed entrypoint から lifecycle-owned result root へ接続します。
-- server 上の formal run では `result/<run-id>/run_manifest.json`、`eval_manifest.json`、`artifact_manifest.json`、`command.json`、`environment.json`、`source_snapshot.json`、`config.json`、`config_source.yaml`、`run.log`、`logs/startup.jsonl`、`logs/stdout.log`、`logs/stderr.log` を残します。topic 固有の追加 stdout / stderr、tool log、diagnostic log は `result/<run-id>/logs/` に置きます。
+- server 上の formal run では [実行原則](#3-実行原則) の managed runner が保存する成果物を使います。topic 固有の追加ログは `result/<run-id>/logs/` に置きます。
 
 ## 3. 実行原則
 

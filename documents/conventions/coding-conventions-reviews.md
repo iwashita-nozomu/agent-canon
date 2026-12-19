@@ -62,49 +62,23 @@ responsibility Documents レビュー文書の運用規約 for this repository.
 - 実装済みと未実装を混ぜる場合は、状態を箇条書きで明示します。
 - 現在の実装と一致しない可能性がある所見は、断定せず `Working Note` として扱います。
 - レビュー文書から実装パスを参照できます。ただし、文書自体が単独でも読めるように保ちます。
-- 各レビュー文書には、少なくとも次を明記します。
-  - `Reviewed date`
-  - `Reviewed main commit`
-  - `Reviewed worktrees`
-  - `Scope`
-- 既存のレビュー文書を置き換える場合は、先頭に少なくとも次を明記します。
-  - `Supersedes: ...`
-  - `Replaces: ...`
-- どのレビューを読むべきかが分かるよう、置き換え関係は本文内にも明示します。
-- レビュー結果は、少なくとも次の区分で書きます。
-  - `Main Findings`
-  - `Worktree Findings`
-  - `Conflict Risk` または `Merge Risk`
-  - `Recommended Actions`
+- レビュー文書には対象の revision、範囲、判断とその根拠を記載します。
+- 置換関係は、旧版も読まれる場合に示します。統合リスクや他の worktree の指摘は、対象 revision の所見と分けます。
 
 ## 6. レビュー対象の基準
 
-- 通常のレビューは `main` workspace から実施します。
-- レビュー文書が表す「現在のコード状態」は、`main` にあるコードを基準にします。
-- ただしレビュー時には `./.worktrees/` 配下の active な worktree も確認し、将来の統合や競合のリスクを評価します。
-- `main` に未統合の worktree 内容を、現在の実装の事実として書きません。
-- worktree 由来の指摘は、`main` の不具合と混ぜず、`Conflict Risk`、`Merge Risk`、`Divergence Risk` などとして区別して書きます。
-- 通常レビューでは、`main` だけを見て終わりにしません。active な worktree があるなら、それらもレビュー対象に含めます。
+- 依頼された対象 revision と差分から始めます。別 worktree は統合判断や回帰に関係する場合だけ確認します。
+- 未統合の worktree の状態を、対象 revision の事実として扱いません。
 
 ## 6.5 Full-Repo Review と Diff-Check 独立性
 
-- repo-changing task の closeout review は差分だけでなく full repo surface を対象にします。
-- full repo review では少なくとも dependency manifest、code dependency graph、static analysis、workflow / README / PR template の stale reference を確認します。
-- diff-check は parent 自己レビューだけで完了扱いにしません。runtime が subagent spawn を許す場合は read-only diff-check agent を使い、許さない場合も run bundle に独立 review 不実施理由と代替 mechanical gate を残します。
-- diff-check artifact は current tracked diff ref、reviewed paths、decision、findings disposition、rerun evidence を持たなければなりません。
-- review finding を修正したあとは、tiny fix でも該当 full-repo review gate を再実行します。
+- 検証範囲と独立レビューは [検証の指針](../../agents/canonical/CODEX_COMPLETION.md#6-validation) と依頼から選びます。
+- 全体監査は依頼された場合か、変更契約や統合リスクが対象をまたぐ場合に行います。
+- 修正後は [対象を絞って再確認](../../agents/skills/change-review.md#review-and-recheck) します。
 
 ## 7. 粒度
 
-- `main` だけを粗く見て、worktree は軽く眺める、という運用はしません。
-- active な各 worktree も、`main` と同じ粒度で確認します。
-- 少なくとも次の観点は `main` と worktree の両方で見ます。
-  - 同じファイルを並行して触っていないか
-  - API の方向がずれていないか
-  - merge 時にコンフリクトしそうな変更がないか
-  - テストや規約変更が branch 間で食い違っていないか
-  - ある worktree の修正が、別の worktree や `main` の前提を壊していないか
-  - 同じ不具合が複数 branch に分散していないか
+- 所見を判断するのに必要な箇所だけ同じ粒度で確認します。重なる書込み、API、検証結果の不一致は実際に関係する範囲で扱います。
 
 ## 8. 更新方針
 

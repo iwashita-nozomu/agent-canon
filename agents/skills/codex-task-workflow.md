@@ -32,7 +32,6 @@ the failure owner is unclear.
 
 Before editing code, read the applicable
 [shared coding conventions](../../documents/conventions/README.md).
-Open `../../documents/conventions/README.md` from this file's directory.
 Apply the relevant guidance alongside the target repository's rules.
 
 ## Implementation and deletion

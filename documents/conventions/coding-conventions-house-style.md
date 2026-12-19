@@ -92,7 +92,7 @@ downstream design ./object-oriented-design.md expands OOP policy for class and P
 - 同じ概念の契約を複数の module に重複定義することを禁止します。既存契約を拡張できるなら継承し、新設は最後の手段にしなければなりません。
 - 命名 family は `OptimizationProblem` / `OptimizationState` / `Constrained*` のように基底名を保存した特殊化で揃えなければなりません。
 - 実験実行系のように共有数値基盤から独立した契約群は別 package の `protocols.py` に分離し、共有レイヤへ逆流させることを禁止します。
-- 実装側は具体クラスに依存する前に `Protocol` で受けることを優先しなければなりません。ただし public 契約に不要な属性まで盛り込んではなりません。
+- `Protocol` を使う判断は [オブジェクト指向設計方針](object-oriented-design.md#4-protocol-と抽象境界) の導入条件に従います。
 - public に export する `Protocol`、`TypeAlias`、契約 family は `__all__` に必ず載せ、import 可能性をテストで確認しなければなりません。
 
 ### 4. 入力検証と正規化

@@ -157,13 +157,9 @@ a decision. Reuse unchanged evidence. These rules apply without a Skill/runtime.
 
 ## Task Entry
 
-- Keep all requested outcomes in scope. Compare required conditions first and
-  use decision-relevant resolution and variation before favoring an option.
-  Keep agreed requirements and unchanged evidence through resumption.
-  Suggest or act only where it serves the request.
-- Organize updates and final responses around the request as a whole: state what
-  the checked evidence answers, then include details that explain that answer.
-  Add classifications when requested or when they change the answer or next action.
+- Compare required conditions first and use decision-relevant resolution and
+  variation before favoring an option. Add classifications only when requested
+  or when they change the answer or next action.
 - Use relevant skills and existing tools based on the request's intent. When
   adding or reorganizing a code responsibility, read and apply the
   `code-decomposition` skill if available before choosing where the code belongs.
@@ -185,9 +181,8 @@ a decision. Reuse unchanged evidence. These rules apply without a Skill/runtime.
   derivation. Use the configured execution container for image-owned tools;
   fix setup at the owning boundary. If required evidence is missing, return
   to verifying the original outcome. Continue independent work when blocked.
-- In the reply, give the verified result and its decision-relevant basis, then
-  concrete blockers or next decisions. Omit duplicated context and keep secrets
-  private. Preserve exact quotes and mathematical meaning.
+- Give the verified result, its decision-relevant basis, and concrete blockers or
+  next decisions. Keep secrets private. Preserve exact quotes and mathematical meaning.
 
 ## Validation Routing
 

@@ -65,7 +65,7 @@ git fetch origin main
 git merge origin/main
 ```
 
-`main` 以外をPR baseとして選んだ場合は、そのbase branchをfetchしてmergeします。
+`main` 以外をPR baseとして選んだ場合は、そのbase branchを取り込みます。同じ作成操作で対象baseを取得し、そのcommitから新規branchを開始した直後なら、同じ取得と取込みを繰り返しません。公開時に最新baseを要求する場合は、現在のremoteを確認します。
 
 競合時は `git status`、`git diff`、`git ls-files --unmerged` で双方の内容を確認し、
 解消したpathを `git add` または `git rm` で反映して `git merge --continue` を使います。

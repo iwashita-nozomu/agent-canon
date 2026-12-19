@@ -26,7 +26,7 @@ downstream implementation ../tools/runtime/dispatch/agent-canon/src/tool_rejecti
   only when selected. Use `## Fresh Subagent Context Capsule` before launching
   or reusing a run-local subagent.
 - For chunked reading, start from the packet type required by the current transition and read only the fields needed to make that transition auditable.
-- After context compaction, follow `## Post-Compaction Objective Re-Declaration Contract` before any resumed action.
+- After context compaction, recover the current objective through the [recovery contract](#post-compaction-objective-recovery-contract).
 
 ### Compact request/update projection
 
@@ -182,46 +182,18 @@ re-derive context fields from another source.
 After context compaction, recover the active objective from the latest user
 instruction. If the next decision depends on durable task or plan evidence,
 read only the record needed to recover its accepted scope, completion condition,
-progress, and outstanding decisions. Then send a user-facing update with the
-reconciled objective and next action before editing or delegating. If the record
-is unavailable or conflicts with the latest instruction, preserve the unresolved
-clauses and report the missing fact before dependent work.
+progress, and outstanding decisions. Continue from the recovered state without a
+separate announcement if it is unchanged. If the record is unavailable or conflicts
+with the latest instruction, preserve the unresolved clauses and report the missing
+fact before dependent work.
 
 ## Structure Intake Packet
 
-Use this packet before manual broad repository reading when a repo-changing
-task needs structure, ownership, path selection, stale-surface, or document
-responsibility evidence. It is the canonical structure-reading entrypoint for
-ordinary task intake; `structure-refactor` owns deeper layout repair and
-refactor decisions.
-
-```text
-structure_intake_root=<repo-root>
-structure_intake_reason=<routing|edit-path|stale-surface|document-responsibility|handoff|review>
-repo_structure_contract=<artifact path>
-responsibility_scope=<artifact path>
-file_surface_inventory=<artifact path>
-document_inventory=<artifact path|not_applicable>
-selected_owner_summary=<short summary tied to request clauses>
-llm_visible_context=<selected excerpts or structured summary>
-local_tool_context=<complete JSON/Markdown/raw artifact paths>
-next_decision_changed=<routing|edit-location|validation|review|handoff|deferral>
-```
-
-Canonical tool commands:
-
-```bash
-agent-canon repo-structure-contract --root <root> --format json > <run>/repo_structure_contract.json
-tools/bin/agent-canon responsibility-scope --root <root> --format json > <run>/responsibility_scope.json
-agent-canon file-surface-inventory --root <root> --root-only --json-out <run>/file_surface_inventory.json --markdown-out <run>/file_surface_inventory.md
-agent-canon structured-analysis document-inventory --root <root> > <run>/document_inventory.txt
-```
-
-Run `document-inventory` when document, README, generated report, stale-doc,
-or reader-navigation surfaces are implicated. In parent repos where
-the structure contract is not a root view, pass the qualified source-clone
-path, for example
-`--contract <agent-canon-source-clone>/documents/structure/repo-structure-contract.toml`.
+Start from the target and its owner under [Pre-Edit Repository Investigation](#pre-edit-repository-investigation).
+A known target and owner need no inventory or separate packet. Use
+[structure-refactor](skills/structure-refactor.md) for a requested structure audit,
+a changed boundary, or an unresolved owner or placement decision. Carry only the
+result and sources the next owner needs in the existing handoff.
 
 ## Handoff Packet
 
@@ -259,9 +231,9 @@ existing handoff; they do not gate other routes.
 Asset reuse context is carried through the existing `reuse_survey` handoff field
 when the splitter has investigated candidate assets. The survey may record
 exact candidate paths, capabilities, dispositions, reasons, and test paths for
-current or historical assets. A known selected asset and its tests become
-starting context for every child; missing advisory reuse context does not block
-dispatch or writing.
+current or historical assets. Include a selected asset and its tests only in
+handoffs whose scope depends on them. Missing advisory reuse context does not
+block dispatch or writing.
 
 Broad search output or remembered context does not replace the target, governing
 contract, assigned scope, or authority.

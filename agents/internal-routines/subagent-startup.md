@@ -20,9 +20,8 @@ downstream implementation ../../tests/agent_tools/test_route.py checks historica
 - Use When: a parent, stage owner, or `$subagent-bootstrap` prepares a fresh
   or reused subagent handoff and needs to name the internal startup owner
   without creating a public skill.
-- Section path: Contract defines route identity and non-goals; Handoff Use
-  explains what to carry into generated artifacts and prompts; Guided Debugging
-  Reader defines the child read required at launch or reuse.
+- Section path: Contract defines route identity; Handoff Use covers selected
+  context; Guided Debugging Boundary covers a change to manual cadence.
 - Boundary: this file is an internal routine. It is not a public Codex skill,
   not a catalog entry, and not a `.codex/config.toml` activation surface.
 
@@ -61,16 +60,9 @@ delegation that the parent task did not select.
 
 ## Guided Debugging Reader
 
-At every orchestrated child launch or reuse, the parent includes the latest
-user cadence instruction and these canonical `user-guided-debugging` sections
-in the existing capsule's selected canon context:
-[Use When](../skills/user-guided-debugging.md#use-when),
-[Execution Ownership](../skills/user-guided-debugging.md#execution-ownership), and
-[Boundary](../skills/user-guided-debugging.md#boundary). The child reads them
-before its first delegated action, reusing unchanged reads. This applies with
-using native collaboration; handoff fields remain protocol-owned.
-
-Apply the Skill's activation condition to the latest user instruction. When
-guided cadence is active, return the assignment and existing evidence to the
-parent under Execution Ownership. Otherwise, continue the selected workflow
-and its validation authority. Read further sections only at their own trigger.
+The parent applies [user-guided debugging](../skills/user-guided-debugging.md#use-when)
+when the user requests that cadence. It owns the work directly and does not
+launch or reuse a child for that work. Normal delegation needs no read of this
+Skill. If the cadence changes while a child is active, contact only the affected
+child: stop its affected operations and return the evidence to the parent without
+starting new work. Preserve actual writer state and unresolved results.

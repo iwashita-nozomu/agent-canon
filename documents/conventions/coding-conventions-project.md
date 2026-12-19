@@ -76,21 +76,13 @@ downstream implementation ../../tools/validation/semantic/convention/convention_
 
 ## 4.5 環境依存ツール導入提案のルール
 
-- repo-wide に使う環境依存ツールの導入提案では、[templates/agents/environment_change_proposal.md](../../templates/agents/environment_change_proposal.md) を使って理由、影響範囲、validation、rollback を記録します。
-- host-global install 由来の要件は、必要時に [CONTAINER_OPERATIONS.md](../../CONTAINER_OPERATIONS.md) または `docker/` の運用境界へ反映します。
-- repo-wide に必要な Python tool は、`pyproject.toml` の selected extras と、親が必要とする場合は image build の project-dependency lifecycle / readback contract に反映します。Agent/Codex tools は AgentCanon `bootstrap/` manifest が所有し、shared image build で fixed OS/Python/native capability を準備します。post-create から editable install、pip setup、package mutation を呼び出しません。
-- CI でも使う tool は手元だけの補助 install に留めず、共有運用手順へ反映してから利用します。
-- 1 回限りの調査や個人補助にとどまる tool は、repo 正本へ追加する前に container 実行、checked-in script、既存依存での代替可否を確認します。
-- 導入提案では、少なくとも次を明記します。
-  - 何の workflow を支えるのか
-  - host / Docker / CI のどこを更新するのか
-  - `docker/Dockerfile`、`pyproject.toml`、`bootstrap/`、親 `.devcontainer/` の更新要否
-  - どのコマンドで validate するのか
-  - 不採用または撤回するときの rollback 手順
+- repo-wide の環境依存ツールを新たに導入する提案には、理由、影響する host/container/CI、検証、rollback を既存の設計・Issue・PR に記録します。独立した提案書は依頼や既存の承認手順で必要な場合だけ [提案書テンプレート](../../templates/agents/environment_change_proposal.md) を使います。
+- CI や製品実行が必要とする依存は、選択された依存正本と image build に反映します。post-create で package を変更しません。
+- 一時的な調査だけに使う場合は、既存の container と依存を優先します。
 
 ## 4.6 Docker 更新時の扱い
 
-- `docker/Dockerfile` を更新する変更では、依存追加の有無にかかわらず `README.md`、`QUICK_START.md`、関連する `documents/` の command や説明も同じ変更で見直します。
+- Dockerfile の変更で実行コマンドや依存の契約が変わる場合は、その案内を所有する文書だけを同じ変更で更新します。
 - Docker 変更で新しい tool を同梱する場合は、その tool の用途、呼び出し入口、不要になったときの削除方針を文書へ残します。
 - Docker 変更で AgentCanon tool が必要になった場合は、[documents/runtime/bootstrap-runtime.md](../runtime/bootstrap-runtime.md) に従って AgentCanon の `bootstrap/` image manifest と shared runtime を更新します。親 `.devcontainer/` は image-verify/readback 以外の AgentCanon installer になりません。
 - Docker runtime の project 正本は `docker/Dockerfile` とし、`docker/packs/*.toml` と Python execution rules は存在するときだけ project-owned override として使います。nested-Codex の profile 選択は [documents/runtime/runtime-profiles-and-check-matrix.md](../runtime/runtime-profiles-and-check-matrix.md) を参照します。
@@ -138,7 +130,7 @@ configure/build/test/install command は、選択した profile の project CMak
   CTest registration の path/owner は selected CMake profile が決めます。root-aggregate では
   project root graph が existing test surface を登録し、consumer-local では選択 manifest が
   その consumer だけを configure します。production source tree に test fallback は作りません。
-- 仕上げ前に `make ci-quick`、必要に応じて `make ci` を流します。
+- 検証は [変更契約の検証経路](../../agents/canonical/CODEX_COMPLETION.md#6-validation) と project の必須 CI から選びます。
 - 文書変更ではリンク切れと記述の入口整合を確認します。
 - legacy forwarder / migration wrapper の warning policy は `agent-canon check-convention-compliance` で確認します。
 

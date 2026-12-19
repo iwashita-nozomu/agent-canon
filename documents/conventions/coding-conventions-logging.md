@@ -55,13 +55,8 @@ downstream design ../experiments/result-log-retention-and-visualization.md defin
 
 ## 4. 保存方針
 
-- 実装時は標準出力で出力し、必要に応じて **標準出力の転送**で保存します。
-- ログ保存用ディレクトリは `tests/logs/` を推奨し、**`.gitignore` に登録**します。
-- 実行ごとにサブディレクトリを作り、**その中へログを保存**します。
-- テスト実行ログは **生ログ**と **JSONL** を分離して保存します。
-  - `pytest.raw.txt`: 進捗や例外を含む生ログ
-  - `pytest.jsonl`: JSON オブジェクトのみ（1 行 1 JSON）
-  - `exit_code.txt`: 終了コード（数値のみ）
+- 実装時は標準出力で出力します。通常の結果は既存の実行結果を使い、保持が必要な根拠だけ保存します。
+- 保持するテストログは `tests/logs/` の無視対象に置き、従来の `pytest.raw.txt`（生ログ）、`pytest.jsonl`（JSONL）、`exit_code.txt`（終了コード）を区別します。保存経路は [ログ保持の正本](../experiments/result-log-retention-and-visualization.md) に従います。
 - 実験や benchmark の raw result は `experiments/<topic>/result/<run-id>/` に置き、
   human-readable report は `experiments/<topic>/report/<run-id>.md` に置きます。
 - user-facing claim の根拠になる run は、raw log だけでなく `summary.json`、

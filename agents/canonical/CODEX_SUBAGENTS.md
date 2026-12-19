@@ -90,7 +90,6 @@ does not require separation.
   handoff を作ります。起動できない場合は実際の原因を利用者または選択済み owner に
   伝え、child に割り当てた unit を親が代替実装しません。bounded single-owner
   execution はこの subagent route の対象外です。
-- 調査、レビュー、文書整備は分ける
 - 同時起動は、選択したruntimeの実効制約と実際の依存・write conflictを根拠に選びます。設定ファイルの宣言値だけでは実効値としません。
 - 探索、レビュー、仕様確認は必要に応じて並行し、write-heavy implementation では実際の依存と衝突を考慮する
 - Runtime collaboration limits are owned by the configured runtime; do not derive a separate workflow capacity budget.
@@ -101,7 +100,7 @@ does not require separation.
   Use its selected-task context and role boundary; attach route-specific artifacts
   and gate status only when that route requires them. Reuse an active agent only
   when its owner, context, authority, and validation remain compatible.
-- reviewer には対象 path list、checker summary、structured dashboard / drilldown、該当 canon 節を先に渡します。
+- reviewer には判断に必要な対象範囲・根拠を渡します。checker summary や dashboard は、その判断で使う場合だけ添えます。
 - theorem-driven、algorithm、implementation handoff では、同 protocol に従って対象の性質と public entrypoint を示します。親は選択した検証で返却結果を確認します。
 - `計画レビュー`、`詳細設計レビュー`、`文書通読レビュー`、論文 draft の
   reviewer、学術文章の notation/logic reviewer は、owner-critical な
@@ -427,7 +426,7 @@ launch work or require a particular sequence.
 - この文書では route と inventory だけを決め、各 role の詳細条件は `.codex/agents/*.toml` に集約します
 - parent は担当を実際の責務単位で選び、起動した role とその実結果を記録します。固定された実行順や全候補の起動は要求しません。
 - subagent を起動するときは、選択された role の既存 prompt contract と [agents/COMMUNICATION_PROTOCOL.md](../COMMUNICATION_PROTOCOL.md) の context boundary を使います。関連 Markdown link は条件付き案内であり、全リンク先を読む義務にはしません
-- context が増えたら capsule artifact を更新して再配送します
+- 判断・権限・検証に影響する context が変わったときだけ、関係する child にその差分を渡します。
 - 数理修正の handoff では、対象の式・仮定・問う性質と、関連する定義・実装・検証のソースを渡します。
   必要な情報は課題に応じて選び、足りない前提はソースで調べます。結果や主要方針に関わる
   判断が残る場合は [Decision Order](../skills/agent-orchestration.md#decision-order) に従います。
