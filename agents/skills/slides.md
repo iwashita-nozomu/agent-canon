@@ -28,10 +28,10 @@ For result-bearing decks, follow [experiment report style](../../documents/exper
 for evidence, interpretation, limitations, and failures. Keep source deck,
 template, and reused figure identities with the authoring inputs.
 
-Set slide order through [structure-planning](structure-planning.md#before-prose).
-The [Slot Contract](#slot-contract) owns each slide's takeaway, supporting
-evidence, and useful visual form. A bounded edit can retain the existing
-structure.
+Set slide order through [structure-planning](structure-planning.md#before-prose)
+only when order or deck organization is missing or unsettled. Reuse the existing
+structure for a bounded edit. The [Slot Contract](#slot-contract) owns each
+slide's takeaway, supporting evidence, and useful visual form.
 
 For an existing native Google Slides deck or reference deck, use the
 [Google Slides handoff](README.md#installed-external-skill-handoffs). New PPTX
@@ -63,9 +63,12 @@ they explain; preserve equations and reference readability.
 ## PowerPoint authoring
 
 Use an available presentation editor or authoring library and its existing
-export/render utilities. For existing decks, inspect the original rendering,
-masters, aspect ratio, fonts, and objects before editing; preserve unaffected
-content and styling. Reuse existing helpers rather than rebuilding layout tools.
+export/render utilities. For an existing deck, inspect the changed slides, their
+active masters/layouts, and any deck-wide setting or object the edit touches. If
+a master, layout, theme, font, aspect ratio, or shared asset changes, inspect
+every slide that depends on it; otherwise keep inspection to the affected slides.
+Preserve unaffected content and styling. Reuse existing helpers rather than
+rebuilding layout tools.
 
 With PptxGenJS, choose slide dimensions and theme fonts before adding objects.
 Keep text and suitable charts as editable PowerPoint objects, preserve image
@@ -103,10 +106,12 @@ the requested editing scope.
 
 ## Layout review and closeout
 
-Render the produced deck and inspect its slides for overflow, overlap, font
+Render all slides for a new deck. For an existing deck, render changed slides and
+any additional slides affected by a shared master, layout, theme, font, aspect
+ratio, or asset change. Inspect the rendered slides for overflow, overlap, font
 substitution, contrast, text/equation readability, image fit, reference visibility,
-and consistency. Use existing bounds/font checks where the chosen tool provides
-them. Review changed slides again after layout-affecting edits. Preserve review
+and consistency. Use existing bounds/font checks where the chosen tool provides them.
+Review affected slides again after layout-affecting edits. Preserve review
 evidence useful to the request without a fixed screenshot count.
 
 Deliver the deck, required authoring inputs, and actual review results. Missing

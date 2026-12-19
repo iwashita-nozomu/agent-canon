@@ -1,11 +1,9 @@
-# generated role view: generated_role_view_v1
+# generated role view: generated_role_view_v2
 # source canonical digest: 9c04473a57afa40f203131e9a701e9d788270c8e21080cf00a5abcb830ade647
 
 name = "terra"
 description = "Conditional read-only cross-cutting specialist for owner closure, context reconstruction, and adversarial contradiction validation."
 nickname_candidates = ["terra"]
-sandbox_mode = "read-only"
-approval_policy = "never"
 model = "gpt-6-astra"
 model_reasoning_effort = "high"
 model_context_window = 1050000

@@ -1,6 +1,6 @@
 ---
 name: paper-writing
-description: "Use when drafting a submission paper, thesis chapter, or other paper-style manuscript that needs section contracts, citation-evidence review, notation review, and logic-gap review."
+description: "Use when creating or revising a paper-style manuscript and paper-specific section roles or claim-to-source trace matter; match independent review to the requested scope and material risks."
 ---
 
 <!--

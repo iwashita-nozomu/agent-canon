@@ -46,9 +46,27 @@ class EvaluateWorkflowSelectionTest(unittest.TestCase):
 
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("WORKFLOW_SELECTION_EVAL_STATUS=pass", result.stdout)
-        self.assertIn("WORKFLOW_SELECTION_EVAL_CASES=525", result.stdout)
-        self.assertIn("WORKFLOW_SELECTION_EVAL_EXPECTED_CASES=525", result.stdout)
-        self.assertIn("WORKFLOW_SELECTION_EVAL_GENERATED_CASES=525", result.stdout)
+        self.assertIn(
+            "WORKFLOW_SELECTION_EVAL_EVIDENCE_SCOPE=prompt_classifier_observation",
+            result.stdout,
+        )
+        self.assertIn(
+            "WORKFLOW_SELECTION_EVAL_PRODUCTION_ROUTE_STATUS=not_measured",
+            result.stdout,
+        )
+        fields = dict(
+            line.split("=", 1)
+            for line in result.stdout.splitlines()
+            if line.startswith("WORKFLOW_SELECTION_EVAL_") and "=" in line
+        )
+        self.assertEqual(
+            fields["WORKFLOW_SELECTION_EVAL_CASES"],
+            fields["WORKFLOW_SELECTION_EVAL_EXPECTED_CASES"],
+        )
+        self.assertEqual(
+            fields["WORKFLOW_SELECTION_EVAL_CASES"],
+            fields["WORKFLOW_SELECTION_EVAL_GENERATED_CASES"],
+        )
         self.assertIn("WORKFLOW_SELECTION_EVAL_COUNT_FAILURES=none", result.stdout)
 
     def test_accumulates_unique_report_without_prompt_text(self) -> None:
@@ -97,9 +115,18 @@ class EvaluateWorkflowSelectionTest(unittest.TestCase):
         self.assertIn(
             f"WORKFLOW_SELECTION_EVAL_SOURCE_RUN_ID={source_run_id}", report_text
         )
-        self.assertIn("WORKFLOW_SELECTION_EVAL_EXPECTED_CASES=525", report_text)
-        self.assertIn(
-            "WORKFLOW_SELECTION_EVAL_EXPECTED_GENERATED_CASES=525", report_text
+        report_fields = dict(
+            line.split("=", 1)
+            for line in report_text.splitlines()
+            if line.startswith("WORKFLOW_SELECTION_EVAL_") and "=" in line
+        )
+        self.assertEqual(
+            report_fields["WORKFLOW_SELECTION_EVAL_CASES"],
+            report_fields["WORKFLOW_SELECTION_EVAL_EXPECTED_CASES"],
+        )
+        self.assertEqual(
+            report_fields["WORKFLOW_SELECTION_EVAL_CASES"],
+            report_fields["WORKFLOW_SELECTION_EVAL_EXPECTED_GENERATED_CASES"],
         )
         self.assertIn("WORKFLOW_SELECTION_EVAL_COUNT_FAILURES=none", report_text)
         self.assertIn("routing-advisory-001", report_text)
@@ -107,7 +134,8 @@ class EvaluateWorkflowSelectionTest(unittest.TestCase):
         self.assertIn("candidate skills", report_text)
         self.assertIn("expected tools", report_text)
         self.assertIn("candidate tools", report_text)
-        self.assertIn("Evidence: prompt-classifier labels", report_text)
+        self.assertIn("Evidence: prompt-classifier labels only", report_text)
+        self.assertIn("production route activation is not measured", report_text)
         self.assertNotIn("実装しないで相談だけ", report_text)
 
     def test_missing_expected_workflow_fails(self) -> None:

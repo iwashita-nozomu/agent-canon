@@ -48,8 +48,9 @@ owner、scope、result と必要な cleanup を根拠に判断します。
 
 - この文書は委任・引継ぎ・起動を扱います。担当と実行設定は [Runtime Surfaces](#runtime-surfaces) を参照します。
 - parent agent、writer、reviewer は現在の判断に関係する節と選択済み role の案内を参照します。
-- この文書の `parent Sol` は `.codex/config.toml` の parent projection を指し、
-  child profile authority は `agents/model_profiles.toml` が所有します。
+- この文書の `parent Sol` は `.codex/config.toml` の parent role projection を
+  指すprofile aliasで、physical model名ではありません。child profile authorityは
+  `agents/model_profiles.toml` が所有します。
   `.codex/agents/*.toml` と `agents/agents_config.json` の profile fields は
   canonical materializer が生成する readback view です。
 - chunked reading では、現在の作業に関係する policy 節だけを開き、
@@ -65,19 +66,22 @@ does not require separation.
 
 - role profile/instruction は `agents/model_profiles.toml` を優先し、
   `.codex/agents/*.toml` は generated readback として扱います
-- logical role、selected Skills、execution profile、authority は別々に選びます。Luna profile は `$direct-luna-communication` の bounded packet で direct child として起動し、role-specific alias を physical team identity や capacity 根拠にしません
+- logical role、selected Skills、profile alias、authority は別々に選びます。Direct child を選ぶ場合は `$direct-luna-communication` の bounded packet を使います。
 - permanent team ownership、artifact output、write policy は `agents/agents_config.json` を優先します
-- subagent registration と actual runtime limits は `.codex/config.toml` を優先し、
-  role model / reasoning は `agents/model_profiles.toml` を優先します
+- role registration は `.codex/config.toml`、configured model/reasoning は
+  `agents/model_profiles.toml` を正本にします。Profile alias はrouting labelです。
+  実際のmodelとreasoningはregistryおよび生成済みrole viewで確認し、active
+  sessionの設定が別にある場合はそのruntime readbackを使います。
 - prompt / config drift の reviewer output は hypothesis です。decision-owning
   reviewer または ship reviewer が current snapshot、reachable path、contract、
   witness/static proof を確認して adjudicate し、distinct unresolved risk の
   ときだけ specialist を追加します
-- selected coordination/delegation route では parent agent は orchestrator /
-  integrator です。親は handoff packet の選択、agent 起動、packet relay、
-  status、選択済み integration と最終 readback を担当し、child に割り当てた
-  implementation unit を代替実装しません。bounded single-owner route や
-  user-guided debugging の executor は各 workflow owner が定めます
+- selected coordination/delegation route では parent agent が依頼全体、
+  role選択、handoff、結果の統合を保持します。`integration_executor` が選ばれた
+  場合はそのroleが実際のmerge/conflict resolutionとtree readbackを行い、
+  `publisher` が選ばれた場合はIssue/PR publicationを行います。parentは選択と
+  結果の確認を担い、assigned operationを二重実行しません。bounded single-owner
+  route や user-guided debugging の executor は各 workflow owner が定めます
 - selected route と必要な owner-critical review を解決します。関連する owner
   guidance は Markdown 相対リンクで示しますが、リンク先すべてを読む義務には
   しません。実際の native tool / child results を現在の context で確認し、
@@ -87,16 +91,11 @@ does not require separation.
   伝え、child に割り当てた unit を親が代替実装しません。bounded single-owner
   execution はこの subagent route の対象外です。
 - 調査、レビュー、文書整備は分ける
-- 同時起動は configured native runtime limits と実際の依存・write conflict を根拠に選びます
-- Nested child delegation is a workflow choice, not a required task stage. When selected, use the configured native collaboration route and record actual launch, completion, or failure.
+- 同時起動は、選択したruntimeの実効制約と実際の依存・write conflictを根拠に選びます。設定ファイルの宣言値だけでは実効値としません。
 - 探索、レビュー、仕様確認は必要に応じて並行し、write-heavy implementation では実際の依存と衝突を考慮する
-- runtime の同時 spawn は `.codex/config.toml` の `max_threads` 以内に収める
 - Runtime collaboration limits are owned by the configured runtime; do not derive a separate workflow capacity budget.
 - child の起動だけで作業完了とせず、実際の完了結果を確認します。monitor status
   は補助的な readback であり、それだけで完了を判定しません。
-- 同じ checkout root の write-capable agent は同時起動しません。先行writerの
-  lifecycle終了とowner release/readback後だけ同じcheckoutを直列再利用します。
-  並列writerはcheckout ownerが選択したdistinct checkout rootを使います。
 - handoff fields and the fresh-subagent capsule are owned by
   [COMMUNICATION_PROTOCOL](../COMMUNICATION_PROTOCOL.md#fresh-subagent-context-capsule).
   Use its selected-task context and role boundary; attach route-specific artifacts
@@ -106,11 +105,12 @@ does not require separation.
 - theorem-driven、algorithm、implementation handoff では、同 protocol に従って対象の性質と public entrypoint を示します。親は選択した検証で返却結果を確認します。
 - `計画レビュー`、`詳細設計レビュー`、`文書通読レビュー`、論文 draft の
   reviewer、学術文章の notation/logic reviewer は、owner-critical な
-  validation または unresolved branch が選択した場合だけ起動する。必要な
-  独立 review は同じ active agent に再利用せず、別の責務単位として切り出す
+  validation または unresolved branch が選択した場合だけ起動する。初回reviewは
+  実装者から独立させます。修正後は、割り当てられた同じreviewerで addressed
+  blockerと無効化された根拠だけを再確認し、広いreviewを繰り返しません。
 - 実装では既存コード、既存の命名、既存の文書スタイルの踏襲を優先する
 - Codex の role ごとの model / reasoning 設定は `agents/model_profiles.toml` を正本にし、`.codex/agents/*.toml` は registry-generated view とする
-- `implementer.codex_agents` は canonical model/profile registry の generated view です。選択済み typed route の implementer role/profile と必要な owning review を使います。Luna は ambiguous design、causal repair、cross-owner integration、review を所有します。
+- `implementer.codex_agents` は canonical model/profile registry の generated view です。選択済み typed route の implementer role/profile と必要な owning review を使います。選択した reasoning profile は ambiguous design、causal repair、cross-owner integration、review を所有します。
 - 分割境界は差し替え可能性で判断します。別実装、別証明、別 validation oracle、別 review decision に置き換えられる単位なら worker scope にできます。数理的に差し替えが起きない境界、記法だけの境界、固定 context、同じ oracle を共有する連続導出は、過剰な subagent 分割を避けて同じ input packet に残します。
 - capacity や model の制約に遭遇したら、実際に得られた情報に基づき owner と次の作業を選び直します。
 - 設計・scope 判断、曖昧な実装判断、multi-surface conflict resolution は
@@ -125,12 +125,14 @@ does not require separation.
 - When delegation is selected, use the configured native collaboration route.
   Record actual launch, completion, and failure separately; neither a plan nor
   a monitor row proves completion.
-- `.codex/config.toml` owns actual runtime limits such as `max_threads` and
-  `max_depth`. Do not derive a second workflow capacity budget, impose a task
-  fan-out quota, batch roles to fit a task ledger, or require capacity receipts.
-- Split work by independent responsibility and real dependencies or write
-  conflicts. Serialize writes that target the same checkout/path; disjoint
-  work can proceed in parallel when the owner selects it.
+- Runtime capacity is owned by the selected backend. See
+  [Capacity And Lifecycle](#capacity-and-lifecycle) for requested/effective
+  distinctions; do not derive a second workflow capacity budget or task fan-out
+  quota.
+- Writer isolation is owned by `agents/task_catalog.yaml` at
+  `role_topology_defaults.same_role_parallel_instances`: serialize same-checkout
+  writes; parallel writers require selected distinct checkouts with
+  nonconflicting paths and no shared Git or generated/formatter effects.
 - Nested child delegation is optional and depends on the selected role's
   responsibility and the native runtime. It is not a required task stage.
 - Reuse an active role instance only when its owner, responsibility, context,
@@ -228,16 +230,20 @@ family and selected role guidance when that route is chosen. Keep the evaluator
 read-only and artifact-only; the evaluation reviewer owns scoring and
 convergence. The evaluator prompt uses
 the current Scenario Packet, packet-listed files, `do_not_read`, and fixed
-output schema.
-The evaluator's `mini_skill_evaluator_medium` profile (`gpt-6-luna/medium`) is
-reserved for this explicit T14 lane; no permanent team role uses that profile.
+output schema. The [Prompt and Skill Evaluation
+Checklist](../../documents/codex/prompt-skill-evaluation-checklist.md) is the
+single owner for report scoring, convergence, and completion criteria.
+The evaluator's `mini_skill_evaluator_medium` profile is reserved for this
+explicit T14 lane; no permanent team role uses it. The alias does not name the
+physical model. Inspect the registry and generated role view for configured
+model/reasoning, and use active-session readback when effective settings matter.
 
-1. Parent Iteration 0 freezes one answer-free Scenario Packet for each frozen
-   scenario: `full` and `changed`. The packet carries
-   the full Prompt Under Test text and path, Canonical Target Files, Prompt
-   Dependency Files, the frozen scenario, requirements/checklist, method, and
-   fixed report grammar. Expected commands, expected artifacts, answers, prior
-   evaluator reasoning, and prior results stay in parent-local evidence.
+1. Parent Iteration 0 freezes two answer-free Scenario Packets: `full` and
+   `changed`. Each packet carries the full Prompt Under Test text and path,
+   Canonical Target Files, Prompt Dependency Files, requirements/checklist,
+   method, and fixed report grammar. Expected commands, expected artifacts,
+   answers, prior evaluator reasoning, and prior results stay in parent-local
+   evidence.
 2. Each iteration launches a fresh `skill_evaluator` instance for exactly one
    scenario. Every scenario, iteration, and malformed-report rerun receives a
    new instance. Fresh provenance includes a unique instance ID,
@@ -245,22 +251,21 @@ reserved for this explicit T14 lane; no permanent team role uses that profile.
 3. A malformed report is unscored and rerun with a new fresh evaluator on the
    same frozen packet. It is neither a pass nor a convergence iteration.
 4. After every return, the evaluation reviewer scores the observed `Output` and
-   requirement observations against the frozen checklist. The evaluator emits report
-   validity through `evaluation_status` and initializes feedback / learning
-   fields as unresolved. It emits no reviewer score or convergence status; the
-   evaluation reviewer artifact owns `parent_score_percent`, `parent_critical_pass`,
-   and the final feedback / learning resolution.
-6. An iteration converges only when all three scenarios have valid reports,
-   parent-passing requirements, `ambiguity=none`, and the exact renderer-route
-   requirements. Completion requires two consecutive converged iterations,
-   matching per-scenario retry counts, zero retries, and a hold-out gap below
-   15 percentage points in both iterations.
+   requirement observations by the checklist. The evaluator's
+   `evaluation_status` reports validity only; it emits no reviewer score or
+   convergence status. The evaluation reviewer artifact owns
+   `parent_score_percent`, `parent_critical_pass`, and feedback / learning
+   resolution.
+5. Use the checklist's two frozen packets for each iteration and its stated
+   convergence and completion rules. Do not add an implicit third case or infer
+   a hold-out result. A claim about unknown-case generalization requires an
+   independent fixture and acceptance criteria defined before evaluation.
 
 The evaluation reviewer records packet digest, evaluator provenance, raw report,
 parsed requirements, `parent_score_percent`, `parent_critical_pass`, retry count,
-ambiguity, and convergence decision.
-The evaluator receives exactly the packet-listed files. Team context and prior
-reports stay in parent-local evidence.
+ambiguity, and convergence decision as specified by the checklist. The evaluator
+receives exactly the packet-listed files. Team context and prior reports stay in
+parent-local evidence.
 
 ## Skill-Level Responsibility Boundaries
 
@@ -300,7 +305,13 @@ Goal の存在だけでは、事前 fan-out、schedule、handoff file、進捗�
 ## Codex Command Surface
 
 - official Codex CLI では `/model` で model / reasoning、`/plan` で plan mode、`/permissions` で approval preset を切り替えます
-- これらは session-level setting で、per-agent TOML には書きません
+- これらは parent session の設定です。custom agent file の
+  `sandbox_mode` と `approval_policy` は親の値を上書きせず、ロールの
+  read-only責務を実行時に強制しません
+  ([custom agent documentation](https://learn.chatgpt.com/docs/agent-configuration/subagents#custom-agents)).
+  特定タスクで実効的な制限が必要なら、親sessionまたはサポートされた
+  capability設定を使い、選択したspawn経路で読み戻します
+- role TOML は責務とpromptを定義します。そこに強制権限を割り当てたとは扱いません
 - runtime が `/agent` を提供する場合は inventory 確認に使います
 - `/agent` が使えない runtime では `.codex/agents/*.toml` を直接見ます
 - 実行・協調・再開には Codex 標準ツールを使い、範囲と結果を Git と会話で引き継ぎます
@@ -320,7 +331,7 @@ Goal の存在だけでは、事前 fan-out、schedule、handoff file、進捗�
 - `detailed_designer`
   - reuse-prioritized の detailed design 文書、Design Side-Effect Map、identifier naming plan を起こす
 - `detailed_design_reviewer`
-  - 実装前の最重要 gate として設計文書、Design Side-Effect Map、identifier naming plan を独立に確認する
+  - 選択済みの設計reviewまたは未解決の設計判断がある場合に、設計文書、Design Side-Effect Map、identifier naming planを独立に確認する
 - `document_flow_reviewer`
   - 文書を上から順に読み、用語導入、section 順序、reader-facing side effect、reader path が自然かを確認する
 - `citation_evidence_reviewer`
@@ -328,17 +339,17 @@ Goal の存在だけでは、事前 fan-out、schedule、handoff file、進捗�
 - `notation_definition_reviewer`
   - 記号、略語、technical term、unit、index、assumption の definition-before-use と一貫性を確認する
 - `mathematical_correctness_reviewer`
-  - 既存の Luna/high `reviewer` executable を使い、対象の定義、仮定、導出、実装との対応、検証根拠を関連ソースから確認する。数理的な finding は対象と根拠を示し、別の責務に属する finding はその owner へ渡す
+  - 選択されたrole bindingに従い、対象の定義、仮定、導出、実装との対応、検証根拠を関連ソースから確認する。数理的なfindingは対象と根拠を示し、別の責務に属するfindingはそのownerへ渡す
 - `logic_gap_reviewer`
   - claim-to-evidence のつながり、hidden assumption、result と interpretation の飛躍を確認する
 - `long_form_writer`
   - README、workflow、guide、migration、specification の完成稿を、既存の根拠と構成案から作って親に返す。ファイルは編集しない。実行時の権限は親セッションに従い、ファイルへの反映と読み戻しは選択済みの書き込み担当が行う。graph 分析は明示依頼または具体的な診断目的がある場合だけ選択する
 - `test_designer`
-  - owning mechanism の確立または修復後に積極的に起動し、まず activation decision と boundary classification を返す。既存のstatic analysis、checker、targeted validationの外側にある未解決oracleだけを、重複・no-crash・内部形状固定なしの論理的に最小なtest planへ落とす
+  - owning mechanismの確立または修復後も、static analysis、checker、targeted validationで閉じない具体的なoracle/specification/regression/failure riskが残る場合だけ選択する。読み取り専用で最小のtest planと独立oracleを返し、テスト編集・実行・commitやtest SHAは要求しない
 - `diff_triage_reviewer`
   - 狭い diff の triage review を境界証拠付きで行い、language-specific reviewer または broad `reviewer` へ上げるかを決める
 - `ship_reviewer`
-  - user request clause、Abstract Design Frame、Design Side-Effect Map、approved packet、product diff、validation、dependency review、closeout artifact を照合する最終出荷 gate を担当する
+  - 選択された出荷条件に対しuser request、承認済み設計/packet、diff、required validationを照合する。routeが要求するcloseout evidenceだけを確認し、最終出荷判断を担う
 - `explorer`
   - 読み取り専用で codebase / docs / workflow の調査を行う
 - `reviewer`
@@ -350,11 +361,15 @@ Goal の存在だけでは、事前 fan-out、schedule、handoff file、進捗�
 - `oop_readability_reviewer`
   - `tools/bin/agent-canon oop-<language>-readability` の機械 report を読み、判定値を変えずに reader-facing な文書化、false positive 候補、優先度整理を行う
 - `worker`
-  - bounded な実装変更を切り出し、approved design と local precedent の naming に従う。commit/push を含む実装・統合境界の実行は可能だが、PR create/merge/close、admin override、base integration 判断、最終統合評価は parent が保持する。
+  - assigned code/docs/test sliceを実装し、変更範囲と実行したcheckを返す。branch mergeは行わず、Issue/PR publicationはpublisher、選択済みbranch integrationはintegration_executor、最終判断はship_reviewerが担う
+- `integration_executor`
+  - assigned candidate branch mergeまたはnative Git conflict resolutionを行い、関連ownerの状態を確認して統合treeをread backする。製品修正、Issue/PR publication、final ship decisionは担当しない
+- `publisher`
+  - 明示的なIssue/PR publication routeでのみ、Issue/PRの更新と外部readbackを担当する。branch integrationとfinal ship decisionは担当しない
 - `terra`
-  - multi-owner dependency closure、context reconstruction、adversarial contradiction validation を担当する conditional read-only specialist candidate。owner closure と context capsule を確認し、accepted / rejected / escalated の handback を Sol parent に返す。always-on、実装、coordinator、general worker、PR 操作、manifest の恒久正本化は担当しない。
+  - multi-owner dependency closure、context reconstruction、adversarial contradiction validation を担当する conditional read-only specialist candidate。owner closure と context capsule を確認し、accepted / rejected / escalated の handback を parent に返す。always-on、実装、coordinator、general worker、PR 操作、manifest の恒久正本化は担当しない。
 - `spark_worker`
-  - Abstract Design Frame と approved design packet で完全に切れる低リスク実装、docs sync、test sync、mechanical cleanup を低遅延に処理する。実装・commit/push は可だが、PR create/merge/close、admin override、base integration 判断、最終統合評価は parent が保持する。
+  - Abstract Design Frameとapproved design packetで切り出せる低リスク実装、docs sync、test sync、mechanical cleanupを実行する。branch mergeは行わず、選択済みintegrationはintegration_executor、publicationはpublisherが担う。
 - `docs_workflow_steward`
   - agent 文書、workflow、adapter file の整理を行う
 - `prompt_config_reviewer`
@@ -400,6 +415,8 @@ Goal の存在だけでは、事前 fan-out、schedule、handoff file、進捗�
 | document flow / citation / notation / logic | 対応する reviewer を具体的な reader risk に応じて選択 |
 | implementation | `worker` を既定候補とし、選択された role/profile binding に従う |
 | implementation後に未解決の test oracle がある | `test_designer` |
+| candidate branch merge / conflict resolution | `integration_executor` |
+| authorized Issue/PR publication | `publisher` |
 | changed-path / claim / science / report review | 該当する `agents_config.json` role owner |
 | final release decision | `ship_reviewer` |
 
@@ -416,9 +433,9 @@ launch work or require a particular sequence.
   判断が残る場合は [Decision Order](../skills/agent-orchestration.md#decision-order) に従います。
   書き込み対象は実際の責務から決め、別の責務に及ぶ変更はその owner とともに扱います
 - workflow family ごとの prompt 正本は `agents/task_catalog.yaml` の `workflow_families[].subagent_prompt` です
-- 一般説明 prose adapter を使う文書では `document_flow_reviewer` に加えて別 reviewer で `docs-completeness-review` を通します
-- 学術文章では `document_flow_reviewer` に加えて `notation_definition_reviewer`、`logic_gap_reviewer`、別 reviewer の `docs-completeness-review` を通します
-- 論文 draft では `citation_evidence_reviewer` も追加します
+- 一般説明 prose は、読者の構造上のリスクがある場合に `document_flow_reviewer`、要求された範囲が複数 section / 文書に及ぶ場合に `docs-completeness-review` を選びます
+- 学術文章では、実際の reader risk に応じて `document_flow_reviewer`、`notation_definition_reviewer`、`logic_gap_reviewer` を選び、複数の reviewer は別々の判断が必要な場合だけ使います
+- 作成・投稿段階の論文では、material claim の根拠と読者上の主要なリスクを少なくとも一つの独立した review で確認します。reviewer の人数は固定せず、軽微な研究ノートや箇所修正に全体 review を求めません
 - research-driven change では `report_reviewer` と perspective reviewers を default にします
 
 ## Checkout Identity at Git Boundaries
@@ -430,26 +447,20 @@ require another read.
 
 ## Parallel Write Safety
 
-- parent は current task handoff で repository、branch、責務 path を指定し、作業者は編集前に checkout identity と Git state を読みます
-- 同じ file、directory owner、Git index、public surface を同時に変更せず、衝突する作業は直列化します
-- checkoutは標準の `git worktree add` または `git clone` で用意し、既存の作業場所を再利用します
-- 選択済みの実行 owner が合意済み範囲を編集します。委譲した reviewer と artifact-only role は read-only、IssueWorker の `publisher` は外部 GitHub publication 専用とします。
-- 同一 path、同一 directory ownership、同一 public API surface、shared Git index/HEAD、generated output、formatter output は順序制約つきの writer に割り当てます
-- write-capable subagent instance を並行させる場合は、checkout roots と write targets の衝突を避けます
-- same directory / same file / same canonical surface を同時に変更せず、衝突する作業は必要に応じて順に行います
-- 独立した writer は checkout owner が用意した distinct checkout roots を使えます
-- 同じrepositoryの独立作業にはGit worktree、別の依存repositoryには独立cloneを使います
-- review role は常に read-only とし、parent-managed write-scope discipline と writer-instance separation の確認は `plan_reviewer` と `project_reviewer` の固定責務です
+- `agents/task_catalog.yaml` の `role_topology_defaults.same_role_parallel_instances` がwriter隔離を一度だけ定義します。同じcheckoutのwriteは直列化し、別checkoutのwriterはownerが選択し、path、Git state、generated/formatter effectが競合しない場合だけ並列化します。
+- Role responsibilities may be read-only, but child role files do not enforce sandboxing or approval. The parent session owns execution permissions; use a supported capability setting and verify the selected spawn path when enforcement matters.
 
 Git status and readback establish the current branch and preserve unknown state. Shared checkout mutation follows the assigned responsibility and existing Git authority; the current conversation supplies work scope, without a manager packet or writer registry.
 
 ## Codex Model Settings
 
-モデルと推論設定は `agents/model_profiles.toml`、論理 role と物理 profile の
-対応は `agents/execution_topology.json` が所有します。[Runtime Surfaces](#runtime-surfaces)
-に従い、`tools/bin/agent-canon evaluate-codex-agent-roles --check-role-views`
-で generated views を確認します。設定を読み込み済みの session は restart し、
-readback で反映を確認します。現行 Codex の仕様は `$openai-docs` を参照します。
+configured model/reasoning は `agents/model_profiles.toml`、logical role と
+Codex executable mapping (`codex_agents`) は `agents/agents_config.json`、native
+role registration は `.codex/config.toml` が所有します。
+`agents/execution_topology.json` は profile-level dispatch policy を定義します。
+`.codex/agents/*.toml` と `agents/agents_config.json` の role views は
+`tools/bin/agent-canon evaluate-codex-agent-roles --check-role-views` で読み戻します。
+設定を読み込み済みのsessionはrestartし、active model/readbackで反映を確認します。
 
 - `terra` は提示済みの案と根拠を独立検証し、未依頼の新規案の作成や採用判断はしません。
 - `document_flow_reviewer` は読者向けの構造・用語・公開APIに変更がある場合に選び、限定的なコード変更だけなら省きます。
@@ -496,7 +507,14 @@ This validates role references and model/profile projections independently of ta
 
 ## Capacity And Lifecycle
 
-Use the selected runtime's actual capacity information when it affects the
-chosen work. For child work, use actual launch, completion or failure, and
-native handoff results already in context; a monitor status
-alone does not establish completion.
+Use the selected runtime's actual capacity information only when it changes the
+chosen work. For Codex CLI v0.175.0, `max_threads` is an alias for
+`max_concurrent_threads_per_session`, `max_depth` applies to V1 and is ignored
+by V2, and `job_max_runtime_seconds` is a compatibility no-op
+([configuration source](https://github.com/openai/codex/blob/rust-v0.175.0/codex-rs/config/src/config_toml.rs#L3426-L3449)).
+The project config records requested values; none of these declarations proves
+an effective limit or time bound in the active session. Report effective
+capacity as unverified when runtime evidence is unavailable. For child work,
+use actual launch, completion or failure, and native handoff results; monitor
+status alone does not establish completion. No separate spawn budget,
+reservation, or descendant-closeout receipt is required.

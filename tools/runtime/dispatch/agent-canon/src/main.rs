@@ -13,6 +13,8 @@
 // downstream implementation config.rs applies managed Codex context defaults while preserving TOML values
 // downstream implementation dependency_headers.rs checks selected dependency manifests and typed edge syntax
 // downstream implementation run_evaluation.rs scores and reports one agent run bundle
+// downstream implementation ../src/opst.rs exposes explicit curriculum/training command route
+// downstream implementation agent_canon::oat_diagnosis.rs runs optional offline OAT step diagnosis
 // downstream implementation code_complexity.rs measures compressed code snapshot size
 // downstream implementation graph.rs routes one-build dependency and runtime-evidence graph commands
 // downstream implementation graph_client.rs exposes the in-process typed graph client API and native consumer CLI
@@ -49,10 +51,12 @@
 // downstream implementation eval_accumulation_check.rs validates accumulated hook and eval results
 // downstream implementation token_footprints.rs routes token comparison and summary evidence
 // downstream implementation codex_runtime_summary.rs routes bounded Codex runtime summary export
+// downstream implementation export_agent_loop_traces.rs projects selected task-scoped hook events into upstream trace JSONL
 // downstream implementation lib.rs exposes the selected native Lean proof environment API
 // downstream implementation lsp_code_analysis.rs serves the native LSP CLI and provider API
 // downstream implementation tool_dispatch.rs routes typed catalog commands through the native CLI
 // downstream implementation catalog/skill_routes.rs routes explicit skill capabilities
+// downstream implementation skill_document_reader.rs serves the bounded Skill document reader CLI
 // upstream implementation lib.rs exposes native SCIP index and Git dependency summary APIs
 // downstream implementation extract_docx.rs routes the native DOCX extraction command
 // @dependency-end
@@ -93,7 +97,6 @@ mod runtime_log_archive;
 mod rust_migration_plan;
 mod semantic_index;
 mod semantic_responsibility;
-pub mod skill_document_reader;
 mod skill_projection_registry;
 pub mod source_dependency_graph;
 mod structured_analysis;
@@ -107,10 +110,11 @@ mod tool_rejection_preflight;
 use agent_canon::runtime_boundary;
 use agent_canon::{
     catalog, codex_runtime_summary, compare_agent_run_paths, cpp_source_canonical_ir,
-    cpp_template_to_lean, entrypoint_composer, extract_docx, formal_proof, jit_canonical_ir,
-    lean_recursive_proof_search, native_release, operational_ir_to_lean, report_artifact_checks,
-    run_evaluation, stablehlo_value_closure, template_bundle, theorem_graph_board,
-    theorem_graph_circularity_check, tool_dispatch, tool_proof_coverage,
+    cpp_template_to_lean, entrypoint_composer, export_agent_loop_traces, extract_docx,
+    formal_proof, jit_canonical_ir, lean_recursive_proof_search, native_release,
+    operational_ir_to_lean, report_artifact_checks, run_evaluation, skill_document_reader,
+    stablehlo_value_closure, template_bundle, theorem_graph_board, theorem_graph_circularity_check,
+    tool_dispatch, tool_proof_coverage,
 };
 use std::env;
 
@@ -141,6 +145,7 @@ Commands:
   codex-config --source-config <path>
   test-design <check> [paths...]
   run-evaluation (--run-id ID|--report-dir PATH) [options]
+  opst train --input REQUEST.json --checkpoint-out PATH [--resume PATH] [--runtime-root PATH]
   code-complexity [--root ROOT] [--base REV] [--target REV] [--review] [-- PATH ...]
   codex-hook [EVENT|--group EVENT] [--contract|--list]
   notebook-quality [paths...] [--root <repo-root>] [--changed|--all] [--format text|json]
@@ -160,6 +165,7 @@ Commands:
   compare-agent-run-paths --baseline-run <path> --candidate-run <path> [--report-out <path>]
   compare-codex-token-footprints [--baseline-session <path> --candidate-session <path>] | [--session-glob <pattern>...]
   export-codex-runtime-summary [options]
+  export-agent-loop-traces --events-dir PATH --trace-id ID --codex-trace-key KEY [--root PATH] [--runtime-root PATH]
   tool-catalog [--root <repo-root>] [--format text|json|markdown]
   tool <run|inventory> [options]
   capability-route [--capability ID] [--mode routing-only|repo-changing] [--format text|json|markdown] [--root PATH]
@@ -177,12 +183,14 @@ Commands:
   historical-skill-usage-read --path <skill_usage.jsonl>
   generate-agent-improvement-guide [--root ROOT] [--runtime-root ROOT] [--out PATH] [--output-mode 600|644]
   generate-agent-runtime-dashboard [--root ROOT] [--runtime-root ROOT] [--out PATH] [--compact-out PATH] [--api-out PATH] [--recent-days DAYS]
+  oat-step-diagnosis --input PATH --oat-root PATH --proxy-model LOCAL_SNAPSHOTS/REVISION [--provider PATH] [--device cpu|cuda] [--root PATH] [--runtime-root PATH]
   issue-sync [--repo OWNER/REPO] [--issue-url URL] [options]
   eval-accumulation-check [--root ROOT] [--runtime-root ROOT] [--family-registry PATH] [--format text|json] [--compact-out PATH]
   oop-python-rule-inventory|oop-cpp-rule-inventory [--root <repo-root>] [--format text|json|markdown]
   oop-python-readability|oop-cpp-readability [paths...] [--root ROOT] [options]
   lean-proof-env <init|smoke|agent-smoke|counterexample-smoke|all-smoke|check-file> [options]
   formal-proof (--claim CLAIM|--claim-file PATH|--python-symbol PATH::QUALNAME) [options]
+  formal-proof ontology <prepare|verify|preview> [options]
   lean-recursive-proof-search --config PATH [options]
   check-semantic-responsibility-contract [paths...] [--root ROOT] [--template TEMPLATE] [--instance INSTANCE] [--artifact-root ARTIFACT_ROOT] [--format text|json]
   check-solid-evidence [paths...] [--root ROOT] [--changed] [--base-ref BASE_REF] [--evidence EVIDENCE] [--exclude EXCLUDE] [--verbose] [--format text|json]
@@ -265,6 +273,10 @@ fn main() {
         std::process::exit(run_evaluation::run_cli(&args[2..]));
     }
 
+    if args.len() >= 2 && args[1] == "opst" {
+        std::process::exit(agent_canon::opst::run_cli(&args[2..]));
+    }
+
     if args.len() >= 2 && args[1] == "code-complexity" {
         std::process::exit(code_complexity::run(&args[2..]));
     }
@@ -295,6 +307,10 @@ fn main() {
 
     if args.len() >= 2 && args[1] == "export-codex-runtime-summary" {
         std::process::exit(codex_runtime_summary::run(&args[2..]));
+    }
+
+    if args.len() >= 2 && args[1] == export_agent_loop_traces::SELECTOR {
+        std::process::exit(export_agent_loop_traces::run(&args[2..]));
     }
 
     if args.len() >= 2 && args[1] == stablehlo_value_closure::SELECTOR {
@@ -341,6 +357,10 @@ fn main() {
         std::process::exit(agent_canon::agent_runtime_dashboard::run_dashboard_cli(
             &args[2..],
         ));
+    }
+
+    if args.len() >= 2 && args[1] == "oat-step-diagnosis" {
+        std::process::exit(agent_canon::oat_diagnosis::run_cli(&args[2..]));
     }
     if args.len() >= 2 && args[1] == "issue-sync" {
         std::process::exit(agent_canon::issue_sync::run(&args[2..]));

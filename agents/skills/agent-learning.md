@@ -74,6 +74,28 @@ calibration decision, selected validation, and unresolved handoff in the existin
 task record. Do not duplicate event fields, require a new decision token, or run
 all behavior evaluations to save an ordinary knowledge topic.
 
+### Raw and derived evidence comparison
+
+When comparing raw history retrieval with derived knowledge, use the same
+authorized or synthetic corpus and the same frozen questions on both paths.
+Include a latest-correction question, a time-qualified question, a question that
+needs relations across multiple records, and a different-scope control. Keep
+the expected answer and the source locations independent of either search
+result. Evaluate both answer correctness and whether the retrieved evidence
+contains the necessary value, correction, time, or relation.
+
+Classify each miss at the observed boundary: retrieval did not return the needed
+source; the source was returned but interpreted incorrectly; or derivation
+discarded information that the raw record retains. Keep those outcomes separate
+from an unavailable raw-byte route. The current private-log owner does not
+publish raw payloads as ordinary Git files, and missing remote bytes are not
+searchable evidence. Do not send private corpora to an external embedder under
+this comparison. If the selected route cannot read both representations, report
+the comparison as unmeasured instead of substituting a different retriever or
+inferring that either representation is better. The cited Raw-RAG paper is a
+benchmark result for its evaluated conversation tasks, not a general memory
+quality guarantee ([paper](https://arxiv.org/abs/2610.30755v1)).
+
 ## Operating Route
 
 Use this section for authorized private knowledge/feedback operations. Commands are
@@ -86,17 +108,53 @@ logical commands carried through the current context's
    from a failure observation. Resolve a cause needed for the current decision through
    the owning investigation and add the result to the same topic.
 2. Before adopting or rejecting a candidate, use `agent-canon k search --query
-   <relevant-evidence>` and `k read <topic>` for relevant existing private knowledge.
+   <topic>` and `k read <topic>` for relevant existing private knowledge. Search
+   matches record locators, not body text; its `storage` field distinguishes
+   pending spool records from archived records, including duplicate locators.
+   When locator search cannot identify a content-only match, select the local
+   full-text backend explicitly with `k search --content --query <text>`; use
+   `--history` only when searching superseded or removed records. Content search
+   returns locators and digests without snippets. Read a returned locator with
+   `k read <locator>` and add `--show` only when its body is needed. Neither
+   search nor read records that the knowledge was used.
+   For a selected raw-vs-derived memory comparison, run
+   `k search --compare --query <text>` on the same snapshot and compare its
+   `raw_evidence` and `derived_pages` partitions. Check every returned locator's
+   storage state and scope before reading it; the comparison reports retrieval
+   and cost/latency evidence, not answer quality or automatic scope filtering.
    Compare inputs, revisions, configuration, and guarantees. Reuse results under
-   unchanged premises; verify changed decision-relevant premises. Search failure or
-   an unperformed search is not evidence that no topic exists.
+   unchanged premises; verify changed decision-relevant premises. Search failure
+   or an unperformed search is not evidence that no topic exists.
+   For cross-source derived pages, inspect `k wiki lint [<page>]` and use
+   `k wiki read <page>`; a stale page is excluded from current content search.
+   Select its exact immutable revision with `--revision` or `--as-of` when an
+   earlier synthesis matters.
 3. Choose one existing capture. Independent feedback uses `agent-canon f add <topic>
    --stdin`; reusable knowledge uses `agent-canon k add <topic> --stdin`. Use the
    behavior owner's runtime-feedback operation for its structured events, without
-   duplicating the same observation into runtime-feedback, f, and k. Update an
-   existing topic for the same problem and link later correction or counterevidence.
-4. Read back this record and its operation receipt with `k/f status` and targeted
-   `k read` or the owner-supported feedback readback. A spool write is not remote
+   duplicating the same observation into runtime-feedback, f, and k. Preserve
+   the existing verification when recording later correction or
+   counterevidence: knowledge candidate locators are immutable, and different
+   content at an occupied locator fails with `content_conflict`. Use a new
+   content-addressed feedback record or a new knowledge topic linked to the
+   prior locator.
+   For a concept or comparison synthesized from multiple sources, use
+   `k wiki revise <page> --allow-source <locator>=sha256:<digest> --stdin` and
+   repeat `--allow-source` for each selected source. Each claim must use a
+   locator and digest from that allowlist and an exact source span. Updates to
+   an existing page require its current
+   `--base-revision`; this preserves concurrent and user edits. Mark a correction
+   with `--supersedes` or a withdrawal with `--retracts` when adding its private
+   source record, then run `k wiki lint` and revise only pages the lint reports
+   stale. Citation checks validate source identity and span presence, not logical
+   entailment, so review the relation between each claim and its cited text.
+   After a task actually applies private knowledge, record that use with
+   `agent-canon k use <topic>` under the task or run scope. Lookup or readback
+   alone is not use evidence. A private Skill candidate requires the same
+   candidate digest to be applied in two distinct task/run scopes; repeated use
+   in one scope or a different digest does not qualify.
+4. Read back the saved record and use receipt with `k/f status`, targeted
+   `k read`, and the `k use` receipt as applicable. A spool write is not remote
    publication. When synchronization is needed, execute existing `k/f sync` and
    verify that operation's result; a healthy global status or another record's
    success does not prove this record arrived.

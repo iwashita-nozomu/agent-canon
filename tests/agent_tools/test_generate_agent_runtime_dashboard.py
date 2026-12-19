@@ -53,13 +53,23 @@ def repo_log_key(source_root: Path) -> str:
     )
     assert result.returncode == 0, result.stdout + result.stderr
     prefix = "RUNTIME_LOG_ARCHIVE_REPO_KEY="
-    return next(line[len(prefix):] for line in result.stdout.splitlines() if line.startswith(prefix))
+    return next(
+        line[len(prefix) :]
+        for line in result.stdout.splitlines()
+        if line.startswith(prefix)
+    )
+
 
 DASHBOARD_PROMPT_CHAR_COUNT = 27
 
 
 class GenerateAgentRuntimeDashboardTest(unittest.TestCase):
     def setUp(self) -> None:
+        identity = patch.dict(
+            os.environ, AGENT_CANON_SOURCE_REPOSITORY_REMOTE="https://github.com/example/dashboard.git"
+        )
+        identity.start()
+        self.addCleanup(identity.stop)
         self._runtime_temp = tempfile.TemporaryDirectory()
         self._previous_runtime = os.environ.get("AGENT_CANON_RUNTIME_ROOT")
         self._previous_archive_dir = os.environ.pop(HOOK_ARCHIVE_DIR_ENV, None)
@@ -182,6 +192,40 @@ class GenerateAgentRuntimeDashboardTest(unittest.TestCase):
         self.assertEqual(payload["schema"], "agent_runtime_dashboard.v1")
         self.assertEqual(payload["issue_worker"]["qualified"], 0)
         self.assertEqual(payload["issue_worker"]["handoff"], 0)
+
+    def test_requested_skill_is_not_reported_as_observed_usage(self) -> None:
+        """Requests and candidates stay separate while hook use is unobservable."""
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            self.write_hook(
+                root,
+                "skill_usage.jsonl",
+                [
+                    {
+                        "hook_run_id": "requested-only",
+                        "hook_log_namespace": "test-container",
+                        "event": "UserPromptSubmit",
+                        "status": "pass",
+                        "skills": [],
+                        "selected_skills": ["code-cleanup"],
+                        "skill_selection_kind": "requested_skill",
+                        "skill_observation_status": "unknown",
+                        "candidate_skills": ["dependency-analysis"],
+                        "skill_source_fields": ["prompt"],
+                        "observed_text_field_count": 1,
+                    }
+                ],
+            )
+            report = self.runtime_root / "reports" / "skill-attribution.md"
+            result = self.run_dashboard(root, out=report)
+            report_text = report.read_text(encoding="utf-8")
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn(
+            "## Skill Usage\n\n- skill_usage_observation_status: `unknown`\n- none",
+            report_text,
+        )
+        self.assertIn("| `skill` | `dependency-analysis` |", report_text)
 
     def test_issue_candidate_uses_checkout_identity_and_creates_read_only_action(
         self,
@@ -479,6 +523,162 @@ class GenerateAgentRuntimeDashboardTest(unittest.TestCase):
         self.assertNotIn("old-skill", compact_text)
         self.assertFalse((root / "reports").exists())
 
+    def test_selected_period_keeps_untimed_parse_errors_separate_in_guide_and_dashboard(
+        self,
+    ) -> None:
+        """Guide and dashboard share selected valid records and retain untimed parse counts."""
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            recent = (
+                datetime.now(timezone.utc)
+                .replace(microsecond=0)
+                .isoformat()
+                .replace("+00:00", "Z")
+            )
+            log = self.write_hook(
+                root,
+                "hook-events.jsonl",
+                [
+                    {
+                        "hook_run_id": "old",
+                        "event": "PostToolUse",
+                        "status": "pass",
+                        "timestamp": "2000-01-01T00:00:00Z",
+                    },
+                    {
+                        "hook_run_id": "recent",
+                        "event": "PostToolUse",
+                        "status": "pass",
+                        "timestamp": recent,
+                    },
+                ],
+            )
+            with log.open("a", encoding="utf-8") as handle:
+                handle.write("{private-malformed-line}\n")
+                handle.write(json.dumps("private-scalar-line") + "\n")
+
+            guide = self.runtime_root / "reports" / "guide.md"
+            guide_environment = os.environ.copy()
+            guide_environment["AGENT_CANON_RUNTIME_ROOT"] = str(self.runtime_root)
+            guide_result = subprocess.run(
+                [
+                    NATIVE_CLI,
+                    "generate-agent-improvement-guide",
+                    "--root",
+                    str(root),
+                    "--runtime-root",
+                    str(self.runtime_root),
+                    "--out",
+                    str(guide),
+                ],
+                check=False,
+                capture_output=True,
+                text=True,
+                env=guide_environment,
+            )
+            dashboard = self.runtime_root / "reports" / "dashboard.md"
+            compact = self.runtime_root / "reports" / "compact.md"
+            api = self.runtime_root / "reports" / "dashboard.json"
+            dashboard_result = self.run_dashboard(
+                root,
+                out=dashboard,
+                compact=compact,
+                api=api,
+                extra=("--recent-days", "5"),
+            )
+            guide_text = guide.read_text(encoding="utf-8")
+            dashboard_text = dashboard.read_text(encoding="utf-8")
+            compact_text = compact.read_text(encoding="utf-8")
+            payload = json.loads(api.read_text(encoding="utf-8"))
+
+        self.assertEqual(
+            guide_result.returncode, 0, guide_result.stdout + guide_result.stderr
+        )
+        self.assertEqual(
+            dashboard_result.returncode,
+            0,
+            dashboard_result.stdout + dashboard_result.stderr,
+        )
+        self.assertIn(
+            "- hook_status_counts: `{'pass': 2, 'invalid_json': 1, 'invalid_entry': 1}`",
+            guide_text,
+        )
+        self.assertEqual(payload["hook_entries"], 1)
+        self.assertEqual(
+            payload["hook_log_parse_errors"],
+            {"invalid_json_lines": 1, "non_object_lines": 1, "untimed_lines": 2},
+        )
+        coverage = {item["event"]: item for item in payload["hook_event_coverage"]}
+        self.assertEqual(coverage["PostToolUse"]["project_selection"], "unknown")
+        self.assertEqual(coverage["PostToolUse"]["observation"], "observed")
+        self.assertIn("| `invalid_json` | `1` |", compact_text)
+        self.assertIn("| `non_object` | `1` |", compact_text)
+        self.assertIn("| `total` | `2` |", compact_text)
+        for report in (guide_text, dashboard_text, compact_text):
+            self.assertNotIn("private-malformed-line", report)
+            self.assertNotIn("private-scalar-line", report)
+
+    def test_unselected_retired_and_unobserved_hook_signals_are_not_repair_actions(
+        self,
+    ) -> None:
+        """Only direct observed gaps become actions; selection and absence remain measurements."""
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            codex_dir = root / ".codex"
+            codex_dir.mkdir()
+            (codex_dir / "hooks.json").write_text(
+                json.dumps({"hooks": {"PostToolUse": [{}]}}), encoding="utf-8"
+            )
+            (codex_dir / "config.toml").write_text(
+                "[hooks]\nSessionStart = []\n", encoding="utf-8"
+            )
+            self.write_hook(
+                root,
+                "behavior-events.jsonl",
+                [
+                    {
+                        "hook_run_id": "candidate-only",
+                        "hook_event_name": "PostToolUse",
+                        "status": "not_applicable",
+                        "timestamp": datetime.now(timezone.utc)
+                        .replace(microsecond=0)
+                        .isoformat()
+                        .replace("+00:00", "Z"),
+                        "workflows": ["agent-orchestration"],
+                        "candidate_skills": ["md-style-check"],
+                        "candidate_skill_reasons": ["md-style-check:keyword"],
+                    }
+                ],
+            )
+            api = self.runtime_root / "reports" / "coverage-api.json"
+            result = self.run_dashboard(root, api=api)
+            payload = json.loads(api.read_text(encoding="utf-8"))
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        coverage = {item["event"]: item for item in payload["hook_event_coverage"]}
+        self.assertEqual(coverage["PostToolUse"]["contract_state"], "active")
+        self.assertEqual(coverage["PostToolUse"]["project_selection"], "selected")
+        self.assertEqual(coverage["PostToolUse"]["observation"], "observed")
+        self.assertEqual(
+            coverage["UserPromptSubmit"]["project_selection"], "unselected"
+        )
+        self.assertEqual(coverage["UserPromptSubmit"]["observation"], "not_observed")
+        self.assertEqual(coverage["PreToolUse"]["contract_state"], "retired")
+        self.assertEqual(coverage["PreToolUse"]["project_selection"], "inactive")
+        self.assertEqual(coverage["Stop"]["contract_state"], "retired")
+        self.assertFalse(
+            any(
+                action["action"]
+                in {
+                    "confirm reference capture hook is producing evidence",
+                    "repair Markdown/docs checking signal",
+                    "repair prompt and tool selection evidence",
+                    "repair skill selection for md-style-check",
+                }
+                for action in payload["priority_next_actions"]
+            )
+        )
+
     def test_issue_worker_candidate_has_no_authentication_fallback(self) -> None:
         """Candidate authentication uses only checkout readback, not a self-claimed field."""
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -661,7 +861,7 @@ class GenerateAgentRuntimeDashboardTest(unittest.TestCase):
         """Verify glanceable problem component rows."""
         required = (
             "## Problem Components",
-            "AGENT_RUNTIME_DASHBOARD_PROBLEM_COMPONENTS=4",
+            "AGENT_RUNTIME_DASHBOARD_PROBLEM_COMPONENTS=2",
             (
                 "| `workflow` | `_unattributed_hook_entries` | `attention` | "
                 "`6 hook entries lack workflow attribution` | "
@@ -669,10 +869,10 @@ class GenerateAgentRuntimeDashboardTest(unittest.TestCase):
                 "`repair workflow attribution logging` |"
             ),
             (
-                "| `hook` | `reference_capture_guard` | `attention` | "
-                "`1 referenced URLs are unregistered` | "
+                "| `reference` | `observed_reference_capture` | `attention` | "
+                "`1 observed URLs are unregistered; 0 observed captures are blocked` | "
                 "`compact report Reference Capture Drilldown` | "
-                "`materialize references or repair hook logging` |"
+                "`materialize observed references` |"
             ),
         )
         for expected in required:
@@ -683,13 +883,13 @@ class GenerateAgentRuntimeDashboardTest(unittest.TestCase):
         required = (
             "## Next Actions",
             "AGENT_RUNTIME_DASHBOARD_NEXT_ACTIONS=",
-            "AGENT_RUNTIME_DASHBOARD_BLOCKING_NEXT_ACTIONS=3",
+            "AGENT_RUNTIME_DASHBOARD_BLOCKING_NEXT_ACTIONS=2",
             "`materialize missing consulted source URLs`",
-            "`repair skill selection for md-style-check`",
             "`repair workflow attribution logging`",
         )
         for expected in required:
             self.assertIn(expected, dashboard)
+        self.assertNotIn("repair skill selection for md-style-check", dashboard)
 
     def assert_overview_sections(self, dashboard: str) -> None:
         """Verify overview, visual, and issue-routing sections."""
@@ -731,7 +931,7 @@ class GenerateAgentRuntimeDashboardTest(unittest.TestCase):
             "| `agent-canon-cli` | `1` |",
             "## Markdown Docs Hook Signals",
             "AGENT_RUNTIME_DASHBOARD_MARKDOWN_HOOK_SIGNALS=2",
-            "markdown_hook_signal_status: `present`",
+            "markdown_hook_signal_status: `observed`",
             "| `agent-canon-cli` | `1` |",
         )
         for expected in required:
@@ -920,6 +1120,8 @@ class GenerateAgentRuntimeDashboardTest(unittest.TestCase):
             "skip_by_hook_family",
             "namespace_debt_by_hook_family",
             "oop_applicability",
+            "hook_event_coverage",
+            "hook_log_parse_errors",
             "priority_problems",
             "priority_next_actions",
             "selection_misses",
@@ -952,6 +1154,12 @@ class GenerateAgentRuntimeDashboardTest(unittest.TestCase):
                 "reset_basis": "untracked-or-unknown",
             },
             payload["selection_misses"],
+        )
+        self.assertFalse(
+            any(
+                action["action"] == "repair skill selection for md-style-check"
+                for action in payload["priority_next_actions"]
+            )
         )
         self.assertIn(
             "| `namespace_debt_by_hook_family` | `skill_usage=1` |", compact_dashboard

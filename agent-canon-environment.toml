@@ -7,6 +7,7 @@
 # upstream implementation bootstrap.sh installs and starts the shared tool runtime
 # downstream implementation tools/runtime/dispatch/agent-canon/src/structured_analysis.rs implements structured-analysis cache build tooling
 # downstream implementation tools/runtime/dispatch/agent-canon/src/prose_reasoning_graph.rs creates prose graph DBs under the explicit external runtime
+# downstream implementation tools/runtime/dispatch/agent-canon/src/open_ontology.rs checks the registered optional provider pin before use
 # downstream environment agents/skills/gpu-execution.md routes the audited provider identity
 # downstream environment documents/tools/dependency-tools-and-licenses.md projects environment tool ownership for readers
 # downstream environment tools/runtime/dispatch/agent-canon/tests/managed_experiment_native.rs verifies provider identity binding
@@ -107,6 +108,25 @@ result_schema = "agentcanon-managed-run-result/v1"
 identity_binding = "managed request metadata and managed-run receipt"
 installation_owner = "consumer repository when managed mode is selected"
 agent_canon_install_policy = "forbidden; audit the consumer-provided executable only in managed mode"
+
+[external_provider.open_ontologies]
+owner = "formal-proof"
+activation = "explicit_formal_proof_ontology_command"
+repository = "https://github.com/fabio-rovai/open-ontologies"
+source_revision = "2ecb50c2ca7e99778d767251ec8ca64146c1669f"
+cargo_lock_sha256 = "418bae077b373c27c5f09208d13072b4c1b6a2ac085306582ac69f2607c5c4a1"
+version = "2.1.0"
+license = "MIT"
+lean_toolchain = "leanprover/lean4:v4.33.1"
+lean_toolchain_file_sha256 = "3aac669c7a910ec2389f4e4f921b605adf6ebf2d1e0c9b9cd0be4d33f3f5db71"
+engine_build_command = "cargo build --locked --release --bin open-ontologies"
+checker_build_command = "cd lean && lake build oo-cert oo-horn"
+required_binaries = ["git", "cargo", "rustc", "lean", "lake"]
+native_build_requirements = ["OpenSSL development headers and libraries", "libclang shared library"]
+artifact_digest_policy = "record engine and checker SHA-256 values in each external run report; do not accept checker paths selected through OO_CERT or OO_HORN"
+installation_owner = "explicit formal-proof ontology prepare command under the caller's external runtime root"
+agent_canon_image_install_policy = "not installed in the shared image; the provider is fetched and built only when explicitly selected"
+input_artifact_policy = "RDF/OWL inputs are read; stores, certificates, merged previews, and reports stay under the external task runtime"
 
 [structured_analysis_cache]
 owner = "agent-canon"

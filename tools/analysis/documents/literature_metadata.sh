@@ -2,8 +2,14 @@
 set -euo pipefail
 
 usage() {
-  printf 'Usage: bash tools/analysis/documents/literature_metadata.sh DOI\n' >&2
+  printf 'Usage: bash tools/analysis/documents/literature_metadata.sh [--provider doi.org|crossref] DOI\n' >&2
 }
+
+provider=doi.org
+if [[ $# -ge 2 && $1 == --provider ]]; then
+  provider=$2
+  shift 2
+fi
 
 if [[ $# -ne 1 ]]; then
   usage
@@ -17,6 +23,19 @@ if [[ $doi != 10.*/* || $doi == */ || $doi == *[[:space:]]* ]]; then
 fi
 
 accept='application/vnd.citationstyles.csl+json'
+
+case $provider in
+  doi.org)
+    provider_label='doi.org content negotiation'
+    ;;
+  crossref)
+    provider_label='crossref REST API'
+    ;;
+  *)
+    printf 'Provider must be doi.org or crossref.\n' >&2
+    exit 2
+    ;;
+esac
 
 url_encode_doi() {
   local input=$1
@@ -40,7 +59,10 @@ url_encode_doi() {
 }
 
 encoded_doi=$(url_encode_doi "$doi")
-source_url="https://api.crossref.org/v1/works/${encoded_doi}/transform"
+case $provider in
+  doi.org) source_url="https://doi.org/${encoded_doi}" ;;
+  crossref) source_url="https://api.crossref.org/v1/works/${encoded_doi}/transform" ;;
+esac
 
 # A nonzero curl exit means callers must discard any response bytes already streamed to stdout.
 curl \
@@ -60,7 +82,7 @@ retrieved_at_utc=$(date -u '+%Y-%m-%dT%H:%M:%SZ')
 
 printf '%s\n' \
   '## Metadata' \
-  '- provider: crossref' \
+  "- provider: $provider_label" \
   '- source_kind: csl-json' \
   "- doi: $doi" \
   "- source_url: $source_url" \

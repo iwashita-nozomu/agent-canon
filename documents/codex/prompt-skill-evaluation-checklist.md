@@ -57,17 +57,19 @@ body/PR body records why an eval would not be meaningful.
 
 ## Empirical Scenario Protocol
 
-The parent owns empirical skill evaluation. Parent Iteration 0 freezes two
-answer-free Scenario Packets: canonical-graph `full` and `changed`. Every
-packet must include the full Prompt Under Test
-text and path, Canonical Target Files, Prompt Dependency Files, the frozen
-scenario, the requirements/checklist, the method, and the fixed report grammar.
+The evaluation reviewer follows this checklist as the single scoring and
+convergence contract. Iteration 0 freezes exactly two answer-free Scenario
+Packets: canonical-graph `full` and `changed`. Every packet must include the
+full Prompt Under Test text and path, Canonical Target Files, Prompt Dependency
+Files, the frozen scenario, requirements/checklist, method, and fixed report
+grammar.
 It must not include an expected command, expected artifacts, an answer, prior
 evaluator reasoning, or a prior result.
 
-The evaluator read allowlist is limited to the packet-listed Evaluation Skill,
-Prompt Under Test, Canonical Target Files, Prompt Dependency Files, and test
-documentation. A fresh evaluator receives one scenario only, with a unique
+The parent owns run coordination. The evaluator read allowlist is limited to
+the packet-listed Evaluation Skill, Prompt Under Test, Canonical Target Files,
+Prompt Dependency Files, and test documentation. A fresh evaluator receives
+one scenario only, with a unique
 instance ID, iteration ID, and packet digest. No evaluator instance is reused
 across scenarios, iterations, or malformed-report reruns. The evaluator is
 read-only, does not call nested agents, and does not become the renderer,
@@ -138,13 +140,16 @@ neither is implied by `evaluation_status=pass`. The route requirements are:
 - This route does not select a separate raw checker, scan, helper, or Mermaid
   route.
 
-An iteration converges only when all three scenarios have valid reports,
+An iteration converges only when both frozen scenarios have valid reports,
 parent-passing requirements, `ambiguity=none`, and the exact route checks pass.
 Completion requires two consecutive converged iterations with matching
-per-scenario retry counts, zero retries, and a hold-out gap strictly below 15
-percentage points in both iterations. The parent records packet digest, raw
-report, parsed requirement results, score, retry count, ambiguity, provenance,
-and convergence decision. The parent artifact records
-`parent_score_percent`, `parent_critical_pass`, and the convergence decision.
+per-scenario retry counts and zero retries. No third scenario or hold-out score
+is implied. A claim about generalization to unknown cases requires an
+independent fixture and acceptance criteria defined before evaluation; report
+that result separately from the two-scenario completion decision. The parent
+records packet digest, raw report, parsed requirement results, score, retry
+count, ambiguity, provenance, and convergence decision. The evaluation reviewer
+artifact records `parent_score_percent`, `parent_critical_pass`, and the
+convergence decision.
 `repo-wide-test-inventory=absent` is a separate
 structural finding and is not replaced by this focused checklist.

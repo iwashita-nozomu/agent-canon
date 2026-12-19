@@ -6,10 +6,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def test_physical_team_is_profile_sized_and_luna_first() -> None:
+def test_profile_inventory_is_canonical_and_luna_first() -> None:
     topology = json.loads((ROOT / "agents/execution_topology.json").read_text())
     profiles = topology["physical_execution_profiles"]
 
+    assert topology["schema_id"] == "skill_bound_execution_topology_v2"
+    assert (
+        "effective permissions are inherited from the parent session"
+        in topology["authority_owner"]
+    )
     assert topology["default_subagent"]["model"] == "gpt-6-luna"
     assert topology["default_subagent"]["fork_turns"] == "none"
     assert topology["default_subagent"]["effective_runtime_readback"] == "unverified"
@@ -21,6 +26,8 @@ def test_physical_team_is_profile_sized_and_luna_first() -> None:
         "luna_ship_xhigh",
     ]
     assert all("logical_role_id" not in profile for profile in profiles)
+    assert all("work_scope_class" in profile for profile in profiles)
+    assert all("authority_class" not in profile for profile in profiles)
     assert {profile["id"]: profile["model"] for profile in profiles} == {
         "luna_reasoning_high": "gpt-6-luna",
         "luna_implementation_xhigh": "gpt-6-luna",

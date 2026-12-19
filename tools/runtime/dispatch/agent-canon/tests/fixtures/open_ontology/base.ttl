@@ -1,0 +1,5 @@
+@prefix ex: <https://example.org/> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+ex:Person a rdfs:Class .
+ex:alice ex:parent ex:bob .

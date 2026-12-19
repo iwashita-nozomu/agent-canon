@@ -5,6 +5,7 @@
 // upstream design ../../../../../agents/canonical/CODEX_WORKFLOW.md bounded Skill read admission
 // upstream implementation python_cli_integer.rs parses Python-compatible CLI integer arguments
 // downstream implementation ../../../../../tests/agent_tools/test_skill_document_reader.py validates heading indexing, chunk boundaries, and admission state
+// downstream implementation ../../../../mcp/skill-distribution/src/source.rs reads snapshot-owned UTF-8 chunks
 // @dependency-end
 //! Read selected Skill sections or canonical bodies through bounded UTF-8 chunks.
 
@@ -155,6 +156,15 @@ impl SkillDocumentReader {
         let path = path.as_ref().to_path_buf();
         let data = fs::read(&path)
             .map_err(|_| SkillDocumentError::new("read_failed", path_as_posix(&path)))?;
+        Self::from_bytes(path, data)
+    }
+
+    pub fn from_bytes(
+        path: impl Into<PathBuf>,
+        data: impl Into<Vec<u8>>,
+    ) -> Result<Self, SkillDocumentError> {
+        let path = path.into();
+        let data = data.into();
         let lines = line_table(&data)?;
         let headings = index_headings(&lines, data.len());
         Ok(Self {
@@ -194,6 +204,10 @@ impl SkillDocumentReader {
 
     pub fn index(&self) -> &[Heading] {
         &self.headings
+    }
+
+    pub fn bytes(&self) -> &[u8] {
+        &self.data
     }
 
     pub fn chunk(

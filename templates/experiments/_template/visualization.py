@@ -43,20 +43,6 @@ def _atomic_write_json(path: Path, payload: dict[str, object]) -> None:
         raise
 
 
-def write_visualization_not_requested_status(run_dir: Path) -> str:
-    """可視化を要求していない run の明示的な status を保存します."""
-    _atomic_write_json(
-        run_dir / VISUALIZATION_STATUS_NAME,
-        {
-            "state": "not_requested",
-            "requested": False,
-            "consumer": "visualization.py",
-            "readback": "visualization was not requested for this run",
-        },
-    )
-    return "not_requested"
-
-
 def render(run_dir: Path, template_dir: Path) -> NoReturn:
     """topic が実装する renderer の拡張点です."""
     del run_dir, template_dir
@@ -67,23 +53,30 @@ def execute_visualization(run_dir: Path, template_dir: Path) -> str:
     """要求された可視化を実行し、未実装なら blocked として保持します."""
     requested = os.environ.get("EXPERIMENT_RUN_VISUALIZATION", "0") == "1"
     if not requested:
-        return write_visualization_not_requested_status(run_dir)
+        return "not_requested"
     try:
         render(run_dir, template_dir)
-    except NotImplementedError as error:
+    except Exception as error:
+        failure_class = (
+            "expected_contract"
+            if isinstance(error, NotImplementedError)
+            else "infrastructure_environment"
+        )
         _atomic_write_json(
             run_dir / VISUALIZATION_STATUS_NAME,
             {
                 "state": "blocked",
                 "requested": True,
                 "consumer": "visualization.py",
-                "failure_class": "expected_contract",
+                "failure_class": failure_class,
                 "failure_message": str(error),
             },
         )
-        raise RuntimeError(
-            "visualization_requested_but_renderer_unimplemented"
-        ) from error
+        if isinstance(error, NotImplementedError):
+            raise RuntimeError(
+                "visualization_requested_but_renderer_unimplemented"
+            ) from error
+        raise
     _atomic_write_json(
         run_dir / VISUALIZATION_STATUS_NAME,
         {

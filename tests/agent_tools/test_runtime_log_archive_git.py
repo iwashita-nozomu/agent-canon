@@ -58,7 +58,13 @@ class RuntimeLogArchiveCliTest(unittest.TestCase):
         init_repo(self.source)
         init_repo(self.canon)
         self.runtime.mkdir()
-        git(self.source, "remote", "add", "origin", "https://github.com/example/source.git")
+        git(
+            self.source,
+            "remote",
+            "add",
+            "origin",
+            "https://github.com/example/source.git",
+        )
         subprocess.run(["git", "init", "-q", "--bare", str(self.remote)], check=True)
         seed = root / "archive-seed"
         init_repo(seed)
@@ -93,10 +99,17 @@ class RuntimeLogArchiveCliTest(unittest.TestCase):
     def test_repo_key_and_help_are_native_cli_outputs(self) -> None:
         result = self.run_archive("repo-key")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("RUNTIME_LOG_ARCHIVE_REPO_KEY=github.com-example-source-", result.stdout)
+        self.assertIn(
+            "RUNTIME_LOG_ARCHIVE_REPO_KEY=github.com-example-source-", result.stdout
+        )
         help_result = self.run_archive("--help")
         self.assertEqual(help_result.returncode, 0, help_result.stderr)
-        for command in ("append-context-discovery", "materialize-runtime-event", "sync", "push"):
+        for command in (
+            "append-context-discovery",
+            "materialize-runtime-event",
+            "sync",
+            "push",
+        ):
             self.assertIn(command, help_result.stdout)
 
     def test_ensure_sync_push_and_check_clean_read_back_the_branch(self) -> None:
@@ -110,9 +123,20 @@ class RuntimeLogArchiveCliTest(unittest.TestCase):
         clean = self.run_archive("check-clean", "--porcelain")
         self.assertEqual(clean.returncode, 0, clean.stdout + clean.stderr)
         self.assertIn("RUNTIME_LOG_ARCHIVE_CHECK_CLEAN=pass", clean.stdout)
-        branch = next(line.split("=", 1)[1] for line in sync.stdout.splitlines() if line.startswith("RUNTIME_LOG_ARCHIVE_BRANCH="))
+        branch = next(
+            line.split("=", 1)[1]
+            for line in sync.stdout.splitlines()
+            if line.startswith("RUNTIME_LOG_ARCHIVE_BRANCH=")
+        )
         remote_branch = subprocess.run(
-            ["git", "--git-dir", str(self.remote), "rev-parse", "--verify", f"refs/heads/{branch}"],
+            [
+                "git",
+                "--git-dir",
+                str(self.remote),
+                "rev-parse",
+                "--verify",
+                f"refs/heads/{branch}",
+            ],
             check=False,
             capture_output=True,
             text=True,
@@ -131,10 +155,16 @@ class RuntimeLogArchiveCliTest(unittest.TestCase):
         reports = self.source / "reports/agents/run-1"
         reports.mkdir(parents=True)
         (reports / "review.md").write_text("durable report\n", encoding="utf-8")
-        result = self.run_archive("archive-agent-reports", "--report-root", str(reports.parent))
+        result = self.run_archive(
+            "archive-agent-reports", "--report-root", str(reports.parent)
+        )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("RUNTIME_LOG_ARCHIVE_AGENT_REPORTS=pass", result.stdout)
-        source_key = next(line.split("=", 1)[1] for line in result.stdout.splitlines() if line.startswith("RUNTIME_LOG_ARCHIVE_REPO_KEY="))
+        source_key = next(
+            line.split("=", 1)[1]
+            for line in result.stdout.splitlines()
+            if line.startswith("RUNTIME_LOG_ARCHIVE_REPO_KEY=")
+        )
         run_snapshots = list(
             (self.archive / "agent-reports" / source_key / "run-1").iterdir()
         )
@@ -161,6 +191,47 @@ class RuntimeLogArchiveCliTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("RUNTIME_LOG_ARCHIVE_EVAL_STATUS=committed", result.stdout)
         self.assertTrue((self.archive / "eval-results" / "result.json").is_file())
+        branch = next(
+            line.split("=", 1)[1]
+            for line in result.stdout.splitlines()
+            if line.startswith("RUNTIME_LOG_ARCHIVE_BRANCH=")
+        )
+        remote_ref = f"refs/heads/{branch}"
+        first_remote_head = subprocess.run(
+            ["git", "--git-dir", str(self.remote), "rev-parse", "--verify", remote_ref],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(first_remote_head.returncode, 0, first_remote_head.stderr)
+
+        result_file = spool / "eval-results" / "result.json"
+        result_file.write_text(
+            '{"schema":"fixture.result.v1","status":"different"}\n', encoding="utf-8"
+        )
+        conflict = self.run_archive(
+            "archive-eval", "--spool-root", str(spool), "--run-id", "eval-run-1"
+        )
+        self.assertNotEqual(conflict.returncode, 0)
+        self.assertIn("eval_archive_conflict", conflict.stdout + conflict.stderr)
+        result_file.write_text(
+            '{"schema":"fixture.result.v1","status":"pass"}\n', encoding="utf-8"
+        )
+
+        retry = self.run_archive(
+            "archive-eval", "--spool-root", str(spool), "--run-id", "eval-run-1"
+        )
+        self.assertEqual(retry.returncode, 0, retry.stdout + retry.stderr)
+        self.assertIn("RUNTIME_LOG_ARCHIVE_EVAL_STATUS=duplicate_noop", retry.stdout)
+        self.assertIn("RUNTIME_LOG_ARCHIVE_EVAL_NEW_FILES=0", retry.stdout)
+        retry_remote_head = subprocess.run(
+            ["git", "--git-dir", str(self.remote), "rev-parse", "--verify", remote_ref],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(retry_remote_head.returncode, 0, retry_remote_head.stderr)
+        self.assertEqual(retry_remote_head.stdout, first_remote_head.stdout)
 
 
 if __name__ == "__main__":

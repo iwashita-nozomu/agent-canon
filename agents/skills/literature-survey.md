@@ -75,18 +75,37 @@ upstream design prose-reasoning-graph.md prose graph claim and evidence handoff 
 得られなくなった、のどれが判断の根拠かを示します。未探索・アクセス不能・探索した
 範囲で見つからなかった状態を区別します。
 
+### Optional multi-route search
+
+一度の検索では答えが揃わない深い調査では、問いから根拠がありそうな探索先を複数考え、
+一回目に得た根拠、空振り、矛盾に応じて次の探索先を選び直せます。この選択肢は既存の
+`literature-survey` の中で使い、通常の事実確認を増段せず、新しい Skill、台帳、固定カテゴリを
+作りません。候補には原著本文・付録、引用・被引用、別分野の用語、公式実装や変更履歴などが
+ありますが、毎回すべてを調べる必須枠ではありません。予算と問いに合わせて探索を区切り、
+判断に必要な根拠が揃った、次の探索で判断に関わる根拠が増えない、または予算上限に達した
+時点で止めます。
+
+初回で近接概念しか見つからず、依頼の中心にある機構や条件を直接支える原著がない場合は、
+その不足自体を次の探索の手掛かりにします。残り予算があれば、見つかった機構語・境界条件・
+未対応の主張から別の原著や公式経路を選び、直接の支持か類似例かを確認してから止めます。
+類似例だけを、依頼された機構の直接証拠として扱いません。
+
+この反復的な探索先の見直しは [Grove の作者記事と実装](../workflows/workflow-references.md#research-experiment-and-reporting)
+から着想を得た手法案です。AgentCanon はその Skill、子プロセス、モデル指定、並列数、出力先を
+取り込みません。外部 worker を使えない場合は通常の逐次検索を続けます。外部 worker へ渡す場合は
+公開 query に限り、非公開の会話・研究資料・認証情報を含めません。
+
 引用・翻訳・要約・自分の解釈を区別し、引用の文字照合に加えて前後文脈・適用条件・
 反証を評価します。ユーザーが求めた要約や結論を返し、探索資料を求められた場合は
 未解決点と読む箇所を示します。
 
-DOI が既知の source では、host shell から
-[Crossref CSL lookup](../../tools/analysis/documents/literature_metadata.sh) を使って書誌
-metadata を取得できます。bare DOI を渡し、stdout の raw CSL JSON と stderr の
-provenance block を別々に保存します。provider、DOI、source URL、取得時刻、および raw
-artifact の場所は既存の [reference note guidance](../../references/README.md)
-に従って記録します。metadata は source identity の手掛かりであり、claim の根拠や採否を
-自動で決めるものではありません。source の確認、contrary evidence、adoption/exclusion は
-この Skill が引き続き扱います。
+DOI が既知で書誌同定が必要なら、host shell から
+[DOI metadata lookup](../../tools/analysis/documents/literature_metadata.sh) を使えます。標準経路は
+doi.org の content negotiation で登録機関へ解決します。Crossref の登録 record に限定した取得には
+`--provider crossref` を明示します。raw CSL JSON は metadata の差分確認や再現に役立つ場合だけ保存し、
+通常は source URL、取得時刻、確認した原典・範囲を既存の source note に記録すれば十分です。
+metadata は source identity の手掛かりであり、claim の根拠や採否を自動で決めるものではありません。
+source の確認、contrary evidence、adoption/exclusion はこの Skill が引き続き扱います。
 
 ## Deliverable Shape
 

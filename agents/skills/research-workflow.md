@@ -49,6 +49,11 @@ run の再現に必要な protocol、source、command、environment、seed、ide
 選びます。成果が揃った時点で完了とし、報告の結論は観測が支える範囲で述べます。
 以下の state 名は代表例であり、すべての task が同じ branch を通る必要はありません。
 
+既存結果の比較でも `experiment-review` を通します。既存記録だけで比較条件、実行証拠、
+claim を判定できる場合は、それらの確認で完了し、新しい実行やファイル作成は加えません。
+runner 固有の確認は、runner の実装・設定・成果物契約が今回の対象に含まれる場合だけ
+追加します。
+
 - `report_rewrite_required`: 同じ result の説明を直す
 - `extra_validation_required`: 同じ仮説・protocol を保った追加検証
 - `rerun_required`: protocol または実装を直して新しい run identity を作る

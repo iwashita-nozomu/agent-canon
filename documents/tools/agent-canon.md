@@ -1,7 +1,9 @@
 <!--
 @dependency-start
 contract reference
-responsibility Documents the unified Rust documentation checks.
+responsibility Documents the unified Rust CLI surface and selected command contracts.
+upstream implementation ../../tools/runtime/dispatch/agent-canon/src/export_agent_loop_traces.rs projects selected external runtime hook events into trace JSONL.
+upstream implementation ../../tools/runtime/dispatch/agent-canon/src/hook_event_log.rs owns hook-event spool paths and Codex trace keys.
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/docs.rs implements docs check, format, and check-bootstrap.
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/docs.rs implements the native exact duplicate-design route.
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/entrypoint_owner_map.rs implements docs check-entrypoints.
@@ -58,6 +60,7 @@ tools/bin/agent-canon evaluate-codex-agent-roles --root <root> --check-role-view
 tools/bin/agent-canon skill-shim-materializer {check,materialize,readback} --root <root> --all
 agent-canon codex-config --source-config <read-only-source-config>
 tools/bin/agent-canon route --prompt "<request>" --mode routing-only --format json
+tools/bin/agent-canon export-agent-loop-traces --events-dir <runtime-relative-posttooluse-dir> --trace-id <task-rep> --codex-trace-key <key> [--root <source-root>] [--runtime-root <external-root>]
 ```
 
 `render-code-template` writes the selected canonical template bytes to stdout;
@@ -66,6 +69,28 @@ registered native role and workflow producers and captures their output under
 the external runtime owner. `skill-shim-materializer` uses the catalog-derived
 native v3 owner for checks, external readback, or capability-scoped source
 materialization.
+
+### Agent loop trace export
+
+`export-agent-loop-traces` reads one selected hook-event directory through the
+read-only external runtime boundary and writes JSON Lines to stdout. The event
+directory is relative to `--runtime-root` (or `AGENT_CANON_RUNTIME_ROOT`) and
+must contain only regular `.json` hook event files. Supply a unique task and
+repetition in `--trace-id` and the exact `codex_trace_key` recorded by that run.
+For the default hook spool, select the existing per-hook event directory under
+`spool/hook-events/<repo-key>/<runtime-namespace>`; the event records retain the
+hook name and `codex_trace_key` needed to select `PostToolUse` events for one run
+([hook event path owner](../../tools/runtime/dispatch/agent-canon/src/hook_event_log.rs)).
+The exporter includes only matching `PostToolUse` events that record a
+subagent invocation, and emits the fields `trace_id`, `agent`, and `ts` for the
+single-agent-loop kit's trace reader. It does not inspect tool payloads or write
+an artifact; redirect stdout to a file under the external runtime when the
+upstream comparison script needs a `traces.jsonl` path. Missing trace identity,
+agent target or type, timestamp, or matching completed invocation fails instead of
+producing an empty trace that could look like no subagents were used.
+The `agent` label comes from `subagent_targets`, then `subagent_target`, then
+`subagent_agent_type`; verify it uses the same identifiers as `by_agent` in the
+baseline results before running chain coverage.
 
 `check` invokes the configured `markdownlint-cli2` and offline `lychee` commands
 for the selected Markdown paths, parses each file with Quarto's embedded

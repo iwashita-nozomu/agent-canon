@@ -669,7 +669,7 @@ class RouteToolTest(unittest.TestCase):
                 decision = json.loads(result.stdout)
                 self.assertIn("grilling", decision["matched_skills"])
                 self.assertIn("grilling", decision["active_skills"])
-                self.assertIn(
+                self.assertNotIn(
                     "agent-orchestration", decision["related_skill_candidates"]
                 )
 
@@ -1187,13 +1187,13 @@ class RouteToolTest(unittest.TestCase):
         self.assertIn("CANONICAL_AREA=skills", result.stdout)
         self.assertIn("CANONICAL_SKILL=runtime-log-repair", result.stdout)
 
-    def test_environment_maintenance_activates_dependency_design_prerequisite(
+    def test_dependency_placement_change_routes_design_before_maintenance(
         self,
     ) -> None:
-        """Environment maintenance must route through dependency design first."""
+        """An explicit dependency-placement change selects its design owner first."""
         result = self.run_route(
             "--prompt",
-            "$environment-maintenance environment-maintenance Docker runtime update",
+            "$dependency-design $environment-maintenance dependency placement change",
             "--format",
             "json",
         )
@@ -1210,6 +1210,23 @@ class RouteToolTest(unittest.TestCase):
             decision["active_skills"].index("dependency-design"),
             decision["active_skills"].index("environment-maintenance"),
         )
+
+    def test_environment_inspection_keeps_dependency_design_candidate_only(self) -> None:
+        """Inspecting installed packages does not select dependency layout design."""
+        result = self.run_route(
+            "--prompt",
+            "$environment-maintenance inspect installed packages",
+            "--mode",
+            "routing-only",
+            "--format",
+            "json",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        decision = json.loads(result.stdout)
+        self.assertIn("environment-maintenance", decision["active_skills"])
+        self.assertNotIn("dependency-design", decision["active_skills"])
+        self.assertIn("dependency-design", decision["related_skill_candidates"])
 
     def test_devcontainer_exec_routes_existing_container_only(self) -> None:
         """Existing-container exec prompts must avoid maintenance routes."""
@@ -1668,15 +1685,27 @@ class RouteToolTest(unittest.TestCase):
                 self.assertNotIn("dependency-analysis", decision["active_skills"])
                 self.assertEqual(decision["related_skill_candidates"], candidates)
 
-    def test_prompt_routes_plain_public_skill_names(self) -> None:
-        """Plain public skill ids in user text should count as explicit skill routing."""
-        result = self.run_route(
+    def test_prompt_routes_only_explicit_public_skill_names(self) -> None:
+        """Mentioned Skill IDs remain inactive unless invocation syntax is used."""
+        mentioned = self.run_route(
             "--prompt",
             "md-style-check と agent-learning の routing gap を直して",
             "--format",
             "json",
         )
 
+        self.assertEqual(mentioned.returncode, 0, mentioned.stdout + mentioned.stderr)
+        decision = json.loads(mentioned.stdout)
+        self.assertEqual(decision["matched_skills"], [])
+        self.assertNotIn("md-style-check", decision["active_skills"])
+        self.assertNotIn("agent-learning", decision["active_skills"])
+
+        result = self.run_route(
+            "--prompt",
+            "$md-style-check $agent-learning routing gap",
+            "--format",
+            "json",
+        )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         decision = json.loads(result.stdout)
         self.assertIn("md-style-check", decision["skills"])

@@ -95,7 +95,7 @@ role_topology_defaults:
     read_only: allowed_when_input_packets_or_review_focus_are_distinct
     write_capable: allowed_only_for_worker_spark_worker_integration_executor
     same_checkout_writers: sequential_reuse_after_owner_release_only
-    collision_policy: reject_same_checkout_root_before_spawn
+    collision_policy: serialize_same_checkout_writers
     parallel_writer_checkout_policy: lifecycle_selected_distinct_checkout_root
     runtime_threads_are_cardinality_source: false
 math_intent_routes:
@@ -446,7 +446,15 @@ workflow_families:
       workflow_focus:
         - Use the skill_evaluator role only for an explicitly selected skill-evaluation task.
         - Keep skill_evaluator fresh, read-only, artifact-only, and scoped to the packet-listed scenario.
-        - The parent owns the standard run-coordination and closeout artifacts, scoring, iteration, convergence, and any implementation follow-up; those artifacts remain outside evaluator context.
+        - >-
+          The parent owns run coordination and closeout; the evaluation reviewer
+          scores and applies the two-packet iteration and convergence rules in
+          documents/codex/prompt-skill-evaluation-checklist.md.
+        - >-
+          Do not infer a third-scenario or hold-out pass. Define an independent
+          fixture and acceptance criteria before making an unknown-case
+          generalization claim.
+        - Keep coordination and evaluation artifacts outside evaluator context.
       reviewer_prompt:
         - Verify that the evaluation route is not mixed with implementation or review roles.
         - Verify that the evaluator model and read-only/fresh policy remain unchanged.

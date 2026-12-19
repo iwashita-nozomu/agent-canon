@@ -94,6 +94,73 @@ fn canonical(value: &JsonValue) -> Vec<u8> {
     canonical_json_ascii_bytes(value).expect("fixture value has Python-compatible ASCII JSON")
 }
 
+fn expected_with_unknown_skill_observation(value: &JsonValue) -> JsonValue {
+    let serialized = canonical(value);
+    let mut expected = parse_json(std::str::from_utf8(&serialized).unwrap()).unwrap();
+    let JsonValue::Object(fields) = &mut expected else {
+        panic!("assembled event is an object");
+    };
+    let copy_value = |value: &JsonValue| {
+        let serialized = canonical(value);
+        parse_json(std::str::from_utf8(&serialized).unwrap()).unwrap()
+    };
+    if let Some((_, value)) = fields
+        .0
+        .iter_mut()
+        .find(|(key, _)| key.equals_text("skill_observation_status"))
+    {
+        *value = JsonValue::String(JsonString::from_text("unknown"));
+    } else {
+        fields.0.push((
+            JsonString::from_text("skill_observation_status"),
+            JsonValue::String(JsonString::from_text("unknown")),
+        ));
+    }
+    let behavior_fields = fields
+        .0
+        .iter()
+        .filter(|(key, _)| !key.equals_text("timestamp") && !key.equals_text("event_id"))
+        .map(|(key, value)| (key.clone(), copy_value(value)))
+        .collect::<Vec<_>>();
+    let get = |name: &str| {
+        fields
+            .0
+            .iter()
+            .find_map(|(key, value)| key.equals_text(name).then(|| copy_value(value)))
+            .expect("assembled event contains its identity fields")
+    };
+    let preimage = JsonValue::Object(JsonObject(vec![
+        (JsonString::from_text("schema"), get("schema")),
+        (JsonString::from_text("record_kind"), get("record_kind")),
+        (
+            JsonString::from_text("hook_invocation_id"),
+            get("hook_invocation_id"),
+        ),
+        (
+            JsonString::from_text("hook_event_name"),
+            get("hook_event_name"),
+        ),
+        (JsonString::from_text("event_kind"), get("event_kind")),
+        (
+            JsonString::from_text("payload_fingerprint"),
+            get("payload_fingerprint"),
+        ),
+        (
+            JsonString::from_text("behavior_fields"),
+            JsonValue::Object(JsonObject(behavior_fields)),
+        ),
+    ]));
+    let event_id = sha256_hex(&canonical(&preimage));
+    if let Some((_, value)) = fields
+        .0
+        .iter_mut()
+        .find(|(key, _)| key.equals_text("event_id"))
+    {
+        *value = JsonValue::String(JsonString::from_text(&event_id));
+    }
+    expected
+}
+
 fn workflow_context(value: &JsonValue) -> WorkflowContext {
     let workflows = string_list(value);
     let has_context = !workflows.is_empty();
@@ -122,7 +189,6 @@ fn parts<'a>(
         payload_status,
         handler_result: FinalHandlerResult {
             status: text_field(case_input, "status").clone(),
-            output_kind: JsonString::default(),
             safe_fields: empty_object(),
         },
         classifier_rules,
@@ -239,13 +305,11 @@ fn behavior_event_assembly_matches_frozen_cpython_contract() {
                     !optional_bool_field(case, "assemble_error"),
                     "assembly error for {name}"
                 );
-                let expected = object_field(case, "assembled").expect("assembled event exists");
-                assert_event(
-                    &actual,
-                    expected,
-                    text_field(case, "canonical_base64"),
-                    &name,
+                let expected = expected_with_unknown_skill_observation(
+                    object_field(case, "assembled").expect("assembled event exists"),
                 );
+                let expected_base64 = JsonString::from_text(&STANDARD.encode(canonical(&expected)));
+                assert_event(&actual, &expected, &expected_base64, &name);
             }
             Err(_) => assert!(
                 optional_bool_field(case, "assemble_error"),
@@ -253,7 +317,12 @@ fn behavior_event_assembly_matches_frozen_cpython_contract() {
             ),
         }
 
-        let expected_recorded = object_field(case, "recorded").expect("record result exists");
+        let expected_recorded_storage =
+            match object_field(case, "recorded").expect("record result exists") {
+                JsonValue::Null => JsonValue::Null,
+                event => expected_with_unknown_skill_observation(event),
+            };
+        let expected_recorded = &expected_recorded_storage;
         match (record_hook_invocation(&parts), expected_recorded) {
             (None, JsonValue::Null) => {}
             (Some(actual), expected) => assert_eq!(
@@ -264,4 +333,77 @@ fn behavior_event_assembly_matches_frozen_cpython_contract() {
             _ => panic!("record result for {name} does not match the frozen oracle"),
         }
     }
+}
+
+#[test]
+fn behavior_event_separates_requested_and_inferred_skills_from_unobserved_use() {
+    let prompt =
+        JsonString::from_text("Use $new-skill; diagnose failure; code-cleanup is only mentioned.");
+    let catalog = JsonValue::Array(agent_canon::python_json::JsonArray(vec![
+        JsonValue::String(JsonString::from_text("new-skill")),
+        JsonValue::String(JsonString::from_text("code-cleanup")),
+        JsonValue::String(JsonString::from_text("dependency-analysis")),
+    ]));
+    let empty = empty_object();
+    let lanes = Vec::new();
+    let validation = Vec::new();
+    let root = PathBuf::from("root");
+    let classifier_rules = PromptClassifierInputs {
+        prompt: &prompt,
+        repo_root: &root,
+        catalog: &catalog,
+        routing_rules: &empty,
+        structural_lane_evidence: &lanes,
+        validation_repair_evidence: &validation,
+    };
+    let payload = JsonValue::Object(JsonObject(vec![(
+        JsonString::from_text("prompt"),
+        JsonValue::String(prompt.clone()),
+    )]));
+    let context = WorkflowContext::default();
+    let parts = HookInvocationParts {
+        hook_event_name: JsonString::from_text("UserPromptSubmit"),
+        hook_invocation_id: JsonString::from_text("skill-attribution"),
+        hook_payload: Some(&payload),
+        payload_status: JsonString::from_text("parsed"),
+        handler_result: FinalHandlerResult::default(),
+        classifier_rules: Some(&classifier_rules),
+        tool_selection: None,
+        subagent_selection: None,
+        workflow_context: &context,
+        payload_fingerprint: JsonString::default(),
+        timestamp: JsonString::from_text("2026-12-17T00:00:00Z"),
+        root: root.clone(),
+        hook_log_namespace: JsonString::from_text("test"),
+        report_dir: None,
+    };
+
+    let event = assemble_behavior_event(&parts).expect("prompt event assembles");
+    let value = event.as_json_value();
+    assert_eq!(
+        array(object_field(value, "skills").expect("observed skills exist"))
+            .expect("observed skills are an array")
+            .len(),
+        0
+    );
+    assert_eq!(
+        string_list(object_field(value, "selected_skills").expect("requests exist")),
+        vec![JsonString::from_text("new-skill")]
+    );
+    assert_eq!(
+        string_list(object_field(value, "candidate_skills").expect("candidates exist")),
+        vec![JsonString::from_text("dependency-analysis")]
+    );
+    assert_eq!(
+        text_field(value, "skill_selection_kind")
+            .to_text()
+            .as_deref(),
+        Some("requested_skill")
+    );
+    assert_eq!(
+        text_field(value, "skill_observation_status")
+            .to_text()
+            .as_deref(),
+        Some("unknown")
+    );
 }

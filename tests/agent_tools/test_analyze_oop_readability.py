@@ -361,6 +361,8 @@ class AnalyzeOopReadabilityTest(unittest.TestCase):
             wrapper.chmod(0o755)
             result = self.run_cpp_analyzer(
                 root,
+                "--language",
+                "all",
                 "--baseline-ref",
                 "HEAD",
                 "--exclude",
@@ -372,6 +374,66 @@ class AnalyzeOopReadabilityTest(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             shown = log.read_text(encoding="utf-8").splitlines()
             self.assertEqual(shown, ["HEAD:main.cpp"])
+
+            default = self.run_cpp_analyzer(root, str(source), "--format", "json")
+            self.assertEqual(default.returncode, 0, default.stdout + default.stderr)
+            self.assertEqual(json.loads(default.stdout)["summary"]["files"], 1)
+
+    def test_all_language_targets_infer_single_or_mixed_target_languages(self) -> None:
+        """All mode narrows to explicit targets and keeps explicit mixed targets."""
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            python_source = root / "model.py"
+            python_source.write_text(
+                "def value() -> int:\n    return 1\n", encoding="utf-8"
+            )
+            cpp_source = root / "model.cpp"
+            cpp_source.write_text("int value() { return 1; }\n", encoding="utf-8")
+
+            mixed = self.run_analyzer(
+                root,
+                str(python_source),
+                str(cpp_source),
+                "--language",
+                "all",
+                "--format",
+                "json",
+            )
+            self.assertEqual(mixed.returncode, 0, mixed.stdout + mixed.stderr)
+            self.assertEqual(json.loads(mixed.stdout)["summary"]["files"], 2)
+
+            implicit = self.run_analyzer(root, "--language", "all", "--format", "json")
+            self.assertEqual(implicit.returncode, 0, implicit.stdout + implicit.stderr)
+            self.assertEqual(json.loads(implicit.stdout)["summary"]["files"], 2)
+
+            single = self.run_analyzer(
+                root,
+                str(cpp_source),
+                "--language",
+                "all",
+                "--format",
+                "json",
+            )
+            self.assertEqual(single.returncode, 0, single.stdout + single.stderr)
+            self.assertEqual(json.loads(single.stdout)["summary"]["files"], 1)
+            self.assertEqual(
+                json.loads(single.stdout)["summary"]["scanned_paths"], ["model.cpp"]
+            )
+
+    def test_default_language_skips_only_other_language_target_and_sources(
+        self,
+    ) -> None:
+        """A Python entry point with a C++ target does not read Python context."""
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            cpp_source = root / "model.cpp"
+            cpp_source.write_text("int value() { return 1; }\n", encoding="utf-8")
+            (root / "unreadable.py").write_bytes(b"\xff\xfe")
+
+            result = self.run_analyzer(root, str(cpp_source), "--format", "json")
+
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(json.loads(result.stdout)["summary"]["files"], 0)
 
     def test_invalid_baseline_ref_fails_instead_of_clearing_existing_findings(
         self,

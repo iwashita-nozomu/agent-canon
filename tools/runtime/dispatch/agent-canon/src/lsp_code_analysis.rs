@@ -2370,7 +2370,7 @@ fn language_id(value: &str) -> Option<LanguageId> {
     }
 }
 
-fn shell_words(value: &str) -> Result<Vec<String>, String> {
+pub(crate) fn shell_words(value: &str) -> Result<Vec<String>, String> {
     let mut words = Vec::new();
     let mut current = String::new();
     let mut chars = value.chars().peekable();

@@ -13,11 +13,14 @@ downstream implementation ./catalog.yaml public skill discovery
 ## 手順
 
 1. [標準Gitのcheckout手順](../../documents/rule/repository-topic-clone.md) から必要な操作を選びます。
-2. `git status --short --branch`、対象差分、`git worktree list --porcelain` で既存の
-   作業場所とbranchを確認します。同じ作業を担うcheckoutを再利用し、既存差分を保持します。
+2. Issue-only の読み取り・更新には checkout を作りません。source branch が必要な場合は
+   `git status --short --branch`、対象差分、`git worktree list --porcelain` で既存の作業場所と
+   branchを確認し、同じ作業を担うcheckoutを再利用して既存差分を保持します。
 3. 新規作成には `git worktree add` または `git clone` を使います。branch名へIssue番号を
-   含め、最新mainを `git fetch` と `git merge origin/main` で取り込みます。
-4. 合意した変更と必要な削除を終えてから検証し、標準Gitと既存GitHub接続でPRを公開します。
+   含めます。取り込むbaseは実際のPR baseで決め、`main` がbaseの場合に限り最新mainを使います。
+   stacked PRでは指定されたPR baseを使います。
+4. 合意した変更と必要な削除を終えてから検証します。branch共有、PR公開、local integration、
+   PRのremote merge、Issue更新はそれぞれ選択された場合だけ実施します。
 5. 利用を終えたcheckoutは必要な内容の保存先を確認し、標準Gitの削除手順で片付けます。
 
 依存repositoryのURL・gitlink・pinの更新は

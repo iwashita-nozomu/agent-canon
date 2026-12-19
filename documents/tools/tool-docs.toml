@@ -167,6 +167,14 @@ language = "rust"
 summary = "Bounded and prompt-free Codex runtime summary export documentation."
 
 [[tool]]
+id = "oat-step-diagnosis"
+classification = "public"
+tool = "tools/runtime/dispatch/agent-canon/src/oat_diagnosis.rs"
+doc = "documents/tools/oat_step_diagnosis.md"
+language = "rust"
+summary = "Optional offline learned step diagnosis through the pinned OAT provider."
+
+[[tool]]
 id = "scip-index"
 classification = "public"
 tool = "tools/runtime/dispatch/agent-canon/src/scip_index.rs"
@@ -309,3 +317,11 @@ tool = "tools/runtime/dispatch/agent-canon/src/run_evaluation.rs"
 doc = "documents/tools/run_evaluation.md"
 language = "rust"
 summary = "Native agent run evaluation using selected run-bundle artifacts and fixed rubric scores."
+
+[[tool]]
+id = "opst-training-fixture"
+classification = "public"
+tool = "tools/runtime/dispatch/agent-canon/src/opst.rs"
+doc = "documents/tools/opst.md"
+language = "rust"
+summary = "Bounded CPU reference implementation of OPST curriculum handoff and trainable weights."

@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use time::{format_description::well_known::Rfc3339, OffsetDateTime};
 
-const PACKET: &str = "agent-canon.feedback.issue-packet.v1";
+pub(crate) const PACKET: &str = "agent-canon.feedback.issue-packet.v1";
 #[derive(Debug)]
 pub(crate) struct Failure {
     pub(crate) code: &'static str,
@@ -53,23 +53,48 @@ pub(crate) fn normalized_repository(value: &str) -> String {
     let parts: Vec<_> = value.split('/').filter(|value| !value.is_empty()).collect();
     CaseMapper::new().fold_string(&parts[parts.len().saturating_sub(2)..].join("/"))
 }
-fn repo_path(repository: &str) -> Result<String> {
-    let raw = repository.trim().replace('\\', "/");
-    if raw.split('/').any(|value| ["", ".", ".."].contains(&value)) {
-        return Err(fail(
-            "issue_receipt_repository_invalid",
-            "publication receipt repository contains an empty or dot path component",
-        ));
-    }
-    let value = normalized_repository(repository);
+fn valid_repository_slug(value: &str) -> bool {
     let parts: Vec<_> = value.split('/').collect();
-    if parts.len() != 2
-        || parts.iter().any(|part| {
-            !part.bytes().all(|value| {
-                value.is_ascii_lowercase() || value.is_ascii_digit() || b"_.-".contains(&value)
-            })
+    parts.len() == 2
+        && parts.iter().all(|part| {
+            !part.is_empty()
+                && ![".", ".."].contains(part)
+                && part.bytes().all(|value| {
+                    value.is_ascii_lowercase() || value.is_ascii_digit() || b"_.-".contains(&value)
+                })
         })
-    {
+}
+pub(crate) fn github_repository(value: &str) -> Option<String> {
+    let value = python_strip(value);
+    let path = value
+        .strip_prefix("https://github.com/")
+        .or_else(|| value.strip_prefix("git@github.com:"))
+        .or_else(|| value.strip_prefix("ssh://git@github.com/"))?;
+    let folded = CaseMapper::new().fold_string(path);
+    let repository = folded.strip_suffix(".git").unwrap_or(&folded).to_owned();
+    valid_repository_slug(&repository).then_some(repository)
+}
+pub(crate) fn repo_path(repository: &str) -> Result<String> {
+    let raw = python_strip(repository);
+    let value = if raw.contains("://") || raw.starts_with("git@") {
+        github_repository(raw).ok_or_else(|| {
+            fail(
+                "issue_receipt_repository_invalid",
+                "repository URL must target github.com and identify owner/repository",
+            )
+        })?
+    } else {
+        let folded = CaseMapper::new().fold_string(raw);
+        let value = folded.strip_suffix(".git").unwrap_or(&folded).to_owned();
+        if !valid_repository_slug(&value) {
+            return Err(fail(
+                "issue_receipt_repository_invalid",
+                "publication receipt repository must be owner/repository",
+            ));
+        }
+        value
+    };
+    if !valid_repository_slug(&value) {
         return Err(fail(
             "issue_receipt_repository_invalid",
             "publication receipt repository must be owner/repository",
@@ -821,18 +846,30 @@ impl ContainerReceiptStager {
     }
 }
 
-fn sync_packets(log: &Path, runtime: &Path, source: &Path) -> Result<Value> {
+fn sync_packets(log: &Path, runtime: &Path, source: &Path, requested_repo: &str) -> Result<Value> {
     let remote = Command::new("git")
         .arg("-C")
         .arg(source)
         .args(["remote", "get-url", "origin"])
         .output()
         .map_err(io)?;
-    let repository = normalized_repository(String::from_utf8_lossy(&remote.stdout).trim());
-    if !remote.status.success() || repository.is_empty() {
+    let checkout_repository = repo_path(String::from_utf8_lossy(&remote.stdout).trim());
+    if !remote.status.success() || checkout_repository.is_err() {
         return Err(fail(
             "checkout-identity-unresolved",
             "pending Issue publication requires the current checkout identity",
+        ));
+    }
+    let checkout_repository = checkout_repository?;
+    let repository = if requested_repo.trim().is_empty() {
+        checkout_repository.clone()
+    } else {
+        repo_path(requested_repo)?
+    };
+    if repository != checkout_repository {
+        return Err(fail(
+            "checkout-repository-mismatch",
+            "requested Issue repository does not match the current checkout identity",
         ));
     }
     let log_directory =
@@ -841,12 +878,7 @@ fn sync_packets(log: &Path, runtime: &Path, source: &Path) -> Result<Value> {
     let mut paths = log_directory.files(pending).map_err(io)?;
     paths.retain(|path| path.extension().is_some_and(|value| value == "json"));
     paths.sort();
-    let mut urls = Vec::new();
-    let stager = if paths.is_empty() {
-        None
-    } else {
-        Some(ContainerReceiptStager::new(runtime, source, &repository)?)
-    };
+    let mut packets = Vec::new();
     for path in paths {
         let bytes = log_directory
             .read(&path)
@@ -860,12 +892,22 @@ fn sync_packets(log: &Path, runtime: &Path, source: &Path) -> Result<Value> {
                 "pending packet schema/status is invalid",
             ));
         }
-        if normalized_repository(payload["repository"].as_str().unwrap_or("")) != repository {
-            return Err(fail(
-                "checkout-repository-mismatch",
-                "pending Issue repository does not match the current checkout identity",
-            ));
+        let packet_repository = payload["repository"]
+            .as_str()
+            .ok_or_else(|| fail("packet_invalid", "pending packet repository is missing"))?;
+        let packet_repository = repo_path(packet_repository)
+            .map_err(|_| fail("packet_invalid", "pending packet repository is invalid"))?;
+        if packet_repository == repository {
+            packets.push((path, payload));
         }
+    }
+    let mut urls = Vec::new();
+    let stager = if packets.is_empty() {
+        None
+    } else {
+        Some(ContainerReceiptStager::new(runtime, source, &repository)?)
+    };
+    for (path, payload) in packets {
         if payload["route"] == "issue-worker" {
             if let Some(handoff) = payload.get("handoff").filter(|value| value.is_object()) {
                 let qualified = qualify_finding(handoff, &repository);
@@ -889,7 +931,12 @@ fn sync_packets(log: &Path, runtime: &Path, source: &Path) -> Result<Value> {
         let body = read_private_body(body_path, payload["body_digest"].as_str().unwrap_or(""))?;
         stager
             .as_ref()
-            .expect("nonempty packet queue has a stager")
+            .ok_or_else(|| {
+                fail(
+                    "issue_receipt_route_unavailable",
+                    "receipt stager is unavailable",
+                )
+            })?
             .execute(None)?;
         let existing = find_receipt(
             &runtime.join("spool/private-feedback"),
@@ -1037,7 +1084,7 @@ fn sync_packets(log: &Path, runtime: &Path, source: &Path) -> Result<Value> {
         urls.push(record.url);
         log_directory.remove_file(&path).map_err(io)?;
     }
-    Ok(json!({"schema":PACKET,"status":"synced","issues":urls}))
+    Ok(json!({"schema":PACKET,"status":"synced","repository":repository,"issues":urls}))
 }
 fn validate_receipt(value: &Value) -> Result<()> {
     let fields = BTreeSet::from([
@@ -1326,7 +1373,12 @@ pub fn run(args: &[String]) -> i32 {
                 "AGENT_CANON_RUNTIME_ROOT",
                 "runtime-root-required",
             )?;
-            return sync_packets(&log, &runtime, &std::env::current_dir().map_err(io)?);
+            return sync_packets(
+                &log,
+                &runtime,
+                &std::env::current_dir().map_err(io)?,
+                get("--repo"),
+            );
         }
         let Some(references) = values.get("--issue-url") else {
             return Err(fail("lookup_required", "GITHUB_ISSUE_LOOKUP_REQUIRED=1"));
@@ -1381,6 +1433,43 @@ pub fn run(args: &[String]) -> i32 {
                 json!({"status":"error","code":error.code,"detail":error.detail})
             );
             2
+        }
+    }
+}
+
+#[cfg(test)]
+mod repository_tests {
+    use super::{github_repository, repo_path};
+
+    #[test]
+    fn repository_identity_accepts_canonical_https_and_ssh_github_forms() {
+        for (input, expected) in [
+            ("Owner/Repo", "owner/repo"),
+            ("https://github.com/Owner/Repo.git", "owner/repo"),
+            ("https://github.com/Owner/Repo.GIT", "owner/repo"),
+            ("git@github.com:Owner/Repo.git", "owner/repo"),
+            ("ssh://git@github.com/Owner/Repo.git", "owner/repo"),
+        ] {
+            assert_eq!(repo_path(input).unwrap(), expected);
+        }
+    }
+
+    #[test]
+    fn repository_identity_rejects_non_github_hosts_and_extra_paths() {
+        for input in [
+            "https://evil.example/owner/repo.git",
+            "git@evil.example:owner/repo.git",
+            "ssh://git@evil.example/owner/repo.git",
+            "http://github.com/owner/repo.git",
+            "https://github.com/owner/repo/extra.git",
+            "owner/repo/extra",
+            "../repo",
+        ] {
+            assert!(repo_path(input).is_err(), "accepted {input:?}");
+            assert!(
+                github_repository(input).is_none(),
+                "accepted non-canonical GitHub origin {input:?}"
+            );
         }
     }
 }

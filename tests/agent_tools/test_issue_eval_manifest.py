@@ -39,6 +39,26 @@ REQUIRED_CLOSEOUT_ISSUES = {
     119,
     120,
 }
+REQUIRED_REVIEW_EVALS = {
+    1594: {
+        "review-normal-control-and-applied-finding",
+        "review-recheck-carries-id-and-admits-new-regression",
+    },
+    1608: {
+        "ocr-delegation-candidate-coverage-and-location",
+        "interrupted-host-review-stays-partial",
+    },
+}
+REQUIRED_REVIEW_EVALS = {
+    1594: {
+        "review-normal-control-and-applied-finding",
+        "review-recheck-carries-id-and-admits-new-regression",
+    },
+    1608: {
+        "ocr-delegation-candidate-coverage-and-location",
+        "interrupted-host-review-stays-partial",
+    },
+}
 
 
 class IssueEvalManifestTest(unittest.TestCase):
@@ -71,6 +91,37 @@ class IssueEvalManifestTest(unittest.TestCase):
         ids = [row.get("id") for row in eval_rows if isinstance(row, dict)]
 
         self.assertEqual(len(ids), len(set(ids)))
+
+    def test_review_issue_rows_link_their_fixtures(self) -> None:
+        """Review issue rows should retain the false-positive, recheck, and partial cases."""
+        manifest = self.load_manifest()
+        rows = manifest.get("eval")
+        self.assertIsInstance(rows, list)
+        eval_rows = cast(list[object], rows)
+        for issue_number, required_ids in REQUIRED_REVIEW_EVALS.items():
+            issue_rows = [
+                row
+                for row in eval_rows
+                if isinstance(row, dict) and row.get("source_issue") == issue_number
+            ]
+            self.assertTrue(issue_rows, f"issue {issue_number} has no eval rows")
+            observed_ids = {row.get("id") for row in issue_rows if isinstance(row, dict)}
+            self.assertTrue(required_ids <= observed_ids)
+
+        required_files = (
+            "eval/fixtures/change-review/page-count-v1/proposal.patch",
+            "eval/fixtures/change-review/page-count-v1/proposal.rs",
+            "eval/fixtures/change-review/page-count-v1/caller.rs",
+            "eval/fixtures/change-review/bounded-end-v1/README.md",
+            "eval/fixtures/change-review/focused-recheck-v1/prior-finding.json",
+            "eval/fixtures/change-review/focused-recheck-v1/candidate.patch",
+            "eval/fixtures/change-review/focused-recheck-v1/checks.rs",
+            "eval/fixtures/change-review/interrupted-host-v1/host-observation.json",
+            "eval/fixtures/change-review/interrupted-host-v1/candidate.patch",
+            "tests/agent_tools/test_review_case_fixtures.sh",
+        )
+        for relative_path in required_files:
+            self.assertTrue((PROJECT_ROOT / relative_path).is_file(), relative_path)
 
 
 if __name__ == "__main__":

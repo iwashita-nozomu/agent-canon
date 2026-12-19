@@ -25,14 +25,14 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/dependenc
 依頼が求める答えと資料の仮定を確かめ、[結論の組み立て](../internal-routines/verification-result-structuring.md#structure-before-writeout)
 に従って、判断を決める観測とその理由を整理します。
 
-1. 章立てを決めます。使える構成は再利用し、不足する構成は
+1. 使える構成を再利用します。必要な章立てがないか、分割・統合・順序などが未決の場合だけ、
    [structure-planning](structure-planning.md#before-prose) で決めます。
-2. 伝える結果と配置を決めます。単発・低頻度で提示する結果は、
-   [図表の選び方](result-visualize.md#chart-families) に従って本文で図・グラフを優先します。
-3. 必要な図を再利用するか、[result-visualize](result-visualize.md) や
-   [code-visualization](code-visualization.md) で作ります。
-4. [long-form-writing](long-form-writing.md)、[paper-writing](paper-writing.md)、
-   [academic-writing](academic-writing.md) から文書に合う執筆スキルで本文を書きます。
+2. 結果の理解に図表が役立つ場合は、[図表の選び方](result-visualize.md#chart-families) に従い、
+   必要な図だけを再利用または作成します。図表を使わない報告では可視化 Skill を起動しません。
+   図を作る場合は [result-visualize](result-visualize.md) を、コードや構造の図が必要な場合は
+   [code-visualization](code-visualization.md) を選びます。
+3. [long-form-writing](long-form-writing.md)、[paper-writing](paper-writing.md)、
+   [academic-writing](academic-writing.md) から文書に合う執筆スキルを一つ選び、本文を書きます。
 
 実験branchを報告する場合は起点・目的・差分を示します。数理の仮定の選択が残る場合は
 [数理予備検討](academic-writing.md#mathematical-preliminary-preparation) を参照します。
@@ -52,9 +52,10 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/dependenc
 ## Draft review
 
 [レビューと再確認](change-review.md#review-and-recheck) を下書きに適用します。
-結論と要約が依頼の問いに答え、元の資料や導出が支える判断と一致するかを
-確かめます。判断を変えうる矛盾や根拠の不足が見つかったら、
-該当する資料、図表、章立てに戻って修正します。修正した結論に依存する節や要約も読み直します。
+結果には観測事実を置き、考察ではその事実から何が言えるかと理由を示します。
+同じ根拠から同じ判断を述べる段落は一つにまとめ、別の節からは該当箇所を参照します。
+結論は依頼への答えに絞り、要約には単独で理解するための根拠を残します。
+矛盾や根拠の不足を修正したら、影響する節と要約を読み直します。
 
 ## Output
 

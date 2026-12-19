@@ -3,8 +3,10 @@
 // responsibility Collects and renders read-only AgentCanon improvement-guide and runtime-dashboard evidence.
 // upstream implementation eval_archive_paths.rs owns mounted hook/eval archive resolution
 // upstream implementation historical_skill_usage.rs owns archived skill-usage JSONL parsing
+// upstream implementation prompt_revision_candidates.rs analyzes one explicitly selected completed run observation
 // upstream implementation issue_sync.rs owns Issue identity and finding qualification
 // upstream implementation runtime_boundary.rs owns external runtime reads and writes
+// upstream implementation oat_diagnosis.rs writes local-only score and step-locator artifacts
 // downstream implementation main.rs exposes the guide and dashboard CLI routes
 // downstream implementation ../../../../../tests/agent_tools/test_generate_agent_improvement_guide.py preserves the guide output contract
 // downstream implementation ../../../../../tests/agent_tools/test_generate_agent_runtime_dashboard.py preserves dashboard, compact, and API contracts
@@ -16,6 +18,7 @@ use crate::eval_archive_paths::{
     eval_result_search_dirs, hook_result_search_dirs, mounted_log_archive_root,
 };
 use crate::historical_skill_usage::read_skill_usage_records;
+use crate::hook_dispatcher::HOOK_EVENT_CONTRACTS;
 use crate::issue_sync;
 use crate::path_resolution::python_pathlib_glob_paths;
 use crate::runtime_boundary::RuntimeArtifactBoundary;
@@ -26,6 +29,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
+use toml_edit::{DocumentMut, Item};
 
 pub const GUIDE_SELECTOR: &str = "generate-agent-improvement-guide";
 pub const DASHBOARD_SELECTOR: &str = "generate-agent-runtime-dashboard";
@@ -41,6 +45,7 @@ struct ResultFamily {
     family: String,
     directory: PathBuf,
     reports: Vec<PathBuf>,
+    report_count: usize,
     statuses: Counter,
 }
 
@@ -153,19 +158,50 @@ struct EvidenceCounts {
     quality: Counter,
 }
 
+#[derive(Clone, Debug, Default)]
+struct HookParseErrors {
+    invalid_json_lines: u64,
+    non_object_lines: u64,
+    files: BTreeSet<PathBuf>,
+}
+
+impl HookParseErrors {
+    fn add(&mut self, path: &Path, invalid_json: u64, non_object: u64) {
+        self.invalid_json_lines += invalid_json;
+        self.non_object_lines += non_object;
+        if invalid_json > 0 || non_object > 0 {
+            self.files.insert(path.to_path_buf());
+        }
+    }
+
+    fn json(&self) -> Value {
+        json!({
+            "invalid_json_lines": self.invalid_json_lines,
+            "non_object_lines": self.non_object_lines,
+            "untimed_lines": self.invalid_json_lines + self.non_object_lines,
+        })
+    }
+}
+
 #[derive(Clone, Debug)]
 struct Evidence {
     root: PathBuf,
+    runtime_root: Option<PathBuf>,
     issue_refs: Vec<String>,
+    pending_issue_packet_count: usize,
+    unnumbered_pending_issue_packet_count: usize,
     knowledge_entries: BTreeMap<String, u64>,
     records: Vec<(PathBuf, Value)>,
+    oat_diagnoses: Vec<Value>,
     counts: EvidenceCounts,
+    parse_errors: HookParseErrors,
 }
 
 #[derive(Clone, Debug)]
 struct Options {
     root: PathBuf,
     runtime_root: Option<PathBuf>,
+    observation: Option<PathBuf>,
     output: PathBuf,
     compact_output: Option<PathBuf>,
     api_output: Option<PathBuf>,
@@ -177,6 +213,7 @@ fn parse_options(args: &[String], dashboard: bool) -> Result<Options, String> {
     let mut options = Options {
         root: env::current_dir().map_err(|error| error.to_string())?,
         runtime_root: None,
+        observation: None,
         output: PathBuf::from(if dashboard {
             "reports/agent-runtime-dashboard/agent-runtime-dashboard.md"
         } else {
@@ -208,6 +245,7 @@ fn parse_options(args: &[String], dashboard: bool) -> Result<Options, String> {
         match name {
             "--root" => options.root = PathBuf::from(value),
             "--runtime-root" => options.runtime_root = Some(PathBuf::from(value)),
+            "--observation" if !dashboard => options.observation = Some(PathBuf::from(value)),
             "--out" | "--output" => options.output = PathBuf::from(value),
             "--compact-out" => options.compact_output = Some(PathBuf::from(value)),
             "--api-out" | "--api-output" => options.api_output = Some(PathBuf::from(value)),
@@ -274,7 +312,83 @@ fn str_field<'a>(value: &'a Value, key: &str) -> &'a str {
     value.get(key).and_then(Value::as_str).unwrap_or("")
 }
 
-fn add_issue_refs(root: &Path, runtime_root: Option<&Path>) -> Vec<String> {
+#[derive(Clone, Debug, Default)]
+struct PendingIssuePackets {
+    issue_refs: Vec<String>,
+    packet_count: usize,
+    unnumbered_count: usize,
+}
+
+fn pending_issue_packets(roots: impl IntoIterator<Item = PathBuf>) -> PendingIssuePackets {
+    let mut paths = BTreeSet::new();
+    for root in roots {
+        let directory = root.join(ISSUE_PACKET_DIR).join("pending");
+        let Ok(found) = python_pathlib_glob_paths(&directory.join("*.json").to_string_lossy())
+        else {
+            continue;
+        };
+        paths.extend(found);
+    }
+    let mut pending = PendingIssuePackets::default();
+    let mut refs = BTreeSet::new();
+    for path in paths {
+        let Ok(bytes) = fs::read(&path) else {
+            continue;
+        };
+        let Ok(value) = serde_json::from_slice::<Value>(&bytes) else {
+            continue;
+        };
+        if value.get("schema").and_then(Value::as_str) != Some(issue_sync::PACKET)
+            || value.get("status").and_then(Value::as_str) != Some("pending")
+        {
+            continue;
+        }
+        let Some(repository) = value.get("repository").and_then(Value::as_str) else {
+            continue;
+        };
+        let Ok(repository) = issue_sync::repo_path(repository) else {
+            continue;
+        };
+        let body_locator = value
+            .get("body_locator")
+            .and_then(Value::as_str)
+            .is_some_and(|value| !value.trim().is_empty());
+        let body_digest = value
+            .get("body_digest")
+            .and_then(Value::as_str)
+            .and_then(|value| value.strip_prefix("sha256:"))
+            .is_some_and(|value| {
+                value.len() == 64
+                    && value
+                        .bytes()
+                        .all(|value| value.is_ascii_digit() || (b'a'..=b'f').contains(&value))
+            });
+        if !body_locator || !body_digest {
+            continue;
+        }
+        pending.packet_count += 1;
+        let reference = value
+            .get("issue_url")
+            .and_then(Value::as_str)
+            .and_then(|url| issue_sync::reference(url, &repository).ok())
+            .filter(|reference| reference.repo == repository)
+            .or_else(|| {
+                value
+                    .get("number")
+                    .and_then(Value::as_str)
+                    .and_then(|number| issue_sync::reference(number, &repository).ok())
+            });
+        if let Some(reference) = reference {
+            refs.insert(reference.url);
+        } else {
+            pending.unnumbered_count += 1;
+        }
+    }
+    pending.issue_refs = refs.into_iter().collect();
+    pending
+}
+
+fn add_pending_issue_packets(root: &Path, runtime_root: Option<&Path>) -> PendingIssuePackets {
     let mut roots = BTreeSet::new();
     if let Some(configured) = env::var_os("AGENT_CANON_LOG_ROOT") {
         roots.insert(PathBuf::from(configured));
@@ -282,35 +396,7 @@ fn add_issue_refs(root: &Path, runtime_root: Option<&Path>) -> Vec<String> {
     if let Ok(archive) = mounted_log_archive_root(root, runtime_root) {
         roots.insert(archive);
     }
-    let mut refs = BTreeSet::new();
-    for directory in roots
-        .into_iter()
-        .map(|value| value.join(ISSUE_PACKET_DIR).join("pending"))
-    {
-        let Ok(paths) = python_pathlib_glob_paths(&directory.join("*.json").to_string_lossy())
-        else {
-            continue;
-        };
-        for path in paths {
-            if let Ok(bytes) = fs::read(&path) {
-                if let Ok(value) = serde_json::from_slice::<Value>(&bytes) {
-                    if let Some(url) = value.get("issue_url").and_then(Value::as_str) {
-                        if url.starts_with("https://github.com/") {
-                            refs.insert(url.to_owned());
-                            continue;
-                        }
-                    }
-                    if let (Some(repository), Some(number)) = (
-                        value.get("repository").and_then(Value::as_str),
-                        value.get("number").and_then(Value::as_str),
-                    ) {
-                        refs.insert(format!("https://github.com/{repository}/issues/{number}"));
-                    }
-                }
-            }
-        }
-    }
-    refs.into_iter().collect()
+    pending_issue_packets(roots)
 }
 
 fn knowledge_entries() -> BTreeMap<String, u64> {
@@ -366,6 +452,16 @@ fn hook_epoch(entry: &Value) -> Option<i64> {
     Some(parsed.unix_timestamp())
 }
 
+fn selected_hook_record(path: &Path, entry: &Value, cutoff: Option<i64>) -> bool {
+    cutoff.is_none_or(|cutoff| {
+        hook_epoch(entry).map_or_else(|| is_recent(path, Some(cutoff)), |epoch| epoch >= cutoff)
+    })
+}
+
+fn oat_diagnosis_epoch(entry: &Value) -> Option<i64> {
+    hook_epoch(&json!({"timestamp": str_field(entry, "created_at")}))
+}
+
 fn source_epoch(root: &Path, skill: &str) -> Option<i64> {
     let slug = skill.strip_prefix('$').unwrap_or(skill);
     let paths = [
@@ -399,6 +495,28 @@ fn field_values(entry: &Value, field: &str) -> Vec<String> {
 
 fn add_quality(counts: &mut EvidenceCounts, key: &str) {
     counts.quality.add(key.to_owned());
+}
+
+fn add_malformed_hook_lines(
+    counts: &mut EvidenceCounts,
+    parse_errors: &mut HookParseErrors,
+    path: &Path,
+    file_name: &str,
+    invalid_json: u64,
+    non_object: u64,
+) {
+    parse_errors.add(path, invalid_json, non_object);
+    for (status, amount) in [
+        ("invalid_json", invalid_json),
+        ("invalid_entry", non_object),
+    ] {
+        if amount == 0 {
+            continue;
+        }
+        counts.files.add_by(file_name.to_owned(), amount);
+        counts.statuses.add_by(status, amount);
+        counts.quality.add_by(status, amount);
+    }
 }
 
 fn checker_executable(value: &str) -> bool {
@@ -661,7 +779,21 @@ fn add_hook_entry(
     {
         add_quality(counts, "feedback_detected_without_labels");
     }
-    let skills = field_values(entry, "skills");
+    let skill_selection_kind = str_field(entry, "skill_selection_kind");
+    let skill_observation_status = str_field(entry, "skill_observation_status");
+    let skill_usage_unobserved = match skill_observation_status {
+        "observed" => false,
+        "unknown" => true,
+        _ => matches!(skill_selection_kind, "requested_skill" | "declared_skill"),
+    };
+    if skill_usage_unobserved {
+        add_quality(counts, "skill_usage_unobserved");
+    }
+    let skills = if skill_usage_unobserved {
+        Vec::new()
+    } else {
+        field_values(entry, "skills")
+    };
     let has_candidates = !field_values(entry, "candidate_skills").is_empty()
         || !field_values(entry, "candidate_workflows").is_empty()
         || !field_values(entry, "candidate_tools").is_empty()
@@ -688,7 +820,7 @@ fn add_hook_entry(
             );
         }
     }
-    if accepted.is_empty() && !has_candidates {
+    if accepted.is_empty() && !has_candidates && !skill_usage_unobserved {
         add_quality(counts, "empty_skill_usage");
     }
     for skill in accepted {
@@ -700,6 +832,7 @@ fn add_hook_entry(
 fn collect_evidence(
     requested_root: &Path,
     runtime_root: Option<&Path>,
+    cutoff: Option<i64>,
 ) -> Result<Evidence, String> {
     let root = fs::canonicalize(requested_root)
         .map_err(|error| format!("resolve source root: {error}"))?;
@@ -710,6 +843,7 @@ fn collect_evidence(
     };
     let known = known_skill_ids(&root);
     let mut counts = EvidenceCounts::default();
+    let mut parse_errors = HookParseErrors::default();
     let mut reset_epochs = BTreeMap::new();
     let mut records = Vec::new();
     for path in &hook_files {
@@ -718,40 +852,321 @@ fn collect_evidence(
             .and_then(|value| value.to_str())
             .unwrap_or("");
         if name == SKILL_USAGE_FILE {
-            for entry in read_skill_usage_records(path)? {
-                counts.files.add(name.to_owned());
-                records.push((path.clone(), entry.clone()));
-                add_hook_entry(&mut counts, path, &entry, &known, &mut reset_epochs, &root);
+            let imported = read_skill_usage_records(path)?;
+            add_malformed_hook_lines(
+                &mut counts,
+                &mut parse_errors,
+                path,
+                name,
+                imported.malformed_json_lines,
+                imported.non_object_lines,
+            );
+            for entry in imported.records {
+                if selected_hook_record(path, &entry, cutoff) {
+                    counts.files.add(name.to_owned());
+                    records.push((path.clone(), entry.clone()));
+                    add_hook_entry(&mut counts, path, &entry, &known, &mut reset_epochs, &root);
+                }
             }
             continue;
         }
         let text = fs::read_to_string(path)
             .map_err(|error| format!("read hook log {}: {error}", path.display()))?;
+        let mut invalid_json = 0;
+        let mut non_object = 0;
         for line in text.lines().filter(|line| !line.trim().is_empty()) {
-            counts.files.add(name.to_owned());
             match serde_json::from_str::<Value>(line) {
                 Ok(value @ Value::Object(_)) => {
-                    records.push((path.clone(), value.clone()));
-                    add_hook_entry(&mut counts, path, &value, &known, &mut reset_epochs, &root)
+                    if selected_hook_record(path, &value, cutoff) {
+                        counts.files.add(name.to_owned());
+                        records.push((path.clone(), value.clone()));
+                        add_hook_entry(&mut counts, path, &value, &known, &mut reset_epochs, &root);
+                    }
                 }
-                Ok(_) => {
-                    counts.statuses.add("invalid_entry");
-                    add_quality(&mut counts, "invalid_entry");
-                }
-                Err(_) => {
-                    counts.statuses.add("invalid_json");
-                    add_quality(&mut counts, "invalid_json");
-                }
+                Ok(_) => non_object += 1,
+                Err(_) => invalid_json += 1,
             }
         }
+        add_malformed_hook_lines(
+            &mut counts,
+            &mut parse_errors,
+            path,
+            name,
+            invalid_json,
+            non_object,
+        );
     }
+    let pending_issue_packets = add_pending_issue_packets(requested_root, runtime_root);
+    let oat_diagnoses = read_oat_diagnoses(&root, runtime_root, &mut counts)?;
     Ok(Evidence {
         root,
-        issue_refs: add_issue_refs(requested_root, runtime_root),
+        issue_refs: pending_issue_packets.issue_refs,
+        pending_issue_packet_count: pending_issue_packets.packet_count,
+        unnumbered_pending_issue_packet_count: pending_issue_packets.unnumbered_count,
+        runtime_root: runtime_root.map(Path::to_path_buf),
         knowledge_entries: knowledge_entries(),
         records,
+        oat_diagnoses,
         counts,
+        parse_errors,
     })
+}
+
+fn read_oat_diagnoses(
+    source_root: &Path,
+    runtime_root: Option<&Path>,
+    counts: &mut EvidenceCounts,
+) -> Result<Vec<Value>, String> {
+    let Some(runtime_root) = runtime_root else {
+        return Ok(Vec::new());
+    };
+    let boundary = crate::runtime_boundary::RuntimeArtifactBoundary::for_source(
+        source_root,
+        Some(runtime_root),
+        false,
+    )?;
+    let Some(bytes) =
+        boundary.read_bytes(Path::new("eval-results/oat-step-diagnosis/diagnoses.jsonl"))?
+    else {
+        return Ok(Vec::new());
+    };
+    let mut diagnoses = Vec::new();
+    for line in bytes
+        .split(|byte| *byte == b'\n')
+        .filter(|line| !line.is_empty())
+    {
+        let parsed = serde_json::from_slice::<Value>(line).ok();
+        let Some(value) = parsed.and_then(project_oat_diagnosis) else {
+            counts.quality.add("invalid_oat_diagnosis_entry");
+            continue;
+        };
+        diagnoses.push(value);
+    }
+    Ok(diagnoses)
+}
+
+fn project_oat_baseline_steps(value: &Value, method: &str) -> Option<Vec<Value>> {
+    value
+        .get("baselines")?
+        .get(method)?
+        .get("steps")?
+        .as_array()?
+        .iter()
+        .filter(|step| step.get("selected") == Some(&Value::Bool(true)))
+        .map(|step| {
+            Some(json!({
+                "step_id": step.get("step_id")?.as_str()?,
+                "score": step.get("score")?.as_f64()?,
+                "threshold": step.get("threshold")?.as_f64()?,
+                "evidence_locator": step.get("evidence_locator")?.as_str()?,
+            }))
+        })
+        .collect()
+}
+
+fn project_eval_metrics(value: &Value) -> Option<Value> {
+    let status = value.get("status")?.as_str()?;
+    if ![
+        "complete",
+        "incomplete_coverage",
+        "labels_unavailable",
+        "no_positive_labels",
+        "no_scored_steps",
+        "outcome_unknown",
+    ]
+    .contains(&status)
+    {
+        return None;
+    }
+    Some(json!({
+        "status": status,
+        "step_precision": value.get("step_precision").and_then(Value::as_f64),
+        "step_recall": value.get("step_recall").and_then(Value::as_f64),
+        "step_f1": value.get("step_f1").and_then(Value::as_f64),
+        "step_auprc": value.get("step_auprc").and_then(Value::as_f64),
+        "normal_run_false_alarm": value.get("normal_run_false_alarm").and_then(Value::as_bool),
+        "normal_step_false_positive_rate": value.get("normal_step_false_positive_rate").and_then(Value::as_f64),
+        "annotations_available": value.get("annotations_available").and_then(Value::as_bool),
+    }))
+}
+
+fn project_normal_detection(value: &Value) -> Option<Value> {
+    if value.is_null() {
+        return Some(Value::Null);
+    }
+    let result = |method: &str| -> Option<Value> {
+        let value = value.get(method)?;
+        Some(json!({
+            "complete_normal_runs": value.get("complete_normal_runs")?.as_u64()?,
+            "normal_runs_with_candidates": value.get("normal_runs_with_candidates")?.as_u64()?,
+            "normal_run_false_alarm_rate": value.get("normal_run_false_alarm_rate").and_then(Value::as_f64),
+            "scored_normal_steps": value.get("scored_normal_steps")?.as_u64()?,
+            "selected_normal_steps": value.get("selected_normal_steps")?.as_u64()?,
+            "normal_step_false_positive_rate": value.get("normal_step_false_positive_rate").and_then(Value::as_f64),
+        }))
+    };
+    let llm_status = value.get("llm_review")?.get("status")?.as_str()?;
+    Some(json!({
+        "oat": result("oat")?,
+        "status_rule": result("status_rule")?,
+        "simple_representation": result("simple_representation")?,
+        "llm_review": {"status": llm_status},
+    }))
+}
+
+fn project_failure_summary(value: &Value) -> Option<Value> {
+    let result = |method: &str| -> Option<Value> {
+        let value = value.get(method)?;
+        let status = value.get("status")?.as_str()?;
+        if !["complete", "unavailable"].contains(&status) {
+            return None;
+        }
+        Some(json!({
+            "status": status,
+            "annotated_failure_runs": value.get("annotated_failure_runs")?.as_u64()?,
+            "evaluated_failure_runs": value.get("evaluated_failure_runs")?.as_u64()?,
+            "macro_step_precision": value.get("macro_step_precision").and_then(Value::as_f64),
+            "macro_step_recall": value.get("macro_step_recall").and_then(Value::as_f64),
+            "macro_step_f1": value.get("macro_step_f1").and_then(Value::as_f64),
+            "macro_step_auprc": value.get("macro_step_auprc").and_then(Value::as_f64),
+        }))
+    };
+    Some(json!({
+        "oat": result("oat")?,
+        "status_rule": result("status_rule")?,
+        "simple_representation": result("simple_representation")?,
+        "llm_review": {"status": value.get("llm_review")?.get("status")?.as_str()?},
+    }))
+}
+
+fn project_oat_diagnosis(value: Value) -> Option<Value> {
+    if value.get("schema")?.as_str()? != "agent_canon.oat_diagnosis.v1"
+        || !matches!(value.get("status")?.as_str()?, "complete" | "partial")
+        || !matches!(
+            value.get("mode")?.as_str()?,
+            "failure_attribution" | "detection"
+        )
+        || value.get("upstream")?.get("repository")?.as_str()? != "deeplearning-wisc/OAT"
+        || oat_diagnosis_epoch(&value).is_none()
+    {
+        return None;
+    }
+    let targets = value
+        .get("targets")?
+        .as_array()?
+        .iter()
+        .map(|target| {
+            let steps = target.get("steps")?.as_array()?;
+            let selected = steps
+                .iter()
+                .filter(|step| step.get("selected") == Some(&Value::Bool(true)))
+                .map(|step| {
+                    Some(json!({
+                        "step_id": step.get("step_id")?.as_str()?,
+                        "score": step.get("score")?.as_f64()?,
+                        "threshold": step.get("threshold")?.as_f64()?,
+                        "evidence_locator": step.get("evidence_locator")?.as_str()?,
+                    }))
+                })
+                .collect::<Option<Vec<_>>>()?;
+            let unknown_step_ids = target.get("unknown_step_ids")?.as_array()?;
+            let unknown_steps = target
+                .get("unknown_steps")?
+                .as_array()?
+                .iter()
+                .map(|step| {
+                    Some(json!({
+                        "step_id": step.get("step_id")?.as_str()?,
+                        "reason": step.get("reason")?.as_str()?,
+                        "evidence_locator": step.get("evidence_locator")?.as_str().unwrap_or(""),
+                    }))
+                })
+                .collect::<Option<Vec<_>>>()?;
+            let evaluation = target.get("evaluation")?;
+            let evaluation = project_eval_metrics(evaluation)?;
+            let baseline_evaluation = target.get("baseline_evaluation")?;
+            let status_rule_evaluation =
+                project_eval_metrics(baseline_evaluation.get("status_rule")?)?;
+            let simple_representation_evaluation =
+                project_eval_metrics(baseline_evaluation.get("simple_representation")?)?;
+            let status_rule_selected_steps = project_oat_baseline_steps(target, "status_rule")?;
+            let simple_representation_selected_steps =
+                project_oat_baseline_steps(target, "simple_representation")?;
+            if target.get("selected_step_count")?.as_u64()? != selected.len() as u64
+                || target.get("original_step_count")?.as_u64()?
+                    != target.get("scored_step_count")?.as_u64()? + unknown_step_ids.len() as u64
+                || (unknown_step_ids.is_empty()
+                    != (target.get("coverage")?.as_str()? == "complete"))
+                || unknown_steps.len() != unknown_step_ids.len()
+            {
+                return None;
+            }
+            Some(json!({
+                "run_id": target.get("run_id")?.as_str()?,
+                "outcome": target.get("outcome")?.as_str()?,
+                "rubric_id": target.get("rubric_id")?.as_str()?,
+                "outcome_locator": target.get("outcome_locator")?.as_str()?,
+                "coverage": target.get("coverage")?.as_str()?,
+                "original_step_count": target.get("original_step_count")?.as_u64()?,
+                "scored_step_count": target.get("scored_step_count")?.as_u64()?,
+                "unknown_step_ids": unknown_step_ids,
+                "unknown_steps": unknown_steps,
+                "selected_step_count": target.get("selected_step_count")?.as_u64()?,
+                "selected_steps": selected,
+                "evaluation": evaluation,
+                "baseline_evaluation": {
+                    "status_rule": status_rule_evaluation,
+                    "simple_representation": simple_representation_evaluation,
+                },
+                "baseline_selected_steps": {
+                    "status_rule": status_rule_selected_steps,
+                    "simple_representation": simple_representation_selected_steps,
+                },
+            }))
+        })
+        .collect::<Option<Vec<_>>>()?;
+    let coverage = value.get("coverage_summary")?;
+    let normal_detection = value.get("normal_detection_summary")?;
+    let failure_summary = value.get("failure_attribution_summary")?;
+    let baselines = value.get("baselines")?;
+    let coverage_summary = json!({
+        "target_runs": coverage.get("target_runs")?.as_u64()?,
+        "complete_target_runs": coverage.get("complete_target_runs")?.as_u64()?,
+        "partial_target_runs": coverage.get("partial_target_runs")?.as_u64()?,
+        "original_steps": coverage.get("original_steps")?.as_u64()?,
+        "scored_steps": coverage.get("scored_steps")?.as_u64()?,
+        "unknown_steps": coverage.get("unknown_steps")?.as_u64()?,
+        "step_coverage": coverage.get("step_coverage").and_then(Value::as_f64),
+    });
+    let normal_detection_summary = project_normal_detection(normal_detection)?;
+    let failure_attribution_summary = project_failure_summary(failure_summary)?;
+    let baseline_summary = json!({
+        "status_rule": {
+            "method": baselines.get("status_rule")?.get("method")?.as_str()?,
+            "threshold": baselines.get("status_rule")?.get("threshold")?.as_f64()?,
+        },
+        "simple_representation": {
+            "method": baselines.get("simple_representation")?.get("method")?.as_str()?,
+            "revision": baselines.get("simple_representation")?.get("revision")?.as_str()?,
+            "threshold": baselines.get("simple_representation")?.get("threshold")?.as_f64()?,
+            "fallback_min_detections": baselines.get("simple_representation")?.get("fallback_min_detections")?.as_u64()?,
+        },
+        "llm_review": {"status": baselines.get("llm_review")?.get("status")?.as_str()?},
+    });
+    Some(json!({
+        "diagnostic_id": value.get("diagnostic_id")?.as_str()?,
+        "created_at": value.get("created_at")?.as_str()?,
+        "status": value.get("status")?.as_str()?,
+        "mode": value.get("mode")?.as_str()?,
+        "upstream_revision": value.get("upstream")?.get("revision")?.as_str()?,
+        "model_revision": value.get("model")?.get("revision")?.as_str()?,
+        "calibration_revision": value.get("calibration")?.get("revision")?.as_str()?,
+        "coverage_summary": coverage_summary,
+        "normal_detection_summary": normal_detection_summary,
+        "failure_attribution_summary": failure_attribution_summary,
+        "baselines": baseline_summary,
+        "targets": targets,
+    }))
 }
 
 fn evidence_summary_lines(evidence: &Evidence) -> Vec<String> {
@@ -759,6 +1174,14 @@ fn evidence_summary_lines(evidence: &Evidence) -> Vec<String> {
     vec![
         format!("- evidence_root: `{}`", evidence.root.display()),
         format!("- github_issue_refs: `{}`", evidence.issue_refs.len()),
+        format!(
+            "- pending_issue_packet_count: `{}`",
+            evidence.pending_issue_packet_count
+        ),
+        format!(
+            "- unnumbered_pending_issue_packet_count: `{}`",
+            evidence.unnumbered_pending_issue_packet_count
+        ),
         format!(
             "- knowledge_entries: `{}`",
             evidence.knowledge_entries.values().sum::<u64>()
@@ -769,6 +1192,14 @@ fn evidence_summary_lines(evidence: &Evidence) -> Vec<String> {
         format!("- hook_namespace_counts: `{}`", c.namespaces.python_repr()),
         format!("- hook_tool_counts: `{}`", c.tools.python_repr()),
         format!("- skill_usage_counts: `{}`", c.skills.python_repr()),
+        format!(
+            "- skill_usage_observation_status: `{}`",
+            if c.skills.total() == 0 {
+                "unknown"
+            } else {
+                "observed"
+            }
+        ),
         format!(
             "- prompt_candidate_skill_counts: `{}`",
             c.candidate_skills.python_repr()
@@ -809,7 +1240,7 @@ fn named_section(name: &str, lines: Vec<String>) -> Vec<String> {
     output
 }
 
-fn render_guide(evidence: &Evidence) -> String {
+fn render_guide(evidence: &Evidence, observation: Option<&[String]>) -> String {
     let mut lines = vec![
         "# Agent Improvement Guide".into(), String::new(), "<!--".into(), "@dependency-start".into(),
         "responsibility Records generated AgentCanon improvement guidance.".into(),
@@ -821,8 +1252,14 @@ fn render_guide(evidence: &Evidence) -> String {
     ];
     lines.extend(evidence_summary_lines(evidence));
     lines.push(String::new());
+    if let Some(observation) = observation {
+        lines.extend(named_section(
+            "Selected Completed Run Observation",
+            observation.to_vec(),
+        ));
+    }
     let mut guidance = Vec::new();
-    if !evidence.issue_refs.is_empty() {
+    if !evidence.issue_refs.is_empty() || evidence.pending_issue_packet_count > 0 {
         guidance.push("- Use linked Issues to confirm the current owner and authorized scope; their presence does not make resolving every Issue part of this task.".to_owned());
     }
     if !evidence.counts.failures.0.is_empty() {
@@ -871,7 +1308,10 @@ fn render_guide(evidence: &Evidence) -> String {
             .collect::<Vec<_>>()
             .into_iter()
             .chain(if evidence.issue_refs.is_empty() {
-                vec!["- No repository-qualified Issue URL in the scanned private packets.".into()]
+                vec![format!(
+                    "- No repository-qualified Issue URL in the scanned private packets; {} valid pending packet(s) have no Issue number.",
+                    evidence.unnumbered_pending_issue_packet_count
+                )]
             } else {
                 Vec::new()
             })
@@ -967,11 +1407,43 @@ fn result_families(
             Ok(ResultFamily {
                 family: family.into(),
                 directory: directories[0].clone(),
+                report_count: reports.len(),
                 reports: reports.into_iter().collect(),
                 statuses,
             })
         })
         .collect()
+}
+
+fn oat_result_family(
+    evidence: &Evidence,
+    diagnoses: &[Value],
+) -> Result<Option<ResultFamily>, String> {
+    let Some(directory) = crate::eval_archive_paths::runtime_eval_result_search_dir(
+        &evidence.root,
+        evidence.runtime_root.as_deref(),
+        "oat-step-diagnosis",
+    )?
+    else {
+        return Ok(None);
+    };
+    let report = directory.join("diagnoses.jsonl");
+    let reports = if report.is_file() {
+        vec![report]
+    } else {
+        Vec::new()
+    };
+    let mut statuses = Counter::default();
+    for diagnosis in diagnoses {
+        statuses.add(str_field(diagnosis, "status"));
+    }
+    Ok(Some(ResultFamily {
+        family: "oat-step-diagnosis".into(),
+        directory,
+        report_count: diagnoses.len(),
+        reports,
+        statuses,
+    }))
 }
 
 fn valid_source_sync(path: &Path) -> Option<Value> {
@@ -1104,7 +1576,18 @@ fn selected_values(entry: &Value, path: &Path, responsibility: &str) -> Vec<Stri
     };
     match responsibility {
         "skill" => {
-            add(entry.get("skills"));
+            let requested = values(entry.get("selected_skills"));
+            let has_requested = !requested.is_empty();
+            add(entry.get("selected_skills"));
+            let skill_selection_kind = str_field(entry, "skill_selection_kind");
+            let skill_observation_status = str_field(entry, "skill_observation_status");
+            if skill_observation_status == "observed"
+                || (skill_observation_status != "unknown"
+                    && !matches!(skill_selection_kind, "requested_skill" | "declared_skill"))
+                || (!has_requested && skill_selection_kind == "declared_skill")
+            {
+                add(entry.get("skills"));
+            }
             if hook_family(path) == "oop_readability_guard" {
                 result.push("oop-readability-check".into());
             }
@@ -1524,6 +2007,70 @@ fn read_receipts(root: &Path, runtime_root: Option<&Path>) -> Vec<IssueReceipt> 
     values
 }
 
+fn project_hook_selection(root: &Path) -> Option<BTreeSet<String>> {
+    let config_root = root.join(".codex");
+    let hooks_json = config_root.join("hooks.json");
+    let config_toml = config_root.join("config.toml");
+    let mut configured = false;
+    let mut events = BTreeSet::new();
+    if hooks_json.is_file() {
+        configured = true;
+        let text = fs::read_to_string(hooks_json).ok()?;
+        let config = serde_json::from_str::<Value>(&text).ok()?;
+        let groups = config.get("hooks")?.as_object()?;
+        events.extend(groups.keys().cloned());
+    }
+    if config_toml.is_file() {
+        configured = true;
+        let text = fs::read_to_string(config_toml).ok()?;
+        let config = text.parse::<DocumentMut>().ok()?;
+        if let Some(hooks) = config.get("hooks").and_then(Item::as_table) {
+            events.extend(hooks.iter().map(|(event, _)| event.to_owned()));
+        }
+    }
+    configured.then_some(events)
+}
+
+fn hook_event_coverage(root: &Path, records: &[&(PathBuf, Value)]) -> Vec<Value> {
+    let selected = project_hook_selection(root);
+    let mut observed = Counter::default();
+    for (_, entry) in records {
+        let event = str_field(entry, "hook_event_name");
+        let event = if event.is_empty() {
+            str_field(entry, "event")
+        } else {
+            event
+        };
+        if !event.is_empty() {
+            observed.add(event.to_owned());
+        }
+    }
+    HOOK_EVENT_CONTRACTS
+        .iter()
+        .map(|(event, contract)| {
+            let project_selection = if !contract.active {
+                "inactive"
+            } else if let Some(selected) = &selected {
+                if selected.contains(*event) {
+                    "selected"
+                } else {
+                    "unselected"
+                }
+            } else {
+                "unknown"
+            };
+            let observed_entries = observed.get(event);
+            json!({
+                "event": event,
+                "contract_state": if contract.active { "active" } else { "retired" },
+                "project_selection": project_selection,
+                "observed_entries": observed_entries,
+                "observation": if observed_entries > 0 { "observed" } else { "not_observed" },
+            })
+        })
+        .collect()
+}
+
 fn dashboard_outputs(
     options: &Options,
     evidence: &Evidence,
@@ -1534,18 +2081,21 @@ fn dashboard_outputs(
         cutoff,
         options.runtime_root.as_deref(),
     )?;
-    let mut records = Vec::new();
-    let mut files = BTreeSet::new();
-    for (path, entry) in &evidence.records {
-        let epoch = hook_epoch(entry);
-        let recent = cutoff.is_none_or(|cutoff| {
-            epoch.map_or_else(|| is_recent(path, Some(cutoff)), |value| value >= cutoff)
-        });
-        if recent {
-            records.push((path, entry));
-            files.insert(path.clone());
-        }
+    let records = evidence.records.iter().collect::<Vec<_>>();
+    let mut files = evidence.parse_errors.files.clone();
+    for (path, _) in &records {
+        files.insert((*path).clone());
     }
+    let oat_diagnostics = evidence
+        .oat_diagnoses
+        .iter()
+        .filter(|diagnosis| {
+            cutoff.is_none_or(|cutoff| {
+                oat_diagnosis_epoch(diagnosis).is_some_and(|epoch| epoch >= cutoff)
+            })
+        })
+        .cloned()
+        .collect::<Vec<_>>();
     // Selection confirmation follows source file/event order; workflow attribution
     // and prompt/token trends use timestamp order below.
     let selection_records = records.clone();
@@ -1553,7 +2103,7 @@ fn dashboard_outputs(
         .into_iter()
         .enumerate()
         .map(|(index, record)| {
-            let epoch = hook_epoch(record.1)
+            let epoch = hook_epoch(&record.1)
                 .filter(|value| *value > 0)
                 .unwrap_or(index as i64);
             (epoch, index, record)
@@ -1564,6 +2114,7 @@ fn dashboard_outputs(
         .into_iter()
         .map(|(_, _, record)| record)
         .collect::<Vec<_>>();
+    let hook_event_coverage = hook_event_coverage(&evidence.root, &records);
     let receipts = read_receipts(&evidence.root, options.runtime_root.as_deref());
     let mut refs = evidence.issue_refs.iter().cloned().collect::<BTreeSet<_>>();
     let mut receipt_actions = Counter::default();
@@ -1588,8 +2139,7 @@ fn dashboard_outputs(
     let mut handoffs = Vec::new();
     let known_skills = known_skill_ids(&evidence.root);
     let known_workflows = known_workflow_names(&evidence.root);
-    let mut hook_counts = EvidenceCounts::default();
-    let mut hook_reset_epochs = BTreeMap::new();
+    let hook_counts = evidence.counts.clone();
     let mut latest_workflows: BTreeMap<String, Vec<String>> = BTreeMap::new();
     let mut workflow_counts = Counter::default();
     let mut workflow_events = Counter::default();
@@ -1622,16 +2172,6 @@ fn dashboard_outputs(
     let mut registered_urls = Counter::default();
     let mut missing_urls = Counter::default();
     for (path, entry) in &records {
-        let file_name = path.file_name().and_then(|v| v.to_str()).unwrap_or("");
-        hook_counts.files.add(file_name.to_owned());
-        add_hook_entry(
-            &mut hook_counts,
-            path,
-            entry,
-            &known_skills,
-            &mut hook_reset_epochs,
-            &evidence.root,
-        );
         let namespace = {
             let value = str_field(entry, "hook_log_namespace");
             if value.is_empty() {
@@ -2130,7 +2670,7 @@ fn dashboard_outputs(
         Value::Object(result)
     };
     let oop_value = json!({"applicable_count":oop_applicable,"not_applicable_count":oop_not_applicable,"missing_reason_count":oop_missing_reason,"reasons_by_status":nested(&oop_reasons)});
-    let hook_schema_value = json!({"unknown_event_count":unknown_by_file.total(),"unknown_events_by_file":unknown_by_file.json(),"status_by_hook_family":nested(&status_by_family),"failure_by_hook_family":nested(&failure_by_family),"skip_by_hook_family":nested(&skip_by_family),"namespace_debt_by_hook_family":namespace_debt.json(),"oop_applicability":oop_value});
+    let hook_schema_value = json!({"unknown_event_count":unknown_by_file.total(),"unknown_events_by_file":unknown_by_file.json(),"hook_event_coverage":hook_event_coverage,"log_parse_errors":evidence.parse_errors.json(),"status_by_hook_family":nested(&status_by_family),"failure_by_hook_family":nested(&failure_by_family),"skip_by_hook_family":nested(&skip_by_family),"namespace_debt_by_hook_family":namespace_debt.json(),"oop_applicability":oop_value});
     let top_failure = hook_counts
         .failures
         .sorted()
@@ -2175,9 +2715,12 @@ fn dashboard_outputs(
     let source_sync = valid_source_sync(Path::new(
         "/var/lib/agent-canon/source-sync/source-sync.json",
     ));
-    let families = result_families(&evidence.root, options.runtime_root.as_deref(), cutoff)?;
-    let family_values = families.iter().map(|family| json!({"family":family.family,"directory":family.directory,"reports":family.reports,"failed_reports":family.reports.iter().filter(|path| report_status(path) == "fail").collect::<Vec<_>>(),"status_counts":family.statuses.json()})).collect::<Vec<_>>();
-    let count_value = |counts: &EvidenceCounts| json!({"statuses":counts.statuses.json(),"failures":counts.failures.json(),"files":counts.files.json(),"events":counts.events.json(),"namespaces":counts.namespaces.json(),"tools":counts.tools.json(),"skills":counts.skills.json(),"candidate_skills":counts.candidate_skills.json(),"candidate_workflows":counts.candidate_workflows.json(),"candidate_tools":counts.candidate_tools.json(),"skill_events":counts.skill_events.json(),"skill_sources":counts.skill_sources.json(),"feedback_labels":counts.feedback_labels.json(),"feedback_targets":counts.feedback_targets.json(),"feedback_actions":counts.feedback_actions.json(),"checker_targets":counts.checker_targets.json(),"failure_targets":counts.failure_targets.json(),"quality":counts.quality.json()});
+    let count_value = |counts: &EvidenceCounts| json!({"statuses":counts.statuses.json(),"failures":counts.failures.json(),"files":counts.files.json(),"events":counts.events.json(),"namespaces":counts.namespaces.json(),"tools":counts.tools.json(),"skills":counts.skills.json(),"skill_usage_observation_status":if counts.skills.total()==0{"unknown"}else{"observed"},"candidate_skills":counts.candidate_skills.json(),"candidate_workflows":counts.candidate_workflows.json(),"candidate_tools":counts.candidate_tools.json(),"skill_events":counts.skill_events.json(),"skill_sources":counts.skill_sources.json(),"feedback_labels":counts.feedback_labels.json(),"feedback_targets":counts.feedback_targets.json(),"feedback_actions":counts.feedback_actions.json(),"checker_targets":counts.checker_targets.json(),"failure_targets":counts.failure_targets.json(),"quality":counts.quality.json()});
+    let mut families = result_families(&evidence.root, options.runtime_root.as_deref(), cutoff)?;
+    if let Some(oat_family) = oat_result_family(evidence, &oat_diagnostics)? {
+        families.push(oat_family);
+    }
+    let family_values = families.iter().map(|family| json!({"family":family.family,"directory":family.directory,"reports":family.reports,"report_count":family.report_count,"failed_reports":family.reports.iter().filter(|path| report_status(path) == "fail").collect::<Vec<_>>(),"status_counts":family.statuses.json()})).collect::<Vec<_>>();
     let timed_int = |values: &[crate::dashboard_token_usage::TimedIntMetric]| {
         values
             .iter()
@@ -2249,8 +2792,10 @@ fn dashboard_outputs(
         })
         .map(|(name, count)| (name.clone(), *count))
         .collect::<Vec<_>>();
-    let markdown_value = json!({"candidate_skill_entries":hook_counts.candidate_skills.get("md-style-check"),"candidate_tool_entries":markdown_tools.iter().map(|(_, count)| count).sum::<u64>(),"candidate_tools":markdown_tools.into_iter().collect::<BTreeMap<_,_>>()});
-    let reference_value = json!({"entries":reference_entries,"url_observations":reference_url_observations,"registered_url_observations":reference_registered_observations,"missing_url_observations":reference_missing_observations,"blocked_entries":reference_blocked_entries,"source_fields":reference_source_fields.json(),"events":reference_events.json(),"urls":reference_urls.json(),"registered_urls":registered_urls.json(),"missing_urls":missing_urls.json()});
+    let markdown_candidate_count = hook_counts.candidate_skills.get("md-style-check")
+        + markdown_tools.iter().map(|(_, count)| count).sum::<u64>();
+    let markdown_value = json!({"status":if markdown_candidate_count > 0 {"observed"} else {"not_observed"},"candidate_skill_entries":hook_counts.candidate_skills.get("md-style-check"),"candidate_tool_entries":markdown_tools.iter().map(|(_, count)| count).sum::<u64>(),"candidate_tools":markdown_tools.into_iter().collect::<BTreeMap<_,_>>()});
+    let reference_value = json!({"status":if reference_entries > 0 {"observed"} else {"not_observed"},"entries":reference_entries,"url_observations":reference_url_observations,"registered_url_observations":reference_registered_observations,"missing_url_observations":reference_missing_observations,"blocked_entries":reference_blocked_entries,"source_fields":reference_source_fields.json(),"events":reference_events.json(),"urls":reference_urls.json(),"registered_urls":registered_urls.json(),"missing_urls":missing_urls.json()});
     let receipt_values = receipts.iter().map(|receipt| json!({"repository":receipt.repository,"number":receipt.number,"url":receipt.url,"state":receipt.state,"action":receipt.action,"responsibility":receipt.responsibility,"occurrence_locations":receipt.occurrence_locations,"source_finding_kind":receipt.source_finding_kind,"timestamp":receipt.timestamp})).collect::<Vec<_>>();
     let hook_paths_value = files
         .iter()
@@ -2398,41 +2943,21 @@ fn dashboard_outputs(
             ),
         );
     }
-    let mut summary = json!({"root":evidence.root,"recent_days":options.recent_days,"recent_cutoff_epoch":cutoff,"evidence":{"github_issue_refs":refs.iter().cloned().collect::<Vec<_>>(),"knowledge_entries":evidence.knowledge_entries,"hook_counts":count_value(&hook_counts)},"hook_files":hook_paths_value,"hook_entries":records.len(),"result_families":family_values,"hook_workflow_breakdown":hook_workflow_value,"hook_schema":hook_schema_value,"hook_failure_drilldown":hook_failure_drilldown,"token_usage_breakdown":token_value,"prompt_tool_breakdown":prompt_value,"markdown_docs_breakdown":markdown_value,"reference_capture_breakdown":reference_value,"selection_metrics_breakdown":{"metrics":selection_metrics,"entries_seen":records.len(),"entries_with_candidates":entries_with_candidates,"entries_with_selection":entries_with_selection,"filtered_observations":filtered_observations},"issue_worker_handoffs":handoffs,"issue_publication_receipts":receipt_values,"source_sync_state":source_sync,"counter_rows":Value::Object(counter_rows)});
+    let mut summary = json!({"root":evidence.root,"recent_days":options.recent_days,"recent_cutoff_epoch":cutoff,"evidence":{"github_issue_refs":refs.iter().cloned().collect::<Vec<_>>(),"pending_issue_packet_count":evidence.pending_issue_packet_count,"unnumbered_pending_issue_packet_count":evidence.unnumbered_pending_issue_packet_count,"knowledge_entries":evidence.knowledge_entries,"hook_counts":count_value(&hook_counts)},"hook_files":hook_paths_value,"hook_entries":records.len(),"result_families":family_values,"oat_step_diagnostics":oat_diagnostics.clone(),"hook_workflow_breakdown":hook_workflow_value,"hook_schema":hook_schema_value,"hook_failure_drilldown":hook_failure_drilldown,"token_usage_breakdown":token_value,"prompt_tool_breakdown":prompt_value,"markdown_docs_breakdown":markdown_value,"reference_capture_breakdown":reference_value,"selection_metrics_breakdown":{"metrics":selection_metrics,"entries_seen":records.len(),"entries_with_candidates":entries_with_candidates,"entries_with_selection":entries_with_selection,"filtered_observations":filtered_observations},"issue_worker_handoffs":handoffs,"issue_publication_receipts":receipt_values,"source_sync_state":source_sync,"counter_rows":Value::Object(counter_rows)});
     let issue_worker = json!({"qualified": qualified, "routeable": routeable, "handoff": handoff, "no_action": no_action, "reasons": reasons.json(), "github_issue_refs": receipts.iter().map(|r| r.url.clone()).collect::<Vec<_>>(), "published_receipts": receipts.len(), "issue_publication_action_counts": receipt_actions.json()});
     let mut problems = Vec::new();
     let failed_hooks = hook_counts.statuses.get("fail");
     if failed_hooks > 0 {
         problems.push(json!({"component_type":"hook","name":"hook evidence","status":"fail","problem":format!("{failed_hooks} hook entries report status=fail"),"evidence":"compact report Hook Failure Drilldown","next_action":"repair failing hook evidence"}));
     }
-    if reference_entries == 0 || reference_missing_observations > 0 {
-        let (status, problem) = if reference_entries == 0 {
-            (
-                "missing",
-                "reference_capture_guard has no entries".to_owned(),
-            )
-        } else {
-            (
-                "attention",
-                format!("{reference_missing_observations} referenced URLs are unregistered"),
-            )
-        };
-        problems.push(json!({"component_type":"hook","name":"reference_capture_guard","status":status,"problem":problem,"evidence":"compact report Reference Capture Drilldown","next_action":"materialize references or repair hook logging"}));
-    }
-    for row in &selection_metric_rows {
-        let missed = row["missed"].as_u64().unwrap_or(0);
-        if missed == 0 {
-            continue;
-        }
-        let responsibility = row["responsibility"].as_str().unwrap_or("");
-        let name = row["name"].as_str().unwrap_or("");
-        problems.push(json!({"component_type":responsibility,"name":name,"status":"attention","problem":format!("{missed} candidate miss(es); miss rate {}",row["miss_rate"].as_str().unwrap_or("unknown")),"evidence":"compact report Selection Evidence Drilldown","next_action":format!("repair {responsibility} selection or logging")}));
+    if reference_missing_observations > 0 || reference_blocked_entries > 0 {
+        problems.push(json!({"component_type":"reference","name":"observed_reference_capture","status":"attention","problem":format!("{reference_missing_observations} observed URLs are unregistered; {reference_blocked_entries} observed captures are blocked"),"evidence":"compact report Reference Capture Drilldown","next_action":"materialize observed references"}));
     }
     if entries_without_workflow > 0 {
         problems.push(json!({"component_type":"workflow","name":"_unattributed_hook_entries","status":"attention","problem":format!("{entries_without_workflow} hook entries lack workflow attribution"),"evidence":"compact report Workflow Attribution Drilldown","next_action":"repair workflow attribution logging"}));
     }
-    if prompt_entries == 0 || tool_selection_entries == 0 {
-        problems.push(json!({"component_type":"hook","name":"prompt_classifier_and_behavior_event_assembly","status":"missing","problem":"prompt or tool selection evidence is missing","evidence":"compact report Markdown And Prompt Drilldown","next_action":"repair prompt classification and behavior-event evidence assembly"}));
+    if prompt_missing_excerpt_entries > 0 {
+        problems.push(json!({"component_type":"hook","name":"observed_prompt_excerpt","status":"attention","problem":format!("{prompt_missing_excerpt_entries} observed prompt entries lack redacted excerpts"),"evidence":"compact report Markdown And Prompt Drilldown","next_action":"repair observed prompt excerpt capture"}));
     }
     if token.objective_selected && token.comparison_count + token.summary_count == 0 {
         problems.push(json!({"component_type":"workflow","name":"token_consumption_evidence","status":"missing","problem":"no token footprint comparison or moving-average evidence found","evidence":"compact report Token Consumption Drilldown","next_action":"record token usage evidence"}));
@@ -2459,52 +2984,14 @@ fn dashboard_outputs(
     if failed_hooks > 0 {
         next_actions.push(json!({"priority":"P0","action":"repair failing hook evidence","reason":format!("{failed_hooks} hook entries report status=fail"),"evidence":"compact report Hook Failure Drilldown","owner_surface":".codex/hooks/ and hook accumulation tooling","command":"tools/bin/agent-canon eval-accumulation-check","done_condition":"hook status fail count is 0","issue":issue,"automation":"agent-fix"}));
     }
-    if reference_entries == 0 {
-        next_actions.push(json!({"priority":"P1","action":"confirm reference capture hook is producing evidence","reason":"no reference_capture_guard entries are present","evidence":"compact report Reference Capture Drilldown","owner_surface":"tools/runtime/dispatch/agent-canon/src/reference_materializer.rs","command":"tools/bin/agent-canon generate-agent-runtime-dashboard","done_condition":"AGENT_RUNTIME_DASHBOARD_REFERENCE_CAPTURE_ENTRIES>0","issue":issue,"automation":"agent-fix"}));
-    } else if reference_missing_observations > 0 || reference_blocked_entries > 0 {
-        next_actions.push(json!({"priority":"P1","action":"materialize missing consulted source URLs","reason":format!("{reference_missing_observations} observed URLs are not registered"),"evidence":"compact report Reference Capture Drilldown","owner_surface":"references/external/ and tools/runtime/dispatch/agent-canon/src/reference_materializer.rs","command":"tools/bin/agent-canon reference-materializer --url <url> --input <pdf-or-html>","done_condition":"AGENT_RUNTIME_DASHBOARD_REFERENCE_MISSING_URLS=0","issue":issue,"automation":"agent-fix-with-source-file"}));
+    if reference_missing_observations > 0 || reference_blocked_entries > 0 {
+        next_actions.push(json!({"priority":"P1","action":"materialize missing consulted source URLs","reason":format!("{reference_missing_observations} observed URLs are not registered; {reference_blocked_entries} observed captures are blocked"),"evidence":"compact report Reference Capture Drilldown","owner_surface":"references/external/ and tools/runtime/dispatch/agent-canon/src/reference_materializer.rs","command":"tools/bin/agent-canon reference-materializer --url <url> --input <pdf-or-html>","done_condition":"AGENT_RUNTIME_DASHBOARD_REFERENCE_MISSING_URLS=0 and observed captures are unblocked","issue":issue,"automation":"agent-fix-with-source-file"}));
     }
     if entries_without_workflow > 0 {
         next_actions.push(json!({"priority":"P1","action":"repair workflow attribution logging","reason":format!("{entries_without_workflow} hook entries lack workflow attribution"),"evidence":"compact report Workflow Attribution Drilldown","owner_surface":"tools/runtime/dispatch/agent-canon/src/behavior_event_assembly.rs and workflow_monitoring.md","command":"tools/bin/agent-canon generate-agent-runtime-dashboard","done_condition":"AGENT_RUNTIME_DASHBOARD_HOOK_WORKFLOW_MISSING=0 or entries are explicitly exempt","issue":issue,"automation":"agent-fix"}));
     }
-    let missed_total = selection_metric_rows
-        .iter()
-        .map(|row| row["missed"].as_u64().unwrap_or(0))
-        .sum::<u64>();
-    if missed_total > 0 {
-        let mut top_missed = None;
-        for row in &selection_metric_rows {
-            if top_missed.is_none_or(|current: &Value| {
-                row["missed"].as_u64().unwrap_or(0) > current["missed"].as_u64().unwrap_or(0)
-            }) {
-                top_missed = Some(row);
-            }
-        }
-        if let Some(row) = top_missed {
-            let responsibility = row["responsibility"].as_str().unwrap_or("");
-            let name = row["name"].as_str().unwrap_or("");
-            let reset_path = selection_resets
-                .get(&(responsibility.into(), name.into()))
-                .map(|value| value.0.as_str())
-                .unwrap_or("untracked-or-unknown");
-            next_actions.push(json!({"priority":"P1","action":format!("repair {responsibility} selection for {name}"),"reason":format!("{missed_total} candidate selections were not confirmed"),"evidence":"compact report Selection Evidence Drilldown","owner_surface":reset_path,"command":"tools/bin/agent-canon generate-agent-runtime-dashboard","done_condition":format!("{responsibility}:{name} miss rate is 0% after its reset window"),"issue":issue,"automation":"human-review-then-agent-fix"}));
-        }
-    }
-    let markdown_signal_count = hook_counts.candidate_skills.get("md-style-check")
-        + [
-            "agent-canon-cli",
-            "audit_and_fix_links.py",
-            "fix_markdown_docs.py",
-            "fix_markdown_headers.py",
-        ]
-        .iter()
-        .map(|name| hook_counts.candidate_tools.get(name))
-        .sum::<u64>();
-    if markdown_signal_count == 0 {
-        next_actions.push(json!({"priority":"P2","action":"repair Markdown/docs checking signal","reason":"Markdown/docs hook signals are missing","evidence":"compact report Markdown And Prompt Drilldown","owner_surface":".codex/personal/skills/md-style-check/SKILL.md and tools/runtime/dispatch/agent-canon/src/docs.rs","command":"tools/bin/agent-canon docs check","done_condition":"markdown_hook_signal_status=present","issue":issue,"automation":"agent-fix"}));
-    }
-    if prompt_entries == 0 || tool_selection_entries == 0 || prompt_missing_excerpt_entries > 0 {
-        next_actions.push(json!({"priority":"P2","action":"repair prompt and tool selection evidence","reason":"prompt excerpts or tool selection entries are missing","evidence":"compact report Markdown And Prompt Drilldown","owner_surface":"tools/runtime/dispatch/agent-canon/src/behavior_event_assembly.rs","command":"tools/bin/agent-canon generate-agent-runtime-dashboard","done_condition":"prompt_entries>0, tool_selection_entries>0, prompt_missing_excerpt_entries=0","issue":issue,"automation":"agent-fix"}));
+    if prompt_missing_excerpt_entries > 0 {
+        next_actions.push(json!({"priority":"P2","action":"repair observed prompt excerpt capture","reason":format!("{prompt_missing_excerpt_entries} observed prompt entries lack redacted excerpts"),"evidence":"compact report Markdown And Prompt Drilldown","owner_surface":"tools/runtime/dispatch/agent-canon/src/behavior_event_assembly.rs","command":"tools/bin/agent-canon generate-agent-runtime-dashboard","done_condition":"prompt_missing_excerpt_entries=0","issue":issue,"automation":"agent-fix"}));
     }
     if token.objective_selected && token.comparison_count + token.summary_count == 0 {
         next_actions.push(json!({"priority":"P2","action":"add token consumption moving-average evidence","reason":"no token footprint comparison or moving-average evidence found","evidence":"compact report Token Consumption Drilldown","owner_surface":"workflow_monitoring.md and token logging hooks","command":"tools/bin/agent-canon compare-codex-token-footprints --session-glob '<sessions>' --report-dir <run>","done_condition":"AGENT_RUNTIME_DASHBOARD_TOKEN_COMPARISONS>0 or AGENT_RUNTIME_DASHBOARD_TOKEN_SUMMARIES>0","issue":issue,"automation":"human-review-then-agent-fix"}));
@@ -2538,8 +3025,12 @@ fn dashboard_outputs(
             .iter()
             .filter(|reference| !published.contains(reference.as_str()))
             .collect::<Vec<_>>();
-        if let Some(reference) = pending.first() {
-            next_actions.push(json!({"priority":"P2","action":"triage oldest open durable issue","reason":format!("{} repository-qualified GitHub Issue references are pending",pending.len()),"evidence":reference,"owner_surface":"GitHub Issue URL/number and private packet locator","command":"agent-canon issue-sync --sync-pending","done_condition":"GitHub Issue URL/number is read back or lookup is explicitly deferred","issue":format!("`{reference}`"),"automation":"human-review"}));
+        if evidence.pending_issue_packet_count > 0 {
+            let evidence_refs = pending
+                .iter()
+                .map(|reference| reference.as_str())
+                .collect::<Vec<_>>();
+            next_actions.push(json!({"priority":"P2","action":"sync pending Issue packets","reason":format!("{} valid pending packet(s), including {} without an Issue number; {} repository-qualified references lack a receipt",evidence.pending_issue_packet_count,evidence.unnumbered_pending_issue_packet_count,pending.len()),"evidence":{"issue_refs":evidence_refs,"pending_packet_count":evidence.pending_issue_packet_count},"owner_surface":"selected repository's private pending packet queue and Issue readback","command":"agent-canon issue-sync --sync-pending --repo <owner>/<repo>","done_condition":"selected-repository packets are read back or ambiguous lookup is explicitly deferred","issue":"private pending Issue packet queue","automation":"human-review"}));
         }
     }
     next_actions.sort_by(|left, right| {
@@ -2559,7 +3050,7 @@ fn dashboard_outputs(
     summary["next_actions"] = json!(next_actions_for_render);
     let api_problems = problems.iter().take(8).map(|item| json!({"type":item["component_type"],"component":item["name"],"status":item["status"],"problem":item["problem"],"evidence":item["evidence"],"next_action":item["next_action"]})).collect::<Vec<_>>();
     next_actions.truncate(8);
-    let api = json!({"schema": DASHBOARD_API_SCHEMA, "root": evidence.root, "recent_days": options.recent_days.map_or(json!("all"), |days| json!(days)), "hook_files": files.len(), "hook_entries": records.len(), "github_issue_refs": refs, "issue_publication_action_counts": receipt_actions.json(), "source_sync_state": source_sync, "unknown_event_count": unknown_by_file.total(), "unknown_events_by_file": unknown_by_file.json(), "status_by_hook_family": nested(&status_by_family), "failure_by_hook_family": nested(&failure_by_family), "skip_by_hook_family": nested(&skip_by_family), "namespace_debt_by_hook_family": namespace_debt.json(), "oop_applicability": {"applicable_count":oop_applicable,"not_applicable_count":oop_not_applicable,"missing_reason_count":oop_missing_reason,"reasons_by_status":nested(&oop_reasons)}, "priority_problems":api_problems, "priority_next_actions":next_actions, "selection_misses": selection_misses, "issue_worker": issue_worker});
+    let api = json!({"schema": DASHBOARD_API_SCHEMA, "root": evidence.root, "recent_days": options.recent_days.map_or(json!("all"), |days| json!(days)), "hook_files": files.len(), "hook_entries": records.len(), "oat_step_diagnostics": oat_diagnostics, "github_issue_refs": refs, "pending_issue_packet_count":evidence.pending_issue_packet_count, "unnumbered_pending_issue_packet_count":evidence.unnumbered_pending_issue_packet_count, "issue_publication_action_counts": receipt_actions.json(), "source_sync_state": source_sync, "unknown_event_count": unknown_by_file.total(), "unknown_events_by_file": unknown_by_file.json(), "hook_event_coverage": hook_event_coverage, "hook_log_parse_errors": evidence.parse_errors.json(), "status_by_hook_family": nested(&status_by_family), "failure_by_hook_family": nested(&failure_by_family), "skip_by_hook_family": nested(&skip_by_family), "namespace_debt_by_hook_family": namespace_debt.json(), "oop_applicability": {"applicable_count":oop_applicable,"not_applicable_count":oop_not_applicable,"missing_reason_count":oop_missing_reason,"reasons_by_status":nested(&oop_reasons)}, "priority_problems":api_problems, "priority_next_actions":next_actions, "selection_misses": selection_misses, "issue_worker": issue_worker});
     let (markdown, compact) = crate::dashboard_render::render(&summary)?;
     let api_text = serde_json::to_string_pretty(&api).map_err(|error| error.to_string())? + "\n";
     Ok((markdown, compact, api_text, files.len(), records.len()))
@@ -2576,10 +3067,32 @@ fn run_guide(options: Options) -> Result<PathBuf, String> {
     let source_root =
         fs::canonicalize(&options.root).map_err(|error| format!("resolve source root: {error}"))?;
     let boundary = runtime_boundary(&source_root, options.runtime_root.as_deref())?;
-    let evidence = collect_evidence(&source_root, Some(boundary.root()))?;
+    let evidence = collect_evidence(&source_root, Some(boundary.root()), None)?;
+    let observation = options
+        .observation
+        .as_deref()
+        .map(|path| {
+            let bytes = boundary
+                .read_bytes(path)?
+                .ok_or_else(|| format!("selected observation is missing: {}", path.display()))?;
+            if bytes.len() > crate::prompt_revision_candidates::MAX_OBSERVATION_BYTES {
+                return Err(format!(
+                    "selected observation exceeds {} bytes",
+                    crate::prompt_revision_candidates::MAX_OBSERVATION_BYTES
+                ));
+            }
+            let value = serde_json::from_slice(&bytes)
+                .map_err(|error| format!("selected observation is invalid JSON: {error}"))?;
+            crate::prompt_revision_candidates::render_selected_observation(
+                &value,
+                &evidence.records,
+                &known_skill_ids(&evidence.root),
+            )
+        })
+        .transpose()?;
     boundary.atomic_write_text(
         &options.output,
-        &render_guide(&evidence),
+        &render_guide(&evidence, observation.as_deref()),
         options.output_mode,
     )
 }
@@ -2592,7 +3105,7 @@ pub fn run_guide_cli(args: &[String]) -> i32 {
             0
         }
         Err(error) if error.is_empty() => {
-            println!("usage: agent-canon {GUIDE_SELECTOR} [--root ROOT] [--runtime-root ROOT] [--out PATH] [--output-mode 600|644]");
+            println!("usage: agent-canon {GUIDE_SELECTOR} [--root ROOT] [--runtime-root ROOT] [--observation PATH] [--out PATH] [--output-mode 600|644]");
             0
         }
         Err(error) => {
@@ -2608,7 +3121,6 @@ pub fn run_dashboard_cli(args: &[String]) -> i32 {
         let root = fs::canonicalize(&options.root)
             .map_err(|error| format!("resolve source root: {error}"))?;
         let boundary = runtime_boundary(&root, options.runtime_root.as_deref())?;
-        let evidence = collect_evidence(&root, Some(boundary.root()))?;
         let cutoff = options.recent_days.map(|days| {
             (SystemTime::now()
                 .duration_since(UNIX_EPOCH)
@@ -2616,6 +3128,7 @@ pub fn run_dashboard_cli(args: &[String]) -> i32 {
                 .as_secs() as i64)
                 .saturating_sub(days.saturating_mul(86_400))
         });
+        let evidence = collect_evidence(&root, Some(boundary.root()), cutoff)?;
         let (markdown, compact, api, files, entries) =
             dashboard_outputs(&options, &evidence, cutoff)?;
         boundary.atomic_write_text(&options.output, &markdown, 0o600)?;
@@ -2658,8 +3171,12 @@ pub fn run_dashboard_cli(args: &[String]) -> i32 {
 
 #[cfg(test)]
 mod tests {
-    use super::{valid_source_sync, Counter, SOURCE_SYNC_SCHEMA};
+    use super::{
+        add_hook_entry, pending_issue_packets, project_oat_diagnosis, selected_values,
+        valid_source_sync, Counter, EvidenceCounts, ISSUE_PACKET_DIR, SOURCE_SYNC_SCHEMA,
+    };
     use serde_json::json;
+    use std::collections::{BTreeMap, BTreeSet};
     use std::fs;
     use std::path::Path;
 
@@ -2670,6 +3187,131 @@ mod tests {
         counter.add("a");
         counter.add("z");
         assert_eq!(counter.sorted(), vec![("z", 2), ("a", 1)]);
+    }
+
+    #[test]
+    fn requested_skill_is_selection_evidence_but_not_observed_usage() {
+        let entry = json!({
+            "hook_run_id": "requested-only",
+            "hook_log_namespace": "test",
+            "event": "UserPromptSubmit",
+            "status": "pass",
+            "skills": [],
+            "selected_skills": ["code-cleanup"],
+            "skill_selection_kind": "requested_skill",
+            "skill_observation_status": "unknown",
+            "candidate_skills": ["dependency-analysis"],
+            "skill_source_fields": ["prompt"],
+            "observed_text_field_count": 1
+        });
+        let path = Path::new("skill_usage.jsonl");
+        let selected = selected_values(&entry, path, "skill");
+        assert_eq!(selected, vec!["code-cleanup"]);
+
+        let mut counts = EvidenceCounts::default();
+        let mut reset_epochs = BTreeMap::new();
+        let known_skills =
+            BTreeSet::from(["code-cleanup".to_owned(), "dependency-analysis".to_owned()]);
+        let root = Path::new(".");
+        add_hook_entry(
+            &mut counts,
+            path,
+            &entry,
+            &known_skills,
+            &mut reset_epochs,
+            root,
+        );
+
+        assert_eq!(counts.skills.total(), 0);
+        assert_eq!(counts.candidate_skills.get("dependency-analysis"), 1);
+        assert_eq!(counts.quality.get("skill_usage_unobserved"), 1);
+    }
+
+    #[test]
+    fn oat_dashboard_projection_keeps_selected_locators_and_omits_trace_text() {
+        let projected = project_oat_diagnosis(json!({
+            "schema": "agent_canon.oat_diagnosis.v1",
+            "diagnostic_id": "diag-1",
+            "created_at": "2026-12-17T00:00:00Z",
+            "status": "partial",
+            "mode": "detection",
+            "trace_text": "must not enter dashboard projection",
+            "upstream": {"repository":"deeplearning-wisc/OAT","revision":"7aeefc14c7eacb53560b154fbf7e7ac112e980d2"},
+            "model": {"revision":"model-v1"},
+            "calibration": {"revision":"calibration-v1"},
+            "coverage_summary":{"target_runs":1,"complete_target_runs":0,"partial_target_runs":1,"original_steps":2,"scored_steps":1,"unknown_steps":1,"step_coverage":0.5},
+            "normal_detection_summary":{
+                "oat":{"complete_normal_runs":0,"normal_runs_with_candidates":0,"normal_run_false_alarm_rate":null,"scored_normal_steps":0,"selected_normal_steps":0,"normal_step_false_positive_rate":null},
+                "status_rule":{"complete_normal_runs":0,"normal_runs_with_candidates":0,"normal_run_false_alarm_rate":null,"scored_normal_steps":0,"selected_normal_steps":0,"normal_step_false_positive_rate":null},
+                "simple_representation":{"complete_normal_runs":0,"normal_runs_with_candidates":0,"normal_run_false_alarm_rate":null,"scored_normal_steps":0,"selected_normal_steps":0,"normal_step_false_positive_rate":null},
+                "llm_review":{"status":"not_run_offline"}
+            },
+            "failure_attribution_summary":{
+                "oat":{"status":"unavailable","annotated_failure_runs":0,"evaluated_failure_runs":0},
+                "status_rule":{"status":"unavailable","annotated_failure_runs":0,"evaluated_failure_runs":0},
+                "simple_representation":{"status":"unavailable","annotated_failure_runs":0,"evaluated_failure_runs":0},
+                "llm_review":{"status":"not_run_offline"}
+            },
+            "baselines":{
+                "status_rule":{"method":"visible_tool_event_error_status","threshold":0.5},
+                "simple_representation":{"method":"train_success_centroid_l2","revision":"centroid-v1","threshold":1.0,"fallback_min_detections":0},
+                "llm_review":{"status":"not_run_offline"}
+            },
+            "targets": [{
+                "run_id":"run-1","outcome":"success","rubric_id":"rubric-v1",
+                "outcome_locator":"rubric/result","coverage":"partial",
+                "original_step_count":2,"scored_step_count":1,"selected_step_count":1,
+                "unknown_step_ids":["step-b"],
+                "unknown_steps":[{"step_id":"step-b","reason":"input_unobservable","evidence_locator":"trace/steps/1"}],
+                "evaluation":{"status":"incomplete_coverage"},
+                "baseline_evaluation":{"status_rule":{"status":"incomplete_coverage"},"simple_representation":{"status":"incomplete_coverage"}},
+                "baselines":{
+                    "status_rule":{"steps":[{"step_id":"step-a","score":0.0,"threshold":0.5,"selected":false,"status":"scored"},{"step_id":"step-b","status":"unknown","selected":false}]},
+                    "simple_representation":{"steps":[{"step_id":"step-a","score":0.5,"threshold":1.0,"selected":false,"status":"scored"},{"step_id":"step-b","status":"unknown","selected":false}]}
+                },
+                "steps":[
+                    {"step_id":"step-a","score":2.0,"threshold":1.0,"selected":true,"evidence_locator":"trace/steps/0"},
+                    {"step_id":"step-b","status":"unknown","selected":false,"evidence_locator":"trace/steps/1"}
+                ]
+            }]
+        }))
+        .expect("valid OAT artifact projection");
+        assert_eq!(projected["targets"][0]["coverage"], "partial");
+        assert_eq!(
+            projected["targets"][0]["unknown_step_ids"],
+            json!(["step-b"])
+        );
+        assert_eq!(
+            projected["targets"][0]["unknown_steps"][0]["reason"],
+            "input_unobservable"
+        );
+        assert_eq!(
+            projected["targets"][0]["selected_steps"][0]["step_id"],
+            "step-a"
+        );
+        assert_eq!(
+            projected["targets"][0]["selected_steps"][0]["evidence_locator"],
+            "trace/steps/0"
+        );
+        assert_eq!(
+            projected["targets"][0]["evaluation"]["status"],
+            "incomplete_coverage"
+        );
+        assert_eq!(projected["coverage_summary"]["step_coverage"], 0.5);
+        assert_eq!(
+            projected["baselines"]["llm_review"]["status"],
+            "not_run_offline"
+        );
+        assert_eq!(
+            projected["normal_detection_summary"]["oat"]["complete_normal_runs"],
+            0
+        );
+        assert_eq!(
+            projected["failure_attribution_summary"]["oat"]["status"],
+            "unavailable"
+        );
+        assert!(projected.get("trace_text").is_none());
+        assert!(projected["targets"][0].get("steps").is_none());
     }
 
     #[test]
@@ -2714,5 +3356,59 @@ mod tests {
         .unwrap();
         assert!(valid_source_sync(&path).is_none());
         assert!(valid_source_sync(Path::new("/path/that/does/not/exist")).is_none());
+    }
+
+    #[test]
+    fn pending_issue_inventory_counts_valid_unnumbered_packets_without_private_text() {
+        let temp = tempfile::tempdir().expect("temporary pending packet root");
+        let pending = temp.path().join(ISSUE_PACKET_DIR).join("pending");
+        fs::create_dir_all(&pending).unwrap();
+        let body_digest = format!("sha256:{}", "a".repeat(64));
+        fs::write(
+            pending.join("unnumbered.json"),
+            serde_json::to_vec(&json!({
+                "schema":"agent-canon.feedback.issue-packet.v1",
+                "status":"pending",
+                "repository":"owner/repo",
+                "title":"Private title must not be copied",
+                "body_locator":"/private/body.md",
+                "body_digest":body_digest
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        fs::write(
+            pending.join("numbered.json"),
+            serde_json::to_vec(&json!({
+                "schema":"agent-canon.feedback.issue-packet.v1",
+                "status":"pending",
+                "repository":"owner/repo",
+                "number":"42",
+                "body_locator":"/private/other-body.md",
+                "body_digest":format!("sha256:{}", "b".repeat(64))
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        fs::write(
+            pending.join("resolved.json"),
+            serde_json::to_vec(&json!({
+                "schema":"agent-canon.feedback.issue-packet.v1",
+                "status":"synced",
+                "repository":"owner/repo",
+                "body_locator":"/private/resolved.md",
+                "body_digest":format!("sha256:{}", "c".repeat(64))
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+
+        let result = pending_issue_packets([temp.path().to_path_buf()]);
+        assert_eq!(result.packet_count, 2);
+        assert_eq!(result.unnumbered_count, 1);
+        assert_eq!(
+            result.issue_refs,
+            vec!["https://github.com/owner/repo/issues/42"]
+        );
     }
 }

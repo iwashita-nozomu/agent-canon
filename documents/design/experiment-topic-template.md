@@ -113,15 +113,16 @@ case codeはrun-level summary、atomic file publication、visualizationを所有
 - run-level state/summary/manifest type
 - atomic text/JSON/JSONL publication
 - case orchestrationとrun-level operational state
-- summary artifact digest readback
+- summary artifact digest readbackとfile snapshot identity
 
 独立`artifact_schema.py`と`artifact_io.py`は作らない。統合後もatomic replacement、typed terminal state、
 failure evidence、digest/readbackを維持する。
 
 ### `visualization.py`
 
-- visualization requested/not-requested/blocked/success status
-- visualization statusのatomic publication
+- visualization requested/blocked/success status
+- requested renderingのstatus JSONをatomicにpublication
+- not-requested statusは`summary.json`だけに記録し、status JSONは生成しない
 - topic固有rendererのextension point
 
 既定templateはnotebookを生成しない。topicが可視化を必要とする場合はmaterialized
@@ -140,7 +141,7 @@ experiments/<topic>/result/<run-id>/
     ├── config_snapshot.json
     ├── provenance_snapshot.toml
     ├── environment.json
-    ├── visualization-status.json
+    ├── visualization-status.json  # requested rendering only
     └── failure-evidence.json
 ```
 
@@ -151,6 +152,12 @@ artifactをrun rootへ追加しない。
 
 registry/runnerのrequired eval artifactは`summary/summary.json`と`summary/cases.jsonl`を参照する。
 旧root-level `summary.json` / `cases.jsonl`はfallbackにしない。
+
+`summary/artifact-manifest.json` schema v2 は各fileのSHA-256、size、line count、device/inodeの識別子、
+mtime/ctime（内容更新/属性変更時刻）を記録します。managed runnerは同じpathのfile identityとsnapshotが一致するときだけ
+digestを`eval_manifest.json`と`artifact_manifest.json`で共有します。更新されたmanifestやsnapshotが
+変わったfileは再読し、最終化中にeval digestとartifact digestが不一致ならrun finalizationを失敗させます。
+manifestの書き込みに失敗した場合、outer `artifact_manifest.json` は公開しません。
 
 plan の completion は question、observables、evidence targets、protocol、resource、入力・環境条件、
 operational stop condition など実行に必要な宣言だけを対象にする。研究上の結果解釈、

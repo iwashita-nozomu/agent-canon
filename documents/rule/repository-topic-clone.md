@@ -30,7 +30,9 @@ git diff --cached
 
 同じrepositoryの並行作業には `git worktree add`、別の依存repositoryには
 `git clone` を使います。新規配置の目安は `workspace/<topic>/<repo>` です。
-既存の配置はそのまま使い、branch名には対応Issue番号を含めます。
+source checkout が必要なときだけ作成します。Issue-only の読み取り・更新に
+checkout、branch、main 同期は不要です。既存の配置はそのまま使い、branch名には
+対応Issue番号を含めます。
 
 同じrepositoryの新しい作業branchを作る例です。`<path>` は今回使うcheckout、
 `<branch>` はIssue番号入りのbranch名です。
@@ -40,23 +42,30 @@ git fetch origin main
 git worktree add -b <branch> <path> origin/main
 ```
 
+`main` が選択したPR baseでない場合は、`main` の代わりにそのbase branchを使います。
+
 作成済みbranchを別checkoutで使う場合は `git worktree add <path> <branch>` を
 使います。Gitがそのbranchの使用中checkoutを示したら、その実pathを確認して
 再利用します。別repositoryを用意する場合は次の標準操作を使います。
 
 ```bash
 git clone <url> <path>
-git -C <path> switch -c <branch> origin/main
+git -C <path> switch -c <branch> origin/<base-branch>
 ```
 
-## main取込みと競合解消
+## base取込みと競合解消
 
-作業開始時とPR公開前に作業checkoutで最新mainを実マージします。
+source branch が必要な作業では、選択したPR baseを作業checkoutへ取り込みます。
+base が `main` の場合は作業開始時またはPR公開前に最新 `main` を実マージします。
+stacked PRではPRに指定された実際のbaseを使います。Issue-only 作業や、`main` をbaseに
+しない作業へ `main` 取込みを追加しません。
 
 ```bash
 git fetch origin main
 git merge origin/main
 ```
+
+`main` 以外をPR baseとして選んだ場合は、そのbase branchをfetchしてmergeします。
 
 競合時は `git status`、`git diff`、`git ls-files --unmerged` で双方の内容を確認し、
 解消したpathを `git add` または `git rm` で反映して `git merge --continue` を使います。
@@ -66,9 +75,10 @@ git merge origin/main
 
 ## 公開
 
-変更単位をpath指定でcommitし、`git push -u origin <branch>` と既存のGitHub接続で
-PRを公開します。実branch・HEAD・公開した差分を確認し、Issueへ結果を残します。
-詳しい公開責務は [pr-processing](../../agents/skills/pr-processing.md) に従います。
+依頼された場合は変更単位をpath指定でcommitし、`git push -u origin <branch>` と既存の
+GitHub接続でPRを公開します。push、PR作成・更新、Issue更新、local integration、PRの
+remote mergeは別の操作です。実branch・HEAD・公開した差分を確認し、結果を既存owner記録に
+残します。詳しい公開責務は [pr-processing](../../agents/skills/pr-processing.md) に従います。
 
 ## クリーンアップ
 

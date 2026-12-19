@@ -49,7 +49,9 @@ evidence 不一致のうち該当する理由を記録します。無関係な b
 
 ## Issue Progress Writeback
 
-Issue-backed task は、current task の authority が Issue comment write を認める場合に限り、作業が未完了の状態で handoff、停止、別 task への移動、または user turn の終了に入る前に、対象 Issue へ current state を comment します。この skill 自体は remote write authority を付与しません。authority がない場合は途中状態を既存 task / handoff に残し、Issue update は未実行として明示します。許可された Issue write は [pr-processing](pr-processing.md#publication-boundary) の既存 route を使います。
+再開に必要な最新根拠と次の判断は、実作業を所有する既存記録に一度だけ残します。Issue-only 作業、または PR のない作業では Issue がその記録です。実装の既存 PR が進捗を所有している場合は PR に詳細を置き、Issue 側は PR へのリンクと判断に必要な変化だけにします。差分がなければ重複コメントを追加しません。
+
+Issue-backed task は、current task の authority が選んだ Issue または PR への comment write を認める場合に限り、作業が未完了の状態で handoff、停止、別 task への移動、または user turn の終了に入る前に、その owner 記録へ current state を comment します。この skill 自体は remote write authority を付与しません。authority がない場合は途中状態を既存 task / handoff に残し、owner-record update は未実行として明示します。許可された Issue/PR write は [pr-processing](pr-processing.md#publication-boundary) の既存 route を使います。
 
 進捗 comment は短く、次の continuation に必要な事実だけを持ちます。
 
@@ -85,5 +87,5 @@ Report only the onboarding facts that help answer the request or choose the
 next action. Include Issue and compatible continuation state when they decide
 whether to resume or create work; summarize the repository shape and owner paths
 when orientation is needed. If an Issue-backed task stops or hands off while
-unfinished, identify the authorized progress comment or state that it was not
-written.
+unfinished, identify the selected owner record and its authorized progress
+comment, or state that the update was not written.

@@ -4,7 +4,7 @@
   "skill_count": 71,
   "command_count": 0,
   "tool_count": 0,
-  "edge_count": 305,
+  "edge_count": 303,
   "semantic_oracle": {
     "skill_node": {
       "id": "skill:start-repository",

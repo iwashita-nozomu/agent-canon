@@ -13,15 +13,16 @@ upstream design ../../documents/experiments/experiment-critical-review.md critic
 
 ## Purpose
 
-experiment topic を review し、managed runner route と topic `run.py` inner entrypoint、
-GPU/JAX 環境の所有境界、artifact / visualization.py renderer / README の契約が崩れていないかを確認します。
+既存の実験結果を比較するときは比較条件、実行証拠、claim の範囲を確認します。topic や
+runner 自体が対象なら、選択された runner の entrypoint、環境所有、artifact と renderer の
+契約も確認します。
 
 ## Use When
 
-- `experiments/<topic>/run.py`、`config.yaml`、`visualization.py`、README を review する
-- managed runner route、topic `run.py` inner entrypoint、topic 構築 tooling の責務が混同されていないか確認する
-- GPU preallocation、JAX platform、GPU visibility、worker 並列度の混入を確認する
-- 実験結果 artifact、visualization.py renderer、registered command の整合を確認する
+- 既存結果の比較条件、実行証拠、結果からの claim を review する
+- `experiments/<topic>/run.py`、`config.yaml`、`visualization.py`、README など runner/topic 実装を review する
+- managed runner route と topic runner の責務、実験結果 artifact と renderer の整合を確認する
+- 選択した実装が GPU/JAX を使う場合に、その環境所有や worker 並列度を確認する
 
 ## Review Procedure
 
@@ -30,16 +31,23 @@ GPU/JAX 環境の所有境界、artifact / visualization.py renderer / README �
 結論が変わるときは、既存の証拠と質問を返します。追加実行は条件の確定後に
 [experiment-lifecycle](experiment-lifecycle.md#method) で選びます。
 
-以下は実験基盤や成果物のレビューに適用します。
+既存結果のレビューでは、保存済みの比較条件、実行証拠、claim を照合します。既存の
+evidence で判断できる場合、run の再実行やファイル作成を求めません。CMake 等の native
+runner ではその project の既存 build、command、log、結果を読み、managed Python の成果物を
+要求しません。
+
+runner/topic 実装が対象の場合は、該当する runner の通常入口と設定・artifact 契約を確認します。
+AgentCanon managed Python topic が対象の場合は、以下の手順で既存の保証を確認します。
 
 1. `experiments/registry.toml` の registered command が managed runner から topic の
    `run.py` を呼ぶことを確認する。README の標準入口は次の形です。
-   `tools/bin/agent-canon run-managed-experiment --topic <topic> --variant <variant> -- python3 experiments/<topic>/run.py`
+   `tools/bin/agent-canon run-managed-experiment --topic <topic> --variant <variant> --skip-report-init -- python3 experiments/<topic>/run.py`
 2. runner が作る run directory と `EXPERIMENT_RUN_DIR`、topic config、raw/summary artifact の
    境界を確認する。`visualization.py` は reader/renderer であり、launcher や config 正本ではない。
-3. topic code/config に GPU visibility、JAX platform、allocator、preallocation、単一 GPU 固定、
-   serial throttle がないことを確認する。child process があれば caller environment を継承することも見る。
-4. 比較対象・case set・denominator・failure pattern・baseline を揃え、correctness、stability、
+3. topic が GPU/JAX を使う場合、topic code/config に GPU visibility、JAX platform、allocator、
+   preallocation、単一 GPU 固定、serial throttle がないことを確認する。child process があれば
+   caller environment を継承することも見る。
+4. 実験結果を比較するときは、比較対象・case set・denominator・failure pattern・baseline を揃え、correctness、stability、
    performance、解釈、limitation を分けて結果を読む。
    数値計算のreportは [Numerical and runtime results](report-writing.md#numerical-and-runtime-results)
    に沿って数値結果を先に示し、実行時の結果とのrun/case対応と数値結果の欠落を明記しているか確認する。
@@ -69,6 +77,9 @@ GPU/JAX 環境の所有境界、artifact / visualization.py renderer / README �
 文章を再作成せず、結果と claim の対応だけを判定します。
 
 ## Static Search
+
+managed Python topic の実装・環境レビューを選んだ場合だけ、対象 topic に絞って検索します。
+既存結果の比較だけなら、この検索は実行しません。
 
 ```bash
 git grep -n -E "ExperimentRunner|EXPERIMENT_RUN_DIR|JAX_|XLA_|CUDA_VISIBLE|PREALLOC|prealloc|gpu_max_slots|max_workers|subprocess|ProcessPool|multiprocessing|env=" -- \

@@ -75,9 +75,12 @@ result/<run-id>/
     ├── config_snapshot.json
     ├── provenance_snapshot.toml
     ├── environment.json
-    ├── visualization-status.json
+    ├── visualization-status.json  # rendering was requested
     └── failure-evidence.json     # failure/incomplete のとき
 ```
+
+描画しない run では状態を `summary/summary.json` に記録し、`visualization-status.json` は生成しません。
+描画を要求した場合だけ、renderer の成功または失敗状態をこの JSON にも記録します。
 
 `summary/summary.json` と `summary/cases.jsonl` が canonical path です。run root に同名の
 fallback を作成しません。case worker へ渡す出力先は `EXPERIMENT_RAW_DIR` または runner が

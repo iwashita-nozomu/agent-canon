@@ -4,30 +4,33 @@
 // upstream reference ../../../../../tests/fixtures/hook_dispatcher/python_golden.json freezes the previous active CLI and event contract.
 // upstream implementation ./hook_safety.rs owns prompt secret decisions.
 // upstream implementation ./hook_event_log.rs owns append-only hook event publication.
+// upstream implementation ./catalog/skill_routes.rs provides public Skill catalog IDs to prompt classification.
 // downstream implementation main.rs exposes the native codex-hook CLI route.
 // downstream implementation ../tests/hook_dispatcher_native.rs checks the captured CPython CLI corpus.
 // downstream reference ../../../../../tests/fixtures/hook_dispatcher/python_golden.json freezes old CLI inputs and outputs.
 // @dependency-end
 //! Native active Codex hook CLI and event dispatcher.
 
-use crate::agent_canon_source_root::resolve_agent_canon_source_root;
+use crate::agent_canon_source_root::{
+    resolve_agent_canon_source_root, resolve_source_roots, CANON_ROOT_OVERRIDE_ENV,
+    SOURCE_ROOT_OVERRIDE_ENV,
+};
 use crate::authority::{
     AttestationRequest, AttestedParent, NonEmptyTrimmedString, Nonce128, ParentRootAttestor,
 };
 use crate::behavior_event_assembly::{
     record_hook_invocation, FinalHandlerResult, HookInvocationParts,
 };
-use crate::execution_resource_projection::{
-    projection_context_payload, validate_normalized_input, validate_projection_bytes,
-    ProjectionError,
-};
+use crate::catalog::skill_routes::load_public_skill_ids;
+use crate::execution_resource_projection::{projection_context_payload, validate_projection_bytes};
+use crate::hook_event_input::PostToolUseInput;
 use crate::hook_event_log::{utc_now, HookLogContext};
 use crate::hook_safety::{payload_prompt_json, secret_block_payload, secret_kind_json};
 use crate::path_resolution::resolve_non_strict;
 use crate::prompt_classifier::PromptClassifierInputs;
 use crate::python_json::{
-    canonical_json_ascii_bytes_reject_nonfinite, parse_json, parse_json_reject_duplicates,
-    python_json_ascii_bytes, JsonArray, JsonNumber, JsonObject, JsonString, JsonValue,
+    parse_json, parse_json_reject_duplicates, python_json_ascii_bytes, JsonArray, JsonObject,
+    JsonString, JsonValue,
 };
 use crate::python_text::python_strip;
 use crate::subagent_selection::{build_coordination_receipt, select_subagents};
@@ -43,7 +46,6 @@ use std::path::{Path, PathBuf};
 
 pub const OFFICIAL_HOOK_SCHEMA: &str = "agent-canon.posttooluse-stop.v1";
 pub const HOOK_CONTRACT_SCHEMA: &str = "agent-canon.hook-contract.v1";
-pub const POST_TOOL_USE_INPUT_SCHEMA: &str = "agent-canon-post-tool-use-input/v1";
 pub const MAX_HOOK_PAYLOAD_BYTES: usize = 256 * 1024;
 
 const DISPATCHER_SOURCE_ROOT_ENV: &str = "AGENT_CANON_HOOK_SOURCE_ROOT";
@@ -81,7 +83,7 @@ pub const HOOK_EVENT_CONTRACTS: [(&str, HookEventContract); 4] = [
         HookEventContract {
             active: true,
             matchers: &["Bash|apply_patch|python|python3|Task|spawn_agent|send_input|wait_agent|close_agent|resume_agent|send_message|followup_task|list_agents|interrupt_agent"],
-            failure: "invalid_projection=fail_open; malformed_payload=fail_open; spool_failure=fail_open",
+            failure: "invalid_input=fail_open; invalid_projection=fail_open; malformed_payload=fail_open; spool_failure=fail_open",
             telemetry: "one bounded fingerprint-only local spool event",
         },
     ),
@@ -528,105 +530,6 @@ fn parse_payload(raw_payload: &[u8]) -> Option<JsonValue> {
     matches!(value, JsonValue::Object(_)).then_some(value)
 }
 
-fn normalize_post_tool_use_input(payload: &JsonValue) -> Result<JsonValue, ProjectionError> {
-    let JsonValue::Object(fields) = payload else {
-        return Err(ProjectionError::from(
-            "raw PostToolUse fields are not exact".to_owned(),
-        ));
-    };
-    if !object_has_exact_keys(
-        fields,
-        &["hookEventName", "tool_name", "tool_input", "tool_response"],
-    ) || !object_string(payload, "hookEventName")
-        .is_some_and(|value| value.equals_text("PostToolUse"))
-    {
-        return Err(ProjectionError::from(
-            "raw PostToolUse fields are not exact".to_owned(),
-        ));
-    }
-    let tool_name = object_string(payload, "tool_name").ok_or_else(|| {
-        ProjectionError::from("raw PostToolUse tool fields have invalid types".to_owned())
-    })?;
-    let tool_input = object_field(payload, "tool_input")
-        .filter(|value| matches!(value, JsonValue::Object(_)))
-        .ok_or_else(|| {
-            ProjectionError::from("raw PostToolUse tool fields have invalid types".to_owned())
-        })?;
-    let tool_response = object_field(payload, "tool_response")
-        .filter(|value| matches!(value, JsonValue::Object(_)))
-        .ok_or_else(|| {
-            ProjectionError::from("raw PostToolUse response keys are not exact".to_owned())
-        })?;
-    let JsonValue::Object(response_fields) = tool_response else {
-        unreachable!("response object was checked above");
-    };
-    if !object_has_exact_keys(response_fields, &["exit_code", "stderr", "stdout"]) {
-        return Err(ProjectionError::from(
-            "raw PostToolUse response keys are not exact".to_owned(),
-        ));
-    }
-    let exit_code = object_field(tool_response, "exit_code")
-        .filter(|value| matches!(value, JsonValue::Number(JsonNumber::Integer(_))))
-        .ok_or_else(|| {
-            ProjectionError::from("raw PostToolUse response fields have invalid types".to_owned())
-        })?;
-    let stderr = object_string(tool_response, "stderr").ok_or_else(|| {
-        ProjectionError::from("raw PostToolUse response fields have invalid types".to_owned())
-    })?;
-    let stdout = object_string(tool_response, "stdout").ok_or_else(|| {
-        ProjectionError::from("raw PostToolUse response fields have invalid types".to_owned())
-    })?;
-
-    let tool_input_bytes = canonical_json_ascii_bytes_reject_nonfinite(tool_input)
-        .map_err(|_| ProjectionError::from("raw PostToolUse tool_input is not JSON".to_owned()))?;
-    let tool_input_text = String::from_utf8(tool_input_bytes.clone())
-        .map_err(|_| ProjectionError::from("raw PostToolUse tool_input is not UTF-8".to_owned()))?;
-    let normalized_tool_input = parse_json(&tool_input_text)
-        .map_err(|_| ProjectionError::from("raw PostToolUse tool_input is not JSON".to_owned()))?;
-    let normalized_response = JsonValue::Object(JsonObject(vec![
-        (key("exit_code"), clone_integer(exit_code)?),
-        (key("stderr"), JsonValue::String(stderr.clone())),
-        (key("stdout"), JsonValue::String(stdout.clone())),
-    ]));
-    let normalized = JsonValue::Object(JsonObject(vec![
-        (key("hook_event_name"), text_value("PostToolUse")),
-        (
-            key("schema_version"),
-            text_value(POST_TOOL_USE_INPUT_SCHEMA),
-        ),
-        (
-            key("tool_input_fingerprint"),
-            text_value(&sha256_hex(&tool_input_bytes)),
-        ),
-        (key("tool_name"), JsonValue::String(tool_name.clone())),
-        (key("tool_input"), normalized_tool_input),
-        (key("tool_response"), normalized_response),
-    ]));
-    validate_normalized_input(&normalized)?;
-    Ok(normalized)
-}
-
-fn clone_integer(value: &JsonValue) -> Result<JsonValue, ProjectionError> {
-    match value {
-        JsonValue::Number(JsonNumber::Integer(value)) => {
-            Ok(JsonValue::Number(JsonNumber::Integer(value.clone())))
-        }
-        _ => Err(ProjectionError::from(
-            "raw PostToolUse response fields have invalid types".to_owned(),
-        )),
-    }
-}
-
-fn object_has_exact_keys(value: &JsonObject, expected: &[&str]) -> bool {
-    value.0.len() == expected.len()
-        && expected.iter().all(|key| {
-            value
-                .0
-                .iter()
-                .any(|(candidate, _)| candidate.equals_text(key))
-        })
-}
-
 fn official_payload(event: &str, mut payload: JsonValue) -> Result<JsonValue, String> {
     let reason = ["reason", "systemMessage"]
         .into_iter()
@@ -686,6 +589,31 @@ fn hook_root(
         }
     }
     Ok(source_root_fallback())
+}
+
+fn classifier_skill_catalog(
+    active_root: &Path,
+    environment: &BTreeMap<String, String>,
+) -> JsonValue {
+    let source_root = match resolve_source_roots(active_root, environment) {
+        Ok(roots) => Some(roots.source_root),
+        Err(_)
+            if env_value(environment, SOURCE_ROOT_OVERRIDE_ENV).is_empty()
+                && env_value(environment, CANON_ROOT_OVERRIDE_ENV).is_empty() =>
+        {
+            Some(source_root_fallback())
+        }
+        Err(_) => None,
+    };
+    let skill_ids = source_root
+        .and_then(|root| load_public_skill_ids(&root).ok())
+        .unwrap_or_default();
+    JsonValue::Array(JsonArray(
+        skill_ids
+            .into_iter()
+            .map(|skill| JsonValue::String(JsonString::from_text(&skill)))
+            .collect(),
+    ))
 }
 
 fn source_root_fallback() -> PathBuf {
@@ -765,39 +693,20 @@ fn dispatch_event(
                 telemetry.insert("safety_decision".to_owned(), "block".to_owned());
             }
         } else if event == "PostToolUse" {
-            match normalize_post_tool_use_input(payload) {
-                Ok(normalized) => {
-                    if object_string(&normalized, "tool_name")
-                        .is_some_and(|name| name.equals_text("Bash"))
-                    {
-                        let response = object_field(&normalized, "tool_response")
-                            .expect("normalized response exists");
-                        let exit_code = object_field(response, "exit_code")
-                            .expect("normalized exit code exists");
-                        if integer_is_zero(exit_code) {
-                            let stdout = object_string(response, "stdout")
-                                .and_then(JsonString::to_text)
-                                .ok_or_else(|| {
-                                    "normalized projection stdout cannot be UTF-8 encoded"
-                                        .to_owned()
-                                });
-                            match stdout {
-                                Ok(stdout) => {
-                                    if validate_projection_bytes(&stdout).is_ok() {
-                                        output = Some(projection_payload(&stdout));
-                                        status = "projection_forwarded".to_owned();
-                                    } else {
-                                        status = "invalid_projection".to_owned();
-                                    }
-                                }
-                                Err(_) => status = "invalid_projection".to_owned(),
-                            }
-                        } else {
-                            status = "unsuccessful_tool_response".to_owned();
-                        }
-                    }
+            match PostToolUseInput::parse(payload) {
+                Ok(input) if !input.invokes_managed_execution() => {
+                    status = "not_applicable".to_owned();
                 }
-                Err(_) => status = "invalid_projection".to_owned(),
+                Ok(input) => match input.response_text().and_then(|response| {
+                    validate_projection_bytes(&response).ok().map(|_| response)
+                }) {
+                    Some(response) => {
+                        output = Some(projection_payload(&response));
+                        status = "projection_forwarded".to_owned();
+                    }
+                    None => status = "invalid_projection".to_owned(),
+                },
+                Err(_) => status = "invalid_input".to_owned(),
             }
         }
     }
@@ -818,6 +727,7 @@ fn dispatch_event(
     let classifier_prompt = object_string(payload_data, "prompt")
         .cloned()
         .unwrap_or_default();
+    let classifier_catalog = classifier_skill_catalog(&active_root, environment);
     let empty_classifier_mapping = empty_object();
     let no_lane_evidence = Vec::new();
     let no_validation_evidence = Vec::new();
@@ -833,7 +743,7 @@ fn dispatch_event(
             let rules = PromptClassifierInputs {
                 prompt: &classifier_prompt,
                 repo_root: &active_root,
-                catalog: &empty_classifier_mapping,
+                catalog: &classifier_catalog,
                 routing_rules: &empty_classifier_mapping,
                 structural_lane_evidence: &no_lane_evidence,
                 validation_repair_evidence: &no_validation_evidence,
@@ -844,13 +754,6 @@ fn dispatch_event(
     };
     let handler_result = FinalHandlerResult {
         status: JsonString::from_text(&status),
-        output_kind: JsonString::from_text(if output.is_some() {
-            "block"
-        } else if status == "projection_forwarded" {
-            "additional_context"
-        } else {
-            ""
-        }),
         safe_fields: if status.starts_with("blocked_") {
             object(vec![("safety_decision", text_value("block"))])
         } else {
@@ -971,10 +874,6 @@ fn spool_event(
     Ok((fields, context, timestamp, payload_fingerprint))
 }
 
-fn integer_is_zero(value: &JsonValue) -> bool {
-    matches!(value, JsonValue::Number(JsonNumber::Integer(value)) if value == "0")
-}
-
 fn merge_object_fields(destination: &mut JsonObject, source: JsonValue) -> Result<(), String> {
     let JsonValue::Object(mut source) = source else {
         return Err("behavior event is not an object".to_owned());
@@ -997,4 +896,35 @@ fn merge_object_fields(destination: &mut JsonObject, source: JsonValue) -> Resul
 fn parse_canonical_event(bytes: &[u8]) -> Result<JsonValue, String> {
     let text = std::str::from_utf8(bytes).map_err(|error| error.to_string())?;
     parse_json(text)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{classifier_skill_catalog, CANON_ROOT_OVERRIDE_ENV, SOURCE_ROOT_OVERRIDE_ENV};
+    use crate::python_json::{JsonString, JsonValue};
+    use std::collections::BTreeMap;
+    use std::path::Path;
+
+    #[test]
+    fn hook_classifier_receives_catalog_ids_instead_of_an_empty_placeholder() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .ancestors()
+            .nth(4)
+            .expect("crate is nested below AgentCanon root");
+        let root_text = root.to_string_lossy().into_owned();
+        let environment = BTreeMap::from([
+            (SOURCE_ROOT_OVERRIDE_ENV.to_owned(), root_text.clone()),
+            (CANON_ROOT_OVERRIDE_ENV.to_owned(), root_text),
+        ]);
+
+        let catalog = classifier_skill_catalog(root, &environment);
+        let JsonValue::Array(skill_ids) = catalog else {
+            panic!("classifier catalog is an array");
+        };
+        assert!(skill_ids
+            .0
+            .iter()
+            .any(|skill| matches!(skill, JsonValue::String(skill) if skill == &JsonString::from_text("code-cleanup"))));
+        assert!(!skill_ids.0.is_empty());
+    }
 }

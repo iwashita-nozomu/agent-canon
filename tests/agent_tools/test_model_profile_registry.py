@@ -28,18 +28,11 @@ def workspace(tmp_path: Path) -> Path:
     (root / "agents").mkdir(parents=True)
     (root / ".codex/agents").mkdir(parents=True)
     (root / "agents/model_profiles.toml").write_text(
-        """schema_id = "model_profile_registry_v1"
+        """schema_id = "model_profile_registry_v2"
 registry_id = "test"
-registry_version = 1
-[writer_isolation_policy]
-current_checkout_mode = "parallel_only_for_disjoint_paths_without_shared_state"
-parallel_requirements = ["disjoint_paths", "no_shared_git_index_or_head", "no_generated_or_formatter_effects"]
-collision_action = "reject_same_checkout_root_before_spawn"
-isolated_worktree_mode = "explicit_alternative_implementation_experiment_only"
+registry_version = 2
 [role_profile_bindings]
 sol_parent = "sol_parent_high"
-[role_sandbox_bindings]
-sol_parent = "workspace-write"
 [role_instruction_templates]
 [[role_instruction_templates.sol_parent]]
 id = "role-contract"
@@ -125,7 +118,9 @@ def test_native_role_view_generation_and_readback(workspace: Path) -> None:
     role_text = (workspace / ".codex/agents/sol_parent.toml").read_text(
         encoding="utf-8"
     )
-    assert "generated role view: generated_role_view_v1" in role_text
+    assert "generated role view: generated_role_view_v2" in role_text
+    assert "sandbox_mode =" not in role_text
+    assert "approval_policy =" not in role_text
     assert "@dependency-start" not in role_text
     assert 'model = "model-sol"' in role_text
     assert "model_context_window = 1050000" in role_text

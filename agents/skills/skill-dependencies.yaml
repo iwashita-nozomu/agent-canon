@@ -93,7 +93,6 @@ skill_dependencies:
     responsibility_group: orchestration
     required_prerequisites:
     - agent-orchestration
-    - codex-task-workflow
     routing_candidates:
     - agent-orchestration
     - codex-task-workflow
@@ -432,6 +431,7 @@ skill_dependencies:
     required_prerequisites: []
     routing_candidates:
     - dependency-analysis
+    - change-review
     - structure-planning
     - structure-refactor
     - algorithm-flowchart
@@ -795,9 +795,9 @@ skill_dependencies:
     parallel_independent: []
   environment-maintenance:
     responsibility_group: delivery
-    required_prerequisites:
+    required_prerequisites: []
+    routing_candidates:
     - dependency-design
-    routing_candidates: []
     successors: []
     order_constraints: []
     parallel_independent:
@@ -823,7 +823,6 @@ skill_dependencies:
     responsibility_group: cleanup
     required_prerequisites:
     - responsibility-cleanup
-    - dependency-design
     routing_candidates:
     - dependency-design
     - environment-maintenance
@@ -835,7 +834,6 @@ skill_dependencies:
     responsibility_group: cleanup
     required_prerequisites:
     - responsibility-cleanup
-    - dependency-analysis
     routing_candidates:
     - dependency-analysis
     - structure-refactor

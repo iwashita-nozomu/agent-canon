@@ -47,12 +47,19 @@ agent-canon wiki-publish \
 
 ## Gate Contract
 
-- `REMOTE_UNINITIALIZED` blocker:
-  - emitted when the wiki remote has no default branch refs;
-  - no mutation or push is attempted.
+- Runtime boundary:
+  - `AGENT_CANON_RUNTIME_ROOT` must name an existing external runtime root;
+  - `--wiki-root` and `--summary-out` are resolved inside that root before any clone or publish action;
+  - missing or out-of-scope configuration fails without cloning or preparing files.
+- Uninitialized remote:
+  - when the wiki remote has no default branch refs, the tool reports
+    `next_action=default_branch_unavailable`;
+  - no wiki mutation or push is attempted.
 - Default-branch only:
   - wiki remote is `https://github.com/<repo>.wiki.git`;
   - branch comes only from `git ls-remote --symref <repo>.wiki.git HEAD`;
+  - an existing sidecar must have the expected `origin`, checked-out default branch,
+    clean worktree, and a local head equal to the exact remote branch head;
   - publish uses explicit `HEAD:<default branch>`.
 - Source validation:
   - `--source-commit` must be full 40-char hex and a real commit in `--source-root`.
@@ -64,6 +71,11 @@ agent-canon wiki-publish \
   - preparation formats Markdown with Pandoc's GFM writer before reviewer approval;
   - deterministic SHA-256 is computed on sorted page paths and prepared bytes;
   - publish requires exact `--expected-page-set-digest` match and rejects mismatch.
+- No-op:
+  - when all prepared bytes already match the sidecar pages, state is `NO_CHANGES`;
+  - no file write, commit, or push is performed.
+- Write scope:
+  - only changed pages from the approved prepared page set are staged and committed.
 - Publish readback:
   - verifies exact local/remote head match after `git push`.
 

@@ -226,12 +226,13 @@ fixed `execute_spark` packet dispatches directly to `spark_worker`; unresolved
 design or repair stays with its selected reasoning owner. Do not apply a second
 default, re-selection, or model fallback after the verdict is fixed.
 
-Handoff includes the selected design path/section and request clauses, established
-reuse assets and relevant tests, dependency-expanded write scope, validation route,
-and current source identity. Include a test-plan artifact only when the active
-workflow or unresolved runtime risk selected its creation. Consume the same
-`run.subagent_prompt_packet` and role prompt contract with the fresh context capsule.
-Activated design review and gate evidence must match the current artifact.
-Preserve disjoint checkout/file ownership, integration order, and the selected review owner.
+Use the [handoff packet](../COMMUNICATION_PROTOCOL.md#handoff-packet) and
+[fresh context capsule](../COMMUNICATION_PROTOCOL.md#fresh-subagent-context-capsule)
+as the sole field contract. Include route-specific artifacts only when the
+selected workflow requires them, such as a test plan for an unresolved oracle.
+Use the selected native Codex collaboration route and its role contract.
+Activated design review
+and gate evidence must match the current artifact. Preserve selected checkout
+ownership, integration order, and review responsibility.
 After each assigned unit, continue from its actual result rather than restarting
 intake or expanding unselected work.

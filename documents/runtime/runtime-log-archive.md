@@ -7,6 +7,7 @@ upstream implementation ../../tools/runtime/dispatch/agent-canon/src/eval_archiv
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/runtime_log_archive.rs canonical native archive publisher
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/eval_accumulation_check.rs eval completeness gate
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/codex_runtime_summary.rs exports bounded Codex runtime summaries
+downstream implementation ../../tools/runtime/dispatch/agent-canon/src/oat_diagnosis.rs writes a selected local-only Eval family
 downstream design runtime-log-archive-migration.md archive migration route
 @dependency-end
 -->
@@ -68,6 +69,7 @@ $RUNTIME/
     spool/private-feedback/       # host staging copy for private feedback
   tasks/<task-id>/                # logs, reports, locks, receipts
   codex-home/                     # managed isolated Codex surfaces
+  eval-results/oat-step-diagnosis/diagnoses.jsonl  # optional local OAT Eval-family artifacts
 
 $INSTALL_ROOT_PARENT/agent-canon-log/  # host-owned operational archive checkout
 ```
@@ -107,10 +109,16 @@ The durable archive layout and its operational checkout are owned by
 `agent-canon-log`; consumers should use its current branch contract rather
 than hard-code a second local layout. Bootstrap eval publication passes this
 checkout explicitly to the host archive adapter. The resident container sees
-only the external spool and never creates an archive clone under `$RUNTIME`.
+only the external spool and selected local artifacts and never creates an
+archive clone under `$RUNTIME`.
 All report manifests and snapshots use paths relative to that same explicit
-archive checkout (`agent-reports/<repo-key>/...`); `$RUNTIME` is only the
-producer spool and staging boundary.
+archive checkout (`agent-reports/<repo-key>/...`); `$RUNTIME` holds producer
+spools, staging data, and the explicitly selected local OAT diagnosis artifact.
+
+The optional `oat-step-diagnosis` command writes its score/step-locator records
+to the optional runtime-local `oat-step-diagnosis` Eval family. It stores no
+trace text or model weights and is read by the existing runtime dashboard. It
+does not publish the local family to the log archive.
 
 ## Operational responsibility and delivery routing
 
@@ -262,9 +270,13 @@ adapter; the resident tool container remains `network=none`.
 
 Publication is complete only after remote readback. A network, authentication,
 branch, collision, or readback failure leaves the original spool and a typed
-failure receipt in place. Retrying the same bytes is idempotent; different
-bytes at an occupied identity fail closed. A pending spool is not silently
-deleted and is not counted as successful publication.
+sync request in place. Re-run the same `eval sync --run-id <run-id>` command to
+resume it. The controller reuses the request only when its bytes still identify
+the same run, target, and source root; a request that differs under the same run
+ID fails closed. The archive publisher deduplicates an already published run,
+checks its remote blobs again, and reports `duplicate_noop` without appending a
+second copy. A pending spool is not silently deleted and is not counted as
+successful publication.
 
 ## Branch and retention ownership
 
@@ -322,12 +334,26 @@ Docker/Git cleanup command.
 
 ## Status and recovery
 
-`tools/bin/agent-canon runtime-log-archive-git status` and the bootstrap `status` operation show
-the resolved runtime root, archive branch/lease, pending spool, and latest
-publication receipt without generating a new report. A held lease or an
-archive branch mismatch fails closed. Resolve the owning lease or branch
-explicitly, then retry `eval sync`; do not silently fall back to source-local
-storage.
+`bootstrap status` reports resident state and its returned `receipt_path`;
+`runtime-log-archive-git status` reports archive branch match, dirty keys, and
+the next archive action. Neither command reports a selected eval run's remote
+publication result. Capture the exact `eval sync` output: its controller JSON
+includes the request status and `receipt_path`, while the archive adapter prints
+`RUNTIME_LOG_ARCHIVE_EVAL_RUN_ID`, `RUNTIME_LOG_ARCHIVE_EVAL_STATUS`,
+`RUNTIME_LOG_ARCHIVE_EVAL_COMMIT`, `RUNTIME_LOG_ARCHIVE_EVAL_TREE`,
+`RUNTIME_LOG_ARCHIVE_EVAL_REMOTE_REF`, and `RUNTIME_LOG_ARCHIVE_EVAL_BLOBS`.
+Check that exact output and receipt after retry. A held lease or an archive
+branch mismatch fails closed. Resolve the owning lease or branch
+explicitly, then retry the same `eval sync --run-id`; do not silently fall back
+to source-local storage.
+
+If the registered target mount is missing, the sync request and spool remain
+pending. Restore the original source checkout and register it through the
+existing target owner before retrying. If that checkout is unavailable, report
+the target digest and `/targets/<digest>` from the request as required recovery
+identity; keep the pending run intact. Remove a target registration created
+only for this retry after remote readback confirms publication, and preserve
+registrations that predate the retry.
 
 Bootstrap `eval sync` supplies a repository-qualified source identity.
 `archive-eval` selects that stable branch while holding the archive transaction
