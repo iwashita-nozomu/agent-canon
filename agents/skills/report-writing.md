@@ -62,6 +62,7 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/dependenc
 
 Markdownを既定とします。Google Docsでの納品は
 [既存の連携手順](README.md#installed-external-skill-handoffs) を使います。
+Notionでの納品は[Notionへのまとめ方](../../plugins/notion-summary/skills/notion-summary/SKILL.md)に従います。
 
 ## Boundary
 
