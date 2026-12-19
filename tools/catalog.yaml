@@ -2328,39 +2328,6 @@ entries:
     tests:
       - tests/agent_tools/test_generate_agent_improvement_guide.py
 
-  - id: generate-agent-runtime-dashboard
-    summary: Generates read-only dashboards and compact token-light summaries for AgentCanon runtime logs and eval results.
-    path: tools/runtime/dispatch/agent-canon/src/agent_runtime_dashboard.rs
-    family: agent_tools
-    role: docs
-    status: canonical
-    command: tools/bin/agent-canon generate-agent-runtime-dashboard
-    writes: true
-    dispatch:
-      runtime: rust
-      argv: [tools/bin/agent-canon, generate-agent-runtime-dashboard]
-      execution_plane: tool-container
-      cwd: target-root
-      env: allowlisted
-      stdin: inherited
-      stdout: inherited
-      stderr: inherited
-      exit: propagate
-      signal: propagate
-      side_effect: external-artifact
-      output_root: external-runtime
-      written_paths: []
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-      - eval/definitions/README.md
-      - documents/runtime/runtime-log-archive.md
-    tests:
-      - tests/agent_tools/test_generate_agent_runtime_dashboard.py
-
   - id: oat-step-diagnosis
     public: true
     summary: Optionally trains the pinned OAT one-class model on explicit rubric-confirmed successful traces and scores selected trace steps offline.

@@ -111,8 +111,7 @@ artifact identity; it does not prove that a route was followed in a live task.
 
 The CI route follows the same boundary: [static gates](../../.github/workflows/agent-canon-static-gates.yml)
 collect on `push` to `main`, while pull requests run the selected static `eval`
-unit. The [runtime dashboard workflow](../../.github/workflows/agent-runtime-dashboard.yml)
-collects on scheduled or manual runs and skips pull requests. CI collection is
+unit. CI collection is
 not remote publication; the host archive adapter owns that step. See the
 [main-change collection contract](../../documents/runtime/runtime-log-archive.md#main-change-eval-collection).
 

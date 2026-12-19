@@ -78,7 +78,7 @@ to the current run directory. Historical bundles remain readable by their archiv
 Mechanically regenerable report roots remain governed by
 `agent-canon generated-artifact-guard`:
 `reports/agent-eval-runs/`, `reports/dependency-review/`,
-`reports/agent-runtime-dashboard/`, `reports/agent-improvement-guide/`, `reports/hooks/`,
+`reports/agent-improvement-guide/`, `reports/hooks/`,
 `reports/.cache/`, and generated `reports/*.json`, `*.patch`, `*.txt`.
 Promote reusable findings to their document/notes owner with responsibility and
 reference evidence, not by retaining disposable output as a second canon.

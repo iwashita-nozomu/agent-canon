@@ -2,7 +2,6 @@
 # contract test
 # responsibility Tests the standalone AgentCanon GitHub workflow convention checker.
 # upstream implementation ../../tools/runtime/dispatch/agent-canon/src/github_workflow_check.rs native checker
-# upstream implementation ../../.github/workflows/agent-runtime-dashboard.yml dashboard event contract
 # upstream implementation ../../.github/workflows/agent-canon-native-release.yml native publication planning
 # downstream implementation ../../.github/workflows/agent-canon-static-gates.yml standalone gate workflow
 # @dependency-end
@@ -21,9 +20,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 AGENT_CANON_CLI = os.environ.get("AGENT_CANON_CLI")
-RUNTIME_DASHBOARD_WORKFLOW = (
-    ROOT / ".github" / "workflows" / "agent-runtime-dashboard.yml"
-)
+
 
 
 def _native_cli() -> str:
@@ -436,17 +433,3 @@ def test_workflows_do_not_restore_workspace_runtime_defaults() -> None:
     workflow_root = ROOT / ".github" / "workflows"
     for path in workflow_root.glob("*.y*ml"):
         assert "workspace/agent-canon-runtime" not in path.read_text(encoding="utf-8")
-
-
-def test_runtime_dashboard_preserves_pr_context_and_skips_diagnostics_for_prs() -> None:
-    """Keep the dashboard PR check while diagnostics run on manual/schedule events."""
-    workflow = yaml.load(
-        RUNTIME_DASHBOARD_WORKFLOW.read_text(encoding="utf-8"),
-        Loader=yaml.BaseLoader,
-    )
-
-    events = set(workflow["on"])
-    assert events == {"pull_request", "workflow_dispatch", "schedule"}
-    assert "dashboard" in workflow["jobs"]
-    dashboard_job = workflow["jobs"]["dashboard"]
-    assert dashboard_job["if"] == "github.event_name != 'pull_request'"

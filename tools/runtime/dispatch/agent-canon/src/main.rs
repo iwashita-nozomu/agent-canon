@@ -182,7 +182,6 @@ Commands:
   summarize-hlo-jsonl [--top N] [--only-case CASE] <jsonl>
   historical-skill-usage-read --path <skill_usage.jsonl>
   generate-agent-improvement-guide [--root ROOT] [--runtime-root ROOT] [--out PATH] [--output-mode 600|644]
-  generate-agent-runtime-dashboard [--root ROOT] [--runtime-root ROOT] [--out PATH] [--compact-out PATH] [--api-out PATH] [--recent-days DAYS]
   oat-step-diagnosis --input PATH --oat-root PATH --proxy-model LOCAL_SNAPSHOTS/REVISION [--provider PATH] [--device cpu|cuda] [--root PATH] [--runtime-root PATH]
   issue-sync [--repo OWNER/REPO] [--issue-url URL] [options]
   eval-accumulation-check [--root ROOT] [--runtime-root ROOT] [--family-registry PATH] [--format text|json] [--compact-out PATH]
@@ -350,11 +349,6 @@ fn main() {
     }
     if args.len() >= 2 && args[1] == agent_canon::agent_runtime_dashboard::GUIDE_SELECTOR {
         std::process::exit(agent_canon::agent_runtime_dashboard::run_guide_cli(
-            &args[2..],
-        ));
-    }
-    if args.len() >= 2 && args[1] == agent_canon::agent_runtime_dashboard::DASHBOARD_SELECTOR {
-        std::process::exit(agent_canon::agent_runtime_dashboard::run_dashboard_cli(
             &args[2..],
         ));
     }
