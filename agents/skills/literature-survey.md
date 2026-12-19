@@ -43,8 +43,8 @@ upstream design prose-reasoning-graph.md prose graph claim and evidence handoff 
 
 ## Mandatory Checklist
 
-- 外部検索、PDF取得、citation lookup の前に、同じ source / claim が既存の
-  `references/`、`documents/notes/`、`documents/`、topic report にないか確認します。
+- 外部検索、PDF取得、citation lookup の前に、同じ source / claim が既存の正本にないか確認します。
+  保存先の定めがなければ、関連する `references/`、`documents/notes/`、`documents/`、topic report を見ます。
   既存 note がある場合は更新または参照し、並行する正本を増やしません。
 - 問いに合う source mix を選び、使える場合は primary / official sources を優先します。
   source type（peer-reviewed paper、preprint、vendor doc、blog など）と関連性を確かめます。
@@ -52,10 +52,9 @@ upstream design prose-reasoning-graph.md prose graph claim and evidence handoff 
   複数資料の一致を根拠にするときは、claimごとに転載・共通原典・同じdataや実験への依存を確認します。
   同じ根拠の再掲を独立した裏付けに数えず、結論に影響する依存関係と未確認の範囲を
   既存source noteに残します。
-- 回答、report、design に使う source は tracked note / packet に残し、URL / DOI、
-  access date、利用した claim、limitation、保存 artifact の場所を記録します。
-  重要な claim は [原文位置](../../references/README.md#source-passages) へ結び付けます。
-  Notionが文献の正本なら、記録先はその既存ページ・DBとし、[Notionへのまとめ方](../../plugins/notion-summary/skills/notion-summary/SKILL.md)に従います。
+- 回答、report、design に使う source は、Notionが文献の正本なら[既存ページ・DB](../../plugins/notion-summary/skills/notion-summary/SKILL.md)、
+  それ以外では既存の tracked note / packet に記録します。どちらでも URL / DOI、access date、
+  利用した claim、limitation、保存 artifact の場所を残し、重要な claim は[原文位置](../../references/README.md#source-passages)へ結び付けます。
   query、探索日、採否理由は、探索範囲や除外判断を再現するのに
   必要な場合に残します。
 - `prose-reasoning-graph` handoff がある場合は、その unsupported-claim や
