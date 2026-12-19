@@ -560,7 +560,6 @@ fn main() {
         std::process::exit(agent_canon::chatgpt_codex_routing::run_cli(&args[2..]));
     }
 
-
     if args.len() >= 2 && args[1] == "check-dependency-headers" {
         std::process::exit(dependency_headers::run(&args[2..]));
     }
