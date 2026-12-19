@@ -130,12 +130,11 @@ from this Skill file's directory.
 
 ## Optional UIGraph Lens Evidence
 
-Use the [`code-visualization` UIGraph route](code-visualization.md#optional-external-architecture-providers)
-only when the request calls for Lens or before/after flow evidence and its
-execution boundaries are authorized. Before launch, bind the review to the
-target repository, exact committed base and head revisions, permitted read
-scope, review question, and existing test evidence. A branch comparison omits
-uncommitted changes; state that limit in the result.
+Use Lens only when selected for a before/after review and authorized. For
+viewer setup and local state, use the
+[UIGraph provider guidance](code-visualization.md#uigraph). Bind the request to
+the repository, exact committed base/head, permitted read scope, review question
+and existing test evidence. State that branch comparisons omit uncommitted changes.
 
 Lens sends reviewed code to the selected agent's model provider. Confirm that
 provider, model, and code-transfer scope are permitted before using it. A pull
@@ -192,17 +191,14 @@ separate from blockers. For a review with no actionable findings, state which
 paths and behaviors were inspected and which remain unreviewed; do not imply
 coverage beyond that evidence.
 
-Assign each actionable finding the next unused `F-<n>` ID within a review
-thread, and carry it across candidate revisions in that thread. Reset IDs only
-for a new review thread; keep them separate from advisory notes. Carry each ID
-and its prior disposition into every recheck. The ID follows the same failure
-claim, not its wording or line number: retain it when the claim remains open,
-and mark it resolved only with evidence that its reachable failure is fixed.
-Reopen a resolved or rejected claim only when new evidence invalidates that
-disposition. Give a distinct newly introduced regression the next unused ID;
-do not reuse a prior ID because the location or wording is similar.
+In multi-revision reviews or when a downstream consumer requires stable IDs,
+assign the next unused `F-<n>` within the thread. Track the same failure claim
+and disposition across revisions; use a new ID for a different regression.
+A standalone review without such a consumer needs no numbered IDs. Resolve a
+finding only on evidence of repair, and reopen a decided finding only when
+new evidence invalidates the prior disposition.
 
-Review only addressed IDs and evidence invalidated by their repair. Do not
+Review only addressed findings and evidence invalidated by their repair. Do not
 restart an unrelated full review. If the host stops before all selected paths
 are reviewed, preserve findings already checked, list remaining paths as
 unreviewed with the interruption reason, and leave the result partial. Resume

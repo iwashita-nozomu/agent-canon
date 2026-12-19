@@ -152,10 +152,8 @@ Markdown / JSON report の SOLID principle signal counts、OOP dimension、findi
 
 ## Python ファイル修正後
 
-- `ruff check --config tools/validation/code/config/ruff-magic-values.toml --select PLR2004 python`
-- `basedpyright --project tools/validation/code/config/basedpyright-explicit-any.json python tests`
-- `python3 -m pytest tests/ -q --tb=short`
-- `ruff check --config tools/validation/code/config/ruff-docstrings.toml python tests --select D,E,F,I,UP --ignore E501`
+変更した契約を通る検証を [検証の指針](../../agents/canonical/CODEX_COMPLETION.md#6-validation) で選びます。
+型、lint、テスト、docstring の必要な確認を対象範囲で実行し、適用される CI の必須条件は維持します。
 
 ## Markdown ファイル修正後
 

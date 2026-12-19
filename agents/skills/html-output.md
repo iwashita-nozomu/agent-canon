@@ -79,17 +79,6 @@ interaction improved. The example uses the local diagnostic approach described
 in [CASCA](https://x.com/i/article/2114510046587691008); its reported practice
 is not a measured improvement claim.
 
-A small rendered control used a report form whose `Save report` and `Cancel`
-buttons had identical fill, text, and border colors at 1280×800. The visible
-cause was weak primary-action hierarchy. One CSS rule gave the existing Save
-button a dark fill and white text; the fixture's contrast check measured 12.65:1.
-Playwright rendered the same local entry path and viewport before and after, and
-confirmed that the required title label and error, empty-submit blocking,
-keyboard focus order and outline, Enter-to-save behavior, and Cancel reset still
-worked. This synthetic fixture had no product palette to preserve; real UI work
-must use the owning design system's existing action token. The example does not
-claim that this color or a general redesign is the right treatment elsewhere.
-
 ## Standard document rendering
 
 For AgentCanon's document and report route, delegate ordinary Markdown-to-HTML

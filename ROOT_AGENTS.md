@@ -12,9 +12,10 @@ downstream implementation tools/runtime/dispatch/agent-canon/src/entrypoint_comp
 ## Repository Role
 
 Consumers own their product, environment, tests, credentials, and local
-instructions. Their generated [AGENTS.md](AGENTS.md) is self-contained and needs
-no AgentCanon checkout/runtime. Subtree instructions add local requirements
-without copying parent or Skill policy.
+instructions. A repository [AGENTS.md](AGENTS.md) can reference this shared file in an
+AgentCanon installation, or include it through static composition for use
+without an installation. Subtree instructions add local requirements without
+copying parent or Skill policy.
 
 ## Reader Map
 
@@ -75,6 +76,10 @@ These rules apply without a Skill/runtime.
   must reduce the owning implementation while preserving guarantees; unrelated
   document/artifact deletion does not offset source growth. Functional expansion
   needs separate current-user agreement.
+- **Branches:** Keep one topic per branch and only that topic's changes in its
+  commits and PR. Follow the repository's branch rules before creating,
+  publishing, integrating, or deleting a branch. Read-only work and Issue-only
+  work do not require a branch or checkout synchronization.
 - **Memory safety:** preserve ownership, lifetimes, access bounds, and
   synchronization before performance or implementation convenience.
 - **Tool implementation:** write agent-authored tools and task automation in
@@ -162,13 +167,9 @@ These rules apply without a Skill/runtime.
 
 ## Task Entry
 
-- Keep all requested outcomes in scope. Compare required conditions first and
-  use decision-relevant resolution and variation before favoring an option.
-  Keep agreed requirements and unchanged evidence through resumption.
-  Suggest or act only where it serves the request.
-- Organize updates and final responses around the request as a whole: state what
-  the checked evidence answers, then include details that explain that answer.
-  Add classifications when requested or when they change the answer or next action.
+- Compare required conditions first and use decision-relevant resolution and
+  variation before favoring an option. Add classifications only when requested
+  or when they change the answer or next action.
 - Use relevant skills and existing tools based on the request's intent. When
   adding or reorganizing a code responsibility, read and apply the
   `code-decomposition` skill if available before choosing where the code belongs.
@@ -188,9 +189,8 @@ These rules apply without a Skill/runtime.
   derivation. Use the configured execution container for image-owned tools;
   fix setup at the owning boundary. If required evidence is missing, return
   to verifying the original outcome. Continue independent work when blocked.
-- In the reply, give the verified result and its decision-relevant basis, then
-  concrete blockers or next decisions. Omit duplicated context and keep secrets
-  private. Preserve exact quotes and mathematical meaning.
+- Give the verified result, its decision-relevant basis, and concrete blockers or
+  next decisions. Keep secrets private. Preserve exact quotes and mathematical meaning.
 
 ## Validation Routing
 

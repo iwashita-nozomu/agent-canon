@@ -90,6 +90,7 @@ Relative destinations are resolved from the containing document, not the product
 | `CODEX_WORKFLOW.md` | Codex phase selection and active auxiliary routes | selected task phase; shared constraints remain in ROOT |
 | `ROOT_AGENTS.md` | portable common behavior and consumer owner roles | self-contained without an AgentCanon checkout |
 | consumer-specific fragment | product, build/test, placement and local instructions | maintained by the consumer |
+| referencing consumer `AGENTS.md` | reference to installed ROOT and product-specific instructions | read the reference explicitly if the client does not expand it |
 | generated consumer `AGENTS.md` | exact ROOT plus consumer-specific text | one regular tracked file, no live source dependency |
 
 Common constraints cannot be replaced by links to source-only Skills: a source-free
@@ -170,10 +171,11 @@ live projection, or alternate singular `AGENT.md` alias is added.
 
 ## Template boundary
 
-`project_template` owns its static generated AGENTS and consumer-specific fragment.
-This source change does not update that generated file, add a vendor/submodule or
-symlink dependency, or require all consumers to adopt it before PR delivery. Existing
-static-seed role/config boundaries and source-free composition tests remain in force.
+[`project_template`](https://github.com/iwashita-nozomu/project_template/blob/main/AGENTS.md)
+references the installed `~/agent-canon/ROOT_AGENTS.md` and owns its local
+instructions. It does not track a generated copy or require an AgentCanon
+checkout for its build/CI. Source-free consumers may still use static
+composition; the composer and its tests remain independent of the template.
 
 ## Responsibility-based document split
 

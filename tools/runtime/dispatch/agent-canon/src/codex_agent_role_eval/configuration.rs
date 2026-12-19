@@ -299,16 +299,26 @@ mod reasoning_effort_tests {
             fs::copy(source.join(file), root.join(file)).unwrap();
         }
         let registry = "agents/model_profiles.toml";
-        let contents = fs::read_to_string(source.join(registry))
+        let mut registry_doc = fs::read_to_string(source.join(registry))
             .unwrap()
-            .replace("\r\n", "\n");
+            .parse::<toml_edit::DocumentMut>()
+            .unwrap();
         let expected = "future_reasoning_mode";
-        let fixture_registry = contents.replace(
-            "model = \"gpt-6.3-astra\"\nreasoning_effort = \"persistent\"",
-            &format!("model = \"fixture-model\"\nreasoning_effort = \"{expected}\""),
-        );
-        assert_ne!(fixture_registry, contents);
-        fs::write(root.join(registry), fixture_registry).unwrap();
+        let profile_id = registry_doc["role_profile_bindings"]["astra_persistent"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        let profile = registry_doc["model_profiles"]
+            .as_array_of_tables_mut()
+            .unwrap()
+            .iter_mut()
+            .find(|profile| {
+                profile.get("id").and_then(toml_edit::Item::as_str) == Some(profile_id.as_str())
+            })
+            .unwrap();
+        profile["model"] = toml_edit::value("fixture-model");
+        profile["reasoning_effort"] = toml_edit::value(expected);
+        fs::write(root.join(registry), registry_doc.to_string()).unwrap();
         assert_eq!(run_role_view_operation(root, "consumer-static", true), 0);
 
         let mut configs = load_configs(root).unwrap();
@@ -326,6 +336,11 @@ mod reasoning_effort_tests {
         assert!(findings.iter().any(|finding| {
             finding.target == "astra_persistent"
                 && finding.detail == format!("expected-{expected}-reasoning")
+        }));
+        assert!(findings.iter().any(|finding| {
+            finding.target == "astra_persistent"
+                && finding.check == "profile-attribution"
+                && finding.detail == "runtime-view-divergence"
         }));
     }
 }

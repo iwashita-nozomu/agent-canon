@@ -4,7 +4,7 @@
 # upstream design README.md tool documentation placement policy
 # upstream design ../../tools/catalog.yaml structured AgentCanon tool catalog
 # downstream implementation ../../tools/runtime/dispatch/agent-canon/src/catalog/tool_catalog.rs validates one-to-one tool docs
-# downstream implementation ../../tests/agent_tools/test_tool_catalog.py validates visualization tool-doc registration
+# downstream implementation ../../tools/runtime/dispatch/agent-canon/tests/catalog_native.rs validates visualization tool-doc registration
 # @dependency-end
 
 catalog_kind = "agent_canon_tool_docs"

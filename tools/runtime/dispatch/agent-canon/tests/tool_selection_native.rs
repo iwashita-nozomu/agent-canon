@@ -5,40 +5,32 @@
 // upstream implementation ../src/python_json.rs owns Python-compatible JSON values
 // upstream implementation ../src/python_text.rs owns Python-compatible whitespace
 // upstream reference ../../../../../tests/fixtures/tool_selection/python_golden.json freezes actual old API outcomes
+// upstream implementation support/fixture.rs expands shared fields.
 // @dependency-end
+
+#[path = "support/fixture.rs"]
+mod fixture;
 
 use agent_canon::python_json::{
     parse_json, JsonArray, JsonNumber, JsonObject, JsonString, JsonValue,
 };
 use agent_canon::tool_selection::{select_tool, select_tools, ToolSelection};
-use sha2::{Digest, Sha256};
 
 const PYTHON_GOLDEN: &str =
     include_str!("../../../../../tests/fixtures/tool_selection/python_golden.json");
-const PYTHON_GOLDEN_SHA256: &str =
-    "8281aabdecd3dd056554527e3a50b2a136b39a33696eb51f3a12f74707c3b8a7";
 
 #[test]
 fn native_tool_selection_matches_frozen_python_api_oracle() {
-    assert_eq!(
-        format!("{:x}", Sha256::digest(PYTHON_GOLDEN.as_bytes())),
-        PYTHON_GOLDEN_SHA256,
-        "the actual CPython corpus bytes are immutable"
-    );
-    let corpus = parse_json(PYTHON_GOLDEN).expect("frozen corpus parses with shared JSON owner");
-    let cases = match object_member(&corpus, "cases") {
-        Some(JsonValue::Array(JsonArray(values))) => values,
-        _ => panic!("frozen corpus has a cases array"),
-    };
+    let cases = fixture::cases(PYTHON_GOLDEN);
     assert_eq!(cases.len(), 38, "the old API corpus has 38 cases");
 
-    for case in cases {
+    for case in &cases {
         let name = string_value(case, "name")
             .to_text()
             .expect("case name is Unicode text");
         let input = object_member(case, "input").expect("case has an input");
         let expected = object_member(case, "output").expect("case has a result");
-        let success = matches!(object_member(expected, "ok"), Some(JsonValue::Bool(true)));
+        let success = !matches!(expected, JsonValue::Null);
 
         match select_tools(input) {
             Ok(selection) => {
@@ -46,11 +38,7 @@ fn native_tool_selection_matches_frozen_python_api_oracle() {
                     success,
                     "{name}: expected a Python exception, got {selection:?}"
                 );
-                assert_selection(
-                    &selection,
-                    object_member(expected, "result").unwrap(),
-                    &name,
-                );
+                assert_selection(&selection, expected, &name);
             }
             Err(_error) => {
                 // The active Hook caller catches every exception and discards

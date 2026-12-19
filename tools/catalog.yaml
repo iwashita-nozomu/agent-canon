@@ -8,7 +8,7 @@
 # downstream implementation runtime/dispatch/agent-canon/src/catalog/skill_routes.rs routes explicit capabilities
 # downstream implementation runtime/dispatch/agent-canon/src/tool_drift.rs checks catalog drift contracts
 # downstream design ../documents/tools/tool-docs.toml maps same-named tool docs
-# downstream implementation ../tests/agent_tools/test_tool_catalog.py validates canonical visualization tool registration
+# downstream implementation ../tools/runtime/dispatch/agent-canon/tests/catalog_native.rs validates canonical visualization tool registration
 # @dependency-end
 
 version: 1
@@ -294,7 +294,7 @@ entries:
     docs:
       - documents/tools/README.md
     tests:
-      - tests/tools/test_design_doc_runtime_boundaries.py
+      - tools/runtime/dispatch/agent-canon/tests/design_organizer_native.rs
       - tools/runtime/dispatch/agent-canon/tests/design_duplicates_native.rs
 
   - id: find-similar-designs
@@ -327,7 +327,7 @@ entries:
     docs:
       - documents/tools/agent-canon.md
     tests:
-      - tests/tools/test_design_doc_runtime_boundaries.py
+      - tools/runtime/dispatch/agent-canon/tests/design_organizer_native.rs
       - tools/runtime/dispatch/agent-canon/tests/design_similarity_native.rs
 
   - id: organize-designs
@@ -361,7 +361,6 @@ entries:
     docs:
       - documents/tools/agent-canon.md
     tests:
-      - tests/tools/test_design_doc_runtime_boundaries.py
       - tools/runtime/dispatch/agent-canon/tests/design_organizer_native.rs
       - tools/runtime/dispatch/agent-canon/tests/source_mutation_native.rs
 
@@ -398,7 +397,7 @@ entries:
       - tools/README.md
       - documents/tools/README.md
     tests:
-      - tests/agent_tools/test_tool_catalog.py
+      - tools/runtime/dispatch/agent-canon/tests/catalog_native.rs
 
   - id: tool-drift
     summary: Checks dependency-manifest trace links between tools, workflows, and docs.
@@ -457,7 +456,7 @@ entries:
       - documents/runtime/SHARED_RUNTIME_SURFACES.md
       - documents/runtime/shared-runtime-surfaces.toml
     tests:
-      - tests/agent_tools/test_surface_manifest.py
+      - tools/runtime/dispatch/agent-canon/tests/catalog_surfaces_native.rs
 
   - id: render-dependency-manifest-graph
     public: true
@@ -1008,7 +1007,7 @@ entries:
       - agents/canonical/ARTIFACT_PLACEMENT.md
       - templates/agents/closeout_gate.md
     tests:
-      - tests/agent_tools/test_generated_artifact_guard.py
+      - tools/runtime/dispatch/agent-canon/tests/generated_artifact_guard_native.rs
 
   - id: compose-consumer-entrypoint
     public: true
@@ -1118,7 +1117,7 @@ entries:
       - documents/contracts/template-bundle-manifest.toml
       - agents/skills/experiment-lifecycle.md
     tests:
-      - tests/agent_tools/test_tool_catalog.py
+      - tools/runtime/dispatch/agent-canon/tests/catalog_native.rs
       - tests/agent_tools/test_tool_dispatch.py
       - tools/runtime/dispatch/agent-canon/tests/managed_experiment_native.rs
 
@@ -1226,7 +1225,7 @@ entries:
       - documents/design/dependency-manifest-design.md
       - documents/design/source-owned-dependency-validation.md
     tests:
-      - tests/agent_tools/test_graph_client_source_projection.py
+      - tools/runtime/dispatch/agent-canon/tests/graph_client_source_projection_native.rs
       - tests/agent_tools/test_dependency_graph_cycles.py
       - tests/agent_tools/test_check_dependency_headers.py
       - tests/agent_tools/test_prose_reasoning_graph.py
@@ -2001,7 +2000,7 @@ entries:
       - tools/README.md
       - documents/conventions/coding-conventions-logging.md
     tests:
-      - tests/agent_tools/test_check_run_log_contract.py
+      - tools/runtime/dispatch/agent-canon/tests/contract_cli_native.rs
 
   - id: python-algorithm-contract-check
     summary: Validates amp algorithm module public surface, callable Algorithm, nested ownership, and concrete Info schema with Rust analysis over Python AST JSON.
@@ -2079,7 +2078,7 @@ entries:
       - documents/tools/oop/python/rule_inventory.md
       - documents/conventions/object-oriented-design.md
     tests:
-      - tests/agent_tools/test_oop_rule_inventory.py
+      - tools/runtime/dispatch/agent-canon/tests/catalog_surfaces_native.rs
 
   - id: oop-cpp-readability
     public: true
@@ -2117,7 +2116,7 @@ entries:
       - documents/tools/oop/cpp/rule_inventory.md
       - documents/conventions/object-oriented-design.md
     tests:
-      - tests/agent_tools/test_oop_rule_inventory.py
+      - tools/runtime/dispatch/agent-canon/tests/catalog_surfaces_native.rs
 
   - id: review-backlog-scan
     summary: Runs root plus AgentCanon cross-repo inspection, semantic review artifacts, and optional provider-comparison reports into a run-bundle report.
@@ -2259,7 +2258,7 @@ entries:
       - documents/tools/README.md
       - documents/tools/run_evaluation.md
     tests:
-      - tests/agent_tools/test_evaluate_agent_run.py
+      - tools/runtime/dispatch/agent-canon/tests/run_evaluation_native.rs
       - tools/runtime/dispatch/agent-canon/tests/run_evaluation_native.rs
 
   - id: opst-training-fixture
@@ -2628,4 +2627,4 @@ entries:
       - documents/tools/README.md
       - documents/tools/extract_docx.md
     tests:
-      - tests/tools/test_extract_docx.py
+      - tools/runtime/dispatch/agent-canon/tests/extract_docx_native.rs

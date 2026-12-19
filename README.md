@@ -127,6 +127,34 @@ This keeps the source and artifact identity established by CI through publicatio
 [外部Skillの共通導入手順](agents/skills/README.md#external-skill-installation-and-updates)
 を使います。導入するSkill名または配布元URLを組み込みの`skill-installer`へ渡します。
 
+## Notionまとめプラグイン（任意）
+
+調査・文献・会話をNotionに整理する[スキル](plugins/notion-summary/skills/notion-summary/SKILL.md)と、
+公式Notion MCPの接続先を一緒に配布します。標準のAgentCanonプラグインや起動・同期には追加しません。
+
+既存のNotion接続で作業できる環境は、上記スキル本文を参照し、MCPを二重に追加しません。
+スキルと接続先をまとめて導入するときは、対象のCodexが使う `CODEX_HOME` で次を実行します。
+AgentCanonの分離起動を使う場合は、その起動用に用意した `codex-home/` を選びます。
+
+```bash
+codex plugin marketplace add iwashita-nozomu/agent-canon
+codex plugin add notion-summary@agent-canon-extras
+```
+
+`plugin add` がない版では、対応版へ更新するか、ChatGPTデスクトップのCodexで
+Pluginsから `AgentCanon Extras` の `Notion Summary` を選びます。
+環境ごとに使うNotionアカウント・ワークスペースを承認してください。
+共有されるのは定義と指針であり、OAuth設定・トークン、ページや共有権限は同期しません。
+
+導入後、新しいセッションでスキルを選び、指定した既存ページを読み取れることを確認します。
+OAuthが必要な場合はクライアントの案内に従います。CLIで認証する場合のサーバー名は
+`codex mcp list` で確認します。この読み取り確認は書き込み権限を制限する設定ではありません。
+配布元の一覧を更新するには `codex plugin marketplace upgrade agent-canon-extras`、
+導入済みプラグインを外すには `codex plugin remove notion-summary@agent-canon-extras` を使います。
+
+[Codexのプラグイン配布](https://developers.openai.com/plugins/build/plugins) ·
+[Notion公式の接続手順](https://developers.notion.com/guides/mcp/get-started-with-mcp#codex-chatgpt)
+
 ## Codex plugin distribution
 
 The `codex-user` profile exports a source-free plugin with its local references

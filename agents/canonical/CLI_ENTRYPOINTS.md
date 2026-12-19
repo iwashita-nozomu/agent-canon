@@ -74,38 +74,32 @@ Task admission and release are explicit:
 `install` and `update` create one explicit control-root directory link for
 skills, per-file role links, and the personal `~/.codex/config.toml` source.
 They preserve foreign entries and do not link project hooks or
-authentication/session/cache state. `codex prepare` remains an isolated
-runtime-local Codex home;
-`codex launch` sets `CODEX_HOME` only for the launched child:
+authentication/session/cache state. `codex launch` prepares and exports the
+isolated Codex home, then sets `CODEX_HOME` only for the launched child.
 
 ```bash
-"$BOOTSTRAP" "${COMMON[@]}" codex prepare
 "$BOOTSTRAP" "${COMMON[@]}" codex launch --project-root "$TARGET"
 ```
+
+Use `codex prepare` separately only when preparing the isolated home without
+starting Codex.
 
 ## Evaluation and archive
 
 ```bash
 "$BOOTSTRAP" "${COMMON[@]}" eval collect --root "$TARGET" --run-id <run-id>
-"$BOOTSTRAP" "${COMMON[@]}" eval sync --run-id <run-id>
 ```
 
-Collection runs the registered producers inside the tool image. Sync is the
-Host Git publication adapter and completes only after remote ref/tree/blob
-readback from `agent-canon-log`.
+Collection runs the registered producers inside the tool image. Use the
+[Eval publication route](../skills/agent-eval-accumulation.md) only when archive
+publication is selected. It completes after remote ref/tree/blob readback.
 
 ## Closeout
 
-```bash
-"$BOOTSTRAP" "${COMMON[@]}" status
-"$BOOTSTRAP" "${COMMON[@]}" stop
-"$BOOTSTRAP" "${COMMON[@]}" gc
-"$BOOTSTRAP" "${COMMON[@]}" uninstall
-```
-
-After absence readback, remove the exact task-owned runtime directory. Never
-use `docker system prune`; never remove a resource that is not bound to the
-installation's recorded ID and ownership labels.
+Read `status` when needed. Choose stop, garbage collection, or uninstall only for
+its purpose and with the applicable authority; ordinary task completion does not
+stop or remove the shared installation. See [cleanup and recovery](../../CONTAINER_OPERATIONS.md#cleanup-and-recovery)
+for ownership, preservation, and readback. Never use `docker system prune`.
 
 Project builds, tests, GPU selection, and application dependencies remain
 project-owned and do not run through this tool container.

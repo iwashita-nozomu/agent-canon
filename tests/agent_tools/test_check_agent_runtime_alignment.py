@@ -264,7 +264,47 @@ def test_native_runtime_alignment_detects_inactive_hook_registration(
 
     result = run_alignment(root)
     assert result.returncode == 1
-    assert "inactive-event-must-not-be-registered" in result.stdout
+    hook_findings = [line for line in result.stdout.splitlines() if "hook:Stop:" in line]
+    assert hook_findings == [
+        "AGENT_RUNTIME_ALIGNMENT_FINDING=hook:Stop:inactive-event-must-not-be-registered"
+    ]
+
+
+@pytest.mark.parametrize("empty", [False, True])
+def test_native_runtime_alignment_reports_missing_or_empty_active_hook_once(
+    tmp_path: Path, empty: bool
+) -> None:
+    root = alignment_workspace(tmp_path)
+    hooks_path = root / ".codex/hooks.json"
+    hooks = json.loads(hooks_path.read_text(encoding="utf-8"))
+    if empty:
+        hooks["hooks"]["UserPromptSubmit"] = []
+    else:
+        del hooks["hooks"]["UserPromptSubmit"]
+    hooks_path.write_text(json.dumps(hooks, indent=2) + "\n", encoding="utf-8")
+
+    result = run_alignment(root)
+    assert result.returncode == 1
+    hook_findings = [
+        line for line in result.stdout.splitlines() if "hook:UserPromptSubmit:" in line
+    ]
+    assert hook_findings == [
+        "AGENT_RUNTIME_ALIGNMENT_FINDING=hook:UserPromptSubmit:hook-must-be-configured"
+    ]
+
+
+def test_native_runtime_alignment_checks_role_authority_link(tmp_path: Path) -> None:
+    root = alignment_workspace(tmp_path)
+    path = root / "agents/canonical/CODEX_SUBAGENTS.md"
+    observed = path.read_text(encoding="utf-8")
+    path.write_text(
+        observed.replace("../../.codex/README.md#model-settings", "missing.md"),
+        encoding="utf-8",
+    )
+
+    result = run_alignment(root)
+    assert result.returncode == 1
+    assert "missing-model-settings-owner-link" in result.stdout
 
 
 def test_native_runtime_alignment_detects_missing_role_authority_doc_marker(

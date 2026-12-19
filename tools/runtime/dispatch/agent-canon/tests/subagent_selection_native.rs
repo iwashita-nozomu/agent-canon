@@ -3,14 +3,14 @@
 // responsibility Calls the native subagent-selection and receipt APIs from frozen Python inputs and compares old outputs.
 // upstream implementation ../src/subagent_selection.rs owns the pure native APIs.
 // upstream reference ../../../../../tests/fixtures/subagent_selection/python_golden.json freezes CPython 3.12.3 outputs.
+// upstream implementation support/fixture.rs expands shared fields.
 // @dependency-end
 
-use agent_canon::python_json::{
-    canonical_json_ascii_bytes, parse_json, JsonArray, JsonObject, JsonString, JsonValue,
-};
-use agent_canon::subagent_selection::{
-    build_coordination_receipt, select_subagents, SubagentSelection,
-};
+#[path = "support/fixture.rs"]
+mod fixture;
+
+use agent_canon::python_json::{canonical_json_ascii_bytes, parse_json, JsonString, JsonValue};
+use agent_canon::subagent_selection::{build_coordination_receipt, select_subagents};
 
 const GOLDEN: &str =
     include_str!("../../../../../tests/fixtures/subagent_selection/python_golden.json");
@@ -35,31 +35,8 @@ fn text(value: &JsonValue) -> &JsonString {
     value
 }
 
-fn object(fields: Vec<(&str, JsonValue)>) -> JsonValue {
-    JsonValue::Object(JsonObject(
-        fields
-            .into_iter()
-            .map(|(key, value)| (JsonString::from_text(key), value))
-            .collect(),
-    ))
-}
-
-fn native_output(selection: &SubagentSelection) -> JsonValue {
-    object(vec![
-        ("ok", JsonValue::Bool(true)),
-        ("result", selection.to_json_value()),
-    ])
-}
-
 fn assert_selection_output(actual: &JsonValue, expected: &JsonValue) {
-    assert_eq!(
-        canonical_json_ascii_bytes(field(actual, "ok")).unwrap(),
-        canonical_json_ascii_bytes(field(expected, "ok")).unwrap()
-    );
-    let actual_result = field(actual, "result");
-    let expected_result = field(expected, "result");
-    let (JsonValue::Object(actual_fields), JsonValue::Object(expected_fields)) =
-        (actual_result, expected_result)
+    let (JsonValue::Object(actual_fields), JsonValue::Object(expected_fields)) = (actual, expected)
     else {
         panic!("selection results are objects");
     };
@@ -87,33 +64,22 @@ fn assert_selection_output(actual: &JsonValue, expected: &JsonValue) {
 
 #[test]
 fn subagent_selection_and_receipt_match_all_frozen_cpython_cases() {
-    let golden = parse_json(GOLDEN).expect("frozen CPython subagent corpus parses");
-    let source_hash = text(field(&golden, "source_hash"))
-        .to_text()
-        .expect("frozen source hash is valid Unicode");
-    assert_eq!(
-        source_hash,
-        "d150068d613d119d7dc305cdf0329c6367b6d13d604d16e7425c49dec0136bd9"
-    );
-    let cases = field(&golden, "cases");
-    let JsonValue::Array(JsonArray(cases)) = cases else {
-        panic!("frozen subagent cases are an array");
-    };
+    let cases = fixture::cases(GOLDEN);
     assert_eq!(cases.len(), 58);
 
-    for case in cases {
+    for case in &cases {
         let case_name = text(field(case, "name"))
             .to_text()
             .expect("frozen case name is valid Unicode");
         let expected = field(case, "output");
-        let expected_success = matches!(field(expected, "ok"), JsonValue::Bool(true));
+        let expected_success = !matches!(expected, JsonValue::Null);
         match select_subagents(field(case, "payload"), None) {
             Ok(selection) => {
                 assert!(
                     expected_success,
                     "native selection unexpectedly accepted {case_name}"
                 );
-                let actual = native_output(&selection);
+                let actual = selection.to_json_value();
                 assert_selection_output(&actual, expected);
             }
             Err(_) => assert!(

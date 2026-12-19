@@ -30,13 +30,13 @@ relative URLの解決はGitに任せ、必要ならsubmodule内の `git remote g
 
 ## 依存PRとconsumerへの採用
 
-1. 依存repositoryのIssueと変更範囲を決め、Issue番号入りbranchで最新mainを実マージします。
-   依存側の変更・必要な削除を終えてから、その責務に必要な検証を行います。
-2. commit/pushして依存PRを公開し、repository・PR・実commitを読み戻します。
+1. 依存sourceの変更を選んだ場合だけ、対応Issueの作業branchで [実際のPR base](repository-topic-clone.md#base取込みと競合解消) を取り込み、変更・削除と選択した検証を終えてから、認可された依存PRを公開し実commitを確認します。
+2. 公開済みのrevisionを採用するだけなら、依存作業branch・base取込み・新規PRは不要です。そのrevisionと出所を確認します。
 3. consumerがexact pinを使う場合は、採用するcommitを既存manifest・lock・gitlinkへ反映します。
    buildが読むcheckoutもその入力と照合してconsumerを検証します。通常の依存解決を使う
    consumerは、その既存方式を使い、実際に採用された入力を確認します。
-4. consumerのIssue/PRへ依存PR、採用commit、変更path、実入力と検証結果を記録します。
+4. consumerのIssue/PRへ、利用した依存PRまたはrevision、変更path、実入力と検証結果を記録します。
+   入力を更新した場合は、その変更が影響するconsumer検証を行います。
    入力を更新した場合は、その変更が影響するconsumer検証を行います。
 
 依存単体の開発検証と、consumerが採用したpinによる検証は、それぞれの入力で報告します。

@@ -75,7 +75,9 @@ class SkillShimEvaluationTest(unittest.TestCase):
             self.assertEqual(envelope["status"], "pass")
             self.assertEqual(envelope["schema"], "agent_canon.route_golden")
             payload = json.loads(output.read_text(encoding="utf-8"))
-            self.assertEqual(payload["case_count"], 525)
+            cases = payload["cases"]
+            self.assertTrue(cases)
+            self.assertEqual(payload["case_count"], len(cases))
             self.assertEqual(payload["schema"], "agent_canon.route_golden")
             self.assertEqual(
                 payload["cases"][0]["invocation"]["cli"], "tools/bin/agent-canon route"

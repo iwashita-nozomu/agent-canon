@@ -5,7 +5,7 @@
 // upstream design ../../../../../documents/conventions/common/01_principles.md canonical simplicity principle
 // upstream implementation python_ast.rs reuses Python AST parsing and source line offsets
 // upstream implementation path_resolution.rs shared path exclusion contract
-// downstream implementation ../../../../../tests/agent_tools/test_check_run_log_contract.py CLI behavior oracles
+// downstream implementation ../tests/contract_cli_native.rs CLI behavior oracles
 // @dependency-end
 
 use crate::python_ast::{line_at_offset, node_line, normalize_python_newlines};

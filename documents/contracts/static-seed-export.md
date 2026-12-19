@@ -48,7 +48,7 @@ instruction file、AgentCanon checkout、source symlink は seed に混ぜませ
 
 ## Consumer-static role projection
 
-38 個の role file は、単一の `agents/model_profiles.toml` を読む materializer の
+`.codex/config.toml` が参照する role file は、`agents/model_profiles.toml` を読む materializer の
 in-memory `consumer-static` mode から生成します。live mode の
 `developer_instructions` と executable role fields は変更せず、static mode だけが
 producer path を source-neutral な clause と閉じた obligation fragment に置き換えます。

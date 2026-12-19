@@ -190,7 +190,13 @@ def test_workflow_triggers_and_one_authoritative_selector() -> None:
     assert set(config["on"]) == {"pull_request", "push", "workflow_dispatch"}
     assert config["on"]["push"]["branches"] == ["main"]
     assert config["permissions"] == {"contents": "read"}
-    assert set(config["jobs"]) == {"select-static-units", "static-gates"}
+    classifier_steps = [
+        (job_id, item.get("id"))
+        for job_id, job in config["jobs"].items()
+        for item in job.get("steps", [])
+        if '" classify-path-risk' in item.get("run", "")
+    ]
+    assert classifier_steps == [("select-static-units", "select")]
     selector = config["jobs"]["select-static-units"]
     assert "if" not in selector
     assert "--full-confidence" in str(selector)
@@ -844,7 +850,10 @@ def test_contract_unit_passes_selected_native_cli_to_alignment(
         + text.split("run_contracts() {", 1)[1].split("\n}\n\nrun_eval()", 1)[0]
         + "\n}\n"
     )
-    setup = "unset AGENT_CANON_NATIVE_BIN\npython3() { :; }\n"
+    setup = (
+        "unset AGENT_CANON_NATIVE_BIN\npython3() { :; }\n"
+        'run_rust() { printf "RUST_TEST=%s\\n" "$*"; }\n'
+    )
     if explicit_cli:
         setup += (
             "export AGENT_CANON_CLI="
@@ -870,6 +879,7 @@ def test_contract_unit_passes_selected_native_cli_to_alignment(
         SELECTED=str(selected),
     )
     assert result.returncode == checker_exit, result.stderr
+    assert result.stdout.splitlines().count("RUST_TEST=test run_evaluation_native") == 1
     assert selected.read_text().strip() == ("explicit" if explicit_cli else "default")
     assert calls.read_text().splitlines() == [
         "check-agent-runtime-alignment",

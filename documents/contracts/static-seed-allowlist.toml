@@ -10,6 +10,7 @@ version = 1
 source_repository = "iwashita-nozomu/agent-canon"
 files = [
   ".codex/agents/artifact_reviewer.toml",
+  ".codex/agents/astra_persistent.toml",
   ".codex/agents/benchmark_reviewer.toml",
   ".codex/agents/citation_evidence_reviewer.toml",
   ".codex/agents/cpp_reviewer.toml",

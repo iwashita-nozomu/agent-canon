@@ -1,0 +1,22 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "notion-summary",
+  "version": "0.1.0",
+  "description": "調査・文献・会話の要点を、根拠とともにNotionの正本へ整理します。",
+  "repository": "https://github.com/iwashita-nozomu/agent-canon",
+  "license": "Apache-2.0",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Notion Summary",
+        "shortDescription": "調査・文献・会話の要点をNotionへ整理します。",
+        "developerName": "AgentCanon",
+        "category": "Productivity",
+        "capabilities": [
+          "Read",
+          "Write"
+        ]
+      }
+    }
+  }
+}

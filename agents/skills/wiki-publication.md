@@ -30,24 +30,22 @@ repo responsibilities.
 1. Validate request metadata, writer/reviewer identity, and the explicit external
    runtime root. Resolve the wiki sidecar path inside that runtime before Git runs;
    missing or out-of-scope runtime configuration stops before remote reads or clone.
-2. Read `agents/skills/catalog.yaml` entry for `wiki-publication` and the runtime
-   skill instructions.
-3. Resolve target wiki remote from `<repo>.wiki.git`. If it has no default branch
+2. Resolve target wiki remote from `<repo>.wiki.git`. If it has no default branch
    refs, the tool returns `next_action=default_branch_unavailable` and does not
    mutate the wiki. Once initialized, clone the default branch when needed and
    require the checked-out branch to equal it. For an existing sidecar, require its
    `origin` to match the selected wiki, its local head to match the exact remote
    default-branch head, and its worktree to be clean.
-4. Inventory all top-level `.md` pages in the selected wiki sidecar; require
+3. Inventory all top-level `.md` pages in the selected wiki sidecar; require
    `Home.md`, `_Sidebar.md`, and `_Footer.md`.
-5. Format each page with the [Pandoc GFM writer](../../documents/design/formatting.md#markdown-execution),
+4. Format each page with the [Pandoc GFM writer](../../documents/design/formatting.md#markdown-execution),
    bind the exact source commit marker,
    and compute deterministic SHA-256 over sorted page path+bytes.
-6. In check mode, return digest and summary; publish requires
+5. In check mode, return digest and summary; publish requires
    `--expected-page-set-digest` to match exactly that digest. If no prepared page
    differs from the existing page set, return `NO_CHANGES` without write, commit,
    or push.
-7. When changes exist, write and stage only changed prepared pages, commit them,
+6. When changes exist, write and stage only changed prepared pages, commit them,
    push only `HEAD:<default branch>`, and read back exact remote branch head.
 
 ## Output Contract

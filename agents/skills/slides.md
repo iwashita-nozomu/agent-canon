@@ -76,9 +76,8 @@ aspect ratios, and size text boxes from content. Use the installed helper API
 for text/image geometry when available. Retain chart data and formula sources.
 Use [code-visualization](code-visualization.md) for selected diagram rendering.
 
-A requested `.pptx` needs an actual PowerPoint file. Retain the authoring source
-and required assets so the deck can be rebuilt. For Markdown decks, use their
-existing presentation renderer and the requested export format.
+Deliver the requested file format. For Markdown decks, use their existing
+renderer.
 
 ## PowerPoint comments
 
@@ -114,8 +113,10 @@ and consistency. Use existing bounds/font checks where the chosen tool provides 
 Review affected slides again after layout-affecting edits. Preserve review
 evidence useful to the request without a fixed screenshot count.
 
-Deliver the deck, required authoring inputs, and actual review results. Missing
-rendering or material layout defects remain unverified or unresolved. Link a
+Deliver the deck and actual review results. Include the authoring inputs for
+a new deck or an explicit reproducibility request, not for a bounded edit to
+an existing editable deck. Missing rendering or material layout defects remain
+unverified or unresolved. Link a
 requested cumulative report to the reviewed deck through [report-writing](report-writing.md).
 
 ## Upstream reuse

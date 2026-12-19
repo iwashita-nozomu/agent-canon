@@ -62,9 +62,11 @@ localize the failure and inspect its run and revision references; choose
 no-change when the evidence is insufficient or the event is an isolated
 execution slip; map a recurring failure to its responsible controller, base
 prompt, specialization, or skill; and check the actual write target, changed
-region, preserved authority clauses, candidate digest, fresh training and
-selection readbacks, regressions, and retained final holdout. Evaluate inherited
-roles before changing a base prompt. Try a skill before adding an agent for a
+region, preserved authority clauses, candidate digest, and regressions. For
+claims about unseen tasks, retain the independent final evaluation set and
+record which runs informed selection. For a known regression, keep the fixed
+case and independent success criteria without adding a training or holdout
+stage. Evaluate inherited roles before changing a base prompt. Try a skill before adding an agent for a
 missing capability, and repartition only incomplete steps after overflow while
 preserving completed artifacts. Repeated revisions at one level return the
 decision to diagnosis. Keep measured success, regressions, run counts, token and

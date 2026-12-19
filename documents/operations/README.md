@@ -1,7 +1,7 @@
 <!--
 @dependency-start
 contract reference
-responsibility 日常作業、branch、PR、worktree、checklist、troubleshooting、legacy cleanup の文書入口。
+responsibility 日常作業、branch、PR、worktree、検証、troubleshooting、legacy cleanup の文書入口。
 upstream design ../README.md documents 索引と正本境界。
 @dependency-end
 -->
@@ -15,7 +15,7 @@ upstream design ../README.md documents 索引と正本境界。
 
 - [BRANCH_SCOPE.md](BRANCH_SCOPE.md): branch と Git の作業境界。
 - [annex.md](annex.md): Git の pointer/metadata と git-annex payload の操作境界。
-- [FILE_CHECKLIST_OPERATIONS.md](FILE_CHECKLIST_OPERATIONS.md): 作業別 checklist。
+- 検証は [選択した変更契約](../../agents/canonical/CODEX_COMPLETION.md#6-validation)、開発環境は [環境の所有者](../../CONTAINER_OPERATIONS.md)、公開は [commit・pushの判断](../../agents/canonical/ROOT_DELIVERY.md#commit-and-push-decisions) に従う。
 - [TROUBLESHOOTING.md](TROUBLESHOOTING.md): 障害対応の入口。
 - [worktree-lifecycle.md](worktree-lifecycle.md): 古い worktree・scope・action log のcleanup。
 - [notes-lifecycle.md](notes-lifecycle.md): notes の lifecycle。

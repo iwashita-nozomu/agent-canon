@@ -59,9 +59,8 @@ Issue / PR、設計、handoff には同じ topic の locator を載せます。
 
 ### Retrieve Before Deciding
 
-調査・設計・実装で候補を採用または却下する前に、要求、候補名、エラー、関連 owner
-から既存 topic を検索します。private 知識は [agent-learning](../../agents/skills/agent-learning.md)
-の `agent-canon k search` と `k read` を使います。
+判断に影響する既知の先例や再発の根拠がある場合だけ、関連する topic を検索します。
+private 知識が必要なら [agent-learning](../../agents/skills/agent-learning.md) の正規経路を使います。
 
 見つかった記録の入力、source revision、設定、保証を現在の条件と照合します。
 同じ前提が維持される結論と再現 evidence は参照して再利用し、結果を変え得る前提が
@@ -70,7 +69,7 @@ Issue / PR、設計、handoff には同じ topic の locator を載せます。
 
 ### 2. At Review / Closeout
 
-記録済みの topic と action log / report の参照を照合し、必要な昇格を行います。
+依頼された記録や今回変更した記録だけを確認し、必要な参照と昇格を扱います。
 
 - `documents/notes/knowledge/`: 繰り返し使う短い横断知識。
 - `documents/notes/themes/`: 複数 run の topic-level synthesis。

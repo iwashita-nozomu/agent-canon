@@ -122,13 +122,10 @@ run_contracts() {
     tests.agent_tools.test_tool_dispatch \
     tests.agent_tools.test_paper_writing_citeproc \
     tests.agent_tools.test_render_dependency_manifest_graph \
-    tests.agent_tools.test_graph_client_source_projection \
     tests.agent_tools.test_search \
     tests.tools.test_docs_link_inputs \
     tests.agent_tools.test_check_solid_evidence \
     tests.agent_tools.test_check_semantic_responsibility_contract \
-    tests.agent_tools.test_check_run_log_contract \
-    tests.agent_tools.test_structured_document_inventory_cli \
     tests.agent_tools.test_classify_path_risk \
     tests.tools.test_standalone_static_gate_source_runtime_contract \
     tests.agent_tools.test_check_convention_compliance \
@@ -136,7 +133,9 @@ run_contracts() {
     tests.agent_tools.test_check_algorithm_config_partition \
     tests.agent_tools.test_tool_drift \
     tests/agent_tools/test_dependency_*.py
-  python3 -m pytest -p no:cacheprovider -q tests/agent_tools/test_evaluate_agent_run.py
+  run_rust test run_evaluation_native
+  run_rust test contract_cli_native
+  run_rust test graph_client_source_projection_native
   python3 -m pytest -p no:cacheprovider \
     tests/agent_tools/test_prose_reasoning_graph.py::ProseReasoningGraphTest::test_check_document_preserves_missing_manifest_severity
   "${AGENT_CANON_CLI}" tool-catalog

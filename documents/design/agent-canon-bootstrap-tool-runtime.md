@@ -484,65 +484,15 @@ removalを開始しません。失敗時はsource fileとspoolを保持します
 
 ## User Journey
 
-The native template exporter builds the Codex plugin from one Git commit.
-Its marketplace entry is `.agents/plugins/marketplace.json`. The profile
-declares the projection inputs. Linked public documents and template assets
-stay local, and development-resource links resolve to the source commit.
-Template assets keep their links for use in the consumer repository. The
-projected skills and roles carry the contents Codex consumes.
-
-正常系:
-
-```text
-bootstrap install
-  -> start
-  -> target add (zero active tasks; generation restart)
-  -> status
-  -> codex prepare
-  -> codex launcher / isolated CODEX_HOME readback
-  -> agent-canon tool run
-  -> eval collect
-  -> eval sync
-  -> stop
-  -> gc
-  -> uninstall
-```
-
-README / QUICK_START は target collision、skill collision、Docker unavailable、runtime
-unhealthy、archive publish failure、rollback、session restart、cleanup readbackを説明し、
-`tools/runtime/dispatch/agent-canon/tests/bootstrap_runtime_native.rs` のfresh fixtureで同じcommand列を検証します。
+[運用手順](../runtime/bootstrap-runtime.md) が操作順と復旧の正本です。template export は単一 commit からプラグインを構成し、consumer の公開資料・template assets はローカルで使えます。
 
 ## Operation To State To Evidence
 
-| Operation | Resulting state | Completion evidence |
-| --- | --- | --- |
-| `install` | verified image/manifest generation | image digest, manifest fingerprint |
-| `update` | current checkout reconciled in existing v2 lifecycle | ordinary Docker result and existing state/container readback |
-| `start` | exactly one healthy container | inspect, limits, mounts, generation |
-| `target add` | new mount generation active | lock, zero tasks, health, mount readback |
-| `tool run` | typed catalog dispatch | native dispatcher request and bootstrap receipt |
-| `template export` | external template bundle exported | container-plane receipt and bundle provenance |
-| `codex prepare` | isolated managed surfaces active | collision result, link/digest/readback |
-| `eval collect` | external eval bundle complete | producer matrix, source unchanged |
-| `eval sync` | archive commit published | branch/commit/ref/tree/blob readback |
-| `rollback` | previous verified generation active | current/rollback pointer readback |
-| `stop` | container absent, state retained | inspect absence |
-| `gc` | exact stale owned Docker state absent; resident state/cache/lease GC complete | exact IDs/refs, foreign resources and active/rollback identities retained |
-| `uninstall` | owned runtime/skills absent | absence readback; user roots unchanged |
+完了判定には [runtime の実装](../../tools/runtime/dispatch/agent-canon/src/bootstrap_runtime.rs) の readback を使います。特に target 変更では既存 task がゼロで新 generation が稼働すること、stop は state を保持すること、GC と uninstall は管理対象だけを掃除することを確認します。
 
 ## Side-Effect Map (`tools/runtime/dispatch/agent-canon/src/bootstrap_runtime.rs`)
 
-| Surface (`tools/runtime/dispatch/agent-canon/src/bootstrap_runtime.rs`) | Owner | Allowed write |
-| --- | --- | --- |
-| AgentCanon source | explicit mutation operation | allowed target only |
-| runtime root | Bootstrap | task state, receipts, spool, archive lease |
-| cache root | Bootstrap | bounded dependency/tool cache |
-| runtime-root `codex-home` | Bootstrap Codex manifest | managed links only |
-| Docker | Host adapter | manifest-owned image/container only |
-| target/archive Git | Host adapter | typed registry operation only |
-| GitHub Issue/PR | Host workflow owner | Bootstrap authority なし |
-| agent-canon-log | log repository policy | append-only branch/tree |
-| project execution | project owner | AgentCanon does not execute it |
+書き込み範囲は [runtime contract](../runtime/bootstrap-runtime.md) が定めます。source は明示された変更対象だけ、Docker・Git は管理対象だけです。ログの append-only と、GitHub Issue/PR・project 実行を Bootstrap の権限に含めない境界を維持します。
 
 ## Implementation Write Set
 
@@ -553,17 +503,7 @@ unhealthy、archive publish failure、rollback、session restart、cleanup readb
 
 ## Validation
 
-- shell syntax、Python compile/type/static checks、Rust build/test。
-- runtime path、archive、eval producer、catalog dispatcherのfocused unit tests。
-- one image build、one resident containerでblack-box / concurrency / resource tests。
-- two independent project fixtureを一つのcontrol rootへ登録し、container ID/image digest
-  が同一でcontainerが1個だけであるE2E。第二control rootからの作成は拒否。
-- task launch と target add を barrier で競合させ、maintenance admission close 後に
-  task reservation が増えず、active zero/readback 前に old stop しない concurrency test。
-- `tools/runtime/dispatch/agent-canon/tests/bootstrap_runtime_native.rs` でsource read-only mountとsource tree before/after byte/status一致。
-- local bare `agent-canon-log` publication E2E。
-- install/start/status/codex/tool/eval/stop/gc/uninstall fresh journey。
-- container/image/lock/tmp cleanup、system prune不使用。
+native runtime と container contract の既存テストを使います。複数 project の共有 generation、task と target 更新の競合、source tree 不変、archive 公開、管理対象だけの cleanup は個別の試験条件として維持します。
 
 ## Evidence And Assumption Ledger
 

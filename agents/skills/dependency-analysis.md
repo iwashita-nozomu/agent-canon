@@ -76,10 +76,11 @@ contract for new implementation and explicitly agreed replacements.
 5. When a problem affects the requested result, derive the required final
    state from its governing contract and change the supported cause at its
    owner.
-   For code changes, then follow affected definitions, references, and callers
-   through the existing [LSP route](../../documents/tools/lsp_code_analysis.md)
-   and fix concrete related problems within scope. Compare the resulting diff
-   with changed and retained guarantees, and use the selected validation route.
+   For code changes, check affected definitions, references, and callers, and
+   fix concrete related problems within scope. Use the [LSP route](../../documents/tools/lsp_code_analysis.md)
+   only if unresolved symbol relations could change the repair or its validation.
+   Compare the resulting diff with changed and retained guarantees, and use the
+   selected validation route.
    Do not turn an unresolved cause into a symptom-level fix or require inspecting
    all related code before the located repair.
 

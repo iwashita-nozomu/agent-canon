@@ -849,7 +849,17 @@ mod tests {
             assert!(Adapter::new(repo, 1, Fake::default()).is_err());
         }
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../..");
-        assert_eq!(Mapping::load(&root).unwrap().canonical[0].1, "in progress");
+        let taxonomy =
+            std::fs::read_to_string(root.join("documents/operations/issue-label-taxonomy.toml"))
+                .unwrap()
+                .parse::<toml_edit::DocumentMut>()
+                .unwrap();
+        for (key, label) in Mapping::load(&root).unwrap().canonical {
+            assert_eq!(
+                Some(label.as_str()),
+                taxonomy["status_lifecycle"][key].as_str()
+            );
+        }
     }
     #[test]
     fn ordinary_comment_is_posted_once_and_unrelated_labels_survive() {

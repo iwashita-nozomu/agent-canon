@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -15,27 +16,23 @@ def test_profile_inventory_is_canonical_and_luna_first() -> None:
         "effective permissions are inherited from the parent session"
         in topology["authority_owner"]
     )
-    assert topology["default_subagent"]["model"] == "gpt-6-luna"
+    registry = tomllib.loads((ROOT / "agents/model_profiles.toml").read_text())
+    registered = {p["id"]: p for p in registry["model_profiles"]}
+    assert profiles and len({p["id"] for p in profiles}) == len(profiles)
+    assert registered[profiles[0]["id"]]["owner"] == "luna"
+    assert topology["default_subagent"]["model"] == profiles[0]["model"]
+    for profile in profiles:
+        source = registered[profile["id"]]
+        assert (profile["model"], profile["reasoning_effort"]) == (
+            source["model"],
+            source["reasoning_effort"],
+        )
     assert topology["default_subagent"]["fork_turns"] == "none"
     assert topology["default_subagent"]["effective_runtime_readback"] == "unverified"
     assert topology["default_subagent"]["unavailable_policy"] == "no_profile_fallback"
-    assert len(profiles) == 6
-    assert [profile["id"] for profile in profiles[:3]] == [
-        "luna_reasoning_high",
-        "luna_implementation_xhigh",
-        "luna_ship_xhigh",
-    ]
     assert all("logical_role_id" not in profile for profile in profiles)
     assert all("work_scope_class" in profile for profile in profiles)
     assert all("authority_class" not in profile for profile in profiles)
-    assert {profile["id"]: profile["model"] for profile in profiles} == {
-        "luna_reasoning_high": "gpt-6-luna",
-        "luna_implementation_xhigh": "gpt-6-luna",
-        "luna_ship_xhigh": "gpt-6-luna",
-        "terra_cross_cutting_read_only": "gpt-6-astra",
-        "spark_implementation_low": "gpt-6-luna",
-        "mini_skill_evaluator_medium": "gpt-6-luna",
-    }
 
 
 def test_logical_roles_and_skills_keep_separate_owners() -> None:

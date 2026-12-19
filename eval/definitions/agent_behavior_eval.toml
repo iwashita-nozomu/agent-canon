@@ -4,7 +4,7 @@
 # upstream design README.md eval directory contract
 # upstream design ../../templates/agents/workflow_monitoring.md retains the historical monitoring artifact consumed by explicit run evaluation
 # downstream implementation ../../tools/runtime/dispatch/agent-canon/src/run_evaluation.rs consumes these criteria
-# downstream implementation ../../tests/agent_tools/test_evaluate_agent_run.py verifies behavior scoring
+# downstream implementation ../../tools/runtime/dispatch/agent-canon/tests/run_evaluation_native.rs verifies behavior scoring
 # @dependency-end
 
 version = 1

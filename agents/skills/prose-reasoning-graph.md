@@ -110,10 +110,8 @@ make writers produce them as a prerequisite for ordinary work.
    where those commands support them. Read stats before opening larger
    artifacts. Do not print full graph structures to chat or CLI stdout.
    Do not treat `PROSE_REASONING_GRAPH_EDIT_OPERATIONS=0` as `no findings`.
-   Always inspect diagnostic rules and counts. If diagnostics include
-   `presentation_format_candidate`, record each target, recommended format,
-   feature-subgraph reason, verification route, and decision status before
-   closeout.
+   Inspect diagnostic rules and counts for the selected question; unrelated
+   candidates do not need individual records or closure.
 1. For each proposed operation that should be rewritten, export
    `rewrite-packet --op <operation-id>`. Skip this step when the current DB has
    only diagnostics and no edit-operation ids.
@@ -133,14 +131,9 @@ make writers produce them as a prerequisite for ordinary work.
    `document_responsibility_verification` expands dependency-manifest coverage
    rules, maps each missing group to the downstream document span that should
    carry it, and reruns `structured-analysis` to close or preserve the finding.
-1. For a selected material finding, follow its verification route far enough to
-   understand the relevant source and limitation before revising that claim.
-   Keep unresolved evidence out of settled prose. Unrelated diagnostics can stay
-   advisory; they do not need a recursive handoff or a zero-findings result.
-   A `presentation_format_candidate` remains unresolved until
-   `$structure-planning` / `$report-writing` has adopted it, rejected it with
-   renderer or reader-state evidence, combined it with prose, or preserved it as
-   an explicit unresolved warning with owner and next command.
+   Verify a proposed format only when it could change the requested artifact;
+   the receiving owner decides whether to use it. Keep unresolved evidence out
+   of settled prose and report it only if it limits the requested result.
 1. Rerun a selected analysis only when changed graph inputs could affect a
    result still needed for the task. Review new findings against the source;
    they do not automatically establish a prose-generation prompt defect.

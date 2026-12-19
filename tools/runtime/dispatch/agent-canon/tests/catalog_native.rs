@@ -75,17 +75,14 @@ fn capability_index_owns_independent_catalog_values() {
     let index = build_capability_index(&rules);
     let rule = rules
         .iter_mut()
-        .find(|rule| rule.skill == "oop-type-design")
+        .find(|rule| !rule.capabilities.is_empty())
         .unwrap();
     let original = rule.clone();
     rule.related_skills.clear();
     rule.capabilities.clear();
+    assert_eq!(index.rules_by_skill.get(&original.skill), Some(&original));
     assert_eq!(
-        index.rules_by_skill.get(&"oop-type-design".to_owned()),
-        Some(&original)
-    );
-    assert_eq!(
-        index.routes.get(&"oop_type_design".to_owned()),
+        index.routes.get(&original.capabilities[0].capability_id),
         original.capabilities.first()
     );
 }
@@ -351,10 +348,169 @@ fn catalog_validation_and_report_rendering_match_native_records() {
     assert_eq!(report.entries[0].tool_id, "demo-tool");
     assert_eq!(report.entries[0].audience, "operators");
     assert_eq!(report.entries[0].docs, vec!["documents/tools/demo-tool.md"]);
-    assert!(render_markdown(&report).contains("# AgentCanon Tool Catalog"));
+    let markdown = render_markdown(&report);
+    for expected in [
+        "# AgentCanon Tool Catalog",
+        "## Tool Crosswalk",
+        "`demo-tool`",
+        "Demonstration tool.",
+    ] {
+        assert!(markdown.contains(expected), "{expected}");
+    }
     let json = render_json(&report, None);
     assert!(json.contains("agent_canon.catalog_bundle.v1"));
     assert!(json.contains("demo-tool"));
+}
+
+#[test]
+fn catalog_rejects_invalid_metadata_paths_and_wiring() {
+    let root = valid_tool_catalog_root();
+    let path = "tools/catalog.yaml";
+    let original = fs::read_to_string(root.path().join(path)).unwrap();
+    let entry = "    status: canonical";
+    for (from, to, detail) in [
+        (
+            "tools/demo-tool.py",
+            "tools/missing.py",
+            "entry:tools/missing.py:missing-path",
+        ),
+        (
+            "    summary: Demonstration tool.\n",
+            "",
+            "entry:tools/demo-tool.py:missing-summary",
+        ),
+        (
+            "    audience: operators\n",
+            "",
+            "family:core:missing-audience",
+        ),
+        (
+            "    placement: repository\n",
+            "",
+            "family:core:missing-placement",
+        ),
+        (
+            entry,
+            "    status: canonical\n    audience: unknown",
+            "entry:tools/demo-tool.py:invalid-audience",
+        ),
+        (
+            entry,
+            "    status: canonical\n    audience: 123",
+            "entry:tools/demo-tool.py:invalid-audience",
+        ),
+        (
+            entry,
+            "    status: canonical\n    placement: unknown",
+            "entry:tools/demo-tool.py:invalid-placement",
+        ),
+        (
+            entry,
+            "    status: canonical\n    placement: []",
+            "entry:tools/demo-tool.py:invalid-placement",
+        ),
+        (
+            entry,
+            "    status: compatibility_wrapper",
+            "entry:tools/demo-tool.py:compatibility-wrapper-placement-required",
+        ),
+    ] {
+        let changed = original.replacen(from, to, 1);
+        assert_ne!(changed, original);
+        root.write(path, &changed);
+        assert_catalog_finding(root.path(), detail);
+    }
+    for legacy in [
+        "tools/legacy/example",
+        "./tools/search_legacy.py",
+        "tools/legacysearch.py",
+    ] {
+        root.write(path, &original.replace("tools/demo-tool.py", legacy));
+        assert_catalog_finding(
+            root.path(),
+            &format!("legacy:{legacy}:legacy-tools-are-retired"),
+        );
+    }
+    root.write(path, &original);
+    root.write("tools/runtime/manifest/uncataloged.py", "# fixture\n");
+    root.write(
+        "tools/validation/ci/runners/run_all_checks.sh",
+        "python3 tools/runtime/manifest/uncataloged.py\n",
+    );
+    assert_catalog_finding(
+        root.path(),
+        "default_wiring:tools/runtime/manifest/uncataloged.py:uncataloged-tool-reference",
+    );
+
+    let manifest = "documents/tools/tool-docs.toml";
+    let docs = fs::read_to_string(root.path().join(manifest)).unwrap();
+    root.write("documents/tools/wrong.md", "# Wrong name\n");
+    root.write(manifest, &docs.replace("demo-tool.md", "wrong.md"));
+    assert_catalog_finding(
+        root.path(),
+        "tool_docs:documents/tools/wrong.md:tool-doc-name-mismatch",
+    );
+}
+
+fn assert_catalog_finding(root: &Path, finding: &str) {
+    let output = run_native_cli(root, &[]);
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    assert_eq!(output.status.code(), Some(1), "{finding}: {stdout}");
+    assert!(
+        stdout
+            .lines()
+            .any(|line| line == format!("TOOL_CATALOG_FINDING={finding}")),
+        "{finding}: {stdout}"
+    );
+}
+
+#[test]
+fn live_catalog_preserves_the_public_execution_routes() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .ancestors()
+        .nth(4)
+        .unwrap();
+    let report = validate_catalog(root);
+    assert!(report.findings.is_empty(), "{:?}", report.findings);
+    let row = |id: &str| {
+        report
+            .entries
+            .iter()
+            .find(|entry| entry.tool_id == id)
+            .unwrap()
+    };
+    assert_eq!(
+        row("quarto").path,
+        "tools/runtime/dispatch/agent-canon/src/tool_dispatch.rs"
+    );
+    assert_eq!(row("quarto").path, row("vl-convert").path);
+    assert!(report
+        .entries
+        .iter()
+        .any(|row| row.path.ends_with("/codex_agent_role_eval/mod.rs") && row.pr_check));
+    let accumulation = fs::read_to_string(
+        root.join("tools/runtime/dispatch/agent-canon/src/eval_accumulation.rs"),
+    )
+    .unwrap();
+    assert!(accumulation.contains("\"evaluate-codex-agent-roles\""));
+    let managed = row("run-managed-experiment");
+    assert!(managed.path.ends_with("/managed_experiment.rs"));
+    assert_eq!(
+        managed.command.as_deref(),
+        Some("tools/bin/agent-canon run-managed-experiment")
+    );
+    assert!(managed
+        .tests
+        .iter()
+        .any(|path| path.ends_with("/managed_experiment_native.rs")));
+    assert!(report
+        .entries
+        .iter()
+        .all(|row| !row.path.ends_with("/execution_resource_plan.rs")));
+    assert_eq!(
+        row("semantic-index").command.as_deref(),
+        Some("tools/bin/agent-canon semantic-index build --include documents --include agents")
+    );
 }
 
 #[test]

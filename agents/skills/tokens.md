@@ -26,7 +26,11 @@ downstream design ./agent-eval-accumulation.md accumulated eval evidence route
 
 ## Task workflow
 
-1. Run `agent-canon compare-codex-token-footprints --session-glob '<path>/*.jsonl'`
+For a budget or configuration question, consult the relevant limits under
+[Conditional owner routes](#conditional-owner-routes). No session collection or
+comparison is needed unless usage or efficiency is being measured.
+
+1. For measured usage, run `agent-canon compare-codex-token-footprints --session-glob '<path>/*.jsonl'`
    for a selected period. Its summary
    counts each session's final cumulative total once when `total_tokens` is a
    present, non-negative JSON integer. Missing, negative, boolean, fractional,

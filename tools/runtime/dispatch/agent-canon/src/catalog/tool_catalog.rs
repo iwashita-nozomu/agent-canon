@@ -8,7 +8,7 @@
 // upstream design ../../../../../../documents/tools/repo-local-tool-imports.md retired import ledger
 // upstream implementation ../../../../../../tools/validation/ci/runners/run_all_checks.sh full-check command source
 // upstream implementation ../../../../../../tools/validation/ci/checks/check_agent_canon_pr.sh PR-check command source
-// downstream implementation ../../../../../../tests/agent_tools/test_tool_catalog.py native catalog behavior tests
+// downstream implementation ../../tests/catalog_native.rs native catalog behavior tests
 // @dependency-end
 
 use std::collections::{BTreeSet, HashSet};

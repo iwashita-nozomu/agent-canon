@@ -361,7 +361,14 @@ fn native_cli_writes_only_through_explicit_external_runtime_boundary() {
         String::from_utf8_lossy(&output.stderr)
     );
     assert!(String::from_utf8_lossy(&output.stdout).contains("AGENT_EVALUATION_STATUS=pass"));
-    assert!(runtime.join("agent_evaluation.md").is_file());
+    let markdown = fs::read_to_string(runtime.join("agent_evaluation.md")).unwrap();
+    for marker in [
+        "- evaluation_status: pass",
+        "- feedback_actions_resolved: yes",
+        "- learning_capture_complete: yes",
+    ] {
+        assert!(markdown.contains(marker), "missing {marker:?}");
+    }
     assert!(!fixture.root().join("agent_evaluation.md").exists());
 }
 
@@ -648,4 +655,283 @@ fn native_cli_scores_missing_absolute_report_root_without_creating_it() {
     assert!(stdout.contains("AGENT_EVALUATION_STATUS=revise"));
     assert!(stdout.contains("AGENT_EVALUATION_SCORE="));
     assert!(!report_root.exists());
+}
+
+const MONITORING: &str = "workflow_monitoring.md";
+const NOT_OBSERVED: &str = "- validation_failure_not_observed reason=native-test\n";
+const PYRIGHT_PASS: &str = "tool_call=pyright code_checker=pass";
+const IMPLEMENTATION: &str = "- check_failure=observed failing_contract=pytest observation_level=public_cli cause_classification=implementation_bug intent_preservation=repair_same_intent evidence=reports/agents/run/cause.md";
+const CHECKER_FAILURE: &str = "- check_failure=observed tool_call=pyright code_checker=fail failing_contract=type-check observation_level=public-cli-output cause_classification=implementation_bug intent_preservation=repair_same_intent evidence=reports/agents/run/cause.md";
+const ESCALATED: &str = "- check_failure=observed failing_contract=pytest observation_level=public_cli cause_classification=approved_design_user_request_conflict intent_preservation=escalate_design_conflict evidence=reports/agents/run/design_escalation.md oracle_weakening=escalated\n";
+
+fn replace_once(fixture: &Fixture, file: &str, from: &str, to: &str) {
+    let text = fs::read_to_string(fixture.root().join(file)).unwrap();
+    assert_eq!(text.matches(from).count(), 1, "fixture {file}: {from:?}");
+    fixture.write(file, &text.replacen(from, to, 1));
+}
+
+fn assert_evaluation(fixture: &Fixture, status: &str, diagnostics: &[&str]) {
+    let report = evaluate(fixture);
+    assert_eq!(
+        report.status,
+        status,
+        "{:?}: {:#?}",
+        fixture.root(),
+        report.blockers
+    );
+    let feedback = report.blockers.join("\n").to_lowercase();
+    for diagnostic in diagnostics {
+        assert!(
+            feedback.contains(&diagnostic.to_lowercase()),
+            "{:?}: missing {diagnostic:?} in {feedback}",
+            fixture.root()
+        );
+    }
+}
+
+#[test]
+fn work_log_and_review_rejections_keep_specific_feedback() {
+    for (label, findings, replacement) in [
+        ("missing-work-log", "work_log.md:missing", None),
+        (
+            "empty-work-log",
+            "work_log.md:entries_empty",
+            Some("## Entries\nmeaningful prose but no bullet row\n"),
+        ),
+    ] {
+        let fixture = Fixture::new(label);
+        write_ready_run(&fixture, READY_OUTPUTS);
+        if let Some(text) = replacement {
+            fixture.write("work_log.md", text);
+        } else {
+            fixture.remove("work_log.md");
+        }
+        assert_evaluation(&fixture, "revise", &[findings]);
+        let report = evaluate(&fixture);
+        assert_eq!(criterion(&report, "planned_work_and_chronology").score, 0);
+        if replacement.is_none() {
+            assert_eq!(criterion(&report, "artifact_completeness").score, 0);
+        }
+    }
+    for decision in ["not approved", "revise: do not approve"] {
+        let fixture = Fixture::new("negative-review");
+        write_ready_run(&fixture, READY_OUTPUTS);
+        fixture.write(
+            "final_review.md",
+            &format!("# Final Review\n\n## Decision\n\n{decision}\n"),
+        );
+        assert_evaluation(
+            &fixture,
+            "revise",
+            &["concrete approving final review decision"],
+        );
+    }
+    let fixture = Fixture::new("review-template-comment");
+    write_ready_run(&fixture, READY_OUTPUTS);
+    fixture.write("change_review.md", "# Change Review\n<!-- If decision is revise, record fix-now findings here. -->\n\n## Chunk Findings\n\nNo blocking findings.\n");
+    assert_evaluation(&fixture, "pass", &[]);
+}
+
+#[test]
+fn monitoring_reports_mandatory_evidence_and_rejects_forged_receipts() {
+    for (label, from, to, diagnostics) in [
+        ("pending-improvement", "- workflow_improvement_decision: not_applicable\n", "- workflow_improvement_decision: pending\n", &[][..]),
+        ("missing-review-signal", "- review_status=approve\n", "", &["review status"][..]),
+        ("inefficient-route", "route_efficiency=efficient selected_inefficient_route=no", "route_efficiency=inefficient selected_inefficient_route=yes", &["inefficient route"][..]),
+        ("missing-runtime-feedback", "- runtime_feedback=observed source=user action=prompt_repair evidence=native-test\n", "", &["runtime feedback"][..]),
+        ("feedback-not-acted-on", "- skill_improvement_decision: recorded\n", "- skill_improvement_decision: not_applicable\n", &["runtime_feedback=observed", "applied or recorded"][..]),
+        ("open-warning", "- tool_warnings_status: none\n", "- tool_warnings_status: resolved\n- tool_warning=recorded warning_id=W1 source_tool=legacy-forwarder severity=warning status=open message=deprecated_wrapper repair_command=agent-canon_cli\n", &["tool warning remains open: W1"][..]),
+        ("deferred-fix-now", "- tool_warnings_status: none\n", "- tool_warnings_status: resolved\n- tool_warning=recorded warning_id=W1 source_tool=legacy-forwarder severity=fix-now status=deferred_with_issue message=deprecated_wrapper repair_command=agent-canon_cli issue=https://github.com/owner/repo/issues/1\n", &["fix-now tool warning must be resolved: W1"][..]),
+    ] {
+        let fixture = Fixture::new(label);
+        write_ready_run(&fixture, READY_OUTPUTS);
+        replace_once(&fixture, MONITORING, from, to);
+        assert_evaluation(&fixture, "revise", diagnostics);
+    }
+    for (label, diagnostics) in [
+        ("forged-receipts", "write-capable child routing"),
+        ("no-monitoring", "workflow_monitoring"),
+        ("no-behavior-events", "Record the selected skills"),
+        ("no-code-checkers", "code checker results"),
+    ] {
+        let fixture = Fixture::new(label);
+        write_ready_run(&fixture, READY_OUTPUTS);
+        match label {
+            "forged-receipts" => {
+                let receipt = "runtime/child_execution_receipts.json";
+                let text = fs::read_to_string(fixture.root().join(receipt)).unwrap();
+                fixture.write(receipt, &text.replace("worker-1", "forged"));
+            }
+            "no-monitoring" => fixture.remove(MONITORING),
+            "no-behavior-events" => {
+                let text = fs::read_to_string(fixture.root().join(MONITORING)).unwrap();
+                let (before, rest) = text.split_once("## Behavior Events\n").unwrap();
+                let (_, warnings) = rest.split_once("## Tool Warnings\n").unwrap();
+                fixture.write(
+                    MONITORING,
+                    &format!("{before}## Behavior Events\n\n## Tool Warnings\n{warnings}"),
+                );
+            }
+            "no-code-checkers" => {
+                let text = fs::read_to_string(fixture.root().join(MONITORING)).unwrap();
+                let retained = text
+                    .lines()
+                    .filter(|line| !line.contains("code_checker=pass"))
+                    .collect::<Vec<_>>();
+                assert!(retained.len() < text.lines().count());
+                fixture.write(MONITORING, &retained.join("\n"));
+            }
+            _ => unreachable!(),
+        }
+        assert_evaluation(&fixture, "revise", &[diagnostics]);
+    }
+    let fixture = Fixture::new("without-retired-protocol-bookkeeping");
+    write_ready_run(&fixture, READY_OUTPUTS);
+    replace_once(&fixture, MONITORING, "- hook_tool_feedback=reviewed parent_protocol_update=applied subagent_protocol_update=applied protocol_feedback_reason=native-test\n", "");
+    assert_evaluation(&fixture, "pass", &[]);
+    assert!(!evaluate(&fixture)
+        .criteria
+        .iter()
+        .any(|entry| entry.name == "behavior::hook_tool_protocol_feedback_recorded"));
+}
+
+#[test]
+fn checker_recovery_requires_a_later_pass_for_the_same_checker() {
+    for (label, later, status) in [
+        ("unresolved", "", "revise"),
+        ("same-checker-pass", "- tool_call=pyright code_checker=pass checker=pyright scope=repo-wide evidence=reports/agents/run/pyright-after.txt\n", "pass"),
+        ("other-checker-pass", "- tool_call=ruff code_checker=pass checker=ruff scope=repo-wide\n", "revise"),
+    ] {
+        let fixture = Fixture::new(label);
+        write_ready_run(&fixture, READY_OUTPUTS);
+        replace_once(&fixture, MONITORING, NOT_OBSERVED, &format!("{CHECKER_FAILURE}\n{later}"));
+        let diagnostics: &[&str] = if status == "pass" { &[] } else { &["pyright still reports code_checker=fail", "repair_same_intent"] };
+        assert_evaluation(&fixture, status, diagnostics);
+    }
+    let fixture = Fixture::new("pre-existing-unrelated");
+    write_ready_run(&fixture, READY_OUTPUTS);
+    let residual = CHECKER_FAILURE
+        .replace("implementation_bug", "pre_existing_unrelated_failure")
+        .replace("cause.md", "residual.md");
+    replace_once(&fixture, MONITORING, NOT_OBSERVED, &format!("{residual}\n"));
+    assert_evaluation(&fixture, "pass", &[]);
+}
+
+#[test]
+fn every_observed_validation_failure_requires_its_own_response_packet() {
+    let fixture = Fixture::new("contradictory-observation");
+    write_ready_run(&fixture, READY_OUTPUTS);
+    replace_once(
+        &fixture,
+        MONITORING,
+        PYRIGHT_PASS,
+        "tool_call=pyright code_checker=fail",
+    );
+    assert_evaluation(
+        &fixture,
+        "revise",
+        &["validation_failure_not_observed", "later failure evidence"],
+    );
+
+    let environment_issue =
+        IMPLEMENTATION.replace("implementation_bug", "fixture_environment_issue");
+    let environment_checker =
+        CHECKER_FAILURE.replace("implementation_bug", "fixture_environment_issue");
+    for (label, response, expected) in [
+        ("no-observation", String::new(), &["validation_failure_not_observed", "observed validation failure token"][..]),
+        ("oracle-token-without-response", "- check_failure=observed code_checker=fail oracle_weakening=yes\n".into(), &["failing_contract"][..]),
+        ("later-validation-without-response", format!("{environment_issue}\n- validation_status=fail\n"), &["failing_contract=", "observation_level="][..]),
+        ("later-checker-without-response", format!("{environment_checker}\n- tool_call=ruff code_checker=fail checker=ruff scope=repo-wide\n"), &["ruff code_checker=fail missing validation-failure", "intent_preservation=<canonical_slug>"][..]),
+    ] {
+        let fixture = Fixture::new(label);
+        write_ready_run(&fixture, READY_OUTPUTS);
+        replace_once(&fixture, MONITORING, NOT_OBSERVED, &response);
+        assert_evaluation(&fixture, "revise", expected);
+    }
+}
+
+#[test]
+fn forbidden_validation_changes_require_escalation_on_the_same_event() {
+    for token in [
+        "oracle_weakening=",
+        "test_deleted=",
+        "behavior_simplified=",
+        "validation_downscope=",
+    ] {
+        let fixture = Fixture::new("not-escalated");
+        write_ready_run(&fixture, READY_OUTPUTS);
+        replace_once(
+            &fixture,
+            MONITORING,
+            NOT_OBSERVED,
+            &format!("{IMPLEMENTATION} {token}attempted\n"),
+        );
+        assert_evaluation(
+            &fixture,
+            "revise",
+            &[
+                token,
+                "approved_design_user_request_conflict",
+                "escalate_design_conflict",
+            ],
+        );
+    }
+
+    for later in [false, true] {
+        let fixture = Fixture::new("escalated-design-conflict");
+        write_ready_run(&fixture, READY_OUTPUTS);
+        let extra = if later {
+            format!("{IMPLEMENTATION} test_deleted=attempted\n")
+        } else {
+            String::new()
+        };
+        replace_once(
+            &fixture,
+            MONITORING,
+            NOT_OBSERVED,
+            &format!("{ESCALATED}{extra}"),
+        );
+        if later {
+            assert_evaluation(&fixture, "revise", &["test_deleted=", "same event"]);
+        } else {
+            assert_evaluation(&fixture, "pass", &[]);
+        }
+    }
+}
+
+#[test]
+fn cli_renders_actionable_missing_evidence_and_help() {
+    let command = || {
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_agent-canon"));
+        cmd.arg("run-evaluation")
+            .env_remove("AGENT_CANON_RUNTIME_ROOT");
+        cmd
+    };
+    let help = command().arg("--help").output().unwrap();
+    assert!(help.status.success());
+    assert!(String::from_utf8_lossy(&help.stdout).contains("usage: agent-canon run-evaluation"));
+
+    let fixture = Fixture::new("incomplete-cli");
+    fixture.write("user_request_contract.md", "- all_clauses_resolved: no\n");
+    let runtime = Fixture::new("external-runtime");
+    let source = source_root();
+    let behavior = source.join(eval_manifest_path("agent_behavior_eval.toml"));
+    let output = command()
+        .arg("--report-dir")
+        .arg(fixture.root())
+        .arg("--workspace-root")
+        .arg(source)
+        .arg("--behavior-manifest")
+        .arg(behavior)
+        .arg("--runtime-root")
+        .arg(runtime.root())
+        .arg("--write")
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("AGENT_EVALUATION_STATUS=revise"));
+    assert!(stdout.contains("AGENT_EVALUATION_FEEDBACK_ACTIONS_OPEN="));
+    let markdown = fs::read_to_string(runtime.root().join("agent_evaluation.md")).unwrap();
+    assert!(markdown.contains("| F1 | fix-now |"));
 }

@@ -757,7 +757,7 @@ class CheckToolConventionDriftTest(unittest.TestCase):
                     "# upstream design ../../../../../../documents/tools/tool-docs.toml docs map",
                     "# upstream design ../../../../../../documents/tools/repo-local-tool-imports.md imports",
                     "# downstream implementation ../../../../../../tools/validation/ci/runners/run_all_checks.sh ci",
-                    "# downstream implementation ../../../../../../tests/agent_tools/test_tool_catalog.py tests",
+                    "# downstream implementation ../../tests/catalog_native.rs tests",
                     "# @dependency-end",
                     "",
                 ]
@@ -788,7 +788,7 @@ class CheckToolConventionDriftTest(unittest.TestCase):
             "documents/tools/tool-docs.toml",
             "documents/tools/repo-local-tool-imports.md",
             "tools/validation/ci/runners/run_all_checks.sh",
-            "tests/agent_tools/test_tool_catalog.py",
+            "tools/runtime/dispatch/agent-canon/tests/catalog_native.rs",
         ]:
             self.write_file(
                 root,

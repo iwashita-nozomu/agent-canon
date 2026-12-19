@@ -748,7 +748,7 @@ skill_families:
       name: code-decomposition
       description: "Choose code placement, module boundaries and consolidation."
   - id: refactor-loop
-    purpose: Run large refactors as behavior-preserving looped structural change with explicit safety contracts and repair slices.
+    purpose: Plan a large behavior-preserving refactor around changed guarantees and independently verifiable repair slices.
     canonical_doc: agents/skills/refactor-loop.md
     shim: .codex/personal/skills/refactor-loop/SKILL.md
     discovery:
@@ -756,7 +756,7 @@ skill_families:
       description: "Refactor large changes while preserving behavior."
     routing:
       stage_policy: active
-      reason: behavior-preserving refactor work needs an explicit loop and review gates
+      reason: large behavior-preserving refactoring needs bounded repair slices
       triggers:
         - ["large", "refactor"]
         - ["large", "refactoring"]
@@ -780,7 +780,7 @@ skill_families:
         - ["repair slice"]
         - ["抽象化", "リファクタ"]
   - id: structure-refactor
-    purpose: Refactor repository directory structure from recursive directory README responsibilities, dependency manifests, path mappings, and responsibility-scope validation.
+    purpose: Repair repository structure using the changed owner and direct consumers; broaden the investigation when evidence calls for it.
     canonical_doc: agents/skills/structure-refactor.md
     shim: .codex/personal/skills/structure-refactor/SKILL.md
     discovery:
@@ -1204,7 +1204,7 @@ skill_families:
       name: lean-algorithm-design
       description: "Design and verify algorithms in Lean before implementation."
   - id: algorithm-proof-exploration
-    purpose: Explore algorithm choices under proof obligations by building JIT-canonical IR, theorem graphs, algorithmic blocker frontiers, and algorithm-change handoffs for formal-proof adoption.
+    purpose: Compare algorithm choices under proof obligations and hand off the selected design and remaining obligations.
     canonical_doc: agents/skills/algorithm-proof-exploration.md
     shim: .codex/personal/skills/algorithm-proof-exploration/SKILL.md
     discovery:
@@ -1212,7 +1212,7 @@ skill_families:
       description: "Explore algorithm changes against proof obligations."
     routing:
       stage_policy: active
-      reason: algorithm repair, proof obligations, theorem frontiers, or algorithm-change guidance are in scope
+      reason: algorithm choices or repair under proof obligations are in scope
       triggers:
         - ["algorithm", "proof"]
         - ["algorithm", "repair"]
@@ -1249,7 +1249,7 @@ skill_families:
         - ["比較実験"]
         - ["外部調査"]
   - id: comprehensive-development
-    purpose: Run repo-wide integrated delivery across code, docs, tools, workflows, and runtime with explicit subagent routing.
+    purpose: Coordinate integrated repo-wide delivery across multiple owners, with delegation only as needed.
     canonical_doc: agents/skills/comprehensive-development.md
     shim: .codex/personal/skills/comprehensive-development/SKILL.md
     discovery:
@@ -1273,7 +1273,7 @@ skill_families:
         - ["すべてのスキル", "修正"]
         - ["all", "skills", "command"]
   - id: dependency-design
-    purpose: Define and validate the typed declarative devcontainer dependency design packet before environment maintenance.
+    purpose: Define dependency placement, ownership, and verification using the existing environment contract.
     canonical_doc: agents/skills/dependency-design.md
     shim: .codex/personal/skills/dependency-design/SKILL.md
     discovery:
@@ -1281,7 +1281,7 @@ skill_families:
       description: "Design devcontainer dependencies and installation order."
     routing:
       stage_policy: active
-      reason: declarative devcontainer dependency design must precede environment maintenance
+      reason: dependency placement, ownership, or installation order needs a design decision
       triggers:
         - ["dependency", "design"]
         - ["dependency", "manifest"]
@@ -1392,7 +1392,7 @@ skill_families:
       stage_policy: active
       reason: environment dependency or runtime-capability cleanup is in scope
   - id: code-cleanup
-    purpose: Route public and module code cleanup by responsibility and reachability through dependency analysis, refactor loop, and change review.
+    purpose: Clean up public or module code based on ownership, reachability, and affected guarantees.
     canonical_doc: agents/skills/code-cleanup.md
     shim: .codex/personal/skills/code-cleanup/SKILL.md
     discovery:

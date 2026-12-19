@@ -104,10 +104,10 @@ turn として扱います。その場合は会話だけで応答します。
 GitHub Actions run、PR check、GitHub Issue を読むだけの GitHub-only read
 inspection は GitHub inspection として扱います。
 
-local repo state 確認、file edit、validation、PR / issue mutation、local CI
-実行、または実装作業へ切り替わった時点で repository task として扱い、
-切り替えをユーザー向け update で明示してから通常の workflow gate に入り
-ます。
+A local read-only inspection keeps its read-only scope. When work expands to
+an authorized file edit, mutation, or a separately requested execution, apply
+the selected workflow. Tell the user when the scope, decision, or meaningful
+progress changes; do not add a transition message for a routine read.
 
 LCPの全文規則は [`agent-orchestration.md#Local Capability Priority`](../skills/agent-orchestration.md#local-capability-priority) が所有します。このworkflowは、LCPが選択された場合に、そのownerが選んだ既存canonical recordのlocatorだけを参照します。
 

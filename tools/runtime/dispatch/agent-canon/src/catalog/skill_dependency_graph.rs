@@ -417,7 +417,7 @@ const IMPLEMENTATION_TRACE_PATHS: &[&str] = &[
     "agents/skills/catalog.yaml",
     "documents/design/skill-tool-invocation-graph.md",
     "tests/agent_tools/test_route.py",
-    "tests/agent_tools/test_skill_dependency_map.py",
+    "tools/runtime/dispatch/agent-canon/tests/skill_dependency_graph_native.rs",
     "tools/runtime/dispatch/agent-canon/src/catalog/skill_dependency_graph.rs",
     "tools/runtime/dispatch/agent-canon/src/catalog/skill_routes.rs",
     "tools/runtime/dispatch/agent-canon/src/runtime_boundary.rs",
@@ -2120,10 +2120,60 @@ mod tests {
     }
 
     #[test]
+    fn explicit_order_constraint_is_projected() {
+        let root = tempfile::tempdir().unwrap();
+        copy_source_inputs(&repository_root(), root.path());
+        let before = build_graph(root.path()).unwrap();
+        let order = array(&before, "invocation_order").unwrap();
+        let (first, last) = (&order[0]["ref"]["id"], &order.last().unwrap()["ref"]["id"]);
+        assert_ne!(first, last);
+        let skill = |id: &Value| id.as_str().unwrap().trim_start_matches("skill:").to_owned();
+        let input = root.path().join("agents/skills/skill-dependencies.yaml");
+        let text = fs::read_to_string(&input).unwrap();
+        let mut yaml = yaml_rust2::YamlLoader::load_from_str(&text)
+            .unwrap()
+            .remove(0);
+        let entry = format!(
+            "before: {}\nafter: {}\nreason: test order",
+            skill(first),
+            skill(last)
+        );
+        let constraint = yaml_rust2::YamlLoader::load_from_str(&entry)
+            .unwrap()
+            .remove(0);
+        yaml["skill_dependencies"][&skill(first)[..]]["order_constraints"]
+            .as_mut_vec()
+            .unwrap()
+            .push(constraint);
+        let mut edited = String::new();
+        yaml_rust2::YamlEmitter::new(&mut edited)
+            .dump(&yaml)
+            .unwrap();
+        fs::write(input, edited).unwrap();
+
+        let count = |graph: &Value| {
+            array(graph, "edges")
+                .unwrap()
+                .iter()
+                .filter(|edge| {
+                    edge["display_label"] == "order"
+                        && edge["source_ref"]["id"] == *first
+                        && edge["target_ref"]["id"] == *last
+                })
+                .count()
+        };
+        assert_eq!(
+            count(&build_graph(root.path()).unwrap()),
+            count(&before) + 1
+        );
+    }
+
+    #[test]
     fn graph_writer_requires_an_external_runtime_and_preserves_source_inputs() {
         let source = repository_root();
         let temp = tempfile::tempdir().expect("create isolated graph root");
         copy_source_inputs(&source, temp.path());
+        check_artifacts(temp.path(), None).expect("validate without saved output");
         let runtime = tempfile::tempdir().expect("create external graph runtime");
         let options = GraphCliArgs {
             command: "graph".to_owned(),
@@ -2147,18 +2197,14 @@ mod tests {
         assert!(json_path.starts_with(&runtime_path));
         assert!(markdown.is_file());
         assert!(json_path.is_file());
-        assert_eq!(
-            fs::read(&markdown).expect("read generated graph markdown"),
-            render_graph_mermaid(&graph)
-                .expect("render graph markdown")
-                .as_bytes()
-        );
-        assert_eq!(
-            fs::read(&json_path).expect("read generated graph JSON"),
-            canonical_json(&graph)
-                .expect("serialize graph JSON")
-                .as_bytes()
-        );
+        let rendered = fs::read_to_string(&markdown).unwrap();
+        assert_eq!(rendered, render_graph_mermaid(&graph).unwrap());
+        assert_eq!(rendered.matches("```mermaid").count(), 1);
+        assert!(!rendered.to_ascii_lowercase().contains("base64"));
+        let machine = fs::read_to_string(&json_path).unwrap();
+        assert_eq!(machine, canonical_json(&graph).unwrap());
+        assert!(!machine.contains(temp.path().to_str().unwrap()));
+        assert!(!machine.contains("\"execution_argv\""));
         check_artifacts(temp.path(), Some(&markdown)).expect("check saved pair");
         assert!(!temp.path().join("graphs").exists());
     }

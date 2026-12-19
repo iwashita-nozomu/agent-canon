@@ -106,6 +106,12 @@ math_intent_routes:
     owner_skill: computational-optimization
     reviewer: mathematical_correctness_reviewer
 
+selected_worker_contract: &selected_worker_contract >-
+  Follow the selected `.codex/agents/*.toml` model/reasoning readback and consume the one physical implementer selected for the evidenced route. Review roles provide hypotheses; owner-local receipts establish correspondence, while the parent owns transport, integration, and remote readback without approval authority.
+
+spark_eligibility_contract: &spark_eligibility_contract >-
+  Treat a bounded implementation slice as Spark-eligible only when it is derived from the Abstract Design Frame and design trace, one file or one abstraction unit, public interface unchanged, no dependency change, no specification interpretation, and locally testable.
+
 workflow_families:
   - id: owner_bounded_change
     name: Owner-Bounded Change
@@ -152,8 +158,8 @@ workflow_families:
         - Use [COMMUNICATION_PROTOCOL](COMMUNICATION_PROTOCOL.md#handoff-packet) for handoff and capsule fields. Carry only task-selected artifacts, validation, and gate status, while preserving the assigned request scope.
         - For code split or extraction, trace the owning code and tests. Read history when it can resolve a suspected predecessor.
       workflow_focus:
-        - Follow the selected `.codex/agents/*.toml` model/reasoning readback and consume the one physical implementer selected for the evidenced route. Review roles provide hypotheses; owner-local receipts establish correspondence, while the parent owns transport, integration, and remote readback without approval authority.
-        - Treat a bounded implementation slice as Spark-eligible only when it is derived from the Abstract Design Frame and design trace, one file or one abstraction unit, public interface unchanged, no dependency change, no specification interpretation, and locally testable.
+        - *selected_worker_contract
+        - *spark_eligibility_contract
         - Keep the diff tied to the assigned responsibility boundary. Test design is a conditional post-implementation stage, not a default pre-implementation gate; activate it only when an explicit unresolved oracle, specification, regression, or failure-mode risk remains outside static analysis, checkers, and targeted validation.
         - When fix-surface selection is non-obvious, use dependency-analysis to investigate competing causes and select the owning surface before implementation.
         - Prefer existing names, helpers, tests, and docs over new surfaces; record why reuse is insufficient before proposing new files.
@@ -196,8 +202,8 @@ workflow_families:
         - Separate correctness evidence, performance evidence, and reporting claims in the handoff.
         - For a mathematical or numerical correction, use the `mathematical_correction` route and computational-optimization to establish the relevant equations, assumptions, intended property, source paths, and verification basis. Pass the facts needed for that task to the writer and reviewer; investigate missing premises in the source.
       workflow_focus:
-        - Follow the selected `.codex/agents/*.toml` model/reasoning readback and consume the one physical implementer selected for the evidenced route. Review roles provide hypotheses; owner-local receipts establish correspondence, while the parent owns transport, integration, and remote readback without approval authority.
-        - Treat a bounded implementation slice as Spark-eligible only when it is derived from the Abstract Design Frame and design trace, one file or one abstraction unit, public interface unchanged, no dependency change, no specification interpretation, and locally testable.
+        - *selected_worker_contract
+        - *spark_eligibility_contract
         - Use primary sources or official docs for external claims, and record search terms, source class, limitations, and contradictory evidence.
         - Treat literature-survey as the source packet owner and research-workflow as the outer loop owner; do not let implementation, experiment, report, or follow-up branches close source-backed claims without source packet evidence, limitations, and adoption/exclusion decisions.
         - Use dependency-analysis when analysis must decide the code or document surface to modify before the experiment or implementation slice.
@@ -255,8 +261,8 @@ workflow_families:
         - Start from the structured handoff; use the run bundle, user_request_contract.md, schedule.md, design_brief.md, and team_manifest.yaml only when selected coordination or resumption requires them.
         - Name the milestone, chunk, request_clause_ids, write scope, rollback point, and next gate in each handoff.
       workflow_focus:
-        - Follow the selected `.codex/agents/*.toml` model/reasoning readback and consume the one physical implementer selected for the evidenced route. Review roles provide hypotheses; owner-local receipts establish correspondence, while the parent owns transport, integration, and remote readback without approval authority.
-        - Treat a bounded implementation slice as Spark-eligible only when it is derived from the Abstract Design Frame and design trace, one file or one abstraction unit, public interface unchanged, no dependency change, no specification interpretation, and locally testable.
+        - *selected_worker_contract
+        - *spark_eligibility_contract
         - Define milestone and chunk boundaries before implementation; chunks are not user-facing completion.
         - Use dependency-analysis to justify the selected refactor or feature surface before moving code.
         - For refactors, require behavior contract, allowed structural delta, forbidden semantic delta, files to remove or move, and path mapping before editing.
@@ -299,8 +305,8 @@ workflow_families:
         - Start from the structured handoff; use the run bundle, environment_change_proposal.md, user_request_contract.md, schedule.md, and team_manifest.yaml only when selected coordination or resumption requires them.
         - State the triggering code requirement, blocked command, source-of-truth surface, rollback path, and the exact parent-assigned validation commands in every handoff; those commands are the closed trust boundary defined by `agents/skills/agent-orchestration.md#Write-Capable Handoff Validation Trust Boundary`.
       workflow_focus:
-        - Follow the selected `.codex/agents/*.toml` model/reasoning readback and consume the one physical implementer selected for the evidenced route. Review roles provide hypotheses; owner-local receipts establish correspondence, while the parent owns transport, integration, and remote readback without approval authority.
-        - Treat a bounded implementation slice as Spark-eligible only when it is derived from the Abstract Design Frame and design trace, one file or one abstraction unit, public interface unchanged, no dependency change, no specification interpretation, and locally testable.
+        - *selected_worker_contract
+        - *spark_eligibility_contract
         - Prefer existing dependency surfaces and canonical environment helpers over ad hoc setup.
         - Do not create repo-local virtual environments on host runtime; use the canonical environment policy.
         - Keep Docker, CI, lock/dependency, and runtime-doc changes consistent.
@@ -341,8 +347,8 @@ workflow_families:
         - Start from the structured handoff; use the run bundle, user_request_contract.md, schedule.md, project_review.md, docs_workflow_review.md, and team_manifest.yaml only when selected coordination or resumption requires them.
         - Name all affected surfaces, request_clause_ids, canonical paths, expected validation, and next review gate in every handoff.
       workflow_focus:
-        - Follow the selected `.codex/agents/*.toml` model/reasoning readback and consume the one physical implementer selected for the evidenced route. Review roles provide hypotheses; owner-local receipts establish correspondence, while the parent owns transport, integration, and remote readback without approval authority.
-        - Treat a bounded implementation slice as Spark-eligible only when it is derived from the Abstract Design Frame and design trace, one file or one abstraction unit, public interface unchanged, no dependency change, no specification interpretation, and locally testable.
+        - *selected_worker_contract
+        - *spark_eligibility_contract
         - Review repo-wide integration risk through compact tool output, dependency-expanded path lists, and bounded canon slices; do not hand agents the whole repository as their read scope.
         - For AgentCanon tasks, classify whether the change is standalone AgentCanon source, template parent gitlink, root shared-surface sync, or derived repo proposal before editing.
         - For analysis-heavy changes, require separate code dependency and header dependency evidence before implementation selection; design prose remains a proposal until an owner receipt establishes correspondence.
@@ -393,8 +399,8 @@ workflow_families:
         - Start from the structured handoff; use the run bundle, backlog or decision-state artifact, user_request_contract.md, schedule.md, and team_manifest.yaml only when selected coordination or resumption requires them.
         - State backlog item, hypothesis, run protocol, success metric, stopping rule, and next decision gate in every handoff.
       workflow_focus:
-        - Follow the selected `.codex/agents/*.toml` model/reasoning readback and consume the one physical implementer selected for the evidenced route. Review roles provide hypotheses; owner-local receipts establish correspondence, while the parent owns transport, integration, and remote readback without approval authority.
-        - Treat a bounded implementation slice as Spark-eligible only when it is derived from the Abstract Design Frame and design trace, one file or one abstraction unit, public interface unchanged, no dependency change, no specification interpretation, and locally testable.
+        - *selected_worker_contract
+        - *spark_eligibility_contract
         - Keep the adaptive outer loop separate from one implementation slice; one iteration is not whole-loop completion.
         - Do not mix code change, experiment protocol change, runtime flag change, and claim/report rewrite in one iteration without an explicit clause.
         - Promote only validated lessons into notes or memory; keep failed attempts traceable.

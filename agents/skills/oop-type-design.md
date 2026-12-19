@@ -138,13 +138,6 @@ established or repaired.
   contract is the decision record; implementation shape follows the owning design,
   dependency direction, and validation route.
 
-The packet must reject these accumulated responsibilities: an `OrderService` that
-also owns order invariants, pricing, repository access, JSON parsing, retry/lifecycle,
-and event I/O; a `CheckoutController` that parses input, decides policy, mutates an
-aggregate, persists it, and publishes effects; and a `CompositionRoot` that also
-validates domain rules, queries repositories, parses configuration, retries
-resources, or writes output.
-
 For each in-scope mutable state owner, record its named fields, constructor invariant,
 factory, legal transitions with preconditions/postconditions/failures, and forbidden
 transitions. For each value object, record typed immutable fields, one normalization

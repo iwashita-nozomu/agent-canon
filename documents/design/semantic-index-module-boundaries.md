@@ -19,7 +19,7 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/main.rs c
 downstream implementation ../../tools/catalog.yaml command catalog and public command source
 downstream implementation ../../tools/repository/github/review_backlog_scan.sh semantic-index command runner
 downstream implementation ../../tests/agent_tools/test_review_backlog_scan.py command/report behavior oracle
-downstream implementation ../../tests/agent_tools/test_tool_catalog.py command catalog oracle
+downstream implementation ../../tools/runtime/dispatch/agent-canon/tests/catalog_native.rs command catalog oracle
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/semantic_index/semantic_provider_html_report.rs provider-report consumer
 downstream design README.md AgentCanon design reader index
 @dependency-end
@@ -100,7 +100,7 @@ replaceable unit の根拠にします。
   `tools/repository/github/review_backlog_scan.sh`、catalog consumer は
   `tools/catalog.yaml`、behavior tests は
   `tests/agent_tools/test_review_backlog_scan.py` と
-  `tests/agent_tools/test_tool_catalog.py` です。
+  `tools/runtime/dispatch/agent-canon/tests/catalog_native.rs` です。
 - schema evidence は `storage.rs` の `init_schema`/`persist_*`、`report.rs` の
   `*_json`/`print_*`/`write_*` declarations です。これらの current field/name は
   各 defining owner が canonical source とします。
@@ -159,7 +159,7 @@ SQLite、embedding、report、utility、tests は、現在それぞれの owner 
 | `tools/repository/github/review_backlog_scan.sh` | `build`, `embed-provider`, `merge-candidates`, `thin-docs`, `search`, `eval-output`, `compare-providers` | shell runner は CLI process boundary のまま、Rust internals を import しない |
 | `tools/runtime/dispatch/agent-canon/src/semantic_index/semantic_provider_html_report.rs` | `semantic_index_provider_compare` JSON を読む report consumer | `report.rs` の JSON schema を読む下流 consumer |
 | `tests/agent_tools/test_review_backlog_scan.py` | sqlite/jsonl/json output path、summary marker、output Eval | command process の behavior oracle |
-| `tests/agent_tools/test_tool_catalog.py` | catalog command string と build-before-report | catalog/CLI compatibility oracle |
+| `tools/runtime/dispatch/agent-canon/tests/catalog_native.rs` | catalog command string と build-before-report | catalog/CLI compatibility oracle |
 | `tests/fixtures/semantic-index/basic` | Eval fixture の dependency header と input docs | `eval.rs` の fixture contract oracle |
 
 Rust integration caller は現在 `main.rs` 一つです。`semantic_index.rs` 内の
@@ -402,7 +402,7 @@ import、DAG の構造を信頼できる static evidence です。
 ranking の behavior を証明しません。
 
 behavior oracle は `tests/agent_tools/test_review_backlog_scan.py`、
-`tests/agent_tools/test_tool_catalog.py`、semantic-index fixture
+`tools/runtime/dispatch/agent-canon/tests/catalog_native.rs`、semantic-index fixture
 Eval と process-level capture です。次を直接 readback します。
 
 - command、alias、default option、usage、stdout/stderr marker、exit status。

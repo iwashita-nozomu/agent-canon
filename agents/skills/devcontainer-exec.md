@@ -22,9 +22,9 @@ Rust, or LSP tools and it does not create, build, or restart a container.
   runtime state, or eval collection, use `$agent-canon-bootstrap`. The shared
   non-root tool container is controlled by `bootstrap.sh`; do not use a
   repository `.devcontainer` as its implementation or fallback.
-- For project code, use the project's own `docker/` image and
-  `test/testrunner.sh`/test list. Do not mount project tests into the AgentCanon
-  tool container and do not make this skill discover project test names.
+- For project code, use the project's documented image, entrypoint, and
+  validation commands. Do not mount project tests into the AgentCanon tool
+  container or make this skill discover project test names.
 - Use this skill when the user or project contract selects a project Dev
   Container and its workspace/config selector. If the container is unavailable,
   use the project's existing container lifecycle owner to restore the selected
