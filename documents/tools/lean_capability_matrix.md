@@ -68,8 +68,9 @@ Primary and near-primary sources used for this matrix:
 | Agent theorem-search interface | LeanSearchClient import surface, LeanSearch/Loogle service commands | An agent needs a Lean-side theorem-search entrypoint or a service-backed search query. | Retrieve candidate lemmas for focused frontier nodes before writing local stubs. | Service calls are heuristic and may be unavailable; final proof still requires kernel/lake checking. |
 | Machine-to-machine proof interaction | Pantograph, Lean REPL, LeanDojo-style harnesses | The task needs tactic execution state, proof search, benchmark data, or a persistent agent harness. | Future proof-search backend for generated frontier nodes. | Treat as optional backend infrastructure; do not make normal local proof checks depend on heavyweight services. |
 
-複数のproof targetを機械実行するときの入力・終了状態は
-[lean-recursive-proof-search](lean_recursive_proof_search.md) を参照します。
+proof target は既存の Lean プロジェクトに `.lean` として書き、
+Lean の診断と InfoView で未解決のゴールを確認します。
+検証はプロジェクトの toolchain で `lake env lean <file>` を直接実行します。
 
 ## Default Lean Attempt Order
 

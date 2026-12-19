@@ -24,7 +24,6 @@
 // downstream implementation tool_drift.rs checks tool, workflow, and documentation traces
 // downstream implementation github_workflow_check.rs validates standalone workflows and PR templates
 // downstream implementation python_cli_options.rs resolves unique argparse-compatible option prefixes
-// downstream implementation theorem_graph_board.rs builds formal-proof theorem route summaries
 // downstream implementation ../../../../../tests/tools/test_fix_mermaid.py exercises document checks through this CLI
 // downstream implementation jit_ir_to_lean.rs routes JIT-canonical JSON to Lean evidence generation
 // downstream implementation stablehlo_value_closure.rs exposes scoped SSA dependency closure APIs
@@ -111,10 +110,9 @@ use agent_canon::runtime_boundary;
 use agent_canon::{
     catalog, codex_runtime_summary, compare_agent_run_paths, cpp_source_canonical_ir,
     cpp_template_to_lean, entrypoint_composer, export_agent_loop_traces, extract_docx,
-    formal_proof, jit_canonical_ir, lean_recursive_proof_search, native_release,
-    operational_ir_to_lean, report_artifact_checks, run_evaluation, skill_document_reader,
-    stablehlo_value_closure, template_bundle, theorem_graph_board, theorem_graph_circularity_check,
-    tool_dispatch, tool_proof_coverage,
+    formal_proof, jit_canonical_ir, native_release, operational_ir_to_lean, report_artifact_checks,
+    run_evaluation, skill_document_reader, stablehlo_value_closure, template_bundle,
+    theorem_graph_circularity_check, tool_dispatch, tool_proof_coverage,
 };
 use std::env;
 
@@ -172,7 +170,6 @@ Commands:
   route [--area AREA] [--prompt TEXT|--prompt-file PATH] [options]
   tool-drift [--root <repo-root>] [--contract NAME]... [--format text|json]
   tool-proof-coverage [--root <repo-root>] [--format text|json|markdown] [--tool-id ID]... [--require-lean-verified]
-  theorem-graph-board --graph <path> [--out <path>] [--format json|markdown] [--fail-on-open] [--fail-on-unknown]
   check-run-log-contract [paths...] [--root <repo-root>] [--exclude PATTERN]... [--format text|json] [--fail-on-finding]
   skill-document-reader <index|chunk|admit> [options]
   lsp-code-analysis analyze [--root ROOT] [--files FILES...] [--server LANGUAGE=COMMAND] [--timeout SECONDS] [--format json|text]
@@ -191,7 +188,6 @@ Commands:
   lean-proof-env <init|smoke|agent-smoke|counterexample-smoke|all-smoke|check-file> [options]
   formal-proof (--claim CLAIM|--claim-file PATH|--python-symbol PATH::QUALNAME) [options]
   formal-proof ontology <prepare|verify|preview> [options]
-  lean-recursive-proof-search --config PATH [options]
   check-semantic-responsibility-contract [paths...] [--root ROOT] [--template TEMPLATE] [--instance INSTANCE] [--artifact-root ARTIFACT_ROOT] [--format text|json]
   check-solid-evidence [paths...] [--root ROOT] [--changed] [--base-ref BASE_REF] [--evidence EVIDENCE] [--exclude EXCLUDE] [--verbose] [--format text|json]
   save-experiment-result-annex --raw-dir PATH [--annex-repo PATH] [options]
@@ -425,10 +421,6 @@ fn main() {
         std::process::exit(tool_proof_coverage::run(&args[2..]));
     }
 
-    if args.len() >= 2 && args[1] == "theorem-graph-board" {
-        std::process::exit(theorem_graph_board::run(&args[2..]));
-    }
-
     if args.len() >= 2 && args[1] == "check-run-log-contract" {
         std::process::exit(run_log_contract::run(&args[2..]));
     }
@@ -477,9 +469,6 @@ fn main() {
     }
     if args.len() >= 2 && args[1] == formal_proof::SELECTOR {
         std::process::exit(formal_proof::run(&args[2..]));
-    }
-    if args.len() >= 2 && args[1] == lean_recursive_proof_search::SELECTOR {
-        std::process::exit(lean_recursive_proof_search::run(&args[2..]));
     }
 
     if args.len() >= 2 && args[1] == check_solid_evidence::SELECTOR {

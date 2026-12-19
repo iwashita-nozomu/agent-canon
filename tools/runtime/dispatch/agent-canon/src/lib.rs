@@ -44,7 +44,6 @@
 // downstream implementation tool_selection.rs owns pure tool-selection evidence
 // downstream implementation catalog/mod.rs owns catalog, route, path, and source-span behavior
 // downstream implementation tool_proof_coverage.rs owns catalog-backed proof coverage reports
-// downstream implementation theorem_graph_board.rs owns theorem-graph route-board classification and rendering
 // downstream implementation lsp_code_analysis.rs owns the reusable native LSP analysis API
 // downstream implementation extract_docx.rs owns native DOCX bundle extraction
 // downstream implementation path_expansion.rs owns shared user-home path expansion
@@ -56,7 +55,6 @@
 // downstream implementation ../tests/catalog_native.rs validates the shared catalog API
 // downstream implementation template_tests.rs validates native Template APIs
 // downstream implementation ../tests/lean_proof_env_native.rs validates native Lean proof environment planning
-// downstream implementation ../tests/theorem_graph_board_native.rs validates theorem-board API and CLI behavior
 // @dependency-end
 
 pub mod agent_runtime_dashboard;
@@ -119,7 +117,6 @@ pub mod issue_sync;
 pub mod jit_canonical_ir;
 pub mod latest_result;
 pub mod lean_proof_env;
-pub mod lean_recursive_proof_search;
 pub mod learning_scope;
 pub mod log_policy;
 pub mod log_repository_identity;
@@ -166,7 +163,6 @@ pub mod source_mutation;
 pub mod stablehlo_value_closure;
 pub mod subagent_selection;
 pub mod template_bundle;
-pub mod theorem_graph_board;
 pub mod theorem_graph_circularity_check;
 pub mod tool_dispatch;
 pub mod tool_proof_coverage;
