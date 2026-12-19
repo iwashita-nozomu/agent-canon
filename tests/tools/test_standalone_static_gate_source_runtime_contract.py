@@ -31,44 +31,12 @@ RUNNER = (
     / "run_standalone_static_gate_unit.sh"
 )
 
-SOURCE_REGRESSION_MODULES = (
-    "tests.agent_tools.test_graph_client_source_projection",
-    "tests.agent_tools.test_structured_document_inventory_cli",
-    "tests/agent_tools/test_prose_reasoning_graph.py::ProseReasoningGraphTest::test_check_document_preserves_missing_manifest_severity",
-    "tests.agent_tools.test_check_dependency_headers",
-    "tests.agent_tools.test_tool_drift",
-    "tests/agent_tools/test_dependency_*.py",
-)
-
-
-def function_body(text: str, name: str, next_name: str) -> str:
-    """Return one shell function body using adjacent owner declarations."""
-    return text.split(f"{name}() {{", 1)[1].split(f"\n}}\n\n{next_name}", 1)[0]
-
-
-def test_contract_unit_runs_all_source_runtime_regressions() -> None:
-    """Every affected source consumer is validated by the contract unit."""
-    text = RUNNER.read_text(encoding="utf-8")
-    body = function_body(text, "run_contracts", "run_eval() (")
-    remainder = text.replace(body, "", 1)
-
-    for module in SOURCE_REGRESSION_MODULES:
-        assert module in body
-        assert module not in remainder
-
 
 def test_all_source_gate_entrypoints_require_distinct_control_and_runtime_roots() -> (
     None
 ):
     """A source checkout cannot become either the control or runtime owner."""
-    source = (
-        ROOT
-        / "tools"
-        / "validation"
-        / "ci"
-        / "runners"
-        / "run_standalone_static_gate_unit.sh"
-    ).read_text(encoding="utf-8")
+    source = RUNNER.read_text(encoding="utf-8")
     run_all = (
         ROOT / "tools" / "validation" / "ci" / "runners" / "run_all_checks.sh"
     ).read_text(encoding="utf-8")

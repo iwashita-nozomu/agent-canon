@@ -46,6 +46,7 @@ paths = [
   "agents/**",
   "bootstrap.sh",
   "bootstrap/**",
+  "plugins/**",
   "templates/**",
 ]
 protecting_tools = [
