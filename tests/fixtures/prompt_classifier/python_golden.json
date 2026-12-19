@@ -733,9 +733,7 @@
           "agent-log-analysis:keyword",
           "html-output:keyword"
         ],
-        "candidate_tools": [
-          "generate-agent-runtime-dashboard"
-        ]
+        "candidate_tools": []
       },
       "prompts": {
         "skill-keyword/agent-log-analysis/3": "runtime dashboard"
@@ -756,9 +754,7 @@
         "candidate_workflows": [
           "codex-task-workflow"
         ],
-        "candidate_tools": [
-          "generate-agent-runtime-dashboard"
-        ]
+        "candidate_tools": []
       },
       "prompts": {
         "skill-keyword/agent-log-analysis/2": "generate-agent-runtime-dashboard"
@@ -1461,9 +1457,7 @@
         "candidate_skill_reasons": [
           "html-output:keyword"
         ],
-        "candidate_tools": [
-          "generate-agent-runtime-dashboard"
-        ]
+        "candidate_tools": []
       },
       "prompts": {
         "tool-keyword/generate-agent-runtime-dashboard/2": "agent dashboard",

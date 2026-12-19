@@ -1007,7 +1007,7 @@ printf "marker\\t%s\\ncontent\\tok\\n" "$digest"' ) || init_rc=$?
 _agent_canon_apply_volume_export() (
   set -e
   local kind=$1 host_path=$2 relative=$3 stream_path=$4
-  local temporary relative_path name staged target dashboard_name dashboard_staged
+  local temporary relative_path name staged target
   local backup_root= transaction_target= transaction_backup= transaction_kind= transaction_had_old=0
   cleanup_export() {
     local cleanup_rc=$?
@@ -1026,8 +1026,8 @@ _agent_canon_apply_volume_export() (
         mv -- "$transaction_backup" "$transaction_target" || true
       fi
     fi
-    if [[ -n "${stream_path:-}" || -n "${dashboard_staged:-}" ]]; then
-      rm -f -- "${stream_path:-}" "${dashboard_staged:-}"
+    if [[ -n "${stream_path:-}" ]]; then
+      rm -f -- "${stream_path:-}"
     fi
     if [[ -n "${temporary:-}" || -n "${backup_root:-}" ]]; then
       rm -rf -- "${temporary:-}" "${backup_root:-}"
@@ -1168,28 +1168,6 @@ _agent_canon_apply_volume_export() (
         return 2
       }
       ;;
-    dashboard)
-      dashboard_name="agent-runtime-dashboard-${relative}.md"
-      [[ -f "$temporary/$dashboard_name" && ! -L "$temporary/$dashboard_name" ]] || {
-        _agent_canon_json_error volume_export_invalid "runtime dashboard report is missing or invalid"
-        return 2
-      }
-      target="$host_path/$dashboard_name"
-      if [[ -e "$target" || -L "$target" ]]; then
-        [[ -f "$target" && ! -L "$target" ]] || {
-          _agent_canon_json_error volume_export_destination_invalid "runtime dashboard target is not a regular file"
-          return 2
-        }
-      fi
-      dashboard_staged=$(mktemp "$host_path/.agent-canon-dashboard.XXXXXX") || {
-        _agent_canon_json_error volume_export_failed "runtime dashboard staging file could not be created"
-        return 2
-      }
-      cp --preserve=mode,timestamps -- "$temporary/$dashboard_name" "$dashboard_staged" || {
-        _agent_canon_json_error volume_export_failed "runtime dashboard report could not be staged"
-        return 2
-      }
-      ;;
     guide)
       [[ -d "$temporary/agent-improvement-guide" && ! -L "$temporary/agent-improvement-guide" ]] || {
         _agent_canon_json_error volume_export_invalid "improvement guide tree is missing"
@@ -1261,26 +1239,8 @@ _agent_canon_apply_volume_export() (
       _agent_canon_json_error volume_export_invalid "volume export kind is not supported"
       ;;
   esac
-  if [[ "$kind" == dashboard ]]; then
-    if ! rm -f -- "$stream_path"; then
-      _agent_canon_json_error volume_export_failed "runtime dashboard staging cleanup failed"
-      return 2
-    fi
-    stream_path=
-    if ! rm -rf -- "$temporary"; then
-      _agent_canon_json_error volume_export_failed "runtime dashboard extraction cleanup failed"
-      return 2
-    fi
-    temporary=
-    mv -fT -- "$dashboard_staged" "$target" || {
-      _agent_canon_json_error volume_export_failed "runtime dashboard report could not be published"
-      return 2
-    }
-    dashboard_staged=
-  else
-    finish_transaction
-    rm -rf -- "$temporary"
-  fi
+  finish_transaction
+  rm -rf -- "$temporary"
 )
 
 _agent_canon_volume_copy() {
@@ -1297,7 +1257,7 @@ _agent_canon_volume_copy() {
   fi
   [[ "$kind" == mount-registry || "$kind" == host-mounts ||
      "$kind" == private-log || "$kind" == codex-home || "$kind" == projection ||
-     "$kind" == eval || "$kind" == dashboard || "$kind" == guide ||
+     "$kind" == eval || "$kind" == guide ||
      "$kind" == private-feedback ]] ||
     _agent_canon_json_error volume_copy_invalid "volume copy kind is not allowlisted"
   if [[ "$direction" == import ]]; then
@@ -1310,7 +1270,7 @@ _agent_canon_volume_copy() {
   if [[ "$direction" == list ]]; then
     [[ "$kind" == eval && -z "$relative" ]] ||
       _agent_canon_json_error volume_copy_invalid "volume copy list request is invalid"
-  elif [[ "$kind" == eval || "$kind" == dashboard || "$kind" == private-feedback ]]; then
+  elif [[ "$kind" == eval || "$kind" == private-feedback ]]; then
     [[ "$relative" =~ ^[A-Za-z0-9_.-]{1,128}$ ]] ||
       _agent_canon_json_error volume_copy_invalid "volume copy relative ID is invalid"
   fi
@@ -1493,11 +1453,6 @@ else
       source="$root/spool/$relative"; [ -d "$source" ] && [ ! -L "$source" ] || exit 73
       [ -z "$(find "$source" -type l -print -quit)" ] || exit 74
       tar -cf - -C "$root/spool" "$relative" ;;
-    dashboard)
-      dashboard_name="agent-runtime-dashboard-$relative.md"
-      source="$root/runtime/reports/agent-runtime-dashboard/$dashboard_name"
-      [ -f "$source" ] && [ ! -L "$source" ] || exit 80
-      tar -cf - -C "$root/runtime/reports/agent-runtime-dashboard" "$dashboard_name" ;;
     guide)
       source="$root/runtime/reports/agent-improvement-guide"; [ -d "$source" ] && [ ! -L "$source" ] || exit 80
       [ -z "$(find "$source" -type l -print -quit)" ] || exit 81
@@ -4526,33 +4481,9 @@ _agent_canon_exec_tool_route_locked() {
     _agent_canon_volume_copy export guide "$guide_destination"
     return $?
   fi
-  if [[ "$operation" == tool && "${command_args[1]:-}" == export &&
-        "${command_args[2]:-}" == dashboard ]]; then
-    [[ ${#command_args[@]} -eq 7 &&
-       "${command_args[3]:-}" == --destination &&
-       "${command_args[5]:-}" == --run-id ]] ||
-      _agent_canon_json_error argument_invalid \
-        "tool export dashboard accepts --destination <host-dir> --run-id <id>"
-    local dashboard_destination dashboard_run_id dashboard_relative
-    dashboard_run_id=${command_args[6]}
-    dashboard_destination=$(realpath -m -- "${command_args[4]}" 2>/dev/null) ||
-      _agent_canon_json_error volume_copy_destination_invalid \
-        "runtime dashboard destination could not be canonicalized"
-    dashboard_relative=$(realpath -m --relative-to="$AGENT_CANON_CONTROL_ROOT" \
-      "$dashboard_destination") ||
-      _agent_canon_json_error volume_copy_destination_invalid \
-        "runtime dashboard destination could not be authorized"
-    [[ "$dashboard_relative" != . && "$dashboard_relative" != .. &&
-       "$dashboard_relative" != ../* ]] ||
-      _agent_canon_json_error volume_copy_destination_invalid \
-        "runtime dashboard destination must be a strict control-root descendant"
-    _agent_canon_validate_new_path "$dashboard_destination" "runtime dashboard destination"
-    _agent_canon_volume_copy export dashboard "$dashboard_destination" "$dashboard_run_id"
-    return $?
-  fi
   if [[ "$operation" == tool && "${command_args[1]:-}" == export ]]; then
     _agent_canon_json_error argument_invalid \
-      "tool export accepts only guide or dashboard exports"
+      "tool export accepts only guide exports"
   fi
   local output_file error_file rc
   output_file=$(mktemp "$AGENT_CANON_RUNTIME_ROOT/.bootstrap.stdout.XXXXXX")
@@ -4955,8 +4886,7 @@ bootstrap_host_entrypoint() {
       set -e
       if ((exec_tool_rc == 0)) &&
          [[ "$operation" != tool || "${command_args[1]:-}" != export ||
-            ( "${command_args[2]:-}" != guide &&
-              "${command_args[2]:-}" != dashboard ) ]]; then
+            "${command_args[2]:-}" != guide ]]; then
         set +e
         _agent_canon_with_replacement_lock \
           _agent_canon_private_feedback_sync_current_locked \

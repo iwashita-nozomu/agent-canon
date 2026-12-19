@@ -78,7 +78,6 @@
     "tests/agent_tools/test_check_solid_evidence.py",
     "tests/agent_tools/test_codex_hooks.py",
     "tests/agent_tools/test_generate_agent_improvement_guide.py",
-    "tests/agent_tools/test_generate_agent_runtime_dashboard.py",
     "tests/agent_tools/test_smoke_test_research_perspective_pack.py",
     "tests/agent_tools/test_task_start_and_close.py",
     "tests/agent_tools/test_workflow_monitor.py",

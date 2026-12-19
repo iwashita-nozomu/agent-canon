@@ -77,9 +77,8 @@ report the known components and mark the total unmeasured.
   relevant task family only as needed. Team, role, and context choices belong to
   `$agent-orchestration` and `$subagent-bootstrap`.
 - Use `tools/bin/agent-canon evaluate-codex-agent-roles` when role
-  attribution is unresolved. For an accumulated trend question, use existing dashboard
-  summaries and `tools/bin/agent-canon generate-agent-runtime-dashboard` as its
-  owner; run collection or repair through `$agent-eval-accumulation` only when
+  attribution is unresolved. For an accumulated trend, read the selected existing
+  logs; run collection or repair through `$agent-eval-accumulation` only when
   selected.
 - For unresolved log interpretation, use `$agent-log-analysis` with bounded
   evidence. Durable output uses `$result-artifact-writeout` when requested.
