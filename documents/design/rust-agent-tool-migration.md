@@ -214,11 +214,8 @@ success/inventory-failure/argument-error exits 0/1/2. Markdown truncation must
 not truncate JSON. Reports remain explicit; stdout-only inspection creates no
 report or implicit cache.
 
-The callers use the native command: `review_backlog_scan.sh`, the retained
-`file-surface-inventory` catalog ID, `agents/COMMUNICATION_PROTOCOL.md`, and the
-direct CLI and backlog-scan fixture tests. The protocol example uses the
-existing `--root-only` mode; its unsupported `--submodule-aware` flag has been
-removed.
+Use the retained `file-surface-inventory` catalog entry or the native CLI
+directly. The standalone inventory fixtures cover the CLI contract.
 
 The catalog's current fixed `ToolSpec` cannot express optional report-output
 capabilities: changing `writes` to true requires an output root even for

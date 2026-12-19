@@ -2118,24 +2118,6 @@ entries:
     tests:
       - tools/runtime/dispatch/agent-canon/tests/catalog_surfaces_native.rs
 
-  - id: review-backlog-scan
-    summary: Runs root plus AgentCanon cross-repo inspection, semantic review artifacts, and optional provider-comparison reports into a run-bundle report.
-    path: tools/repository/github/review_backlog_scan.sh
-    family: agent_tools
-    role: runner
-    status: canonical
-    command: bash tools/repository/github/review_backlog_scan.sh --report-dir <external-runtime>/reports/<run-id>/cross_repo_inspection
-    dispatch: {argv: ["bash", "tools/repository/github/review_backlog_scan.sh", "--report-dir", "<external-runtime>/reports/<run-id>/cross_repo_inspection"]}
-    writes: true
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-    tests:
-      - tests/agent_tools/test_review_backlog_scan.py
-
   - id: file-surface-inventory
     summary: Classifies root and selected AgentCanon source file surfaces, including gitlinks.
     path: tools/runtime/dispatch/agent-canon/src/file_surface_inventory.rs

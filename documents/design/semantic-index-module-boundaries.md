@@ -17,8 +17,6 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/semantic_
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/semantic_index/eval.rs Eval semantics owner
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/main.rs canonical Rust CLI dispatch caller
 downstream implementation ../../tools/catalog.yaml command catalog and public command source
-downstream implementation ../../tools/repository/github/review_backlog_scan.sh semantic-index command runner
-downstream implementation ../../tests/agent_tools/test_review_backlog_scan.py command/report behavior oracle
 downstream implementation ../../tools/runtime/dispatch/agent-canon/tests/catalog_native.rs command catalog oracle
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/semantic_index/semantic_provider_html_report.rs provider-report consumer
 downstream design README.md AgentCanon design reader index
@@ -96,11 +94,8 @@ replaceable unit の根拠にします。
   です。この token を持つ claim は reviewer が確定した未実装 target であり、current
   source behavior の evidence とは分類しません。
 - direct caller は `tools/runtime/dispatch/agent-canon/src/main.rs` の
-  `mod semantic_index` と `semantic_index::run` です。command runner は
-  `tools/repository/github/review_backlog_scan.sh`、catalog consumer は
-  `tools/catalog.yaml`、behavior tests は
-  `tests/agent_tools/test_review_backlog_scan.py` と
-  `tools/runtime/dispatch/agent-canon/tests/catalog_native.rs` です。
+  `mod semantic_index` と `semantic_index::run` です。利用者は CLI を直接呼び、
+  module tests と `tools/runtime/dispatch/agent-canon/tests/catalog_native.rs` で確認します。
 - schema evidence は `storage.rs` の `init_schema`/`persist_*`、`report.rs` の
   `*_json`/`print_*`/`write_*` declarations です。これらの current field/name は
   各 defining owner が canonical source とします。
@@ -156,9 +151,7 @@ SQLite、embedding、report、utility、tests は、現在それぞれの owner 
 | --- | --- | --- |
 | `tools/runtime/dispatch/agent-canon/src/main.rs` | `mod semantic_index`; `semantic_index::run(&args[2..])`; `std::process::exit` | `main.rs` → `semantic_index/mod.rs::pub(crate) fn run` → `semantic_index/cli.rs::pub(super) fn run` の一経路にする |
 | `tools/catalog.yaml` | `tools/bin/agent-canon semantic-index build --include documents --include agents`; command metadata | `cli.rs` の command/option contract と同じ source map を持つ |
-| `tools/repository/github/review_backlog_scan.sh` | `build`, `embed-provider`, `merge-candidates`, `thin-docs`, `search`, `eval-output`, `compare-providers` | shell runner は CLI process boundary のまま、Rust internals を import しない |
 | `tools/runtime/dispatch/agent-canon/src/semantic_index/semantic_provider_html_report.rs` | `semantic_index_provider_compare` JSON を読む report consumer | `report.rs` の JSON schema を読む下流 consumer |
-| `tests/agent_tools/test_review_backlog_scan.py` | sqlite/jsonl/json output path、summary marker、output Eval | command process の behavior oracle |
 | `tools/runtime/dispatch/agent-canon/tests/catalog_native.rs` | catalog command string と build-before-report | catalog/CLI compatibility oracle |
 | `tests/fixtures/semantic-index/basic` | Eval fixture の dependency header と input docs | `eval.rs` の fixture contract oracle |
 
@@ -401,7 +394,7 @@ import、DAG の構造を信頼できる static evidence です。
 それらは CLI output、SQLite atomicity、JSON schema、remote provider error、semantic
 ranking の behavior を証明しません。
 
-behavior oracle は `tests/agent_tools/test_review_backlog_scan.py`、
+behavior oracle は native module tests、
 `tools/runtime/dispatch/agent-canon/tests/catalog_native.rs`、semantic-index fixture
 Eval と process-level capture です。次を直接 readback します。
 
@@ -409,7 +402,6 @@ Eval と process-level capture です。次を直接 readback します。
 - SQLite の table/column、row count、provider identity、atomic publish 後の target DB。
 - text/json/jsonl の keys、summary/result order、query redaction、report file。
 - source boundary、embedding shape、relation classification、Eval pass/fail。
-- write failure 時の target preservation と temp cleanup は `tests/agent_tools/test_review_backlog_scan.py` で確認します。
 
 compiler pass を behavior pass の代わりにしません。behavior test は「到達可能な
 bad input」「実在する filesystem/provider error」「schema mismatch」「publish failure」
@@ -438,7 +430,7 @@ report artifact は各 owner が保持する read-only failure evidence とし�
 | `RC-05` | `search_index`、`context_pack`、`responsibility_tree` | `query.rs` が read-side result contract を所有 | text/json/jsonl result oracle |
 | `RC-06` | `similar_pairs`、`thin_docs`、`natural_relations`、`discourse_relations` | `relations.rs` が analysis domain を所有 | relation JSON/SQLite/Eval oracle |
 | `RC-07` | `*_json`、`print_*`、`run_eval`、`eval_output` | `report.rs` が JSON schema/serialization/direct file write/report DTO、`eval.rs` が Eval semantics/Eval DTO を各 defining owner として所有 | report schema と fixture/output Eval |
-| `RC-08` | `tools/repository/github/review_backlog_scan.sh` と catalog | `cli.rs` が process-facing contract、`mod.rs` が crate-facing delegation を所有 | shell/catalog compatibility |
+| `RC-08` | 直接 CLI と catalog | `cli.rs` が process-facing contract、`mod.rs` が crate-facing delegation を所有 | direct CLI/catalog compatibility |
 | `RC-09` | current `mod tests` の `use super::*` | owner module test の explicit imports | no glob import、reachable-input tests、compiler pass |
 
 `RC-01`–`RC-09` はこの design pass の request clauses です。implementation commit は
