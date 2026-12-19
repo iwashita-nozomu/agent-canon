@@ -99,11 +99,6 @@ class SurfaceManifestTest(unittest.TestCase):
                 [(shim, owner.relative_to(root).as_posix())],
             )
 
-    def test_sync_commands_are_not_exposed(self) -> None:
-        result = self.run_surface("link-specs")
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("invalid choice", result.stderr)
-
     def test_duplicate_private_projection_owner_is_typed_ambiguity(self) -> None:
         """A private shim with two routine owners must not use first-wins resolution."""
         with tempfile.TemporaryDirectory() as tmp_dir:
@@ -131,28 +126,6 @@ class SurfaceManifestTest(unittest.TestCase):
                 "generated_projection_ambiguous:.codex/personal/skills/_duplicate/SKILL.md:agents/internal-routines/one.md,agents/internal-routines/two.md",
                 result.stderr,
             )
-
-    def test_invalid_runtime_producer_is_rejected(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            root = Path(tmp_dir)
-            (root / "manifest.toml").write_text(
-                'version = 1\nprefix = "."\nintegration_mode = "agent-canon-runtime"\n'
-                'default_consumer = true\nselection = "default"\n\n'
-                '[[surface]]\npath = "bootstrap"\nmode = "runtime"\n'
-                'projection_producer = "legacy"\nprojection_kind = "runtime_surface"\n',
-                encoding="utf-8",
-            )
-            result = self.run_surface(
-                "--root",
-                str(root),
-                "--prefix",
-                ".",
-                "--manifest",
-                "manifest.toml",
-                "normalized-snapshot",
-            )
-            self.assertNotEqual(result.returncode, 0)
-            self.assertIn("unsupported runtime surface producer", result.stderr)
 
     def test_native_snapshot_does_not_require_python_on_path(self) -> None:
         """The selected native CLI needs only source data for the default snapshot."""

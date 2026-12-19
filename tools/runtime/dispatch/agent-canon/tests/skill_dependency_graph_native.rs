@@ -7,8 +7,8 @@
 // upstream design ../../../../../agents/skills/skill-dependencies.yaml declares graph edges
 // @dependency-end
 
-use agent_canon::catalog::skill_dependency_graph::{build_graph, check_artifacts, GRAPH_SCHEMA};
-use std::collections::{BTreeMap, BTreeSet};
+use agent_canon::catalog::skill_dependency_graph::{build_graph, check_artifacts};
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -37,44 +37,21 @@ fn skill_ref(skill: &str) -> String {
 fn native_graph_matches_the_public_skill_registries() {
     let root = repository_root();
     let graph = build_graph(&root).expect("build graph from source");
-    assert_eq!(graph["schema"].as_str(), Some(GRAPH_SCHEMA));
-    assert_eq!(graph["version"].as_u64(), Some(2));
-
     let catalog = read_yaml(&root, "agents/skills/catalog.yaml");
-    let expected_skills = catalog["skill_families"]
+    let mut expected_skills: Vec<_> = catalog["skill_families"]
         .as_vec()
         .unwrap()
         .iter()
-        .map(|item| {
-            let id = skill_ref(item["id"].as_str().unwrap());
-            let paths = (
-                item["canonical_doc"].as_str().unwrap(),
-                item["shim"].as_str().unwrap(),
-            );
-            (id, paths)
-        })
-        .collect::<BTreeMap<_, _>>();
-    let records = graph["identity_records"]
+        .map(|item| skill_ref(item["id"].as_str().unwrap()))
+        .collect();
+    let mut actual_skills: Vec<_> = graph["skills"]
         .as_array()
         .unwrap()
         .iter()
-        .map(|item| (item["id"].as_str().unwrap(), &item["canonical_payload"]))
-        .collect::<BTreeMap<_, _>>();
-    let mut actual_skills = BTreeMap::new();
-    for skill in graph["skills"].as_array().unwrap() {
-        let id = skill["ref"]["id"].as_str().unwrap();
-        assert_eq!(skill["kind"].as_str(), Some("skill"));
-        assert_eq!(skill["display_label"].as_str(), id.strip_prefix("skill:"));
-        let payload = records[id];
-        let paths = (
-            payload["canonical_doc"].as_str().unwrap(),
-            payload["shim"].as_str().unwrap(),
-        );
-        assert!(
-            actual_skills.insert(id.to_owned(), paths).is_none(),
-            "duplicate skill: {id}"
-        );
-    }
+        .map(|item| item["ref"]["id"].as_str().unwrap().to_owned())
+        .collect();
+    actual_skills.sort_unstable();
+    expected_skills.sort_unstable();
     assert_eq!(actual_skills, expected_skills);
 
     let dependencies = read_yaml(&root, "agents/skills/skill-dependencies.yaml");

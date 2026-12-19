@@ -7,7 +7,7 @@ version: 1
 # downstream implementation ../../tools/runtime/dispatch/agent-canon/src/catalog/skill_dependency_graph.rs checks the DAG and generates the Mermaid projection
 # downstream design ../../agents/skills/agent-orchestration.md consumes canonical invocation order
 # downstream design ../../agents/skills/task-routing.md consumes canonical routing order
-# downstream implementation ../../tests/agent_tools/test_skill_dependency_map.py validates cycle, reference, order, and graph contracts
+# downstream implementation ../../tools/runtime/dispatch/agent-canon/tests/skill_dependency_graph_native.rs validates cycle, reference, order, and graph contracts
 # downstream implementation ../../tools/runtime/dispatch/agent-canon/tests/catalog_native.rs verifies conditional handoffs without prerequisite activation
 # @dependency-end
 skill_dependencies:
