@@ -4,7 +4,7 @@
 @dependency-start
 contract agent-runtime
 responsibility Points readers to the public skill registry and internal routine registry.
-upstream design README.md canonical workflow index
+upstream design ../TASK_WORKFLOWS.md workflow contract owners
 upstream design ../skills/README.md public skill surface contract
 upstream design ../internal-routines/README.md internal routine registry
 upstream design ./CLI_ENTRYPOINTS.md logical command execution boundary

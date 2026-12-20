@@ -3,7 +3,7 @@
 @dependency-start
 contract agent-runtime
 responsibility Documents Agent Communication Protocol for this repository.
-upstream design README.md agent canon overview
+upstream design ../README.md repository entrypoints
 upstream design ../documents/design/request-intent-and-update-relation.md compact active-context and handoff projection
 downstream design skills/agent-orchestration.md routes pre-edit investigation before path selection
 downstream design skills/codex-task-workflow.md consumes pre-edit investigation and context capsules

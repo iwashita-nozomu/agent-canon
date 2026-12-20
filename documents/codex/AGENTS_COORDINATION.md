@@ -66,8 +66,6 @@ adapter only links to those surfaces; it does not duplicate their policy.
 
 ## Workflow And Skill Canon
 
-- [agents/README.md](../../agents/README.md)
-- [agents/canonical/README.md](../../agents/canonical/README.md)
 - [agents/agents_config.json](../../agents/agents_config.json)
 - [agents/TASK_WORKFLOWS.md](../../agents/TASK_WORKFLOWS.md)
 - [agents/COMMUNICATION_PROTOCOL.md](../../agents/COMMUNICATION_PROTOCOL.md)

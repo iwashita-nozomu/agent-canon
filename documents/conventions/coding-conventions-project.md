@@ -58,7 +58,7 @@ downstream implementation ../../tools/validation/semantic/convention/convention_
 - Markdown を編集したら、対象の `.md` に formatter を適用し、その後で `tools/bin/agent-canon docs check` を通します。
 - 上の Markdown 運用は `documents/`、`tools/`、`scripts/`、`.github/`、root `README.md`、`QUICK_START.md` を含む正本文書に適用します。
 - 日付付きの途中報告、個別メモ、比較の試行錯誤は `documents/notes/` に置きます。
-- agent team の要約は [agents/README.md](../../agents/README.md) に集約します。
+- 役割・ワークフローの正本は [Workflow Contract Owners](../../agents/TASK_WORKFLOWS.md#workflow-contract-owners) から辿ります。
 
 ## 4. 開発環境
 
