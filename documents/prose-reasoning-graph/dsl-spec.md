@@ -9,7 +9,6 @@ coverage dsl_design_trace requires source-truth anchor|source truth|source span;
 coverage graph_format_trace requires node record|nodes table; edge record|edges table; payload_json|payload json
 downstream design ../../tools/README.md documents graph visualization tool routing from the documentation hub
 downstream design ../../tools/runtime/dispatch/agent-canon/src/dependency_manifest_graph.rs documents dependency graph visualization adapter
-downstream design ../../documents/tools/jit_canonical_ir.md documents JIT-canonical source facts available to future graph visualization adapters
 downstream design ../../tools/README.md documents graph visualization tool routing from the execution hub
 downstream design ../../agents/skills/prose-reasoning-graph.md documents skill handoff workflow
 downstream implementation ../../.codex/personal/skills/prose-reasoning-graph/SKILL.md runtime skill entrypoint
@@ -638,7 +637,7 @@ Reusable graph renderers should consume a DSL projection payload or an adapter
 payload that can be losslessly mapped into DSL nodes and edges. Domain tools may
 still own source-specific extraction. For example, dependency-manifest graph
 TSV, semantic-provider comparison JSON, runtime-dashboard decision flows, and
-JIT-canonical IR / Lean evidence records are adapter inputs. Their visual
+Source-bound IR / Lean evidence records are adapter inputs. Their visual
 reports are review projections over source facts, while the source checker,
 proof checker or dashboard producer keeps domain
 validation authority.
@@ -809,7 +808,7 @@ into the same object model before adding new durable vocabulary.
 
 Visualization adapters follow the same rule. A dependency graph renderer maps
 manifest edges into `artifact` nodes and dependency edges; a proof or JIT
-viewer maps JIT-canonical records, Lean evidence definitions, and proof-status
+viewer maps source-bound records, Lean evidence definitions, and proof-status
 payloads into adapter nodes and projection edges; a semantic-provider HTML
 report maps provider deltas into artifact or projection nodes with comparison
 payloads. Each adapter may keep its source-specific CLI while the shared

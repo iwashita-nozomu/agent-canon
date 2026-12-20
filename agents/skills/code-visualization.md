@@ -4,7 +4,7 @@ contract skill
 responsibility Selects the source evidence and renderer for code and document visualizations.
 upstream design ../canonical/skills.md skill canon registry
 upstream design dependency-analysis.md dependency graph and function-call evidence
-upstream design algorithm-flowchart.md JIT-canonical algorithm and proof-state charts
+upstream design algorithm-flowchart.md source-bound algorithm and proof-state charts
 upstream design structure-refactor.md architecture and responsibility-map evidence
 upstream design prose-reasoning-graph.md shared graph projection contract
 upstream design html-output.md browser-readable rendering route
@@ -171,7 +171,7 @@ See [the renderer documentation](../../documents/tools/render_dependency_manifes
 - DOT / Graphviz suits dense dependency or call graphs when layout stability matters.
 - HTML dashboards suit requested browser interaction, filtering, or navigation.
 - Notebook visualization is selected for experiment results from their existing run artifacts.
-- JIT-canonical algorithm diagrams use `algorithm-flowchart` and its current IR, Lean, and theorem-graph evidence route.
+- Use `algorithm-flowchart` for diagrams of selected implementation paths.
 
 The source producer owns factual correctness. The renderer owns syntax and layout. Check the requested output with the existing renderer/formatter route; do not introduce a second source-fact or completeness protocol.
 

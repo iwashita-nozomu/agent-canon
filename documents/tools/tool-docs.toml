@@ -87,14 +87,6 @@ language = "rust"
 summary = "Rust test design resilience diagnostics."
 
 [[tool]]
-id = "code-complexity"
-classification = "public"
-tool = "tools/runtime/dispatch/agent-canon/src/code_complexity.rs"
-doc = "documents/tools/code_complexity.md"
-language = "rust"
-summary = "Compression-based measurement for comparing committed code."
-
-[[tool]]
 id = "notebook-quality"
 classification = "internal"
 tool = "tools/runtime/dispatch/agent-canon/src/notebook_quality.rs"
@@ -109,14 +101,6 @@ tool = "tools/runtime/dispatch/agent-canon/src/check_algorithm_config_partition.
 doc = "documents/tools/check_algorithm_config_partition.md"
 language = "rust"
 summary = "Rust-native algorithm InitializeConfig/SolveConfig ownership and runtime-default checker."
-
-[[tool]]
-id = "wiki-publish"
-classification = "public"
-tool = "tools/runtime/dispatch/agent-canon/src/wiki_publish.rs"
-doc = "documents/tools/wiki_publish.md"
-language = "python"
-summary = "Deterministic AgentCanon wiki publication to repo.wiki.git with default-branch-only and source-commit binding."
 
 [[tool]]
 id = "render-dependency-manifest-graph"
@@ -159,14 +143,6 @@ language = "rust"
 summary = "Deterministic source-to-consumer root AGENTS.md composition documentation."
 
 [[tool]]
-id = "create-experiment-topic"
-classification = "public"
-tool = "tools/runtime/dispatch/agent-canon/src/experiment_registry/create_experiment_topic.rs"
-doc = "documents/tools/create_experiment_topic.md"
-language = "rust"
-summary = "Creates a selected Python or C++ experiment topic and registers it in an explicit parent target."
-
-[[tool]]
 id = "classify-path-risk"
 classification = "public"
 tool = "tools/runtime/dispatch/agent-canon/src/classify_path_risk.rs"
@@ -199,14 +175,6 @@ language = "rust"
 summary = "Tool behavior and performance Lean proof-obligation coverage checker documentation."
 
 [[tool]]
-id = "jit-canonical-ir"
-classification = "public"
-tool = "tools/runtime/dispatch/agent-canon/src/jit_canonical_ir.rs"
-doc = "documents/tools/jit_canonical_ir.md"
-language = "rust"
-summary = "JIT root to StableHLO-derived operational IR and backend trace documentation."
-
-[[tool]]
 id = "cpp-source-canonical-ir"
 classification = "internal"
 tool = "tools/runtime/dispatch/agent-canon/src/cpp_source_canonical_ir.rs"
@@ -231,14 +199,6 @@ language = "rust"
 summary = "Shared thin operational IR to Lean evidence renderer documentation."
 
 [[tool]]
-id = "jit-ir-to-lean"
-classification = "public"
-tool = "tools/runtime/dispatch/agent-canon/src/jit_ir_to_lean.rs"
-doc = "documents/tools/jit_ir_to_lean.md"
-language = "rust"
-summary = "JIT-canonical IR to Lean evidence-catalog documentation."
-
-[[tool]]
 id = "check-proof-trace-alignment"
 classification = "public"
 tool = "tools/runtime/dispatch/agent-canon/src/check_proof_trace_alignment.rs"
@@ -261,11 +221,3 @@ tool = "tools/runtime/dispatch/agent-canon/src/run_evaluation.rs"
 doc = "documents/tools/run_evaluation.md"
 language = "rust"
 summary = "Native agent run evaluation using selected run-bundle artifacts and fixed rubric scores."
-
-[[tool]]
-id = "opst-training-fixture"
-classification = "public"
-tool = "tools/runtime/dispatch/agent-canon/src/opst.rs"
-doc = "documents/tools/opst.md"
-language = "rust"
-summary = "Bounded CPU reference implementation of OPST curriculum handoff and trainable weights."

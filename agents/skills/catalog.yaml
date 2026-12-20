@@ -1190,7 +1190,7 @@ skill_families:
       name: literature-survey
       description: "Search papers, prior work and conflicting evidence."
   - id: formal-proof-workflow
-    purpose: Formalize mathematical claims directly, bind implementation claims to a JIT-canonical code path, or verify explicitly selected structured RDF/OWL claims; keep checked results distinct from unresolved searches and tool or environment failures.
+    purpose: Formalize mathematical claims directly, bind implementation claims to a selected code path, or verify explicitly selected structured RDF/OWL claims; keep checked results distinct from unresolved searches and tool or environment failures.
     canonical_doc: agents/skills/formal-proof-workflow.md
     shim: .codex/personal/skills/formal-proof-workflow/SKILL.md
     discovery:
@@ -1221,7 +1221,7 @@ skill_families:
         - ["アルゴリズム", "証明"]
         - ["アルゴリズム", "テストから"]
   - id: algorithm-flowchart
-    purpose: Render JIT-canonical IR, generated Lean evidence modules, and theorem graph overlays into Mermaid block charts for algorithm/proof-state review.
+    purpose: Render source-bound execution paths and checked proof status into Mermaid block charts for algorithm/proof-state review.
     canonical_doc: agents/skills/algorithm-flowchart.md
     shim: .codex/personal/skills/algorithm-flowchart/SKILL.md
     discovery:

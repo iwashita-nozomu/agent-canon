@@ -5,7 +5,7 @@ contract reference
 responsibility Indexes AgentCanon reference material used by workflows, reviews, and research notes.
 upstream design ../agents/workflows/workflow-references.md cites workflow-level sources
 downstream design agent-canon-technology-bibliography.md catalogs implementation/runtime technical sources
-downstream design gpt-5.6-benchmark-report-ja.md records the dated GPT-5.6 model-family benchmark and routing study
+downstream design gpt-5.6-benchmark-policy-status.md distinguishes benchmark evidence and current policy
 downstream design ../documents/experiments/experiment-critical-review.md points reviewers to reference context
 downstream design ../documents/experiments/experiment-report-style.md points report authors to reference context
 @dependency-end
@@ -29,9 +29,8 @@ or cite the existing note when one exists.
 
 - [AgentCanon Technology Bibliography](agent-canon-technology-bibliography.md)
   maps implementation and runtime surfaces to consulted technical sources.
-- [GPT-5.6 benchmark and routing study](gpt-5.6-benchmark-report-ja.md)
-  records the dated Japanese benchmark interpretation and heterogeneous
-  multi-agent routing proposal.
+- [GPT-5.6 ベンチマークの適用範囲](gpt-5.6-benchmark-policy-status.md)
+  から、過去の調査と現行規約を区別して参照できます。
 - [Workflow references](../agents/workflows/workflow-references.md) indexes
   workflow, review, research, and reporting sources.
 

@@ -1,7 +1,6 @@
 // @dependency-start
 // contract implementation
 // responsibility Renders the shared thin operational IR and source facts as Lean evidence data.
-// upstream implementation jit_ir_to_lean.rs owns the related JIT-to-Lean route
 // upstream design ../../../../../documents/tools/operational_ir_to_lean.md defines the renderer contract
 // downstream implementation cpp_template_to_lean.rs composes this renderer with the native C++ source reader
 // downstream implementation main.rs exposes operational-ir-to-lean

@@ -24,7 +24,6 @@ use toml_edit::{DocumentMut, Item, TableLike, Value as TomlValue};
 pub const SELECTOR: &str = "experiment-registry";
 mod cmake;
 pub mod context;
-pub mod create_experiment_topic;
 pub(crate) mod store;
 pub(crate) const CONTEXT_SELECTOR: &str = "sync-experiment-registry-context";
 const MANAGED_RUN_ARTIFACTS: &[&str] = &[

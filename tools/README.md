@@ -152,7 +152,6 @@ catalog/checker owners rather than adding a second README registry.
 | catalog shape and docs wiring | `tools/bin/agent-canon tool-catalog` |
 | tool/workflow drift | `tools/bin/agent-canon tool-drift --root .` |
 | responsibility scope | `tools/bin/agent-canon responsibility-scope --root .` |
-| scoped StableHLO SSA closure | `tools/bin/agent-canon stablehlo-value-closure` |
 | theorem graph proof-frontier checks | `tools/bin/agent-canon theorem-graph-circularity-check` |
 | generated artifact guard | `tools/bin/agent-canon generated-artifact-guard` |
 | archive state | `tools/bin/agent-canon runtime-log-archive-git status` |
@@ -177,12 +176,6 @@ runtime-log archive command to publish to the separate
 repository. Archive branch/retention belong to that repository. Publication is
 successful only after remote ref/tree/blob readback; failure retains spool and
 receipt for retry. See [Runtime Log Archive](../documents/runtime/runtime-log-archive.md).
-
-`tools/bin/agent-canon generate-agent-improvement-guide` reads the mounted
-runtime hook archive and repository-qualified GitHub Issue URLs from run-local
-private packets as read-only evidence. Its generated guide is another external
-runtime artifact and is not permission to change source, Issue, or archive
-state.
 
 ## Host adapters and credentials
 

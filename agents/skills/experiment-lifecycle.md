@@ -66,10 +66,8 @@ requires a request for that outcome.
 
 ## Topic Preparation
 
-When topic setup is part of the request, use the caller's existing creator or
-scaffold. For an AgentCanon experiment topic, its native creator is
-`tools/bin/agent-canon create-experiment-topic <topic>`; select
-supported options only when the topic's actual needs call for them.
+When topic setup is requested, use the project’s own scaffold or follow the
+[topic setup instructions](../../documents/design/experiment-topic-template.md#materialization).
 
 ## Topic boundary
 

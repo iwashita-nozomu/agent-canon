@@ -271,10 +271,6 @@ class NativeToolDispatchTests(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         entries = {entry["id"]: entry for entry in json.loads(result.stdout)["entries"]}
-        self.assertEqual(
-            entries["code-complexity"]["argv"],
-            ["tools/bin/agent-canon", "code-complexity"],
-        )
         catalog = yaml.safe_load(
             (PROJECT_ROOT / "tools/catalog.yaml").read_text(encoding="utf-8")
         )

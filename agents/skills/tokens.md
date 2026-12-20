@@ -54,8 +54,12 @@ comparison is needed unless usage or efficiency is being measured.
    [empirical-prompt-tuning](empirical-prompt-tuning.md#workflow). Use actual
    session counters and completed outputs. For equivalent results, prioritize
    the largest avoidable cost across the whole task, including retries and
-   delegated work. Compare tool output with the corresponding RTK history
-   (`rtk gain -H`) before attributing savings to automatic filtering.
+   delegated work. If RTK is installed, compare tool output with `rtk gain -H`
+   before attributing savings to automatic filtering.
+
+RTK is optional. Use the [upstream setup for Codex](https://github.com/rtk-ai/rtk)
+and review the hook in Codex before enabling it. AgentCanon does not install
+RTK or modify its hooks.
 
 ## Quantitative claims
 

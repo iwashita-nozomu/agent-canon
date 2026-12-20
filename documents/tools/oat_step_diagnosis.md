@@ -7,7 +7,6 @@ upstream design ../../eval/definitions/eval_result_families.toml owns the option
 upstream design ../runtime/runtime-log-archive.md keeps runtime artifacts outside source trees
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/oat_diagnosis.rs validates cohorts and writes diagnosis records
 upstream implementation ../../tools/runtime/python-provider/src/oat_runtime.rs invokes the pinned OAT implementation
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/agent_runtime_dashboard.rs reads local diagnostic records
 @dependency-end
 -->
 

@@ -13,9 +13,7 @@
 // downstream implementation config.rs applies managed Codex context defaults while preserving TOML values
 // downstream implementation dependency_headers.rs checks selected dependency manifests and typed edge syntax
 // downstream implementation run_evaluation.rs scores and reports one agent run bundle
-// downstream implementation ../src/opst.rs exposes explicit curriculum/training command route
 // downstream implementation agent_canon::oat_diagnosis.rs runs optional offline OAT step diagnosis
-// downstream implementation code_complexity.rs measures compressed code snapshot size
 // downstream implementation graph.rs routes one-build dependency and runtime-evidence graph commands
 // downstream implementation graph_client.rs exposes the in-process typed graph client API and native consumer CLI
 // downstream implementation source_dependency_graph.rs exports tracked-source facts and source target resolution
@@ -24,8 +22,6 @@
 // downstream implementation github_workflow_check.rs validates standalone workflows and PR templates
 // downstream implementation python_cli_options.rs resolves unique argparse-compatible option prefixes
 // downstream implementation ../../../../../tests/tools/test_fix_mermaid.py exercises document checks through this CLI
-// downstream implementation jit_ir_to_lean.rs routes JIT-canonical JSON to Lean evidence generation
-// downstream implementation stablehlo_value_closure.rs exposes scoped SSA dependency closure APIs
 // downstream implementation theorem_graph_circularity_check.rs validates theorem graph proof frontiers
 // downstream implementation classify_path_risk.rs owns native path-risk and static-gate selection
 // downstream implementation semantic_responsibility.rs validates contract schemas, identities, and references
@@ -56,14 +52,12 @@
 mod check_algorithm_config_partition;
 mod check_solid_evidence;
 pub mod classify_path_risk;
-mod code_complexity;
 mod config;
 mod dependency_headers;
 mod dependency_manifest;
 mod github_workflow_check;
 mod graph;
 pub mod graph_client;
-mod jit_ir_to_lean;
 pub mod log_surface_inventory;
 mod notebook_quality;
 mod numeric_performance;
@@ -92,10 +86,9 @@ mod tool_rejection_preflight;
 use agent_canon::runtime_boundary;
 use agent_canon::{
     catalog, codex_runtime_summary, cpp_source_canonical_ir, cpp_template_to_lean,
-    entrypoint_composer, export_agent_loop_traces, extract_docx, formal_proof, jit_canonical_ir,
-    native_release, operational_ir_to_lean, report_artifact_checks, run_evaluation,
-    skill_document_reader, stablehlo_value_closure, template_bundle,
-    theorem_graph_circularity_check, tool_dispatch, tool_proof_coverage,
+    entrypoint_composer, export_agent_loop_traces, extract_docx, formal_proof, native_release,
+    operational_ir_to_lean, report_artifact_checks, run_evaluation, skill_document_reader,
+    template_bundle, theorem_graph_circularity_check, tool_dispatch, tool_proof_coverage,
 };
 use std::env;
 
@@ -125,21 +118,16 @@ Commands:
   codex-config --source-config <path>
   test-design <check> [paths...]
   run-evaluation (--run-id ID|--report-dir PATH) [options]
-  opst train --input REQUEST.json --checkpoint-out PATH [--resume PATH] [--runtime-root PATH]
-  code-complexity [--root ROOT] [--base REV] [--target REV] [-- PATH ...]
   codex-hook [EVENT|--group EVENT] [--contract|--list]
   notebook-quality [paths...] [--root <repo-root>] [--changed|--all] [--format text|json]
   generated-artifact-guard [--root <repo-root>]
   check-algorithm-config-partition [--root <repo-root>] [--exclude <pattern>]... [--format text|json] [--fail-on-finding] [--fail-on-default] [paths...]
   responsibility-scope [--root <repo-root>] [--manifest <path>] [--format text|json] [--path <path>]...
   tool-rejection-preflight [paths...] [--root <repo-root>] [--changed] [--format text|json]
-  jit-ir-to-lean --jit-ir <path> --namespace <Lean.Namespace> --out <path>
   operational-ir-to-lean --ir <path> --namespace <Lean.Namespace> [options]
-  jit-canonical-ir --python-symbol PATH::QUALNAME --input-factory PATH::QUALNAME --out PATH [options]
   cpp-source-canonical-ir --root ROOT --cpp-symbol PATH::QUALNAME [--format json|markdown|text] [--out PATH]
   cpp-template-to-lean --root ROOT --cpp-symbol PATH::QUALNAME --namespace NAMESPACE [options]
   log-surface-inventory [--root <repo-root>] [--format text|json] [--output <path>] [--check --baseline <path>]
-  stablehlo-value-closure --ir <path> --function NAME --value SSA [--region-id ID] [--max-nodes N] [--format text|json]
   theorem-graph-circularity-check --graph <path> [--out <path>] [--format text|json|markdown] [--fail-on-finding]
   numeric-performance [--input <path|->] [--format json]
   compare-codex-token-footprints [--baseline-session <path> --candidate-session <path>] | [--session-glob <pattern>...]
@@ -156,7 +144,6 @@ Commands:
   jsonl-to-md <input> <output>
   summarize-hlo-jsonl [--top N] [--only-case CASE] <jsonl>
   historical-skill-usage-read --path <skill_usage.jsonl>
-  generate-agent-improvement-guide [--root ROOT] [--runtime-root ROOT] [--out PATH] [--output-mode 600|644]
   oat-step-diagnosis --input PATH --oat-root PATH --proxy-model LOCAL_SNAPSHOTS/REVISION [--provider PATH] [--device cpu|cuda] [--root PATH] [--runtime-root PATH]
   issue-sync [--repo OWNER/REPO] [--issue-url URL] [options]
   eval-accumulation-check [--root ROOT] [--runtime-root ROOT] [--family-registry PATH] [--format text|json] [--compact-out PATH]
@@ -173,7 +160,6 @@ Commands:
   reference-materializer --url URL [--input PATH|--fetch] [options]
   repo-structure-contract [--root ROOT] [--contract PATH] [options]
   check-agent-canon-log-policy [--input PATH|--remote URL] [--commit SHA]
-  wiki-publish --wiki-root PATH --source-root PATH --source-commit SHA [options]
   render-code-template [--root SOURCE_ROOT] TEMPLATE
   skill-shim-materializer <check|materialize|readback> [options]
   skill-shim-evaluation [options]
@@ -182,7 +168,6 @@ Commands:
   parent-repository-audit <list|check> --root ROOT [options]
   html-artifact-access REPORT_PATH [options]
   sync-experiment-registry-context --topic TOPIC [options]
-  create-experiment-topic <topic> [options]
   server-readiness [--layout <layout.toml>]
   environment-dependencies <validate|dry-run|install|boundary|project-install|image-install|image-verify> [options]
   check-skill-frontmatter [--root ROOT] [--format text|json]
@@ -237,14 +222,6 @@ fn main() {
         std::process::exit(run_evaluation::run_cli(&args[2..]));
     }
 
-    if args.len() >= 2 && args[1] == "opst" {
-        std::process::exit(agent_canon::opst::run_cli(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == "code-complexity" {
-        std::process::exit(code_complexity::run(&args[2..]));
-    }
-
     if args.len() >= 2 && args[1] == "runtime-log-archive-git" {
         std::process::exit(runtime_log_archive::run(&args[2..]));
     }
@@ -271,14 +248,6 @@ fn main() {
 
     if args.len() >= 2 && args[1] == export_agent_loop_traces::SELECTOR {
         std::process::exit(export_agent_loop_traces::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == stablehlo_value_closure::SELECTOR {
-        std::process::exit(stablehlo_value_closure::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == jit_canonical_ir::SELECTOR {
-        std::process::exit(jit_canonical_ir::run(&args[2..]));
     }
 
     if args.len() >= 2 && args[1] == cpp_source_canonical_ir::SELECTOR {
@@ -308,12 +277,6 @@ fn main() {
             },
         ));
     }
-    if args.len() >= 2 && args[1] == agent_canon::agent_runtime_dashboard::GUIDE_SELECTOR {
-        std::process::exit(agent_canon::agent_runtime_dashboard::run_guide_cli(
-            &args[2..],
-        ));
-    }
-
     if args.len() >= 2 && args[1] == "oat-step-diagnosis" {
         std::process::exit(agent_canon::oat_diagnosis::run_cli(&args[2..]));
     }
@@ -456,11 +419,6 @@ fn main() {
     if args.len() >= 2 && args[1] == "sync-experiment-registry-context" {
         std::process::exit(agent_canon::experiment_registry::context::run(&args[2..]));
     }
-    if args.len() >= 2 && args[1] == "create-experiment-topic" {
-        std::process::exit(
-            agent_canon::experiment_registry::create_experiment_topic::run(&args[2..]),
-        );
-    }
     if args.len() >= 2 && args[1] == "github-status-lifecycle" {
         std::process::exit(agent_canon::github_status_lifecycle::run(&args[2..]));
     }
@@ -475,9 +433,6 @@ fn main() {
     }
     if args.len() >= 2 && args[1] == "check-agent-canon-log-policy" {
         std::process::exit(agent_canon::log_policy::run(&args[2..]));
-    }
-    if args.len() >= 2 && args[1] == "wiki-publish" {
-        std::process::exit(agent_canon::wiki_publish::run(&args[2..]));
     }
     if args.len() >= 2 && args[1] == agent_canon::codex_agent_role_eval::SELECTOR {
         std::process::exit(agent_canon::codex_agent_role_eval::run(&args[2..]));
@@ -539,10 +494,6 @@ fn main() {
 
     if args.len() >= 2 && args[1] == "source-dependency-graph" {
         std::process::exit(source_dependency_graph::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == "jit-ir-to-lean" {
-        std::process::exit(jit_ir_to_lean::run(&args[2..]));
     }
 
     if args.len() >= 2 && args[1] == operational_ir_to_lean::SELECTOR {

@@ -715,10 +715,6 @@ const TOOL_KEYWORDS: &[SimpleKeywordRule] = &[
         ],
     ),
     (
-        "generate-agent-improvement-guide",
-        &["improvement guide", "改善指南", "githubaction"],
-    ),
-    (
         "log_surface_inventory.rs",
         &["ログ項目", "log surface", "hook log"],
     ),

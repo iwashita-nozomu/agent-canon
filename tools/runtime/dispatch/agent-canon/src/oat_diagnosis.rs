@@ -7,7 +7,6 @@
 // upstream implementation runtime_boundary.rs owns external artifact containment and atomic append
 // upstream implementation ../../../python-provider/src/oat_runtime.rs calls the pinned third-party OAT implementation
 // downstream implementation main.rs exposes the opt-in oat-step-diagnosis command
-// downstream implementation agent_runtime_dashboard.rs reads the bounded diagnostic artifacts
 // @dependency-end
 
 //! Optional, offline step diagnosis through the pinned OAT Python provider.

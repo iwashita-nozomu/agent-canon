@@ -7,8 +7,6 @@ responsibility Documents theorem-driven algorithm exploration before final forma
 upstream design lean-algorithm-design.md Lean-first algorithm design workflow.
 upstream design formal-proof-workflow.md checker-backed formal proof workflow.
 upstream design computational-optimization.md numerical optimization contract workflow.
-upstream implementation ../../tools/runtime/dispatch/agent-canon/src/jit_canonical_ir.rs builds JIT-canonical IR.
-upstream implementation ../../tools/runtime/dispatch/agent-canon/src/jit_ir_to_lean.rs lowers JIT-canonical IR into Lean evidence modules.
 upstream design ../../documents/tools/lean_capability_matrix.md routes Lean/Mathlib/Aesop capabilities by frontier shape.
 downstream implementation ../../.codex/personal/skills/algorithm-proof-exploration/SKILL.md exposes the skill to Codex.
 @dependency-end
@@ -45,9 +43,7 @@ must be designed and checked before it is implemented.
 3. Reuse current implementation evidence, libraries, solver primitives, and
    proof tools before creating another representation or helper. When proof of
    an implementation path is needed, use the existing extractor/lowering route
-   for that source form. The current JIT-canonical exploration path targets
-   compatible Python implementations; C++ source importers do not establish
-   equivalent algorithm-exploration support. Do not recreate an existing tool's
+   supported by the project. Do not recreate an existing tool's
    capability as a wrapper, dispatcher, runner, or schema.
 4. Compare candidate mechanisms against the theorem obligation. Keep a proposed
    algorithm change distinct from a checked theorem or refutation. A checked
@@ -69,10 +65,7 @@ operational behavior may be an assumption for the proof, but convergence,
 termination, and certificate soundness remain conclusions to establish.
 
 Use IR, backend traces, theorem graphs, or flowcharts only when they answer a
-concrete question about the selected implementation. For compatible JIT Python
-paths, the existing [JIT-canonical extractor](../../documents/tools/jit_canonical_ir.md)
-and [Lean lowering](../../tools/runtime/dispatch/agent-canon/src/jit_ir_to_lean.rs)
-provide that route. An abstract proof, simple algorithm choice, or direct
+concrete question about the selected implementation. When needed, inspect StableHLO using the project’s JAX lowering API and check the theorem directly in the project’s Lean environment. A lowered program is not a checked correspondence proof. An abstract proof, simple algorithm choice, or direct
 mathematical counterexample does not require those artifacts. A visualization
 shows evidence structure but does not prove the claim.
 

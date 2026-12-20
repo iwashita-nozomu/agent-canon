@@ -12,89 +12,17 @@ from __future__ import annotations
 
 import json
 import os
-import runpy
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
-from typing import cast
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 AGENT_CANON_CLI = os.environ.get(
     "AGENT_CANON_CLI", str(PROJECT_ROOT / "tools" / "bin" / "agent-canon")
 )
-PRODUCER_TEST = PROJECT_ROOT / "tests" / "agent_tools" / "test_jit_canonical_ir.py"
-
-
-def _load_proof_tool_handoff() -> tuple[
-    dict[str, object], frozenset[str], frozenset[str]
-]:
-    """Load the producer fixture and its canonical field sets."""
-    namespace = runpy.run_path(str(PRODUCER_TEST))
-    return (
-        cast(dict[str, object], namespace["PROOF_TOOL_HANDOFF_FIXTURE"]),
-        cast(frozenset[str], namespace["PROOF_TOOL_HANDOFF_TOP_LEVEL_FIELDS"]),
-        cast(frozenset[str], namespace["PROOF_TOOL_HANDOFF_ROLE_FIELDS"]),
-    )
-
-
 class FormalProofToolTest(unittest.TestCase):
     """Validate scaffold output and proof-status boundaries."""
-
-    def test_ir_failure_fixture_does_not_authorize_math_or_jit_drift(self) -> None:
-        """An IR failure routes tooling without authorizing unrelated math edits."""
-        handoff, expected_top_level, expected_role = _load_proof_tool_handoff()
-        mathematical_evidence = cast(dict[str, object], handoff["mathematical_evidence"])
-        failure = cast(dict[str, object], handoff["failure"])
-        math_writer = cast(dict[str, object], handoff["math_writer"])
-        proof_tool_worker = cast(dict[str, object], handoff["proof_tool_worker"])
-        self.assertEqual(set(handoff), expected_top_level)
-        self.assertEqual(set(math_writer), expected_role)
-        self.assertEqual(set(proof_tool_worker), expected_role)
-        math_allowed = set(cast(list[str], math_writer["allowed_paths"]))
-        math_forbidden = set(cast(list[str], math_writer["forbidden_paths"]))
-        proof_allowed = set(cast(list[str], proof_tool_worker["allowed_paths"]))
-        proof_forbidden = set(cast(list[str], proof_tool_worker["forbidden_paths"]))
-
-        self.assertEqual(failure["kind"], "ir_extractor_or_lowering")
-        self.assertEqual(mathematical_evidence["status"], "absent")
-        self.assertEqual(handoff["return_status"], "route_infrastructure")
-        self.assertEqual(math_writer["owner"], "algorithm-proof-exploration")
-        self.assertEqual(
-            math_writer["evidence"],
-            {"status": "absent", "paths": []},
-        )
-        self.assertEqual(
-            proof_tool_worker["owner"],
-            "IR extractor and generated-proof mechanism owner",
-        )
-        self.assertEqual(
-            proof_tool_worker["evidence"],
-            {
-                "status": "awaiting_native_receipt",
-                "paths": [
-                    "tools/runtime/dispatch/agent-canon/src/jit_canonical_ir.rs",
-                    "generated Lean return projection",
-                ],
-            },
-        )
-        forbidden_production_surfaces = {
-            "production main",
-            "public API",
-            "algorithm return schema",
-            "algorithm implementation",
-            "JIT boundary",
-            "backend runtime",
-        }
-        self.assertTrue({"tools/runtime/dispatch/agent-canon/src/jit_canonical_ir.rs", "lean/"} <= math_forbidden)
-        self.assertTrue(forbidden_production_surfaces <= math_forbidden)
-        self.assertTrue(forbidden_production_surfaces <= proof_forbidden)
-        self.assertTrue(forbidden_production_surfaces.isdisjoint(proof_allowed))
-        self.assertTrue(proof_allowed.isdisjoint(math_allowed))
-        self.assertEqual(
-            failure["producer_surface"],
-            "tools/runtime/dispatch/agent-canon/src/jit_canonical_ir.rs",
-        )
 
     def test_writes_lean_scaffold_and_search_queries(self) -> None:
         """Lean scaffold should be clearly unverified and query existing proofs."""
