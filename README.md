@@ -296,7 +296,11 @@ metadata and its generated adapters together using the native
 AgentCanon keeps the user’s settings in `~/.codex/config.toml`. Install and
 update migrate the former AgentCanon symlink to a regular file and supply
 [`developer_instructions`](https://developers.openai.com/codex/config-reference/)
-when the user has not set them. These defaults apply across repositories.
+when the user has not set them. Codex uses `ROOT_AGENTS.md` as the default
+[project fallback](https://developers.openai.com/codex/guides/agents-md/) after
+`AGENTS.override.md` and `AGENTS.md`. A personal fallback list takes priority.
+[Custom agents](https://developers.openai.com/codex/subagents/) get role-specific
+skill guidance from `~/.codex/agents/*.toml` when selected.
 When the local bundle at `~/.runtime/agent-canon-plugin` is also enabled,
 Codex refreshes it as a hooks-only plugin. The source link supplies the skills.
 

@@ -25,7 +25,6 @@ const STATIC_FORBIDDEN_PREFIXES: &[&str] = &[
     "../../tools/",
 ];
 
-const CHECKOUT_IDENTITY_PROMPT: &str = "Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts.";
 const NATIVE_DELEGATION_PROMPT: &str = "When the parent selects delegation, use the configured native Codex collaboration route. This role instruction does not grant additional delegation authority.";
 const NATIVE_DELEGATION_ROLE_IDS: &[&str] = &["sol_parent", "manager", "manager_reviewer"];
 
@@ -238,10 +237,7 @@ impl ModelProfileRegistry {
                 .map(consumer_static_clause)
                 .collect::<Result<Vec<_>, _>>()?
                 .join(" ");
-            if !base_prompt.is_empty() {
-                base_prompt.push(' ');
-            }
-            base_prompt.push_str(&role_boundary_prompt(&role_id));
+            append_delegation_instruction(&mut base_prompt, &role_id);
             let rendered_instructions = format_role_template(
                 &profile.role_template,
                 &role_id,
@@ -297,16 +293,12 @@ impl ModelProfileRegistry {
                 clauses.sort_by(|left, right| {
                     (left.priority, &left.id).cmp(&(right.priority, &right.id))
                 });
-                let base_prompt = clauses
+                let mut base_prompt = clauses
                     .iter()
                     .map(|clause| clause.text.as_str())
                     .collect::<Vec<_>>()
                     .join(" ");
-                let mut base_prompt = base_prompt;
-                if !base_prompt.is_empty() {
-                    base_prompt.push(' ');
-                }
-                base_prompt.push_str(&role_boundary_prompt(role_id));
+                append_delegation_instruction(&mut base_prompt, role_id);
                 view.rendered_instructions = format_role_template(
                     &profile.role_template,
                     role_id,
@@ -883,13 +875,11 @@ fn role_projection_digest(
     Ok(format!("{:x}", Sha256::digest(bytes)))
 }
 
-fn role_boundary_prompt(role_id: &str) -> String {
-    let mut prompt = CHECKOUT_IDENTITY_PROMPT.to_owned();
+fn append_delegation_instruction(prompt: &mut String, role_id: &str) {
     if NATIVE_DELEGATION_ROLE_IDS.contains(&role_id) {
         prompt.push(' ');
         prompt.push_str(NATIVE_DELEGATION_PROMPT);
     }
-    prompt
 }
 
 fn format_role_template(
