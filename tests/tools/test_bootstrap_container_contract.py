@@ -351,7 +351,8 @@ def test_dependency_manifest_contains_only_shared_tools() -> None:
     assert tree["verification"]["executable"] == "tree"
     rust = next(record for record in records if record["id"] == "rust-toolchain")
     assert rust["components"] == ["rust-src", "rust-analyzer", "rustfmt", "clippy"]
-    assert rust["verification"]["executable"] == "rustc"
+    assert rust["verification"]["kind"] == rust["method"] == "rust-toolchain"
+    assert "output_contains" not in rust["verification"]
     node = next(record for record in records if record["id"] == "node")
     assert node["method"] == "apt-repository"
     match = re.fullmatch(r"(\d+\.\d+\.\d+)-[a-zA-Z0-9.+~:-]+", node["version"])

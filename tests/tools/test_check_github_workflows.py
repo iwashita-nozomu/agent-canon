@@ -80,7 +80,7 @@ jobs:
     assert "GITHUB_WORKFLOWS=fail" in invalid.stdout
 
 
-def test_native_build_toolchain_matches_canonical_image_pin() -> None:
+def test_native_build_toolchain_matches_canonical_image_pin(tmp_path: Path) -> None:
     workflow = yaml.safe_load(
         (ROOT / ".github/workflows/agent-canon-native-release.yml").read_text()
     )
@@ -94,9 +94,27 @@ def test_native_build_toolchain_matches_canonical_image_pin() -> None:
         for record in manifest["records"]
         if record.get("id") == "rust-toolchain"
     )
-    assert workflow["env"]["RUSTUP_TOOLCHAIN"] == rust_toolchain
-    for job in workflow["jobs"].values():
-        assert "RUSTUP_TOOLCHAIN" not in job.get("env", {})
+    prepare = workflow["jobs"]["prepare"]
+    step = next(step for step in prepare["steps"] if step.get("id") == "rust-toolchain")
+    output, environment = (tmp_path / name for name in ("output", "environment"))
+    subprocess.run(
+        ["bash", "-c", step["run"]],
+        cwd=ROOT,
+        env={**os.environ, "GITHUB_OUTPUT": str(output), "GITHUB_ENV": str(environment)},
+        check=True,
+    )
+    assert output.read_text().splitlines() == [f"version={rust_toolchain}"]
+    assert environment.read_text().splitlines() == [f"RUSTUP_TOOLCHAIN={rust_toolchain}"]
+    source = prepare["outputs"]["rust_toolchain"].strip("${} ")
+    assert source == f"steps.{step['id']}.outputs.version"
+    for name, job in workflow["jobs"].items():
+        if name != "prepare" and any(
+            "rustup toolchain install" in step.get("run", "")
+            for step in job.get("steps", [])
+        ):
+            assert job["env"]["RUSTUP_TOOLCHAIN"].strip("${} ") == (
+                "needs.prepare.outputs.rust_toolchain"
+            )
 
 
 def test_native_publication_plan_honors_the_event_and_manual_choice() -> None:

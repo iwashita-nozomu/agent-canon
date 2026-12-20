@@ -32,18 +32,18 @@ permissions:
   contents: read
 
 env:
-  RUSTUP_TOOLCHAIN: "1.99.1"
   PYTHONDONTWRITEBYTECODE: "1"
 
 concurrency:
-  group: agent-canon-native-${{ github.event_name }}-${{ github.event.pull_request.head.sha || github.sha }}
-  cancel-in-progress: false
+  group: agent-canon-native-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   prepare:
     name: Distribution contracts
     runs-on: ubuntu-24.04
     outputs:
+      rust_toolchain: ${{ steps.rust-toolchain.outputs.version }}
       matrix: ${{ steps.plan.outputs.matrix }}
       targets: ${{ steps.plan.outputs.targets }}
       version: ${{ steps.plan.outputs.version }}
@@ -59,6 +59,15 @@ jobs:
       - name: Check host bootstrap routes
         shell: bash
         run: bash tests/bootstrap/host_routes.sh
+
+      - name: Read the canonical Rust pin
+        id: rust-toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(python3 bootstrap/container/image/rust-version.py bootstrap/container/image/dependencies.toml)"
+          printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
+          printf 'RUSTUP_TOOLCHAIN=%s\n' "$version" >> "$GITHUB_ENV"
 
       - name: Install pinned Rust toolchain
         shell: bash
@@ -134,6 +143,7 @@ jobs:
       matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
     runs-on: ${{ matrix.runs_on }}
     env:
+      RUSTUP_TOOLCHAIN: ${{ needs.prepare.outputs.rust_toolchain }}
       TARGET: ${{ matrix.target }}
       EXECUTABLE: ${{ matrix.executable }}
       RUSTFLAGS: ${{ matrix.rustflags }}
@@ -291,6 +301,7 @@ jobs:
       actions: read
     env:
       GH_TOKEN: ${{ github.token }}
+      RUSTUP_TOOLCHAIN: ${{ needs.prepare.outputs.rust_toolchain }}
     steps:
       - name: Checkout the release source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
