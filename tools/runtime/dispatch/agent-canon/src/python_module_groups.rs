@@ -5,6 +5,7 @@
 // downstream implementation main.rs exposes python-module-groups-check
 // @dependency-end
 
+use serde::Deserialize;
 use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -12,12 +13,14 @@ use std::path::{Path, PathBuf};
 
 pub const DEFAULT_CONTRACT_PATH: &str = "documents/design/python-module-groups.toml";
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct ModuleGroupContract {
+    #[serde(default, rename = "module_group")]
     pub groups: Vec<ModuleGroup>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
 pub struct ModuleGroup {
     pub id: String,
     pub label: String,
@@ -197,72 +200,20 @@ pub fn load_contract(path: &Path) -> Result<ModuleGroupContract, String> {
 }
 
 fn parse_contract(text: &str) -> Result<ModuleGroupContract, String> {
-    let mut groups = Vec::new();
-    let mut current: Option<ModuleGroup> = None;
-    for raw_line in text.lines() {
-        let line = raw_line.split('#').next().unwrap_or("").trim();
-        if line.is_empty() {
-            continue;
-        }
-        if line == "[[module_group]]" {
-            if let Some(group) = current.take() {
-                groups.push(group);
-            }
-            current = Some(ModuleGroup {
-                id: String::new(),
-                label: String::new(),
-                submodules: Vec::new(),
-            });
-            continue;
-        }
-        let Some(group) = current.as_mut() else {
-            continue;
-        };
-        if let Some(value) = line.strip_prefix("id =") {
-            group.id = parse_string(value)?;
-        } else if let Some(value) = line.strip_prefix("label =") {
-            group.label = parse_string(value)?;
-        } else if let Some(value) = line.strip_prefix("submodules =") {
-            group.submodules = parse_string_array(value)?;
-        }
-    }
-    if let Some(group) = current.take() {
-        groups.push(group);
-    }
-    for group in &groups {
+    let mut contract: ModuleGroupContract =
+        toml_edit::de::from_str(text).map_err(|error| format!("invalid module group TOML: {error}"))?;
+    for group in &mut contract.groups {
         if group.id.is_empty() {
             return Err("module_group id must not be empty".to_string());
         }
         if group.submodules.is_empty() {
             return Err(format!("module_group {} has no submodules", group.id));
         }
-    }
-    Ok(ModuleGroupContract { groups })
-}
-
-fn parse_string(value: &str) -> Result<String, String> {
-    let value = value.trim();
-    if value.starts_with('"') && value.ends_with('"') && value.len() >= 2 {
-        return Ok(value[1..value.len() - 1].to_string());
-    }
-    Err(format!("expected quoted string, got {value}"))
-}
-
-fn parse_string_array(value: &str) -> Result<Vec<String>, String> {
-    let value = value.trim();
-    if !value.starts_with('[') || !value.ends_with(']') {
-        return Err(format!("expected one-line string array, got {value}"));
-    }
-    let inner = &value[1..value.len() - 1];
-    let mut values = Vec::new();
-    for item in inner.split(',') {
-        let item = item.trim();
-        if item.is_empty() {
-            continue;
+        for submodule in &mut group.submodules {
+            *submodule = normalize_path(submodule);
         }
-        values.push(normalize_path(&parse_string(item)?));
     }
-    Ok(values)
+    Ok(contract)
 }
 
 fn discover_python_submodules(root: &Path) -> Vec<String> {
@@ -367,13 +318,32 @@ mod tests {
             r#"
 [[module_group]]
 id = "base"
-label = "Base"
-submodules = ["python/pkg/base", "python/pkg/protocols"]
+label = "Base # unchanged"
+role = "implementation"
+submodules = [
+    "python/pkg/base",
+    'python/pkg/protocols',
+]
 "#,
         )
         .expect("contract parses");
         assert_eq!(contract.groups[0].id, "base");
-        assert_eq!(contract.groups[0].submodules.len(), 2);
+        assert_eq!(contract.groups[0].label, "Base # unchanged");
+        assert_eq!(
+            contract.groups[0].submodules,
+            ["python/pkg/base", "python/pkg/protocols"]
+        );
+    }
+
+    #[test]
+    fn rejects_duplicate_keys_and_empty_groups() {
+        for invalid in [
+            "[[module_group]]\nid = 'base'\nid = 'other'\nsubmodules = ['python/pkg']",
+            "[[module_group]]\nid = 'base'\nsubmodules = []",
+            "[[module_group]]\nsubmodules = ['python/pkg']",
+        ] {
+            assert!(parse_contract(invalid).is_err());
+        }
     }
 
     #[test]
