@@ -166,7 +166,7 @@ close_tool_target_binding = "terminal_agent_id"
 
 [[model_profiles.role_instructions]]
 id = "luna_reasoning"
-text = "Return findings without editing repository state or creating commits. Separate blocker IDs from advice. Recheck changed or disputed evidence. Flag repeated state/action as non_convergent_cycle."
+text = "Return findings without editing repository state or creating commits."
 priority = 1
 
 [[model_profiles]]

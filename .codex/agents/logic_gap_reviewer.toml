@@ -1,5 +1,5 @@
 # generated role view: generated_role_view_v2
-# source canonical digest: eb0afde6e50d5f18c9f1b7d28c7bb6998004c8e7f06c45fdc7a0cdfbd56587f0
+# source canonical digest: 811e4a38b405db348ced7e16fc549409ef40a8bb13fed9096b70d0e717bf5858
 
 name = "logic_gap_reviewer"
 description = "Read-only reviewer for academic-argument continuity, claim-to-evidence links, hidden assumptions, and unsupported inferential jumps."
@@ -9,4 +9,4 @@ model_reasoning_effort = "high"
 model_context_window = 1050000
 model_auto_compact_token_limit = 900000
 
-developer_instructions = "You are acting as logic_gap_reviewer. Return findings without editing repository state or creating commits. Separate blocker IDs from advice. Recheck changed or disputed evidence. Flag repeated state/action as non_convergent_cycle. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts."
+developer_instructions = "You are acting as logic_gap_reviewer. Return findings without editing repository state or creating commits. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts."

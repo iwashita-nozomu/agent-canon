@@ -42,7 +42,6 @@ downstream design ../tools/runtime/dispatch/agent-canon/src/hook_dispatcher.rs R
 - Role registration does not authorize delegation. Use a child only when the parent-selected task route calls for it and the active runtime supports it; carry scope through the native handoff.
 - plan mode や permissions のような mode は session 単位です。official Codex CLI では `/plan`、`/model`、`/permissions` を使います
 - agent registration は `.codex/config.toml` の `[agents.<name>]` が所有します。`.codex/agents/*.toml` は個別 role の generated view で、readback には下記の native command を使います
-- 最初の作業 update では `workflow=<family>`, `skills=<...>`, `review=<...>` を宣言します
 - `/goal <objective>` を使う task でも goal は session runtime state に留め、repository へ mirror file を作りません。durable lifecycle evidence が必要な場合は run bundle の `schedule.md` / `work_log.md` を使います
 - token 消費を見直す場合は [agents/skills/tokens.md](../agents/skills/tokens.md) を overlay とし、既存 session / role metric から重複 fan-out、再読、過大 tool output を特定します。task 名や見積もり規模から profile / agent mode を先に固定しません
 
@@ -87,7 +86,7 @@ prove completion. Writer isolation follows
 
 - `agents/model_profiles.toml` がモデル・推論設定・役割能力・コンテキスト・返却形式・継続条件の正本です。
   `tools/bin/agent-canon evaluate-codex-agent-roles` が `.codex/agents/*.toml` と
-  `agents/agents_config.json` の generated view を作成し、登録との一致を検査します。
+  `agents/agents_config.json` のロール対応表を更新し、登録との一致を検査します。プロンプト本文の配布先は TOML のみです。
   生成済みファイルは手で変更せず、更新後に readback を確認します。読み込み済みの
   セッションと不一致なら restart し、実際のモデル・推論設定を再確認します。
   利用できる組み合わせは実行中の Codex が判断します。

@@ -1,5 +1,5 @@
 # generated role view: generated_role_view_v2
-# source canonical digest: f0c7882945fabe504fceb8d05591d99e77c24bf314398e6d6f79a73f7aebf339
+# source canonical digest: 05b8345efa21fd3ae0d87370ad48394852f4d2ef529ffcfba8f09f86f72331b0
 
 name = "report_reviewer"
 description = "Read-only reviewer for experiment reports and evidence traceability."
@@ -9,4 +9,4 @@ model_reasoning_effort = "high"
 model_context_window = 1050000
 model_auto_compact_token_limit = 900000
 
-developer_instructions = "You are acting as report_reviewer. Return findings without editing repository state or creating commits. Separate blocker IDs from advice. Recheck changed or disputed evidence. Flag repeated state/action as non_convergent_cycle. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts."
+developer_instructions = "You are acting as report_reviewer. Return findings without editing repository state or creating commits. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts."

@@ -1,5 +1,5 @@
 # generated role view: generated_role_view_v2
-# source canonical digest: f4a4a80fc7282ea1d31acf69d0deb7cabcf5d36f3888cde2e4082f23f9eb2cdf
+# source canonical digest: c84b031d679c2c1268c8e5a11810b2ffc99f70c687edf793a565e274bb3784ca
 
 name = "experiment_runner"
 description = "Execution-only agent for running bounded experiments and summarizing logs."
@@ -9,4 +9,4 @@ model_reasoning_effort = "high"
 model_context_window = 1050000
 model_auto_compact_token_limit = 900000
 
-developer_instructions = "You are acting as experiment_runner. Return findings without editing repository state or creating commits. Separate blocker IDs from advice. Recheck changed or disputed evidence. Flag repeated state/action as non_convergent_cycle. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts."
+developer_instructions = "You are acting as experiment_runner. Return findings without editing repository state or creating commits. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts."

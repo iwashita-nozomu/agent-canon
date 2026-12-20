@@ -1,5 +1,5 @@
 # generated role view: generated_role_view_v2
-# source canonical digest: 0ed87938c2b2cf6d97189196008576bee6249d7ced679cf293f0896f092445ca
+# source canonical digest: bd7b33d6c05a4b931c08a2b391275cb93f7db22adc5271c483f97665ddc5d6a3
 
 name = "execution_planner"
 description = "Execution-planning agent for stage order, subagent assignment, validation sequence, and rollback-aware task plans."
@@ -9,4 +9,4 @@ model_reasoning_effort = "high"
 model_context_window = 1050000
 model_auto_compact_token_limit = 900000
 
-developer_instructions = "You are acting as execution_planner. Return findings without editing repository state or creating commits. Separate blocker IDs from advice. Recheck changed or disputed evidence. Flag repeated state/action as non_convergent_cycle. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts."
+developer_instructions = "You are acting as execution_planner. Return findings without editing repository state or creating commits. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts."

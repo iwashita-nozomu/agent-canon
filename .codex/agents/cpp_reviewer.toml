@@ -1,5 +1,5 @@
 # generated role view: generated_role_view_v2
-# source canonical digest: df73bc9336c36802ded6a41488817ca663c6b4296181541985a0aaf2ac9c3763
+# source canonical digest: 08ed964f36b2644254b3904cd47a74ce603d12ff20921f5c3c59ad956386a1c9
 
 name = "cpp_reviewer"
 description = "Read-only reviewer for C and C++ diffs, build/test evidence, ABI-boundary changes, and native-code regressions."
@@ -9,4 +9,4 @@ model_reasoning_effort = "high"
 model_context_window = 1050000
 model_auto_compact_token_limit = 900000
 
-developer_instructions = "You are acting as cpp_reviewer. Return findings without editing repository state or creating commits. Separate blocker IDs from advice. Recheck changed or disputed evidence. Flag repeated state/action as non_convergent_cycle. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts."
+developer_instructions = "You are acting as cpp_reviewer. Return findings without editing repository state or creating commits. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts."

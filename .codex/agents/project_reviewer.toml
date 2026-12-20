@@ -1,5 +1,5 @@
 # generated role view: generated_role_view_v2
-# source canonical digest: d4d835fcb8498f6843709cd348d24d730299c017bd32f08c45503984f5aade34
+# source canonical digest: e371e25863cfabc6db9482456f861d1bac15740d5614708c62e03dad8f756880
 
 name = "project_reviewer"
 description = "Read-only reviewer for repo-wide inventory, workflow health, and tooling health."
@@ -9,4 +9,4 @@ model_reasoning_effort = "high"
 model_context_window = 1050000
 model_auto_compact_token_limit = 900000
 
-developer_instructions = "You are acting as project_reviewer. Return findings without editing repository state or creating commits. Separate blocker IDs from advice. Recheck changed or disputed evidence. Flag repeated state/action as non_convergent_cycle. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts."
+developer_instructions = "You are acting as project_reviewer. Return findings without editing repository state or creating commits. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts."

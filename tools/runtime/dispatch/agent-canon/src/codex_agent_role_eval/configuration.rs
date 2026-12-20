@@ -1,13 +1,10 @@
-use super::model_profiles::ModelProfileRegistry;
+use super::model_profiles::{check_role_views, ModelProfileRegistry};
 use super::{read_toml, Configs, Finding};
 use serde_json::Value;
-use std::collections::BTreeSet;
-use std::fs;
 use std::path::Path;
 
 pub(super) fn evaluate(root: &Path, configs: &Configs) -> Result<Vec<Finding>, String> {
     let mut findings = parent_settings(root)?;
-    findings.extend(generated_views(root, configs));
     let registry = match ModelProfileRegistry::load(root) {
         Ok(registry) => registry,
         Err(_) => {
@@ -19,6 +16,20 @@ pub(super) fn evaluate(root: &Path, configs: &Configs) -> Result<Vec<Finding>, S
             return Ok(findings);
         }
     };
+    if !registry.role_ids().eq(configs.keys()) {
+        findings.push(Finding::new(
+            "generated-view",
+            "agents_config",
+            "role-view-binding-set-mismatch",
+        ));
+    }
+    if let Err(error) = check_role_views(&registry, root, "consumer-static") {
+        findings.push(Finding::new(
+            "generated-view",
+            "agents/agents_config.json",
+            error,
+        ));
+    }
     for (id, config) in configs {
         for key in ["flex", "service_tier", "tier"] {
             if config.get(key).is_some() {
@@ -159,134 +170,12 @@ fn parent_settings(root: &Path) -> Result<Vec<Finding>, String> {
     Ok(findings)
 }
 
-fn generated_views(root: &Path, configs: &Configs) -> Vec<Finding> {
-    let team = match fs::read(root.join("agents/agents_config.json"))
-        .ok()
-        .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
-    {
-        Some(team) => team,
-        None => {
-            return vec![Finding::new(
-                "generated-view",
-                "canonical",
-                "materializer-error-ValueError",
-            )]
-        }
-    };
-    let generated = match ModelProfileRegistry::load(root)
-        .and_then(|registry| registry.generate_consumer_static_role_views(root))
-    {
-        Ok(generated) => generated,
-        Err(_) => {
-            return vec![Finding::new(
-                "generated-view",
-                "canonical",
-                "materializer-error-ModelProfileRegistryError",
-            )]
-        }
-    };
-    let sources = team.get("agent_views").and_then(Value::as_object);
-    let bindings = team.get("roles").and_then(Value::as_array).map(|roles| {
-        roles
-            .iter()
-            .filter_map(|role| role.get("id").and_then(Value::as_str).map(|id| (id, role)))
-            .collect::<std::collections::BTreeMap<_, _>>()
-    });
-    let ids = configs.keys().map(String::as_str).collect::<BTreeSet<_>>();
-    let Some((sources, bindings)) = sources.zip(bindings).filter(|(sources, bindings)| {
-        sources.keys().map(String::as_str).collect::<BTreeSet<_>>() == ids
-            && bindings.keys().copied().collect::<BTreeSet<_>>() == ids
-    }) else {
-        return vec![Finding::new(
-            "generated-view",
-            "agents_config",
-            "role-view-binding-set-mismatch",
-        )];
-    };
-    let registry = match ModelProfileRegistry::load(root) {
-        Ok(registry) => registry,
-        Err(_) => {
-            return vec![Finding::new(
-                "generated-view",
-                "canonical",
-                "materializer-error-ModelProfileRegistryError",
-            )]
-        }
-    };
-    let mut findings = Vec::new();
-    for (id, config) in configs {
-        let source = &sources[id];
-        let binding = bindings[id.as_str()];
-        let Some(profile_id) = source.get("profile_id").and_then(Value::as_str) else {
-            findings.push(Finding::new("profile-attribution", id, "unknown-profile"));
-            continue;
-        };
-        let profile = match registry.by_profile(profile_id) {
-            Ok(profile) => profile,
-            Err(_) => {
-                findings.push(Finding::new("profile-attribution", id, "unknown-profile"));
-                continue;
-            }
-        };
-        if binding.get("profile_id").and_then(Value::as_str) != Some(profile_id) {
-            findings.push(Finding::new(
-                "profile-attribution",
-                id,
-                "binding-divergence",
-            ));
-        }
-        if config.get("model").and_then(Value::as_str) != Some(profile.model.as_str())
-            || config.get("model_reasoning_effort").and_then(Value::as_str)
-                != Some(profile.reasoning_effort.as_str())
-        {
-            findings.push(Finding::new(
-                "profile-attribution",
-                id,
-                "runtime-view-divergence",
-            ));
-        }
-        for field in ["name", "description", "nickname_candidates"] {
-            if config.get(field) != source.get(field) {
-                findings.push(Finding::new(
-                    "generated-view",
-                    id,
-                    format!("source-divergence-{field}"),
-                ));
-            }
-        }
-        if generated.get(id).is_none_or(|view| {
-            source
-                .get("developer_instructions")
-                .and_then(Value::as_str)
-                .unwrap_or("")
-                .trim()
-                != view.rendered_instructions.trim()
-        }) {
-            findings.push(Finding::new(
-                "generated-view",
-                id,
-                "developer-instructions-not-materialized",
-            ));
-        }
-        if !fs::read_to_string(root.join(".codex/agents").join(format!("{id}.toml")))
-            .unwrap_or_default()
-            .contains("generated_role_view_v2")
-        {
-            findings.push(Finding::new(
-                "generated-view",
-                id,
-                "missing-generated-header",
-            ));
-        }
-    }
-    findings
-}
-
 #[cfg(test)]
 mod reasoning_effort_tests {
-    use super::{evaluate, fs, Path};
+    use super::{evaluate, Path};
     use crate::codex_agent_role_eval::{load_configs, model_profiles::run_role_view_operation};
     use serde_json::Value;
+    use std::fs;
 
     #[test]
     fn alignment_checks_registry_drift_not_runtime_capabilities() {
@@ -336,11 +225,6 @@ mod reasoning_effort_tests {
         assert!(findings.iter().any(|finding| {
             finding.target == "astra_persistent"
                 && finding.detail == format!("expected-{expected}-reasoning")
-        }));
-        assert!(findings.iter().any(|finding| {
-            finding.target == "astra_persistent"
-                && finding.check == "profile-attribution"
-                && finding.detail == "runtime-view-divergence"
         }));
     }
 }

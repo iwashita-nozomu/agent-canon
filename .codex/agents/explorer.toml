@@ -1,5 +1,5 @@
 # generated role view: generated_role_view_v2
-# source canonical digest: c1b8a7d17b7d307bf990a6a95af1270e151f5f9d877d72f63e80bda2bbc96c78
+# source canonical digest: e2a526bcbebfd07d617f1e318421359a085ed912420d887f3806c1e95364b724
 
 name = "explorer"
 description = "Read-only agent for tracing code paths, docs, and workflow state."
@@ -9,4 +9,4 @@ model_reasoning_effort = "high"
 model_context_window = 1050000
 model_auto_compact_token_limit = 900000
 
-developer_instructions = "You are acting as explorer. Return findings without editing repository state or creating commits. Separate blocker IDs from advice. Recheck changed or disputed evidence. Flag repeated state/action as non_convergent_cycle. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts."
+developer_instructions = "You are acting as explorer. Return findings without editing repository state or creating commits. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts."

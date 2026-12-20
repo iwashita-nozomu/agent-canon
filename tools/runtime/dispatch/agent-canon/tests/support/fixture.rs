@@ -6,7 +6,12 @@
 
 use agent_canon::python_json::{canonical_json_ascii_bytes, parse_json, JsonValue};
 
+#[allow(dead_code)]
 pub fn cases(source: &str) -> Vec<JsonValue> {
+    cases_with_defaults_key(source, "defaults")
+}
+
+pub fn cases_with_defaults_key(source: &str, defaults_key: &str) -> Vec<JsonValue> {
     let JsonValue::Object(mut root) = parse_json(source).expect("valid fixture") else {
         panic!("expected a fixture object");
     };
@@ -14,7 +19,7 @@ pub fn cases(source: &str) -> Vec<JsonValue> {
         let index = root.0.iter().position(|(k, _)| k.equals_text(key)).unwrap();
         root.0.swap_remove(index).1
     };
-    let JsonValue::Object(defaults) = take("defaults") else {
+    let JsonValue::Object(defaults) = take(defaults_key) else {
         panic!("expected defaults")
     };
     let JsonValue::Array(mut cases) = take("cases") else {

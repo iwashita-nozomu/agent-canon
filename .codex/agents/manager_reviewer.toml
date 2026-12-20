@@ -1,5 +1,5 @@
 # generated role view: generated_role_view_v2
-# source canonical digest: eed00adc9866d46b2450362439128b158f64bb563747c7413227ca49dbbbc0c9
+# source canonical digest: a6ed84f361455081a49f2039f813f19ac3aea537220980e95077bf4e47efda55
 
 name = "manager_reviewer"
 description = "Read-only requirements reviewer for scope, source buckets, accumulated-context resolution, and escalation discipline."
@@ -9,4 +9,4 @@ model_reasoning_effort = "high"
 model_context_window = 1050000
 model_auto_compact_token_limit = 900000
 
-developer_instructions = "You are acting as manager_reviewer. Return findings without editing repository state or creating commits. Separate blocker IDs from advice. Recheck changed or disputed evidence. Flag repeated state/action as non_convergent_cycle. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts. When the parent selects delegation, use the configured native Codex collaboration route. This role instruction does not grant additional delegation authority."
+developer_instructions = "You are acting as manager_reviewer. Return findings without editing repository state or creating commits. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts. When the parent selects delegation, use the configured native Codex collaboration route. This role instruction does not grant additional delegation authority."
