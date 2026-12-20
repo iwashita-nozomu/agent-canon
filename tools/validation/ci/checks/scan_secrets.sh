@@ -118,16 +118,6 @@ for index in "${!scanner_environment_names[@]}"; do
   export "${scanner_environment_names[$index]}=${scanner_environment_paths[$index]}"
 done
 
-require_command() {
-  local command_name="$1"
-  if ! command -v "$command_name" >/dev/null 2>&1; then
-    cat >&2 <<EOF
-SECRET_SCAN=missing_tool tool=${command_name}
-Start the shared AgentCanon tool runtime with ./bootstrap.sh, or install ${command_name} locally before scanning.
-EOF
-    exit 127
-  fi
-}
 
 require_git_repo() {
   if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
@@ -249,9 +239,6 @@ if [ ! -x "$boundary_cli" ]; then
   exit 2
 fi
 trap cleanup_parent_temps EXIT
-require_command gitleaks
-require_command trufflehog
-require_command detect-secrets
 
 run_gitleaks
 run_trufflehog

@@ -8,7 +8,6 @@ upstream design ../../CONTAINER_OPERATIONS.md shared image and project execution
 upstream design ../conventions/coding-conventions-cpp.md C++ implementation conventions
 downstream implementation ../../bootstrap/container/image/Dockerfile installs native diagnostic utilities
 downstream design ../../agents/skills/cpp-review.md selects debugging evidence when relevant
-downstream implementation ../../tests/tools/test_cpp_debug_tools.py verifies image additions and unchanged isolation
 @dependency-end
 -->
 
@@ -105,16 +104,7 @@ TSan は compile / link に `-fsanitize=thread` を使う別 build とし、ASan
 
 ## 検証と結果
 
-イメージ変更の静的回帰テストは次です。
-
-```bash
-python3 -m unittest discover -s tests/tools -p test_cpp_debug_tools.py -v
-```
-
-これは apt 導入定義と resident の隔離設定の確認であり、package install や native debugger
-の実動作確認ではありません。
-
-実イメージの導入確認では `gdb --version`、`valgrind --version` と解決 package を記録します。
+共有イメージのビルド時に GDB と Valgrind の起動を確認します。
 利用確認では、許可された既存 C++ test の正常ケースと対象不具合を使い、停止位置や診断が
 意図した source に対応するか確認します。対象環境で実行できない場合は、行った静的検証と
 未実施の build / native smoke を分離して Issue / PR に残します。

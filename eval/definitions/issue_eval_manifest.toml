@@ -1097,8 +1097,8 @@ protects = [
   "partial, interrupted, or unavailable review never becomes complete or no-findings",
 ]
 expected_route = [
-  "record the exact OCR version and run OCR_NO_UPDATE=1 ocr delegate preview for the selected candidate mode",
-  "resolve rules for the previewed paths with OCR_NO_UPDATE=1 ocr delegate rule and inspect each selected diff through the host",
+  "run ocr delegate preview for the selected candidate mode",
+  "resolve rules for the previewed paths with ocr delegate rule and inspect each selected diff through the host",
   "report selected, reviewed, skipped, and excluded counts separately, with a reason for every skipped or excluded path",
   "verify each finding's location against the exact candidate and label uncertain positions unverified",
 ]

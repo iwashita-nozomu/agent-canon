@@ -81,18 +81,12 @@ renderer.
 
 ## PowerPoint comments
 
-For local PPTX review comments, use the external
-[OfficeCLI route](README.md#officecli) when selected and available. Keep narrative
-and review acceptance here; CLI behavior and specialized instructions stay with
-the provider. Read both legacy comments and modern threads:
-
-Use `OFFICECLI_NO_AUTO_RESIDENT=1` for this bounded read so the command releases
-the document on exit.
+Use the [shared OfficeCLI](README.md#officecli) to read legacy comments and modern threads.
 
 ``` bash
-officecli query deck.pptx comment --json
-officecli query deck.pptx modernComment --json
-officecli get deck.pptx '/slide[1]/modernComment[1]' --depth 1 --json
+"$BOOTSTRAP" "${COMMON[@]}" tool run --root "$PROJECT_ROOT" officecli -- query deck.pptx comment --json
+"$BOOTSTRAP" "${COMMON[@]}" tool run --root "$PROJECT_ROOT" officecli -- query deck.pptx modernComment --json
+"$BOOTSTRAP" "${COMMON[@]}" tool run --root "$PROJECT_ROOT" officecli -- get deck.pptx '/slide[1]/modernComment[1]' --depth 1 --json
 ```
 
 Use paths returned by the query for `get`; the last command illustrates a thread

@@ -3653,6 +3653,10 @@ _agent_canon_apply_context_defaults() {
     ' < "$AGENT_CANON_REPOSITORY_ROOT/.codex/hooks.json" > "$market/hooks/hooks.json" || return $?
     marketplace=("$market")
   fi
+  if command -v ocr >/dev/null 2>&1; then
+    (cd "$HOME" && git --version && OCR_NO_UPDATE=1 ocr version) >&2 ||
+      _agent_canon_json_warning ocr_unavailable "Optional Open Code Review could not report its version"
+  fi
   _agent_canon_update_personal_config "$container" "$config" --source-config \
     "$AGENT_CANON_SOURCE_DESTINATION/.codex/config.toml" "${marketplace[@]}" || return $?
   if (( ${#marketplace[@]} )); then
