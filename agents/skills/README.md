@@ -71,6 +71,7 @@ bash bootstrap.sh --control-parent-root "$HOME" codex external-skills <provider>
 | `lean`（既存の `codex lean-skills` でも可） | [Lean公式](https://github.com/leanprover/skills)。証明。セットアップも必要なら `--with-setup` |
 | `imozuru` | [MaryCache/imozuru](https://github.com/MaryCache/imozuru)。`imozuru` と `imogui` |
 | `yomiyasu` | [nanaism/yomiyasu](https://github.com/nanaism/yomiyasu)。明示された日本語推敲 |
+| `nature-figure` | [Nature Skills](https://github.com/Yuan1z0825/nature-skills/tree/main/skills/nature-figure)。論文向けの図・組図・投稿前確認。必要な共有参照 `nature-shared` もリンクする |
 | `officecli` | [iOfficeAI/OfficeCLI](https://github.com/iOfficeAI/OfficeCLI/tree/main/skills/officecli)。Skillのみ。CLI本体は下記の既存経路 |
 | `mcp-builder`、`frontend-design`、`webapp-testing`、`theme-factory` | [Anthropic公式の例示スキル](https://github.com/anthropics/skills/tree/main/skills)から指定した一つ |
 
