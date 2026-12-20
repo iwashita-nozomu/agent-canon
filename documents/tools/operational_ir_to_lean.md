@@ -11,21 +11,11 @@ downstream implementation ../../tests/agent_tools/test_operational_ir_to_lean.py
 
 # operational-ir-to-lean
 
-`tools/bin/agent-canon operational-ir-to-lean` renders shared
-`agent-canon.thin-operational-ir.v2` records into dependency-free Lean evidence
-definitions. It is the generic renderer for already-expanded operational
-records. For C++ template source roots, use `cpp-template-to-lean`, which
-runs source expansion, complete-coverage checking, and Lean rendering as one
-canonical tool operation.
+Render an already-expanded thin IR to dependency-free Lean evidence. C++ template roots use [cpp-template-to-lean](cpp_template_to_lean.md) so extraction, coverage and render are kept together.
 
 ## Reader Map
 
-- Owns the generic renderer from already-expanded thin operational IR records
-  to Lean evidence definitions.
-- Main path: Command, Output Contract, and Boundary.
-- Read this when rendering an existing operational IR record into Lean.
-- Boundary: C++ template source roots should use `cpp-template-to-lean`
-  rather than manually chaining lower-level tools.
+Use this low-level renderer for diagnostics/non-C++ wrappers and proof artifacts already owning expansion.
 
 ## Command
 
@@ -59,30 +49,8 @@ absent.
 
 ## Output Contract
 
-The generated Lean module contains evidence definitions for:
-
-- input schema and selected provenance fields;
-- public-interface metadata when the input envelope provides it;
-- source facts when the input envelope provides them;
-- allowed operation kinds and function signatures;
-- operational functions, regions, operations, and expansion edges;
-- static code-path rows and per-path control decisions;
-- structural coverage counters;
-- `unresolvedCallTargets`, which must be empty for generated output;
-- `unmappedCodePathFunctions`, which must be empty for generated output;
-- `codePathCoverageComplete`;
-- `coverageComplete`, a Boolean coverage fact.
-
-The renderer preserves non-standard operation and coverage fields as key-value
-metadata. It does not interpret those metadata fields as semantics.
+Lean definitions retain input schema/provenance, public-interface and source facts if present, operations/functions/regions/edges, static paths/decisions and structural coverage counters. Output has empty `unresolvedCallTargets` and `unmappedCodePathFunctions` plus `codePathCoverageComplete` and Boolean `coverageComplete`. Preserve nonstandard operation/coverage metadata as key-value data, not semantics.
 
 ## Boundary
 
-This tool does not prove C++ correctness, floating-point semantics, progress,
-termination, residual quality, certificate soundness, or backend lowering
-correctness. It only makes implementation-shape evidence available to Lean.
-
-Proof themes consume this generated evidence as provenance, then choose
-theorem targets through [the proof evidence contract](formal_proof.md#proof-evidence-contract). The theorem surface should be
-based on public-root projections and checker-backed obligations, not on a
-claim that generated low-level operation rows are already semantically correct.
+This is implementation-shape evidence, not C++ correctness, arithmetic, progress, termination, residual/certificate or backend proof. Select a public-root theorem and checker-backed obligations using the [proof evidence contract](formal_proof.md#proof-evidence-contract).
