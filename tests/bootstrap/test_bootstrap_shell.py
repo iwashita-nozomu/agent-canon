@@ -886,7 +886,6 @@ export AGENT_CANON_DOCKER_CMD AGENT_CANON_ALLOW_BUILD
 {"export AGENT_CANON_LOCAL_BUILD" if force_build is not None else ""}
 _agent_canon_replace_resident_locked() {{
   printf '%s\\n' replaced > {str(replaced)!r}
-  _agent_canon_commit_pending_rollback_plan
 }}
 _agent_canon_update_locked ''
 rc=$?
@@ -945,7 +944,7 @@ def test_local_build_retains_same_reference_before_build(tmp_path: Path) -> None
         next(operation for operation in operations if operation.startswith("build "))
     )
     assert marker.is_file()
-    assert (tmp_path / "runtime" / "container-state" / "rollback-plan.tsv").is_file()
+    assert not (tmp_path / "runtime" / "container-state" / "rollback-plan.tsv").exists()
     assert "rollback_plan_invalid" not in completed.stderr
 
 
@@ -1064,7 +1063,7 @@ def test_replacement_failure_hooks_abort_before_teardown_or_state_callbacks(
             "AGENT_CANON_OBSERVED_CONTAINER_CONTROL=$(_agent_canon_control_digest); }\n"
             "_agent_canon_prune_stale_target_manifest() { :; }\n"
             "_agent_canon_validate_target_manifest() { :; }\n"
-            "_agent_canon_write_rollback_plan() { :; }\n"
+            "_agent_canon_pin_update_image() { :; }\n"
             "_agent_canon_use_active_image() { "
             f"AGENT_CANON_IMAGE_REF=active; AGENT_CANON_ACTIVE_IMAGE_ID={old_id}; "
             f"AGENT_CANON_EXPECTED_IMAGE_ID={old_id}; export AGENT_CANON_IMAGE_REF "
@@ -1240,10 +1239,10 @@ def _advance_fixture_image(repository: Path, generation: str) -> None:
     )
 
 
-def test_fake_docker_install_two_forced_updates_and_rollback_toggle(
+def test_fake_docker_two_updates_keep_only_current_image(
     tmp_path: Path,
 ) -> None:
-    """The real shell adapter preserves A, then B, across forced updates."""
+    """Successful updates release superseded images and preserve registered targets."""
     home = tmp_path / "home"
     control = tmp_path / "control"
     repository = tmp_path / "agent-canon"
@@ -1295,15 +1294,12 @@ def test_fake_docker_install_two_forced_updates_and_rollback_toggle(
         )
         return values["image-ref"], values["image-id"]
 
-    def rollback_plan() -> tuple[str, str]:
-        values = dict(
-            line.split("\t", 1)
-            for line in (runtime / "container-state" / "rollback-plan.tsv")
-            .read_text(encoding="utf-8")
-            .splitlines()
-            if "\t" in line
-        )
-        return values["image-ref"], values["image-id"]
+    def check_released(image_id: str, original: str) -> dict:
+        images = json.loads(state_path.read_text(encoding="utf-8"))["images"]
+        assert original not in images
+        assert marker + image_id[7:] not in images
+        assert not (runtime / "container-state" / "rollback-plan.tsv").exists()
+        return images
 
     installed = run("install")
     assert installed.returncode == 0, installed.stderr
@@ -1393,15 +1389,13 @@ def test_fake_docker_install_two_forced_updates_and_rollback_toggle(
     assert ref_b != active_ref
     assert image_b != image_a
     assert_volume_registry()
-    rollback_ref_a, rollback_id_a = rollback_plan()
+    marker = f"agent-canon-tools:{control_digest[:16]}-rollback-"
+    check_released(image_a, active_ref)
     docker_state = json.loads(state_path.read_text(encoding="utf-8"))
-    assert rollback_id_a == image_a
-    assert docker_state["images"][rollback_ref_a]["Id"] == image_a
 
     # A pulled image has no host-specific label. Only its rollback tag
     # identifies this installation. A stopped container still pins an image.
     images = docker_state["images"]
-    marker = rollback_ref_a.removesuffix(image_a[7:])
     protected = {}
     for digit in ("a", "b", "c"):
         record = {
@@ -1428,36 +1422,21 @@ def test_fake_docker_install_two_forced_updates_and_rollback_toggle(
     assert ref_c not in {active_ref, ref_b}
     assert image_c not in {image_a, image_b}
     assert_volume_registry()
-    rollback_ref_b, rollback_id_b = rollback_plan()
-    docker_state = json.loads(state_path.read_text(encoding="utf-8"))
-    assert rollback_id_b == image_b
-    assert docker_state["images"][rollback_ref_b]["Id"] == image_b
-    assert rollback_ref_a not in docker_state["images"]
-    assert active_ref not in docker_state["images"]
-    assert protected.items() <= docker_state["images"].items()
-
-    rolled_back = run("rollback")
-    assert rolled_back.returncode == 0, rolled_back.stderr
-    assert not rolled_back.stderr
-    rollback_active_ref, rollback_active_id = active_image()
-    assert rollback_active_id == image_b
-    assert rollback_active_ref == image_b
+    images = check_released(image_b, ref_b)
+    assert images[ref_c]["Id"] == image_c
+    assert protected.items() <= images.items()
     container_name = (
         "agent-canon-tools-"
         + hashlib.sha256(str(control.resolve()).encode("utf-8")).hexdigest()[:16]
     )
     docker_state = json.loads(state_path.read_text(encoding="utf-8"))
-    assert docker_state["containers"][container_name]["Config"]["Image"] == image_b
+    assert docker_state["containers"][container_name]["Config"]["Image"] == ref_c
     assert any(
         mount["Destination"] == f"/targets/{target_digest}"
         for mount in docker_state["containers"][container_name]["Mounts"]
     )
     assert_volume_registry()
     assert (runtime / "container-state" / "mounts.tsv").is_file()
-    rollback_again = run("rollback")
-    assert rollback_again.returncode == 0, rollback_again.stderr
-    assert active_image()[1] == image_c
-    assert_volume_registry()
 
 
 def test_existing_controller_volume_requires_state_label(tmp_path: Path) -> None:
@@ -3514,8 +3493,8 @@ def test_codex_volume_copy_roundtrips_managed_symlink(tmp_path: Path) -> None:
     or os.environ.get("AGENT_CANON_RUN_REAL_UPDATE_TESTS") != "1",
     reason="opt-in real Docker forced-update acceptance",
 )
-def test_real_docker_forced_updates_retain_previous_images(tmp_path: Path) -> None:
-    """Run the same image/tag/rollback contract against the configured daemon."""
+def test_real_docker_forced_updates_release_previous_images(tmp_path: Path) -> None:
+    """Only the last fixture image survives two successful replacements."""
     docker = shutil.which("docker")
     assert docker is not None
     daemon = subprocess.run(
@@ -3542,7 +3521,6 @@ def test_real_docker_forced_updates_retain_previous_images(tmp_path: Path) -> No
         str(control),
     ]
     runtime = control / ".runtime"
-    retained_images: dict[str, str] = {}
 
     def run(operation: str) -> subprocess.CompletedProcess[str]:
         options = ["--local-build"] if operation in {"install", "update"} else []
@@ -3564,67 +3542,23 @@ def test_real_docker_forced_updates_retain_previous_images(tmp_path: Path) -> No
             if line.startswith("image-id\t")
         )
 
-    def plan_value(key: str) -> str:
-        return next(
-            line.split("\t", 1)[1]
-            for line in (runtime / "container-state" / "rollback-plan.tsv")
-            .read_text(encoding="utf-8")
-            .splitlines()
-            if line.startswith(key + "\t")
-        )
-
     try:
-        _advance_fixture_image(repository, "A")
-        installed = run("install")
-        assert installed.returncode == 0, installed.stderr
-        image_a = active_id()
-        _advance_fixture_image(repository, "B")
-        first = run("update")
-        assert first.returncode == 0, first.stderr
-        assert not first.stderr
-        image_b = active_id()
-        retained_images[plan_value("image-ref")] = plan_value("image-id")
-        assert image_b != image_a
-        assert image_a in retained_images.values()
-        _advance_fixture_image(repository, "C")
-        second = run("update")
-        assert second.returncode == 0, second.stderr
-        assert not second.stderr
-        image_c = active_id()
-        retained_images[plan_value("image-ref")] = plan_value("image-id")
-        assert image_c not in {image_a, image_b}
-        assert image_b in retained_images.values()
-        for image_ref, image_id in retained_images.items():
-            inspected = subprocess.run(
-                [docker, "image", "inspect", "--format", "{{.Id}}", image_ref],
-                check=False,
-                capture_output=True,
-                text=True,
-                timeout=30,
-            )
-            if image_id == image_a:
+        previous = None
+        for generation in "ABC":
+            _advance_fixture_image(repository, generation)
+            result = run("install" if previous is None else "update")
+            assert result.returncode == 0, result.stderr
+            current = active_id()
+            if previous is not None:
+                assert previous != current
+                inspected = subprocess.run(
+                    [docker, "image", "inspect", previous], check=False, capture_output=True, timeout=30
+                )
                 assert inspected.returncode != 0
-            else:
-                assert inspected.returncode == 0, inspected.stderr
-                assert inspected.stdout.strip() == image_id
-        rolled_back = run("rollback")
-        assert rolled_back.returncode == 0, rolled_back.stderr
-        assert not rolled_back.stderr
-        assert active_id() == image_b
-        rollback_again = run("rollback")
-        assert rollback_again.returncode == 0, rollback_again.stderr
-        assert not rollback_again.stderr
-        assert active_id() == image_c
+                assert not (runtime / "container-state" / "rollback-plan.tsv").exists()
+            previous = current
     finally:
         run("uninstall")
-        for image_ref in retained_images:
-            subprocess.run(
-                [docker, "image", "rm", image_ref], check=False, capture_output=True
-            )
-        for image_id in retained_images.values():
-            subprocess.run(
-                [docker, "image", "rm", image_id], check=False, capture_output=True
-            )
 
 
 def test_source_sync_state_is_mounted_read_only_into_the_resident() -> None:
@@ -5330,7 +5264,7 @@ _agent_canon_use_active_image() {{
   export AGENT_CANON_IMAGE_REF AGENT_CANON_ACTIVE_IMAGE_ID AGENT_CANON_EXPECTED_IMAGE_ID
 }}
 _agent_canon_validate_existing_container() {{ :; }}
-_agent_canon_write_rollback_plan() {{ :; }}
+_agent_canon_pin_update_image() {{ :; }}
 _agent_canon_ensure_container() {{ printf 'candidate\\n'; }}
 _agent_canon_run_controller() {{ return 9; }}
 _agent_canon_restore_candidate_failure() {{ return 7; }}
@@ -5417,7 +5351,7 @@ _agent_canon_use_active_image() {{
   export AGENT_CANON_IMAGE_REF AGENT_CANON_ACTIVE_IMAGE_ID AGENT_CANON_EXPECTED_IMAGE_ID
 }}
 _agent_canon_validate_existing_container() {{ return 9; }}
-_agent_canon_write_rollback_plan() {{ :; }}
+_agent_canon_pin_update_image() {{ :; }}
 _agent_canon_ensure_container() {{ printf 'candidate\\n'; }}
     _agent_canon_run_controller() {{ :; }}
     _agent_canon_record_active_container() {{ :; }}
@@ -5483,7 +5417,7 @@ _agent_canon_use_active_image() {{
   AGENT_CANON_EXPECTED_IMAGE_ID=sha256:old
   export AGENT_CANON_IMAGE_REF AGENT_CANON_ACTIVE_IMAGE_ID AGENT_CANON_EXPECTED_IMAGE_ID
 }}
-_agent_canon_write_rollback_plan() {{ :; }}
+_agent_canon_pin_update_image() {{ :; }}
 _agent_canon_replace_resident candidate
 rc=$?
 printf 'rc=%s\\n' "$rc"

@@ -24,7 +24,7 @@ post-create lifecycleを除去し、次の期待構造へ戻します。
 Dockerfile -> canonical image -> docker run <canonical-full-test-command> -> pass
 ```
 
-通常更新は復旧世代を保持し、明示された撤去は対象の専用資源まで削除します。
+通常更新は成功後に現行イメージのみを保持し、明示された撤去は対象の専用資源まで削除します。
 
 ## Use When
 
@@ -46,7 +46,7 @@ command を変える場合だけその consumer を `environment-maintenance` �
 
 ## Rebuild cleanup
 
-AgentCanon の通常更新では現行と直前の復旧世代を保持し、期限切れの所有資源を GC で整理します。
+AgentCanon は切替の検証が済むまで旧イメージを保持し、成功時に解放します。旧版が必要な場合は該当する Git revision のソースから再構築します。
 完全撤去を依頼された場合は、未送信ログ、必要データ、復旧範囲を確認してから次を実施します。
 
 1. 既存の設定・管理情報から、置換する旧環境と新環境のexact ID/path、専用資源、
