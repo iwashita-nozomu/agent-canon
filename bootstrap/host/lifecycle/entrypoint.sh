@@ -3645,9 +3645,9 @@ _agent_canon_apply_context_defaults() {
        _agent_canon_container_exec "$container" --stdin jq -e --arg id "$plugin" --arg old "$HOME/.runtime/agent-canon-plugin" --arg new "$market" '
          any(.installed[]; .pluginId == $id and .enabled and .source.source == "local"
            and (.source.path == $old or .source.path == $new))' >/dev/null; then
-    mkdir -p "$market/.agents/plugins" "$market/hooks" || return $?
+    mkdir -p "$market/.agents/plugins" "$market/.codex-plugin" "$market/hooks" || return $?
     printf '%s\n' '{"name":"agent-canon-user-bundle","plugins":[{"name":"agent-canon","source":{"source":"local","path":"./"}}]}' > "$market/.agents/plugins/marketplace.json" || return $?
-    printf '%s\n' '{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":"agent-canon","version":"0.1.0","description":"AgentCanon user hooks"}' > "$market/plugin.json" || return $?
+    printf '%s\n' '{"name":"agent-canon","version":"0.1.0","hooks":"./hooks/hooks.json"}' > "$market/.codex-plugin/plugin.json" || return $?
     _agent_canon_container_exec "$container" --stdin jq --arg root "$AGENT_CANON_REPOSITORY_ROOT" '
       .hooks[][].hooks[].command |= (split("\"$(git rev-parse --show-toplevel)/bootstrap.sh\"") | join(($root + "/bootstrap.sh") | @sh))
     ' < "$AGENT_CANON_REPOSITORY_ROOT/.codex/hooks.json" > "$market/hooks/hooks.json" || return $?
