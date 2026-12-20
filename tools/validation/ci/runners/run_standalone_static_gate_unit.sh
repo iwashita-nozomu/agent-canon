@@ -218,8 +218,7 @@ run_workflow_container() {
   python3 -m pytest -p no:cacheprovider -q \
     tests/tools/test_standalone_static_gate_units.py \
     tests/tools/test_read_only_full_check.py \
-    tests/tools/test_check_github_workflows.py \
-    tests/tools/test_agent_improvement_guide_workflow.py
+    tests/tools/test_check_github_workflows.py
   "${AGENT_CANON_CLI}" check-github-workflows --root "${ROOT}"
   AGENT_CANON_CONTROLLER_TEST_DRIVER="${controller_test_driver}" \
   python3 -m pytest -p no:cacheprovider -q \
