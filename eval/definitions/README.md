@@ -36,7 +36,7 @@ separate and are not implied by collection.
 | [`evaluate-codex-agent-roles`](../../tools/runtime/dispatch/agent-canon/src/codex_agent_role_eval/mod.rs) | Registered role TOMLs, cost buckets, required prohibitions, routing order, and optional bounded runtime metrics. | Included in bootstrap `eval collect`; the direct producer is `tools/bin/agent-canon evaluate-codex-agent-roles`. |
 | [`skill_runtime_shim_eval.toml`](skill_runtime_shim_eval.toml) | Historical six-case Skill shim migration study; not a current validation gate. |
 | [`issue_eval_manifest.toml`](issue_eval_manifest.toml) | Issue-derived expected and forbidden routes, oracle types, and linked rules. This is a regression-case registry, not a runtime producer. | Follow the [issue-feedback route](#protocol-feedback-boundary); `eval collect` does not execute these cases. |
-| [`eval_result_families.toml`](eval_result_families.toml) | Filename, run-ID, and checker contracts for accumulated Markdown reports plus the optional runtime-local OAT JSONL family. | Validated by native `eval-accumulation-check`; the OAT family is selected explicitly, remains local, and is not a benchmark report or archive publication. |
+| [`eval_result_families.toml`](eval_result_families.toml) | Filename, run-ID, and checker contracts for accumulated Markdown reports plus the optional runtime-local OAT JSONL family. | Validated by native `eval-accumulation-check`; the historical OAT family is selected explicitly, remains local, and is not a benchmark report or archive publication. |
 
 ## Evidence limits
 

@@ -63,12 +63,7 @@ downstream design agent-eval-accumulation.md repairs missing accumulated eval fa
 
 ## Optional learned step diagnosis
 
-When OAT diagnosis was explicitly selected, read its records from the external runtime artifact at
-`eval-results/oat-step-diagnosis/diagnoses.jsonl`. It is a local, offline producer over the caller's
-explicit trace bundle; it does not discover sessions or collect logs. Its input
-contains the question, visible tool-event summaries, visible assistant output,
-and rubric outcome references. Hidden reasoning and private session storage are
-not inputs.
+For a new learned analysis, use the [upstream OAT project](https://github.com/deeplearning-wisc/OAT) in its own environment with explicitly authorized, visible trace evidence. Do not recover hidden reasoning or access private session storage. Historical results remain at `eval-results/oat-step-diagnosis/diagnoses.jsonl`.
 
 Preserve the model, calibration, and upstream revisions with each selected
 step. A selected step is an investigation candidate, not an established cause;

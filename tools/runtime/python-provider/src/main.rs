@@ -2,7 +2,6 @@
 // contract implementation
 // responsibility Calls selected external Python providers through PyO3's safe object APIs, including pinned OAT.
 // upstream design ../../../../documents/design/rust-agent-tool-migration.md preserves consumer Python/JAX execution
-// downstream implementation oat_runtime.rs invokes the pinned OAT extraction, training, and scoring APIs
 // @dependency-end
 // PyO3 object lifetime reference: https://github.com/PyO3/pyo3/blob/main/guide/src/python-from-rust.md
 
@@ -11,7 +10,6 @@ use pyo3::types::PyBytes;
 use serde_json::{json, Value};
 use std::io::{self, Read};
 
-mod oat_runtime;
 mod proof_trace_alignment;
 
 fn runtime(py: Python<'_>) -> PyResult<Value> {
@@ -115,7 +113,7 @@ fn main() {
     let args: Vec<_> = std::env::args().skip(1).collect();
     let Some(command) = args.first().map(String::as_str) else {
         eprintln!(
-            "usage: agent-canon-python-provider <pdf-extract|proof-source|oat-diagnose|module-location|runtime> [arguments]"
+            "usage: agent-canon-python-provider <pdf-extract|proof-source|module-location|runtime> [arguments]"
         );
         std::process::exit(2);
     };
@@ -147,9 +145,6 @@ fn main() {
                 std::process::exit(1);
             }
         }
-    }
-    if command == "oat-diagnose" {
-        std::process::exit(oat_runtime::run_cli(&args[1..]));
     }
     let result = match command {
         "runtime" if args.len() == 1 => Python::attach(runtime),

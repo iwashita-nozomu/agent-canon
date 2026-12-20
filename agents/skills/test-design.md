@@ -60,6 +60,12 @@ focused test owner. Repair the owning API if valid input exposes missing
 behavior; do not add a wrapper or weaken the oracle. Record the command, result,
 and commit facts only where the existing delivery record requires them.
 
+## 見直し時の観点
+
+固定値が仕様に由来するか、内部実装・モック呼び出し順・ログ文言に過剰依存して
+いないか、時刻や乱数を制御できるかを変更箇所に絞って確認する。既存のテストランナーや
+カバレッジは実行経路の確認に使えるが、正しい期待値は独立した仕様・参照計算で確かめる。
+
 ## Boundary
 
 Tests are evidence for behavior, not metadata completeness, coverage counts, private

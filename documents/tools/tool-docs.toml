@@ -79,14 +79,6 @@ language = "rust"
 summary = "Unified Rust CLI including Markdown documentation formatting and checks."
 
 [[tool]]
-id = "test-design-check"
-classification = "public"
-tool = "tools/runtime/dispatch/agent-canon/src/test_design.rs"
-doc = "documents/tools/test_design.md"
-language = "rust"
-summary = "Rust test design resilience diagnostics."
-
-[[tool]]
 id = "notebook-quality"
 classification = "internal"
 tool = "tools/runtime/dispatch/agent-canon/src/notebook_quality.rs"
@@ -117,14 +109,6 @@ tool = "tools/runtime/dispatch/agent-canon/src/codex_runtime_summary.rs"
 doc = "documents/tools/codex_runtime_summary.md"
 language = "rust"
 summary = "Bounded and prompt-free Codex runtime summary export documentation."
-
-[[tool]]
-id = "oat-step-diagnosis"
-classification = "public"
-tool = "tools/runtime/dispatch/agent-canon/src/oat_diagnosis.rs"
-doc = "documents/tools/oat_step_diagnosis.md"
-language = "rust"
-summary = "Optional offline learned step diagnosis through the pinned OAT provider."
 
 [[tool]]
 id = "check-semantic-responsibility-contract"

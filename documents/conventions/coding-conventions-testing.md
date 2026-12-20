@@ -261,7 +261,7 @@ contract-only wrapper の validation evidence は次のように固定します�
   を固定する場合に限ります。
 
 Validation repair scope は、changed contract、changed lines、または task plan が名指しした
-checker-owned property に結び付く finding です。formatter、lint、test-design checker、
+checker-owned property に結び付く finding です。formatter、lint、
 convention checker が既存 style debt や周辺 debt を表出した場合、その finding は residual
 evidence として記録し、現在の diff は requested contract に沿った semantic change に保ちます。
 

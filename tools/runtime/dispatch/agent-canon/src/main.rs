@@ -13,7 +13,6 @@
 // downstream implementation config.rs applies managed Codex context defaults while preserving TOML values
 // downstream implementation dependency_headers.rs checks selected dependency manifests and typed edge syntax
 // downstream implementation run_evaluation.rs scores and reports one agent run bundle
-// downstream implementation agent_canon::oat_diagnosis.rs runs optional offline OAT step diagnosis
 // downstream implementation graph.rs routes one-build dependency and runtime-evidence graph commands
 // downstream implementation graph_client.rs exposes the in-process typed graph client API and native consumer CLI
 // downstream implementation source_dependency_graph.rs exports tracked-source facts and source target resolution
@@ -32,7 +31,6 @@
 // downstream implementation python_text.rs shares Python-compatible Unicode string trimming
 // downstream implementation surface_manifest.rs provides native source classification snapshots
 // downstream implementation structured_analysis.rs routes structured prose/document analysis commands
-// downstream implementation test_design.rs routes test design resilience diagnostics
 // downstream implementation entrypoint_owner_map.rs checks root entrypoint owner-map contracts within docs
 // downstream implementation notebook_quality.rs validates notebook quality as readable runnable demos
 // downstream implementation tool_rejection_preflight.rs predicts optional rejection gates for planned paths
@@ -58,9 +56,7 @@ mod dependency_manifest;
 mod github_workflow_check;
 mod graph;
 pub mod graph_client;
-pub mod log_surface_inventory;
 mod notebook_quality;
-mod numeric_performance;
 mod python_algorithm_contract;
 mod python_ast;
 use agent_canon::python_cli_integer;
@@ -77,7 +73,6 @@ mod skill_projection_registry;
 pub mod source_dependency_graph;
 mod structured_analysis;
 mod surface_manifest;
-mod test_design;
 mod token_footprints;
 mod tool_drift;
 mod tool_rejection_preflight;
@@ -116,7 +111,6 @@ Commands:
   classify-path-risk [--path PATH]... [--paths-file PATH] [--format text|json|github-output] [--full-confidence]
   docs <check|format|find-redundant-designs|find-similar-designs|organize-designs|check-bootstrap|check-entrypoints> [options] [paths...]
   codex-config --source-config <path>
-  test-design <check> [paths...]
   run-evaluation (--run-id ID|--report-dir PATH) [options]
   codex-hook [EVENT|--group EVENT] [--contract|--list]
   notebook-quality [paths...] [--root <repo-root>] [--changed|--all] [--format text|json]
@@ -127,9 +121,7 @@ Commands:
   operational-ir-to-lean --ir <path> --namespace <Lean.Namespace> [options]
   cpp-source-canonical-ir --root ROOT --cpp-symbol PATH::QUALNAME [--format json|markdown|text] [--out PATH]
   cpp-template-to-lean --root ROOT --cpp-symbol PATH::QUALNAME --namespace NAMESPACE [options]
-  log-surface-inventory [--root <repo-root>] [--format text|json] [--output <path>] [--check --baseline <path>]
   theorem-graph-circularity-check --graph <path> [--out <path>] [--format text|json|markdown] [--fail-on-finding]
-  numeric-performance [--input <path|->] [--format json]
   compare-codex-token-footprints [--baseline-session <path> --candidate-session <path>] | [--session-glob <pattern>...]
   export-codex-runtime-summary [options]
   export-agent-loop-traces --events-dir PATH --trace-id ID --codex-trace-key KEY [--root PATH] [--runtime-root PATH]
@@ -144,7 +136,6 @@ Commands:
   jsonl-to-md <input> <output>
   summarize-hlo-jsonl [--top N] [--only-case CASE] <jsonl>
   historical-skill-usage-read --path <skill_usage.jsonl>
-  oat-step-diagnosis --input PATH --oat-root PATH --proxy-model LOCAL_SNAPSHOTS/REVISION [--provider PATH] [--device cpu|cuda] [--root PATH] [--runtime-root PATH]
   issue-sync [--repo OWNER/REPO] [--issue-url URL] [options]
   eval-accumulation-check [--root ROOT] [--runtime-root ROOT] [--family-registry PATH] [--format text|json] [--compact-out PATH]
   oop-python-rule-inventory|oop-cpp-rule-inventory [--root <repo-root>] [--format text|json|markdown]
@@ -214,10 +205,6 @@ fn main() {
         std::process::exit(native_release::run(&args[2..]));
     }
 
-    if args.len() >= 2 && args[1] == "log-surface-inventory" {
-        std::process::exit(log_surface_inventory::run(&args[2..]));
-    }
-
     if args.len() >= 2 && args[1] == "run-evaluation" {
         std::process::exit(run_evaluation::run_cli(&args[2..]));
     }
@@ -234,9 +221,6 @@ fn main() {
         std::process::exit(agent_canon::hook_dispatcher::run(&args[2..]));
     }
 
-    if args.len() >= 2 && args[1] == "numeric-performance" {
-        std::process::exit(numeric_performance::run(&args[2..]));
-    }
 
     if args.len() >= 2 && args[1] == "compare-codex-token-footprints" {
         std::process::exit(token_footprints::run(&args[2..]));
@@ -276,9 +260,6 @@ fn main() {
                 "cpp"
             },
         ));
-    }
-    if args.len() >= 2 && args[1] == "oat-step-diagnosis" {
-        std::process::exit(agent_canon::oat_diagnosis::run_cli(&args[2..]));
     }
     if args.len() >= 2 && args[1] == "issue-sync" {
         std::process::exit(agent_canon::issue_sync::run(&args[2..]));
@@ -516,9 +497,6 @@ fn main() {
         std::process::exit(structured_analysis::run(&args[2..]));
     }
 
-    if args.len() >= 2 && args[1] == "test-design" {
-        std::process::exit(test_design::run(&args[2..]));
-    }
 
     if args.len() >= 2 && args[1] == "check-convention-compliance" {
         std::process::exit(agent_canon::convention_compliance::run(&args[2..]));

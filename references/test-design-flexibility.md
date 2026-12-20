@@ -5,7 +5,6 @@ responsibility Records source basis for resilient test design skill and tool pol
 upstream design README.md AgentCanon reference index
 downstream design ../documents/conventions/coding-conventions-testing.md translates testing guidance into repo policy
 downstream design ../agents/skills/test-design.md uses the guidance in the test-design skill
-downstream implementation ../tools/runtime/dispatch/agent-canon/src/test_design.rs implements deterministic diagnostic hints
 @dependency-end
 -->
 

@@ -51,7 +51,6 @@ tools/bin/agent-canon docs check-entrypoints [--root <repo-root>] [--format text
 tools/bin/agent-canon docs check-bootstrap [--root <path>] [--static-seed-consumer | --source-policy PATH]
 tools/bin/agent-canon template-bundle export --source-root <root> --source-ref <commit-ish> --profile static-seed --output <directory>
 tools/bin/agent-canon template-bundle committed-tree --source-root <root> --source-ref <commit-ish>
-tools/bin/agent-canon test-design check <test-paths...>
 tools/bin/agent-canon render-code-template --root <agent-canon-source> <template-path>
 tools/bin/agent-canon run-accumulated-agent-evals --root <root> --runtime-root <external-root> --run-id <id>
 tools/bin/agent-canon check-agent-runtime-alignment --root <root>
@@ -161,10 +160,7 @@ source snapshot. `template-bundle committed-tree` returns the resolved commit
 and complete Git tree entries for native consumers such as the dependency graph
 renderer.
 
-`test-design check` reports missing oracle, brittle coupling, exact
-mock/output/prose assertions, time coupling, unseeded randomness, and
-property/metamorphic candidates. Its detailed contract lives in
-[test_design.md](test_design.md).
+Review independent test oracles with the [test-design skill](../../agents/skills/test-design.md).
 
 `agent-canon route --prompt` returns the full selected `SKILLS`, `ACTIVE_SKILLS` for the
 current stage, and `DEFERRED_SKILLS` for dynamic wave triggers. Use it before

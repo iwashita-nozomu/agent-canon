@@ -73,7 +73,6 @@ Rust first-class commands retain their existing public shape:
 ```bash
 agent-canon docs check ...
 agent-canon structured-analysis ...
-agent-canon oat-step-diagnosis --input <explicit-cohort.json> --oat-root <pinned-OAT-checkout> --proxy-model <local-snapshots/revision>
 ```
 
 Python tools are not made into flat global executables. A public catalog entry
@@ -89,12 +88,6 @@ is callable through the namespaced route using its typed descriptor:
 Catalog-declared native CLI commands use the same route and execute their fixed
 argv prefix directly inside the authenticated tool container; they do not add
 host executables or shell-command dispatch.
-
-`oat-step-diagnosis` is an explicit offline command. It uses only a caller-
-selected JSON cohort, a clean OAT checkout at the pinned revision, and a local
-Hugging Face snapshot; it does not discover sessions, download models, or run
-during ordinary log analysis. See the [OAT step diagnosis guide](../documents/tools/oat_step_diagnosis.md)
-for its cohort schema, split rules, artifact, and limits.
 
 ### Native CLI release workflow
 

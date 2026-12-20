@@ -339,23 +339,6 @@ entries:
       - tools/runtime/dispatch/agent-canon/tests/design_organizer_native.rs
       - tools/runtime/dispatch/agent-canon/tests/source_mutation_native.rs
 
-  - id: numeric-performance
-    summary: Classifies post-run numerical performance observations using task-owned mathematical evidence.
-    path: tools/runtime/dispatch/agent-canon/src/numeric_performance.rs
-    family: agent_tools
-    role: checker
-    status: canonical
-    command: tools/bin/agent-canon numeric-performance
-    dispatch: {argv: ["tools/bin/agent-canon", "numeric-performance"]}
-    writes: false
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - documents/experiments/experiment-critical-review.md
-    tests:
-      - tests/agent_tools/test_numeric_performance.py
-
   - id: tool-catalog
     summary: Validates the structured tool catalog and renders the tool crosswalk.
     path: tools/runtime/dispatch/agent-canon/src/catalog/tool_catalog.rs
@@ -1007,29 +990,6 @@ entries:
       - documents/runtime/runtime-log-archive.md
     tests:
       - tests/agent_tools/test_evaluate_workflow_selection.py
-
-  - id: test-design-check
-    public: true
-    summary: Runs Rust-native diagnostics for brittle, redundant, or under-specified test design before code changes.
-    path: tools/runtime/dispatch/agent-canon/src/test_design.rs
-    family: root
-    role: checker
-    status: canonical
-    command: tools/bin/agent-canon test-design check <test-paths...>
-    dispatch: {argv: ["tools/bin/agent-canon", "test-design", "check", "<test-paths...>"]}
-    writes: false
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-      - documents/tools/test_design.md
-      - documents/conventions/coding-conventions-testing.md
-      - references/test-design-flexibility.md
-      - agents/skills/test-design.md
-    tests:
-      - tools/runtime/dispatch/agent-canon/src/test_design.rs
 
   - id: quarto
     summary: Runs Quarto's native CLI in the shared tool container for registered project inputs and external artifacts.
@@ -1752,7 +1712,7 @@ entries:
       - tools/runtime/dispatch/agent-canon/tests/catalog_surfaces_native.rs
 
   - id: structured-document-inventory
-    summary: Builds the structured-analysis SQLite cache, emits and validates the Graph DSL Core storage contract, writes a separate warning DB, and finds document-canon cleanup candidates.
+    summary: Builds the structured-analysis SQLite cache, emits and validates the Graph DSL Core storage contract, summarizes its diagnostics, and finds document-canon cleanup candidates.
     path: tools/runtime/dispatch/agent-canon/src/structured_analysis.rs
     family: root
     role: inventory
@@ -1774,25 +1734,6 @@ entries:
       - agents/skills/document-canon-cleanup.md
     tests:
       - tools/runtime/dispatch/agent-canon/src/structured_analysis.rs
-
-  - id: log-surface-inventory
-    summary: Inventories hook, skill, and tool machine-readable output fields.
-    path: tools/runtime/dispatch/agent-canon/src/log_surface_inventory.rs
-    family: agent_tools
-    role: inventory
-    status: canonical
-    command: tools/bin/agent-canon log-surface-inventory
-    dispatch: {argv: ["tools/bin/agent-canon", "log-surface-inventory"]}
-    writes: false
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - eval/definitions/README.md
-      - documents/runtime/runtime-log-archive.md
-    tests:
-      - tests/agent_tools/test_log_surface_inventory.py
 
   - id: tool-rejection-preflight
     summary: Predicts edit-time responsibility, hook, tool, skill, protocol, and catalog rejection gates for handoff packets.
@@ -1836,43 +1777,6 @@ entries:
     tests:
       - tools/runtime/dispatch/agent-canon/tests/run_evaluation_native.rs
       - tools/runtime/dispatch/agent-canon/tests/run_evaluation_native.rs
-
-  - id: oat-step-diagnosis
-    public: true
-    summary: Optionally trains the pinned OAT one-class model on explicit rubric-confirmed successful traces and scores selected trace steps offline.
-    path: tools/runtime/dispatch/agent-canon/src/oat_diagnosis.rs
-    family: agent_tools
-    role: helper
-    status: canonical
-    audience: user
-    placement: user_entrypoint
-    command: tools/bin/agent-canon oat-step-diagnosis --input PATH --oat-root PATH --proxy-model SNAPSHOTS/REVISION
-    dispatch:
-      runtime: rust
-      argv: [tools/bin/agent-canon, oat-step-diagnosis]
-      execution_plane: tool-container
-      cwd: target-root
-      env: allowlisted
-      stdin: inherited
-      stdout: inherited
-      stderr: inherited
-      exit: propagate
-      signal: propagate
-      side_effect: external-artifact
-      output_root: external-runtime
-      written_paths: []
-    writes: true
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/oat_step_diagnosis.md
-      - eval/definitions/README.md
-      - agents/skills/agent-log-analysis.md
-      - documents/runtime/runtime-log-archive.md
-    tests:
-      - tools/runtime/dispatch/agent-canon/src/oat_diagnosis.rs
 
   - id: compare-codex-token-footprints
     summary: Compares Codex session token footprints for efficiency review.

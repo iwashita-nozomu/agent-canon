@@ -715,10 +715,6 @@ const TOOL_KEYWORDS: &[SimpleKeywordRule] = &[
         ],
     ),
     (
-        "log_surface_inventory.rs",
-        &["ログ項目", "log surface", "hook log"],
-    ),
-    (
         "run_repo_dependency_review.sh",
         &[
             "run_repo_dependency_review.sh",

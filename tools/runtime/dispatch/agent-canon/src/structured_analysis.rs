@@ -139,14 +139,6 @@ struct ImportArgs {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct AnalyzeArgs {
-    runtime_root: Option<PathBuf>,
-    db: PathBuf,
-    diagnostics_db: PathBuf,
-    profile: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
 struct BuildArgs {
     root: PathBuf,
     runtime_root: Option<PathBuf>,
@@ -165,7 +157,6 @@ struct BuildResult {
     cache_dir: PathBuf,
     report_dir: PathBuf,
     db: PathBuf,
-    diagnostics_db: PathBuf,
     document_inventory_json: PathBuf,
     document_inventory_markdown: PathBuf,
     file_count: usize,
@@ -177,19 +168,6 @@ struct BuildResult {
     blocker_count: usize,
     warn_count: usize,
     info_count: usize,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct WarningRow {
-    id: String,
-    source_layer: String,
-    severity: String,
-    rule: String,
-    target_node_id: String,
-    target_edge_id: String,
-    target_path: String,
-    message: String,
-    suggested_action_json: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -215,7 +193,6 @@ pub fn run(args: &[String]) -> i32 {
         return 2;
     };
     match command.as_str() {
-        "analyze" => run_analyze(&args[1..]),
         "build" => run_build(&args[1..]),
         "document-inventory" => run_document_inventory(&args[1..]),
         "graph-contract" => run_graph_contract(&args[1..]),
@@ -236,45 +213,8 @@ pub fn run(args: &[String]) -> i32 {
 
 fn print_usage() {
     eprintln!(
-        "usage: agent-canon structured-analysis build --root <repo-root> [--runtime-root path] [--profile name] [--out-dir path] | analyze [--runtime-root path] --db <prose_graph.sqlite> --diagnostics-db <diagnostics.sqlite> [--profile name] | graph-contract [--db <graph.sqlite>] [--format text|json] | document-inventory --root <repo-root> [--runtime-root path] [--json-out path] [--markdown-out path] [--fail-on-findings] | import-document-inventory [--runtime-root path] --db <graph.sqlite> --json <inventory.json> | lexicon < request.json"
+        "usage: agent-canon structured-analysis build --root <repo-root> [--runtime-root path] [--profile name] [--out-dir path] | graph-contract [--db <graph.sqlite>] [--format text|json] | document-inventory --root <repo-root> [--runtime-root path] [--json-out path] [--markdown-out path] [--fail-on-findings] | import-document-inventory [--runtime-root path] --db <graph.sqlite> --json <inventory.json> | lexicon < request.json"
     );
-}
-
-fn run_analyze(args: &[String]) -> i32 {
-    let parsed = match parse_analyze_args(args) {
-        Ok(value) => value,
-        Err(message) => {
-            eprintln!("STRUCTURED_ANALYSIS_ANALYZE=fail");
-            eprintln!("STRUCTURED_ANALYSIS_FINDING=invalid-arguments:{message}");
-            return 2;
-        }
-    };
-    if let Err(error) = validate_analyze_paths(&parsed) {
-        eprintln!("STRUCTURED_ANALYSIS_ANALYZE=fail");
-        eprintln!("STRUCTURED_ANALYSIS_FINDING=runtime-boundary:{error}");
-        return 1;
-    }
-    let summary =
-        match analyze_structured_analysis_db(&parsed.db, &parsed.diagnostics_db, &parsed.profile) {
-            Ok(value) => value,
-            Err(message) => {
-                eprintln!("STRUCTURED_ANALYSIS_ANALYZE=fail");
-                eprintln!("STRUCTURED_ANALYSIS_FINDING=analyze-error:{message}");
-                return 1;
-            }
-        };
-    println!("STRUCTURED_ANALYSIS_ANALYZE=pass");
-    println!("STRUCTURED_ANALYSIS_PROFILE={}", parsed.profile);
-    println!("STRUCTURED_ANALYSIS_DB={}", parsed.db.display());
-    println!(
-        "STRUCTURED_ANALYSIS_DIAGNOSTICS_DB={}",
-        parsed.diagnostics_db.display()
-    );
-    println!("STRUCTURED_ANALYSIS_WARNINGS={}", summary.warning_count);
-    println!("STRUCTURED_ANALYSIS_BLOCKERS={}", summary.blocker_count);
-    println!("STRUCTURED_ANALYSIS_WARNS={}", summary.warn_count);
-    println!("STRUCTURED_ANALYSIS_INFOS={}", summary.info_count);
-    0
 }
 
 fn run_build(args: &[String]) -> i32 {
@@ -305,10 +245,6 @@ fn run_build(args: &[String]) -> i32 {
         result.report_dir.display()
     );
     println!("STRUCTURED_ANALYSIS_DB={}", result.db.display());
-    println!(
-        "STRUCTURED_ANALYSIS_DIAGNOSTICS_DB={}",
-        result.diagnostics_db.display()
-    );
     println!(
         "STRUCTURED_ANALYSIS_DOCUMENT_INVENTORY_JSON={}",
         result.document_inventory_json.display()
@@ -539,68 +475,6 @@ fn run_import_document_inventory(args: &[String]) -> i32 {
     0
 }
 
-fn parse_analyze_args(args: &[String]) -> Result<AnalyzeArgs, String> {
-    let mut runtime_root = None;
-    let mut db = None;
-    let mut diagnostics_db = None;
-    let mut profile = "manual".to_string();
-    let mut index = 0;
-    while index < args.len() {
-        match args[index].as_str() {
-            "--runtime-root" => {
-                runtime_root = Some(next_path(args, index, "--runtime-root")?);
-                index += 2;
-            }
-            "--db" => {
-                db = Some(next_path(args, index, "--db")?);
-                index += 2;
-            }
-            "--diagnostics-db" => {
-                diagnostics_db = Some(next_path(args, index, "--diagnostics-db")?);
-                index += 2;
-            }
-            "--profile" => {
-                profile = args
-                    .get(index + 1)
-                    .cloned()
-                    .ok_or_else(|| "--profile requires a value".to_string())?;
-                index += 2;
-            }
-            unknown => return Err(format!("unknown argument {unknown}")),
-        }
-    }
-    if profile.trim().is_empty() {
-        return Err("--profile must not be empty".to_string());
-    }
-    Ok(AnalyzeArgs {
-        runtime_root,
-        db: db.ok_or_else(|| "--db is required".to_string())?,
-        diagnostics_db: diagnostics_db.ok_or_else(|| "--diagnostics-db is required".to_string())?,
-        profile,
-    })
-}
-
-fn validate_analyze_paths(args: &AnalyzeArgs) -> Result<(), String> {
-    let source = std::env::current_dir().map_err(|error| error.to_string())?;
-    let runtime = resolve_runtime_root_at(&source, args.runtime_root.as_deref())?;
-    if cfg!(test) && !runtime_root_is_explicit() && args.runtime_root.is_none() {
-        return Ok(());
-    }
-    validate_external_target(
-        &source,
-        &runtime,
-        &args.db,
-        "structured-analysis source database",
-    )?;
-    validate_external_target(
-        &source,
-        &runtime,
-        &args.diagnostics_db,
-        "structured-analysis diagnostics database",
-    )?;
-    Ok(())
-}
-
 fn parse_build_args(args: &[String]) -> Result<BuildArgs, String> {
     let mut root = PathBuf::from(".");
     let mut runtime_root = None;
@@ -819,14 +693,12 @@ fn build_structured_analysis_cache(parsed: &BuildArgs) -> Result<BuildResult, St
     .map_err(|error| format!("document-canon-import: {error}"))?;
     let artifact_counts = import_artifact_layer(&connection, &document_id, &files)
         .map_err(|error| format!("artifact-import: {error}"))?;
-    let diagnostics_db = cache_dir.join("diagnostics.sqlite");
-    remove_regenerated_file(&diagnostics_db)?;
-    let warning_summary = analyze_structured_analysis_db(&db, &diagnostics_db, &parsed.profile)?;
+    let warning_summary =
+        warning_summary(&connection).map_err(|error| format!("graph diagnostics: {error}"))?;
     let result = BuildResult {
         cache_dir,
         report_dir,
         db,
-        diagnostics_db,
         document_inventory_json: inventory_json,
         document_inventory_markdown: inventory_markdown,
         file_count: artifact_counts.0,
@@ -1546,208 +1418,31 @@ fn write_file(path: &Path, text: &str) -> Result<(), String> {
         .map_err(|error| format!("write {}: {error}", path.display()))
 }
 
-fn analyze_structured_analysis_db(
-    source_db: &Path,
-    diagnostics_db: &Path,
-    profile: &str,
-) -> Result<WarningSummary, String> {
-    if let Some(parent) = diagnostics_db.parent() {
-        fs::create_dir_all(parent)
-            .map_err(|error| format!("create-dir {}: {error}", parent.display()))?;
-    }
-    let source = Connection::open(source_db)
-        .map_err(|error| format!("open-source-db {}: {error}", source_db.display()))?;
-    let diagnostics = Connection::open(diagnostics_db)
-        .map_err(|error| format!("open-diagnostics-db {}: {error}", diagnostics_db.display()))?;
-    initialize_warning_schema(&diagnostics).map_err(|error| format!("warning-schema: {error}"))?;
-    let warnings = collect_warning_rows(&source).map_err(|error| format!("collect: {error}"))?;
-    write_warning_rows(&diagnostics, source_db, profile, &warnings)
-        .map_err(|error| format!("write: {error}"))
-}
-
-fn initialize_warning_schema(connection: &Connection) -> rusqlite::Result<()> {
-    connection.execute_batch(
-        "
-        CREATE TABLE IF NOT EXISTS metadata (
-            key TEXT PRIMARY KEY,
-            value TEXT NOT NULL
-        );
-        CREATE TABLE IF NOT EXISTS warning_runs (
-            id TEXT PRIMARY KEY,
-            profile TEXT NOT NULL,
-            source_db TEXT NOT NULL,
-            created_at TEXT NOT NULL,
-            warning_count INTEGER NOT NULL,
-            blocker_count INTEGER NOT NULL,
-            warn_count INTEGER NOT NULL,
-            info_count INTEGER NOT NULL,
-            payload_json TEXT NOT NULL
-        );
-        CREATE TABLE IF NOT EXISTS warnings (
-            id TEXT PRIMARY KEY,
-            run_id TEXT NOT NULL,
-            source_layer TEXT NOT NULL,
-            severity TEXT NOT NULL,
-            rule TEXT NOT NULL,
-            target_node_id TEXT NOT NULL,
-            target_edge_id TEXT NOT NULL,
-            target_path TEXT NOT NULL,
-            message TEXT NOT NULL,
-            suggested_action_json TEXT NOT NULL,
-            payload_json TEXT NOT NULL
-        );
-        CREATE INDEX IF NOT EXISTS idx_warnings_severity ON warnings(severity);
-        CREATE INDEX IF NOT EXISTS idx_warnings_target_path ON warnings(target_path);
-        CREATE INDEX IF NOT EXISTS idx_warnings_rule ON warnings(rule);
-        ",
-    )
-}
-
-fn collect_warning_rows(source: &Connection) -> rusqlite::Result<Vec<WarningRow>> {
-    let mut statement = source.prepare(
-        "
-        SELECT
-            d.id,
-            d.layer,
-            d.severity,
-            d.rule,
-            d.target_node_id,
-            d.target_edge_id,
-            d.message,
-            d.suggested_action_json,
-            COALESCE(n.payload_json, '{}')
-        FROM diagnostics AS d
-        LEFT JOIN nodes AS n ON n.id = d.target_node_id
-        ORDER BY d.layer, d.severity, d.rule, d.id
-        ",
-    )?;
-    let rows: rusqlite::Result<Vec<WarningRow>> = statement
-        .query_map([], |row| {
-            let source_id: String = row.get(0)?;
-            let target_payload: String = row.get(8)?;
-            Ok(WarningRow {
-                id: format!("warning:{}", stable_id_fragment(&source_id, 20)),
-                source_layer: row.get(1)?,
-                severity: row.get(2)?,
-                rule: row.get(3)?,
-                target_node_id: row.get(4)?,
-                target_edge_id: row.get(5)?,
-                target_path: warning_target_path(&target_payload),
-                message: row.get(6)?,
-                suggested_action_json: row.get(7)?,
-            })
-        })?
-        .collect();
-    let mut rows = rows?;
-    rows.extend(graph_contract_warning_rows(source)?);
-    Ok(rows)
-}
-
-fn graph_contract_warning_rows(source: &Connection) -> rusqlite::Result<Vec<WarningRow>> {
-    Ok(validate_graph_contract(source)?
-        .into_iter()
-        .enumerate()
-        .map(|(index, finding)| WarningRow {
-            id: format!("warning:graph-contract:{}", index + 1),
-            source_layer: "graph-contract".to_string(),
-            severity: finding.severity,
-            rule: finding.rule,
-            target_node_id: String::new(),
-            target_edge_id: String::new(),
-            target_path: String::new(),
-            message: finding.message,
-            suggested_action_json: json!({
-                "verification_route": "graph_contract_validation",
-                "contract_version": GRAPH_CONTRACT_VERSION,
-            })
-            .to_string(),
-        })
-        .collect())
-}
-
-fn write_warning_rows(
-    connection: &Connection,
-    source_db: &Path,
-    profile: &str,
-    warnings: &[WarningRow],
-) -> rusqlite::Result<WarningSummary> {
-    let run_id = "warning-run:current";
-    connection.execute("DELETE FROM warnings", [])?;
-    connection.execute("DELETE FROM warning_runs", [])?;
-    let summary = warning_summary(warnings);
-    for warning in warnings {
-        connection.execute(
-            "INSERT OR REPLACE INTO warnings(id, run_id, source_layer, severity, rule, target_node_id, target_edge_id, target_path, message, suggested_action_json, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            params![
-                warning.id,
-                run_id,
-                warning.source_layer,
-                warning.severity,
-                warning.rule,
-                warning.target_node_id,
-                warning.target_edge_id,
-                warning.target_path,
-                warning.message,
-                warning.suggested_action_json,
-                json!({
-                    "source_db": source_db.to_string_lossy(),
-                    "source_layer": warning.source_layer,
-                    "source_rule": warning.rule,
-                })
-                .to_string(),
-            ],
-        )?;
-    }
-    connection.execute(
-        "INSERT OR REPLACE INTO warning_runs(id, profile, source_db, created_at, warning_count, blocker_count, warn_count, info_count, payload_json) VALUES (?, ?, ?, CURRENT_TIMESTAMP, ?, ?, ?, ?, ?)",
-        params![
-            run_id,
-            profile,
-            source_db.to_string_lossy(),
-            summary.warning_count,
-            summary.blocker_count,
-            summary.warn_count,
-            summary.info_count,
-            json!({"source_db": source_db.to_string_lossy(), "profile": profile}).to_string(),
-        ],
-    )?;
-    connection.execute(
-        "INSERT OR REPLACE INTO metadata(key, value) VALUES ('structured_analysis_warning_summary', ?)",
-        [json!({
-            "source_db": source_db.to_string_lossy(),
-            "profile": profile,
-            "warning_count": summary.warning_count,
-            "blocker_count": summary.blocker_count,
-            "warn_count": summary.warn_count,
-            "info_count": summary.info_count,
-        })
-        .to_string()],
-    )?;
-    Ok(summary)
-}
-
-fn warning_summary(warnings: &[WarningRow]) -> WarningSummary {
+fn warning_summary(connection: &Connection) -> rusqlite::Result<WarningSummary> {
+    let mut statement =
+        connection.prepare("SELECT severity, COUNT(*) FROM diagnostics GROUP BY severity")?;
     let mut summary = WarningSummary {
-        warning_count: warnings.len(),
+        warning_count: 0,
         blocker_count: 0,
         warn_count: 0,
         info_count: 0,
     };
-    for warning in warnings {
-        match warning.severity.as_str() {
-            "blocker" => summary.blocker_count += 1,
-            "warn" => summary.warn_count += 1,
-            _ => summary.info_count += 1,
+    let mut count = |severity: &str, count: usize| {
+        summary.warning_count += count;
+        match severity {
+            "blocker" => summary.blocker_count += count,
+            "warn" => summary.warn_count += count,
+            _ => summary.info_count += count,
         }
-    }
-    summary
-}
-
-fn warning_target_path(payload_json: &str) -> String {
-    let Ok(payload) = serde_json::from_str::<Value>(payload_json) else {
-        return String::new();
     };
-    json_string(payload.get("path"))
+    for row in statement.query_map([], |row| Ok((row.get::<_, String>(0)?, row.get(1)?)))? {
+        let (severity, occurrences) = row?;
+        count(&severity, occurrences);
+    }
+    for finding in validate_graph_contract(connection)? {
+        count(&finding.severity, 1);
+    }
+    Ok(summary)
 }
 
 fn validate_graph_contract(connection: &Connection) -> rusqlite::Result<Vec<GraphContractFinding>> {
@@ -2743,7 +2438,6 @@ fn write_build_artifacts(result: &BuildResult, root: &Path, profile: &str) -> Re
         "cache_dir": result.cache_dir.to_string_lossy(),
         "report_dir": result.report_dir.to_string_lossy(),
         "db": result.db.to_string_lossy(),
-        "diagnostics_db": result.diagnostics_db.to_string_lossy(),
         "document_inventory_json": result.document_inventory_json.to_string_lossy(),
         "document_inventory_markdown": result.document_inventory_markdown.to_string_lossy(),
         "file_count": result.file_count,
@@ -2770,11 +2464,10 @@ fn write_build_artifacts(result: &BuildResult, root: &Path, profile: &str) -> Re
 
 fn render_build_summary(result: &BuildResult, root: &Path, profile: &str) -> String {
     format!(
-        "# Structured Analysis Build\n\n- root: `{}`\n- profile: `{}`\n- source database: `{}`\n- diagnostics database: `{}`\n- files: `{}`\n- directories: `{}`\n- documents: `{}`\n- document canon findings: `{}`\n- document historical records: `{}`\n- warnings: `{}`\n- blockers: `{}`\n- warns: `{}`\n- infos: `{}`\n",
+        "# Structured Analysis Build\n\n- root: `{}`\n- profile: `{}`\n- source database: `{}`\n- files: `{}`\n- directories: `{}`\n- documents: `{}`\n- document canon findings: `{}`\n- document historical records: `{}`\n- warnings: `{}`\n- blockers: `{}`\n- warns: `{}`\n- infos: `{}`\n",
         root.display(),
         profile,
         result.db.display(),
-        result.diagnostics_db.display(),
         result.file_count,
         result.directory_count,
         result.document_count,
@@ -3484,11 +3177,10 @@ mod tests {
     }
 
     #[test]
-    fn analyze_writes_separate_warning_database() {
+    fn warnings_are_counted_from_the_source_graph() {
         let root = test_root("structured-analysis-analyze");
         fs::create_dir_all(&root).expect("mkdir");
         let source_db = root.join("prose_graph.sqlite");
-        let diagnostics_db = root.join("diagnostics.sqlite");
         let inventory = json!({
             "documents": [
                 {"path": "documents/a.md", "title": "A", "responsibility": "Documents A.", "has_dependency_manifest": true},
@@ -3509,14 +3201,12 @@ mod tests {
         )
         .expect("import");
 
-        let summary =
-            analyze_structured_analysis_db(&source_db, &diagnostics_db, "test").expect("analyze");
+        let summary = warning_summary(&connection).expect("count source diagnostics");
         assert_eq!(summary.warning_count, 1);
         assert_eq!(summary.warn_count, 1);
-        let diagnostics = Connection::open(&diagnostics_db).expect("diagnostics db");
-        let target_path: String = diagnostics
+        let target_path: String = connection
             .query_row(
-                "SELECT target_path FROM warnings WHERE rule = 'duplicate_heading_candidate'",
+                "SELECT json_extract(n.payload_json, '$.path') FROM diagnostics d JOIN nodes n ON n.id = d.target_node_id WHERE d.rule = 'duplicate_heading_candidate'",
                 [],
                 |row| row.get(0),
             )
@@ -3554,7 +3244,6 @@ mod tests {
         assert_eq!(result.file_count, 2);
         assert!(result.directory_count >= 3);
         assert!(result.db.is_file());
-        assert!(result.diagnostics_db.is_file());
         assert!(result.document_inventory_json.is_file());
         assert_eq!(result.report_dir, out_dir);
         assert!(result.document_inventory_json.starts_with(&out_dir));
@@ -3650,10 +3339,7 @@ mod tests {
                 .unwrap_or(""),
             "directory_responsibility_verification"
         );
-        let warning_summary =
-            analyze_structured_analysis_db(&result.db, &result.diagnostics_db, "test")
-                .expect("analyze");
-        assert!(warning_summary.warn_count >= 1);
+        assert!(result.warn_count >= 1);
 
         let _ = fs::remove_dir_all(root);
         let _ = fs::remove_dir_all(out_dir);

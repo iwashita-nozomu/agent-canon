@@ -208,10 +208,9 @@ starting another cleanup round.
 Only for performance work, compare the same mathematical problem, initial state,
 stopping policy, workload and dtype/backend. Separate numerical trajectory and
 algorithmic work from compile, iteration, transfer and synchronization costs;
-total time alone does not identify a cause. Iterative-solver performance diagnosis
-uses the existing [`numeric-performance`](../../tools/runtime/dispatch/agent-canon/src/numeric_performance.rs)
-command (`tools/bin/agent-canon numeric-performance --input <post-run-observations.json> --format json`)
-and its native schema. Ordinary numerical correctness and cleanup need no
+total time alone does not identify a cause. For iterative solvers, read existing solver traces and measure components with the
+project profiler (for example, `perf stat` on Linux). Follow the
+[numerical performance review](../../documents/experiments/experiment-critical-review.md). Ordinary numerical correctness and cleanup need no
 performance comparison.
 
 ## Related Skills

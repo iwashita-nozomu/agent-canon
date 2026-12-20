@@ -106,7 +106,7 @@ fn expected_with_native_tool_locator(value: &JsonValue) -> JsonValue {
     }
     // Preserve the frozen oracle while removing explicitly retired tool names.
     tools.0.retain(
-        |tool| !matches!(tool, JsonValue::String(name) if name.equals_text("workflow_monitor.py") || name.equals_text("generate-agent-improvement-guide")),
+        |tool| !matches!(tool, JsonValue::String(name) if name.equals_text("workflow_monitor.py") || name.equals_text("generate-agent-improvement-guide") || name.equals_text("log_surface_inventory.rs")),
     );
     let should_log = [
         "skills",
