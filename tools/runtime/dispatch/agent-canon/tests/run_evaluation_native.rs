@@ -68,8 +68,6 @@ const READY_OUTPUTS: &[&str] = &[
     "closeout_gate.md",
     "retrospective.md",
 ];
-const BEHAVIOR_INVENTORY_RELATIVE_PATH_FOR_TEST: &str =
-    "documents/runtime/runtime-profiles-and-check-matrix.json";
 
 fn schedule() -> &'static str {
     "# Schedule\n\n## Stage Plan\n| Stage | Owner Agent | Review Agent | Inputs | Exit Criteria | Status |\n| ----- | ----------- | ------------ | ------ | ------------- | ------ |\n| requirements | manager | reviewer | request | fixed | complete |\n## Clause Coverage\n| Clause ID | Covered By Stage | Review Gate | Status |\n| --------- | ---------------- | ----------- | ------ |\n| C1 | requirements | review | complete |\n## Planned Work Units\n| Unit ID | Clause IDs | Owner | Completion Evidence | Next Gate | Status |\n| ------- | ---------- | ----- | ------------------- | --------- | ------ |\n| W1 | C1 | codex | tests | closeout | complete |\n"
@@ -463,11 +461,6 @@ fn native_cli_uses_explicit_relocated_source_without_conflating_report_or_worksp
     fs::create_dir_all(catalog.parent().unwrap()).unwrap();
     fs::write(&catalog, "skills: []\n").unwrap();
     let source = source_root();
-    let inventory_relative = Path::new(BEHAVIOR_INVENTORY_RELATIVE_PATH_FOR_TEST);
-    let inventory = relocated_source.root().join(inventory_relative);
-    fs::create_dir_all(inventory.parent().unwrap()).unwrap();
-    fs::copy(source.join(inventory_relative), &inventory).unwrap();
-
     let manifest = workspace
         .root()
         .join(eval_manifest_path("agent_behavior_eval.toml"));
@@ -506,29 +499,6 @@ fn native_cli_uses_explicit_relocated_source_without_conflating_report_or_worksp
     assert!(!report.root().join("agent_evaluation.md").exists());
     assert!(!workspace.root().join("agent_evaluation.md").exists());
     assert!(!relocated_source.root().join("agent_evaluation.md").exists());
-
-    fs::remove_file(&inventory).unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_agent-canon"))
-        .current_dir(invocation.root())
-        .args([
-            "run-evaluation",
-            "--report-dir",
-            report.root().to_str().unwrap(),
-            "--workspace-root",
-            workspace.root().to_str().unwrap(),
-            "--runtime-root",
-            runtime.root().to_str().unwrap(),
-            "--write",
-        ])
-        .env("AGENT_CANON_SOURCE_ROOT", relocated_source.root())
-        .env_remove("AGENT_CANON_ROOT")
-        .output()
-        .unwrap();
-
-    assert_eq!(output.status.code(), Some(2));
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(stderr.contains("runtime_profile_inventory_unreadable"));
-    assert!(stderr.contains(&inventory.display().to_string()));
 }
 
 #[test]
@@ -541,15 +511,6 @@ fn native_cli_does_not_select_agent_canon_source_from_untrusted_report() {
     fs::create_dir_all(catalog.parent().unwrap()).unwrap();
     fs::write(catalog, "skills: []\n").unwrap();
     let source = source_root().canonicalize().unwrap();
-    let inventory = report
-        .root()
-        .join(BEHAVIOR_INVENTORY_RELATIVE_PATH_FOR_TEST);
-    fs::create_dir_all(inventory.parent().unwrap()).unwrap();
-    fs::copy(
-        source.join(BEHAVIOR_INVENTORY_RELATIVE_PATH_FOR_TEST),
-        &inventory,
-    )
-    .unwrap();
     let behavior = source.join(eval_manifest_path("agent_behavior_eval.toml"));
 
     let output = Command::new(env!("CARGO_BIN_EXE_agent-canon"))
