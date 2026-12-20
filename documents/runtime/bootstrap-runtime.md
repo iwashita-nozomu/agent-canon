@@ -301,9 +301,8 @@ resulting hooks file is installed. For the default Codex home,
 the installer trusts the standard RTK Bash declaration at its registered position
 and adds `~/.local/share/rtk` to workspace-write roots for SQLite history.
 Existing disabled hooks and conflicting trust decisions stay with the user.
-Keep `~/.local/bin` on the Codex PATH. After restarting Codex, check `/hooks`
-and compare an ordinary Git command with `rtk gain -H`. The executable,
-hook and its settings remain available after AgentCanon uninstall.
+Bootstrap initializes RTK on install and update. The executable, hook and
+settings remain available after AgentCanon uninstall.
 Project hooks and user authentication, session,
 history, cache, plugins, rules, MCP, and unrelated TUI/trust settings are outside this
 projection. `codex prepare` remains the separate runtime-local isolated home
