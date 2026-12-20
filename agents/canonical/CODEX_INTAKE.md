@@ -15,12 +15,12 @@ Use [Codex Workflow](CODEX_WORKFLOW.md) to select the current phase.
 ## Optional Context
 
 Read the row that can resolve the current decision. For Skills, use the
-[owner-first reading rule](../skills/agent-orchestration.md#owner-first-read-trace).
+[owner-first reading rule](../skills/agent-orchestration.md#owner-first-read-trace). An explicit Skill or known owner bypasses these indexes.
 
 | Missing decision or active operation | Read only the matching owner/slice |
 | --- | --- |
-| Repository purpose or workflow overview is unknown | [repository README](../../README.md), [agents overview](../README.md), or [workflow index](../workflows/README.md), whichever answers it |
-| Task family or Skill route is unresolved | [routing](CODEX_ROUTING.md#contract-required-skill-set), [task families](../TASK_WORKFLOWS.md), selected `$agent-orchestration` / task-family Skill; [Skill index](../skills/README.md) only for discovery |
+| Repository purpose or workflow overview is unknown | [repository purpose](../../README.md) or [workflow contract owners](../TASK_WORKFLOWS.md#workflow-contract-owners) |
+| Task family or Skill route is unresolved | [orchestration decision order](../skills/agent-orchestration.md#decision-order); use its registry route only for the unresolved choice |
 | Implementation execution is active | selected `$codex-task-workflow` and task-family Skill; [implementation](CODEX_IMPLEMENTATION.md#5-implementation) |
 | Checkout/dependency identity changed or is not established | [identity readback](../COMMUNICATION_PROTOCOL.md#checkout-identity-readback), [branch reuse](#branch-reuse-default); unchanged commands do not retrigger it |
 | Subagent delegation is selected | [subagents](CODEX_SUBAGENTS.md); role candidates do not activate themselves |

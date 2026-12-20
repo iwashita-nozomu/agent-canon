@@ -1572,7 +1572,6 @@ class DependencyManifestToolTest(unittest.TestCase):
             "agents/skills/catalog.yaml",
             "agents/skills/worktree-health.md",
             "agents/task_catalog.yaml",
-            "agents/workflows/README.md",
             "agents/workflows/workflow-references.md",
             "agents/skills/adaptive-improvement-loop.md",
             "agents/skills/agent-canon-update.md",

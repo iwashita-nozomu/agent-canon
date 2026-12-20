@@ -13,8 +13,6 @@ AgentCanon の正本は `agents/skills/` と catalog、project 固有 skill の�
 
 ## 正本
 
-- 人間向けハブ: [agents/README.md](../../agents/README.md)
-- canonical layout: [agents/canonical/README.md](../../agents/canonical/README.md)
 - skill registry: [agents/canonical/skills.md](../../agents/canonical/skills.md)
 - human skill canon: [agents/skills/README.md](../../agents/skills/README.md)
 - machine-readable skill catalog: `agents/skills/catalog.yaml`

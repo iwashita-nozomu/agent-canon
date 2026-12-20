@@ -16,20 +16,25 @@ contract、Python/Rust tool の source を所有します。project の domain c
 build/test、GitHub Issue/PR、GPU 実行は所有しません。AgentCanon は parent repository に
 vendor するものではなく、必要な作業時に明示的な development clone を作成して扱います。
 
-## First read path
+## 目的別の入口
 
-人が読む入口は次の順です。
+順番に読む必要はありません。いま確認したいことから、担当する文書へ直接進みます。
 
-1. [README.md](README.md)
-2. [PHILOSOPHY.md](PHILOSOPHY.md)
-3. [documents/README.md](documents/README.md)
-4. [agents/README.md](agents/README.md)
-5. [agents/workflows/README.md](agents/workflows/README.md)
+| 目的 | 正本 |
+| --- | --- |
+| 導入・実行 | [Quick install](#quick-install) |
+| 設計判断の原則 | [PHILOSOPHY.md](PHILOSOPHY.md) |
+| Codex に適用される指示 | [AGENTS.md](AGENTS.md) |
+| 担当が分かっている作業 | 担当文書、または指名されたスキル（例: [実験レビュー](agents/skills/experiment-review.md)） |
+| 担当が分からない作業 | [Agent orchestration](agents/skills/agent-orchestration.md#decision-order) で候補を絞る |
+| ワークフローの構成を調べる | [Workflow contract owners](agents/TASK_WORKFLOWS.md#workflow-contract-owners) |
+| スキルの一覧・保守 | [Skill catalog](agents/skills/catalog.yaml)・[Skill source maintenance](agents/skills/README.md#updating-skills) |
+| 引き継ぎ・役割・成果物の契約 | [Communication](agents/COMMUNICATION_PROTOCOL.md)、[Subagents](agents/canonical/CODEX_SUBAGENTS.md)、[Artifact placement](agents/canonical/ARTIFACT_PLACEMENT.md) |
+| 設計・運用・ツールを調べる | [責務別の索引](documents/README.md) |
 
-Codex の source-tree instruction entrypoint は [AGENTS.md](AGENTS.md) です。skill、workflow、
-subagent の canonical owner は `agents/`、設計と runtime contract の owner は
-`documents/`、実行可能な tool と checker の owner は `tools/` と
-`tools/runtime/dispatch/agent-canon/` です。
+Codex は [AGENTS.md](AGENTS.md) と該当範囲の指示に従います。担当が既知なら
+[担当へ直接進むルール](agents/skills/agent-orchestration.md#owner-first-read-trace) のとおり、
+この README や一覧を回らず、選択した文書・登録済みスキルに進みます。
 
 ## Native CLI distribution
 
@@ -311,7 +316,7 @@ and [the tool catalog](tools/catalog.yaml).
 
 | Directory | Responsibility |
 | --- | --- |
-| [agents/](agents/README.md) | Skills, workflows, roles, communication, and task contracts |
+| [agents/](agents/) | Skills, workflows, roles, communication, and task contracts |
 | [documents/](documents/README.md) | Design, runtime, tool, and responsibility contracts |
 | [tools/](tools/README.md) | Host adapters, checkers, Python tools, and CLI wrappers |
 | [templates/](templates/README.md) | Source templates and their materialization boundaries |

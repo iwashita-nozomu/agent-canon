@@ -68,12 +68,11 @@ Issue-backed task は、current task の authority が選んだ Issue または 
 Choose the next source from the unresolved question. Start at the active root
 [AGENTS.md](../../AGENTS.md) and the selected Skill to find the owner. If the
 repository or affected area is unfamiliar, use the relevant overview—such as
-`README.md`, `QUICK_START.md`, [documents/README.md](../../documents/README.md),
-[agents/workflows/README.md](../workflows/README.md), `docker/README.md`,
-[agents/README.md](../README.md), [tools/README.md](../../tools/README.md), or
-`scripts/README.md`—that helps explain the path in scope. Codex task routing uses
-[CODEX_WORKFLOW.md](../canonical/CODEX_WORKFLOW.md). These are orientation
-sources, not a list to read end to end for every task. For an Issue-backed task,
+the product README, its setup guide, or the affected directory's index—that
+resolves the question. For AgentCanon, use the [root README](../../README.md)
+for repository purpose; if the task owner is still unknown, use
+[orchestration](agent-orchestration.md#decision-order) instead of reading
+other indexes. For an Issue-backed task,
 use the Issue and compatible continuation evidence before deciding whether to
 create new work; then verify current code and owner constraints.
 

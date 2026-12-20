@@ -22,7 +22,7 @@ upstream design ../canonical/skills.md skill canon registry
 
 - [documents/README.md](../../documents/README.md)
 - [documents/codex/AGENTS_COORDINATION.md](../../documents/codex/AGENTS_COORDINATION.md)
-- [agents/README.md](../README.md)
+- [AgentCanon overview](../../README.md#目的別の入口)
 
 ## Expected Outcome
 
