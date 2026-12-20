@@ -28,6 +28,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PUPPETEER_CHROME_SKIP_DOWNLOAD=true \
     XDG_CACHE_HOME=/tmp/agent-canon-cache \
     OFFICECLI_NO_AUTO_INSTALL=1 \
+    OFFICECLI_NO_AUTO_RESIDENT=1 \
     OFFICECLI_SKIP_UPDATE=1 \
     PATH=/usr/local/bin:/usr/local/share/agent-canon/toolchains/cargo/bin:/usr/bin:/bin
 
@@ -88,6 +89,7 @@ RUN --mount=type=bind,source=bootstrap/container/image/dependencies.toml,target=
     chmod 0444 /usr/local/share/agent-canon/runtime/.agent-canon-runtime; \
     rm -rf "$CARGO_HOME/registry/src" /root/.npm /root/.cache /tmp/* /usr/local/bin/rustup-init /usr/local/share/agent-canon/pipx/shared; \
     DEBIAN_FRONTEND=noninteractive apt-get purge -y --auto-remove pipx; \
+    gdb -nx --version; valgrind --version; strace -V; lsof -v; ps --version; \
     rm -rf /var/lib/apt/lists/*
 
 # The host supplies the source checkout and registered project inputs at runtime.

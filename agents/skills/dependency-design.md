@@ -21,14 +21,3 @@ Use the existing manifest for providers, versions and build stages.
 Remove repeated installation from consumers such as CI, Compose and
 post-create hooks. Pass the placement decision to
 [environment maintenance](environment-maintenance.md).
-
-## Tool Commands
-
-Use the applicable manifest command or the normal build and test path.
-
-```bash
-./tools/bin/agent-canon environment-dependencies validate --workspace . --manifest bootstrap/container/image/dependencies.toml --format text
-./tools/bin/agent-canon environment-dependencies dry-run --workspace . --manifest bootstrap/container/image/dependencies.toml --format json
-docker build -f <Dockerfile> --target <canonical-target> -t <image> .
-docker run --rm <runtime-wiring> <image> <canonical-full-test-command>
-```

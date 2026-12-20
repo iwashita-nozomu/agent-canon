@@ -11,8 +11,7 @@ upstream implementation ../../.codex/hooks.json hook-based runtime startup conte
 # Codex Configuration Reference
 
 Codex CLI の設定キー、優先順位、利用可能なフラグは上流の仕様です。
-変更前に `$openai-docs` と対象機の `codex --version`、`codex --help`、
-該当サブコマンドの `--help` を確認してください。
+設定の意味は `$openai-docs`、実行エラーは該当コマンドの診断を参照します。
 この文書では AgentCanon 固有の設定の所在とフックの運用だけを扱います。
 
 | 変更対象 | 正本 |

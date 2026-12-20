@@ -65,6 +65,9 @@ Home install/update applies [managed Codex links](../../README.md#source-and-art
 
 The image includes RTK. Home install/update uses a free `~/.local/bin` path (verified image binary on Linux, official installer on macOS), generates the hook in a temporary home seeded with existing hooks, then installs the resulting hooks file. For the default Codex home it records standard RTK Bash trust and history workspace-write root only within that integration, preserving disabled hooks and conflicting trust settings. RTK and its settings survive AgentCanon uninstall.
 
+Optional Open Code Review uses the Codex shell default `OCR_NO_UPDATE=1`; when installed, bootstrap reports its version and host Git.
+The shared image configures OfficeCLI without automatic installs, updates or background document sessions.
+
 With no resident, `UserPromptSubmit` still runs the native prompt checker on the host, preserving secret blocking with no new mounts/telemetry; `PostToolUse` records unavailability and skips resident projection.
 
 ## Targets, generations, and failure recovery
@@ -86,6 +89,8 @@ Use native format/test routes for AgentCanon source and the [shared Markdown exe
 Use the [collection and publication contract](runtime-log-archive.md#collection-contract). The observed target must not copy AgentCanon source/config/eval files. Collection exports precreated log/output trees even after producer failure, preserving its original error. An external lease, not a vendor clone or symlink, holds archive checkout data; eval root spool and private-feedback resident spool are separate. Keep all outputs and secret-bearing data out of source and receipts.
 
 ## Cleanup and user movement
+
+Install once per control root and run the registered project directly. `codex launch` prepares its isolated home as part of startup.
 
 Reuse the same runtime under the authorized root; isolate tasks with distinct IDs, task paths and locks rather than more containers. For explicitly authorized deletion, stop, resolve pending archive delivery, GC and uninstall, then verify archive readback and owned-resource absence. Do not delete a runtime with pending spool, rollback or archive leases. For a parent project use its ignored development clone, not a vendored or test-mount arrangement.
 

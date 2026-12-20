@@ -25,10 +25,6 @@ BOOTSTRAP="$INSTALL_ROOT/bootstrap.sh"
 CONTROL=<authorized-control-root>
 TARGET=<selected-source-or-project-root>
 COMMON=(--repository-root "$INSTALL_ROOT" --control-parent-root "$CONTROL")
-
-"$BOOTSTRAP" "${COMMON[@]}" install
-"$BOOTSTRAP" "${COMMON[@]}" start
-"$BOOTSTRAP" "${COMMON[@]}" target add --root "$TARGET" --mode read-only
 ```
 
 The control root is explicit on every call. Bootstrap stores reconstructible
@@ -64,13 +60,6 @@ a catalog ID; they do not gain flat global executable names.
 
 ## Task and Codex routes
 
-Task admission and release are explicit:
-
-```bash
-"$BOOTSTRAP" "${COMMON[@]}" task admit --task-id <task-id> --root "$TARGET"
-"$BOOTSTRAP" "${COMMON[@]}" task release --task-id <task-id> --outcome completed
-```
-
 `install` and `update` create one explicit control-root directory link for
 skills, per-file role links, and the personal `~/.codex/config.toml` source.
 They preserve foreign entries and do not link project hooks or
@@ -96,10 +85,8 @@ publication is selected. It completes after remote ref/tree/blob readback.
 
 ## Closeout
 
-Read `status` when needed. Choose stop, garbage collection, or uninstall only for
-its purpose and with the applicable authority; ordinary task completion does not
-stop or remove the shared installation. See [cleanup and recovery](../../CONTAINER_OPERATIONS.md#cleanup-and-recovery)
-for ownership, preservation, and readback. Never use `docker system prune`.
+Use [cleanup and recovery](../../CONTAINER_OPERATIONS.md#cleanup-and-recovery)
+for authorized maintenance. Normal tasks share the running installation.
 
 Project builds, tests, GPU selection, and application dependencies remain
 project-owned and do not run through this tool container.

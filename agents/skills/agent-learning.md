@@ -24,7 +24,7 @@ owns storage and retention. A preference requires user evidence.
 Search existing topics with `agent-canon k search --query <topic>`.
 Check the locator, storage state, revision and applicable conditions.
 Use `k read <locator>` with `--show` only when the body is needed.
-For local content search use `--content`, adding `--history` for earlier versions.
+Builds with private content search support `--content` and `--history`.
 For a retrieval comparison, use `k search --compare --query <text>` on one
 snapshot and check both raw and derived evidence against the underlying claims.
 

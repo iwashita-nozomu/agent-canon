@@ -73,9 +73,9 @@ All rows use the repository or Rust crate license as local evidence.
 | `npm` CLI | `@openai/codex` の install に使う JavaScript package manager。 | `.devcontainer/dependencies.toml` | upstream: Artistic-2.0 |
 | Codex CLI: `@openai/codex` | local Codex runtime entrypoint。 | `.devcontainer/dependencies.toml` | upstream: Apache-2.0 |
 | GitHub CLI: `gh` | GitHub のリポジトリ、Issue、PR の操作。 | `.devcontainer/dependencies.toml` | upstream: MIT |
-| `gitleaks` | secret scanning。 | `.devcontainer/dependencies.toml`, `tools/validation/ci/checks/scan_secrets.sh` | upstream: MIT |
-| `trufflehog` | secret discovery / verification。 | `.devcontainer/dependencies.toml`, `tools/validation/ci/checks/scan_secrets.sh` | upstream: AGPL-3.0 |
-| `detect-secrets` | current tree / baseline 型の secret scanning。 | `.devcontainer/dependencies.toml`, `tools/validation/ci/checks/scan_secrets.sh` | upstream: Apache-2.0 |
+| `gitleaks` | secret scanning。 | ホストの `tools/validation/ci/checks/scan_secrets.sh` | upstream: MIT |
+| `trufflehog` | secret discovery / verification。 | ホストの `tools/validation/ci/checks/scan_secrets.sh` | upstream: AGPL-3.0 |
+| `detect-secrets` | current tree / baseline 型の secret scanning。 | ホストの `tools/validation/ci/checks/scan_secrets.sh` | upstream: Apache-2.0 |
 | `git` | source checkout、submodule、branch / PR workflow。 | `.devcontainer/post-create.sh`, update tools | upstream: GPL-2.0 |
 | `cmake` | native tool build。 | `.devcontainer/post-create.sh` | upstream: BSD-3-Clause |
 | `curl` | installer、release asset、license source fetch。 | `.devcontainer/post-create.sh` | upstream: curl license |
