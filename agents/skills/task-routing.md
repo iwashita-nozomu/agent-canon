@@ -16,10 +16,9 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/catalog/s
 
 ## Canonical output
 
-Use [agent orchestration](agent-orchestration.md#decision-order) for the
-whole request. Check [native route output](../../documents/tools/route.md)
-against every requested outcome. `$skill-name` identifies an explicit request.
-For ordinary requests, select capabilities from the work itself.
+Use [agent orchestration](agent-orchestration.md#decision-order) to identify
+the task. Consult the [native route](../../documents/tools/route.md) when
+several skills could own the same outcome.
 
 `ACTIVE_SKILLS` identifies current work. Apply `required_prerequisites`
 with their owner. Activate `DEFERRED_SKILLS` when their conditions hold.
@@ -29,7 +28,6 @@ with their owner. Activate `DEFERRED_SKILLS` when their conditions hold.
 
 Use `tools/bin/agent-canon route --prompt ... --mode routing-only` for
 inspection or `--mode repo-changing` for authorized changes.
-Prefer the configured [task skill set](README.md#task-skill-sets).
 
 ## In-flight skill reads
 

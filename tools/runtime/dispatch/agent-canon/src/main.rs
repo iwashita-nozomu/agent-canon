@@ -101,7 +101,7 @@ Commands:
   artifact-identity [--root ROOT] <materialize ARTIFACT|verify RECORD>
   classify-path-risk [--path PATH]... [--paths-file PATH] [--format text|json|github-output] [--full-confidence]
   docs <check|links|render-runtime-profile|check-bootstrap> [options] [paths...]
-  codex-config --source-config <path> | --rtk-home <home>
+  codex-config --source-config <path> [hook-marketplace] | --rtk-home <home>
   run-evaluation (--run-id ID|--report-dir PATH) [options]
   codex-hook [EVENT|--group EVENT] [--contract|--list]
   notebook-quality [paths...] [--root <repo-root>] [--changed|--all] [--format text|json]

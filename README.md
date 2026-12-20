@@ -284,7 +284,6 @@ these user-facing links:
 ```text
 ~/.agents/skills               -> ~/agent-canon/.codex/personal/skills
 ~/.codex/agents/<role>.toml   -> ~/agent-canon/.codex/agents/<role>.toml
-~/.codex/config.toml           -> ~/agent-canon/.codex/personal/config.toml
 ```
 
 The catalog-owned `~/agent-canon/.codex/personal/skills/` adapters are tracked
@@ -294,10 +293,12 @@ in Git. A Git update refreshes them through the existing directory link.
 metadata and its generated adapters together using the native
 [skill shim materializer](documents/tools/agent-canon.md#commands).
 
-An existing regular `~/.codex/config.toml` is migrated byte-for-byte to the
-ignored personal source before the link is created. Update preserves it;
-uninstall restores a regular copy. Project hooks, authentication, sessions,
-history, cache, plugins, rules, MCP, and TUI/trust settings are not linked.
+AgentCanon keeps the user’s settings in `~/.codex/config.toml`. Install and
+update migrate the former AgentCanon symlink to a regular file and supply
+[`developer_instructions`](https://developers.openai.com/codex/config-reference/)
+when the user has not set them. These defaults apply across repositories.
+When the local bundle at `~/.runtime/agent-canon-plugin` is also enabled,
+Codex refreshes it as a hooks-only plugin. The source link supplies the skills.
 
 ## Evaluation and archive
 

@@ -30,9 +30,9 @@ the evidence and effect of the decision. Continue independent work.
 
 ## Owner-First Read Trace
 
-Use the registered Skill and resolve links from its directory. Read independent
-sources together. For uncertain routing, check [route candidates](../../documents/tools/route.md)
-against the full request. Use [computational-optimization](computational-optimization.md)
+Choose the installed skill whose name matches the task. Resolve links from
+its directory. For ambiguous names, match the [task skill sets](README.md#task-skill-sets)
+to the requested outcomes. Use [computational-optimization](computational-optimization.md)
 for model assumptions, losses and parameter choices.
 
 ## Skill and tool cooperation
@@ -44,9 +44,7 @@ revision, permissions and required effect still match.
 
 ## Local Capability Priority
 
-Prefer the available [task skill set](README.md#task-skill-sets). Return tool
-results to the responsible author. Run consumers after prerequisites and
-parallelize independent work. Preserve successful results across retries.
+Use existing tools and running jobs. Run consumers after their prerequisites.
 
 ## Delegation selection
 
@@ -54,15 +52,7 @@ Delegate for an explicit request, independent judgment or separable work
 that justifies the handoff. Use [subagent-bootstrap](subagent-bootstrap.md)
 for execution and [communication](../COMMUNICATION_PROTOCOL.md) for handoffs.
 
-## Write-Capable Handoff Validation Trust Boundary
-
-Use the agreed validation and required static checks. Reuse running jobs.
-Return unexpected scope changes and blocked checks to the parent.
-
-## Decision Sufficiency Packet
-
-Resolve decision-changing gaps from available sources. Carry the rationale
-in the conversation or existing handoff.
+Return evidence and decisions that affect scope or delivery to the parent.
 
 ## Review Activation And Adjudication
 

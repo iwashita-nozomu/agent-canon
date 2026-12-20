@@ -733,9 +733,7 @@ _agent_canon_install_global_links candidate
         ["bash", "-c", script], check=False, capture_output=True, text=True
     )
     assert result.returncode == 0, result.stderr
-    assert global_config.is_symlink()
-    personal_config = repository / ".codex" / "personal" / "config.toml"
-    assert global_config.resolve() == personal_config.resolve()
+    personal_config = global_config
     assert personal_config.read_text(encoding="utf-8") == (
         "model_context_window = 1050000\n"
         "model_auto_compact_token_limit = 900000\n"
