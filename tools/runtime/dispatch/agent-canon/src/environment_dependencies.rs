@@ -7828,6 +7828,20 @@ fn install_plan(plan: &DependencyPlan, workspace: &Path, receipts: &Path) -> Res
     Installer::new(false, None).install(plan, workspace, receipts, None, None)
 }
 
+fn is_executable(path: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::metadata(path)
+            .map(|metadata| metadata.permissions().mode() & 0o111 != 0)
+            .unwrap_or(false)
+    }
+    #[cfg(not(unix))]
+    {
+        path.is_file()
+    }
+}
+
 fn resolve_cli_workspace(path: &Path) -> Result<PathBuf> {
     let absolute = if path.is_absolute() {
         path.to_path_buf()
