@@ -23,7 +23,7 @@ mod linux {
     use std::path::{Path, PathBuf};
     use std::process::{Command, Stdio};
 
-    fn provider(kind: &str, bytes: &[u8]) -> Result<Value, String> {
+    fn provider(kind: &str, bytes: &[u8]) -> Result<Value> {
         let executable = std::env::var_os("AGENT_CANON_PYTHON_PROVIDER")
             .unwrap_or_else(|| "agent-canon-python-provider".into());
         let mut child = Command::new(executable)
