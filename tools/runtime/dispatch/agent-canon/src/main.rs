@@ -139,7 +139,6 @@ Commands:
   reference-materializer --url URL [--input PATH|--fetch] [options]
   repo-structure-contract [--root ROOT] [--contract PATH] [options]
   check-agent-canon-log-policy [--input PATH|--remote URL] [--commit SHA]
-  render-code-template [--root SOURCE_ROOT] TEMPLATE
   skill-shim-materializer <materialize|readback> [options]
   run-accumulated-agent-evals [options]
   update-latest-result RESULT_ROOT --variant VARIANT [--result-dir PATH]
@@ -254,9 +253,6 @@ fn main() {
     }
     if args.len() >= 2 && args[1] == "save-experiment-result-annex" {
         std::process::exit(agent_canon::annex_retention::run(&args[2..]));
-    }
-    if args.len() >= 2 && args[1] == "render-code-template" {
-        std::process::exit(agent_canon::code_template_rendering::run(&args[2..]));
     }
     if args.len() >= 2 && args[1] == "skill-shim-materializer" {
         std::process::exit(catalog::skill_materialization::run(&args[2..]));

@@ -60,10 +60,6 @@ runtime_schema:
     - id: rust-skill-shim-materializer
       selector: skill-shim-materializer
       path: tools/runtime/dispatch/agent-canon/src/catalog/skill_materialization.rs
-    - id: rust-render-code-template
-      public: true
-      selector: render-code-template
-      path: tools/runtime/dispatch/agent-canon/src/code_template_rendering.rs
     - id: rust-skill-dependency-map
       selector: skill-dependency-map
       path: tools/runtime/dispatch/agent-canon/src/catalog/skill_dependency_graph.rs

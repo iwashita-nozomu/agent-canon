@@ -8,7 +8,6 @@ upstream design ../README.md centralized template index and canonical source bou
 downstream implementation ./python/docstring_template.py parse-valid module/class/function example.
 downstream implementation ./cpp/include/agent_canon_template/status.hpp minimal C++ interface template.
 downstream implementation ./cpp/src/status.cpp matching C++ implementation template.
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/code_template_rendering.rs native code-template renderer/readback route.
 @dependency-end
 -->
 
@@ -22,23 +21,23 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/code_temp
 
 ## Source Index
 
-| source | responsibility | materialization / renderer route |
-| --- | --- | --- |
-| `python/docstring_template.py` | module/class/function Docstring と具体的な state/type boundary の例 | `tools/bin/agent-canon render-code-template --root <agent-canon-source> python/docstring_template.py` または source copy |
-| `cpp/include/agent_canon_template/status.hpp` + `cpp/src/status.cpp` | one interface/implementation pair for a consumer-selected production path | `tools/bin/agent-canon render-code-template --root <agent-canon-source> cpp/include/agent_canon_template/status.hpp` and `tools/bin/agent-canon render-code-template --root <agent-canon-source> cpp/src/status.cpp`; consumer chooses `include/` and `src/` destinations |
+| 追跡ファイル | 用途 |
+| --- | --- |
+| `python/docstring_template.py` | Docstring・状態・型境界の例 |
+| `cpp/include/agent_canon_template/status.hpp` と `cpp/src/status.cpp` | C++ のインターフェースと実装の例 |
 
 ## Materialization Contract
 
-1. source を変更せず、派生 repo の責務に合わせた新しい destination へ copy する。
-1. Python templates は `python -m py_compile` と D213 checker を copy 前後で実行する。C++ source は選択 consumer graph から configure/build/test し、この template は CMake entrypoint や target を追加しない。
-1. owner、invariant/state、Args の units/shapes、Returns、Raises、side effects、ownership を
-   domain-specific な値へ置換し、例示のまま成功扱いにしない。
-1. renderer を使った場合は rendered source と destination の path/sha256 を read back する。
+承認済みソースの確定したコミットから、上表の固定パスだけを読みます。
 
 ```bash
-tools/bin/agent-canon render-code-template --root <agent-canon-source> python/docstring_template.py \
-  > python/docstring_template.py
+git -C "$SOURCE" show "$SOURCE_COMMIT:templates/code/python/docstring_template.py"
 ```
+
+取得内容を確認してから、派生先の新しい許可済みパスへコピーし、元のソースは変更しません。
+担当、状態、型、単位・形状、例外、副作用は派生先の契約に合わせます。
+Python は `python -m py_compile` と D213、C++ は派生先の configure/build/test で確認します。
+CMake の入口やターゲットはこの様式に含めません。
 
 ## Adaptation Boundary
 
