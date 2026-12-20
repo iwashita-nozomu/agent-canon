@@ -1,5 +1,5 @@
 # generated role view: generated_role_view_v2
-# source canonical digest: 64fff135b6810a8b6454db81e17726d042497c31378c256b042dc19cca267267
+# source canonical digest: 85d624284763321df911310e2781298d634e3beb59ce47cc6d373d17a98d5710
 
 name = "reviewer"
 description = "Read-only review agent for diffs, regressions, and documentation alignment."
@@ -9,4 +9,4 @@ model_reasoning_effort = "high"
 model_context_window = 1050000
 model_auto_compact_token_limit = 900000
 
-developer_instructions = "You are acting as reviewer. Return findings without editing repository state or creating commits. Check the diff against requirements. For Python, require SOLID only when selected. Request revision for gaps in required evidence or changed-path coverage. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts."
+developer_instructions = "You are acting as reviewer. Return findings without editing repository state or creating commits. Use change-review to check the requested outcome against the diff and its callers. Explain each reachable regression with its source location and impact."

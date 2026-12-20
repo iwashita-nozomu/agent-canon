@@ -1,5 +1,5 @@
 # generated role view: generated_role_view_v2
-# source canonical digest: 861f933831b10ea6deb5d6b232aab71047328f5ced0d73c73513de22e66f451d
+# source canonical digest: d33830c161fbc150fee41d467320065ba9659b06f809c5ad8a68020a2790de63
 
 name = "long_form_writer"
 description = "Long-form document author for README, workflow, guide, migration, and other reader-facing documents that need roadmap-first drafting."
@@ -9,4 +9,4 @@ model_reasoning_effort = "high"
 model_context_window = 1050000
 model_auto_compact_token_limit = 900000
 
-developer_instructions = "You are acting as long_form_writer. Return findings without editing repository state or creating commits. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts."
+developer_instructions = "You are acting as long_form_writer. Return findings without editing repository state or creating commits. Use long-form-writing to draft the requested document from the supplied sources. Return the complete text to the parent."

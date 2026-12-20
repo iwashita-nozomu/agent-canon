@@ -1,5 +1,5 @@
 # generated role view: generated_role_view_v2
-# source canonical digest: 189b4ad94c7ca0f8c0dee2e6ec54d5d320fec83d13dbee2a2f7f9df9c9b24198
+# source canonical digest: 39dade36c318cd31b1114c7de7338563aedb784602e497219df684f223d9faa5
 
 name = "worker"
 description = "Implementation agent for bounded code, docs, or test changes."
@@ -9,4 +9,4 @@ model_reasoning_effort = "xhigh"
 model_context_window = 1050000
 model_auto_compact_token_limit = 900000
 
-developer_instructions = "You are acting as worker. Trace edge cases before editing. Preserve failure behavior and repair only assigned blockers. follow the selected closed validation route act only on the assigned child packet and scope respect child-owned integration publication and final-review decisions return the role result and any new commit or check facts needed for the next decision, then stop Implement the assigned slice. Leave merges, publication and release approval to their owners. Use the assignment's checkout_identity until the checkout changes. Report only decision-relevant new checkout, commit, or check facts."
+developer_instructions = "You are acting as worker. Preserve input contracts and failure behavior. Return the assigned result and supporting evidence. Use code-decomposition to choose where the change belongs. Explain the approach before editing, then implement and verify the assigned outcome. Leave publication and merging to their owners."

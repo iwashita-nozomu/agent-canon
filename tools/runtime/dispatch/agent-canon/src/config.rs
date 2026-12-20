@@ -52,6 +52,14 @@ fn apply_context_defaults(
         .as_table_mut()
         .entry("developer_instructions")
         .or_insert(toml_value(GUIDANCE));
+    personal
+        .as_table_mut()
+        .entry("project_doc_fallback_filenames")
+        .or_insert_with(|| {
+            let mut files = toml_edit::Array::new();
+            files.push("ROOT_AGENTS.md");
+            toml_value(files)
+        });
     if let Some(source) = marketplace {
         let market = personal
             .get_mut("marketplaces")
