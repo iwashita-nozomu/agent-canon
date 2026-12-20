@@ -288,12 +288,9 @@ no daemon, webhook listener, cron route, or `loginctl enable-linger` is added.
 `install` and `update` converge the explicit control-root Codex views. With
 `$HOME` as control root, `~/.agents/skills` is one fixed directory link to the
 Git-tracked `.codex/personal/skills` distribution, while `~/.codex/agents/<role>.toml`
-to the tracked role file, and `~/.codex/config.toml` to the ignored personal
-source under the AgentCanon checkout. An existing regular Codex config is moved
-byte-for-byte (including mode) before linking; install/update apply the canonical
-`model_context_window = 1050000` and
-`model_auto_compact_token_limit = 900000` defaults while preserving other
-personal TOML settings, and uninstall restores a regular file.
+links to the tracked role file. [User configuration](../../README.md#source-and-artifact-boundary)
+lives in `~/.codex/config.toml`. Install and update apply the context defaults
+from the distribution and preserve personal instructions.
 Foreign entries and foreign symlinks are preserved or
 reported as warnings while the resident setup continues. The shared image
 includes RTK. With the user's home as control root, installation also puts RTK

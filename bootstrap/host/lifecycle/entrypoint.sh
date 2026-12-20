@@ -3624,7 +3624,40 @@ _agent_canon_codex_bundle_uninstall() {
 }
 
 _agent_canon_apply_context_defaults() {
-  _agent_canon_update_personal_config "$1" "$2" --source-config "$AGENT_CANON_SOURCE_DESTINATION/.codex/config.toml"
+  local container=$1 config="$HOME/.codex/config.toml" legacy="$AGENT_CANON_REPOSITORY_ROOT/.codex/personal/config.toml"
+  local stage market="$HOME/.codex/agent-canon-hooks" plugin=agent-canon@agent-canon-user-bundle
+  local -a marketplace=()
+  if [[ -L "$config" ]]; then
+    [[ "$(readlink -f -- "$config")" == "$legacy" ]] || {
+      _agent_canon_json_warning config_link_collision "preserving personal link: $config"
+      return 0
+    }
+    stage=$(mktemp "$HOME/.codex/.config.toml.XXXXXX") || return $?
+    cp --preserve=mode -- "$legacy" "$stage" && mv -fT -- "$stage" "$config" || return 2
+  elif [[ ! -e "$config" ]]; then
+    (umask 077; touch "$config") || return $?
+  fi
+
+  # Source installs own skill discovery. Keep the enabled local bundle's hooks.
+  if [[ "$HOME/.agents/skills" -ef "$AGENT_CANON_REPOSITORY_ROOT/.codex/personal/skills" ]] &&
+     grep -Fq agent-canon-user-bundle "$config" && command -v codex >/dev/null &&
+     CODEX_HOME="$HOME/.codex" codex plugin list --marketplace agent-canon-user-bundle --json |
+       _agent_canon_container_exec "$container" --stdin jq -e --arg id "$plugin" --arg old "$HOME/.runtime/agent-canon-plugin" --arg new "$market" '
+         any(.installed[]; .pluginId == $id and .enabled and .source.source == "local"
+           and (.source.path == $old or .source.path == $new))' >/dev/null; then
+    mkdir -p "$market/.agents/plugins" "$market/.codex-plugin" "$market/hooks" || return $?
+    printf '%s\n' '{"name":"agent-canon-user-bundle","plugins":[{"name":"agent-canon","source":{"source":"local","path":"./"}}]}' > "$market/.agents/plugins/marketplace.json" || return $?
+    printf '%s\n' '{"name":"agent-canon","version":"0.1.0","hooks":"./hooks/hooks.json"}' > "$market/.codex-plugin/plugin.json" || return $?
+    _agent_canon_container_exec "$container" --stdin jq --arg root "$AGENT_CANON_REPOSITORY_ROOT" '
+      .hooks[][].hooks[].command |= (split("\"$(git rev-parse --show-toplevel)/bootstrap.sh\"") | join(($root + "/bootstrap.sh") | @sh))
+    ' < "$AGENT_CANON_REPOSITORY_ROOT/.codex/hooks.json" > "$market/hooks/hooks.json" || return $?
+    marketplace=("$market")
+  fi
+  _agent_canon_update_personal_config "$container" "$config" --source-config \
+    "$AGENT_CANON_SOURCE_DESTINATION/.codex/config.toml" "${marketplace[@]}" || return $?
+  if (( ${#marketplace[@]} )); then
+    CODEX_HOME="$HOME/.codex" codex plugin add "$plugin" >/dev/null
+  fi
 }
 
 _agent_canon_update_personal_config() {
@@ -3642,7 +3675,7 @@ _agent_canon_update_personal_config() {
     fi
     cat -- "$config_source"
   } | _agent_canon_container_exec "$container" --stdin \
-    agent-canon codex-config "$3" "$4" > "$config_tmp"; then
+    agent-canon codex-config "${@:3}" > "$config_tmp"; then
     rm -f -- "$config_tmp"
     _agent_canon_json_error config_update_failed \
       "personal Codex settings could not be produced"
@@ -4035,10 +4068,10 @@ _agent_canon_install_rtk() {
     rm -f -- "$staged"
   fi
   [[ -x "$target" ]] || return 2
-  local config="$AGENT_CANON_REPOSITORY_ROOT/.codex/personal/config.toml"
+  local config="$home_root/.codex/config.toml"
   local history="$home_root/.local/share/rtk"
   [[ "${CODEX_HOME:-$home_root/.codex}" == "$home_root/.codex" &&
-     ! -L "$home_root/.codex/hooks.json" && "$home_root/.codex/config.toml" -ef "$config" ]] || return 2
+     ! -L "$home_root/.codex/hooks.json" && -f "$config" && ! -L "$config" ]] || return 2
   local guidance="$home_root/.codex/AGENTS.md"
   local brief="RTK condenses command output automatically. Use rtk bypass only for missing evidence."
   if [[ ! -L "$guidance" ]]; then
@@ -4068,10 +4101,8 @@ _agent_canon_install_global_links() {
   local source_root="$AGENT_CANON_REPOSITORY_ROOT/.codex/personal"
   local skill_source_root="$source_root/skills"
   local manifest="$AGENT_CANON_STATE_ROOT/global-links.tsv"
-  local config_target="$codex_home/config.toml"
-  local config_source="$source_root/config.toml"
   local skills_link="$home_root/.agents/skills"
-  local link source resolved mode
+  local link source resolved
   [[ -d "$skill_source_root" && ! -L "$skill_source_root" ]] || {
     _agent_canon_json_warning skill_source_missing "skills setup deferred for unavailable source: $skill_source_root"
     return 0
@@ -4082,11 +4113,13 @@ _agent_canon_install_global_links() {
     resolved=$(readlink -f -- "$skills_link" 2>/dev/null || printf '')
     [[ "$resolved" == "$skill_source_root" ]] || {
       _agent_canon_json_warning skill_link_collision "preserving existing skills link: $skills_link"
-      return 0
+      _agent_canon_apply_context_defaults "$container"
+      return $?
     }
   elif [[ -e "$skills_link" ]]; then
     _agent_canon_json_warning skill_link_collision "preserving existing skills directory: $skills_link"
-    return 0
+    _agent_canon_apply_context_defaults "$container"
+    return $?
   else
     ln -s -- "$skill_source_root" "$skills_link" || return $?
   fi
@@ -4094,46 +4127,7 @@ _agent_canon_install_global_links() {
   printf 'schema\tagent-canon.global-links.v1\n' >> "$manifest"
   printf 'link\t%s\t%s\n' "$skills_link" "$skill_source_root" >> "$manifest"
 
-  # A personal config is the one remaining file view.  Preserve it only when
-  # the AgentCanon source has not been created yet; thereafter the source file
-  # is canonical and the target is recreated as its symlink.
-  if [[ -e "$config_target" || -L "$config_target" ]]; then
-    resolved=$(readlink -f -- "$config_target" 2>/dev/null || printf '')
-    if [[ -L "$config_target" && "$resolved" != "$(realpath -m -- "$config_source")" ]]; then
-      _agent_canon_json_warning config_link_collision \
-        "preserving existing Codex config link: $config_target"
-      return 0
-    elif [[ -L "$config_target" ]]; then
-      mode=$(stat -c '%a' -- "$config_source")
-    elif [[ -f "$config_target" ]]; then
-      if [[ ! -e "$config_source" ]]; then
-        cp --preserve=mode,timestamps -- "$config_target" "$config_source" || {
-          _agent_canon_json_error global_link_install_failed \
-            "personal Codex config could not be copied into AgentCanon source"
-          return 2
-        }
-        mode=$(stat -c '%a' -- "$config_target")
-      fi
-      rm -rf -- "$config_target"
-      ln -s -- "$config_source" "$config_target"
-    else
-      rm -rf -- "$config_target"
-      [[ -f "$config_source" ]] || printf '# AgentCanon personal Codex configuration.\n' > "$config_source"
-      mode=$(stat -c '%a' -- "$config_source")
-      ln -s -- "$config_source" "$config_target"
-    fi
-  else
-    if [[ ! -f "$config_source" ]]; then
-      printf '# AgentCanon personal Codex configuration.\n' > "$config_source"
-      chmod 600 "$config_source"
-    fi
-    mode=$(stat -c '%a' -- "$config_source")
-    ln -s -- "$config_source" "$config_target"
-  fi
-  _agent_canon_apply_context_defaults "$container" "$config_source" || return $?
-  if [[ -L "$config_target" && "$(readlink -f -- "$config_target")" == "$config_source" ]]; then
-    printf 'config\t%s\t%s\t%s\n' "$config_target" "$config_source" "$mode" >> "$manifest"
-  fi
+  _agent_canon_apply_context_defaults "$container" || return $?
   for source in "$AGENT_CANON_REPOSITORY_ROOT/.codex/agents"/*.toml; do
     [[ -f "$source" && ! -L "$source" ]] || continue
     link="$home_root/.codex/agents/${source##*/}"

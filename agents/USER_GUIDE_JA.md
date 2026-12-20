@@ -54,7 +54,6 @@ control root に `$HOME` を明示した場合、install / update は次のリ�
 ```text
 ~/.agents/skills               -> ~/agent-canon/.codex/personal/skills
 ~/.codex/agents/<role>.toml   -> ~/agent-canon/.codex/agents/<role>.toml
-~/.codex/config.toml           -> ~/agent-canon/.codex/personal/config.toml
 ```
 
 install / update は Git 追跡された `~/agent-canon/.codex/personal/skills/` を
@@ -62,11 +61,11 @@ install / update は Git 追跡された `~/agent-canon/.codex/personal/skills/`
 保守者は正本と catalog の変更に対応する adapter を同じ commit に含めます。利用時の生成・転送・全削除は行いません。uninstall が削除するのは
 AgentCanon所有のディレクトリリンクだけです。
 
-既存の regular な `~/.codex/config.toml` は内容と mode を保持したまま ignored な
-personal source に移してからリンクします。update はその内容を保持し、uninstall は
-regular file に戻します。project hook、認証、session、history、cache、plugin、rule、
-MCP、TUI/trust 設定はリンクしません。install / update 後は新しい Codex session を
-起動してください。
+共通指示はユーザー環境の `~/.codex/config.toml` に保存します。導入・更新時に
+旧リンクを通常ファイルへ移行し、既存の `developer_instructions` を優先します。
+標準のローカルプラグインを併用している環境では、プラグインがフックを、
+上記のリンクがスキルを提供します。変更は新しいCodexセッションから有効です。
+Codexの `/hooks` で更新されたフックの内容を確認し、実行を許可できます。
 
 ## Tool を呼ぶ
 
