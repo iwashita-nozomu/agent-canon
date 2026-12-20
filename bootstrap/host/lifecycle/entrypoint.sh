@@ -2459,6 +2459,8 @@ _agent_canon_activate_resident() {
   _agent_canon_run_controller "$container" "$operation" || return $?
   _agent_canon_publish_controller_projection || return $?
   if [[ "${AGENT_CANON_SUPPRESS_GLOBAL_LINKS:-0}" != 1 ]]; then
+    # The systemd user service may omit the directory containing Codex and RTK.
+    local -x PATH="$PATH:$HOME/.local/bin"
     _agent_canon_install_global_links "$container" ||
       _agent_canon_json_warning global_links_deferred "Codex settings could not be completed; the resident remains available"
     _agent_canon_install_rtk "$container" ||
@@ -3652,6 +3654,10 @@ _agent_canon_apply_context_defaults() {
       .hooks[][].hooks[].command |= (split("\"$(git rev-parse --show-toplevel)/bootstrap.sh\"") | join(($root + "/bootstrap.sh") | @sh))
     ' < "$AGENT_CANON_REPOSITORY_ROOT/.codex/hooks.json" > "$market/hooks/hooks.json" || return $?
     marketplace=("$market")
+  fi
+  if command -v ocr >/dev/null 2>&1; then
+    (cd "$HOME" && git --version && OCR_NO_UPDATE=1 ocr version) >&2 ||
+      _agent_canon_json_warning ocr_unavailable "Optional Open Code Review could not report its version"
   fi
   _agent_canon_update_personal_config "$container" "$config" --source-config \
     "$AGENT_CANON_SOURCE_DESTINATION/.codex/config.toml" "${marketplace[@]}" || return $?

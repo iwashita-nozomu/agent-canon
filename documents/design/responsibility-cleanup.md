@@ -28,31 +28,13 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/catalog/s
 
 ## Purpose and Target State
 
-cleanup は source、view、generated、project、personal の境界と必要な利用側を確認し、
-完成状態、修正単位、削除する旧実装を現在の context で決めます。必要な実装と利用側の
-変更を揃え、削除・参照漏れを見直してから最終状態をまとめて検証します。
-unit record、範囲表、進捗台帳の作成・更新は要求しません。
+source／view／generated／project／personal の境界と利用側を確認し、正本・移行・旧実装の廃止を揃えて最終 tree を検証します。追加の unit record や台帳は不要です。
 
 ## Responsibility / Owner Boundaries
 
-| unit | route owner | operation | completion evidence ([documents/design/responsibility-cleanup.md](responsibility-cleanup.md)) |
-| --- | --- | --- | --- |
-| responsibility | `responsibility-cleanup` | tree 観測、境界分類、dependency closure、replaceable unit 化、specialist dispatch、統合と再レビューを束ねる | 完成した差分と最終検証結果 |
-| environment | `environment-cleanup` | environment dependency/runtime capability unit を `dependency-design` で確定し、`environment-maintenance` へ渡す | design packet、maintenance handoff、environment validation |
-| code | `code-cleanup` | public/module responsibility と到達性を `dependency-analysis` で閉じ、`refactor-loop`、`change-review` へ渡す | impact packet、refactor review、targeted validation |
-| skill | `$skill-creator` と [Updating Skills](../../agents/skills/README.md#updating-skills) | 一般的な作成・改訂は標準へ渡し、AgentCanon の canonical doc/catalog/DAG/caller/配布を既存保守手順で揃える | source と shim/graph の生成・readback、該当する挙動評価 |
-| documents/worktree/log | existing owners | `document-canon-cleanup`、`worktree-health`、`agent-log-analysis`、`runtime-log-repair`、`result-artifact-writeout` を再利用する | 既存 owner の receipt |
+既存の owner と成果は [条項対応](#design-to-implementation-trace) を参照します。構造修復は `structure-refactor`、実行は `refactor-loop`、割り当てと順序は `agent-orchestration`／`task-routing` が担当します。cleanup はこれらを再定義しません。
 
-`responsibility-cleanup`、`environment-cleanup`、`code-cleanup` の選択は、explicit public skill ID、host discovery、
-`agents/skills/skill-dependencies.yaml` の typed DAG で閉じます。
-これらの `agents/skills/catalog.yaml` entryには `routing.triggers`、alias、prompt matcherを
-持たせず、近接語やnarrowing keywordを代替authorityにしません。
-
-`structure-refactor`（[agents/skills/structure-refactor.md](../../agents/skills/structure-refactor.md)）は構造と責任境界の修復 owner、
-`refactor-loop`（[agents/skills/refactor-loop.md](../../agents/skills/refactor-loop.md)）は意味を保つ refactor の実行 owner、
-`agent-orchestration` と `task-routing`（[agents/skills/task-routing.md](../../agents/skills/task-routing.md)）は dispatch/order の
-routing owner です（[agents/skills/agent-orchestration.md](../../agents/skills/agent-orchestration.md)）。cleanup skill はこれらの policy を再定義せず、route と evidence を
-接続します（[agents/skills/agent-orchestration.md](../../agents/skills/agent-orchestration.md)、[agents/skills/task-routing.md](../../agents/skills/task-routing.md)）。
+`responsibility-cleanup`、`environment-cleanup`、`code-cleanup` の選択根拠は、明示 public ID、host discovery、`agents/skills/skill-dependencies.yaml` の typed DAG です。catalog に `routing.triggers`・alias・prompt matcher を追加しません。
 
 ## Skill Maintenance Delegation
 
@@ -82,19 +64,9 @@ rollback の組み合わせです。採用しない候補も disposition と理�
 
 ## Validation and Rollback
 
-RC-09 の置換・廃止では、正本、不要な旧コードの除去、必要な利用側移行を検証し、廃止済み入口の負例と移行漏れを区別します。
+置換・廃止の検証は [RC-09](#duplicate-implementation-retirement) に従います。materializer が生成するのは `.codex/personal/skills/<skill>/SKILL.md` のみ。`.codex/config.toml` の catalog skill entry set、順序、path、enabled は生成せず読み戻します。
 
-`tools/runtime/dispatch/agent-canon/src/catalog/skill_materialization.rs` の生成 target は
-`.codex/personal/skills/<skill>/SKILL.md` だけです。`.codex/config.toml` は materializer の
-出力ではなく、`.codex/config.toml` の catalog skill id に対する entry set、source order、
-path、enabled の readback input とします。
-
-復元が必要な場合は Git 履歴から対象の source と path を選びます。通常の削除のために
-rollback field や復元台帳を維持する必要はありません。
-別コピー、退避 branch/worktree、復元リハーサルを通常の削除の前提にしません。
-Git に未収録の変更・untracked の作業とユーザー/runtime データは、既存 Git/storage owner
-の手順で保護します。実際に復元が必要になった時点で対象 revision/path を選び、後続変更と
-無関係な状態を保存して適用し、変更契約を再検証します。
+未コミット／untracked の作業とユーザー／runtime データは既存 Git/storage owner で保護します。通常の削除に台帳・退避コピー・復元リハーサルは不要です。必要な時だけ Git の対象 revision/path を選び、後続・無関係な変更を残して復元し契約を再検証します。
 
 ## Design-To-Implementation Trace
 

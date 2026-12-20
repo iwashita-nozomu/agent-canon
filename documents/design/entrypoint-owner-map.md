@@ -45,16 +45,7 @@ AgentCanon supplies the common section of `ROOT_AGENTS.md` as the user-level
 `developer_instructions` default. Codex reads personal and repository
 `AGENTS.md` files independently.
 
-`CODEX_WORKFLOW.md` owns phase selection and active auxiliary routes, not a second
-common policy or repository-entry description. The phase map owns the `Reader Map`;
-[Completion Readiness](../../agents/canonical/CODEX_COMPLETION.md#completion-readiness) belongs to the closeout owner. A changed
-context or observed failure selects its existing owner without copying that
-owner's procedure or ROOT's shared constraints into the phase map.
-
-The source map contains short conditional starting points. Known owners bypass it.
-Its required document rows use ordinary inline Markdown links to their canonical
-repository paths; displayed path text or a code span is not a usable replacement.
-Relative destinations are resolved from the containing document, not the product cwd.
+The source map links each conditional decision directly to its owner using ordinary inline Markdown relative to the containing file. Known owners bypass it. [Completion Readiness](../../agents/canonical/CODEX_COMPLETION.md#completion-readiness) belongs to the closeout owner, not the phase map.
 
 ## Ownership and distribution boundary
 
@@ -62,7 +53,7 @@ Relative destinations are resolved from the containing document, not the product
 
 ## Responsibility migration
 
-ROOT_IMPLEMENTATION, ROOT_EXECUTION and ROOT_DELIVERY select their existing implementation/execution/delivery procedures. CODEX_WORKFLOW chooses the phase; CODEX_ROUTING resolves ambiguity; CODEX_IMPLEMENTATION chooses design/dependency context; CODEX_COMPLETION chooses validation and closeout. The DIC routine owns design correspondence. `codex-task-workflow` is transport for those results and retains named anchors, not duplicate checklists or clauses.
+The ROOT detail documents route implementation, execution and delivery; the Codex phase owners handle context selection, ambiguity, and closeout. DIC owns design correspondence. `codex-task-workflow` transports decisions and retains named anchors without duplicating their clauses.
 
 ## Consumer root composition
 
@@ -79,7 +70,7 @@ The [consumer template](https://github.com/iwashita-nozomu/project_template/blob
 
 ## Responsibility-based document split
 
-Details live in ROOT_IMPLEMENTATION / ROOT_EXECUTION / ROOT_DELIVERY; keep the established five Codex phase anchors, including `4. Run Bootstrap` and `5. Implementation`. Operational markers stay with actual owners. Code collaboration uses native Codex tools; Git and the conversation hold scope/handoff. Failures use Notes Lifecycle, while document creation, movement or retirement uses artifact placement and consumer-reference rules.
+Keep the five phase anchors (including `4. Run Bootstrap` and `5. Implementation`) and markers with their owners. Git and the conversation hold native Codex handoffs; use Notes Lifecycle for failures and artifact placement/consumer-reference rules for document moves or retirements.
 
 ## Codex automatic loading and on-demand reading
 

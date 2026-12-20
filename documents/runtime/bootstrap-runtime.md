@@ -291,6 +291,10 @@ Git-tracked `.codex/personal/skills` distribution, while `~/.codex/agents/<role>
 links to the tracked role file. [User configuration](../../README.md#source-and-artifact-boundary)
 lives in `~/.codex/config.toml`. Install and update apply the context defaults
 from the distribution and preserve personal instructions.
+The Codex shell defaults to `OCR_NO_UPDATE=1` for optional Open Code Review.
+When OCR is installed, bootstrap reports its version and the host Git version.
+The shared image configures OfficeCLI to run without automatic installs,
+updates or background document sessions.
 Foreign entries and foreign symlinks are preserved or
 reported as warnings while the resident setup continues. The shared image
 includes RTK. With the user's home as control root, installation also puts RTK
@@ -451,12 +455,8 @@ written to receipts, evals, or logs.
 
 ## Cleanup and user movement
 
-The normal movement is:
-
-```text
-install -> start -> target add -> status -> codex prepare -> codex launch
-  -> tool run -> template export / eval collect -> eval sync -> stop -> gc -> uninstall
-```
+Install once per control root. Use the registered project directly.
+`codex launch` prepares its isolated home as part of startup.
 
 Use a distinct `<installation>` or task id when an independent lifecycle is
 needed, but reuse the shared image and container for projects under the same

@@ -10,7 +10,6 @@ downstream design cpp-debugging.md selected native stack and memory diagnostics
 downstream design ../../agents/skills/python-review.md conditional Python diagnostic reader
 downstream design ../../agents/skills/user-guided-debugging.md conditional parent-executed diagnostic reader
 downstream implementation ../../bootstrap/container/image/Dockerfile native utility provisioning
-downstream implementation ../../tests/tools/test_cpp_debug_tools.py existing provisioning regression
 @dependency-end
 -->
 
@@ -42,7 +41,7 @@ faulthandler を指定するだけでは hang dump は起きません。既存�
 
 ## Evidence and validation
 
-静的導入/隔離は `python3 -m unittest discover -s tests/tools -p test_cpp_debug_tools.py -v`、実 image は `dpkg-query -W strace lsof procps` と各 version、製品は許可済み診断と回帰確認を別に記録。導入は ptrace・可視性を保証しません。Issue/PR に command、入力、環境、実際の exit/signal、秘匿済み根拠と未取得範囲を残します。trace/locals/path/引数の原本は既存 storage owner が保持します。tool 成功を対象の正常終了とは扱いません。
+共有イメージのビルド時に strace、lsof、ps の起動を確認します。製品の許可済み診断と回帰は別に記録します。導入は ptrace・可視性を保証しません。Issue/PR に command、入力、環境、実際の exit/signal、秘匿済み根拠と未取得範囲を残します。trace/locals/path/引数の原本は既存 storage owner が保持します。tool 成功を対象の正常終了とは扱いません。
 
 ## References
 

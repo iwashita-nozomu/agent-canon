@@ -16,11 +16,7 @@ downstream implementation ../../.vscode/settings.json editor formatting adapter
 
 ## Ownership and purpose
 
-AgentCanon keeps formatter settings as tracked, tool-native configuration at
-its root. This page owns their location and direct use; the mandatory execution
-boundary is [Validation Routing](../../ROOT_AGENTS.md#validation-routing).
-Keep that boundary in the common root rather than copying a second formatter
-checklist into every Skill.
+共有設定は下表の各ツール固有ファイルです。実行条件は [Validation Routing](../../ROOT_AGENTS.md#validation-routing) が所有します。
 
 | Surface | Configuration owner | Formatting operation |
 |----|----|----|
@@ -31,17 +27,11 @@ checklist into every Skill.
 | Markdown | Quarto's Pandoc GFM writer | [Markdown execution](#markdown-execution) |
 | VS Code integration | [Settings](../../.vscode/settings.json), [recommendations](../../.vscode/extensions.json) | Format on save for Python, C/C++/CUDA and Rust using the selected native formatter |
 
-Run commands from the repository's existing working context and name the edited
-files. Rust's language edition comes from the owning Cargo manifest and existing
-command, not a new runtime selector or a value copied into the shared style.
-A crate-wide command is appropriate only within the repository's accepted scope;
-do not expand a bounded edit to a whole-workspace reformat.
+既存の作業場所で編集対象だけを指定します。Rust edition は crate manifest から取り、crate 全体の整形はその範囲が承認されたときだけ行います。
 
 ### Markdown execution
 
-For every Markdown file in the requested work, use Quarto's Pandoc in the shared
-tool runtime to produce a GFM candidate in the writable task area. Emit YAML
-front matter through the GFM writer.
+対象 Markdown は Quarto の Pandoc で、書き込み可能な作業場所に front matter 付き GFM 候補を出力します。
 
 ``` bash
 quarto pandoc "$source" --from=gfm+tex_math_dollars+yaml_metadata_block \
