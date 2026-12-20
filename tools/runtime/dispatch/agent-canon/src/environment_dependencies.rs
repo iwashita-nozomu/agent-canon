@@ -2260,12 +2260,16 @@ fn executable_binding_names(record: &DependencyRecord, image_owned: bool) -> Vec
         }
         Method::RustToolchain => {
             let mut names = Vec::new();
-            if image_owned && record.provides.iter().any(|value| value == "cargo") {
-                names.push("cargo".to_string());
-            }
             if image_owned {
+                for tool in ["cargo", "rustc"] {
+                    if record.provides.iter().any(|value| value == tool) {
+                        names.push(tool.to_string());
+                    }
+                }
                 if let Some(executable) = &record.verification.executable {
-                    names.push(executable.clone());
+                    if !names.contains(executable) {
+                        names.push(executable.clone());
+                    }
                 }
             }
             if record
