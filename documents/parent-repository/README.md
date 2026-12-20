@@ -9,18 +9,6 @@ upstream implementation ../../bootstrap.sh current host lifecycle entrypoint
 
 # Retired: parent repository integration guide
 
-The former parent guide described a tracked AgentCanon submodule, root
-symlinks, and a parent-owned projection surface. That integration is retired.
-
-For current parent usage, read:
-
-- [Derived repository bootstrap runbook](../contracts/derived-repo-bootstrap-runbook.md)
-  for source-free parent onboarding.
-- [Standalone Bootstrap And Shared Tool Runtime](../runtime/bootstrap-runtime.md)
-  for the shared Python/Rust/LSP runtime.
-- [AgentCanon Update](../../agents/skills/agent-canon-update.md) for a qualified
-  ignored repository-topic checkout at `<anchor>/workspace/<topic>/agent-canon`.
-
-Parent product code, Docker, tests, CI, and GPU execution remain parent-owned.
-The parent does not initialize or mount AgentCanon source, tests, or eval
-directories.
+旧 submodule・root projection 方式は廃止。現行は [親レポ導入](../contracts/derived-repo-bootstrap-runbook.md)、
+[共用 runtime](../runtime/bootstrap-runtime.md)、[AgentCanon の更新](../../agents/skills/agent-canon-update.md)。
+親の製品コード・Docker・テスト・CI・GPU は親が所有し、AgentCanon の source/test/eval は mount しません。

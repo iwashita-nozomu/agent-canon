@@ -9,17 +9,12 @@ downstream implementation ../../tools/README.md 実験 tool 群の canonical own
 
 # 実験運用
 
-この directory は実験の設計、レビュー、registry、GPU resource admission、
-ExperimentRunner lifecycle、結果と可視化の保持を扱います。実験の実行結果そのものは
-`experiments/` または `reports/` に保存し、ここへ混ぜません。
-
 ## 構成
 
-- [experiment-registry.md](experiment-registry.md): 実験登録の契約。
-- [../design/experiment-topic-template.md](../design/experiment-topic-template.md): topic scaffold、module owner、raw/summary result layout の設計正本。
-- [experiment-runner-ff97-lifecycle.md](experiment-runner-ff97-lifecycle.md)、[../design/experiment_runner.md](../design/experiment_runner.md):
-  ExperimentRunner の lifecycle と設計。
-- [experiment-critical-review.md](experiment-critical-review.md)、[experiment-report-style.md](experiment-report-style.md): 実験レビューと報告。
-- [gpu-admission-r5-source-packet.md](gpu-admission-r5-source-packet.md)、`gpu-admission-r5-ordered-integration-interface.json`:
-  GPU admission の source packet と機械可読境界。
-- [result-log-retention-and-visualization.md](result-log-retention-and-visualization.md): 結果・ログ・可視化の保持規約。
+| 目的 | 正本 |
+| --- | --- |
+| Topic と記録 | [registry](experiment-registry.md)、[scaffold・配置](../design/experiment-topic-template.md) |
+| 実行 | [lifecycle](experiment-runner-ff97-lifecycle.md)、[runner 設計](../design/experiment_runner.md)、[GPU admission](gpu-admission-r5-source-packet.md) と `gpu-admission-r5-ordered-integration-interface.json` |
+| 結果 | [批判的レビュー](experiment-critical-review.md)、[報告](experiment-report-style.md)、[保持規約](result-log-retention-and-visualization.md) |
+
+実行証拠は experiment/report の持ち場に置き、ここの設計文書に混ぜません。
