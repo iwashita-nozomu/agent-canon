@@ -136,7 +136,6 @@ Commands:
   save-experiment-result-annex --raw-dir PATH [--annex-repo PATH] [options]
   github-status-lifecycle --repo OWNER/REPO --issue NUMBER --facts-json PATH [options]
   check-proof-trace-alignment --trace-module PATH [options]
-  reference-materializer --url URL [--input PATH|--fetch] [options]
   repo-structure-contract [--root ROOT] [--contract PATH] [options]
   check-agent-canon-log-policy [--input PATH|--remote URL] [--commit SHA]
   render-code-template [--root SOURCE_ROOT] TEMPLATE
@@ -352,9 +351,6 @@ fn main() {
     }
     if args.len() >= 2 && args[1] == "check-proof-trace-alignment" {
         std::process::exit(agent_canon::check_proof_trace_alignment::run(&args[2..]));
-    }
-    if args.len() >= 2 && args[1] == "reference-materializer" {
-        std::process::exit(agent_canon::reference_materializer::run(&args[2..]));
     }
     if args.len() >= 2 && args[1] == "repo-structure-contract" {
         std::process::exit(agent_canon::repo_structure_contract::run(&args[2..]));

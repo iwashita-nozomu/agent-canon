@@ -124,7 +124,6 @@ pub mod python_cli_integer;
 pub(crate) mod python_cli_options;
 pub mod python_json;
 pub mod python_text;
-pub mod reference_materializer;
 pub mod repo_structure_contract;
 pub mod report_artifact_checks;
 pub mod run_evaluation;

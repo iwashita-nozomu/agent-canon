@@ -95,39 +95,28 @@ negotiation](https://www.crossref.org/documentation/retrieve-metadata/content-ne
 and the [Crossref REST API](https://www.crossref.org/documentation/retrieve-metadata/rest-api/)
 (accessed 2026-12-17). Verify the identity against the publication before use.
 
-## Optional PDF / HTML Materialization
+## Optional PDF / HTML extraction
 
-For a material claim, a retrievable source URL and passage locator in the
-existing note are usually enough. Materialize PDF or HTML only when retaining
-extracted source text is requested or materially helps later work, and the
-source and destination permissions allow it. Do not capture every page or
-download every consulted source by default.
-
-When materialization is useful, use the existing tool:
+Use the existing note and a passage locator by default. If authorized
+extraction helps locate the passage, use a previously obtained local file.
+Keep source and generated text in an approved external, task-owned directory;
+select a new output path rather than overwriting an existing record.
 
 ```bash
-AGENT_CANON_PARENT_ROOT=/abs/path/to/parent-repository \
-agent-canon reference-materializer --root /abs/path/to/parent-repository \
-  --url "https://example.com/source.pdf" \
-  --input /path/to/downloaded-source.pdf
+# From the approved external work directory:
+pdftotext -layout source.pdf source.pdf.txt
+pandoc --sandbox --from=html --to=plain source.html --output=source.html.txt
+sha256sum source.pdf    # or source.html, when recording a reproducible extract
 ```
 
-AgentCanon extracts HTML titles and text with the Rust
-[html5gum tokenizer](https://docs.rs/html5gum/0.9.2/html5gum/).
-PDF extraction uses `pypdf` through the
-[provider](../tools/runtime/python-provider/README.md) and supports
-`pdftotext`.
+Use the command that matches the actual input. PDF text extraction needs
+Poppler's `pdftotext`; for scanned pages or failed extraction record the
+limitation and check the original passage rather than citing empty output.
+Pandoc reads the local HTML without rendering it as an interactive web page.
 
-`AGENT_CANON_PARENT_ROOT` must name the authenticated Git repository that owns
-the reference output. The materializer has no source-checkout or `$HOME`
-fallback: without this explicit parent capability it fails before creating a
-file. Runtime logs, temporary downloads, and extracted intermediates remain in
-the external runtime root; only the requested Markdown source record is
-published into the parent-owned `references/` tree.
-
-The output is a Markdown file under `references/external/` with source URL,
-kind, retrieval time, content hash, extraction method, and extracted text. HTML
-sources are acceptable when they carry the same source material as the PDF.
-Source recording uses the existing Markdown source note; a URL-capture hook is
-not required. Keep only the passage and artifact detail needed to support the
-claim and reproduce the selected extraction.
+Review the result against the original. If retention is authorized, record
+the URL, retrieval time, format, source SHA-256, extraction method/version and
+passage locator in the existing parent-owned note. Keep only permitted excerpts,
+not whole extracted documents or raw research outputs. No command automatically
+fetches a URL, publishes to GitHub, or writes into the source tree. Existing
+reference records retain their original provenance.
