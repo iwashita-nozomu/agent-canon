@@ -2463,8 +2463,6 @@ _agent_canon_activate_resident() {
       _agent_canon_json_warning global_links_deferred "Codex settings could not be completed; the resident remains available"
     _agent_canon_install_rtk "$container" ||
       _agent_canon_json_warning rtk_install_deferred "RTK setup deferred; the resident remains available"
-    _agent_canon_global_guidance install ||
-      _agent_canon_json_warning guidance_deferred "Check the personal Codex AGENTS.md and AgentCanon source"
   fi
   _agent_canon_record_active_container "$container"
 }
@@ -3676,8 +3674,13 @@ _agent_canon_update_personal_config() {
       cat -- "$4/.codex/hooks.json" && printf '\0'
     fi
     cat -- "$config_source"
-  } | _agent_canon_container_exec "$container" --stdin \
-    agent-canon codex-config "${@:3}" > "$config_tmp"; then
+  } | {
+    if [[ -n "$container" ]]; then
+      _agent_canon_container_exec "$container" --stdin agent-canon codex-config "${@:3}"
+    else
+      "$(_agent_canon_host_native_cli)" codex-config "${@:3}"
+    fi
+  } > "$config_tmp"; then
     rm -f -- "$config_tmp"
     _agent_canon_json_error config_update_failed \
       "personal Codex settings could not be produced"
@@ -4043,59 +4046,18 @@ _agent_canon_codex_bundle_install() {
   _agent_canon_with_replacement_lock _agent_canon_codex_bundle_install_locked
 }
 
-# Only the delimited block belongs to AgentCanon. Keep personal guidance last.
-_agent_canon_global_guidance() {
-  local action=$1 home_root file stage source input=/dev/null
-  home_root=$(realpath -e -- "$HOME") || return $?
-  [[ "$AGENT_CANON_CONTROL_ROOT" == "$home_root" ]] || return 0
-  file="$home_root/.codex/AGENTS.md"
-  source="$AGENT_CANON_REPOSITORY_ROOT/ROOT_AGENTS.md"
-  [[ ! -L "$file" ]] || return 0
-  if [[ -f "$file" ]]; then
-    input=$file
-  elif [[ "$action" == remove ]]; then
-    return 0
+# RTK's Codex initializer also writes AGENTS.md. Only publish its hook file.
+_agent_canon_init_rtk_hooks() (
+  local target=$1 codex_home=$2 scratch
+  scratch=$(mktemp -d "$codex_home/.rtk.XXXXXX") || return $?
+  trap 'rm -rf -- "$scratch"' EXIT
+  mkdir "$scratch/.codex" || return $?
+  if [[ -f "$codex_home/hooks.json" ]]; then
+    cp -p -- "$codex_home/hooks.json" "$scratch/.codex/hooks.json" || return $?
   fi
-  local start='<!-- agent-canon:global:start -->' end='<!-- agent-canon:global:end -->'
-  local brief='RTK condenses command output automatically. Use rtk bypass only for missing evidence.'
-  local legacy="$brief For small edits, read the target and tests together, trace boundary inputs through the existing code, then verify the change. Report the result and essential evidence once."
-  local common
-  if [[ "$action" == install ]]; then
-    common=$(sed -n '/^<!-- common-start -->$/,/^<!-- common-end -->$/p' "$source") || return $?
-    [[ "$common" == *'<!-- common-end -->' ]] || return 2
-  elif ! grep -Fxq "$start" "$input"; then
-    return 0
-  fi
-  stage=$(mktemp "$home_root/.codex/.AGENTS.XXXXXX") || return $?
-  if [[ "$action" == install ]]; then
-    printf '%s\n%s\n%s\n' "$start" "$common" "$end" > "$stage" || return $?
-  fi
-  if ! awk -v start="$start" -v end="$end" -v brief="$brief" -v legacy="$legacy" \
-      -v pointer="@$home_root/.codex/RTK.md" -v action="$action" '
-    $0 == start { if (inside) exit 2; inside=1; next }
-    $0 == end { if (!inside) exit 2; inside=0; next }
-    inside { next }
-    action == "install" && ($0 == legacy || $0 == brief || $0 == pointer) { rtk=1; next }
-    { lines[++n]=$0 }
-    END {
-      if (inside) exit 2
-      if (rtk) {
-        print brief
-        if (lines[n] == "") n--
-      }
-      for (i=1; i<=n; i++) print lines[i]
-    }' "$input" >> "$stage"; then
-    rm -f -- "$stage"
-    return 2
-  fi
-  if [[ ! -s "$stage" ]]; then
-    rm -f -- "$stage" "$file"
-  elif cmp -s -- "$stage" "$input"; then
-    rm -f -- "$stage"
-  else
-    mv -f -- "$stage" "$file"
-  fi
-}
+  HOME="$scratch" CODEX_HOME="$scratch/.codex" "$target" init -g --codex >/dev/null || return $?
+  mv -f -- "$scratch/.codex/hooks.json" "$codex_home/hooks.json"
+)
 
 _agent_canon_install_rtk() {
   local container=$1 home_root target staged
@@ -4128,9 +4090,7 @@ _agent_canon_install_rtk() {
   local history="$home_root/.local/share/rtk"
   [[ "${CODEX_HOME:-$home_root/.codex}" == "$home_root/.codex" &&
      ! -L "$home_root/.codex/hooks.json" && -f "$config" && ! -L "$config" ]] || return 2
-  if [[ ! -L "$home_root/.codex/AGENTS.md" ]]; then
-    "$target" init -g --codex >/dev/null || return $?
-  fi
+  _agent_canon_init_rtk_hooks "$target" "$home_root/.codex" || return $?
   [[ "$(command -v rtk)" -ef "$target" ]] || {
     _agent_canon_json_warning rtk_path_missing "Add $home_root/.local/bin to the Codex PATH"
     return 2
@@ -4191,6 +4151,14 @@ _agent_canon_install_global_links() {
   done
 }
 
+_agent_canon_remove_guidance() {
+  local config="$HOME/.codex/config.toml"
+  if [[ "$AGENT_CANON_CONTROL_ROOT" == "$(realpath -e -- "$HOME")" && -f "$config" && ! -L "$config" ]]; then
+    _agent_canon_update_personal_config "$1" "$config" --remove-guidance ||
+      _agent_canon_json_warning guidance_deferred "Personal Codex settings retained during uninstall"
+  fi
+}
+
 _agent_canon_uninstall_locked() {
   local container=$(_agent_canon_container_name)
   local image_ref image_owner state_root
@@ -4204,11 +4172,15 @@ _agent_canon_uninstall_locked() {
       _agent_canon_validate_existing_container "$container" \
         "$AGENT_CANON_STATE_ROOT/mounts.tsv" 1 0
     fi
+    _agent_canon_remove_guidance "$container"
     "$AGENT_CANON_DOCKER_CMD" stop --time 10 "$container" >/dev/null
     "$AGENT_CANON_DOCKER_CMD" rm "$container" >/dev/null
-  elif [[ -f "$AGENT_CANON_RUNTIME_ROOT/host-state/active-image.tsv" ]]; then
-    _agent_canon_read_active_image
-    image_ref=$AGENT_CANON_IMAGE_REF
+  else
+    _agent_canon_remove_guidance ""
+    if [[ -f "$AGENT_CANON_RUNTIME_ROOT/host-state/active-image.tsv" ]]; then
+      _agent_canon_read_active_image
+      image_ref=$AGENT_CANON_IMAGE_REF
+    fi
   fi
   image_owner=$("$AGENT_CANON_DOCKER_CMD" image inspect \
     --format '{{index .Config.Labels "io.agent-canon.control-root-digest"}}' \
@@ -4229,7 +4201,6 @@ _agent_canon_uninstall_locked() {
       _agent_canon_json_error uninstall_volume_remove_failed \
         "Docker could not remove the owned controller state volume"
   fi
-  _agent_canon_global_guidance remove || return $?
   _agent_canon_remove_global_links
   state_root="$AGENT_CANON_RUNTIME_ROOT/container-state"
   [[ ! -d "$state_root" || -L "$state_root" ]] || rm -rf -- "$state_root"

@@ -296,7 +296,8 @@ reported as warnings while the resident setup continues. The shared image
 includes RTK. With the user's home as control root, installation also puts RTK
 in `~/.local/bin` when that path is free. Linux uses the verified image binary;
 macOS uses the official release installer. The host runs RTK's
-`init -g --codex` command for the host Codex hook. For the default Codex home,
+`init -g --codex` in a temporary home seeded with the existing hooks. Only the
+resulting hooks file is installed. For the default Codex home,
 the installer trusts the standard RTK Bash declaration at its registered position
 and adds `~/.local/share/rtk` to workspace-write roots for SQLite history.
 Existing disabled hooks and conflicting trust decisions stay with the user.

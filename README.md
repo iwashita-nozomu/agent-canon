@@ -293,14 +293,12 @@ in Git. A Git update refreshes them through the existing directory link.
 metadata and its generated adapters together using the native
 [skill shim materializer](documents/tools/agent-canon.md#commands).
 
-AgentCanon installs the common section of `ROOT_AGENTS.md` in `~/.codex/AGENTS.md`.
-Updates replace the managed block and preserve personal instructions.
-Repositories can add local guidance when needed.
-
-AgentCanon keeps the user’s settings in `~/.codex/config.toml`. Install and
-update migrate the former AgentCanon symlink to a regular file and supply
+AgentCanon supplies the common section of `ROOT_AGENTS.md` through
 [`developer_instructions`](https://developers.openai.com/codex/config-reference/)
-when the user has not set them. Codex uses `ROOT_AGENTS.md` as the default
+in `~/.codex/config.toml`. The installer marks its default with `# AgentCanon`.
+Personal instructions in `~/.codex/AGENTS.md` stay in place, including symlinks.
+A custom `developer_instructions` value takes precedence.
+Codex uses `ROOT_AGENTS.md` as the default
 [project fallback](https://developers.openai.com/codex/guides/agents-md/) after
 `AGENTS.override.md` and `AGENTS.md`. A personal fallback list takes priority.
 [Custom agents](https://developers.openai.com/codex/subagents/) get role-specific

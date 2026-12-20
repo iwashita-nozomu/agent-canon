@@ -49,12 +49,6 @@ fn apply_context_defaults(
         .map_err(|_| "personal Codex config is invalid")?;
     set_root_integer(&mut personal, CONTEXT_WINDOW_KEY, context_window);
     set_root_integer(&mut personal, AUTO_COMPACT_KEY, auto_compact);
-    if matches!(
-        personal.get("developer_instructions").map(Item::as_str),
-        None | Some(Some(PREVIOUS_GUIDANCE))
-    ) {
-        personal["developer_instructions"] = toml_value(GUIDANCE);
-    }
     personal
         .as_table_mut()
         .entry("project_doc_fallback_filenames")
@@ -136,24 +130,57 @@ fn apply_rtk(input: &str, home: &str) -> Result<String, &'static str> {
     Ok(doc.to_string())
 }
 
+fn guidance(config: &str, source: Option<&str>) -> Result<String, &'static str> {
+    const OWNER: &str = " # AgentCanon";
+    let mut doc = config
+        .parse::<DocumentMut>()
+        .map_err(|_| "invalid personal TOML")?;
+    let key = "developer_instructions";
+    if let Some(value) = doc.get(key).and_then(Item::as_value) {
+        let owned = value.as_str().is_some_and(|v| v.starts_with(GUIDANCE))
+            && value.decor().suffix().and_then(|s| s.as_str()) == Some(OWNER);
+        if !owned && !matches!(value.as_str(), Some(GUIDANCE | PREVIOUS_GUIDANCE)) {
+            return Ok(config.to_owned());
+        }
+    }
+    if let Some(source) = source {
+        let root = Path::new(source)
+            .parent()
+            .and_then(Path::parent)
+            .ok_or("missing source root")?;
+        let base = fs::read_to_string(root.join("ROOT_AGENTS.md"))
+            .map_err(|_| "missing shared guidance")?;
+        let common = base
+            .split_once("<!-- common-start -->")
+            .and_then(|(_, rest)| rest.split_once("<!-- common-end -->"))
+            .ok_or("missing common section")?
+            .0
+            .trim();
+        let mut value = toml_edit::Value::from(format!("{GUIDANCE}\n{common}"));
+        value.decor_mut().set_suffix(OWNER);
+        doc[key] = Item::Value(value);
+    } else {
+        doc.remove(key);
+    }
+    Ok(doc.to_string())
+}
+
 pub fn run(args: &[String]) -> i32 {
-    let [flag, path, rest @ ..] = args else {
-        eprintln!("usage: agent-canon codex-config --source-config PATH [HOOK_MARKETPLACE] | --rtk-home HOME");
-        return 2;
-    };
     let mut personal = String::new();
     if io::stdin().read_to_string(&mut personal).is_err() {
         eprintln!("codex-config: personal config could not be read");
         return 2;
     }
-    let result = match flag.as_str() {
-        "--source-config" if rest.len() <= 1 => fs::read_to_string(path)
+    let result = match args {
+        [flag,path,rest @ ..] if flag == "--source-config" && rest.len() <= 1 => fs::read_to_string(path)
             .map_err(|_| "canonical config could not be read")
-            .and_then(|canonical| apply_context_defaults(&personal, &canonical, rest.first())),
-        "--rtk-home" if rest.is_empty() && Path::new(path).is_absolute() => {
+            .and_then(|canonical| apply_context_defaults(&personal, &canonical, rest.first()))
+            .and_then(|updated| guidance(&updated, Some(path))),
+        [flag] if flag == "--remove-guidance" => guidance(&personal, None),
+        [flag,path] if flag == "--rtk-home" && Path::new(path).is_absolute() => {
             apply_rtk(&personal, path)
         }
-        _ => Err("expected --source-config PATH or --rtk-home HOME"),
+        _ => Err("expected --source-config PATH [HOOK_MARKETPLACE], --remove-guidance or --rtk-home HOME"),
     };
     let updated = match result {
         Ok(updated) => updated,
