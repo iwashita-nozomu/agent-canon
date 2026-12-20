@@ -22,9 +22,6 @@ CONTROL=<authorized-control-root>
 TARGET=<selected-source-or-project-root>
 COMMON=(--repository-root "$INSTALL_ROOT" --control-parent-root "$CONTROL")
 
-"$BOOTSTRAP" "${COMMON[@]}" install
-"$BOOTSTRAP" "${COMMON[@]}" start
-"$BOOTSTRAP" "${COMMON[@]}" target add --root "$TARGET" --mode read-only
 ```
 
 各呼び出しで control root を渡します。既定の状態はその ignored `.runtime/` に保管し、host lifecycle に別の runtime root override はありません。周辺ディレクトリの探索で target を決めません。
@@ -57,12 +54,6 @@ a catalog ID; they do not gain flat global executable names.
 
 ## Task and Codex routes
 
-Task admission and release are explicit:
-
-```bash
-"$BOOTSTRAP" "${COMMON[@]}" task admit --task-id <task-id> --root "$TARGET"
-"$BOOTSTRAP" "${COMMON[@]}" task release --task-id <task-id> --outcome completed
-```
 
 `install` and `update` create one explicit control-root directory link for
 skills, per-file role links, and the personal `~/.codex/config.toml` source.
@@ -89,4 +80,6 @@ publication is selected. It completes after remote ref/tree/blob readback.
 
 ## Closeout
 
-通常タスクの完了で共有環境を停止・削除しません。必要時に `status` で確認し、許可された [停止・GC・アンインストールと復旧](../../CONTAINER_OPERATIONS.md#cleanup-and-recovery) を使います。`docker system prune` は使いません。プロジェクトのビルド・テスト・GPU・依存はプロジェクトが所有します。
+Use [cleanup and recovery](../../CONTAINER_OPERATIONS.md#cleanup-and-recovery)
+for authorized maintenance. Normal tasks share the running installation.
+

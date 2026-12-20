@@ -15,7 +15,7 @@ downstream implementation ../../tests/tools/test_bootstrap_container_contract.py
 
 ## User Flow
 
-[host entrypoint](../canonical/CLI_ENTRYPOINTS.md#host-entrypoint) で install・control・target root を分け、現在の resident を使います。project test は project runner、稼働中の image ID と参照は `host-state/active-image.tsv`。
+Run AgentCanon tools in the shared runtime and project tests with the project runner.
 
 ## Command Shape
 
@@ -27,12 +27,13 @@ COMMON=(--repository-root "$INSTALL_ROOT" --control-parent-root "$ROOT")
 "$BOOTSTRAP" "${COMMON[@]}" tool run --root <project-root> <catalog-id> -- <args...>
 ```
 
-Use `exec --root <project-root> -- <command>` for a command in the resident.
+Use `exec --root <project-root> -- agent-canon <args>` for native AgentCanon commands.
 Targets are read-only. Return tool output to the authorized writer on the
 host. Keep runtime output in the control root's `.runtime`.
 
 ## Boundary
 
-導入・登録・復旧は [bootstrap 運用](../../documents/runtime/bootstrap-runtime.md)。同じ root の `status` または target 登録から原因を確認し、元のコマンド結果を読み戻します。後片付けは task 所有物だけ。
+[Install and update](../../documents/runtime/bootstrap-runtime.md) prepare the tools.
+For a failed operation, use its error to locate the cause and retry after repair.
 
 Codex hook の read-only 登録は既存の信頼範囲内。`codex launch` はホストで Codex を起動します。[Eval](agent-eval-accumulation.md#required-flow)は image 側の producer とホストの認証済みアーカイブ経路を使います。

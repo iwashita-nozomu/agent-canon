@@ -59,7 +59,6 @@ done
 
 [[ -n "$image" ]] || fail 'image_required'
 (($# > 0)) || fail 'command_required'
-command -v docker >/dev/null 2>&1 || fail 'docker_unavailable'
 
 for name in "${GPU_ENV_NAMES[@]}"; do
   [[ -n "${!name-}" ]] || fail "environment_missing:$name"

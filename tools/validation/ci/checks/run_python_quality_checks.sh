@@ -19,17 +19,7 @@ RUFF_DOCSTRING_CONFIG="${WORKSPACE_ROOT}/tools/validation/code/config/ruff-docst
 RUFF_MAGIC_VALUE_CONFIG="${WORKSPACE_ROOT}/tools/validation/code/config/ruff-magic-values.toml"
 BASEDPYRIGHT_CONFIG="${WORKSPACE_ROOT}/tools/validation/code/config/basedpyright-explicit-any.json"
 
-PYTHON_BIN="${PYTHON_BIN:-}"
-if [ -z "$PYTHON_BIN" ]; then
-  if command -v python3 >/dev/null 2>&1; then
-    PYTHON_BIN="python3"
-  elif command -v python >/dev/null 2>&1; then
-    PYTHON_BIN="python"
-  else
-    echo "python3 or python is required to run Python quality checks" >&2
-    exit 127
-  fi
-fi
+PYTHON_BIN="${PYTHON_BIN:-python3}"
 
 QUICK_MODE=0
 while [[ $# -gt 0 ]]; do

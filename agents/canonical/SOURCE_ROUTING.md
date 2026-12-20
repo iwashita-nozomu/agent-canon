@@ -34,7 +34,7 @@ downstream design ROOT_DELIVERY.md writing and delivery decisions
 
 ## Runtime Owner Map
 
-実行入口は [bootstrap](CLI_ENTRYPOINTS.md#host-entrypoint)（`bash bootstrap.sh --help`）、workflow／role 候補と public Skill は [各登録表](../TASK_WORKFLOWS.md#workflow-contract-owners)。公開は [AgentCanon更新](../skills/agent-canon-update.md)、実装判断は [工学原則](../../documents/conventions/software-engineering-principles.md)。検証は公開時の Git 読み戻しと変更した表面に対応する既存経路を使います。
+実行入口は [bootstrap](CLI_ENTRYPOINTS.md#host-entrypoint)と[実行コマンド](CLI_ENTRYPOINTS.md#tool-commands)、workflow／role 候補と public Skill は [各登録表](../TASK_WORKFLOWS.md#workflow-contract-owners)。公開は [AgentCanon更新](../skills/agent-canon-update.md)、実装判断は [工学原則](../../documents/conventions/software-engineering-principles.md)。検証は公開時の Git 読み戻しと変更した表面に対応する既存経路を使います。
 
 ## Task Entry
 

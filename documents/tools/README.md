@@ -99,6 +99,6 @@ agent-canon check-convention-compliance
 tools/bin/agent-canon docs check-bootstrap --root .
 ```
 
-Container behavior is validated with `bootstrap.sh install -> start -> target
+Container behavior is validated with `bootstrap.sh install -> target
 add -> tool/eval -> stop -> uninstall` and exact resource absence readback.
 Do not use `docker system prune`.

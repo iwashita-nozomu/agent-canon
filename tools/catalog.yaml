@@ -845,6 +845,38 @@ entries:
       - tests/agent_tools/test_check_dependency_headers.py
       - tools/runtime/dispatch/agent-canon/tests/runtime_log_archive_native.rs
 
+  - id: officecli
+    summary: Reads Office documents in the shared runtime.
+    path: tools/runtime/dispatch/agent-canon/src/tool_dispatch.rs
+    family: agent_tools
+    role: helper
+    status: canonical
+    audience: skill
+    placement: skill_helper
+    command: bootstrap.sh --control-parent-root <root> tool run --root <registered-project> officecli -- <officecli-args...>
+    writes: false
+    dispatch:
+      runtime: native
+      argv: [officecli]
+      execution_plane: tool-container
+      cwd: target-root
+      env: allowlisted
+      stdin: inherited
+      stdout: inherited
+      stderr: inherited
+      exit: propagate
+      signal: propagate
+      side_effect: read-only
+      output_root: none
+      written_paths: []
+    default_wiring:
+      ci: false
+      pr_check: false
+    docs:
+      - agents/skills/slides.md
+    tests: []
+    test_exempt_reason: Delegates document reads to OfficeCLI.
+
   - id: quarto
     summary: Runs Quarto's native CLI in the shared tool container for registered project inputs and external artifacts.
     path: tools/runtime/dispatch/agent-canon/src/tool_dispatch.rs

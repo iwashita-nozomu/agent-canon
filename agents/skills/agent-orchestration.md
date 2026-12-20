@@ -20,17 +20,15 @@ downstream design ./pr-processing.md dependent PR queues
 
 ## Decision Order
 
-Identify requested outcomes, constraints and entry points. Treat the first explanation as a hypothesis; [trace competing causes](dependency-analysis.md#method) and reopen the choice if evidence disagrees or coverage is incomplete.
-
-Ask before changing agreed scope, results, guarantees or approach. Explain the evidence and effect; continue independent work.
+Fix outcome, limits and entrypoint. [Test competing causes](dependency-analysis.md#method); reopen decisions on conflicting or incomplete evidence. Before changing agreed scope, outcome, guarantees or method, explain why and ask; continue unaffected work.
 
 ## Owner-First Read Trace
 
-Resolve links from the installed Skill's directory. Use [task skill sets](README.md#task-skill-sets) if ambiguous and [numerical method selection](computational-optimization.md) for assumptions, losses and parameters.
+Resolve relative to the installed Skill. Use [skill sets](README.md#task-skill-sets) only if unclear; [numerical methods](computational-optimization.md) own assumptions, losses and parameters.
 
 ## Skill and tool cooperation
 
-Follow the requested operation through completion via [bounded diagnosis](../canonical/ROOT_EXECUTION.md#configured-execution-and-bounded-diagnosis). Reuse evidence only while inputs, revision, permissions and required effect match.
+Complete the operation via [bounded diagnosis](../canonical/ROOT_EXECUTION.md#configured-execution-and-bounded-diagnosis). Reuse evidence only for matching inputs, revision, permissions and effect.
 
 ## Local Capability Priority
 
@@ -40,6 +38,7 @@ Use existing tools and running jobs. Run consumers after their prerequisites.
 
 Delegate for explicit requests, independent judgment or separable work. Use [subagent startup](subagent-bootstrap.md) and [handoffs](../COMMUNICATION_PROTOCOL.md). Return evidence and decisions affecting scope or delivery.
 
+
 ## Review Activation And Adjudication
 
 Use [change-review](change-review.md) for reachable effects; add specialists only for distinct questions.
@@ -48,9 +47,4 @@ Use [change-review](change-review.md) for reachable effects; add specialists onl
 
 For a selected Spec Kit project, use its [Codex integration](https://github.github.io/spec-kit/integrations/codex.html)
 and [adoption guide](https://github.github.io/spec-kit/how-to/existing-projects.html).
-Protect existing files before initialization. Before writing, verify the
-target from `SPECIFY_FEATURE_DIRECTORY` or `.specify/feature.json`. The override
-takes precedence and can persist across branch switches. For parallel work,
-`SPECIFY_FEATURE_NO_PERSIST=1` keeps the shared pointer intact.
-Use the feature's spec, plan and tasks directly. Resolve contradictions in
-the source and verify implementation against the requested behavior.
+Before writing, verify `SPECIFY_FEATURE_DIRECTORY` (takes priority across branches) or `.specify/feature.json`; parallel work uses `SPECIFY_FEATURE_NO_PERSIST=1`. Use its spec, plan and tasks directly; correct source contradictions and verify requested behavior.

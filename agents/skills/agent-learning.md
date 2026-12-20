@@ -17,8 +17,9 @@ Use [log analysis](agent-log-analysis.md) for observed behavior, private feedbac
 
 ## Operating Route
 
-- Find: `agent-canon k search --query <topic>`; check locator, storage state, revision and applicability. Use `k read <locator>` with `--show` only when necessary. Local content search uses `--content`; add `--history` for earlier versions. `k search --compare --query <text>` compares on one snapshot; check both routes' evidence against the claims.
+- Find: `agent-canon k search --query <topic>`; check locator, storage state, revision and applicability. Use `k read <locator>` with `--show` only when necessary. Builds with private content search support `--content` and `--history`. `k search --compare --query <text>` compares on one snapshot; check both routes' evidence against the claims.
 - Save once: `f add <topic> --stdin` or `k add <topic> --stdin`, recording source, conditions, observation, conclusion and limits. Correct by new record with `--supersedes` or `--retracts`. Log actual use with `k use <topic>`; private skill candidates need the same digest applied in two distinct task scopes.
+
 
 ## Derived pages
 

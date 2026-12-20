@@ -154,17 +154,7 @@ else
 fi
 AGENT_CANON_CI_SETUP_COMPLETE=1
 
-PYTHON_BIN="${PYTHON_BIN:-}"
-if [ -z "$PYTHON_BIN" ]; then
-  if command -v python3 >/dev/null 2>&1; then
-    PYTHON_BIN="python3"
-  elif command -v python >/dev/null 2>&1; then
-    PYTHON_BIN="python"
-  else
-    echo "python3 or python is required to run CI checks" >&2
-    exit 127
-  fi
-fi
+PYTHON_BIN="${PYTHON_BIN:-python3}"
 
 # オプション解析
 QUICK_MODE=0

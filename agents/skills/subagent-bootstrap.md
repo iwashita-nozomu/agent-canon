@@ -21,8 +21,8 @@ downstream design ../../.codex/personal/skills/subagent-bootstrap/SKILL.md runti
 
 ## Reuse and Parallel Work
 
-担当・文脈・権限・検証が引き続き適合する場合は同じ子を使います。独立レビュー・非互換の依頼は別の子へ。並行する書込は checkout とパスを分離し、共有 checkout では順番に行います。
+担当・文脈・権限・検証が合えば再利用し、独立レビューや不適合なら別の子へ。並行書込は checkout とパスを分離、共有 checkout は逐次。
 
 ## Subagent Return Investigation
 
-結果と割当を照合します。タイムアウト時は状態と差分を保ち、引き取り前に担当・権限・既存根拠を確認します。
+結果を割当と照合。タイムアウトでも状態・差分を保ち、引き取り前に担当・権限・根拠を確認します。
