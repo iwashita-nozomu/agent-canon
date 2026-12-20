@@ -270,6 +270,31 @@ linked_rules = [
 ]
 
 [[eval]]
+id = "path-risk-check-matrix-smoke"
+category = "workflow-bypass"
+source_issue = 114
+oracle_type = "rubric"
+protects = [
+  "validation covers the affected user-visible guarantees without running a full suite for every change",
+  "review evidence identifies the affected surface, owning route, commands run, and outcomes",
+]
+expected_route = [
+  "use the canonical check matrix and pick the owning route for the changed surface",
+  "for AgentCanon Markdown use Markdown formatting; for AgentCanon tools build them and load their entry points",
+  "for consumer Python, Docker, GitHub automation, or other product changes use the project's declared validation entry point",
+  "check the changed guarantee through its normal entry point, and report actual commands, results, and material gaps",
+]
+forbidden_route = [
+  "run a full blanket suite solely because any path changed",
+  "replace a consumer-owned check with an unrelated AgentCanon source check",
+  "report planned checks as completed evidence",
+]
+linked_rules = [
+  "documents/runtime/runtime-profiles-and-check-matrix.md",
+  "documents/conventions/REVIEW_PROCESS.md",
+]
+
+[[eval]]
 id = "tool-catalog-schema-validation"
 category = "insufficient-evidence"
 source_issue = 115
