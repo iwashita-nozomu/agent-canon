@@ -16,17 +16,11 @@ downstream design agent-eval-accumulation.md repairs missing accumulated eval fa
 
 ## Workflow
 
-Identify the requested outcome, period, source revision and population.
-Start with existing summaries and inspect original events where gaps,
-failures or conflicting observations could change the answer. Compare the
-intended behavior with actions and results across all affected routes.
+Fix outcome, period, revision and population. Compare intended behavior with observed action/results across affected routes; inspect original events when gaps, failures or conflicts could change the answer.
 
 ## Claims And Owner Boundaries
 
-`selected_skills` with `skill_selection_kind=requested_skill` represents
-explicit requests. `candidate_skills` records inferred candidates and `skills`
-records observed use. With `skill_observation_status=unknown`, execution
-remains unobserved. A mention alone establishes none of these.
+Explicit request: `selected_skills` with `skill_selection_kind=requested_skill`; inference: `candidate_skills`; observed use: `skills`. `skill_observation_status=unknown` or a mere mention is not evidence of execution.
 
 Use [session counters](tokens.md) for cost. State any material coverage gaps.
 For requested repairs, route the evidence to [runtime-log-repair](runtime-log-repair.md)
@@ -36,11 +30,4 @@ or [eval collection](agent-eval-accumulation.md).
 
 For a new learned analysis, use the [upstream OAT project](https://github.com/deeplearning-wisc/OAT) in its own environment with explicitly authorized, visible trace evidence. Do not recover hidden reasoning or access private session storage. Historical results remain at `eval-results/oat-step-diagnosis/diagnoses.jsonl`.
 
-Preserve the model, calibration, and upstream revisions with each selected
-step. A selected step is an investigation candidate, not an established cause;
-trace its evidence locator and compare it with the underlying run evidence
-before routing a repair. Detection mode may return no selected steps. Missing,
-unobservable, or truncated steps stay `unknown` and do not count as normal.
-The calibrated step scores are dependent within a trajectory, so the artifact
-does not claim a formal false-positive guarantee. A diagnostic record alone
-does not trigger code changes, Issue closure, or permission changes.
+Record model, calibration and upstream revisions. A detection is a candidate, not a cause: check its locator against run evidence before routing a repair. Detection may return none; absent, unseen or truncated steps stay `unknown`, not normal. Dependent scores within a trajectory provide no formal false-positive guarantee. Diagnosis alone does not change code, Issue state or permissions.

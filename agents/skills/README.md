@@ -17,22 +17,15 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/catalog/s
 
 ## Reader Map
 
-依頼全体に必要な能力を[判断手順](agent-orchestration.md#decision-order)で選び、
-該当するスキルと実際の対象を読みます。手順と根拠は担当スキルにまとめ、
-他のスキルからは必要な節にリンクします。
+[判断手順](agent-orchestration.md#decision-order)で担当を選び、正本と対象に進みます。他のスキルは必要な節だけを参照します。
 
 ## Skill Visibility Naming
 
-公開スキルはハイフン区切りの名前を使います。内部アダプターは先頭に
-`_` を付けます。個別のレビュー観点と補助手順は
-[内部ルーチン](../internal-routines/README.md)に置きます。
-ファイルの解決は[Skill Paths](../canonical/skills.md#skill-paths)に従います。
+公開名はハイフン区切り、内部アダプターは `_` 始まり。個別レビューと補助手順は[内部ルーチン](../internal-routines/README.md)、名前解決は[Skill Paths](../canonical/skills.md#skill-paths)。
 
 ## Public Skill Surface
 
-[`catalog.yaml`](catalog.yaml) が公開名、目的、正本、検出用の入口と選択条件を、
-[`skill-dependencies.yaml`](skill-dependencies.yaml) が依存と実行順を定義します。
-[task-routing](task-routing.md) で選択結果を読みます。
+公開・検出・選択の正本は [`catalog.yaml`](catalog.yaml)、依存と実行順は [`skill-dependencies.yaml`](skill-dependencies.yaml)、選択結果は [task-routing](task-routing.md)。
 
 ## Official System Skill Delegation
 
@@ -58,9 +51,7 @@ OpenAI製品の案内は `$openai-docs`、画像は `$imagegen` が担当しま�
 
 ## External Skill Installation And Updates
 
-AgentCanonが管理する外部スキルは、対象のホストCodexの `CODEX_HOME` を選び、
-ソース版Bootstrapで取得・リンクします。明示実行時のみ配布元の既定ブランチの最新を取り、
-再実行で更新します。通常の起動では通信しません。別経路の同名スキルや編集済みの取得元は上書きしません。
+対象ホストの `CODEX_HOME` を選び、ソース版Bootstrapを明示実行して配布元の既定ブランチの最新を導入・更新します。通常起動では通信せず、同名の別経路や編集済みの取得元は上書きしません。
 
 ```bash
 bash bootstrap.sh --control-parent-root "$HOME" codex external-skills <provider>
@@ -74,27 +65,13 @@ bash bootstrap.sh --control-parent-root "$HOME" codex external-skills <provider>
 | `officecli` | [iOfficeAI/OfficeCLI](https://github.com/iOfficeAI/OfficeCLI/tree/main/skills/officecli)。Skillのみ。CLI本体は下記の既存経路 |
 | `mcp-builder`、`frontend-design`、`webapp-testing`、`theme-factory` | [Anthropic公式の例示スキル](https://github.com/anthropics/skills/tree/main/skills)から指定した一つ。実行依存は利用環境で確認 |
 
-出力のrevisionと、新しい対象Codexセッションでの登録名・有効状態を確認します。
-内蔵スキルは再導入せず、Google Drive、Sites、Visualize、Notionなどのプラグインは
-各ホストの導入・認可経路を使います。Nessaは登録済みの場合だけ利用します。
-Spec Kitはユーザーが選んだプロジェクトで[上流のCodex統合](https://github.github.com/spec-kit/integrations/codex.html)
-を使用します。ここにない任意の外部候補は、配布元の手順を確認し、導入は別途明示された場合だけ行います。
+取得revisionと、対象の新規セッションで登録名・有効状態を確認します。内蔵スキルは再導入せず、プラグインは各ホストの導入・認可経路を、Nessaは登録済みの場合だけ使います。Spec Kitは選択済みプロジェクトで[上流のCodex統合](https://github.github.com/spec-kit/integrations/codex.html)。他の外部候補は配布元を確認し、明示された場合だけ導入します。
 
 ### OfficeCLI
 
-[配布元Skill](https://github.com/iOfficeAI/OfficeCLI/tree/main/skills/officecli) は、
-上記の `codex external-skills officecli` で対象Codexへ導入します。
-本体は共有imageの [依存manifest](../../bootstrap/container/image/dependencies.toml) が管理し、
-配置と `officecli --version` の実行を検証します。
-共有runtimeでの呼び出しは [既存のexec経路](agent-canon-bootstrap.md#command-shape) を使います。
+[配布元Skill](https://github.com/iOfficeAI/OfficeCLI/tree/main/skills/officecli) は上記の `codex external-skills officecli` で導入。CLIは共有imageの [依存manifest](../../bootstrap/container/image/dependencies.toml) で配置し、[既存のexec経路](agent-canon-bootstrap.md#command-shape) と `officecli --version` で確認します。
 
-共有imageは `OFFICECLI_NO_AUTO_INSTALL=1` と `OFFICECLI_SKIP_UPDATE=1` を設定します。
-既存host CLIを使う場合も、この2変数を呼出しに適用します。
-Skill配置やMCP登録を行う `officecli install` / `officecli skills install` は、
-Bootstrapが所有するSkill配置と競合するため使いません。
-専門Skillは必要時に配布元の `officecli load_skill` で読みます。
-根拠は配布元の [Installer](https://github.com/iOfficeAI/OfficeCLI/blob/v1.0.158/src/officecli/Core/Installer.cs) と
-[更新仕様](https://github.com/iOfficeAI/OfficeCLI/tree/v1.0.158#installation) にあります。
+共有image・既存host CLIとも `OFFICECLI_NO_AUTO_INSTALL=1` と `OFFICECLI_SKIP_UPDATE=1` を設定。Bootstrapと競合する `officecli install` / `officecli skills install` は使わず、専門Skillは必要時に `officecli load_skill` で読みます（[Installer](https://github.com/iOfficeAI/OfficeCLI/blob/v1.0.158/src/officecli/Core/Installer.cs)、[更新仕様](https://github.com/iOfficeAI/OfficeCLI/tree/v1.0.158#installation)）。
 
 PowerPointコメントは [slides](slides.md#powerpoint-comments) の手順を使います。
 対象CodexでのSkill検出と、CLIでの文書操作をそれぞれ確認します。

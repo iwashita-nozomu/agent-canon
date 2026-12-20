@@ -16,10 +16,7 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/dependenc
 
 ## Activation
 
-Use this route for requested HTML output or a browser preview. Organize
-the page around the reader's task. Make key evidence and primary actions
-visible. Check navigation, text wrapping, contrast and controls at the
-relevant widths.
+For requested HTML or browser preview, foreground the reader's task, evidence and actions; check navigation, wrapping, contrast and controls at relevant widths.
 
 ## Standard document rendering
 
@@ -38,7 +35,4 @@ OUTPUT_NAME=report-unique
   --output-dir "$OUTPUT_DIR" --output "${OUTPUT_NAME}.html"
 ```
 
-Check the rendered file, links, assets and requested interactions. Embed
-resources for single-file delivery. Enable code execution, serving or
-network publication only when explicitly requested and authorized. Confirm
-the delivered path or preview URL and material limitations.
+Check render, links, assets and requested interactions; embed resources for single-file delivery. Code execution, serving and publication need explicit request and authorization. Confirm path/preview URL and limitations.
