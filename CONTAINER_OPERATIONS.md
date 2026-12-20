@@ -253,7 +253,7 @@ of a shared runtime.
 
 For an observed runtime failure, `status` is the first recovery operation,
 not a preflight for every command. `rollback` requires zero active tasks
-and activates the last verified generation. `stop` removes the owned container
+and restores the previous target registration within the active image. `stop` removes the owned container
 but retains state and spool. `gc` removes only exact eligible owned objects.
 `uninstall` requires no active task and removes this installation's managed
 container, image generations, links, and state while preserving user roots and
@@ -261,7 +261,7 @@ pre-existing resources. Remove the runtime directory only after pending spool,
 archive lease, and rollback state have been resolved and absence has been read
 back.
 
-Ordinary updates keep the active and previous verified generations for rollback.
+Updates keep the old image only until activation succeeds. To restore an older environment, use the corresponding Git revision and run `update`.
 Use `gc` for expired owned generations. For explicit retirement, follow
 [rebuild cleanup](agents/skills/environment-cleanup.md#rebuild-cleanup) after
 checking pending delivery, data migration and the requested recovery scope.

@@ -254,6 +254,15 @@ checks out, merges, rebases, resets, or pulls Git state. It selects the
 environment key, reuses an exact local `:env-<key>` image when possible, and
 otherwise pulls or builds that environment once. A handled pull/build or
 activation failure restores the existing v2 generation, container, and image.
+After a successful image change, `update` and `sync` keep only the active
+image. Restore an older environment from its Git revision with `update`.
+Under the replacement lock the host retires older local
+tags only when the runtime label and the exact control-specific rollback tag
+match the image ID. A unique matching GHCR environment tag is removed first,
+then the rollback tag. Other tags or any container using the image (including
+a stopped one) prevent removal. An inventory or removal failure warns and
+leaves cleanup for a subsequent image change. Registry images are untouched.
+
 `sync` is the one-shot source/update route. Under `replacement.lock`, it runs
 `git -C <install-root> fetch origin main` followed by
 `git -C <install-root> checkout --force -B main FETCH_HEAD`, leaving the
@@ -346,7 +355,7 @@ the candidate is quarantined and the old generation remains current. If the
 old generation cannot be restored, the runtime reports `runtime_unavailable`
 and preserves the pointer, quarantine receipt, and evidence for recovery.
 `rollback` is allowed only with no active task and switches to the last
-verified generation. `status` is the first recovery command; inspect its
+verified target registration on the same image. `status` is the first recovery command; inspect its
 generation, container, target, limits, and receipt fields before retrying.
 
 ### Installation diagnostics
