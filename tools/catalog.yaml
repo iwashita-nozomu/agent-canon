@@ -1061,7 +1061,7 @@ entries:
       - agents/canonical/ARTIFACT_PLACEMENT.md
     tests:
       - tests/agent_tools/test_hook_event_log.py
-      - tests/agent_tools/test_runtime_log_archive_git.py
+      - tools/runtime/dispatch/agent-canon/tests/runtime_log_archive_native.rs
 
   - id: export-codex-runtime-summary
     public: true
@@ -1127,7 +1127,7 @@ entries:
       - tools/runtime/dispatch/agent-canon/tests/graph_client_source_projection_native.rs
       - tests/agent_tools/test_dependency_graph_cycles.py
       - tests/agent_tools/test_check_dependency_headers.py
-      - tests/agent_tools/test_runtime_log_archive_git.py
+      - tools/runtime/dispatch/agent-canon/tests/runtime_log_archive_native.rs
 
   - id: workflow-selection-eval
     summary: Validates deterministic prompt-to-workflow routing cases.
