@@ -89,7 +89,10 @@ fn fixture() -> (
     PathBuf,
     PathBuf,
 ) {
-    let temporary = tempfile::tempdir_in(std::env::temp_dir().canonicalize().unwrap()).unwrap();
+    let temp = std::env::temp_dir();
+    #[cfg(unix)]
+    let temp = temp.canonicalize().unwrap();
+    let temporary = tempfile::tempdir_in(temp).unwrap();
     let root = temporary.path();
     let source = root.join("source");
     let canon = root.join("agent-canon");
