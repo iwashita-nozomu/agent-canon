@@ -3938,7 +3938,6 @@ enum DependencyCommand {
     DryRun,
     Install,
     Boundary,
-    ProjectInstall,
     ImageInstall,
     ImageVerify,
 }
@@ -3950,7 +3949,6 @@ impl DependencyCommand {
             "dry-run" => Self::DryRun,
             "install" => Self::Install,
             "boundary" => Self::Boundary,
-            "project-install" => Self::ProjectInstall,
             "image-install" => Self::ImageInstall,
             "image-verify" => Self::ImageVerify,
             _ => return None,
@@ -3964,17 +3962,15 @@ enum DependencyOption {
     Manifest,
     Receipts,
     FinalBinaryDir,
-    Extras,
     Records,
     Format,
 }
 
-const DEPENDENCY_OPTIONS: [(&str, DependencyOption); 7] = [
+const DEPENDENCY_OPTIONS: [(&str, DependencyOption); 6] = [
     ("--workspace", DependencyOption::Workspace),
     ("--manifest", DependencyOption::Manifest),
     ("--receipts", DependencyOption::Receipts),
     ("--final-binary-dir", DependencyOption::FinalBinaryDir),
-    ("--extras", DependencyOption::Extras),
     ("--records", DependencyOption::Records),
     ("--format", DependencyOption::Format),
 ];
@@ -3986,7 +3982,6 @@ struct DependencyCliArgs {
     manifest: Option<PathBuf>,
     receipts: Option<PathBuf>,
     final_binary_dir: Option<PathBuf>,
-    extras: String,
     records: Option<Vec<String>>,
     format: String,
 }
@@ -3996,7 +3991,7 @@ enum ParsedDependencyCli {
     Arguments(Box<DependencyCliArgs>),
 }
 
-const DEPENDENCY_USAGE: &str = "usage: agent-canon environment-dependencies [-h] [--workspace WORKSPACE] [--manifest MANIFEST] [--receipts RECEIPTS] [--final-binary-dir FINAL_BINARY_DIR] [--extras EXTRAS] [--records RECORDS [RECORDS ...]] [--format {text,json}] {validate,dry-run,install,boundary,project-install,image-install,image-verify}";
+const DEPENDENCY_USAGE: &str = "usage: agent-canon environment-dependencies [-h] [--workspace WORKSPACE] [--manifest MANIFEST] [--receipts RECEIPTS] [--final-binary-dir FINAL_BINARY_DIR] [--records RECORDS [RECORDS ...]] [--format {text,json}] {validate,dry-run,install,boundary,image-install,image-verify}";
 
 fn parse_dependency_option(value: &str) -> std::result::Result<DependencyOption, String> {
     resolve_long_option_prefix(value, &DEPENDENCY_OPTIONS).map_err(|error| match error {
@@ -4021,7 +4016,6 @@ fn parse_dependency_cli(args: &[String]) -> std::result::Result<ParsedDependency
         manifest: None,
         receipts: None,
         final_binary_dir: None,
-        extras: String::new(),
         records: None,
         format: "text".to_string(),
     };
@@ -4033,7 +4027,7 @@ fn parse_dependency_cli(args: &[String]) -> std::result::Result<ParsedDependency
             if command.is_none() && !token.starts_with('-') {
                 command = Some(DependencyCommand::parse(token).ok_or_else(|| {
                     format!(
-                        "argument command: invalid choice: {:?} (choose from 'validate', 'dry-run', 'install', 'boundary', 'project-install', 'image-install', 'image-verify')",
+                        "argument command: invalid choice: {:?} (choose from 'validate', 'dry-run', 'install', 'boundary', 'image-install', 'image-verify')",
                         token
                     )
                 })?);
@@ -4084,7 +4078,6 @@ fn parse_dependency_cli(args: &[String]) -> std::result::Result<ParsedDependency
             DependencyOption::FinalBinaryDir => {
                 parsed.final_binary_dir = Some(PathBuf::from(value))
             }
-            DependencyOption::Extras => parsed.extras = value,
             DependencyOption::Format if value == "text" || value == "json" => parsed.format = value,
             DependencyOption::Format => {
                 return Err(format!(
@@ -4121,83 +4114,6 @@ fn canonical_python_extra(value: &str) -> String {
         }
     }
     output
-}
-
-fn parse_python_extras(raw: &str) -> Result<Vec<String>> {
-    let mut extras = Vec::new();
-    let mut seen = BTreeSet::new();
-    for value in raw.split(',') {
-        if value.is_empty()
-            || value.trim() != value
-            || !value
-                .bytes()
-                .all(|byte| byte.is_ascii_alphanumeric() || b"._-".contains(&byte))
-            || !value.as_bytes()[0].is_ascii_alphanumeric()
-        {
-            return Err(DependencyError::new(
-                "Python extras must be non-empty names without surrounding whitespace",
-            ));
-        }
-        let canonical = canonical_python_extra(value);
-        if !seen.insert(canonical) {
-            return Err(DependencyError::new(format!(
-                "duplicate Python extra: {value}"
-            )));
-        }
-        extras.push(value.to_string());
-    }
-    Ok(extras)
-}
-
-fn validate_project_extras(workspace: &Path, extras: &[String]) -> Result<Vec<String>> {
-    let extras = parse_python_extras(&extras.join(","))?;
-    let pyproject = workspace.join("pyproject.toml");
-    let source = fs::read_to_string(&pyproject).map_err(|_| {
-        DependencyError::new(format!(
-            "project packaging manifest is missing: {}",
-            pyproject.display()
-        ))
-    })?;
-    let document = source.parse::<toml_edit::DocumentMut>().map_err(|_| {
-        DependencyError::new(format!(
-            "cannot parse project packaging manifest: {}",
-            pyproject.display()
-        ))
-    })?;
-    let optional = document
-        .get("project")
-        .and_then(toml_edit::Item::as_table)
-        .and_then(|project| project.get("optional-dependencies"))
-        .and_then(toml_edit::Item::as_table)
-        .ok_or_else(|| {
-            DependencyError::new(format!(
-                "project.optional-dependencies is missing: {}",
-                pyproject.display()
-            ))
-        })?;
-    let available = optional
-        .iter()
-        .filter(|(name, _)| {
-            !name.is_empty()
-                && name
-                    .bytes()
-                    .all(|byte| byte.is_ascii_alphanumeric() || b"._-".contains(&byte))
-                && name.as_bytes()[0].is_ascii_alphanumeric()
-        })
-        .map(|(name, _)| canonical_python_extra(name))
-        .collect::<BTreeSet<_>>();
-    let missing = extras
-        .iter()
-        .filter(|extra| !available.contains(&canonical_python_extra(extra)))
-        .cloned()
-        .collect::<Vec<_>>();
-    if !missing.is_empty() {
-        return Err(DependencyError::new(format!(
-            "project extras are not declared in pyproject.toml: {}",
-            missing.join(", ")
-        )));
-    }
-    Ok(extras)
 }
 
 fn select_record_ids(plan: &DependencyPlan, requested: Option<&[String]>) -> Result<Vec<String>> {
@@ -5174,29 +5090,6 @@ fn argv_equals(argv: &[String], expected: &[&str]) -> bool {
             .iter()
             .zip(expected)
             .all(|(actual, expected)| actual.as_str() == *expected)
-}
-
-fn install_project_extras(workspace: &Path, raw_extras: &str) -> Result<Vec<String>> {
-    let extras = validate_project_extras(workspace, &[raw_extras.to_string()])?;
-    let requirement = format!("{}[{}]", workspace.display(), extras.join(","));
-    for arguments in [
-        vec!["-m", "pip", "install", "--editable", requirement.as_str()],
-        vec!["-m", "pip", "check"],
-    ] {
-        let status = Command::new("python3")
-            .args(arguments.iter())
-            .current_dir(workspace)
-            .status()
-            .map_err(|error| {
-                DependencyError::new(format!("project extras command failed to start: {error}"))
-            })?;
-        if !status.success() {
-            return Err(DependencyError::new(format!(
-                "project extras command failed with {status}"
-            )));
-        }
-    }
-    Ok(extras)
 }
 
 fn command_exists(executable: &str) -> bool {
@@ -8096,17 +7989,6 @@ fn dependency_cli_output(args: &DependencyCliArgs) -> Result<DependencyCliOutput
             boundary_findings: findings,
         });
     }
-    if args.command == DependencyCommand::ProjectInstall {
-        let installed = install_project_extras(&workspace, &args.extras)?;
-        return Ok(DependencyCliOutput {
-            payload: json!({"status": "pass", "extras": installed}),
-            exit_status: 0,
-            sources: None,
-            order: None,
-            completed: None,
-            boundary_findings: Vec::new(),
-        });
-    }
     let plan = load_plan(&workspace, args.manifest.as_deref())?;
     match args.command {
         DependencyCommand::Validate => Ok(DependencyCliOutput {
@@ -8190,7 +8072,7 @@ fn dependency_cli_output(args: &DependencyCliArgs) -> Result<DependencyCliOutput
                 boundary_findings: Vec::new(),
             })
         }
-        DependencyCommand::Boundary | DependencyCommand::ProjectInstall => {
+        DependencyCommand::Boundary => {
             unreachable!("handled before dependency plan loading")
         }
     }
@@ -9591,32 +9473,6 @@ output_contains = "1.0.0"
             true,
         )
         .is_ok());
-    }
-
-    #[test]
-    fn project_extra_validation_uses_declared_optional_dependencies() {
-        let root = TempRoot::new();
-        fs::write(
-            root.0.join("pyproject.toml"),
-            "[project.optional-dependencies]\nDev_Test = []\n",
-        )
-        .expect("write declared project extra");
-        assert_eq!(
-            validate_project_extras(&root.0, &["dev-test".to_string()])
-                .expect("PEP 503 equivalent name is declared"),
-            vec!["dev-test".to_string()]
-        );
-        assert!(validate_project_extras(&root.0, &["missing".to_string()])
-            .expect_err("undeclared extra is rejected")
-            .to_string()
-            .contains("project extras are not declared"));
-        assert!(validate_project_extras(
-            &root.0,
-            &["dev-test".to_string(), "DEV_test".to_string()]
-        )
-        .expect_err("canonical duplicate extras are rejected")
-        .to_string()
-        .contains("duplicate Python extra"));
     }
 
     #[cfg(target_os = "linux")]

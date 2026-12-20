@@ -147,7 +147,7 @@ Commands:
   html-artifact-access REPORT_PATH [options]
   sync-experiment-registry-context --topic TOPIC [options]
   server-readiness [--layout <layout.toml>]
-  environment-dependencies <validate|dry-run|install|boundary|project-install|image-install|image-verify> [options]
+  environment-dependencies <validate|dry-run|install|boundary|image-install|image-verify> [options]
   chatgpt-codex-route --input <packet.json|->
   surface-manifest [--root PATH] [--prefix PREFIX] [--manifest PATH] <normalized-snapshot|check-doc|projection-forbidden-roots>
   extract-docx <input.docx> --output-dir <directory>

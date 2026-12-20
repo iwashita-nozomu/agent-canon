@@ -162,81 +162,14 @@ class EnvironmentDependenciesCliTests(unittest.TestCase):
             ],
         )
 
-    def test_project_install_validates_extras_then_invokes_python_provider(
-        self,
-    ) -> None:
-        (self.root / "pyproject.toml").write_text(
-            "[project]\nname = 'fixture-project'\n"
-            "[project.optional-dependencies]\ndev_tools = []\n",
-            encoding="utf-8",
-        )
-        bin_directory = self.root / "provider-bin"
-        bin_directory.mkdir()
-        provider_log = self.root / "provider.log"
-        provider = bin_directory / "python3"
-        provider.write_text(
-            "#!/bin/sh\n"
-            "printf '%s\\n' '--call--' >> \"$AGENT_CANON_TEST_PROVIDER_LOG\"\n"
-            'printf \'%s\\n\' "$@" >> "$AGENT_CANON_TEST_PROVIDER_LOG"\n',
-            encoding="utf-8",
-        )
-        provider.chmod(0o755)
-        path = os.pathsep.join([str(bin_directory), os.environ.get("PATH", "")])
-        installed = self.run_cli(
-            "project-install",
-            "--extras",
-            "dev-tools",
-            "--format",
-            "json",
-            environment={
-                "PATH": path,
-                "AGENT_CANON_TEST_PROVIDER_LOG": str(provider_log),
-            },
-        )
-        self.assertEqual(installed.returncode, 0, installed.stdout + installed.stderr)
-        self.assertEqual(
-            json.loads(installed.stdout),
-            {"extras": ["dev-tools"], "status": "pass"},
-        )
-        calls = provider_log.read_text(encoding="utf-8").splitlines()
-        self.assertEqual(
-            calls,
-            [
-                "--call--",
-                "-m",
-                "pip",
-                "install",
-                "--editable",
-                f"{self.root}[dev-tools]",
-                "--call--",
-                "-m",
-                "pip",
-                "check",
-            ],
-        )
-
-    def test_parser_and_missing_extra_fail_without_invoking_a_provider(self) -> None:
-        (self.root / "pyproject.toml").write_text(
-            "[project]\nname = 'fixture-project'\n"
-            "[project.optional-dependencies]\ndev = []\n",
-            encoding="utf-8",
-        )
-        provider_log = self.root / "provider.log"
-        missing = self.run_cli(
-            "project-install",
-            "--extras",
-            "absent",
-            "--format",
-            "json",
-            environment={"AGENT_CANON_TEST_PROVIDER_LOG": str(provider_log)},
-        )
-        self.assertEqual(missing.returncode, 1)
-        self.assertIn("project extras are not declared", missing.stderr)
-        self.assertFalse(provider_log.exists())
-
+    def test_invalid_format_and_retired_project_install_are_usage_errors(self) -> None:
         invalid_format = self.run_cli("validate", "--format=xml")
         self.assertEqual(invalid_format.returncode, 2)
         self.assertIn("invalid choice", invalid_format.stderr)
+
+        retired = self.run_cli("project-install")
+        self.assertEqual(retired.returncode, 2)
+        self.assertIn("invalid choice", retired.stderr)
 
     def test_install_command_keeps_warning_and_provider_closure_semantics(self) -> None:
         manifest = """schema = "agent-canon.tool-dependencies"
