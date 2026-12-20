@@ -11,7 +11,6 @@ downstream implementation ../../templates/experiments/_template/visualization.py
 downstream implementation ../../templates/experiments/_cpp_template/topic.cpp owns the native target extension point
 downstream implementation ../../templates/experiments/_cpp_template/run.py owns bounded native launch and raw readback
 downstream implementation ../../templates/experiments/_cpp_template/optional/cases.py owns the selected native CaseSpec field model
-downstream implementation ../../templates/experiments/_cpp_template/visualization.py owns native raw-output rendering
 downstream implementation ../../documents/contracts/template-bundle-manifest.toml exports both package sources
 downstream implementation ../../agents/skills/experiment-lifecycle.md exposes topic preparation
 downstream implementation ../../tests/tools/test_experiment_template_contracts.py validates materialized behavior
@@ -48,7 +47,6 @@ templates/experiments/_cpp_template/
 ├── config.yaml
 ├── topic.cpp
 ├── run.py
-├── visualization.py
 ├── cmake/
 │   ├── consumer-local.CMakeLists.txt
 │   └── root-aggregate.registration.cmake
@@ -65,7 +63,7 @@ materialized topicは選択profileのCMake entrypointと、選択時だけのcas
 README/provenanceの第二copy source、compatibility copy、symlink、fallback templateは持たない。
 
 既存Python scaffoldは従来通り`cases.py`を含み、managed case lifecycleを所有する。C++ profileは
-`topic.cpp`をnative targetにし、`run.py`を実行境界、`visualization.py`をraw output readerに限定する。
+`topic.cpp`をnative target、`run.py`を実行境界にします。標準のstdoutはそのまま読み、図が必要な場合はtopic側でrendererを実装します。
 固定一件caseでは`cases.py`を作らない。明示的にmulti-caseを選んだ時だけ、既存`CaseSpec` field contract
 のinput adapterをmaterializeし、`run.py`がnon-empty case configを列挙して同じC++ targetへ渡す。
 Python case workerやempty/example registryは生成しない。C++ sourceはconfig pathとoptional case identityを
@@ -194,7 +192,7 @@ necessary_presence:
   Python: README.md, provenance.toml, run.py, cases.py, visualization.py,
           config.yaml, report/.gitkeep, result/.gitkeep
   C++ single-case: README.md, provenance.toml, config.yaml, <topic>.cpp,
-                   run.py, visualization.py, selected CMake surface, report/.gitkeep,
+                   run.py, selected CMake surface, report/.gitkeep,
                    result/.gitkeep; cases.py absent
   C++ multi-case: C++ single-case plus cases.py
 
