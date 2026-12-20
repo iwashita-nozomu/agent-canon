@@ -40,9 +40,7 @@ downstream design ../tools/runtime/dispatch/agent-canon/src/hook_dispatcher.rs R
 
 ## Agent Runtime Limits and Results
 
-設定ファイル上の上限と実効値は区別します。
-[Capacity And Lifecycle](../agents/canonical/CODEX_SUBAGENTS.md#capacity-and-lifecycle)
-に従い、必要なときに実際の制約と結果を確認します。
+[Capacity And Lifecycle](../agents/canonical/CODEX_SUBAGENTS.md#capacity-and-lifecycle) に従い、確認時は設定上の上限と実効値を区別します。
 
 ## Hook Context
 
@@ -54,28 +52,14 @@ downstream design ../tools/runtime/dispatch/agent-canon/src/hook_dispatcher.rs R
 
 ## Model Settings
 
-- `agents/model_profiles.toml` がモデル・推論設定・役割能力・コンテキスト・返却形式・継続条件の正本です。
-  `.codex/config.toml` は Codex にロールと読込先を登録し、
-  `agents/agents_config.json` は起動条件・引き継ぎ・論理ロールの運用データだけを保持します。
-  `tools/bin/agent-canon evaluate-codex-agent-roles --generate-role-views` は
-  Codex が読む `.codex/agents/*.toml` だけを生成します。`--check-role-views` で登録と投影を検査します。
-  生成済みファイルは手で変更せず、更新後に readback を確認します。読み込み済みの
-  セッションと不一致なら restart し、実際のモデル・推論設定を再確認します。
-  利用できる組み合わせは実行中の Codex が判断します。
-- `.codex/config.toml` の `[agents.<name>]` がロール登録を管理します。
-  プロファイル別名は選択用のラベルであり、実際のモデルや制限を保証しません。
-- plan mode と permissions はセッション単位です。Codex CLI では
-  `/plan`、`/model`、`/permissions` を使います。
+モデル・推論・ロール能力の正本は `agents/model_profiles.toml` です。`config.toml` が登録し、`agents/agents_config.json` は起動条件・引き継ぎなどの運用データを保持します。
+`tools/bin/agent-canon evaluate-codex-agent-roles --generate-role-views` で生成し、手編集せず [Native Readback](#native-readback) で確認します。設定と実行中セッションが異なる場合は再起動します。
+利用可否は実行中のCodexが判断し、別名は実モデルや制限を保証しません。モード・モデル・権限の切り替えは `/plan`、`/model`、`/permissions` です。
 
 ## Astra Persistent を明示して使う
 
-長時間の調査・レビューだけを任せたいときは、AgentCanon のロールを読み込んだ新しい
-Codex チャットで「`astra_persistent` にこの範囲をレビューさせて。根拠が揃ったら終了」と指定します。
-このロールの作業責務は読み取り専用です。構成されたmodelとreasoning modeは
-`agents/model_profiles.toml`と生成済みrole viewで確認し、実際のsessionで
-利用できない設定を別のmodelへ置き換えません。
-親モデル・Terra・通常のサブエージェントの割当は変わりません。未対応の実行環境では別の設定へ
-自動で置き換えず、利用できないことを報告します。
+長時間の読み取り専用レビューは、新規Codexセッションで `astra_persistent` を指名します。モデルと推論設定は `agents/model_profiles.toml` と生成済み定義を確認します。
+実行環境が未対応なら利用できないと報告し、自動代替や親・他ロールの割当変更はしません。
 
 ## Native Readback
 
