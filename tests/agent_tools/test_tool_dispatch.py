@@ -3,11 +3,14 @@
 # responsibility Tests typed catalog loading and argv-safe native dispatch.
 # upstream implementation ../../tools/runtime/dispatch/agent-canon/src/tool_dispatch.rs owns dispatcher behavior
 # upstream design ../../tools/catalog.yaml owns runtime schema and public inventory
+# upstream design ../../agents/skills/paper-writing.md paper citation command contract
+# upstream design ../../documents/contracts/quarto-html-output.toml Quarto provider pin
 # downstream implementation ../../tools/bin/agent-canon owns the stable CLI namespace
 # @dependency-end
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 import os
@@ -629,10 +632,10 @@ class NativeToolDispatchTests(unittest.TestCase):
         self.assertTrue(output.is_dir())
 
 
-def _native_vl_convert_route(
+def _native_renderer_context(
     tmp_path: Path,
     monkeypatch,
-) -> tuple[Path, Path, Path]:
+) -> tuple[Path, Path]:
     """Set up an isolated authenticated-tool context for a native render fixture."""
     image_root = tmp_path / "image"
     image_runtime = image_root / "runtime"
@@ -686,7 +689,17 @@ def _native_vl_convert_route(
     monkeypatch.setenv("AGENT_CANON_OUTPUT_ROOT", str(output_root))
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.delenv("AGENT_CANON_MOUNT_REGISTRY", raising=False)
-    return target_root, runtime_root, output_root
+    return target_root, output_root
+
+
+def _run_native_renderer(tool_id: str, *args: str) -> subprocess.CompletedProcess[bytes]:
+    return subprocess.run(
+        [str(_native_binary()), "tool", "run", "--container-exec", "--root",
+         str(PROJECT_ROOT), tool_id, "--", *args],
+        cwd=PROJECT_ROOT,
+        check=False,
+        capture_output=True,
+    )
 
 
 def test_vl_convert_renders_selected_spec_and_propagates_invalid_input(
@@ -694,7 +707,7 @@ def test_vl_convert_renders_selected_spec_and_propagates_invalid_input(
     monkeypatch,
 ) -> None:
     """The native renderer emits SVG and preserves its invalid-input failure."""
-    target_root, _runtime_root, output_root = _native_vl_convert_route(
+    target_root, output_root = _native_renderer_context(
         tmp_path, monkeypatch
     )
     input_path = target_root / "figure.vl.json"
@@ -711,27 +724,9 @@ def test_vl_convert_renders_selected_spec_and_propagates_invalid_input(
         encoding="utf-8",
     )
     output_path = output_root / "figure.svg"
-    rendered = subprocess.run(
-        [
-            str(_native_binary()),
-            "tool",
-            "run",
-            "--container-exec",
-            "--root",
-            str(PROJECT_ROOT),
-            "vl-convert",
-            "--",
-            "vl2svg",
-            "--input",
-            input_path.name,
-            "--output",
-            str(output_path),
-            "--vl-version",
-            "6.1",
-        ],
-        cwd=PROJECT_ROOT,
-        check=False,
-        capture_output=True,
+    rendered = _run_native_renderer(
+        "vl-convert", "vl2svg", "--input", input_path.name, "--output",
+        str(output_path), "--vl-version", "6.1",
     )
     assert rendered.returncode == 0, rendered.stdout + rendered.stderr
     rendered_svg = output_path.read_bytes()
@@ -741,32 +736,218 @@ def test_vl_convert_renders_selected_spec_and_propagates_invalid_input(
     invalid_path = target_root / "invalid.vl.json"
     invalid_path.write_text("{", encoding="utf-8")
     failed_output = output_root / "invalid.svg"
-    failed = subprocess.run(
-        [
-            str(_native_binary()),
-            "tool",
-            "run",
-            "--container-exec",
-            "--root",
-            str(PROJECT_ROOT),
-            "vl-convert",
-            "--",
-            "vl2svg",
-            "--input",
-            invalid_path.name,
-            "--output",
-            str(failed_output),
-            "--vl-version",
-            "6.1",
-        ],
-        cwd=PROJECT_ROOT,
-        check=False,
-        capture_output=True,
+    failed = _run_native_renderer(
+        "vl-convert", "vl2svg", "--input", invalid_path.name, "--output",
+        str(failed_output), "--vl-version", "6.1",
     )
     assert failed.returncode != 0
     assert failed.stdout or failed.stderr
     assert not failed_output.exists()
 
+
+CSL_AUTHOR_DATE = """<?xml version="1.0" encoding="utf-8"?>
+<style
+  xmlns="http://purl.org/net/xbiblio/csl"
+  version="1.0"
+  class="in-text"
+  default-locale="en-US">
+  <info>
+    <title>AgentCanon local author-date fixture</title>
+    <id>https://example.invalid/styles/agent-canon-local-author-date</id>
+    <link
+      href="https://example.invalid/styles/agent-canon-local-author-date"
+      rel="self"/>
+    <updated>2026-10-11T00:00:00+00:00</updated>
+  </info>
+  <citation>
+    <layout prefix="(" suffix=")" delimiter="; ">
+      <group delimiter=" ">
+        <names variable="author"><name form="short"/></names>
+        <date variable="issued"><date-part name="year"/></date>
+      </group>
+    </layout>
+  </citation>
+  <bibliography>
+    <layout>
+      <group delimiter=". ">
+        <names variable="author">
+          <name name-as-sort-order="all" sort-separator=", "/>
+        </names>
+        <date variable="issued"><date-part name="year"/></date>
+        <text variable="title" prefix="LOCAL STYLE: "/>
+      </group>
+    </layout>
+  </bibliography>
+</style>
+"""
+
+
+def test_local_citations_render_and_unknown_key_fails_natively(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    """The registered native Quarto route formats local keys and propagates failure."""
+    target_root, output_root = _native_renderer_context(tmp_path, monkeypatch)
+    bibliography_path = target_root / "references.json"
+    bibliography_path.write_text(
+        json.dumps(
+            [
+                {
+                    "id": "alpha",
+                    "type": "article-journal",
+                    "author": [{"family": "Alpha", "given": "Ada"}],
+                    "title": "First local source",
+                    "container-title": "Fixture Journal",
+                    "issued": {"date-parts": [[2020]]},
+                },
+                {
+                    "id": "beta",
+                    "type": "article-journal",
+                    "author": [{"family": "Beta", "given": "Bea"}],
+                    "title": "Second local source",
+                    "container-title": "Fixture Journal",
+                    "issued": {"date-parts": [[2021]]},
+                },
+            ],
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    csl_path = target_root / "local-author-date.csl"
+    csl_path.write_text(CSL_AUTHOR_DATE, encoding="utf-8")
+    manuscript_path = target_root / "paper.md"
+    manuscript_path.write_text(
+        "A single citation [@alpha].\n\nA multiple citation [@alpha; @beta].\n",
+        encoding="utf-8",
+    )
+
+    pandoc_options = [
+        "--citeproc",
+        "--bibliography",
+        bibliography_path.name,
+        "--csl",
+        csl_path.name,
+        "--to",
+        "html",
+        "--standalone",
+        "--metadata",
+        "title=Local citation fixture",
+        "--fail-if-warnings",
+    ]
+    rendered_path = output_root / "paper.html"
+    rendered = _run_native_renderer(
+        "quarto",
+        "pandoc",
+        manuscript_path.name,
+        *pandoc_options,
+        "--output",
+        str(rendered_path),
+    )
+
+    assert rendered.returncode == 0, rendered.stdout + rendered.stderr
+    assert rendered_path.is_file()
+    rendered = rendered_path.read_text(encoding="utf-8")
+    assert "Alpha 2020" in rendered
+    assert "Alpha 2020; Beta 2021" in rendered
+    assert "LOCAL STYLE: First local source" in rendered
+    assert "@alpha" not in rendered
+    assert "@beta" not in rendered
+
+    unresolved_path = target_root / "unresolved.md"
+    unresolved_path.write_text(
+        "An unresolved citation [@unknown-source].\n",
+        encoding="utf-8",
+    )
+    failed = _run_native_renderer(
+        "quarto",
+        "pandoc",
+        unresolved_path.name,
+        *pandoc_options,
+        "--output",
+        str(output_root / "unresolved.html"),
+    )
+    assert failed.returncode != 0, failed.stdout + failed.stderr
+    assert b"unknown-source" in failed.stdout + failed.stderr
+
+
+def test_quarto_render_reads_back_citations_with_local_svg_asset(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    """One native HTML render contains both local citeproc output and asset data."""
+    target_root, output_root = _native_renderer_context(tmp_path, monkeypatch)
+    (target_root / "_quarto.yml").write_text(
+        "project:\n  type: default\n",
+        encoding="utf-8",
+    )
+    (target_root / "references.json").write_text(
+        json.dumps(
+            [
+                {
+                    "id": "alpha",
+                    "type": "article-journal",
+                    "author": [{"family": "Alpha", "given": "Ada"}],
+                    "title": "Local asset citation fixture",
+                    "container-title": "Fixture Journal",
+                    "issued": {"date-parts": [[2020]]},
+                }
+            ],
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    (target_root / "local-author-date.csl").write_text(
+        CSL_AUTHOR_DATE,
+        encoding="utf-8",
+    )
+    asset_bytes = (
+        b'<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2">'
+        b"<title>local-asset-citation-fixture</title>"
+        b'<rect width="2" height="2" fill="#123456"/></svg>\n'
+    )
+    (target_root / "figure.svg").write_bytes(asset_bytes)
+    source = target_root / "paper.qmd"
+    source.write_text(
+        "---\n"
+        'title: "Citation and local asset"\n'
+        "bibliography: references.json\n"
+        "csl: local-author-date.csl\n"
+        "format:\n"
+        "  html:\n"
+        "    embed-resources: true\n"
+        "execute:\n"
+        "  enabled: false\n"
+        "---\n\n"
+        "A local citation [@alpha].\n\n"
+        "![Local asset](figure.svg)\n",
+        encoding="utf-8",
+    )
+
+    output = output_root / "citation-with-asset.html"
+    rendered_result = _run_native_renderer(
+        "quarto",
+        "render",
+        source.name,
+        "--to",
+        "html",
+        "--no-execute",
+        "--output-dir",
+        str(output_root),
+        "--output",
+        output.name,
+    )
+    assert rendered_result.returncode == 0, (
+        rendered_result.stdout + rendered_result.stderr
+    )
+    assert output.is_file()
+    rendered = output.read_text(encoding="utf-8")
+    assert "Alpha 2020" in rendered
+    assert "LOCAL STYLE: Local asset citation fixture" in rendered
+    asset_data_uri = "data:image/svg+xml;base64," + base64.b64encode(
+        asset_bytes
+    ).decode("ascii")
+    assert asset_data_uri in rendered
+    assert "[@alpha]" not in rendered
 
 if __name__ == "__main__":
     unittest.main()

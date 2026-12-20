@@ -910,7 +910,6 @@ entries:
       - documents/contracts/quarto-html-output.toml
     tests:
       - tests/agent_tools/test_tool_dispatch.py
-      - tests/agent_tools/test_paper_writing_citeproc.py
 
   - id: vl-convert
     summary: Converts a selected native Vega-Lite specification to a static artifact with the official shared CLI.
