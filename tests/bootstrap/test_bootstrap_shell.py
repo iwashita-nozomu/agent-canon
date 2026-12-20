@@ -1229,6 +1229,17 @@ exit "$rc"
     assert "record" not in callbacks_text
 
 
+def _advance_fixture_image(repository: Path, generation: str) -> None:
+    """Give the test its own environment key without forcing a cache miss in production."""
+    dockerfile = repository / "bootstrap/container/image/Dockerfile"
+    with dockerfile.open("a", encoding="utf-8") as stream:
+        stream.write(f"\nENV AGENT_CANON_FIXTURE_ENV={os.urandom(8).hex()}-{generation}\n")
+    subprocess.run(
+        ["git", "-C", str(repository), "commit", "-qm", generation, "--", str(dockerfile)],
+        check=True,
+    )
+
+
 def test_fake_docker_install_two_forced_updates_and_rollback_toggle(
     tmp_path: Path,
 ) -> None:
@@ -1374,29 +1385,7 @@ def test_fake_docker_install_two_forced_updates_and_rollback_toggle(
     assert smoke.returncode == 0, smoke.stderr
     assert "usage: agent-canon generate-agent-improvement-guide" in smoke.stdout
     active_ref, image_a = active_image()
-    # ``--local-build`` reuses an existing image reference by design. Advance
-    # the fixture's actual image input between updates so the digest owner
-    # selects a new environment image; the image-ID rollback oracle remains
-    # meaningful without a FORCE_BUILD test-only escape hatch.
-    bootstrap_link = repository / "bootstrap"
-    if bootstrap_link.is_symlink():
-        bootstrap_link.unlink()
-    else:
-        shutil.rmtree(bootstrap_link)
-    shutil.copytree(ROOT / "bootstrap", bootstrap_link, symlinks=True)
-    dockerfile = bootstrap_link / "container" / "image" / "Dockerfile"
-    dockerfile.write_text(
-        dockerfile.read_text(encoding="utf-8") + "\nENV AGENT_CANON_FIXTURE_ENV=B\n",
-        encoding="utf-8",
-    )
-    subprocess.run(
-        ["git", "-C", str(repository), "add", "bootstrap/container/image/Dockerfile"],
-        check=True,
-    )
-    subprocess.run(
-        ["git", "-C", str(repository), "commit", "-qm", "fixture environment B"],
-        check=True,
-    )
+    _advance_fixture_image(repository, "B")
     first = run("update", "--local-build")
     assert first.returncode == 0, first.stderr
     assert not first.stderr
@@ -1409,18 +1398,29 @@ def test_fake_docker_install_two_forced_updates_and_rollback_toggle(
     assert rollback_id_a == image_a
     assert docker_state["images"][rollback_ref_a]["Id"] == image_a
 
-    dockerfile.write_text(
-        dockerfile.read_text(encoding="utf-8") + "\nENV AGENT_CANON_FIXTURE_ENV=C\n",
-        encoding="utf-8",
-    )
-    subprocess.run(
-        ["git", "-C", str(repository), "add", "bootstrap/container/image/Dockerfile"],
-        check=True,
-    )
-    subprocess.run(
-        ["git", "-C", str(repository), "commit", "-qm", "fixture environment C"],
-        check=True,
-    )
+    # A pulled image has no host-specific label. Only its rollback tag
+    # identifies this installation. A stopped container still pins an image.
+    images = docker_state["images"]
+    marker = rollback_ref_a.removesuffix(image_a[7:])
+    protected = {}
+    for digit in ("a", "b", "c"):
+        record = {
+            "Id": "sha256:" + digit * 64,
+            "Config": {"Labels": {"io.agent-canon.runtime": "shared-v1"}},
+        }
+        protected[marker + digit * 64] = record
+    protected["other-project:keep"] = protected[marker + "a" * 64]
+    protected[marker + "c" * 64]["Id"] = "sha256:" + "d" * 64
+    images.update(protected)
+    docker_state["containers"]["stopped"] = {
+        "Id": "stopped",
+        "Image": "sha256:" + "b" * 64,
+        "Config": {"Labels": {}},
+        "State": {"Running": False},
+    }
+    state_path.write_text(json.dumps(docker_state), encoding="utf-8")
+
+    _advance_fixture_image(repository, "C")
     second = run("update", "--local-build")
     assert second.returncode == 0, second.stderr
     assert not second.stderr
@@ -1432,6 +1432,9 @@ def test_fake_docker_install_two_forced_updates_and_rollback_toggle(
     docker_state = json.loads(state_path.read_text(encoding="utf-8"))
     assert rollback_id_b == image_b
     assert docker_state["images"][rollback_ref_b]["Id"] == image_b
+    assert rollback_ref_a not in docker_state["images"]
+    assert active_ref not in docker_state["images"]
+    assert protected.items() <= docker_state["images"].items()
 
     rolled_back = run("rollback")
     assert rolled_back.returncode == 0, rolled_back.stderr
@@ -3526,6 +3529,10 @@ def test_real_docker_forced_updates_retain_previous_images(tmp_path: Path) -> No
     home.mkdir()
     control.mkdir()
     create_source_checkout(repository)
+    subprocess.run(
+        ["git", "-C", str(repository), "remote", "set-url", "origin", str(repository)],
+        check=True,
+    )
     environment = {**os.environ, "HOME": str(home), "AGENT_CANON_DOCKER": docker}
     common = [
         str(BOOTSTRAP),
@@ -3534,12 +3541,13 @@ def test_real_docker_forced_updates_retain_previous_images(tmp_path: Path) -> No
         "--control-parent-root",
         str(control),
     ]
-    runtime = repository / ".runtime"
+    runtime = control / ".runtime"
     retained_images: dict[str, str] = {}
 
     def run(operation: str) -> subprocess.CompletedProcess[str]:
+        options = ["--local-build"] if operation in {"install", "update"} else []
         return subprocess.run(
-            [*common, operation],
+            [*common, operation, *options],
             check=False,
             capture_output=True,
             text=True,
@@ -3566,9 +3574,11 @@ def test_real_docker_forced_updates_retain_previous_images(tmp_path: Path) -> No
         )
 
     try:
+        _advance_fixture_image(repository, "A")
         installed = run("install")
         assert installed.returncode == 0, installed.stderr
         image_a = active_id()
+        _advance_fixture_image(repository, "B")
         first = run("update")
         assert first.returncode == 0, first.stderr
         assert not first.stderr
@@ -3576,6 +3586,7 @@ def test_real_docker_forced_updates_retain_previous_images(tmp_path: Path) -> No
         retained_images[plan_value("image-ref")] = plan_value("image-id")
         assert image_b != image_a
         assert image_a in retained_images.values()
+        _advance_fixture_image(repository, "C")
         second = run("update")
         assert second.returncode == 0, second.stderr
         assert not second.stderr
@@ -3591,8 +3602,11 @@ def test_real_docker_forced_updates_retain_previous_images(tmp_path: Path) -> No
                 text=True,
                 timeout=30,
             )
-            assert inspected.returncode == 0, inspected.stderr
-            assert inspected.stdout.strip() == image_id
+            if image_id == image_a:
+                assert inspected.returncode != 0
+            else:
+                assert inspected.returncode == 0, inspected.stderr
+                assert inspected.stdout.strip() == image_id
         rolled_back = run("rollback")
         assert rolled_back.returncode == 0, rolled_back.stderr
         assert not rolled_back.stderr

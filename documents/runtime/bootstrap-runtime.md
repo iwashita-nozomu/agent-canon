@@ -254,6 +254,14 @@ checks out, merges, rebases, resets, or pulls Git state. It selects the
 environment key, reuses an exact local `:env-<key>` image when possible, and
 otherwise pulls or builds that environment once. A handled pull/build or
 activation failure restores the existing v2 generation, container, and image.
+After a successful image change, `update` and `sync` retain the active and
+previous image IDs. Under the replacement lock the host retires older local
+tags only when the runtime label and the exact control-specific rollback tag
+match the image ID. A unique matching GHCR environment tag is removed first,
+then the rollback tag. Other tags or any container using the image (including
+a stopped one) prevent removal. An inventory or removal failure warns and
+leaves cleanup for a subsequent image change. Registry images are untouched.
+
 `sync` is the one-shot source/update route. Under `replacement.lock`, it runs
 `git -C <install-root> fetch origin main` followed by
 `git -C <install-root> checkout --force -B main FETCH_HEAD`, leaving the

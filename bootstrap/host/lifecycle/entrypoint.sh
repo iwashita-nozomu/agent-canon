@@ -2645,6 +2645,41 @@ _agent_canon_activate_resident() {
   _agent_canon_record_active_container "$container"
 }
 
+# Distribution images lack the local control label. Only the exact rollback
+# tag we created for an immutable ID proves ownership of that generation.
+_agent_canon_retire_expired_images() {
+  local active=$1 previous=$2 digest listing id repo tag users ref observed
+  local -A retained=() environment=() shared=()
+  digest=$(_agent_canon_control_digest) || return 1
+  listing=$("$AGENT_CANON_DOCKER_CMD" image ls --no-trunc \
+    --filter 'label=io.agent-canon.runtime=shared-v1' \
+    --format '{{.ID}}\t{{.Repository}}\t{{.Tag}}') || return 1
+  while IFS=$'\t' read -r id repo tag; do
+    [[ "$id" =~ ^sha256:[0-9a-f]{64}$ && "$id" != "$active" && "$id" != "$previous" ]] || continue
+    if [[ "$repo:$tag" == "agent-canon-tools:${digest:0:16}-rollback-${id#sha256:}" ]]; then
+      retained[$id]=$repo:$tag
+    elif [[ "$repo" == ghcr.io/iwashita-nozomu/agent-canon && "$tag" =~ ^env-[0-9a-f]{64}$ &&
+            -z "${environment[$id]:-}" ]]; then
+      environment[$id]=$repo:$tag
+    else
+      shared[$id]=1
+    fi
+  done <<<"$listing"
+
+  for id in "${!retained[@]}"; do
+    [[ -z "${shared[$id]:-}" ]] || continue
+    users=$("$AGENT_CANON_DOCKER_CMD" container ls --all --quiet --filter "ancestor=$id") || return 1
+    [[ -z "$users" ]] || continue
+    # Drop the marker last so an interrupted cleanup remains discoverable.
+    for ref in "${environment[$id]:-}" "${retained[$id]}"; do
+      [[ -n "$ref" ]] || continue
+      observed=$("$AGENT_CANON_DOCKER_CMD" image inspect --format '{{.Id}}' "$ref") || return 1
+      [[ "$observed" == "$id" ]] || return 1
+      "$AGENT_CANON_DOCKER_CMD" image rm "$ref" >/dev/null || return 1
+    done
+  done
+}
+
 _agent_canon_replace_resident_locked() {
   local candidate_image_ref=$1
   local replacement_operation=${2:-update}
@@ -2803,6 +2838,11 @@ _agent_canon_replace_resident_locked() {
       _agent_canon_json_error rollback_failed "candidate failure recovery was incomplete"
       return 2
     fi
+  fi
+  if ((rc == 0 && resident_reused == 0)) && [[ "$replacement_operation" == update &&
+      -n "$old_image_id" && "$old_image_id" != "$candidate_image_id" ]]; then
+    _agent_canon_retire_expired_images "$candidate_image_id" "$old_image_id" ||
+      _agent_canon_json_warning image_cleanup_pending "expired image cleanup deferred after successful update"
   fi
   unset AGENT_CANON_PREVIOUS_IMAGE_ID AGENT_CANON_PREVIOUS_IMAGE_REF
   if ((resident_reused == 1 && rc == 0)); then
