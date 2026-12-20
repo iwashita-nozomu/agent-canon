@@ -16,12 +16,8 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/dependenc
 
 ## Before prose
 
-読者の問い、必要な根拠、節ごとの役割と順序を本文の前に決めます。
-既存の構成で足りる部分は再利用し、根拠が不足する箇所は構成に戻って直します。
-入力が仕様書なら[要求と例の区別](long-form-writing.md#specification-input)を保ちます。
+読者の問い、根拠、各節の役割と順序を先に決めます。既存構成を使い、根拠が不足する箇所だけ直します。仕様書は[要求と例の区別](long-form-writing.md#specification-input)を保ちます。
 
 ## Minimal structure decision
 
-読む目的と責務が同じ説明はまとめ、別の場面から参照します。
-章立てに沿って[図にする関係](code-visualization.md)と
-[見せたい結果](result-visualize.md#chart-families)を決め、必要な図を作ってから本文を執筆します。
+同じ目的・責務の説明は正本にまとめます。章立てに沿い[関係図](code-visualization.md)・[結果の図](result-visualize.md#chart-families)を決め、必要な図を本文より先に作ります。

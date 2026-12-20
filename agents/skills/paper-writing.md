@@ -14,21 +14,18 @@ upstream design ../../documents/contracts/quarto-html-output.toml Quarto/Pandoc 
 
 ## Procedure
 
-Establish the contribution and audience. Follow [academic-writing](academic-writing.md)
-for assumptions, notation, evidence and AI disclosure. Plan sections and figures
-before drafting. Reuse the existing manuscript and bibliography.
+Define the contribution and audience; reuse the manuscript and bibliography.
+Use [academic-writing](academic-writing.md) for evidence and notation, and
+[structure planning](structure-planning.md#before-prose) for the argument and figures.
 
-- The abstract connects the question, method, main result and implication.
-- The introduction and related work explain the gap and prior claims.
-- Methods describe the assumptions, derivation and reproducible setup.
-- Results present [numerical findings before runtime findings](report-writing.md#numerical-and-runtime-results).
-- Discussion explains the findings, limitations and scope of the conclusion.
+- Abstract: question, method, main result and implication.
+- Introduction and related work: gap and prior claims.
+- Methods: assumptions, derivation and reproducible setup.
+- Results: [numerical findings, then runtime](report-writing.md#numerical-and-runtime-results).
+- Discussion: interpretation, limitations and scope.
 
-Review the manuscript against its sources and figures. Repair gaps in the
-argument before line editing. Recheck the abstract and conclusions after
-substantive changes. For venue-specific guidance, use an installed
-[ML paper writing skill](https://github.com/Orchestra-Research/AI-Research-SKILLs/blob/main/20-ml-paper-writing/ml-paper-writing/SKILL.md)
-when relevant to the requested section.
+Fix argument gaps before line edits, then recheck the abstract and conclusions.
+Use the installed [ML paper skill](https://github.com/Orchestra-Research/AI-Research-SKILLs/blob/main/20-ml-paper-writing/ml-paper-writing/SKILL.md) for relevant venue-specific guidance.
 
 ## Citation rendering
 
