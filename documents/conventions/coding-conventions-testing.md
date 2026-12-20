@@ -14,7 +14,7 @@ downstream design ../../agents/skills/pr-processing.md consumes Issue-linked rep
 
 ## この文書の読み方
 
-この文書は、test placement、unit test contract、contract-only wrapper gate、実行方法、想定解と標準出力ログ、pytest fixtures、乱数・大規模テスト、禁止事項を説明します。初めての作業では Source Basis とクイックリファレンスを読み、テスト追加時は配置と Unit Test Contract へ進みます。失敗診断や fixture 設計では実行方法、標準出力ログ、fixtures、乱数の章を確認します。
+新規テストは [配置](#2-配置と分類) と [独立 oracle](#3-unit-test-contract)、バグは [再現証拠](#22-bug-reproduction-evidence)、wrapper は [静的検証](#32-contract-only-wrapper-gate) を先に参照します。
 
 ## Source Basis
 
@@ -35,150 +35,41 @@ downstream design ../../agents/skills/pr-processing.md consumes Issue-linked rep
 - Test design flexibility source packet:
 - [references/test-design-flexibility.md](../../references/test-design-flexibility.md)
 
-## 🚀 クイックリファレンス
-
-**初めての場合**: まずこのセクションをお読みください
-
-| 用途 | コマンド | 詳細 |
-|---|---|---|
-| **最初の pytest 実行** | `pytest tests/<subdir>/test_*.py -v` | → [実行方法](#4-実行方法) |
-| **ユニットテスト作成** | bounded behavior example + 明示 expected | → [Unit Test Contract](#3-unit-test-contract) |
-| **契約だけの wrapper** | static contract validation + canonical command evidence | → [Contract-Only Wrapper Gate](#32-contract-only-wrapper-gate) |
-| **統合テスト設計** | 異なるレイヤー・複数ケース | → [分類](#2-配置と分類) |
-| **エッジケーステスト** | 乱数 seed 固定 + 悪条件 | → [乱数](#7-乱数大規模テスト) |
-| **テスト失敗の診断** | JSON ログを `tests/logs/` 確認 | → [実行方法](#4-実行方法) |
-
----
-
 ## 1. 対象と目的
 
-- 対象は `tests/` 配下のテストです。
-- 目的は、behavior を bounded、決定的、保守しやすい形で検証することです。
-- 科学計算・数値コードでは、unit test、small smoke、reference comparison、
-  task automation を組み合わせ、変更のたびに同じ検証を再実行できるようにします。
+科学・数値コードは bounded な事例、独立した参照比較、選択した validation で同じ挙動を再検証可能にします。
 
 ## 2. 配置と分類
 
-- テストは `tests/` に集約します。
-- 分類は次の通りです。
-  - `tests/<package>/`: library / package 単位の unit test。
-  - `tests/tools/`: repo script や補助 tool の test。
-  - 外部 `experiment_runner` package 側の tests: 汎用 experiment runtime の test。
-  - `tests/integration/`: package をまたぐ結合 test。
-- 大規模ケースは `case` や `*_large` の名称で明示します。
-- unit test は Google の small test 相当として扱います。つまり、狭い対象、
-  fast、deterministic、order-independent を既定にします。
-- 外部 process、network、GPU 長時間計算、large fixture、複数 subsystem の接続を
-  前提にする場合は、unit test ではなく smoke / integration / experiment validation
-  として明示します。
+- `tests/<package>/`: 狭く・高速・決定的・順序非依存の unit。大規模ケースは `case` / `*_large` を明示。
+- `tests/tools/`: repository tool、`tests/integration/`: package 横断。汎用 runner は外部 `experiment_runner` のテスト。
+- 外部 process、network、長時間 GPU、大規模 fixture、複数 subsystem は smoke/integration/experiment validation として明示。
 
 ### 2.1 C++ test ownership
 
-- C++ test source の path、CMake manifest、target 名は selected CMake profile が所有します。
-- `root-aggregate` profile では project root entrypoint が既存の test surface を project-owned
-  configure graph へ接続します。consumer が既に持つ path (例: `test/cpp/`) を別の universal
-  `tests/cpp/` path へ移しません。
-- `consumer-local` profile では、選択した `tests/cpp/<test-id>/CMakeLists.txt` がその test
-  consumer の configure/build/test route を所有し、無関係な consumer graph を要求しません。
-- AgentCanon runtime/template tests は AgentCanon の `tests/`、cppdev の数値・数学・NN oracle
-  tests は cppdev の owning repository に置き、derived project の C++ test surface へ複製しません。
-  production source tree に test compatibility path を作成しません。
-- Test executable、production provider target、CTest registration の名前は project-owned です。
-  C++ test validation は selected profile と同じ project build tree を使います。
+CMake の selected profile が path、target、CTest、build tree を所有します。root-aggregate は既存の test path を root graph へ接続し、consumer-local は選択した `tests/cpp/<test-id>/CMakeLists.txt` に閉じます。AgentCanon と cppdev のテストはそれぞれの owner に置き、derived project や production tree に互換パスやコピーを作りません。
 
 ### 2.2 Bug reproduction evidence
 
-再現証拠を保存することと、新しい恒久回帰 test を採用することは別の判断です。
-Issue を判断・経緯の入口、Git を必要な再現ソースの保存先にします。まず既存 test、
-static checker、integration evidence の組み合わせが対象 failure を識別し、契約を
-保証できるか確認します。十分なら新しい Issue 専用 test は要求せず、その根拠と
-既存 validation の参照を Issue に残します。新規 test の admission は既存 owner に
-従い、再現コードの有無や Issue 番号だけでは activation しません。
+再現証拠と恒久テストの採用は別です。既存 test/static/integration の組合せで失敗と要求を識別できれば、その参照を Issue に残すだけで十分です。
 
 #### 保存先の選択
 
-| 再現の形 | 保存・参照先 |
-| --- | --- |
-| 既存 test 基盤で再現・判定できる | 必要な case を既存の責務別 test に統合し、その case 自体を再現コードとする。既存 case で十分なら参照だけにする。 |
-| 特殊な環境や操作が必要で通常 test に載せにくい | 所有 repository の既存 test root を使い、必要時だけ `tests/repro/issue-123/` 等に最小ソースと実行説明を置く。 |
-| 既存コマンドだけで再現できる | 新しいソースや wrapper を作らず、Issue に対象 SHA、条件、コマンド、結果を残す。 |
-
-`tests/repro/issue-123/` は必要時の配置例であり、既存 directory という主張や
-一律の作成義務ではありません。consumer が `test/` または別の canonical 配置を
-持つ場合はそれに従い、改名や第二の test root を要求しません。standalone repro は
-通常 test discovery へ意図せず載せず、必要な環境と明示的な実行コマンドを README
-等の一箇所に記録します。専用 runner、framework、registry は追加しません。
+必要な回帰 case は機能 owner の既存テストへ。特殊環境でのみ必要なら owning test root の `tests/repro/issue-123/` 等に安全な最小ソースと実行説明を置き、通常 discovery の対象にしません。既存コマンドで再現できるなら Issue にコマンドだけを記録し、専用 runner、registry、第二の test root を作りません。
 
 #### 再現・判定と Issue evidence
 
-再現コードは問題の製品実装をコピーせず、実際の公開 API、CLI、build/compiler
-entrypoint 等を呼びます。可能な限り同じ入力・同じ oracle を修正前後へ適用し、
-期待する契約と対象 failure を区別します。単なる non-zero exit は再現成功では
-ありません。依存取得失敗、環境不足、別の compile error、未実行は対象バグの再現や
-修正確認と分け、確認できた範囲だけを報告します。
-
-既存の Issue 本文または evidence comment に、次を一続きで残します。新しい
-packet、台帳、固定 schema を作る必要はありません。
-
-- repository-qualified Issue、対象製品コードの commit SHA、再現ソースの commit
-  SHA とファイル固定リンクを区別する。既存 test が再現なら、その case を指す。
-- 再現に必要な入力・環境特性・依存 version、実行コマンド、期待結果と実結果を残す。
-  元の実ホストや絶対 path は必須にせず、同じ性質を検証できる管理可能な fixture を使う。
-  別 SHA の再現ソースを使う場合は適用方法も明示する。
-- 修正後に検証した exact SHA と同じ oracle の結果、継続的に保証する既存 test /
-  checker / integration evidence、未検証範囲と理由を残す。
-
-ファイルリンクは浮動する `main` / branch ではなく commit SHA 固定にします。
-PR 未完成でも、再現ソースが得られた時点で Issue 番号入りの作業 branch に commit・
-push し、完了報告や引継ぎの前に Issue から辿れるようにします。既存ソースや
-コマンドだけで十分な場合は、このためだけの commit は作りません。
-秘密情報・個人情報・大型実データ・生成ログを再現ソースとして commit せず、
-最小の安全な入力、生成方法、または既存のアクセス制御された保存先を参照します。
+実 API/CLI/build を呼び、修正前後で同じ入力と独立 oracle を使います。non-zero や依存・環境不足、別エラー、未実行は対象バグの再現ではありません。repository-qualified Issue に対象/再現/修正後の SHA を区別して書き、SHA 固定のファイルリンクや既存 case、入力・環境・依存、コマンド、期待値と観測値、継続検証と未確認範囲を残します。必要な再現ソースは PR 完成を待たず Issue 付き branch から参照可能にします。既存ソースだけで足りる場合は新 commit 不要。秘密・個人情報・大型実データ・生ログは commit しません。
 
 #### 修正後の整理
 
-恒久 test は Issue 番号ではなく保証する機能・性質の owner に配置します。
-統合後に standalone repro を重複維持せず、Issue に元の固定リンクと統合先を残して
-不要なコピーを削除します。特殊環境の再調査など独立した用途がある場合だけ、
-保持理由と実行条件を残して維持します。未 merge の branch を唯一の保存先とする
-場合は、branch を処分する前に必要なソースと参照を維持対象の履歴へ引き継ぎます。
-履歴保存のために既知 failure を通常 CI へ恒久登録したり、skip / xfail を理由なく
-残したりしません。検証不能時の status と publication は既存の GitHub lifecycle
-owner に従い、証拠を保存しただけで修正検証済みとは扱いません。
+回帰テストは機能 owner に統合し、Issue に元と統合先を示して不要な standalone を削除します。独立した用途で残す場合は理由と条件を残し、branch 処分時に必要な履歴を引き継ぎます。履歴保存だけで CI の既知 failure や根拠なしの skip/xfail を常設せず、未検証を検証済みと扱いません。
 
 ### Test classification axes
 
-分類は別々の問いに答える軸として扱い、必要なものを組み合わせます。
-すべての軸を埋める checklist ではありません。
+Scope（unit/API/integration/system）、Purpose（contract/regression/robustness/performance）、Technique（example/property/metamorphic/differential/snapshot）、実行条件・規模を独立に選びます。ラベルで case を増やさず、新しい観測経路・保証にだけ追加します。Smoke は短い選択セットであり、no-crash は保証の証拠ではありません。
 
-| 軸 | 問うこと | 例 |
-|---|---|---|
-| Scope | どの境界で観測するか | unit / service・API / integration / system / end-to-end |
-| Purpose | どの保証を調べるか | contract / regression / robustness / performance |
-| Technique | どう入力と oracle を選ぶか | example-based / property-based / metamorphic / differential / snapshot |
-| Execution environment and size | どの実行条件と資源量が必要か | isolated local / process・network・GPU / small・large |
-
-ひとつの test は複数軸のラベルを持てます。たとえば、既知 regression を
-property-based technique で小さな unit scope 上で検証できます。ラベルが重なるだけで
-test を複製せず、同じ性質を区別する既存 case と oracle を再利用します。追加 case は、
-異なる observable path または未保証の性質がある場合に限ります。
-
-`smoke` は scope の種類ではなく、重要な経路を短時間で確かめるために選んだ validation
-set です。複数 scope や technique の case を含められます。process success や no-crash
-だけで要求された性質を確認したことにはなりません。
-
-静的解析・型検査・compile check は、それぞれの checker が判定するソースや型の制約を
-示します。実行 test は対象 API の behavior を指定入力で観測し、formal proof は明示した
-model と仮定の下で命題を示します。根拠の種類と、それが支える claim を区別し、相互に
-置き換えません。
-
-Python tool の Rust port では、既存の契約入力・前提と独立した oracle を再利用し、
-同じ API behavior を比べられるようにします。Rust の境界や serialization が違う場合は、
-合意した入力 domain、API action、要求 property を保ったまま fixture/setup を調整します。
-前提を満たす入力が owning API に届いて property が崩れる場合は実装側の regression 候補です。
-fixture または runtime 条件が経路を成立させていない場合は setup / execution condition の
-問題として切り分け、製品 behavior の regression と扱いません。fixture の言語や owner は
-個別に判断し、port を理由に test code 全体を一律に書き換えません。
+静的解析はソース・型、実行テストは指定入力での挙動、形式証明は仮定下の命題を確認し、相互に代用しません。Rust port でも契約と独立 oracle を保持し、同じ前提を満たして API が失敗した場合と、fixture/環境が前提を満たさない場合を区別します。
 
 ## 2.5 Semantic responsibility test ownership
 
@@ -192,43 +83,13 @@ property や内部形状を test へ移しません。
 
 ## 3. Unit Test Contract
 
-テストは、契約上の入力・前提を準備し、対象 API を作用させ、要求された性質を
-独立した oracle で確認します。入力と fixture は前提を具体化し、製品 API は要求された
-作用を実装し、assertion は観測結果の性質を判定します。実行可能であることだけでは
-その性質の証明にならず、通常の実行テストは実際に検証したケースの証拠です。
+前提を具体化した fixture で owning API を実行し、独立 oracle で観測結果を判定します。入力不足は入力/setup、契約を満たす入力で挙動が欠ければ実装を修正。製品の処理をテストで実装したり、oracle を弱めたりしません。要求契約や仮定を変更する案は既存の [Decision Order](../../agents/skills/agent-orchestration.md#decision-order) に従います。
 
-修正範囲は、期待する入力・前提と API が実際に受け取った値、要求された作用と
-観測結果を比較して決めます。必要な前提を準備できていなければテストの入力・setup を、
-前提を満たしても要求された作用が欠けていれば owning API を修正します。環境不足や
-未実行だけでは API の欠陥と断定しません。テスト側に製品の作用を実装して補ったり、
-oracle を弱めたりして API の欠落を隠しません。合意済みの契約を完成する修正は認可範囲内で
-進めます。入力の仮定・対象範囲・要求する性質や主要方針を変える案は、
-[Decision Order](../../agents/skills/agent-orchestration.md#decision-order) に従い変更前に確認します。
-
-unit test は「1 つの観測可能 behavior に対する concrete example」です。
-実装内部の call sequence や private helper の存在を固定するものではありません。
-単に script、CLI、checker、import、compile、type check、format check が
-exit code 0 で終わることだけを見る test は unit test ではありません。
-その性質を static analysis / checker / CI gate が所有している場合は、
-pytest wrapper を作らず、その checker を validation route に入れます。
-
-変更耐性のある test design は、次の 8 軸を先に固定します。
-
-- `Contract Source`: user request、approved design、documented external contract、public behavior、regression evidence のどれを根拠にするか。
-- `Behavior Contract`: どの observable behavior、failure mode、diagnostic key を固定するか。
-- `Observation Level`: unit、service/API、CLI、integration、acceptance のどこで見るか。
-- `Observable Outcome`: expected value、exception class/category、documented public response shape、public state mutation、diagnostic key、public failure mode のどれを見るか。
-- `Oracle`: literal expected、known reference、exception type、state change、property、metamorphic relation のどれか。
-- `Input Space`: concrete regression、boundary table、random/property generator、metamorphic follow-up input のどれか。
-- `Adequacy Evidence`: branch/edge coverage、mutation score、regression replay、manual review のどれで assertion の強さを確認するか。
-- `Do Not Freeze`: private helper、internal call sequence、mock order、全文 error prose、stdout 全文一致など、public contract でない実装詳細を固定しない根拠。
+一つの観測可能な behavior を検証し、internal call order、private helper、全文 diagnostic は契約でない限り固定しない。compile/import/tool の成功だけを見る wrapper は作らず、static checker を直接実行します。保証の根拠、挙動、観測境界・結果、oracle、入力範囲、assertion の妥当性、固定しない内部詳細を test plan で選びます。
 
 ### 3.1 数値挙動の検証
 
-製品 API の数値挙動を確かめるときは、契約上の入力で通常の API を呼び、
-独立した根拠のある期待値で要求された結果を確認します。
-数理的な性質は前提からの導出または前提を満たす反例で判定します。
-数値試行や代入でその成否を判定する検査プログラムは、一時スクリプトを含めて作成禁止です。
+通常の API に契約内入力を与え、独立した期待値と比較します。数理命題は前提からの導出か前提内の反例で判定し、数値試行・代入プログラムをその判定に使いません。
 
 ### 3.2 Contract-Only Wrapper Gate
 

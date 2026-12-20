@@ -26,31 +26,11 @@ downstream design ../../agents/canonical/CODEX_ROUTING.md unresolved routing dec
 
 ## Purpose
 
-[AGENTS.md](../../AGENTS.md) is the source entrypoint;
-[ROOT_AGENTS.md](../../ROOT_AGENTS.md) is the portable common base. Keep shared
-constraints self-contained and task-specific procedures with their owners. A short
-entrypoint is not sufficient if its links require all details to be read at startup.
-The governing goal is a usable route at the point of the dependent decision/action.
+[AGENTS.md](../../AGENTS.md) is the source entrypoint; [ROOT_AGENTS.md](../../ROOT_AGENTS.md) owns portable common constraints. Route a needed decision at its point of use, not every link on startup.
 
 ## Model
 
-Let `E` be the entrypoints, `H(e)` their ordered level-2 headings, `A(e)` the permitted
-headings, `P(e)` procedural syntax, and `owner(r)` the canonical owner of a responsibility.
-The entrypoint invariants are `H(e) = A(e)` and `P(e) = empty`: no fenced commands,
-numbered recipes, nested procedure headings, or duplicated owner policy. An entry
-routes a task-specific responsibility to its owner instead of reimplementing it.
-Operational marker contracts are owned outside `E`.
-
-A reader route connects a source section, a condition decidable before the dependent
-action, and an existing destination section. Reachability, activation, and timing are
-distinct obligations. An index establishes discovery; the actual consumer's conditional
-link establishes where to apply the rule. A link or dependency header alone activates
-neither the entire document nor all its descendants. Reuse unchanged owner context.
-
-These are design invariants over existing Markdown links, catalog entries, and
-workflow conditions, not a new routing registry, include language, or reading ledger.
-Code/LSP dependency traversal still follows the changed contract through affected
-consumers; document reading stops at the facts needed for the current decision.
+An entrypoint has exactly its ordered level-2 headings and no fenced commands, recipe, nested procedures or duplicated owner policy. An actionable route has a source section, a condition resolvable before the dependent action and a reachable existing owner section. A link or dependency header alone activates nothing; reuse unchanged context. Task reading stops at sufficient facts; code dependency analysis still follows affected consumers. No new include, registry or reading ledger.
 
 ## Allowed information architecture
 
@@ -121,29 +101,11 @@ live projection, or alternate singular `AGENT.md` alias is added.
 
 ## Template boundary
 
-[`project_template`](https://github.com/iwashita-nozomu/project_template/blob/main/AGENTS.md)
-has used an installed ROOT pointer and owns its local instructions. That pointer
-is optional navigation, not an automatically delivered rule. Migrate downstream
-entrypoints explicitly via their owners; this source change does not edit them.
-The source-free composer remains independent of the template.
+The [consumer template](https://github.com/iwashita-nozomu/project_template/blob/main/AGENTS.md) owns its local file. An optional ROOT pointer is navigation, not a delivered rule. Consumer migration is explicit; the source-free composer does not depend on the template.
 
 ## Responsibility-based document split
 
-Source details remain in ROOT_IMPLEMENTATION, ROOT_EXECUTION and ROOT_DELIVERY.
-The five Codex phase owners keep their established section anchors, including
-`4. Run Bootstrap` and `5. Implementation`, for existing readers and packet producers.
-Operational markers stay in their actual canonical owner rather than being copied
-to root entrypoints to satisfy a test.
-
-Task execution uses the agreed scope, selected design and validation owners,
-and actual results. Native Codex tools provide collaboration; Git and the
-conversation carry scope and handoff. Family selection comes from task_catalog.
-
-Source execution failures route directly to Notes Lifecycle. Artifact creation routes
-to document placement/naming and consumer-reference updates at the moment a document
-is created, split, moved or retired. Skill dictionary entries expose conditional
-candidates without changing prerequisite order; public failure notes stay with their
-owning Notes Lifecycle rather than widening private-learning discovery metadata.
+Details live in ROOT_IMPLEMENTATION / ROOT_EXECUTION / ROOT_DELIVERY; keep the established five Codex phase anchors, including `4. Run Bootstrap` and `5. Implementation`. Operational markers stay with actual owners. Code collaboration uses native Codex tools; Git and the conversation hold scope/handoff. Failures use Notes Lifecycle, while document creation, movement or retirement uses artifact placement and consumer-reference rules.
 
 ## Codex automatic loading and on-demand reading
 

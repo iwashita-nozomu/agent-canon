@@ -14,52 +14,13 @@ downstream design ./object-oriented-design.md general OOP policy for Python clas
 特定 package 名や過去 project の前提は持ち込まず、template で再利用できる共通部分だけを残します。
 厳格な実装と文書の書きぶりは [documents/conventions/coding-conventions-house-style.md](coding-conventions-house-style.md) を併読してください。
 
-## この文書の読み方
-
-この入口文書は、Python 実装で最初に確認する scope、型注釈、アルゴリズム境界、OOP、配置、命名、数値リテラル、pyright / pytest の導線をまとめます。まずクイックスタートで関連規約へ飛び、よくある間違いと [Docstring Semantic Contract](./DOCSTRING_GUIDE.md) の Python adapter で公開境界の最小形を確認します。後半は行長、import と責務境界、helper-first 禁止、SOLID、目次、変更後チェックを読むための索引です。
-
 ## クイックスタート
 
-| ステップ | 内容 | 詳細 |
-|---|---|---|
-| 1 | 対象範囲を確認 | [01_scope.md](python/01_scope.md) |
-| 2 | 公開境界の型注釈を決める | [04_type_annotations.md](python/04_type_annotations.md) |
-| 3 | アルゴリズム境界を決める | [algorithm-implementation-boundary.md](../design/algorithm-implementation-boundary.md) |
-| 4 | OOP / SOLID 境界を決める | [object-oriented-design.md](./object-oriented-design.md) |
-| 5 | 配置と責務を決める | [09_file_roles.md](python/09_file_roles.md) |
-| 6 | 名前を確定する | [11_naming.md](python/11_naming.md) |
-| 7 | 数値リテラルの由来を確認 | [基本方針](common/01_principles.md#数値ハードコード検証) |
-| 8 | `basedpyright` と `pytest` を通す | [07_type_checker.md](python/07_type_checker.md), [coding-conventions-testing.md](./coding-conventions-testing.md) |
-
-## よくある間違い
-
-```python
-# NG: 公開境界なのに型がない
-def load_config(path):
-    return {"path": path}
-
-# OK: 公開境界に型と契約がある
-from pathlib import Path
-
-
-def load_config(path: Path) -> dict[str, str]:
-    """設定ファイルを読み込む。"""
-    return {"path": str(path)}
-```
+対象の型・命名・責務は [目次](#目次) の正本を選び、数値リテラルは [基本方針](common/01_principles.md#数値ハードコード検証) を確認します。変更した契約を basedpyright・pytest 等で検証します。
 
 ## Docstring projection
 
-Docstring の意味契約と canonical skeleton は [DOCSTRING_GUIDE.md](./DOCSTRING_GUIDE.md) が
-所有します。この文書は Python adapter として、次の syntax / format だけを選びます。
-
-- triple-quoted string、indentation、quote style、Google / NumPy / PEP 257-compatible な見出しを使う。
-- 各 module、class、function は responsibility を一文で示し、guide の reviewer matrix が選んだ semantic delta だけを続ける。
-- `Args`、`Returns`、`Raises`、`Yields` は読者の判断に必要な relation がある場合だけ使い、全欄を強制しない。
-- signature、annotation、namespace、access modifier、field、公開名を Docstring に再掲しない。既存の static surface と design trace が十分なら projection を省略する。
-
-Docstring の semantic clause、omission、owner return、projection anchor は guide の sparse
-trace record へ戻します。`__all__` と公開 export は次の Python public-surface owner が扱い、
-Docstring の意味契約へ混ぜません。
+[Docstring 正本](DOCSTRING_GUIDE.md)の意味・skeleton を triple quotes、Google/NumPy/PEP 257 互換の表現へ投影します。責務一文に必要な semantic delta だけ続け、`Args`/`Returns`/`Raises`/`Yields` は必要時のみ。静的表現にある署名、型、フィールド、名前は繰り返さず、投影・省略・owner 返却は既存 DIC trace へ戻します。
 
 ## Python public surface
 
@@ -69,17 +30,11 @@ Docstring の意味契約へ混ぜません。
 
 ## 現在の対象
 
-- `python/` 配下の checked-in Python package と共有 runtime
-- `tests/` 配下の pytest ベースのテスト
-- Python で書かれた `scripts/` のうち、repo 運用の正面入口になるもの
-- JAX のような framework 固有ルールは、必要な repo だけ補足として読みます
+checked-in `python/` と共有 runtime、`tests/` の pytest、運用入口の Python script が対象。framework 固有方針は必要な repo だけ選びます。
 
 ## 行長
 
-- 固定の 100 文字制限を Python 規約にしません。
-- 長い import、URL、dependency header、型注釈、表形式データなどは、無理に折り返して機械可読性や検索性を落とさないでください。
-- 行長は lint の fail 条件ではなく、可読性、既存 formatter、project-local `pyproject.toml` の明示設定に従って判断します。
-- Ruff を使う repo では、行長だけを理由に fail させたくない場合、`E501` を ignore します。
+固定 100 文字制限は設けず、可読性と project の formatter/`pyproject.toml` に従います。長い型、URL、import、header 等は機械可読性を壊して折り返しません。行長を gate にしない Ruff 設定は `E501` を ignore します。
 
 ## Import と責務境界
 

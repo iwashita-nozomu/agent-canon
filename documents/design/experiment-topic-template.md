@@ -76,20 +76,7 @@ consumerはselected CMake targetへ含まれる`topic.cpp`で`experiment::run(co
 
 ## Clauses
 
-ETC clauses below describe the existing Python scaffold profile. The C++ package
-uses the same registry contract while keeping native execution
-inside its selected CMake consumer graph.
-
-| clause | operation | resulting state | completion evidence |
-| --- | --- | --- | --- |
-| ETC-001 | README/provenanceをrunnable template rootへ統合する | copy sourceが一つになる | old document template absence、dry-run/template inventory |
-| ETC-002 | case model、registry、execution/failureを`cases.py`へ統合する | case ownerが一moduleになる | import graph、case success/failure tests |
-| ETC-003 | visualization ownerを`visualization.py`一つにする | notebook/module二重入口が消える | old notebook absence、status tests |
-| ETC-004 | artifact schema/I/Oを`run.py`、`cases.py`、`visualization.py`へ割り当てる | topic-local artifact framework fileが消える | atomic publication、schema/failure tests |
-| ETC-005 | `report/.gitkeep`と`result/.gitkeep`をmaterializeする | report/result rootsがfresh topicに存在する | create topic file inventory |
-| ETC-006 | topic-produced artifactを`result/<run-id>/raw`と`summary`へ分離する | 生結果とcompact evidenceが別ownerになる | result tree、manifest/required artifact readback |
-| ETC-007 | experiment-lifecycle skillから作成手順へ案内する | skill readerが手順へ到達する | public/canonical skill、catalog/tool command check |
-| ETC-008 | runner/docs/testsの旧pathを同じ変更で除去する | fallbackやstale consumerが残らない | forbidden-presence scan、focused suite |
+ETC-001/005/008: one source for package files, README and provenance; materialize report/result roots, with no fallback files. ETC-002/003/004/006: keep case, run and visualization owners separate and [verify the raw/summary split](#run-layout). ETC-007: use the existing [lifecycle Skill](../../agents/skills/experiment-lifecycle.md). C++ uses the same registry with its selected project-owned CMake graph.
 
 ## Module responsibility
 
@@ -220,20 +207,6 @@ python3 -m pytest -q tests/tools/test_experiment_template_contracts.py
 cargo test --manifest-path tools/runtime/dispatch/agent-canon/Cargo.toml --test managed_experiment_native
 ```
 
-## Design-to-Implementation Trace
-
-| clause | implementation | reverse evidence |
-| --- | --- | --- |
-| ETC-001/005/008 | template tree、checker | file inventoryとold path absence |
-| ETC-002 | `cases.py` | case model/execution tests |
-| ETC-003 | `visualization.py` | status and old notebook absence |
-| ETC-004/006 | `run.py` | atomic summary/raw tree tests |
-| ETC-007 | public/canonical skill、catalog/tool commands | routing alignment check |
-| C++ profile | `_cpp_template/`、template export manifest | selected CMake output、single/multi-case inventory、native launcher boundary |
-
 ## DIC status
 
-ETC-001〜ETC-008はowner、target path、state、failure semantics、validationが固定され、implementation-ready
-である。C++ profileはconsumer-selected CMake surfaceとsource-free package boundaryを持つ。旧fileを
-compatibility import、copy、symlinkとして残す変更、sibling raw path、第二visualization entry、document
-template fallbackはdesign driftとしてrejectする。
+ETC-001..008 bind the selected template source, module owners, failures and validation. Retired files must not persist as compatibility imports, copies, symlinks or fallback results.

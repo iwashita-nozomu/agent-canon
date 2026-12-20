@@ -25,106 +25,21 @@ downstream design ../../agents/skills/research-workflow.md selection data and fi
 
 ## Purpose
 
-This document is the canonical owner for why a reusable AgentCanon mechanism exists and for the narrow condition under which that responsibility should activate. It deliberately does not own one-off simplification decisions: an Issue or PR may explain why a mechanism is reduced for a particular change, while this document keeps the long-lived safety or correctness reason for the responsibility that remains.
-
-The common rule is reachability: a responsibility is selected only when the changed or requested behavior can reach the failure mode that responsibility prevents. Absence of selection is not itself an artifact, receipt, or validation result.
+A responsibility applies only when the requested or changed behavior can reach the failure it prevents. Non-selection is not validation evidence. Task-specific reduction decisions stay in their Issue/PR; this document keeps the reusable rationale.
 
 ## Skill procedure derivation
 
-A reusable way of applying a rule belongs in its existing owning Skill. Shared
-constraints remain with their common owner. Derive the operative sequence from
-the applicable condition and input: what evidence is needed, what action or tool
-produces the next result, how that result guides a decision, and when to branch,
-recover, or finish. Express the relationships needed by that task without a
-fixed field schema or a new Skill for each rule.
+Keep common constraints in their common owner and reusable procedures in the existing owning Skill. Derive the next action, observation, decision, branch, recovery and completion from the actual conditions; do not introduce a fixed schema or a new Skill per rule. Availability is not activation. A selected host Skill owns its procedure and installation/discovery; AgentCanon owns only its local input, result and acceptance boundary, not a copy or catalog entry.
 
-Assume the declared host built-in base and compose a task set from the needed
-capabilities. Availability alone does not activate a Skill. A known host-only
-operation needs no second local route or availability probe; AgentCanon adds
-only its unresolved local contract. Keep the composition at the existing Skill
-owner and reuse resolved boundaries so modularity does not impose repeated
-lookup and process work.
+For a material procedure change, record the premise and why it justifies the affected branch/order/check in the existing design. Before removing a requirement, identify the guarantee and its existing owner or the lack of a reachable failure. Keep a short operational reason next to the decision; link to the derivation. Distinguish static, reasoned and observed evidence, preserve authority and safety, and apply [KISS/YAGNI](../conventions/software-engineering-principles.md#sep-06-kiss). Wording-only edits and ordinary use do not require design-history work.
 
-When an installed host Skill owns a selected external capability, keep its
-procedure with that provider. The AgentCanon caller states when the handoff
-applies and binds the task-relevant input and returned result to its local
-source and acceptance contract; it does not copy the provider procedure or add
-the provider to the AgentCanon catalog.
-
-External Skills are installed and discovered in the Codex environment that uses
-them. Its installer owns platform and destination handling; setup entrypoints
-link to one shared installation policy.
-
-For a material change to an operation order, branch, completion check, or
-mandatory work, record in the existing owning design the governing request,
-principle, invariant, or assumption and why it supports the retained procedure.
-When reducing a requirement, trace the request, invariant, reachable failure,
-or decision it serves and check whether an existing owner already supplies its
-guarantee. Remove duplicate or unsupported work, or make path-specific work
-conditional, while preserving authority, safety, and accepted behavior. Apply
-[SEP-06 KISS](../conventions/software-engineering-principles.md#sep-06-kiss)
-and [SEP-07 YAGNI](../conventions/software-engineering-principles.md#sep-07-yagni)
-to reduce execution and maintenance cost while retaining the required outcome.
-Link the affected procedure section to this rationale; one decision may cover
-several steps. Shared principles remain in [PHILOSOPHY](../../PHILOSOPHY.md)
-and [engineering principles](../conventions/software-engineering-principles.md);
-do not copy them into individual skills.
-
-Keep a compact operative reason beside a scope, order, branch, or completion
-decision when it is needed to apply the procedure correctly. This puts the
-necessary why in the execution context. The owning design retains the full
-derivation and evidence; link to it for detail rather than copying its history
-into the Skill.
-
-Use actual specifications and evidence when they support the choice. Distinguish
-reasoned derivation, static confirmation, and observed behavior, and leave unknown
-assumptions explicit. Do not invent historical intent, alternatives, or test
-results. Review that the linked rationale supports the changed procedure; link
-existence alone is not evidence.
-
-When an AgentCanon tool executing in the [AgentCanon shared
-runtime](../../agents/skills/agent-canon-bootstrap.md#command-shape) needs
-writable cache or temporary output, assign a task-specific path under that
-runtime and pass it through that invocation's supported setting. The
-registered source target or private home may be read-only, so generated state
-stays outside the source boundary. Keep the concrete path and provider setting
-in the task context; this does not set output locations for project-native tools
-or impose a global cache convention.
-
-Update the rationale and affected procedure together when a relevant premise or
-guarantee changes. Routine wording edits and self-evident steps need no additional
-rationale. Ordinary skill use follows operative instructions and does not require
-reading design history.
+For a tool in the [shared runtime](../../agents/skills/agent-canon-bootstrap.md#command-shape) needing writes, use a task-specific path in that runtime via the invocation's setting. Source and private-home mounts may be read-only. This does not change native project paths or set a global cache rule.
 
 ## Evidence-based instruction revision
 
-Instruction revision is a proposal until the selected evidence supports adoption.
-[Rethinking Self-Evolving Agent Skills](https://arxiv.org/html/2608.02636v1)
-retains the incumbent after validation regression and freezes validation-selected
-skills before test evaluation; byte-identical score changes count as execution
-variability. This supports explicit candidate identity, outcome/regression
-criteria, and retaining the old version when evidence is insufficient. It does
-not establish that AgentCanon edits improve model performance.
+Evaluate a candidate before adoption, retain the incumbent on insufficient evidence or regression, and freeze the selected revision before independent evaluation. Changes in score for identical output are execution variability. Evidence used for revisions is selection data, even when called a holdout or supplied by a different reviewer ([#1586](https://github.com/iwashita-nozomu/agent-canon/issues/1586)). Respect existing evaluation and approval boundaries.
 
-[ACE](https://arxiv.org/html/2510.04618v1) motivates localized edits that preserve
-useful knowledge. [MCE](https://arxiv.org/html/2601.21557v1) uses skills, resulting
-contexts, and evaluation history to inform the next candidate. AgentCanon can
-reuse its existing task/evaluation records for that history.
-[Write, Execute, Refine](https://arxiv.org/html/2608.17587v1) trains a skill
-optimizer from execution feedback, including matched successes and failures.
-That motivates contrasting comparable traces when available, without requiring
-pairs for every task or importing model training, fixed teams, databases, or
-search budgets.
-
-Selection evidence answers which candidate to retain; claims about unseen tasks
-need evaluation independent of that choice. Results reused to revise a candidate
-become selection evidence even if called hold-out or produced by another reviewer.
-This is the research owner boundary tracked in
-[#1586](https://github.com/iwashita-nozomu/agent-canon/issues/1586).
-The empirical Skill links there rather than duplicating the protocol. Evaluation
-and revision remain within the user's existing authority and approval conditions;
-routine wording edits without an unresolved behavior claim keep their bounded
-validation route.
+[Rethinking Self-Evolving Agent Skills](https://arxiv.org/html/2608.02636v1) motivates incumbent retention and the independent split. [ACE](https://arxiv.org/html/2510.04618v1), [MCE](https://arxiv.org/html/2601.21557v1) and [Write, Execute, Refine](https://arxiv.org/html/2608.17587v1) motivate local edits, reusing task records and contrasting comparable traces when available. They do not establish improved AgentCanon performance or require model training, paired runs, fixed teams or search budgets.
 
 ## Validation selection and remote execution
 
@@ -140,21 +55,9 @@ Local issue/schema validation and remote GitHub reconciliation are separate resp
 
 ## Structure planning and visualization
 
-Before substantive prose, writing owners check that a usable content structure
-exists: ordered sections or points, their roles, and supporting sources. Reuse
-an adequate outline; create or complete one before drafting when it is missing,
-even if there is only one obvious order. A bounded edit preserving that structure
-does not need a new outline.
+Before substantive drafting, use or complete the ordered outline and evidence. A bounded edit keeping that structure needs no new outline. Reserve a structural-decision record for unsettled ownership, reader routes, source, split/merge or validation topology; ordinary outlines need no packet, graph, skip receipt or new approval.
 
-Unsettled owner, reader route, source of truth, split/merge boundary, or validation
-topology uses the structural-decision record. An ordinary outline does not require
-that packet, a graph/DSL, a new file, or a negative `skipped` receipt. Planning
-does not add an approval wait beyond the user's instructions and existing scope
-and decision boundaries.
-
-Visualization exists when a diagram materially reduces ambiguity in state, ownership, dependency, or many-to-many flow. Mermaid is an available representation, not a default tax on every nontrivial paragraph or process. Text or a table is sufficient when it represents the relation unambiguously; only selected diagrams require render/readback validation.
-
-Text review and optional diagrams are diagnostics for unresolved reader-flow hypotheses. They are not default acceptance gates for paragraph ordering, routine README edits, or every structure change.
+Use diagrams only when they clarify state, ownership, dependency or flows beyond text/tables; render and read back selected diagrams only. Prose/flow diagnostics address a concrete ambiguity, not a default gate.
 
 ## Experiment and object-design responsibility
 

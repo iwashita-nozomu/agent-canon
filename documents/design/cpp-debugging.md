@@ -14,19 +14,7 @@ downstream implementation ../../tests/tools/test_cpp_debug_tools.py verifies ima
 
 ## 必要性と配置
 
-C++ の crash、停止、寿命違反、未初期化値は、source review や clangd の静的診断だけでは
-実行時の原因を特定できません。GDB の stack / variable / core 解析と Valgrind Memcheck
-のメモリ診断を既存 C++ reviewer が使えるようにします。compiler が提供する sanitizer
-も組み合わせますが、独自 debugger、出力 parser、公開 API、診断用 wrapper は作りません。
-
-`bootstrap/container/image/Dockerfile` の既存 apt transaction に `gdb` と `valgrind` を
-追加します。compiler support と同じ image-owned native utility とし、Ubuntu の通常の
-package resolution を使います。新しい version / SHA pin や第二 installer は加えません。
-依存 manifest が既に所有する package と既存 lock / integrity check は変更しません。
-
-この変更は共有イメージへの提供であり、全 consumer の開発イメージへの一括導入では
-ありません。反映は既存 `bootstrap.sh` の install / update が所有し、通常編集のたびに
-再構築しません。実際に解決された package version は image 検証時に記録します。
+共有イメージの既存 apt transaction が標準 `gdb` と `valgrind` を提供します。通常の Ubuntu package 解決を使い、lock/integrity、installer や wrapper を追加・変更しません。導入は bootstrap install/update が担当し、実際の version は image 検証で記録します。
 
 ## 実行境界と選択
 
@@ -49,46 +37,11 @@ seccomp、read-only root、network 制限は変更しません。ptrace が拒�
 
 ## GDB: 停止位置、変数、core
 
-以下は対象プロジェクトの既存実行環境内で使う native command です。`BINARY` は実際の
-対象実行ファイル、`CORE` はその実行で得た core を表します。新しい設定項目ではありません。
-対象 binary と対応する debug symbols / shared libraries を使い、元の引数と入力を保ちます。
-最適化依存の不具合を Debug build へ置き換えて「再現しないので解消」と扱いません。
-
-```bash
-gdb --nx --args "$BINARY" <元のプログラム引数>
-```
-
-```text
-(gdb) run
-(gdb) thread apply all bt full
-(gdb) frame 0
-(gdb) info locals
-```
-
-hang の調査では許可された実行を interrupt して thread stack を確認します。必要な
-breakpoint、`next`、`step`、`print` は GDB の標準 command を直接使います。
-既存 core の非対話解析は次です。
-
-```bash
-gdb --nx --batch -ex 'thread apply all bt full' "$BINARY" "$CORE"
-```
-
-GDB 自身の終了コードと対象 program の終了 / signal は別です。GDB が成功しただけで
-対象が正常終了したと判定せず、stop reason と stack を調査結果へ残します。
+対象と対応する binary/symbol/library、元の入力と引数を使います。`gdb --nx --args "$BINARY" <args>` で `run`、`thread apply all bt full`、`frame 0`、`info locals` 等を選びます。既存 core は `gdb --nx --batch -ex 'thread apply all bt full' "$BINARY" "$CORE"`。許可された hang では interrupt して stack を確認します。GDB の exit と対象 signal/exit を分け、最適化依存の不具合を Debug build での非再現だけでは解消としません。
 
 ## Memcheck: 不正アクセス、未初期化値、leak
 
-sanitizer を重ねていない対象 binary を、同じ入力で実行します。
-
-```bash
-valgrind --tool=memcheck --leak-check=full --show-leak-kinds=all \
-  --track-origins=yes --error-exitcode=1 "$BINARY" <元のプログラム引数>
-```
-
-`--track-origins=yes` は未初期化値の由来を追い、`--error-exitcode=1` は検出エラーを
-正常終了と混同しないための指定です。全 leak kind を表示しても、全 kind が exit code
-のエラー対象になるわけではありません。native summary の分類をそのまま読みます。
-計測負荷を通常実行の性能値と比較せず、既存の上限を緩和して通しません。
+sanitizer なしの同じ入力で `valgrind --tool=memcheck --leak-check=full --show-leak-kinds=all --track-origins=yes --error-exitcode=1 "$BINARY" <args>`。未初期化値の由来と native leak 分類を読み、全表示を全種の exit failure と混同しません。計測負荷を通常性能と比較せず、資源上限を緩めません。
 
 ## Sanitizer: 既存 build への計測追加
 
@@ -105,24 +58,7 @@ TSan は compile / link に `-fsanitize=thread` を使う別 build とし、ASan
 
 ## 検証と結果
 
-イメージ変更の静的回帰テストは次です。
-
-```bash
-python3 -m unittest discover -s tests/tools -p test_cpp_debug_tools.py -v
-```
-
-これは apt 導入定義と resident の隔離設定の確認であり、package install や native debugger
-の実動作確認ではありません。
-
-実イメージの導入確認では `gdb --version`、`valgrind --version` と解決 package を記録します。
-利用確認では、許可された既存 C++ test の正常ケースと対象不具合を使い、停止位置や診断が
-意図した source に対応するか確認します。対象環境で実行できない場合は、行った静的検証と
-未実施の build / native smoke を分離して Issue / PR に残します。
-
-command、入力、signal / exit status、関係する stack / diagnostic、修正後の回帰結果は既存
-Issue / PR の記録へ載せます。core や locals は秘密情報を含み得るため、そのまま公開せず
-必要な箇所を秘匿処理します。診断ゼロは実行した経路の観測であり、全入力での正しさや
-数値計算の妥当性の証明ではありません。
+静的導入/隔離は `python3 -m unittest discover -s tests/tools -p test_cpp_debug_tools.py -v`。実 image の version と package 解決、許可された既存正常試験/対象不具合の native 観測とは区別します。Issue/PR に command、入力、対象 exit/signal、秘匿済み stack/診断、修正後の回帰と未実施範囲を記録します。core/locals はそのまま公開せず、診断なしを一般の正しさとは扱いません。
 
 ## 一次資料
 

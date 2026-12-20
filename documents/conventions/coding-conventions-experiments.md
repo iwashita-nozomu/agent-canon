@@ -17,73 +17,31 @@ upstream design ../experiments/gpu-admission-r5-source-packet.md exact managed G
 研究の問い、数式、比較対象、逐次改造の記録方法は [agents/skills/research-workflow.md](../../agents/skills/research-workflow.md) を正本とします。
 準備、実装、静的チェック、実行、結果レポートの標準手順は [agents/skills/experiment-lifecycle.md](../../agents/skills/experiment-lifecycle.md) を参照してください。
 
-## この文書の読み方
-
-- この文書は、実験ディレクトリ構成、実行原則、設定 snapshot、
-  Make target、禁止事項、report/notes、branch 方針を定めます。
-- 主な順路は、対象、ディレクトリ構成、実行原則、設定 snapshot、
-  Make target と実行入口、禁止事項、report と notes、branch 方針です。
-- 実験を追加、実行、整理、closeout するときに読みます。
-- 境界: 研究と実験の実行手順の正本は、冒頭で参照している
-  `agents/skills/` 側のSkillです。
-
-## 1. 対象
-
-- 実験コード
-- native C++ experiment source と CMake target
-- benchmark コード
-- 実行ごとの生成物
-- 実験 report
-
 ## 2. ディレクトリ構成
 
-- managed experiment entrypoint は `experiments/<topic>/` に置きます。
-- native C++ experiment source と target wiring は selected CMake profile の project owner に従います。
-- topic ごとに `README.md`、`run.py`、`cases.py`、`config.yaml`、`visualization.py`、`result/` を基準にします。
-- `experiments/<topic>/README.md` は、その topic の実験内容、問い、比較対象、標準コマンド、設定正本、可視化 renderer、出力 schema、run_name 規則を持つ正本 entrypoint です。
-- 新規 topic は[作成手順](../design/experiment-topic-template.md#materialization)に従い、topic と registry を同じ変更で追加します。
-- 可視化は `experiments/<topic>/visualization.py` の renderer に置きます。renderer は結果確認と図表化の入口であり、正式 run の起動、細かな test、設定正本の置き場にしません。
-- topic の正本 entrypoint と smoke / formal command は `experiments/registry.toml` に集約します。
-- native target の project entrypoint、manifest location、target name は selected CMake profile と
-  project owner が決めます。CMake は build を所有し、run identity/config/result/report は managed
-  experiment lifecycle owner に残します。
-- managed run は exact `experiments/registry.toml` を必須 source membership として
-  freeze します。registry 欠落を optional 扱いせず、別名 registry や live source
-  command へ fallback しません。
-- 1 回の run の report は `experiments/<topic>/report/<run-id>.md` に置きます。
-- run identity は `(topic, variant, run_name)` の ordered tuple とし、各 manifest は
-  `agentcanon.experiment-run-identity/v2` の nested `identity` object を一つだけ持ちます。
-- 複数 run をまたぐ要約や知見は `documents/notes/experiments/` や `documents/notes/themes/` に置きます。
-- C++ native target の build は project-owned CMake command から行い、run は build 済み executable
-  または選択された managed entrypoint から lifecycle-owned result root へ接続します。
-- server 上の formal run では [実行原則](#3-実行原則) の managed runner が保存する成果物を使います。topic 固有の追加ログは `result/<run-id>/logs/` に置きます。
+managed topic は `experiments/<topic>/` に置き、README に問い、比較、標準コマンド、設定、renderer、出力 schema、run_name を示します。[作成手順](../design/experiment-topic-template.md#materialization) に従って topic と registry を同じ差分で追加します。正式入口は `experiments/registry.toml` を source membership として必ず freeze し、別名・live command にフォールバックしません。run manifest は `agentcanon.experiment-run-identity/v2` の `identity=(topic, variant, run_name)` を一つ持ちます。
+
+C++ の build/target は [CMake profile](../design/cpp-build-layout.md)、実行と result は lifecycle が所有。renderer `visualization.py` は `summary/summary.json`、`summary/cases.jsonl`、必要なログだけを読む結果確認入口で、run/test/設定の入口ではありません。
 
 ## 3. 実行原則
 
-- 1 回の run は 1 つの `run_name` と 1 つの出力先に閉じた fresh 実行として扱います。
-- partial run を正式結果として継ぎ足しません。
-- C++ native experiment の build と run を分離し、build target は result を直接 publish しません。
-- 比較条件は run 開始前に固定します。
-- 実験設定の checked-in 正本は `experiments/<topic>/config.yaml` に置きます。
-- 実験設定は Python object の暗黙状態ではなく、YAML で管理し、run 開始時に再現可能な artifact として snapshot します。
-- formal run では `result/<run-id>/config.json` と `result/<run-id>/config_source.yaml` を必須 artifact とし、seed、case 範囲、timeout、dtype、backend、worker 数、allocator、feature flag、比較対象を run 開始前に辿れるようにします。
-- C++ native run は `--run-name`、`--config`、`--result-root` を lifecycle adapter から受け取り、
-  `experiments/<topic>/result/<run-id>/` に evidence を書きます。
-- 各 run は `result/<run-id>/logs/` を持ちます。top-level `run.log` は managed runner の統合ログとして残し、`logs/startup.jsonl`、`logs/stdout.log`、`logs/stderr.log`、topic 固有の追加ログは `logs/` 配下へ分けます。
-- 巨大な生成物や raw ログを `main` の入口文書へ混ぜません。
-- 実験実行コマンドは project `Makefile` に用意します。長い `python3 ...` command を README や chat だけに残して正式手順にしません。
-- formal / server-side run は `tools/bin/agent-canon run-managed-experiment` から起動します。Rust の managed owner は `run_manifest.json`、`eval_manifest.json`、`artifact_manifest.json`、`command.json`、`environment.json`、`source_snapshot.json`、`config.json`、`config_source.yaml`、`run.log`、`logs/startup.jsonl`、`logs/stdout.log`、`logs/stderr.log`、exit status を保存します。
-- managed runner は canonical `experiments/<topic>/run.py` と argv を fd-bound
-  source snapshot に束縛し、その snapshot の `main()` だけを fixed ff97 generic
-  lifecycle で実行します。topic が live callable、task/cases、scheduler、Context、
-  initializer、resource estimator、または別 launch wrapper を注入しません。
-- GPU admission environment は full physical/MIG UUID から runner construction 前に
-  materialize します。CPU fallback、GPU index、UUID prefix、direct launch、
-  compatibility route は禁止します。
-- 可視化 renderer は run 後に `summary/summary.json`、`summary/cases.jsonl`、必要な `logs/` artifact を読むだけにし、renderer の hidden state を正式 evidence にしません。
-- `experiment_runner` を使う実験で、process 管理、GPU 割当、timeout、signal cleanup を実験本体に実装しません。
-- fixed ff97 lifecycle は 1 scheduler、1 `StandardRunner`、1 `run(worker)` call
-  です。`run(worker)` の return は `None`、completion は scheduler-owned です。
+1 run は条件固定・出力先 1 つの fresh 実行です。partial run を正式結果に継ぎ足さず、C++ build は run と分離し result を公開しません。native run は lifecycle から `--run-name`、`--config`、`--result-root` を受けます。
+
+formal/server run は `tools/bin/agent-canon run-managed-experiment` で起動します。Rust owner は `run_manifest.json`、`eval_manifest.json`、`artifact_manifest.json`、`command.json`、`environment.json`、`source_snapshot.json`、`config.json`、`config_source.yaml`、`run.log`、`logs/{startup.jsonl,stdout.log,stderr.log}` と exit status を保存します。追加ログは `result/<run-id>/logs/` に置き、生結果を main の入口文書に混ぜません。
+
+canonical `run.py` と argv は fd-bound source snapshot に束縛し、snapshot の `main()` だけを fixed ff97 で実行。topic に live callable や task/cases、scheduler、Context、initializer、resource estimator、別 launch wrapper を注入させません。GPU admission は runner 構築前に full physical/MIG UUID で環境化し、CPU fallback、GPU index、UUID prefix、direct launch、compatibility route を使いません。1 scheduler、1 `StandardRunner`、1 `run(worker)`（return `None`）で completion は scheduler が保持します。
+
+### 3.1 設定 snapshot
+
+checked-in `experiments/<topic>/config.yaml` を正本とし、managed owner が `config.json` と `config_source.yaml` を保存します。`run_manifest.json` から source/snapshot、seed、範囲、timeout、dtype、backend、worker/allocator、flag、比較対象の実値を辿れるようにし、暗黙の closure/global/renderer/env で条件を変えません。変える値は artifact に反映します。`smoke_inner_command` / `formal_inner_command` の `{config_path}` と `EXPERIMENT_CONFIG_PATH` で渡し、script は `--config` で読み、summary に path または digest/key list を残します。
+
+### 3.2 Make target と実行入口
+
+`make experiment-check` は registry、`make experiment-smoke TOPIC=<topic>` と `make experiment-formal TOPIC=<topic>` は `run-managed-experiment --topic <topic> --variant <variant> --use-registered-command <variant>` を呼びます。topic alias も同じ経路を使います。直接起動は開発中の `--help`、import check、単一 case debugger に限ります。
+
+### 3.3 禁止事項
+
+renderer/chat/ad hoc command を正式 run の代わりにせず、process 管理、GPU 割当、timeout、signal cleanup は実験本体に再実装しません。
 
 ## 3.1 設定 snapshot
 
@@ -143,10 +101,7 @@ demand-site-battery-formal:
 
 ## 4. report と notes
 
-- 1 回の run の一次 report は `experiments/<topic>/report/` に置きます。
-- 複数 run の比較や再利用知識は `documents/notes/` に残します。
-- `Results` と `Discussion` を混ぜません。
-- 解釈と limitation を同じ文書内で確認できるようにします。
+各 run の report は `experiments/<topic>/report/<run-id>.md`、複数 run の比較や再利用知識は `documents/notes/experiments/` または `documents/notes/themes/`。Results と Discussion を分け、解釈と制約は同じ report で読めるようにします。
 
 ## 5. branch 方針
 

@@ -18,7 +18,7 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/tests/runtime
 
 ## Reader Map
 
-この文書は、AgentCanon runtime log の source identity、source root、stable branch、snapshot、concurrency、legacy import、retention、外部 preflight、内部 sync transaction、remote readback を一つの lifecycle contract として定義する設計正本です。先に owner boundary と state model を読み、次に preflight と内部 transaction の分離、identity override、snapshot/concurrency、legacy/retention の順に確認します。#4 の policy と #461 の consumer adapter の所有分割は外部固定証跡として参照し、`tools/runtime/dispatch/agent-canon/src/runtime_log_archive.rs` と [documents/runtime/runtime-log-archive.md](../runtime/runtime-log-archive.md) の exact link と clause trace で検証します。
+Use this lifecycle for source identity, snapshots, publication and legacy import. The [consumer route](../runtime/runtime-log-archive.md) owns operator guidance.
 
 ## Responsibility / Owner Boundaries
 
@@ -142,7 +142,7 @@ snapshot は source bytes を size/hash 付きで一度読み、同一 source �
 
 ## Side Effects
 
-preflight の clone/fetch/branch selection は `tools/runtime/dispatch/agent-canon/src/runtime_log_archive.rs:ensure` の operator-visible repository state を変え得るが、runtime log publication ではない。内部 transaction の stage/commit/push は archive repository の append-only state を変える。snapshot、digest、inventory、readback は deterministic evidence を生成する。legacy source deletion は上記 explicit authority が全 readback を通過した場合だけ許可され、通常 sync/push の副作用には含まれない。
+Operator preflight can change the archive clone/ref but cannot publish a snapshot. Only the internal transaction appends archive data, and only authorized legacy import can delete mapped source after readback.
 
 ## Failure Semantics
 
@@ -196,7 +196,7 @@ tools/bin/agent-canon runtime-log-archive-git check-clean --porcelain
 
 ## Exact #4 / #461 Owner Split
 
-AgentCanon-log PR #4 (merge `9f101301`) owns archive policy, stable branch policy, merge attributes, the exact 42-branch legacy inventory/mapping, and retention/deletion authority. AgentCanon #461 owns the consumer adapter: it resolves source identity/root, validates the optional id/remote override relationship, chooses the policy branch, maintains ignored local archive state, captures immutable snapshots, performs bounded optimistic publication, and fails closed on branch/dirty/readback errors. [documents/runtime/runtime-log-archive.md](../runtime/runtime-log-archive.md) remains the reader-facing consumer contract. This design links the external policy artifact instead of copying its schema or retention prose.
+[#4](https://github.com/iwashita-nozomu/agent-canon-log/pull/4) owns external policy and exact legacy inventory; #461 owns the AgentCanon consumer adapter. See [ownership](#responsibility--owner-boundaries) and RL-009..012.
 
 ## Design-To-Implementation Trace
 
@@ -214,18 +214,6 @@ AgentCanon-log PR #4 (merge `9f101301`) owns archive policy, stable branch polic
 
 Reverse mapping rule: every changed implementation path, public command, identity field, remote relationship, archive state, branch/ref operation, snapshot field, lock/retry behavior, legacy disposition, retention reference, deletion boundary, or readback field must cite one or more `RL-*` clauses. A current implementation link without clause evidence is incomplete; a planned link is not a claim that production code or tests changed.
 
-## Evidence And Assumption Ledger
-
-| kind | statement | evidence / owner | status |
-| --- | --- | --- | --- |
-| request contract | #4/#461 owner split、stable identity/root/branch/snapshot/concurrency/legacy/retention、preflight/transaction split、42 evidence、delete boundary | user request; `RL-001..RL-015` | fixed |
-| external fixed evidence | merge `9f101301` inventory has exact 42 remote legacy refs, 42 mapping rows, main import observation, read-only blockers | [policy artifact](https://github.com/iwashita-nozomu/agent-canon-log/blob/9f10130184539beaebe8991bbcfb5665d476fbe5/docs/migration/legacy-inventory.json), `docs/migration/legacy-inventory.json` | checked |
-| current state | AgentCanon #461 consumer adapter exists for identity, root, paths, snapshots, locks, bounded push, legacy import parser, and readback | exact implementation links above; lifecycle tests | checked |
-| target state | external policy owns retention/deletion while AgentCanon owns consumer lifecycle and exact readback | [documents/runtime/runtime-log-archive.md](../runtime/runtime-log-archive.md), PR #4 | fixed |
-| packet contract | implementation targets and validation route are ordered logical lists with independent canonical digests | `agents/internal-routines/design-implementation-correspondence.md:Record` | fixed |
-| scope | this workstream implements the post-merge identity, legacy-finalize, policy-verifier, regression, and trace obligations without changing external policy ownership | git diff scope; implementation correspondence readback | explicit |
-| assumption | `normalization` means the validated `normalize_remote` procedure and stable id digest in `tools/runtime/dispatch/agent-canon/src/log_repository_identity.rs` | `RL-001`, `log_repository_identity.rs` | explicit |
-
 ## Clause IDs
 
-この文書の design clauses は `RL-001` から `RL-015` です。#4 policy owner と #461 consumer owner を混ぜる変更、stable identity を path/chat に戻す変更、42 legacy evidence を省略する変更、`--delete-source` を通常 sync/push に広げる変更、override validation や copy/readback/inventory/commit-before-delete order を現行実装との差異を理由に緩和する変更、immutable snapshot を mutable mirror に戻す変更、または exact command order を省略する変更は implementation ではなく design drift として扱います。
+RL-001..015 are the lifecycle clauses. Implementation differences do not weaken the policy owner split, identity/override validation, legacy preservation/deletion, immutability or exact publication order.

@@ -37,12 +37,7 @@ C++ の source/header ownership、target interface、build/test/experiment bound
 
 ## この文書の読み方
 
-最初に一般原則の material clause と owning contract を読み、object model が判断を変える場合だけ
-この文書を使います。この文書は class を増やすためではなく、責務、状態、契約、拡張点の境界を
-決めるための OOP 方針です。まず要約と SOLID との対応で専門判断の語彙を確認し、規約で class
-作成条件、責務境界、状態、公開面、継承、composition を読みます。禁止事項、機械評価、Finding
-から Decision への triage、例外は、checker finding や設計 review の扱いを決めるときに使います。
-SOLID は全変更を採点する checklist ではなく、object contract の具体的 risk を分類する見出しです。
+[工学原則](software-engineering-principles.md)と対象の契約から読み、object contract が実質的に変わる場合だけ必要な節を選びます。SOLID はその具体的リスクの語彙であり、class や annotation の存在だけでは起動しません。
 
 ## 要約
 
@@ -127,54 +122,23 @@ caller graph、design artifact と合わせて判断します。
 
 ### 2. 責務境界
 
-1 つの class は、1 つの主責務だけを持たなければなりません。
-入力検証、状態更新、永続化、通知、集計、表示を 1 class に詰め込むことを禁止します。
-複数段階が必要な場合は、値オブジェクト、service function、writer、renderer、scheduler などに責務を分けます。
-
-public method は class の責務語彙で命名します。
-内部手順名、環境都合、暫定実装名を public method に出してはなりません。
+class は主責務一つを持ちます。検証、更新、永続化、通知、集計、表示を必要に応じて value object、service、writer、renderer、scheduler に分けます。public method は責務を示す名を使い、内部手順や環境名を出しません。
 
 ### 3. Dataclass と値オブジェクト
 
-設定値、結果、完了通知、検証済み入力のような値は、言語が提供する軽量な値オブジェクトで表します。
-Python では `@dataclass(frozen=True)` を既定にします。
-
-mutable object は、進行中の process state、cache、accumulator、resource handle のように更新責務が明確な場合だけ許可します。
-mutable object を使う場合は、どの method が状態を変えるかを docstring または責務コメントで分かるようにします。
-object は必要以上の member を抱えてはいけません。
-member が増える場合は、値オブジェクト、state owner、adapter、service function へ分割できないかを先に確認します。
+設定、結果、通知、検証済み入力には軽量な値型（Python は `@dataclass(frozen=True)`）。mutable class は process/cache/accumulator/resource など更新と lifecycle の owner が明確な場合に限り、変更メソッドを示します。無関係な member は分けます。
 
 ### 4. Protocol と抽象境界
 
-呼び出し側が必要とする振る舞いだけを契約にします。
-具象 class の全属性を `Protocol` に写してはなりません。
-`Protocol` を追加する場合は、[Protocol 設計](../design/protocols.md) の条件を満たす必要があります。
-
-実装側は、具象 class へ直接依存する前に、既存の `Protocol`、`TypeAlias`、typed dataclass で受けられないか確認します。
-ただし、具象実装が 1 つしかなく、差し替え境界もない場合に `Protocol` を増やすことは禁止します。
+呼出側の振る舞いだけを契約とし、具象属性の一覧は写しません。[Protocol 設計](../design/protocols.md)の追加条件に従い、既存 Protocol/TypeAlias/value type を優先します。差替えのない単一実装を抽象化しません。
 
 ### 5. Composition と継承
 
-既定は composition です。
-ある object が別 object を使う場合は、所有、借用、lifecycle、失敗時の責務を明確にします。
-
-継承は次の場合に限定します。
-
-- 契約または型 family の特殊化を表す。
-- 親 class の public contract を壊さずに置換できる。
-- 既存設計文書で継承関係が正本として固定されている。
-
-実装共有だけを目的にした深い継承、mixin の多用、親 class の内部状態に依存する subclass を禁止します。
-共通処理は helper function、composition された component、または focused value object へ切り出します。
+composition を既定とし、所有・借用・lifecycle・失敗を定めます。継承は設計上の型特殊化で、親の public contract に対して置換可能な場合だけ。実装共有のための深い継承、mixin 多用、親の内部状態への依存は認めません。
 
 ### 6. 境界で検証する
 
-constructor、factory、public method は入口で引数を検証します。
-shape、dtype、path、resource availability、config の正規化は境界で一度だけ行います。
-内部の深い処理で契約違反が偶然失敗する設計は禁止します。
-
-契約違反の例外には、対象の引数名、期待条件、実際の値の分類を含めます。
-ただし巨大 object や秘密値を例外 message に含めてはなりません。
+入口の constructor/factory/public method で shape、dtype、path、resource、config を一度検証・正規化します。違反時は引数・期待条件・値の分類を示し、巨大 object や秘密値は出しません。
 
 ### 7. Public API と公開面
 

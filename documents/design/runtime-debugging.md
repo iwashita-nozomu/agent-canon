@@ -29,21 +29,7 @@ downstream implementation ../../tests/tools/test_cpp_debug_tools.py existing pro
 
 ## Provisioning and execution boundary
 
-既存 Dockerfile の単一 apt transaction で `strace`、`lsof`、`procps` を明示導入します。
-既存 GDB / Valgrind と同じ image-owned utility とし、通常の Ubuntu package resolution
-を使います。Python は導入済み interpreter の標準ライブラリを再利用します。独自 wrapper、
-parser、公開 tool ID、第二 installer、追加の version / SHA pin は作りません。
-
-共有イメージへの提供と製品環境への導入・実利用は別です。以下の例は、対象 owner の
-規定 runner が扱う環境内の native command であり、host 直実行や entrypoint 差替えの
-許可ではありません。元の image、interpreter、入力・引数、resource / rerun 制限を保ちます。
-規定経路が診断を扱えない場合は、必要な操作と不足する機能をその owner に返します。
-共有 resident の任意 dispatch、製品実行、別環境への切替を追加しません。
-
-通常は規定経路を既定値で実行し、失敗後に関係する診断を選びます。明示された診断依頼は
-その範囲で扱い、成功時の追加 preflight は不要です。cap-drop、seccomp、read-only root、
-network 制限は維持し、ptrace 拒否を `--privileged`、`SYS_PTRACE`、
-`seccomp=unconfined` の自動追加で回避しません。
+共有 image の既存 apt が `strace`、`lsof`、`procps`、対象 interpreter が標準 Python 診断を提供します。wrapper、parser、tool ID、第二 installer や pin は増やしません。image 提供と製品側利用は別。対象 owner の runner、image、interpreter、入力、resource/rerun 制限を保ち、手段がなければ owner に戻します。成功時の preflight は不要です。既存 cap-drop、seccomp、read-only、network を維持し、ptrace 拒否を `--privileged`、`SYS_PTRACE`、`seccomp=unconfined` で回避しません。
 
 ## System observation
 
@@ -108,21 +94,7 @@ fatal signal 時の Python traceback が必要な許可済み実行では、標�
 
 ## Evidence and validation
 
-実装上の根拠は既存 Dockerfile の apt transaction、既存 Python、既存 C++ 診断文書です。
-静的 source review では syscall、FD、thread state、実行時 Python frame を観測できないため、
-これらの標準機能を追加・接続します。標準出力形式で足りるので新しい診断 framework は不要です。
-package の提供は ptrace 可否や対象プロセスの可視性を保証しません。
-
-既存 `tests/tools/test_cpp_debug_tools.py` が package 宣言と隔離設定を検査します。
-その owner の規定経路で `python3 -m unittest discover -s tests/tools -p test_cpp_debug_tools.py -v`
-を実行します。実 image の検証では `dpkg-query -W strace lsof procps`、`strace -V`、
-`lsof -v`、`ps --version` と、許可された対象での必要な診断結果を別に記録します。
-静的テスト、package install、native 動作確認、製品修正後の回帰検証を同一視しません。
-
-command、入力、実行環境、対象の signal / exit、stack / syscall / FD の根拠と未取得範囲を
-既存 Issue / PR に残します。ツールの成功は対象の正常終了を意味しません。trace、locals、
-path、引数には秘密情報が含まれ得るため、原本は既存 storage owner で扱い、公開は必要な
-秘匿済み抜粋だけにします。稼働 image や対象環境で未実施の診断は未検証と明示します。
+静的導入/隔離は `python3 -m unittest discover -s tests/tools -p test_cpp_debug_tools.py -v`、実 image は `dpkg-query -W strace lsof procps` と各 version、製品は許可済み診断と回帰確認を別に記録。導入は ptrace・可視性を保証しません。Issue/PR に command、入力、環境、実際の exit/signal、秘匿済み根拠と未取得範囲を残します。trace/locals/path/引数の原本は既存 storage owner が保持します。tool 成功を対象の正常終了とは扱いません。
 
 ## References
 

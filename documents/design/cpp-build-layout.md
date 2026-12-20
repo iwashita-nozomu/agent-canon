@@ -19,19 +19,6 @@ downstream design ../../agents/skills/refactor-loop.md consumes the selected pat
 target の owner boundary を定義します。AgentCanon 自身へ C++ CMake project を要求したり、
 すべての consumer に同一の root layout を強制したりしません。
 
-## 文書の構造契約
-
-```text
-structure_kind=design
-audience=derived C++ project owners and native reviewers
-decision_context=production path ownership and consumer CMake graph shape
-owner_and_source=documents/design/cpp-build-layout.md; project CMake owner selects the profile
-selected_topology=owner axes -> production paths -> graph profiles -> build/test/run boundary
-source_map=#797 owns O(path); #802 owns G(manifest); #852/#866 retain experiment execution/materialization
-invalid_interpretations=root CMake universally required/forbidden; layout inferred from path; cpp/ as fallback; AgentCanon CMake gate
-validation_route=AgentCanon docs check for this document; selected project-native CMake checks only for changed consumer build behavior
-```
-
 ## Owner axes
 
 この設計では、二つの独立した判断を分けます。
@@ -46,14 +33,7 @@ validation_route=AgentCanon docs check for this document; selected project-nativ
 
 ## C++ production path
 
-`root-aggregate` profile では、project-owned public headers は root `include/`、
-production implementation は root `src/` を使います。複数の CMake manifest が同じ設定を
-実際に共有する場合だけ、project-owned `cmake/` helper に重複を集約します。helper は
-target registry や experiment protocol を所有しません。
-
-この path mapping は `cpp/` という固定 subdirectory を要求しません。既存 consumer の
-source path をこの文書だけで移動せず、`cpp/` tree を compatibility fallback として
-追加することもしません。
+root-aggregate の production header/implementation は project root の `include/` / `src/`。実際に複数 manifest が共有する helper のみ `cmake/` に置き、target registry や実験 protocol を持たせません。固定 `cpp/` は追加せず、既存 consumer layout をこの文書だけで変更しません。
 
 ## CMake graph profiles
 
@@ -74,28 +54,11 @@ consumer にその entrypoint を要求する規則ではありません。`cons
 
 ## Build and test ownership
 
-Configure source directory と binary directory は選択した profile と consumer の既存
-CMake command から読み取ります。target 名、build directory、install prefix、test
-registration は project-owned であり、`cpp-core`、`cpp-tests`、`build/cpp/`、
-`.state/cpp-install/` を universal name/path として要求しません。
-
-- `root-aggregate` は既存 root configure command と、その project が登録する target を使います。
-- `consumer-local` は選択された individual manifest を configure/build し、その graph に含まれる test だけを実行します。
-- shared production source/interface を consumer graph から参照する仕組みは project-owned です。source file list や target identity を各 consumer に無制御に複製しません。
-- `cmake --build` は native target の build を担います。experiment の run/config/result/report/retention は既存 experiment lifecycle owner に残し、CMake target はそれらの実行状態を作りません。
-
-必要な validation は、変更された consumer の選択 profile と native command から決めます。
-一つの consumer の変更で無関係な consumer の configure/build/test を要求しません。
+選択した CMake profile の既存 configure/build/test を使います。target、build dir、install prefix、CTest は project-owned で、共通の名前・配置を強制しません。shared production target の参照は project が管理し、file list や target identity を各 consumer に複製しません。変更した graph だけを検証し、実験 run/result は [Experiment boundary](#experiment-boundary) に従います。
 
 ## Profile selection and review
 
-変更された C/C++ source、header、CMake manifest に応じて、既存の C++ review を選択します。C++ review は
-consumer の canonical CMake entrypoint、production target、選択された consumer manifest、
-実際の configure/build/test command を読み戻します。
-
-`documents/structure/repo-structure-contract.toml` は repository path の存在・kind と
-repository-level path profiles を所有します。CMake graph の選択や必須 path を同 contract
-へ追加せず、C++ layout のための常時 admission gate / second checker を作りません。
+選択 reviewer は canonical entrypoint、production target、consumer manifest と実コマンドを確認します。repository path の存在・kind は `documents/structure/repo-structure-contract.toml` の所管であり、CMake profile の選択や追加 admission gate を担いません。
 
 ## Experiment boundary
 
@@ -115,7 +78,4 @@ selected CMake targetのownerがそのsourceを追加します。このcontract�
 
 ## Scope and evidence
 
-この C++ design correction は AgentCanon source の CMake build/test を主張しません。現在の
-consumer profile と build graph の実行証拠は、その consumer project owner が記録します。
-AgentCanon source で扱うのは、選択された layout の path/graph boundary を記述し、関連する
-conventions と reviewer route を同じ契約へ接続することです。
+native build/test の証拠は実 consumer 側が記録します。AgentCanon source の記述変更で実行済みとはしません。

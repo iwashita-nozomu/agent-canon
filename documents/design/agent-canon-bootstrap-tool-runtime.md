@@ -26,35 +26,11 @@ downstream implementation ../../.github/workflows/agent-canon-native-release.yml
 
 ## Reader Map
 
-- Host は Skill、[AGENTS.md](../../AGENTS.md)、workflow shell、Git、GitHub、Docker、Codex 起動を所有する。
-- native binary は first-class Rust command を host 上で実行し、共有 tool container は既存 Python / LSP tool と catalog-declared native CLI を実行する。
-- project build / test / experiment / GPU は project-owned execution environment が所有する。
-- runtime lifecycle state は bootstrap-owned で ignored な `<control-root>/.runtime/` に置く。
-  一般の eval、report、SQLite、log、analysis、archive artifact は source tree 外に置く。
-- public command の互換性、resource lifecycle、eval publication、skill discovery を
-  完了条件に含める。
+Use this for bootstrap distribution, runtime ownership, mounts, generations and host capability boundaries; [operator guide](../runtime/bootstrap-runtime.md) owns execution and recovery steps.
 
 ## Native CLI Distribution
 
-Rust first-class public commands ship as the agent-canon native executable in
-OS/architecture-specific zip and tar.gz archives. Basic commands do not need
-an AgentCanon source checkout, user-side Cargo, or Docker. Archives contain
-bin/agent-canon, LICENSE, source/toolchain provenance, an archive checksum,
-and per-resource checksums. A Rust-only operation such as codex-config runs
-from the extracted directory. Commands that invoke external executables or
-interpreters keep their command-specific requirements.
-
-The source checkout wrapper at tools/bin/agent-canon directly execs an existing
-native executable. It uses AGENT_CANON_NATIVE_BIN when set; otherwise it looks
-in the crate's target/release and target/debug directories. Rust commands do
-not start bootstrap, Docker, or Cargo builds implicitly.
-
-The generic agent-canon tool run catalog dispatcher uses the native CLI and
-still requires its registered shared runtime. Archives also include
-the optional knowledge/feedback Python adapter, which is found beside the
-installed executable under share/agent-canon and requires host Python 3.10 or
-newer. The adapter supports private spool reads and writes. Host/container sync
-publication remains owned by the existing shared runtime.
+Public native commands ship in per-OS/architecture zip/tar.gz with executable, LICENSE, source/toolchain provenance and archive/resource checksums. Basic native commands run without checkout, user Cargo or Docker. `tools/bin/agent-canon` uses `AGENT_CANON_NATIVE_BIN` or crate `target/{release,debug}` without auto-building. Catalog `tool run` and external programs retain their declared runtime. The optional Python 3.10+ feedback adapter under `share/agent-canon` handles private spool I/O; publication stays with the shared runtime owner.
 
 ## Responsibility Boundary
 
@@ -83,89 +59,25 @@ secret value、authorization header、credential path を stdout、receipt、eva
 
 ## Runtime And Cache Roots
 
-Bootstrap は `--control-parent-root` を必須とし、control parent root の ignored
-`.runtime/` を persistent runtime として使います。これは bootstrap が所有する
-唯一の shared runtime state で、完全に再構築可能です。host lifecycle command は
-runtime root override を受け取りません。container-side controller には、この派生した
-runtime path を typed interface で渡します。一般の eval/report/SQLite/log/analysis
-artifact は source tree 外の declared runtime root に残し、`$HOME/.local`、
-`$HOME/.cache`、その他の source-tree fallback は使いません。
-外部 private log checkout は常に `<install-root-parent>/agent-canon-log` であり、
-control-plane root は runtime authority も担います。
+`--control-parent-root` selects one installation control root (not cwd or project root). Its ignored `.runtime/` is the only bootstrap-owned, rebuildable runtime state; host does not accept a separate runtime override. Keep evaluation/report/SQLite/log/analysis output in declared external runtime, with no source, `$HOME/.local` or `$HOME/.cache` fallback. The private log clone is `<install-root-parent>/agent-canon-log`. Projects share `mounts.toml`, container ID and image digest; existing Docker owner at another root returns `shared_runtime_owned_elsewhere`, not a second instance.
 
-control-plane root は installation に一つだけで、project root ではありません。
-複数 project は同じ `mounts.toml` に target として登録し、同じ container ID
-と image digest を使います。新しい control root から二個目を作らず、
-Docker label readback で既存 owner を検出し、`shared_runtime_owned_elsewhere` と
-既存 control root の明示指定を返します。
+| Runtime surface | Role |
+| --- | --- |
+| `current-generation`, `rollback-generation`, `lifecycle.lock`, `mounts.toml` | Host generation/admission state |
+| `codex-home/`, `spool/`, `cache/{cargo,pycache,tool-metadata}/` | Tool state, archive queue, reinstallable caches |
+| `tasks/<task-id>/{tmp,locks,reports,logs,receipts}` | Scoped work |
+| `container-runtime/` | Sticky 01777 exchange, no credentials/control state |
+| `source-sync/source-sync.json` | Host-written, resident read-only |
 
-```text
-<control-root>/.runtime/
-  current-generation
-  rollback-generation
-  lifecycle.lock
-  mounts.toml
-  codex-home/
-  tasks/<task-id>/{tmp,locks,reports,logs,receipts}
-  container-runtime/  # 01777 exchange only; no control state or credentials
-  source-sync/source-sync.json  # host-written, resident read-only view
-  spool/
-
-<control-root>/.runtime/cache/{cargo,pycache,tool-metadata}/
-```
-
-Bootstrap lifecycle codeだけが固定された `.runtime/` surfaces を直接管理します。
-`tools/runtime/dispatch/agent-canon/src/runtime_boundary.rs` は source-local artifact を例外なく拒否し、
-分析 tool は source read-only、telemetry は external root、mutation tool は明示 target
-capability を受けた場合だけ source を変更します。
+Bootstrap alone manages these fixed paths. `runtime_boundary.rs` rejects source-local artifacts; analysis is read-only, telemetry external, and tool mutation needs explicit target capability.
 
 ## Top-Level Bootstrap
 
-repository top-level `bootstrap.sh` は shared-runtime lifecycle と transitional
-catalog tool route の入口です。Rust first-class command は native executable
-から直接実行し、この bootstrap path を通りません。
+The native CLI bypasses `bootstrap.sh`; [operator routes](../runtime/bootstrap-runtime.md#one-command-family) use installed absolute bootstrap, explicit install/control root and registered target, not cwd. Host Docker/Git adapters launch the resident controller through `docker exec`; Docker absence is typed `runtime_unavailable`, never a host Python/Cargo fallback.
 
-絶対パスの installed bootstrap、明示した install/control root、登録済み project target
-を使うコマンドは [One command family](../runtime/bootstrap-runtime.md#one-command-family)
-を参照します。操作例はこの正本で管理します。
+Install/update/status create or read back verified image/resident state. Sync holds `replacement.lock` once, fetches `origin main`, resets installed `main` with `checkout --force -B main FETCH_HEAD`, selects source-sync/env-key state and changes owned resident, links or timer only if needed. GC dry-run does no setup/chmod; real GC under the lock deletes only stale owned exact IDs/references and joins Host and resident GC in the receipt.
 
-Bootstrap command を実行する cwd は runtime の選択に使わず、cwd に関する warning は出しません。
-経路は `cwd -> bootstrap.sh -> install root -> control root ->
-<control-root>/.runtime/ -> resident container` です。`install` は検証済み image と
-resident を作り、`update` は同じ resident を current checkout へ更新し、`status` は
-`.runtime/` の active image と resident health を読み返します。`sync` は
-`replacement.lock` を一度だけ取得し、`git -C <install-root> fetch origin main` に
-続けて `git -C <install-root> checkout --force -B main FETCH_HEAD` を実行します。
-その後 source-sync state と env-key image を選び、必要な場合だけ resident、global
-links、timer を更新します。これにより installed checkout は常に local `main` の
-fetched remote revision に揃います。
-`gc --dry-run` は
-`.runtime/` の準備・作成・chmod をせずに同じ identity/ownership read を行い、`gc` は
-replacement lock の下で stale な owned Docker resource だけを exact ID/reference で
-削除します。resident controller の既存 `runtime.gc/state GC` も継続して呼び出し、host
-Docker の結果と一つの receipt に結合します。
-
-Bootstrap はホストの Python / Cargo install へ fallback しません。Host
-`bootstrap/host/lifecycle/entrypoint.sh` は Docker/Git の argv adapter だけを実行し、image を
-build/pull して resident container を起動した後、`docker exec` 経由で
-native `bootstrap-runtime` operation を実行します。Docker が無い場合は Host Python を import せず
-typed `runtime_unavailable` を返します。
-
-container-side controller は Docker lifecycle を所有しません。Host shell が固定
-Docker transaction を完了してから controller を起動します。これにより container
-は Docker socket、host `$HOME`、Git credential、network を持たずに
-TOML/JSON/state/tool/check/eval を実行できます。Target は controller が
-`mounts.tsv` の strict allowlist として出力し、Host shell が scope と destination を
-検証して resident replacement の mount に反映します。
-
-Target removal commits the registry first, recreates the owned resident from the
-new manifest, then verifies the complete mount set. For registry `T` and removed
-target `d`, success requires both registry and resident targets to equal `T - {d}`.
-An unregistered host-provided digest is reported from controller state before
-checking a mount that need not exist. Replacement failures remain nonzero and use
-the existing recovery path; foreign residents are never stopped or removed.
-The [target removal regressions](../../tests/bootstrap/test_target_remove.py)
-cover this boundary without treating a fake Docker result as live acceptance.
+The resident emits a strict `mounts.tsv` allowlist; Host validates scope and destination before replacement. Target removal commits the registry first, replaces the owned resident, and succeeds only if both registry and mount set equal `T - {d}`. Report an unregistered digest before requiring a nonexistent mount. Replacement failure remains nonzero and uses the existing recovery path, without altering any foreign resident. [Target regressions](../../tests/bootstrap/test_target_remove.py) exercise the contract, not live Docker acceptance.
 
 ## Bootstrap Manifest
 
@@ -230,45 +142,11 @@ readback します。`docker system prune` は使用せず、manifest-owned exac
 
 ## Container Image
 
-`bootstrap/container/image/Dockerfile` は旧developer-containerの dependency planning / Python / Rust build 部分だけを再利用します。editor、post-create、GPU、
-Compose、workspace lifecycle は移植せず、旧developer-container surfaceは削除します。
+Build one digest-pinned Ubuntu 24.04 image per supported platform. `bootstrap/container/image/Dockerfile` runs one apt update and installs manifest dependencies in one layer, then assets/materializer and native CLI/Python provider at `/usr/local/bin`. Keep offline Rust tooling/Cargo archives and indices; install loads them into shared cache, not a project/task image, container, venv, toolchain or volume. BuildKit owns compilation cache.
 
-Image は digest-pinned Ubuntu 24.04 の一つの output image です。bootstrap package
-transaction は一度だけ apt update を行い、manifest-owned dependency を同じ
-dependency layer へ導入してから asset / materializer layer を作ります。
-イメージ構築時に AgentCanon CLI と Python provider をビルドし、
-`/usr/local/bin` に配置します。Cargo のビルド成果物は BuildKit のキャッシュに
-置きます。イメージには検証用の Rust toolchain と、オフライン実行に必要な Cargo の
-圧縮アーカイブとインデックスを収録します。
+Receipts bind manifest, observed Rust source, Cargo.lock and binary digest/version. Image keys cover Dockerfile, context exclusions and declared inputs; CI runs shared tools on each supported image before release. Install/sync/update select the keyed image and verify its tools. No legacy editor/post-create/GPU/Compose/workspace setup is included.
 
-dependency plan / receipts は manifest の declared records と観測した Rust source
-digest、exact Cargo.lock digest、binary digest/version を build provenance として
-保存します。Rust source digest は手動の manifest expectation ではありません。
-CI は各対応アーキテクチャのイメージで共有ツールを実行してから配布します。
-Dockerfile、ビルドコンテキストの除外設定、Dockerfile が参照する入力からイメージの
-キーを求めます。install/sync/update は対応するイメージを選び、導入時に共有ツールの
-実行を確認します。
-
-`bootstrap/container/image/Dockerfile` は次を必須にします。
-
-```text
---read-only
---cap-drop=ALL
---security-opt=no-new-privileges
---network=none
---cpus=2
---memory=4g
---pids-limit=512
-tmpfs /tmp
-```
-
-Python / Rust dependency は image に一度だけ入れ、project / task ごとの image、
-container、venv、Cargo toolchain、volume を作りません。
-
-Resident は AgentCanon source checkout を `/opt/agent-canon/source` に read-only
-で、runtime state volume の cache を `/var/lib/agent-canon/cache` に writable
-で mount します。共有ツールはイメージの `/usr/local/bin` から実行します。導入時は
-イメージに収録した Cargo の圧縮アーカイブとインデックスを共有キャッシュに反映します。
+Required runtime options: `--read-only --cap-drop=ALL --security-opt=no-new-privileges --network=none --cpus=2 --memory=4g --pids-limit=512` plus tmpfs `/tmp`. Mount source read-only at `/opt/agent-canon/source`, and writable cache at `/var/lib/agent-canon/cache`. Run shipped tools from `/usr/local/bin`.
 
 ## Mount Registry And Generation Transaction
 
@@ -416,103 +294,29 @@ bootstrap が所有する正確な `<source>/.runtime` の `locks/` と `spool/`
 
 ## Skill Installation
 
-Bootstrap の `codex prepare` は global `$CODEX_HOME` を変更せず、明示 runtime
-root 内の `codex-home/` に skills、agents、hooks、config の verified
-manifest-managed link を作ります。resident は image 内の canonical source を
-検証しますが、resident controller の host projection root を使って link target を
-live AgentCanon checkout の `<install-root>/.codex/...` にします。従って host
-Codex が読む config は `CODEX_HOME/config.toml`、skills/agents はそれぞれの
-runtime-local surface から live checkout を参照します。加えて、control root に `$HOME` を明示した
-install/update は `~/.agents/skills` を AgentCanon checkout 内の Git 管理された
-`.codex/personal/skills` へ固定ディレクトリリンクで接続し、`~/.codex/agents/<role>.toml` と
-`~/.codex/config.toml` は個別に管理します。最後のリンク先は AgentCanon checkout
-内の ignored な personal source で、既存の regular config は bytes と mode を保持
-して移行し、uninstall で regular file に戻します。hooks、認証、session、history、
-cache、plugin、rule、MCP、TUI/trust はこの投影に含めません。公開 skills は
-`CODEX_HOME/skills/agent-canon` からも同じ配布ディレクトリを参照し、個別登録を持ちません。
-通常更新は Git に任せ、正常なリンクの再作成、runtime での生成・転送・削除復元を行いません。
-異なるリンク先や既存の実ディレクトリは collision として保護します。uninstall は
-その AgentCanon-owned directory link だけを削除します。Host shell が global link を
-所有し、resident Rust controller はこの投影を書きません。
+Isolated `codex prepare` does not edit global `$CODEX_HOME`: runtime `codex-home/` gets verified manifest links for skills/agents/hooks/config. Host links target the live install checkout, while resident validates canonical image source. The project-launcher uses this isolated home for that process; it does not materialize template `.codex`, symlinks or vendored source or require starting Codex from the AgentCanon clone.
 
-`bootstrap.sh ... codex --project-root <path>` は process-local にこの isolated
-`CODEX_HOME` を指定して project root で Codex を起動します。Template に
-`.codex`、symlink、vendor source を materialize しません。AgentCanon clone から
-Codex を起動することも要求しません。install/update 後は現在 session が
-自動更新されないことを表示し、launcher が開く新 session で skill/agent/hook/config
-inventory と link target を readback します。
-
-`tools/runtime/dispatch/agent-canon/src/bootstrap_runtime.rs` は isolated Codex homeのskill/agent surfaceを cross-repository
-discovery entry とし、project-local [AGENTS.md](../../AGENTS.md) は親 repository の責務のままと
-する Codex discovery model を前提にします。
+Host install/update with explicit `$HOME` manages the configured Skill projections and individual agent/config files. See [runtime operations](../runtime/bootstrap-runtime.md) for the current placement and migration/uninstall behavior. Preserve unrelated hooks, auth, sessions, history, cache, plugins, rules, MCP, TUI/trust, other links and regular paths. Normal Git updates need no relinking. Report that existing sessions are not refreshed automatically and verify the selected surfaces in a new session. Project `AGENTS.md` remains project-owned.
 
 ## Eval Collection And agent-canon-log
 
-既存 producer、`run_accumulated_agent_evals.py`、`eval_archive_paths.rs`、
-`runtime-log-archive-git` を再利用し、第二 publisher を作りません。
+Use existing producers and `runtime-log-archive-git`, not a second publisher. `eval collect` in the tool container writes external `agent_canon.eval_collection.v1` with run/task IDs, source repo/HEAD, AgentCanon revision/tool digest, family status, metrics, timestamp and `source_tree_unchanged`.
 
-`eval collect` は tool container で producer を実行し、外部 runtime root に
-`agent_canon.eval_collection.v1` receiptを作ります。run id、task id、source repository、
-source HEAD、AgentCanon commit/tool digest、family status、metrics、timestamp、
-`source_tree_unchanged` を必須にします。
+`eval sync` verifies collection and generation in resident and writes body-free external spool TSV. Only Host resolves the mount and runs the credentialed archive owner once; resident has no network, credentials or archive checkout. Preserve spool and failure receipt when offline. After non-force push require remote-ref/tree/blob digest readback. Successful `exec` uses the same Host handoff for private feedback. Use the existing bare-remote test for collect→spool→commit→push→fetch/readback, duplicate no-op and conflict.
 
-`eval sync` はresidentで collection と世代を検証して body-free な TSV requestだけを
-external spoolへ書き、Host shell adapterが target mount を実パスへ解決して既存の
-archive ownerへ渡します。residentからは network、credentials、archive checkoutへ
-到達できません。network / archive unavailable時はspoolとfailure receiptを保持し、
-source treeを汚しません。non-force push後にremote ref/tree/blob digestをreadbackして
-finalizeします。`exec` 成功後の private feedback sync も同じく resident は request
-だけを作り、Host shellが credentialed adapterを一度だけ実行します。
-
-`sync` は候補 checkout、remote-ref照合、local build、source rollback、二つ目のlockを
-持ちません。image取得に失敗した場合は旧residentを停止せず、resident更新に失敗した
-場合もGitは戻しません。rollbackは既存resident state ownerのrollbackだけを対象にします。
-
-local bare remoteを使い、collect -> spool -> clone -> commit -> push -> fetch ->
-ref/tree/blob readback -> duplicate no-op / conflict failureをE2E testします。
+Bootstrap sync adds no candidate checkout, second lock, local build or Git rollback. Image failure leaves the old resident running; failed resident update does not roll Git back, and uses only resident-owner rollback.
 
 ## Tracked Reports Migration
 
-既存 `reports/` は generated runtime report、durable design evidence、canonical sourceを
-分類します。runtime-generatedだけをarchiveし、file SHA256、archive commit、remote
-blob readback後に別changeで削除します。design evidenceはcanonical documentかimmutable
-archive referenceへ置換します。
-
-全eval、hook、behavior、dashboard writerをexternal rootへ切り替えるまでtracked report
-removalを開始しません。失敗時はsource fileとspoolを保持します。
-
-## User Journey
-
-[運用手順](../runtime/bootstrap-runtime.md) が操作順と復旧の正本です。template export は単一 commit からプラグインを構成し、consumer の公開資料・template assets はローカルで使えます。
-
-## Operation To State To Evidence
-
-完了判定には [runtime の実装](../../tools/runtime/dispatch/agent-canon/src/bootstrap_runtime.rs) の readback を使います。特に target 変更では既存 task がゼロで新 generation が稼働すること、stop は state を保持すること、GC と uninstall は管理対象だけを掃除することを確認します。
-
-## Side-Effect Map (`tools/runtime/dispatch/agent-canon/src/bootstrap_runtime.rs`)
-
-書き込み範囲は [runtime contract](../runtime/bootstrap-runtime.md) が定めます。source は明示された変更対象だけ、Docker・Git は管理対象だけです。ログの append-only と、GitHub Issue/PR・project 実行を Bootstrap の権限に含めない境界を維持します。
+Classify tracked `reports/` as generated output, durable evidence or canonical source. Archive runtime output only after every writer uses external storage; read back SHA-256, archive commit and remote blob before deleting in a separate change. Keep design evidence as canonical source or immutable archive locator. On failure retain source and spool.
 
 ## Implementation Write Set
 
-この設計時点の新規・変更・削除pathは
-[当時の実装計画](https://github.com/iwashita-nozomu/agent-canon/blob/8b81764fe0b926cba10c2bfa8a657b0445402fa4/documents/design/agent-canon-bootstrap-tool-runtime.md#implementation-write-set)
-に記録されています。現在の ownership と consumer は dependency header と各 owner 節を参照し、
-実際の write set は選択した変更のscopeとして定めます。
+The [original plan](https://github.com/iwashita-nozomu/agent-canon/blob/8b81764fe0b926cba10c2bfa8a657b0445402fa4/documents/design/agent-canon-bootstrap-tool-runtime.md#implementation-write-set) is history; current boundaries are in the dependency header and owner sections.
 
 ## Validation
 
-native runtime と container contract の既存テストを使います。複数 project の共有 generation、task と target 更新の競合、source tree 不変、archive 公開、管理対象だけの cleanup は個別の試験条件として維持します。
-
-## Evidence And Assumption Ledger
-
-| Kind | Statement | Evidence / disposition |
-| --- | --- | --- |
-| evidence | lifecycle and cleanup behavior | `tools/runtime/dispatch/agent-canon/tests/bootstrap_runtime_native.rs` |
-| evidence | image and typed entrypoint | `tests/tools/test_bootstrap_container_contract.py` |
-| evidence | eval archive publication | `tools/runtime/dispatch/agent-canon/tests/runtime_log_archive_native.rs` |
-| boundary | Docker build/runtime capability | Docker CLI/daemon is a host capability; AgentCanon reports Docker exit/stderr and does not preflight host architecture or UID/GID |
-| assumption | remote embedding authority | `AGENT_CANON_EMBEDDING_ALLOWED_ENDPOINTS` is explicit and empty by default |
+Verify shared generation across projects, task vs target-change contention, zero tasks before changing target, new-generation liveness, preserved stop state, source unchanged, archive readback and only owned cleanup. Existing native runtime, container contract and log archive tests own those checks.
 
 ## Reviewer Finding Closure
 

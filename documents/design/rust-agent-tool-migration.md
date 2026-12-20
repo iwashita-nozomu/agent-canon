@@ -14,30 +14,7 @@ downstream implementation ../../tools/bin/agent-canon stable native entrypoint
 
 ## Scope and Intent
 
-The [agent tool-authoring rule](../../ROOT_AGENTS.md#always-on-boundary) requires
-shell scripts or Rust for tools and task automation, including temporary
-and inline code. AgentCanon-owned tool implementations now use Rust or shell;
-consumer/test Python and explicitly selected external Python providers retain
-their existing execution contracts.
-
-Migrate every AgentCanon-owned Python tool implementation to Rust, including
-workflow orchestration, runtime lifecycle, Eval producers and checkers, and
-active hooks. This replaces the earlier policy that kept frequently changing
-workflow tools in Python. Stability and usage may inform implementation work;
-they do not exempt an owned tool from migration.
-
-Delete tools without a required use, together with their exclusive support and
-callers. Implement retained tool behavior in Rust. Shell entrypoints invoke the
-existing Rust executable and preserve its arguments, streams, and exit status.
-
-Preserve the tool's external CLI/API, schema, exit behavior, filesystem effects,
-mount and credential boundaries, and consumer functionality. Prioritize memory
-safety and reuse existing native owners. Moving Python logic into Rust string
-payloads, calling the old Python implementation from a Rust wrapper, or moving
-that implementation into a consumer repository does not complete a port.
-
-This document owns scope, ordering, and completion evidence. The plan and audit
-are migration foundations; delivering them does not complete the actual ports.
+Keep AgentCanon-owned tools in shell or Rust, including active hooks, orchestration and Eval; consumer/test Python and explicitly selected external Python providers keep their contracts. Delete unused tools and exclusive support, or port retained behavior to the native owner. Shell entrypoints preserve argv, streams and exit status. Preserve CLI/API, schema, failure/effects, mount/credentials and consumer compatibility. Do not move old Python into strings, wrappers or consumer code. A plan is not an implemented port.
 
 ## Inventory Boundaries
 
@@ -81,78 +58,11 @@ still visible. Host archive Git/annex publication remains at its existing owner.
 
 ## Runtime and External Providers
 
-The active host Hook route calls native `codex-hook` after the existing resident
-trust admission and target-mount transaction. Its dispatcher composes the native
-safety, event-assembly, spool, and report owners. Frozen old
-CLI cases check both the library and real command; integration tests retain
-report selection and containment, privacy, append/report failures, and ordinary
-editing without runtime role or receipt gates. The Python dispatcher and shared
-Python helpers are retired; their active consumers use the native owners.
+Host `bootstrap.sh` delegates to the host shell; caller UID is passed as Docker `--user`. In the admitted resident mount, `tools/bin/agent-canon` dispatches native code. Actual container admission/identity is tested separately from source markers. Host `codex-hook` uses native event assembly, safety, spool and reporting; integration cases keep containment, privacy, append failures and ordinary editing without new role/receipt gates.
 
-The stable entrypoint is `tools/bin/agent-canon`; native source belongs under
-`tools/runtime/dispatch/agent-canon/src`. Use the selected shared build and
-release route. Consumer project images, runtime dependencies, and credentials
-remain consumer-owned.
+Keep consumer Python/JAX and explicitly declared providers. The native managed experiment owner preserves typed request/result to the pinned `experiment-runner-admitted` provider and the consumer `run.py`. PDF keeps `pypdf` and `pdftotext` until a replacement is agreed. The optional PyO3 provider (`tools/runtime/python-provider`, `PYO3_PYTHON`) uses safe [interpreter/object binding](https://github.com/PyO3/pyo3/blob/main/guide/src/python-from-rust.md#the-py-lifetime) for selected external modules and proof traces without binding the normal CLI to Python. Test affected public CLI and absent provider/module paths first. The surface manifest remains native by default.
 
-Host bootstrap starts in `bootstrap.sh` and delegates to
-`bootstrap/host/lifecycle/entrypoint.sh`. The resident container receives its
-numeric caller identity through the host adapter's `--user` argument. A
-Dockerfile `USER agentcanon` declaration or host Python bootstrap entrypoint is
-not the current ownership contract. The audit checks source foundation markers,
-not actual container admission or runtime identity.
-
-Retain consumer Python functions, JAX execution, and explicitly contracted
-external Python producer interfaces. Keep basic CLI paths independent of Python.
-External runtime connections do not exempt AgentCanon-owned logic from migration;
-the default surface-manifest producer is native, with explicit external
-producer identity, root/foreign restrictions, and stale guards preserved.
-No substantial Python implementation belongs in Rust or bootstrap strings.
-
-Preserve these existing provider capabilities:
-
-- Managed experiment orchestration already exchanges typed request/result
-  files with the pinned `experiment-runner-admitted` provider declared in
-  `agent-canon-environment.toml`. Port admission, fingerprints, receipts,
-  lifecycle checks, and artifacts while preserving that provider and consumer
-  `experiments/<topic>/run.py` execution. The native `managed_experiment.rs`
-  owner implements this orchestration.
-- Preserve configured LSP servers while migrating `pylsp_jsonrpc` transport
-  responsibilities. PDF extraction currently supports both `pypdf` and
-  `pdftotext`; removing the pypdf-only case needs an explicit replacement
-  dependency decision.
-
-Native parser, Python runtime binding, and filesystem capability dependencies
-require their own investigated design and validation. Do not weaken
-Python-AST semantics or descriptor-relative writes, inode/device identity,
-no-follow handling, locks, and authenticated handoffs to avoid that work.
-The native `authority` and `artifacts` modules own the root and artifact
-boundaries formerly implemented in Python. `runtime_boundary.rs` continues to
-provide external-artifact checks.
-
-The optional native CPython connection lives at
-`tools/runtime/python-provider`. It uses PyO3's safe, interpreter-bound object
-APIs to call the selected external modules and existing consumer code. Build
-this provider for the Python runtime selected with `PYO3_PYTHON`; its shared
-library remains owned by that environment. Keep the standalone AgentCanon CLI
-independent of this link so ordinary commands retain their Python-free startup.
-Provider selection and module/function calls belong in Rust. Existing consumer
-Python remains an input; no AgentCanon Python source or inline program is added.
-The consumers include PDF extraction and retained proof-trace loading.
-
-This split follows PyO3's documented
-[dynamic embedding and interpreter selection](https://github.com/PyO3/pyo3/blob/main/guide/src/building-and-distribution.md#embedding-python-in-rust)
-and its [Python object lifetime contract](https://github.com/PyO3/pyo3/blob/main/guide/src/python-from-rust.md#the-py-lifetime).
-Verify the provider against controlled external modules and the consuming
-public CLI, including unavailable runtime/module failures, before retiring each
-owning Python implementation.
-
-The native parent-root authority accepts an explicit `AttestationRequest`.
-`ParentRootAttestor::attest` validates only that request; it does not construct
-child identity bindings or consume an environment token. A caller that chooses
-the child path must populate the token, purpose, and source/clone and marker
-bindings, then call `reattest_child`. `AGENT_CANON_SOURCE_ROOT` identifies the
-runtime source checkout and is not a substitute for the request's authenticated
-`source_root`. Parent-only writers retain their explicit parent-root request.
+A new parser/provider/filesystem capability requires investigated validation; do not weaken AST semantics, descriptor-relative writes, identity, no-follow, locks or authenticated handoffs. Native `authority`, `artifacts` and `runtime_boundary.rs` own roots, writes and external artifacts. `ParentRootAttestor::attest` validates an explicit `AttestationRequest`; child callers supply token, purpose, source/clone and marker bindings to `reattest_child`. `AGENT_CANON_SOURCE_ROOT` locates runtime source, not authenticated request authority. Parent-only writers retain their explicit request.
 
 ## Dependency Order
 
@@ -191,60 +101,11 @@ Preserve this owner rather than restoring a Python compatibility implementation.
 ## Native Surface Manifest and Producer Identity
 
 `agent-canon surface-manifest` owns the normalized snapshot, document check, and
-forbidden-root listing. The `runtime-surface-inventory` catalog ID and graph's
-default snapshot route select the Rust parser and native generated-projection
-helper. The former owned Python surface-manifest entrypoint is retired.
-
-The snapshot keeps schema `agent-canon.surface-manifest.v2`. Default producer
-identity v3 hashes the actual executing native binary and binds the selected
-source root and manifest. Only that current executable may use the native
-outside-source-root exception. Explicit external Python producer identity v2
-retains its original source-root containment, paired-path, hash, foreign-reader,
-and stale-evidence checks. The existing
-[runtime-surface owner](../runtime/SHARED_RUNTIME_SURFACES.md) defines this
-version transition and the retained external interface.
-
-The native skill-projection registry serves both
-`source_dependency_graph.rs` and `surface_manifest.rs`; the source graph CLI and
-its active consumers now use the native owner. The frozen Python source-query,
-context, and export corpus remains an independent compatibility oracle.
-External Python execution selected by an explicit v2 identity is a retained
-provider capability; it does not mean the native default delegates to an owned
-Python tool.
+forbidden-root listing, with `agent-canon.surface-manifest.v2`. Default producer identity v3 binds actual binary, source root and manifest; only the current executable can run outside source root. Explicit Python producer v2 still verifies paired contained paths, hashes, foreign-reader and staleness, not a native fallback. See [runtime surface contract](../runtime/SHARED_RUNTIME_SURFACES.md). Source graph and surface manifest share the native skill-projection registry; the frozen Python corpus remains an oracle for query/context/export.
 
 ## Native DOCX Extraction and Caller Closure
 
-`tools/bin/agent-canon extract-docx` owns the public `extract-docx` catalog
-route and selects `tools/runtime/dispatch/agent-canon/src/extract_docx.rs`.
-The Python implementation is retired; the Python CLI test remains as an
-independent input/oracle harness and invokes the native product command.
-The `tool-docs.toml` entry and public DOCX guide name the same native owner.
-
-The migration preserves the schema-v1 bundle, member order and hashes,
-paragraph/table/Office Math Markdown, CLI status split, source snapshot checks,
-absent-or-empty output reservation, and stage/readback/publish/rollback flow.
-Archive names come from raw ZIP name bytes and flags: bit 11 selects UTF-8,
-otherwise CP437 is decoded, and names are truncated at NUL as CPython
-`ZipInfo` does. Unicode 15 NFC and full case folding retain portable member
-identity; Stored, Deflate, BZIP2, and LZMA methods remain available. The safe
-Expat 2.9 port matches the frozen 20-case ElementTree acceptance and event
-corpus, including encoding, namespaces, default attributes, entities, and depth;
-this is not a universal XML-equivalence claim. External entity references fail
-without external I/O. The DOCX owner opens the
-caller-selected input and canonical output parent as capabilities and does not
-apply the separate external-runtime artifact boundary to the user's bundle.
-Heading suffixes reuse the shared Unicode 15 decimal parser while preserving
-Python's `isdigit` selection and `int(character)` failure for nondecimal Digit
-characters. Multiple paragraph-property blocks retain the original search order.
-XML elements live in a flat indexed arena; parsing, lookup, text extraction,
-table traversal, and destruction do not recurse or add a nesting limit.
-
-The previous Python helper-mock readback test is replaced by a native
-transaction-boundary check over real staged bytes; it asserts no publication,
-stage cleanup, and preservation of an admitted empty output. The preserved CLI
-tests keep the late-failure and output transaction oracles. The XML corpus
-continues to freeze the old ElementTree events and Markdown projection. This
-closes the known DOCX caller set.
+Native `extract-docx` is the catalog, tool-docs and CLI owner. Preserve schema-v1 Markdown bundle, members/order/hashes, CLI status, source snapshot and absent/empty output transaction. ZIP names use bit-11 UTF-8 else CP437, NUL truncation, Unicode 15 NFC/full casefold, and Stored/Deflate/BZIP2/LZMA. Safe Expat preserves the frozen 20-case ElementTree corpus without external entity I/O or general equivalence claims. The owner opens the selected input and canonical output parent rather than imposing the separate runtime artifact boundary. Use shared Unicode decimal parsing with the Python `isdigit` vs `int(character)` distinction, preserve paragraph-property order, and use a nonrecursive flat XML arena. Independent CLI and native staged-byte tests cover late failure, rollback/cleanup, output preservation and frozen XML events.
 
 ## Remaining migration work
 

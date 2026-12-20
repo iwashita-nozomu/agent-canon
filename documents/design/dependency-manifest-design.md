@@ -33,32 +33,15 @@ analysis 対象が注釈を持つ場合は `@dependency-start` / `@dependency-en
 
 ## Reader Map
 
-Use this design when explicitly analyzing existing dependency annotations: it
-defines their syntax, graph projections, and validation behavior. It does not
-make annotations a prerequisite for ordinary edits, additions, or PRs. Read
-Goals, Non-Goals, and the evidence contract first; then use Manifest Block,
-Dependency Kinds, Contract Kinds, and Comment Wrapping when an analysis
-annotation is deliberately authored.
+Use this DSL and review contract for selected dependency analysis, not as a prerequisite for ordinary edits or PRs.
 
 ## Goals
 
-- 変更前に読むべき upstream context を、file から相対 path で取得できる
-- 変更後に確認すべき downstream context を、file から相対 path で取得できる
-- human reviewer、agent、selected analysis tool が既存 annotation を読む
-- Bash / awk で高速に scan と format check ができる
-- graph-level の双方向整合、自己参照、循環、closure を tool で検証できる
-- graph-level の孤立 manifest を tool で検証できる
-- dependency header check から repo-wide の machine-readable graph artifact を自動生成できる
-- responsibility-based search と bounded text search の hit file から、依存 graph を辿った edit-scope candidate を自動生成できる
-- design document の implementation-backed claim、implicit DSL / standard-form assumption、parent-doc alignment を dependency graph から検証できる
-- code、docs、workflow、test、environment file に任意 annotation を付けて分析できる
+Resolve upstream reading context and downstream validation targets from relative paths, derive deterministic graph evidence and responsibility-bounded edit candidates, and check relation consistency, cycles and implementation/design alignment.
 
 ## Non-Goals
 
-- YAML / JSON の完全 parser を作らない
-- 推移依存を各 file に手書きしない
-- すべての generated / binary artifact を同じ manifest で管理しない
-- write-capable subagent の並列数を増やすための設計ではない
+No all-source parser, handwritten transitive closure, universal artifact manifest, or subagent-concurrency change.
 
 ## APT Package Version Selection
 
@@ -121,22 +104,7 @@ toolchain の `rust-analyzer` path を保存します。ambient `PATH` や `shut
 
 ## Explicit Dependency Analysis Route
 
-Dependency-manifest analysis is source-owned and does not require a persisted
-graph runtime. This document owns the manifest DSL, relation semantics,
-contract kinds, changed-scope selection, and source-derived projections.
-
-When explicitly selected, `run_repo_dependency_review.sh` runs source scan,
-format, relation/cycle, and TSV/DOT projection checks for dependency analysis.
-The normal PR and CI routes do not invoke a dependency-header gate or require a
-dependency receipt. Persisted graph commands remain explicit analysis
-capabilities rather than ordinary edit or PR prerequisites.
-
-The normal repository review route remains independent of graph executables and
-databases. `--ensure-graph` and `tools/bin/agent-canon graph
-build|status|query|context` are explicit analysis capabilities with their own
-runtime contract. They are mutually exclusive with source review where the
-wrapper promises an ensure-only route. Ordinary PR validation does not select
-or consume dependency-header graph evidence.
+[Source-owned validation](source-owned-dependency-validation.md) owns authority and runtime separation. When selected, `run_repo_dependency_review.sh` uses tracked source alone. Ordinary PR/CI runs require no dependency-header check or graph receipt. Persisted graph `build|status|query|context` is explicit; the wrapper's `--ensure-graph` exits after its own status/build route.
 
 ## Manifest Block
 
@@ -246,68 +214,11 @@ agent は file を読む前に `contract` と `responsibility` を読み、設�
 
 ## Comment Wrapping
 
-内部 marker と DSL は全 file type 共通です。
-外側 comment syntax だけを file type に合わせます。
-manifest block は、選択した scanner が読める file 冒頭付近に置きます。
-必要な YAML frontmatter、H1 title、shebang、encoding comment の後に配置できます。
-現行の `check-dependency-headers` native command と shell tool 群は先頭 80 行を読みます。
-この値は現行 scanner の入力範囲です。範囲を変えるときは tool と caller の入力契約を合わせて更新します。
-
-Markdown:
-
-```markdown
-<!--
-@dependency-start
-contract design
-upstream design ../../agents/canonical/CODEX_WORKFLOW.md workflow contract
-responsibility Provides a Python helper entrypoint for agent run bootstrap.
-@dependency-end
--->
-```
-
-Python / shell / TOML:
-
-```python
-# @dependency-start
-# contract tool
-# responsibility Implements one repository tool or runtime helper.
-# downstream implementation ../tests/agent_tools/test_bootstrap_and_close.py verifies CLI behavior
-# @dependency-end
-```
-
-C-like languages:
-
-```c
-/*
-@dependency-start
-contract implementation
-responsibility Defines a C or C++ source/header surface and its edit context.
-upstream design ../include/public_api.h public API contract
-downstream implementation ../tests/test_public_api.cpp validates API behavior
-@dependency-end
-*/
-```
-
-Line comments are allowed because TOML, shell, Python, and many config formats do not have a native multiline comment.
-The canonical parser must ignore common comment prefixes before reading each manifest line.
-Commentless formats such as strict JSON are classified separately by the scan tool; they do not define the common path.
+The marker and DSL are language independent. Use the file's native comments (`<!-- ... -->`, `#`, or `/* ... */`) within the first **80** lines after any front matter, title, shebang or encoding declaration. The scanner removes comment prefixes; strict JSON and other commentless files are classified separately. Changing the scan range changes the tool/caller contract.
 
 ## Upstream And Downstream Graphs
 
-The declaration views serve different context queries: upstream identifies a
-file's prerequisites; downstream identifies its consumers. Read-time closure may
-keep those views separate, but cycle validation uses one prerequisite ordering:
-
-```text
-A downstream B  =>  A -> B
-B upstream A    =>  A -> B
-```
-
-The two declarations coalesce to one edge, not a two-node cycle. Kind and source
-provenance remain in the existing declaration/TSV output. `reference` relations
-remain visible there but do not assert prerequisite ordering and are excluded
-from cycle detection. A prerequisite cycle may cross direction spellings and
-the `design`, `implementation`, and `environment` kinds.
+Upstream reads prerequisites; downstream reads consumers. For order/cycles, `A downstream B` and `B upstream A` normalize to one edge `A -> B`. Preserve kind and source provenance in declaration/TSV output. `reference` is visible but not ordered; design, implementation and environment edges can participate in the same cycle.
 
 ## Explicit Graph Analysis Artifact
 
@@ -516,50 +427,11 @@ visible as review debt instead of silently blocking unrelated PR work.
 
 ## Responsibility-First Search-To-Edit-Scope Expansion
 
-Repo-wide search starts with the applicable ownership documents and must feed
-dependency triage instead of stopping at raw text-search hits. When the responsibility
-pass and bounded text search find relevant files or folders, pass those hit
-paths to the graph checker:
-
-```bash
-git grep -l "search phrase" -- <responsibility-scoped dirs> > reports/search_hits.txt
-bash tools/analysis/dependencies/run_repo_dependency_review.sh \
-  --report-dir reports/dependency-review \
-  --search-hits-file reports/search_hits.txt
-```
-
-The generated `dependency_edit_scope.txt` contains stable `DEPENDENCY_EDIT_SCOPE_PATH` lines.
-The roles have the following meaning:
-
-- `search_hit`: the file or folder that matched text search
-- `declared_upstream` / `declared_downstream`: a dependency declared by the hit file
-- `incoming_upstream` / `incoming_downstream`: another file that points at the hit file
-- `directory_related_upstream` / `directory_related_downstream`: an edge whose source or target lives under the hit directory
-
-Issue files should cite this output when deciding which files need edits.
-A finding is too coarse if it only says "update docs" without listing hit files, dependency candidates, and intentionally excluded candidates.
+Run bounded search after identifying relevant owners, then provide hits via `run_repo_dependency_review.sh --search-hits-file <file> --report-dir <dir>`. `dependency_edit_scope.txt` emits stable `DEPENDENCY_EDIT_SCOPE_PATH`: `search_hit`, `declared_upstream/downstream`, `incoming_upstream/downstream`, `directory_related_upstream/downstream` (one endpoint under the directory). Cite hits, candidates and intentional exclusions when using it in an Issue.
 
 ## Bidirectional Consistency
 
-Bidirectional consistency is a graph-level validation, not a hand-maintained prose rule.
-
-If file A declares:
-
-```text
-downstream implementation ../b.py B consumes A
-```
-
-then file B must declare the matching reverse edge:
-
-```text
-upstream implementation ../a.py A is consumed by B
-```
-
-The same rule applies in the other direction.
-Kind must match unless a later design explicitly allows cross-kind reverse edges.
-
-The graph checker compares the downstream edge set with the inverse upstream edge set.
-It should report missing reverse edges and kind mismatches with file-relative diagnostics.
+For selected strict validation, A's downstream edge to B needs B's upstream edge to A with the same kind (and conversely). Compare the inverse declaration sets and report missing or mismatched kind by file-relative path.
 
 ## Isolated Manifests
 
@@ -572,117 +444,24 @@ do not invent a canon, index, or environment dependency just to silence a findin
 
 ## Self Reference And Cycles
 
-Self reference remains a graph-level error, including in `--cycle-report-only`.
-Canonicalizing a generated view can expose a self edge; investigation must
-separate that declaration from a genuine source self-dependency rather than
-silently dropping either one.
-
-`check_dependency_graph.sh` computes all strongly connected components (SCCs)
-over the full, normalized source topology. A component is cyclic if it contains
-more than one node or a self edge. Full review reports every cyclic component
-once, in deterministic order. Explicit selected paths or `--changed` restrict
-only the reported components to those containing a selected node, not the edges
-used to compute SCCs. An empty changed set reports no cycles; a reachable but
-unselected component is not a selected finding. Explicit paths take precedence
-over changed scope. Declaration output remains scoped to its declaring files.
-
-Cycles fail by default. `--cycle-report-only` emits
-`DEPENDENCY_GRAPH_CYCLES=report_only` without making cycle findings blocking;
-parse, projection, isolation, and self-reference failures retain their existing
-failure semantics. No additional always-on gate is introduced, and retiring
-mandatory headers/gates under Issue #1228 remains independent of this correction.
-
-Example: A `downstream` B plus B `upstream` A is one valid ordering edge.
-Example: A `downstream` B, C `upstream` B, and C `downstream` A form one cycle,
-even when only A is selected and B/C are unchanged.
+Self-edge is an error even in report-only mode; check a generated-view canonicalization separately from a source self-edge. On the full normalized graph, compute deterministic SCCs; cyclic means size >1 or self-edge. Explicit paths override changed scope and filter complete components by intersection, not input topology. Empty changed scope reports none; declarations stay scoped to declaring files. Cycles fail by default; `--cycle-report-only` prints `DEPENDENCY_GRAPH_CYCLES=report_only`, leaving parsing, projection, isolation and self-edge failures blocking. This is explicit analysis, not an always-on gate.
 
 ## Tool Split
 
-Code dependency evidence remains separate from dependency-manifest validation.
-Upstream indexers write the standard SCIP artifact directly. Point LSP diagnostics belong to the project editor or language tools.
-The manifest tools read only `@dependency-start` / `@dependency-end` blocks.
-Keep the evidence meanings separate: SCIP records indexed symbol occurrences,
-while header dependency evidence answers which design, implementation,
-environment, and test context must be read. References are not call edges, and
-an unsupported or unindexed target is not evidence of no references.
+Manifest tools consume declared header facts, not source symbol/call edges. Standard SCIP indexers and project LSP tools own code queries; unsupported/unindexed does not imply no references.
 
-### `scan_dependency_headers.sh`
+| Tool | Source analysis responsibility |
+| --- | --- |
+| `scan_dependency_headers.sh` | Scan declared, changed or tracked paths; annotation gaps are report-only by default. |
+| `check_dependency_header_format.sh` | Validate a single registered contract/responsibility and header syntax. `--allow-frontmatter` is compatibility, not extra parsing. No graph runtime. |
+| `check_dependency_graph.sh` | Consume native source facts, fail isolated/self/cyclic manifests, list relevant declarations; deterministic `--graph-tsv`; `--edit-scope`, `--edit-scope-changed`, `--search-hits-file`; optional `--check-bidirectional`. Shell may project rows but not parse headers, rebuild facts or open SQLite. |
+| `run_repo_dependency_review.sh` | Orchestrate scan/format/relation/cycle/TSV/DOT/edit scope; `--fail-missing` only for selected strict audits; `--explain-missing` owner output; pass through `--allow-frontmatter`, `--check-bidirectional`; `--list-changed-dependencies` for review. `--report-dir` writes `dependency_graph.tsv`, and with search hits, `dependency_edit_scope.txt`. |
 
-Responsibilities:
-
-- parse tracked `@dependency-start` / `@dependency-end` source blocks
-- select caller-requested, changed, or tracked paths without deriving facts
-- report existing annotations and missing annotations within an explicitly
-  selected analysis scope
-- keep missing annotations report-only by default; ordinary edits and PRs do
-  not activate this scanner
-
-### `check_dependency_header_format.sh`
-
-Responsibilities:
-
-- parse each selected source block and validate one registered contract and one
-  responsibility line
-- map missing or malformed source evidence to the existing pass/fail output
-- accept `--allow-frontmatter` as a compatibility flag without interpreting text
-
-The source parser and contract registry own syntax, target, and completeness
-validation. This shell owns no persisted graph state or runtime status.
-
-### `check_dependency_graph.sh`
-
-Responsibilities:
-
-- consume source-derived dependency projections from the native source graph owner
-- filter explicit dependency facts and project their typed detail
-- fail manifest files that are isolated from the edge graph
-- validate self reference
-- detect all cyclic SCCs in the normalized full source topology, then apply review scope
-- list every manifest edge declared by, or pointing at, focused changed files
-- print upstream and downstream related surfaces for changed files
-- emit a deterministic review-only TSV projection with `--graph-tsv`
-- expand text-search hits into edit-scope candidates with `--edit-scope`, `--edit-scope-changed`, or `--search-hits-file`
-- with `--check-bidirectional`, validate bidirectional consistency and kind match on reverse edges
-
-When explicitly invoked, default graph validation rejects isolated manifests,
-self reference, and cycles. Bidirectional consistency is an optional stricter
-check over declared reverse edges; it does not impose repository-wide annotation
-coverage.
-
-The shell may use `jq`, `awk`, and `sort` to project canonical query rows. It
-cannot read source headers, rebuild graph facts, or open SQLite.
-
-### `run_repo_dependency_review.sh`
-
-Responsibilities:
-
-- run source scan, format, relation/cycle, TSV/DOT, and edit-scope projections
-- keep the normal route independent of graph executable and persisted database
-- keep missing manifests report-only by default; ordinary edits and PRs do not
-  require repository-wide manifest coverage
-- offer `--fail-missing` for a user-selected strict coverage audit; ordinary
-  edits and PRs do not use it
-- offer `--explain-missing` for owner-classified missing-header repair output
-- accept `--allow-frontmatter` and pass it to the manifest tools for
-  policy-explicit analysis callers
-- pass `--check-bidirectional` through to graph validation when strict reverse-edge review is requested
-- offer `--list-changed-dependencies` so checkpoint review can hand reviewers every surface that changed files declare or are referenced by
-- automatically write `dependency_graph.tsv` when `--report-dir` is set
-- accept `--search-hits-file` and write `dependency_edit_scope.txt` when `--report-dir` is set
-
-Template repos expose `make dependency-review-surfaces` to run an explicit
-strict review against both the parent root view and `vendor/agent-canon` source
-tree. Persisted graph preparation is available only through the explicit
-`--ensure-graph` route; it exits before source review and is never a normal
-receipt prerequisite.
+Template `make dependency-review-surfaces` selects strict source review of parent and `vendor/agent-canon`; only explicit `--ensure-graph` prepares graph runtime.
 
 ## Usage Boundary
 
-Dependency annotations remain available for explicitly selected analysis.
-Their absence is not a blocker for ordinary file edits, additions, or PRs, and
-the standard validation route does not ask writers to add them. The optional
-scanner and graph reviewer may report annotation gaps when a user selects that
-analysis contract; that does not create a repository-wide migration or PR gate.
+Annotation gaps are not a blocker for ordinary edits, additions or PRs. Explicit analysis does not imply a migration or CI gate.
 
 ## Open Design Questions
 
