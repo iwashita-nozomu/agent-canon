@@ -12,19 +12,6 @@ downstream implementation ../../.codex/personal/skills/tool-finding-report/SKILL
 @dependency-end
 -->
 
-## Reader Map
-
-- Purpose: use selected tools to produce complete findings for the chosen scope,
-  ranking them when the request or repair decision needs prioritization.
-- Section path: Purpose, Use When, and Boundary define ownership; Finding Packet
-  and Procedure define selected artifacts and conditional ranking; Refactor
-  Integration explains how repair workflows consume the packet.
-- Use when: baseline findings, mechanical priority order, before/after impact,
-  or prompt-feedback evidence is needed before or after implementation.
-- Boundary: this skill reports findings and ranks them when needed; repair
-  choice belongs to the caller workflow, `refactor-loop`, or the relevant
-  implementation skill.
-
 ## Purpose
 
 tool、checker、hook、static analysis、構造解析を使って選択した scope の問題を探します。

@@ -95,43 +95,14 @@ memory-safety boundaries.
 
 ## Core Method
 
-Specialize the [common implementation sequence](../canonical/CODEX_IMPLEMENTATION.md#5-implementation)
-below, under [mathematical fidelity](#mathematical-fidelity). Optional mechanisms
-also use [Before optional changes](#before-optional-changes); performance claims
-use [their comparison](#performance-claims). Read those branches when selected.
+Apply [the common implementation sequence](../canonical/CODEX_IMPLEMENTATION.md#5-implementation) and [mathematical fidelity](#mathematical-fidelity):
 
-1. **Establish the mathematics and cause.** Read the agreed formulation, relevant
-   assumptions/valid inputs, required property and failure meaning. Trace the
-   target and consumed inputs to the first mismatch. For iterations, include the
-   update, accepted step, stopping quantity and terminal status; a final NaN or
-   failed assertion alone does not identify the cause. Keep observations and
-   established causes distinct from unconfirmed hypotheses.
-2. **Decide the complete repair and verification before editing.** Reuse the
-   existing numerical provider, data producer and independent oracle. Select the
-   owning mechanism and necessary caller changes. Derive which old terms,
-   constraints, corrections, or state the revised method can remove while
-   preserving its required guarantees. Include those removals in the repair. Use
-   [Method choice](#method-choice) when the appropriate method is still open. Settle
-   a method/domain/acceptance change through [Decision Order](agent-orchestration.md#decision-order)
-   before dependent edits; a repair derived from the agreed mathematics proceeds.
-3. **Implement and remove by responsibility unit.** Complete the API and caller
-   changes, remove the redundant parts and their exclusive helpers, flags, and
-   fallback paths, and move tests of retained guarantees to the retained API.
-   Keep required method components, valid inputs and safety boundaries.
-   Complete the planned units before their final validation.
-4. **Review the final state, then validate.** Compare the resulting computation
-   and references with the formulation; repair remaining old paths or missing
-   callers first. Format and run the selected product-API checks with independent
-   closed-form, reference or invariant evidence, including valid inputs affected
-   by a removed correction. Preserve the oracle and tolerances. Report actual
-   status/backend/limits: `not_converged`, `max_iter`, non-finite state and constraint
-   violations remain failures. GPU evidence follows the requested contract/runtime
-   profile, not numerical subject matter alone.
+1. Trace the first mismatch to the agreed equations and consumed inputs. For iterations, check update, accepted step, stopping quantity and terminal status; a NaN is a symptom, not a cause.
+2. Choose the complete repair, existing provider and independent oracle. Use [method choice](#method-choice) for open methods, [decision order](agent-orchestration.md#decision-order) for changes to the agreed method/domain/acceptance, and [the optional-change check](#before-optional-changes) only when adding an optional mechanism.
+3. Update affected callers, remove superseded terms and exclusive flags/helpers, and move retained guarantee checks to the remaining API. Preserve method components, valid inputs, and safety.
+4. Verify the final computation with an independent reference or invariant, including inputs affected by removed corrections. Preserve the oracle and tolerance, and report actual backend/status; non-finite results, constraint violations, `max_iter` and `not_converged` remain failures.
 
-The convergence of an iterative method is a property of its implemented update
-and stopping rule under stated assumptions. Do not add proof-only state, runtime
-proof checks, or diagnostic gates to make a convergence claim pass. Preserve the
-public numerical contract unless the task authorizes a contract change.
+Convergence depends on the implemented update and stop rule under stated assumptions; do not introduce proof-only state or diagnostic gates. GPU evidence follows the requested execution contract. Use [performance comparisons](#performance-claims) only where relevant.
 
 ## Method choice
 
@@ -190,18 +161,7 @@ question, such as long-run stability.
 
 ## Remove unsupported stabilization
 
-Use the [Core Method](#core-method) once, selecting numerical corrections as the
-retirement unit. At the decision step, compare their effect on values, derivatives,
-updates and status with the agreed formulation. Retain required regularization,
-line search, preconditioning, equivalent evaluation and safety checks. Establish
-an unsupported correction's mismatch from source or selected evidence; missing
-history alone does not prove it unnecessary.
-
-Restore the agreed computation or required failure and retire exclusive support
-with its consumers. Update stale expectations to that mathematics while retaining
-the independent oracle. Use valid inputs affected by the old floor/clip in final
-verification. Follow the same retirement review and validation steps rather than
-starting another cleanup round.
+Use the [core method](#core-method) once. Show where the correction changes values, derivatives, updates, or status relative to the agreed problem; missing history is not evidence. Retain required regularization, line search, preconditioning, equivalent evaluation and safety checks. Restore the agreed computation or failure, retire exclusive support with its callers, and verify with valid inputs affected by the old correction while retaining the independent oracle.
 
 ## Performance claims
 

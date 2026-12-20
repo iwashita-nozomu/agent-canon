@@ -15,15 +15,7 @@ downstream implementation ../../tests/agent_tools/test_gpu_execution_docker_all_
 
 ## Reader Map
 
-- Purpose: assess requested changes to environment construction, dependencies,
-  runtime wiring, and their consumers.
-- Use When: the task changes a runtime image, dependency, CI, Dev Container,
-  Compose setup, or environment compatibility rule.
-- Flow: identify the changed guarantee and its owner, trace affected consumers,
-  and select the acceptance evidence for that change.
-- Boundary: follow the caller's project environment and defaults. AgentCanon's
-  shared Python/Rust/LSP tool environment is separate from a consumer project's
-  product runtime.
+Keep AgentCanon's shared tool environment separate from the consuming project's product runtime; preserve the caller's defaults.
 
 ## Purpose
 

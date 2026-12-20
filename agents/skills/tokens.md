@@ -17,12 +17,7 @@ downstream design ./agent-eval-accumulation.md accumulated eval evidence route
 
 ## Reader Map
 
-- Purpose: locate avoidable context or token work without changing the task
-  contract.
-- Use When: token/context diagnosis is requested or repeated inefficiency is
-  observed; task size alone is not a trigger.
-- Boundary: the caller supplies the task context; existing owners define metric,
-  collection, and runtime routes.
+Task size alone does not trigger token analysis; use it for a requested diagnosis or observed repeated inefficiency.
 
 ## Task workflow
 

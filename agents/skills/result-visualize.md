@@ -14,13 +14,6 @@ downstream implementation ../../.codex/personal/skills/result-visualize/SKILL.md
 @dependency-end
 -->
 
-## Reader Map
-
-- Scope: Reusable Figure Contracts for indexed result artifacts, independent of any specific domain.
-- Use When: Figure-level contracts are needed for plotting, status summaries, or visual comparison planning.
-- Boundary: Raw persistence belongs to `result-artifact-writeout`, interpretation belongs to `report-writing`, rendering belongs to `html-output`, execution belongs to `experiment-lifecycle`.
-- Section Path: Use `Purpose`, `Use When`, `Figure Contract`, `Coverage`, `Common Calculation Patterns`, `Workflow`, `Chart Families`, `Output Schema`.
-
 ## Purpose
 
 Define reusable, testable result visualization contracts where each figure explicitly states calculation and visualization details together.

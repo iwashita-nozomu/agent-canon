@@ -15,15 +15,7 @@ downstream implementation ../../.codex/personal/skills/result-artifact-writeout/
 
 ## Reader Map
 
-- Purpose: explains how to preserve tool, hook, eval, experiment, review, and
-  CI results as reusable artifacts instead of chat-only summaries.
-- Use When: result saving, export, report generation, accumulated evals, or
-  experiment evidence needs durable placement.
-- Section path: Purpose and Use When define scope; Ownership Contract and No
-  fixed artifact inventory define what is written; Destination Rules and
-  Required Shape guide the selected workflow; Closeout Tokens names completion
-  evidence when a structured handoff is needed.
-- Boundary: generated reports are evidence artifacts, not policy truth.
+Generated reports are evidence, not policy truth.
 
 ## Purpose
 

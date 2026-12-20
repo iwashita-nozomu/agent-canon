@@ -91,16 +91,7 @@ mechanism; its benchmark measurements are not AgentCanon targets.
 
 ## Sequential work and parallel work
 
-Order a step after the output it consumes; parallelize only steps that have no
-dependency or competing write. For example, generate an artifact before a
-check that reads it, while independent checks on separate existing files may
-run in parallel. If one parallel check fails, retain successful results and
-retry only the failed work. A repeated completion notification does not rerun a
-successful side effect or prove acceptance: inspect the actual result against
-the request. Keep an independent review when the request or owner requires it;
-do not fold every delegated step into one loop. This example applies the
-[workflow article](https://towardsdatascience.com/graph-engineering-for-ai-agents-from-prompts-and-loops-to-workflows/);
-it does not assert a speedup.
+Run consumers after prerequisites and parallelize only independent reads or disjoint writes. Preserve successful outputs when a sibling fails; retry only what failed. Read back the actual result before accepting a duplicate notification; do not repeat its side effect. Keep independent review where required.
 
 ## Optional Spec Kit feature route
 

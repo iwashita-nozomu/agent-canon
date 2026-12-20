@@ -14,30 +14,11 @@ downstream design ../../documents/runtime/runtime-log-archive.md eval archive ow
 
 ## Purpose
 
-Use this skill when a task changes AgentCanon source, its shared tool runtime,
-bootstrap image, skills, workflow contracts, or the parent-to-AgentCanon update
-route. The source deliverable is one reviewed change. When source PR delivery is
-selected and authorized, publish it through the existing route. If parent
-adoption is also requested, the parent consumes the selected revision through
-its own update contract, without vendoring or copying AgentCanon internals.
-
-Issue ownership comes from the current task or its active source Issue.
-Keep the lifecycle and release-distribution owners distinct.
+Use for AgentCanon source, runtime, Skills, or consumer-adoption changes. Produce one reviewed source change; PR publication, merge, deployment and parent adoption are separate decisions. The parent consumes the selected revision through its own contract, without vendoring AgentCanon.
 
 ## Source checkout and workspace
 
-Edit the AgentCanon repository itself or an existing task checkout. For a
-Template or derived parent, the preferred new path is
-`<anchor>/workspace/<topic>/agent-canon`. Use standard `git worktree add` for
-the same repository and `git clone` for another repository. Do not restore a submodule, vendor checkout, root projection,
-source symlink, `notes/`, or AgentCanon test/eval directory in the parent. The
-prepared checkout is task-owned. Remove it once no active work needs it and
-the selected publication/evidence obligations preserve its state; do not retain
-it solely to wait for an unrequested merge or runtime update.
-
-Keep the source checkout clean at the start. Preserve unrelated dirty state;
-do not reset, clean, or delete an unknown path. Record the source remote,
-current branch, HEAD, and issue/PR identity before editing.
+Use an Issue-owned AgentCanon checkout: standard `git worktree add` for the same repository, `git clone` for another; for a Template or derived parent use `<anchor>/workspace/<topic>/agent-canon`. Never substitute a parent submodule, vendor copy, source projection/symlink, or parent test/eval location. Record remote, branch, HEAD and Issue/PR; preserve unrelated dirty state and remove only the task-owned checkout when evidence and publication no longer need it.
 
 ## Source-Free Parent Migration Boundary
 

@@ -13,21 +13,7 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/behavior_
 
 ## Reader Map
 
-Choose the record's owner before reading an operating procedure. The public
-catalog's private-knowledge/feedback and behavior-learning description is the
-activation boundary for this Skill.
-
-| Current need | Read next |
-| --- | --- |
-| Record or reuse a public repository-specific verification failure | [Notes Lifecycle](../../documents/operations/notes-lifecycle.md#failed-verification-record), or [Retrieve Before Deciding](../../documents/operations/notes-lifecycle.md#retrieve-before-deciding); return to the current task |
-| Search, record, read back, or synchronize private knowledge / feedback | [Operating Route](#operating-route) |
-| Feedback requires a decision about agent behavior, active Skills, or recurrence | [Mandatory Behavior and Learning Contract](#mandatory-behavior-and-learning-contract), then the selected record operation |
-| Finish the selected recording or learning operation | [Closeout Decision](#closeout-decision) |
-
-Saving a public failure memo does not activate private capture, calibration, or
-behavior evaluation. A private knowledge lookup does not require a behavior-eval
-run. When one task genuinely needs both, preserve their distinct results and
-reuse existing records rather than capturing the same observation twice.
+Use the selected [private record route](#operating-route) or [behavior decision](#mandatory-behavior-and-learning-contract). Public failure records follow [Notes Lifecycle](../../documents/operations/notes-lifecycle.md#failed-verification-record), not private capture. A private lookup needs no behavior eval; when both are needed, reuse records and keep results distinct.
 
 ## Purpose
 

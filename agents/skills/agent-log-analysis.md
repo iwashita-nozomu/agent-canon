@@ -16,15 +16,7 @@ downstream design agent-eval-accumulation.md repairs missing accumulated eval fa
 
 ## Reader Map
 
-- Use When: an observed event, routing gap, unexpected result, or repeated
-  failure needs evidence-based interpretation.
-- Evidence: use available conversation, tool, child, report, issue, or archive
-  records; a dashboard or packet is not required. Records describe their own
-  snapshots and do not establish current runtime behavior by themselves.
-- Flow: compare expected and observed behavior, locate a supported cause and
-  owner, then report the conclusion and limits.
-- Boundary: analysis does not authorize collection, archive work, reruns,
-  dashboard changes, or repairs.
+Analyze an observed runtime issue from available records; no dashboard or packet is required. Historical records do not establish current behavior. Analysis does not authorize collection, archives, reruns, or repairs.
 
 ## Workflow
 

@@ -13,21 +13,6 @@ downstream implementation ../../.codex/personal/skills/runtime-log-repair/SKILL.
 @dependency-end
 -->
 
-## Reader Map
-
-- Purpose: turns structured AgentCanon runtime log findings into an
-  owner-routed Runtime Log Repair Packet and verifies the repair closeout.
-- Use When: findings from runtime logs, hook failure evidence, workflow attribution
-  gaps, missing consulted source URLs, or recurring
-  runtime-log repair work need routed action rather than more analysis.
-- Section path: Purpose and Use When define the trigger; Required Flow connects
-  selected findings to owner decisions and closeout; Boundaries keep raw analysis, durable issues,
-  and owner-specific repairs with their existing skills.
-- Boundary: this skill coordinates repair routing from log evidence; it
-  does not own the log schema, raw log analysis, hook implementation,
-  subagent mechanics, prompt/config review, durable issue writing, or reference
-  extraction internals.
-
 ## Purpose
 
 `agent-log-analysis` が選んだ bounded log evidence から、修復が

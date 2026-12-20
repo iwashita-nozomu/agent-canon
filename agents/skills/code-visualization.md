@@ -15,13 +15,6 @@ downstream implementation ../../.codex/personal/skills/code-visualization/SKILL.
 
 # code-visualization
 
-## Reader Map
-
-- Purpose: choose a useful view, source-evidence owner, and native renderer or conditional external provider for code, repository, workflow, proof, or document diagrams.
-- Section path: Purpose and Context Diagnosis identify the question and scope; Question-To-Diagram Projection selects a view; Optional External Architecture Providers handles requested external catalogs and recursive maps; Source Evidence Routes and Renderer Choice describe execution.
-- Use when: a task asks to visualize code, dependencies, runtime behavior, state, data movement, types, proof status, or repository structure.
-- Boundary: source facts remain with their owning skills and tools; this skill selects the visualization and renderer/provider without taking their correctness authority.
-
 ## Purpose
 
 `code-visualization` classifies what the reader needs to understand, identifies the requested scope and source-evidence owner, and selects an existing visualization and renderer. Source facts are extracted by owners such as `dependency-analysis`, `structure-refactor`, `algorithm-flowchart`, and `prose-reasoning-graph`; the diagram projects those facts.
@@ -202,6 +195,4 @@ Report the source evidence and owner, the selected renderer and native input, th
 
 ## Boundaries
 
-- Resolve the reader's question and requested scope before choosing a view.
-- Route source facts through their existing owner; a diagram does not replace code, dependency, proof, or runtime correctness checks.
-- Use only the existing renderer, native inputs, and output checks for the selected artifact. Add another view only when it answers a requested relation.
+The diagram does not verify source facts, proof status or runtime behavior. Use the selected source owner, renderer and its output checks; add another view only when it clarifies a requested relation.

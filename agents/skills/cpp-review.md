@@ -14,15 +14,7 @@ upstream design ../../documents/design/cpp-debugging.md native debugging selecti
 
 ## Reader Map
 
-Use this Skill when the review needs a concrete C/C++ contract or risk resolved.
-A C/C++ path or reviewer candidate alone does not select every route.
-
-| Review question | Read next |
-| --- | --- |
-| Native source, header, ABI, or build behavior | [Core review](#core-review) |
-| Docstring or convention prose only | [Documentation review](#documentation-review) |
-| Crash, hang, lifetime, initialization, or race | [Runtime debugging](#runtime-debugging) |
-| Performance claim or changed workload cost | [Performance review](#performance-review) |
+Choose the relevant route: [core](#core-review), [documentation](#documentation-review), [runtime](#runtime-debugging), or [performance](#performance-review). A C/C++ path alone does not select all four.
 
 ## Purpose
 

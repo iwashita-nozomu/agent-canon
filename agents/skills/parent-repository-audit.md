@@ -15,11 +15,7 @@ downstream implementation ../../.codex/personal/skills/parent-repository-audit/S
 
 ## Reader Map
 
-- 目的: AgentCanon を利用する親 repository を semantic audit unit ごとに読み、finding を owner repair、対象 readback、closure まで進める。
-- 入口: [documents/parent-repository-audit/README.md](../../documents/parent-repository-audit/README.md)、catalog capability、dependency map、resolver が解決した tool command の順に読む。
-- 順序: `list` が返す selected unit とその依存・write boundary に従う。path 順は一覧表示の順であり、独立 unit の実行を直列化しない。
-- 境界: path owner/class は親の `responsibility-scope.toml`、path existence/kind は structure contract、AgentCanon runtime lifecycle は standalone `bootstrap.sh` と明示 runtime root が所有する。
-- 出力: selected surface/unit、tracked evidence count、unit ごとの `pass|closed|failed|deferred|blocked`、repair/readback evidence、全体 status。
+境界の正本は親の `responsibility-scope.toml`（path owner/class）、structure contract（path existence/kind）、standalone `bootstrap.sh`（runtime lifecycle）。依存関係のない監査 unit は一覧の path 順に直列化しません。
 
 ## Capability And Routing
 

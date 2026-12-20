@@ -12,12 +12,7 @@ upstream design ./catalog.yaml registers this public skill
 
 ## Reader Map
 
-- Purpose: locate causal code and use dependency evidence to decide the owner,
-  edit, and validation.
-- Use When: a repair's cause is unresolved, or a dependency question can change
-  the requested decision. Start with [Method](#method).
-- Boundary: dependency headers, code-symbol relations, and text-search matches
-  answer different questions; keep their evidence distinct.
+Keep dependency declarations, source-symbol relations, and text matches distinct.
 
 ## Purpose
 

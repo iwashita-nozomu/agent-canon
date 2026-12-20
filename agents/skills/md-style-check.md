@@ -17,11 +17,7 @@ downstream implementation ../../tests/tools/test_fix_mermaid.py tests native Mer
 
 ## Reader Map
 
-- Purpose: keep changed Markdown aligned with the document owner's formatting and
-  link rules.
-- Use when Markdown changes or a docs-check finding needs repair.
-- Boundary: the document owner decides meaning and evidence; this skill handles
-  formatting, headings, links, math, Mermaid, and the selected formatter route.
+Handle Markdown formatting and links without taking over the document owner’s meaning or evidence.
 
 ## Procedure
 

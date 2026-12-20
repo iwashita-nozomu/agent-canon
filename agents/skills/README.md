@@ -20,11 +20,7 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/catalog/s
 
 ## Reader Map
 
-作成・公開範囲は [Rules](#rules) と [Skill Visibility Naming](#skill-visibility-naming)、
-選択は [Task Skill Sets](#task-skill-sets) と [Codex Defaults](#codex-defaults)、正本の変更は [Updating Skills](#updating-skills) を参照します。
-外部配布物の導入・更新は [External Skill Installation And Updates](#external-skill-installation-and-updates) を参照します。
-各 skill の長い手順はその正本文書が所有し、この索引や [AGENTS.md](../../AGENTS.md) へ複製しません。
-以下のリンクは必要時の参照先であり、全項目の起動・読了を要求する一覧ではありません。
+各 Skill の手順は正本に置き、この索引や AGENTS.md に複製しません。以下は必要時の参照先で、全項目の実行・読了を要求しません。
 
 ## Visualization Ownership
 

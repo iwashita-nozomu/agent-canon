@@ -129,47 +129,13 @@ evidence.
 
 ## User Flow
 
-Resolve the task and project owner before selecting this skill. Use the project
-repository's normal Docker/test runner for project code, and use this runtime
-only for AgentCanon tools or lifecycle operations. The installer entrypoint
-comes from the installed runtime source root; pass the observed project or
-worktree separately as a read-only `--root <topic>` target. Use the latest
-installed/bootstrap absolute entrypoint; a topic checkout's `./bootstrap.sh`
-may be stale and is only for validating lifecycle-source changes.
+Use the project’s own Docker/test runner for product code. Use the absolute installed bootstrap entrypoint for AgentCanon; a topic checkout’s bootstrap is only for lifecycle-source validation. The topic is a separate read-only `--root` target.
 
-For an ordinary tool request, reuse the source install and authorized control
-roots, then invoke the catalog-qualified `tool run --root <project> <catalog-id>
--- ...` directly.
-Carry the actual argv, cwd, input/output, exit/signal, written paths, execution
-plane, and owner from its result; success needs no route preflight.
+For a tool request, use `tool run --root <project> <catalog-id> -- ...` directly with the authorized roots. Report actual argv, cwd, outputs, written paths, exit/signal and execution plane. No successful invocation needs route preflight or cleanup. Diagnose failure at its owner: use status for runtime failures, target readback for registration rejections, and product-runner evidence for code failures.
 
-If a tool fails, diagnose only the relevant route: use `status` for an unresolved
-runtime failure or target readback for a target rejection. A tool-plane failure
-does not establish a project-code failure. Install/start or add a target only
-for an explicit lifecycle request or an authorized repair, except that the
-source-free Codex hook registers its current project read-only after the
-resident confirms the user's existing Codex trust entry. That hook never edits
-trust settings; use the existing target removal route when that registration is
-no longer wanted. Targets remain read-only; authoring uses the tool's output
-and host publication. Read back the changed target or generation, retry only
-when the owner permits it, and retain the one-container/image limit and
-task-created resource IDs for cleanup.
+Install/start/register only for authorized lifecycle work or repair. A source-free Codex hook may register the current target read-only only after verifying existing Codex trust; it cannot edit trust settings. Keep authoring on the host and read back any changed target or generation. Retain the one-container/image limit and remove only task-created resources with scoped garbage collection.
 
-Use [agent-eval-accumulation](agent-eval-accumulation.md#required-flow) for a
-selected eval collection or publication. Producer definitions and manifests
-come from the image-owned AgentCanon snapshot; the registered project remains
-a read-only observation target.
-
-When a selected lifecycle operation creates leases or resources, release or
-remove only those task-owned items through the existing owner. Use scoped
-garbage collection for cleanup and confirm pre-existing source and unrelated
-Docker state remain untouched. Routine successful tool use creates no cleanup
-or health-probe requirement. Keep cleanup evidence outside the source tree.
-
-The host records the exact resident `Config.Image` reference and immutable ID
-in `host-state/active-image.tsv` after install/update/rollback readback.
-All ordinary routes consume that record; only candidate-producing install,
-update, and sync paths derive a new image reference.
+For selected eval work, use [the eval owner](agent-eval-accumulation.md#required-flow) and image-owned producer definitions. Ordinary routes consume `host-state/active-image.tsv`; install/update/sync alone produce candidate image references, and install/update/rollback record the observed `Config.Image` and immutable ID.
 
 ## Command Shape
 

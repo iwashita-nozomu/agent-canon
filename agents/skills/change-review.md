@@ -13,14 +13,7 @@ upstream design ../internal-routines/verification-result-structuring.md common w
 
 ## Purpose
 
-Start by opening the requested file or diff with an available read tool.
-Follow the relevant callers, and return findings from the inspected code and
-existing validation in the current turn. Read-only reviews use the same
-source inspection.
-Use the [common writing guidance](../internal-routines/verification-result-structuring.md#structure-before-writeout)
-for the review response.
-Use the host's ordinary review capability where available; this owner adds the
-AgentCanon-specific source, generated-surface, and retirement boundaries.
+Use the host’s ordinary review capability against the requested diff and its relevant callers. This Skill adds AgentCanon’s source/generated ownership and retirement checks. Format findings with [the common writing guidance](../internal-routines/verification-result-structuring.md#structure-before-writeout).
 
 ## Optional Open Code Review delegation
 
@@ -84,16 +77,7 @@ apply fixes, post comments, or merge automatically.
 
 ## Naming review
 
-Start with the source and its actual calls. Search for the names under review
-in the source tree with `rg -n` and read the matching call sites. When names
-repeat an object already named by the qualifier, propose a shorter name.
-Show the revised calls with the qualifier, the verb, and the term that
-distinguishes each role. Keep a shared modifier when the observed calls
-need it to distinguish an operation or its result. For example, shorten
-`jobs::list_queued_job_records` and `jobs::list_running_job_records` to
-`jobs::list_queued` and `jobs::list_running` when both list jobs by state.
-Read the [naming convention](../../documents/rule/naming.md)
-from this Skill file's directory.
+Use [the naming convention](../../documents/rule/naming.md) against actual calls. Show the proposed call with its qualifier and verb; remove words repeated by the qualifier unless needed to distinguish the observed operations or results.
 
 ## Procedure
 
@@ -177,49 +161,11 @@ failure as successful evidence.
 
 ## Review and recheck
 
-Choose viewpoints from the decision at stake and the effects that can change it.
-Check the same claim from both sides of its boundary when relevant, such as the
-implementation guarantee and what a caller relies on, or the evidence and what
-a reader can infer. Look for a case that would overturn the first explanation.
-If a check contradicts it or leaves a material question open, use another source
-or method that can resolve that question.
+Verify that each finding is introduced, made reachable, or materially worsened by the change. Use current source, behavior, and independent evidence; distinguish confirmed findings, advisories, and unresolved causes. Confirm consequential findings from the caller and implementation sides when both affect the decision. Reject unrelated or unreachable issues rather than adding speculative guards.
 
-Verify findings against the source, actual behavior, or sound analysis. A
-read-only reviewer returns supported findings, required evidence, and the
-affected claims to the assigned implementer; it does not edit files, create
-commits, or require a test SHA. When assigned a recheck, inspect only addressed
-findings and evidence invalidated by their repair. The write-authorized
-implementer applies accepted repairs within the assigned scope and follows the
-selected validation route. When the available evidence is the source, trace the
-revised behavior and name any remaining check and its expected result. Reuse
-evidence that still applies. Continue while a relevant check can resolve a
-question that affects the agreed outcome. Close with the evidence for the
-resulting decision and any limit that still affects it.
+Read-only reviewers report findings and affected contracts, not edits, commits, or a test SHA. The write-authorized owner implements accepted fixes and validates affected behavior. Recheck only addressed findings and evidence invalidated by the edit. In multi-revision reviews or when a consumer needs stable IDs, reuse the same `F-<n>` for the same claim and reopen only with new evidence.
 
-For each proposed finding, identify whether the change introduces it, makes a
-pre-existing issue reachable or materially worse, or leaves existing behavior
-unchanged. Reject a claim when the current source, caller contract, or an
-independent check establishes that the cited failure cannot occur. Do not ask
-for a defensive check, helper, or unrelated repair without a reachable failure
-that the change introduces or worsens. Keep style and advisory observations
-separate from blockers. For a review with no actionable findings, state which
-paths and behaviors were inspected and which remain unreviewed; do not imply
-coverage beyond that evidence.
-
-In multi-revision reviews or when a downstream consumer requires stable IDs,
-assign the next unused `F-<n>` within the thread. Track the same failure claim
-and disposition across revisions; use a new ID for a different regression.
-A standalone review without such a consumer needs no numbered IDs. Resolve a
-finding only on evidence of repair, and reopen a decided finding only when
-new evidence invalidates the prior disposition.
-
-Review only addressed findings and evidence invalidated by their repair. Do not
-restart an unrelated full review. If the host stops before all selected paths
-are reviewed, preserve findings already checked, list remaining paths as
-unreviewed with the interruption reason, and leave the result partial. Resume
-those paths against the same candidate while carrying prior IDs and
-dispositions forward. Do not convert an interruption or an empty partial result
-to complete or no-findings.
+Report inspected and unreviewed paths, including interruptions with their reasons. Resume uncovered paths against the same candidate and carry forward prior dispositions. “No findings” applies only to the inspected scope.
 
 ## Explicit security audit
 

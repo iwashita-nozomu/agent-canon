@@ -20,48 +20,13 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/catalog/s
 
 ## Reader path and boundary
 
-この stage は、選択された owning design と責務を既存の作業記録に接続します。
-design section の同一性を検証する場合だけ clause ID/fingerprint を記録します。
-[../internal-routines/design-implementation-correspondence.md](../internal-routines/design-implementation-correspondence.md)
-が選択条件と記録先を定めます。universal invariant と failure semantics は routine 側にあり、
-ここでは OOP/type contract owner の設計 packet だけを定義します。
+Select this pre-implementation owner with `tools/bin/agent-canon route --capability oop_type_design`: owner `pre_implementation_oop_type_design`, phase `pre_implementation_design`. Keywords and downstream OOP/Python/C++ review do not activate it.
 
-This is the pre-implementation OOP/type-design route. Invoke it explicitly with
-the capability ID `oop_type_design`:
-
-```bash
-tools/bin/agent-canon route --capability oop_type_design
-```
-
-The `--capability` route selects the owner
-`pre_implementation_oop_type_design` in phase `pre_implementation_design`.
-Natural-language keywords do not activate this skill. `$oop-readability-check`,
-`$python-review`, and `$cpp-review` are separate downstream consumers: they
-produce post-hoc OOP/SOLID, Python, or C/C++ evidence after an implementation
-diff exists. They do not select this design owner, and this skill does not
-duplicate their checks or evidence.
-
-When the changed surface includes a Docstring or template projection, read
-[documents/conventions/DOCSTRING_GUIDE.md](../../documents/conventions/DOCSTRING_GUIDE.md) as the semantic owner. The packet
-records the responsibility region, selected semantic relation, and projection
-anchor; it does not copy the guide’s clause text or force `Args`, `Returns`,
-`Raises`, or other fixed sections. The catalog capability `oop_type_design` selects this
-language-neutral OOP/type design owner only. After that owner selection, use `python_reviewer` or `cpp_reviewer` for language implementation paths and `docs_workflow_steward` for convention/template docs.
-No new routing branch is introduced.
+Use [design correspondence](../internal-routines/design-implementation-correspondence.md) for constituent invariants, failures, and selected clause/fingerprint records. For Docstring projections, cite the responsibility region, semantic relation and anchor from [DOCSTRING_GUIDE](../../documents/conventions/DOCSTRING_GUIDE.md); do not copy its clauses or impose fixed sections. Language reviewers and the docs steward retain their own downstream paths.
 
 ## Purpose
 
-Create one language-neutral `oop_type_design_packet` before implementation.
-Use a minimal `Protocol` or interface, immutable value object, aggregate, and
-constructor/factory contract where the responsibility model requires them;
-record legal state transitions and dependency direction explicitly.
-The packet records responsibility, type, state, boundary, dependency, static
-delegation, and review contracts. Apply
-[necessary design conditions](../canonical/ROOT_IMPLEMENTATION.md#contract-and-valid-domain)
-when deciding which implementation details bind the implementation owner.
-It is a design producer, not
-an implementation, checker, language-specific review, test-first, or
-evaluator-writing route.
+Produce one language-neutral `oop_type_design_packet` under [the contract and valid-domain rule](../canonical/ROOT_IMPLEMENTATION.md#contract-and-valid-domain). Select interfaces, values, aggregates, constructors and state transitions only where needed. This is design, not implementation, review, test-first or evaluation.
 
 ## Required output
 
@@ -161,26 +126,9 @@ resource ownership, I/O, and boundary behavior remain delegated.
 
 ## Static delegation and test boundary
 
-Delegate compiler, language, OOP, schema, and dependency facts to their existing
-owners:
+Use existing owners: BasedPyright for public Python types and `Any`, Ruff for lint, [C++ review](cpp-review.md) and [the build layout](../../documents/design/cpp-build-layout.md) for provider/consumer targets, and [OOP readability](oop-readability-check.md) for review signals. Run `bash tools/analysis/dependencies/run_repo_dependency_review.sh --report-dir <run-dir>/dependency-review` only if declared relations change the type decision; missing annotations do not block design. Select schema/algorithm checks only for paths they own.
 
-- Python public annotations, Protocol shape, and explicit `Any`: one
-  BasedPyright invocation; Python review owns the changed-diff review.
-- Python lint and formatting signals: `ruff`; it remains an existing static owner.
-- C/C++ build, headers, and ownership: `$cpp-review` and its project-native checks.
-- C++ target responsibility: the selected project production target is the provider; individual
-  test and experiment targets are consumers. Project-owned paths and lifecycle-owned result paths
-  are read back from [documents/design/cpp-build-layout.md](../../documents/design/cpp-build-layout.md).
-- OOP/SOLID signals: `$oop-readability-check`; keep its evidence with the owning review.
-- Existing dependency graph context: `bash tools/analysis/dependencies/run_repo_dependency_review.sh --report-dir <run-dir>/dependency-review` when the declared relations materially affect the type boundary. Missing annotations do not block the design.
-- Schema or algorithm checks: existing checker only when the changed implementation
-  path is in that checker’s scope; otherwise `not_applicable`.
-
-These static facts are not runtime guards and are not compiler-fact test oracles.
-External malformed input may have one adapter guard and one boundary behavior test.
-Behavioral tests are considered only after the owning production mechanism exists
-and an unresolved invariant or failure risk remains. This skill has no test first
-route.
+Do not duplicate statically guaranteed facts as runtime guards or tests. A malformed external input may require one adapter guard and one boundary test. Select behavior tests only after implementation and only for unresolved invariant or failure risk.
 
 ## Design trace vocabulary
 
