@@ -124,8 +124,6 @@ downstream design workflow_monitoring.md records in-workflow monitoring and self
 
 ## Focused Recheck Evidence（focused recheck evidence）
 
-<!-- 必要になった再確認だけを記録します。 -->
-
 - focused_recheck_finding_ids:
 - focused_recheck_invalidated_evidence_ids:
 - focused_recheck_status:
@@ -150,7 +148,7 @@ downstream design workflow_monitoring.md records in-workflow monitoring and self
 
 ## Tool Warning Evidence（tool warning evidence）
 
-<!-- 観測した警告がある場合だけ記録します。 -->
+<!-- 警告のない作業には追加記録を要求しません。 -->
 
 - tool_warning_monitoring_status:
 - tool_warning_open_items:
@@ -177,7 +175,7 @@ downstream design workflow_monitoring.md records in-workflow monitoring and self
 
 ## Diff-Check Agent Evidence（diff-check agent evidence）
 
-<!-- selected owning review gate（有効時だけ read-only diff-check instance）、input packet path、latest diff range/commit、decision、finding disposition、accepted same-owner fix 後の rerun evidence を記録します。reviewer output は仮説入力で decision-owning reviewer が判定します。accepted finding は current snapshot、reachable path、contract、witness/static proof を引用し、rejected finding は reason_code/evidence_ref を持ちます。 -->
+<!-- 選択時だけ read-only で現行差分を確認します。採否は change review の証拠条件に従い、採用した修正の再確認を記録します。 -->
 
 - diff_check_agent_role:
 - diff_check_agent_decision:
@@ -218,5 +216,3 @@ downstream design workflow_monitoring.md records in-workflow monitoring and self
 - runtime_log_archive_push:
 
 ## Evidence（証拠）
-
-<!-- run を閉じるために使った exact verification artifact、review artifact、commit、branch、push evidence を記録します。 -->

@@ -20,7 +20,7 @@ upstream design ../../agents/canonical/ARTIFACT_PLACEMENT.md artifact placement 
 
 ## Canonical Tree-Head Findings（canonical tree head の指摘）
 
-<!-- canonical でない design doc、copied implementation、snapshot tree、backup path、mirrored directory により durable truth surface が複数になる場合を記録します。 -->
+<!-- 別の正本になるコピー・snapshot・backup・mirror がないか確認します。 -->
 
 ## Fix-Now Integration Risks（今直す integration risk）
 

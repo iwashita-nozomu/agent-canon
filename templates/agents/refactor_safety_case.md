@@ -9,9 +9,6 @@ upstream design ../../agents/canonical/ARTIFACT_PLACEMENT.md artifact placement 
 
 ## Reader Map（読者 map）
 
-この safety case は、behavior contract を保った構造変更の責務、path mapping、OOP boundary、
-regression oracle、integration risk、cleanup を記録します。
-
 - purpose:
 - intended reader and decision:
 - what this case contains:

@@ -24,7 +24,7 @@ upstream design ../../agents/canonical/ARTIFACT_PLACEMENT.md artifact placement 
 
 ## Section Order And Reader Path（節順と読者経路）
 
-<!-- 節順が意図した読者経路を支え、主要な判断が implementation detail より前に現れるか確認します。 -->
+<!-- 主要な判断が実装詳細より先に出るか確認します。 -->
 
 ## Reader-Visible Side Effects（読者可視の副作用）
 

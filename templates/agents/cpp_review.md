@@ -9,9 +9,7 @@ upstream design ../../agents/canonical/ARTIFACT_PLACEMENT.md artifact placement 
 
 ## Reader Map（読者 map）
 
-この review は C/C++ の責務境界、header/implementation、ownership、build/test entrypoint、
-failure path、single-project experiment/test guidance を確認します。C++ topic 内の local
-project は対象にしますが、template root に top-level CMake を要求しません。
+C++ topic のローカル project は対象ですが、template root の CMake は要求しません。
 
 - purpose:
 - intended reader and decision:

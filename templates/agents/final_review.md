@@ -48,8 +48,6 @@ upstream design ../../documents/design/dependency-manifest-design.md dependency 
 
 ## Semantic Search And Responsibility Evidence（semantic search と責務証拠）
 
-<!-- 重複や責務の衝突は、対象文書・差分・参照元を直接確認し、判断に関係する根拠だけを記録します。 -->
-
 ## Post-Fix Full Review Rerun Review（修正後 full review rerun）
 
 <!-- accepted review-driven fix が behavior、owner/design boundary、correctness、validation、publication state を変えた場合、latest diff に対して selected owning gate を rerun したか確認します。full review rerun は touched contract が要求する final candidate に限り選択します。 -->

@@ -87,7 +87,7 @@ upstream design ../../documents/design/dependency-manifest-design.md dependency 
 
 ## Existing Code And Docs To Reuse（再利用する既存 code/docs）
 
-<!-- 再利用または mirror すべき local module、helper、test、doc、naming pattern を列挙します。標準の Markdown link と短い説明で、各 source が設計判断をどう支えるかを示します。 -->
+<!-- 再利用するソースと設計判断の関係をリンクで示します。 -->
 
 ## Upstream Requirement Packet（upstream 要件 packet）
 
@@ -103,7 +103,7 @@ upstream design ../../documents/design/dependency-manifest-design.md dependency 
 
 ## Design Side-Effect Map（design side-effect map）
 
-<!-- 各 major design decision が影響する downstream implementation、document、workflow、prompt/config、validation、dependency-manifest、user-facing surface を列挙します。各 item を Abstract Design Frame responsibility、request clause ID、reuse precedent、owner stage、review gate、validation または test-plan item に接続します。 -->
+<!-- 各判断の波及先を列挙し、責務・要求・根拠・担当・レビュー・検証に対応付けます。 -->
 
 <!-- Packet entry: entry_id=design-side-effect-map。exact active-packet reference と entry:abstract-design-frame への dependency を保持します。 -->
 

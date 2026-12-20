@@ -17,25 +17,11 @@ downstream implementation ./run.py provides the runnable topic scaffold and atom
 
 ## Reader Map
 
-実行前に `provenance.toml` へ仮説・ケース・観測・資源を記録します。
 `run.py` が集約・公開、`cases.py` がケース実行、`visualization.py` が描画を担当します。
 
 ## Topic files
 
-```text
-experiments/<topic>/
-├── .gitignore
-├── README.md
-├── provenance.toml
-├── run.py
-├── cases.py
-├── visualization.py
-├── config.yaml
-├── report/
-│   └── .gitkeep
-└── result/
-    └── .gitkeep
-```
+設定は `config.yaml`、報告は `report/`、結果は `result/` に置きます。
 
 ## 実行契約
 

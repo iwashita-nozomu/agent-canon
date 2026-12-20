@@ -20,30 +20,24 @@ upstream design ../../agents/canonical/ARTIFACT_PLACEMENT.md artifact placement 
 
 ## Must-Not-Do Drift（禁止する drift）
 
-<!-- forbidden drift、明示的な exclusion、user が依頼していない work を記録します。 -->
-
 ## Routing Declaration（routing 宣言）
 
 <!-- 最初の work update で宣言した workflow=<family>、skills=<...>、review=<...> を記録します。 -->
 
 ## Acceptance Criteria（受入れ基準）
 
-<!-- task を done と数えるために成立すべき条件を列挙します。 -->
-
 ## Context Sweep Hits（context sweep の hit）
 
-<!-- planning 前に見つけた document、note、reference、prior decision を記録します。 -->
+<!-- 計画の判断を変えた資料・既決事項を記録します。 -->
 
 ## Library Sweep Hits（library sweep の hit）
 
-<!-- new implementation 前に reuse のため確認した code、test、script、existing API を記録します。 -->
-
 ## Existing Code And Docs To Follow（従う既存 code/docs）
 
-<!-- implementation が mimic または reuse する local module、test、doc、writing pattern を記録します。 -->
+<!-- 再利用・延長する既存コードや文書を示します。 -->
 
 ## Required Stage Agents（必要な stage agent）
 
-<!-- requirements、research、execution planning、plan review、detailed design、detailed design review、document flow review、implementation を担当する agent/subagent を記録します。 -->
+<!-- 選択した工程の担当だけを記録します。 -->
 
 ## Ambiguities（曖昧さ）

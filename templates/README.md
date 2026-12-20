@@ -17,19 +17,13 @@ downstream implementation ../tools/runtime/dispatch/agent-canon/src/code_templat
 
 # Centralized Templates
 
-このディレクトリがテンプレートの正本です。配布先は AgentCanon を参照せず、
-[静的シードの契約](../documents/contracts/static-seed-export.md)で受け取った通常ファイルを所有します。
-
 ## Reader Map
 
-管理者は下表から対象の正本を選びます。利用側は配布済みファイルだけを読み、
-稼働時に AgentCanon を利用する場合は別途 opt-in します。
+下表は保守用です。利用側は配布済みファイルを所有し、live integration は別途 opt-in します。
 
 ## Source-view index
 
-Profile path ownership is defined by
-`documents/contracts/template-bundle-manifest.toml`. The exporter writes only
-to a fresh external directory and records the source commit and bundle digest.
+配布 profile は [manifest](../documents/contracts/template-bundle-manifest.toml) が所有します。
 
 | Source view | Responsibility | Materialization rule |
 | --- | --- | --- |
@@ -42,8 +36,7 @@ to a fresh external directory and records the source commit and bundle digest.
 
 ## Default Consumer Export Boundary
 
-配布対象・最小 provenance・除外対象は[静的シードの契約](../documents/contracts/static-seed-export.md#出力)を参照します。
-配布先の初期化・CI・実行中に再生成、上流探索、同期は行いません。
+[静的シードの契約](../documents/contracts/static-seed-export.md)に従います。配布先の初期化・CI・実行中に再生成や同期はしません。
 
 ## Experiment Copy Boundary
 
@@ -65,6 +58,4 @@ checkout・symlink・vendor・submodule・単数形 AGENT.md を追加しませ�
 
 ## Required Document and Artifact Fields
 
-必要な証拠・読者・責務だけを、[成果物の配置](../agents/canonical/ARTIFACT_PLACEMENT.md)と
-選んだテンプレートに従って記録します。既定の Markdown 整形後は同じソースを読み戻します。
-リポジトリ固有のパス・GPU・APIを一般例に固定しません。
+[成果物の配置](../agents/canonical/ARTIFACT_PLACEMENT.md)に従い、必要な欄だけを使います。事例固有のパス・GPU・APIは固定せず、整形後に読み戻します。

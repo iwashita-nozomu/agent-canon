@@ -16,8 +16,7 @@ downstream implementation ../../../tools/runtime/dispatch/agent-canon/src/github
 
 # GitHub template source（GitHub template の正本）
 
-standalone AgentCanon の Issue/PR 様式はここが正本です。GitHub が認識する配置と同時に更新し、
-派生先の `.github` には投影しません。
+standalone AgentCanon の Issue/PR 様式の正本です。派生先の `.github` には投影しません。
 
 ## Reader Map
 
@@ -25,8 +24,7 @@ standalone AgentCanon の Issue/PR 様式はここが正本です。GitHub が�
 
 ## 責務
 
-Issue Form YAML と PR Markdown の必須欄・配置・対応先を管理します。
-分類、検証証拠、PR 作業手順はそれぞれの正本を参照します。
+Issue/PR の必須欄と配置を管理し、分類・検証・PR 手順は各正本へ委ねます。
 
 ## 読者 map
 

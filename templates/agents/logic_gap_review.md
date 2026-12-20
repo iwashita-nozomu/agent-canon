@@ -22,8 +22,6 @@ upstream design ../../agents/canonical/ARTIFACT_PLACEMENT.md artifact placement 
 
 ## Hidden Assumptions（隠れた仮定）
 
-<!-- 本文が依存するのに明示されていない assumption、prerequisite、scope condition を記録します。 -->
-
 ## Result Vs Interpretation（result と interpretation の分離）
 
 <!-- 本文が observation/result と interpretation、speculation、future work を明確に分けるか確認します。 -->

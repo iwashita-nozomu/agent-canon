@@ -14,14 +14,11 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/code_temp
 
 # Code Templates
 
-この directory は、派生 repo が materialize して利用する code template の唯一の source owner です。
-field name、command、code identifier は機械的な安定性のため英語を保ちますが、人が読む説明と
-Docstring の意味契約は日本語で記述します。
+コードとコマンドは英語、人が読む説明は日本語です。
 
 ## Reader Map
 
-実装者は下表で source を選び、派生先の責務に合わせて展開・検証します。
-配布後のアルゴリズム、依存、資源、保持、cleanup は派生先が所有します。
+下表から source を選びます。展開後の実装・依存・資源・保持は派生先の責務です。
 
 ## Source Index
 
@@ -45,5 +42,4 @@ tools/bin/agent-canon render-code-template --root <agent-canon-source> python/do
 
 ## Adaptation Boundary
 
-`ExampleState` の非空・不変条件と `build_example_state()` の型・単位・形状は説明用です。
-C++ は派生先が build graph と配置を選びます。所有者、読者、検証、更新周期が異なる場合だけ別の様式を設けます。
+`ExampleState`・`build_example_state()` の条件は説明用です。所有者・読者・検証・更新周期が異なる場合だけ様式を分けます。

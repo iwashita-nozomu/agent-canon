@@ -11,9 +11,7 @@ downstream implementation ../experiments/_template/provenance.toml machine-reada
 
 # Templates
 
-このディレクトリは、reader-facing な canonical template の owner です。filename は英語、
-本文は日本語とし、実値は各利用 repo、topic、host、GitHub event へ投影します。実値を
-この階層へ戻して別の正本にしません。
+ファイル名は英語、本文は日本語です。実値は利用先が所有します。
 
 ## 含む内容
 

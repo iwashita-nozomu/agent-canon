@@ -98,7 +98,7 @@ upstream design ../../agents/canonical/ARTIFACT_PLACEMENT.md artifact placement 
 
 ## AI Assistance
 
-<!-- AIを使った場合に、実際の利用、確認結果、人が決めたことを記入します。 -->
+<!-- AIを使った場合だけ記録します。 -->
 
 - **Tools**
 - **Purpose**

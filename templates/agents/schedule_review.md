@@ -34,6 +34,4 @@ upstream design ../../agents/canonical/ARTIFACT_PLACEMENT.md artifact placement 
 
 ## Revision Loop（改訂ループ）
 
-<!-- 未解決の阻害事項は担当へ戻します。 -->
-
 {{>decision_approve_revise_escalate}}
