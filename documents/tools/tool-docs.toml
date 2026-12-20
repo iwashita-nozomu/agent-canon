@@ -127,14 +127,6 @@ language = "rust"
 summary = "Formal proof scaffold planner documentation, including natural-language, Python AST, and package-retained trace routes."
 
 [[tool]]
-id = "lean-proof-env"
-classification = "public"
-tool = "tools/runtime/dispatch/agent-canon/src/lean_proof_env.rs"
-doc = "documents/tools/lean_proof_env.md"
-language = "rust"
-summary = "Lean Mathlib/Aesop proof environment setup and checker routing documentation."
-
-[[tool]]
 id = "tool-proof-coverage"
 classification = "public"
 tool = "tools/runtime/dispatch/agent-canon/src/tool_proof_coverage.rs"

@@ -136,18 +136,12 @@ new lemmas. Verification authority remains with the target checker command
 reported in the plan, for example:
 
 ```bash
-tools/bin/agent-canon lean-proof-env check-file \
-  --env-dir "$RUNTIME_ROOT/tasks/formal-proof/lean-proof-env" \
-  --lean-file "$RUNTIME_ROOT/tasks/formal-proof/spd/spd_quadratic_form_positive.lean" \
-  --execute
+lake env lean "$RUNTIME_ROOT/tasks/formal-proof/spd/spd_quadratic_form_positive.lean"
 ```
 
-The Lean environment and its cache are runtime state and must use that same
-external root; do not pass a checkout-local `reports/`, `target/`, or package
-directory as `--env-dir`.  Other checker routes are `isabelle process`,
-`coqc`, `z3`, or `cvc5`.  Lean stubs should use the
-AgentCanon Mathlib/Aesop proof environment unless the theorem package itself
-owns a Mathlib-based theory.
+Run the command from the selected Lean package. Use the official setup skill
+when the project does not already have a Lean environment. Follow the package's
+toolchain and dependencies; other targets use their project-supported checker.
 
 For algorithm-derived claims, a generated single-lemma scaffold is only one
 candidate proof route. If that route is too strong or fails, do not report the

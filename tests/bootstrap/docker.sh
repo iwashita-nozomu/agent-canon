@@ -1,13 +1,11 @@
 #!/usr/bin/env bash
 # @dependency-start
 # contract tool
-# responsibility Runs live-projection, lean-proof, and full-check profiles in one disposable test image.
+# responsibility Runs live-projection and full-check profiles in one disposable test image.
 # upstream implementation ./Dockerfile.live provides Python, Git, and Docker CLI
 # downstream implementation ../../tools/validation/ci/runners/run_all_checks.sh owns the full-check body
 # downstream implementation ./test_live_projection_authority.py validates live projection authority
-# downstream design ./lean-proof-dependencies.toml pins the native proof toolchain
 # downstream implementation ../../tools/runtime/dispatch/agent-canon/src/environment_dependencies.rs installs the selected proof profile dependencies
-# downstream implementation ../../tools/runtime/dispatch/agent-canon/src/lean_proof_env.rs runs native Lean checks
 # @dependency-end
 
 set -euo pipefail
@@ -17,7 +15,7 @@ source "${SCRIPT_DIR}/../../tools/repository/support/repo_paths.sh"
 WORKSPACE_ROOT="$(agent_canon_repo_root "${BASH_SOURCE[0]}")"
 
 usage() {
-  printf 'usage: %s [live-projection|lean-proof|full-checks]\n' "${BASH_SOURCE[0]}" >&2
+  printf 'usage: %s [live-projection|full-checks]\n' "${BASH_SOURCE[0]}" >&2
 }
 
 if [[ "$#" -gt 1 ]]; then
@@ -26,7 +24,7 @@ if [[ "$#" -gt 1 ]]; then
 fi
 TEST_PROFILE="${1:-live-projection}"
 case "${TEST_PROFILE}" in
-  live-projection|lean-proof|full-checks) ;;
+  live-projection|full-checks) ;;
   *)
     usage
     exit 2
@@ -35,87 +33,6 @@ esac
 
 SOURCE_IMAGE="/opt/agent-canon/source"
 TEST_NODE="${SOURCE_IMAGE}/tests/bootstrap/test_live_projection_authority.py::test_topic_registration_anchor_status_remove_share_projection"
-LEAN_PROOF_COMMAND='
-set -euo pipefail
-
-tool=/opt/agent-canon/source/tools/bin/agent-canon
-runtime_root="${AGENT_CANON_RUNTIME_ROOT:?}"
-# The installer anchors receipts to a Git workspace; the disposable container owns it.
-workspace="$(mktemp -d /tmp/agent-canon-lean-workspace.XXXXXX)"
-env_dir="${runtime_root}/tasks/formal-proof/lean-proof-env"
-fixtures="${runtime_root}/lean-proof-fixtures"
-export HOME="${runtime_root}/home"
-export ELAN_HOME="${runtime_root}/elan"
-export PATH="${ELAN_HOME}/bin:${PATH}"
-mkdir -p "${fixtures}" "${HOME}"
-git -C "${workspace}" init --quiet
-"${tool}" environment-dependencies install \
-  --workspace "${workspace}" \
-  --manifest /opt/agent-canon/source/tests/bootstrap/lean-proof-dependencies.toml \
-  --format json
-
-printf "%s\n" "import Mathlib" "" "example : True := by trivial" > "${fixtures}/positive.lean"
-printf "%s\n" "import Mathlib" "" "example : False := by trivial" > "${fixtures}/negative.lean"
-printf "%s\n" \
-  "/--" \
-  "error: Tactic \`assumption\` failed" \
-  "" \
-  "⊢ False" \
-  "-/" \
-  "#guard_msgs in" \
-  "example : False := by trivial" \
-  > "${fixtures}/guarded-negative.lean"
-printf "%s\n" \
-  "import Plausible" \
-  "" \
-  "/-- error: Found a counter-example! -/" \
-  "#guard_msgs in" \
-  "#eval Plausible.Testable.check (forall (n : Nat), n < n) { quiet := true }" \
-  "" \
-  "example : False := by trivial" \
-  > "${fixtures}/counterexample-type-error.lean"
-
-"${tool}" lean-proof-env all-smoke \
-  --env-dir "${env_dir}" \
-  --lean-toolchain "leanprover/lean4:v4.30.0" \
-  --execute --format json
-"${tool}" lean-proof-env check-file \
-  --env-dir "${env_dir}" \
-  --lean-file "${fixtures}/positive.lean" \
-  --execute --format json
-"${tool}" lean-proof-env check-file \
-  --env-dir "${env_dir}" \
-  --lean-file "${fixtures}/guarded-negative.lean" \
-  --execute --format json
-
-expect_lean_failure() {
-  local source_file="$1"
-  local result_file="$2"
-  local status
-  if "${tool}" lean-proof-env check-file \
-    --env-dir "${env_dir}" \
-    --lean-file "${source_file}" \
-    --execute --format json > "${result_file}" 2>&1; then
-    cat "${result_file}" >&2
-    echo "expected native Lean failure for ${source_file}" >&2
-    return 1
-  else
-    status="$?"
-  fi
-  if [[ "${status}" -ne 1 ]] \
-    || ! grep -Fq "\"status\": \"failed\"" "${result_file}"; then
-    cat "${result_file}" >&2
-    echo "native Lean failure did not match the expected check-file failure: ${source_file}" >&2
-    return 1
-  fi
-  cat "${result_file}"
-}
-
-expect_lean_failure "${fixtures}/negative.lean" "${fixtures}/negative-result.json"
-expect_lean_failure \
-  "${fixtures}/counterexample-type-error.lean" \
-  "${fixtures}/counterexample-type-error-result.json"
-'
 IMAGE_BUILT=0
 IMAGE_TAG=""
 
@@ -226,7 +143,7 @@ DOCKER_RUN_ARGS=(
 )
 if [[ "${TEST_PROFILE}" == "live-projection" ]]; then
   # Only the live projection regression invokes the host Docker daemon from
-  # inside the test container. The Lean proof checks need only their workarea.
+  # inside the test container.
   DOCKER_RUN_ARGS+=(
     --mount "type=bind,source=${DOCKER_SOCKET_PATH},target=/var/run/docker.sock"
     --env AGENT_CANON_LIVE_DOCKER=1
@@ -234,9 +151,6 @@ if [[ "${TEST_PROFILE}" == "live-projection" ]]; then
   )
   DOCKER_WORKDIR="${TEST_WORKAREA}"
   DOCKER_COMMAND=(python3 -m pytest -vv "${TEST_NODE}")
-elif [[ "${TEST_PROFILE}" == "lean-proof" ]]; then
-  DOCKER_WORKDIR="${SOURCE_IMAGE}"
-  DOCKER_COMMAND=(bash -euo pipefail -c "${LEAN_PROOF_COMMAND}")
 else
   mkdir -p \
     "${TEST_WORKAREA}/control" \

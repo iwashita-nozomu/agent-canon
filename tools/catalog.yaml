@@ -396,30 +396,6 @@ entries:
       - tests/agent_tools/test_formal_proof.py
       - tools/runtime/dispatch/agent-canon/tests/open_ontology_acceptance.rs
 
-  - id: lean-proof-env
-    public: true
-    summary: Creates and checks reusable Lean 4 proof environments with Mathlib/Aesop for formal-proof workflows.
-    path: tools/runtime/dispatch/agent-canon/src/lean_proof_env.rs
-    family: agent_tools
-    role: helper
-    status: canonical
-    audience: skill
-    placement: skill_helper
-    command: tools/bin/agent-canon lean-proof-env
-    dispatch: {argv: ["tools/bin/agent-canon", "lean-proof-env"]}
-    writes: true
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-      - documents/tools/lean_proof_env.md
-      - documents/tools/lean_capability_matrix.md
-    tests:
-      - tests/agent_tools/test_lean_proof_env.py
-      - tools/runtime/dispatch/agent-canon/tests/lean_proof_env_native.rs
-
   - id: tool-proof-coverage
     public: true
     summary: Reports behavior and performance proof-obligation coverage for every cataloged tool without claiming unverified Lean proofs.

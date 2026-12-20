@@ -1,6 +1,6 @@
 //! Render browser/server/tunnel argv for an existing HTML artifact.
 
-use crate::lean_proof_env::shell_join;
+use crate::container_runtime::shell_join;
 use crate::path_expansion::expand_user_path;
 use crate::path_resolution::resolve_non_strict;
 use crate::python_cli_options::resolve_long_option_prefix;

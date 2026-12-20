@@ -74,7 +74,7 @@ promote an internal tool, require a check, or revalidate a historical record.
 | Inspect repository structure and design evidence | [Repository structure](repo_structure_contract.md), [Path-risk classification](classify_path_risk.md), [Semantic responsibility contracts](semantic_responsibility.md) |
 | Review object contracts | [Python readability](oop/python/readability.md), [C++ readability](oop/cpp/readability.md) |
 | Extract, analyze, or visualize documents | [DOCX extraction](extract_docx.md), [Dependency graph rendering](render_dependency_manifest_graph.md) |
-| Plan and check formal proofs | [Formal proof](formal_proof.md), [Lean capabilities](lean_capability_matrix.md), [Lean proof environment](lean_proof_env.md), [Tool proof coverage](tool_proof_coverage.md) |
+| Plan and check formal proofs | [Formal proof](formal_proof.md), [Lean capabilities](lean_capability_matrix.md), [Tool proof coverage](tool_proof_coverage.md) |
 | Trace source and intermediate representations into proofs | [C++ source IR](cpp_source_canonical_ir.md), [C++ templates to Lean](cpp_template_to_lean.md), [Operational IR to Lean](operational_ir_to_lean.md), [Proof trace alignment](check_proof_trace_alignment.md) |
 | Publish changes and share artifacts | [GitHub publication](../../agents/internal-routines/github-connected-work.md), [Wiki publication](../../agents/skills/wiki-publication.md), [HTML artifact access](html_artifact_access.md) |
 | Maintain the native CLI release workflow | [Native CLI release workflow](../../tools/README.md#native-cli-release-workflow) |

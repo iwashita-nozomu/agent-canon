@@ -828,7 +828,7 @@ mod linux {
         file.write_all(&bytes).map_err(|error| error.to_string())
     }
     fn report_stub(context: &RunContext) -> String {
-        let command = crate::lean_proof_env::shell_join(&context.command);
+        let command = crate::container_runtime::shell_join(&context.command);
         let registry = if context.registry.available {
             context.registry.path.to_string_lossy().into_owned()
         } else {
@@ -1614,7 +1614,7 @@ mod linux {
         set_field(manifest, "config", clone_json(config)?)?;
         write_json(context, &context.paths.config, config)?;
         let mut command = context.identity.to_value();
-        command.as_object_mut().expect("identity object").extend(json!({"schema_version":1,"created_at_utc":utc_now()?,"command":context.command,"command_text":crate::lean_proof_env::shell_join(&context.command),"command_source":context.command_source,"registered_command_match":context.registered_match,"cwd":context.root,"paths":{"result_dir":context.paths.result,"raw_dir":context.paths.raw,"log_dir":context.paths.logs,"run_log":context.paths.run_log,"stdout_log":context.paths.stdout,"stderr_log":context.paths.stderr,"startup_log":context.paths.startup}}).as_object().expect("command manifest").clone());
+        command.as_object_mut().expect("identity object").extend(json!({"schema_version":1,"created_at_utc":utc_now()?,"command":context.command,"command_text":crate::container_runtime::shell_join(&context.command),"command_source":context.command_source,"registered_command_match":context.registered_match,"cwd":context.root,"paths":{"result_dir":context.paths.result,"raw_dir":context.paths.raw,"log_dir":context.paths.logs,"run_log":context.paths.run_log,"stdout_log":context.paths.stdout,"stderr_log":context.paths.stderr,"startup_log":context.paths.startup}}).as_object().expect("command manifest").clone());
         write_value(context, &context.paths.command, &command)?;
         write_value(
             context,

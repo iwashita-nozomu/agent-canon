@@ -37,7 +37,6 @@
 // downstream implementation token_footprints.rs routes token comparison and summary evidence
 // downstream implementation codex_runtime_summary.rs routes bounded Codex runtime summary export
 // downstream implementation export_agent_loop_traces.rs projects selected task-scoped hook events into upstream trace JSONL
-// downstream implementation lib.rs exposes the selected native Lean proof environment API
 // downstream implementation tool_dispatch.rs routes typed catalog commands through the native CLI
 // downstream implementation catalog/skill_routes.rs routes explicit skill capabilities
 // downstream implementation skill_document_reader.rs serves the bounded Skill document reader CLI
@@ -128,7 +127,6 @@ Commands:
   issue-sync [--repo OWNER/REPO] [--issue-url URL] [options]
   eval-accumulation-check [--root ROOT] [--runtime-root ROOT] [--family-registry PATH] [--format text|json] [--compact-out PATH]
   oop-python-readability|oop-cpp-readability [paths...] [--root ROOT] [options]
-  lean-proof-env <init|smoke|agent-smoke|counterexample-smoke|all-smoke|check-file> [options]
   formal-proof (--claim CLAIM|--claim-file PATH|--python-symbol PATH::QUALNAME) [options]
   formal-proof ontology <prepare|verify|preview> [options]
   check-semantic-responsibility-contract [paths...] [--root ROOT] [--template TEMPLATE] [--instance INSTANCE] [--artifact-root ARTIFACT_ROOT] [--format text|json]
@@ -321,9 +319,6 @@ fn main() {
         std::process::exit(semantic_responsibility::run(&args[2..]));
     }
 
-    if args.len() >= 2 && args[1] == agent_canon::lean_proof_env::SELECTOR {
-        std::process::exit(agent_canon::lean_proof_env::run(&args[2..]));
-    }
     if args.len() >= 2 && args[1] == formal_proof::SELECTOR {
         std::process::exit(formal_proof::run(&args[2..]));
     }

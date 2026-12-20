@@ -567,7 +567,7 @@ fn builder(requested: &str, preview: bool, root: &Path) -> Result<String, String
     })
 }
 
-fn shell_quote(value: &str) -> String {
+pub(crate) fn shell_quote(value: &str) -> String {
     if !value.is_empty()
         && value
             .bytes()
@@ -579,15 +579,16 @@ fn shell_quote(value: &str) -> String {
     }
 }
 
+pub(crate) fn shell_join(parts: &[String]) -> String {
+    parts
+        .iter()
+        .map(|part| shell_quote(part))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 fn print_command(label: &str, command: &[String]) {
-    println!(
-        "{label}:\n{}",
-        command
-            .iter()
-            .map(|value| shell_quote(value))
-            .collect::<Vec<_>>()
-            .join(" ")
-    );
+    println!("{label}:\n{}", shell_join(command));
 }
 
 fn execute(command: &[String], root: &Path) -> Result<i32, String> {

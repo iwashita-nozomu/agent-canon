@@ -27,7 +27,6 @@
 // downstream implementation python_cli_integer.rs parses Python-compatible integer options
 // downstream implementation python_cli_options.rs resolves Python-compatible long-option prefixes
 // upstream implementation path_resolution.rs owns non-strict physical path resolution shared by source and validation tools
-// downstream implementation lean_proof_env.rs owns native Lean proof environment planning and execution
 // downstream implementation eval_manifest_paths.rs resolves canonical/legacy Eval manifests
 // downstream implementation eval_archive_paths.rs resolves native read-only eval archive paths
 // downstream implementation eval_accumulation_check.rs validates native eval and hook result accumulation
@@ -44,7 +43,6 @@
 // downstream implementation ../tests/artifacts_native.rs validates the shared artifact API
 // downstream implementation ../tests/catalog_native.rs validates the shared catalog API
 // downstream implementation template_tests.rs validates native Template APIs
-// downstream implementation ../tests/lean_proof_env_native.rs validates native Lean proof environment planning
 // @dependency-end
 
 pub mod artifacts;
@@ -96,7 +94,6 @@ pub mod hook_safety;
 pub mod html_artifact_access;
 pub mod issue_sync;
 pub mod latest_result;
-pub mod lean_proof_env;
 pub mod learning_scope;
 pub mod log_policy;
 pub mod log_repository_identity;
