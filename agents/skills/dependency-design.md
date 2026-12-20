@@ -6,7 +6,6 @@ upstream design ../../CONTAINER_OPERATIONS.md container ownership boundary
 upstream design ./environment-maintenance.md expected environment structure owner
 downstream implementation environment-maintenance.md consumes the dependency placement decision
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/environment_dependencies.rs native typed build-input manifest validator and installer
-downstream implementation ../../tools/validation/dependencies/docker_dependency_validator.sh validates dependency placement
 @dependency-end
 -->
 

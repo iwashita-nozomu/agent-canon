@@ -96,7 +96,8 @@ fn program_resolution_keeps_python_shell_command_tail_and_preflight() {
         let text = String::from_utf8(result.stdout).unwrap();
         assert!(text.contains(&format!("{expected} --argument")), "{text}");
         assert!(text.contains("env-check:"));
-        assert!(text.contains("docker_dependency_validator.sh"));
+        assert!(text.contains("environment-dependencies validate --workspace ."));
+        assert!(text.contains("--manifest bootstrap/container/image/dependencies.toml"));
     }
 }
 

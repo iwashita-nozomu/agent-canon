@@ -716,7 +716,7 @@ fn parse(mode: &str, args: &[String]) -> Result<Option<Options>, String> {
     Ok(Some(options))
 }
 
-const ENV_CHECK: &str = "set -euo pipefail\npython3 --version\npython3 -m pip --version\nbash tools/validation/dependencies/docker_dependency_validator.sh\nif command -v cmake >/dev/null 2>&1; then cmake --version; fi\nif command -v ninja >/dev/null 2>&1; then ninja --version; fi\nif command -v docker >/dev/null 2>&1; then docker --version; fi";
+const ENV_CHECK: &str = "set -euo pipefail\npython3 --version\npython3 -m pip --version\ntools/bin/agent-canon environment-dependencies validate --workspace . --manifest bootstrap/container/image/dependencies.toml --format text\nif command -v cmake >/dev/null 2>&1; then cmake --version; fi\nif command -v ninja >/dev/null 2>&1; then ninja --version; fi\nif command -v docker >/dev/null 2>&1; then docker --version; fi";
 
 fn run_inner(mode: &str, args: &[String]) -> Result<i32, String> {
     let Some(mut options) = parse(mode, args)? else {

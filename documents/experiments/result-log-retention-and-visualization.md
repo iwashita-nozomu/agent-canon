@@ -5,7 +5,6 @@ responsibility Defines retention and visualization rules for result logs and rep
 upstream design ../conventions/coding-conventions-logging.md defines JSONL logging conventions
 downstream design experiment-report-style.md defines human-readable experiment reports
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/result_logs/mod.rs converts JSONL to Markdown and summarizes HLO JSONL
-downstream implementation ../../tools/validation/dependencies/docker_dependency_validator.sh validates runtime support
 @dependency-end
 -->
 
