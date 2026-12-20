@@ -502,90 +502,18 @@ def test_main_selection_uses_push_range_and_handles_unavailable_base(
     )
 
 
-def test_cargo_target_selection_preserves_library_binary_integration_and_docs(
-    tmp_path: Path,
-) -> None:
-    """Cargo metadata, rather than a hand-maintained list, selects every test target."""
-    root = executable_fixture_root(tmp_path)
-    metadata = root / "metadata.json"
-    metadata.write_text(
-        json.dumps(
-            {
-                "packages": [
-                    {
-                        "targets": [
-                            {
-                                "kind": ["lib"],
-                                "name": "agent_canon",
-                                "test": True,
-                                "doctest": True,
-                            },
-                            {
-                                "kind": ["bin"],
-                                "name": "agent-canon",
-                                "test": True,
-                                "doctest": False,
-                            },
-                            {
-                                "kind": ["test"],
-                                "name": "one",
-                                "test": True,
-                                "doctest": False,
-                            },
-                            {
-                                "kind": ["test"],
-                                "name": "two",
-                                "test": True,
-                                "doctest": False,
-                            },
-                            {
-                                "kind": ["custom-build"],
-                                "name": "build-script",
-                                "test": False,
-                                "doctest": False,
-                            },
-                        ]
-                    }
-                ]
-            }
-        ),
-        encoding="utf-8",
-    )
-    selection = next(
-        item
-        for item in workflow()["jobs"]["select-static-units"]["steps"]
-        if item.get("id") == "rust_targets"
-    )
-    output = root / "output"
-    actual = run_shell(
-        'cargo() { cat "$METADATA"; }\n' + selection["run"],
-        root=root,
-        METADATA=str(metadata),
-        GITHUB_OUTPUT=str(output),
-    )
-    assert actual.returncode == 0, actual.stderr
-    targets = json.loads(output.read_text().strip().split("=", 1)[1])
-    assert targets == [
-        {"kind": "lib", "name": "agent_canon"},
-        {"kind": "bin", "name": "agent-canon"},
-        {"kind": "test", "name": "one"},
-        {"kind": "test", "name": "two"},
-        {"kind": "doc", "name": ""},
-    ]
-
-
 @pytest.mark.parametrize("failure", [False, True])
-def test_rust_targets_get_separate_executions_and_preserve_failure(
+def test_one_rust_unit_covers_overlapping_contracts_and_preserves_failure(
     tmp_path: Path, failure: bool
 ) -> None:
-    """One target's failure fails Rust, while later validation units still execute."""
+    """A Cargo failure fails Rust but does not suppress the other contract checks."""
     root = executable_fixture_root(tmp_path)
     source = root / "candidate"
     source.mkdir()
     bootstrap = source / "bootstrap.sh"
     bootstrap.write_text(
         '#!/usr/bin/env bash\nprintf "%s\\n" "$*" >> "$CALLS"\n'
-        'if [[ "$FAIL_TARGET" == yes && "$*" == *"rust test one" ]]; then exit 9; fi\n',
+        'if [[ "$FAIL_TARGET" == yes && "$*" == *"unit.sh rust" ]]; then exit 9; fi\n',
         encoding="utf-8",
     )
     bootstrap.chmod(0o755)
@@ -605,42 +533,20 @@ def test_rust_targets_get_separate_executions_and_preserve_failure(
         GITHUB_OUTPUT=str(root / "outputs"),
         CALLS=str(calls),
         FAIL_TARGET="yes" if failure else "no",
-        RUST_TARGETS=json.dumps(
-            [
-                {"kind": "lib", "name": "agent_canon"},
-                {"kind": "bin", "name": "agent-canon"},
-                {"kind": "test", "name": "one"},
-                {"kind": "test", "name": "two"},
-                {"kind": "doc", "name": ""},
-            ]
-        ),
     )
     assert actual.returncode == (1 if failure else 0), actual.stderr
     arguments = [
         line.split("run_standalone_static_gate_unit.sh ", 1)[1]
         for line in calls.read_text().splitlines()
     ]
-    expected = ["rust prepare", "rust lib", "rust bin agent-canon", "rust test one"]
-    if not failure:
-        expected += ["rust test two", "rust doc"]
-    assert arguments == expected + ["contracts"]
+    assert arguments == ["rust", "contracts --rust-covered"]
     assert summary.read_text().splitlines() == [
         "unit=rust status=fail exit=9" if failure else "unit=rust status=pass",
         "unit=contracts status=pass",
     ]
 
 
-@pytest.mark.parametrize(
-    "phase",
-    [
-        [],
-        ["prepare"],
-        ["lib"],
-        ["bin", "agent-canon"],
-        ["test", "catalog_native"],
-        ["doc"],
-    ],
-)
+@pytest.mark.parametrize("phase", [[], ["contracts"]])
 def test_rust_phases_keep_debug_tests_locked_and_offline(
     tmp_path: Path, phase: list[str]
 ) -> None:
@@ -682,14 +588,9 @@ def test_rust_phases_keep_debug_tests_locked_and_offline(
             assert "--locked --offline" in command
     tests = [command for command in commands if command.startswith("test ")]
     assert len(tests) == 1
-    if phase == ["prepare"]:
-        assert tests[0].endswith("--no-run|runtime=selected-runtime")
-    else:
-        assert tests[0].endswith("|runtime=unset")
-        if phase:
-            assert ("--" + phase[0]) in tests[0]
-            if len(phase) == 2:
-                assert phase[1] in tests[0]
+    assert tests[0].endswith("|runtime=unset")
+    assert ("--no-fail-fast" in tests[0]) == (not phase)
+    assert ("--test " in tests[0]) == bool(phase)
 
 
 def test_contracts_unit_rejects_retired_baseline_argument() -> None:
@@ -823,8 +724,9 @@ def test_workflow_unit_invokes_selected_native_cli(
 
 @pytest.mark.parametrize("explicit_cli", [False, True])
 @pytest.mark.parametrize("checker_exit", [0, 9])
+@pytest.mark.parametrize("rust_covered", [False, True])
 def test_contract_unit_passes_selected_native_cli_to_alignment(
-    tmp_path: Path, explicit_cli: bool, checker_exit: int
+    tmp_path: Path, explicit_cli: bool, checker_exit: int, rust_covered: bool
 ) -> None:
     fixture_root = executable_fixture_root(tmp_path)
     root = fixture_root / "target with spaces"
@@ -868,7 +770,7 @@ def test_contract_unit_passes_selected_native_cli_to_alignment(
     )
     calls, selected = fixture_root / "calls", fixture_root / "selected"
     result = run_shell(
-        body + setup + "run_contracts",
+        body + setup + ("UNIT_ARGS=(--rust-covered)\n" if rust_covered else "") + "run_contracts",
         root=root,
         ROOT=str(root),
         TOOLS_ROOT=str(root / "tools"),
@@ -879,7 +781,7 @@ def test_contract_unit_passes_selected_native_cli_to_alignment(
         SELECTED=str(selected),
     )
     assert result.returncode == checker_exit, result.stderr
-    assert result.stdout.splitlines().count("RUST_TEST=test run_evaluation_native") == 1
+    assert result.stdout.splitlines().count("RUST_TEST=contracts") == (not rust_covered)
     assert selected.read_text().strip() == ("explicit" if explicit_cli else "default")
     assert calls.read_text().splitlines() == [
         "check-agent-runtime-alignment",

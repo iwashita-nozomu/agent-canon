@@ -112,7 +112,6 @@ impl Finding {
 struct EvalFamilyContract {
     family_id: String,
     check_id: String,
-    count_label: String,
     filename_regex: String,
     format: String,
     storage: String,
@@ -1080,13 +1079,9 @@ fn load_family_contracts(registry_path: &Path) -> Result<Vec<EvalFamilyContract>
     }
     let mut contracts = Vec::with_capacity(families.len());
     let mut seen_ids = HashSet::new();
-    let mut seen_labels = HashSet::new();
     for family in families {
         let family_id = registry_string(family, "id")?;
         let check_id = registry_string(family, "check_id")?;
-        let count_label = registry_string(family, "count_label")?;
-        let _summary = registry_string(family, "summary")?;
-        let _producer = registry_string(family, "producer")?;
         let filename_regex = registry_string(family, "filename_regex")?;
         let format =
             registry_optional_string(family, "format")?.unwrap_or_else(|| "markdown".into());
@@ -1119,7 +1114,6 @@ fn load_family_contracts(registry_path: &Path) -> Result<Vec<EvalFamilyContract>
         let contract = EvalFamilyContract {
             family_id,
             check_id,
-            count_label,
             filename_regex,
             format,
             storage,
@@ -1133,12 +1127,6 @@ fn load_family_contracts(registry_path: &Path) -> Result<Vec<EvalFamilyContract>
         };
         if !seen_ids.insert(contract.family_id.clone()) {
             return Err(format!("duplicate eval family id: {}", contract.family_id));
-        }
-        if !seen_labels.insert(contract.count_label.clone()) {
-            return Err(format!(
-                "duplicate eval family count label: {}",
-                contract.count_label
-            ));
         }
         Regex::new(&contract.filename_regex).map_err(|error| {
             format!("invalid filename regex for {}: {error}", contract.family_id)
@@ -1640,9 +1628,6 @@ mod tests {
         r#"[[families]]
 id = "oat-step-diagnosis"
 check_id = "oat_step_diagnosis"
-count_label = "OAT_STEP_DIAGNOSIS_RECORDS"
-summary = "Optional local OAT diagnoses."
-producer = "agent-canon oat-step-diagnosis"
 format = "jsonl"
 storage = "runtime"
 required = false

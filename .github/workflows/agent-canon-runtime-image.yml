@@ -29,7 +29,6 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
-          fetch-depth: 1
           persist-credentials: false
 
       - id: environment
@@ -44,7 +43,9 @@ jobs:
           IMAGE: ${{ steps.environment.outputs.image }}
         run: |
           set -euo pipefail
-          if docker buildx imagetools inspect "$IMAGE" >/dev/null 2>&1; then
+          if docker buildx imagetools inspect --raw "$IMAGE" 2>/dev/null |
+             jq -e '[.manifests[]? | .platform | select(.os == "linux") | .architecture]
+                    | contains(["amd64", "arm64"])' >/dev/null; then
             printf 'exists=true\n' >> "$GITHUB_OUTPUT"
           else
             printf 'exists=false\n' >> "$GITHUB_OUTPUT"
@@ -59,23 +60,18 @@ jobs:
         include:
           - arch: amd64
             runs_on: ubuntu-24.04
-            platform: linux/amd64
           - arch: arm64
             runs_on: ubuntu-24.04-arm
-            platform: linux/arm64
     runs-on: ${{ matrix.runs_on }}
     permissions:
       contents: read
       packages: write
     env:
       ARCH: ${{ matrix.arch }}
-      PLATFORM: ${{ matrix.platform }}
       IMAGE: ${{ needs.prepare.outputs.image }}
-      BUILDER: agent-canon-environment-${{ github.run_id }}-${{ matrix.arch }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
-          fetch-depth: 1
           persist-credentials: false
 
       - name: Log in to GHCR
@@ -91,11 +87,10 @@ jobs:
       - name: Build environment image
         run: |
           set -euo pipefail
-          docker buildx create --name "$BUILDER" --driver docker-container --use
+          docker buildx create --driver docker-container --use
           docker buildx build \
-            --builder "$BUILDER" \
             --file bootstrap/container/image/Dockerfile \
-            --platform "$PLATFORM" \
+            --platform "linux/${ARCH}" \
             --cache-from "type=registry,ref=${IMAGE_NAME}:main" \
             --cache-to type=inline \
             --tag "${IMAGE}-${ARCH}" \
@@ -109,13 +104,6 @@ jobs:
       - name: Publish architecture image
         if: github.event_name != 'pull_request'
         run: docker push "${IMAGE}-${ARCH}"
-
-      - name: Remove local image and builder
-        if: always()
-        run: |
-          docker image rm --force "${IMAGE}-${ARCH}" >/dev/null 2>&1 || true
-          docker buildx rm --force "$BUILDER" >/dev/null 2>&1 || true
-          docker logout "$REGISTRY" >/dev/null 2>&1 || true
 
   runtime-image:
     needs: [prepare, build]
@@ -156,7 +144,3 @@ jobs:
           fi
           docker buildx imagetools create "${tags[@]}" \
             "${IMAGE}-amd64" "${IMAGE}-arm64"
-
-      - name: Log out
-        if: always() && github.event_name != 'pull_request' && needs.prepare.outputs.exists != 'true'
-        run: docker logout "$REGISTRY" >/dev/null 2>&1 || true

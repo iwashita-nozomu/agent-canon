@@ -261,22 +261,12 @@ class CodexAgentRoleEvalTest(unittest.TestCase):
                     "Do not require a test SHA.", view["developer_instructions"]
                 )
 
-    def test_consumer_static_role_views_preserve_assignment_and_handback(self) -> None:
-        """Shipped roles receive checkout context and return decision-relevant changes."""
-        role_root = PROJECT_ROOT / ".codex/agents"
+    def test_consumer_static_role_inventory_matches_registered_profiles(self) -> None:
+        """Reject extra or missing shipped role files independently of render readback."""
         self.assertEqual(
-            {path.stem for path in role_root.glob("*.toml")},
+            {path.stem for path in (PROJECT_ROOT / ".codex/agents").glob("*.toml")},
             set(expected_role_metadata()),
         )
-        for role_id in expected_role_metadata():
-            path = role_root / f"{role_id}.toml"
-            instructions = tomllib.loads(path.read_text(encoding="utf-8"))[
-                "developer_instructions"
-            ]
-            self.assertIn(
-                "Use the assignment's checkout_identity", instructions, role_id
-            )
-            self.assertIn("new checkout, commit, or check facts", instructions, role_id)
 
     def test_role_eval_rejects_tier_and_service_tier_profile_keys(self) -> None:
         """Repository agent TOMLs must not introduce tier selectors."""

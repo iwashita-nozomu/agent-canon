@@ -24,6 +24,7 @@ pub fn python_glob_paths(pattern: &str) -> Result<Vec<PathBuf>, String> {
 }
 
 /// Expand `Path.glob` patterns, including hidden names and keeping recursive symlink directories unexpanded.
+#[cfg(target_os = "linux")]
 pub(crate) fn python_pathlib_glob_paths(pattern: &str) -> Result<Vec<PathBuf>, String> {
     let (base, components, directory_only) = split_glob_pattern(pattern)?;
     Ok(glob_paths(&base, &components, directory_only, true))

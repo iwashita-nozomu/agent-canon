@@ -23,7 +23,9 @@ fi
 UNIT="$1"
 shift
 UNIT_ARGS=("$@")
-if [[ "${UNIT}" != "full" && "${UNIT}" != "docs" && "${UNIT}" != "rust" && "${#UNIT_ARGS[@]}" -ne 0 ]]; then
+if [[ "${UNIT}" == "contracts" && "$#" -eq 1 && "$1" == "--rust-covered" ]]; then
+  :
+elif [[ "${UNIT}" != "full" && "${UNIT}" != "docs" && "${UNIT}" != "rust" && "$#" -ne 0 ]]; then
   echo "standalone static-gate unit does not accept arguments: ${UNIT}" >&2
   exit 2
 fi
@@ -92,26 +94,19 @@ run_rust() {
       cargo build --manifest-path tools/runtime/dispatch/agent-canon/Cargo.toml --locked --offline --features controller-test-driver \
         --bin agent-canon-controller-test-driver
       ;;
-    all|prepare)
+    all)
       [[ "$#" -le 1 ]] || return 2
       cargo fmt --manifest-path tools/runtime/dispatch/agent-canon/Cargo.toml -- --check
       cargo clippy --manifest-path tools/runtime/dispatch/agent-canon/Cargo.toml --locked --offline --all-targets -- -D warnings
-      if [[ "${phase}" == "prepare" ]]; then
-        cargo test --manifest-path tools/runtime/dispatch/agent-canon/Cargo.toml --locked --offline --no-run
-      else
-        env -u AGENT_CANON_RUNTIME_ROOT \
-          cargo test --manifest-path tools/runtime/dispatch/agent-canon/Cargo.toml --locked --offline
-      fi
+      env -u AGENT_CANON_RUNTIME_ROOT \
+        cargo test --manifest-path tools/runtime/dispatch/agent-canon/Cargo.toml --locked --offline --no-fail-fast
       ;;
-    lib|doc)
+    contracts)
       [[ "$#" -eq 1 ]] || return 2
       env -u AGENT_CANON_RUNTIME_ROOT \
-        cargo test --manifest-path tools/runtime/dispatch/agent-canon/Cargo.toml --locked --offline "--${phase}"
-      ;;
-    bin|test)
-      [[ "$#" -eq 2 ]] || return 2
-      env -u AGENT_CANON_RUNTIME_ROOT \
-        cargo test --manifest-path tools/runtime/dispatch/agent-canon/Cargo.toml --locked --offline "--${phase}" "$2"
+        cargo test --manifest-path tools/runtime/dispatch/agent-canon/Cargo.toml --locked --offline \
+          --bin agent-canon --test run_evaluation_native --test contract_cli_native \
+          --test graph_client_source_projection_native
       ;;
     *) echo "unknown Rust validation phase: ${phase}" >&2; return 2 ;;
   esac
@@ -132,10 +127,10 @@ run_contracts() {
     tests.agent_tools.test_check_algorithm_config_partition \
     tests.agent_tools.test_tool_drift \
     tests/agent_tools/test_dependency_*.py
-  run_rust test run_evaluation_native
-  run_rust test contract_cli_native
-  run_rust test graph_client_source_projection_native
-  run_rust bin agent-canon
+  # The full Cargo suite covers the same contracts if the workflow selected Rust.
+  if [[ "${UNIT_ARGS[0]:-}" != --rust-covered ]]; then
+    run_rust contracts
+  fi
   "${AGENT_CANON_CLI}" tool-catalog
   "${AGENT_CANON_CLI}" tool-proof-coverage
   "${AGENT_CANON_CLI}" responsibility-scope --root "${ROOT}"

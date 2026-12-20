@@ -32,6 +32,7 @@ permissions:
   contents: read
 
 env:
+  RUSTUP_TOOLCHAIN: "1.99.1"
   PYTHONDONTWRITEBYTECODE: "1"
 
 concurrency:
@@ -42,8 +43,6 @@ jobs:
   prepare:
     name: Distribution contracts
     runs-on: ubuntu-24.04
-    env:
-      RUSTUP_TOOLCHAIN: "1.99.1"
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
       targets: ${{ steps.plan.outputs.targets }}
@@ -58,13 +57,12 @@ jobs:
           persist-credentials: false
 
       - name: Check host bootstrap routes
-        if: runner.os != 'Windows'
         shell: bash
         run: bash tests/bootstrap/host_routes.sh
 
       - name: Install pinned Rust toolchain
         shell: bash
-        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component rustfmt --component clippy
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component rustfmt
 
       - name: Check formatting for both native crates
         shell: bash
@@ -140,7 +138,6 @@ jobs:
       EXECUTABLE: ${{ matrix.executable }}
       RUSTFLAGS: ${{ matrix.rustflags }}
       AGENT_CANON_RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
-      RUSTUP_TOOLCHAIN: "1.99.1"
     steps:
       - name: Checkout source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -150,7 +147,13 @@ jobs:
 
       - name: Install pinned Rust toolchain
         shell: bash
-        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component rustfmt --component clippy
+        run: |
+          set -euo pipefail
+          if [[ "$RUNNER_OS/$RUNNER_ARCH" == Linux/X64 ]]; then
+            rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component clippy
+          else
+            rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+          fi
 
       - name: Set up Python 3.12
         uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
@@ -160,16 +163,6 @@ jobs:
       - name: Prepare the external providers used by Rust tests
         run: python -m pip install PyYAML pypdf
 
-      - name: Record host toolchain
-        shell: bash
-        run: |
-          set -euo pipefail
-          rustc -V
-          cargo -V
-          bash -n bootstrap/host/lifecycle/entrypoint.sh
-          python -V
-          python -m pip show PyYAML
-
       - name: Check the native external Python provider
         shell: bash
         env:
@@ -177,7 +170,9 @@ jobs:
         run: |
           set -euo pipefail
           manifest=tools/runtime/python-provider/Cargo.toml
-          cargo clippy --locked --manifest-path "$manifest" --all-targets -- -D warnings
+          if [[ "$RUNNER_OS/$RUNNER_ARCH" == Linux/X64 ]]; then
+            cargo clippy --locked --manifest-path "$manifest" --all-targets -- -D warnings
+          fi
           cargo test --locked --manifest-path "$manifest"
           cargo build --locked --manifest-path "$manifest"
           suffix="${EXECUTABLE#agent-canon}"
@@ -191,7 +186,10 @@ jobs:
           set -euo pipefail
           manifest=tools/runtime/dispatch/agent-canon/Cargo.toml
           log="$RUNNER_TEMP/native-checks.log"
-          cargo clippy --locked --release --manifest-path "$manifest" --all-targets -- -D warnings 2>&1 | tee -a "$log"
+          # Lint once; each platform still compiles and runs its release tests.
+          if [[ "$RUNNER_OS/$RUNNER_ARCH" == Linux/X64 ]]; then
+            cargo clippy --locked --release --manifest-path "$manifest" --all-targets -- -D warnings 2>&1 | tee -a "$log"
+          fi
           # Lease tests own process-wide file descriptors; keep harness cases isolated.
           cargo test --locked --release --manifest-path "$manifest" -- --test-threads=1 2>&1 | tee -a "$log"
           cargo build --locked --release --manifest-path "$manifest" 2>&1 | tee -a "$log"
@@ -237,9 +235,7 @@ jobs:
             --binary "$REBUILD_TARGET_DIR/release/$EXECUTABLE" --target "$TARGET" \
             --output "$REBUILD_PACKAGE_DIR" \
             --toolchain "rustc=$(rustc -V); cargo=$(cargo -V); rustflags=$RUSTFLAGS"
-          "$CARGO_TARGET_DIR/release/$EXECUTABLE" template-bundle native-verify \
-            --source-root "$GITHUB_WORKSPACE" --source-ref HEAD \
-            --root "$REBUILD_PACKAGE_DIR" --target "$TARGET"
+          # The first package was verified; exact comparison also covers the rebuilt package.
           "$CARGO_TARGET_DIR/release/$EXECUTABLE" native-release compare-reproducible \
             --binary "$CARGO_TARGET_DIR/release/$EXECUTABLE" \
             --rebuilt-binary "$REBUILD_TARGET_DIR/release/$EXECUTABLE" \
@@ -295,7 +291,6 @@ jobs:
       actions: read
     env:
       GH_TOKEN: ${{ github.token }}
-      RUSTUP_TOOLCHAIN: "1.99.1"
     steps:
       - name: Checkout the release source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -305,7 +300,7 @@ jobs:
 
       - name: Install pinned Rust toolchain
         shell: bash
-        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component rustfmt --component clippy
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
 
       - name: Select retained native artifacts by ID
         id: artifacts

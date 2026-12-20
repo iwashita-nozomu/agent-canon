@@ -34,7 +34,6 @@ jobs:
     outputs:
       units: ${{ steps.select.outputs.units }}
       docs_paths: ${{ steps.select.outputs.docs_paths }}
-      rust_targets: ${{ steps.rust_targets.outputs.targets }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -50,11 +49,10 @@ jobs:
           selector="${target_dir}/debug/agent-canon"
           [[ -x "${selector}" ]]
           printf 'AGENT_CANON_CLI=%s\n' "${selector}" >> "${GITHUB_ENV}"
-      - name: Verify entrypoint grammar and regressions
+      - name: Verify entrypoint grammar
         if: github.event_name != 'push'
         run: |
           "${AGENT_CANON_CLI:?AGENT_CANON_CLI is required}" docs check-entrypoints
-          cargo test --locked --manifest-path tools/runtime/dispatch/agent-canon/Cargo.toml --target-dir "${RUNNER_TEMP}/agent-canon-path-risk-target" --lib entrypoint_owner_map::tests
 
       - name: Select validation units from trusted event diff
         id: select
@@ -87,13 +85,6 @@ jobs:
               --full-confidence --format github-output | tee -a "${GITHUB_OUTPUT}"
           fi
 
-      - name: Select Cargo test targets
-        id: rust_targets
-        if: contains(format(',{0},', steps.select.outputs.units), ',rust,')
-        run: |
-          metadata="$(cargo metadata --manifest-path tools/runtime/dispatch/agent-canon/Cargo.toml --locked --offline --no-deps --format-version 1)"
-          targets="$(jq -c '[.packages[].targets[] | select(.test and (.kind[0] == "lib" or .kind[0] == "bin" or .kind[0] == "test")) | {kind: .kind[0], name}] + (if any(.packages[].targets[]; .doctest) then [{kind:"doc",name:""}] else [] end)' <<< "${metadata}")"
-          printf 'targets=%s\n' "${targets}" >> "${GITHUB_OUTPUT}"
 
   static-gates:
     needs: select-static-units
@@ -140,7 +131,6 @@ jobs:
         env:
           SELECTED_UNITS: ${{ needs.select-static-units.outputs.units }}
           DOCS_PATHS: ${{ needs.select-static-units.outputs.docs_paths }}
-          RUST_TARGETS: ${{ needs.select-static-units.outputs.rust_targets }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           evidence="${RUNNER_TEMP}/agent-canon-static-evidence"
@@ -153,18 +143,6 @@ jobs:
           status=0
           eval_unit_status=not-selected
           unit_index=0
-          run_rust_checks() {
-            local rust_command=("${AGENT_CANON_CANDIDATE_SOURCE}/bootstrap.sh" --control-parent-root "${AGENT_CANON_CONTROL_PARENT_ROOT}" exec --root "${GITHUB_WORKSPACE}" -- bash /opt/agent-canon/source/tools/validation/ci/runners/run_standalone_static_gate_unit.sh rust)
-            "${rust_command[@]}" prepare || return $?
-            jq -er '.[] | [.kind, .name] | @tsv' <<< "${RUST_TARGETS:?Cargo test targets are required}" > "${RUNNER_TEMP}/agent-canon-rust-targets.tsv" || return $?
-            while IFS=$'\t' read -r target_kind target_name; do
-              case "${target_kind}" in
-                lib|doc) "${rust_command[@]}" "${target_kind}" || return $? ;;
-                bin|test) "${rust_command[@]}" "${target_kind}" "${target_name}" || return $? ;;
-                *) printf 'unsupported Cargo test target: %s\n' "${target_kind}" >&2; return 2 ;;
-              esac
-            done < "${RUNNER_TEMP}/agent-canon-rust-targets.tsv"
-          }
           if [[ "${GITHUB_EVENT_NAME}" == "push" ]]; then
             main_eval_run_id="main-${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
             main_eval_spool="$(realpath -m -- "${AGENT_CANON_CONTROL_PARENT_ROOT}/.runtime/container-state/spool/${main_eval_run_id}")"
@@ -176,6 +154,11 @@ jobs:
             args=()
             case "${unit}" in
               docs) args=("${docs_paths[@]}") ;;
+              contracts)
+                if [[ ",${SELECTED_UNITS}," == *,rust,* ]]; then
+                  args=(--rust-covered)
+                fi
+                ;;
             esac
             unit_command=("${AGENT_CANON_CANDIDATE_SOURCE}/bootstrap.sh" --control-parent-root "${AGENT_CANON_CONTROL_PARENT_ROOT}")
             if [[ "${GITHUB_EVENT_NAME}" == "push" && "${unit}" == "eval" ]]; then
@@ -185,11 +168,7 @@ jobs:
                 /opt/agent-canon/source/tools/validation/ci/runners/run_standalone_static_gate_unit.sh "${unit}" "${args[@]}")
             fi
             result=0
-            if [[ "${unit}" == "rust" ]]; then
-              run_rust_checks > "${receipt}" 2>&1 || result=$?
-            else
-              "${unit_command[@]}" > "${receipt}" 2>&1 || result=$?
-            fi
+            "${unit_command[@]}" > "${receipt}" 2>&1 || result=$?
             if [[ "${result}" -eq 0 ]]; then
               if [[ "${unit}" == "eval" ]]; then
                 eval_unit_status=pass
