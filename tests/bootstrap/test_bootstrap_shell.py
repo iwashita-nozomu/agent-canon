@@ -1155,6 +1155,7 @@ def test_public_update_locked_propagates_gate_failure(
         'if [[ "$1:$2" == container:inspect ]]; then\n'
         '  format="${4:-}"\n'
         '  case "$format" in\n'
+        f"    *println*Config.Image*) printf 'active\\n%s\\n' {old_id!r} ;;\n"
         "    *Config.Image*) printf 'active\\n' ;;\n"
         "    *'{{.Id}}'*) printf 'old-container\\n' ;;\n"
         "    *io.agent-canon.runtime*) printf 'shared-v1\\n' ;;\n"
@@ -4157,6 +4158,7 @@ def _gc_fixture(
         return {
             "Id": container_id,
             "Name": "/unused",
+            "Image": images[image_ref]["Id"],
             "Config": {"Image": image_ref, "Labels": labels},
             "State": {"Running": False, "Health": {"Status": "healthy"}},
             "Mounts": [],
@@ -4321,6 +4323,36 @@ def test_gc_keeps_live_resident_untagged_image_by_immutable_id(
     assert completed.returncode == 0, completed.stderr
     result = json.loads(state_path.read_text(encoding="utf-8"))
     assert f"untagged:{live_id}" in result["images"]
+
+
+def test_gc_keeps_original_image_after_resident_tag_moves(tmp_path: Path) -> None:
+    """A mutable tag must not replace the recorded live image in the keep set."""
+    state, owned, repository, control, _runtime, state_path, name, environment = (
+        _gc_fixture(tmp_path)
+    )
+    resident = state["containers"][name]
+    tag = resident["Config"]["Image"]
+    original = state["images"][tag]
+    image_id = original["Id"]
+    state["images"][f"untagged:{image_id}"] = original
+    state["images"][tag] = {"Id": "sha256:" + "4" * 64, "Config": {"Labels": owned}}
+    state_path.write_text(json.dumps(state), encoding="utf-8")
+
+    # This fixture exercises the host keep/delete set, not the independent
+    # controller's task/archive GC. A receipt stub isolates that boundary.
+    completed = subprocess.run(
+        [
+            "bash", "-c",
+            'source "$1"; _agent_canon_run_controller() { printf "{}\\n"; }; '
+            'bootstrap_host_entrypoint "$2" --control-parent-root "$3" gc',
+            "bootstrap-test", str(ADAPTER), str(repository), str(control),
+        ],
+        capture_output=True, text=True, env=environment, check=False,
+    )
+    assert completed.returncode == 0, completed.stderr
+    result = json.loads(state_path.read_text(encoding="utf-8"))
+    assert result["images"][f"untagged:{image_id}"]["Id"] == image_id
+    assert result["containers"][name]["Image"] == image_id
 
 
 def test_gc_keeps_shared_active_and_rollback_image_id(tmp_path: Path) -> None:
