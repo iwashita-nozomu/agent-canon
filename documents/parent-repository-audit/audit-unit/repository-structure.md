@@ -13,9 +13,7 @@ downstream implementation ../../../agents/skills/structure-refactor.md repairs s
 
 ## Reader Map
 
-repository structure contract と responsibility scope の別々の関係を読みます。
-`repo-structure-contract.toml` は path existence/kind、`responsibility-scope.toml` は
-既存 tracked path の owner/class を所有し、audit unit はどちらも再分類しません。
+Read path existence/kind from the structure contract and ownership from the scope map.
 
 ## Owner Responsibility
 

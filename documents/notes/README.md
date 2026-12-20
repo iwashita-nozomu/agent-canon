@@ -14,45 +14,29 @@ upstream design ../README.md document index and notes placement boundary
 
 ## この文書の読み方
 
-- この文書は、`documents/notes/` のカテゴリ、置くもの、置かないもの、carry-over、growth、action log、書き方を説明します。
-- まずカテゴリで置き場所を選び、次に置くもの / 置かないもの、main carry-over、growth、action log、書き方を確認します。
-- run をまたいで残す知見、実験要約、guardrail、failure、例外 branch / worktree の記録先を選ぶときに読みます。
-- `documents/notes/` は一次 policy の置き場ではなく、正本ルールや設計は `documents/` に残します。
+カテゴリで置き場を選びます。正本の規約・設計は `documents/` に残します。
 
 ## カテゴリ
 
-- [`experiments/`](./experiments/README.md)
-  - 個別実験をまたぐ要約、比較、carry-over
-- [`themes/`](./themes/README.md)
-  - 複数実験や調査から得た話題別の知見
-- [`knowledge/`](./knowledge/README.md)
-  - 実務で繰り返し参照する横断的な短い知識メモ
-- [`branches/`](./branches/README.md)
-  - branch 例外運用時の要約と入口
-- [`worktrees/`](./worktrees/README.md)
-  - 削除対象 worktree から吸い上げた要約と action log
-- [`guardrails/`](./guardrails/README.md)
-  - 繰り返し踏みやすい avoid pattern と実務 guardrail
-- [`failures/`](./failures/README.md)
-  - 再発させたくない failure の短い記録
+| 置き場 | 内容 |
+| --- | --- |
+| [experiments](experiments/README.md) | 実験間の比較・要約 |
+| [themes](themes/README.md) | 話題別の調査・実験の知見 |
+| [knowledge](knowledge/README.md) | 繰り返し使う知識 |
+| [branches](branches/README.md)、[worktrees](worktrees/README.md) | 例外運用の記録 |
+| [guardrails](guardrails/README.md)、[failures](failures/README.md) | 回避策、再発防止 |
 
-`branches/` と `worktrees/` は常用カテゴリではありません。[documents/operations/worktree-lifecycle.md](../operations/worktree-lifecycle.md) に従って branch / worktree を例外運用した場合だけ使います。
+Branch/worktree の記録は [例外運用](../operations/worktree-lifecycle.md) に限ります。
 
 ## 置くもの
 
-- `documents/` に昇格させるほどではないが残したい判断
-- 複数 run をまたいだ比較
-- 調査メモ、文献整理、設計上の注意点
-- `main` に持ち帰る最小限の実験要約
-- 例外的な branch / worktree 運用で失いたくない判断
-- host 固有の Git mirror 手順
+残す判断、複数 run の比較、調査・設計メモ、最小実験要約、例外 branch/worktree の知見、
+host 固有 Git mirror 手順を置きます。
 
 ## 置かないもの
 
-- 正本ルールそのもの
-- 巨大な生成物や raw ログ
-- branch / worktree の存在だけに依存する本文
-- 本文を持たないリンク集だけのメモ
+別の場所が正本のルール、巨大な生成物・raw log、消える branch/worktree だけに依存する本文、
+内容のないリンク集は置きません。
 
 ## Main Carry-Over Rule
 
@@ -64,13 +48,10 @@ upstream design ../README.md document index and notes placement boundary
 
 ## Growth Rule
 
-- 実行中の判断と引継ぎは会話に保持します。
-- closeout 時に、再利用知識は `documents/notes/knowledge/`、topic synthesis は `documents/notes/themes/`、再発防止は `documents/notes/failures/` へ昇格させます。
-- どこへ昇格させるか迷うときは [documents/operations/notes-lifecycle.md](../operations/notes-lifecycle.md) を見ます。
-- `documents/notes/` は「書き捨て」ではなく、closeout ごとに再編して太らせる前提です。
-- stable preference は対象の [AGENTS.md](../../AGENTS.md) または canonical owner へ直接昇格します。
-- 同じ問題に再遭遇したときに使う独立した知識や修正 feedback は private `agent-canon-log` に残します。
-  raw chat と時系列観測は runtime logs/evidence/Issue/failures の owner に置きます。
+作業中の判断・引継ぎは会話。closeout で再利用知識・topic synthesis・再発防止を再編し、
+[notes lifecycle](../operations/notes-lifecycle.md) に従い適切なカテゴリに残します。
+恒久的な preference は [AGENTS.md](../../AGENTS.md) または担当する正本へ。
+再利用する private feedback は `agent-canon-log`、生の会話と観測は対応する証拠の置き場へ。
 
 ## 書き方
 

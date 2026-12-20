@@ -12,9 +12,7 @@ downstream implementation ../../../agents/skills/python-review.md and ../../../a
 
 ## Reader Map
 
-変更された production mechanism、invariant、既存 test oracle、必要な regression の順に
-読みます。static evidence で十分なら runtime test を増やさず、未解決の oracle がある
-場合だけ `test-design` へ routing します。
+Trace changed mechanisms to their invariant and existing test oracle; route unresolved oracle design to `test-design`.
 
 ## Owner Responsibility
 

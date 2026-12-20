@@ -13,10 +13,8 @@ upstream implementation ../../agents/skills/parent-repository-audit.md owns the 
 
 ## Reader Map
 
-この directory は、親 repository の監査を責務単位で進める正本です。最初に本 README で
-選択と証拠の境界を確認し、`list` が選んだ `audit-unit/*.md` を使います。各 unit は
-owner responsibility、invariant、evidence、repair route、validation、close condition、
-semantic change surface、legacy migration ID を自己完結して持ちます。
+`list` が選んだ `audit-unit/*.md` を使います。共通の修正、検証と close の境界は下記、
+unit に必要な証拠と固有の完了条件は各ファイルが所有します。
 
 ## Canonical Boundary
 

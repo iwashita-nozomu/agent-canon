@@ -12,9 +12,7 @@ downstream implementation ../../../agents/skills/agent-canon-update.md owns sour
 
 ## Reader Map
 
-親固有の tracked tree と standalone AgentCanon source clone の境界、shared tool runtime、
-MCP/Codex runtime surface を確認します。shared canon の変更は source 側、template 固有の
-変更は親側という ownership を先に固定します。
+Separate parent-owned tracked files, the standalone source clone, and the runtime/Codex/MCP surfaces.
 
 ## Owner Responsibility
 

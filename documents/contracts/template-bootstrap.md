@@ -17,10 +17,7 @@ clone 後の project は source-free です。初期化と validation は clone 
 
 ## Reader Map
 
-- Clone 直後: 選択した project の `README.md`、`AGENTS.md`、setup files を読みます。
-- 初期化と validation: project が文書化した操作だけを実行します。
-- Static seed: 選択した template が配布する場合だけ、regular file として所有します。
-- Live AgentCanon integration: default path とは独立した architecture choice です。
+初期化・検証は clone 先が所有します。Static seed と live integration は選択時だけ扱います。
 
 ## 1. Clone and read the project instructions
 

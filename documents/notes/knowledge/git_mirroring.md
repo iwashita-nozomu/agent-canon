@@ -13,45 +13,25 @@ upstream design README.md notes lifecycle index
 
 ## この文書の読み方
 
-- この note は、template repo で Git mirror を使うときの構成、確認先、失敗例、確認手順をまとめます。
-- `想定する構成` と `どこを見るか` で remote / bare repo / hook の確認先を押さえ、失敗時は `典型的な失敗` と `mirror が遅れているときの通し方` を読みます。
-- mirror push の遅れ、認証不備、bare hook 経由の同期確認を切り分けるときに使います。
+`origin` と外部 mirror の差、bare hook と認証の切り分けに使います。
 
 ## 想定する構成
 
-- 通常の push 先は `origin`
-- 必要なら別 remote として `mirror` や `GitHub` を追加
-- bare repo を経由する場合、bare repo 側の `post-receive` hook で mirror push を行う
-
-つまり、通常は `main` から `origin` へ push し、必要なら bare repo か追加 remote が外部 mirror を担当する構成です。
+通常の push は `origin`。外部 mirror は別 remote、または bare repo の `post-receive` が担当します。
 
 ## どこを見るか
 
-- local repo の remote:
-  - `git remote -v`
-- bare repo の config:
-  - `/mnt/git/<repo>.git/config`
-- bare repo の hook:
-  - `/mnt/git/<repo>.git/hooks/post-receive`
-- SSH config:
-  - `~/.ssh/config`
-- mirror 用公開鍵:
-  - `~/.ssh/<mirror-key>.pub`
+`git remote -v` と bare repo の `config`、`hooks/post-receive` を確認します。
+SSH の参照先は利用ユーザーの SSH config と mirror 用公開鍵です。
 
 ## 典型的な失敗
 
-- `origin` への push は通るが、mirror push だけ失敗する。
-- bare repo の hook に認証情報が無い。
-- HTTPS remote を使っているが、username / token が供給されない。
-- `git credential fill` 自体が mirror 先の資格情報を返せない。
+`origin` だけ成功したら、hook 実行ユーザーの権限と mirror 側認証を確認します。
+HTTPS の資格情報や SSH の鍵が interactive shell と同じとは限りません。
 
 ## 通すときの確認
 
-- `git push origin main`
-- `git rev-parse HEAD`
-- `git rev-parse origin/main`
-- bare repo の hook を確認
-- 追加確認が必要な場合は `git push <mirror-remote> main` を直接試す
+次節の remote readback で停止箇所を特定してから、必要な mirror 手順だけ実行します。
 
 ## 実際の確認手順
 

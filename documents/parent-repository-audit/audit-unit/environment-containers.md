@@ -12,9 +12,7 @@ downstream implementation ../../../tools/runtime/dispatch/agent-canon/src/parent
 
 ## Reader Map
 
-Ubuntu direct base、cold build、non-root、sudo、owner split、host driver、devcontainer、
-requirements、packs、safe-directory、Codex state の順に責務境界を読みます。image 間の
-差分 build は監査しません。
+Inspect the image, host and project boundaries below; do not build image diffs as part of this audit.
 
 ## Owner Responsibility
 

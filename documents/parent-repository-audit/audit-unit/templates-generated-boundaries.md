@@ -12,9 +12,7 @@ downstream implementation ../../../agents/skills/result-artifact-writeout.md own
 
 ## Reader Map
 
-template、generated inventory/report、run bundle、memory、notes、state の classification を
-先に行い、canonical source を探してから必要な artifact を読む。generated summary/index は
-projection として扱い、監査判定をそこへ移さない。
+Classify source, templates and projections before reading evidence; do not promote generated output to policy.
 
 ## Owner Responsibility
 

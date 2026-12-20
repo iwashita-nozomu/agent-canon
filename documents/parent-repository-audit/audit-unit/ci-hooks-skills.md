@@ -13,9 +13,7 @@ downstream implementation ../../../tools/runtime/dispatch/agent-canon/src/catalo
 
 ## Reader Map
 
-CI、hook、canonical skill、catalog、adapter shim、capability、dependency map、runtime generated
-graph の順に読みます。keyword trigger は候補説明に留め、capability、owner、dependency
-map、resolver の結果を routing authority とします。
+Inspect CI/hook setup, canonical skills, catalog and projections; use the declared capability, owner and resolver rather than keywords.
 
 ## Owner Responsibility
 

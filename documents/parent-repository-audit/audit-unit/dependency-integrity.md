@@ -12,9 +12,7 @@ downstream implementation ../../../agents/skills/dependency-analysis.md repairs 
 
 ## Reader Map
 
-human-authored file の dependency header、upstream/downstream graph、manifest、全 repo
-review の順に読みます。差分だけでなく tracked tree 全体を対象にし、report は evidence
-として source header と分離します。
+Read tracked headers and manifest graph across the whole tree; reports are evidence, not the source.
 
 ## Owner Responsibility
 

@@ -12,9 +12,7 @@ downstream implementation ../../../agents/skills/md-style-check.md owns Markdown
 
 ## Reader Map
 
-長文は先頭の Reader Map、次に design claim、読者向け手順、formatter evidence の順で読みます。
-README、documents、AGENTS、design、skill の route が一つの正本へ辿れることを確認し、
-generated report と canonical document を混同しません。
+Read claims and procedures against owner links and formatting evidence; generated reports are not canon.
 
 ## Owner Responsibility
 
