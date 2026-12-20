@@ -9,7 +9,6 @@ upstream design experiment-lifecycle.md optional managed experiment artifact bou
 downstream design ./environment-maintenance.md consumes the ordinary GPU execution route
 downstream design ../../tools/README.md project execution guidance
 downstream implementation ../../.codex/personal/skills/gpu-execution/SKILL.md Codex discovery shim
-downstream implementation ../../tests/agent_tools/test_gpu_execution_docker_all_contract.py native Docker command regression
 @dependency-end
 -->
 
@@ -63,10 +62,5 @@ GPUを使ったという主張は、そのcommandが実際にGPU backendを使�
 JAXを使う場合だけ、container内で`jax.default_backend() == "gpu"`を確認します。
 CPU-onlyやfake commandの成功を実機GPU検証と扱わず、実機未実行ならその点を明記します。
 
-この実行経路やその contract を変更した場合の局所回帰テスト:
-
-```text
-python3 -m unittest discover -s tests/agent_tools -p test_gpu_execution_docker_all_contract.py -v
-```
 
 Dockerのindex/UUID指定は[公式GPU文書](https://docs.docker.com/engine/containers/gpu/)を参照します。

@@ -11,109 +11,17 @@ downstream implementation ../../.codex/personal/skills/integration/SKILL.md runt
 @dependency-end
 -->
 
-## Purpose
-
-Integrate a prepared local branch into its selected local base while preserving
-the branch's complete tree and the intent of its changes. This skill owns the
-local merge, conflict handling, and post-merge readback. It does not publish or
-merge GitHub pull requests.
-
-## Use When
-
-- a topic or integration branch must be merged into a local base branch;
-- a move, rename, delete, symlink, or other structural change must survive
-  integration;
-- a local merge conflict needs resolution against the source responsibility and
-  the target contract.
-
-Do not select this skill for GitHub Issue/PR inventory, publication, approval, or
-remote merge; use `pr-processing`. Use `worktree-health` for checkout drift,
-stale workspaces, and cleanup.
-
-## Integration Contract
-
-Before the merge, the caller supplies the source and base identities, the
-authorized integration checkout, the source validation result, and the changed
-path/owner scope. Preserve unexplained dirty or untracked state; it is not a
-merge input until `worktree-health` classifies it.
-
-The integration unit is the Git merge and its readback. Do not reconstruct a
-structural change with file copy, `git checkout <path>`, ad-hoc cherry-pick, or
-manual recreation of deleted content. Keep the source tree shape, including
-renames, deletions, file types, and links, unless a conflict decision is backed
-by the owning contract.
-
-Resolve modify/delete conflicts in favor of an intentional deletion. Carry any
-still-required edits into the replacement owner, and remove the old path from
-the index with `git rm`. An older branch's edits do not restore a retired file.
-
-Run the merge in the current authorized checkout. Reuse an existing worktree or
-clone for the same task, using standard Git operations when a new checkout is
-needed. Use the repository's ordinary merge behavior; select `--no-ff` when
-the agreed history requires a merge commit.
-
-For a structural source diff, the changed-scope tree comparison is the
-semantic readback: compare every source-side path involved in an add, delete,
-rename, symlink, or file-type change with the same path at the integration
-commit. The comparison proves that the source tree shape survived integration;
-it does not prove behavior or replace the changed owner validation.
-
 ## Route
 
-1. Read the checkout identity and selected source/base refs once at the
-   transition into integration. Run `worktree-health` when checkout drift,
-   carry-over, or cleanup is in scope.
-2. Confirm the source branch's selected validation and changed-path scope. Do
-   not repeat checks already closed by the source owner merely because a merge
-   is starting.
-3. On the authorized integration checkout, merge the source branch into the
-   selected base using the repository's normal Git route. Keep the merge
-   conflict visible; do not reset, discard, or narrow the source diff to make
-   the command pass.
-4. For each conflict, read the competing blocks and their callers/consumers or
-   path owners. Resolve according to the source contract, target contract, and
-   intended tree shape, preserving intentional deletions over older edits. If
-   the contracts disagree, return a typed conflict to
-   the owning design/review route instead of inventing a compatibility path.
-5. After the merge, read back only the changed structural paths and their direct
-   owner/consumer edges. Confirm that required additions, renames, deletions,
-   file types, and links match the source integration intent and that no
-   conflict markers remain. Verify that retired paths have not reappeared.
-   Use scoped `git diff --name-status`, `git diff`, and `git ls-tree` to
-   compare the source and integrated paths, including intended deletions.
-6. After the planned integration and retirement review are complete, validate
-   the affected final state. Reuse valid owner results; individual merge commits
-   do not create separate test runs.
-7. Return the source ref, base ref, merge result, resolved conflict paths,
-   changed-tree readback, validation command/result, and unresolved blockers to
-   the caller. GitHub publication remains a separate `pr-processing` operation.
+Confirm the source, base, [checkout state](worktree-health.md) and authorization.
+Review the source diff and its validation, then use the repository's Git merge
+policy. For dependent branches, integrate providers before consumers.
 
-## Failure Semantics
+Resolve conflicts from both sides' intended behavior and callers. Preserve
+user changes. Keep intentional deletions when older branches edit retired
+files. Transfer any required behavior to the replacement and use `git rm`
+for the retired path. Ask when the contracts demand incompatible results.
 
-An unresolved conflict, missing source evidence, dirty carry-over, or failed
-post-merge validation is a typed incomplete state. Preserve the checkout and
-the evidence, classify the owning cause, and route it back to the relevant
-owner. Do not delete the source branch, weaken the contract, drop a rename or
-deletion, or replace the merge with a smaller patch.
-
-## Boundary
-
-- `worktree-health` owns checkout identity, drift, stale workspace, and cleanup
-  diagnosis.
-- `pr-processing` owns GitHub Issue/PR lifecycle and remote merge/publication.
-- `codex-task-workflow` owns task transport and overall closeout.
-- The changed code/document owner owns behavior validation; this skill only
-  executes the selected post-merge route and records its readback.
-
-## Expected Output
-
-```text
-integration=complete|blocked
-source=<ref>
-base=<ref>
-merge=<sha-or-unresolved>
-conflicts=<none-or-paths>
-tree_readback=<changed-paths-and-state>
-validation=<command-and-result>
-unresolved=<none-or-owner-routed-blocker>
-```
+Compare additions, removals, renames, links and file types with the integrated
+tree. Validate changed behavior and interactions introduced during resolution.
+For remote publication and merge, follow [pr-processing](pr-processing.md).

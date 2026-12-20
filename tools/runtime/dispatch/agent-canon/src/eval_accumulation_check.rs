@@ -1086,7 +1086,6 @@ fn load_family_contracts(registry_path: &Path) -> Result<Vec<EvalFamilyContract>
         let check_id = registry_string(family, "check_id")?;
         let count_label = registry_string(family, "count_label")?;
         let _summary = registry_string(family, "summary")?;
-        let _producer = registry_string(family, "producer")?;
         let filename_regex = registry_string(family, "filename_regex")?;
         let format =
             registry_optional_string(family, "format")?.unwrap_or_else(|| "markdown".into());

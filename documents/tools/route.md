@@ -7,7 +7,6 @@ upstream implementation ../../tools/runtime/dispatch/agent-canon/src/catalog/ski
 upstream design ../../agents/skills/code-visualization.md owns visualization selection and native renderer delegation
 upstream design ../design/tool-skill-routing-refactor.md defines short naming policy
 upstream design ../../agents/skills/structure-refactor.md defines repo-refactor and personal runtime routing boundary
-downstream implementation ../../tests/agent_tools/test_route.py validates route behavior
 @dependency-end
 -->
 

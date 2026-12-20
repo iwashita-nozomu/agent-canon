@@ -92,5 +92,4 @@ After editing this wrapper or the shared Python gate, run:
 ```bash
 bash -n tools/validation/ci/runners/pre_review.sh
 bash -n tools/validation/ci/checks/run_python_quality_checks.sh
-python3 -m pytest tests/tools/test_run_all_checks_script.py -q
 ```

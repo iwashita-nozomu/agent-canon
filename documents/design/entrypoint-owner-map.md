@@ -8,7 +8,6 @@ downstream design ../../ROOT_AGENTS.md portable common base
 downstream design ../../agents/canonical/SOURCE_ROUTING.md source owner selection
 downstream design ../../.github/AGENTS.md GitHub subtree overlay
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/entrypoint_composer.rs consumer root composition
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/entrypoint_owner_map.rs structural verification
 downstream implementation ../../tools/validation/semantic/convention/convention_compliance_contracts.toml canonical marker ownership
 downstream implementation ../../tools/runtime/dispatch/agent-canon/tests/catalog_native.rs conditional candidate regression
 downstream design ../../agents/canonical/ROOT_DELIVERY.md source delivery detail
@@ -112,51 +111,6 @@ verification, reporting, formatting and cleanup guarantees in the portable base.
 The transport Skill `codex-task-workflow` carries these selections and results. It
 must not reproduce full implementation or closeout checklists in both prose and
 Runtime Contract Clauses. Its existing named anchors remain routing surfaces.
-
-## Verification contract
-
-`agent-canon docs check-entrypoints` retains its title, per-surface ordered heading,
-procedure-syntax, required-row, optional-map, and operational-marker ownership
-checks. It also verifies:
-
-- source AGENTS contains the exact visible common block from ROOT, in addition
-  to its source-scope and owner-map headings;
-- required document rows actually link to their canonical destinations, rather than
-  merely displaying those names or sending the reader to a different file;
-- those required document targets exist.
-
-Only the finite required owner-row grammar is parsed here. Existing docs tools own
-general Markdown syntax, path/anchor checks, and broader document references. The
-checker does not infer prose activation, dynamically execute routes, or claim actual
-agent reading. Existing focused tests exercise the minimal source overlay, rejection
-of shared/phase sections added to it, missing/moved directives, wrong or unlinked
-destinations, missing targets, equivalent relative paths, and prior grammar
-rejections. `catalog_native.rs` uses the production catalog loader
-and candidate projector to check the three repaired conditional handoffs.
-
-Review checks conditions before branch bodies, complete required behavior, and the
-following positive and negative scenarios. It does not replace execution evidence
-for changed code with prose or require full agent-behavior measurement for a link fix.
-
-| Scenario | Applicable route | Inactive procedure |
-| --- | --- | --- |
-| Resolved bounded document change | current owner, targeted validation, authorized delivery | DIC fingerprint, run-bundle bootstrap and coordinated task_close |
-| Selected full-staging coordination | persisted design packet and selected review/closeout | a second packet or terminal predicate |
-| C++ Docstring/convention-only change | semantic documentation/static evidence | native build and performance benchmark |
-| Numerical C++ solver performance question | computational-optimization candidate under solver condition | mandatory solver record for unrelated C++ work |
-| Public failed verification | current conversation or existing task record; requested failure note follows Notes Lifecycle | private capture and behavior evaluation |
-| Private knowledge lookup | agent-learning private record/search route | automatic behavior-eval run |
-| Ordinary task/Issue report | ROOT_DELIVERY reporting owner | experiment-only report style |
-| Selected local branch integration | integration candidate and its Git owner | activation merely from listing the Skill |
-
-For connected-session validation failures, preserve the operation and its limits in
-the current conversation or existing task record. Create or update the
-[failure topic](../notes/failures/connected-rule-routing-validation.md) when it is
-requested as an artifact. A draft with pending materialization or unavailable
-formatting is not merge-ready.
-
-These checks establish source contracts and candidate behavior, not measured token
-savings, speed, compliance frequency, all-run coverage, or deployment to consumers.
 
 ## Consumer root composition
 

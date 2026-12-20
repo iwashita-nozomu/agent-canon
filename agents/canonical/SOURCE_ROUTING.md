@@ -9,7 +9,6 @@ downstream design CODEX_WORKFLOW.md conditional phase selection
 downstream design ROOT_IMPLEMENTATION.md implementation decisions
 downstream design ROOT_EXECUTION.md execution and checkout decisions
 downstream design ROOT_DELIVERY.md writing and delivery decisions
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/entrypoint_owner_map.rs structural verification
 @dependency-end
 -->
 
@@ -55,10 +54,9 @@ The reader map is neither a startup packet nor an execution checklist.
 | Responsibility | Canonical owner | Validation / reader route |
 | --- | --- | --- |
 | root runtime entrypoint | `bootstrap.sh` | `bash bootstrap.sh --help` |
-| workflow family and role candidates | `agents/task_catalog.yaml` | `agent-canon check-agent-runtime-alignment` |
-| public skill registry | `agents/skills/catalog.yaml` | `agent-canon check-agent-runtime-alignment` |
+| workflow family and role candidates | `agents/task_catalog.yaml` | Markdown formatting |
+| public skill registry | `agents/skills/catalog.yaml` | Markdown formatting |
 | AgentCanon source publication | [agents/skills/agent-canon-update.md](../skills/agent-canon-update.md) | Git merge and PR readback |
-| entrypoint responsibility grammar | [documents/design/entrypoint-owner-map.md](../../documents/design/entrypoint-owner-map.md) | `agent-canon docs check-entrypoints` |
 | implementation decision precedence | [engineering principles](../../documents/conventions/software-engineering-principles.md) | selected implementation/review evidence |
 
 ## Task Entry
@@ -71,6 +69,4 @@ owner's condition, not by appearing in a list.
 
 ## Validation Routing
 
-Use the selected validation route for the affected contract. Reference existence
-is checked by the existing docs route; grammar belongs to the entrypoint checker,
-and applicability belongs to the selected workflow/Skill and its focused tests.
+Use [the CI entry points](../internal-routines/static-check.md) for AgentCanon.

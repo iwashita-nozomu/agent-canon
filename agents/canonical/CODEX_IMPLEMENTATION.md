@@ -11,228 +11,37 @@ upstream design ../../documents/design/entrypoint-owner-map.md document responsi
 
 ## Reader Map
 
-Read common implementation decisions, then the section for the active operation.
-Select only the sections applicable to the current responsibility. Do not read
-unselected coordination guidance by default. Return to
-[Codex Workflow](CODEX_WORKFLOW.md#reader-map) when the task context changes.
-
-| When | Read |
-| --- | --- |
-| A requested repair has no established causal code | [cause localization](../skills/dependency-analysis.md#method) |
-| Choosing or correcting the implementation contract | [Design Integrity Gate](#design-integrity-gate) |
-| Selected design work needs a durable packet | [Coordination design packet](#coordination-design-packet) |
-| Editing a repository file | [Edit Execution Surface](#edit-execution-surface) |
-| Selecting an implementation or adding code/API | [Library And Reuse Sweep](#library-and-reuse-sweep) |
-| Explicitly analyzing or editing a dependency-graph annotation | [File Dependency Manifest](#file-dependency-manifest) |
-| Executing the approved implementation | [5. Implementation](#5-implementation) |
-| Diagnosis or cause repair interrupts requested code work | [Return from a repair detour](#return-from-a-repair-detour) |
-| Delegating implementation under a coordination route | [Coordination handoff](#coordination-handoff) |
-
-## 契約完全実装
-
-Keep request clauses, valid inputs, guarantees, acceptance evidence, and the
-complete affected responsibility unit through design, implementation, and review.
-Use [implementation decisions](ROOT_IMPLEMENTATION.md#simplest-complete-implementation)
-for the engineering basis. Markdown links and actual dependency/ownership facts
-guide work; they do not narrow the requested outcome. Update the selected owner
-when newly established contract facts require it.
+Use the [implementation decisions](ROOT_IMPLEMENTATION.md) for design choices
+and the [task workflow](../skills/codex-task-workflow.md) for delivery.
 
 ## Design Integrity Gate
 
-For a repair whose causal location or mechanism is unresolved, first use
-[cause localization](../skills/dependency-analysis.md#method) before choosing a
-fix. Reuse established evidence rather than restarting diagnosis.
-For the selected change, establish the owner, mechanism, required guarantee,
-affected responsibility unit, evidence, and unresolved decisions that could
-change the edit before changing it.
-Use [agent orchestration](../skills/agent-orchestration.md#decision-sufficiency-packet)
-for decision sufficiency and reuse current owner evidence. Return an unresolved
-decision to its design owner with `design_issue_blocker` evidence when it can
-change the agreed outcome or method, a boundary interface, valid input domain,
-state/ownership invariant, or required guarantee. Resolve local naming, placement,
-and edit order during implementation when they preserve that contract, using
-[the design contract](ROOT_IMPLEMENTATION.md#contract-and-valid-domain).
-When a contract
-blocks the agreed outcome, follow [Decision Order](../skills/agent-orchestration.md#decision-order)
-to expose the conflict and ask the user about a resolution not settled by the
-available evidence; an internal blocker report alone does not resolve it.
-A verified root correction preserves the agreed intent while changing defective
-contracts and their consumers as necessary.
+Before editing, explain the role of the proposed change and why it meets the
+request. Trace public inputs, actual callers, state ownership and failure
+conditions. For a defect, [establish the cause](../skills/dependency-analysis.md#method).
+For new logic, identify the existing mechanism and the remaining gap.
 
-Markdown links identify the expected owner and Skill route; they do not create a
-dispatch frontier. When delegation is selected, use the configured native
-collaboration route and preserve actual launch, completion, and failure results.
-Repair a selected tool's refusal at its owner, then resume the authorized
-operation. Runtime identity, spawn, and writer-packet records are not editing
-permission gates.
-
-A bounded route's selected execution owner performs its edit and verification
-without a child handoff. When the selected route requires full staging, read
-[Coordination design packet](#coordination-design-packet) before that handoff.
-When a selected design needs comparison with the diff, use
-[design-to-diff review](../internal-routines/design-implementation-correspondence.md).
-
-## Coordination design packet
-
-Read the selected design for the requested behavior, assumptions, interfaces,
-side effects, and verification. Carry the necessary references in the native
-handoff. Mathematical obligations, proof and experiment artifacts keep their
-domain owners. Use existing project paths; no task manifest, fingerprint file,
-or custom runtime gate is required.
-
-Activate a separate detailed-design or document-flow review only for a distinct
-unresolved judgment. Preserve accepted findings and recheck the affected evidence
-when the design changes.
-
-## Edit Execution Surface
-
-Use patch-based edits for changes whose responsibility can be traced manually.
-Use the repository's existing generator, transformer, or formatter for mechanical
-changes. Preserve unrelated/user-owned content and review the resulting diff.
-The requested scope remains authoritative. Keep the selected change and its
-source-backed scope decisions in the current conversation.
-
-For document creation, splitting, movement, or deletion, first read
-[placement and references](ARTIFACT_PLACEMENT.md#置き場ルール). Formatting follows
-the common [Validation Routing](../../ROOT_AGENTS.md#validation-routing).
-
-## Library And Reuse Sweep
-
-For a change to existing functionality, trace the selected entrypoint through
-its shared components to the requested change. Modify the owning component and
-use that execution path to produce the requested result. A separate execution
-path requires a demonstrated gap in the existing implementation and prior
-agreement on the resulting scope or approach change.
-
-When the connection between existing capabilities is unresolved, construct its
-concrete call flow through [reuse
-feasibility support](../../documents/conventions/software-engineering-principles.md#reuse-feasibility-support)
-using the target contract and known providers. Extend the investigation only for an unknown
-entrypoint, failed invocation, or unmet behavior that could change the decision;
-reuse [prior failed attempts](../../documents/operations/notes-lifecycle.md#retrieve-before-deciding)
-when they bear on it.
-
-When a related branch/PR or prepared checkout exists, verify it serves the same
-owner surface and continue it through [Branch Reuse Default](CODEX_INTAKE.md#branch-reuse-default)
-and [repository-topic-clone](../skills/repository-topic-clone.md) before creating a new path.
-
-## File Dependency Manifest
-
-Trace scope through imports, includes, callers, links, and build configuration.
-For code, use the existing LSP or dependency owner to follow affected contracts.
-Use [dependency analysis](../skills/dependency-analysis.md#method) for cause
-localization and hand off the relevant source evidence and affected consumers.
-
-Change a [dependency annotation](../../documents/design/dependency-manifest-design.md)
-when the request changes it or selected graph analysis needs it. Preserve its
-relation semantics, repository-relative paths, existing targets, and comment
-syntax.
+Use [Decision Order](../skills/agent-orchestration.md#decision-order) if the
+required outcome, guarantees or main approach would change. Keep routine
+implementation choices with the responsible component.
 
 ## 5. Implementation
 
-Implement from the agreed design, current canonical paths, and selected
-validation route. Carry the current objective and acceptance, active
-requirements, relevant retirement reasons, and unresolved points in the existing
-task or handoff; the latest explicit user instruction governs conflicts while
-compatible earlier requirements remain active. Before editing or restoring
-behavior, define the intended outcome across changed and retained requirements;
-use history for rationale, not correctness.
-
-Decide the required change and its mechanism before editing. Implement by
-responsibility, keeping affected callers and their necessary retirements together.
-Use [RC-09](../../documents/design/responsibility-cleanup.md#duplicate-implementation-retirement)
-for superseded code. Review the actual diff and references for missed removals,
-unsupported stabilization, and unnecessary variables. Format and validate the
-final state with evidence appropriate to the changed guarantees.
-
-For a failed test or unavailable execution, use the
-[test responsibility contract](../../documents/conventions/coding-conventions-testing.md#3-unit-test-contract)
-to distinguish missing input preparation from missing required API behavior,
-then repair the owning responsibility within the agreed contract and authority.
-If the finding disproves the chosen mechanism, select one that meets the
-original requirement and retire the superseded attempt and its exclusive
-support.
-When that repair interrupts other code work, retain and use its
-[return point](#return-from-a-repair-detour).
-Before changing that scope, expected result, or major approach, follow
-[Decision Order](../skills/agent-orchestration.md#decision-order) and obtain
-the user's decision; an internal design correction does not supply it.
-Keep design-to-code correspondence at responsibility and symbol granularity.
-Correct complete mechanisms and affected consumers, retire superseded support,
-avoid parallel copies, stale wrappers, configuration mirrors, and backup truth
-surfaces, and preserve the complete valid domain and necessary safety, failure,
-performance, and compatibility guarantees.
-
-Before new naming or renaming, use [naming](../../documents/rule/naming.md) and
-language conventions to settle concepts, vocabulary, existing naming family,
-and adopted names in the existing design/task context. Only an activated
-coordination route materializes its naming/design packet. New source facts that
-change the mechanism or owner return to that design decision with evidence;
-straightforward corrections derived from the approved contract stay in the same
-implementation pass.
-
-Read related Skills when their condition becomes true: general explanatory
-structure uses [long-form-writing](../skills/long-form-writing.md), scholarly text
-uses [academic-writing](../skills/academic-writing.md), and submission/thesis drafts
-use [paper-writing](../skills/paper-writing.md). Additional document-flow,
-completeness, notation, logic, or citation reviewers require a distinct unresolved
-claim beyond the current owning gate. Candidate review packs do not activate them.
-
-For JAX export/native-runtime changes, identify the selected generic, specialized,
-or export-based path. A requested usable generic path retains its `jax.export`
-producer and consumer/runtime evidence. Cross-process workers use serializable
-manifests and reconstruction recipes; materialized programs retain explicit
-lifetime ownership. These requirements apply to that changed contract, not to
-unrelated implementations.
-
-Continue the planned implementation and retirement review before final
-validation. Carry unfinished work and established findings in the conversation.
-Validation autofix follows an in-scope contract finding; unrelated style debt
-stays separate.
+1. Choose [placement and boundaries](../skills/code-decomposition.md) from
+   responsibility and dependencies. Reuse the existing execution path.
+2. Change the owner and consumers together. Regenerate affected views and
+   update [declared relationships](../../documents/design/dependency-manifest-design.md)
+   when their meaning changes.
+3. Retire superseded code, unused parameters and exclusive helpers. Check
+   [the resulting diff](../skills/change-review.md#procedure) for redundant
+   handling and caller regressions.
+4. Verify the original outcome. For a failed test, distinguish the input,
+   API action and independent oracle using [test design](../skills/test-design.md).
 
 ### Return from a repair detour
 
-Use this section when diagnosis or cause repair interrupts requested code work.
-
-1. Before moving to that owner, retain the original target's repository/path and
-   symbol or block, interrupted operation, and acceptance in the current context.
-   Reuse the known source revision and execution route. Keep this return
-   point distinct from the cause location; a changed cause hypothesis does not
-   change the requested outcome.
-2. Locate and repair the demonstrated in-scope cause. Once that repair and its
-   selected checks permit resumption, return to the retained target, inspect the
-   affected code or inputs, and perform its next unfinished operation. For nested
-   repairs, resume the most recently interrupted operation first. Reuse unchanged
-   evidence.
-3. Complete the target's remaining implementation and selected acceptance check
-   before taking an unrelated finding or reporting completion. When no further
-   target edit is needed, explain why and continue its selected verification;
-   reopening a file, promising to resume, or a cause-side pass is not that result.
-
-A prerequisite repair's success does not prove its caller's requested behavior;
-returning preserves the original acceptance as the completion criterion. A
-blocked repair keeps that target and the affected property unresolved, with the
-failed operation and next owner/action; continue independent authorized work.
-Diagnosis-only requests and explicit stop or validation-hold boundaries retain
-their agreed scope; this return step adds no edit or execution authority.
-
-## Coordination handoff
-
-For selected delegation, read [Codex Subagents](CODEX_SUBAGENTS.md) and the selected
-role's current TOML. They own model/profile, authority, context capsule, and write
-scope. The selected delegation
-verdict supplies one implementer role/profile. Consume that verdict unchanged: a
-fixed `execute_spark` packet dispatches directly to `spark_worker`; unresolved
-design or repair stays with its selected reasoning owner. Do not apply a second
-default, re-selection, or model fallback after the verdict is fixed.
-
-Use the [handoff packet](../COMMUNICATION_PROTOCOL.md#handoff-packet) and
-[fresh context capsule](../COMMUNICATION_PROTOCOL.md#fresh-subagent-context-capsule)
-as the sole field contract. Include route-specific artifacts only when the
-selected workflow requires them, such as a test plan for an unresolved oracle.
-Use the selected native Codex collaboration route and its role contract.
-Activated design review
-and gate evidence must match the current artifact. Preserve selected checkout
-ownership, integration order, and review responsibility.
-After each assigned unit, continue from its actual result rather than restarting
-intake or expanding unselected work.
+Keep the original target, operation and desired result in context.
+After repairing a prerequisite, resume that operation. A different failure
+or an uncovered outcome calls for a fresh look at the cause and method.
+Proceed with independent authorized work while a decision is pending.
+Respect explicit read, execution and stop limits.

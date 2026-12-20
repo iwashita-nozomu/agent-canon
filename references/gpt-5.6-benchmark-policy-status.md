@@ -3,14 +3,13 @@
 @dependency-start
 contract reference
 responsibility Separates dated GPT-5.6 benchmark observations from current AgentCanon orchestration and write-safety policy.
-upstream design gpt-5.6-benchmark-report-ja.md dated benchmark synthesis being scoped
 upstream design ../documents/design/responsibility-rationale.md canonical current multi-agent and write-control rationale
 @dependency-end
 -->
 
 ## Status
 
-[gpt-5.6-benchmark-report-ja.md](gpt-5.6-benchmark-report-ja.md) is retained as dated benchmark/evidence synthesis. It is **not** the canonical owner of current AgentCanon execution topology, agent count, or write protocol. Current policy is owned by [documents/design/responsibility-rationale.md](../documents/design/responsibility-rationale.md); a later benchmark may update evidence without silently changing that policy.
+[2026-07-11 のベンチマーク調査の原文](https://github.com/iwashita-nozomu/agent-canon/blob/90647c509eb020c9ab6765cf40473664f15f9281/references/gpt-5.6-benchmark-report-ja.md) is preserved in Git history, including the original sources and limitations. It is **not** the canonical owner of current AgentCanon execution topology, agent count, or write protocol. Current policy is owned by [documents/design/responsibility-rationale.md](../documents/design/responsibility-rationale.md); a later benchmark may update evidence without silently changing that policy.
 
 This separation resolves two places where the historical report over-generalized benchmark observations into defaults that the same report did not experimentally establish at task/system level.
 

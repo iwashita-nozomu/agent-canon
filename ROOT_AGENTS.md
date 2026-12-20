@@ -18,14 +18,14 @@ This file is the portable source; the consumer composer writes a self-contained 
 
 ## Reader Map
 
-Start with the named target. Open only the relevant local instructions or selected
-Skill sections. Reuse facts already established.
+Use the relevant local instructions and reuse established facts.
 
 ## Always-On Boundary
 
 <!-- common-start -->
-- Follow the current authorized request and any explicit scope, read and stop
-  limits. Preserve user data and unknown changes; keep unrelated work out.
+- Start at the named target. Map the full request, affected paths and assumptions
+  before narrowing the investigation. Revisit the scope when evidence leaves
+  part of the request unexplained. Respect explicit limits and preserve user work.
 - Before changing repository state, identify the checkout and apply its branch
   rules, including when resuming. Read-only and Issue-only work needs no branch.
 - Use configured tools and transports. Protect credentials; do not invent permissions

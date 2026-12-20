@@ -10,7 +10,6 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/log_repos
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/agent_canon_source_root.rs source-root resolution
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/eval_archive_paths.rs logical archive paths
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/runtime_log_archive.rs archive transaction, snapshot, publication, legacy import, and readback
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/runtime_alignment.rs runtime alignment validation
 downstream implementation ../../tools/runtime/dispatch/agent-canon/tests/runtime_log_archive_native.rs exercises native archive lifecycle behavior
 @dependency-end
 -->

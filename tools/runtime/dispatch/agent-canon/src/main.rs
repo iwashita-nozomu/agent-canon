@@ -20,7 +20,6 @@
 // downstream implementation graph_client.rs exposes the in-process typed graph client API and native consumer CLI
 // downstream implementation source_dependency_graph.rs exports tracked-source facts and source target resolution
 // upstream implementation lib.rs exposes shared user-home path expansion
-// downstream implementation tool_drift.rs checks tool, workflow, and documentation traces
 // downstream implementation github_workflow_check.rs validates standalone workflows and PR templates
 // downstream implementation python_cli_options.rs resolves unique argparse-compatible option prefixes
 // downstream implementation ../../../../../tests/tools/test_fix_mermaid.py exercises document checks through this CLI
@@ -37,9 +36,7 @@
 // downstream implementation surface_manifest.rs provides native source classification snapshots
 // downstream implementation structured_analysis.rs routes structured prose/document analysis commands
 // downstream implementation test_design.rs routes test design resilience diagnostics
-// downstream implementation entrypoint_owner_map.rs checks root entrypoint owner-map contracts within docs
 // downstream implementation notebook_quality.rs validates notebook quality as readable runnable demos
-// downstream implementation tool_rejection_preflight.rs predicts optional rejection gates for planned paths
 // downstream implementation result_logs/mod.rs converts and summarizes JSONL result records
 // downstream implementation historical_skill_usage.rs reads archived skill-usage history
 // downstream implementation eval_accumulation_check.rs validates accumulated hook and eval results
@@ -75,7 +72,6 @@ mod python_module_groups;
 use agent_canon::python_text;
 mod responsibility_scope;
 mod result_logs;
-mod rule_inventory;
 mod run_log_contract;
 mod runtime_log_archive;
 mod semantic_responsibility;
@@ -85,8 +81,6 @@ mod structured_analysis;
 mod surface_manifest;
 mod test_design;
 mod token_footprints;
-mod tool_drift;
-mod tool_rejection_preflight;
 
 #[cfg(not(test))]
 use agent_canon::runtime_boundary;
@@ -109,10 +103,7 @@ Usage: agent-canon <command> [arguments]
 
 Commands:
   evaluate-codex-agent-roles [--root ROOT] [--runtime-root PATH] [--accumulate] [--format text|json]
-  check-agent-runtime-alignment [--root ROOT] [--format text|json]
-  evaluate-workflow-selection [--root ROOT] [--manifest PATH] [--accumulate] [--runtime-root PATH]
-  check-skill-tool-invocation-graph [--root ROOT]
-  skill-dependency-map <check|graph> [options]
+  skill-dependency-map graph [options]
   knowledge|k <search|read|add|status|sync|capture>
   feedback|f <add|status|sync|capture>
   graph <build|status|query|context> [options]
@@ -121,7 +112,7 @@ Commands:
   check-github-workflows [--root <repo-root>]\n  check-dependency-headers [--root <repo-root>] [--changed] [--surface <glob>]... [paths...]
   artifact-identity [--root ROOT] <materialize ARTIFACT|verify RECORD>
   classify-path-risk [--path PATH]... [--paths-file PATH] [--format text|json|github-output] [--full-confidence]
-  docs <check|format|find-redundant-designs|find-similar-designs|organize-designs|check-bootstrap|check-entrypoints> [options] [paths...]
+  docs <check|format|find-redundant-designs|find-similar-designs|organize-designs|check-bootstrap> [options] [paths...]
   codex-config --source-config <path>
   test-design <check> [paths...]
   run-evaluation (--run-id ID|--report-dir PATH) [options]
@@ -132,7 +123,6 @@ Commands:
   generated-artifact-guard [--root <repo-root>]
   check-algorithm-config-partition [--root <repo-root>] [--exclude <pattern>]... [--format text|json] [--fail-on-finding] [--fail-on-default] [paths...]
   responsibility-scope [--root <repo-root>] [--manifest <path>] [--format text|json] [--path <path>]...
-  tool-rejection-preflight [paths...] [--root <repo-root>] [--changed] [--format text|json]
   jit-ir-to-lean --jit-ir <path> --namespace <Lean.Namespace> --out <path>
   operational-ir-to-lean --ir <path> --namespace <Lean.Namespace> [options]
   jit-canonical-ir --python-symbol PATH::QUALNAME --input-factory PATH::QUALNAME --out PATH [options]
@@ -149,10 +139,9 @@ Commands:
   tool <run|inventory> [options]
   capability-route [--capability ID] [--mode routing-only|repo-changing] [--format text|json|markdown] [--root PATH]
   route [--area AREA] [--prompt TEXT|--prompt-file PATH] [options]
-  tool-drift [--root <repo-root>] [--contract NAME]... [--format text|json]
   tool-proof-coverage [--root <repo-root>] [--format text|json|markdown] [--tool-id ID]... [--require-lean-verified]
   check-run-log-contract [paths...] [--root <repo-root>] [--exclude PATTERN]... [--format text|json] [--fail-on-finding]
-  skill-document-reader <index|chunk|admit> [options]
+  skill-document-reader <index|chunk> [options]
   jsonl-to-md <input> <output>
   summarize-hlo-jsonl [--top N] [--only-case CASE] <jsonl>
   historical-skill-usage-read --path <skill_usage.jsonl>
@@ -160,7 +149,6 @@ Commands:
   oat-step-diagnosis --input PATH --oat-root PATH --proxy-model LOCAL_SNAPSHOTS/REVISION [--provider PATH] [--device cpu|cuda] [--root PATH] [--runtime-root PATH]
   issue-sync [--repo OWNER/REPO] [--issue-url URL] [options]
   eval-accumulation-check [--root ROOT] [--runtime-root ROOT] [--family-registry PATH] [--format text|json] [--compact-out PATH]
-  oop-python-rule-inventory|oop-cpp-rule-inventory [--root <repo-root>] [--format text|json|markdown]
   oop-python-readability|oop-cpp-readability [paths...] [--root ROOT] [options]
   lean-proof-env <init|smoke|agent-smoke|counterexample-smoke|all-smoke|check-file> [options]
   formal-proof (--claim CLAIM|--claim-file PATH|--python-symbol PATH::QUALNAME) [options]
@@ -175,8 +163,7 @@ Commands:
   check-agent-canon-log-policy [--input PATH|--remote URL] [--commit SHA]
   wiki-publish --wiki-root PATH --source-root PATH --source-commit SHA [options]
   render-code-template [--root SOURCE_ROOT] TEMPLATE
-  skill-shim-materializer <check|materialize|readback> [options]
-  skill-shim-evaluation [options]
+  skill-shim-materializer <materialize|readback> [options]
   run-accumulated-agent-evals [options]
   update-latest-result RESULT_ROOT --variant VARIANT [--result-dir PATH]
   parent-repository-audit <list|check> --root ROOT [options]
@@ -185,7 +172,6 @@ Commands:
   create-experiment-topic <topic> [options]
   server-readiness [--layout <layout.toml>]
   environment-dependencies <validate|dry-run|install|boundary|project-install|image-install|image-verify> [options]
-  check-skill-frontmatter [--root ROOT] [--format text|json]
   chatgpt-codex-route --input <packet.json|->
   surface-manifest [--root PATH] [--prefix PREFIX] [--manifest PATH] <normalized-snapshot|check-doc|projection-forbidden-roots>
   extract-docx <input.docx> --output-dir <directory>
@@ -332,9 +318,6 @@ fn main() {
     if args.len() >= 2 && args[1] == "skill-shim-materializer" {
         std::process::exit(catalog::skill_materialization::run(&args[2..]));
     }
-    if args.len() >= 2 && args[1] == "skill-shim-evaluation" {
-        std::process::exit(agent_canon::skill_shim_evaluation::run(&args[2..]));
-    }
     if args.len() >= 2 && args[1] == "run-accumulated-agent-evals" {
         std::process::exit(agent_canon::eval_accumulation::run(&args[2..]));
     }
@@ -349,9 +332,6 @@ fn main() {
     }
     if args.len() >= 2 && args[1] == "environment-dependencies" {
         std::process::exit(agent_canon::environment_dependencies::run_cli(&args[2..]));
-    }
-    if args.len() >= 2 && args[1] == "check-skill-tool-invocation-graph" {
-        std::process::exit(catalog::skill_dependency_graph::run(&args[2..]));
     }
     if args.len() >= 2 && args[1] == "skill-dependency-map" {
         std::process::exit(catalog::skill_dependency_graph::run_graph_cli(&args[2..]));
@@ -370,10 +350,6 @@ fn main() {
 
     if args.len() >= 2 && args[1] == "check-github-workflows" {
         std::process::exit(github_workflow_check::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == "tool-drift" {
-        std::process::exit(tool_drift::run(&args[2..]));
     }
 
     if args.len() >= 2 && args[1] == "tool-proof-coverage" {
@@ -398,15 +374,6 @@ fn main() {
         ));
     }
 
-    if args.len() >= 2
-        && matches!(
-            args[1].as_str(),
-            rule_inventory::PYTHON_SELECTOR | rule_inventory::CPP_SELECTOR
-        )
-    {
-        std::process::exit(rule_inventory::run(&args[1], &args[2..]));
-    }
-
     if args.len() >= 2 && args[1] == semantic_responsibility::SELECTOR {
         std::process::exit(semantic_responsibility::run(&args[2..]));
     }
@@ -424,25 +391,6 @@ fn main() {
 
     if args.len() >= 2 && args[1] == agent_canon::experiment_registry::SELECTOR {
         std::process::exit(agent_canon::experiment_registry::run(&args[2..]));
-    }
-    if args.len() >= 2 && args[1] == "evaluate-workflow-selection" {
-        std::process::exit(agent_canon::workflow_selection_eval::run(&args[2..]));
-    }
-    if args.len() >= 2 && args[1] == "workflow-selection-manifest" {
-        if args.len() != 4 || args[2] != "--manifest" {
-            eprintln!("usage: agent-canon workflow-selection-manifest --manifest PATH");
-            std::process::exit(2);
-        }
-        match agent_canon::workflow_selection_eval::manifest_json(std::path::Path::new(&args[3])) {
-            Ok(manifest) => {
-                println!("{manifest}");
-                std::process::exit(0);
-            }
-            Err(error) => {
-                eprintln!("{error}");
-                std::process::exit(2);
-            }
-        }
     }
     if args.len() >= 2 && args[1] == "run-gpu-command" {
         std::process::exit(agent_canon::gpu_command_admission::run(&args[2..]));
@@ -482,14 +430,8 @@ fn main() {
     if args.len() >= 2 && args[1] == agent_canon::codex_agent_role_eval::SELECTOR {
         std::process::exit(agent_canon::codex_agent_role_eval::run(&args[2..]));
     }
-    if args.len() >= 2 && args[1] == "check-agent-runtime-alignment" {
-        std::process::exit(agent_canon::runtime_alignment::run(&args[2..]));
-    }
     if args.len() >= 2 && args[1] == agent_canon::server_readiness::SELECTOR {
         std::process::exit(agent_canon::server_readiness::run(&args[2..]));
-    }
-    if args.len() >= 2 && args[1] == "check-skill-frontmatter" {
-        std::process::exit(agent_canon::skill_frontmatter::run(&args[2..]));
     }
     if args.len() >= 2 && args[1] == "chatgpt-codex-route" {
         std::process::exit(agent_canon::chatgpt_codex_routing::run_cli(&args[2..]));
@@ -505,10 +447,6 @@ fn main() {
 
     if args.len() >= 2 && args[1] == responsibility_scope::SELECTOR {
         std::process::exit(responsibility_scope::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == tool_rejection_preflight::SELECTOR {
-        std::process::exit(tool_rejection_preflight::run(&args[2..]));
     }
 
     if args.len() >= 2 && args[1] == "extract-docx" {

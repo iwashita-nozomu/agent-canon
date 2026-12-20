@@ -7,7 +7,6 @@
 # upstream design ../../documents/design/dependency-manifest-design.md dependency header and edge grammar
 # upstream design ../../documents/design/source-owned-dependency-validation.md tracked source authority boundary
 # upstream implementation ../../tools/runtime/dispatch/agent-canon/src/dependency_headers.rs selected-file command
-# downstream implementation ../../tools/validation/ci/runners/run_standalone_static_gate_unit.sh runs this source regression
 # @dependency-end
 
 from __future__ import annotations

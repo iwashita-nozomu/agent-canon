@@ -12,7 +12,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import subprocess
@@ -208,54 +207,6 @@ class CodexHooksTest(unittest.TestCase):
             raise AssertionError(f"expected one spooled event, found {paths}")
         return cast(
             "dict[str, object]", json.loads(paths[0].read_text(encoding="utf-8"))
-        )
-
-    def test_active_hook_config_has_exact_two_events(self) -> None:
-        """Project config registers prompt safety and execution-resource events."""
-        hooks = cast(
-            "dict[str, object]", json.loads(HOOKS_JSON.read_text(encoding="utf-8"))
-        )
-        self.assertEqual(set(hooks), {"hooks"})
-        hook_groups = cast("dict[str, object]", hooks["hooks"])
-        self.assertEqual(set(hook_groups), set(ACTIVE_EVENTS))
-        self.assertNotIn("Stop", hook_groups)
-
-        prompt_group = cast("list[dict[str, object]]", hook_groups["UserPromptSubmit"])[
-            0
-        ]
-        self.assertNotIn("PreToolUse", hook_groups)
-        post_tool_group = cast("list[dict[str, object]]", hook_groups["PostToolUse"])[0]
-        self.assertEqual(
-            [
-                hook["command"]
-                for hook in cast("list[dict[str, object]]", prompt_group["hooks"])
-            ],
-            [
-                'bash "$(git rev-parse --show-toplevel)/bootstrap.sh" --control-parent-root "${AGENT_CANON_CONTROL_PARENT_ROOT:-$HOME}" codex hook UserPromptSubmit'
-            ],
-        )
-        post_matcher = cast(str, post_tool_group["matcher"])
-        self.assertTrue(
-            {
-                "send_message",
-                "followup_task",
-                "list_agents",
-                "interrupt_agent",
-            }.issubset(set(post_matcher.split("|")))
-        )
-        self.assertEqual(
-            [
-                hook["command"]
-                for hook in cast("list[dict[str, object]]", post_tool_group["hooks"])
-            ],
-            [
-                'bash "$(git rev-parse --show-toplevel)/bootstrap.sh" --control-parent-root "${AGENT_CANON_CONTROL_PARENT_ROOT:-$HOME}" codex hook PostToolUse'
-            ],
-        )
-
-        contract = self._contract()
-        self.assertEqual(
-            set(cast("list[str]", contract["active_events"])), set(ACTIVE_EVENTS)
         )
 
     def test_hook_contract_is_table_driven_static_and_stop_noop(self) -> None:

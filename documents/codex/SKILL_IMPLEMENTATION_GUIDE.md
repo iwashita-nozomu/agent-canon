@@ -60,4 +60,3 @@ project 固有 skill は repository または対象 subtree に置きます。
 ## 整理ルール
 
 - AgentCanon public skill の追加は `agents/skills/<skill>.md` と `catalog.yaml`、project 固有 skill の追加はその repository の `.agents/skills/` で行います。
-- Skill 編集の検査は変更した契約から選びます。補助診断は [Optional Rejection Prediction](../../agents/COMMUNICATION_PROTOCOL.md#optional-rejection-prediction) に従い、文書編集の開始条件にしません。

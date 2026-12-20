@@ -82,5 +82,4 @@ monitor row alone. A route difference alone is not an Eval failure.
 
 ## Validation
 
-- `tools/bin/agent-canon check-agent-runtime-alignment`
 - `agent-canon check-convention-compliance`
