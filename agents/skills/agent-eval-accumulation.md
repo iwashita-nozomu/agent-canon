@@ -15,7 +15,7 @@ downstream implementation ../../.codex/personal/skills/agent-eval-accumulation/S
 
 ## Required Flow
 
-Use the [installed bootstrap](agent-canon-bootstrap.md#command-shape), intended revisions and a unique run ID.
+Use the [installed bootstrap](agent-canon-bootstrap.md#command-shape), intended source and target revisions and a unique run ID.
 
 ```bash
 "$BOOTSTRAP" "${COMMON[@]}" eval collect --root "$TARGET" --run-id "$RUN_ID"

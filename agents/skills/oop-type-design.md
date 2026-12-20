@@ -27,10 +27,10 @@ justify a new boundary before choosing the implementation shape.
 
 Apply the [existing type and ownership policy](../../documents/conventions/object-oriented-design.md).
 Keep invariant, transition, lifetime and failure ownership together. Derive an interface
-from actual caller needs; use values or functions if they suffice.
+from actual caller needs and substitution guarantees; use values or functions if they suffice. Define units, normalization, equality and serialization when relevant.
 
 ## Boundary and composition contract
 
-Parse untrusted input at the adapter, establish its typed guarantees, and validate independently at each trust boundary. Keep effects with their owner.
+Parse untrusted input at the adapter, establish its typed guarantees, and validate independently at each trust boundary. Keep effects with their owner and dependency wiring at the composition root.
 Record the changed contract and evidence in the design or existing `oop_type_design_packet`.
 Use the compiler, [Python](python-review.md) or [C++](cpp-review.md) review, and [tests](test-design.md).

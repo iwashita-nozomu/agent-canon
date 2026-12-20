@@ -22,7 +22,7 @@ Read related Issues, PRs and code. Use [diagnosis](dependency-analysis.md#method
 
 ## Reorganize Issues
 
-Reuse the same owner Issue. Split independent outcomes and preserve every clause and dependency link.
+Reuse the Issue for the same outcome. Split independent work with different owners or acceptance criteria; preserve every clause and dependency link.
 
 ## Publish and close
 
