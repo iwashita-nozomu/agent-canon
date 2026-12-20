@@ -289,17 +289,18 @@ subjects = [
 
 [[case_groups]]
 id = "agent-log-analysis"
-description = "Accumulated runtime log analysis should route to compact dashboard tooling."
-expected_workflows = ["codex-task-workflow"]
+description = "Accumulated runtime log analysis should use selected raw log evidence."
+expected_workflows = []
+forbidden_workflows = ["codex-task-workflow"]
 expected_skills = ["agent-log-analysis"]
-expected_tools = ["generate-agent-runtime-dashboard"]
+expected_tools = []
 limit = 25
 prompt_templates = [
-  "generate-agent-runtime-dashboard で {subject} の routing miss と selection gap を分析して",
-  "生ログを読みすぎず generate-agent-runtime-dashboard で {subject} を要約して",
-  "generate-agent-runtime-dashboard で {subject} の toolcall skillcall coverage を compact report で見て",
-  "generate-agent-runtime-dashboard でルーティングログから {subject} の selection gap を探して",
-  "generate-agent-runtime-dashboard で {subject} の agent dashboard を生成し、recent trend を確認して",
+  "実行ログから {subject} の routing miss と selection gap を分析して",
+  "生ログを読みすぎず 実行ログから {subject} を要約して",
+  "実行ログから {subject} の toolcall skillcall coverage を compact report で見て",
+  "実行ログからルーティングログから {subject} の selection gap を探して",
+  "実行ログから {subject} のログの recent trend を確認して",
 ]
 subjects = [
   "skill selection",

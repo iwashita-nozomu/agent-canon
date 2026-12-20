@@ -498,16 +498,19 @@ fn load_explicit_cases(
         }
         let expected_workflows = string_list(entry, "expected_workflows")
             .map_err(|_| format!("{case_id}.expected_workflows must be a list of strings"))?;
-        if expected_workflows.is_empty() {
-            return Err(format!("case {case_id} must define expected_workflows"));
+        let forbidden_workflows = string_list(entry, "forbidden_workflows")
+            .map_err(|_| format!("{case_id}.forbidden_workflows must be a list of strings"))?;
+        if expected_workflows.is_empty() && forbidden_workflows.is_empty() {
+            return Err(format!(
+                "case {case_id} must define expected_workflows or forbidden_workflows"
+            ));
         }
         cases.push(WorkflowSelectionCase {
             group_id: python_string_or(entry.get("group_id"), "explicit"),
             description: python_string_or(entry.get("description"), ""),
             prompt,
             expected_workflows,
-            forbidden_workflows: string_list(entry, "forbidden_workflows")
-                .map_err(|_| format!("{case_id}.forbidden_workflows must be a list of strings"))?,
+            forbidden_workflows,
             expected_skills: string_list(entry, "expected_skills")
                 .map_err(|_| format!("{case_id}.expected_skills must be a list of strings"))?,
             expected_tools: string_list(entry, "expected_tools")
@@ -546,9 +549,11 @@ fn load_case_groups(
         }
         let expected_workflows = string_list(entry, "expected_workflows")
             .map_err(|_| format!("{group_id}.expected_workflows must be a list of strings"))?;
-        if expected_workflows.is_empty() {
+        let forbidden_workflows = string_list(entry, "forbidden_workflows")
+            .map_err(|_| format!("{group_id}.forbidden_workflows must be a list of strings"))?;
+        if expected_workflows.is_empty() && forbidden_workflows.is_empty() {
             return Err(format!(
-                "case group {group_id} must define expected_workflows"
+                "case group {group_id} must define expected_workflows or forbidden_workflows"
             ));
         }
         let available = templates
@@ -565,8 +570,6 @@ fn load_case_groups(
             ));
         }
         let description = python_string_or(entry.get("description"), "");
-        let forbidden_workflows = string_list(entry, "forbidden_workflows")
-            .map_err(|_| format!("{group_id}.forbidden_workflows must be a list of strings"))?;
         let expected_skills = string_list(entry, "expected_skills")
             .map_err(|_| format!("{group_id}.expected_skills must be a list of strings"))?;
         let expected_tools = string_list(entry, "expected_tools")

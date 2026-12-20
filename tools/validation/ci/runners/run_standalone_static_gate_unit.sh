@@ -122,7 +122,6 @@ run_contracts() {
     tests.agent_tools.test_tool_dispatch \
     tests.agent_tools.test_paper_writing_citeproc \
     tests.agent_tools.test_render_dependency_manifest_graph \
-    tests.agent_tools.test_search \
     tests.tools.test_docs_link_inputs \
     tests.agent_tools.test_check_solid_evidence \
     tests.agent_tools.test_check_semantic_responsibility_contract \
@@ -136,8 +135,7 @@ run_contracts() {
   run_rust test run_evaluation_native
   run_rust test contract_cli_native
   run_rust test graph_client_source_projection_native
-  python3 -m pytest -p no:cacheprovider \
-    tests/agent_tools/test_prose_reasoning_graph.py::ProseReasoningGraphTest::test_check_document_preserves_missing_manifest_severity
+  run_rust bin agent-canon
   "${AGENT_CANON_CLI}" tool-catalog
   "${AGENT_CANON_CLI}" tool-proof-coverage
   "${AGENT_CANON_CLI}" responsibility-scope --root "${ROOT}"

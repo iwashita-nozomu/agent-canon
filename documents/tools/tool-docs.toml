@@ -63,30 +63,6 @@ language = "cpp"
 summary = "C++ OOP rule inventory documentation."
 
 [[tool]]
-id = "semantic-index"
-classification = "public"
-tool = "tools/runtime/dispatch/agent-canon/src/semantic_index/mod.rs"
-doc = "documents/tools/semantic_index.md"
-language = "rust"
-summary = "Semantic vector index and Eval harness documentation."
-
-[[tool]]
-id = "semantic-provider-html-report"
-classification = "public"
-tool = "tools/runtime/dispatch/agent-canon/src/semantic_index/semantic_provider_html_report.rs"
-doc = "documents/tools/semantic_provider_html_report.md"
-language = "rust"
-summary = "HTML renderer for semantic-index provider comparison evidence."
-
-[[tool]]
-id = "prose-reasoning-graph"
-classification = "public"
-tool = "tools/runtime/dispatch/agent-canon/src/prose_reasoning_graph.rs"
-doc = "documents/tools/prose_reasoning_graph.md"
-language = "rust"
-summary = "SQLite-backed prose structure graph and external-runtime artifact boundary, diagnostics, explanation, and skill handoff documentation."
-
-[[tool]]
 id = "repo-structure-contract"
 classification = "public"
 tool = "tools/runtime/dispatch/agent-canon/src/repo_structure_contract.rs"
@@ -151,14 +127,6 @@ language = "rust"
 summary = "Dependency manifest graph Markdown, DOT, and HTML renderer documentation."
 
 [[tool]]
-id = "git-dependency-diff-summary"
-classification = "public"
-tool = "tools/runtime/dispatch/agent-canon/src/git_dependency_diff_summary.rs"
-doc = "documents/tools/git_dependency_diff_summary.md"
-language = "rust"
-summary = "Git diff, optional SCIP impact, and dependency-header expansion summary documentation."
-
-[[tool]]
 id = "export-codex-runtime-summary"
 classification = "public"
 tool = "tools/runtime/dispatch/agent-canon/src/codex_runtime_summary.rs"
@@ -173,14 +141,6 @@ tool = "tools/runtime/dispatch/agent-canon/src/oat_diagnosis.rs"
 doc = "documents/tools/oat_step_diagnosis.md"
 language = "rust"
 summary = "Optional offline learned step diagnosis through the pinned OAT provider."
-
-[[tool]]
-id = "scip-index"
-classification = "public"
-tool = "tools/runtime/dispatch/agent-canon/src/scip_index.rs"
-doc = "documents/tools/scip_index.md"
-language = "rust"
-summary = "Native SCIP index writing and bounded standard-index query documentation."
 
 [[tool]]
 id = "check-semantic-responsibility-contract"
@@ -229,14 +189,6 @@ tool = "tools/runtime/dispatch/agent-canon/src/lean_proof_env.rs"
 doc = "documents/tools/lean_proof_env.md"
 language = "rust"
 summary = "Lean Mathlib/Aesop proof environment setup and checker routing documentation."
-
-[[tool]]
-id = "lean-recursive-proof-search"
-classification = "public"
-tool = "tools/runtime/dispatch/agent-canon/src/lean_recursive_proof_search.rs"
-doc = "documents/tools/lean_recursive_proof_search.md"
-language = "rust"
-summary = "Configured Lean proof attempts and unresolved-goal frontier reporting."
 
 [[tool]]
 id = "tool-proof-coverage"
@@ -293,14 +245,6 @@ tool = "tools/runtime/dispatch/agent-canon/src/check_proof_trace_alignment.rs"
 doc = "documents/tools/check_proof_trace_alignment.md"
 language = "rust"
 summary = "Proof trace code-path and proposition alignment checker documentation."
-
-[[tool]]
-id = "lsp-code-analysis"
-classification = "public"
-tool = "tools/runtime/dispatch/agent-canon/src/lsp_code_analysis.rs"
-doc = "documents/tools/lsp_code_analysis.md"
-language = "rust"
-summary = "Canonical native LSP 3.17 code-analysis API, protocol, and report schema documentation."
 
 [[tool]]
 id = "extract-docx"

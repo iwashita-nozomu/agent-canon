@@ -11,7 +11,6 @@ downstream implementation ../../tools/analysis/dependencies/scan_dependency_head
 downstream implementation ../../tools/validation/semantic/dependencies/check_dependency_header_format.sh validates manifest syntax and contract kinds
 downstream implementation ../../tools/analysis/dependencies/check_dependency_graph.sh validates manifest graph semantics
 downstream implementation ../../tools/analysis/dependencies/run_repo_dependency_review.sh wraps repo-wide dependency review
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/scip_index.rs owns native SCIP artifacts and bounded query projections
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/dependency_manifest_graph.rs renders dependency graph review artifacts
 downstream implementation ../../tests/agent_tools/test_check_dependency_headers.py verifies the native manifest checker CLI
 downstream implementation ../../tests/agent_tools/test_dependency_manifest_tools.py verifies manifest shell tools
@@ -77,15 +76,11 @@ toolchain など、owner が version pin を要求する method では version �
 第三者 artifact や compatibility が pin を必要とする dependency は明示 pin を
 保持し、distribution-managed mode を代用しません。
 
-## Mounted Language-Server Dependency Contract
+## Mounted Developer Tool Dependencies
 
-共有 code analysis の LSP サーバーは product image の依存ではなく、
-`.devcontainer/dependencies.toml` の mounted developer/agent tool record
-として管理します。各 record は registry/repository の exact version、
-source、provider、typed executable verification、`failure_policy = "fail"`
-を持ち、検証済みの executable 以外を PATH から選択しません。Canonical
-mapping は `python → pyright-langserver --stdio`、`c`/`cpp → clangd-18`、
-`shellscript → bash-language-server start`、`rust → rust-analyzer` です。
+The project owns its editor and language-server setup. AgentCanon does not start
+or proxy language-server sessions. Developer tools used directly retain the
+dependency manifest's verification and failure policy.
 
 `apt-repository` には `repository_suite` と
 `repository_components` を明示します。`repository_packages_sha256` がある
@@ -415,10 +410,7 @@ downstream<TAB>implementation<TAB>tools/example.py<TAB>tests/tools/test_example.
 - rows are sorted and de-duplicated before writing
 
 This dependency graph contains declared header facts only. SCIP code
-definitions/references remain a separate evidence source: the optional
-`agent-canon scip-index` API reads/writes standard `index.scip` artifacts and
-returns a bounded query projection, but does not write a Graph DSL relation or persistent
-code-graph mirror. The dependency graph build does not invoke a code indexer.
+definitions/references remain a separate evidence source: consult the project indexer directly; the standard `index.scip` artifact is not mirrored. The dependency graph build does not invoke a code indexer.
 
 Completeness is explicit. Unresolved targets, ambiguous bindings, uncovered
 eligible sources, and excluded sources are persisted as typed sets. A published
@@ -524,18 +516,12 @@ visible as review debt instead of silently blocking unrelated PR work.
 
 ## Responsibility-First Search-To-Edit-Scope Expansion
 
-Repo-wide search must run responsibility-based context first and must feed
+Repo-wide search starts with the applicable ownership documents and must feed
 dependency triage instead of stopping at raw text-search hits. When the responsibility
 pass and bounded text search find relevant files or folders, pass those hit
 paths to the graph checker:
 
 ```bash
-printf '%s\n' "search purpose or user request" > reports/search_query.txt
-agent-canon semantic-index context-pack \
-  --query-file reports/search_query.txt \
-  --max-cells 12 \
-  --format text \
-  > reports/search_responsibility_context.txt
 git grep -l "search phrase" -- <responsibility-scoped dirs> > reports/search_hits.txt
 bash tools/analysis/dependencies/run_repo_dependency_review.sh \
   --report-dir reports/dependency-review \
@@ -613,11 +599,7 @@ even when only A is selected and B/C are unchanged.
 ## Tool Split
 
 Code dependency evidence remains separate from dependency-manifest validation.
-`agent-canon scip-index` writes the standard SCIP artifact using a selected native
-producer and projects bounded definitions, references, and explicitly declared
-implementation relationships through the official SCIP SDK. Point LSP
-analysis and diagnostics remain owned by
-`agent-canon lsp-code-analysis analyze` and are not repository-wide SCIP indexing.
+Upstream indexers write the standard SCIP artifact directly. Point LSP diagnostics belong to the project editor or language tools.
 The manifest tools read only `@dependency-start` / `@dependency-end` blocks.
 Keep the evidence meanings separate: SCIP records indexed symbol occurrences,
 while header dependency evidence answers which design, implementation,

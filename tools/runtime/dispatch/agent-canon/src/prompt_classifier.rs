@@ -87,6 +87,7 @@ const SKILL_KEYWORDS: &[SkillKeywordRule] = &[
             &["generate-agent-runtime-dashboard"],
             &["runtime dashboard"],
             &["生ログ", "要約"],
+            &["実行ログ", "確認"],
             &["routing", "coverage"],
             &["toolcall", "skillcall", "coverage"],
             &["toolcall", "skillcall", "routing"],
@@ -716,15 +717,6 @@ const TOOL_KEYWORDS: &[SimpleKeywordRule] = &[
     (
         "generate-agent-improvement-guide",
         &["improvement guide", "改善指南", "githubaction"],
-    ),
-    (
-        "generate-agent-runtime-dashboard",
-        &[
-            "generate-agent-runtime-dashboard",
-            "runtime dashboard",
-            "agent dashboard",
-            "dashboard",
-        ],
     ),
     (
         "log_surface_inventory.rs",

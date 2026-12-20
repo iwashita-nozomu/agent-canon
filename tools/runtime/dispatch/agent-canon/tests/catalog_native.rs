@@ -507,10 +507,6 @@ fn live_catalog_preserves_the_public_execution_routes() {
         .entries
         .iter()
         .all(|row| !row.path.ends_with("/execution_resource_plan.rs")));
-    assert_eq!(
-        row("semantic-index").command.as_deref(),
-        Some("tools/bin/agent-canon semantic-index build --include documents --include agents")
-    );
 }
 
 #[test]

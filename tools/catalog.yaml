@@ -103,12 +103,6 @@ runtime_schema:
       public: true
       selector: capability-route
       path: tools/runtime/dispatch/agent-canon/src/catalog/skill_routes.rs
-    - id: rust-rust-migration-audit
-      selector: rust-migration-audit
-      path: tools/runtime/dispatch/agent-canon/src/migration_audit.rs
-    - id: rust-rust-migration-plan
-      selector: rust-migration-plan
-      path: tools/runtime/dispatch/agent-canon/src/rust_migration_plan.rs
     - id: rust-native-release
       selector: native-release
       path: tools/runtime/dispatch/agent-canon/src/native_release.rs
@@ -122,25 +116,6 @@ runtime_schema:
       public: true
       selector: structured-analysis
       path: tools/runtime/dispatch/agent-canon/src/structured_analysis.rs
-      writes: true
-    - id: rust-python-structure-hash
-      public: true
-      selector: python-structure-hash
-      path: tools/runtime/dispatch/agent-canon/src/python_structure_hash.rs
-    - id: rust-python-structure-hash-report
-      public: true
-      selector: python-structure-hash-report
-      path: tools/runtime/dispatch/agent-canon/src/python_structure_hash_report.rs
-      writes: true
-    - id: rust-python-structure-hash-impact
-      public: true
-      selector: python-structure-hash-impact
-      path: tools/runtime/dispatch/agent-canon/src/python_structure_hash_impact.rs
-      writes: true
-    - id: rust-python-structure-hash-scope-plan
-      public: true
-      selector: python-structure-hash-scope-plan
-      path: tools/runtime/dispatch/agent-canon/src/python_structure_hash_scope_plan.rs
       writes: true
     - id: rust-python-module-groups-check
       public: true
@@ -481,47 +456,6 @@ entries:
     tests:
       - tests/agent_tools/test_render_dependency_manifest_graph.py
 
-  - id: git-dependency-diff-summary
-    public: true
-    summary: Summarizes Git diffs with optional SCIP impact references and dependency-header edit-scope artifacts.
-    path: tools/runtime/dispatch/agent-canon/src/git_dependency_diff_summary.rs
-    family: agent_tools
-    role: checker
-    status: canonical
-    command: tools/bin/agent-canon git-dependency-diff-summary
-    dispatch: {runtime: rust, argv: [tools/bin/agent-canon, git-dependency-diff-summary]}
-    writes: true
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/git_dependency_diff_summary.md
-      - documents/design/dependency-manifest-design.md
-    tests:
-      - tools/runtime/dispatch/agent-canon/tests/git_dependency_diff_summary_native.rs
-
-  - id: scip-index
-    public: true
-    summary: Writes standard SCIP protobuf indexes with verified native producers and projects bounded definitions, references, and declared implementations.
-    path: tools/runtime/dispatch/agent-canon/src/scip_index.rs
-    family: agent_tools
-    role: checker
-    status: canonical
-    command: tools/bin/agent-canon scip-index query --root . --runtime-root <external-runtime-root> --index <index.scip> --path <source-path>
-    dispatch: {runtime: rust, argv: [tools/bin/agent-canon, scip-index]}
-    writes: true
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/scip_index.md
-      - documents/design/dependency-manifest-design.md
-      - agents/skills/dependency-analysis.md
-    tests:
-      - tools/runtime/dispatch/agent-canon/tests/scip_index_native.rs
-
   - id: classify-path-risk
     public: true
     summary: Classifies changed paths into runtime profiles and targeted validation checks.
@@ -619,41 +553,6 @@ entries:
     tests:
       - tests/agent_tools/test_lean_proof_env.py
       - tools/runtime/dispatch/agent-canon/tests/lean_proof_env_native.rs
-
-  - id: lean-recursive-proof-search
-    public: true
-    summary: Runs configured recursive Lean proof attempts and reports verified targets, suggested tactics, and unresolved goal frontiers.
-    path: tools/runtime/dispatch/agent-canon/src/lean_recursive_proof_search.rs
-    family: agent_tools
-    role: helper
-    status: canonical
-    audience: skill
-    placement: skill_helper
-    command: tools/bin/agent-canon lean-recursive-proof-search --config <config.json>
-    dispatch:
-      runtime: rust
-      argv: [tools/bin/agent-canon, lean-recursive-proof-search]
-      execution_plane: tool-container
-      cwd: target-root
-      env: allowlisted
-      stdin: inherited
-      stdout: captured
-      stderr: captured
-      exit: propagate
-      signal: propagate
-      side_effect: explicit-target-write
-      output_root: explicit-target
-      written_paths: []
-    writes: true
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - documents/tools/lean_recursive_proof_search.md
-      - documents/tools/lean_capability_matrix.md
-      - agents/skills/formal-proof-workflow.md
-    tests:
-      - tests/agent_tools/test_lean_recursive_proof_search.py
 
   - id: tool-proof-coverage
     public: true
@@ -1228,7 +1127,6 @@ entries:
       - tools/runtime/dispatch/agent-canon/tests/graph_client_source_projection_native.rs
       - tests/agent_tools/test_dependency_graph_cycles.py
       - tests/agent_tools/test_check_dependency_headers.py
-      - tests/agent_tools/test_prose_reasoning_graph.py
       - tools/runtime/dispatch/agent-canon/tests/runtime_log_archive_native.rs
 
   - id: workflow-selection-eval
@@ -1274,105 +1172,6 @@ entries:
       - agents/skills/test-design.md
     tests:
       - tools/runtime/dispatch/agent-canon/src/test_design.rs
-
-  - id: agent-search
-    summary: Routes explicit text, semantic-index, tool-catalog, dependency, or LSP searches to separate native owners.
-    path: tools/runtime/dispatch/agent-canon/src/agent_search.rs
-    family: agent_tools
-    role: inventory
-    status: canonical
-    command: tools/bin/agent-canon agent-search --query "<literal>" --providers text
-    dispatch: {argv: ["tools/bin/agent-canon", "agent-search", "--query", "<literal>", "--providers", "text"]}
-    writes: false
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-      - documents/tools/search-coordination.md
-    tests:
-      - tests/agent_tools/test_search.py
-      - tools/runtime/dispatch/agent-canon/src/agent_search_tests.rs
-
-  - id: lsp-code-analysis
-    public: true
-    summary: Runs one-shot LSP 3.17 code analysis and emits deterministic symbols, relations, diagnostics, lexical candidates, lifecycle, and provenance.
-    path: tools/runtime/dispatch/agent-canon/src/lsp_code_analysis.rs
-    family: agent_tools
-    role: checker
-    status: canonical
-    command: tools/bin/agent-canon lsp-code-analysis analyze --root . --format json
-    dispatch:
-      runtime: rust
-      argv: [tools/bin/agent-canon, lsp-code-analysis, analyze, --root, ., --format, json]
-      execution_plane: tool-container
-      cwd: source-root
-      env: allowlisted
-      stdin: inherited
-      stdout: inherited
-      stderr: inherited
-      exit: propagate
-      signal: propagate
-      side_effect: read-only
-      output_root: none
-      written_paths: []
-    writes: false
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-      - documents/tools/lsp_code_analysis.md
-      - documents/structured-analysis/code-analysis.md
-    tests:
-      - tools/runtime/dispatch/agent-canon/tests/lsp_code_analysis_native.rs
-
-  - id: semantic-index
-    public: true
-    summary: Builds ignored SQLite semantic-vector indexes, adds provider-scoped embeddings, and reports search, bounded context-pack, directory responsibility-tree coverage, merge, natural-relation, discourse-relation, thin-doc, provider-comparison, and Eval results.
-    path: tools/runtime/dispatch/agent-canon/src/semantic_index/mod.rs
-    family: root
-    role: inventory
-    status: canonical
-    command: tools/bin/agent-canon semantic-index build --include documents --include agents
-    dispatch: {argv: ["tools/bin/agent-canon", "semantic-index", "build", "--include", "documents", "--include", "agents"]}
-    writes: true
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-      - documents/tools/search-coordination.md
-      - documents/tools/semantic_index.md
-      - .gitignore
-    tests:
-      - tools/runtime/dispatch/agent-canon/src/semantic_index/tests.rs
-
-  - id: semantic-provider-html-report
-    public: true
-    summary: Renders semantic-index compare-providers JSON through Quarto as a static HTML projection report with the provider-delta-to-shared-candidate-logic SVG; local resources stay beside the HTML unless --embed-resources is requested.
-    path: tools/runtime/dispatch/agent-canon/src/semantic_index/semantic_provider_html_report.rs
-    family: agent_tools
-    role: docs
-    status: canonical
-    command: tools/bin/agent-canon semantic-provider-html-report --compare-json reports/agents/<run-id>/semantic_provider_compare.json --output reports/agents/<run-id>/semantic_provider_compare.html
-    dispatch: {runtime: rust, argv: ["tools/bin/agent-canon", "semantic-provider-html-report", "--compare-json", "reports/agents/<run-id>/semantic_provider_compare.json", "--output", "reports/agents/<run-id>/semantic_provider_compare.html"]}
-    writes: true
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-      - documents/tools/semantic_provider_html_report.md
-      - agents/skills/html-output.md
-      - documents/tools/semantic_index.md
-      - documents/prose-reasoning-graph/dsl-spec.md
-    tests:
-      - tests/agent_tools/test_semantic_provider_html_report.py
 
   - id: quarto
     summary: Runs Quarto's native CLI in the shared tool container for registered project inputs and external artifacts.
@@ -1440,30 +1239,6 @@ entries:
       - agents/skills/result-visualize.md
     tests:
       - tests/agent_tools/test_tool_dispatch.py
-
-  - id: prose-reasoning-graph
-    public: true
-    summary: Builds SQLite-backed prose structure graphs and related projections in an explicit external runtime, with diagnostics, explanations, edit-operation plans, writing-skill handoff packets, and combined document checks with structured-analysis.
-    path: tools/runtime/dispatch/agent-canon/src/prose_reasoning_graph.rs
-    family: agent_tools
-    role: workflow
-    status: canonical
-    command: tools/bin/agent-canon prose-reasoning-graph --help
-    dispatch: {argv: ["tools/bin/agent-canon", "prose-reasoning-graph", "--help"]}
-    writes: true
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-      - documents/tools/prose_reasoning_graph.md
-      - documents/structured-analysis/graph-dsl.md
-      - documents/prose-reasoning-graph/dsl-spec.md
-      - agents/skills/prose-reasoning-graph.md
-      - agents/skills/structure-planning.md
-    tests:
-      - tests/agent_tools/test_prose_reasoning_graph.py
 
   - id: route
     public: true
@@ -2118,44 +1893,6 @@ entries:
     tests:
       - tools/runtime/dispatch/agent-canon/tests/catalog_surfaces_native.rs
 
-  - id: review-backlog-scan
-    summary: Runs root plus AgentCanon cross-repo inspection, semantic review artifacts, and optional provider-comparison reports into a run-bundle report.
-    path: tools/repository/github/review_backlog_scan.sh
-    family: agent_tools
-    role: runner
-    status: canonical
-    command: bash tools/repository/github/review_backlog_scan.sh --report-dir <external-runtime>/reports/<run-id>/cross_repo_inspection
-    dispatch: {argv: ["bash", "tools/repository/github/review_backlog_scan.sh", "--report-dir", "<external-runtime>/reports/<run-id>/cross_repo_inspection"]}
-    writes: true
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-    tests:
-      - tests/agent_tools/test_review_backlog_scan.py
-
-  - id: file-surface-inventory
-    summary: Classifies root and selected AgentCanon source file surfaces, including gitlinks.
-    path: tools/runtime/dispatch/agent-canon/src/file_surface_inventory.rs
-    family: agent_tools
-    role: inventory
-    status: canonical
-    command: tools/bin/agent-canon file-surface-inventory
-    dispatch: {argv: ["tools/bin/agent-canon", "file-surface-inventory"]}
-    # Preserve stdout-only admission; optional report capability selection
-    # remains a dispatcher-owned gap documented in rust-agent-tool-migration.md.
-    writes: false
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-    tests:
-      - tests/agent_tools/test_file_surface_inventory.py
-
   - id: structured-document-inventory
     summary: Builds the structured-analysis SQLite cache, emits and validates the Graph DSL Core storage contract, writes a separate warning DB, and finds document-canon cleanup candidates.
     path: tools/runtime/dispatch/agent-canon/src/structured_analysis.rs
@@ -2179,25 +1916,6 @@ entries:
       - agents/skills/document-canon-cleanup.md
     tests:
       - tools/runtime/dispatch/agent-canon/src/structured_analysis.rs
-
-  - id: helper-function-inventory
-    summary: Inventories Python helper functions/classes with functional AST facts and role/action name tokens.
-    path: tools/runtime/dispatch/agent-canon/src/python_helper_function_inventory.rs
-    family: agent_tools
-    role: inventory
-    status: canonical
-    command: tools/bin/agent-canon helper-function-inventory
-    dispatch: {argv: ["tools/bin/agent-canon", "helper-function-inventory"]}
-    writes: false
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-      - documents/conventions/coding-conventions-python.md
-    tests:
-      - tests/agent_tools/test_helper_function_inventory.py
 
   - id: log-surface-inventory
     summary: Inventories hook, skill, and tool machine-readable output fields.
@@ -2328,39 +2046,6 @@ entries:
     tests:
       - tests/agent_tools/test_generate_agent_improvement_guide.py
 
-  - id: generate-agent-runtime-dashboard
-    summary: Generates read-only dashboards and compact token-light summaries for AgentCanon runtime logs and eval results.
-    path: tools/runtime/dispatch/agent-canon/src/agent_runtime_dashboard.rs
-    family: agent_tools
-    role: docs
-    status: canonical
-    command: tools/bin/agent-canon generate-agent-runtime-dashboard
-    writes: true
-    dispatch:
-      runtime: rust
-      argv: [tools/bin/agent-canon, generate-agent-runtime-dashboard]
-      execution_plane: tool-container
-      cwd: target-root
-      env: allowlisted
-      stdin: inherited
-      stdout: inherited
-      stderr: inherited
-      exit: propagate
-      signal: propagate
-      side_effect: external-artifact
-      output_root: external-runtime
-      written_paths: []
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-      - eval/definitions/README.md
-      - documents/runtime/runtime-log-archive.md
-    tests:
-      - tests/agent_tools/test_generate_agent_runtime_dashboard.py
-
   - id: oat-step-diagnosis
     public: true
     summary: Optionally trains the pinned OAT one-class model on explicit rubric-confirmed successful traces and scores selected trace steps offline.
@@ -2397,38 +2082,6 @@ entries:
       - documents/runtime/runtime-log-archive.md
     tests:
       - tools/runtime/dispatch/agent-canon/src/oat_diagnosis.rs
-
-  - id: compare-agent-run-paths
-    summary: Compares two run bundles for route and static-feedback differences.
-    path: tools/runtime/dispatch/agent-canon/src/compare_agent_run_paths.rs
-    family: agent_tools
-    role: checker
-    status: canonical
-    command: tools/bin/agent-canon compare-agent-run-paths --baseline-run <baseline-run> --candidate-run <candidate-run> [--report-out <report.md>]
-    dispatch:
-      runtime: rust
-      argv: [tools/bin/agent-canon, compare-agent-run-paths]
-      execution_plane: tool-container
-      cwd: source-root
-      env: allowlisted
-      stdin: inherited
-      stdout: inherited
-      stderr: inherited
-      exit: propagate
-      signal: propagate
-      side_effect: explicit-target-write
-      output_root: explicit-target
-      written_paths: []
-    writes: true
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-    tests:
-      - tests/agent_tools/test_compare_agent_run_paths.py
-      - tools/runtime/dispatch/agent-canon/tests/compare_agent_run_paths_native.rs
 
   - id: compare-codex-token-footprints
     summary: Compares Codex session token footprints for efficiency review.

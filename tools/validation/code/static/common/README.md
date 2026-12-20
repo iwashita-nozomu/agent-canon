@@ -5,7 +5,6 @@ contract tool
 responsibility Documents cross-language static analysis entrypoints.
 upstream design ../README.md language-organized static analysis index
 upstream design ../../../../../documents/design/dependency-manifest-design.md dependency manifest policy
-upstream implementation ../../../../repository/github/review_backlog_scan.sh runs integrated review scans
 upstream implementation ../../config/ruff-magic-values.toml configures native Python magic-value checks
 upstream implementation ../../../../analysis/dependencies/run_repo_dependency_review.sh reviews explicitly selected dependency annotations
 @dependency-end
@@ -13,20 +12,6 @@ upstream implementation ../../../../analysis/dependencies/run_repo_dependency_re
 
 Common static-analysis entrypoints cover repo surfaces regardless of implementation language.
 
-Default commands:
-
-```bash
-./bootstrap.sh --control-parent-root <root> \
-  exec --root <target> -- bash \
-  /opt/agent-canon/source/tools/repository/github/review_backlog_scan.sh \
-  --report-dir /var/lib/agent-canon/runtime/reports/<run-id>/cross_repo_inspection
-./bootstrap.sh --control-parent-root <root> \
-  exec --root <target> -- bash \
-  /opt/agent-canon/source/tools/analysis/dependencies/run_repo_dependency_review.sh
-```
-
-`review_backlog_scan.sh` writes both JSON and Markdown inventory reports, then
-runs dependency, code-dependency, readability, native Ruff/BasedPyright, and
-convention scans for the selected scope.
-Run the scan against one explicitly selected standalone source or project
-target. Cross-repository discovery is not implicit.
+Select one check for the finding. Use the project's installed Git, ripgrep,
+Ruff, or BasedPyright directly. Use the [dependency review](../../../../../agents/skills/dependency-analysis.md)
+only for dependency-manifest evidence. Do not dispatch a bundle of unrelated checks.

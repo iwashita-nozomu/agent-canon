@@ -8,7 +8,7 @@ upstream design ../../documents/runtime/runtime-log-archive.md accumulated eval 
 upstream design ../../documents/tools/search-coordination.md coordinated search policy
 upstream design ../../documents/runtime/runtime-log-archive.md defines the external log archive mount
 downstream design issue-finding-report.md converts compact log findings into durable issues
-upstream implementation ../../tools/runtime/dispatch/agent-canon/src/agent_runtime_dashboard.rs owns structured dashboard API fields
+upstream implementation ../../tools/runtime/dispatch/agent-canon/src/agent_runtime_dashboard.rs owns the on-demand improvement guide
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/runtime_log_archive.rs resolves the mounted log archive
 downstream implementation ../../.codex/personal/skills/agent-log-analysis/SKILL.md exposes this workflow as a runtime skill
 downstream design agent-eval-accumulation.md repairs missing accumulated eval family evidence
@@ -52,7 +52,7 @@ downstream design agent-eval-accumulation.md repairs missing accumulated eval fa
   separate in reports. A plain Skill-name mention alone enters none of them.
 - Use evidence that actually covers a claim: event, file, line, or agent counts
   do not establish token use.
-- If dashboard or archive records are involved, follow their owners for
+- If archive records are involved, follow their owners for
   aggregation, collection, delivery, retention, and readback. Analysis itself
   does not sync or clean an archive.
 - Missing, stale, or failed eval evidence is an observation. If collection or
@@ -64,8 +64,7 @@ downstream design agent-eval-accumulation.md repairs missing accumulated eval fa
 
 ## Optional learned step diagnosis
 
-When OAT diagnosis was explicitly selected, read its records from the dashboard's
-`oat_step_diagnostics` field or the external runtime artifact at
+When OAT diagnosis was explicitly selected, read its records from the external runtime artifact at
 `eval-results/oat-step-diagnosis/diagnoses.jsonl`. It is a local, offline producer over the caller's
 explicit trace bundle; it does not discover sessions or collect logs. Its input
 contains the question, visible tool-event summaries, visible assistant output,

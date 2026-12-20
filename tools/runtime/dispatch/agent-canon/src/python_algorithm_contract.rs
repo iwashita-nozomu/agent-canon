@@ -3,7 +3,6 @@
 // responsibility Checks Python algorithm-module public surface, nested ownership, and diagnostics from Python ASTs.
 // upstream design ../../../../../documents/design/jax_util/algorithm_module_contract.md algorithm module contract
 // upstream implementation python_ast.rs shares native Python source, span, and expression-dump helpers
-// upstream implementation python_structure_hash.rs provides the Python-AST-to-Rust analysis pattern
 // downstream implementation main.rs exposes python-algorithm-contract-check
 // downstream implementation check_algorithm_config_partition.rs reuses the selector with its legacy path policy
 // @dependency-end
