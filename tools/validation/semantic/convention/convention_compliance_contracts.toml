@@ -73,7 +73,6 @@ convention_sources = [
     "agents/canonical/CODEX_COMPLETION.md",
     "agents/canonical/CODEX_ROUTING.md",
 ]
-stale_owner_phrases = ["runtime-profiles-and-check-matrix.md`、`agents/canonical/CODEX_WORKFLOW.md", "agents/canonical/CODEX_SUBAGENTS.md`、`documents/conventions/REVIEW_PROCESS.md"]
 forwarder_markers = ["FORWARDER_CALLER", "FORWARDER_ACTION", "FORWARDER_SEVERITY=fix-now", "FORWARDER_PROMPT", "caller_process_chain"]
 forwarder_policy_markers = ["*_FORWARDER=deprecated", "*_FORWARDER_SEVERITY=fix-now", "caller chain", "canonical command"]
 
@@ -113,15 +112,6 @@ owners = ["tools/catalog.yaml"]
 id = "bootstrap_container_runtime"
 path = "bootstrap.sh"
 owners = ["documents/runtime/bootstrap-runtime.md"]
-
-[[contracts]]
-id = "validation_failure_response"
-[[contracts.surfaces]]
-path = "documents/operations/TROUBLESHOOTING.md"
-markers = ["validation test/check failure", "failing_contract", "cause_classification", "intent_preservation", "documents/runtime/runtime-profiles-and-check-matrix.json", "documents/runtime/runtime-profiles-and-check-matrix.md"]
-[[contracts.surfaces]]
-path = "documents/conventions/coding-conventions-testing.md"
-markers = ["Validation test/check", "failing_contract", "cause_classification", "intent_preservation", "documents/runtime/runtime-profiles-and-check-matrix.json", "documents/runtime/runtime-profiles-and-check-matrix.md"]
 
 [[contracts]]
 id = "review_issue_routing"

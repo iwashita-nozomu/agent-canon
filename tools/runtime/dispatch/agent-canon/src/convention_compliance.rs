@@ -26,7 +26,6 @@ struct Configuration {
 #[derive(Deserialize)]
 struct Checker {
     convention_sources: Vec<String>,
-    stale_owner_phrases: Vec<String>,
     forwarder_markers: Vec<String>,
     forwarder_policy_markers: Vec<String>,
     gates: Vec<Gate>,
@@ -151,18 +150,6 @@ fn contract_checks(
                         &surface.path,
                         format!("missing-marker:{marker}"),
                     );
-                }
-            }
-            if contract.id == "validation_failure_response" {
-                for phrase in &config.checker.stale_owner_phrases {
-                    if text.contains(phrase) {
-                        finding(
-                            findings,
-                            &contract.id,
-                            &surface.path,
-                            format!("stale-taxonomy-owner:{phrase}"),
-                        );
-                    }
                 }
             }
         }

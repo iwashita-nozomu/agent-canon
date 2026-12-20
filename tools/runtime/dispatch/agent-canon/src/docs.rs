@@ -2165,7 +2165,7 @@ fn render_runtime_profile_inventory(path: &Path) -> Result<String, String> {
         "inventory.compatibility_note",
     )?;
     let risk_note = required_string_array(object.get("risk_note"), "inventory.risk_note")?;
-    let validation_failure_response = required_object(
+    let validation_failure_response = required_string_array(
         object.get("validation_failure_response"),
         "inventory.validation_failure_response",
     )?;
@@ -2227,9 +2227,8 @@ fn render_runtime_profile_inventory(path: &Path) -> Result<String, String> {
     output.push('\n');
     output.push_str(&render_paragraph(&risk_note));
     output.push('\n');
-    output.push_str(&render_validation_failure_response(
-        validation_failure_response,
-    )?);
+    output.push_str("## Validation Failure Response\n\n");
+    output.push_str(&render_paragraph(&validation_failure_response));
     output.push('\n');
     output.push_str("## Check Matrix\n\n");
     let mut check_rows = Vec::new();
@@ -2253,51 +2252,6 @@ fn render_runtime_profile_inventory(path: &Path) -> Result<String, String> {
     Ok(output.trim_end().to_string() + "\n")
 }
 
-fn render_validation_failure_response(
-    item: &serde_json::Map<String, Value>,
-) -> Result<String, String> {
-    let rule = required_string_array(item.get("rule"), "validation_failure_response.rule")?;
-    let cause_classes = required_string_array(
-        item.get("cause_classes"),
-        "validation_failure_response.cause_classes",
-    )?;
-    let required_fields = required_string_array(
-        item.get("required_fields"),
-        "validation_failure_response.required_fields",
-    )?;
-    let intent_preservation = required_string_array(
-        item.get("intent_preservation"),
-        "validation_failure_response.intent_preservation",
-    )?;
-    let repair_routes = required_string_array(
-        item.get("repair_routes"),
-        "validation_failure_response.repair_routes",
-    )?;
-
-    let mut output = String::new();
-    output.push_str("## Validation Failure Response\n\n");
-    output.push_str(&render_paragraph(&rule));
-    output.push('\n');
-    output.push_str("Required machine fields:\n\n");
-    for field in required_fields {
-        output.push_str(&format!("- `{field}`\n"));
-    }
-    output.push('\n');
-    output.push_str("Valid `cause_classification` values are:\n\n");
-    for cause_class in cause_classes {
-        output.push_str(&format!("- `{cause_class}`\n"));
-    }
-    output.push_str("\nValid `intent_preservation` values are:\n\n");
-    for route in intent_preservation {
-        output.push_str(&format!("- `{route}`\n"));
-    }
-    output.push_str("\nIntent preservation routes:\n\n");
-    for repair_route in repair_routes {
-        output.push_str(&format!("- {repair_route}\n"));
-    }
-    Ok(output.trim_end().to_string() + "\n")
-}
-
 fn required_string(value: Option<&Value>, name: &str) -> Result<String, String> {
     let Some(value) = value.and_then(Value::as_str) else {
         return Err(format!("{name} must be a non-empty string"));
@@ -2312,15 +2266,6 @@ fn required_array<'a>(value: Option<&'a Value>, name: &str) -> Result<&'a Vec<Va
     value
         .and_then(Value::as_array)
         .ok_or_else(|| format!("{name} must be a list"))
-}
-
-fn required_object<'a>(
-    value: Option<&'a Value>,
-    name: &str,
-) -> Result<&'a serde_json::Map<String, Value>, String> {
-    value
-        .and_then(Value::as_object)
-        .ok_or_else(|| format!("{name} must be an object"))
 }
 
 fn required_string_array(value: Option<&Value>, name: &str) -> Result<Vec<String>, String> {
