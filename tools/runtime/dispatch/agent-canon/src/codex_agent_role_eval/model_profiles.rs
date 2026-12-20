@@ -2,7 +2,7 @@
 // contract implementation
 // responsibility Loads the canonical role/profile registry and generates/checks executable and consumer-static role views.
 // upstream design ../../../../../../agents/model_profiles.toml canonical model/profile registry and static instruction projections
-// upstream design ../../../../../../agents/agents_config.json logical role mappings and consumer projection destination
+// upstream design ../../../../../../agents/agents_config.json logical role mappings (read only)
 // upstream design ../../../../../../.codex/config.toml registered role descriptions and context settings
 // downstream implementation ./mod.rs evaluate-codex-agent-roles generation and readback CLI
 // downstream implementation ../../../../../../tests/agent_tools/test_model_profile_registry.py native generation and drift oracle
@@ -51,7 +51,6 @@ const STATIC_OBLIGATIONS: &[(&str, &str)] = &[
 #[derive(Clone, Debug)]
 pub(super) struct GeneratedRoleView {
     pub role_id: String,
-    pub profile_id: String,
     pub name: String,
     pub description: String,
     pub nickname_candidates: Vec<String>,
@@ -60,14 +59,7 @@ pub(super) struct GeneratedRoleView {
     pub reasoning_effort: String,
     pub model_context_window: Option<i64>,
     pub model_auto_compact_token_limit: Option<i64>,
-    pub capabilities: Vec<String>,
-    pub allowed_context: Vec<String>,
-    pub forbidden_context: Vec<String>,
-    pub return_schema_id: String,
-    pub checkpoint_policy: String,
-    pub continuation_policy: String,
     pub source_canonical_digest: String,
-    pub capsule_schema_id: String,
 }
 
 #[derive(Clone, Debug)]
@@ -85,13 +77,8 @@ pub(super) struct ModelProfile {
     model_alias: String,
     pub(super) model: String,
     pub(super) reasoning_effort: String,
-    capabilities: Vec<String>,
     allowed_context: Vec<String>,
     forbidden_context: Vec<String>,
-    return_schema_id: String,
-    checkpoint_policy: String,
-    continuation_policy: String,
-    capsule_schema_id: String,
     role_template: String,
     role_instructions: Vec<InstructionClause>,
 }
@@ -265,7 +252,6 @@ impl ModelProfileRegistry {
                 role_projection_digest(&role_id, profile.id.as_str(), &clauses)?;
             let view = GeneratedRoleView {
                 role_id: role_id.clone(),
-                profile_id: profile.id.clone(),
                 name: role_id.clone(),
                 description: descriptions[&role_id].clone(),
                 nickname_candidates: vec![role_id.clone()],
@@ -274,14 +260,7 @@ impl ModelProfileRegistry {
                 reasoning_effort: profile.reasoning_effort.clone(),
                 model_context_window: context_settings.0,
                 model_auto_compact_token_limit: context_settings.1,
-                capabilities: profile.capabilities.clone(),
-                allowed_context: profile.allowed_context.clone(),
-                forbidden_context: profile.forbidden_context.clone(),
-                return_schema_id: profile.return_schema_id.clone(),
-                checkpoint_policy: profile.checkpoint_policy.clone(),
-                continuation_policy: profile.continuation_policy.clone(),
                 source_canonical_digest,
-                capsule_schema_id: profile.capsule_schema_id.clone(),
             };
             result.insert(role_id, view);
         }
@@ -375,63 +354,13 @@ fn write_role_views(
     projection: &str,
 ) -> Result<usize, String> {
     let views = registry.generate_role_views(root, projection)?;
-    let static_views = registry.generate_role_views(root, "consumer-static")?;
     for view in views.values() {
-        let path = root
-            .join(".codex/agents")
-            .join(format!("{}.toml", view.role_id));
-        let rendered = render_role_view(
-            view,
-            view.role_id == "skill_evaluator" || projection == "consumer-static",
-        );
+        let path = role_view_path(root, view);
+        let rendered = render_role_view(view, projection);
         if fs::read(&path).ok().as_deref() != Some(rendered.as_bytes()) {
             fs::write(&path, rendered.as_bytes())
                 .map_err(|error| format!("role_view_write:{}:{error}", path.display()))?;
         }
-    }
-    let roles = projection_records(&static_views);
-    let projection_digest = digest_json(&JsonValue::Object(
-        static_views
-            .iter()
-            .map(|(role_id, view)| {
-                (
-                    role_id.clone(),
-                    JsonValue::String(view.source_canonical_digest.clone()),
-                )
-            })
-            .collect(),
-    ))?;
-    let projection_metadata = json!({
-        "schema_id": "generated_role_profile_projection_v2",
-        "materializer": "tools/bin/agent-canon evaluate-codex-agent-roles --generate-role-views",
-        "registry_ref": "agents/model_profiles.toml",
-        "role_count": static_views.len(),
-        "projection_digest": projection_digest,
-    });
-    let config_path = root.join("agents/agents_config.json");
-    let mut config: JsonValue = serde_json::from_slice(
-        &fs::read(&config_path).map_err(|error| format!("agents_config:unreadable:{error}"))?,
-    )
-    .map_err(|error| format!("agents_config:unreadable:{error}"))?;
-    let object = config
-        .as_object_mut()
-        .ok_or_else(|| "agents_config:must_be_mapping".to_owned())?;
-    let obsolete_views = object.remove("agent_views").is_some();
-    let current_profile = object.get("generated_profile_projection");
-    let current_roles = object.get("roles");
-    if obsolete_views
-        || current_profile != Some(&projection_metadata)
-        || current_roles != Some(&roles)
-    {
-        object.insert(
-            "generated_profile_projection".to_owned(),
-            projection_metadata,
-        );
-        object.insert("roles".to_owned(), roles);
-        let mut encoded = serde_json::to_vec_pretty(&config).map_err(|error| error.to_string())?;
-        encoded.push(b'\n');
-        fs::write(&config_path, encoded)
-            .map_err(|error| format!("agents_config_write:{}:{error}", config_path.display()))?;
     }
     Ok(views.len())
 }
@@ -443,81 +372,25 @@ pub(super) fn check_role_views(
 ) -> Result<usize, String> {
     let views = registry.generate_role_views(root, projection)?;
     for view in views.values() {
-        let path = root
-            .join(".codex/agents")
-            .join(format!("{}.toml", view.role_id));
-        let expected = render_role_view(
-            view,
-            view.role_id == "skill_evaluator" || projection == "consumer-static",
-        );
-        let actual = fs::read_to_string(&path)
-            .map_err(|_| format!("role_view.content_drift:{}", path.display()))?;
-        if actual != expected {
+        let path = role_view_path(root, view);
+        let expected = render_role_view(view, projection);
+        if fs::read(&path).ok().as_deref() != Some(expected.as_bytes()) {
             let relative = path
                 .strip_prefix(root)
                 .map_err(|_| "role_view.path_outside_root".to_owned())?;
             return Err(format!("role_view.content_drift:{}", relative.display()));
         }
     }
-    let static_views = registry.generate_role_views(root, "consumer-static")?;
-    let roles = projection_records(&static_views);
-    let projection_digest = digest_json(&JsonValue::Object(
-        static_views
-            .iter()
-            .map(|(role_id, view)| {
-                (
-                    role_id.clone(),
-                    JsonValue::String(view.source_canonical_digest.clone()),
-                )
-            })
-            .collect(),
-    ))?;
-    let expected_profile = json!({
-        "schema_id": "generated_role_profile_projection_v2",
-        "materializer": "tools/bin/agent-canon evaluate-codex-agent-roles --generate-role-views",
-        "registry_ref": "agents/model_profiles.toml",
-        "role_count": static_views.len(),
-        "projection_digest": projection_digest,
-    });
-    let config_path = root.join("agents/agents_config.json");
-    let config: JsonValue = serde_json::from_slice(
-        &fs::read(&config_path).map_err(|error| format!("agents_config:unreadable:{error}"))?,
-    )
-    .map_err(|error| format!("agents_config:unreadable:{error}"))?;
-    let object = config
-        .as_object()
-        .ok_or_else(|| "agents_config:must_be_mapping".to_owned())?;
-    if object.get("generated_profile_projection") != Some(&expected_profile)
-        || object.contains_key("agent_views")
-        || object.get("roles") != Some(&roles)
-    {
-        return Err("role_view.config_projection_drift:agents/agents_config.json".to_owned());
-    }
     Ok(views.len())
 }
 
-fn projection_records(views: &BTreeMap<String, GeneratedRoleView>) -> JsonValue {
-    let roles = views
-        .values()
-        .map(|view| {
-            json!({
-                "id": view.role_id,
-                "profile_id": view.profile_id,
-                "capsule_schema_id": view.capsule_schema_id,
-                "capabilities": view.capabilities,
-                "allowed_context": view.allowed_context,
-                "forbidden_context": view.forbidden_context,
-                "return_schema_id": view.return_schema_id,
-                "checkpoint_policy": view.checkpoint_policy,
-                "continuation_policy": view.continuation_policy,
-                "projection_digest": view.source_canonical_digest,
-            })
-        })
-        .collect::<Vec<_>>();
-    JsonValue::Array(roles)
+fn role_view_path(root: &Path, view: &GeneratedRoleView) -> std::path::PathBuf {
+    root.join(".codex/agents")
+        .join(format!("{}.toml", view.role_id))
 }
 
-fn render_role_view(view: &GeneratedRoleView, consumer_static: bool) -> String {
+fn render_role_view(view: &GeneratedRoleView, projection: &str) -> String {
+    let consumer_static = view.role_id == "skill_evaluator" || projection == "consumer-static";
     let comments = if consumer_static {
         vec![
             "# generated role view: generated_role_view_v2".to_owned(),
@@ -580,11 +453,6 @@ fn toml_string(value: &str) -> String {
     serde_json::to_string(value).unwrap_or_else(|_| "\"\"".to_owned())
 }
 
-fn digest_json(value: &JsonValue) -> Result<String, String> {
-    let encoded = serde_json::to_vec(value).map_err(|error| error.to_string())?;
-    Ok(format!("{:x}", Sha256::digest(encoded)))
-}
-
 fn parse_model_profiles(item: &Item) -> Result<BTreeMap<String, ModelProfile>, String> {
     let tables = item
         .as_array_of_tables()
@@ -640,11 +508,6 @@ fn parse_model_profiles(item: &Item) -> Result<BTreeMap<String, ModelProfile>, S
                 "role_template",
                 &format!("model_profiles[{index}].role_template"),
             )?,
-            capabilities: table_string_array(
-                table,
-                "capabilities",
-                &format!("model_profiles[{index}].capabilities"),
-            )?,
             allowed_context: table_string_array(
                 table,
                 "allowed_context",
@@ -654,26 +517,6 @@ fn parse_model_profiles(item: &Item) -> Result<BTreeMap<String, ModelProfile>, S
                 table,
                 "forbidden_context",
                 &format!("model_profiles[{index}].forbidden_context"),
-            )?,
-            return_schema_id: table_string(
-                table,
-                "return_schema_id",
-                &format!("model_profiles[{index}].return_schema_id"),
-            )?,
-            checkpoint_policy: table_string(
-                table,
-                "checkpoint_policy",
-                &format!("model_profiles[{index}].checkpoint_policy"),
-            )?,
-            continuation_policy: table_string(
-                table,
-                "continuation_policy",
-                &format!("model_profiles[{index}].continuation_policy"),
-            )?,
-            capsule_schema_id: table_string(
-                table,
-                "prompt_capsule_schema_id",
-                &format!("model_profiles[{index}].prompt_capsule_schema_id"),
             )?,
             role_instructions: parse_clause_array(
                 table.get("role_instructions").ok_or_else(|| {
@@ -685,7 +528,16 @@ fn parse_model_profiles(item: &Item) -> Result<BTreeMap<String, ModelProfile>, S
                 &format!("model_profile:{} .role_instructions", profile_id(table)),
             )?,
         };
+        table_string_array(
+            table,
+            "capabilities",
+            &format!("model_profiles[{index}].capabilities"),
+        )?;
         for field in [
+            "return_schema_id",
+            "checkpoint_policy",
+            "continuation_policy",
+            "prompt_capsule_schema_id",
             "owner",
             "prompt_capsule_template",
             "close_skill_id",

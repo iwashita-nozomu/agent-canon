@@ -52,9 +52,8 @@ instruction file、AgentCanon checkout、source symlink は seed に混ぜませ
 in-memory `consumer-static` mode から生成します。live mode の
 `developer_instructions` と executable role fields は変更せず、static mode だけが
 producer path を source-neutral な clause と閉じた obligation fragment に置き換えます。
-`generated_role_view_v2`、`generated_role_profile_projection_v2` と
-generator-owned TOML/JSON fields を source から materialize し、static role TOML
-のコメントは schema marker と digest だけに限定します。
+生成先は `generated_role_view_v2` の role TOML のみです。コメントは schema marker と digest
+だけに限定します。`agents/agents_config.json` の運用ルールは生成で書き換えません。
 
 materializer は `ConsumerStaticClauseProjection` と閉じた obligation table を検証し、
 prose keyword 探索を行いません。exporter と consumer checker は TOML の parsed key と

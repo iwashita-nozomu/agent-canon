@@ -110,7 +110,16 @@ def run_role_views(root: Path, *arguments: str) -> subprocess.CompletedProcess[s
 
 
 def test_native_role_view_generation_and_readback(workspace: Path) -> None:
-    """The native writer renders both Codex and consumer-static views."""
+    """Codex role views regenerate without rewriting either configuration source."""
+    sources = [
+        workspace / path
+        for path in (
+            ".codex/config.toml",
+            "agents/model_profiles.toml",
+            "agents/agents_config.json",
+        )
+    ]
+    before = [path.read_bytes() for path in sources]
     result = run_role_views(workspace, "--generate-role-views")
     assert result.returncode == 0, result.stdout + result.stderr
     assert result.stdout == "MODEL_PROFILE_ROLE_VIEWS=generated:1\n"
@@ -128,13 +137,7 @@ def test_native_role_view_generation_and_readback(workspace: Path) -> None:
     assert "Use the role-specific contract." in role_text
     assert "Use the assignment's checkout_identity" in role_text
     assert "new checkout, commit, or check facts" in role_text
-    projection = json.loads(
-        (workspace / "agents/agents_config.json").read_text(encoding="utf-8")
-    )
-    assert projection["roles"][0]["projection_digest"]
-    assert projection["generated_profile_projection"]["materializer"] == (
-        "tools/bin/agent-canon evaluate-codex-agent-roles --generate-role-views"
-    )
+    assert [path.read_bytes() for path in sources] == before
 
     check = run_role_views(workspace, "--check-role-views")
     assert check.returncode == 0, check.stdout + check.stderr
