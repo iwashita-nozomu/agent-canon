@@ -4,135 +4,42 @@
 contract skill
 responsibility Documents refactor-loop for this repository.
 upstream design ../canonical/skills.md skill canon registry
-upstream design structure-planning.md reusable refactor structure contract
 upstream design dependency-analysis.md unified change-impact and repair-planning packet
-upstream design tool-finding-report.md tool-based finding packet and prompt feedback loop
 upstream design ../../documents/design/semantic-responsibility-contract.md semantic delta and verification-owner contract
 upstream design ../../documents/design/responsibility-cleanup.md replacement retirement and necessary consumer migration
 upstream design ../../documents/conventions/software-engineering-principles.md contract-first refactor precedence and abstraction admission
 upstream design ./agent-orchestration.md write-capable handoff validation trust boundary and work-conservation owner
-upstream design ../internal-routines/design-implementation-correspondence.md design read, clause fingerprint, and drift-block route
+upstream design ../../documents/design/cpp-build-layout.md C++ owner and active CMake target
+upstream design code-decomposition.md placement of implementation responsibilities
 upstream design change-review.md evidence-driven review and recheck
 @dependency-end
 -->
 
-
 ## Purpose
 
-**基本方針**
+公開挙動を保ち、変更の原因になっている責務・依存の単位を簡単にする。
+変更する責務、残す API・失敗時の挙動・状態遷移、利用側が必要とする保証を先に特定する。
+機能追加や公開 API の変更は、合意された範囲でのみ行う。
 
-リファクタリングでは、利用者から見た挙動を保ち、呼び出し元を含む全体の構造を簡単にします。
-編集前に、現在の責務や依存関係のどこが複雑さを生んでいるかを示し、
-どの挙動を保ち、何を統合・分割・削除するとその原因が解消するかを会話で説明します。
+## 既存機能で置き換える
 
-配置は [code-decomposition](code-decomposition.md) に沿って決めます。
-置換や統合では [RC-09](../../documents/design/responsibility-cleanup.md#duplicate-implementation-retirement)
-に従い、呼び出し元の移行と旧実装の削除を同じ変更に含めます。
-機能追加や公開 API の変更は利用者と合意した範囲に限ります。
+- 改名は、既存の言語サーバーやエディタの意味を区別できる rename を選ぶ。
+  移動や大量変換も、既存の言語・ビルドツールが処理できる範囲はそれに委ねる。
+  適用前に対象を絞り、差分と呼び出し元を確認する。対応しない言語や設定ファイルは個別に編集する。
+- 既存ライブラリや標準ツールが同じ挙動を満たすなら、専用実装を残さず置換する。
+  [RC-09](../../documents/design/responsibility-cleanup.md#duplicate-implementation-retirement)
+  に従い、実際の利用側を移してから旧経路を消す。新しい解析器、ラッパー、検査を
+  機械的な置換だけのために追加しない。
+- 責務・配置は [code-decomposition](code-decomposition.md) に従う。
+  C++では[選択中のビルド構成](../../documents/design/cpp-build-layout.md)と実際の
+  CMakeターゲットを確認し、ディレクトリ配置から依存方向を推定しない。
 
-## Software Engineering Principle Route
+## 移行と確認
 
-refactor は、[ソフトウェア工学原則](../../documents/conventions/software-engineering-principles.md)
-の選択された clause を消費します。原則の意味、優先順位、誤用防止、抽象化の admission、
-変更範囲の境界は canonical owner に委譲し、この skill や refactor packet で再定義しません。
-抽象化や scope の判断では、canonical policy の
-[`SEP-06`](../../documents/conventions/software-engineering-principles.md#sep-06-kiss)、
-[`SEP-07`](../../documents/conventions/software-engineering-principles.md#sep-07-yagni)、
-[`SEP-08`](../../documents/conventions/software-engineering-principles.md#sep-08-dry-and-abstraction-admission)、
-[`SEP-09`](../../documents/conventions/software-engineering-principles.md#sep-09-evidence-bounded-complete-owning-unit)
-を直接参照します。
-
-挙動保存に必要な判断を、変更の依存関係に沿って閉じます。意味上の変更に
-先立って `Behavior Contract`、invariant、state / lifecycle owner、root mechanism
-を解決し、必要な範囲だけから replaceable unit を選びます。移動、rename、split、
-abstraction の変更があるときは、`Allowed Structural Delta` と
-`Forbidden Semantic Delta` を区別して契約、failure semantics、lifecycle を守ります。
-判断に必要な契約と根拠は現在の context に揃えます。
-
-## Validation route
-
-validation command の正本は
-[agent-orchestration.md#Write-Capable Handoff Validation Trust Boundary](agent-orchestration.md#write-capable-handoff-validation-trust-boundary) です。
-変更した保証に対応する検証を選びます。委譲された作業では合意した検証範囲を使い、
-必要な性質が未検証なら、範囲内の方法を見直すか阻害要因を親へ返します。
-
-## 共有構造 refactor の依存順
-
-共有 source と consumers の変更が一つの topology をまたぐ場合、実在する
-dependency edge で作業を順序付けます。利用側が公開 source revision を必要とするときは、
-source の検証・公開後に既存 pin / 解決規約で dependent を更新します。生成 projection は
-canonical source から更新し、影響する consumer だけを新契約へ移行します。独立して検証できる
-consumer 作業は、write scope と source availability が衝突しない範囲で並行できます。
-具体的な cross-repository 順序は
-[cross-module resolution](dependency-analysis.md#conditional-cross-module-resolution) に従います。
-
-source 単位の検証・公開と、全体移行の完了は別です。未公開 source を必要とする
-利用側の実行成功を、その source の公開条件に戻してはいけません。同一 repository
-で互換性なく同時変更する組は一つの検証可能な commit に閉じます。変更依存が
-循環する組を別 wave にして相互の完了を待たず、既存の
-[commit 境界](../../documents/operations/BRANCH_SCOPE.md#commit-correctness-contract) で単位をまとめます。
-移行先、必要な利用側、旧実装の整理を揃えてから最終状態をまとめて検証します。
-この実行順の所有者は `refactor-loop` であり、`structure-refactor` は構造
-surface / runtime boundary の分類を、`agent-canon-update` は AgentCanon 固有の
-source / pin routing を参照として担当します。
-
-## Use When
-
-- file 分割、rename、module 境界整理
-- 依存方向の整理
-- implementation の差し替えを伴う構造再編
-- branch 側で file 構成変更を含む整理
-
-## Core References
-
-- [documents/conventions/software-engineering-principles.md](../../documents/conventions/software-engineering-principles.md)
-- [agents/TASK_WORKFLOWS.md](../TASK_WORKFLOWS.md)
-- [documents/conventions/REVIEW_PROCESS.md](../../documents/conventions/REVIEW_PROCESS.md)
-- [agents/skills/codex-task-workflow.md](codex-task-workflow.md)
-- [agents/skills/integration.md](integration.md)
-- [documents/conventions/coding-conventions-cpp.md](../../documents/conventions/coding-conventions-cpp.md)
-- [agents/skills/cpp-review.md](cpp-review.md)
-
-## C++ project migration projection
-
-For a C++ path or build-layout refactor, start from the consumer's selected profile
-in [cpp-build-layout.md](../../documents/design/cpp-build-layout.md). The
-`root-aggregate` profile uses its project root CMake entrypoint; the
-`consumer-local` profile uses the selected consumer manifest. Production path
-ownership and target-graph topology are separate review axes: do not infer one
-from the other's directory shape.
-
-Targets and build/install paths are project-owned. The target graph remains
-consumer-to-provider; individual tests and experiments consume the project's
-production target when that relation exists. Run, config, result, and retention
-records remain with the existing experiment lifecycle and save-results owners.
-Refactor review reads back the selected profile and actual CMake commands before
-accepting a path or dependency-direction change.
-
-## Procedure
-
-現在の対象と契約から再利用先、変更する責務、残す挙動を決めます。
-実装・利用側の移行・旧経路の削除・最終検証は
-[実装の共通手順](../canonical/CODEX_IMPLEMENTATION.md#5-implementation) に従います。
-移動や削除の対応表は、公開面や利用側の判断に役立つ場合に使います。
-一区切りごとに、変わった責務と依存を差分から確認します。残した挙動や利用側への
-影響が想定と食い違う場合は、変更単位や再利用先を見直して実装へ戻ります。
-最終状態を揃えた段階で、保持する保証に対応した検証をまとめて実行します。
-
-## Subagent Routing
-
-Use delegation only when the selected coordination route requires a replaceable
-writer or independent review. The parent supplies the current problem, allowed
-scope, forbidden semantic change, and selected validation; the implementer
-consumes the route verdict and the reviewer remains read-only. Keep same-root
-writers serial and distinct-root workstreams parallel under the existing
-Parallel Write Safety owner. Add a test designer only for an unresolved
-runtime-risk oracle after the mechanism is established.
-
-## Review Emphasis
-
-Use [review and recheck](change-review.md#review-and-recheck) on the resulting
-implementation. Compare the retained contract with what callers actually use,
-including callers outside the diff. Revisit dependency direction and reachable
-legacy paths when assessing whether the replacement simplified the owning unit.
-Select language or document specialists for unresolved risks in their domain.
+- 共有ソースと利用側を変える場合は、既存の[依存順](dependency-analysis.md#conditional-cross-module-resolution)に従う。
+  公開済みのソースを必要とする利用側は、ソース検証・公開後に更新する。
+  同時でないと互換性を保てない同一リポジトリ内の変更は、一つの検証可能な単位にする。
+- [共通の実装手順](../canonical/CODEX_IMPLEMENTATION.md#5-implementation)を使い、
+  生成物は正本から更新する。変更した経路を通常の入口で実行し、残す保証と利用側を
+  [既存のレビュー](change-review.md#review-and-recheck)で確認する。
+  追加の工程、専門家、全体検査は、変更した保証や未解決のリスクが必要とするときだけ選ぶ。
