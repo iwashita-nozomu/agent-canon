@@ -62,10 +62,12 @@ $C_V(E(T)) \leq \min(1+8n,\,2+8g)$ です。これらのタグを含む右辺を
 ## 生成コードのレビュー
 
 ```bash
-agent-canon code-complexity --review --base origin/main --target HEAD -- src lib
+git --no-pager --no-replace-objects --literal-pathspecs diff \
+  --patch --no-color --no-ext-diff --no-textconv --no-renames --no-relative \
+  --ignore-submodules=none origin/main HEAD -- src lib
 ```
 
-`--review` は指定コミットの実際の差分を表示します。識別子が伝える役割や単位、
+差分の確認はリポジトリルートで Git を直接使います。識別子が伝える役割や単位、
 条件分岐の読みやすさ、利用側へ移った処理を差分から判断し、同じ入力で必要な挙動を
 保つ証拠と合わせて採否を決めます。移動や削除を評価するときは依存先も対象に含めます。
 数値出力の `code_quality` は常に `unassessed` です。圧縮の大小を報酬や自動採用条件に使うと、

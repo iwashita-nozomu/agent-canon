@@ -400,3 +400,97 @@ mod tests {
         }
     }
 }
+
+/// Decode a URI path component using the host path syntax.
+pub(crate) fn uri_path_buf(raw_path: &str) -> PathBuf {
+    let decoded = percent_decode(raw_path);
+    let drive_path = decoded.trim_start_matches('/');
+    if cfg!(windows)
+        && decoded.starts_with('/')
+        && drive_path.len() >= 2
+        && drive_path.as_bytes()[0].is_ascii_alphabetic()
+        && drive_path.as_bytes()[1] == b':'
+    {
+        PathBuf::from(drive_path)
+    } else {
+        PathBuf::from(decoded)
+    }
+}
+
+fn percent_decode(value: &str) -> String {
+    fn hex_value(byte: u8) -> Option<u8> {
+        match byte {
+            b'0'..=b'9' => Some(byte - b'0'),
+            b'a'..=b'f' => Some(byte - b'a' + 10),
+            b'A'..=b'F' => Some(byte - b'A' + 10),
+            _ => None,
+        }
+    }
+    let bytes = value.as_bytes();
+    let mut decoded = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+    while index < bytes.len() {
+        if bytes[index] == b'%' && index + 2 < bytes.len() {
+            if let (Some(high), Some(low)) =
+                (hex_value(bytes[index + 1]), hex_value(bytes[index + 2]))
+            {
+                decoded.push((high << 4) | low);
+                index += 3;
+                continue;
+            }
+        }
+        decoded.push(bytes[index]);
+        index += 1;
+    }
+    String::from_utf8_lossy(&decoded).into_owned()
+}
+
+/// Encode a source path as a standard file URI.
+#[doc(hidden)]
+pub fn file_uri(path: &Path) -> String {
+    let path = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    let mut value = path_as_posix(&path);
+    if cfg!(windows) {
+        if let Some(unc) = value.strip_prefix("//?/UNC/") {
+            value = format!("//{unc}");
+        } else if let Some(drive_path) = value.strip_prefix("//?/") {
+            value = drive_path.to_owned();
+        }
+    }
+    let windows_drive = cfg!(windows)
+        && value.len() >= 2
+        && value.as_bytes()[0].is_ascii_alphabetic()
+        && value.as_bytes()[1] == b':';
+    let windows_unc = cfg!(windows) && value.starts_with("//");
+    let value = if windows_unc {
+        value.trim_start_matches('/')
+    } else {
+        value.as_str()
+    };
+    let mut encoded = String::with_capacity(value.len());
+    for (index, byte) in value.bytes().enumerate() {
+        if byte.is_ascii_alphanumeric()
+            || matches!(byte, b'/' | b'-' | b'.' | b'_' | b'~')
+            || (windows_drive && index == 1 && byte == b':')
+        {
+            encoded.push(char::from(byte));
+        } else {
+            use std::fmt::Write as _;
+            write!(encoded, "%{byte:02X}").expect("write URI escape to String");
+        }
+    }
+    if windows_drive {
+        format!("file:///{encoded}")
+    } else {
+        format!("file://{encoded}")
+    }
+}
+
+fn path_as_posix(path: &Path) -> String {
+    let value = path.to_string_lossy().into_owned();
+    if cfg!(windows) {
+        value.replace('\\', "/")
+    } else {
+        value
+    }
+}

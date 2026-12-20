@@ -14,7 +14,7 @@ downstream implementation ../../tests/tools/test_bootstrap_container_contract.py
 @dependency-end
 -->
 
-Use this skill when AgentCanon's shared Python, Rust, or language-server tool
+Use this skill when AgentCanon's shared Python or Rust tool
 runtime must be installed, started, inspected, targeted, updated, or removed,
 or when its optional source-free Codex user bundle is exported or operated.
 It is also the owner for the user path from an explicit project target to a

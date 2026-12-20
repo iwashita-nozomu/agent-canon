@@ -1,7 +1,6 @@
 // @dependency-start
 // contract implementation
 // responsibility Parses the official Codex PostToolUse envelope for hook handlers.
-// upstream implementation ./lsp_code_analysis.rs owns shell-word parsing used to select managed commands.
 // downstream implementation ./hook_dispatcher.rs classifies managed projection output.
 // downstream implementation ./subagent_selection.rs records unverified collaboration outcomes.
 // @dependency-end
@@ -54,7 +53,7 @@ impl<'a> PostToolUseInput<'a> {
         else {
             return false;
         };
-        let Ok(words) = crate::lsp_code_analysis::shell_words(&command) else {
+        let Ok(words) = shell_words(&command) else {
             return false;
         };
         words.windows(2).any(|pair| {
@@ -84,4 +83,71 @@ fn string_field<'a>(value: &'a JsonValue, name: &str) -> Option<&'a JsonString> 
         JsonValue::String(value) => Some(value),
         _ => None,
     }
+}
+
+fn shell_words(value: &str) -> Result<Vec<String>, String> {
+    let mut words = Vec::new();
+    let mut current = String::new();
+    let mut chars = value.chars().peekable();
+    let mut quote = None;
+    let mut started = false;
+    while let Some(character) = chars.next() {
+        match quote {
+            Some('\'') => {
+                if character == '\'' {
+                    quote = None;
+                } else {
+                    current.push(character);
+                }
+            }
+            Some('"') => match character {
+                '"' => quote = None,
+                '\\' => {
+                    let Some(next) = chars.next() else {
+                        return Err("No escaped character".to_owned());
+                    };
+                    if next == '"' {
+                        current.push(next);
+                    } else {
+                        current.push('\\');
+                        current.push(next);
+                    }
+                }
+                _ => current.push(character),
+            },
+            Some(_) => unreachable!("quote state is set only to a single or double quote"),
+            None => match character {
+                '\'' | '"' => {
+                    quote = Some(character);
+                    started = true;
+                }
+                '\\' => {
+                    let Some(next) = chars.next() else {
+                        return Err("No escaped character".to_owned());
+                    };
+                    if next != '\n' {
+                        current.push(next);
+                    }
+                    started = true;
+                }
+                character if character.is_whitespace() => {
+                    if started {
+                        words.push(std::mem::take(&mut current));
+                        started = false;
+                    }
+                }
+                _ => {
+                    current.push(character);
+                    started = true;
+                }
+            },
+        }
+    }
+    if quote.is_some() {
+        return Err("No closing quotation".to_owned());
+    }
+    if started {
+        words.push(current);
+    }
+    Ok(words)
 }

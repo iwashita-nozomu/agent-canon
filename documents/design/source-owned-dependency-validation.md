@@ -11,7 +11,6 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/graph_cli
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/dependency_manifest.rs owns the explicit graph-analysis source snapshot parser
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/dependency_headers.rs validates selected canonical source manifests
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/tool_drift.rs consumes source-derived dependency facts
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/agent_search.rs routes selected dependency requests through the source graph owner
 downstream implementation ../../tools/analysis/dependencies/run_repo_dependency_review.sh owns source review and opt-in graph preparation
 downstream implementation ../../tools/runtime/dispatch/agent-canon/tests/graph_client_source_projection_native.rs verifies source projection invariants
 downstream implementation ../../tests/agent_tools/test_check_dependency_headers.py verifies source header regression coverage

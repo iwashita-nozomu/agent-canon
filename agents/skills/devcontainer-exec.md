@@ -13,16 +13,16 @@ downstream implementation ../../tests/agent_tools/test_execution_route_order.py 
 -->
 
 This is a compatibility skill for a caller that explicitly selected an
-already-running project Dev Container. It does not own AgentCanon's Python,
-Rust, or LSP tools and it does not create, build, or restart a container.
+already-running project Dev Container. It does not own AgentCanon's Python or
+Rust tools and it does not create, build, or restart a container.
 
 ## Routing Boundary
 
-- For AgentCanon tools, language servers, lifecycle, target registration,
+- For AgentCanon tools, lifecycle, target registration,
   runtime state, or eval collection, use `$agent-canon-bootstrap`. The shared
   non-root tool container is controlled by `bootstrap.sh`; do not use a
   repository `.devcontainer` as its implementation or fallback.
-- For project code, use the project's documented image, entrypoint, and
+- For project code and language-server navigation, use the project's editor, image, and
   validation commands. Do not mount project tests into the AgentCanon tool
   container or make this skill discover project test names.
 - Use this skill when the user or project contract selects a project Dev

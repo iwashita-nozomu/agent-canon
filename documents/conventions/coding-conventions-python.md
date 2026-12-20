@@ -100,13 +100,9 @@ Docstring の意味契約へ混ぜません。
 - 実装の最初の一手として helper-like function を増やしません。先に owning
   class / module contract、責務 scope、issue、docs、test のいずれかで境界を
   固定し、既存 helper / API を再利用できない理由を明示します。
-- identity return、pass-through wrapper、同じ normalized body を持つ duplicate
-  helper は冗長 helper として扱います。`helper-function-inventory` の
-  `redundant_helper`、`redundancy_rule`、`redundant_with` を見て、既存実装へ
-  統合するか、残す理由を design / issue に書きます。
-- helper / local function の名前は、推定 role に対応する action token を含めます。
-  `tools/bin/agent-canon helper-function-inventory --changed --baseline-ref HEAD --only-name-gaps`
-  は、責務検索で再利用候補として見つけやすい名前へ寄せる review 対象を出します。
+- 対象差分と呼び出し元を確認し、挙動を足さない pass-through wrapper や重複 helper は、
+  例外処理・契約・可読性を保ったまま既存実装へ統合できるか判断します。
+- helper / local function は、推測したカテゴリではなく、実際の責務を表す名前にします。
 - `tools/runtime/authority/task_authority.py` と
   `tools/runtime/dispatch/agent-canon/src/responsibility_scope.rs` はこの規約の edit-time owner です。
 - 原因調査と必要な検証は上記 owner に従います。パスからの予測は

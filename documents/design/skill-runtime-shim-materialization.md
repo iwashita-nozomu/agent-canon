@@ -396,23 +396,13 @@ catalog の discovery metadata が変われば、provenance の digest は変わ
 保存済みペアは native graph checker の `--artifact` で検査し、生成物は Git に登録しません。
 ルート失敗は安定したエラー分類と digest で比較し、表示文の一致は要求しません。
 
-## Prompt Token Reduction and Fresh gpt-5.4-mini Evaluation
+## Historical migration evidence
 
-### Token Contract
-
-[計測マニフェスト](../../eval/definitions/skill_runtime_shim_eval.toml) と
-[native producer](../../tools/runtime/dispatch/agent-canon/src/skill_shim_evaluation.rs) が正本です。
-同じケースの実測 host token を対にし、欠測をゼロに置き換えません。正規化した UTF-8
-バイト数と Unicode scalar 数は別に集計し、実測 token、全体削減率、ケース別の結果を混同しません。
-必須の比較行や分母が欠ければ全体を合格にしません。独自 tokenizer は追加しません。
-
-### Fresh Scenario Packets
-
-モデルと推論設定はマニフェストを参照し、read-only の新規 evaluator に答えを含まない
-1ケースだけを渡します。比較の各回は別の新規インスタンスを使い、期待ルート・成果物・過去の結果は
-評価側に渡しません。カバレッジ・正本追従・誤起動・
-ToolCall・レポートの妥当性は token とは別に判定し、artifact は native
-`skill-shim-evaluation packets/tokens` で生成します。
+The fixed before/after shim study's [manifest](../../eval/definitions/skill_runtime_shim_eval.toml)
+and original observations remain as historical evidence, not an active validation
+command. For new prompt work use the existing prompt/workflow evaluation routes
+and the host's observed usage. Do not treat missing usage as zero or use byte
+length as a token count.
 
 ## Validation Route
 
@@ -428,8 +418,7 @@ tools/bin/agent-canon evaluate-workflow-selection \
 ~~~
 
 implementation acceptance では上記に materializer の check/readback、catalog-derived migration
-receipt、route golden diff、graph readback、fresh mini packet/token
-producer reports を追加します。固定点 acceptance は次の focused test で検証します。
+receipt、route golden diff、graph readback を追加します。固定点 acceptance は次の focused test で検証します。
 
 ~~~bash
 python3 -m pytest \
@@ -438,10 +427,6 @@ python3 -m pytest \
 tools/bin/agent-canon skill-shim-evaluation route-golden \
   --root . --manifest eval/definitions/workflow_selection_eval.toml \
   --output <runtime-root>/reports/route-golden.json --runtime-root <runtime-root>
-tools/bin/agent-canon skill-shim-evaluation tokens \
-  --root . --model gpt-5.4-mini --manifest eval/definitions/skill_runtime_shim_eval.toml \
-  --host-evaluation-dir tests/fixtures/skill-runtime-shim/host-evaluations \
-  --output <runtime-root>/reports/measurement.json --runtime-root <runtime-root>
 ~~~
 
 上記の producer/test は native `agent-canon route` と native `skill-shim-materializer` の
@@ -470,12 +455,9 @@ tools/bin/agent-canon skill-shim-evaluation tokens \
 | SHIM-006 host discovery preservation | runtime alignment | `.codex/personal/skills/*/SKILL.md`, `agent-canon check-agent-runtime-alignment` | catalog-sized shim paths、frontmatter pass、project config skill registry absent |
 | SHIM-008 all-catalog migration/readback | migration route | `tools/bin/agent-canon skill-shim-materializer materialize/readback` and tests | catalog-sized row receipt, unresolved=0 |
 | SHIM-009 graph/route golden | graph and route checkers | tools/runtime/dispatch/agent-canon/tests/skill_dependency_graph_native.rs, skill_dependency_graph.rs, frozen route cases | typed identity/edge/order/route equality |
-| SHIM-010 token reduction | prompt eval owner | existing prompt/workflow CLIs plus native skill-shim evaluation tokens | observed host usage, UTF-8 bytes/Unicode scalars, envelope/cache observation, percentile/paired rows; metric status uses aggregate >=70% |
-| SHIM-011 fresh mini usability | evaluator route | native skill-shim evaluation packets; checklist full/changed packet classes | three scenario variants in two packet classes, no prior context, fixed report grammar |
 | SHIM-012 no keyword/duplicate policy | route and checker tests | route tests plus shim materializer negative tests | keyword-only route and canonical-prose-in-adapter both fail |
 | SHIM-013 determinism vs fixed point | materializer acceptance | `tests/agent_tools/test_skill_shim_materializer.py::test_materialize_reaches_a_fixed_point` | first/second catalog-sized record/projection maps, readback digest equal; second content delta=0 |
 | SHIM-014 route CLI error normalization | golden producer owner | `tools/runtime/dispatch/agent-canon/src/skill_shim_evaluation.rs::route_error_normalization_preserves_argparse_failure_class_and_digest` | native route argument error maps to the stable `ARGUMENT_ERROR` class and digest |
-| SHIM-015 measurement artifact contract | measurement producer owner | `tools/runtime/dispatch/agent-canon/src/skill_shim_evaluation.rs tokens` and `tests/agent_tools/test_skill_shim_evaluation.py` | top-level schema/version, required non-null rows, host_input_tokens >=0, host/candidate separation |
 
 Implementation handoff must cite SHIM-001..SHIM-015. The normal implementation diff may
 contain the materializer source, command-surface source, catalog discovery metadata,

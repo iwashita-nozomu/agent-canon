@@ -7,8 +7,6 @@ responsibility Documents dependency-analysis for this repository.
 upstream design ../canonical/skills.md skill canon registry
 upstream design ../canonical/CODEX_WORKFLOW.md defines workflow gate usage
 upstream design ./catalog.yaml registers this public skill
-upstream design ../../documents/tools/lsp_code_analysis.md owns LSP relation evidence and capability limits
-upstream implementation ../../tools/runtime/dispatch/agent-canon/src/scip_index.rs owns native SCIP index and bounded query operations
 @dependency-end
 -->
 
@@ -77,7 +75,7 @@ contract for new implementation and explicitly agreed replacements.
    state from its governing contract and change the supported cause at its
    owner.
    For code changes, check affected definitions, references, and callers, and
-   fix concrete related problems within scope. Use the [LSP route](../../documents/tools/lsp_code_analysis.md)
+   fix concrete related problems within scope. Use the project editor’s definition/reference navigation
    only if unresolved symbol relations could change the repair or its validation.
    Compare the resulting diff with changed and retained guarantees, and use the
    selected validation route.
@@ -91,22 +89,15 @@ or a suspected missing predecessor could change the repair.
 
 - For dependency-header format, graph semantics, or owner-tool questions, use
   [dependency-manifest-design](../../documents/design/dependency-manifest-design.md)
-  and its existing check commands.
-- When repository-wide symbol/reference evidence could change scope, use the
-  project's supported native relation source. AgentCanon's bounded SCIP query
-  is available when a suitable index exists:
-
-  ```bash
-  tools/bin/agent-canon scip-index query \
-    --root . \
-    --runtime-root <external-runtime-root> \
-    --index <runtime-relative-path>/index.scip \
-    --path <source-path>
-  ```
-
-  Index creation and language support follow the existing
-  [SCIP owner](../../documents/tools/scip_index.md). An unavailable or partial
-  relation source leaves that relation unverified; it does not prove absence.
+  and its existing check commands. Use `git diff --name-status -M` and
+  `git diff --stat` for the diff itself. When dependency expansion is needed,
+  run `tools/analysis/dependencies/run_repo_dependency_review.sh` directly for
+  the selected checkout; use `--fail-missing` when manifests are mandatory.
+  A rename can affect dependencies of both the old and new path.
+- If symbol/reference evidence could change scope, install the project’s supported
+  indexer or language server through its usual toolchain, and use the
+  [upstream tools directly](../../documents/tools/scip_index.md).
+  Missing or partial evidence is not proof of no references.
 - When source search is the starting point, treat matches as candidates. Expand
   to a responsible edit scope only when source ownership or the governing
   contract requires it.
@@ -129,8 +120,7 @@ source location, causal reasoning, and remaining uncertainty in the current
 context when they affect the action. Before reporting a link to the cause,
 read the current source with line numbers (for example, `nl -ba <file>`).
 Match the link's path and line to the statement that the finding describes.
-If LSP relation evidence is selected, follow its capability limits in
-[lsp_code_analysis.md](../../documents/tools/lsp_code_analysis.md).
+Do not infer the absence of a relation from unsupported editor navigation.
 
 ## Conditional review
 

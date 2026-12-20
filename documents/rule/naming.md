@@ -33,7 +33,7 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/conventio
 
 - 公開 API や単体で配布する生成物の名前には、利用者に見える文脈で対象を区別するための語を含めます。
 - proof や generated artifact は探索手順ではなく、対象 theorem profile、public root、projection などの安定した対象を表します。
-- Python helper / local function は、`tools/bin/agent-canon helper-function-inventory` が推定する role と整合する action token を含めます。
+- Python helper / local function の名前は、呼び出し元から見た処理の目的を表します。
 
 ## 検証
 

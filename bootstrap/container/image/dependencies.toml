@@ -92,17 +92,6 @@ provides = ["scip-python"]
 failure_policy = "fail"
 
 [[records]]
-id = "bash-language-server"
-package = "bash-language-server"
-method = "npm-global"
-version = "5.6.0"
-source = "https://registry.npmjs.org/bash-language-server"
-verification = { kind = "npm-package", executable = "bash-language-server", args = ["--version"], output_contains = "5.6.0" }
-deps = ["node"]
-provides = ["bash-language-server"]
-failure_policy = "fail"
-
-[[records]]
 id = "markdownlint-cli2"
 package = "markdownlint-cli2"
 method = "npm-global"

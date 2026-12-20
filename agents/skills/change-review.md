@@ -119,14 +119,29 @@ from this Skill file's directory.
    branches and upstream-guaranteed checks are deletion candidates.
    For generated-code comparisons, establish behavior and supported-input
    equivalence, then inspect the changed identifiers, control flow, and caller
-   responsibilities. The [code-complexity review view](../../documents/tools/code_complexity.md#生成コードのレビュー)
-   shows the source diff without a score. Base acceptance on concrete findings.
+   responsibilities. Use the committed source diff from `git diff` and base
+   acceptance on concrete findings, not a compression score.
 5. Check generated views against their source. Reuse applicable validation;
    select a language, numerical, or
    document specialist only for unresolved risk in that changed surface.
 6. Report concrete findings with location, reachable effect, and evidence. Keep
    uncertain causes explicit and route durable unresolved work to its owner; a
    local finding alone creates no extra Issue or gate.
+
+## Use the installed tool directly
+
+Select only the tool that answers the review question, using the project's
+existing toolchain. If missing, install only the selected tool through the
+project's environment setup. AgentCanon's shared image already installs Ruff
+and BasedPyright via the [image dependency manifest](../../bootstrap/container/image/dependencies.toml).
+
+- Changed paths or committed patches: `git diff --name-only` or `git diff`.
+- Literal or regex search: `rg -n PATTERN -- PATH` (tracked files only: `git grep -n -e PATTERN -- PATH`).
+- Python lint and type diagnostics: `ruff check PATH` or `basedpyright PATH`
+  with the project's configuration.
+- Use the owning dependency command only for evidence
+  these tools do not provide. Do not run all checks or generate a shared
+  report bundle by default.
 
 ## Optional UIGraph Lens Evidence
 

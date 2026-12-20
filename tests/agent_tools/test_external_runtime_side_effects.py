@@ -7,13 +7,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-import pytest
-
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(PROJECT_ROOT))
-REVIEW_SCAN = (
-    PROJECT_ROOT / "tools" / "repository" / "github" / "review_backlog_scan.sh"
-)
 DEPENDENCY_REVIEW = (
     PROJECT_ROOT
     / "tools"
@@ -37,27 +32,10 @@ def clean_runtime_environment() -> dict[str, str]:
     return environment
 
 
-@pytest.mark.parametrize(
-    ("script", "arguments", "marker"),
-    (
-        (
-            REVIEW_SCAN,
-            ("--root", str(PROJECT_ROOT), "--check", "stale"),
-            "control_root_missing",
-        ),
-        (
-            DEPENDENCY_REVIEW,
-            ("--root", str(PROJECT_ROOT)),
-            "runtime_root_required",
-        ),
-    ),
-)
-def test_shell_tools_fail_without_explicit_runtime_root(
-    script: Path, arguments: tuple[str, ...], marker: str
-) -> None:
-    """Legacy source-local execution is rejected before any write."""
+def test_dependency_review_fails_without_explicit_runtime_root() -> None:
+    """Reject source-local execution before any write."""
     result = subprocess.run(
-        ["bash", str(script), *arguments],
+        ["bash", str(DEPENDENCY_REVIEW), "--root", str(PROJECT_ROOT)],
         cwd=PROJECT_ROOT,
         env=clean_runtime_environment(),
         check=False,
@@ -65,28 +43,4 @@ def test_shell_tools_fail_without_explicit_runtime_root(
         text=True,
     )
     assert result.returncode == 2
-    assert marker in result.stderr
-
-
-def test_review_scan_publishes_external_report(tmp_path: Path) -> None:
-    """The scan report and status are outside the source checkout."""
-    control = tmp_path / "control"
-    repo = control / "repo"
-    runtime = tmp_path / "runtime"
-    repo.mkdir(parents=True)
-    environment = clean_runtime_environment()
-    environment.update(
-        AGENT_CANON_RUNTIME_ROOT=str(runtime),
-        AGENT_CANON_CONTROL_PARENT_ROOT=str(control),
-    )
-    result = subprocess.run(
-        ["bash", str(REVIEW_SCAN), "--root", str(repo), "--check", "stale"],
-        cwd=PROJECT_ROOT,
-        env=environment,
-        check=False,
-        capture_output=True,
-        text=True,
-    )
-    assert result.returncode == 0, result.stderr
-    assert not list(repo.rglob("*"))
-    assert list(runtime.rglob("review_backlog_scan.md"))
+    assert "runtime_root_required" in result.stderr

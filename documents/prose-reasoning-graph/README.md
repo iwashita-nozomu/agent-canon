@@ -6,9 +6,7 @@ upstream design ../README.md AgentCanon document index
 upstream design ../structured-analysis/README.md structured analysis package boundary
 upstream design ../structured-analysis/graph-dsl.md shared Graph DSL Core storage contract
 downstream design dsl-spec.md normative DSL and graph contract
-downstream design ../../tools/runtime/dispatch/agent-canon/src/prose_reasoning_graph.rs tool usage documentation
 downstream design ../../agents/skills/prose-reasoning-graph.md skill handoff contract
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/prose_reasoning_graph.rs current MVP implementation
 @dependency-end
 -->
 
@@ -41,11 +39,8 @@ projection rules, validation rules, and extension contract live here.
   graph.
 - Corpus hints may be inferred from source text and user prompt, then exported
   as projection metadata for retrieval and evaluation calibration.
-- [documents/tools/prose_reasoning_graph.md](../tools/prose_reasoning_graph.md) owns CLI usage and operator flow.
 - [agents/skills/prose-reasoning-graph.md](../../agents/skills/prose-reasoning-graph.md) owns skill selection, handoff, and
   authority boundaries.
-- `tools/runtime/dispatch/agent-canon/src/prose_reasoning_graph.rs` owns the current MVP
-  implementation and must be kept in sync with the DSL spec.
 
 ## Expansion Rule
 
