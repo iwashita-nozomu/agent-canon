@@ -9,14 +9,9 @@ upstream design ../../documents/runtime/bootstrap-runtime.md explicit runtime li
 
 # Parent AgentCanon readback checklist
 
-This is a readback checklist, not a vendor or submodule update procedure.
-
-- Qualify the source object as `iwashita-nozomu/agent-canon#<number>`.
-- Fetch and record the merged AgentCanon `main` commit and tree.
-- Keep the parent project source-free: no `vendor/agent-canon`, `.gitmodules`,
-  root projection, source symlink, or copied AgentCanon policy.
-- Run the parent-owned validation using its own Docker/test entrypoint.
-- If AgentCanon tools are needed, use an explicit control parent and runtime
-  root through `bootstrap.sh`; do not use source-local cache, reports, or evals.
-- Record source, runtime, project-test, and archive evidence separately.
-- Remove the exact task runtime and Docker resources after readback.
+Read back the merged AgentCanon main commit and tree for the qualified Issue/PR.
+Use [source publication handoff](source-publication-parent-handoff.md) and verify
+with the parent-owned Docker/test runner. Keep source-free: no vendor/submodule,
+projection, source link or copied policy. Use the explicit Bootstrap root only
+if tools are needed; keep source, runtime, project-test and archive evidence
+separate and remove exact task-owned runtime resources only after readback.

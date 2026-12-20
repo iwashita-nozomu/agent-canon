@@ -35,102 +35,38 @@ HTTPS の資格情報や SSH の鍵が interactive shell と同じとは限り�
 
 ## 実際の確認手順
 
-まず、local と `origin` が一致しているかを見ます。
-
 ```bash
-git rev-parse HEAD
-git rev-parse origin/main
-```
-
-次に、mirror 先の実際の先頭を見ます。fetch 済みの local tracking ref ではなく、remote 本体を見るのが安全です。
-
-```bash
+git rev-parse HEAD origin/main
 git ls-remote <mirror-remote> refs/heads/main
 ```
 
-差分件数は、次で見られます。
-
-```bash
-git rev-list --count <mirror-remote>/main..origin/main
-```
-
-ただし、このコマンドは local の tracking ref を使うので、厳密に見たいときは先に `git fetch <mirror-remote>` するか、`ls-remote` の結果を優先します。
+Remote 本体を優先します。差分件数は mirror を fetch した後
+`git rev-list --count <mirror-remote>/main..origin/main`。
 
 ## mirror が遅れているときの通し方
 
 ### 1. remote 設定を確認する
 
-```bash
-git remote -v
-git config --get-all remote.<mirror-remote>.pushurl
-git --git-dir=/mnt/git/<repo>.git config --get remote.<mirror-remote>.url
-```
-
-少なくとも、local repo と bare repo の両方で mirror remote が正しい必要があります。
-
-SSH を使うなら、どちらも次の形にそろえるのが分かりやすいです。
-
-```text
-git@<host>:<org>/<repo>.git
-```
+`git remote -v` と `git config --get-all remote.<mirror-remote>.pushurl`、
+bare repo の remote URL を照合。SSH URL は `git@<host>:<org>/<repo>.git`。
 
 ### 2. まずは direct push を試す
 
-```bash
-git push <mirror-remote> main
-```
-
-これで通れば、mirror 経路の問題ではなく bare repo hook 側の問題です。
+認可された更新なら `git push <mirror-remote> main`。Direct のみ成功するなら bare hook と実行ユーザーを調べます。
 
 ### 3. bare repo mirror を確認する
 
-```bash
-sed -n '1,120p' /mnt/git/<repo>.git/hooks/post-receive
-sed -n '1,120p' /mnt/git/<repo>.git/config
-```
-
-bare repo 側で `git push --mirror <mirror-remote>` を呼ぶ設計なら、hook と bare repo の remote 設定が一致している必要があります。
+Bare 側の `hooks/post-receive` が使う remote と `config` を照合。既存の mirror 指令を見て、direct push と区別します。
 
 ### 4. 認証方式を決める
 
-この環境で一番詰まりやすいのは認証です。症状が
-
-```text
-fatal: could not read Username for 'https://<host>': terminal prompts disabled
-```
-
-であれば、HTTPS remote は見えていても資格情報が渡っていません。
-
-対策は次のどちらかです。
-
-- HTTPS token を credential helper 経由で渡す
-- SSH remote に切り替えて、bare repo と local repo の両方で鍵を使う
-
-SSH を使う場合は、次も確認します。
-
-```bash
-ssh -T git@<host>
-```
-
-ここで
-
-```text
-Permission denied (publickey)
-```
-
-が出るなら、鍵ファイルはあっても mirror 先への登録がまだです。
+HTTPS の `terminal prompts disabled` は非対話資格情報を確認。既存 credential
+helper か SSH を使い、`ssh -T git@<host>` は対象ユーザーで実行。公開鍵エラーは
+鍵の選択と相手側の登録・権限を確認します。
 
 ### 4.1 SSH 鍵を作る
 
-```bash
-ssh-keygen -t ed25519 -C "<email-or-label>" -f ~/.ssh/<mirror-key>
-```
-
-```bash
-cat ~/.ssh/<mirror-key>.pub
-```
-
-この公開鍵を mirror 先に登録してから、再度 `ssh -T git@<host>` を試します。
+鍵が必要な場合は `ssh-keygen -t ed25519 -C "<email-or-label>" -f ~/.ssh/<mirror-key>`。相手側へ登録するのは `.pub` のみ。再度 SSH を確認。
 
 ### 4.2 SSH config をそろえる
 
@@ -143,13 +79,8 @@ Host <host>
   StrictHostKeyChecking accept-new
 ```
 
-この設定があると、local repo と bare repo の両方で同じ鍵を使いやすくなります。
+Local と bare hook の SSH 実行環境で意図した設定を使います。
 
 ### 5. 通ったあとに再確認する
 
-```bash
-git ls-remote <mirror-remote> refs/heads/main
-git rev-parse HEAD
-```
-
-この 2 つが一致すれば、少なくとも `main` の mirror は完了です。
+`git ls-remote <mirror-remote> refs/heads/main` が `git rev-parse HEAD` と一致すれば main が同期済み。

@@ -72,43 +72,17 @@ cgroup を検証します。cycle、bounded depth、read race、PID reuse、name
 
 ## fingerprint と順序
 
-snapshot fingerprint は snapshot 内容 hash、freshness は event ID です。同一内容の
-新しい観測を fingerprint 差だけで stale としません。
+Snapshot hash identifies content; event ID establishes freshness even for unchanged
+contents. Combine fresh lock-held observation, reservation receipt/device/inode,
+and full selected UUIDs. Allocation, plan, exact environment, context, result
+and terminal evidence share the composite; terminal append does not change it.
 
-lock-held observation (`S_lock`)、reservation receipt、lock の device/inode、selected
-UUID を結合して composite admission fingerprint を作ります。この composite は
-`GPUAllocation`、plan freeze、`build_admitted_environment`、task context、result、
-terminal/closeout evidence で同一値を参照します。terminal evidence の追記は admission
-composite 自体を変更しません。
-
-以下の sequence と CLI handshake は managed experiment adapter の固定契約です。
-provider-independent direct command は同じ NVIDIA evidence、BUSY/UNKNOWN/FREE
-分類、full UUID lock、lock-held fresh readback、plan freeze を再利用しますが、
-外部 provider protocol と completion coverage を要求しません。direct route の
-正本は [documents/experiments/gpu-direct-command.md](gpu-direct-command.md) です。
-
-managed experiment の実行順序は次の固定 sequence です。
-
-```text
-S0
- -> candidate
- -> UUID lock
- -> lock-held fresh S_lock
- -> XML/process validation
- -> composite admission fingerprint
- -> plan freeze
- -> admitted environment
- -> CUDA/NVIDIA visibility
- -> experiment-runner-admitted
- -> terminal evidence
- -> lock release
-```
-
-plan freeze 前に selected visibility を生成しません。reservation lock は外部 CLI の
-worker と descendants の quiescence、terminal result、completion coverage が provider
-result で成立するまで保持します。CLI が存在しない、result schema が異なる、result が壊れて
-いる、request fingerprint が不一致、または quiescence/completion coverage が証明できない
-場合は typed fail です。
+Managed route: S0 → candidate → UUID lock → fresh S_lock → XML/PID validation →
+composite → frozen plan → exact CUDA/NVIDIA env → admitted provider → terminal →
+release. The [direct adapter](gpu-direct-command.md) shares observations, lock
+and plan, without provider coverage. Keep locks through quiescence and coverage;
+missing CLI, corrupt result, schema or fingerprint mismatch and missing proof
+are typed failures.
 
 ## 固定 CLI handshake
 
@@ -166,16 +140,8 @@ non-empty identifier の順序と重複禁止を検証し、その値を整数 o
 
 ## 検証と成果物
 
-owner tests は次の7 behavior を固定します。
-
-1. ambiguous XML/PID join の fail-closed。
-2. proc race/PID reuse の fail-closed。
-3. MIG/physical UNKNOWN closure。
-4. lock-bound composite fingerprint の各構成要素。
-5. plan freeze 前の CUDA/NVIDIA visibility 禁止。
-6. admission probe の signal/kill 禁止。
-7. `pstree` 不在かつ proc 完全な ancestry の継続。
-
-fake CLI protocol test は固定 local ExperimentRunner clone や `PYTHONPATH` fallback を
-使いません。実機 GPU がない場合、static/owner test pass は実機 GPU pass ではなく、
-`gpu_validation_blocker=<reason>` として closeout に残します。
+Owner tests cover ambiguous XML joins, proc race/PID reuse, UNKNOWN
+closure, composite components, no pre-freeze visibility, no probe signals,
+and complete proc evidence without `pstree`. Fake CLI tests must not depend
+on local provider checkout or `PYTHONPATH` fallback. Static evidence is not
+GPU evidence; record `gpu_validation_blocker=<reason>` when necessary.

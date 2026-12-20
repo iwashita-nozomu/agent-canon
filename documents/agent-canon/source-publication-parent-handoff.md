@@ -10,23 +10,12 @@ upstream implementation ../../bootstrap.sh owns runtime lifecycle and eval colle
 
 # Source publication handoff
 
-The AgentCanon source checkout publishes only its reviewed branch/PR and
-merged `main` identity. It does not stage a parent gitlink, create a parent
-projection, or write parent lifecycle records.
+Source publishes the reviewed PR and merged `main`; parent reads it back and
+runs its own validation. Handoff records qualified Issue/PR, branch, merge
+commit/tree, focused/profile checks, external runtime and cleanup readback,
+collection and any requested archive publication receipt.
 
-The handoff packet names:
-
-- qualified repository and Issue/PR;
-- source branch, merge commit, and tree digest;
-- focused and runtime-profile validation results;
-- external runtime root and cleanup readback;
-- eval collection receipt and, when requested, archive publication receipt.
-
-The parent reads the merged `main` commit and performs parent-owned validation
-in its own repository. AgentCanon tool/eval artifacts remain under the explicit
-runtime root and are sent to `iwashita-nozomu/agent-canon-log` only through the
-typed archive publisher. A failed archive operation keeps its external spool
-and failure receipt for retry.
-
-No handoff may contain a vendor path, `.gitmodules` entry, root projection,
-source symlink, copied policy, or source-local generated artifact.
+Do not write parent records, vendor paths, gitlinks, source symlinks, projected
+or copied policy, or source-local artifacts. Use the
+[typed archive route](../runtime/runtime-log-archive.md#publication-sequence);
+failure retains spool and receipt.

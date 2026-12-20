@@ -35,73 +35,33 @@ reports remain readable when present.
 
 ## Evidence limits
 
-- **Codex roles:** the role producer checks registered configuration,
-  model/reasoning cost buckets, prohibitions, and routing order. Optional
-  `--runtime-log <path>` metrics are limited to recorded fields such as
-  `agent`, `tokens`, `latency_ms`, `retry_count`, `parent_intervention`,
-  `format_violation`, and `output_used`. Without runtime metrics the
-  configuration result remains available with
-  `ROLE_RUNTIME_METRICS_STATUS=missing`; compact runtime totals are `null`.
-  `eval collect` does not pass `--runtime-log`, so it does not supply those
-  optional metrics by itself.
-- **Recorded behavior:** `agent_behavior_eval.toml` scores evidence present in
-  the selected run. It cannot establish actions omitted from that evidence.
-  New behavior-event rows use `agent-canon.behavior-event.v1`; the accumulation
-  checker requires `workflow_attribution_kind` to match its owner/context lists
-  and `prompt_capture_status` to match redacted excerpt, digest, character-count,
-  and truncation fields. Legacy behavior-shaped rows remain migration warnings,
-  not canonical evidence. See the [workflow monitoring event fields](../../templates/agents/workflow_monitoring.md).
-- **Synthetic behavior scenarios:** `scenarios.json` separates request inputs,
-  fixture actions, and expected verdicts for a bounded calibration suite. The
-  opt-in route performs the fixture reads/writes in a temporary directory,
-  derives hashes and state readbacks from those results, and writes only through
-  the existing Eval report boundary. It checks fixed facts, readbacks, progress
-  changes, scope, typed-boundary contracts, and recorded metrics. Abstraction
-  judgments remain `review_required`; this execution validates the oracles, not
-  live-agent behavior, repeated-trial reliability, or an archived run result.
-- **Issue cases:** the historical manifest links issues to their original evidence. Scheduled collection runs the role producer.
-- **Review cases:** [`change-review/`](../fixtures/change-review/) contains
-  frozen contract and boundary patches, a proposed repair, a focused
-  recheck with prior finding identity, and an interrupted-host coverage record.
-  Independent boundary checks cover the normal caller API, the regression and
-  repair, and the distinct recheck regression. The rule-data case includes a
-  `.env` fixture for the OCR data-boundary check.
-  Run [`test_review_case_fixtures.sh`](../../tests/agent_tools/test_review_case_fixtures.sh)
-  for independent caller, boundary, recheck, and interruption-fixture checks.
-  Keep [`oracle.md`](../fixtures/change-review/oracle.md) out of evaluator context.
-  These inputs and the linked Issue-manifest rubrics do not execute a reviewer
-  or establish general precision/recall; live review observations remain
-  external to `eval collect`.
+- **Roles:** Optional `--runtime-log` fields such as agent, tokens, latency,
+  retries, interventions, format violations and output use are observed only.
+  `eval collect` omits runtime metrics; status is `ROLE_RUNTIME_METRICS_STATUS=missing`,
+  totals `null`.
+- **Behavior:** Scores recorded actions only. Canonical `agent-canon.behavior-event.v1`
+  binds `workflow_attribution_kind` to owner/context and `prompt_capture_status`
+  to redacted excerpt, digest, count and truncation. Legacy rows are migration
+  warnings; see [event fields](../../templates/agents/workflow_monitoring.md).
+- **Synthetic:** Fixture actions/readbacks supply facts and hashes from temporary
+  files. Abstraction stays `review_required`. Calibration is not live behavior,
+  reliability or archived evidence.
+- **Review:** [Frozen fixtures](../fixtures/change-review/) cover original,
+  repair, targeted recheck, host interruption and OCR `.env` boundary. Run the
+  [independent fixture checks](../../tests/agent_tools/test_review_case_fixtures.sh);
+  keep [oracle](../fixtures/change-review/oracle.md) out of evaluator context.
+  These fixtures and issue rubrics are not live precision/recall or collections.
 
 ## Behavior Eval Closeout Gate
 
-Use bootstrap collection when accumulated role reports
-are required. The command writes producer logs and `collection.json` to the
-external runtime spool.
-
-Set `BOOTSTRAP` to the installed source's absolute `bootstrap.sh` path, and set
-`ROOT`, `TARGET`, and a unique `RUN_ID` to the authorized control root, target
-repository, and run identity:
-
-```bash
-"$BOOTSTRAP" --control-parent-root "$ROOT" \
-  eval collect --root "$TARGET" --run-id "$RUN_ID"
-"$BOOTSTRAP" --control-parent-root "$ROOT" \
-  eval sync --run-id "$RUN_ID"
-```
-
-Run `eval sync` when the selected work requires archive publication. It hands
-the collection to the host archive adapter; successful publication requires
-remote readback. For the checker, failure handling, and publication status,
-follow the [Eval accumulation Skill](../../agents/skills/agent-eval-accumulation.md).
-`eval-accumulation-check` validates the declared report families and their
-artifact identity; it does not prove that a route was followed in a live task.
-
-The CI route follows the same boundary: [static gates](../../.github/workflows/agent-canon-static-gates.yml)
-collect on `push` to `main`, while pull requests run the selected static `eval`
-unit. CI collection is
-not remote publication; the host archive adapter owns that step. See the
-[main-change collection contract](../../documents/runtime/runtime-log-archive.md#main-change-eval-collection).
+Use the [collection and archive route](../../documents/runtime/runtime-log-archive.md#collection-contract)
+for accumulated role reports; `collection.json` and producer logs belong in
+the external spool. Sync only when publication is selected, and require
+remote readback. The [Eval skill](../../agents/skills/agent-eval-accumulation.md)
+owns failure and status; `eval-accumulation-check` validates report families and
+artifact identity, not live task routing. See
+[main-change collection](../../documents/runtime/runtime-log-archive.md#main-change-eval-collection)
+for CI; collection is not publication.
 
 ## Protocol Feedback Boundary
 

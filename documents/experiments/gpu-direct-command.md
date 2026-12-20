@@ -171,45 +171,13 @@ Direct-mode evidence explicitly records `managed_provider_required=false`.
 
 ## Validation
 
-Provider-independent fake tests:
+Run owner tests `cargo test --manifest-path tools/runtime/dispatch/agent-canon/Cargo.toml --test direct_gpu_native`
+and `python3 -m pytest tests/tools/test_run_gpu_container.py -q`.
 
-```text
-cargo test --manifest-path tools/runtime/dispatch/agent-canon/Cargo.toml --test direct_gpu_native
-python3 -m pytest tests/tools/test_run_gpu_container.py -q
-```
-
-Validation of this optional adapter imports JAX only inside the admitted child:
-
-```text
-agent-canon run-gpu-command \
-  --gpu-count 1 \
-  --min-free-memory 2147483648 \
-  -- python3 -c \
-  'import jax; assert jax.default_backend() == "gpu"; print(jax.devices())'
-```
-
-A real Docker smoke of the optional adapter uses the same wrapper invocation on both
-CDI-capable and all-only hosts:
-
-```text
-agent-canon run-gpu-command \
-  --gpu-count 1 \
-  --min-free-memory 2147483648 \
-  -- bash tools/validation/ci/runners/run_gpu_container.sh \
-  --image <canonical-image> -- python3 -c \
-  'import jax; assert jax.default_backend() == "gpu"; print(jax.devices())'
-```
-
-A GPU-heavy test or benchmark requiring reservation uses the same adapter, for example:
-
-```text
-agent-canon run-gpu-command \
-  --gpu-count 1 \
-  --min-free-memory 8589934592 \
-  -- python3 -m pytest tests/gpu/test_heavy_backend.py -q
-```
-
-Acceptance requires both fake NVIDIA coverage and real-device evidence for claims that depend on
-CUDA/JAX runtime behavior. Static tests, CPU-only tests, and a machine without `nvidia-smi` do not
-constitute real GPU verification; closeout must record `gpu_validation_blocker=<reason>` for the
-unverified claims.
+For a real Docker check, pass the same `run_gpu_container.sh --image <canonical-image> -- <argv...>`
+under `run-gpu-command --gpu-count 1 --min-free-memory <bytes> --` on CDI-capable
+and all-only hosts. The admitted child imports JAX, requires the GPU backend
+and reads devices. For a direct check or GPU-heavy test, use the same admission
+wrapper around its existing argv. CUDA/JAX runtime claims require fake NVIDIA
+coverage plus real-device evidence; report `gpu_validation_blocker=<reason>`
+if only static/CPU evidence was available.

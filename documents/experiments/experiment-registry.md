@@ -41,44 +41,23 @@ Pythonの実行入口、出力ディレクトリの生成はプロジェクト�
 
 ## 正本ファイル
 
-- `experiments/registry.toml`
+`experiments/registry.toml` is required for managed runs; absence yields
+`gpu_source_path_registry_missing` before launch, with no alternative.
+Each topic records `name`, `status`, `topic_dir`, `topic_readme`,
+`canonical_entrypoint`, `result_root`, `report_root`, `default_variant`,
+`smoke_inner_command`, `formal_inner_command`, and optional
+`required_eval_artifacts` / `optional_eval_artifacts`.
 
-この exact path は managed run の必須 source closure です。存在しない場合は
-`gpu_source_path_registry_missing` で launch 前に失敗します。optional registry、
-別名 file、direct command、または compatibility fallback はありません。
+The README links question, comparison, commands, settings, renderer,
+output schema, run-name rules. `result_root` includes per-run logs.
+Both commands require `{run_dir}` and `{config_path}` and use the
+`config.yaml` snapshot. Optional placeholders: `{config_source_path}`,
+`{stdout_log_path}`, `{stderr_log_path}`, `{startup_log_path}`.
 
-この file では、少なくとも次を topic ごとに持ちます。
-
-- `name`
-- `status`
-- `topic_dir`
-- `topic_readme`
-- `canonical_entrypoint`
-- `result_root`
-- `report_root`
-- `default_variant`
-- `smoke_inner_command`
-- `formal_inner_command`
-- 必要なら `required_eval_artifacts`
-- 必要なら `optional_eval_artifacts`
-
-`topic_readme` は、実験内容、問い、比較対象、標準コマンド、設定正本、`visualization.py` renderer、
-出力 schema、run_name 規則を辿る入口です。`result_root` は
-`result/<run-id>/` だけでなく、各 run の `result/<run-id>/logs/` も含む
-runtime artifact surface として扱います。
-
-`smoke_inner_command` と `formal_inner_command` は `{run_dir}` に加えて `{config_path}` を含めます。
-checked-in 設定正本は topic の `config.yaml` に置きます。managed runner は run 開始前に
-`result/<run-id>/config.json` と `result/<run-id>/config_source.yaml` を書き出し、inner command はその
-snapshot から今回 run の設定を復元します。必要な topic では `{config_source_path}`、
-`{stdout_log_path}`、`{stderr_log_path}`、`{startup_log_path}` も registered command で参照できます。
-
-command は Python interpreter の直後に exact canonical
-`experiments/<topic>/run.py` を置きます。managed adapter は placeholder 解決後の
-残り argv と entrypoint を fd-bound source snapshot に置き換え、snapshot の
-`main()` を 1 つの generic ff97 case として実行します。registry command が topic
-作成 tool、managed runner 自身、別 scheduler、または live source callable を再帰
-呼び出ししてはいけません。
+Place exact `experiments/<topic>/run.py` after the Python interpreter.
+The managed adapter uses resolved argv and the fd-bound snapshot's
+`main()` as one ff97 case; do not recurse into a creator, runner,
+scheduler or live source callable.
 
 ## branch-only topics
 
@@ -114,20 +93,26 @@ agent-canon update-latest-result experiments/<topic>/result --variant <variant>
 
 ## server 実行ルール
 
-- project `Makefile` は registry の smoke / formal command へ到達する target を持ちます。標準名は `make experiment-smoke TOPIC=<topic>` と `make experiment-formal TOPIC=<topic>` です。
-- formal run は `tools/bin/agent-canon run-managed-experiment` を使います。Rust の managed owner が registry/config snapshot、immutable source snapshot、external admitted-runner protocol を統合します。
-- 可能なら Make target の内側で `--use-registered-command formal` を使い、registry の formal command をそのまま実行します。
-- GPU run では full physical/MIG UUID admission environment が generic runner
-  construction 前に確定します。CPU/index/prefix/direct/compatibility fallback は
-  formal evidence になりません。
-- `run_manifest.json` には registry snapshot を残し、あとで「どの topic のどの正本 command を使ったか」を辿れるようにします。
-- checked-in 設定正本は topic の `config.yaml` に置きます。managed runner は `config.json` に今回 run の設定 dictionary と path map を残し、`config_source.yaml` に checked-in `config.yaml` のコピーを残します。`run_manifest.json` からも `config_path` と `config_source_path` を辿れるようにします。
-- run 開始時点の再現情報は managed runner が `command.json`、`environment.json`、`source_snapshot.json` に保存します。`command.json` は placeholder 解決後の command と cwd、`environment.json` は全 environment key を記録し secret-like key の値を redaction します。`source_snapshot.json` は topic source、registry、command source、runner source、dirty source file の bytes / sha256 と git status を持ちます。
-- 各 managed run は `result/<run-id>/logs/` を持ちます。top-level `run.log` は runner が管理する互換ログで、追加の stdout / stderr、tool log、diagnostic log は `logs/` 配下へ置きます。
-- managed runner は標準で `logs/startup.jsonl`、`logs/stdout.log`、`logs/stderr.log` を作ります。`config.yaml` 欠落 preflight、command 起動失敗、子 process の非ゼロ終了は failed run として `run_manifest.json`、`eval_manifest.json`、`artifact_manifest.json`、対応する `logs/` artifact に残します。
-- run 終了時には `artifact_manifest.json` を書き、`result/<run-id>/` 内の managed file、raw result、summary、log の relative path、bytes、sha256 を記録します。`artifact_manifest.json` 自身は digest 対象から外します。
-- 可視化は `experiments/<topic>/visualization.py` の renderer を入口にします。renderer は `summary/` の compact artifact と `raw/` の必要な入力を読み、HTML/画像を生成します。formal run の起動や設定正本にはしません。既定 template は notebook を生成しません。
-- `required_eval_artifacts` と `optional_eval_artifacts` は managed run root から自動収集したい eval artifact pattern を表します。topic template の既定 required eval は `summary/summary.json` と `summary/cases.jsonl` とし、旧 root-level path へ fallback しません。managed file と managed log (`run_manifest.json`、`eval_manifest.json`、`run.log`、`artifact_manifest.json`、`command.json`、`config_source.yaml`、`environment.json`、`source_snapshot.json`、`logs/startup.jsonl`、`logs/stdout.log`、`logs/stderr.log`) は `artifact_manifest.json` で辿ります。
+Project Make owns smoke/formal targets (`make experiment-smoke TOPIC=<topic>`,
+`make experiment-formal TOPIC=<topic>`). Formal uses `run-managed-experiment`
+and preferably `--use-registered-command formal`. Full GPU/MIG UUID admission
+precedes generic runner construction; CPU, index, prefix, direct and compatibility
+fallback are not formal evidence.
+
+`run_manifest.json` links registry/config snapshots and their paths.
+`config.json` holds the run dictionary/path map; `config_source.yaml` copies
+topic config. `command.json` records resolved argv and cwd, `environment.json`
+all keys with secret-like values redacted, `source_snapshot.json` topic/registry/
+command/runner and dirty bytes, hashes, Git status.
+
+Each run keeps wrapper `run.log` and `logs/` (startup JSONL, stdout/stderr,
+tool/diagnostic logs). Missing config, spawn failure and nonzero child exit
+remain failed runs in run/eval/artifact manifests and logs. The artifact
+manifest covers managed files, raw, summary, logs by relative path, bytes
+and SHA-256, excluding itself. Default required eval files:
+`summary/summary.json`, `summary/cases.jsonl`; no root-level fallback.
+The topic renderer reads raw/summary and emits figures, never launching the
+formal job or owning config. No default notebook.
 
 ## validation
 

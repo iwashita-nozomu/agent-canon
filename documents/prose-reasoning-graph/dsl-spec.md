@@ -452,70 +452,38 @@ only when that support edge is absent.
 
 ## Identifier Conventions
 
-Identifiers are graph-local and stable for one ingest/analyze run. They must be
-compact enough for rewrite packets and human review.
+IDs are graph-local and stable for a run; adapters preserve native locators
+in payload without replacing graph IDs.
 
-| Pattern | Meaning |
-| ------- | ------- |
-| `source:document` | Source document node. |
-| `section:<n>` | Markdown section node in source order. |
-| `p:<n>` | Paragraph node in source order. |
-| `s:<n>` | Sentence node in source order. |
-| `edu:<n>` | Elementary discourse unit in source order. |
-| `concept:<n>` | Concept term node. |
-| `phase:<n>` | Rhetorical move node aligned to paragraph order. |
-| `claim:<n>` | Claim node. |
-| `evidence:<n>` | Evidence node. |
-| `experiment:<kind>:<n>` | Experiment layer node. |
-| `projection:profile` | Projection metadata node. |
-| `explanation:summary` | Explanation metadata node. |
-| `view:<profile>:<n>` | Derived projection-view id in exported projections. |
-| `diag:<rule>` | Document-level diagnostic. |
-| `diag:<rule>:<target>` | Targeted diagnostic. |
-| `op:<kind>:<targets>` | Edit operation id. |
-
-External adapters must preserve their own stable source locator in payload
-fields instead of replacing these graph-local ids with language-native ids.
+| Identity | Pattern |
+| --- | --- |
+| Document | `source:document` |
+| Source order | `section:<n>`, `p:<n>`, `s:<n>`, `edu:<n>` |
+| Term, paragraph-aligned move, claim, evidence | `concept:<n>`, `phase:<n>`, `claim:<n>`, `evidence:<n>` |
+| Experiment | `experiment:<kind>:<n>` |
+| Projection metadata/view, explanation | `projection:profile`, `view:<profile>:<n>`, `explanation:summary` |
+| Document/target diagnostic | `diag:<rule>`, `diag:<rule>:<target>` |
+| Edit | `op:<kind>:<targets>` |
 
 ## Relation Kinds
 
-The MVP relation registry includes:
+- Form and display: `contains` (section/paragraph/sentence), `precedes`
+  (source order uses `hard_before`), `related_to` (co-occurrence/adjacency),
+  `realizes_move` (paragraph→genre move).
+- Cross-unit: `requires` (premise/definition/condition/reader state),
+  `refines` (specializes/qualifies/operationalizes), `generalizes`
+  (abstracts), `concludes` (decision supported by earlier units).
+- Paragraph transitions: `elaborates`, `contrasts`, `causes`,
+  `exemplifies`, `limits` (risk or limitation).
+- Evidence: `stated_in` links claim to source sentence; `supports` links
+  evidence to claim. `explains_directory` links README to parent;
+  `has_responsibility` links directory to projection.
+  `targets_document`/ `references_canonical` link a finding to affected /
+  likely canonical record.
 
-- `contains`: form containment, such as section to paragraph or paragraph to
-  sentence.
-- `precedes`: presentation order edge. A source-order edge uses
-  `order_kind=hard_before`.
-- `related_to`: concept co-occurrence or concept adjacency.
-- `realizes_move`: paragraph realizes a phase or genre move.
-- `requires`: one text unit requires a prior premise, definition, condition,
-  or reader-state update.
-- `refines`: one text unit specializes, qualifies, or operationalizes another.
-- `generalizes`: one text unit abstracts from examples, evidence, or local
-  observations.
-- `concludes`: one text unit states a conclusion or decision that depends on
-  earlier units.
-- `elaborates`: next paragraph develops the previous material.
-- `contrasts`: next paragraph contrasts or qualifies previous material.
-- `causes`: next paragraph states cause, result, or inference.
-- `exemplifies`: next paragraph gives an example.
-- `limits`: next paragraph states limitation or risk.
-- `stated_in`: claim is stated in a source sentence.
-- `supports`: evidence supports a claim.
-- `explains_directory`: README file describes its parent directory.
-- `has_responsibility`: directory node points to a derived
-  `directory_responsibility` projection node.
-- `targets_document`: document-canon finding points to the affected document
-  record.
-- `references_canonical`: document-canon finding points to the likely
-  canonical document record.
-
-Relation payloads must explain the basis for inferred relations when the
-relation was not directly encoded in the source.
-
-Relations used for projection ordering must state whether they participate in
-the selected ordering DAG. Symmetric or non-ordering relations such as contrast,
-coreference, paraphrase, and equivalence must use `order_kind=none` unless a
-profile-specific projection explicitly promotes them to an ordering constraint.
+Inferred edges record basis. Declare ordering participation explicitly.
+Contrast, coreference, paraphrase and equivalence use `order_kind=none`
+unless promoted by a profile.
 
 ## Canonical Graph And Projection Views
 
@@ -666,19 +634,8 @@ cannot be required by general prose workflows.
 
 ## Validation Requirements
 
-A graph-producing implementation must validate:
-
-- every node references an existing document;
-- every edge references existing nodes;
-- every object uses a registered layer or documented extension namespace;
-- source-derived nodes carry provenance;
-- generated nodes declare their generation basis;
-- diagnostics use registered rule ids;
-- edit operations include provenance and history effect;
-- projections declare which ordering subgraph they use;
-- handoff packets preserve receiving-skill authority boundaries.
-
-Markdown or prose-only documentation changes that touch this specification
-must run the repository Markdown checks and, when implementation headers change,
-dependency-header checks. Implementation changes must also run the targeted
-prose graph tests.
+Check node/document and edge/node references, registered layers or documented
+extensions, source provenance, generated-node basis, diagnostic rule IDs,
+edit provenance/history effect, selected ordering subgraph and receiving
+skill authority. Apply Markdown checks for prose, dependency-header checks
+when headers change, and targeted graph tests for implementation changes.

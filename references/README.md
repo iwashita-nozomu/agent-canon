@@ -27,18 +27,12 @@ or cite the existing note when one exists.
 
 ## Indexes
 
-- [AgentCanon Technology Bibliography](agent-canon-technology-bibliography.md)
-  maps implementation and runtime surfaces to consulted technical sources.
-- [GPT-5.6 ベンチマークの適用範囲](gpt-5.6-benchmark-policy-status.md)
-  から、過去の調査と現行規約を区別して参照できます。
-- [Workflow references](../agents/workflows/workflow-references.md) indexes
-  workflow, review, research, and reporting sources.
+- [Technology bibliography](agent-canon-technology-bibliography.md)
+- [GPT-5.6 ベンチマークと適用範囲](gpt-5.6-benchmark-policy-status.md)
+- [Workflow references](../agents/workflows/workflow-references.md)
 
-When a task uses an external source in an answer, report, design, benchmark, or
-workflow rule, record it once in an existing durable source note. At minimum record URL or DOI,
-access date, the claim used, known limitations, adoption or exclusion decision,
-and whether a downloaded artifact was retained or intentionally left outside the
-tracked tree.
+Record each used source once: URL/DOI, date, supported claim, limits,
+adoption/exclusion and artifact retention decision. Reuse existing notes.
 
 ## Source Passages
 
@@ -51,41 +45,23 @@ visibility for any retained text.
 
 ## DOI Metadata Lookup
 
-When a DOI is already known and bibliographic identification is useful, run this
-lookup from the host shell. By default, it uses DOI Foundation content
-negotiation, which selects the registration agency for the DOI, and requests
-CSL JSON:
+For a known DOI, use the host's existing route:
 
 ```bash
 bash tools/analysis/documents/literature_metadata.sh "10.1234/example.doi" \
   > /tmp/example.csl.json 2> /tmp/example.provenance.md
 ```
 
-Use `--provider crossref` only when the DOI is known to be registered with
-Crossref and the Crossref REST API is the intended source:
+Default DOI content negotiation chooses the agency. Use `--provider crossref`
+only for known Crossref DOI and intended REST lookup; DataCite is not returned.
+The host sends the CSL JSON Accept header with curl, returns unmodified stdout
+and route/DOI/URL/time stderr, and does not fetch full text, discover, cache or
+change runtime networking. Discard stdout on nonzero exit.
 
-```bash
-bash tools/analysis/documents/literature_metadata.sh --provider crossref "10.1234/example.doi" \
-  > /tmp/example.csl.json 2> /tmp/example.provenance.md
-```
-
-The host shell is the network caller for this command; it does not change the
-shared tool runtime's network configuration. It sends the DOI to the selected
-provider with `Accept: application/vnd.citationstyles.csl+json`, writes response
-bytes unchanged to stdout, and writes the selected route, DOI, request URL, and
-retrieval time to stderr. It uses the host's existing `curl`; it does not perform
-broader discovery, maintain a cache, or fetch full text. A nonzero exit means
-retrieval failed; discard any response bytes already written to stdout.
-
-Keep the raw response only when it helps the research record. Otherwise record
-the source URL, retrieval time, and source identity check in the existing
-Markdown source note; do not create an artifact for every lookup. Metadata is a
-source identity aid, not evidence for a publication's claims. Crossref documents
-that the DOI resolver selects among registration agencies and that its own
-REST endpoint does not return a DataCite-registered DOI; see [Crossref content
-negotiation](https://www.crossref.org/documentation/retrieve-metadata/content-negotiation/)
-and the [Crossref REST API](https://www.crossref.org/documentation/retrieve-metadata/rest-api/)
-(accessed 2026-12-17). Verify the identity against the publication before use.
+Record checked identity and retrieval in the source note; raw JSON is optional
+and metadata is not claim evidence. See [Crossref negotiation](https://www.crossref.org/documentation/retrieve-metadata/content-negotiation/)
+and [REST API](https://www.crossref.org/documentation/retrieve-metadata/rest-api/)
+(accessed 2026-12-17).
 
 ## Optional PDF / HTML Materialization
 

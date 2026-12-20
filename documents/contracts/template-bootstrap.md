@@ -27,38 +27,25 @@ cd <your-project>
 git status --short --branch
 ```
 
-その checkout の README、agent instructions、setup files が clone 後の操作を決めます。README が
-clone をそのまま編集できる状態と定義していれば、別の初期化コマンドを追加しません。`project slug`、
-表示名、destination remote、build、execution、validation の設定は、その project が手順を文書化した場合に
-だけ行います。該当する手順がなければ、既定 script を推測せず未指定として扱います。
+Use the clone's README, instructions and setup files. Change slug, display
+name, remote, build and execution only as documented; do not invent an
+initializer for an editable clone.
 
 ## 2. Run project-owned validation
 
-clone 先の README、CI、Makefile などに書かれた validation を使います。実行前後の Git state を読み返し、
-初期化で変更したファイルとその理由を確認します。validation command が文書化されていなければ、その点を
-未確認として報告します。AgentCanon source、runtime lifecycle、または別 template の script を代用しません。
-
-Clone 後の default bootstrap は local/offline で実行できます。destination repository の作成や push は、
-その操作を明示的に選んだ場合に限ります。
+Run clone-owned validation; read back Git state to record changed paths.
+If no command is documented, say it is unverified; do not substitute another
+template or AgentCanon lifecycle. Local bootstrap is offline; create/push
+a destination only when selected.
 
 ## 3. Optional static seed
 
-Template maintainer が [Static Seed Export Contract](static-seed-export.md) を選択した場合、allowlist にある
-configuration を regular file として export し、`agent-canon-static-seed.json` に最小 provenance を記録します。
-この operation は maintainer-owned one-way export です。取り込まれた static seed は template/consumer が所有し、
-clone、bootstrap、通常 CI、product runtime は再生成しません。
-
-Static seed を採用した consumer だけに次の structural validation を行います。
-
-``` bash
-tools/bin/agent-canon docs check-bootstrap \
-  --root <static-seed-consumer-root> \
-  --static-seed-consumer
-```
-
-これは seed の provenance、regular-file surface、role reference closure、および禁止 runtime surface を検査します。
-この consumer validation は project の build/test validation を置き換えません。seed を採用していない project に
-`.codex` files や provenance を追加する理由にはなりません。
+When the maintainer chooses [static seed](static-seed-export.md), use one-way export
+against the allowlist, review regular files and `agent-canon-static-seed.json` and run the
+[consumer check](static-seed-export.md#source-free-consumer-validation).
+The consumer owns the resulting files; clone, bootstrap, CI and runtime do
+not regenerate them. The check does not replace build/test or justify adding
+seed files to non-adopters.
 
 ## 4. Live integration is separate
 

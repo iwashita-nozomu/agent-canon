@@ -18,19 +18,11 @@ unit に必要な証拠と固有の完了条件は各ファイルが所有しま
 
 ## Canonical Boundary
 
-一般 path の owner/class は、監査 unit、構造 contract、runtime projection manifest ではなく、
-対象 repository の `responsibility-scope.toml` だけが所有します。所有判定は tracked path
-`p` ごとに owner scope がちょうど一つ存在することを要求します。glob が現在の tracked
-path を一件も持たないことは、path の存在要求ではないため正常です。
-
-責務は次のように分離します。
-
-- `responsibility-scope.toml`: 実在する tracked path の owner/class の一意な対応。
-- `repo-structure-contract.toml`: required/optional path の存在と filesystem kind。
-- `audit-unit/*.md`: semantic change surface ごとの監査・修正・close 契約。
-
-したがって audit unit は broad path glob、tracked-tree coverage、owner overlap を再判定しません。
-選択された path は evidence であり、owner map でも unit selector でもありません。
+`responsibility-scope.toml` assigns exactly one owner/class to each tracked
+path. Empty glob matches are not missing paths. `repo-structure-contract.toml`
+owns required/optional existence and kind. Audit units own semantic
+inspection/repair/closure, not path coverage or overlap; paths are evidence,
+not selectors.
 
 ## Unit Selection And Evidence
 
@@ -55,18 +47,11 @@ agent-canon parent-repository-audit check \
 
 ## Unit Repair And Closure
 
-[監査・修正手順](../../agents/skills/parent-repository-audit.md#audit-and-repair-loop) に従います。
-path の昇順は一覧表示の順です。依存がある unit、または同じ対象へ書く unit だけ実行順を揃えます。
-
-```text
-selected -> evidence read -> pass
-                       \-> finding -> owner repair -> target readback -> closed
-```
-
-finding があっても全監査を途中で捨てません。repair が blocked または deferred の unit は
-閉じず、owner、blocker、attempted repair、欠けている readback を残し、独立した作業を進めます。
-failed/deferred が一件でもあれば全体を pass/closed に昇格させません。static evidence で
-十分な unit に無関係な runtime build や全 suite を要求しません。
+Use the [repair loop](../../agents/skills/parent-repository-audit.md#audit-and-repair-loop).
+List order is not execution priority; order dependencies/shared writes only.
+Static evidence can close a unit without unrelated builds. Keep independent
+units moving when blocked/deferred; record owner, blocker, attempted repair
+and missing readback. Any failed/deferred unit prevents overall pass/closed.
 
 ## Stable Failures
 
