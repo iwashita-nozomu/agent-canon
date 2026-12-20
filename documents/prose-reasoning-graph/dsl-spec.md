@@ -55,7 +55,6 @@ This specification is binding for:
 
 - prose graph layers and allowed prose MVP layer names;
 - graph visualization adapters and projection artifacts;
-- document responsibility contracts and responsibility-derived coverage checks;
 - directory responsibility projections derived from README and child artifact
   responsibility evidence;
 - document, node, edge, diagnostic, edit operation, judgement, and metadata
