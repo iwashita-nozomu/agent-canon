@@ -1607,27 +1607,6 @@ entries:
     tests:
       - tools/runtime/dispatch/agent-canon/tests/managed_experiment_native.rs
 
-  - id: html-artifact-access
-    public: true
-    summary: Prints SSH tunnel and static-server commands for remote HTML artifacts.
-    path: tools/runtime/dispatch/agent-canon/src/html_artifact_access.rs
-    family: experiments
-    role: helper
-    status: canonical
-    command: tools/bin/agent-canon html-artifact-access
-    dispatch: {runtime: rust, argv: ["tools/bin/agent-canon", "html-artifact-access"]}
-    writes: false
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-      - documents/tools/html_artifact_access.md
-      - documents/experiments/result-log-retention-and-visualization.md
-    tests:
-      - tests/tools/test_html_artifact_access.py
-
   - id: update-latest-result
     summary: Updates LATEST pointers for experiment result roots.
     path: tools/runtime/dispatch/agent-canon/src/latest_result.rs

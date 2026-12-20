@@ -23,14 +23,6 @@ language = "rust"
 summary = "Short task-routing tool documentation."
 
 [[tool]]
-id = "html-artifact-access"
-classification = "public"
-tool = "tools/runtime/dispatch/agent-canon/src/html_artifact_access.rs"
-doc = "documents/tools/html_artifact_access.md"
-language = "rust"
-summary = "Remote HTML artifact browser-access command documentation."
-
-[[tool]]
 id = "oop-python-readability"
 classification = "public"
 tool = "tools/runtime/dispatch/agent-canon/src/oop/python/readability.rs"
