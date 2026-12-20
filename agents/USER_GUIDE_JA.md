@@ -74,7 +74,6 @@ Rust の既存 first-class command は公開形を保ちます。
 
 ```bash
 agent-canon docs check ...
-agent-canon structured-analysis ...
 ```
 
 Python tool は flat な global executable にしません。schema-v2 parity fixture が確認済み

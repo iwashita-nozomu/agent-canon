@@ -72,7 +72,6 @@ Rust first-class commands retain their existing public shape:
 
 ```bash
 agent-canon docs check ...
-agent-canon structured-analysis ...
 ```
 
 Python tools are not made into flat global executables. A public catalog entry

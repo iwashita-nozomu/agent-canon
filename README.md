@@ -315,11 +315,6 @@ only after remote ref/tree/blob readback. See
 Rust first-class commands keep their command names in the selected runtime.
 The Markdown checker runs with Quarto, markdownlint-cli2, and lychee in the
 [shared tool runtime](documents/design/formatting.md#markdown-execution).
-Other native commands include:
-
-```bash
-agent-canon structured-analysis ...
-```
 
 Python tools are not exposed as a new collection of flat global executables.
 Only catalog entries with schema-v2 parity evidence can use the bootstrap-owned route:

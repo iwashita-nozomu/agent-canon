@@ -323,7 +323,6 @@ state、control manifest は置きません。container process identity は Hos
 
 ```bash
 agent-canon docs check ...
-agent-canon structured-analysis ...
 ```
 
 Python tool は flat executable を増やさず、次の namespace を使います。

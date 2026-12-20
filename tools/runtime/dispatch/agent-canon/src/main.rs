@@ -29,7 +29,6 @@
 // downstream implementation python_cli_integer.rs shares Python-compatible CLI integer parsing
 // downstream implementation python_text.rs shares Python-compatible Unicode string trimming
 // downstream implementation surface_manifest.rs provides native source classification snapshots
-// downstream implementation structured_analysis.rs routes structured prose/document analysis commands
 // downstream implementation notebook_quality.rs validates notebook quality as readable runnable demos
 // downstream implementation result_logs/mod.rs converts and summarizes JSONL result records
 // downstream implementation historical_skill_usage.rs reads archived skill-usage history
@@ -67,7 +66,6 @@ mod runtime_log_archive;
 mod semantic_responsibility;
 mod skill_projection_registry;
 pub mod source_dependency_graph;
-mod structured_analysis;
 mod surface_manifest;
 mod token_footprints;
 
@@ -151,7 +149,6 @@ Commands:
   chatgpt-codex-route --input <packet.json|->
   surface-manifest [--root PATH] [--prefix PREFIX] [--manifest PATH] <normalized-snapshot|check-doc|projection-forbidden-roots>
   extract-docx <input.docx> --output-dir <directory>
-  structured-analysis <operation>
   python-algorithm-contract-check --root <repo-root> [paths...]
   python-module-groups-check --root <repo-root> [--contract path]
   compose-consumer-entrypoint --base <path> --specific <path> --output <path> [--source-root <path>]
@@ -428,10 +425,6 @@ fn main() {
 
     if args.len() >= 2 && args[1] == agent_canon::historical_skill_usage::SELECTOR {
         std::process::exit(agent_canon::historical_skill_usage::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == "structured-analysis" {
-        std::process::exit(structured_analysis::run(&args[2..]));
     }
 
     if args.len() >= 2 && args[1] == "check-convention-compliance" {

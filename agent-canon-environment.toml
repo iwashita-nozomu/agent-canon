@@ -5,7 +5,6 @@
 # upstream design documents/experiments/gpu-admission-r5-source-packet.md exact shared runtime artifact identity
 # upstream design documents/design/rust-agent-tool-migration.md Rust tool migration policy
 # upstream implementation bootstrap.sh installs and starts the shared tool runtime
-# downstream implementation tools/runtime/dispatch/agent-canon/src/structured_analysis.rs implements structured-analysis cache build tooling
 # downstream implementation tools/runtime/dispatch/agent-canon/src/open_ontology.rs checks the registered optional provider pin before use
 # downstream environment agents/skills/gpu-execution.md routes the audited provider identity
 # downstream environment documents/tools/dependency-tools-and-licenses.md projects environment tool ownership for readers
@@ -46,7 +45,6 @@ compatibility_symlink = "forbidden; no host /usr/local projection"
 rebuild_command = "bash bootstrap.sh --control-parent-root <root> install"
 validation_commands = [
   "agent-canon --version",
-  "agent-canon structured-analysis build --root . --profile manual --out-dir ${TMPDIR:-/tmp}/agent-canon-structured-analysis-smoke",
 ]
 
 [json_cli_tools]
@@ -123,16 +121,3 @@ artifact_digest_policy = "record engine and checker SHA-256 values in each exter
 installation_owner = "explicit formal-proof ontology prepare command under the caller's external runtime root"
 agent_canon_image_install_policy = "not installed in the shared image; the provider is fetched and built only when explicitly selected"
 input_artifact_policy = "RDF/OWL inputs are read; stores, certificates, merged previews, and reports stay under the external task runtime"
-
-[structured_analysis_cache]
-owner = "agent-canon"
-install_surface = "bootstrap/container/image/dependencies.toml"
-primary_cli = "agent-canon structured-analysis build"
-runtime_command = "bootstrap.sh tool run structured-analysis --root <registered-target> --profile manual"
-cache_root = "${AGENT_CANON_STRUCTURED_ANALYSIS_HOME:-$HOME/.cache/agent-canon/structured-analysis}"
-database_name = "prose_graph.sqlite"
-export_directory = "exports"
-repo_tree_write_policy = "forbidden; cache build writes only to user-home cache or explicit --out-dir"
-post_create_failure_policy = "warning-only; container creation must continue and print the manual rebuild command"
-source_to_ir_scope = "git-visible files plus document-canon findings; no source rewrite"
-analysis_scope = "materialize source DB diagnostics into a separate warnings DB"
