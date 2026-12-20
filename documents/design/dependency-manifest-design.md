@@ -82,6 +82,8 @@ Exactly one `contract` and `responsibility` describe the file, not graph edges. 
 | `environment` | Actual Docker/CI/dependency/lock/tool/runtime assumptions |
 | `reference` | Resolvable non-authorizing evidence, exposed as `evidence_paths`, never `parent_paths`, ordering or design authority |
 
+A `reference` accepts `upstream` or `downstream` and must resolve to an existing repository-contained target. Missing/absolute/escaping paths and unknown directions or kinds fail as usual; no `memo`, `citation` or `report` aliases.
+
 Changing relation kinds requires coordinated parser, tool, documentation and explicit analysis changes. File contract kinds such as `test`, `report`, `review` and `reference` are a different registry.
 
 ## Contract Kinds
