@@ -101,12 +101,6 @@ pub mod learning_scope;
 pub mod log_policy;
 pub mod log_repository_identity;
 pub mod native_release;
-#[path = "oop/cpp/readability.rs"]
-mod oop_cpp;
-#[path = "oop/python/readability.rs"]
-mod oop_python;
-#[path = "oop/readability.rs"]
-pub mod oop_readability;
 pub mod open_ontology;
 pub mod operational_ir_to_lean;
 pub mod parent_repository_audit;

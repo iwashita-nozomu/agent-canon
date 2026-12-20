@@ -27,6 +27,5 @@ for live frames or fatal signals. Trace an observed failure to its cause.
 ## Readability
 
 Check replacement boundaries, ownership and side effects where they change.
-Use [OOP diagnostics](oop-readability-check.md) for requested mechanical
-evidence. Tie blocking findings to reachable regressions or a concrete
+Tie blocking findings to reachable regressions or a concrete
 maintenance risk such as divergent logic or ambiguous ownership.

@@ -23,7 +23,6 @@
 // downstream implementation theorem_graph_circularity_check.rs validates theorem graph proof frontiers
 // downstream implementation classify_path_risk.rs owns native path-risk and static-gate selection
 // downstream implementation semantic_responsibility.rs validates contract schemas, identities, and references
-// downstream implementation check_solid_evidence.rs validates SOLID evidence coverage for Python changes
 // downstream implementation responsibility_scope.rs validates tracked-path owner coverage and planned path owners
 // downstream implementation python_ast.rs shares native Python AST helper behavior
 // downstream implementation python_cli_integer.rs shares Python-compatible CLI integer parsing
@@ -45,7 +44,6 @@
 // @dependency-end
 
 mod check_algorithm_config_partition;
-mod check_solid_evidence;
 pub mod classify_path_risk;
 mod config;
 mod dependency_headers;
@@ -127,12 +125,10 @@ Commands:
   historical-skill-usage-read --path <skill_usage.jsonl>
   issue-sync [--repo OWNER/REPO] [--issue-url URL] [options]
   eval-accumulation-check [--root ROOT] [--runtime-root ROOT] [--family-registry PATH] [--format text|json] [--compact-out PATH]
-  oop-python-readability|oop-cpp-readability [paths...] [--root ROOT] [options]
   lean-proof-env <init|smoke|agent-smoke|counterexample-smoke|all-smoke|check-file> [options]
   formal-proof (--claim CLAIM|--claim-file PATH|--python-symbol PATH::QUALNAME) [options]
   formal-proof ontology <prepare|verify|preview> [options]
   check-semantic-responsibility-contract [paths...] [--root ROOT] [--template TEMPLATE] [--instance INSTANCE] [--artifact-root ARTIFACT_ROOT] [--format text|json]
-  check-solid-evidence [paths...] [--root ROOT] [--changed] [--base-ref BASE_REF] [--evidence EVIDENCE] [--exclude EXCLUDE] [--verbose] [--format text|json]
   save-experiment-result-annex --raw-dir PATH [--annex-repo PATH] [options]
   github-status-lifecycle --repo OWNER/REPO --issue NUMBER --facts-json PATH [options]
   check-proof-trace-alignment --trace-module PATH [options]
@@ -234,18 +230,6 @@ fn main() {
     if args.len() >= 2 && args[1] == "bootstrap-runtime" {
         std::process::exit(agent_canon::bootstrap_runtime::run(&args[2..]));
     }
-    if args.len() >= 2
-        && ["oop-python-readability", "oop-cpp-readability"].contains(&args[1].as_str())
-    {
-        std::process::exit(agent_canon::oop_readability::run(
-            &args[2..],
-            if args[1] == "oop-python-readability" {
-                "python"
-            } else {
-                "cpp"
-            },
-        ));
-    }
     if args.len() >= 2 && args[1] == "issue-sync" {
         std::process::exit(agent_canon::issue_sync::run(&args[2..]));
     }
@@ -326,10 +310,6 @@ fn main() {
     }
     if args.len() >= 2 && args[1] == formal_proof::SELECTOR {
         std::process::exit(formal_proof::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == check_solid_evidence::SELECTOR {
-        std::process::exit(check_solid_evidence::run(&args[2..]));
     }
 
     if args.len() >= 2 && args[1] == agent_canon::experiment_registry::SELECTOR {

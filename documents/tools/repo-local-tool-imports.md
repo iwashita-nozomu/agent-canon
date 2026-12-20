@@ -61,8 +61,6 @@ legacy subtree wording is unrelated to tool import disposition.
 | `scripts/tools/create_design_template.py` | `tools/validation/documentation/authoring/create_design_template.py` | Retired as superseded by the canonical [design document template](../../templates/documents/design-document.template.md). |
 | `scripts/restructure_code_review_skill.py` | Source repository only | Not promoted because it rewrites one historical skill layout. AgentCanon legacy tool storage is retired. |
 | `vendor/agent-canon/tools/experiments/artifacts/update_latest_result.py` | `tools/runtime/dispatch/agent-canon/src/latest_result.rs` | Promoted from jax_solver_util submodule diff as a latest-result pointer helper. |
-| OOP readability local diff | `tools/runtime/dispatch/agent-canon/src/oop/readability.rs` with the language owners `oop/python/readability.rs` and `oop/cpp/readability.rs` | Promoted algorithm-protocol contract-class exemption so intentional value contracts are not reported as thin classes. |
-| OOP readability follow-up local diff | `tools/runtime/dispatch/agent-canon/src/oop/readability.rs` with the language owners `oop/python/readability.rs` and `oop/cpp/readability.rs` | Promoted public-boundary filtering and algorithm config factory exemptions. |
 | `vendor/agent-canon/tools/experiments/artifacts/update_latest_result.py` follow-up local diff | `tools/runtime/dispatch/agent-canon/src/latest_result.rs` | Promoted deterministic nanosecond timestamp tie-break for latest-result selection. |
 | `vendor/agent-canon/tools/__init__.py` and `tools/experiments/__init__.py` | `tools/__init__.py`, `tools/experiments/__init__.py` | Promoted package markers used by shared tool tests. |
 
@@ -85,7 +83,6 @@ promote them through a focused PR; do not restore `tools/legacy/`.
 - repo-local copies of docs, audit, HLO, and Markdown tools
 
 OOP / convention-check support is now represented by the canonical
-`tools/oop/python/*` and `tools/oop/cpp/*` entrypoints. A future PR may promote
 one retired tool only after it has repo-neutral paths, current dependency
 headers, strict static checks, catalog coverage, same-named tool docs when
 needed, and tests or help-smoke evidence.
