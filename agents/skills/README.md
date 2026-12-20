@@ -72,9 +72,9 @@ bash bootstrap.sh --control-parent-root "$HOME" codex external-skills <provider>
 | `imozuru` | [MaryCache/imozuru](https://github.com/MaryCache/imozuru)。`imozuru` と `imogui` |
 | `yomiyasu` | [nanaism/yomiyasu](https://github.com/nanaism/yomiyasu)。明示された日本語推敲 |
 | `officecli` | [iOfficeAI/OfficeCLI](https://github.com/iOfficeAI/OfficeCLI/tree/main/skills/officecli)。Skillのみ。CLI本体は下記の既存経路 |
-| `mcp-builder`、`frontend-design`、`webapp-testing`、`theme-factory` | [Anthropic公式の例示スキル](https://github.com/anthropics/skills/tree/main/skills)から指定した一つ。実行依存は利用環境で確認 |
+| `mcp-builder`、`frontend-design`、`webapp-testing`、`theme-factory` | [Anthropic公式の例示スキル](https://github.com/anthropics/skills/tree/main/skills)から指定した一つ |
 
-出力のrevisionと、新しい対象Codexセッションでの登録名・有効状態を確認します。
+導入処理がリンクを確認し、登録名と取得したリビジョンを出力します。
 内蔵スキルは再導入せず、Google Drive、Sites、Visualize、Notionなどのプラグインは
 各ホストの導入・認可経路を使います。Nessaは登録済みの場合だけ利用します。
 Spec Kitはユーザーが選んだプロジェクトで[上流のCodex統合](https://github.github.com/spec-kit/integrations/codex.html)
@@ -82,22 +82,8 @@ Spec Kitはユーザーが選んだプロジェクトで[上流のCodex統合](h
 
 ### OfficeCLI
 
-[配布元Skill](https://github.com/iOfficeAI/OfficeCLI/tree/main/skills/officecli) は、
-上記の `codex external-skills officecli` で対象Codexへ導入します。
-本体は共有imageの [依存manifest](../../bootstrap/container/image/dependencies.toml) が管理し、
-配置と `officecli --version` の実行を検証します。
-共有runtimeでの呼び出しは [既存のexec経路](agent-canon-bootstrap.md#command-shape) を使います。
-
-共有imageは `OFFICECLI_NO_AUTO_INSTALL=1` と `OFFICECLI_SKIP_UPDATE=1` を設定します。
-既存host CLIを使う場合も、この2変数を呼出しに適用します。
-Skill配置やMCP登録を行う `officecli install` / `officecli skills install` は、
-Bootstrapが所有するSkill配置と競合するため使いません。
-専門Skillは必要時に配布元の `officecli load_skill` で読みます。
-根拠は配布元の [Installer](https://github.com/iOfficeAI/OfficeCLI/blob/v1.0.158/src/officecli/Core/Installer.cs) と
-[更新仕様](https://github.com/iOfficeAI/OfficeCLI/tree/v1.0.158#installation) にあります。
-
-PowerPointコメントは [slides](slides.md#powerpoint-comments) の手順を使います。
-対象CodexでのSkill検出と、CLIでの文書操作をそれぞれ確認します。
+[共有環境](agent-canon-bootstrap.md#command-shape)の `tool run --root <project-root> officecli -- <args>` を使います。
+専門機能は `officecli load_skill`、コメントの読取は [slides](slides.md#powerpoint-comments) を参照します。
 
 ## Updating Skills
 

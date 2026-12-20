@@ -51,9 +51,8 @@ the inspected scope, evidence, consequences and material gaps.
 ## Optional Open Code Review delegation
 
 For explicitly requested [OCR delegation](https://github.com/alibaba/open-code-review/blob/375f64cd6f67a48a135da83cfcf59c52669a09cb/pages/src/content/docs/en/integrations/delegate.md),
-use installed OCR and Git 2.41+. Record `OCR_NO_UPDATE=1 ocr version`.
-Run `OCR_NO_UPDATE=1 ocr delegate preview` and
-`OCR_NO_UPDATE=1 ocr delegate rule <paths>` with the same workspace,
+run `ocr delegate preview` and
+`ocr delegate rule <paths>` with the same workspace,
 `--from`/`--to` or `--commit` selection.
 
 Inspect each permitted diff with external diff and text conversion disabled.

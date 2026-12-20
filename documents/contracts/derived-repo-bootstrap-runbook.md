@@ -18,28 +18,9 @@ source, runtime, or lifecycle state. Project code and project tests remain owned
 
 ## Optional AgentCanon tool runtime
 
-When a task needs AgentCanon Python/Rust/LSP tools, start one explicit shared
-runtime from the standalone AgentCanon source checkout:
-
-``` bash
-ROOT=<authorized-parent-root>
-COMMON=(--control-parent-root "$ROOT")
-
-./bootstrap.sh "${COMMON[@]}" install
-./bootstrap.sh "${COMMON[@]}" start
-./bootstrap.sh "${COMMON[@]}" status
-./bootstrap.sh "${COMMON[@]}" target add --root <project-root> --mode read-only
-./bootstrap.sh "${COMMON[@]}" stop
-./bootstrap.sh "${COMMON[@]}" gc
-./bootstrap.sh "${COMMON[@]}" uninstall
-```
-
-The control root must be the authorized parent checkout. Runtime state is
-always the bootstrap-owned ignored `.runtime/` under the source checkout;
-legacy runtime arguments are migration input only and do not select a new
-placement. Runtime cache,
-reports, eval collections, Codex home, Cargo output, and temporary files stay
-under the external runtime root.
+[Install the shared runtime](../../README.md#quick-install) once per control root.
+Use [the registered target](../../agents/canonical/CLI_ENTRYPOINTS.md#tool-commands)
+for AgentCanon tools.
 
 ## Source and project boundaries
 

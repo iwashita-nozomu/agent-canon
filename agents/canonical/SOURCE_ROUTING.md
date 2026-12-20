@@ -53,7 +53,7 @@ The reader map is neither a startup packet nor an execution checklist.
 
 | Responsibility | Canonical owner | Validation / reader route |
 | --- | --- | --- |
-| root runtime entrypoint | `bootstrap.sh` | `bash bootstrap.sh --help` |
+| root runtime entrypoint | `bootstrap.sh` | [runtime commands](CLI_ENTRYPOINTS.md#tool-commands) |
 | workflow family and role candidates | `agents/task_catalog.yaml` | Markdown formatting |
 | public skill registry | `agents/skills/catalog.yaml` | Markdown formatting |
 | AgentCanon source publication | [agents/skills/agent-canon-update.md](../skills/agent-canon-update.md) | Git merge and PR readback |

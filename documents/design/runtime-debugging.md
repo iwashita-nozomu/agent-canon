@@ -10,7 +10,6 @@ downstream design cpp-debugging.md selected native stack and memory diagnostics
 downstream design ../../agents/skills/python-review.md conditional Python diagnostic reader
 downstream design ../../agents/skills/user-guided-debugging.md conditional parent-executed diagnostic reader
 downstream implementation ../../bootstrap/container/image/Dockerfile native utility provisioning
-downstream implementation ../../tests/tools/test_cpp_debug_tools.py existing provisioning regression
 @dependency-end
 -->
 
@@ -113,11 +112,7 @@ fatal signal 時の Python traceback が必要な許可済み実行では、標�
 これらの標準機能を追加・接続します。標準出力形式で足りるので新しい診断 framework は不要です。
 package の提供は ptrace 可否や対象プロセスの可視性を保証しません。
 
-既存 `tests/tools/test_cpp_debug_tools.py` が package 宣言と隔離設定を検査します。
-その owner の規定経路で `python3 -m unittest discover -s tests/tools -p test_cpp_debug_tools.py -v`
-を実行します。実 image の検証では `dpkg-query -W strace lsof procps`、`strace -V`、
-`lsof -v`、`ps --version` と、許可された対象での必要な診断結果を別に記録します。
-静的テスト、package install、native 動作確認、製品修正後の回帰検証を同一視しません。
+共有イメージのビルド時に strace、lsof、ps の起動を確認します。
 
 command、入力、実行環境、対象の signal / exit、stack / syscall / FD の根拠と未取得範囲を
 既存 Issue / PR に残します。ツールの成功は対象の正常終了を意味しません。trace、locals、

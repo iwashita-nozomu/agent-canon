@@ -584,6 +584,17 @@ fn spec_from_entry(
 }
 
 fn validate_child_route(spec: &ToolSpec, args: &[String]) -> Result<(), DispatchError> {
+    if spec.tool_id == "officecli"
+        && !matches!(
+            args.first().map(String::as_str),
+            Some("query" | "get" | "load_skill" | "--help" | "--version")
+        )
+    {
+        return Err(DispatchError::new(
+            "container-route-restricted",
+            "OfficeCLI document reads only",
+        ));
+    }
     if spec.tool_id != "issue-sync" {
         return Ok(());
     }
@@ -1325,6 +1336,35 @@ fn status_code(status: ExitStatus) -> i32 {
     }
 }
 
+// Quarto creates .quarto beside the input even with an external output directory.
+// Mirror only the ancestors of the document and link their read-only siblings.
+#[cfg(unix)]
+fn quarto_workspace(root: &Path, input: &Path) -> io::Result<tempfile::TempDir> {
+    let work = tempfile::tempdir()?;
+    let mut parent = PathBuf::new();
+    for part in input.components() {
+        let Component::Normal(name) = part else {
+            continue;
+        };
+        let next = parent.join(name);
+        for entry in fs::read_dir(root.join(&parent))? {
+            let entry = entry?;
+            let file = entry.file_name();
+            if file == ".quarto" || file == ".git" {
+                continue;
+            }
+            let dest = work.path().join(&parent).join(&file);
+            if file == name && next != input {
+                fs::create_dir(dest)?;
+            } else {
+                std::os::unix::fs::symlink(entry.path(), dest)?;
+            }
+        }
+        parent = next;
+    }
+    Ok(work)
+}
+
 fn run_container_spec(
     root: &Path,
     spec: &ToolSpec,
@@ -1368,6 +1408,32 @@ fn run_container_spec(
         })?;
     }
     let command = resolve_container_argv(root, spec, args)?;
+    #[cfg(unix)]
+    let (cwd, command, _scratch) = match args {
+        [action, input, rest @ ..]
+            if spec.tool_id == "quarto"
+                && action == "render"
+                && rest
+                    .windows(2)
+                    .any(|pair| pair[0] == "--output-dir" && Path::new(&pair[1]).is_absolute())
+                && Path::new(input)
+                    .components()
+                    .all(|part| matches!(part, Component::CurDir | Component::Normal(_)))
+                && cwd.join(input).is_file() =>
+        {
+            let path = Path::new(input);
+            let work = quarto_workspace(&cwd, path)
+                .map_err(|e| DispatchError::new("container-exec-failed", e.to_string()))?;
+            // A nested input plus --output makes Quarto prefix the output with ../.
+            let mut command = command;
+            let (Some(parent), Some(file)) = (path.parent(), path.file_name()) else {
+                return Err(DispatchError::new("invalid-argv", input));
+            };
+            command[2] = file.to_string_lossy().into_owned();
+            (work.path().join(parent), command, Some(work))
+        }
+        _ => (cwd, command, None),
+    };
     let mut child_environment = environment(root, spec, &runtime, output.as_deref())?;
     if spec.env_policy == "allowlisted" {
         for key in [
@@ -1375,6 +1441,7 @@ fn run_container_spec(
             "PUPPETEER_CACHE_DIR",
             "PUPPETEER_CHROME_SKIP_DOWNLOAD",
             "OFFICECLI_NO_AUTO_INSTALL",
+            "OFFICECLI_NO_AUTO_RESIDENT",
             "OFFICECLI_SKIP_UPDATE",
         ] {
             if let Ok(value) = env::var(key) {

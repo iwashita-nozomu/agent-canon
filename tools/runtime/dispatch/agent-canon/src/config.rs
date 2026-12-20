@@ -57,6 +57,17 @@ fn apply_context_defaults(
             files.push("ROOT_AGENTS.md");
             toml_value(files)
         });
+    let policy = personal
+        .entry("shell_environment_policy")
+        .or_insert_with(|| Item::Table(toml_edit::Table::new()));
+    if let Some(policy) = policy.as_table_like_mut() {
+        let vars = policy
+            .entry("set")
+            .or_insert_with(|| toml_value(toml_edit::InlineTable::new()));
+        if let Some(vars) = vars.as_table_like_mut() {
+            vars.entry("OCR_NO_UPDATE").or_insert(toml_value("1"));
+        }
+    }
     if let Some(source) = marketplace {
         let market = personal
             .get_mut("marketplaces")

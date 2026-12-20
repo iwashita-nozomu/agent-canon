@@ -17,7 +17,7 @@ project / host workflow の責務であり、AgentCanon の tool container に�
 ## 最初の一回
 
 `<authorized-parent-root>` は明示的に許可された親レポの root、`<project-root>` は
-解析対象の project root とします。既定 runtime は install root の
+解析対象の project root とします。既定 runtime は control root の
 `.runtime/` です。これは bootstrap だけが所有する ignored directory で、一般の
 eval/report/log output を source tree に置く許可ではありません。
 
@@ -26,11 +26,8 @@ ROOT=<authorized-parent-root>
 BOOTSTRAP=/path/to/agent-canon/bootstrap.sh
 
 "$BOOTSTRAP" --control-parent-root "$ROOT" install
-"$BOOTSTRAP" --control-parent-root "$ROOT" update
-"$BOOTSTRAP" --control-parent-root "$ROOT" start
 "$BOOTSTRAP" --control-parent-root "$ROOT" \
   target add --root <project-root> --mode read-only
-"$BOOTSTRAP" --control-parent-root "$ROOT" status
 ```
 
 control root は必須です。runtime root を指定した場合も control root の下でなければ
@@ -40,12 +37,11 @@ control root は必須です。runtime root を指定した場合も control roo
 ## Codex を起動する
 
 ```bash
-"$BOOTSTRAP" --control-parent-root "$ROOT" codex prepare
 "$BOOTSTRAP" --control-parent-root "$ROOT" \
   codex launch --project-root <project-root>
 ```
 
-`prepare` は runtime root 内の isolated `codex-home/` に manifest 管理の skill、agent、
+`launch` は起動時に runtime root 内の isolated `codex-home/` に manifest 管理の skill、agent、
 hook、設定リンクを作ります。これは global link とは別の実行用経路です。衝突する既存
 パスは fail closed で、uninstall が削除できるのはこの installation が作成したリンクだけです。
 
