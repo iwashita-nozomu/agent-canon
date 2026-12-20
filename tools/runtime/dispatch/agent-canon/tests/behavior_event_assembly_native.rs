@@ -54,10 +54,6 @@ fn string_list(value: &JsonValue) -> Vec<JsonString> {
         .collect()
 }
 
-fn empty_object() -> JsonValue {
-    JsonValue::Object(JsonObject(Vec::new()))
-}
-
 #[test]
 fn behavior_event_separates_requested_and_inferred_skills_from_unobserved_use() {
     let prompt =
@@ -67,17 +63,10 @@ fn behavior_event_separates_requested_and_inferred_skills_from_unobserved_use() 
         JsonValue::String(JsonString::from_text("code-cleanup")),
         JsonValue::String(JsonString::from_text("dependency-analysis")),
     ]));
-    let empty = empty_object();
-    let lanes = Vec::new();
-    let validation = Vec::new();
     let root = PathBuf::from("root");
     let classifier_rules = PromptClassifierInputs {
         prompt: &prompt,
-        repo_root: &root,
         catalog: &catalog,
-        routing_rules: &empty,
-        structural_lane_evidence: &lanes,
-        validation_repair_evidence: &validation,
     };
     let payload = JsonValue::Object(JsonObject(vec![(
         JsonString::from_text("prompt"),
