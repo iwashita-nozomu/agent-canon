@@ -14,26 +14,21 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/conventio
 
 ## 基本方針
 
-- 名前は、呼び出し側やファイルを参照する側で対象と役割を見分けられる長さにします。モジュール、型、親ディレクトリが示す共通の意味は、その文脈に委ねます。
-- 一緒に使う名前を並べ、見分けるために必要な違いを、既存の用語で表します。同じ操作では動詞をそろえ、対象や状態が違うならその語で区別します。例えば `jobs::list_queued` と `jobs::list_running` は、どちらもジョブの一覧を返し、対象の状態で区別できます。
-- 一つのファイルや関数の名前には、安定した責務を一つ表します。複数の処理を表す長い名前が必要になったら、既存のモジュールや型が担う責務と、追加する処理の置き場所を見直します。
-- 永続ファイルは、`main` 統合後のリポジトリとパスで意味が通じる名前にします。Issue 番号などの必須識別子と、互換性を保つ外部名は保持します。
+呼び出し側で対象と役割を区別できる長さにします。モジュール、型、親 path が示す意味は繰り返さず、
+同じ操作は動詞を揃え、状態は語で区別します（例: `jobs::list_queued`、`jobs::list_running`）。
+名前に複数処理が並ぶなら責務・配置を見直します。永続名は main 統合後も意味が通り、必須 ID と互換名は保持します。
 
 ## 文書 filename
 
-- 文書 filename は英語にします。owner 指定のない prose 文書では、英語 lower-kebab-case を既定にします。
-- `README.md`、[AGENTS.md](../../AGENTS.md)、external schema、tool、manifest など owner が固定する名前は例外です。
-- 既存文書の名前や用語を参照し、読者が探す語を採用します。
-- 本文の説明は日本語を基本とし、定着した専門用語や原典の名称は必要に応じて原語を保ちます。
-  読者に馴染みのない用語は初出で意味や役割を短く説明し、不自然な訳語を作りません。
-  path、identifier、ToolCall、外部で固定された名前は原表記を保ちます。
-- 互換 alias や一時的な suffix を追加して不確かな名前を温存せず、既存 family と一緒に rename する必要がある場合は design で境界を固定します。
+英語 lower-kebab-case が既定。`README.md`、[AGENTS.md](../../AGENTS.md)、schema や
+manifest 等の固定名は例外です。既存の用語を使い、本文は日本語を基本に、専門用語・原典名と path、
+identifier、ToolCall は原表記を保持します。不慣れな語は初出で説明します。
+不確かな名前を alias/suffix で温存せず、一連の rename は設計で範囲を定めます。
 
 ## 識別子と生成物
 
-- 公開 API や単体で配布する生成物の名前には、利用者に見える文脈で対象を区別するための語を含めます。
-- proof や generated artifact は探索手順ではなく、対象 theorem profile、public root、projection などの安定した対象を表します。
-- Python helper / local function の名前は、呼び出し元から見た処理の目的を表します。
+公開 API・配布物は利用者の文脈で対象を区別します。Proof/生成物は探索手順でなく theorem profile、
+public root、projection 等を名前にします。Python helper/local function は呼び出し側での目的を表します。
 
 ## 検証
 

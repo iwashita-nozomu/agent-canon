@@ -23,16 +23,8 @@ reports and runtime logs do not belong here.
 
 ## Source and results boundary
 
-Measurements, reports, packets, logs, dashboards, and other generated results
-are written under an explicit bootstrap runtime spool, such as
-`<install-root>/.runtime/spool/<run-id>/`. `eval sync` sends retained evidence
-through the host archive adapter to the separate
-[`iwashita-nozomu/agent-canon-log`](https://github.com/iwashita-nozomu/agent-canon-log)
-repository at `<install-root-parent>/agent-canon-log/`, outside the AgentCanon
-source tree. The adapter appends evidence and verifies the remote ref, tree,
-and blob before recording publication. Pending or failed publication stays in
-the runtime spool; it does not fall back to this source directory.
-
-Runtime-spool copies are transient producer output, not an alternate oracle.
-See [the archive contract](../documents/runtime/runtime-log-archive.md) for
-retention, retry, and readback behavior.
+評価結果は明示された runtime spool へ。Source tree に保存しません。
+`eval sync` は [archive contract](../documents/runtime/runtime-log-archive.md) に従い
+[agent-canon-log](https://github.com/iwashita-nozomu/agent-canon-log) に追記し、
+remote ref/tree/blob を照合。未公開・失敗分は spool に残します。Spool や report は
+fixture の代わりではありません。
