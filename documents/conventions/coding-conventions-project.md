@@ -15,7 +15,7 @@ downstream implementation ../../tools/validation/semantic/convention/convention_
 
 ## この文書の読み方
 
-この文書は、repo 全体の対象、directory responsibility、文書運用、開発環境、環境依存 tool 導入、Docker 更新、legacy forwarder、運用境界、テストとレビュー、実験、branch、規約文、checker contract surface を説明します。まず対象とディレクトリの考え方を読み、変更種別に応じて文書運用、開発環境、テスト、実験、branch の章へ進みます。規約文と checker contract は、正本文書や validation rule を更新するときに確認します。
+一般の設計判断は[ソフトウェア工学原則](software-engineering-principles.md)、ここではリポジトリ固有の運用を扱う。
 
 ## 1. 対象
 

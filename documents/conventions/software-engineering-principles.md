@@ -22,620 +22,181 @@ downstream design ../../documents/notes/knowledge/coding_decision_methods.md ext
 
 ## Purpose
 
-この文書は、AgentCanon の設計、実装、refactor、review、validation に共通する、
-言語・framework・programming paradigm に依存しないソフトウェア工学原則の正本です。
-現在の要求と evidence から、実行する変更、到達状態、検証で確定した結論を導きます。
-変更で実際に到達する contract、invariant、owner、failure mode に関係する原則を選び、
-設計判断、実装、review finding、validation route に接続します。
+言語・実装形態を問わず、設計、実装、リファクタリング、レビュー、検証に適用する。変更する契約・不変条件・責務・失敗に関係する条項だけを使う。
 
 ## Reader Map
 
-- 最初に「所有境界」と「判断の優先順位」を読みます。
-- 新しい module、API、wrapper、tool、skill、checker、schema、document を追加する前は、
-  「責務と依存境界」と「単純さと抽象化の admission」を読みます。
-- 規模に応じた処理・資源コストを決める実装方式を選ぶ前は、
-  [規模を先に置く方式選定](#workload-and-scale-before-mechanism) を読みます。
-- 採用・却下の判断では [Reuse feasibility support](#reuse-feasibility-support)、
-  refactor では「変更単位と完全性」、review では「Evidence model」を読みます。
-- class、stateful object、inheritance、`Protocol`、public object model が変わる場合だけ、
-  [オブジェクト指向設計方針](./object-oriented-design.md) を専門規約として追加します。
-- 数理・algorithm・domain semantics の action と obligation owner は
-  [Semantic Responsibility Contract](../design/semantic-responsibility-contract.md) が所有します。
-- skill、gate、workflow、diagnostic mechanism を残す理由と activation boundary は
-  [AgentCanon responsibility rationale](../design/responsibility-rationale.md) が所有します。
+[優先順位](#判断の優先順位)を先に確認し、目的に応じて[条項表](#clause-map)から参照する。
 
 ## 所有境界
 
-| Surface | Owns | Does not own |
-| --- | --- | --- |
-| [PHILOSOPHY.md](../../PHILOSOPHY.md) | AgentCanon 全体の top-level philosophy と最初の reader route | 個別原則の詳細、task-specific target state |
-| この文書 | 一般原則、競合時の優先順位、誤用防止、evidence model | 特定 module の設計、言語 syntax、OOP 固有の形 |
-| [object-oriented-design.md](object-oriented-design.md) | class、state、inheritance、composition、`Protocol`、SOLID の専門判断 | 全変更への一律 OOP activation |
-| language convention | syntax、layout、language/toolchain 固有の境界 | repository-wide の意味上の owner |
-| task-specific design | target state、tradeoff、assumption、implementation trace | 一般原則の第二正本 |
-| Issue / PR | current snapshot 固有の要求、削減理由、実装・検証 evidence | 長期 policy の唯一の根拠 |
-| `documents/notes/knowledge/` | 外部 source、method、再利用可能な調査 note | shared policy の正本 |
-
-同じ policy、invariant、state、identity、lifecycle を複数 surface が所有してはなりません。
-専門文書はこの文書の一般原則を複製せず、専門領域で追加される判断だけを所有します。
+全体の方針は [PHILOSOPHY.md](../../PHILOSOPHY.md)、設計判断の一般原則はここに置く。数理上の作用と検証の責務は [Semantic Responsibility Contract](../design/semantic-responsibility-contract.md)、class・継承・Protocol は [OOP方針](object-oriented-design.md)、仕組みを導入する理由と適用条件は [責務の設計根拠](../design/responsibility-rationale.md) を参照する。案件の到達状態は設計、実施と検証の証拠は Issue・PR、外部知見は調査ノートに置く。同じ契約・状態・判断基準に第二の正本を作らない。
 
 ## 判断の優先順位
 
-原則が競合する場合は、次の順序で判断します。下位の原則は上位の contract を
-弱める根拠になりません。
+メモリ安全性は全改修の前提。所有権・寿命・有効なアクセス範囲・共有メモリの同期を守る。FFIやbuffer/viewの受渡しも同じ。影響に応じて既存の型検査・静的解析・テスト・sanitizerを選び、未検証の保証は明示する。
 
-すべてのコード改修で、メモリ安全性を最優先の成立条件とします。性能や実装・実行の
-都合でこの保証を弱めません。変更が影響する所有権と解放責任、寿命、有効なアクセス
-範囲、共有メモリの同期を確認し、言語・runtime の安全な抽象を使います。
-FFI、native 拡張、buffer / view の受渡しでも同じ保証を保ちます。
-検証は変更が影響する保証に合わせ、既存の検証経路から型検査、静的解析、test、
-sanitizer 等を選びます。未確認の保証は未検証として報告します。
+1. 最新の明示的なユーザー合意、利用者・分野の契約、安全性・正しさ
+2. 不変条件、状態・ライフサイクルの責務
+3. 根本原因、到達可能な失敗、後片付け・復旧
+4. 責務・依存方向・権限の境界
+5. 検証可能性、再現性、観測可能性
+6. 単純さ、変更の局所性、再利用、抽象化コスト
+7. スタイル
 
-1. 最新の明示的なユーザー合意と user / domain contract、safety、correctness
-2. semantic invariant、state / lifecycle owner
-3. root-cause closure、reachable failure handling、cleanup / recovery
-4. responsibility / dependency boundary、information hiding、authority boundary
-5. testability、reproducibility、operational observability
-6. simplicity、change locality、reuse、abstraction cost
-7. stylistic consistency
-
-上位 contract を完全に閉じる owning unit を選び、完成後の保守対象が最小になる実装を
-選びます。最初に要求された到達状態、有効入力、保証、完了証拠を肯定形で定め、
-根本原因と影響する契約から変更単位を導きます。制約は user、契約、安全性、権限の
-根拠とともに該当操作へ一度記載します。採用・却下・範囲の判断は調査と検証で確定し、
-その結論を同じ設計・handoff・実装・review に引き継ぎます。
+下位の理由で上位の契約を弱めない。到達状態、有効入力、保証、完了の証拠を先に定める。制約は根拠とともに該当操作に一度だけ記載し、判断は設計・引継ぎ・実装・レビューで共有する。
 
 ## 原則一覧
 
-| Principle | Protects / prevents | Activation evidence | Common misuse |
-| --- | --- | --- | --- |
-| Contract and invariant first | 意味、互換性、停止・失敗条件の保存 | user requirement、public contract、domain invariant、counterexample | 「単純」「小さい」を理由に必要条件を落とす |
-| Separation of concerns | 独立 owner と変更理由の混線防止 | 異なる invariant、lifecycle、effect、reader、validation owner | file 数や layer 数を機械的に増やす |
-| Single responsibility | 一つの replaceable responsibility と変更理由 | 同じ actor、state、invariant、lifecycle、failure owner | 1 function / 1 file を責務と同一視する |
-| High cohesion / low coupling | owner 内の整合と owner 間 drift の低減 | 共有 invariant と concrete dependency graph | 見た目が似た処理を同居させる |
-| Information hiding | stable contract と内部詳細の分離 | caller が必要とする role、public behavior、effect boundary | temporary path、storage、生成順序を API にする |
-| Dependency direction | policy が detail に支配されることの防止 | caller/provider、composition root、adapter、import edge | 実装が一つしかないのに abstraction を増やす |
-| KISS | 完全な contract に対する変更後の保守コードスペースの最小化 | 新旧実装、owner、state、branch、surface、invariant の比較 | 文字数だけの短縮、minimum diff、旧実装温存、error path 省略 |
-| YAGNI | speculative mechanism と未使用 invariant の増殖防止 | concrete caller、current requirement、reachable failure | 要求済み migration や cleanup を未完にする |
-| DRY | 同じ knowledge / policy / state の複数正本化防止 | 同じ意味、contract、change reason、owner | textual similarity だけで異なる意味を統合する |
-| Change locality | reviewable で rollback 可能な responsibility closure | owner と evidence-linked consumers / docs / tests | symptom file だけに閉じて root owner を残す |
-| Testability | stable oracle と境界の検証可能性 | counterexample、pre/postcondition、observable output | implementation step をそのまま test に固定する |
-| Determinism | 同じ canonical input から同じ identity / output | materializer、export、ordering、hash、selection contract | 本質的な外部非決定性を隠して成功扱いする |
-| Idempotency | retry / reconcile による余分な mutation の防止 | setup、sync、migration、publication、recovery | 2回目を常に no-op にし、外部 drift を見逃す |
-| Reproducibility | 結果の再構成と比較可能性 | source、config、command、environment、artifact identity | 全 producer に固定 artifact 一式を要求する |
-| Failure classification | branch defect と入力・環境・外部要因の混同防止 | first failure、owner、error class、precondition | fallback、ignore、成功への変換 |
-| Observability | state transition と first failure の追跡 | actionable state、input class、owner、side effect | log / report surface 自体を目的化する |
-| Traceability | requirement から accepted source までの追跡 | Issue、branch、PR、diff、validation、source identity | chat や一時 report だけに判断を残す |
+[条項表](#clause-map)を参照する。
 
 ## 1. Contract、correctness、invariant
 
 ### SEP-01 Contract first
 
-直前のチャットを含む最新の明示的なユーザー要求と、実装のために選んだ契約を区別します。
-目的、有効入力、必要な結果・安全性・性能・失敗条件は守る条件です。
-一方、既存の API、データ表現、状態遷移、責務分割、内部の前提・不変条件は設計変数です。
-旧契約を固定してからコードだけを短くせず、要求を満たす契約と実装の組を比較し、
-数理的に単純になる契約変更も通常の候補に含めます。既存コード・テスト・文書は
-意味と移行影響の証拠であり、そこに記載済みというだけで変更拒否の根拠にはしません。
+最新の明示的な要求と、実装のために選んだ契約を区別する。目的、有効入力、結果、安全性、性能、失敗条件は守る。既存API・内部表現・状態遷移・責務は、根拠と移行影響を確認したうえで見直せる。入力領域の縮小、前提の強化、保証の弱化、失敗の成功扱いを契約整理と呼ばない。
 
-設計には、残す要求、変更する契約条項、新しい表現・規則から要求が導ける理由、
-影響する利用側と移行を簡潔に示します。表現変更なら意味の対応を、挙動変更なら保存する
-性質と認可された差を示し、意図して直す旧挙動との完全同値を要求しません。
-必要な契約変更・利用側移行は認可された修正に含め、契約変更というだけで別承認待ちに
-しません。ただし目的変更、権限外の変更は別です。
-具体的な衝突と必要な判断を示し、未承認の提案を合意扱いせず独立した作業を続けます。
-
-実装を成立させるための入力領域縮小、前提強化、保証弱化、失敗の成功化を、契約整理と
-呼び替えません。内部の前提を変えるなら、要求上有効な入力がそこへ到達するまでに
-その前提を満たすことも導きます。入力・出力、停止・失敗、副作用、cleanup のうち
-変更に関係するものを扱い、[SEP-11](#sep-11-testability-and-validation-selection) で
-要求から検証義務を導出します。caller、移行、旧実装の削除、設計・tests の更新までを
-同じ完成形として閉じ、無関係な全体改修には広げません。
+残す要求、変える契約、要求を満たす導出、影響する利用側と移行を示す。表現変更は意味の対応を、挙動変更は保存する性質と認可された差を示す。認可済み修正に必要な契約変更を別承認待ちにしない。目的・権限や未決の重大な判断が変わる場合は確認し、独立した作業は進める。検証は[SEP-11](#sep-11-testability-and-validation-selection)、旧経路の終了は[SEP-10](#sep-10-compatibility-and-migration-closure)。
 
 ### SEP-02 Invariant and state ownership
 
-同じ state transition、identity、transaction、lifecycle、consistency rule は、一つの
-canonical owner が管理します。caller は owner の contract を消費し、同じ guard、status、
-manifest、cache identity を別 schema で再所有しません。
-
-owner を選ぶ根拠は path の近さではなく、state を生成・変更・破棄し、failure と recovery
-を閉じる責務です。複数の hard edge を切ると atomicity や consistency が壊れる場合、
-その edge は同じ owning unit に残します。
+状態・識別子・トランザクション・ライフサイクルに正本を一つ置く。生成・変更・破棄と失敗時の復旧を担う側を所有者にする。利用側は同じ状態、ガード、manifest、キャッシュの識別子を再定義しない。原子性・整合性を守る依存は分割しない。
 
 ## 2. 責務と依存境界
 
 ### SEP-03 Separation of concerns and single responsibility
 
-関心を分ける単位は、file、class、function の数ではありません。次のいずれかが異なる場合、
-別 responsibility の候補です。
-
-- 変更を要求する actor / reason
-- 守る invariant と failure semantics
-- state / resource lifecycle
-- external effect、authority、rollback
-- reader / caller contract
-- primary validation owner
-
-逆に、同じ invariant と atomic transition を守る処理を、行数や形式だけで分割しません。
-一つの責務は複数 file にまたがってもよく、一つの file に複数の小さな stateless value / function
-があっても、同じ owner contract に属するなら直ちに違反ではありません。
-
-数理・domain computation、orchestration、I/O、persistence、rendering、configuration、
-validation は、別の変更理由と failure owner を持つ場合に分離します。分離後は、各 owner が
-必要な最小 contract で接続されていることを確認します。
+変更理由、不変条件、失敗時の挙動、状態の寿命、副作用・権限、利用契約、検証責務が異なる場合に分ける。ファイル数・クラス数は基準にしない。同じ不変条件や原子的な遷移を守る処理は、数理計算・I/Oなどの形式だけで分割しない。分けた所有者は必要最小限の契約でつなぐ。
 
 ### SEP-04 Cohesion, coupling, and information hiding
 
-高い cohesion は、同じ invariant、state、domain vocabulary、lifecycle を守る要素が同じ owner
-に集まっている状態です。低い coupling は、別 owner の内部表現、temporary path、生成順序、
-concrete storage、private state に依存せず、stable role contract だけを消費する状態です。
-
-public surface には caller が判断・実行に必要な意味だけを出します。次を public contract に
-流出させません。
-
-- temporary implementation name、compatibility shim の都合
-- cache / database / filesystem の内部配置
-- generator / materializer の内部 step
-- tool 固有の receipt や diagnostic token
-- secret、巨大 object、不要な environment detail
-
-information hiding は観測不能化ではありません。failure owner が診断に必要な state、input class、
-source identity は、stable diagnostic contract として公開できます。
+同じ不変条件と状態を一つの責務に集め、他の責務は安定した公開契約だけを使う。一時パス、保存形式、生成順、内部識別子、秘密情報、不要な環境や巨大データを公開契約にしない。診断に必要な状態・入力分類・ソースの識別子は、安定した診断契約として扱える。
 
 ### SEP-05 Dependency direction and authority
 
-high-level policy は low-level implementation detail に従属させません。dependency は、
-caller が必要とする role contract、typed value、adapter、composition boundary を通します。
-ただし、具象実装が一つで、差し替え、test boundary、external integration の根拠がない場合、
-将来のためだけの interface、factory、registry、wrapper を追加しません。
-
-write、external service、process、filesystem、network、shared mutable state は effect / authority boundary
-を持ちます。pure decision と mutation を分け、mutation owner は precondition、conflict、readback、
-cleanup / rollback を責任範囲に含めます。
-
-inheritance、substitutability、interface segregation、DI container、public object model の判断は、
-実際に object contract が変わる場合だけ [object-oriented-design.md](object-oriented-design.md) へ委譲します。
+方針を実装詳細へ従属させず、必要な役割と契約でつなぐ。差し替え・テスト・外部境界の根拠がない抽象層は増やさない。書込み・サービス・プロセス・ファイル・ネットワーク・共有状態では判断と変更を分け、変更の所有者が権限・前提・競合・読戻し・後片付け・復旧を担う。
 
 ## 3. 単純さと抽象化の admission
 
 ### SEP-06 KISS
 
-KISS は、合意した完成形を満たす候補の中で、変更後に保守するコードスペースを最小にします。
-実装前に、コードの配置先と責務、追加で満たす要求を明らかにします。既存の抽象化で同じ契約を
-まとめ、実装と利用側を合わせて、必要な挙動と可読性を保てる最短の構造を選びます。
+新規は標準機能・既存API・採用済み依存の直接利用、設定、組合せから始める。修正は既存構造を温存する前提を置かず、根本原因と影響契約から削除・置換を先に検討する。
 
-| 対象 | 出発点と判断 |
-| --- | --- |
-| 新規機能・新規実装 | 既存の抽象化・API・標準機能・採用済み依存の直接利用、設定、組合せから始める。具体的な不足は、既存ownerの機能拡張を第一候補として埋める。 |
-| 既存機能の修正・変更・整理 | 合意した結果から、対象の既存構造を残す必要も見直す。不要・原因となる構造の削除・置換を継ぎ足しより先に検討し、正しい部品は再利用する。根本原因と影響する契約から変更単位を決める。 |
-
-混在する作業は責務ごとに判断し、合意した挙動、有効入力、安全性を維持します。
-完成形に残る次の実体と相互依存を、既存実装とその接続も含めて比べます。
-
-- 実装本体、補助コード、canonical owner と source of truth
-- public surface と execution route
-- mutable state と lifecycle
-- branch、mode、selector、special case
-- dependency、invariant、schema、compatibility relation
-- independent checker、workflow、receipt、generated view
-
-数理的な単純さは、独立に保持する情報、可能な状態・分岐、別々に維持する不変条件、
-構成要素間の結合と証明義務で比較します。例えば他の値から導ける重複状態をなくす、
-不正な組合せを表現できない型へ変える、共通の法則から特殊分岐を導いて一本化する案を
-[SEP-01](#sep-01-contract-first) の契約変更も含めて検討します。法則の成立条件を示し、
-浮動小数点・副作用・順序依存へ実数の恒等式や可換性を無条件に持ち込みません。
-
-利用側の変換・移行・残存互換層を含めて、保守する責務が実際に減る案を選びます。
-独立した責務と必要な保証を維持し、根拠のある削除・統合を同じ変更で実行します。置換時は
-[RC-09](../design/responsibility-cleanup.md#duplicate-implementation-retirement) で閉じます。
-
-要求上必要な error handling、cleanup、migration、test、documentation を削って短くした実装は
-単純ではなく、未閉鎖の責務を別の場所へ移しただけです。どの異常処理が必要かは
-[到達可能性と追加修正の必要性](#reachability-and-remedy-necessity) で判断し、
-重複防御を温存する理由にはしません。
+差分の行数でなく、移行後に維持する実装・利用側・公開面・状態・分岐・依存・不変条件・検証を比べる。導出できる重複状態や表現可能な不正状態を減らす。数理的な同値性は成立条件を示し、実数の恒等式を浮動小数点や副作用、順序依存の処理に無条件で適用しない。必要な失敗対処、移行、検証を削る簡略化は採らない。置換は [RC-09](../design/responsibility-cleanup.md#duplicate-implementation-retirement) で閉じる。
 
 #### Workload and scale before mechanism
 
-新規実装や変更で algorithm、data structure、処理単位、状態・資源管理を選ぶ場合は、
-今回の contract が要求する規模で成立する候補を調べ、最も単純な方式を選びます。
-比較するのは、繰返し利用と入力増加を含む全体コストです。単純な rename 等、
-これらの判断を変えない編集は既存設計を再利用します。
+方式を変える前に、増える入力・呼出数・同時実行・保持期間と要求上の規模を調べる。現状・要求・将来の仮定は区別し、上限がない要求では許される成長に対する根拠を示す。
 
-1. **増えるものと要求範囲を先に特定する。** 既存の仕様・設計・caller から、判断に関係する
-   入力件数・要素サイズ、反復呼出、同時実行、保持期間等を選びます。既知の通常規模、
-   要求上の範囲、時間・メモリ等の制約とその根拠を区別します。未指定の将来負荷は
-   仮定と区別し、方式選択を左右する前提を調査します。上限を置かない要求には、
-   許される成長に対する計算量・資源の根拠を示します。
-2. **既存機能を使う基準案の全体コストを見積もる。** 直接利用・合成から始め、必要な時間、
-   ピークメモリ、I/O・外部呼出数を規模の関数として捉えます。前処理、反復される全走査、
-   コピー・中間データ、保持状態、同時実行による増幅も関係するものだけ含めます。
-   例えば n 件を q 回全走査する案は、一呼出の線形性だけでなく全体の n と q の積を見ます。
-   最悪時・平均時・償却の根拠と成立前提を区別し、合成後の全体コストを確認します。
-3. **要求範囲で成立する最小の方式を選ぶ。** 現実に競合する候補を、支配的なコスト、
-   前処理・保持・更新の負担、既存保証と照合します。棄却する場合は、破綻する要求条件と
-   解析または測定結果を示します。有効入力・保証を維持する候補から選び、残る具体的な
-   不足に対応する cache、並列化、分散化、新 API 等だけを検討します。
+既存機能を組み合わせた基準案から、前処理・反復・コピー・I/O・同時実行を含む全体コストと保持資源を調べる。最悪・平均・償却の別を明示し、定数や実行系の差が選択を変えるなら正規の入口で測る。要求範囲で成立する最小の案を選び、具体的な不足が残る場合だけキャッシュ、並列化、新APIを検討する。
 
-採用方式、規模の前提、支配的コストと根拠、単純な代案を退けた検証結果を、実装前に既存設計の
-該当節へ簡潔に残します。十分な既存説明は参照を再利用し、task / worker handoff は同じ節に
-接続します。worker が algorithm、保持方法、反復・並行構成や前提を変える場合は、
-先に同じ判断を更新して引き継ぎます。review も同じ前提と実 diff の全体コストを照合します。
-
-解析や既存 API の保証を実コードへ対応付け、定数因子や実行系の特性が選択を左右するときは
-正規経路で測定します。判断に必要な規模の検証まで実行して結論を確定します。実行上の
-失敗は条件と実際の結果を現在の会話または既存 task 記録に保持し、次の認可された検証・修正
-操作へ接続します。失敗 topic は依頼された成果物または明示された owner 契約が要求するときに
-作成します。
-アクセス等の具体的な阻害要因はその owner に示し、独立した作業は進めます。
-選択する調査・検証は、現在の要求と変更契約を満たす範囲に対応させます。
+前提・支配的コスト・採否の根拠は既存設計に一度記録し、引継ぎとレビューで参照する。方式や前提を変更するなら同じ節を先に更新する。
 
 ### SEP-07 YAGNI
 
-次の evidence がない mechanism は追加しません。
-
-- current requirement または approved target state
-- concrete caller / consumer
-- reproduced または静的に到達可能な failure に対する未充足の要求
-- stable extension point を必要とする複数実装
-- external boundary を隔離する adapter need
-
-YAGNI は、要求済み behavior、必要な compatibility migration、failure handling、cleanup、validation
-を後回しにする理由ではありません。完成した target state に不要な将来 surface を作らない原則です。
+現在の要求、実在する利用側、到達可能な未対応失敗、複数実装の拡張点、外部境界の隔離など、具体的な必要性のない仕組みを作らない。要求済みの挙動・移行・失敗対応・検証を後回しにする原則ではない。
 
 #### Reachability and remedy necessity
 
-異常仮説から修正を導くときは、現在の有効な入口、contract が許す入力・状態、
-制御・データフロー、観測される結果を対応付けます。外部境界が拒否・防御する責務を
-持つ不正入力も判断対象に含めます。
+有効な入口、許可された入力・状態、制御とデータの経路、観測結果を結ぶ。外部で拒否すべき不正入力、検査後の変更、別入口、並行処理、I/Oも対象。型・parser・constructor・実際の制御フローを根拠にする。
 
-保証の根拠は実際の parser、constructor、型の強制、制御フロー等に求め、その後の
-mutation、別入口、並行変更、I/O による影響を確認します。同じ境界で維持される
-不変条件と、外部から変化する状態を区別します。既存 owner の例外伝播、拒否、cleanup、
-recovery と要求を照合し、調査と検証によって次の結論を確定します。
+- 到達しないなら根拠を参照し、新しい防御を足さない。
+- 到達しても既存の拒否・伝播・後片付け・復旧で要求を満たすなら、その責務に委ねる。
+- 到達し契約不足があるなら、既存の所有者で不足を閉じ、実際の入力・状態・障害に即して検証する。
 
-| 確定した判断 | 検証根拠の例 | 次の行動 |
-| --- | --- | --- |
-| 到達不能 | parser の非空保証と、その保証を維持する全ての関連経路を確認した | 保証と根拠を参照して既存実装を使う |
-| 既存保証で対応済み | 到達する失敗に対し、既存 API の例外伝播・cleanup が要求を満たすことを確認した | 既存 owner に委譲する |
-| 到達可能で契約不足あり | 現行入口・仕様上の障害から要求違反までを trace または検証で確認した | 不足を閉じる最も単純な修正と対象検証を既存 owner で実行する |
-
-必要な前提がまだ判明していれば、その前提の調査・検証を実行して判断を確定します。
-検証は実際に成立する入力・状態・外部障害を扱います。独立した契約を持つ局所 algorithm は
-owner-local test を使います。外部障害の可能性は仕様や解析から立証でき、安全を守る
-方法で検証します。必要な authorization、安全検証、外部境界の検証は保ちます。
-
-検証結果と判断は既存の会話、Issue、design、review のうち作業を所有する記録へ接続します。
-失敗 topic は [Notes Lifecycle](../operations/notes-lifecycle.md#failed-verification-record) に
-従って依頼時または owner 契約で必要な場合だけ作成します。実装・review の利用側は同じ判断と
-根拠を参照します。
+安全な試験、仕様、解析を状況に応じて選び、局所アルゴリズムの独立契約は所有者側で検証する。権限・安全性・外部境界の必要な検証を省かない。証拠の記録は[SEP-14](#sep-14-observability-and-traceability)を参照する。
 
 ### SEP-08 DRY and abstraction admission
 
-DRY が対象にする重複は、同じ knowledge、policy、invariant、state owner、mapping、decision rule の
-複数正本です。文字列、control flow、数式の形が似ているだけでは統合しません。
+同じ意味・契約・変更理由・不変条件・失敗の扱いを複製しない。文言・制御フロー・数式が似ているだけでは統合しない。現に複数の利用側または安定した外部境界があり、共通化後にフラグで利用側の意味の差を戻さず、責務と検証が明確になる場合に抽象化する。別実装が必要なら、異なる単位・停止条件・状態責務など、実際に要求される差を示す。
 
-共通 abstraction を追加するには、少なくとも次を確認します。
-
-1. 同じ domain meaning と contract を持つ。
-2. 同じ actor / change reason で変わる。
-3. 同じ invariant と failure semantics を守る。
-4. 実在する複数 caller、または stable external boundary がある。
-5. 共通化後も caller-specific semantics を flag / optional parameter / runtime branch で再注入しない。
-6. 共通 owner と validation route が既存 owner より明確になる。
-
-独立した実装や局所分岐を選ぶ場合は、異なる数理意味論、停止条件、unit、state owner 等を
-調査・検証で特定し、その違いが要求上必要なことを示します。共通の責務は同じ owner で直し、
-影響する利用側を移行します。
-
-新しい tool、skill、workflow、checker、schema、document は、既存 owner では埋められない
-responsibility gap がある場合だけ作ります。use-case 名だけの wrapper や、既存 owner の順序を
-再掲する orchestration surface は追加しません。
-
-既存の CLI、library、toolchain が所有する処理の周囲に新規または変更する helper、module、script、parser、state、
-publisher を提案する場合は、設計・handoff 前に既存の `reuse_survey` を使い、bounded な local help、
-local docs、official primary source の readback で provider capability を比較します。provider-owned
-phase と正確な未充足 responsibility gap を対応付けます。comparison には provider の正確な input / output
-boundary と選択した command / options を含め、phase 名だけでは判断しません。覆われた phase は provider
-に委譲します。新規責務名の制限は [命名規約](../rule/naming.md) を参照し、ここでは重複した命名規約を定義しません。
+新しいツール、スキル、ワークフロー、checker、schema、文書は既存責務では埋まらない不足がある場合だけ作る。既存機能の順番を言い換える専用ラッパーを追加しない。[命名規約](../rule/naming.md)はここに複製しない。
 
 #### Reuse feasibility support
 
-再利用可能性は、既存機能を使う具体的な呼出が合意した完成形を満たすかで判断します。
-[SEP-01](#sep-01-contract-first) と [SEP-06](#sep-06-kiss) に従い、新規では組合せを
-基準案にし、修正では対象構造の維持も見直します。provider の正式な設定・拡張点も利用案に
-含め、一つの caller からでも実際の能力と要求の対応を検証します。
+既存CLI・ライブラリ・ツールチェーンを包む変更は、設計・引継ぎ前に `reuse_survey` で確認する。
 
-1. **要求と既存知見を読む。** 合意と設計から、有効入力、必要な結果、守る保証を取り出します。
-   既存の検証結果は前提が一致する範囲で再利用し、判断を変える前提だけを確かめます。
-2. **選択した公開機能を確かめる。** 解決済み依存版の仕様・local help・公式資料から、選択した
-   APIと設定の必要な保証・前提を確認し、対象となる利用案に対応付けます。
-3. **利用案を組み立てる。** 必要な操作を既存の公開機能とownerへ割り当て、
-   `入力 -> API A -> 必要な変換 -> API B -> 出力` の具体的な引数・戻り値・呼出順を示します。
-   各受渡しで、前段の出力・保証が後段の入力・前提を満たすかを確かめます。型だけでなく、
-   関係するデータの意味・単位・順序、state/resourceの所有・lifetime、失敗とeffectを確認します。
-   callerの前提と合成後の保証を整理し、個々の部品の成功だけで全体の性質を保証しません。
-   単体で全要求を満たすAPIや同名の機能がないことだけでは、再実装の理由にしません。
-   テストで確認され契約に採用された部品の性質は、
-   callerが明示された前提を満たす限り利用側の推論で前提にできます。具体値の違いや式の複雑さ
-   だけで部品の再検証を要求しません。判断に必要な観測は、未確認の利用側接続や変更した保証に
-   対するfocused checkで得ます。
-4. **結論を確定する。** 要求入力が前提を満たし、利用案の保証から必要な結果が導けるかを判定します。
-   却下には実際の失敗か、要求との具体的な仕様・実装上の反例を示します。テストは検証範囲の証拠で
-   あり、全入力の数学的証明とは扱いません。
+1. 要求の入力、結果、保証を取り出し、解決済み依存版の公式仕様・local helpで公開APIと設定を確認する。
+2. 具体的な引数・戻り値・呼出順を割り当てる。前段の保証が後段の前提を満たすか、型・意味・単位・順序・寿命・失敗・権限を確認する。既存部品の保証は、その前提が成立するなら再利用する。
+3. 直接利用・設定・最小の変換を先に選ぶ。残る不足は既存の所有者の拡張を先に検討し、それでも満たせない要求を示して初めて独立実装を判断する。
 
-組合せで満たせる操作は既存ownerへ委譲し、callerには必要な接続・変換だけを置きます。
-providerの処理をhelperへ写したり、統合layerや共通interfaceを一律に追加したりしません。
-不足が残る場合は、どの操作・接続・契約が欠けるかを特定し、既存ownerのAPI・型・処理を
-認可範囲で拡張する案を第一候補にします。独立した新規実装を選ぶ場合は、既存ownerの拡張では
-満たせない具体的な要求・責務・契約上の不足と根拠を示します。
-合成不能を隠すために必要な性質を弱めず、範囲・結果・主要方針や未決の契約判断が変わる場合は
-[Decision Order](../../agents/skills/agent-orchestration.md#decision-order) に従って変更前に質問します。
-
-| 検証で確定したこと | 判断と次の操作 |
-| --- | --- |
-| 直接の呼出・設定で合意した完成形を満たす | 必要な部品をそのまま利用する |
-| 最小の変換・合成が完成形でも最も単純 | その接続を実装し、provider の既存処理に委譲する |
-| 既存機能が満たす部分と、具体的な不足を確定した | 必要な部品を再利用し、不足は既存ownerの拡張を第一候補として埋める。修正対象は必要なら置換する |
-| 関連する変換・設定・合成を検証し、要求違反を確定した | その利用案を却下し、既存ownerの拡張で要求を満たせるかを検討する |
-
-「保証しないとは限らない」「使えない可能性がある」等は判断途中の仮説です。
-採用・却下の理由は、確認した事実と根拠の参照で説明します。
-一つの成功例による観測、仕様と実コードに基づく一般的保証、反例による棄却はそれぞれの
-検証範囲で述べます。十分な候補が確定したら、その選択に影響しない候補の探索を終えます。
-判断を変える具体的な前提が未確定なら、その前提だけを確認します。実行に失敗した場合は
-操作と失敗した性質を記録し、次の認可された検証を選びます。アクセス・権限上の阻害要因はownerへ接続します。
-
-**判断例（条件を指定した説明例）:**
-
-- 秒からミリ秒への変換を使う案では、要求領域で値域・丸め誤差を調べます。要求精度を
-  満たす範囲の根拠が得られれば採用し、要求精度を破る入力を確認した変換案は却下します。
-- 単要素APIの反復を使う案では、順序・資源・失敗条件を検証します。全件の原子性が必要な
-  場合は既存transaction / batch設定まで確認し、途中状態が公開されるtraceを示して
-  原子性を破る案を却下します。
-- 既存parserが構文とerrorを扱い、製品の値域規則だけが不足すると確認した場合は、parserを
-  再利用し値域規則をcallerに置き、入力から結果・失敗までを検証します。
-
-採用API、具体的利用案、決め手となった要求と保証の対応、検証結果、根拠locatorを
-既存設計へ残し、`reuse_survey` / handoff は同じ参照を使います。失敗した検証と後の成功・反証は
-現在の会話または既存task記録へ接続します。独立した失敗topicは、依頼された成果物または
-[Notes Lifecycle](../operations/notes-lifecycle.md#failed-verification-record) が定める owner 契約で
-必要な場合だけ作成します。今回の変換・接続・残るdomain contractを検証対象とし、providerの実装や
-test suiteは既存ownerに委譲します。
+却下には失敗または仕様・実装上の反例を示す。観測一例と全入力の保証を区別し、判断を変える未確定事項だけを調べる。利用側の接続と変わる契約を検証し、既存の提供側を無条件に再検証しない。採用API、具体的な接続、検証証拠を同じ設計節に残す。範囲・結果・主要契約を変える判断は [Decision Order](../../agents/skills/agent-orchestration.md#decision-order) に従う。
 
 ## 4. 変更単位と完全性
 
 ### SEP-09 Evidence-bounded complete owning unit
 
-要求された到達状態を満たす root mechanism の replaceable unit と、そこから
-契約上の影響が確認できる consumer、effect、failure handling、cleanup、docs、tests、
-validation を変更単位にします。共通の原因を所有する箇所から直し、必要な利用側へ追跡します。
-
-実装開始前に、implementation が導かれる complete target state を固定します。この target state は
-少なくとも `contract`、`responsibility/state/lifecycle`、`failure/recovery`、
-`migration`、`cleanup`、`validation` を含みます。implementation sequencing や
-waves は、すでに定義された work の順序だけを決める仕組みであり、target state を後から完成させるための
-段階実装には使いません。したがって「最初の実装」や `initial implementation`、temporary API、
-placeholder route、required behavior の stub / no-op / hard-coded replacement、deferred-later completion
-は認めません。明示的に選択した小さい product scope は target state として扱えますが、その scope 内で
-同じ complete target state を閉じていなければなりません。
-
-範囲は到達状態と確認した依存・契約から導き、userや安全性・権限が定める制約を根拠付きで
-適用します。変更契約の影響が閉じたところを境界にします。局所分岐・別実装を残す場合は、
-要求上の挙動や入力契約の違いを検証し、その必要性を示します。共通修正と旧分岐の削除、
-必要なconsumer migrationを同じ完成条件で閉じます。reviewやrollbackのための分割も、
-この完成形と必要な移行を維持する順序で行います。
+根本原因の所有者から、契約上影響する利用側、副作用、失敗、後片付け、文書、テストまでを変更対象とする。開始前に契約、状態・寿命、失敗・復旧、移行、旧実装の終了、検証を含む到達状態を定める。順序分割は既に決まった作業の実施順を示すだけ。必須挙動を仮API、stub、no-op、固定値、将来対応で代替しない。合意した小さな範囲でも、その中は完成させる。
 
 ### SEP-10 Compatibility and migration closure
 
-public surface、schema、path、identity、runtime route を変更する場合、canonical target、
-不要になった旧実装・alias・wrapper・selector・generated projection の削除、必要な consumer migration
-を一つの完成条件として [RC-09](../design/responsibility-cleanup.md#duplicate-implementation-retirement) で閉じます。
-
-複数経路がある場合は直近に反映された実装を基準に利用側を移行し、旧経路と専用supportを削除します。
+公開面・schema・path・identity・実行経路を変えるなら、最新の正本へ利用側を移し、旧実装・alias・wrapper・selector・生成物と専用補助を同じ完成条件で扱う。[RC-09](../design/responsibility-cleanup.md#duplicate-implementation-retirement) を参照する。
 
 ## 5. Verification、再現性、運用
 
 ### SEP-11 Testability and validation selection
 
-検証は演繹を基礎とし、実装前に要求・前提から検証義務を導きます。既存設計の該当節へ
-`要求 → 前提・定義 → 不変条件と導出 → 実装箇所 → 残る実行確認` を接続し、
-テスト通過や観測例の積み上げを全入力・全状態の正しさの根拠にしません。
+既存設計で、要求→前提・定義→不変条件の導出→実装箇所→残る実行確認をつなぐ。前提の出典と成立を確認し、循環・矛盾・空の有効領域を排除する。型注釈や未実施の確認は保証ではない。
 
-テストで確認され、部品の契約として採用された性質は、利用側が明記された前提を満たす限り、
-caller側の推論で前提として使えます。テスト値との違いや呼出式の複雑さだけでは保証を未確認へ
-戻しません。具体的な失敗・反例、部品契約の変更、または新しい利用側接続があれば、その責務に
-必要な検証を行います。有限テストを全入力の数学的証明とは扱いません。
+初期状態、到達する各遷移、終了時の要求を確かめる。loop・再帰の停止性は必要な場合に示し、常駐処理は必要な安全性・進行性を示す。失敗・後片付け・原子性を正常経路の証明で代用しない。実コードの演算や型、丸め、メモリ、I/O、並行処理との差と、利用側への移行を照合する。既存テストの期待値を変えるなら要求から導き直し、現行出力をそのまま正解にしない。
 
-1. **主張と前提を分離する。** 有効領域、事前・事後条件、必要な不変条件と、利用する
-   既存保証を明示します。前提の出典・成立・整合性を確かめ、結論を仮定に置く循環、
-   矛盾した仮定や空の有効領域による空虚な成立を避けます。外部保証は何を信頼するかを
-   明示し、型注釈や未実施のcheckを保証とみなしません。
-2. **実装構造に沿って導く。** 初期状態での不変条件成立、各到達可能な分岐・遷移での保存、
-   終了時の要求充足を示します。合成では前段の保証が後段の前提を満たすこと、loop・再帰では
-   必要な停止性を整礎な減少量等で示します。停止を要求しないserviceには必要な安全性・進行性を
-   選びます。式や状態表現を変えた場合は、要求領域での意味の対応を示します。必要な失敗処理、
-   cleanup、原子性も同じ推論に含め、正常経路の証明で代用しません。
-3. **モデルと実コードを結ぶ。** 定義・演算・遷移を実際のpath/symbolへ対応付けます。
-   整数の範囲、浮動小数点の丸め・誤差、メモリ、I/O、並行変更等は関係する差だけを扱います。
-   判断に必要な前提・モデルとの差・検証義務を切り出し、調査、導出、focusedな実行確認で
-   解消してから結論を確定します。有効入力、許容誤差、oracleは要求から定めた条件を維持します。
+テストは不変条件の境界・反例・回帰・利用側接続を検証する。有限テストは全入力の証明ではない。実機性能・外部サービス・実行環境は観測で確かめ、導出を理由に選んだ実行検証を省かない。既存の経路と保証を使い、全suite・環境再構築・新checkerを一律に要求しない。
 
-契約変更では、要求上の入力が新契約で扱えること、新契約と実装の保証から必要な結果が
-導けること、影響callerの前提が移行後も満たされることを確認します。旧テストの期待値は
-この対応から更新し、現在の実装出力をそのまま正解にしません。一般的な主張に必要な
-演繹が未完ならその主張は未証明であり、必要な論証と前提の確認を同じtaskで進めます。
-
-テストは導出した性質から境界・反例・回帰・実際のcaller/provider接続を選び、論証の
-誤りやモデルと実行のずれを検出する補完にします。実機の性能、外部サービス、実行環境等の
-経験的な主張には対応する観測が必要です。演繹を理由に、選択済みの実行検証を省略したり
-実測済みと報告したりしません。既存の規定経路と保証を再利用し、未選択の全suiteや
-環境再構築、新checker・帳票・証明ツール導入を一律の条件にしません。
-
-レビューでは前提から結論への各対応と未証明部分を確認します。演繹的論証、機械検証済みの
-証明、実行試験、未確認を区別します。形式証明が必要な場合は既存の
-[the proof evidence contract](../tools/formal_proof.md#proof-evidence-contract) を使い、そのcheckerと
-実コードへの対応が確認できた範囲だけを機械検証済みとします。自然言語の論証や
-solverのtimeoutを、証明成功・反例・証明不能のいずれにも自動変換しません。
-
-方法の一次資料は [Frama-C WP](https://www.frama-c.com/fc-plugins/wp.html) と
-[Dafnyの前提・証明依存の説明](https://dafny.org/v4.5.0/DafnyRef/DafnyRef) を参照します。
-これらは演繹と前提の扱いの根拠であり、当該ツールの採用要求ではありません。
+レビューでは論証、機械検証済み証明、実行試験、未確認を区別する。形式証明は [proof evidence contract](../tools/formal_proof.md#proof-evidence-contract) に従い、checkerと実コードの対応を確認する。自然言語の論証や時間切れを、証明成功・反例・証明不能へ読み替えない。方法の参考：[Frama-C WP](https://www.frama-c.com/fc-plugins/wp.html)、[Dafny](https://dafny.org/v4.5.0/DafnyRef/DafnyRef)。導入義務はない。
 
 #### SEP-11A Guarantee-first mechanism selection
 
-保証を選ぶ順序は、外部に根ざした要求または観測された witness、そこから
-到達できる因果的 mechanism、mechanism が保証しない残余境界、そして一次観測
-owner の順です。設計文書、reviewer の主張、Issue 本文、approval、merge 状態、
-label、PR 参照、または同じ主張の繰り返しは、単独では authority や guarantee
-になりません。
+各所有者は `authority -> mechanism transition -> not-guaranteed boundary -> primary observation -> local receipt` を対応付ける。承認・merge・label・Issue等は単独では権限や保証を生まない。
 
-各 owner は次を一つの local correspondence として保持します。
-
-`authority -> mechanism transition -> not-guaranteed boundary -> primary observation -> local receipt`
-
-同じ `(candidate_digest, property_ref, owner_ref, execution_plane,
-tool_input_locator)` の receipt は再利用します。mechanism、effect/dependency
-closure、入力、source snapshot が変わった場合だけ、その owner の receipt と
-既存 DAG の到達可能な下流 evidence を無効化します。無関係な owner の receipt
-や、同じ property を見る別名の check は再実行しません。
-
-integration/publication owner は receipt の存在、candidate/property/owner の
-互換性、既存 dependency edge の閉包だけを消費し、owner の command を再実行
-しません。`verified` は owner が因果対応を観測した状態であって承認ではなく、
-`advisory` / `unproven` / `refuted` は要求や blocker を生成しません。
-
-この選択規則は checklist、承認ゲート、registry、counter、時間制限、最低 check
-回数を追加するものではありません。選択した mechanism と、その property を
-初めて観測する oracle だけを実装し、別境界を観測しない同型の検証は作りません。
+同じ `(candidate_digest, property_ref, owner_ref, execution_plane, tool_input_locator)` の証拠は再利用し、機構・影響関係・入力・ソースが変わるときだけ当該所有者と既存DAGの影響下流を無効化する。統合・公開の所有者は証拠の存在、互換性、依存の閉包を消費し、元コマンドを重複実行しない。`verified` は観測結果であって承認ではなく、`advisory`・`unproven`・`refuted` は要求やblockerを生まない。追加ゲート、同型検証、最低回数は作らない。
 
 ### SEP-12 Determinism, idempotency, and reproducibility
 
-決定性が contract の surface は、同じ canonical input、version、configuration から同じ ordering、identity、
-bytes、selection を生成します。randomness、time、environment discovery が必要なら seed、clock、input snapshot、
-selection rule の owner を明示します。
-
-idempotent operation は、expected state への再適用で余分な mutation を起こしません。ただし external drift や
-unexpected ownership を黙って no-op にせず、`absent / expected / unexpected` のように分類し、unexpected state を
-拒否または明示的 reconcile route へ渡します。
-
-reproducibility は固定 filename inventory ではなく、結果を再構成・比較するために必要な provenance を owner が
-定義することです。source、config、command、environment、input、output artifact identity のうち必要なものを保存し、
-producer が生成しない optional artifact の欠落説明を一律要求しません。
+決定性が必要な契約では、同じ入力・版・設定から同じ順序、識別子、bytes、選択を得る。乱数・時刻・環境の解決はseed・clock・snapshot・選択規則の責務を定める。再適用で不要な変更を起こさず、外部のずれや想定外の所有者は拒否または明示的に整合させる。再現に必要なソース・設定・実行・環境・入出力の来歴を保存し、固定ファイル一覧や未生成の任意成果物の説明を一律要求しない。
 
 ### SEP-13 Failure classification and recovery
 
-少なくとも次を区別します。
-
-- implementation defect / violated invariant
-- invalid input / unmet precondition
-- expected domain or numerical breakdown
-- environment / capability unavailable
-- external service / permission / rate / billing failure
-- verification unavailable / inconclusive
-- conflict / stale snapshot / concurrent mutation
-
-異なる class を同じ `failed`、同じ fallback、同じ retry に流しません。error は first real failure、owner、
-actionable context、safe state、retry / repair / escalation route を保持します。failure を warning、skip、success に
-変換する場合は、contract がその縮退を明示的に許す必要があります。
-
-cleanup と rollback は mutation の後付けではなく effect owner の一部です。partial success、temporary resource、
-lock、branch、worktree、container、generated file の残存状態を、次の action が判断できる形で返します。
+実装不具合、無効入力・前提不足、想定内の数値失敗、環境不足、外部の権限・サービス・課金、検証不能、競合・古い状態を区別する。最初の失敗、所有者、状態、再試行・復旧の手掛かりを返し、契約が許さない限り警告・スキップ・成功に変換しない。部分成功と残ったリソースが分かるようにし、後片付け・rollbackを変更責務に含める。
 
 ### SEP-14 Observability and traceability
 
-observability は、障害時に「何が、どの input class / state で、どの owner のどの transition で失敗したか」を
-追えることです。log 行数、dashboard、report の存在自体を quality とみなしません。秘密値や巨大 payload を出さず、
-state identity、source snapshot、operation、first failure、effect / cleanup result を必要範囲で記録します。
+秘密や巨大payloadを出さず、入力・状態、ソースの識別子、操作、最初の失敗、後片付け結果を必要な分だけ記録する。失敗検証は既存記録へ接続し、独立topicは依頼または所有者の契約がある場合だけ [Notes Lifecycle](../operations/notes-lifecycle.md#failed-verification-record) に従って作る。前提が合う既存証拠を再利用する。
 
-失敗した検証は条件と結果を現在の会話または既存task記録へ接続します。独立した失敗topicを
-作成する場合は [Notes Lifecycle](../operations/notes-lifecycle.md#failed-verification-record) に従い、
-目的、候補、再現条件、手順、期待と実際、確定結論、再利用・再検証条件を保存します。既存topicが
-今回の判断に関係するときは検索し、前提が一致する結果を再利用します。依頼されたtopicの読み戻しは
-今回の記録を対象にします。
-
-repository change は、次の trace を保持します。
-
-```text
-request / requirement
-  -> Issue or owning task state
-  -> canonical contract / design clause
-  -> branch / PR / diff
-  -> focused and integration validation
-  -> accepted source identity
-  -> projection / consumer pin when applicable
-```
-
-chat、review comment、一時 report は補助 evidence であり、長期 contract の代替ではありません。Issue-backed task が
-未完了で止まる場合は、branch / PR / head、完了責務、残作業、blocker、次 action を Issue から辿れるようにします。
+要求→Issueまたは作業記録→正本条項→branch・PR・diff→検証→採用ソース→必要な生成物・利用側の固定版を追えるようにする。未完ならIssueにhead、完了範囲、残作業、阻害要因、次の行動を残す。
 
 ## Evidence model
 
-設計、実装、review は、判断に影響した原則を次の evidence へ接続します。
-
-| Decision stage | Required evidence when material |
-| --- | --- |
-| Design | 要求と変更可能な契約、数理的単純化の比較、前提・不変条件・検証義務、owner、migration / recovery |
-| Implementation | owning unit、public / private boundary、state / effect owner、consumer migration、selected validation |
-| Refactor | preserved behavior、allowed structural delta、forbidden semantic delta、abstraction admission、rollback |
-| Review | 前提から結論への導出と実装対応、検証で確定した採用・却下理由、reachable failure / maintenance impact、resolution |
-| Closeout | diff identity、論証・機械証明・実測の区別、実行結果と確定結論、依頼された失敗topicの保存・readback、Issue / PR trace |
-
-finding は、具体的な duplicated owner、conflicting invariant、reachable failure、caller coupling、
-testability loss と検証結果を示します。判断に必要な不足は調査・検証して解消し、実際の
-アクセス・権限上の阻害要因は試行した操作と結果、そのownerに必要なactionを正確に示します。
+判断に関係する要求・前提・代案・根拠・結果を担当記録に置く。レビュー指摘は具体的な責務、競合する不変条件、到達可能な失敗、変更する利用側・検証との関係を示す。アクセスや権限の不足は試行した操作と結果、必要な行動を明記する。
 
 ## Consumer integration
 
 ### Design and delivery
 
-cross-surface design は、先に contract / invariant、canonical owner、responsibility boundary、effect / recovery、validation を
-固定し、その後で file と implementation slice に落とします。新しい surface は responsibility gap と concrete consumer を
-示します。umbrella workflow はこの policy を再掲せず、選択した clause と task-specific evidence を handoff します。
+設計は契約・責務・副作用と復旧・検証から実装構造を導く。引継ぎでは条項と案件固有の証拠を参照し、原則を再掲しない。
 
 ### Refactor
 
-refactor は behavior preservation と allowed structural delta を先に固定します。DRY や KISS を理由に、異なる意味を統合したり、
-root mechanism、consumer migration、cleanup を未完にしたりしません。新しい abstraction は SEP-08 の admission evidence を持ちます。
+保つ挙動と許容する構造の差を先に定め、[変更単位](#sep-09-evidence-bounded-complete-owning-unit)を閉じる。
 
 ### Review
 
-review finding は、具体的な contract / invariant / owner / dependency / failure risk と、関係する clause を結びます。全 PR に
-原則 checklist、SOLID report、negative receipt を要求しません。OOP-sensitive change の専門判断は
-[object-oriented-design.md](object-oriented-design.md) と canonical OOP reviewer に委譲します。
+変更に必要な条項と専門レビューだけを使う。全PRに原則チェックリスト、SOLID報告、否定所見の証拠を要求しない。
 
 ## Conflict examples
 
-- **Agreement vs existing structure**: 一つの直接経路への置換に合意したなら、旧 dispatcher を残すための adapter・mode は足しません。必要な parser は再利用し、不要な dispatcher と専用補助コードを削除します。
-- **DRY vs mathematical meaning**: control flow が似ていても、unit、停止条件、residual definition、breakdown semantics が異なるなら統合しません。
-- **KISS vs error handling**: error / cleanup path を削るのではなく、owner と state transition を一つにして route を減らします。
-- **YAGNI vs migration**: future extension は作りませんが、要求済み consumer migration と旧 route removal は現在の完成条件です。
-- **Locality vs root cause**: caller の一行 patch で shared owner の invariant を迂回せず、owner と到達 consumer を evidence-bounded に閉じます。
-- **Extensibility vs abstraction cost**: concrete caller が一つで差し替え根拠がなければ、interface / registry / factory を追加しません。
-- **Style vs compatibility**: naming / layout consistency のために public contract を壊しません。変更するなら migration contract を先に持ちます。
-- **Determinism vs environment truth**: unstable discovery を固定値で隠さず、snapshot / input として明示するか、環境 failure として分類します。
+最新の合意や不変条件は既存の構造・スタイルに優先する。単純化のために異なる意味を統合したり、失敗対応・移行を落としたりしない。
 
 ## Clause map
 
-| Clause | Owner decision |
+| 条項 | 参照する判断 |
 | --- | --- |
-| SEP-01 | 要求と変更可能な契約の分離、correctness、failure semantics |
-| SEP-02 | invariant、state、lifecycle owner |
-| SEP-03 | separation of concerns、single responsibility |
-| SEP-04 | cohesion、coupling、information hiding |
-| SEP-05 | dependency direction、authority boundary |
-| SEP-06 | 要求規模で成立する方式、契約変更を含む数理的単純化と保守コードスペースの最小化 |
-| SEP-07 | YAGNI と speculative mechanism |
-| SEP-08 | DRY、abstraction admission、調査・検証からの採用・却下確定 |
-| SEP-09 | complete target state、evidence-bounded complete owning unit、sequencing-only waves |
-| SEP-10 | compatibility と migration closure |
-| SEP-11 | 演繹的な検証義務・実装対応と補完的な実行検証 |
-| SEP-12 | determinism、idempotency、reproducibility |
-| SEP-13 | failure classification、cleanup、recovery |
-| SEP-14 | observability、失敗検証のtopic再利用、requirement-to-source traceability |
+| [SEP-01](#sep-01-contract-first)・[02](#sep-02-invariant-and-state-ownership) | 要求、契約、状態の所有 |
+| [SEP-03](#sep-03-separation-of-concerns-and-single-responsibility)～[05](#sep-05-dependency-direction-and-authority) | 責務、公開面、権限 |
+| [SEP-06](#sep-06-kiss)～[08](#sep-08-dry-and-abstraction-admission) | 規模、削除と置換、再利用 |
+| [SEP-09](#sep-09-evidence-bounded-complete-owning-unit)・[10](#sep-10-compatibility-and-migration-closure) | 完成範囲、互換性、移行 |
+| [SEP-11](#sep-11-testability-and-validation-selection)・[11A](#sep-11a-guarantee-first-mechanism-selection) | 検証義務、既存証拠の再利用 |
+| [SEP-12](#sep-12-determinism-idempotency-and-reproducibility)～[14](#sep-14-observability-and-traceability) | 再現性、失敗、観測と追跡 |
 
 ## 適用と責務
 
-この文書の原則は、既存のtask-specific design、domain、language、validation ownerを通じて
-適用します。専門reviewは変更した契約に応じて選び、責務分割は意味と依存から判断します。
-変更単位は要求された完成形と根本原因の影響先で決め、採用する手順・検証はその判断に
-必要な既存経路へ接続します。
+案件の設計と、当該分野・言語・検証の所有者を通して適用する。

@@ -14,23 +14,11 @@ downstream design ./object-oriented-design.md expands OOP policy for class and P
 
 ## この文書の読み方
 
-この文書は、公開境界、定義順序、責務・判断 comment、入力検証、型契約、OOP 判断、compatibility drift、duplicate implementation、canonical owner、refactor、JAX trace、正本文書 language の house style をまとめます。まず要約で全体規約を確認し、実装時は規約の適用範囲、module entry、公開 API、型、エラー処理、文書運用へ進みます。禁止事項と例外は、既存 code と conflict したときの判断に使います。
+一般の[工学原則](software-engineering-principles.md)に対し、ここではPython実装と正本文書の書き方を規定する。
 
 ## 要約
 
-- 公開境界はモジュール docstring、`__all__`、先頭 `_` の命名で明示します。
-- コードファイル内の定義は、公開契約、公開入口、内部補助関数の読者順序で並べます。
-- コメントの意味と lifecycle は [コメント規約](./common/03_comments.md) を正本とし、非自明な関数境界では `# 責務:` を使います。
-- 入力検証と shape/dtype 正規化は責任を持つ境界で一度行い、同一の信頼境界で保証済みの条件を再検査しません。
-- 型契約は `TypeAlias`、`Protocol`、型付き dataclass で表現し、`Any` と `cast` に逃げません。
-- class、dataclass、`Protocol`、composition、継承の判断は [オブジェクト指向設計方針](./object-oriented-design.md) に従います。
-- compatibility-preservation drift は旧入口、旧名、旧 wrapper、旧 config route を残して caller migration を先送りする状態です。
-- duplicate implementation は同じ責務、同じ normalized body、同じ tool behavior、同じ DSL / contract を複数 path に置く状態です。
-- 実装追加前に canonical owner を確認し、既存 owner の拡張、caller migration、削除順序を同じ変更に含めます。
-- 実装 slice は contract-complete implementation として request clause、acceptance contract、source packet、validation route を結びます。
-- 構造 refactor は two-stage refactor とし、forced migration の後に usage-surface repair を行い、return-gate validation でまとめて確認します。
-- JAX を使う場合、trace 対象では `jax.lax.*` と配列演算を使い、Python 制御や暗黙変換を混ぜません。
-- 正本文書は日本語で書き、コード識別子、コマンド、パス、設定キー、API 名、外部規格名だけを原語で残します。
+実装は[規約](#規約)、既存構造の置換は[実装所有と統合](#25-実装所有と統合-guardrail)を参照する。
 
 ## 規約
 
