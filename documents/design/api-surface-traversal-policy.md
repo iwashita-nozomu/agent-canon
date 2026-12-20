@@ -38,10 +38,23 @@ evidence in the existing design rationale or task packet.
 
 ## After traversal: repair and migration
 
-新機能は直接利用・設定・合成から始め、不足が明確な範囲だけ実装します。
-依頼された修正では
-[公開 API の境界](../../agents/canonical/ROOT_IMPLEMENTATION.md#public-api-additions) に従い、
-必要な API 修正・置換と利用側、テスト、文書を同じ差分で整合し、旧経路を退役します。
-[SEP-01](../conventions/software-engineering-principles.md#sep-01-contract-first) に従い必要な
-互換性・権限を守ります。公開であることだけを変更禁止の根拠にせず、無関係な API や
-新しい承認条件へ拡張しません。
+Traversal selects the existing capability and responsible owner; it does not
+freeze the current API. New functionality starts with direct use, configuration,
+and composition, implementing only the evidenced gap. Under the
+[API change boundary](../../agents/canonical/ROOT_IMPLEMENTATION.md#public-api-additions),
+a requested fix also reconsiders preservation of the affected owner. Reuse sound
+parts, but do not add adaptation solely to protect an unnecessary or defective
+structure. Correct, remove, or replace it as needed for the simplest agreed result;
+update affected callers, tests, and documentation and remove superseded paths.
+Keep explicit compatibility requirements and actual access or authority limits
+visible, without inferring a freeze from public visibility or active use.
+
+A blanket rule that a bug-fix request cannot authorize a public change confuses
+unrelated expansion with necessary repair. When the existing surface cannot
+express the required behavior, freezing it leaves the defect unresolved or
+encourages duplicate implementations and caller workarounds. The governing
+boundary is the requested behavior and its affected contracts, not an unchanged
+signature. This follows [SEP-01](../conventions/software-engineering-principles.md#sep-01-contract-first):
+preserve required semantics while closing the API change and its migration.
+Do not turn this into permission for unrelated APIs, a new approval gate, or
+an obligation to audit consumers whose contracts are unchanged.

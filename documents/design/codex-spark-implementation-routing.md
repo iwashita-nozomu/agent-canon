@@ -35,18 +35,46 @@ into another registry.
 
 ## Role selection
 
-役割は依頼内容と workflow から選び、正確な範囲は上記設定に従います。
-Sol は親、Spark は範囲を限定した実装、Terra は横断の read-only review、skill evaluator は明示された評価に用います。
-role や model の選択により権限は増えません。
+Select a logical role from the task and the workflow owner. Sol remains the
+parent for overall task coordination. Luna profiles cover reasoning, design,
+implementation, integration, and review according to their configured
+responsibilities. Spark remains an optional low-latency implementation role
+when the parent can assign a bounded change. Terra remains a conditional
+read-only cross-cutting reviewer. The skill evaluator remains for explicit
+skill-evaluation work. The exact IDs, model aliases, reasoning effort, and role
+bindings are in the canonical profile and role files above.
+
+Role and model configuration does not authorize repository changes. The current
+user request, repository instructions, selected workflow, and native Codex
+tools define the active scope and authority. Use Codex collaboration tools when
+delegation is selected; use the current conversation and Git history to track
+the task and its result.
 
 ## Independent domain owners
 
-数理は [computational-optimization](../../agents/skills/computational-optimization.md)、
-証明は [algorithm-proof-exploration](../../agents/skills/algorithm-proof-exploration.md) と
-[証拠契約](../tools/formal_proof.md#proof-evidence-contract) を参照します。
-フック・アーカイブ・Eval は各 source owner が入力・形式・検証を定め、汎用 run bundle にまとめません。
+Mathematical intent remains a domain contract consumed by the mathematical
+reviewer and implementation owner. Use
+[`computational-optimization`](../../agents/skills/computational-optimization.md)
+for optimization work; proof exploration and Lean evidence remain with
+[`algorithm-proof-exploration`](../../agents/skills/algorithm-proof-exploration.md)
+and [the proof evidence contract](../tools/formal_proof.md#proof-evidence-contract).
+These artifacts retain their own inputs, expected results, and validation.
+
+Codex hooks keep their behavior in [`hook_dispatcher.rs`](../../tools/runtime/dispatch/agent-canon/src/hook_dispatcher.rs)
+and append-only event records in [`hook_event_log.rs`](../../tools/runtime/dispatch/agent-canon/src/hook_event_log.rs).
+Their archive lifecycle remains with
+[`runtime-log-archive-git`](../../tools/runtime/dispatch/agent-canon/src/runtime_log_archive.rs).
+Eval execution and manifest resolution remain with
+[`run_evaluation.rs`](../../tools/runtime/dispatch/agent-canon/src/run_evaluation.rs)
+and [`eval_manifest_paths.rs`](../../tools/runtime/dispatch/agent-canon/src/eval_manifest_paths.rs).
+These independent domain artifacts retain their own paths and formats; they do
+not create a general task run bundle.
 
 ## Execution boundary
 
-作業は選択した Codex の機能、会話、Git で管理します。専用 task lifecycle、
-進捗記録、spawn/writer receipt、close token を要求しません。role profile は容量や実稼働の証拠ではありません。
+Repository work proceeds through the selected Codex tools, the user's
+conversation, and Git. There is no repository-owned per-task run lifecycle,
+progress record, spawn receipt, writer-identity packet, or close token required
+for role selection or implementation. A role profile selects model settings and
+instructions; it does not establish platform capacity or effective runtime
+readback.

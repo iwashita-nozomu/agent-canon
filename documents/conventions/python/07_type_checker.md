@@ -11,23 +11,30 @@ responsibility Documents 型チェッカの活用 for this repository.
 
 ## 要約
 
-型安全は cast や抑制より BasedPyright と共有型境界で担保します。
+- cast ではなく BasedPyright を優先します。
+- 型の境界は repo 内の共有契約層へ集約します。
 
 ## 規約
 
-- 正本は `pyproject.toml` の `[tool.pyright]`。root の `pyrightconfig.json` は
-  `extends = "./pyproject.toml"` の薄い互換用です。
-- repo root で設定済みの通常 baseline（`python/` と `tests/` の存在する範囲）を通し、
-  必要時だけ対象を追加確認します。VSCode/Pylance は `.vscode/settings.json` の
-  `python.defaultInterpreterPath` を基準に、`Python: Select Interpreter` で合わせます。
-- `reportExplicitAny` と型検査に同じ実行経路を使い、未解消は task・review・note に記録します。
-- 型境界は package root 付近の `protocols.py`、`typing.py`、typed dataclass。契約 family は
-  利用側と一緒に改名し、互換 alias を併存させません。
+- `pyright` の設定は `pyproject.toml` の `[tool.pyright]` を正本とします。
+- repo root の `pyrightconfig.json` は editor / tool 互換のための薄いラッパーに限り、`extends = "./pyproject.toml"` だけを持たせます。独自設定は足しません。
+- 既定の BasedPyright 実行は repo root で行い、`pyproject.toml` に含めた対象だけを baseline として常時 clean に保ちます。
+- 現在の baseline は `python/` と `tests/` 全体です。template 初期状態のように `tests/` だけが存在する段階でも、checked-in の Python ファイルを baseline として常時 clean に保ちます。
+- VSCode / Pylance で third-party import を解決するときは、workspace で選ばれた Python interpreter が使われます。repo 側では `.vscode/settings.json` の `python.defaultInterpreterPath` を基準にし、差分がある場合は `Python: Select Interpreter` で合わせます。
+- `tests/` を触った場合も、まず既定の BasedPyright を通し、必要なら対象 path を明示して追加実行します。
+- 実験段階やテストで BasedPyright のエラーが残る場合は、黙って放置せず `task.md`、`reviews/`、または関連 note に未解消として残します。
+- cast 等のプログラマによる型安全性の確保は避け、BasedPyright による型安全性の確保を優先します。
+- BasedPyright の一つの実行経路で型検査と `reportExplicitAny` を扱い、明示的な `typing.Any` を repo-wide に禁止します。
+- 型の境界は package root 付近の `protocols.py`、`typing.py`、または typed dataclass に集約し、単一の基準で整合を保ちます。
+- 契約 family を改名するときは、共有契約と domain 特化を同じ naming family で同時に更新します。
+- `OldProblem` のような旧命名と `StructuredProblem` のような新命名を併存させません。
+- 互換 alias を置いて一時しのぎにせず、参照箇所をまとめて更新して型境界を 1 系統に保ちます。
+- `pyright: ignore` / `# type: ignore` の使用は避け、型注釈や設計側で解消します。
 
 ## 禁止事項
 
-明示的な `typing.Any` と、型設計で解消できる `pyright: ignore`・`# type: ignore` は禁止します。
-型チェックの代わりに `cast` を使うことも避けます。
+- 明示的な `typing.Any` を repo-wide に禁止します。
+- 型注釈や設計側で解消できる `pyright: ignore` / `# type: ignore` を禁止します。
 
 ## 実行例
 
