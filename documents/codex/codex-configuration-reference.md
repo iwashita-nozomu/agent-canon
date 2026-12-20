@@ -28,7 +28,7 @@ Codex CLI の設定キー、優先順位、利用可能なフラグは上流の�
 フックのイベントと失敗時の挙動は
 `tools/bin/agent-canon codex-hook --contract` で確認できます。
 
-### Hook Severity Policy
+## Hook Severity Policy
 
 Runtime hooks must not become the reason normal read-only inspection, validation,
 repair, or PR evidence work cannot proceed. AgentCanon therefore uses these
