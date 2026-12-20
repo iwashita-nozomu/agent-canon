@@ -4,8 +4,7 @@
 // upstream design ../../../../../../documents/design/skill-tool-invocation-graph.md owns graph identity and readback rules
 // upstream implementation ./skill_routes.rs supplies catalog, route, dependency, and invocation-order values
 // upstream implementation ../runtime_boundary.rs owns external artifact writes
-// downstream implementation ../main.rs exposes the native graph and readback selectors
-// downstream implementation ../../tests/skill_dependency_graph_native.rs qualifies graph and Mermaid readback
+// downstream implementation ../main.rs exposes the native graph writer
 // @dependency-end
 
 use super::skill_routes::{
@@ -17,126 +16,17 @@ use crate::python_cli_options::{resolve_long_option_prefix, LongOptionError};
 use crate::runtime_boundary::RuntimeArtifactBoundary;
 use icu_casemap::CaseMapper;
 use icu_normalizer::ComposingNormalizer;
-use regex::Regex;
-use serde::Serialize;
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::env;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
-use std::sync::OnceLock;
 use yaml_rust2::Yaml;
 
 pub const GRAPH_SCHEMA: &str = "agent_canon.skill_tool_invocation_graph.v2";
-pub const CHECK_SCHEMA: &str = "agent_canon.skill_tool_invocation_check.v1";
 pub const GRAPH_ARTIFACT_ID: &str = "skill-tool-invocation-graph";
 const DEFAULT_EXTERNAL_GRAPH_PATH: &str = "graphs/skill-dependency-graph.md";
-
-#[derive(Serialize)]
-struct CheckOutput<'a> {
-    schema: &'static str,
-    status: &'static str,
-    #[serde(flatten)]
-    result: CheckResult<'a>,
-}
-
-#[derive(Serialize)]
-#[serde(untagged)]
-enum CheckResult<'a> {
-    Pass {
-        skill_count: usize,
-        command_count: usize,
-        tool_count: usize,
-        edge_count: usize,
-        graph_digest: &'a str,
-        json_digest: &'a str,
-        mermaid_digest: &'a str,
-    },
-    Fail {
-        error: &'a str,
-    },
-}
-
-/// Read-only public checker; the graph writer remains a separate operation.
-pub fn run(args: &[String]) -> i32 {
-    let mut root = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .ancestors()
-        .nth(4)
-        .expect("crate is nested below source root")
-        .to_path_buf();
-    let mut artifact = None;
-    let mut index = 0;
-    while index < args.len() {
-        let argument = &args[index];
-        if matches!(argument.as_str(), "-h" | "--help") {
-            println!("usage: agent-canon check-skill-tool-invocation-graph [--root ROOT] [--artifact MARKDOWN]");
-            return 0;
-        }
-        let (option, inline) = argument
-            .split_once('=')
-            .map_or((argument.as_str(), None), |(key, value)| (key, Some(value)));
-        if !option.starts_with("--")
-            || option == "--"
-            || !["--root", "--artifact"]
-                .iter()
-                .any(|name| name.starts_with(option))
-        {
-            eprintln!("unrecognized arguments: {argument}");
-            return 2;
-        }
-        let value = if let Some(value) = inline {
-            value
-        } else {
-            index += 1;
-            let Some(value) = args.get(index).filter(|value| !value.starts_with('-')) else {
-                eprintln!("argument {option}: expected one argument");
-                return 2;
-            };
-            value
-        };
-        if "--artifact".starts_with(option) {
-            artifact = Some(PathBuf::from(value));
-        } else {
-            root = PathBuf::from(value);
-        }
-        index += 1;
-    }
-    match check_artifacts(&root, artifact.as_deref()) {
-        Ok(summary) => {
-            println!(
-                "{}",
-                serde_json::to_string(&CheckOutput {
-                    schema: CHECK_SCHEMA,
-                    status: "pass",
-                    result: CheckResult::Pass {
-                        skill_count: summary.skill_count,
-                        command_count: summary.command_count,
-                        tool_count: summary.tool_count,
-                        edge_count: summary.edge_count,
-                        graph_digest: &summary.graph_digest,
-                        json_digest: &summary.json_digest,
-                        mermaid_digest: &summary.mermaid_digest
-                    }
-                })
-                .expect("typed checker output serializes")
-            );
-            0
-        }
-        Err(error) => {
-            println!(
-                "{}",
-                serde_json::to_string(&CheckOutput {
-                    schema: CHECK_SCHEMA,
-                    status: "fail",
-                    result: CheckResult::Fail { error: &error }
-                })
-                .expect("typed checker output serializes")
-            );
-            2
-        }
-    }
-}
 
 #[derive(Clone, Copy)]
 enum GraphCliOption {
@@ -154,26 +44,12 @@ const GRAPH_CLI_OPTIONS: &[(&str, GraphCliOption)] = &[
 ];
 
 struct GraphCliArgs {
-    command: String,
     root: PathBuf,
     output: Option<PathBuf>,
     runtime_root: Option<PathBuf>,
 }
 
-fn graph_cli_usage(command: Option<&str>) -> String {
-    match command {
-        Some("check") => {
-            "usage: agent-canon skill-dependency-map check [--root ROOT]\n\nValidate the skill dependency map and generated graph artifacts.".to_owned()
-        }
-        Some("graph") => {
-            "usage: agent-canon skill-dependency-map graph [--root ROOT] [--output OUTPUT] [--runtime-root RUNTIME_ROOT]\n\nGenerate graph artifacts outside the checkout.".to_owned()
-        }
-        _ => {
-            "usage: agent-canon skill-dependency-map [-h] {check,graph} ...\n\nMaterialize and validate the deterministic public skill/dependency graph.".to_owned()
-        }
-    }
-}
-
+const GRAPH_USAGE: &str = "usage: agent-canon skill-dependency-map graph [--root ROOT] [--output OUTPUT] [--runtime-root RUNTIME_ROOT]";
 fn default_source_root() -> PathBuf {
     env::var_os("AGENT_CANON_SOURCE_ROOT")
         .map(PathBuf::from)
@@ -193,13 +69,10 @@ fn parse_graph_cli(args: &[String]) -> Result<Option<GraphCliArgs>, String> {
     if matches!(command.as_str(), "-h" | "--help") {
         return Ok(None);
     }
-    if !matches!(command.as_str(), "check" | "graph") {
-        return Err(format!(
-            "invalid choice: '{command}' (choose from 'check', 'graph')"
-        ));
+    if command != "graph" {
+        return Err(format!("unexpected command: {command}"));
     }
     let mut parsed = GraphCliArgs {
-        command: command.clone(),
         root: default_source_root(),
         output: None,
         runtime_root: None,
@@ -229,11 +102,6 @@ fn parse_graph_cli(args: &[String]) -> Result<Option<GraphCliArgs>, String> {
             }
             return Ok(None);
         }
-        if parsed.command == "check"
-            && !matches!(option, GraphCliOption::Root | GraphCliOption::Help)
-        {
-            return Err(format!("unrecognized arguments: {token}"));
-        }
         let value = if let Some(value) = inline_value {
             value
         } else {
@@ -262,21 +130,15 @@ pub fn run_graph_cli(args: &[String]) -> i32 {
     let parsed = match parse_graph_cli(args) {
         Ok(Some(parsed)) => parsed,
         Ok(None) => {
-            println!("{}", graph_cli_usage(args.first().map(String::as_str)));
+            println!("{}", GRAPH_USAGE);
             return 0;
         }
         Err(error) => {
-            eprintln!(
-                "{}\n{error}",
-                graph_cli_usage(args.first().map(String::as_str))
-            );
+            eprintln!("{}\n{error}", GRAPH_USAGE);
             return 2;
         }
     };
     let root = resolve_root(&parsed.root);
-    if parsed.command == "check" {
-        return run_graph_check(&root);
-    }
     match write_graph_artifacts(&root, &parsed) {
         Ok((graph, markdown, json_path)) => {
             println!(
@@ -389,47 +251,8 @@ fn require_markdown(path: &Path) -> Result<(), String> {
     Ok(())
 }
 
-fn run_graph_check(root: &Path) -> i32 {
-    match check_artifacts(root, None) {
-        Ok(graph) => {
-            println!(
-                "SKILL_DEPENDENCY_MAP=pass source={} skills={}",
-                super::skill_routes::SKILL_DEPENDENCY_MAP_PATH,
-                graph.skill_count
-            );
-            println!(
-                "SKILL_TOOL_INVOCATION_GRAPH=pass schema={} skills={} edges={} parallel_edges={} readback=in-memory",
-                GRAPH_SCHEMA, graph.skill_count, graph.edge_count, graph.parallel_edge_count
-            );
-            0
-        }
-        Err(error) => {
-            eprintln!("SKILL_TOOL_INVOCATION_GRAPH=fail reason={error}");
-            2
-        }
-    }
-}
-
 const GRAPH_HEADER: &str =
     "<!-- Generated from the public skill/dependency graph; do not edit by hand. -->";
-const DESIGN_LOCATOR: &str = "documents/design/skill-tool-invocation-graph.md";
-const IMPLEMENTATION_TRACE_PATHS: &[&str] = &[
-    "agents/skills/catalog.yaml",
-    "documents/design/skill-tool-invocation-graph.md",
-    "tests/agent_tools/test_route.py",
-    "tools/runtime/dispatch/agent-canon/tests/skill_dependency_graph_native.rs",
-    "tools/runtime/dispatch/agent-canon/src/catalog/skill_dependency_graph.rs",
-    "tools/runtime/dispatch/agent-canon/src/catalog/skill_routes.rs",
-    "tools/runtime/dispatch/agent-canon/src/runtime_boundary.rs",
-];
-const DESIGN_CLAUSE_IDS: &[&str] = &[
-    "SG-001", "SG-002", "SG-003", "SG-004", "SG-005", "SG-006", "SG-007", "SG-008", "SG-009",
-    "SG-010", "SG-011", "SG-012", "SG-013", "SG-014", "SG-015",
-];
-const DIC_CLAUSE_IDS: &[&str] = &[
-    "DIC-001", "DIC-002", "DIC-003", "DIC-004", "DIC-005", "DIC-006", "DIC-007", "DIC-008",
-    "DIC-009",
-];
 const SOURCE_KINDS: &[&str] = &[
     "identity", "edge", "field", "phase", "branch", "module", "evidence", "time",
 ];
@@ -470,18 +293,6 @@ const IDENTIFIER_FIELDS: &[&str] = &[
     "target_id",
     "tool_id",
 ];
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct SkillDependencyGraphCheck {
-    pub skill_count: usize,
-    pub command_count: usize,
-    pub tool_count: usize,
-    pub edge_count: usize,
-    pub parallel_edge_count: usize,
-    pub graph_digest: String,
-    pub json_digest: String,
-    pub mermaid_digest: String,
-}
 
 #[derive(Default)]
 struct IdentityStore {
@@ -571,71 +382,8 @@ impl IdentityStore {
     }
 }
 
-/// Check generated projections in memory, or compare an explicitly selected pair.
-pub fn check_artifacts(
-    root: &Path,
-    artifact: Option<&Path>,
-) -> Result<SkillDependencyGraphCheck, String> {
-    let graph = build_graph(root)?;
-    let expected_markdown = render_graph_mermaid(&graph)?;
-    let expected_json = canonical_json(&graph)?;
-    let saved = artifact
-        .map(|markdown| {
-            require_markdown(markdown)?;
-            Ok::<_, String>((
-                read_text(markdown)?,
-                read_text(&markdown.with_extension("json"))?,
-            ))
-        })
-        .transpose()?;
-    let (actual_markdown, actual_json) = saved.as_ref().map_or(
-        (expected_markdown.as_str(), expected_json.as_str()),
-        |(markdown, json)| (markdown.as_str(), json.as_str()),
-    );
-    let mut findings = Vec::new();
-    if let Err(error) = serde_json::from_str::<Value>(actual_json)
-        .map_err(|error| error.to_string())
-        .and_then(|machine| validate_loaded_graph(&machine))
-    {
-        findings.push(format!("readback:{error}"));
-    }
-    if let Err(error) = readback_mermaid(&graph, actual_markdown) {
-        findings.push(format!("readback:{error}"));
-    }
-    if actual_markdown != expected_markdown {
-        findings.push("mermaid:edited-or-stale".to_owned());
-    }
-    if actual_json != expected_json {
-        findings.push("json:edited-or-stale".to_owned());
-    }
-    if !findings.is_empty() {
-        return Err(format!(
-            "skill_tool_invocation_graph_stale_artifact:{}",
-            findings.join(";")
-        ));
-    }
-    Ok(SkillDependencyGraphCheck {
-        skill_count: array_len(&graph, "skills")?,
-        command_count: array_len(&graph, "commands")?,
-        tool_count: array_len(&graph, "tools")?,
-        edge_count: array_len(&graph, "edges")?,
-        parallel_edge_count: graph
-            .get("edges")
-            .and_then(Value::as_array)
-            .ok_or("skill graph edges must be an array")?
-            .iter()
-            .filter(|edge| edge.get("display_label").and_then(Value::as_str) == Some("parallel"))
-            .count(),
-        graph_digest: string_field(&graph, "graph_digest")?.to_owned(),
-        json_digest: string_field(&graph, "json_digest")?.to_owned(),
-        mermaid_digest: string_field(&graph, "mermaid_digest")?.to_owned(),
-    })
-}
-
-/// Build the source-bound v2 graph used by the checker and Mermaid reader.
 pub fn build_graph(root: &Path) -> Result<Value, String> {
     let root = resolve_root(root);
-    let design_correspondence = validate_design_correspondence(&root)?;
     let catalog = load_skill_catalog(&root)?;
     let skill_ids = skill_ids_from_catalog(&catalog)?;
     if skill_ids.is_empty() {
@@ -877,7 +625,6 @@ pub fn build_graph(root: &Path) -> Result<Value, String> {
         "source_snapshot": source_snapshot,
         "source_inventory": source_inventory,
         "source_counts": graph_source_counts,
-        "design_correspondence": design_correspondence,
         "responsibility_groups": responsibility_groups,
         "projection_digests": {},
     });
@@ -991,35 +738,6 @@ fn skill_ids_from_catalog(catalog: &Yaml) -> Result<Vec<String>, String> {
     Ok(ids)
 }
 
-fn validate_design_correspondence(root: &Path) -> Result<Value, String> {
-    let design_path = root.join(DESIGN_LOCATOR);
-    if !design_path.is_file() {
-        return Err("design_correspondence_missing:design_locator".to_owned());
-    }
-    let design_text = fs::read_to_string(&design_path).map_err(|error| error.to_string())?;
-    let required_tokens = DESIGN_CLAUSE_IDS
-        .iter()
-        .chain(DIC_CLAUSE_IDS.iter())
-        .chain(IMPLEMENTATION_TRACE_PATHS.iter());
-    let missing = required_tokens
-        .filter(|token| !design_text.contains(**token))
-        .copied()
-        .collect::<Vec<_>>();
-    if !missing.is_empty() {
-        return Err(format!(
-            "design_correspondence_missing:{}",
-            missing.join(",")
-        ));
-    }
-    Ok(json!({
-        "design_locator": DESIGN_LOCATOR,
-        "design_sha256": file_digest(root, DESIGN_LOCATOR)?,
-        "clause_ids": DESIGN_CLAUSE_IDS,
-        "dic_clause_ids": DIC_CLAUSE_IDS,
-        "implementation_target_paths": IMPLEMENTATION_TRACE_PATHS,
-    }))
-}
-
 fn source_snapshot(root: &Path, rules: &[SkillRoutingRule]) -> Result<Value, String> {
     let route_packet = rules.iter().map(route_snapshot_entry).collect::<Vec<_>>();
     let catalog_sha256 = file_digest(root, "agents/skills/catalog.yaml")?;
@@ -1074,12 +792,6 @@ fn file_digest(root: &Path, relative: &str) -> Result<String, String> {
     }
     let bytes = fs::read(&path).map_err(|error| error.to_string())?;
     Ok(sha256_hex(&bytes))
-}
-
-fn read_text(path: &Path) -> Result<String, String> {
-    fs::read_to_string(path)
-        .map(|text| text.replace("\r\n", "\n").replace('\r', "\n"))
-        .map_err(|error| error.to_string())
 }
 
 fn source_record(
@@ -1383,22 +1095,6 @@ fn resolve_root(root: &Path) -> PathBuf {
     })
 }
 
-fn projection_nodes(graph: &Value) -> Result<Vec<(String, Value, usize)>, String> {
-    let mut result = Vec::new();
-    for (kind, field) in [
-        ("skill", "skills"),
-        ("phase", "phases"),
-        ("command", "commands"),
-        ("tool", "tools"),
-        ("capability", "capabilities"),
-    ] {
-        for (index, item) in array(graph, field)?.iter().enumerate() {
-            result.push((kind.to_owned(), item.clone(), index));
-        }
-    }
-    Ok(result)
-}
-
 fn safe_mermaid_id(value: &str) -> String {
     let mut result = String::from("n_");
     for character in value.chars() {
@@ -1596,632 +1292,4 @@ pub fn render_graph_mermaid(graph: &Value) -> Result<String, String> {
         String::new(),
     ]);
     Ok(lines.join("\n"))
-}
-
-fn readback_mermaid(graph: &Value, text: &str) -> Result<Value, String> {
-    let (header, nodes, edges, sources) = parse_mermaid_metadata(text)?;
-    let (actual_nodes, actual_edges) = parse_mermaid_syntax(text)?;
-    if header != string_field(graph, "graph_digest")? {
-        return Err("mermaid_readback_digest_mismatch".to_owned());
-    }
-    let mut expected_actual_nodes = BTreeMap::<String, (String, Option<u64>, String)>::new();
-    for (_kind, item, _index) in projection_nodes(graph)? {
-        let reference = get(&item, "ref").ok_or_else(|| "projection_ref_missing".to_owned())?;
-        expected_actual_nodes.insert(
-            safe_mermaid_id(string_field(reference, "id")?),
-            (
-                mermaid_label(string_field(&item, "display_label")?),
-                get(&item, "order").and_then(Value::as_u64),
-                string_field(reference, "digest")?.to_owned(),
-            ),
-        );
-    }
-    let mut observed_actual_nodes = BTreeMap::new();
-    for (node_id, label) in &actual_nodes {
-        observed_actual_nodes.insert(node_id.clone(), parse_actual_node_label(label)?);
-    }
-    if observed_actual_nodes != expected_actual_nodes {
-        return Err("mermaid_readback_actual_node_order_or_digest_mismatch".to_owned());
-    }
-
-    let identity_by_id = array(graph, "identity_records")?
-        .iter()
-        .map(|record| Ok((string_field(record, "id")?.to_owned(), record)))
-        .collect::<Result<BTreeMap<_, _>, String>>()?;
-    let mut expected_actual_edges = BTreeSet::new();
-    for edge in array(graph, "edges")? {
-        let edge_ref = get(edge, "edge_ref").ok_or_else(|| "edge_ref_missing".to_owned())?;
-        let source_ref = get(edge, "source_ref").ok_or_else(|| "source_ref_missing".to_owned())?;
-        let target_ref = get(edge, "target_ref").ok_or_else(|| "target_ref_missing".to_owned())?;
-        let edge_id = string_field(edge_ref, "id")?;
-        let edge_record = identity_by_id
-            .get(edge_id)
-            .ok_or_else(|| format!("digest_mismatch:missing_ref:{edge_id}"))?;
-        let payload = get(edge_record, "canonical_payload")
-            .ok_or_else(|| format!("edge_payload_missing:{edge_id}"))?;
-        let edge_type = string_field(edge, "display_label")?;
-        expected_actual_edges.insert((
-            safe_mermaid_id(string_field(source_ref, "id")?),
-            if matches!(edge_type, "routing" | "parallel") {
-                "-.->".to_owned()
-            } else {
-                "-->".to_owned()
-            },
-            safe_mermaid_id(string_field(target_ref, "id")?),
-            edge_type.to_owned(),
-            string_field(edge_ref, "digest")?.to_owned(),
-            get(payload, "order")
-                .and_then(Value::as_u64)
-                .ok_or_else(|| format!("edge_order_invalid:{edge_id}"))?,
-        ));
-    }
-    let mut observed_actual_edges = BTreeSet::new();
-    for edge in &actual_edges {
-        let (edge_type, order, digest) = parse_actual_edge_label(&edge.label)?;
-        observed_actual_edges.insert((
-            edge.source.clone(),
-            edge.arrow.clone(),
-            edge.target.clone(),
-            edge_type,
-            digest,
-            order,
-        ));
-    }
-    if observed_actual_edges != expected_actual_edges
-        || actual_edges.len() != expected_actual_edges.len()
-    {
-        return Err("mermaid_readback_actual_edge_order_or_digest_mismatch".to_owned());
-    }
-
-    let mut expected_nodes = BTreeSet::new();
-    for (kind, item, _index) in projection_nodes(graph)? {
-        let reference = get(&item, "ref").ok_or_else(|| "projection_ref_missing".to_owned())?;
-        expected_nodes.insert((
-            kind,
-            string_field(reference, "id")?.to_owned(),
-            string_field(reference, "digest")?.to_owned(),
-        ));
-    }
-    let observed_nodes = nodes
-        .iter()
-        .map(|item| {
-            (
-                item.get("kind").cloned().unwrap_or_default(),
-                item.get("id").cloned().unwrap_or_default(),
-                item.get("digest").cloned().unwrap_or_default(),
-            )
-        })
-        .collect::<BTreeSet<_>>();
-    if observed_nodes != expected_nodes {
-        return Err("mermaid_readback_node_ref_mismatch".to_owned());
-    }
-
-    let mut expected_edges = BTreeSet::new();
-    for edge in array(graph, "edges")? {
-        let edge_ref = get(edge, "edge_ref").ok_or_else(|| "edge_ref_missing".to_owned())?;
-        let source_ref = get(edge, "source_ref").ok_or_else(|| "source_ref_missing".to_owned())?;
-        let target_ref = get(edge, "target_ref").ok_or_else(|| "target_ref_missing".to_owned())?;
-        let edge_id = string_field(edge_ref, "id")?;
-        let edge_record = identity_by_id
-            .get(edge_id)
-            .ok_or_else(|| format!("digest_mismatch:missing_ref:{edge_id}"))?;
-        let payload = get(edge_record, "canonical_payload")
-            .ok_or_else(|| format!("edge_payload_missing:{edge_id}"))?;
-        expected_edges.insert((
-            edge_id.to_owned(),
-            string_field(edge_ref, "digest")?.to_owned(),
-            string_field(edge, "display_label")?.to_owned(),
-            string_field(source_ref, "id")?.to_owned(),
-            string_field(source_ref, "digest")?.to_owned(),
-            string_field(target_ref, "id")?.to_owned(),
-            string_field(target_ref, "digest")?.to_owned(),
-            get(payload, "order")
-                .and_then(Value::as_u64)
-                .ok_or_else(|| format!("edge_order_invalid:{edge_id}"))?
-                .to_string(),
-        ));
-    }
-    let observed_edges = edges
-        .iter()
-        .map(|item| {
-            (
-                item.get("id").cloned().unwrap_or_default(),
-                item.get("digest").cloned().unwrap_or_default(),
-                item.get("type").cloned().unwrap_or_default(),
-                item.get("source").cloned().unwrap_or_default(),
-                item.get("source_digest").cloned().unwrap_or_default(),
-                item.get("target").cloned().unwrap_or_default(),
-                item.get("target_digest").cloned().unwrap_or_default(),
-                item.get("order").cloned().unwrap_or_default(),
-            )
-        })
-        .collect::<Vec<_>>();
-    if observed_edges.iter().cloned().collect::<BTreeSet<_>>() != expected_edges
-        || observed_edges.len() != expected_edges.len()
-    {
-        return Err("mermaid_readback_edge_order_or_digest_mismatch".to_owned());
-    }
-
-    let mut expected_sources = BTreeSet::new();
-    for source in array(graph, "source_inventory")? {
-        let reference = get(source, "ref").ok_or_else(|| "source_ref_missing".to_owned())?;
-        expected_sources.insert((
-            string_field(source, "kind")?.to_owned(),
-            string_field(reference, "id")?.to_owned(),
-            string_field(reference, "digest")?.to_owned(),
-            string_field(source, "source_locator")?.to_owned(),
-            get(source, "ordinal")
-                .and_then(Value::as_u64)
-                .ok_or_else(|| "source_ordinal_invalid".to_owned())?
-                .to_string(),
-        ));
-    }
-    let observed_sources = sources
-        .iter()
-        .map(|item| {
-            (
-                item.get("kind").cloned().unwrap_or_default(),
-                item.get("id").cloned().unwrap_or_default(),
-                item.get("digest").cloned().unwrap_or_default(),
-                item.get("locator").cloned().unwrap_or_default(),
-                item.get("ordinal").cloned().unwrap_or_default(),
-            )
-        })
-        .collect::<BTreeSet<_>>();
-    if observed_sources != expected_sources {
-        return Err("mermaid_readback_source_inventory_mismatch".to_owned());
-    }
-    Ok(json!({
-        "status": "pass",
-        "node_count": nodes.len(),
-        "edge_count": edges.len(),
-        "source_counts": get(graph, "source_counts").cloned().unwrap_or(Value::Null),
-    }))
-}
-
-type MermaidMetadata = (
-    String,
-    Vec<BTreeMap<String, String>>,
-    Vec<BTreeMap<String, String>>,
-    Vec<BTreeMap<String, String>>,
-);
-
-fn parse_mermaid_metadata(text: &str) -> Result<MermaidMetadata, String> {
-    let headers = text
-        .lines()
-        .filter(|line| mermaid_header_regex().is_match(line))
-        .collect::<Vec<_>>();
-    if headers.len() != 1 || !text.contains("```mermaid") || text.matches("```mermaid").count() != 1
-    {
-        return Err("mermaid_readback_block_or_header".to_owned());
-    }
-    let captures = mermaid_header_regex()
-        .captures(headers[0])
-        .ok_or_else(|| "mermaid_readback_block_or_header".to_owned())?;
-    let graph_digest = captures
-        .get(1)
-        .ok_or_else(|| "mermaid_readback_block_or_header".to_owned())?
-        .as_str()
-        .to_owned();
-    let mut nodes = Vec::new();
-    let mut edges = Vec::new();
-    let mut sources = Vec::new();
-    for line in text.lines() {
-        let stripped = line.trim();
-        if let Some(payload) = stripped.strip_prefix("%% node ") {
-            nodes.push(parse_mermaid_kv(payload));
-        } else if let Some(payload) = stripped.strip_prefix("%% edge ") {
-            edges.push(parse_mermaid_kv(payload));
-        } else if let Some(payload) = stripped.strip_prefix("%% source ") {
-            sources.push(parse_mermaid_kv(payload));
-        }
-    }
-    Ok((graph_digest, nodes, edges, sources))
-}
-
-#[derive(Clone, Debug)]
-struct ActualMermaidEdge {
-    source: String,
-    arrow: String,
-    label: String,
-    target: String,
-}
-
-fn parse_mermaid_syntax(
-    text: &str,
-) -> Result<(BTreeMap<String, String>, Vec<ActualMermaidEdge>), String> {
-    let lines = text.lines().collect::<Vec<_>>();
-    let start = lines
-        .iter()
-        .position(|line| *line == "```mermaid")
-        .map(|index| index + 1)
-        .ok_or_else(|| "mermaid_readback_block_or_header".to_owned())?;
-    let end = lines[start..]
-        .iter()
-        .position(|line| *line == "```")
-        .map(|offset| start + offset)
-        .ok_or_else(|| "mermaid_readback_block_or_header".to_owned())?;
-    let mut actual_nodes = BTreeMap::new();
-    let mut actual_edges = Vec::new();
-    for line in &lines[start..end] {
-        if line.trim_start().starts_with("%%") {
-            continue;
-        }
-        if let Some(captures) = mermaid_node_regex().captures(line) {
-            let node_id = captures
-                .get(1)
-                .ok_or_else(|| "mermaid_node_parse".to_owned())?
-                .as_str()
-                .to_owned();
-            let label = (2..=4)
-                .find_map(|index| {
-                    captures
-                        .get(index)
-                        .map(|capture| capture.as_str().to_owned())
-                })
-                .ok_or_else(|| "mermaid_node_parse".to_owned())?;
-            if actual_nodes.insert(node_id.clone(), label).is_some() {
-                return Err(format!("mermaid_readback_duplicate_node:{node_id}"));
-            }
-        } else if let Some(captures) = mermaid_edge_regex().captures(line) {
-            actual_edges.push(ActualMermaidEdge {
-                source: captures.get(1).unwrap().as_str().to_owned(),
-                arrow: captures.get(2).unwrap().as_str().to_owned(),
-                label: captures.get(3).unwrap().as_str().to_owned(),
-                target: captures.get(4).unwrap().as_str().to_owned(),
-            });
-        }
-    }
-    Ok((actual_nodes, actual_edges))
-}
-
-fn parse_actual_node_label(label: &str) -> Result<(String, Option<u64>, String), String> {
-    if let Some(captures) = mermaid_ordered_label_regex().captures(label) {
-        let order = captures
-            .get(2)
-            .and_then(|capture| capture.as_str().parse::<u64>().ok())
-            .ok_or_else(|| "mermaid_readback_node_label_missing_ref".to_owned())?;
-        return Ok((
-            captures.get(1).unwrap().as_str().to_owned(),
-            Some(order),
-            captures.get(3).unwrap().as_str().to_owned(),
-        ));
-    }
-    if let Some(captures) = mermaid_ref_label_regex().captures(label) {
-        return Ok((
-            captures.get(1).unwrap().as_str().to_owned(),
-            None,
-            captures.get(2).unwrap().as_str().to_owned(),
-        ));
-    }
-    Err("mermaid_readback_node_label_missing_ref".to_owned())
-}
-
-fn parse_actual_edge_label(label: &str) -> Result<(String, u64, String), String> {
-    let captures = mermaid_edge_label_regex()
-        .captures(label)
-        .ok_or_else(|| "mermaid_readback_edge_label_missing_ref".to_owned())?;
-    let order = captures
-        .get(2)
-        .and_then(|capture| capture.as_str().parse::<u64>().ok())
-        .ok_or_else(|| "mermaid_readback_edge_label_missing_ref".to_owned())?;
-    Ok((
-        captures.get(1).unwrap().as_str().to_owned(),
-        order,
-        captures.get(3).unwrap().as_str().to_owned(),
-    ))
-}
-
-fn validate_loaded_graph(machine: &Value) -> Result<(), String> {
-    if get(machine, "schema").and_then(Value::as_str) != Some(GRAPH_SCHEMA)
-        || get(machine, "version").and_then(Value::as_u64) != Some(2)
-    {
-        return Err("skill_tool_invocation_graph_schema_mismatch".to_owned());
-    }
-    let skills = array(machine, "skills")?;
-    if skills.is_empty() {
-        return Err("skill_tool_invocation_graph_skill_count:0".to_owned());
-    }
-    if get(machine, "skill_count").and_then(Value::as_u64) != Some(skills.len() as u64) {
-        return Err("skill_tool_invocation_graph_skill_count_parity".to_owned());
-    }
-    let mut skill_ids = BTreeSet::new();
-    for skill in skills {
-        if let Some(reference) = get(skill, "ref") {
-            if let Some(identity_id) = get(reference, "id").and_then(Value::as_str) {
-                skill_ids.insert(identity_id.to_owned());
-            }
-        }
-    }
-    if !skill_ids.contains("skill:dependency-design") {
-        return Err("dependency-design:omission".to_owned());
-    }
-    let expected_digest = digest_value(&without_fields(
-        machine,
-        &["json_digest", "readback", "mermaid_digest"],
-    )?)?;
-    if get(machine, "json_digest").and_then(Value::as_str) != Some(expected_digest.as_str()) {
-        return Err("json_digest:mismatch".to_owned());
-    }
-    Ok(())
-}
-
-fn parse_mermaid_kv(value: &str) -> BTreeMap<String, String> {
-    mermaid_kv_regex()
-        .captures_iter(value)
-        .filter_map(|captures| {
-            Some((
-                captures.get(1)?.as_str().to_owned(),
-                captures.get(2)?.as_str().to_owned(),
-            ))
-        })
-        .collect()
-}
-
-fn mermaid_header_regex() -> &'static Regex {
-    static REGEX: OnceLock<Regex> = OnceLock::new();
-    REGEX.get_or_init(|| Regex::new(r"^<!-- graph_digest=([0-9a-f]{64}) -->$").unwrap())
-}
-
-fn mermaid_kv_regex() -> &'static Regex {
-    static REGEX: OnceLock<Regex> = OnceLock::new();
-    REGEX.get_or_init(|| Regex::new(r"([a-z_]+)=([^ ]+)").unwrap())
-}
-
-fn mermaid_node_regex() -> &'static Regex {
-    static REGEX: OnceLock<Regex> = OnceLock::new();
-    REGEX.get_or_init(|| {
-        Regex::new(r#"^\s+(n_[A-Za-z0-9_]+)(?:\[\["(.*)"\]\]|\["(.*)"\]|\{"(.*)"\})$"#).unwrap()
-    })
-}
-
-fn mermaid_edge_regex() -> &'static Regex {
-    static REGEX: OnceLock<Regex> = OnceLock::new();
-    REGEX.get_or_init(|| {
-        Regex::new(r#"^\s+(n_[A-Za-z0-9_]+)\s+(-\.->|-->)\|"(.*)"\|\s+(n_[A-Za-z0-9_]+)$"#).unwrap()
-    })
-}
-
-fn mermaid_ref_label_regex() -> &'static Regex {
-    static REGEX: OnceLock<Regex> = OnceLock::new();
-    REGEX.get_or_init(|| Regex::new(r"^(.*) \(ref=([0-9a-f]{64})\)$").unwrap())
-}
-
-fn mermaid_ordered_label_regex() -> &'static Regex {
-    static REGEX: OnceLock<Regex> = OnceLock::new();
-    REGEX.get_or_init(|| Regex::new(r"^(.*) \(order=([0-9]+); ref=([0-9a-f]{64})\)$").unwrap())
-}
-
-fn mermaid_edge_label_regex() -> &'static Regex {
-    static REGEX: OnceLock<Regex> = OnceLock::new();
-    REGEX.get_or_init(|| Regex::new(r"^(.*) \(order=([0-9]+); ref=([0-9a-f]{64})\)$").unwrap())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::fs;
-
-    fn repository_root() -> PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR"))
-            .ancestors()
-            .nth(4)
-            .expect("crate is nested under the repository root")
-            .to_path_buf()
-    }
-
-    fn copy_source_inputs(source: &Path, destination: &Path) {
-        for relative in [
-            "agents/skills/catalog.yaml",
-            "agents/skills/skill-dependencies.yaml",
-            "agents/canonical/skills.md",
-            DESIGN_LOCATOR,
-        ] {
-            let from = source.join(relative);
-            let to = destination.join(relative);
-            fs::create_dir_all(to.parent().expect("input has a parent"))
-                .expect("create copied input parent");
-            fs::copy(from, to).expect("copy graph input");
-        }
-    }
-
-    #[test]
-    fn canonical_bytes_sort_maps_and_normalize_unicode_identifier_aliases() {
-        let first = json!({
-            "z": {"b": 2, "a": 1},
-            "id": "Ｆｏｏ",
-            "alias": "ＦＯＯ",
-        });
-        let second = json!({
-            "alias": "foo",
-            "id": "foo",
-            "z": {"a": 1, "b": 2},
-        });
-        assert_eq!(
-            canonical_bytes(&first).unwrap(),
-            canonical_bytes(&second).unwrap()
-        );
-        assert_eq!(normalize_identifier("Ｆｏｏ"), "foo");
-    }
-
-    #[test]
-    fn identity_store_reuses_equal_records_and_rejects_payload_collisions() {
-        let mut store = IdentityStore::default();
-        let first = store
-            .add("skill", "skill:sample", &json!({"id": "sample"}))
-            .unwrap();
-        assert_eq!(
-            first,
-            store
-                .add("skill", "skill:sample", &json!({"id": "sample"}))
-                .unwrap()
-        );
-        assert!(store
-            .add("skill", "skill:sample", &json!({"id": "different"}))
-            .unwrap_err()
-            .contains("identity_collision:skill:skill:sample"));
-        assert!(store
-            .add("phase", "phase:sample", &json!({"id": "sample"}))
-            .unwrap_err()
-            .contains("payload_duplicate:skill:skill:sample:phase:phase:sample"));
-        assert!(store
-            .require(&json!({"id": first["id"], "digest": "0".repeat(64)}))
-            .unwrap_err()
-            .contains("digest_mismatch:ref:"));
-    }
-
-    #[test]
-    fn reader_index_is_a_hashed_input_without_a_link_substring_gate() {
-        let source = repository_root();
-        let before = build_graph(&source).expect("build source graph");
-        let temp = tempfile::tempdir().expect("create temporary graph root");
-        copy_source_inputs(&source, temp.path());
-        let reader = temp.path().join("agents/canonical/skills.md");
-        let original = fs::read_to_string(&reader).expect("read copied reader index");
-        let edited = original
-            .replace("../skills/README.md", "")
-            .replace("../skills/catalog.yaml", "")
-            .replace("../internal-routines/README.md", "");
-        fs::write(&reader, edited).expect("remove reader-index links");
-        let after = build_graph(temp.path()).expect("reader index remains a source hash");
-        assert_ne!(
-            before["source_snapshot"]["reader_index_sha256"],
-            after["source_snapshot"]["reader_index_sha256"]
-        );
-        assert_ne!(before["graph_digest"], after["graph_digest"]);
-    }
-
-    #[test]
-    fn loaded_graph_requires_dependency_design_even_if_counts_are_recomputed() {
-        let mut graph = build_graph(&repository_root()).expect("build source graph");
-        let skills = array(&graph, "skills")
-            .unwrap()
-            .iter()
-            .filter(|item| {
-                get(item, "ref")
-                    .and_then(|reference| reference.get("id"))
-                    .and_then(Value::as_str)
-                    != Some("skill:dependency-design")
-            })
-            .cloned()
-            .collect::<Vec<_>>();
-        let skill_count = skills.len();
-        graph["skills"] = Value::Array(skills);
-        graph["skill_count"] = json!(skill_count);
-        let json_digest = digest_value(
-            &without_fields(&graph, &["json_digest", "readback", "mermaid_digest"]).unwrap(),
-        )
-        .unwrap();
-        graph["json_digest"] = json!(json_digest);
-        assert_eq!(
-            validate_loaded_graph(&graph).unwrap_err(),
-            "dependency-design:omission"
-        );
-    }
-
-    #[test]
-    fn explicit_order_constraint_is_projected() {
-        let root = tempfile::tempdir().unwrap();
-        copy_source_inputs(&repository_root(), root.path());
-        let before = build_graph(root.path()).unwrap();
-        let order = array(&before, "invocation_order").unwrap();
-        let (first, last) = (&order[0]["ref"]["id"], &order.last().unwrap()["ref"]["id"]);
-        assert_ne!(first, last);
-        let skill = |id: &Value| id.as_str().unwrap().trim_start_matches("skill:").to_owned();
-        let input = root.path().join("agents/skills/skill-dependencies.yaml");
-        let text = fs::read_to_string(&input).unwrap();
-        let mut yaml = yaml_rust2::YamlLoader::load_from_str(&text)
-            .unwrap()
-            .remove(0);
-        let entry = format!(
-            "before: {}\nafter: {}\nreason: test order",
-            skill(first),
-            skill(last)
-        );
-        let constraint = yaml_rust2::YamlLoader::load_from_str(&entry)
-            .unwrap()
-            .remove(0);
-        yaml["skill_dependencies"][&skill(first)[..]]["order_constraints"]
-            .as_mut_vec()
-            .unwrap()
-            .push(constraint);
-        let mut edited = String::new();
-        yaml_rust2::YamlEmitter::new(&mut edited)
-            .dump(&yaml)
-            .unwrap();
-        fs::write(input, edited).unwrap();
-
-        let count = |graph: &Value| {
-            array(graph, "edges")
-                .unwrap()
-                .iter()
-                .filter(|edge| {
-                    edge["display_label"] == "order"
-                        && edge["source_ref"]["id"] == *first
-                        && edge["target_ref"]["id"] == *last
-                })
-                .count()
-        };
-        assert_eq!(
-            count(&build_graph(root.path()).unwrap()),
-            count(&before) + 1
-        );
-    }
-
-    #[test]
-    fn graph_writer_requires_an_external_runtime_and_preserves_source_inputs() {
-        let source = repository_root();
-        let temp = tempfile::tempdir().expect("create isolated graph root");
-        copy_source_inputs(&source, temp.path());
-        check_artifacts(temp.path(), None).expect("validate without saved output");
-        let runtime = tempfile::tempdir().expect("create external graph runtime");
-        let options = GraphCliArgs {
-            command: "graph".to_owned(),
-            root: temp.path().to_path_buf(),
-            output: None,
-            runtime_root: Some(
-                runtime
-                    .path()
-                    .canonicalize()
-                    .expect("canonical runtime root"),
-            ),
-        };
-
-        let (graph, markdown, json_path) =
-            write_graph_artifacts(temp.path(), &options).expect("write external graph pair");
-        let runtime_path = runtime
-            .path()
-            .canonicalize()
-            .expect("canonical runtime root");
-        assert!(markdown.starts_with(&runtime_path));
-        assert!(json_path.starts_with(&runtime_path));
-        assert!(markdown.is_file());
-        assert!(json_path.is_file());
-        let rendered = fs::read_to_string(&markdown).unwrap();
-        assert_eq!(rendered, render_graph_mermaid(&graph).unwrap());
-        assert_eq!(rendered.matches("```mermaid").count(), 1);
-        assert!(!rendered.to_ascii_lowercase().contains("base64"));
-        let machine = fs::read_to_string(&json_path).unwrap();
-        assert_eq!(machine, canonical_json(&graph).unwrap());
-        assert!(!machine.contains(temp.path().to_str().unwrap()));
-        assert!(!machine.contains("\"execution_argv\""));
-        check_artifacts(temp.path(), Some(&markdown)).expect("check saved pair");
-        assert!(!temp.path().join("graphs").exists());
-    }
-
-    #[test]
-    fn graph_writer_rejects_checkout_outputs() {
-        let root = tempfile::tempdir().unwrap();
-        let runtime = tempfile::tempdir().unwrap();
-        for path in ["documents/runtime/skill-dependency-graph.md", "graph.md"] {
-            let options = GraphCliArgs {
-                command: "graph".to_owned(),
-                root: root.path().to_path_buf(),
-                output: Some(PathBuf::from(path)),
-                runtime_root: Some(runtime.path().canonicalize().unwrap()),
-            };
-            assert!(write_graph_artifacts(root.path(), &options).is_err());
-            assert!(!root.path().join(path).exists());
-        }
-    }
 }

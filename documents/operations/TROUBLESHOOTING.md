@@ -52,6 +52,6 @@ upstream design ../contracts/github-first-module-and-devcontainer-policy.md envi
 
 ## agent 運用が分からない
 
-- [agents/README.md](../../agents/README.md)
+- [Workflow contract owners](../../agents/TASK_WORKFLOWS.md#workflow-contract-owners)
 - [documents/codex/AGENTS_COORDINATION.md](../codex/AGENTS_COORDINATION.md)
 - [agents/TASK_WORKFLOWS.md](../../agents/TASK_WORKFLOWS.md)

@@ -6,8 +6,6 @@
 // upstream design ../../../../../agents/skills/md-style-check.md Markdown style check skill contract
 // upstream design ../../../../../documents/runtime/runtime-profiles-and-check-matrix.json canonical runtime profile inventory rendered by this module
 // upstream implementation source_mutation.rs owns explicit capability-bound source rewrites
-// upstream implementation path_resolution.rs maps platform-specific paths in link audits
-// downstream implementation entrypoint_owner_map.rs owns the root entrypoint grammar subcommand
 // upstream design ../../../../../documents/contracts/template-bootstrap.md default bootstrap doc contract
 // upstream design ../../../../../documents/contracts/static-seed-export.md source-free static-seed contract
 // upstream implementation python_cli_integer.rs shares Python Unicode decimal-digit classification
@@ -188,12 +186,6 @@ struct Finding {
 }
 
 pub fn run(args: &[String]) -> i32 {
-    if args
-        .first()
-        .is_some_and(|argument| argument.as_str() == "check-entrypoints")
-    {
-        return crate::entrypoint_owner_map::run(&args[1..]);
-    }
     if args
         .first()
         .is_some_and(|argument| argument.as_str() == "check-bootstrap")
@@ -616,7 +608,6 @@ fn usage_text() -> &'static str {
 commands:\n\
   check                   check Markdown lint, links, math, Mermaid, headings, and runtime-profile docs\n\
   links                   check Markdown links; --apply requires an exact source mutation capability\n\
-  check-entrypoints       check the finite root entrypoint owner-map contract\n\
   check-bootstrap         check bootstrap docs or a source-free static-seed consumer\n\
   render-runtime-profile  render the runtime profile inventory\n\
   help, -h, --help        show this command contract\n\
@@ -632,7 +623,6 @@ examples:\n\
   tools/bin/agent-canon docs -h\n\
   tools/bin/agent-canon docs check documents/tools/agent-canon.md\n\
   tools/bin/agent-canon docs links --apply --mutation-capability-json '<json>' documents/tools/agent-canon.md\n\
-  tools/bin/agent-canon docs check-entrypoints --root . --format json\n\
   tools/bin/agent-canon docs check-bootstrap --root .\n\
   tools/bin/agent-canon docs check-bootstrap --root <seed> --static-seed-consumer"
 }
@@ -2468,7 +2458,6 @@ mod tests {
         assert!(usage.contains("docs check"));
         assert!(usage.contains("docs links"));
         assert!(usage.contains("--mutation-capability-json"));
-        assert!(usage.contains("docs check-entrypoints"));
         assert!(usage.contains("docs check-bootstrap"));
     }
 

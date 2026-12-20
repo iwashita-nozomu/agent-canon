@@ -14,52 +14,23 @@ downstream design agent-eval-accumulation.md repairs missing accumulated eval fa
 @dependency-end
 -->
 
-## Reader Map
-
-- Use When: an observed event, routing gap, unexpected result, or repeated
-  failure needs evidence-based interpretation.
-- Evidence: use available conversation, tool, child, report, issue, or archive
-  records; a dashboard or packet is not required. Records describe their own
-  snapshots and do not establish current runtime behavior by themselves.
-- Flow: compare expected and observed behavior, locate a supported cause and
-  owner, then report the conclusion and limits.
-- Boundary: analysis does not authorize collection, archive work, reruns,
-  dashboard changes, or repairs.
-
 ## Workflow
 
-1. Set the question and relevant source, revision, time range, or coverage;
-   reuse sufficient summaries.
-2. If needed, inspect a bounded source range. Missing records remain unknown,
-   not zero, successful, or absent.
-3. Compare expected behavior with observed operations and results. Plans,
-   candidates, and manifests alone do not prove execution; separate observation
-   from interpretation and cause.
-4. Follow evidence to its owner. Gather more or select a repair only when the
-   requested conclusion depends on it. For a selected repair, check the changed
-   guarantee through its owner and report remaining uncertainty.
+Identify the requested outcome, period, source revision and population.
+Start with existing summaries and inspect original events where gaps,
+failures or conflicting observations could change the answer. Compare the
+intended behavior with actions and results across all affected routes.
 
 ## Claims And Owner Boundaries
 
-- Return the evidence and conclusion in the requested form, including limits
-  from missing or stale records.
-- In Hook behavior events, `selected_skills` with
-  `skill_selection_kind=requested_skill` records explicit `$skill-name` requests;
-  `candidate_skills` records inferred candidates. Neither proves Skill use.
-  `skills` is the observed-use signal, and `skill_observation_status=unknown`
-  means the active Hook did not observe execution. Keep these populations
-  separate in reports. A plain Skill-name mention alone enters none of them.
-- Use evidence that actually covers a claim: event, file, line, or agent counts
-  do not establish token use.
-- If archive records are involved, follow their owners for
-  aggregation, collection, delivery, retention, and readback. Analysis itself
-  does not sync or clean an archive.
-- Missing, stale, or failed eval evidence is an observation. If collection or
-  repair is selected, use [agent-eval-accumulation](agent-eval-accumulation.md).
-  For selected archive work, follow the
-  [runtime log archive owner](../../documents/runtime/runtime-log-archive.md).
-- For a requested durable Issue, use [issue-finding-report](issue-finding-report.md).
-  Claim publication only from the publisher's result and remote readback.
+`selected_skills` with `skill_selection_kind=requested_skill` represents
+explicit requests. `candidate_skills` records inferred candidates and `skills`
+records observed use. With `skill_observation_status=unknown`, execution
+remains unobserved. A mention alone establishes none of these.
+
+Use [session counters](tokens.md) for cost. State any material coverage gaps.
+For requested repairs, route the evidence to [runtime-log-repair](runtime-log-repair.md)
+or [eval collection](agent-eval-accumulation.md).
 
 ## Optional learned step diagnosis
 

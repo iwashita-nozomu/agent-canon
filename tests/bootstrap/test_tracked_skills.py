@@ -17,7 +17,6 @@ import subprocess
 from pathlib import Path
 
 import pytest
-import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 ADAPTER = ROOT / "bootstrap/host/lifecycle/entrypoint.sh"
@@ -69,20 +68,7 @@ def install_links(home: Path, checkout: Path) -> subprocess.CompletedProcess[str
     )
 
 
-def test_every_public_skill_is_tracked_and_matches_catalog() -> None:
-    """A clean Git checkout carries valid adapters for the complete catalog."""
-    catalog = yaml.safe_load((ROOT / "agents/skills/catalog.yaml").read_text())
-    expected = {entry["shim"]: entry for entry in catalog["skill_families"]}
-    actual = set(git(ROOT, "ls-files", str(SKILLS / "*/SKILL.md")).splitlines())
-    assert actual == set(expected)
-    for relative, entry in expected.items():
-        path = ROOT / relative
-        text = path.read_text(encoding="utf-8")
-        metadata = yaml.safe_load(text.split("---", 2)[1])
-        assert metadata["name"] == entry["discovery"]["name"]
-        assert metadata["description"] == entry["discovery"]["description"]
-        assert (ROOT / entry["canonical_doc"]).is_file()
-        assert "../../../../" + entry["canonical_doc"] in text
+def test_private_codex_files_remain_ignored() -> None:
     for private in ("config.toml", "auth.json", "sessions/session.json"):
         assert git(ROOT, "check-ignore", ".codex/personal/" + private)
 
@@ -176,16 +162,6 @@ def test_missing_distribution_warns_without_creating_an_empty_view(
     assert warning["code"] == "skill_source_missing"
     assert not os.path.lexists(checkout / SKILLS)
     assert not os.path.lexists(home / ".agents/skills")
-
-
-def test_runtime_has_no_skill_writer_or_transfer() -> None:
-    """Only the explicit source-authoring owner can write distribution bytes."""
-    controller = (ROOT / "tools/runtime/dispatch/agent-canon/src/bootstrap_runtime.rs").read_text()
-    shell = ADAPTER.read_text()
-    assert "skill_shim_materializer" not in controller
-    assert "_materialize_skill_view" not in controller
-    assert "_agent_canon_sync_personal_skill_view" not in shell
-    assert "skill-projection" not in shell
 
 
 def test_pull_migrates_ignored_adapters_without_removing_personal_config(

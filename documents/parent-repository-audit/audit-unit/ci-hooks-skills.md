@@ -34,27 +34,20 @@ semantic route と typed tool command を持つ。shim は薄い adapter で、c
 - `agents/skills/catalog.yaml`
 - `agents/skills/skill-dependencies.yaml`
 - `.codex/personal/skills/*/SKILL.md`
-- `tools/agent/skills/skill_shim_materializer.py`
-- `tools/runtime/dispatch/agent-canon/src/catalog/skill_dependency_graph.rs`
-- `.github/`、hooks、`check_agent_runtime_alignment.py`
+- [スキルの登録情報](../../../agents/skills/catalog.yaml) と配布先
+- `.github/` とフックの設定
 
 ## Repair Route
 
-owner skill は `agent-orchestration` と対象 capability owner。catalog/dependency/source skill
-を先に修正し、既存 `skill_shim_materializer.py` を一回実行して readback します。graph と
-tool command は owner tooling で更新し、新しい checker や keyword-only shim を追加しません。
+スキルの手順は正本で編集し、登録内容が変わる場合だけ配布用の入口を生成します。
 
 ## Validation
 
-catalog parse、capability route、skill-tool command readback、dependency-map check、shim
-materializer second readback、CI/hook の static syntax を対象にします。runtime execution は
-static invariant が確定できない hook/CI item だけです。
+スキルの本文には Markdown の整形を適用します。
 
 ## Close Condition
 
-canonical skill、catalog、dependency row、typed resolver/tool command、generated shim、graph
-が同じ capability を指し、対象 readback が no-change/pass になる。契約変更時は関連 unit
-だけが同じ PR で更新される。
+対象の変更を担当する正本と利用側に反映します。
 
 ## Related Change Surfaces
 

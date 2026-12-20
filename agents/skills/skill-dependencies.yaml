@@ -7,7 +7,6 @@ version: 1
 # downstream implementation ../../tools/runtime/dispatch/agent-canon/src/catalog/skill_dependency_graph.rs checks the DAG and generates the Mermaid projection
 # downstream design ../../agents/skills/agent-orchestration.md consumes canonical invocation order
 # downstream design ../../agents/skills/task-routing.md consumes canonical routing order
-# downstream implementation ../../tools/runtime/dispatch/agent-canon/tests/skill_dependency_graph_native.rs validates cycle, reference, order, and graph contracts
 # downstream implementation ../../tools/runtime/dispatch/agent-canon/tests/catalog_native.rs verifies conditional handoffs without prerequisite activation
 # @dependency-end
 skill_dependencies:
@@ -703,14 +702,6 @@ skill_dependencies:
     successors: []
     order_constraints: []
     parallel_independent: []
-  formal-proof-workflow:
-    responsibility_group: research
-    required_prerequisites: []
-    routing_candidates: []
-    successors: []
-    order_constraints: []
-    parallel_independent:
-    - algorithm-proof-exploration
   lean-algorithm-design:
     responsibility_group: research
     required_prerequisites: []
@@ -722,7 +713,6 @@ skill_dependencies:
     responsibility_group: research
     required_prerequisites: []
     routing_candidates:
-    - formal-proof-workflow
     - computational-optimization
     - test-design
     successors: []
@@ -730,7 +720,6 @@ skill_dependencies:
     parallel_independent:
     - test-design
     - computational-optimization
-    - formal-proof-workflow
   algorithm-flowchart:
     responsibility_group: research
     required_prerequisites: []

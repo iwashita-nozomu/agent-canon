@@ -7,9 +7,8 @@ upstream design ../../agents/model_profiles.toml owns model/profile values and r
 upstream design ../../agents/canonical/CODEX_SUBAGENTS.md owns role descriptions and selection guidance
 upstream design ../../agents/skills/agent-orchestration.md owns workflow and capability selection
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/codex_agent_role_eval/model_profiles.rs materializes role profile views
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/runtime_alignment.rs checks role/profile projections
 downstream design ../../agents/skills/computational-optimization.md owns mathematical-intent review
-downstream design ../../agents/skills/formal-proof-workflow.md owns formal proof work
+downstream design ../tools/formal_proof.md owns formal proof work
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/hook_dispatcher.rs owns the native hook route
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/run_evaluation.rs owns native Eval execution
 @dependency-end
@@ -29,7 +28,6 @@ registry or a task execution protocol.
 | Model, reasoning effort, and role/profile bindings | [`agents/model_profiles.toml`](../../agents/model_profiles.toml) | Supplies the configured model profile for each role. |
 | Role descriptions and selection guidance | [`CODEX_SUBAGENTS.md`](../../agents/canonical/CODEX_SUBAGENTS.md) | Explains how the configured roles fit current workflows. |
 | Generated role views | [`evaluate-codex-agent-roles`](../../documents/tools/agent-canon.md) | Materializes `.codex/agents/*.toml` from the canonical configuration. |
-| Generated-view consistency | [`check-agent-runtime-alignment`](../../documents/tools/agent-canon.md) | Checks current role and profile projections. |
 
 Update the owning source when a persistent role or model selection changes.
 Treat generated views as readback. Do not copy model values or role instructions
@@ -59,7 +57,7 @@ reviewer and implementation owner. Use
 [`computational-optimization`](../../agents/skills/computational-optimization.md)
 for optimization work; proof exploration and Lean evidence remain with
 [`algorithm-proof-exploration`](../../agents/skills/algorithm-proof-exploration.md)
-and [`formal-proof-workflow`](../../agents/skills/formal-proof-workflow.md).
+and [the proof evidence contract](../tools/formal_proof.md#proof-evidence-contract).
 These artifacts retain their own inputs, expected results, and validation.
 
 Codex hooks keep their behavior in [`hook_dispatcher.rs`](../../tools/runtime/dispatch/agent-canon/src/hook_dispatcher.rs)

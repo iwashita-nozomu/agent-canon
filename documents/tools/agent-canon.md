@@ -6,7 +6,6 @@ upstream implementation ../../tools/runtime/dispatch/agent-canon/src/export_agen
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/hook_event_log.rs owns hook-event spool paths and Codex trace keys.
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/docs.rs implements docs check, format, and check-bootstrap.
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/docs.rs implements the native exact duplicate-design route.
-upstream implementation ../../tools/runtime/dispatch/agent-canon/src/entrypoint_owner_map.rs implements docs check-entrypoints.
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/config.rs implements the lifecycle-only TOML context projection
 downstream design ../../agents/skills/md-style-check.md routes Markdown style work to this tool.
 @dependency-end
@@ -46,16 +45,14 @@ examples in a compact text block.
 ```bash
 tools/bin/agent-canon docs -h
 tools/bin/agent-canon docs check <paths...>
-tools/bin/agent-canon docs check-entrypoints [--root <repo-root>] [--format text|json]
 tools/bin/agent-canon docs check-bootstrap [--root <path>] [--static-seed-consumer | --source-policy PATH]
 tools/bin/agent-canon template-bundle export --source-root <root> --source-ref <commit-ish> --profile static-seed --output <directory>
 tools/bin/agent-canon template-bundle committed-tree --source-root <root> --source-ref <commit-ish>
 tools/bin/agent-canon render-code-template --root <agent-canon-source> <template-path>
 tools/bin/agent-canon run-accumulated-agent-evals --root <root> --runtime-root <external-root> --run-id <id>
-tools/bin/agent-canon check-agent-runtime-alignment --root <root>
 tools/bin/agent-canon evaluate-codex-agent-roles --root <root> --generate-role-views [--projection live|consumer-static]
 tools/bin/agent-canon evaluate-codex-agent-roles --root <root> --check-role-views [--projection live|consumer-static]
-tools/bin/agent-canon skill-shim-materializer {check,materialize,readback} --root <root> --all
+tools/bin/agent-canon skill-shim-materializer {materialize,readback} --root <root> --all
 agent-canon codex-config --source-config <read-only-source-config>
 tools/bin/agent-canon route --prompt "<request>" --mode routing-only --format json
 tools/bin/agent-canon export-agent-loop-traces --events-dir <runtime-relative-posttooluse-dir> --trace-id <task-rep> --codex-trace-key <key> [--root <source-root>] [--runtime-root <external-root>]
@@ -172,11 +169,6 @@ Quarto's Pandoc reads GitHub Flavored Markdown, and `mmdc` renders the Mermaid
 blocks found in the document. The check reports Pandoc-style Mermaid fences
 and unclosed `$$` display math blocks. GitHub's hosted preview uses its own
 renderer. [GitHub Mermaid syntax](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/creating-diagrams)
-
-`check-entrypoints` validates the finite root entrypoint owner-map grammar,
-required owner rows and destinations, and marker ownership. It uses the same
-`--root` and `--format text|json` shape as the retired checker while keeping
-entrypoint grammar in its dedicated native owner.
 
 ## Link repair and source mutation
 

@@ -41,7 +41,7 @@ The main tool growth was in `/mnt/l/workspace/jax_solver_util/scripts/`.
 
 This document is the historical import-disposition ledger. The live
 machine-readable AgentCanon tool registry is `tools/catalog.yaml`, validated by
-`tool_catalog.rs` and cross-checked by `tool_drift.rs`.
+`tool_catalog.rs`.
 When a tool is promoted, left in the source repository, deleted, or converted
 into a compatibility wrapper, update both this ledger and the corresponding
 catalog entry. The catalog entry must also classify the imported tool with
@@ -59,7 +59,6 @@ legacy subtree wording is unrelated to tool import disposition.
 | `scripts/jsonl_to_md.sh` | `tools/analysis/documents/formatting/jsonl_to_md.py` | Reimplemented as Python CLI for testability. |
 | `scripts/hlo/summarize_hlo_jsonl.py` | `tools/analysis/hlo/summarization/summarize_hlo_jsonl.py` | Promoted as HLO JSONL summary helper. |
 | `scripts/tools/create_design_template.py` | `tools/validation/documentation/authoring/create_design_template.py` | Retired as superseded by the canonical [design document template](../../templates/documents/design-document.template.md). |
-| `scripts/read_conventions.sh` and `scripts/view_conventions.sh` | `tools/bin/agent-canon oop-python-rule-inventory`, `tools/bin/agent-canon oop-cpp-rule-inventory` | Reimplemented as repo-neutral, language-specific OOP rule inventories instead of project-root convention viewers. |
 | `scripts/restructure_code_review_skill.py` | Source repository only | Not promoted because it rewrites one historical skill layout. AgentCanon legacy tool storage is retired. |
 | `vendor/agent-canon/tools/experiments/artifacts/update_latest_result.py` | `tools/runtime/dispatch/agent-canon/src/latest_result.rs` | Promoted from jax_solver_util submodule diff as a latest-result pointer helper. |
 | OOP readability local diff | `tools/runtime/dispatch/agent-canon/src/oop/readability.rs` with the language owners `oop/python/readability.rs` and `oop/cpp/readability.rs` | Promoted algorithm-protocol contract-class exemption so intentional value contracts are not reported as thin classes. |

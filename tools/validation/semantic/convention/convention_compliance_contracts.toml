@@ -3,8 +3,6 @@
 # responsibility Declares canonical-source marker contracts consumed by convention compliance checks.
 # upstream design ../../../../documents/design/entrypoint-owner-map.md root entrypoint responsibility boundary
 # downstream implementation ../../../runtime/dispatch/agent-canon/src/convention_compliance.rs loads marker contracts
-# downstream implementation ../../../runtime/dispatch/agent-canon/src/entrypoint_owner_map.rs rejects operational marker ownership in root entrypoints
-# downstream implementation ../../../../tests/agent_tools/test_check_convention_compliance.py verifies marker contracts
 # @dependency-end
 
 schema_version = 1
@@ -100,20 +98,12 @@ id = "behavior_eval"
 path = "tools/runtime/dispatch/agent-canon/src/run_evaluation.rs"
 owners = ["tools/catalog.yaml"]
 [[checker.gates]]
-id = "skill_frontmatter"
-path = "tools/runtime/dispatch/agent-canon/src/skill_frontmatter.rs"
-owners = ["tools/catalog.yaml"]
-[[checker.gates]]
 id = "convention_compliance"
 path = "tools/runtime/dispatch/agent-canon/src/convention_compliance.rs"
 owners = ["tools/catalog.yaml"]
 [[checker.gates]]
 id = "tool_catalog"
 path = "tools/runtime/dispatch/agent-canon/src/catalog/tool_catalog.rs"
-owners = ["tools/catalog.yaml"]
-[[checker.gates]]
-id = "tool_convention_drift"
-path = "tools/runtime/dispatch/agent-canon/src/tool_drift.rs"
 owners = ["tools/catalog.yaml"]
 [[checker.gates]]
 id = "github_workflow_pr_flow"

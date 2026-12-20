@@ -48,7 +48,7 @@ global Python executable, or Host Cargo fallback.
 | runtime artifact and bootstrap boundaries | Rust `runtime_paths.rs`, `runtime_boundary.rs`, `bootstrap_runtime.rs` |
 | eval and archive | [Eval commands and evidence](../../eval/definitions/README.md), native `runtime-log-archive-git` and `codex-runtime-summary` |
 | docs and structure | Rust `agent-canon docs`, `repo-structure-contract` |
-| Skill loading | `bootstrap.sh ... tool run --root <registered-project> skill-document-reader -- ...` via the persistent AgentCanon tool container (bounded UTF-8 chunks and EOF admission) |
+| Skill loading | `bootstrap.sh ... tool run --root <registered-project> skill-document-reader -- ...` via the persistent AgentCanon tool container (bounded UTF-8 chunks) |
 | review and completion | native Codex collaboration, selected review Skills, Git and delivery readback |
 
 Each tool that writes requires an external runtime/output root or an explicit
@@ -72,7 +72,7 @@ promote an internal tool, require a check, or revalidate a historical record.
 | Search and inspect source | [Repository search](search-coordination.md) |
 | Plan dependency or repository changes | [SCIP code impact](scip_index.md), [Dependency changes](../rule/dependency-module-changes.md), [Standard Git checkouts](../rule/repository-topic-clone.md) |
 | Inspect repository structure and design evidence | [Repository structure](repo_structure_contract.md), [Path-risk classification](classify_path_risk.md), [Semantic responsibility contracts](semantic_responsibility.md) |
-| Review object contracts and test design | [Python readability](oop/python/readability.md), [Python rule inventory](oop/python/rule_inventory.md), [C++ readability](oop/cpp/readability.md), [C++ rule inventory](oop/cpp/rule_inventory.md), [Test design](../../agents/skills/test-design.md) |
+| Review object contracts | [Python readability](oop/python/readability.md), [C++ readability](oop/cpp/readability.md) |
 | Extract, analyze, or visualize documents | [DOCX extraction](extract_docx.md), [Dependency graph rendering](render_dependency_manifest_graph.md) |
 | Plan and check formal proofs | [Formal proof](formal_proof.md), [Lean capabilities](lean_capability_matrix.md), [Lean proof environment](lean_proof_env.md), [Tool proof coverage](tool_proof_coverage.md) |
 | Trace source and intermediate representations into proofs | [C++ source IR](cpp_source_canonical_ir.md), [C++ templates to Lean](cpp_template_to_lean.md), [Operational IR to Lean](operational_ir_to_lean.md), [Proof trace alignment](check_proof_trace_alignment.md) |
@@ -87,11 +87,7 @@ Keep guide additions, moves, and removals connected through the existing
 ## Skill reader output
 
 `skill-document-reader` の本文取得は `chunk`、見出し一覧は `index` を使います。
-必要な状態確認に選択する `admit` は、JSON/textとも参照節の位置・EOFとready/lockedだけを返し、
-`owner_sections[].text` を再出力しません。本文が必要なcallerは `chunk` の `next_offset` を辿って取得します。
-状態の位置情報は各節の最終chunkのもので、未読部分を含む全文ではありません。
-`admit` はファイル側の読取状態であり、モデルが内容を読んだ証拠でも、新たな必須の読了gateでもありません。
-本文・権限・失敗の意味を状態確認や短い要約で代用せず、既存の読取・実行境界を維持します。
+長い本文は `chunk` の `next_offset` から続きを取得します。
 
 ## Validation
 

@@ -2,7 +2,7 @@
 @dependency-start
 contract workflow
 responsibility Documents Agent Task Workflows for this repository.
-upstream design README.md agent canon overview.
+upstream design ../README.md purpose-specific repository entrypoints.
 upstream design ../documents/runtime/runtime-profiles-and-check-matrix.md runtime profile and validation routing policy.
 upstream implementation task_catalog.yaml workflow family defaults.
 upstream implementation agents_config.json permanent team and role mapping.
@@ -82,5 +82,4 @@ monitor row alone. A route difference alone is not an Eval failure.
 
 ## Validation
 
-- `tools/bin/agent-canon check-agent-runtime-alignment`
 - `agent-canon check-convention-compliance`

@@ -165,13 +165,9 @@ mechanism nor a prerequisite for reading existing evidence.
 
 ### Main-change Eval collection
 
-Related Skill, role, workflow, and instruction-owner changes on `main` select
-the existing eval unit through
-[the changed-path classifier](../tools/classify_path_risk.md). The existing
-Static Gates workflow uses the push's before/head range; an unavailable before
-commit selects eval conservatively. Each push head and run attempt gets its
-own `main-<sha>-<run>-<attempt>` identity. PR and manual validation retain their
-existing unit execution route.
+The main push job collects the Codex role report. Each attempt uses the
+identity `main-<sha>-<run>-<attempt>`. Existing workflow-selection reports
+remain readable in the archive.
 
 For a main push, that eval unit calls `bootstrap.sh ... eval collect` once in
 the existing shared runtime. It uploads a dedicated
@@ -180,8 +176,8 @@ Collection succeeds when each registered producer has one successful result,
 a nonempty Markdown report in its family directory, and both stdout/stderr
 logs in the exported spool. Missing reports or logs produce
 `eval_collection_incomplete`, a failed collection and a nonzero exit status.
-Failed and partial collections, including a bootstrap receipt when no spool
-could be created, stay in the existing static-validation diagnostic artifact.
+Failed collection logs, when present, are retained in a separate diagnostic
+artifact.
 They do not enter the accumulated successful family directories.
 
 The host scheduler's existing archive sync selects these Actions artifacts

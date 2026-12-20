@@ -3,7 +3,7 @@
 @dependency-start
 contract workflow
 responsibility Documents Workflow References for this repository.
-upstream design README.md workflow catalog
+upstream design ../task_catalog.yaml workflow family registry
 downstream design ../../references/agent-canon-technology-bibliography.md catalogs implementation/runtime technical sources
 @dependency-end
 -->
@@ -182,5 +182,5 @@ OpenAI / Codex の current product evidence をこの文書へ source-by-source 
   - 批判的レビュー観点の正本です。
 - [references/workflow/implementation-waterfall.md](../../references/workflow/implementation-waterfall.md)
   - 実装段階設計に関する文献メモです。
-- [agents/README.md](../README.md)
+- [Workflow contract owners](../TASK_WORKFLOWS.md#workflow-contract-owners)
   - agent canon の入口です。

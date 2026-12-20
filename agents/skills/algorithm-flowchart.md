@@ -3,7 +3,7 @@
 contract skill
 responsibility Guides source-bound Mermaid views of implemented algorithms and available proof state.
 upstream design algorithm-proof-exploration.md implementation and theorem-obligation workflow.
-upstream design formal-proof-workflow.md checker-backed proof status.
+upstream design ../../documents/tools/formal_proof.md checker-backed proof status.
 upstream design code-visualization.md visualization selection and Mermaid renderer route.
 downstream implementation ../../tests/tools/test_fix_mermaid.py checks Mermaid through the docs command.
 downstream implementation ../../.codex/personal/skills/algorithm-flowchart/SKILL.md exposes the skill to Codex.
@@ -18,7 +18,7 @@ downstream implementation ../../.codex/personal/skills/algorithm-flowchart/SKILL
 ## 図の入力
 
 対象は公開関数、入力を生成する関数、ソースの版で特定します。
-対象コードから公開入出力、演算、分岐、ループ、呼び出しを読みます。JAX で中間表現が必要な場合は、対象プロジェクトの環境で `jax.jit(fn).lower(*args).compiler_ir(dialect="stablehlo")` を確認します。証明結果は [formal-proof-workflow](formal-proof-workflow.md) に従います。
+対象コードから公開入出力、演算、分岐、ループ、呼び出しを読みます。JAX で中間表現が必要な場合は、対象プロジェクトの環境で `jax.jit(fn).lower(*args).compiler_ir(dialect="stablehlo")` を確認します。証明結果は [証明の根拠](../../documents/tools/formal_proof.md#proof-evidence-contract) に従います。
 
 ## 表示する内容
 

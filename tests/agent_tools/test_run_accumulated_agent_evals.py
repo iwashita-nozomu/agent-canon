@@ -3,7 +3,7 @@
 # @dependency-start
 # contract test
 # responsibility Exercises the native producer collector, external logs, and typed root propagation.
-# upstream implementation ../../tools/runtime/dispatch/agent-canon/src/eval_accumulation.rs runs the two registered native producers
+# upstream implementation ../../tools/runtime/dispatch/agent-canon/src/eval_accumulation.rs runs the registered native producer
 # upstream implementation ../../tools/runtime/dispatch/agent-canon/src/runtime_boundary.rs owns external artifact writes and root capabilities
 # @dependency-end
 
@@ -47,7 +47,7 @@ def test_native_collector_runs_registered_families_and_captures_external_logs(
         "printf 'parent_capability=%s\\n' \"$AGENT_CANON_PARENT_ROOT_CAPABILITY\"\n"
         "printf 'target_capability=%s\\n' \"$AGENT_CANON_TARGET_ROOT_CAPABILITY\"\n"
         "printf 'stderr for %s\\n' \"$selector\" >&2\n"
-        'if [ "$selector" = evaluate-workflow-selection ]; then exit 4; fi\n',
+        'if [ "$selector" = evaluate-codex-agent-roles ]; then exit 4; fi\n',
         encoding="utf-8",
     )
     tool.chmod(0o755)
@@ -77,17 +77,9 @@ def test_native_collector_runs_registered_families_and_captures_external_logs(
     role_stdout = (log_dir / "01-codex-agent-role.stdout.txt").read_text(
         encoding="utf-8"
     )
-    workflow_stdout = (log_dir / "02-workflow-selection.stdout.txt").read_text(
-        encoding="utf-8"
-    )
     assert result.returncode == 1
-    assert "ACCUMULATED_AGENT_EVAL_PRODUCER=codex-agent-role:pass:" in result.stdout
-    assert "ACCUMULATED_AGENT_EVAL_PRODUCER=workflow-selection:fail:" in result.stdout
-    assert "ACCUMULATED_AGENT_EVAL_PRODUCERS=2" in result.stdout
-    assert "ACCUMULATED_AGENT_EVAL_FAILED=workflow-selection" in result.stdout
     assert "ACCUMULATED_AGENT_EVAL=fail" in result.stdout
     assert "selector=evaluate-codex-agent-roles" in role_stdout
-    assert "selector=evaluate-workflow-selection" in workflow_stdout
     assert "argument=--accumulate" in role_stdout
     assert "argument=--run-id" in role_stdout
     assert "argument=run-123" in role_stdout
@@ -96,9 +88,6 @@ def test_native_collector_runs_registered_families_and_captures_external_logs(
     assert f"runtime={runtime.resolve()}" in role_stdout
     assert '"kind":"parent-root"' in role_stdout
     assert '"kind":"target-root"' in role_stdout
-    assert (log_dir / "02-workflow-selection.stderr.txt").read_text(
-        encoding="utf-8"
-    ) == "stderr for evaluate-workflow-selection\n"
 
 
 def test_native_collector_requires_an_external_runtime_root(tmp_path: Path) -> None:

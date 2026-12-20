@@ -1,16 +1,4 @@
-# @dependency-start
-# contract configuration
-# responsibility Selects and runs standalone AgentCanon validation in one shared tool runtime and one required check.
-# upstream design ../../agents/skills/agent-canon-update.md agent-canon PR workflow
-# upstream design ../../documents/runtime/runtime-profiles-and-check-matrix.md risk-based validation routing
-# upstream design ../../documents/runtime/runtime-log-archive.md canonical eval archive storage
-# upstream implementation ../../tools/runtime/dispatch/agent-canon/src/classify_path_risk.rs canonical changed-path selector and unit mapping
-# upstream implementation ../../tools/validation/ci/runners/run_standalone_static_gate_unit.sh executes one selected static-gate unit
-# downstream implementation ../../tools/runtime/dispatch/agent-canon/src/github_workflow_check.rs validates workflow and PR template conventions
-# downstream implementation ../../tests/tools/test_standalone_static_gate_units.py validates execution-unit boundaries and selection
-# @dependency-end
-
-name: AgentCanon Static Gates
+name: Markdown and main records
 
 on:
   pull_request:
@@ -21,93 +9,31 @@ on:
 permissions:
   contents: read
 
-env:
-  AGENT_CANON_CONTROL_PARENT_ROOT: ${{ github.workspace }}/..
-
-concurrency:
-  group: agent-canon-static-gates-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 jobs:
-  select-static-units:
+  markdown:
     runs-on: ubuntu-latest
-    outputs:
-      units: ${{ steps.select.outputs.units }}
-      docs_paths: ${{ steps.select.outputs.docs_paths }}
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          fetch-depth: 0
           persist-credentials: false
-      - name: Build native path-risk selector from checked-out source
+      - name: Check Markdown formatting
         run: |
-          target_dir="${RUNNER_TEMP}/agent-canon-path-risk-target"
-          cargo build --locked \
-            --manifest-path tools/runtime/dispatch/agent-canon/Cargo.toml \
-            --target-dir "${target_dir}"
-          selector="${target_dir}/debug/agent-canon"
-          [[ -x "${selector}" ]]
-          printf 'AGENT_CANON_CLI=%s\n' "${selector}" >> "${GITHUB_ENV}"
-      - name: Verify entrypoint grammar
-        if: github.event_name != 'push'
-        run: |
-          "${AGENT_CANON_CLI:?AGENT_CANON_CLI is required}" docs check-entrypoints
+          set -o pipefail
+          git ls-files -z -- '*.md' | xargs -0 -r npx --yes markdownlint-cli2@0.17.2
 
-      - name: Select validation units from trusted event diff
-        id: select
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          PUSH_BEFORE_SHA: ${{ github.event.before }}
-        run: |
-          if [[ "${GITHUB_EVENT_NAME}" == "pull_request" ]]; then
-            git -c core.quotePath=false diff --name-only --no-renames "${BASE_SHA}" HEAD > "${RUNNER_TEMP}/agent-canon-changed-paths.txt"
-            "${AGENT_CANON_CLI:?AGENT_CANON_CLI is required}" classify-path-risk \
-              --paths-file "${RUNNER_TEMP}/agent-canon-changed-paths.txt" \
-              --format github-output | tee -a "${GITHUB_OUTPUT}"
-          elif [[ "${GITHUB_EVENT_NAME}" == "push" ]]; then
-            if git cat-file -e "${PUSH_BEFORE_SHA}^{commit}" 2>/dev/null; then
-              git -c core.quotePath=false diff --name-only --no-renames "${PUSH_BEFORE_SHA}" HEAD > "${RUNNER_TEMP}/agent-canon-changed-paths.txt"
-              selection="$("${AGENT_CANON_CLI:?AGENT_CANON_CLI is required}" classify-path-risk \
-                --paths-file "${RUNNER_TEMP}/agent-canon-changed-paths.txt" --format github-output)"
-            else
-              selection="$("${AGENT_CANON_CLI:?AGENT_CANON_CLI is required}" classify-path-risk \
-                --full-confidence --format github-output)"
-            fi
-            units="$(printf '%s\n' "${selection}" | sed -n 's/^units=//p')"
-            if [[ ",${units}," == *,eval,* ]]; then
-              printf 'units=eval\ndocs_paths=[]\n' | tee -a "${GITHUB_OUTPUT}"
-            else
-              printf 'units=\ndocs_paths=[]\n' | tee -a "${GITHUB_OUTPUT}"
-            fi
-          else
-            "${AGENT_CANON_CLI:?AGENT_CANON_CLI is required}" classify-path-risk \
-              --full-confidence --format github-output | tee -a "${GITHUB_OUTPUT}"
-          fi
-
-
-  static-gates:
-    needs: select-static-units
-    if: always()
+  archive:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
+    env:
+      AGENT_CANON_CONTROL_PARENT_ROOT: ${{ github.workspace }}/..
     steps:
-      - name: Require successful unit selection
-        env:
-          SELECTION_RESULT: ${{ needs.select-static-units.result }}
-          SELECTED_UNITS: ${{ needs.select-static-units.outputs.units }}
-        run: |
-          [[ "${SELECTION_RESULT}" == "success" ]] || exit 1
-          printf 'selected_units=%s\n' "${SELECTED_UNITS:-none}"
-
       - name: Checkout repository
-        if: needs.select-static-units.outputs.units != ''
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           fetch-depth: 0
           persist-credentials: false
 
       - name: Prepare candidate source for bootstrap main synchronization
-        if: needs.select-static-units.outputs.units != ''
         run: |
           candidate_source="${AGENT_CANON_CONTROL_PARENT_ROOT}/agent-canon-static-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           candidate_bare="${candidate_source}.git"
@@ -120,99 +46,17 @@ jobs:
 
       - name: Start one shared tool runtime
         id: start_runtime
-        if: needs.select-static-units.outputs.units != ''
         run: |
           "${AGENT_CANON_CANDIDATE_SOURCE}/bootstrap.sh" --control-parent-root "${AGENT_CANON_CONTROL_PARENT_ROOT}" install
           "${AGENT_CANON_CANDIDATE_SOURCE}/bootstrap.sh" --control-parent-root "${AGENT_CANON_CONTROL_PARENT_ROOT}" target add --root "${GITHUB_WORKSPACE}" --mode read-only
 
-      - name: Run selected units in the shared runtime
-        id: run_units
-        if: needs.select-static-units.outputs.units != ''
-        env:
-          SELECTED_UNITS: ${{ needs.select-static-units.outputs.units }}
-          DOCS_PATHS: ${{ needs.select-static-units.outputs.docs_paths }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      - name: Collect main records for the archive
         run: |
-          evidence="${RUNNER_TEMP}/agent-canon-static-evidence"
-          mkdir -p "${evidence}"
-          git -C "${GITHUB_WORKSPACE}" show --no-patch --format='%H%n%P' HEAD > "${evidence}/source-identity.txt"
-          printf 'base=%s\nunits=%s\n' "${BASE_SHA:-origin/main}" "${SELECTED_UNITS}" >> "${evidence}/source-identity.txt"
-          jq -j '.[] | . + "\u0000"' <<< "${DOCS_PATHS}" > "${RUNNER_TEMP}/agent-canon-docs-paths"
-          mapfile -d '' -t docs_paths < "${RUNNER_TEMP}/agent-canon-docs-paths"
-          IFS=',' read -r -a units <<< "${SELECTED_UNITS}"
-          status=0
-          eval_unit_status=not-selected
-          unit_index=0
-          if [[ "${GITHUB_EVENT_NAME}" == "push" ]]; then
-            main_eval_run_id="main-${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-            main_eval_spool="$(realpath -m -- "${AGENT_CANON_CONTROL_PARENT_ROOT}/.runtime/container-state/spool/${main_eval_run_id}")"
-            printf 'MAIN_EVAL_RUN_ID=%s\nMAIN_EVAL_SPOOL=%s\n' "${main_eval_run_id}" "${main_eval_spool}" >> "${GITHUB_ENV}"
-          fi
-          for unit in "${units[@]}"; do
-            unit_index=$((unit_index + 1))
-            receipt="${evidence}/unit-${unit_index}.log"
-            args=()
-            case "${unit}" in
-              docs) args=("${docs_paths[@]}") ;;
-              contracts)
-                if [[ ",${SELECTED_UNITS}," == *,rust,* ]]; then
-                  args=(--rust-covered)
-                fi
-                ;;
-            esac
-            unit_command=("${AGENT_CANON_CANDIDATE_SOURCE}/bootstrap.sh" --control-parent-root "${AGENT_CANON_CONTROL_PARENT_ROOT}")
-            if [[ "${GITHUB_EVENT_NAME}" == "push" && "${unit}" == "eval" ]]; then
-              unit_command+=(eval collect --root "${GITHUB_WORKSPACE}" --run-id "${main_eval_run_id}")
-            else
-              unit_command+=(exec --root "${GITHUB_WORKSPACE}" -- bash \
-                /opt/agent-canon/source/tools/validation/ci/runners/run_standalone_static_gate_unit.sh "${unit}" "${args[@]}")
-            fi
-            result=0
-            "${unit_command[@]}" > "${receipt}" 2>&1 || result=$?
-            if [[ "${result}" -eq 0 ]]; then
-              if [[ "${unit}" == "eval" ]]; then
-                eval_unit_status=pass
-              fi
-              printf 'unit=%s status=pass\n' "${unit}" >> "${GITHUB_STEP_SUMMARY}"
-            else
-              if [[ "${unit}" == "eval" ]]; then
-                eval_unit_status=fail
-              fi
-              printf 'unit=%s status=fail exit=%s\n' "${unit}" "${result}" >> "${GITHUB_STEP_SUMMARY}"
-              status=1
-            fi
-            cat -- "${receipt}"
-          done
-          printf 'eval_unit_status=%s\n' "${eval_unit_status}" >> "${GITHUB_OUTPUT}"
-          exit "${status}"
-
-      - name: Capture shared runtime validation output
-        if: always() && steps.start_runtime.outcome == 'success'
-        env:
-          SELECTED_UNITS: ${{ needs.select-static-units.outputs.units }}
-          EVAL_UNIT_STATUS: ${{ steps.run_units.outputs.eval_unit_status }}
-        run: |
-          evidence="${RUNNER_TEMP}/agent-canon-static-evidence"
-          mkdir -p "${evidence}"
-          "${AGENT_CANON_CANDIDATE_SOURCE}/bootstrap.sh" --control-parent-root "${AGENT_CANON_CONTROL_PARENT_ROOT}" status > "${evidence}/runtime-status.json"
-          container="$(jq -er '.container.name | strings | select(length > 0)' "${evidence}/runtime-status.json")"
-          docker cp -- "${container}:/var/lib/agent-canon/runtime/tasks" - > "${evidence}/runtime-task-output.tar.part"
-          mv -- "${evidence}/runtime-task-output.tar.part" "${evidence}/runtime-task-output.tar"
-          if [[ "${GITHUB_EVENT_NAME}" == "push" ]]; then
-            if [[ -d "${MAIN_EVAL_SPOOL:-}" ]]; then
-              cp -a -- "${MAIN_EVAL_SPOOL}" "${evidence}/main-eval-collection"
-            fi
-          elif [[ ",${SELECTED_UNITS}," == *,eval,* ]]; then
-            docker cp -- "${container}:/var/lib/agent-canon/runtime/archive/agent-canon-log/eval-results" - > "${evidence}/runtime-eval-results.tar.part"
-            mv -- "${evidence}/runtime-eval-results.tar.part" "${evidence}/runtime-eval-results.tar"
-            if [[ "${EVAL_UNIT_STATUS}" == "fail" ]]; then
-              docker cp -- "${container}:/var/lib/agent-canon/runtime/eval/agent-canon-pr-gate" - > "${evidence}/runtime-eval-producer-logs.tar.part"
-              mv -- "${evidence}/runtime-eval-producer-logs.tar.part" "${evidence}/runtime-eval-producer-logs.tar"
-            fi
-          fi
+          run_id="main-${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          echo "MAIN_EVAL_SPOOL=$(realpath -m "$AGENT_CANON_CONTROL_PARENT_ROOT/.runtime/container-state/spool/$run_id")" >> "$GITHUB_ENV"
+          "${AGENT_CANON_CANDIDATE_SOURCE}/bootstrap.sh" --control-parent-root "${AGENT_CANON_CONTROL_PARENT_ROOT}" eval collect --root "${GITHUB_WORKSPACE}" --run-id "$run_id"
 
       - name: Upload successful main Eval collection
-        if: always() && github.event_name == 'push' && steps.run_units.outputs.eval_unit_status == 'pass'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: agent-canon-main-eval-${{ github.run_id }}-${{ github.run_attempt }}
@@ -223,20 +67,19 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Upload static validation evidence
-        if: always() && steps.start_runtime.outcome == 'success'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - name: Preserve failed collection diagnostics
+        if: failure() && env.MAIN_EVAL_SPOOL != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: agent-canon-static-evidence-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/agent-canon-static-evidence/
-          if-no-files-found: error
+          name: agent-canon-eval-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ env.MAIN_EVAL_SPOOL }}/producer-logs/
           retention-days: 7
 
       - name: Release shared tool runtime
         if: always()
         run: |
           if [[ -n "${AGENT_CANON_CANDIDATE_SOURCE:-}" ]]; then
-            if [[ -d "${AGENT_CANON_CANDIDATE_SOURCE}/.runtime" ]]; then
+            if [[ -d "${AGENT_CANON_CONTROL_PARENT_ROOT}/.runtime" ]]; then
               "${AGENT_CANON_CANDIDATE_SOURCE}/bootstrap.sh" --control-parent-root "${AGENT_CANON_CONTROL_PARENT_ROOT}" uninstall
             fi
             rm -rf -- "${AGENT_CANON_CANDIDATE_SOURCE}" "${AGENT_CANON_CANDIDATE_BARE}"

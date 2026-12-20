@@ -253,7 +253,7 @@ of a shared runtime.
 
 For an observed runtime failure, `status` is the first recovery operation,
 not a preflight for every command. `rollback` requires zero active tasks
-and activates the last verified generation. `stop` removes the owned container
+and restores the previous target registration within the active image. `stop` removes the owned container
 but retains state and spool. `gc` removes only exact eligible owned objects.
 `uninstall` requires no active task and removes this installation's managed
 container, image generations, links, and state while preserving user roots and
@@ -261,54 +261,16 @@ pre-existing resources. Remove the runtime directory only after pending spool,
 archive lease, and rollback state have been resolved and absence has been read
 back.
 
-Ordinary updates keep the active and previous verified generations for rollback.
+Updates keep the old image only until activation succeeds. To restore an older environment, use the corresponding Git revision and run `update`.
 Use `gc` for expired owned generations. For explicit retirement, follow
 [rebuild cleanup](agents/skills/environment-cleanup.md#rebuild-cleanup) after
 checking pending delivery, data migration and the requested recovery scope.
 
 ## Validation
 
-From the registered AgentCanon checkout on the host, use the bootstrap that
-started the shared resident. The runner works in the target checkout mounted
-under `/targets/`. The host receives a receipt with the working directory and
-paths to stdout and stderr in the shared runtime. This example checks one
-document. For tool dispatch select `contracts` in place of `docs CONTAINER_OPERATIONS.md`;
-for the container contract select `workflow-container`.
-
-```bash
-INSTALL_ROOT=/absolute/path/to/installed-agent-canon
-CONTROL_PARENT_ROOT=/absolute/path/to/existing-control-root
-"$INSTALL_ROOT/bootstrap.sh" --repository-root "$INSTALL_ROOT" \
-  --control-parent-root "$CONTROL_PARENT_ROOT" exec --root "$(git rev-parse --show-toplevel)" -- \
-  bash /opt/agent-canon/source/tools/validation/ci/runners/run_standalone_static_gate_unit.sh \
-  docs CONTAINER_OPERATIONS.md
-```
-
-For a selected offline image-receipt check, use the image-owned manifest and
-verification context. The runtime Cargo home is a writable build cache; project
-configuration can also suppress tool version banners. Use the immutable Cargo
-home and the neutral image workspace, keeping all receipt checks enabled:
-
-```bash
-./bootstrap.sh --repository-root <install-root> \
-  --control-parent-root <authorized-parent-root> \
-  exec --root <registered-agent-canon-source> -- \
-  env CARGO_HOME=/usr/local/share/agent-canon/toolchains/cargo \
-  ./tools/bin/agent-canon environment-dependencies image-verify \
-    --workspace /usr/local/share/agent-canon/runtime \
-    --manifest /usr/local/share/agent-canon/runtime/dependencies.toml
-```
-
-The registered source supplies the verifier; the installed manifest supplies the
-image plan. Omit `--records` to verify its stored selection. That option describes
-a reduced image selection, rather than an arbitrary subset of a full image.
-
-Then run the canonical checks selected by
-[Runtime Profiles And Check Matrix](documents/runtime/runtime-profiles-and-check-matrix.md).
-Tests must identify whether a failure belongs to the AgentCanon tool runtime,
-the host adapter, or the project's own execution environment. A project test
-must run from its project-owned Docker/test runner and must not require the
-AgentCanon tool container.
+The native build loads the CLI and its Python provider. The shared image
+supplies Markdown formatting tools. Main evaluation artifacts use the
+[archive delivery route](documents/runtime/runtime-log-archive.md#main-change-eval-collection).
 
 ## Ownership and issues
 

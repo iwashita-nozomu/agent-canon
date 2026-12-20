@@ -1,10 +1,10 @@
 // @dependency-start
 // contract implementation
 // responsibility Reads selected canonical Skill bodies in bounded UTF-8 chunks and reports exact file EOF.
-// upstream design ../../../../../agents/skills/agent-orchestration.md owner-first Skill read and implementation admission
-// upstream design ../../../../../agents/canonical/CODEX_WORKFLOW.md bounded Skill read admission
+// upstream design ../../../../../agents/skills/agent-orchestration.md owner-first Skill reading
+// upstream design ../../../../../agents/canonical/CODEX_WORKFLOW.md bounded Skill reads
 // upstream implementation python_cli_integer.rs parses Python-compatible CLI integer arguments
-// downstream implementation ../../../../../tests/agent_tools/test_skill_document_reader.py validates heading indexing, chunk boundaries, and admission state
+// downstream implementation ../../../../../tests/agent_tools/test_skill_document_reader.py validates heading indexing, and chunk boundaries
 // downstream implementation ../../../../mcp/skill-distribution/src/source.rs reads snapshot-owned UTF-8 chunks
 // @dependency-end
 //! Read selected Skill sections or canonical bodies through bounded UTF-8 chunks.
@@ -82,59 +82,6 @@ impl DocumentChunk {
     pub fn as_json(&self) -> Value {
         serde_json::to_value(self).expect("DocumentChunk is JSON serializable")
     }
-
-    fn metadata(&self) -> DocumentChunkMetadata<'_> {
-        DocumentChunkMetadata {
-            path: &self.path,
-            heading: self.heading.as_deref(),
-            line_start: self.line_start,
-            line_end: self.line_end,
-            byte_start: self.byte_start,
-            byte_end: self.byte_end,
-            next_offset: self.next_offset,
-            section_eof: self.section_eof,
-            file_eof: self.file_eof,
-        }
-    }
-}
-
-#[derive(Serialize)]
-struct DocumentChunkMetadata<'a> {
-    path: &'a str,
-    heading: Option<&'a str>,
-    line_start: Option<usize>,
-    line_end: Option<usize>,
-    byte_start: usize,
-    byte_end: usize,
-    next_offset: usize,
-    section_eof: bool,
-    file_eof: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SkillReadAdmission {
-    pub owner_sections: Vec<DocumentChunk>,
-    pub implementation_read: String,
-}
-
-impl SkillReadAdmission {
-    pub fn as_json(&self) -> Value {
-        serde_json::to_value(AdmissionProjection {
-            owner_sections: self
-                .owner_sections
-                .iter()
-                .map(DocumentChunk::metadata)
-                .collect(),
-            implementation_read: &self.implementation_read,
-        })
-        .expect("SkillReadAdmission is JSON serializable")
-    }
-}
-
-#[derive(Serialize)]
-struct AdmissionProjection<'a> {
-    owner_sections: Vec<DocumentChunkMetadata<'a>>,
-    implementation_read: &'a str,
 }
 
 #[derive(Debug)]
@@ -343,41 +290,6 @@ impl SkillDocumentReader {
     }
 }
 
-pub fn admit_implementation_read(
-    owner_sections: &[(PathBuf, String)],
-    max_bytes: i128,
-) -> Result<SkillReadAdmission, SkillDocumentError> {
-    let mut owner_chunks = Vec::with_capacity(owner_sections.len());
-    for (owner_path, owner_heading) in owner_sections {
-        let reader = SkillDocumentReader::new(owner_path)?;
-        let chunks = reader.read_section(owner_heading, max_bytes)?;
-        let last = chunks
-            .last()
-            .cloned()
-            .ok_or_else(|| SkillDocumentError::new("read_incomplete", path_as_posix(owner_path)))?;
-        owner_chunks.push(last);
-    }
-    let implementation_read = implementation_read_state(
-        &owner_chunks
-            .iter()
-            .map(|chunk| chunk.section_eof)
-            .collect::<Vec<_>>(),
-    )
-    .to_owned();
-    Ok(SkillReadAdmission {
-        owner_sections: owner_chunks,
-        implementation_read,
-    })
-}
-
-pub fn implementation_read_state(owner_section_eofs: &[bool]) -> &'static str {
-    if !owner_section_eofs.is_empty() && owner_section_eofs.iter().all(|eof| *eof) {
-        "ready"
-    } else {
-        "locked"
-    }
-}
-
 fn path_as_posix(path: &Path) -> String {
     if path.as_os_str().is_empty() {
         return ".".to_owned();
@@ -530,14 +442,12 @@ struct CliArgs {
     heading: Option<String>,
     offset: BigInt,
     max_bytes: BigInt,
-    owners: Vec<String>,
     format: OutputFormat,
 }
 
 enum CliResult {
     Index(Vec<Heading>),
     Chunk(DocumentChunk),
-    Admission(SkillReadAdmission),
 }
 
 pub fn run(args: &[String]) -> i32 {
@@ -611,17 +521,6 @@ fn execute_bounded(args: &CliArgs) -> Result<CliResult, SkillDocumentError> {
                 max_bytes,
             )?))
         }
-        "admit" => {
-            let owner_sections = args
-                .owners
-                .iter()
-                .map(|value| parse_owner_spec(value))
-                .collect::<Result<Vec<_>, _>>()?;
-            Ok(CliResult::Admission(admit_implementation_read(
-                &owner_sections,
-                max_bytes,
-            )?))
-        }
         _ => unreachable!("command choices are validated by parse_args"),
     }
 }
@@ -640,44 +539,12 @@ fn cli_integer_to_i128(value: &BigInt) -> i128 {
     })
 }
 
-fn parse_owner_spec(value: &str) -> Result<(PathBuf, String), SkillDocumentError> {
-    let (path, heading) = value
-        .split_once('#')
-        .ok_or_else(|| SkillDocumentError::new("invalid_owner_section", value))?;
-    if path.is_empty() || heading.trim().is_empty() {
-        return Err(SkillDocumentError::new("invalid_owner_section", value));
-    }
-    Ok((PathBuf::from(path), heading.trim().to_owned()))
-}
-
 fn render(result: &CliResult, output_format: OutputFormat) -> Result<String, serde_json::Error> {
     match (result, output_format) {
         (CliResult::Index(headings), OutputFormat::Json) => serde_json::to_string(headings),
         (CliResult::Index(headings), OutputFormat::Text) => serde_json::to_string_pretty(headings),
         (CliResult::Chunk(chunk), OutputFormat::Json) => serde_json::to_string(chunk),
         (CliResult::Chunk(chunk), OutputFormat::Text) => Ok(render_chunk_text(chunk)?),
-        (CliResult::Admission(admission), OutputFormat::Json) => {
-            serde_json::to_string(&AdmissionProjection {
-                owner_sections: admission
-                    .owner_sections
-                    .iter()
-                    .map(DocumentChunk::metadata)
-                    .collect(),
-                implementation_read: &admission.implementation_read,
-            })
-        }
-        (CliResult::Admission(admission), OutputFormat::Text) => {
-            let owner_sections = admission
-                .owner_sections
-                .iter()
-                .map(|chunk| serde_json::to_string(&chunk.metadata()))
-                .collect::<Result<Vec<_>, _>>()?
-                .join(", ");
-            Ok(format!(
-                "owner_sections=[{owner_sections}]\nimplementation_read={}",
-                serde_json::to_string(&admission.implementation_read)?
-            ))
-        }
     }
 }
 
@@ -703,7 +570,6 @@ fn parse_args(args: &[String]) -> Result<Option<CliArgs>, String> {
     let mut heading = None;
     let mut offset = BigInt::from(0);
     let mut max_bytes = BigInt::from(DEFAULT_MAX_BYTES);
-    let mut owners = Vec::new();
     let mut output_format = OutputFormat::Json;
     let mut unknown: Vec<String> = Vec::new();
     let mut index = 0;
@@ -726,7 +592,7 @@ fn parse_args(args: &[String]) -> Result<Option<CliArgs>, String> {
                 });
             if matches!(
                 name,
-                "--path" | "--heading" | "--offset" | "--max-bytes" | "--owner" | "--format"
+                "--path" | "--heading" | "--offset" | "--max-bytes" | "--format"
             ) {
                 let value = match inline_value {
                     Some(value) => value.to_owned(),
@@ -757,7 +623,6 @@ fn parse_args(args: &[String]) -> Result<Option<CliArgs>, String> {
                             format!("argument --max-bytes: invalid int value: '{value}'")
                         })?;
                     }
-                    "--owner" => owners.push(value),
                     "--format" => {
                         output_format = match value.as_str() {
                             "json" => OutputFormat::Json,
@@ -783,9 +648,9 @@ fn parse_args(args: &[String]) -> Result<Option<CliArgs>, String> {
     }
     let command =
         command.ok_or_else(|| "the following arguments are required: command".to_owned())?;
-    if !matches!(command.as_str(), "index" | "chunk" | "admit") {
+    if !matches!(command.as_str(), "index" | "chunk") {
         return Err(format!(
-            "argument command: invalid choice: '{command}' (choose from 'index', 'chunk', 'admit')"
+            "argument command: invalid choice: '{command}' (choose from 'index', 'chunk')"
         ));
     }
     if !unknown.is_empty() {
@@ -797,19 +662,18 @@ fn parse_args(args: &[String]) -> Result<Option<CliArgs>, String> {
         heading,
         offset,
         max_bytes,
-        owners,
         format: output_format,
     }))
 }
 
 fn argument_error(message: &str) -> i32 {
-    eprintln!("usage: agent-canon skill-document-reader [-h] {{index,chunk,admit}} [options]");
+    eprintln!("usage: agent-canon skill-document-reader [-h] {{index,chunk}} [options]");
     eprintln!("agent-canon skill-document-reader: error: {message}");
     2
 }
 
 fn help_text() -> &'static str {
-    "usage: agent-canon skill-document-reader [-h] {index,chunk,admit} [options]\n\nRead selected Skill sections or canonical bodies through bounded UTF-8 chunks.\n\npositional arguments:\n  {index,chunk,admit}\n    index               list headings\n    chunk               return one bounded chunk\n    admit               report current owner-section EOF metadata\n\noptions:\n  -h, --help            show this help message and exit\n  --path PATH           Markdown document path\n  --heading HEADING     exact heading or unique heading title\n  --offset OFFSET       zero-based file byte offset\n  --max-bytes MAX_BYTES\n  --owner PATH#HEADING  current common or active branch section\n  --format {json,text}\n"
+    "usage: agent-canon skill-document-reader [-h] {index,chunk} [options]\n\nRead selected Skill sections or canonical bodies through bounded UTF-8 chunks.\n\npositional arguments:\n  {index,chunk}\n    index               list headings\n    chunk               return one bounded chunk\n\noptions:\n  -h, --help            show this help message and exit\n  --path PATH           Markdown document path\n  --heading HEADING     exact heading or unique heading title\n  --offset OFFSET       zero-based file byte offset\n  --max-bytes MAX_BYTES\n  --format {json,text}\n"
 }
 
 #[cfg(test)]
@@ -967,91 +831,6 @@ mod tests {
     }
 
     #[test]
-    fn admission_requires_only_current_section_eofs() {
-        let directory = TestDirectory::new();
-        let skill = directory.write("skill.md", "## Common\nconstraints\n## Later\n");
-        let owner = directory.write("owner.md", "## Operation\nbody\n### Recovery\nunread\n");
-        let sections = vec![
-            (skill, "Common".to_owned()),
-            (owner, "Operation".to_owned()),
-        ];
-
-        let result = admit_implementation_read(&sections, 8).unwrap();
-
-        assert_eq!(result.implementation_read, "ready");
-        assert_eq!(result.owner_sections.len(), 2);
-        for section in result.owner_sections {
-            assert!(section.section_eof);
-            assert!(!section.file_eof);
-        }
-    }
-
-    #[test]
-    fn truncated_read_stays_locked() {
-        assert_eq!(implementation_read_state(&[]), "locked");
-        assert_eq!(implementation_read_state(&[false]), "locked");
-        assert_eq!(implementation_read_state(&[true, false]), "locked");
-        assert_eq!(implementation_read_state(&[true, true]), "ready");
-        assert_eq!(
-            admit_implementation_read(&[], DEFAULT_MAX_BYTES)
-                .unwrap()
-                .implementation_read,
-            "locked"
-        );
-    }
-
-    #[test]
-    fn admission_projection_keeps_metadata_without_repeating_text() {
-        let directory = TestDirectory::new();
-        let mut text = String::new();
-        for heading in ["First", "Second", "Last"] {
-            text.push_str(&format!("## {heading}\n"));
-            text.push_str("本文を再送しない\n".repeat(400).as_str());
-        }
-        let owner = directory.write("owner.md", text);
-        let sections = ["First", "Second", "Last"]
-            .into_iter()
-            .map(|heading| (owner.clone(), heading.to_owned()))
-            .collect::<Vec<_>>();
-        let result = admit_implementation_read(&sections, DEFAULT_MAX_BYTES).unwrap();
-
-        let expected = result
-            .owner_sections
-            .iter()
-            .map(|chunk| {
-                let mut entry = chunk.as_json();
-                let text = entry
-                    .as_object_mut()
-                    .unwrap()
-                    .remove("text")
-                    .expect("chunk serialization includes text");
-                assert!(text.as_str().is_some_and(|text| !text.is_empty()));
-                entry
-            })
-            .collect::<Vec<_>>();
-        let projection = result.as_json();
-
-        assert_eq!(projection["owner_sections"].as_array().unwrap(), &expected);
-        assert_eq!(projection["implementation_read"], "ready");
-        assert_eq!(
-            projection
-                .as_object()
-                .unwrap()
-                .keys()
-                .cloned()
-                .collect::<Vec<_>>(),
-            vec!["implementation_read", "owner_sections"]
-        );
-        assert_eq!(
-            expected
-                .iter()
-                .map(|entry| entry["file_eof"].as_bool().unwrap())
-                .collect::<Vec<_>>(),
-            vec![false, false, true]
-        );
-    }
-
-    #[test]
     fn parent_and_nested_branches_are_read_only_when_selected() {
         let directory = TestDirectory::new();
         let parts = [
@@ -1114,26 +893,5 @@ mod tests {
             )
             .unwrap_err();
         assert_eq!(after_eof.code, "offset_out_of_section");
-    }
-
-    #[test]
-    fn missing_deferred_owner_is_not_opened() {
-        let directory = TestDirectory::new();
-        let missing = directory.0.join("deferred.md");
-        let path = directory.write(
-            "skill.md",
-            "## Common\nrules\n### Failure\n[repair](deferred.md#Repair)\n",
-        );
-        let sections = vec![(path, "Common".to_owned())];
-
-        let result = admit_implementation_read(&sections, DEFAULT_MAX_BYTES).unwrap();
-
-        assert_eq!(result.implementation_read, "ready");
-        assert!(!missing.exists());
-        let error =
-            admit_implementation_read(&[(missing.clone(), "Repair".to_owned())], DEFAULT_MAX_BYTES)
-                .unwrap_err();
-        assert_eq!(error.code, "read_failed");
-        assert_eq!(error.detail, path_as_posix(&missing));
     }
 }

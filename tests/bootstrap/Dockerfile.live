@@ -56,7 +56,7 @@ COPY tools/runtime/dispatch/agent-canon/Cargo.toml \
      /opt/agent-canon/source/tools/runtime/dispatch/agent-canon/
 COPY tools/runtime/dispatch/agent-canon/src/ \
      /opt/agent-canon/source/tools/runtime/dispatch/agent-canon/src/
-COPY bootstrap/container/image/dependencies.toml bootstrap/container/image/rust-version.py \
+COPY bootstrap/container/image/dependencies.toml bootstrap/container/image/rust-version.sh \
      /opt/agent-canon/source/bootstrap/container/image/
 
 # The profile first affects the provider/build layers below, not common setup.
@@ -78,7 +78,7 @@ RUN if [ "${TEST_PROFILE}" = "full-checks" ]; then \
       curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 --output /usr/local/bin/rustup-init "https://static.rust-lang.org/rustup/archive/1.28.2/${rustup_target}/rustup-init"; \
       echo "${rustup_sha}  /usr/local/bin/rustup-init" | sha256sum --check --strict; \
       chmod 0555 /usr/local/bin/rustup-init; \
-      rust_version="$(python3.12 bootstrap/container/image/rust-version.py bootstrap/container/image/dependencies.toml)" || exit $?; \
+      rust_version="$(sh bootstrap/container/image/rust-version.sh bootstrap/container/image/dependencies.toml)" || exit $?; \
       rustup-init -y --no-modify-path --default-toolchain "${rust_version}" --profile minimal; \
       CARGO_TARGET_DIR=/tmp/agent-canon-bootstrap-target cargo build --locked --release \
         --manifest-path /opt/agent-canon/source/tools/runtime/dispatch/agent-canon/Cargo.toml; \

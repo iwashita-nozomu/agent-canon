@@ -11,79 +11,30 @@ downstream implementation ../../.codex/personal/skills/academic-writing/SKILL.md
 @dependency-end
 -->
 
-## Purpose
-
-学術 prose、scholarly note、thesis chapter、method note、記号密度の高い claim-heavy 文書を、既存本文・根拠・構成メモから作成/改稿します。
-文書の責務に応じて選び、paper-style manuscript は `paper-writing` を優先します。
-
-## Use When
-
-- notation、略語、仮定、technical term、evidence relation が reader の理解を左右する
-- 一般 guide/report より、定義順・logic gap・claim support の review が必要な scholarly prose を扱う
-
 ## Procedure
 
-Start from the requested claim, audience, existing draft, and sources. Make the
-claim, evidence links, notation/assumptions, or section contract explicit to the
-extent the document needs them; reuse an existing note when it already captures
-that information.
+Start with the scholarly question. Decide the [argument and figure order](structure-planning.md#before-prose)
+and verify sources for the claims. Define terms, units and symbols at first use.
+State a shared derivation once and refer to it where its assumptions apply.
 
 ### Mathematical preliminary preparation
 
-When mathematical premises need to be established, start from the question and
-the project's model, specification, or other governing sources. State only the
-assumptions needed to answer the question, at the level of abstraction it needs,
-and cite their sources. Give a shared derivation at its first use. In later
-sections, cite its equation or lemma and explain how the assumptions apply.
-Introduce a variable or intermediate claim when it
-makes a necessary step easier to understand or verify. If an unresolved
-assumption could change the answer, check it against available evidence and
-state a conditional conclusion if it
-remains unresolved. State the verification target and support status, distinguishing
-proof, counterexample, numerical evidence, and unverified claims.
+State the objective, the minimal assumptions needed for the conclusion and
+what will establish it. Link the governing model for background. Derive the
+claim from those assumptions and check whether counterexamples are admissible
+under the full model. Distinguish proof, numerical observations and open gaps.
 
-Before drafting, use [structure-planning](structure-planning.md#before-prose) to
-settle claim/section order and evidence. Draft in a reader-friendly order and
-keep observations,
-interpretation, and limitations distinct where the document makes evidence-based
-claims. A graph or fixed handoff is not a prerequisite for ordinary drafting.
-
-Choose review by the risk in the draft: reader flow for structural gaps,
-notation review for undefined or inconsistent symbols, and logic review for
-unsupported inferences. Add docs-completeness review when the requested scope
-spans required sections or linked documents. A PDF-ready or dense-math artifact
-may use the TeX route in an explicit environment; otherwise use the document
-owner's applicable check.
-
-Use `tools/bin/agent-canon docs check` when that check is selected for the
-document.
+Use [long-form writing](long-form-writing.md) for prose and
+[paper-writing](paper-writing.md) for manuscript structure and citations.
+Review notation, inference and reader flow. Recheck claims affected by revisions.
 
 ## AI Assistance
 
-数理・実験レポート、論文、Issue、PRでAIを使った場合は、`AI Assistance` セクションに
-利用実績を記載します。投稿先に指定の形式がある場合は、その形式に合わせます。
+数理・実験レポート、論文、Issue、PRでAIを使った場合は、提出先の形式に沿って
+`AI Assistance` に実績を記します。
 
-- **Tools** 実際に使ったツール名（例 ChatGPT、Codex）。
-- **Purpose** 使った目的（例 数式の導出、アルゴリズムの実装）。
-- **Contribution** AIが支援した箇所と内容（例 導出、実装、数値テスト）。
-- **Verification** 実際に行った確認と結果。数式の整合性確認、コードレビュー、
-  解析解との数値比較など、該当するものと根拠を示します。未実施の確認は未検証と記載します。
-- **Human decisions** 人が決めた問題設定、数理的な仮定、採否基準など。
-  判断者や判断の内容が未確認なら、その状態を示します。
-
-## Start the writing task
-
-Follow the section and figure outline above, then use the selected writing Skill
-and native collaboration for an activated review. Keep manuscript and figure
-artifacts at their project owner paths; no task run directory is created.
-
-## Review outcomes
-
-- `rewrite_required`: claim contract、logic chain、definition order の欠落
-- `notation_fix_required`: symbol、term、unit、index の未定義/不整合
-- `logic_fix_required`: support のない inference や飛躍
-- `approved`: reader flow、notation、logic、information completeness が揃う
-
-## Boundary
-
-文献探索は `literature-survey`、paper-specific section/citation review は `paper-writing`、一般説明 prose は `long-form-writing` が所有します。
+- Tools — 使用したツール
+- Purpose — 利用目的
+- Contribution — 支援した導出、実装、実験など
+- Verification — 実際の検証と結果
+- Human decisions — 人が決めた問題設定、仮定、採否基準など

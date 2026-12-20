@@ -18,168 +18,64 @@ downstream design ./pr-processing.md dependent PR queues
 @dependency-end
 -->
 
-## Purpose
-
-Select the next owner and execution route from the request and current context.
-Use at intake or when new evidence changes that choice.
-
 ## Decision Order
 
-Keep the request-wide outcome as the routing anchor. Match the required result
-and guarantees to an existing route before splitting the work into cases; split
-only when a difference changes the owner, required guarantee, or conclusion.
-Check premises that could change that choice against the governing sources.
-Treat unresolved premises as provisional. Revisit the relevant premises and
-route when evidence conflicts with them or leaves the expected result
-unverified.
+Identify all requested outcomes, constraints and affected entry points.
+Treat the first explanation as a hypothesis. Check it against other affected
+paths and the governing sources before choosing a repair. Reopen the choice
+when results disagree or leave part of the request unverified.
 
-Ask before changing agreed scope, result, required properties, or major approach.
-Give the checked facts and the decision's effect. Continue independent authorized work.
-
-Select the Skill from the requested task and use the existing tool that can
-answer the open question. For an unresolved read-only route, use
-[`route --prompt`](../../documents/tools/route.md) and check its candidates
-against the request before use. Activate specialists for a decision or
-guarantee they own.
-Route mathematical work to
-[computational-optimization](computational-optimization.md) for
-[loss definitions and term changes](computational-optimization.md#loss-changes)
-and [hyperparameter selection](computational-optimization.md#hyperparameter-selection),
-including learning-rate choices and diagnosis of poor training settings.
-
-## Delegation selection
-
-Prefer the current agent under [ROOT](../../ROOT_AGENTS.md#task-entry). Delegate
-for an explicit request, needed independent judgment, or useful separable work;
-weigh context transfer and integration against the benefit. Keep sequential work
-and compatible continuation together. Publication or resumption alone needs no
-child; available slots and role inventories do not require filling them.
+Ask before changing agreed scope, results, guarantees or approach. Explain
+the evidence and effect of the decision. Continue independent work.
 
 ## Owner-First Read Trace
 
-Use the registered path for the selected Skill. Resolve its links relative to
-that file. Read the target and the relevant section together when independent.
-Reuse this evidence across implementation and review. Follow a new reference
-when an assumption, a conflicting result, or a changed file requires it.
+Use the registered Skill and resolve links from its directory. Read independent
+sources together. For uncertain routing, check [route candidates](../../documents/tools/route.md)
+against the full request. Use [computational-optimization](computational-optimization.md)
+for model assumptions, losses and parameter choices.
 
 ## Skill and tool cooperation
 
-Use existing tools at their actual target and judge results against the request.
-Follow pending operations to their result. On failure, check the input and the
-owning boundary, then resume the requested operation by a supported route.
-Use [reuse feasibility](../../documents/conventions/software-engineering-principles.md#reuse-feasibility-support)
-when the choice of an existing capability matters.
-
-## Reusing a resolved tool decision
-
-Reuse a resolved decision only when the selected runtime has an explicit
-mechanism for it and the recorded action, literal arguments, target revision,
-permission scope, causal inputs, and successful receipt still match. Execute
-the saved action through the canonical tool interface. A new semantic choice,
-changed input or authorization, unsupported evidence, partial failure, or
-selector abstention returns to the ordinary decision path. Prior approval does
-not authorize a new target or operation.
-
-For example, a repeat read may reuse a result only for the same immutable
-resource revision and access scope. A changed revision or scope requires a new
-read. Compare a selected change on complete tasks with the existing evaluation
-owner: preserve output quality and side effects while measuring model calls,
-tool calls, and tokens that the runtime actually records. Missing telemetry is
-unmeasured, and a paper's reported savings are not an expected result here.
-See the [HarnessMM paper](https://arxiv.org/abs/2610.32813v1) for the source
-mechanism; its benchmark measurements are not AgentCanon targets.
-
-## Sequential work and parallel work
-
-Order a step after the output it consumes; parallelize only steps that have no
-dependency or competing write. For example, generate an artifact before a
-check that reads it, while independent checks on separate existing files may
-run in parallel. If one parallel check fails, retain successful results and
-retry only the failed work. A repeated completion notification does not rerun a
-successful side effect or prove acceptance: inspect the actual result against
-the request. Keep an independent review when the request or owner requires it;
-do not fold every delegated step into one loop. This example applies the
-[workflow article](https://towardsdatascience.com/graph-engineering-for-ai-agents-from-prompts-and-loops-to-workflows/);
-it does not assert a speedup.
-
-## Optional Spec Kit feature route
-
-Use Spec Kit only when the user or selected workflow chooses its feature path.
-Its official CLI initializes the project; the generated agent skills perform
-the process steps in chat. The inspected release is `specify-cli` `1.5.1`
-(commit [`76b80b5f439b7413978c2b28c752a09f92918b3e`](https://github.com/github/spec-kit/commit/76b80b5f439b7413978c2b28c752a09f92918b3e)).
-Install from that exact revision through the official CLI path, then initialize
-a new project with the Codex integration:
-
-```bash
-uv tool install specify-cli --from git+https://github.com/github/spec-kit.git@76b80b5f439b7413978c2b28c752a09f92918b3e
-specify init <project> --integration codex --non-interactive --script sh
-```
-
-For an existing project, follow the official
-[adoption guide](https://github.github.io/spec-kit/how-to/existing-projects.html)
-and review the pre-initialization baseline; its `--force` option may replace
-files at conflicting managed paths. After the existing work is committed or
-stashed and the target integration is selected, the upstream existing-project
-command is `specify init --here --force --integration codex`. Do not initialize
-all repositories as a precondition for ordinary work. Invoke the process skills separately in Codex
-as `$speckit-specify`, `$speckit-clarify`, `$speckit-plan`, `$speckit-tasks`,
-`$speckit-analyze`, `$speckit-implement`, and `$speckit-converge`; these are
-agent skills, not terminal commands. Constitution, checklist, clarification,
-and analysis steps are selected only when the feature needs them.
-
-The active feature comes from `.specify/feature.json` or the
-`SPECIFY_FEATURE_DIRECTORY` override, not from the Git branch. Before every
-mutating skill, compare that active path with the selected feature directory.
-If the active feature differs from the selected one, correct the selection and
-verify the new path before writing. The project `.specify/.gitignore` excludes the feature pointer, so branch
-checkout does not reset it. `SPECIFY_FEATURE_DIRECTORY` takes precedence over
-the pointer, and core scripts may persist the override back to it. For parallel
-contexts in one checkout, `SPECIFY_FEATURE_NO_PERSIST=1` prevents that pointer
-write; it does not change the selected target. Clear stale environment overrides
-and verify the output path before each write. Clarification
-answers go back into the specification; analyze is read-only; contradictions
-are resolved in the source artifacts. Reuse `spec.md`, `plan.md`, and
-`tasks.md` as feature references in the existing request/design/implementation
-owners; do not copy them into a second ledger. After implementation,
-convergence-added tasks return to the implementation owner. A convergence
-report, checklist marker, or successful command exit is not acceptance evidence;
-check the actual behavior with the existing independent oracle.
-
-The [official installation guide](https://github.github.io/spec-kit/quickstart.html),
-[Codex integration guide](https://github.github.io/spec-kit/integrations/codex.html),
-[feature environment variables](https://github.com/github/spec-kit/blob/76b80b5f439b7413978c2b28c752a09f92918b3e/docs/env-vars.md),
-and [Agentic SDD reference](https://github.github.io/spec-kit/reference/agentic-sdd.html)
-describe this pinned route. This adapter uses those commands and generated
-artifacts; it does not add another SDD engine.
+Run the tool on the requested target and follow pending operations through
+completion. On failure, [trace the cause](dependency-analysis.md#method)
+and resume the original operation. Reuse successful evidence while the inputs,
+revision, permissions and required effect still match.
 
 ## Local Capability Priority
 
-Reuse known local/host ownership and the [task skill set](README.md#task-skill-sets).
-Direct-peer communication needs observed runtime capability; otherwise use parent
-relay or a durable artifact. The [communication protocol](../COMMUNICATION_PROTOCOL.md)
-owns that selected handoff. Return provider results to the content owner.
+Prefer the available [task skill set](README.md#task-skill-sets). Return tool
+results to the responsible author. Run consumers after prerequisites and
+parallelize independent work. Preserve successful results across retries.
+
+## Delegation selection
+
+Delegate for an explicit request, independent judgment or separable work
+that justifies the handoff. Use [subagent-bootstrap](subagent-bootstrap.md)
+for execution and [communication](../COMMUNICATION_PROTOCOL.md) for handoffs.
 
 ## Write-Capable Handoff Validation Trust Boundary
 
-Run assigned commands and mechanism-required static/read-only checks. Do not add
-default suites or restart running checks. Return unexpected routes to the owner;
-unavailable required verification stays unverified.
+Use the agreed validation and required static checks. Reuse running jobs.
+Return unexpected scope changes and blocked checks to the parent.
 
 ## Decision Sufficiency Packet
 
-Resolve only questions that could change outcome, mechanism, or validation using
-current owner evidence. Carry decisions in the conversation or native handoff.
-No separate work ledger is needed for coordination or resumption.
+Resolve decision-changing gaps from available sources. Carry the rationale
+in the conversation or existing handoff.
 
 ## Review Activation And Adjudication
 
-Choose one owning review for the responsibility. Add a specialist for a distinct
-claim that owner cannot judge. Verify findings against current contracts,
-reachable effects, and a witness or sound static evidence before repair.
+Use [change-review](change-review.md) to verify findings against reachable
+behavior. Add specialists for distinct questions requiring their expertise.
 
-## Outputs
+## Optional Spec Kit feature route
 
-When routing is requested, return the selected owner/route, required validation,
-and unresolved decisions. Otherwise apply the route and report facts affecting
-progress through the existing task update or handoff.
+For a selected Spec Kit project, use its [Codex integration](https://github.github.io/spec-kit/integrations/codex.html)
+and [adoption guide](https://github.github.io/spec-kit/how-to/existing-projects.html).
+Protect existing files before initialization. Before writing, verify the
+target from `SPECIFY_FEATURE_DIRECTORY` or `.specify/feature.json`. The override
+takes precedence and can persist across branch switches. For parallel work,
+`SPECIFY_FEATURE_NO_PERSIST=1` keeps the shared pointer intact.
+Use the feature's spec, plan and tasks directly. Resolve contradictions in
+the source and verify implementation against the requested behavior.

@@ -16,20 +16,25 @@ contract、Python/Rust tool の source を所有します。project の domain c
 build/test、GitHub Issue/PR、GPU 実行は所有しません。AgentCanon は parent repository に
 vendor するものではなく、必要な作業時に明示的な development clone を作成して扱います。
 
-## First read path
+## 目的別の入口
 
-人が読む入口は次の順です。
+順番に読む必要はありません。いま確認したいことから、担当する文書へ直接進みます。
 
-1. [README.md](README.md)
-2. [PHILOSOPHY.md](PHILOSOPHY.md)
-3. [documents/README.md](documents/README.md)
-4. [agents/README.md](agents/README.md)
-5. [agents/workflows/README.md](agents/workflows/README.md)
+| 目的 | 正本 |
+| --- | --- |
+| 導入・実行 | [Quick install](#quick-install) |
+| 設計判断の原則 | [PHILOSOPHY.md](PHILOSOPHY.md) |
+| Codex に適用される指示 | [AGENTS.md](AGENTS.md) |
+| 担当が分かっている作業 | 担当文書、または指名されたスキル（例: [実験レビュー](agents/skills/experiment-review.md)） |
+| 担当が分からない作業 | [Agent orchestration](agents/skills/agent-orchestration.md#decision-order) で候補を絞る |
+| ワークフローの構成を調べる | [Workflow contract owners](agents/TASK_WORKFLOWS.md#workflow-contract-owners) |
+| スキルの一覧・保守 | [Skill catalog](agents/skills/catalog.yaml)・[Skill source maintenance](agents/skills/README.md#updating-skills) |
+| 引き継ぎ・役割・成果物の契約 | [Communication](agents/COMMUNICATION_PROTOCOL.md)、[Subagents](agents/canonical/CODEX_SUBAGENTS.md)、[Artifact placement](agents/canonical/ARTIFACT_PLACEMENT.md) |
+| 設計・運用・ツールを調べる | [責務別の索引](documents/README.md) |
 
-Codex の source-tree instruction entrypoint は [AGENTS.md](AGENTS.md) です。skill、workflow、
-subagent の canonical owner は `agents/`、設計と runtime contract の owner は
-`documents/`、実行可能な tool と checker の owner は `tools/` と
-`tools/runtime/dispatch/agent-canon/` です。
+Codex は [AGENTS.md](AGENTS.md) と該当範囲の指示に従います。担当が既知なら
+[担当へ直接進むルール](agents/skills/agent-orchestration.md#owner-first-read-trace) のとおり、
+この README や一覧を回らず、選択した文書・登録済みスキルに進みます。
 
 ## Native CLI distribution
 
@@ -123,9 +128,29 @@ This keeps the source and artifact identity established by CI through publicatio
 
 ## External Skills
 
-外部Skillを追加するときは、利用するCodexで
-[外部Skillの共通導入手順](agents/skills/README.md#external-skill-installation-and-updates)
-を使います。導入するSkill名または配布元URLを組み込みの`skill-installer`へ渡します。
+外部スキルは[配布元ごとの導入・更新](agents/skills/README.md#external-skill-installation-and-updates)を参照してください。
+本文をこのリポジトリに複製しません。
+
+### Lean 4の公式スキル（任意）
+
+ホストのCodexでLean 4の証明を書く場合、対象Codexの `CODEX_HOME`
+（未設定時は `$HOME/.codex`）を選び、ソース版Bootstrapから導入します。
+Leanの開発環境を準備するスキルも必要なら `--with-setup` を加えます。
+
+```bash
+bash bootstrap.sh --control-parent-root "$HOME" codex lean-skills
+```
+
+明示的に実行したときだけ、[Lean公式の配布元](https://github.com/leanprover/skills)
+（[Apache-2.0](https://github.com/leanprover/skills/blob/main/LICENSE)）の最新 `main` を
+`CODEX_HOME/.agent-canon-lean-skills/` に取得し、`lean-proof` と必要な
+`lean-setup` をリンクします。再実行で更新します。別経路で導入した同名スキルや
+ローカルで修正した取得内容は上書きしません。出力のリビジョンを確認し、新しい
+Codexセッションで公式スキルを選択します（確認時の登録名は `$lean:lean-proof` と
+`$lean:lean4-setup`）。
+
+この操作はホストのCodex向けで、分離コンテナのCodex、標準の起動・同期、成果物の
+バンドルには加えません。LeanとMathlibのバージョン・依存はプロジェクト側で管理します。
 
 ## Notionまとめプラグイン（任意）
 
@@ -311,7 +336,7 @@ and [the tool catalog](tools/catalog.yaml).
 
 | Directory | Responsibility |
 | --- | --- |
-| [agents/](agents/README.md) | Skills, workflows, roles, communication, and task contracts |
+| [agents/](agents/) | Skills, workflows, roles, communication, and task contracts |
 | [documents/](documents/README.md) | Design, runtime, tool, and responsibility contracts |
 | [tools/](tools/README.md) | Host adapters, checkers, Python tools, and CLI wrappers |
 | [templates/](templates/README.md) | Source templates and their materialization boundaries |

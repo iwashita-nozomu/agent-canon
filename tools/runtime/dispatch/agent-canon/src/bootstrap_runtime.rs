@@ -1599,56 +1599,27 @@ impl BootstrapRuntime {
                     self.prune_stale_targets(&mut state)?;
                     state["state"] = json!("ready");
                     if let Ok(previous_image_id) = env::var("AGENT_CANON_PREVIOUS_IMAGE_ID") {
-                        state["previous_image_id"] = json!(previous_image_id);
-                        let resources =
-                            state.get("resources").cloned().unwrap_or_else(|| json!({}));
-                        let current_image =
-                            resources.get("image").cloned().unwrap_or_else(|| json!({}));
-                        let current_image_id = current_image
-                            .get("id")
-                            .and_then(Value::as_str)
-                            .ok_or_else(|| {
-                                BootstrapError::new(
-                                    "container_control_missing_identity",
-                                    "updated image ID is unavailable",
-                                )
-                            })?;
-                        let current_generation =
-                            format!("generation-{}", image_suffix(current_image_id));
-                        let previous_generation = state
-                            .get("current_generation")
-                            .and_then(Value::as_str)
-                            .map(str::to_string)
-                            .unwrap_or_else(|| {
-                                format!("generation-{}", image_suffix(&previous_image_id))
+                        let image = &current_resources["image"];
+                        let id = image["id"].as_str().ok_or_else(|| {
+                            BootstrapError::new(
+                                "container_control_missing_identity",
+                                "updated image ID is unavailable",
+                            )
+                        })?;
+                        // Mount-only rollback remains local to a single image.
+                        if id != previous_image_id || state["previous_image_id"].is_string() {
+                            let generation = format!("generation-{}", image_suffix(id));
+                            state["generations"] = json!({
+                                (generation.clone()): {
+                                    "image_id": id,
+                                    "image_ref": image.get("tag"),
+                                    "state": "current",
+                                }
                             });
-                        let targets = state.get("targets").cloned().unwrap_or_else(|| json!({}));
-                        if !state.get("generations").is_some_and(Value::is_object) {
-                            state["generations"] = json!({});
+                            state["current_generation"] = json!(generation);
+                            state["rollback_generation"] = Value::Null;
+                            state["previous_image_id"] = Value::Null;
                         }
-                        let generations =
-                            state["generations"].as_object_mut().ok_or_else(|| {
-                                BootstrapError::new("state_invalid", "generation map is invalid")
-                            })?;
-                        generations.insert(
-                            previous_generation.clone(),
-                            json!({
-                                "image_id": previous_image_id,
-                                "image_ref": env::var("AGENT_CANON_PREVIOUS_IMAGE_REF").ok(),
-                                "targets": targets,
-                                "state": "rollback",
-                            }),
-                        );
-                        generations.insert(
-                            current_generation.clone(),
-                            json!({
-                                "image_id": current_image_id,
-                                "image_ref": current_image.get("tag"),
-                                "state": "current",
-                            }),
-                        );
-                        state["rollback_generation"] = json!(previous_generation);
-                        state["current_generation"] = json!(current_generation);
                         state["active_task_count"] = json!(0);
                         state["tasks"] = json!({});
                     }
@@ -4876,29 +4847,14 @@ mod tests {
         );
         let status = fixture.runtime.status().expect("status readback");
         assert_eq!(status["operation"], "status");
-        env::set_var(
-            "AGENT_CANON_RESTORE_IMAGE_ID",
-            format!("sha256:{}", "a".repeat(64)),
-        );
-        env::set_var(
-            "AGENT_CANON_CURRENT_IMAGE_ID",
-            format!("sha256:{}", "b".repeat(64)),
-        );
-        env::set_var(
-            "AGENT_CANON_RESTORE_IMAGE_REF",
-            "agent-canon-tools:previous",
-        );
-        let rolled_back = fixture.runtime.rollback().expect("rollback transition");
-        assert_eq!(rolled_back["code"], "previous_generation_restored");
-        let restored = fixture
+        assert!(state["rollback_generation"].is_null());
+        assert_eq!(state["generations"].as_object().unwrap().len(), 1);
+        assert!(!fixture
             .runtime
-            .read_state()
-            .expect("rollback state readback");
-        assert_eq!(
-            restored["resources"]["image"]["id"],
-            format!("sha256:{}", "a".repeat(64))
-        );
-        assert_eq!(restored["state"], "ready");
+            .paths
+            .container_runtime
+            .join("rollback-plan.tsv")
+            .exists());
         assert!(fixture.runtime.paths.owner.is_file());
     }
 
@@ -5344,17 +5300,12 @@ mod tests {
 
     #[test]
     fn eval_collect_spools_reports_from_the_producer_archive() {
-        eval_collect_export_case("complete", 2);
+        eval_collect_export_case("complete", 1);
     }
 
     #[test]
     fn eval_collect_retains_incomplete_exports_as_failed_collections() {
-        for (missing, reports) in [
-            ("all", 0),
-            ("workflow-selection", 1),
-            ("empty", 2),
-            ("stderr", 2),
-        ] {
+        for (missing, reports) in [("all", 0), ("empty", 1), ("stderr", 1)] {
             eval_collect_export_case(missing, reports);
         }
     }
@@ -5424,7 +5375,7 @@ while [ "$#" -gt 0 ]; do
   shift 2
 done
 mkdir -p "$log_dir"
-for family in codex-agent-role workflow-selection; do
+for family in codex-agent-role; do
   report="$runtime/archive/agent-canon-log/eval-results/$family/report.md"
   if [ "$MISSING_EVAL_EXPORT" != all ] && [ "$MISSING_EVAL_EXPORT" != "$family" ]; then
     mkdir -p "$(dirname "$report")"
@@ -5440,7 +5391,7 @@ for family in codex-agent-role workflow-selection; do
   fi
   printf 'ACCUMULATED_AGENT_EVAL_PRODUCER=%s:pass:stdout=%s/%s.stdout.txt:stderr=%s/%s.stderr.txt\n' "$family" "$log_dir" "$family" "$log_dir" "$family"
 done
-printf 'ACCUMULATED_AGENT_EVAL_PRODUCERS=2\nACCUMULATED_AGENT_EVAL=pass\n'
+printf 'ACCUMULATED_AGENT_EVAL_PRODUCERS=1\nACCUMULATED_AGENT_EVAL=pass\n'
 "#).unwrap();
         let producer_source = fs::read_to_string(&producer)
             .unwrap()
@@ -5464,7 +5415,7 @@ printf 'ACCUMULATED_AGENT_EVAL_PRODUCERS=2\nACCUMULATED_AGENT_EVAL=pass\n'
         );
         assert_eq!(
             collection["exported_files"]["producer_logs"],
-            if missing == "stderr" { 2 } else { 4 }
+            if missing == "stderr" { 1 } else { 2 }
         );
         assert_eq!(collection["source_tree_unchanged"], true);
         if missing != "complete" {
@@ -5495,7 +5446,7 @@ printf 'ACCUMULATED_AGENT_EVAL_PRODUCERS=2\nACCUMULATED_AGENT_EVAL=pass\n'
         }
         assert_eq!(result.unwrap()["status"], "ok");
         assert_eq!(collection["status"], "collected");
-        for family in ["codex-agent-role", "workflow-selection"] {
+        for family in ["codex-agent-role"] {
             assert_eq!(
                 fs::read(
                     fixture

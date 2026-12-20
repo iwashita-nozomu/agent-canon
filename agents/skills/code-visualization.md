@@ -4,7 +4,7 @@ contract skill
 responsibility Selects the source evidence and renderer for code and document visualizations.
 upstream design ../canonical/skills.md skill canon registry
 upstream design dependency-analysis.md dependency graph and function-call evidence
-upstream design algorithm-flowchart.md source-bound algorithm and proof-state charts
+upstream design algorithm-flowchart.md JIT-canonical algorithm and proof-state charts
 upstream design structure-refactor.md architecture and responsibility-map evidence
 upstream design prose-reasoning-graph.md shared graph projection contract
 upstream design html-output.md browser-readable rendering route
@@ -13,195 +13,44 @@ downstream implementation ../../.codex/personal/skills/code-visualization/SKILL.
 @dependency-end
 -->
 
-# code-visualization
+## Choose a view
 
-## Reader Map
+Identify the reader's question and the source revision. Trace the relevant
+calls, state changes, data or dependencies. Match the view to the relationship:
+a sequence diagram for interactions, a state machine for transitions, a graph
+for dependencies, or a cutaway for physical assembly. Use [result figures](result-visualize.md)
+for measurements.
 
-- Purpose: choose a useful view, source-evidence owner, and native renderer or conditional external provider for code, repository, workflow, proof, or document diagrams.
-- Section path: Purpose and Context Diagnosis identify the question and scope; Question-To-Diagram Projection selects a view; Optional External Architecture Providers handles requested external catalogs and recursive maps; Source Evidence Routes and Renderer Choice describe execution.
-- Use when: a task asks to visualize code, dependencies, runtime behavior, state, data movement, types, proof status, or repository structure.
-- Boundary: source facts remain with their owning skills and tools; this skill selects the visualization and renderer/provider without taking their correctness authority.
-
-## Purpose
-
-`code-visualization` classifies what the reader needs to understand, identifies the requested scope and source-evidence owner, and selects an existing visualization and renderer. Source facts are extracted by owners such as `dependency-analysis`, `structure-refactor`, `algorithm-flowchart`, and `prose-reasoning-graph`; the diagram projects those facts.
-
-## Context Diagnosis
-
-Start from the reader's question and requested scope. Identify the existing skill, tool, or artifact that owns the source facts. Consider timing, precision, reader action, and document context only when they change the evidence or representation. If a diagram family is requested, check that it answers the question; add another view only when a requested relation would otherwise remain unclear.
-
-For an in-chat interactive exploration, use the conditional
-[`visualize:visualize` handoff](README.md#installed-external-skill-handoffs)
-when interaction materially helps the reader. For a browsable Nessa system map,
-use the registered `$nessa-docs` handoff directly; do not search for or install
-another provider. Source facts remain with this Skill's selected owners. Pass
-the reviewed source files, exact source revision per page, and selected diagram
-relationships.
-
-Compare each page’s YAML frontmatter with its reviewed commit and source files.
-Each page supplies its own `sourceRevision`, project-relative `sources`, and
-`diagramLinks` mapping actual Mermaid nodes to pages. Read the cited sources
-to verify the relationships. Run `npm run --silent validate:docs -- --project <absolute-path>`
-from the installed renderer and inspect all issues. Nessa Docs 0.1.0 can return
-`ok: true` with missing revisions, checks hash syntax only, and skips unused
-node checks for the root README. Verify these fields directly before acceptance.
-
-For recursive architecture trees, service catalogs, or requested before/after
-flow comparisons, select the matching optional provider below when it is
-available and its execution boundary is authorized.
-
-## Question-To-Diagram Projection
-
-| Reader question | Visualization | Typical use | Source owner |
-| --- | --- | --- | --- |
-| What happens in what order? | Flowchart / activity diagram | Procedures, branches, and execution order | Code owner; `algorithm-flowchart` for JIT/proof overlays |
-| Which branches and joins exist? | Control-flow graph | Compiler, static-analysis, or test-design questions | Language analyzer or compiler artifact; `test-design` |
-| What calls or imports what? | Call or dependency graph | Function, file, package, or skill relations | `dependency-analysis` |
-| Who exchanges messages over time? | Sequence diagram | API, class, or service interactions | Traces, entrypoints, and interface docs |
-| How do concurrent events overlap? | Timing or concurrency diagram | Threads, events, async tasks, queues, and races | Trace/log artifacts and runtime contracts |
-| What states and transitions exist? | State-transition diagram | Job lifecycle, workflow stages, retries | State definitions and workflow contract |
-| Where does data or an artifact move? | Data-flow diagram | Inputs, transforms, stores, outputs | Data schema and I/O owner |
-| Which types, protocols, or owners relate? | Type or architecture map | Interfaces and responsibility boundaries | Language-specific owner; `structure-refactor` |
-| Where does proof or algorithm status sit? | Algorithm/proof overlay | Implemented operations and theorem status | `algorithm-flowchart` |
-| Which large graph needs navigation? | HTML graph or dashboard | Filtering and inspection when requested | `html-output` after source graph exists |
-
-When several questions are present, choose the smallest set of views that answers them. Use reader action and the requested relations to select representation; source-fact authority remains with the producing owner.
-
-## Optional External Architecture Providers
-
-Use an external provider only when the requested output needs its saved project
-artifacts or navigation. These providers create agent-authored documentation
-from code; they do not establish that every displayed relation is correct. Keep
-source facts with their existing owners and validate generated claims against
-the agreed source revision and scope. Give each displayed node and relation a
-source locator in the artifact or its adjacent notes; mark claims without a
-verified locator as unverified. If a provider or runtime is unavailable,
-state the missing capability and continue with the existing route where it
-answers the request. Provider selection does not authorize installation or
-updates.
-
-### Oh My Mermaid
-
-Use OMM for a requested perspective-based `.omm/<perspective>/<node>/` tree
-with per-node notes. Use its installed `/omm-scan` Skill for scoped updates.
-For browsing, prefer the existing Markdown and Mermaid views. The tested OMM
-viewer can omit nested nodes and render active content. Keep viewer evaluation
-isolated to a disposable, trusted, link-free fixture with loopback-only access.
-Select only relevant perspectives and node fields; a simple leaf does not need
-a child diagram or every optional note. Keep node IDs aligned with child
-directory names, preserve hand-written notes, and update only the affected
-subtree. Record the analyzed revision and scope with the existing document
-owner, and mark unverified content for follow-up. Do not treat a successful
-scan or render as proof that the diagram matches source.
-
-OMM's Codex setup can write or replace user Skill files, so use the existing
-Skill installer and dependency owners for an authorized installation. Do not
-run `omm setup`, `omm update`, `omm login`, `omm link`, or `omm push` as part of
-visualization selection. See the [viewer comparison](../../tests/fixtures/visualization-provider-acceptance/README.md)
-for the observed limits.
-
-### UIGraph
-
-Choose UIGraph when the reader needs a service catalog that connects existing
-API, database, query, dependency, and diagram files, or explicitly requests its
-Lens comparison of flows before and after a change. When available, use its
-Skill to create or update `.uigraph.yaml` and the provider's native files, then
-use `uigraph` to open the viewer. Refer to existing OpenAPI, SQL, and documentation
-instead of creating competing copies. Keep updates limited to artifacts
-related to the reviewed change, preserve user-edited material, and record the
-source revision, read scope, and unverified claims with the existing document
-owner. The generated catalog and diagrams are agent-authored evidence to
-check, not a deterministic dependency analysis.
-
-For Lens, follow [the review and data-transfer boundary](change-review.md#optional-uigraph-lens-evidence).
-Do not run cloud sync or PR posting as part of visualization. Do not add upstream
-root `AGENTS.md` / `CLAUDE.md` pointers or replace instructions without an explicit
-project-file change request. Treat `~/.uigraph/` as local runtime state with its
-own retention boundary.
-
-For an authorized deployment, the dependency owner verifies and records the
-resolved source, versions, and licenses, including transitive packages. Check
-the UIGraph SDK terms separately from the repository license. Use the existing
-Skill installer rather than copying provider content with unverified redistribution terms.
-
-## State-Transition Semantics
-
-When selecting a state diagram, identify one subject and distinguish its states,
-transition events, guards, and actions. Components that coexist, such as an API,
-queue, and worker, fit a component/dependency map. Use a sequence diagram for
-their exchanges; keep independent lifecycles separate.
-
-Preserve asynchronous phases that the implementation distinguishes. This
-illustrative job contract separates acceptance, execution, acknowledgement, and
-cleanup; its start transition has an authorization guard and an API action:
-
-```mermaid
-stateDiagram-v2
-    [*] --> Accepted
-    Accepted --> Running: start [authorized] / invoke API
-    Running --> Applied: API succeeds
-    Applied --> Acknowledged: peer acknowledges
-    Acknowledged --> Closed: cleanup completes
-```
-
-Connect states and transitions to the existing Markdown explanation and source
-locations when their conditions need detail. Record the reviewed source revision
-and scope at that document owner. For example, updating only the execution
-transition leaves acknowledgement and cleanup at their earlier reviewed revision
-until checked. Rendering success establishes syntax/layout; source review
-establishes whether the depicted transitions match the implementation.
-
-## Document Embedded Diagrams
-
-Use this skill when a diagram is embedded in Markdown, reports, design docs, README, workflow or skill docs, or a `visual_plan`. Pair it with `structure-planning` when document structure or reader path changes; use `md-style-check` for relevant Markdown, Mermaid, link, and heading checks.
-
-For an embedded diagram, identify the section claim, the reader's next decision, the source-fact owner, and whether the visual is primary or supporting.
+For state transitions, label the triggering event, condition and effect.
+Show failure and recovery paths that affect the conclusion. Distinguish
+observed behavior from proposed design. Use the existing definitions for
+names, direction, units and lifecycle. For physical views, verify part
+geometry, orientation and assembly order against the source.
 
 ## Source Evidence Routes
 
-For repository dependency diagrams, use the existing native `render-dependency-manifest-graph` route. Supply `--graph-tsv` when using an existing checker TSV; otherwise preserve the tool's default checker input. Choose the requested full or changed scope and output flags, and retain the existing `--fail-on-broken` and nonzero checker behavior. The renderer documentation describes its native inputs, GraphIR, manifest, and output formats.
+For dependency diagrams, use [render-dependency-manifest-graph](../../documents/tools/render_dependency_manifest_graph.md)
+with `--graph-tsv` for existing checker TSV or the default checker input.
+Preserve `--fail-on-broken` when required. Prefer Mermaid for compact
+Markdown diagrams. Render in the
+delivery format and verify relationships, labels, legibility and agreement
+with the surrounding text.
 
-For other diagrams, route source extraction through its owner: `dependency-analysis` for dependency and call relations, `structure-refactor` for architecture and responsibility maps, `algorithm-flowchart` for algorithm/proof views, and `prose-reasoning-graph` for prose graphs. Use `html-output` for browser-readable large graphs and `md-style-check` for embedded Markdown diagrams.
+## Optional providers
 
-See [the renderer documentation](../../documents/tools/render_dependency_manifest_graph.md) for the current command interface. When a handoff is needed, communicate the question, scope, source owner/artifact, native renderer input, and requested output; do not create a fixed packet or wrapper.
+Use the installed provider for the requested view. Keep handwritten material,
+credentials and user-controlled publication settings intact.
 
-## Renderer Choice
+### Oh My Mermaid
 
-- Mermaid suits compact Markdown flowcharts, sequence, state, type, and data-flow diagrams.
-- DOT / Graphviz suits dense dependency or call graphs when layout stability matters.
-- HTML dashboards suit requested browser interaction, filtering, or navigation.
-- Notebook visualization is selected for experiment results from their existing run artifacts.
-- Use `algorithm-flowchart` for diagrams of selected implementation paths.
+For a perspective tree, use `/omm-scan` on the affected subtree. Align node
+IDs with child directories. Check nested nodes against the Markdown source.
+Keep viewer evaluation on trusted, isolated loopback fixtures because the
+viewer can render active content. See [provider evidence](../../tests/fixtures/visualization-provider-acceptance/README.md).
 
-The source producer owns factual correctness. The renderer owns syntax and layout. Check the requested output with the existing renderer/formatter route; do not introduce a second source-fact or completeness protocol.
+### UIGraph
 
-## Physical teardown illustrations
-
-For a requested explanation of a physical object's construction, use the
-optional external `teardown` Skill through the existing external Skill
-installation route. The inspected source is pinned to
-[`jakubkrehel/skills@8b254eb75dadf3615a6abce87aed28e1b6e4d77c`](https://github.com/jakubkrehel/skills/tree/8b254eb75dadf3615a6abce87aed28e1b6e4d77c/skills/teardown)
-and its repository license is MIT ([license](https://github.com/jakubkrehel/skills/blob/8b254eb75dadf3615a6abce87aed28e1b6e4d77c/LICENSE)). It is an optional provider, not a default renderer. Use the existing `$skill-installer` route for the Skill itself. For a selected drawing, its procedure copies the needed `assets/` and `scripts/` into the requesting project's `tools/teardown/`; those remain project-owned drawing support, preserve the MIT notice, and are not vendored into AgentCanon. The scripts require the project's Node runtime.
-
-Separate the depicted object from any style reference. Classify supplied geometry
-and dimensions, proportions estimated from photographs, and hidden or unspecified
-construction. Use the supplied dimensions as evidence; identify estimates and
-omit or label unsupported internals as illustrative. Derive assembled, exploded,
-and section views from the same geometry and check that corresponding parts and
-interfaces match between views. The result explains a construction; it is not a
-toleranced manufacturing drawing or a guarantee that inferred geometry is exact.
-
-Render the requested SVG, PNG, PDF, or preview page and inspect the actual
-output at its intended size. Run the provider's geometry and viewer checks when
-the selected artifact uses them. If the request is a timeline, flow, or other
-non-physical relation, keep the existing diagram renderer.
-
-## Closeout
-
-Report the source evidence and owner, the selected renderer and native input, the final artifact or embedding location, and the checks required by that output. Distinguish source validation from rendering/readback.
-
-## Boundaries
-
-- Resolve the reader's question and requested scope before choosing a view.
-- Route source facts through their existing owner; a diagram does not replace code, dependency, proof, or runtime correctness checks.
-- Use only the existing renderer, native inputs, and output checks for the selected artifact. Add another view only when it answers a requested relation.
+For a service catalog, connect existing OpenAPI, SQL and diagram sources via
+`.uigraph.yaml`. Check generated relationships against the implementation.
+For before/after flows, use [Lens review](change-review.md#optional-uigraph-lens-evidence)
+with explicit transfer authority.

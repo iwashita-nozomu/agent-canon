@@ -46,7 +46,7 @@ LABEL org.opencontainers.image.title="AgentCanon shared tool runtime" \
 
 # Build the executable tools and install their shared providers.
 RUN --mount=type=bind,source=bootstrap/container/image/dependencies.toml,target=/opt/agent-canon/source/bootstrap/container/image/dependencies.toml,readonly \
-    --mount=type=bind,source=bootstrap/container/image/rust-version.py,target=/opt/agent-canon/source/bootstrap/container/image/rust-version.py,readonly \
+    --mount=type=bind,source=bootstrap/container/image/rust-version.sh,target=/opt/agent-canon/source/bootstrap/container/image/rust-version.sh,readonly \
     --mount=type=bind,source=tools,target=/opt/agent-canon/source/tools,readonly \
     --mount=type=bind,source=.markdownlint-cli2.jsonc,target=/opt/agent-canon/source/.markdownlint-cli2.jsonc,readonly \
     --mount=type=bind,source=documents/experiments/gpu-admission-r5-ordered-integration-interface.json,target=/opt/agent-canon/source/documents/experiments/gpu-admission-r5-ordered-integration-interface.json,readonly \
@@ -66,7 +66,7 @@ RUN --mount=type=bind,source=bootstrap/container/image/dependencies.toml,target=
     esac; \
     curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 --output /usr/local/bin/rustup-init "https://static.rust-lang.org/rustup/archive/1.28.2/${rustup_target}/rustup-init"; \
     chmod 0555 /usr/local/bin/rustup-init; \
-    rust_version="$(python3.12 /opt/agent-canon/source/bootstrap/container/image/rust-version.py /opt/agent-canon/source/bootstrap/container/image/dependencies.toml)"; \
+    rust_version="$(sh /opt/agent-canon/source/bootstrap/container/image/rust-version.sh /opt/agent-canon/source/bootstrap/container/image/dependencies.toml)"; \
     rustup-init -y --no-modify-path --default-toolchain "$rust_version" --profile minimal; \
     cargo build --locked --release \
       --manifest-path /opt/agent-canon/source/tools/runtime/dispatch/agent-canon/Cargo.toml; \

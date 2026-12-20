@@ -31,17 +31,3 @@ children and nested branches must be selected separately when needed.
 `file_eof=false` is normal and does not require opening the remaining branches.
 A `chunk` without `--heading` is an explicit raw file slice, not the default
 Skill-reading route.
-
-The optional `admit --owner '<skill>#<common-heading>' --owner '<skill>#<active-heading>'`
-reports metadata for only the supplied sections. Repeat `--owner` for a needed
-canonical section, not every link or descendant. An empty selection is locked;
-a nonempty selection with each section EOF is ready. Neither output format
-repeats section text. This checks source readability, not that the model actually
-read the text or chose sufficient sections; obtain content through `chunk`.
-
-Migration: `--compact`, `compact_path`, `compact_file_eof`, and the full-file
-`read_file()` helper were removed. Python callers pass only `owner_sections` to
-`admit_implementation_read`; `implementation_read_state` accepts only the
-selected section EOF flags. Replace full-file admission with explicit current
-common/branch sections rather than a compatibility fallback that eagerly reads
-the old compact body.

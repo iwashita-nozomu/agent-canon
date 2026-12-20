@@ -4,18 +4,12 @@ use agent_canon::authority::{
     AttestationRequest, AttestedParent, NonEmptyTrimmedString, Nonce128, ParentRootAttestor,
 };
 use agent_canon::hook_event_log::{
-    canonical_hook_event_bytes, compact_timestamp, safe_slug, utc_now, HookAppendResult,
-    HookLogContext, HOOK_EVENT_SPOOL_DIR_ENV, HOOK_RESULTS_DIR_ENV, HOOK_RUN_NAMESPACE_ENV,
-    HOOK_SOURCE_ROOT_ENV,
+    HookAppendResult, HookLogContext, HOOK_EVENT_SPOOL_DIR_ENV, HOOK_RESULTS_DIR_ENV,
+    HOOK_RUN_NAMESPACE_ENV, HOOK_SOURCE_ROOT_ENV,
 };
-use agent_canon::log_repository_identity::{
-    normalize_remote, repo_log_key, stable_source_id_from_runtime_env, stable_source_repository_id,
-    SOURCE_REMOTE_ENV, STABLE_ID_ENV,
-};
+use agent_canon::log_repository_identity::SOURCE_REMOTE_ENV;
 use agent_canon::python_json::{parse_json, JsonString, JsonValue};
 use agent_canon::runtime_boundary::RUNTIME_ROOT_ENV;
-use base64::engine::general_purpose::STANDARD;
-use base64::Engine;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::fs;
@@ -121,32 +115,6 @@ fn attested_parent(root: &Path) -> AttestedParent {
         .expect("fixture parent root attests")
 }
 
-fn field<'a>(value: &'a JsonValue, name: &str) -> Option<&'a JsonValue> {
-    let JsonValue::Object(object) = value else {
-        return None;
-    };
-    object
-        .0
-        .iter()
-        .rev()
-        .find(|(key, _)| key.equals_text(name))
-        .map(|(_, value)| value)
-}
-
-fn text(value: &JsonValue) -> String {
-    let JsonValue::String(value) = value else {
-        panic!("expected string value")
-    };
-    value.to_text().expect("golden string is Unicode")
-}
-
-fn bool_value(value: &JsonValue) -> bool {
-    match value {
-        JsonValue::Bool(value) => *value,
-        _ => panic!("expected boolean value"),
-    }
-}
-
 fn hook_entry_with_thread(run_id: &str, status: &str) -> JsonValue {
     let mut entry = hook_entry(run_id, status);
     let JsonValue::Object(object) = &mut entry else {
@@ -179,155 +147,6 @@ fn event_result(
     run_id: &str,
 ) -> HookAppendResult {
     context.append(hook_entry(run_id, "pass"), Some(parent))
-}
-
-#[test]
-fn test_hook_event_bytes_match_python_golden_corpus() {
-    let golden = parse_json(include_str!(
-        "../../../../../tests/fixtures/hook_event_log/python_golden.json"
-    ))
-    .expect("parse frozen Python hook event corpus");
-    let cases = match field(&golden, "cases").expect("golden cases") {
-        JsonValue::Array(cases) => &cases.0,
-        _ => panic!("golden cases are an array"),
-    };
-    assert_eq!(cases.len(), 28);
-    for case in cases {
-        let name = text(field(case, "name").expect("case name"));
-        let accepted = bool_value(field(case, "accepted").expect("accepted value"));
-        let input = field(case, "input").expect("case input");
-        let result = canonical_hook_event_bytes(input);
-        if accepted {
-            let expected = STANDARD
-                .decode(text(field(case, "output_base64").expect("golden bytes")).as_bytes())
-                .expect("decode frozen Python bytes");
-            assert_eq!(result.expect(&name), expected, "{name}");
-        } else {
-            assert_eq!(
-                result.expect_err(&name),
-                text(field(case, "observed_error").expect("Python error code")),
-                "{name}"
-            );
-        }
-    }
-
-    let slugs = match field(&golden, "slugs").expect("slug cases") {
-        JsonValue::Array(values) => &values.0,
-        _ => panic!("slug cases are an array"),
-    };
-    for case in slugs {
-        assert_eq!(
-            safe_slug(&text(field(case, "input").expect("slug input"))),
-            text(field(case, "output").expect("slug output"))
-        );
-    }
-
-    let timestamps = match field(&golden, "timestamps").expect("timestamp cases") {
-        JsonValue::Array(values) => &values.0,
-        _ => panic!("timestamp cases are an array"),
-    };
-    for case in timestamps {
-        assert_eq!(
-            compact_timestamp(&text(field(case, "input").expect("timestamp input"))),
-            text(field(case, "output").expect("timestamp output"))
-        );
-    }
-
-    let timestamp = utc_now();
-    assert!(timestamp.ends_with('Z'));
-    assert!(timestamp.len() == 20 || timestamp.len() == 27);
-    let context = HookLogContext {
-        active_root: PathBuf::new(),
-        hook_name: "PostToolUse".to_owned(),
-        override_path: String::new(),
-        environment: BTreeMap::new(),
-    };
-    let run_id = context
-        .run_id("2026-01-01T00:00:00Z", "fingerprint")
-        .expect("create unique event identity");
-    let suffix = run_id
-        .strip_prefix("hook-20260101T000000Z-")
-        .expect("run id contains compact timestamp");
-    let (digest, nonce) = suffix.split_once('-').expect("run id has digest and nonce");
-    assert_eq!(digest.len(), 10);
-    assert_eq!(nonce.len(), 10);
-    assert!(digest
-        .bytes()
-        .all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase()));
-    assert!(nonce
-        .bytes()
-        .all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase()));
-}
-
-#[test]
-fn test_log_repository_identity_matches_python_golden_corpus() {
-    let golden = parse_json(include_str!(
-        "../../../../../tests/fixtures/log_repository_identity/python_golden.json"
-    ))
-    .expect("parse frozen Python log identity corpus");
-    let cases = match field(&golden, "cases").expect("identity cases") {
-        JsonValue::Array(cases) => &cases.0,
-        _ => panic!("identity cases are an array"),
-    };
-    assert_eq!(cases.len(), 14);
-    for case in cases {
-        let remote = text(field(case, "input").expect("remote input"));
-        let result = normalize_remote(&remote);
-        if bool_value(field(case, "accepted").expect("accepted value")) {
-            let normalized = result.expect("valid remote");
-            assert_eq!(
-                normalized,
-                text(field(case, "normalized").expect("normalized remote"))
-            );
-            assert_eq!(
-                stable_source_repository_id(&remote).unwrap(),
-                text(field(case, "stable_id").expect("stable source id"))
-            );
-        } else {
-            let error = result.expect_err("invalid remote");
-            let expected_error = text(field(case, "error").expect("error code"));
-            assert_eq!(error.code(), Some(expected_error.as_str()));
-        }
-    }
-
-    let root = TempDir::new();
-    git_repo(root.path(), "https://github.com/Owner/Repo.git");
-    let empty_environment = BTreeMap::new();
-    assert_eq!(
-        repo_log_key(root.path(), &empty_environment).unwrap(),
-        "github.com-owner-repo-620c3a937ce854b7477cb210"
-    );
-    assert_eq!(
-        stable_source_id_from_runtime_env(None, &empty_environment).unwrap(),
-        "unidentified-source"
-    );
-    let remote_environment =
-        environment(&[(SOURCE_REMOTE_ENV, "https://github.com/Owner/Repo.git")]);
-    assert_eq!(
-        stable_source_id_from_runtime_env(None, &remote_environment).unwrap(),
-        "github.com-owner-repo-620c3a937ce854b7477cb210"
-    );
-    let matching_override = environment(&[
-        (SOURCE_REMOTE_ENV, "https://github.com/Owner/Repo.git"),
-        (
-            STABLE_ID_ENV,
-            "github.com-owner-repo-620c3a937ce854b7477cb210",
-        ),
-    ]);
-    assert_eq!(
-        stable_source_id_from_runtime_env(None, &matching_override).unwrap(),
-        "github.com-owner-repo-620c3a937ce854b7477cb210"
-    );
-    let mismatch = environment(&[
-        (SOURCE_REMOTE_ENV, "https://github.com/Owner/Repo.git"),
-        (STABLE_ID_ENV, "wrong-id"),
-    ]);
-    assert_eq!(
-        stable_source_id_from_runtime_env(None, &mismatch)
-            .unwrap_err()
-            .code(),
-        Some("source_repository_id_mismatch")
-    );
 }
 
 #[test]

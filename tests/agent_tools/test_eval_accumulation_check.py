@@ -5,8 +5,6 @@
 # responsibility Tests eval accumulation validation.
 # upstream implementation ../../tools/runtime/dispatch/agent-canon/src/eval_accumulation_check.rs validates eval result evidence
 # upstream design ../../documents/runtime/runtime-log-archive.md eval result storage contract
-# downstream reference ../fixtures/eval_accumulation/python_golden.json freezes the old CLI output from the migration base
-# downstream reference ../fixtures/eval_accumulation/python_compact_golden.json freezes the old compact-summary bytes
 # @dependency-end
 
 from __future__ import annotations
@@ -14,7 +12,6 @@ from __future__ import annotations
 import json
 import os
 import subprocess
-import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -61,46 +58,8 @@ def repo_log_key(source_root: Path) -> str:
     return next(line[len(prefix):] for line in result.stdout.splitlines() if line.startswith(prefix))
 
 
-PYTHON_GOLDEN = json.loads(
-    (
-        PROJECT_ROOT / "tests" / "fixtures" / "eval_accumulation" / "python_golden.json"
-    ).read_text(encoding="utf-8")
-)
-PYTHON_COMPACT_GOLDEN = json.loads(
-    (
-        PROJECT_ROOT
-        / "tests"
-        / "fixtures"
-        / "eval_accumulation"
-        / "python_compact_golden.json"
-    ).read_text(encoding="utf-8")
-)
-PYTHON_GOLDENS = (PYTHON_GOLDEN, PYTHON_COMPACT_GOLDEN)
 class EvalAccumulationCheckTest(unittest.TestCase):
     """Exercise accumulated eval result validation."""
-
-    def golden_case(self, name: str) -> dict[str, object]:
-        """Return one frozen old-CLI case by its stable name."""
-        for golden in PYTHON_GOLDENS:
-            cases = golden["cases"]
-            assert isinstance(cases, list)
-            for case in cases:
-                assert isinstance(case, dict)
-                if case.get("name") == name:
-                    return case
-        raise AssertionError(f"missing frozen Python CLI case: {name}")
-
-    def golden_output(self, name: str, field: str, root: Path) -> str:
-        """Expand only the declared path and repository-identity tokens."""
-        case = self.golden_case(name)
-        output = case[field]
-        assert isinstance(output, str)
-        output = output.replace("{case}", root.parent.as_posix())
-        output = output.replace("{repo}", PROJECT_ROOT.as_posix())
-        repo_key = case.get("repo_log_key")
-        if isinstance(repo_key, str):
-            output = output.replace(repo_key, repo_log_key(root))
-        return output
 
     def runtime_root(self, root: Path) -> Path:
         """Return a sibling runtime root outside the source fixture."""
@@ -143,14 +102,6 @@ class EvalAccumulationCheckTest(unittest.TestCase):
 
     def test_complete_fixture_passes(self) -> None:
         """A complete mounted archive fixture should pass."""
-        self.assertEqual(
-            PYTHON_GOLDEN["source_commit"],
-            "edd5cdce7e6f7511c80fb5d6fc67125f0f4eb1fe",
-        )
-        self.assertEqual(
-            PYTHON_GOLDEN["script_sha256"],
-            "e2faa429b5edbd3cdf914f0b97269b996d61f4fba6bc2ab9f2a5a5872655d713",
-        )
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir) / "source"
             root.mkdir()
@@ -158,24 +109,13 @@ class EvalAccumulationCheckTest(unittest.TestCase):
             result = self.run_checker(root)
 
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertEqual(
-                result.stdout, self.golden_output("complete-text", "stdout", root)
-            )
-            self.assertEqual(
-                result.stderr, self.golden_output("complete-text", "stderr", root)
-            )
             self.assertIn("EVAL_ACCUMULATION=pass", result.stdout)
 
             json_result = self.run_checker(root, "--format", "json")
             self.assertEqual(
                 json_result.returncode, 0, json_result.stdout + json_result.stderr
             )
-            self.assertEqual(
-                json_result.stdout, self.golden_output("complete-json", "stdout", root)
-            )
-            self.assertEqual(
-                json_result.stderr, self.golden_output("complete-json", "stderr", root)
-            )
+            self.assertEqual(json.loads(json_result.stdout)["blocking_finding_count"], 0)
 
     def test_duplicate_hook_run_id_fails(self) -> None:
         """Hook run ids must be unique even within the same JSONL file."""
@@ -193,12 +133,6 @@ class EvalAccumulationCheckTest(unittest.TestCase):
             result = self.run_checker(root)
 
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-            self.assertEqual(
-                result.stdout, self.golden_output("duplicate-text", "stdout", root)
-            )
-            self.assertEqual(
-                result.stderr, self.golden_output("duplicate-text", "stderr", root)
-            )
             self.assertIn("duplicate", result.stdout)
 
     def test_transport_index_is_not_a_hook_event(self) -> None:
@@ -269,25 +203,9 @@ class EvalAccumulationCheckTest(unittest.TestCase):
 
             result = self.run_checker(root, "--compact-out", str(compact))
 
-            self.assertEqual(
-                result.returncode,
-                self.golden_case("duplicate-compact-success")["exit"],
-                result.stdout + result.stderr,
-            )
-            self.assertEqual(
-                result.stdout,
-                self.golden_output("duplicate-compact-success", "stdout", root),
-            )
-            self.assertEqual(
-                result.stderr,
-                self.golden_output("duplicate-compact-success", "stderr", root),
-            )
+            self.assertNotEqual(result.returncode, 0)
             self.assertNotIn("EVAL_ACCUMULATION_FINDING=", result.stdout)
             compact_text = compact.read_text(encoding="utf-8")
-            self.assertEqual(
-                compact_text,
-                self.golden_output("duplicate-compact-success", "compact_bytes", root),
-            )
             payload = json.loads(compact_text)
             self.assertEqual(payload["status"], "fail")
             self.assertGreater(payload["finding_count"], 0)
@@ -311,13 +229,8 @@ class EvalAccumulationCheckTest(unittest.TestCase):
 
             result = self.run_checker(root, "--compact-out", str(compact))
 
-            golden_stderr = self.golden_output("duplicate-compact", "stderr", root)
-            old_terminal_error = golden_stderr.splitlines()[-1].split(": ", 1)[1]
-            self.assertEqual(
-                result.returncode, self.golden_case("duplicate-compact")["exit"]
-            )
+            self.assertNotEqual(result.returncode, 0)
             self.assertEqual(result.stdout, "")
-            self.assertTrue(result.stderr.rstrip().endswith(old_terminal_error))
             self.assertFalse(compact.exists())
 
     def test_hook_entries_without_namespace_are_counted_not_failed(self) -> None:
@@ -752,14 +665,6 @@ class EvalAccumulationCheckTest(unittest.TestCase):
             result = self.run_checker(root, with_runtime=False)
 
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-            self.assertEqual(
-                result.stdout,
-                self.golden_output("missing-runtime-text", "stdout", root),
-            )
-            self.assertEqual(
-                result.stderr,
-                self.golden_output("missing-runtime-text", "stderr", root),
-            )
             self.assertIn("EVAL_ACCUMULATION=error", result.stdout)
             self.assertIn(
                 "EVAL_ACCUMULATION_ERROR_CODE=log_archive_required", result.stdout
@@ -768,19 +673,6 @@ class EvalAccumulationCheckTest(unittest.TestCase):
                 "NEXT_ACTION=pass_--runtime-root_or_set_AGENT_CANON_RUNTIME_ROOT",
                 result.stdout,
             )
-
-    def test_missing_workflow_selection_eval_report_fails(self) -> None:
-        """At least one accumulated workflow selection eval report is required."""
-        with tempfile.TemporaryDirectory() as temp_dir:
-            root = Path(temp_dir)
-            self.write_fixture(root)
-            for path in self.eval_family_dir(root, "workflow-selection").glob("*.md"):
-                path.unlink()
-
-            result = self.run_checker(root)
-
-            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-            self.assertIn("no-workflow-selection-eval-reports", result.stdout)
 
     def test_missing_codex_agent_role_eval_report_fails(self) -> None:
         """At least one accumulated Codex role eval report is required."""

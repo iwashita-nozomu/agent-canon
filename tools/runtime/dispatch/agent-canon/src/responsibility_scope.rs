@@ -9,7 +9,6 @@
 // upstream design ../../../../README.md tool entrypoint index
 // upstream design ../../../../../documents/tools/README.md user-facing tool index
 // downstream implementation main.rs exposes the responsibility-scope CLI selector
-// downstream implementation tool_rejection_preflight.rs queries planned path owners
 // downstream implementation ../../../../../tests/agent_tools/test_responsibility_scope.py tests scope validation and ownership queries
 // @dependency-end
 

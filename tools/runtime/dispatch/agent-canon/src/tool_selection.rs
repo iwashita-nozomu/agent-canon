@@ -4,7 +4,6 @@
 // responsibility Selects privacy-preserving tool, command, key, and input-fingerprint evidence.
 // upstream implementation python_json.rs owns Python-compatible JSON values and strict canonical bytes
 // upstream implementation python_text.rs owns Python-compatible whitespace
-// downstream implementation ../tests/tool_selection_native.rs compares the frozen CPython selection oracle
 // @dependency-end
 
 use crate::python_json::{

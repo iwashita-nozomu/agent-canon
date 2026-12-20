@@ -5,7 +5,6 @@
 // upstream implementation python_json.rs parses accepted UTF-8 JSON records with Python semantics
 // upstream implementation python_text.rs owns Python bytes.splitlines line boundaries
 // downstream implementation main.rs exposes the read-only historical JSON command
-// downstream implementation ../../../../../tests/agent_tools/test_historical_skill_usage_reader.py validates the native read boundary
 // @dependency-end
 
 //! Read historical skill-usage JSONL without writing or executing its contents.

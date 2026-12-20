@@ -8,7 +8,6 @@ upstream design ./gpu-admission-r5-source-packet.md exact registry closure and f
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/experiment_registry.rs validates registry schema
 downstream implementation ../../tools/runtime/dispatch/agent-canon/tests/experiment_registry_native.rs exercises the native command and controlled registry fixtures
 downstream implementation ../../tools/bin/agent-canon exposes the native command
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/tool_rejection_preflight.rs predicts managed execution surface guardrails
 @dependency-end
 -->
 
@@ -178,10 +177,7 @@ make experiment-check
 registered command から `{config_path}` が欠ける場合も fail します。
 
 実験実行面の検証は [experiment-lifecycle](../../agents/skills/experiment-lifecycle.md#topic-boundary)
-の変更契約に従います。`tool-rejection-preflight` の
-`experiment_execution_surface_guard` は
-[Optional Rejection Prediction](../../agents/COMMUNICATION_PROTOCOL.md#optional-rejection-prediction)
-の補助診断であり、patch 前の必須 evidence ではありません。
+の契約に従います。
 native registry command の契約は
 `tools/runtime/dispatch/agent-canon/tests/experiment_registry_native.rs` が検証します。
 `tools/runtime/dispatch/agent-canon/tests/managed_experiment_native.rs` は managed CLI、source snapshot、external provider protocol、terminal coverage の契約を検証します。

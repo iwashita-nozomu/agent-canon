@@ -44,7 +44,6 @@
     {"path": "documents/design/runtime-log-repository-lifecycle-correspondence.json", "owner_stage": "design", "change_kind": "modify"},
     {"path": "documents/runtime/runtime-log-archive.md", "owner_stage": "design", "change_kind": "modify"},
     {"path": "documents/tools/README.md", "owner_stage": "design", "change_kind": "modify"},
-    {"path": "tests/agent_tools/test_runtime_log_archive_git.py", "owner_stage": "validation", "change_kind": "modify"},
     {"path": "tests/tools/test_bootstrap_container_contract.py", "owner_stage": "validation", "change_kind": "modify"},
     {"path": "tools/runtime/dispatch/agent-canon/tests/bootstrap_runtime_native.rs", "owner_stage": "validation", "change_kind": "modify"},
     {"path": "tools/runtime/dispatch/agent-canon/src/runtime_log_archive.rs", "owner_stage": "implementation", "change_kind": "modify"},
@@ -58,10 +57,8 @@
   "validation_route": [
     {"argv": ["cargo", "test", "--manifest-path", "tools/runtime/dispatch/agent-canon/Cargo.toml", "--lib"], "cwd": ".", "owner_stage": "validation"},
     {"argv": ["cargo", "test", "--manifest-path", "tools/runtime/dispatch/agent-canon/Cargo.toml", "--test", "runtime_log_archive_native"], "cwd": ".", "owner_stage": "validation"},
-    {"argv": ["python3", "-m", "pytest", "-q", "tests/agent_tools/test_runtime_log_archive_git.py"], "cwd": ".", "owner_stage": "validation"},
     {"argv": ["python3", "-m", "pytest", "-q", "tests/tools/test_bootstrap_container_contract.py"], "cwd": ".", "owner_stage": "validation"},
     {"argv": ["cargo", "test", "--manifest-path", "tools/runtime/dispatch/agent-canon/Cargo.toml", "--test", "bootstrap_runtime_native"], "cwd": ".", "owner_stage": "validation"},
-    {"argv": ["cargo", "test", "--manifest-path", "tools/runtime/dispatch/agent-canon/Cargo.toml", "--test", "runtime_log_archive_native"], "cwd": ".", "owner_stage": "validation"},
     {"argv": ["bash", "tools/validation/semantic/dependencies/check_dependency_header_format.sh", "--root", ".", "--changed"], "cwd": ".", "owner_stage": "validation"},
     {"argv": ["tools/bin/agent-canon", "docs", "check-bootstrap", "--root", "."], "cwd": ".", "owner_stage": "validation"},
     {"argv": ["git", "diff", "--check"], "cwd": ".", "owner_stage": "validation"}

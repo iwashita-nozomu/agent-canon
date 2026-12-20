@@ -81,6 +81,9 @@ USAGE
     printf '\n  --local-build  Build a missing environment image directly from source.\n'
   elif [[ "$operation" == exec ]]; then
     printf '\n  exec --root PATH -- COMMAND [ARGS...]  Pass all arguments after -- to the tool.\n'
+  elif [[ "$operation" == codex ]]; then
+    printf '\n  codex lean-skills [--with-setup]  Install or update official Lean skills in the selected host Codex home.\n'
+    printf '  codex external-skills <provider>   Install or update one registered external skill pack.\n'
   elif [[ "$operation" == eval ]]; then
     printf '\n  eval sync --run-id ID\n'
   fi
@@ -1605,7 +1608,7 @@ _agent_canon_reset_install_projection() {
     rm -f -- "$path" ||
       _agent_canon_json_warning install_cleanup_pending "cleanup is pending: $path"
   done
-  unset AGENT_CANON_PENDING_ROLLBACK_PLAN AGENT_CANON_PREVIOUS_IMAGE_ID AGENT_CANON_PREVIOUS_IMAGE_REF
+  unset AGENT_CANON_PREVIOUS_IMAGE_ID AGENT_CANON_PREVIOUS_IMAGE_REF
   if ! rm -f -- "$active_image" "$mounts_toml" "$mounts_tsv" ||
      ! (set -o noclobber; : > "$mounts_toml" && : > "$mounts_tsv"); then
     _agent_canon_json_error install_runtime_invalid "install projection could not be reset"
@@ -1892,40 +1895,44 @@ _agent_canon_use_active_image() {
   _agent_canon_json_error active_image_missing "active resident image state is missing"
 }
 
+# A registry tag can move independently of an existing container. Docker
+# supplies the original reference and the immutable image ID together.
+_agent_canon_read_resident_image() {
+  local container=$1 error_code=$2 image
+  if ! image=$("$AGENT_CANON_DOCKER_CMD" container inspect \
+    --format '{{println .Config.Image}}{{.Image}}' "$container" 2>/dev/null); then
+    _agent_canon_json_error "$error_code" "resident image readback failed"
+    return 2
+  fi
+  AGENT_CANON_OBSERVED_IMAGE_REF=${image%%$'\n'*}
+  AGENT_CANON_OBSERVED_IMAGE_ID=${image#*$'\n'}
+  if [[ -z "$AGENT_CANON_OBSERVED_IMAGE_REF" || "$image" != *$'\n'* ||
+        ! "$AGENT_CANON_OBSERVED_IMAGE_ID" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+    _agent_canon_json_error "$error_code" "resident image reference or ID is invalid"
+    return 2
+  fi
+}
+
 _agent_canon_migrate_active_image() {
   local container=$1 image_ref image_id
-  if ! image_ref=$("$AGENT_CANON_DOCKER_CMD" container inspect \
-    --format '{{.Config.Image}}' "$container" 2>/dev/null); then
-    _agent_canon_json_error active_image_migration_failed "resident image reference readback failed"
-    return 2
-  fi
-  if ! image_id=$("$AGENT_CANON_DOCKER_CMD" image inspect \
-    --format '{{.Id}}' "$image_ref" 2>/dev/null); then
-    _agent_canon_json_error active_image_migration_failed "resident image ID readback failed"
-    return 2
-  fi
-  AGENT_CANON_IMAGE_REF=$image_ref
-  AGENT_CANON_EXPECTED_IMAGE_ID=$image_id
-  export AGENT_CANON_IMAGE_REF AGENT_CANON_EXPECTED_IMAGE_ID
   # Ownership is the migration gate. Configuration drift is repairable by the
   # caller and must not prevent it from learning the old image identity for
   # the replacement transaction.
-  _agent_canon_classify_existing_container "$container"
+  _agent_canon_classify_existing_container "$container" || return $?
+  _agent_canon_read_resident_image "$container" active_image_migration_failed || return $?
+  image_ref=$AGENT_CANON_OBSERVED_IMAGE_REF
+  image_id=$AGENT_CANON_OBSERVED_IMAGE_ID
+  AGENT_CANON_IMAGE_REF=$image_ref
+  AGENT_CANON_EXPECTED_IMAGE_ID=$image_id
+  export AGENT_CANON_IMAGE_REF AGENT_CANON_EXPECTED_IMAGE_ID
   _agent_canon_write_active_image "$image_ref" "$image_id"
 }
 
 _agent_canon_record_active_container() {
   local container=$1 image_ref image_id
-  if ! image_ref=$("$AGENT_CANON_DOCKER_CMD" container inspect \
-    --format '{{.Config.Image}}' "$container" 2>/dev/null); then
-    _agent_canon_json_error active_image_readback_failed "resident image reference readback failed"
-    return 2
-  fi
-  if ! image_id=$("$AGENT_CANON_DOCKER_CMD" image inspect \
-    --format '{{.Id}}' "$image_ref" 2>/dev/null); then
-    _agent_canon_json_error active_image_readback_failed "resident image ID readback failed"
-    return 2
-  fi
+  _agent_canon_read_resident_image "$container" active_image_readback_failed || return $?
+  image_ref=$AGENT_CANON_OBSERVED_IMAGE_REF
+  image_id=$AGENT_CANON_OBSERVED_IMAGE_ID
   _agent_canon_write_active_image "$image_ref" "$image_id"
 }
 
@@ -2014,92 +2021,27 @@ _agent_canon_validate_target_manifest() {
   done < "$manifest"
 }
 
-_agent_canon_write_rollback_plan() {
-  local image_id=$1 image_ref=$2 plan=${3:-$AGENT_CANON_STATE_ROOT/rollback-plan.tsv}
-  if [[ "$image_id" != sha256:* || -z "$image_ref" || "$plan" != /* || "$plan" == *$'\n'* ]]; then
-    _agent_canon_json_error rollback_plan_invalid "previous image identity or plan path is invalid"
-    return 2
+# Pin the active image only for the replacement transaction.
+_agent_canon_pin_update_image() {
+  local image_id=$1 digest rollback_ref retained_id
+  digest=$(_agent_canon_control_digest) || return 1
+  rollback_ref="agent-canon-tools:${digest:0:16}-rollback-${image_id#sha256:}"
+  if retained_id=$("$AGENT_CANON_DOCKER_CMD" image inspect --format '{{.Id}}' "$rollback_ref" 2>/dev/null); then
+    [[ "$retained_id" == "$image_id" ]] || {
+      _agent_canon_json_error rollback_plan_invalid "existing retention tag refers to a different image"
+      return 2
+    }
+    return 0
   fi
-  if [[ -L "$plan" ]]; then
-    _agent_canon_json_error rollback_plan_invalid "rollback plan path is a symlink"
-    return 2
-  fi
-  local rollback_ref="agent-canon-tools:$(_agent_canon_control_digest | cut -c1-16)-rollback-${image_id#sha256:}"
-  rollback_ref=${rollback_ref:0:128}
-  local prior_rollback_id= temporary
-  prior_rollback_id=$("$AGENT_CANON_DOCKER_CMD" image inspect \
-    --format '{{.Id}}' "$rollback_ref" 2>/dev/null || true)
   if ! "$AGENT_CANON_DOCKER_CMD" tag "$image_id" "$rollback_ref"; then
     _agent_canon_json_error rollback_plan_invalid "previous image could not be retained under rollback tag"
     return 2
   fi
-  local retained_id
   if ! retained_id=$("$AGENT_CANON_DOCKER_CMD" image inspect \
     --format '{{.Id}}' "$rollback_ref" 2>/dev/null) || [[ "$retained_id" != "$image_id" ]]; then
-    if [[ -n "$prior_rollback_id" ]]; then
-      "$AGENT_CANON_DOCKER_CMD" tag "$prior_rollback_id" "$rollback_ref" >/dev/null 2>&1 || :
-    else
-      "$AGENT_CANON_DOCKER_CMD" image rm "$rollback_ref" >/dev/null 2>&1 || :
-    fi
     _agent_canon_json_error rollback_plan_invalid "retained previous image could not be read back"
     return 2
   fi
-  temporary=$(mktemp "${plan}.XXXXXX") || {
-    if [[ -n "$prior_rollback_id" ]]; then
-      "$AGENT_CANON_DOCKER_CMD" tag "$prior_rollback_id" "$rollback_ref" >/dev/null 2>&1 || :
-    else
-      "$AGENT_CANON_DOCKER_CMD" image rm "$rollback_ref" >/dev/null 2>&1 || :
-    fi
-    _agent_canon_json_error rollback_plan_invalid "rollback plan temporary file could not be created"
-    return 2
-  }
-  {
-    printf 'schema\tagent-canon.rollback-plan.v1\n'
-    printf 'image-id\t%s\n' "$image_id"
-    printf 'image-ref\t%s\n' "$rollback_ref"
-    printf 'mount\tmount\t%s\t%s\tfalse\n' "$AGENT_CANON_STATE_ROOT" "$AGENT_CANON_RUNTIME_DESTINATION"
-    printf 'mount\tmount\t%s\t%s\tfalse\n' "$AGENT_CANON_RUNTIME_ROOT/source-sync" "$AGENT_CANON_SOURCE_SYNC_DESTINATION"
-    printf 'mount\tmount\t%s\t%s\tfalse\n' "$AGENT_CANON_REPOSITORY_ROOT" "$AGENT_CANON_SOURCE_DESTINATION"
-    printf 'mount\tmount\t%s\t%s\ttrue\n' "$AGENT_CANON_PRIVATE_LOG_ROOT" "$AGENT_CANON_PRIVATE_LOG_DESTINATION"
-    printf 'mount\tmount\t%s\t%s\ttrue\n' "$AGENT_CANON_STATE_ROOT/mounts.toml" "$AGENT_CANON_MOUNT_REGISTRY_DESTINATION"
-    if [[ -f "$AGENT_CANON_STATE_ROOT/mounts.tsv" && ! -L "$AGENT_CANON_STATE_ROOT/mounts.tsv" ]]; then
-      local kind digest source destination mode
-      while IFS=$'\t' read -r kind digest source destination mode; do
-        [[ -z "$kind" ]] && continue
-        if [[ "$kind" != target || "$destination" != "/targets/$digest" || "$mode" != read-only ]]; then
-          rm -f -- "$temporary"
-          if [[ -n "$prior_rollback_id" ]]; then
-            "$AGENT_CANON_DOCKER_CMD" tag "$prior_rollback_id" "$rollback_ref" >/dev/null 2>&1 || :
-          else
-            "$AGENT_CANON_DOCKER_CMD" image rm "$rollback_ref" >/dev/null 2>&1 || :
-          fi
-          _agent_canon_json_error rollback_plan_invalid "target mount manifest is invalid"
-          return 2
-        fi
-        printf 'mount\tmount\t%s\t%s\ttrue\n' "$source" "$destination"
-      done < "$AGENT_CANON_STATE_ROOT/mounts.tsv"
-    fi
-  } > "$temporary" || {
-    rm -f -- "$temporary"
-    if [[ -n "$prior_rollback_id" ]]; then
-      "$AGENT_CANON_DOCKER_CMD" tag "$prior_rollback_id" "$rollback_ref" >/dev/null 2>&1 || :
-    else
-      "$AGENT_CANON_DOCKER_CMD" image rm "$rollback_ref" >/dev/null 2>&1 || :
-    fi
-    _agent_canon_json_error rollback_plan_invalid "rollback plan could not be written"
-    return 2
-  }
-  if ! chmod 600 -- "$temporary" || ! mv -f -- "$temporary" "$plan"; then
-    rm -f -- "$temporary"
-    if [[ -n "$prior_rollback_id" ]]; then
-      "$AGENT_CANON_DOCKER_CMD" tag "$prior_rollback_id" "$rollback_ref" >/dev/null 2>&1 || :
-    else
-      "$AGENT_CANON_DOCKER_CMD" image rm "$rollback_ref" >/dev/null 2>&1 || :
-    fi
-    _agent_canon_json_error rollback_plan_invalid "rollback plan could not be published"
-    return 2
-  fi
-  return 0
 }
 
 _agent_canon_read_rollback_plan() {
@@ -2171,16 +2113,9 @@ _agent_canon_validate_existing_container() {
     _agent_canon_json_error container_ownership_mismatch "resident ownership readback failed"
     return 2
   fi
-  if ! observed_image=$("$AGENT_CANON_DOCKER_CMD" container inspect \
-    --format '{{.Config.Image}}' "$container"); then
-    _agent_canon_json_error container_ownership_mismatch "resident image readback failed"
-    return 2
-  fi
-  if ! observed_image_id=$("$AGENT_CANON_DOCKER_CMD" image inspect \
-    --format '{{.Id}}' "$observed_image"); then
-    _agent_canon_json_error container_ownership_mismatch "resident image ID readback failed"
-    return 2
-  fi
+  _agent_canon_read_resident_image "$container" container_ownership_mismatch || return $?
+  observed_image=$AGENT_CANON_OBSERVED_IMAGE_REF
+  observed_image_id=$AGENT_CANON_OBSERVED_IMAGE_ID
   observed_network=$("$AGENT_CANON_DOCKER_CMD" container inspect \
     --format '{{.HostConfig.NetworkMode}}' "$container") || observed_network=unknown
   observed_rootfs=$("$AGENT_CANON_DOCKER_CMD" container inspect \
@@ -2485,37 +2420,9 @@ _agent_canon_restore_candidate_failure() {
   return 0
 }
 
-_agent_canon_discard_pending_rollback_plan() {
-  local pending="$AGENT_CANON_STATE_ROOT/.pending-rollback-plan.tsv"
-  if [[ -L "$pending" ]]; then
-    _agent_canon_json_error rollback_plan_invalid "pending rollback plan is a symlink"
-    return 2
-  fi
-  rm -f -- "$pending"
-  unset AGENT_CANON_PENDING_ROLLBACK_PLAN
-}
-
-_agent_canon_commit_pending_rollback_plan() {
-  local pending=${AGENT_CANON_PENDING_ROLLBACK_PLAN:-}
-  [[ -n "$pending" ]] || return 0
-  local plan="$AGENT_CANON_STATE_ROOT/rollback-plan.tsv"
-  if [[ "$pending" != "$AGENT_CANON_STATE_ROOT/.pending-rollback-plan.tsv" ||
-        ! -f "$pending" || -L "$pending" || -L "$plan" ]]; then
-    _agent_canon_json_error rollback_plan_invalid "pending rollback plan is unavailable"
-    return 2
-  fi
-  if ! mv -f -- "$pending" "$plan"; then
-    _agent_canon_json_error rollback_plan_invalid "pending rollback plan could not be published"
-    return 2
-  fi
-  unset AGENT_CANON_PENDING_ROLLBACK_PLAN
-}
-
 _agent_canon_prepare_forced_update_locked() {
-  local container=$(_agent_canon_container_name)
-  local pending="$AGENT_CANON_STATE_ROOT/.pending-rollback-plan.tsv"
-  local old_image_ref old_image_id planned_image_id planned_image_ref
-  _agent_canon_discard_pending_rollback_plan
+  local container old_image_ref old_image_id
+  container=$(_agent_canon_container_name)
   if [[ ! -f "$AGENT_CANON_RUNTIME_ROOT/host-state/active-image.tsv" ]] &&
      ! "$AGENT_CANON_DOCKER_CMD" container inspect "$container" >/dev/null 2>&1; then
     return 0
@@ -2527,73 +2434,22 @@ _agent_canon_prepare_forced_update_locked() {
       return $?
     fi
   else
-    if ! old_image_ref=$("$AGENT_CANON_DOCKER_CMD" container inspect \
-      --format '{{.Config.Image}}' "$container" 2>/dev/null); then
-      _agent_canon_json_error active_image_readback_failed "resident image reference readback failed"
-      return 2
-    fi
-    if ! old_image_id=$("$AGENT_CANON_DOCKER_CMD" image inspect \
-      --format '{{.Id}}' "$old_image_ref" 2>/dev/null); then
-      _agent_canon_json_error active_image_readback_failed "resident image ID readback failed"
-      return 2
-    fi
+    _agent_canon_classify_existing_container "$container" || return $?
+    _agent_canon_read_resident_image "$container" active_image_readback_failed || return $?
+    old_image_ref=$AGENT_CANON_OBSERVED_IMAGE_REF
+    old_image_id=$AGENT_CANON_OBSERVED_IMAGE_ID
     AGENT_CANON_IMAGE_REF=$old_image_ref
     AGENT_CANON_ACTIVE_IMAGE_ID=$old_image_id
     AGENT_CANON_EXPECTED_IMAGE_ID=$old_image_id
     export AGENT_CANON_IMAGE_REF AGENT_CANON_ACTIVE_IMAGE_ID AGENT_CANON_EXPECTED_IMAGE_ID
-    _agent_canon_classify_existing_container "$container" || return $?
   fi
-  old_image_ref=${AGENT_CANON_IMAGE_REF:-$old_image_ref}
-  old_image_id=${AGENT_CANON_ACTIVE_IMAGE_ID:-$old_image_id}
-  if ! _agent_canon_write_rollback_plan "$old_image_id" "$old_image_ref" "$pending"; then
-    _agent_canon_discard_pending_rollback_plan || :
-    return 2
-  fi
-  planned_image_id=$(awk -F $'\t' '$1 == "image-id" { print $2 }' "$pending")
-  planned_image_ref=$(awk -F $'\t' '$1 == "image-ref" { print $2 }' "$pending")
-  if [[ "$planned_image_id" != "$old_image_id" || -z "$planned_image_ref" ]]; then
-    _agent_canon_discard_pending_rollback_plan || :
-    _agent_canon_json_error rollback_plan_invalid "retained rollback plan readback differs from the active image"
-    return 2
-  fi
-  AGENT_CANON_PENDING_ROLLBACK_PLAN=$pending
-  export AGENT_CANON_PENDING_ROLLBACK_PLAN
+  _agent_canon_pin_update_image "$AGENT_CANON_ACTIVE_IMAGE_ID"
 }
 
 _agent_canon_update_locked() {
-  local requested_ref=${1:-} candidate_image_ref rc
-  set +e
-  _agent_canon_prepare_forced_update_locked
-  rc=$?
-  set -e
-  if ((rc != 0)); then
-    _agent_canon_discard_pending_rollback_plan || :
-    return "$rc"
-  fi
-  set +e
-  _agent_canon_image "$requested_ref"
-  rc=$?
-  set -e
-  if ((rc != 0)); then
-    _agent_canon_discard_pending_rollback_plan || :
-    return "$rc"
-  fi
-  candidate_image_ref=$AGENT_CANON_IMAGE_REF
-  set +e
-  (
-    set -e
-    _agent_canon_replace_resident_locked "$candidate_image_ref" update
-  )
-  rc=$?
-  set -e
-  set +e
-  _agent_canon_discard_pending_rollback_plan
-  local discard_rc=$?
-  set -e
-  if ((rc != 0)); then
-    return "$rc"
-  fi
-  return "$discard_rc"
+  _agent_canon_prepare_forced_update_locked || return $?
+  _agent_canon_image "${1:-}" || return $?
+  _agent_canon_replace_resident_locked "$AGENT_CANON_IMAGE_REF" update
 }
 
 _agent_canon_activate_resident() {
@@ -2608,6 +2464,41 @@ _agent_canon_activate_resident() {
       "Codex settings could not be completed; the resident remains available"
   fi
   _agent_canon_record_active_container "$container"
+}
+
+# Distribution images lack the local control label. Only the exact rollback
+# tag we created for an immutable ID proves ownership of that generation.
+_agent_canon_retire_expired_images() {
+  local active=$1 digest listing id repo tag users ref observed
+  local -A retained=() environment=() shared=()
+  digest=$(_agent_canon_control_digest) || return 1
+  listing=$("$AGENT_CANON_DOCKER_CMD" image ls --no-trunc \
+    --filter 'label=io.agent-canon.runtime=shared-v1' \
+    --format '{{.ID}}\t{{.Repository}}\t{{.Tag}}') || return 1
+  while IFS=$'\t' read -r id repo tag; do
+    [[ "$id" =~ ^sha256:[0-9a-f]{64}$ && "$id" != "$active" ]] || continue
+    if [[ "$repo:$tag" == "agent-canon-tools:${digest:0:16}-rollback-${id#sha256:}" ]]; then
+      retained[$id]=$repo:$tag
+    elif [[ "$repo" == ghcr.io/iwashita-nozomu/agent-canon && "$tag" =~ ^env-[0-9a-f]{64}$ &&
+            -z "${environment[$id]:-}" ]]; then
+      environment[$id]=$repo:$tag
+    else
+      shared[$id]=1
+    fi
+  done <<<"$listing"
+
+  for id in "${!retained[@]}"; do
+    [[ -z "${shared[$id]:-}" ]] || continue
+    users=$("$AGENT_CANON_DOCKER_CMD" container ls --all --quiet --filter "ancestor=$id") || return 1
+    [[ -z "$users" ]] || continue
+    # Drop the marker last so an interrupted cleanup remains discoverable.
+    for ref in "${environment[$id]:-}" "${retained[$id]}"; do
+      [[ -n "$ref" ]] || continue
+      observed=$("$AGENT_CANON_DOCKER_CMD" image inspect --format '{{.Id}}' "$ref") || return 1
+      [[ "$observed" == "$id" ]] || return 1
+      "$AGENT_CANON_DOCKER_CMD" image rm "$ref" >/dev/null || return 1
+    done
+  done
 }
 
 _agent_canon_replace_resident_locked() {
@@ -2692,15 +2583,8 @@ _agent_canon_replace_resident_locked() {
     _agent_canon_require_existing_container_identity "$old_container" \
       "$old_container_id" "$old_container_runtime" "$old_container_control" || return $?
   fi
-  if ((old_container_present == 1)) &&
-     [[ -z "${AGENT_CANON_PENDING_ROLLBACK_PLAN:-}" ]]; then
-    _agent_canon_write_rollback_plan "$old_image_id" "$old_image_ref" || return $?
-  fi
   if [[ -n "$old_image_id" ]]; then
-    if ! printf '%s\n' "$old_image_id" > "$AGENT_CANON_STATE_ROOT/previous-image-id"; then
-      _agent_canon_json_error active_image_write_failed "previous image state could not be written"
-      return 2
-    fi
+    _agent_canon_pin_update_image "$old_image_id" || return $?
     AGENT_CANON_PREVIOUS_IMAGE_REF=$old_image_ref
     export AGENT_CANON_PREVIOUS_IMAGE_REF
   fi
@@ -2756,18 +2640,15 @@ _agent_canon_replace_resident_locked() {
   fi
   rc=0
   _agent_canon_activate_resident "$candidate" "$replacement_operation" || rc=$?
-  if ((rc == 0)) && [[ -n "${AGENT_CANON_PENDING_ROLLBACK_PLAN:-}" ]]; then
-    if _agent_canon_commit_pending_rollback_plan; then
-      :
-    else
-      rc=$?
-    fi
-  fi
   if ((rc != 0 && resident_reused == 0)) && [[ -n "$old_image_id" ]]; then
     if ! _agent_canon_restore_candidate_failure "$candidate" "$old_image_id" "$candidate_image_id"; then
       _agent_canon_json_error rollback_failed "candidate failure recovery was incomplete"
       return 2
     fi
+  fi
+  if ((rc == 0)) && [[ "$replacement_operation" == update ]]; then
+    _agent_canon_retire_expired_images "$candidate_image_id" ||
+      _agent_canon_json_warning image_cleanup_pending "expired image cleanup deferred after successful update"
   fi
   unset AGENT_CANON_PREVIOUS_IMAGE_ID AGENT_CANON_PREVIOUS_IMAGE_REF
   if ((resident_reused == 1 && rc == 0)); then
@@ -3001,22 +2882,11 @@ _agent_canon_gc_locked() {
   # container ID: the daemon may have recreated the named resident.
   if _agent_canon_read_container_identity "$live_name" >/dev/null 2>&1; then
     live_id=$AGENT_CANON_OBSERVED_CONTAINER_ID
-    if ! live_ref=$("$AGENT_CANON_DOCKER_CMD" container inspect \
-      --format '{{.Config.Image}}' "$live_name" 2>/dev/null); then
-      _agent_canon_json_error gc_resident_readback_failed "resident image reference could not be read"
-    fi
-    live_ref=${live_ref//$'\n'/}
+    _agent_canon_read_resident_image "$live_name" gc_resident_readback_failed || return $?
+    live_ref=$AGENT_CANON_OBSERVED_IMAGE_REF
+    live_image_id=$AGENT_CANON_OBSERVED_IMAGE_ID
     container_keep_json+=("{\"id\":\"$(_agent_canon_json_escape "$live_id")\",\"name\":\"$(_agent_canon_json_escape "$live_name")\"}")
     kept_container_ids+=("$live_id")
-    [[ -n "$live_ref" ]] ||
-      _agent_canon_json_error gc_resident_readback_failed "resident image reference is empty"
-    if ! live_image_id=$("$AGENT_CANON_DOCKER_CMD" image inspect \
-      --format '{{.Id}}' "$live_ref" 2>/dev/null); then
-      _agent_canon_json_error gc_resident_readback_failed "resident image ID could not be read"
-    fi
-    live_image_id=${live_image_id//$'\n'/}
-    [[ "$live_image_id" =~ ^sha256:[0-9a-f]{64}$ ]] ||
-      _agent_canon_json_error gc_resident_readback_failed "resident image ID is invalid"
     kept_image_ids+=("$live_image_id")
     kept_image_refs+=("$live_ref")
   else
@@ -4532,6 +4402,17 @@ bootstrap_host_entrypoint() {
     fi
   fi
   _agent_canon_validate_roots
+  if [[ "$operation" == codex && ( "${command_args[1]:-}" == lean-skills || "${command_args[1]:-}" == external-skills ) ]]; then
+    # Host skills are opt-in. Do not contact their provider during runtime startup.
+    # shellcheck source=bootstrap/host/lifecycle/external-skills.sh
+    source "$AGENT_CANON_REPOSITORY_ROOT/bootstrap/host/lifecycle/external-skills.sh"
+    if [[ "${command_args[1]}" == lean-skills ]]; then
+      _agent_canon_external_skills lean "${command_args[@]:2}"
+    else
+      _agent_canon_external_skills "${command_args[@]:2}"
+    fi
+    return $?
+  fi
   AGENT_CANON_DOCKER_CMD=${AGENT_CANON_DOCKER:-docker}
   export AGENT_CANON_REPOSITORY_ROOT AGENT_CANON_SOURCE_FREE_BUNDLE \
     AGENT_CANON_CONTROL_ROOT AGENT_CANON_RUNTIME_ROOT

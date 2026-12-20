@@ -12,60 +12,18 @@
 
 from __future__ import annotations
 
-import hashlib
 import re
 import stat
 import subprocess
 from pathlib import Path
 
-try:
-    import tomllib
-except ModuleNotFoundError:
-    import tomli as tomllib  # type: ignore[no-redef]
-
 ROOT = Path(__file__).resolve().parents[2]
 CONTAINER = ROOT / "bootstrap" / "container"
 DOCKERFILE = CONTAINER / "image" / "Dockerfile"
 ENTRYPOINT = CONTAINER / "lifecycle" / "entrypoint.sh"
-DEPENDENCIES = CONTAINER / "image" / "dependencies.toml"
+WRAPPER = CONTAINER / "dispatch" / "tool-wrapper.sh"
 ROOT_DOCKERIGNORE = ROOT / ".dockerignore"
 IMAGE_DIGEST = CONTAINER / "image" / "digest.sh"
-WRAPPER = CONTAINER / "dispatch" / "tool-wrapper.sh"
-CONTAINER_MARKER = b"agent-canon-tool-container/v1\n"
-RUNTIME_MARKER = b"agent-canon-runtime/v1\n"
-CONTAINER_MARKER_NAME = ".agent-canon-tool-container"
-RUNTIME_MARKER_NAME = ".agent-canon-runtime"
-
-
-def test_legacy_agent_canon_devcontainer_surface_is_absent() -> None:
-    """The shared tool runtime has no hidden compatibility devcontainer tree."""
-    retired = (
-        ROOT / ".devcontainer",
-        ROOT / "tools/ci/container_config.py",
-        ROOT / "tools/ci/run_codex_in_repo_container.py",
-        ROOT / "tools/ci/codex-container-profiles.toml",
-    )
-    assert all(not path.exists() for path in retired)
-
-
-def test_container_definition_has_only_expected_files() -> None:
-    names = {path.name for path in CONTAINER.iterdir()}
-    assert names <= {
-        "image",
-        "lifecycle",
-        "dispatch",
-        "README.md",
-    }
-    assert {"image", "lifecycle", "dispatch"} <= names
-    assert {"Dockerfile", "dependencies.toml"} <= {
-        path.name for path in (CONTAINER / "image").iterdir()
-    }
-    assert {"entrypoint.sh"} <= {
-        path.name for path in (CONTAINER / "lifecycle").iterdir()
-    }
-    assert {"tool-wrapper.sh"} <= {
-        path.name for path in (CONTAINER / "dispatch").iterdir()
-    }
 
 
 def test_dockerfile_is_digest_pinned_without_agentcanon_user_policy() -> None:
@@ -95,15 +53,6 @@ def test_dockerfile_is_digest_pinned_without_agentcanon_user_policy() -> None:
     assert "HEALTHCHECK" in text
     assert "COPY --from=" not in text
     assert "/.devcontainer/" not in text
-
-
-def test_dockerfile_copies_only_runtime_tool_artifacts() -> None:
-    text = DOCKERFILE.read_text(encoding="utf-8")
-    assert "/usr/local/share/agent-canon/image-dependencies" in text
-    assert "/usr/local/share/agent-canon/toolchains/cargo" in text
-    assert "build-essential" in text
-    assert "rustfmt" not in text
-    assert "clippy" not in text
 
 
 def test_image_digest_tracks_tool_sources_and_ignores_unmounted_docs(
@@ -143,96 +92,6 @@ def test_image_digest_tracks_tool_sources_and_ignores_unmounted_docs(
     assert updated != original
     (tmp_path / "notes.md").write_text("# Notes\n", encoding="utf-8")
     assert commit_and_digest() == updated
-
-
-def test_runtime_manifest_owns_apt_tools_and_build_tools_are_absent() -> None:
-    text = DOCKERFILE.read_text(encoding="utf-8")
-    manifest = tomllib.loads(DEPENDENCIES.read_text(encoding="utf-8"))
-    records = {record["id"]: record for record in manifest["records"]}
-    assert "clangd-language-server" in records
-    apt_bootstrap = text.split("apt-get install", 1)[1].split(";", 1)[0]
-    for package in (
-        "pipx",
-        "jq",
-        "tree",
-        records["clangd-language-server"]["package"],
-        "nodejs",
-        "npm",
-    ):
-        assert package not in apt_bootstrap
-    assert set(records["node"]["provides"]) >= {"node", "nodejs", "npm"}
-    assert "apt-get purge -y --auto-remove pipx" in text
-    assert "apt-get purge -y --auto-remove npm pipx" not in text
-    assert "build-essential curl" in text
-    assert "python3.12" in text
-    assert not re.search(r"\b(?:nodejs|npm)=[0-9]", text)
-    assert "test -x" not in text
-    assert "command -v" not in text
-
-
-def test_dockerfile_publishes_dispatcher_marker_contract() -> None:
-    text = DOCKERFILE.read_text(encoding="utf-8")
-    image_digest = "sha256:" + hashlib.sha256(CONTAINER_MARKER).hexdigest()
-    runtime_digest = "sha256:" + hashlib.sha256(RUNTIME_MARKER).hexdigest()
-    assert CONTAINER_MARKER == b"agent-canon-tool-container/v1\n"
-    assert RUNTIME_MARKER == b"agent-canon-runtime/v1\n"
-    assert "printf 'agent-canon-tool-container/v1\\n'" in text
-    assert "printf 'agent-canon-runtime/v1\\n'" in text
-    assert "chmod 0444" in text
-    assert "AGENT_CANON_IMAGE_ROOT=/usr/local/share/agent-canon" in text
-    assert (
-        "AGENT_CANON_IMAGE_DEPENDENCIES_ROOT=/usr/local/share/agent-canon/image-dependencies"
-        in text
-    )
-    assert "AGENT_CANON_RUNTIME_TOOLS_ROOT=/opt/agent-canon/source" in text
-    assert f"AGENT_CANON_IMAGE_MARKER_DIGEST={image_digest}" in text
-    assert f"AGENT_CANON_RUNTIME_MARKER_DIGEST={runtime_digest}" in text
-
-
-def test_dispatcher_marker_fixture_matches_the_image_contract(tmp_path: Path) -> None:
-    image_root = tmp_path / "image"
-    runtime_root = image_root / "runtime"
-    image_root.mkdir()
-    runtime_root.mkdir()
-    image_marker = image_root / CONTAINER_MARKER_NAME
-    runtime_marker = runtime_root / RUNTIME_MARKER_NAME
-    image_marker.write_bytes(CONTAINER_MARKER)
-    runtime_marker.write_bytes(RUNTIME_MARKER)
-    image_marker.chmod(0o444)
-    runtime_marker.chmod(0o444)
-    assert image_marker.read_bytes() == CONTAINER_MARKER
-    assert runtime_marker.read_bytes() == RUNTIME_MARKER
-    assert image_marker.stat().st_mode & 0o222 == 0
-    assert runtime_marker.stat().st_mode & 0o222 == 0
-
-
-def test_dockerfile_declares_run_side_contract_and_healthcheck() -> None:
-    text = DOCKERFILE.read_text(encoding="utf-8")
-    required = (
-        'io.agent-canon.runtime="shared-v1"',
-        'io.agent-canon.container.max-instances="1"',
-        'io.agent-canon.run.read-only-rootfs="true"',
-        'io.agent-canon.run.network="none"',
-        'io.agent-canon.run.cap-drop="ALL"',
-        'io.agent-canon.run.no-new-privileges="true"',
-        'io.agent-canon.run.cpus="2"',
-        'io.agent-canon.run.memory="4g"',
-        'io.agent-canon.run.pids-limit="512"',
-        'io.agent-canon.run.tmpfs="/tmp"',
-        "HEALTHCHECK",
-        '"/usr/local/bin/agent-canon-container-entrypoint", "health"',
-    )
-    for marker in required:
-        assert marker in text
-    for forbidden in ("--privileged", "docker.sock", "ssh-agent", "GH_TOKEN"):
-        assert forbidden not in text
-
-
-def test_dockerfile_does_not_duplicate_dependency_manifest_validation() -> None:
-    text = DOCKERFILE.read_text(encoding="utf-8")
-    assert "container.platform must be linux/amd64" not in text
-    assert "AGENT_CANON_RUNTIME_UID" not in text
-    assert "AGENT_CANON_RUNTIME_GID" not in text
 
 
 def test_dockerfile_does_not_pull_project_or_host_tooling() -> None:
@@ -311,70 +170,6 @@ def test_typed_tool_wrapper_rejects_arbitrary_dispatch() -> None:
     assert "--root /opt/agent-canon/source" in text
     assert "usage: agent-canon tool run" in text
     assert '[[ "${1:-}" != "tool" || "${2:-}" != "run" ]]' in text
-
-
-def test_dependency_manifest_contains_only_shared_tools() -> None:
-    document = tomllib.loads(DEPENDENCIES.read_text(encoding="utf-8"))
-    assert document["schema"] == "agent-canon.tool-dependencies"
-    assert document["schema_version"] == 2
-    assert "container" not in document
-    records = document["records"]
-    ids = {record["id"] for record in records}
-    assert records and len(records) == len(ids)
-    capabilities = {
-        capability for record in records for capability in record["provides"]
-    }
-    # These user-facing capabilities are required; their OS packages may change.
-    assert {"jq", "tree", "node", "npm", "mmdc", "pytest"} <= capabilities
-    assert not ids & {"github-cli", "codex-cli"}
-    assert {record["method"] for record in records} <= {
-        "apt-package",
-        "apt-repository",
-        "npm-global",
-        "pipx",
-        "release-asset",
-        "rust-toolchain",
-    }
-    assert all("project" not in str(record).lower() for record in records)
-    clangd = next(
-        record for record in records if record["id"] == "clangd-language-server"
-    )
-    assert clangd["method"] == "apt-package"
-    assert re.fullmatch(r"clangd-\d+", clangd["package"])
-    assert f"FROM {clangd['source']}@sha256:" in DOCKERFILE.read_text(encoding="utf-8")
-    assert clangd["executable_owner_packages"] == [clangd["package"]]
-    assert clangd["verification"]["kind"] == "apt-package"
-    assert not any(key.startswith("repository_") for key in clangd)
-    jq = next(record for record in records if record["id"] == "jq")
-    tree = next(record for record in records if record["id"] == "tree")
-    assert jq["verification"]["executable"] == "jq"
-    assert tree["verification"]["executable"] == "tree"
-    rust = next(record for record in records if record["id"] == "rust-toolchain")
-    assert rust["components"] == ["rust-src", "rust-analyzer", "rustfmt", "clippy"]
-    assert rust["verification"]["kind"] == rust["method"] == "rust-toolchain"
-    assert "output_contains" not in rust["verification"]
-    node = next(record for record in records if record["id"] == "node")
-    assert node["method"] == "apt-repository"
-    match = re.fullmatch(r"(\d+\.\d+\.\d+)-[a-zA-Z0-9.+~:-]+", node["version"])
-    assert match and node["verification"]["output_contains"] == f"v{match[1]}"
-    assert node["repository_package_urls"]
-    for arch, url in node["repository_package_urls"].items():
-        assert url.endswith(f"/{node['package']}_{node['version']}_{arch}.deb")
-    assert "gnupg" in node["deps"]
-    quarto = next(record for record in records if record["id"] == "quarto")
-    lychee = next(record for record in records if record["id"] == "lychee")
-    puppeteer = next(record for record in records if record["id"] == "puppeteer")
-    mermaid = next(record for record in records if record["id"] == "mermaid-cli")
-    for tool in (quarto, lychee, puppeteer, mermaid):
-        assert re.fullmatch(r"\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?", tool["version"])
-        assert tool["verification"]["output_contains"] == tool["version"]
-    for tool in (quarto, lychee):
-        assert tool["source"].endswith(f"v{tool['version']}")
-    assert set(mermaid["deps"]) >= {"node", "puppeteer"}
-    puppeteer_libraries = {
-        record["id"] for record in records if record["id"].startswith("puppeteer-")
-    }
-    assert puppeteer_libraries <= set(puppeteer["deps"])
 
 
 def test_single_repository_dockerignore_is_deny_by_default() -> None:

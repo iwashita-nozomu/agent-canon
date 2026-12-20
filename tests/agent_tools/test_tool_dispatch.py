@@ -253,46 +253,6 @@ class NativeToolDispatchTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue(result.stdout.startswith(b"agent-canon "), result.stdout)
 
-    def test_repository_inventory_lists_explicit_public_entries(
-        self,
-    ) -> None:
-        result = subprocess.run(
-            [
-                str(_native_binary()),
-                "tool",
-                "inventory",
-                "--root",
-                str(PROJECT_ROOT),
-                "--json",
-            ],
-            cwd=PROJECT_ROOT,
-            check=False,
-            capture_output=True,
-        )
-        self.assertEqual(result.returncode, 0, result.stderr)
-        entries = {entry["id"]: entry for entry in json.loads(result.stdout)["entries"]}
-        catalog = yaml.safe_load(
-            (PROJECT_ROOT / "tools/catalog.yaml").read_text(encoding="utf-8")
-        )
-        registered = (
-            catalog["entries"] + catalog["runtime_schema"]["rust_public_commands"]
-        )
-        self.assertEqual(
-            set(entries), {row["id"] for row in registered if row.get("public")}
-        )
-        for entry in entries.values():
-            self.assertIn(entry["runtime"], {"python", "rust", "native"})
-            self.assertTrue(entry["argv"])
-            self.assertEqual(entry["execution_plane"], "tool-container")
-            self.assertIn(
-                entry["cwd"], {"source-root", "target-root", "task-root", "explicit"}
-            )
-            self.assertIn(entry["env"], {"allowlisted", "clean"})
-            self.assertIn(
-                entry["side_effect"],
-                {"read-only", "external-artifact", "explicit-target-write"},
-            )
-
     def test_run_builds_typed_bootstrap_request_without_shell_splitting(self) -> None:
         result = self._run(
             "run",

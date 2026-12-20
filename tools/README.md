@@ -143,7 +143,6 @@ catalog/checker owners rather than adding a second README registry.
 | Need | Owner command |
 | --- | --- |
 | catalog shape and docs wiring | `tools/bin/agent-canon tool-catalog` |
-| tool/workflow drift | `tools/bin/agent-canon tool-drift --root .` |
 | responsibility scope | `tools/bin/agent-canon responsibility-scope --root .` |
 | theorem graph proof-frontier checks | `tools/bin/agent-canon theorem-graph-circularity-check` |
 | generated artifact guard | `tools/bin/agent-canon generated-artifact-guard` |
@@ -153,7 +152,7 @@ catalog/checker owners rather than adding a second README registry.
 | path-risk/profile selection | `tools/bin/agent-canon classify-path-risk` |
 | Markdown/links/Mermaid | `tools/bin/agent-canon docs check` |
 | notebook quality | `tools/bin/agent-canon notebook-quality [--changed|--all] [paths...]` |
-| bounded Skill read and EOF admission | `bootstrap.sh ... tool run --root <registered-project> skill-document-reader -- ...` (shared tool container) |
+| bounded Skill reading | `bootstrap.sh ... tool run --root <registered-project> skill-document-reader -- ...` (shared tool container) |
 
 ## Artifact and archive route
 

@@ -14,22 +14,14 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/dependenc
 @dependency-end
 -->
 
-## Purpose
-
-新規文書や構成が未決の改稿で、読者が必要な情報と根拠を追える構成を決めます。
-既存構成を保つ小さな修正では、十分な見出しや構成を再利用します。
-
 ## Before prose
 
-既存の見出しや構成メモを使います。不足する場合は本文の前に、節の役割、順序、
-支える根拠を決めます。執筆中に足りない点が判明したら、該当する構成を更新します。
-入力が既存仕様や外部資料なら、採用中の版と参照箇所、要求・推奨・例・未決事項の
-区別を構成に反映します。意味の扱いは
-[仕様入力](long-form-writing.md#specification-input) に従います。
+読者の問い、必要な根拠、節ごとの役割と順序を本文の前に決めます。
+既存の構成で足りる部分は再利用し、根拠が不足する箇所は構成に戻って直します。
+入力が仕様書なら[要求と例の区別](long-form-writing.md#specification-input)を保ちます。
 
 ## Minimal structure decision
 
-文書の分割や統合は、責務と読む契機で判断します。図が必要な関係は
-[code-visualization](code-visualization.md) に委ねます。構成や根拠に関する未決事項は
-影響する判断だけを扱い、範囲や主要方針の変更は
-[Decision Order](agent-orchestration.md#decision-order) に従います。
+読む目的と責務が同じ説明はまとめ、別の場面から参照します。
+章立てに沿って[図にする関係](code-visualization.md)と
+[見せたい結果](result-visualize.md#chart-families)を決め、必要な図を作ってから本文を執筆します。

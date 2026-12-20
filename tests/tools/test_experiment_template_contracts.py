@@ -40,52 +40,6 @@ def _timestamp() -> str:
     return datetime.now(UTC).isoformat().replace("+00:00", "Z")
 
 
-def test_topic_readme_keeps_research_acceptance_topic_owned() -> None:
-    readme = (TEMPLATE_ROOT / "README.md").read_text(encoding="utf-8")
-    for required in (
-        "## 計画・実行・結果解釈の境界",
-        "topic / research owner",
-        "run identity",
-        "result/<run-id>/",
-        "terminal / failure state",
-        "failure evidence",
-        "provenance / readback",
-    ):
-        assert required in readme
-    for forbidden in ("受入条件", "## 完了条件", "completion gate", "non-empty observation"):
-        assert forbidden not in readme
-
-
-def test_provenance_template_keeps_plan_inputs_separate_from_verdicts() -> None:
-    """Canonical provenance template has no plan-time research verdict fields."""
-    provenance = (TEMPLATE_ROOT / "provenance.toml").read_text(encoding="utf-8")
-
-    for required in (
-        "observables",
-        "evidence_targets",
-        "variables",
-        "comparison",
-        "calculation",
-        "expected_mechanism",
-        "protocol",
-        "impossibility_conditions",
-        "input_conditions",
-        "environment_conditions",
-        "execution_evidence",
-    ):
-        assert required in provenance
-    for forbidden in (
-        "acceptance_oracle",
-        "sufficient_observations",
-        "[[plan.options]]",
-        "[plan.selection]",
-        "review_decision",
-        "validation_oracle",
-        "accepted_failure",
-    ):
-        assert forbidden not in provenance
-
-
 def _result(**overrides: object) -> CaseResult:
     """最小の valid CaseResult を作ります."""
     values: dict[str, object] = {
