@@ -15,16 +15,12 @@ downstream design ./CODEX_COMPLETION.md validation and delivery
 
 ## Reader Map
 
-This map selects Codex task phases and their active auxiliary routes. Phase
-owners contain the procedures; ROOT owns the shared reading constraints.
+Select the active phase; ROOT owns shared reading limits.
 
 | When | Start with |
 | --- | --- |
 | Task intake or relevant checkout/context changed | [intake](CODEX_INTAKE.md#1-intake) |
-| Task family is unresolved | [task classification](CODEX_ROUTING.md#task-classification) |
-| Skill selection is unresolved | [Skill selection](CODEX_ROUTING.md#contract-required-skill-set) |
-| Validation profile is unresolved | [profile selection](CODEX_ROUTING.md#runtime-profile-and-risk-selection) |
-| A file must be placed or moved | [placement](CODEX_ROUTING.md#3-placement) |
+| Family, Skill, validation profile or placement is unresolved | [Routing](CODEX_ROUTING.md) |
 | The user requested coordination artifacts | [run context](CODEX_BOOTSTRAP.md#4-run-context) |
 | A requested repair has no established causal code | [cause localization](../skills/dependency-analysis.md#method) |
 | Design or implementation is active | [implementation reader map](CODEX_IMPLEMENTATION.md#reader-map) |

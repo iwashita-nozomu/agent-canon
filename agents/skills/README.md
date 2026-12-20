@@ -37,17 +37,11 @@ OpenAI製品の案内は `$openai-docs`、画像は `$imagegen` が担当しま�
 
 ## Task Skill Sets
 
-| 依頼 | 主な担当と連携先 |
-| --- | --- |
-| 実装と修正 | [実装](codex-task-workflow.md)、[レビュー](change-review.md)。委譲時は[引き継ぎ](subagent-bootstrap.md) |
-| MCP・プラグイン | 利用可能な `$mcp-builder`、`$plugin-creator` |
-| UI・Web | `$frontend-design`、`$webapp-testing`、ホスティングは `$sites:sites` |
-| 文書 | [構成](structure-planning.md)、[説明文](long-form-writing.md)、[報告](report-writing.md)、[論文](paper-writing.md)。明示された日本語推敲は `$yomiyasu:yomiyasu` |
-| Google 文書 | `$google-drive:google-drive` から `$google-drive:google-docs` または既存資料の `$google-drive:google-slides` へ |
-| プレゼン | [slides](slides.md)、テーマ指定は `$theme-factory` |
-| 文献 | [原典と主張の確認](literature-survey.md)、引用をたどる探索は `$imozuru` |
-| 仕様から実装 | [Spec Kit](agent-orchestration.md#optional-spec-kit-feature-route) を選択した場合は既存の仕様・計画・タスクを参照 |
-| 可視化 | [構造とフロー](code-visualization.md)、[測定結果](result-visualize.md)、Nessa は `$nessa-docs`、会話内の探索は `$visualize:visualize` |
+AgentCanon内の担当は [task-routing](task-routing.md) と [登録表](catalog.yaml) で引きます。以下は登録表に複製しないホスト側の入口です。
+
+- MCP・プラグイン：利用可能な `$mcp-builder`、`$plugin-creator`。UI・Web：`$frontend-design`、`$webapp-testing`、ホスティングは `$sites:sites`。
+- Google 文書：`$google-drive:google-drive` から `$google-drive:google-docs` または既存資料の `$google-drive:google-slides`。テーマ指定は `$theme-factory`、明示された日本語推敲は `$yomiyasu:yomiyasu`、引用探索は `$imozuru`。
+- 可視化：登録済みNessaは `$nessa-docs`、会話内の探索は `$visualize:visualize`。Spec Kitは[選択時の手順](agent-orchestration.md#optional-spec-kit-feature-route)を参照します。
 
 ## External Skill Installation And Updates
 
