@@ -10,13 +10,11 @@ upstream design ../canonical/skills.md skill canon registry
 
 ## Purpose
 
-比較条件、根拠、サンプル不足、過大主張を批判的に確認します。
+実験の比較条件、証拠不足、過大主張を確認します。
 
 ## Use When
 
-- experimental claim
-- benchmark conclusion
-- fairness / overclaim の確認
+実験の主張・ベンチマークの結論・比較の公正さを検討するとき。
 
 ## Core Reference
 
@@ -24,26 +22,16 @@ upstream design ../canonical/skills.md skill canon registry
 
 ## Expected Outcome
 
-- 観測事実と解釈が分離されている
-- fairness、missing evidence、overclaim risk が明示されている
-- 次が report 書き直し、追加検証、rerun のどれか判断できる
+観測と解釈を分け、比較の不一致、根拠不足、過大主張から[必要な対応](#decision-hints)を示します。
 
 ## Mandatory Checklist
 
-- 比較対象が同じ条件、同じ case set、同じ timeout / hardware / dtype policy で評価されている
-- aggregate 指標だけでなく failure case と例外パターンを見ている
-- baseline や prior method が抜けていない
-- 観測した結果と speculative interpretation を分けている
-- sample size、variance、unstable region、negative result を隠していない
+[実験のレビュー基準](../../documents/experiments/experiment-critical-review.md)を適用します。同じケース、timeout、ハードウェア、dtypeで比較し、基準手法、標本数、ばらつき、失敗・不安定域・否定的結果を隠しません。
 
 ## Decision Hints
 
-- 根拠は足りているが表現が強すぎるだけなら `report_rewrite_required`
-- 比較や補助解析が足りないなら `extra_validation_required`
-- 実験条件そのものが崩れているなら `rerun_required`
-- 主張と根拠が釣り合っていれば `approved`
+[既存の判断状態](experiment-change-loop.md#decision-states)を使います。証拠は足りるなら文章修正、比較や補助解析が足りないなら追加検証、実験条件が崩れていれば再実行。主張と根拠が釣り合えば承認です。
 
 ## Boundary
 
-- report の reader-facing 構成は `report-review` を使います。
-- 実装差分そのものの回帰 review は [`change-review`](../skills/change-review.md) を使います。
+報告の構成は [report-review](report-review.md)、実装差分は [change-review](../skills/change-review.md)。

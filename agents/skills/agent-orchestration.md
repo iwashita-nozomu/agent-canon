@@ -20,27 +20,17 @@ downstream design ./pr-processing.md dependent PR queues
 
 ## Decision Order
 
-Identify all requested outcomes, constraints and affected entry points.
-Treat the first explanation as a hypothesis. Check it against other affected
-paths and the governing sources before choosing a repair. Reopen the choice
-when results disagree or leave part of the request unverified.
+Identify requested outcomes, constraints and entry points. Treat the first explanation as a hypothesis; [trace competing causes](dependency-analysis.md#method) and reopen the choice if evidence disagrees or coverage is incomplete.
 
-Ask before changing agreed scope, results, guarantees or approach. Explain
-the evidence and effect of the decision. Continue independent work.
+Ask before changing agreed scope, results, guarantees or approach. Explain the evidence and effect; continue independent work.
 
 ## Owner-First Read Trace
 
-Choose the installed skill whose name matches the task. Resolve links from
-its directory. For ambiguous names, match the [task skill sets](README.md#task-skill-sets)
-to the requested outcomes. Use [computational-optimization](computational-optimization.md)
-for model assumptions, losses and parameter choices.
+Resolve links from the installed Skill's directory. Use [task skill sets](README.md#task-skill-sets) if ambiguous and [numerical method selection](computational-optimization.md) for assumptions, losses and parameters.
 
 ## Skill and tool cooperation
 
-Run the tool on the requested target and follow pending operations through
-completion. On failure, [trace the cause](dependency-analysis.md#method)
-and resume the original operation. Reuse successful evidence while the inputs,
-revision, permissions and required effect still match.
+Follow the requested operation through completion via [bounded diagnosis](../canonical/ROOT_EXECUTION.md#configured-execution-and-bounded-diagnosis). Reuse evidence only while inputs, revision, permissions and required effect match.
 
 ## Local Capability Priority
 
@@ -48,16 +38,11 @@ Use existing tools and running jobs. Run consumers after their prerequisites.
 
 ## Delegation selection
 
-Delegate for an explicit request, independent judgment or separable work
-that justifies the handoff. Use [subagent-bootstrap](subagent-bootstrap.md)
-for execution and [communication](../COMMUNICATION_PROTOCOL.md) for handoffs.
-
-Return evidence and decisions that affect scope or delivery to the parent.
+Delegate for explicit requests, independent judgment or separable work. Use [subagent startup](subagent-bootstrap.md) and [handoffs](../COMMUNICATION_PROTOCOL.md). Return evidence and decisions affecting scope or delivery.
 
 ## Review Activation And Adjudication
 
-Use [change-review](change-review.md) to verify findings against reachable
-behavior. Add specialists for distinct questions requiring their expertise.
+Use [change-review](change-review.md) for reachable effects; add specialists only for distinct questions.
 
 ## Optional Spec Kit feature route
 

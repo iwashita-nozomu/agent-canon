@@ -16,13 +16,7 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/catalog/s
 
 ## Canonical output
 
-Use [agent orchestration](agent-orchestration.md#decision-order) to identify
-the task. Consult the [native route](../../documents/tools/route.md) when
-several skills could own the same outcome.
-
-`ACTIVE_SKILLS` identifies current work. Apply `required_prerequisites`
-with their owner. Activate `DEFERRED_SKILLS` when their conditions hold.
-`RELATED_SKILL_CANDIDATES` and `routing_candidates` describe possible links.
+Use [orchestration](agent-orchestration.md#decision-order) to identify the task and [native routing](../../documents/tools/route.md) if ownership is unclear. Apply `ACTIVE_SKILLS` and their `required_prerequisites`; activate `DEFERRED_SKILLS` only when warranted. `RELATED_SKILL_CANDIDATES` and `routing_candidates` are advisory.
 
 ## Operation
 
@@ -31,9 +25,4 @@ inspection or `--mode repo-changing` for authorized changes.
 
 ## In-flight skill reads
 
-Revisit the route when new evidence changes a decision or reveals a missing
-responsibility. Use the [registered source](agent-orchestration.md#owner-first-read-trace).
-Pass tool findings to [reporting](tool-finding-report.md), log evidence to
-[analysis](agent-log-analysis.md) and authorized Issues to
-[issue reporting](issue-finding-report.md). Resume the original operation
-with the resulting evidence.
+Reroute only when evidence changes the decision or exposes a missing owner. Read the [registered source](agent-orchestration.md#owner-first-read-trace), send findings to [tool reporting](tool-finding-report.md), [log analysis](agent-log-analysis.md), or [authorized Issue reporting](issue-finding-report.md), and resume the original operation.

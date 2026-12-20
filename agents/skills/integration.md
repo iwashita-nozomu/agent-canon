@@ -13,15 +13,8 @@ downstream implementation ../../.codex/personal/skills/integration/SKILL.md runt
 
 ## Route
 
-Confirm the source, base, [checkout state](worktree-health.md) and authorization.
-Review the source diff and its validation, then use the repository's Git merge
-policy. For dependent branches, integrate providers before consumers.
+確認するのは source・base・[checkout 状態](worktree-health.md)・承認・差分と検証。規定の Git merge で提供側から統合します。
 
-Resolve conflicts from both sides' intended behavior and callers. Preserve
-user changes. Keep intentional deletions when older branches edit retired
-files. Transfer any required behavior to the replacement and use `git rm`
-for the retired path. Ask when the contracts demand incompatible results.
+競合では両側の意図、利用側、ユーザー差分を照合します。必要な挙動は置換先へ移し、意図した削除を `git rm` で保ちます。契約が両立しない場合は確認します。
 
-Compare additions, removals, renames, links and file types with the integrated
-tree. Validate changed behavior and interactions introduced during resolution.
-For remote publication and merge, follow [pr-processing](pr-processing.md).
+統合後の追加・削除・改名・リンク・ファイル種別を比較し、競合解消で変わった挙動と相互作用を検証します。公開は [PR 処理](pr-processing.md)。
