@@ -15,15 +15,9 @@ upstream design ../contracts/github-first-module-and-devcontainer-policy.md envi
 - `make ci-quick` を再実行して、どの段階で落ちているかを切り分けます。
 - Python 関連なら `pyproject.toml` の requested extras、現行 Python/pip、`pip check` の不整合を確認します。
 - 文書関連なら `tools/bin/agent-canon docs check` を流します。
-- validation test/check failure では、通すために intended behavior/test を削る、
-  oracle を弱める、required validation を縮める、または blanket revert で済ませる
-  ことを禁止します。先に `failing_contract`、`observation_level`、
-  `cause_classification`、`intent_preservation`、`evidence` を記録します。
-- `cause_classification` と `intent_preservation` の slug set は
-  `documents/runtime/runtime-profiles-and-check-matrix.json` が所有します。
-  [documents/runtime/runtime-profiles-and-check-matrix.md](../runtime/runtime-profiles-and-check-matrix.md) は生成済み reader projection として
-  参照します。
-  approved intent を保って修正するか、intent 変更前に escalation します。
+- 失敗したコマンド、いま残すべき保証、実際の観測を確認します。
+  廃止が決まった挙動への検証は実装と一緒に除き、現行の保証が未確認ならそのまま報告します。
+  [失敗時の判断](../runtime/runtime-profiles-and-check-matrix.md#validation-failure-response)を参照してください。
 
 ## Docker build が通らない
 

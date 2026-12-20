@@ -49,33 +49,7 @@ def write_minimal_inventory(path: Path, *, title: str = DEFAULT_TITLE) -> None:
             }
         ],
         "risk_note": ["risk note"],
-        "validation_failure_response": {
-            "rule": [
-                "After any validation test/check failure, preserve intended behavior.",
-                "Record `failing_contract`, `observation_level`, `cause_classification`, `intent_preservation`, and `evidence`.",
-            ],
-            "required_fields": [
-                "failing_contract",
-                "observation_level",
-                "cause_classification",
-                "intent_preservation",
-                "evidence",
-            ],
-            "cause_classes": [
-                "implementation_bug",
-                "stale_generated_artifact",
-            ],
-            "intent_preservation": [
-                "repair_same_intent",
-                "redesign_same_intent",
-                "escalate_design_conflict",
-            ],
-            "repair_routes": [
-                "repair_same_intent: repair implementation while preserving approved intent",
-                "redesign_same_intent: return to design while preserving approved intent",
-                "escalate_design_conflict: escalate before any intent change",
-            ],
-        },
+        "validation_failure_response": ["Preserve live guarantees."],
         "check_matrix": [
             {
                 "changed_surface": "Markdown docs only",

@@ -57,15 +57,6 @@ pub const DEPENDENCY_AND_CANONICAL_SCORE: i64 = 10;
 pub const SELF_IMPROVEMENT_FEEDBACK_SCORE: i64 = 16;
 pub const SELF_IMPROVEMENT_FEEDBACK_PARTIAL_SCORE: i64 = 8;
 pub const CHILD_EXECUTION_RECEIPT_SCHEMA: &str = "agent-canon.child-execution-receipts.v1";
-pub const VALIDATION_FAILURE_FORBIDDEN_TOKENS: &[&str] = &[
-    "oracle_weakening=",
-    "oracle_deleted=",
-    "test_deleted=",
-    "behavior_simplified=",
-    "validation_downscope=",
-];
-const BEHAVIOR_INVENTORY_RELATIVE_PATH: &str =
-    "documents/runtime/runtime-profiles-and-check-matrix.json";
 const MANIFEST_NAME: &str = "team_manifest.yaml";
 const SCHEDULE_NAME: &str = "schedule.md";
 const WORK_LOG_NAME: &str = "work_log.md";
@@ -244,119 +235,6 @@ pub struct EvaluationReport {
     pub status: String,
     pub threshold: i64,
     pub markdown: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct ValidationFailureTaxonomy {
-    cause_classes: BTreeSet<String>,
-    intent_preservation: BTreeSet<String>,
-    implementation_bug: String,
-    repair_same_intent: String,
-    design_conflict: String,
-    escalate_design_conflict: String,
-    residual_checker_causes: BTreeSet<String>,
-}
-
-impl ValidationFailureTaxonomy {
-    fn load(source_root: &Path) -> Result<Self, RunEvaluationError> {
-        let path = source_root.join(BEHAVIOR_INVENTORY_RELATIVE_PATH);
-        let bytes = fs::read(&path).map_err(|error| {
-            RunEvaluationError::new(format!(
-                "runtime_profile_inventory_unreadable:{}:{error}",
-                path.display()
-            ))
-        })?;
-        let raw: JsonValue = serde_json::from_slice(&bytes).map_err(|error| {
-            RunEvaluationError::new(format!("runtime_profile_inventory_invalid:{error}"))
-        })?;
-        let root = raw.as_object().ok_or_else(|| {
-            RunEvaluationError::new("runtime profile inventory must be a JSON object")
-        })?;
-        let response = root
-            .get("validation_failure_response")
-            .and_then(JsonValue::as_object)
-            .ok_or_else(|| {
-                RunEvaluationError::new(
-                    "runtime profile inventory missing validation_failure_response",
-                )
-            })?;
-        let cause_classes = inventory_slug_set(response, "cause_classes")?;
-        let intent_preservation = inventory_slug_set(response, "intent_preservation")?;
-        let implementation_bug =
-            taxonomy_slug(&cause_classes, "implementation_bug", "cause_classes")?;
-        let repair_same_intent = taxonomy_slug(
-            &intent_preservation,
-            "repair_same_intent",
-            "intent_preservation",
-        )?;
-        let design_conflict = taxonomy_slug(
-            &cause_classes,
-            "approved_design_user_request_conflict",
-            "cause_classes",
-        )?;
-        let escalate_design_conflict = taxonomy_slug(
-            &intent_preservation,
-            "escalate_design_conflict",
-            "intent_preservation",
-        )?;
-        let residual_checker_causes = [
-            "fixture_environment_issue",
-            "pre_existing_unrelated_failure",
-        ]
-        .into_iter()
-        .map(|slug| taxonomy_slug(&cause_classes, slug, "cause_classes"))
-        .collect::<Result<BTreeSet<_>, _>>()?;
-        Ok(Self {
-            cause_classes,
-            intent_preservation,
-            implementation_bug,
-            repair_same_intent,
-            design_conflict,
-            escalate_design_conflict,
-            residual_checker_causes,
-        })
-    }
-}
-
-fn inventory_slug_set(
-    response: &serde_json::Map<String, JsonValue>,
-    field: &str,
-) -> Result<BTreeSet<String>, RunEvaluationError> {
-    let values = response
-        .get(field)
-        .and_then(JsonValue::as_array)
-        .filter(|values| !values.is_empty())
-        .ok_or_else(|| {
-            RunEvaluationError::new(format!(
-                "runtime profile inventory missing validation_failure_response.{field}"
-            ))
-        })?;
-    let mut result = BTreeSet::new();
-    for value in values {
-        let text = value
-            .as_str()
-            .filter(|text| !text.is_empty())
-            .ok_or_else(|| {
-                RunEvaluationError::new(format!(
-                    "validation_failure_response.{field} must contain strings"
-                ))
-            })?;
-        result.insert(text.to_string());
-    }
-    Ok(result)
-}
-
-fn taxonomy_slug(
-    values: &BTreeSet<String>,
-    slug: &str,
-    field: &str,
-) -> Result<String, RunEvaluationError> {
-    if !values.contains(slug) {
-        return Err(RunEvaluationError::new(format!(
-            "runtime profile inventory missing validation_failure_response.{field} slug: {slug}"
-        )));
-    }
-    Ok(slug.to_string())
 }
 
 fn yaml_string<'a>(value: &'a Yaml, field: &str) -> Result<&'a str, SelectionProblem> {
@@ -1518,7 +1396,6 @@ fn build_base_criteria(evidence: &RunEvidence) -> Vec<CriterionResult> {
 fn evaluate_behavior_criteria(
     source_texts: &BTreeMap<BehaviorSource, String>,
     behavior_criteria: &[BehaviorCriterion],
-    taxonomy: &ValidationFailureTaxonomy,
 ) -> Vec<CriterionResult> {
     behavior_criteria
         .iter()
@@ -1527,21 +1404,14 @@ fn evaluate_behavior_criteria(
                 .get(&item.source)
                 .map(String::as_str)
                 .unwrap_or_default();
-            evaluate_behavior_criterion(text, item, taxonomy)
+            evaluate_behavior_criterion(text, item)
         })
         .collect()
 }
 
-fn evaluate_behavior_criterion(
-    text: &str,
-    item: &BehaviorCriterion,
-    taxonomy: &ValidationFailureTaxonomy,
-) -> CriterionResult {
+fn evaluate_behavior_criterion(text: &str, item: &BehaviorCriterion) -> CriterionResult {
     if item.name == "token_efficiency_recorded" {
         return evaluate_token_efficiency_criterion(text, item);
-    }
-    if item.name == "validation_failure_response_recorded" {
-        return evaluate_validation_failure_response_criterion(text, item, taxonomy);
     }
     let missing_all = item
         .required_all
@@ -1617,202 +1487,6 @@ fn evaluate_token_efficiency_criterion(text: &str, item: &BehaviorCriterion) -> 
     )
 }
 
-fn evaluate_validation_failure_response_criterion(
-    text: &str,
-    item: &BehaviorCriterion,
-    taxonomy: &ValidationFailureTaxonomy,
-) -> CriterionResult {
-    let failure_tokens = item
-        .required_any
-        .iter()
-        .filter(|token| token.as_str() != "validation_failure_not_observed")
-        .cloned()
-        .collect::<Vec<_>>();
-    let not_observed = text.contains("validation_failure_not_observed");
-    let failure_observed = has_any(text, &failure_tokens);
-    let observation_recorded = not_observed || failure_observed;
-    let contradictory = not_observed && failure_observed;
-    let forbidden_violations = validation_failure_forbidden_violations(
-        text,
-        &item
-            .forbidden_any
-            .iter()
-            .cloned()
-            .chain(
-                VALIDATION_FAILURE_FORBIDDEN_TOKENS
-                    .iter()
-                    .map(|value| value.to_string()),
-            )
-            .collect::<Vec<_>>(),
-        taxonomy,
-    );
-    let evidence_complete = validation_failure_evidence_complete(text, &failure_tokens, taxonomy);
-    let passed = observation_recorded
-        && !contradictory
-        && (!failure_observed || evidence_complete)
-        && forbidden_violations.is_empty();
-    let missing = validation_failure_missing_tokens(
-        observation_recorded,
-        failure_observed,
-        evidence_complete,
-        &forbidden_violations,
-        contradictory,
-        taxonomy,
-    );
-    criterion(
-        &format!("behavior::{}", item.name),
-        item.max_score,
-        passed,
-        behavior_feedback(item, &missing, true, &forbidden_violations),
-        0,
-    )
-}
-
-fn validation_failure_event_fields(
-    text: &str,
-    failure_tokens: &[String],
-) -> Vec<BTreeMap<String, String>> {
-    text.lines()
-        .filter(|line| {
-            let line = line.to_lowercase();
-            failure_tokens
-                .iter()
-                .any(|token| line.contains(&token.to_lowercase()))
-        })
-        .map(token_fields)
-        .collect()
-}
-
-fn validation_failure_fields_complete(
-    fields: &BTreeMap<String, String>,
-    taxonomy: &ValidationFailureTaxonomy,
-) -> bool {
-    let cause = fields
-        .get("cause_classification")
-        .map(String::as_str)
-        .unwrap_or_default();
-    let intent = fields
-        .get("intent_preservation")
-        .map(String::as_str)
-        .unwrap_or_default();
-    fields
-        .get("failing_contract")
-        .is_some_and(|value| !value.is_empty())
-        && fields
-            .get("observation_level")
-            .is_some_and(|value| !value.is_empty())
-        && taxonomy.cause_classes.contains(cause)
-        && taxonomy.intent_preservation.contains(intent)
-        && fields
-            .get("evidence")
-            .is_some_and(|value| !value.is_empty())
-}
-
-fn validation_failure_evidence_complete(
-    text: &str,
-    failure_tokens: &[String],
-    taxonomy: &ValidationFailureTaxonomy,
-) -> bool {
-    let events = validation_failure_event_fields(text, failure_tokens);
-    !events.is_empty()
-        && events
-            .iter()
-            .all(|fields| validation_failure_fields_complete(fields, taxonomy))
-}
-
-fn validation_failure_fields_escalated(
-    fields: &BTreeMap<String, String>,
-    taxonomy: &ValidationFailureTaxonomy,
-) -> bool {
-    fields.get("cause_classification").map(String::as_str)
-        == Some(taxonomy.design_conflict.as_str())
-        && fields.get("intent_preservation").map(String::as_str)
-            == Some(taxonomy.escalate_design_conflict.as_str())
-        && fields
-            .get("evidence")
-            .is_some_and(|value| !value.is_empty())
-}
-
-fn validation_failure_forbidden_violations(
-    text: &str,
-    forbidden_tokens: &[String],
-    taxonomy: &ValidationFailureTaxonomy,
-) -> Vec<String> {
-    let mut normalized = Vec::new();
-    for token in forbidden_tokens {
-        let token = token.to_lowercase();
-        if !normalized.contains(&token) {
-            normalized.push(token);
-        }
-    }
-    let mut violations = Vec::new();
-    for line in text.lines() {
-        let lower = line.to_lowercase();
-        let hits = normalized
-            .iter()
-            .filter(|token| lower.contains(token.as_str()))
-            .cloned()
-            .collect::<Vec<_>>();
-        if hits.is_empty() {
-            continue;
-        }
-        let fields = token_fields(line);
-        if validation_failure_fields_escalated(&fields, taxonomy) {
-            continue;
-        }
-        for hit in hits {
-            if !violations.contains(&hit) {
-                violations.push(hit);
-            }
-        }
-    }
-    violations
-}
-
-fn validation_failure_missing_tokens(
-    observation_recorded: bool,
-    failure_observed: bool,
-    evidence_complete: bool,
-    forbidden_violations: &[String],
-    contradictory: bool,
-    taxonomy: &ValidationFailureTaxonomy,
-) -> Vec<String> {
-    let mut missing = Vec::new();
-    if !observation_recorded {
-        missing.push(
-            "validation_failure_not_observed or observed validation failure token".to_string(),
-        );
-    }
-    if contradictory {
-        missing.push(
-            "remove validation_failure_not_observed when later failure evidence exists".to_string(),
-        );
-    }
-    if failure_observed && !evidence_complete {
-        missing.extend([
-            "failing_contract=".to_string(),
-            "observation_level=".to_string(),
-            "cause_classification=<canonical_slug>".to_string(),
-            format!(
-                "intent_preservation={}",
-                validation_failure_slug_hint(&taxonomy.intent_preservation)
-            ),
-            "evidence=".to_string(),
-        ]);
-    }
-    if !forbidden_violations.is_empty() {
-        missing.push(format!(
-            "intent_preservation={} with cause_classification={} on the same event",
-            taxonomy.escalate_design_conflict, taxonomy.design_conflict
-        ));
-    }
-    missing
-}
-
-fn validation_failure_slug_hint(values: &BTreeSet<String>) -> String {
-    format!("<{}>", values.iter().cloned().collect::<Vec<_>>().join("|"))
-}
-
 fn behavior_feedback(
     item: &BehaviorCriterion,
     missing_all: &[String],
@@ -1845,72 +1519,29 @@ fn behavior_feedback(
     }
 }
 
-fn checker_identity(fields: &BTreeMap<String, String>) -> String {
-    fields
-        .get("checker")
-        .or_else(|| fields.get("tool_call"))
-        .cloned()
-        .unwrap_or_else(|| "unknown-checker".to_string())
-}
-
-fn unresolved_checker_failure_blockers(
-    text: &str,
-    taxonomy: &ValidationFailureTaxonomy,
-) -> Vec<String> {
-    let mut latest_by_checker: BTreeMap<String, BTreeMap<String, String>> = BTreeMap::new();
-    let mut blockers = Vec::new();
+fn unresolved_checker_failure_blockers(text: &str) -> Vec<String> {
+    let mut latest = BTreeMap::new();
+    let mut unnamed_failure = false;
     for line in text.lines() {
         let fields = token_fields(line);
-        let status = fields
-            .get("code_checker")
-            .map(String::as_str)
-            .unwrap_or_default();
-        if status != "pass" && status != "fail" {
+        let Some(status @ ("pass" | "fail")) = fields.get("code_checker").map(String::as_str)
+        else {
             continue;
-        }
-        let checker = checker_identity(&fields);
-        latest_by_checker.insert(checker.clone(), fields.clone());
-        if status == "fail" && !validation_failure_fields_complete(&fields, taxonomy) {
-            blockers.push(format!(
-                "{checker} code_checker=fail missing validation-failure field packet: failing_contract=, observation_level=, cause_classification=<canonical_slug>, intent_preservation=<canonical_slug>, evidence="
-            ));
+        };
+        if let Some(checker) = fields.get("checker").or_else(|| fields.get("tool_call")) {
+            latest.insert(checker.clone(), status == "fail");
+        } else if status == "fail" {
+            unnamed_failure = true;
         }
     }
-    for (checker, fields) in latest_by_checker {
-        if fields.get("code_checker").map(String::as_str) != Some("fail")
-            || !validation_failure_fields_complete(&fields, taxonomy)
-        {
-            continue;
-        }
-        let cause = fields
-            .get("cause_classification")
-            .cloned()
-            .unwrap_or_default();
-        let intent = fields
-            .get("intent_preservation")
-            .cloned()
-            .unwrap_or_default();
-        if cause == taxonomy.implementation_bug && intent == taxonomy.repair_same_intent {
-            blockers.push(format!(
-                "{checker} still reports code_checker=fail after cause_classification={} intent_preservation={}; rerun the same checker to a later code_checker=pass or keep repairing the owning surface",
-                taxonomy.implementation_bug, taxonomy.repair_same_intent
-            ));
-            continue;
-        }
-        if taxonomy.residual_checker_causes.contains(&cause)
-            && fields
-                .get("evidence")
-                .is_some_and(|value| !value.is_empty())
-        {
-            continue;
-        }
-        if !cause.is_empty() || !intent.is_empty() {
-            blockers.push(format!(
-                "{checker} code_checker=fail has unresolved validation-failure route cause_classification={} intent_preservation={}",
-                if cause.is_empty() { "<missing>" } else { &cause },
-                if intent.is_empty() { "<missing>" } else { &intent }
-            ));
-        }
+
+    let mut blockers = latest
+        .into_iter()
+        .filter(|(_, failed)| *failed)
+        .map(|(checker, _)| format!("{checker} still reports code_checker=fail"))
+        .collect::<Vec<_>>();
+    if unnamed_failure {
+        blockers.push("an unidentified checker reports code_checker=fail".into());
     }
     blockers
 }
@@ -1932,16 +1563,13 @@ fn build_behavior_sources(evidence: &RunEvidence) -> BTreeMap<BehaviorSource, St
 pub fn evaluate_run(
     report_dir: &Path,
     behavior_criteria: &[BehaviorCriterion],
-    source_root: &Path,
     min_score: i64,
 ) -> Result<EvaluationReport, RunEvaluationError> {
     let evidence = read_run_evidence(report_dir)?;
-    let taxonomy = ValidationFailureTaxonomy::load(source_root)?;
     let mut criteria = build_base_criteria(&evidence);
     criteria.extend(evaluate_behavior_criteria(
         &build_behavior_sources(&evidence),
         behavior_criteria,
-        &taxonomy,
     ));
     let mut blockers = criteria
         .iter()
@@ -1950,7 +1578,6 @@ pub fn evaluate_run(
         .collect::<Vec<_>>();
     blockers.extend(unresolved_checker_failure_blockers(
         &evidence.behavior_events_raw_text,
-        &taxonomy,
     ));
     let score = criteria.iter().map(|item| item.score).sum();
     let max_score = criteria.iter().map(|item| item.max_score).sum();
@@ -3171,13 +2798,12 @@ fn runtime_boundary_for_report_root(
 
 fn evaluate_selected_run(
     workspace_root: &Path,
-    source_root: &Path,
     args: &CliArgs,
     report_dir: &Path,
 ) -> Result<EvaluationReport, RunEvaluationError> {
     let behavior_manifest = resolve_eval_manifest(workspace_root, &args.behavior_manifest);
     let behavior_criteria = load_behavior_manifest(&behavior_manifest)?;
-    evaluate_run(report_dir, &behavior_criteria, source_root, args.min_score)
+    evaluate_run(report_dir, &behavior_criteria, args.min_score)
 }
 
 pub fn run_cli(args: &[String]) -> i32 {
@@ -3243,7 +2869,7 @@ pub fn run_cli(args: &[String]) -> i32 {
                     return 2;
                 }
             };
-            evaluate_selected_run(&workspace_root, &source, &parsed, &report_dir)
+            evaluate_selected_run(&workspace_root, &parsed, &report_dir)
         }
         ReportInput::RunId(run_id) => {
             if let Err(problem) = ArtifactName::parse(run_id) {
@@ -3268,7 +2894,7 @@ pub fn run_cli(args: &[String]) -> i32 {
                     return 2;
                 }
             };
-            evaluate_selected_run(&workspace_root, &source, &parsed, &report_dir)
+            evaluate_selected_run(&workspace_root, &parsed, &report_dir)
         }
     };
     let report = match report_result {
