@@ -5,7 +5,7 @@
 // upstream design ../../../../../templates/agents/agent_evaluation.md defines evaluation artifact shape
 // upstream design ../../../../../templates/agents/workflow_monitoring.md defines monitoring evidence
 // upstream implementation agent_canon_source_root.rs owns checkout and explicit source selection
-// upstream implementation eval_manifest_paths.rs resolves canonical and legacy Eval manifests
+// upstream implementation eval_manifest_paths.rs resolves Eval manifest inputs
 // upstream implementation report_artifact_checks.rs owns pure report artifact checks
 // upstream implementation runtime_boundary.rs owns the external output capability
 // downstream implementation ../../../../../tools/catalog.yaml registers the native CLI route

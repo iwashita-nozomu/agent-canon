@@ -4,7 +4,7 @@
 // upstream implementation ../src/run_evaluation.rs implements the evaluation API and CLI
 // upstream implementation ../src/agent_canon_source_root.rs owns checkout and explicit source selection
 // upstream implementation ../src/report_artifact_checks.rs owns pure report checks
-// upstream implementation ../src/eval_manifest_paths.rs owns canonical/legacy Eval source paths
+// upstream implementation ../src/eval_manifest_paths.rs owns Eval manifest input paths
 // upstream design ../../../../../eval/definitions/agent_behavior_eval.toml defines behavior criteria
 // @dependency-end
 
@@ -317,16 +317,17 @@ fn shared_schedule_work_log_and_final_review_checks_keep_their_oracles() {
 }
 
 #[test]
-fn canonical_manifest_path_and_legacy_alias_resolution_are_preserved() {
-    let root = Path::new("/repo");
+fn manifest_paths_use_the_canonical_default_or_the_exact_supplied_path() {
+    let root = std::env::temp_dir().join("repo");
+    let canonical = eval_manifest_path("agent_behavior_eval.toml");
+    assert_eq!(canonical, Path::new("eval/definitions/agent_behavior_eval.toml"));
+    assert_eq!(resolve_eval_manifest(&root, &canonical), root.join(&canonical));
     assert_eq!(
-        resolve_eval_manifest(root, "eval/definitions/agent_behavior_eval.toml"),
-        root.join("eval/definitions/agent_behavior_eval.toml")
+        resolve_eval_manifest(&root, "agents/evals/agent_behavior_eval.toml"),
+        root.join("agents/evals/agent_behavior_eval.toml")
     );
-    assert_eq!(
-        resolve_eval_manifest(root, "agents/evals/agent_behavior_eval.toml"),
-        root.join("eval/definitions/agent_behavior_eval.toml")
-    );
+    let external = std::env::temp_dir().join("explicit_eval.toml");
+    assert_eq!(resolve_eval_manifest(&root, &external), external);
 }
 
 #[test]

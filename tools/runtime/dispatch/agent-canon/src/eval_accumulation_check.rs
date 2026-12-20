@@ -5,7 +5,7 @@
 // upstream design ../../../../../eval/definitions/eval_result_families.toml eval family artifact registry
 // upstream design ../../../../../documents/runtime/runtime-log-archive.md eval archive contract
 // upstream implementation eval_archive_paths.rs resolves archive and optional runtime-local family paths
-// upstream implementation eval_manifest_paths.rs resolves canonical and legacy registry paths
+// upstream implementation eval_manifest_paths.rs resolves Eval registry inputs
 // upstream implementation runtime_boundary.rs owns external artifact reads and compact summary writes
 // upstream implementation prompt_capture.rs owns prompt secret redaction patterns
 // upstream implementation python_json.rs owns Python-compatible JSON values, parsing, and equality
