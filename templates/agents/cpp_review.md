@@ -7,7 +7,6 @@ upstream design ../../agents/canonical/ARTIFACT_PLACEMENT.md artifact placement 
 @dependency-end
 -->
 
-
 ## Reader Map（読者 map）
 
 この review は C/C++ の責務境界、header/implementation、ownership、build/test entrypoint、
@@ -17,11 +16,6 @@ project は対象にしますが、template root に top-level CMake を要求�
 - purpose:
 - intended reader and decision:
 - what this review contains:
-- owner / OOP and type boundary:
-- design-to-implementation trace:
-- dependency / side-effect map:
-- algorithm contract before tests:
-- necessary-and-sufficient oracle:
 - cleanup and readback:
 
 {{>review_contract}}

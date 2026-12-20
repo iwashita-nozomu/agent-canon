@@ -8,21 +8,14 @@ upstream design ../../documents/design/dependency-manifest-design.md dependency 
 @dependency-end
 -->
 
-
 - Run ID: {\{RUN_ID}}
 - Task: {\{TASK}}
 - Owner: {\{OWNER}}
 
 ## Reader Map（読者 map）
 
-この template は implementation-facing な detailed design packet を所有します。handoff 前に
-goal、abstract design frame、Failure Cause And Conflict Intent の evidence/owner と escalation/rejection
-evidence、Alternatives And Independent Review の evidence、reuse survey、requirement packet、implementation
-source packet、side-effect map、reader path、clause mapping、file-by-file design、trace、naming
-plan、validation、rollback、risk を埋めます。unresolved responsibility、naming、validation、
-API-shape claim を owning review gate が判定できない場合だけ detailed design review を選択します。
-selected gate の判定後、implementation worker はこれを source packet として使い、unresolved gap
-は local implementation judgment ではなく owning design route に戻します。
+実装へ渡す詳細設計です。担当レビューだけで決められない責務・命名・検証・API の主張が
+残る場合に詳細設計レビューを選びます。未解決の設計判断は実装者に委ねず、設計担当へ戻します。
 
 ## Design Review Handoff（design review handoff）
 
@@ -40,7 +33,7 @@ selected gate の判定後、implementation worker はこれを source packet �
 
 ## Goals（目標）
 
-<!-- implementation-facing な言葉で design goal を記述します。implementation が従う design document を作ることが目標です。 -->
+<!-- 実装で達成する目標を記録します。 -->
 
 ## Abstract Design Frame（抽象 design frame）
 
@@ -100,13 +93,11 @@ selected gate の判定後、implementation worker はこれを source packet �
 
 ## Upstream Requirement Packet（upstream 要件 packet）
 
-
 ## Installed Libraries And Existing Implementation Survey（library と既存実装の調査）
 
 <!-- implementation shape を決める前に調べた dependency surface、installed library、既存 helper/module/test/doc を列挙します。各候補を reused、extended、replaced、rejected のどれにしたか、新規追加時に既存 library/implementation で足りない理由を記録します。 -->
 
 ## Implementation Source Packet（implementation source packet）
-
 
 <!-- semantic delta がある場合は run-local semantic_responsibility_contract.toml instance を含めます。reusable template から生成し、implementation 前に読みます。 -->
 

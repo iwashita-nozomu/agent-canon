@@ -8,7 +8,6 @@ upstream design ../../documents/design/dependency-manifest-design.md dependency 
 @dependency-end
 -->
 
-
 - Run ID: {\{RUN_ID}}
 - Task: {\{TASK}}
 - Owner: {\{OWNER}}
@@ -27,7 +26,7 @@ upstream design ../../documents/design/dependency-manifest-design.md dependency 
 | Hypothesis | Snapshot Ref | Reachable Input / Control Path | Contract Ref | Witness / Static Proof | Adjudication | Reason Code | Evidence Ref | Follow-Up Action |
 | ---------- | ------------ | ----------------------------- | ------------ | ---------------------- | ------------ | ----------- | ------------ | ----------------- |
 
-<!-- reviewer output は仮説入力です。decision-owning reviewer は current snapshot、reachable path、contract、witness/static proof がそろい、behavior、owner/design boundary、correctness、validation、publication state のいずれかを変える仮説だけを受け付けます。却下行は reason_code と evidence_ref を使い、edit、revert、rollback、publication を許可しません。 -->
+<!-- 採否は Review Contract に従います。却下行は編集・revert・rollback・公開を許可しません。 -->
 
 ## Reuse And Style Findings（reuse と style の指摘）
 
@@ -63,7 +62,7 @@ upstream design ../../documents/design/dependency-manifest-design.md dependency 
 
 ## Revision Loop（改訂ループ）
 
-<!-- behavior、owner/design boundary、correctness、validation、publication state を変える accepted finding だけを記録します。rejected hypothesis は reason_code/evidence_ref を保持します。 -->
+<!-- 採用した指摘への対応を記録します。 -->
 
 ## Review Rejection Response Review（reject 応答レビュー）
 
@@ -79,6 +78,4 @@ upstream design ../../documents/design/dependency-manifest-design.md dependency 
 
 ## Decision（判定）
 
-<!-- Record the selected reviewer decision and finding dispositions. A selected owning gate performs a focused rerun after
-     an accepted behavior, owner-boundary, correctness, validation, or
-     publication change. -->
+<!-- Record the selected reviewer decision and finding dispositions. -->

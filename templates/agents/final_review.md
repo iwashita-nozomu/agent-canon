@@ -8,7 +8,6 @@ upstream design ../../documents/design/dependency-manifest-design.md dependency 
 @dependency-end
 -->
 
-
 - Run ID: {\{RUN_ID}}
 - Task: {\{TASK}}
 - Owner: {\{OWNER}}
@@ -31,7 +30,6 @@ upstream design ../../documents/design/dependency-manifest-design.md dependency 
 
 ## Planned Work Completion Review（planned work 完了レビュー）
 
-
 ## Cross-Doc Coverage Review（文書横断 coverage レビュー）
 
 <!-- task が 1 つの document tree branch に閉じず、受入れ前に関連 cross-cutting packet docs を考慮したか確認します。task に影響する review policy、guardrail、lifecycle docs、migration/integration docs を無視していれば revise とします。 -->
@@ -42,7 +40,7 @@ upstream design ../../documents/design/dependency-manifest-design.md dependency 
 
 ## Review Finding Incorporation Review（review finding 反映レビュー）
 
-<!-- selected owning review gate と明示的に有効化した specialist finding が implementation に反映されたか、または明示的に escalate されたか確認します。reviewer output は仮説入力であり、accepted finding には current snapshot、reachable path、contract、witness/static proof が必要です。rejected finding は reason_code/evidence_ref を持ちます。 -->
+<!-- Review Contract に従い、担当レビューと選択した専門レビューの指摘の反映・エスカレーションを確認します。 -->
 
 ## Review Rejection Response Review（reject 応答レビュー）
 

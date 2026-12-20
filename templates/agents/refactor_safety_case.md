@@ -7,7 +7,6 @@ upstream design ../../agents/canonical/ARTIFACT_PLACEMENT.md artifact placement 
 @dependency-end
 -->
 
-
 ## Reader Map（読者 map）
 
 この safety case は、behavior contract を保った構造変更の責務、path mapping、OOP boundary、
@@ -17,7 +16,6 @@ regression oracle、integration risk、cleanup を記録します。
 - intended reader and decision:
 - what this case contains:
 - canonical owner / structural boundary:
-- design-to-implementation trace:
 - validation and readback:
 - lifecycle cleanup owner:
 

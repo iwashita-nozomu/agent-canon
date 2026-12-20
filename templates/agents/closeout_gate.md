@@ -64,8 +64,9 @@ downstream design workflow_monitoring.md records in-workflow monitoring and self
 
 - verifier_status: pass
 - auditor_status: resolved
-<!-- selected owning gate の判定が完了したら required_reviews_complete を yes にし、review が無効なら not_applicable にします。 -->
+
 - validation_complete: yes
+<!-- required_reviews_complete: 選択したレビュー完了で yes、未選択なら not_applicable。 -->
 - request_contract_complete: yes
 - overall_delivery_complete: yes
 - `repo_wide_static_analysis_complete`: `yes` for full static analysis, or `profile_selected` when the runtime profile selected targeted validation
@@ -73,10 +74,10 @@ downstream design workflow_monitoring.md records in-workflow monitoring and self
 - canonical_format_check_status: pass
 - canonical_dispatcher_schema_status: pass
 - review_findings_integrated: yes
-<!-- repair 後の focused recheck が完了したら focused_recheck_complete を yes にし、initial review で blocker が無ければ not_applicable にします。 -->
+<!-- focused_recheck_complete: 修正後の再確認で yes、初回に阻害要因がなければ not_applicable。 -->
 - tool_warnings_resolved: yes
 - subagents_closed: yes
-<!-- diff-check gate が有効で完了したら diff_check_agent_complete を yes にし、それ以外は not_applicable にします。 -->
+<!-- diff_check_agent_complete: 選択した diff-check が完了したら yes、未選択なら not_applicable。 -->
 - canonical_tree_head_complete: yes
 - agent_evaluation_complete: yes
 - runtime_log_archive_synced: yes
@@ -183,13 +184,11 @@ downstream design workflow_monitoring.md records in-workflow monitoring and self
 - diff_check_latest_diff_ref:
 - diff_check_artifact:
 
-
 ## Canonical Tree-Head Evidence（canonical tree-head evidence）
 
 <!-- tracked tree に残した canonical design-document path と implementation path を記録し、削除または absent を確認した non-canonical draft、copied implementation、snapshot、mirrored directory、backup file を記録します。tree に durable truth surface が複数ある間は completion を unlock しません。 -->
 
 ## Report Artifact Placement Evidence（report artifact placement evidence）
-
 
 - report_artifact_placement_status:
 - report_artifact_outside_current_run_bundle:
@@ -199,11 +198,11 @@ downstream design workflow_monitoring.md records in-workflow monitoring and self
 
 ## Agent Evaluation Evidence（agent evaluation evidence）
 
-<!-- evaluation reviewer が `tools/bin/agent-canon run-evaluation --report-dir <this-run> --behavior-manifest eval/definitions/agent_behavior_eval.toml --write` を実行し、生成した agent_evaluation.md の status、score、feedback action、learning capture decision を記録します。evaluation_status が pass でない、または feedback_actions_resolved が yes でない間は completion を unlock しません。evaluation は active signal、Behavior Events、intervention、skill/config/workflow/memory improvement decision の workflow_monitoring.md evidence を含めます。 -->
+<!-- 旧評価の判定・スコア・対応・改善判断。現行タスクに評価台帳の生成を要求しません。 -->
 
 ## Runtime Log Archive Evidence（runtime log archive evidence）
 
-<!-- active run を `tools/bin/agent-canon runtime-log-archive-git archive-agent-report --report-dir reports/agents/<run-id>` で archive し、`tools/bin/agent-canon runtime-log-archive-git push`、`tools/bin/agent-canon runtime-log-archive-git check-clean --porcelain` を user-facing completion 前に実行します。蓄積 runtime family を意図的に集める場合だけ broad `sync` を使います。archive が dirty、誤った `logs/<environment-key>-<chat-key>` branch、foreign repo-key の dirty path/commit tree を含む場合は closeout を unlock しません。archive/push が commit したか no-op か、archive branch と repo key を記録します。 -->
+<!-- 旧記録のアーカイブ・ブランチ・公開状態。現行の運用は Runtime Log Archive を参照し、この様式のために実行しません。 -->
 
 - runtime_log_archive_sync_command:
 - runtime_log_archive_sync_status:

@@ -8,7 +8,6 @@ upstream design ../../documents/design/dependency-manifest-design.md dependency 
 @dependency-end
 -->
 
-
 - Run ID: {\{RUN_ID}}
 - Task: {\{TASK}}
 - Owner: {\{OWNER}}
@@ -19,19 +18,12 @@ upstream design ../../documents/design/dependency-manifest-design.md dependency 
 
 ## Reader Map（読者 map）
 
-この template は owning gate だけでは判定できない独立した unresolved design claim がある場合に
-だけ materialize します。選択時は implementation 前の detailed design artifact 自体の review を
-所有します。対象の exact design artifact を記録し、document completeness、reuse/style、cross-doc
-coverage、upstream requirement、abstract design frame、evidence、assumption、parent-doc alignment、
-source packet、side effect、canonical tree head、naming、design-to-implementation trace、readiness
-を確認してから approve、revise、escalate を判定します。top-down の読者経路は document-flow
-review artifact が別に確認し、この template は hidden assumption なしに reviewed design から
-implementation を進められるかを確認します。approve は以下に記録した current artifact だけに
-適用します。
+担当レビューだけでは判定できない主張が残る場合に、実装前の詳細設計をレビューします。
+承認は記録した版だけに適用し、通読順は文書の読者経路レビューで扱います。
 
 ## Design Artifact Under Review（review 対象 design artifact）
 
-<!-- この gate が選択されたら exact design_brief.md path、revision または section set、source packet、reviewer separation evidence を記録します。review target が chat summary、implementation diff、worker summary、stale design artifact なら revise とします。 -->
+<!-- 対象は現行の設計資料。チャット・実装差分・作業者の要約・旧版だけなら revise。 -->
 
 - Design artifact path:
 - Design revision or section set:
@@ -107,7 +99,7 @@ supporting property があることを確認します。hard-edge closure は se
 
 ## Implementation Readiness Review（implementation readiness レビュー）
 
-<!-- design が実際に implementation-ready で、最重要の pre-implementation gate を通るか確認します。top-down document readability は document_flow_review.md が別に扱います。 -->
+<!-- 未記載の仮定を補わずに設計資料から実装できるか確認します。 -->
 
 ## Revision Loop（改訂ループ）
 
