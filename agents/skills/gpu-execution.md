@@ -14,53 +14,22 @@ downstream implementation ../../.codex/personal/skills/gpu-execution/SKILL.md Co
 
 ## 通常の実行
 
-プロジェクトの規定entrypointを、既存のGPU・image・資源設定のまま先に実行します。
-実行前に`nvidia-smi`、backend確認、環境探索を挟みません。GPUを使うという理由だけで、
-専用runnerや追加の承認手順へ移りません。
+既存の規定 entrypoint を GPU・image・mount・資源設定のまま先に実行します。事前の環境探索・承認・予約・receipt・wrapper は不要です。成功後に GPU を選び直さず、非JAXの処理にJAX/XLAを設定しません。
 
-既存の規定経路がnative Dockerで、単一deviceの`GPU`、`IMAGE`、commandと引数が
-既に与えられている場合の形です。別の既存entrypointをこの例で置き換えません。
+下記は native Docker が規定経路で、単一 `GPU`、`IMAGE`、コマンドと引数が既知の場合だけの例です。
 
 ```bash
 docker run --rm --gpus "device=$GPU" "$IMAGE" "$@"
 ```
 
-成功したら経路の再確認は不要です。GPU指定を手動で選び直したり、任意設定の未確認を
-理由に止めたりしません。必要なdevice選択と資源保護は既存entrypointに任せます。
-
-通常経路に`agent-canon run-gpu-command`、`run_gpu_container.sh`、XML解析、PIDの名前空間照合、
-UUID lock、post-lock再観測、plan/fingerprint/receiptを要求しません。
-最小空きメモリ値の手入力や、JAXを使わないcommandへのJAX/XLA設定も不要です。
-必要な設定、mount、資源上限はプロジェクトの既存Docker実行設定を使います。
-
 ## 空き確認と失敗の扱い
 
-実行が失敗した場合に、その出力と終了コードから必要な経路検証を行います。
-GPUの可視性・使用状況が原因候補なら、Docker daemon側の`nvidia-smi`を確認します。
-アプリのassertionだけでGPU環境不良と決めず、client側の一覧と取り違えません。
-空きの確認はその時点の観測であり、排他予約ではありません。既知の他者の計算を奪ったり、
-そのprocessを停止したりせず、空きを判断できない場合は不明と伝えます。
-表示用processが存在することや、別名前空間のPIDを解決できないことだけを理由に、
-通常実行へ厳格なadmissionのUNKNOWN判定を持ち込みません。
-
-Dockerの終了コードと実際のエラーをそのまま扱います。個別GPUの指定に失敗しても、
-無断で`--gpus all`へ広げたり、別daemonへ切り替えたり、driver設定を書き換えたりしません。
-既存の資源上限、権限境界、利用者の再実行禁止は変更しません。
+実際の終了コード・出力から調べ、GPU可視性・使用状況が疑わしいときだけ daemon 側の `nvidia-smi` を確認します。アプリの assertion、表示プロセス、別名前空間の PID 不明だけで GPU 不良や通常実行の禁止を判断しません。空きは観測時点の情報で予約ではありません。不明なら明記し、他者の処理を停止・横取りしません。無断で `--gpus all`、別daemon、driver変更へ逃がさず、資源上限、権限、再実行禁止の指示を守ります。
 
 ## 必要な場合だけ使う経路
 
-排他予約が明示的に必要な場合だけ、[admission設計](../../documents/experiments/gpu-direct-command.md)
-の既存adapterを使います。ここではその実装や検証条件を緩めません。
-managedなtopic、case、snapshot、artifact lifecycleが必要な場合だけ、
-[experiment-lifecycle](experiment-lifecycle.md)へ進みます。
-通常のpytest、benchmark、診断を実行するだけなら、どちらも前提にしません。
+明示された排他予約だけ [admission](../../documents/experiments/gpu-direct-command.md)、管理対象の topic・case・snapshot・artifact だけ [experiment-lifecycle](experiment-lifecycle.md) を使います。通常の pytest、benchmark、診断には不要です。
 
 ## 検証と報告
 
-指定GPU、実行command、終了コード、必要な出力を既存の作業記録へ残します。
-GPUを使ったという主張は、そのcommandが実際にGPU backendを使用した結果で確認します。
-JAXを使う場合だけ、container内で`jax.default_backend() == "gpu"`を確認します。
-CPU-onlyやfake commandの成功を実機GPU検証と扱わず、実機未実行ならその点を明記します。
-
-
-Dockerのindex/UUID指定は[公式GPU文書](https://docs.docker.com/engine/containers/gpu/)を参照します。
+指定GPU、コマンド、終了コード、必要な出力を記録します。実機GPU使用は実際のbackendで確認し、JAXだけコンテナ内の `jax.default_backend() == "gpu"` を確認します。CPU・疑似実行を実機の証拠にせず、未実行も明記します。index/UUIDは [Docker公式](https://docs.docker.com/engine/containers/gpu/) を参照します。

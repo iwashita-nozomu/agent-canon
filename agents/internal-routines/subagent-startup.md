@@ -18,23 +18,11 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/catalog/s
 
 ## Contract
 
-The canonical internal startup route is:
-
 ```text
 agents/internal-routines/subagent-startup.md
 ```
 
-Historical startup labels such as `subagent-beginning`,
-`_subagent-beginning`, `subagent-startup`, and `_subagent-startup` are not
-public skills, are not accepted route aliases, and must not be added to
-prompt-routing lists. The leading underscore marks old private/internal label
-text, not a public skill namespace.
-
-Public skills remain plain hyphen-case, catalog-backed, and discoverable through
-`agents/skills/catalog.yaml` plus `.codex/personal/skills/<skill>/SKILL.md`. Do not add
-these historical startup labels to public `SKILLS`, `ACTIVE_SKILLS`,
-`agents/skills/catalog.yaml`, `.codex/config.toml`, `agent-canon route --name` aliases,
-or public prompt-routing skill lists.
+The historical labels `subagent-beginning`, `_subagent-beginning`, `subagent-startup`, `_subagent-startup` are not public names or aliases. Exclude them from `SKILLS`, `ACTIVE_SKILLS`, prompt routes, route CLI aliases, `.codex/config.toml` and the public catalog. Public hyphen-case names are catalog-backed and discovered via `.codex/personal/skills/<skill>/SKILL.md`.
 
 ## Handoff Use
 
@@ -42,9 +30,4 @@ or public prompt-routing skill lists.
 
 ## Guided Debugging Reader
 
-The parent applies [user-guided debugging](../skills/user-guided-debugging.md#use-when)
-when the user requests that cadence. It owns the work directly and does not
-launch or reuse a child for that work. Normal delegation needs no read of this
-Skill. If the cadence changes while a child is active, contact only the affected
-child: stop its affected operations and return the evidence to the parent without
-starting new work. Preserve actual writer state and unresolved results.
+When [user-guided debugging](../skills/user-guided-debugging.md#use-when) is requested, the parent executes directly without launching/reusing a child. Normal delegation skips this Skill. If cadence changes mid-run, contact only the affected child to stop its operations and return evidence, preserving writer state and unresolved results.
