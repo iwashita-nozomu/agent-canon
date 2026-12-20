@@ -10,45 +10,19 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/catalog/t
 -->
 
 # Repo-Local Tool Imports
-
-This document records repo-local tools found during the 2026-05-05 consolidation
-pass and how they were handled. Future passes should turn this into a PR
-instead of direct updates.
+This is the historical 2026-05-05 import ledger. Use Git history for the original inventory; use the live catalog for current tools.
 
 ## Reader Map
 
-- Owns the historical ledger for repo-local tool imports and their canonical
-  disposition.
-- Main path: Source Repositories Checked, Ledger Versus Catalog, Promoted To
-  Canonical Tool Families, Retired Legacy Imports, Explicitly Not Overwritten,
-  and Additional Local Preference Captured.
-- Read this when auditing how local scripts were promoted, retired, or left in
-  source repositories.
-- Boundary: the live machine-readable tool registry is `tools/catalog.yaml`;
-  this file is historical disposition evidence.
+Check this ledger for disposition, not as a command list.
 
 ## Source Repositories Checked
 
-- `/mnt/l/workspace/agent-canon`
-- `/mnt/l/workspace/experiment_runner`
-- `/mnt/l/workspace/jax_solver_util`
-- `/mnt/l/workspace/project_template`
-- `/mnt/l/workspace/test2`
-
-The main tool growth was in `/mnt/l/workspace/jax_solver_util/scripts/`.
+AgentCanon, ExperimentRunner, jax_solver_util, project_template, and test2; most local scripts came from jax_solver_util.
 
 ## Ledger Versus Catalog
 
-This document is the historical import-disposition ledger. The live
-machine-readable AgentCanon tool registry is `tools/catalog.yaml`, validated by
-`tool_catalog.rs`.
-When a tool is promoted, left in the source repository, deleted, or converted
-into a compatibility wrapper, update both this ledger and the corresponding
-catalog entry. The catalog entry must also classify the imported tool with
-`audience` and `placement` so a promoted user entrypoint is not mixed with a
-skill-only helper, workflow gate, support library, or compatibility wrapper.
-AgentCanon no longer keeps `tools/legacy/` provenance paths; update-route
-legacy subtree wording is unrelated to tool import disposition.
+A focused promotion/retirement updates this disposition and the canonical [catalog](../../tools/catalog.yaml) with audience/placement. No restored `tools/legacy/` paths.
 
 ## Promoted To Canonical Tool Families
 
@@ -68,17 +42,8 @@ legacy subtree wording is unrelated to tool import disposition.
 
 ## Retired Legacy Imports
 
-The following tools were historically discovered under
-`/mnt/l/workspace/jax_solver_util/scripts/` but are no longer retained inside
-AgentCanon. They are project-specific, stale compared with current AgentCanon,
-or need separate review before promotion. Keep them in the source repository or
-promote them through a focused PR; do not restore `tools/legacy/`.
+Project-specific, stale or unreviewed legacy scripts remain in their source repo or Git history, not AgentCanon. Do not restore `tools/legacy/`.
 
-- `create_toml.sh`
-- `docker_dependency_validator.py`
-- `extract_deps_from_svg.sh`
-- `guide.sh`
-- `run_week1_tests.py`
 - `setup_week1_env.py`
 - `verify_week1.py`
 - `security/*`
@@ -96,12 +61,4 @@ The active CI and Markdown tooling retain their existing owners. Custom AgentTea
 
 ## Additional Local Preference Captured
 
-jax_solver_util had a local AgentCanon memory note requiring OOP readability
-and algorithm-contract checks in implementation/experiment paths. The shared
-canon now keeps the single Rust algorithm-contract checker and runs it from
-`tools/validation/ci/runners/run_all_checks.sh` when a repo has a `python/` tree.
-
-The jax_solver_util local diff that excluded `python/jax_util`,
-`python/tests`, and several tool families from the explicit-`Any` gate was not
-promoted because it is repo-specific and weakens the shared BasedPyright
-`reportExplicitAny` policy.
+Project-specific BasedPyright `reportExplicitAny` exclusions were not imported. The existing shared CI route owns algorithm-contract verification for repositories with a `python/` tree.

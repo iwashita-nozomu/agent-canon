@@ -10,22 +10,6 @@ downstream design ../../ROOT_AGENTS.md common consumer base
 
 # Consumer root instruction composer
 
-The native `compose-consumer-entrypoint` command creates a consumer-owned
-regular [AGENTS.md](../../AGENTS.md) from three explicit inputs: AgentCanon
-[ROOT_AGENTS.md](../../ROOT_AGENTS.md), consumer-specific text, and the output
-path. The source checkout is used only to record its current
-commit in the managed comment marker. The output contains the exact input
-bytes, fixed separators, and their SHA-256 digests, so a consumer can read it
-without an AgentCanon checkout or runtime.
+The maintainer's `compose-consumer-entrypoint --base <ROOT_AGENTS.md> --specific <consumer-text> --output <AGENTS.md>` writes exact input bytes, separators and SHA-256 digests with current AgentCanon commit provenance. Set `--source-root` when outside that checkout. The resulting regular root file needs no AgentCanon checkout or runtime.
 
-An absent output is created atomically. An existing unmarked file, symlink,
-directory, or partial managed file fails without changing it. A valid managed
-file may be refreshed from the current exact inputs. Nested [AGENTS.md](../../AGENTS.md) files
-are outside this operation, and `AGENT.md` is not a supported alias.
-
-The command is a maintainer workflow helper. Invoke the native CLI with explicit
-`--base`, `--specific`, `--output`, and (when the working directory is not the
-source checkout) `--source-root` values. The composer reads the named files and
-Git commit through fixed argv; it does not load consumer source modules or add a
-Python adapter. Do not add a vendor, submodule, symlink, updater, or runtime
-projection to the consumer.
+Create atomically or refresh only a valid managed file. Unmarked/partial files, directories and symlinks fail unchanged. Nested entries and `AGENT.md` are out of scope. The composer uses fixed argv and named inputs, not consumer modules, a Python adapter, vendor/submodule/links, updater or resident projection.
