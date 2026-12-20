@@ -14,30 +14,13 @@ downstream design ../../agents/canonical/CLI_ENTRYPOINTS.md typed command exampl
 
 ## Execution boundary
 
-AgentCanon tools run in the shared non-root tool container created by
-`bootstrap.sh`. The AgentCanon source and selected project targets are mounted
-read-only unless an exact mutation capability is registered. Python/Rust
-caches, logs, reports, receipts, Cargo targets, and temporary files remain in
-the explicit external runtime root.
-
-Project builds, tests, GPU execution, and application dependencies remain in
-the project-owned execution environment. The tool container does not execute
-project commands.
+Use the [runtime execution planes](../../tools/README.md#execution-planes) and [artifact boundary](../../tools/README.md#artifact-and-archive-route); project builds, tests, GPU, and dependencies remain project-owned.
 
 ## Public command routes
 
-- Compare committed source with `git diff --stat BASE HEAD -- src`. For a compressed snapshot size, use `git archive --format=tar REV -- src | gzip -n -6 | wc -c` with identical paths and tools for both revisions. This is archive size, not a code-quality score or the historical v2 measurement.
-- `bootstrap.sh ... tool run --root <target> <catalog-id> -- <args...>` runs a
-  typed catalog entry through the authenticated runtime.
-- `bootstrap.sh ... exec --root <target> -- <argv...>` runs an explicit argv
-  command selected by the caller.
-- `bootstrap.sh ... eval collect` and `eval sync` own evaluation collection and
-  publication to `agent-canon-log`.
-- `bootstrap.sh ... codex prepare|launch` owns the isolated runtime-local Codex
-  home.
+Use [typed tools and caller commands](../../agents/canonical/CLI_ENTRYPOINTS.md#tool-commands), [Codex](../../agents/canonical/CLI_ENTRYPOINTS.md#task-and-codex-routes), and [eval](../../agents/canonical/CLI_ENTRYPOINTS.md#evaluation-and-archive). No vendor, source projection, flat global Python tool, Host Cargo fallback or `tools/agent-canon` alias.
 
-There is no `tools/agent-canon` alias, vendor checkout, source projection,
-global Python executable, or Host Cargo fallback.
+For size compare `git diff --stat BASE HEAD -- src`, or `git archive --format=tar REV -- src | gzip -n -6 | wc -c` with matched paths/tools for archive bytes, not a quality score.
 
 ## Tool families
 
@@ -91,14 +74,4 @@ Keep guide additions, moves, and removals connected through the existing
 
 ## Validation
 
-Validate the selected owner rather than every tool family:
-
-```bash
-tools/bin/agent-canon tool-catalog
-agent-canon check-convention-compliance
-tools/bin/agent-canon docs check-bootstrap --root .
-```
-
-Container behavior is validated with `bootstrap.sh install -> target
-add -> tool/eval -> stop -> uninstall` and exact resource absence readback.
-Do not use `docker system prune`.
+Use [selected owner checks](../../tools/README.md#validation) and [exact bootstrap readback](../runtime/bootstrap-runtime.md#installation-diagnostics). Catalog and convention checks apply to their changed contracts; never use broad Docker cleanup.

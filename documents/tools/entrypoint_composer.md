@@ -10,6 +10,4 @@ downstream design ../../ROOT_AGENTS.md common consumer base
 
 # Consumer root instruction composer
 
-The maintainer's `compose-consumer-entrypoint --base <ROOT_AGENTS.md> --specific <consumer-text> --output <AGENTS.md>` writes exact input bytes, separators and SHA-256 digests with current AgentCanon commit provenance. Set `--source-root` when outside that checkout. The resulting regular root file needs no AgentCanon checkout or runtime.
-
-Create atomically or refresh only a valid managed file. Unmarked/partial files, directories and symlinks fail unchanged. Nested entries and `AGENT.md` are out of scope. The composer uses fixed argv and named inputs, not consumer modules, a Python adapter, vendor/submodule/links, updater or resident projection.
+Maintainers invoke `compose-consumer-entrypoint --base <ROOT_AGENTS.md> --specific <consumer-text> --output <AGENTS.md>`. Set `--source-root` when outside the AgentCanon checkout. The regular root file is source-free; its [atomic publication and rejection rules](../design/entrypoint-owner-map.md#consumer-root-composition) are canonical. Do not target nested entries or use a vendor, submodule, updater or runtime projection.

@@ -28,43 +28,9 @@ use `bootstrap.sh` with the explicit install, control and project roots below.
 
 ## Execution planes
 
-Use the top-level [`bootstrap.sh`](../bootstrap.sh) for the shared AgentCanon
-runtime. It requires an authorized control root. The default runtime is the
-bootstrap-owned ignored `.runtime/` under the explicit control root:
+Use the installed [host bootstrap](../agents/canonical/CLI_ENTRYPOINTS.md#host-entrypoint). [Runtime boundaries](../documents/runtime/bootstrap-runtime.md#hostcontainer-activation-boundary) distinguish the offline resident from host Docker/Git/credentials and from project execution. Source changes require explicit authority and do not contain runtime output.
 
-```bash
-/absolute/path/to/agent-canon/bootstrap.sh \
-  --repository-root /absolute/path/to/agent-canon \
-  --control-parent-root <authorized-control-root> <operation>
-```
-
-| Plane | Owner | Examples | Side-effect rule |
-| --- | --- | --- | --- |
-| `tool-container` | shared AgentCanon runtime | Rust CLI, Python tools, catalog-native CLI | one non-root container; source read-only; external artifacts |
-| `host-adapter` | bootstrap/host | Docker, Git/archive, Codex launch | typed allowlist; credentials stay host-side |
-| `project-container` | parent project | product build, test runner, GPU | project-owned Docker/test contract |
-| `source` | AgentCanon checkout | policy/docs/design edits | explicit mutation only; no runtime output |
-
-For a project-owned GPU workload, follow
-[gpu-execution](../agents/skills/gpu-execution.md): run the prescribed command
-with its configured GPU/image first; diagnose the relevant route only after
-failure. Native Docker below applies when it is already the project's route.
-No AgentCanon runner or admission environment is required for ordinary runs.
-
-```text
-docker run --rm --gpus device=<selected-GPU> <image> <argv...>
-```
-
-This is a project execution route, not a requirement of the AgentCanon tool
-container. The [admission adapter](../documents/experiments/gpu-direct-command.md)
-is optional and applies only when reservation is explicitly required.
-
-The AgentCanon runtime uses one shared image and at most one resident container
-per authorized control root. It does not create project/task-specific images,
-containers, virtualenvs, Cargo toolchains, or volumes. Docker daemon rootful vs
-rootless mode is irrelevant to the route; the container process is always
-non-root. The container has no Docker socket, host HOME, global Codex state,
-GitHub token, SSH agent, or general network.
+For project GPU work select its [configured GPU route](../agents/skills/gpu-execution.md); [admission](../documents/experiments/gpu-direct-command.md) is optional when reservation is requested. Ordinary runs do not need AgentCanon's tool resident.
 
 ## Public commands
 
@@ -156,64 +122,18 @@ catalog/checker owners rather than adding a second README registry.
 
 ## Artifact and archive route
 
-Tool output, cache, Cargo target, SQLite, reports, hook events, dashboards,
-evals, and temporary files go to task-specific directories below the external
-runtime root. Do not rely on source-local `reports/`, `.agent-canon/`,
-`target/`, `$HOME/.cache`, or `$HOME/.local` defaults.
-
-Existing eval producers remain the producer owner. `eval collect` creates a
-versioned collection in the runtime spool; `eval sync` invokes the native
-runtime-log archive command to publish to the separate
-[`agent-canon-log`](https://github.com/iwashita-nozomu/agent-canon-log)
-repository. Archive branch/retention belong to that repository. Publication is
-successful only after remote ref/tree/blob readback; failure retains spool and
-receipt for retry. See [Runtime Log Archive](../documents/runtime/runtime-log-archive.md).
+Use the [external runtime path rules](../documents/runtime/bootstrap-runtime.md#one-command-family) and [archive publication/readback](../documents/runtime/runtime-log-archive.md#publication-sequence). Tool/cache/report output has no implicit source or home fallback.
 
 ## Host adapters and credentials
 
-Bootstrap host operations are typed and allowlisted: Docker image/container
-lifecycle, target Git identity, archive clone/fetch/commit/push/readback, and
-the explicitly scoped embedding request. Issue/PR publication is owned by the
-GitHub workflow and is not an arbitrary bootstrap shell operation. Unknown
-options, shell fragments, arbitrary remotes, and arbitrary URLs are rejected.
+The [host adapter registry](../documents/design/agent-canon-bootstrap-tool-runtime.md#shellcontainer-adapter-registry) owns typed Docker, target Git identity, archive Git and the explicitly scoped embedding request. GitHub publication stays with its workflow. Reject unknown options, shell fragments and arbitrary remotes/URLs.
 
-Credential mode may be `none`, `ssh-agent`, `git-credential-helper`, or a
-named provider secret. Receipts keep mode, provider/remote digest, byte counts,
-and exit status only; they never contain secret values, paths, headers, or raw
-payloads. Network stays on the host adapter; the resident tool container is
-`network=none`.
+Supported credential modes: `none`, `ssh-agent`, `git-credential-helper`, or named provider secret. See [receipt privacy](../documents/runtime/runtime-log-archive.md#collection-fields-and-source-boundary); network and credentials remain host-side.
 
 ## Update route
 
-For a shared change, read
-[AgentCanon Update Skill](../agents/skills/agent-canon-update.md), edit the
-AgentCanon source or a qualified ignored development clone, run focused tests,
-open the AgentCanon PR, and read back merged `main`. Parent repositories are
-updated only after the merge. Do not restore a vendor/submodule or root
-projection route.
-
-Issue ownership is explicit: [#841](https://github.com/iwashita-nozomu/agent-canon/issues/841)
-owns local bootstrap, shared runtime, side-effect isolation, skills, eval, and
-archive lifecycle. [#821](https://github.com/iwashita-nozomu/agent-canon/issues/821)
-owns prebuilt artifact build/distribution.
+Use [AgentCanon update](../agents/skills/agent-canon-update.md) for source PR, main readback and subsequent parent adoption; no vendor/submodule or root projection. [Issue ownership](../documents/runtime/bootstrap-runtime.md#related-owners) separates lifecycle from CLI distribution.
 
 ## Validation
 
-For tool/runtime documentation or code changes:
-
-```bash
-git diff --check
-python3 -m pytest -q tests/agent_tools/test_tool_dispatch.py
-```
-
-For bootstrap/container changes, add:
-
-```bash
-python3 -m pytest -q tests/bootstrap \
-  tests/tools/test_bootstrap_container_contract.py
-```
-
-Select broader checks from
-[Runtime Profiles And Check Matrix](../documents/runtime/runtime-profiles-and-check-matrix.md).
-Each failure report must identify whether the failing code is AgentCanon tool
-runtime, host adapter/archive, or project execution code.
+Select the [runtime profile checks](../documents/runtime/runtime-profiles-and-check-matrix.md#check-matrix). For changed runtime mechanisms, relevant owners are dispatcher fixtures (`tests/agent_tools/test_tool_dispatch.py`) and bootstrap/container contracts (`tests/bootstrap`, `tests/tools/test_bootstrap_container_contract.py`). Distinguish tool runtime, host/archive and project execution in failure reports.

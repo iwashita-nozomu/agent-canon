@@ -27,4 +27,4 @@ The output must not exist; allowlist and payload are exact bytes from one local 
 
 ## Validate a Source-free Consumer
 
-Hide AgentCanon source and run `tools/bin/agent-canon docs check-bootstrap --root /tmp/agent-canon-static-seed --static-seed-consumer`. Verify consumer provenance, regular files, closed role references and absence of forbidden runtime paths; success prints `Static seed consumer check passed`. Selected qualification fixtures: `tests.agent_tools.test_export_static_seed` and `tests.tools.test_check_bootstrap_docs`.
+Follow the [source-free check](../contracts/static-seed-export.md#source-free-consumer-validation). The focused qualification fixtures are `tests.agent_tools.test_export_static_seed` and `tests.tools.test_check_bootstrap_docs`.
