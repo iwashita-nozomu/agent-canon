@@ -191,71 +191,29 @@ COMMON=(--repository-root "$INSTALL_ROOT" --control-parent-root "$CONTROL_ROOT")
 
 ## Compatibility and tool routing
 
-Rust first-class commands keep their command names in the selected runtime.
-The Markdown checker runs with Quarto, markdownlint-cli2, and lychee in the
-[shared tool runtime](documents/design/formatting.md#markdown-execution).
-Other native commands include:
-
-```bash
-agent-canon structured-analysis ...
-```
-
-Python tools are not exposed as a new collection of flat global executables.
-Only catalog entries with schema-v2 parity evidence can use the bootstrap-owned route:
-
-```bash
-/absolute/path/to/agent-canon/bootstrap.sh \
-  --repository-root /absolute/path/to/agent-canon \
-  --control-parent-root <authorized-control-root> \
-  tool run --root <project-root> <catalog-id> -- <args...>
-```
-
-Parity covers argv, cwd, stdin/stdout/stderr, exit and signal behavior, and
-written paths. Unverified internal tools are not exposed through the public
-bootstrap command family. The dispatcher rejects shell command strings and does
-not infer public status for every internal Python file. See [tools/README.md](tools/README.md)
-and [the tool catalog](tools/catalog.yaml).
+ネイティブCLIと外部ツールの実行経路は [Tools](tools/README.md)、
+公開対象・互換性の根拠は [tool catalog](tools/catalog.yaml) を参照してください。
+Markdownの実行環境は [Markdown execution](documents/design/formatting.md#markdown-execution) が正本です。
 
 ## Repository layout
 
-| Directory | Responsibility |
-| --- | --- |
-| [agents/](agents/) | Skills, workflows, roles, communication, and task contracts |
-| [documents/](documents/README.md) | Design, runtime, tool, and responsibility contracts |
-| [tools/](tools/README.md) | Host adapters, checkers, Python tools, and CLI wrappers |
-| [templates/](templates/README.md) | Source templates and their materialization boundaries |
-| [eval/](eval/README.md) | Evaluation definitions, implementations, and static fixtures |
-| `tools/runtime/dispatch/agent-canon/` | Compiled AgentCanon tools |
-| `tests/` | AgentCanon mechanism tests |
-| `bootstrap/` | Shared image and lifecycle manifest used by `bootstrap.sh` |
-
-ランタイムの状態・キャッシュ・ログは管理ルートの `.runtime/` に置きます。
-親レポからAgentCanonを直す場合は、そのレポの無視対象 `<anchor>/workspace/<topic>/agent-canon` に作業用チェックアウトを置きます。submodule・vendorコピー・ソースのsymlink・`notes/` や `tests/` の投影は作りません。
+[agents/](agents/) は指示・ロール、[documents/](documents/README.md) は設計・運用、
+[tools/](tools/README.md) は実行・検査、[templates/](templates/README.md) は配布元、
+[eval/](eval/README.md) は評価を所有します。
+親レポから修正する場合の作業場所と配置制約は [親レポの更新手順](documents/agent-canon/agent-canon-update-route.md) を参照してください。
 
 ## Operations and validation
 
-Read [Container Operations](CONTAINER_OPERATIONS.md) before changing the image,
-container limits, or host adapter. Read
-[Runtime Profiles And Check Matrix](documents/runtime/runtime-profiles-and-check-matrix.md)
-to select checks by changed responsibility. Read
-[AgentCanon Update](agents/skills/agent-canon-update.md) for source branch,
-review, publication, and main readback.
-
-Issue ownership is explicit: [#841](https://github.com/iwashita-nozomu/agent-canon/issues/841)
-owns local bootstrap, shared runtime, source side-effect, and eval lifecycle;
-[#821](https://github.com/iwashita-nozomu/agent-canon/issues/821) owns prebuilt
-artifact build/distribution only. Do not use #821 as the lifecycle issue.
-
-The minimum focused checks for documentation changes are:
+イメージ・コンテナ・ホストアダプターは [Container Operations](CONTAINER_OPERATIONS.md)、
+検査は [変更責務別のチェック表](documents/runtime/runtime-profiles-and-check-matrix.md)、
+ブランチからmainの照合までは [AgentCanon Update](agents/skills/agent-canon-update.md) に従います。
+文書変更の最小確認は次のとおりです。
 
 ```bash
 tools/bin/agent-canon docs check-bootstrap --root .
 bash tools/validation/semantic/dependencies/check_dependency_header_format.sh --root . --changed
 git diff --check
 ```
-
-Use the canonical AgentCanon checks selected by the runtime profile for code,
-container, bootstrap, or archive changes.
 
 ## License
 
