@@ -7,7 +7,7 @@ responsibility Owns editing, publishing, and consuming AgentCanon as a standalon
 upstream design ../../documents/design/agent-canon-bootstrap-tool-runtime.md shared runtime design
 upstream design ../../documents/runtime/bootstrap-runtime.md user lifecycle contract
 upstream implementation ../../bootstrap.sh Host lifecycle entrypoint
-upstream design ../../README.md native CLI CI and release procedure
+upstream design ../../tools/README.md native CLI release procedure
 downstream design ../../documents/runtime/runtime-log-archive.md eval archive owner
 @dependency-end
 -->

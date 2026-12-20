@@ -89,42 +89,9 @@ remains owned by the shared runtime.
 
 ### Native CLI CI/CD
 
-Pull requests and main updates run distribution contract tests, Rust formatting,
-Clippy and Rust tests on all five supported host targets, followed by archive
-verification and source-free command smoke. The `native-cli` check summarizes
-that validation. Check output and built archives are retained for 14 days.
-
-Windows uses MSVC's `/Brepro` linker option to derive link timestamps and debug
-identifiers deterministically. CI repeats the release build in a fresh Cargo
-target directory, packages it through the same producer, and requires the
-executable, ZIP, tar.gz and checksum files to match byte for byte. This checks
-reproducibility for the same source and build environment. Provenance records
-the Rust/Cargo versions and compiler flags.
-
-Every successful main update publishes a stable release, including documentation,
-Skill, test and CI-only changes. The existing five-host validation completes
-before publication. Pull requests build and test without publishing.
-
-The crate's `package.version` is the release baseline. The patch number advances
-by the first-parent commit distance from its matching baseline tag; before that
-tag exists, the commit introducing the baseline is used. This assigns the same
-version on retries and distinct versions to parallel main updates without
-version-bump commits. A new major/minor baseline is set in
-[Cargo.toml](tools/runtime/dispatch/agent-canon/Cargo.toml) and its lockfile.
-CI compiles this release version into the CLI and uses it for archives,
-provenance and `v<version>` tags. GitHub selects the latest semantic release.
-
-Version tags and the explicit manual `publish_release=true`/`release_tag` route
-remain available for commits on main's first-parent history; their tag must
-match the version assigned to that source. This keeps branches from consuming
-a main release's version.
-Check the publication receipt and release assets after delivery.
-
-If publication is interrupted, rerun the failed publication job in the same
-workflow run to reuse its built archives. Matching uploaded assets are retained
-and missing assets are added. A matching published release completes without
-changes; conflicting assets or source references fail with their state preserved.
-This keeps the source and artifact identity established by CI through publication.
+PR では対象変更のビルド・配布物を検証するだけで公開しません。
+`main` の更新では、検証済みの安定版を公開します。
+保守手順は [Native CLI release workflow](tools/README.md#native-cli-release-workflow) を参照してください。
 
 ## External Skills
 
@@ -387,17 +354,6 @@ Issue ownership is explicit: [#841](https://github.com/iwashita-nozomu/agent-can
 owns local bootstrap, shared runtime, source side-effect, and eval lifecycle;
 [#821](https://github.com/iwashita-nozomu/agent-canon/issues/821) owns prebuilt
 artifact build/distribution only. Do not use #821 as the lifecycle issue.
-
-The minimum focused checks for documentation changes are:
-
-```bash
-tools/bin/agent-canon docs check-bootstrap --root .
-bash tools/validation/semantic/dependencies/check_dependency_header_format.sh --root . --changed
-git diff --check
-```
-
-Use the canonical AgentCanon checks selected by the runtime profile for code,
-container, bootstrap, or archive changes.
 
 ## License
 
