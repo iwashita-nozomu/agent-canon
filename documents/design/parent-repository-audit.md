@@ -15,85 +15,42 @@ downstream implementation ../../tests/agent_tools/test_parent_repository_audit.p
 
 ## Reader Map
 
-この文書は、親 repository の監査を semantic change surface ごとの unit に分解し、path
-ownership、structure existence、runtime projection と混同しないための設計正本です。最初に
-型と不変条件、次に source/evidence 境界、unit map、実行・failure semantics、最後に一回限り
-legacy migration ledger を読みます。
+親レポの監査は意味上の change surface で選び、path の所有・構造・runtime projection と分離します。
 
 ## Canonical Types And Invariants
 
-親 repository の tracked path の有限集合を `P`、`responsibility-scope.toml` の scope 集合を
-`S` とします。include/exclude glob から導かれる関係を
+各 tracked path の owner は `responsibility-scope.toml` の include/exclude でちょうど一つ。
+空の glob は正常で、存在と filesystem kind は別契約です。owner checker は tracked path
+を一度走査し、owner がゼロまたは複数の path を報告します。
 
-```text
-owns : P × S -> {false, true}
-```
-
-とすると、path ownership の正しさは次の全域一意条件です。
-
-$$
-\forall p \in P:\; \operatorname{cardinality}\left(\{s \in S \mid \operatorname{owns}(p, s)\}\right) = 1
-$$
-
-この条件は実在する tracked path だけを分類します。ある scope glob の逆像が空であることは
-正常であり、path の存在を要求しません。存在と filesystem kind は structure contract が
-別に所有します。したがって、owner checker は tracked path を一度だけ走査し、owner が 0
-または 2 以上の path だけを finding にします。
-
-監査 unit の有限集合を `U`、stable semantic surface の集合を `F` とします。各 unit は
-
-```text
-surfaces : U -> nonempty finite subsets of F
-```
-
-を `Related Change Surfaces` から宣言します。`--surface f` は `f` を含む unit を選択します。
-path 名や directory glob はこの relation を所有しません。`--scope` は selected tracked
-evidence の部分集合を作るだけで、unit または owner を選びません。
+各監査 unit は `Related Change Surfaces` に一つ以上の stable surface を宣言します。
+`--surface` は unit を選び、`--scope` は tracked evidence を絞るだけです。
 
 ## Separation Of Responsibilities
 
-| Source | Sole responsibility | Explicitly does not own |
-| --- | --- | --- |
-| `responsibility-scope.toml` | tracked path -> owner/class | required path existence、audit unit selection |
-| `documents/structure/repo-structure-contract.toml` | expected path -> filesystem kind | owner/class、semantic audit route |
-| `documents/runtime/shared-runtime-surfaces.toml` | source/view projection mechanics | parent path ownership、general structure |
-| `documents/parent-repository-audit/audit-unit/*.md` | semantic invariant、repair、validation、close | broad path coverage、owner overlap |
-| `tools/runtime/dispatch/agent-canon/src/parent_repository_audit.rs` | unit enumeration、surface selection、evidence receipt | path ownership classification |
+| 正本 | 責務 |
+| --- | --- |
+| `responsibility-scope.toml` | tracked path → owner/class |
+| `documents/structure/repo-structure-contract.toml` | required path → filesystem kind |
+| `documents/runtime/shared-runtime-surfaces.toml` | source/view projection |
+| `documents/parent-repository-audit/audit-unit/*.md` | unit の不変条件・修正・検証・完了 |
+| `parent_repository_audit.rs` | unit 列挙・surface 選択・evidence receipt |
 
-新しい通常 path を追加するとき、owner/class の変更は一つの `responsibility-scope.toml` だけに
-記録します。required structure なら structure contract に存在/kind を追加しますが、同じ
-owner/class や category を複製しません。runtime view を追加する場合だけ projection manifest
-を変更します。
+owner/class を structure に複製せず、runtime view の変更時だけ projection を更新します。
 
 ## Canonical Source And Evidence
 
-- [documents/parent-repository-audit/README.md](../parent-repository-audit/README.md): reader route と選択境界。
-- `documents/parent-repository-audit/audit-unit/*.md`: unit ごとの正本。
-- `tools/runtime/dispatch/agent-canon/src/parent_repository_audit.rs`: deterministic projection。
-- `tests/agent_tools/test_parent_repository_audit.py`: semantic selection と failure oracle。
-- 親の tracked tree、branch、commit、finding、repair/readback receipt: 親固有 evidence。
-- generated report、inventory、run bundle: 再生成可能な evidence/projection。
-
-AgentCanon source と親 root は別の publication lane です。source contract を親側で直接
-上書きせず、親固有 finding を AgentCanon 正本へ取り込みません。
+[監査の入口](../parent-repository-audit/README.md) と unit 文書を規範とし、実装と
+`test_parent_repository_audit.py` を選択・失敗の証拠とします。親の tracked tree、branch、
+commit、finding、修正・readback receipt は親固有。生成 report・inventory・bundle は再生成可能です。
+AgentCanon と親の公開経路は別で、互いの正本へ親固有 finding を混ぜません。
 
 ## Canonical Audit Unit Map
 
-各 unit は `Owner Responsibility`、`Invariant`、`Evidence Sources`、`Repair Route`、
+unit と stable surface は [監査入口](../parent-repository-audit/README.md) と
+`documents/parent-repository-audit/audit-unit/*.md` が正本です。各 unit は
+`Owner Responsibility`、`Invariant`、`Evidence Sources`、`Repair Route`、
 `Validation`、`Close Condition`、`Related Change Surfaces`、`Legacy Migration IDs` を持ちます。
-
-| Unit | Stable surfaces | Responsibility |
-| --- | --- | --- |
-| `ci-hooks-skills` | `surface:ci.hooks-skills`<br>`surface:skill.catalog`<br>`surface:skill.dependencies`<br>`surface:skill.runtime-shim`<br>`surface:skill.graph` | CI、hooks、public skill、catalog/dependency/runtime adapter |
-| `code-type-boundaries` | `surface:code.type-boundary`<br>`surface:code.oop-responsibility`<br>`surface:implementation.trace`<br>`surface:language.python`<br>`surface:language.native` | public API、型、OOP responsibility、language boundary |
-| `dependency-integrity` | `surface:dependency.headers`<br>`surface:dependency.graph`<br>`surface:dependency.manifests` | dependency header、manifest、graph direction |
-| `docs-design-trace` | `surface:docs.design-trace`<br>`surface:docs.reader-map`<br>`surface:docs.formatter` | reader route、design trace、Markdown correctness |
-| `environment-containers` | `surface:environment.containers`<br>`surface:runtime.profiles`<br>`surface:devcontainer`<br>`surface:gpu.host-driver` | Docker、devcontainer、runtime profile、host-driver boundary |
-| `ownership-root-views` | `surface:agentcanon.root-views`<br>`surface:agentcanon.source-root`<br>`surface:submodule.pin` | AgentCanon source、pin、root view、publication boundary |
-| `repository-structure` | `surface:repo.structure`<br>`surface:responsibility.scope` | required/optional path existence と filesystem kind |
-| `templates-generated-boundaries` | `surface:templates.generated-boundary`<br>`surface:evidence.artifacts`<br>`surface:docs.canon` | template、source、generated/evidence classification |
-| `tests-and-oracles` | `surface:tests.oracle`<br>`surface:runtime.validation`<br>`surface:code.behavior` | test oracle と必要十分な validation |
-
 
 ## Deterministic Execution
 
@@ -116,18 +73,9 @@ unit receipt の集約は、`failed|deferred` を failed、`blocked` を blocked
 
 ## Validation And Close Condition
 
-変更後は少なくとも次を確認します。
-
-1. `tools/bin/agent-canon responsibility-scope` が全 tracked path に owner 1 件を与える。
-2. 空の ownership glob は no-match failure にならない。
-3. unowned tracked path と overlapping ownership は fail する。
-4. structure contract は path/kind だけを保持し owner/category を持たない。
-5. audit unit は semantic surface を持ち broad path selector を持たない。
-6. `--scope` は evidence のみ、`--surface` は unit selection のみを変える。
-7. legacy migration ID は全 171 件が一つの unit にだけ対応する。
-
-close condition は、owner relation が一意、structure と projection の境界が維持され、
-semantic unit selection と receipt aggregation の focused tests が pass することです。
+選択された検証で、tracked path ごとの owner 一意性、空 glob 許容、owner 不在・重複の拒否、
+structure の path/kind 限定、広い selector ではなく semantic surface による unit 選択、
+scope による evidence 限定、全 171 legacy ID の単一 unit 割り当て、receipt 集約を確認します。
 
 ## One-Time Legacy Migration Ledger
 
