@@ -18,22 +18,13 @@ downstream design ../../.codex/personal/skills/issue-finding-report/SKILL.md run
 
 ## Record a finding
 
-Read the related Issues, PRs and current code. Connect the observed input,
-expected behavior and actual result to the responsible component through
-[diagnosis](dependency-analysis.md#method). Distinguish confirmed causes
-from hypotheses and exclude private data.
+Read related Issues, PRs and code. Use [diagnosis](dependency-analysis.md#method) to link observed input, expected and actual behavior, and owner. Distinguish causes from hypotheses; exclude private data.
 
 ## Reorganize Issues
 
-Reuse the Issue that owns the same outcome. Split work with independent
-owners or acceptance criteria. Keep every requested change traceable to
-its destination and link dependencies.
+Reuse the same owner Issue. Split independent outcomes and preserve every clause and dependency link.
 
 ## Publish and close
 
-Use [PR processing](pr-processing.md#publication-boundary) for authorized
-writes. Describe scope, cause, decision, revision, evidence and remaining
-work. Link the branch or PR, including partial work. Verify the fix through
-a controlled example or the public interface. Require deployment-specific
-evidence only for an explicitly requested deployment. Close on the agreed
-result and confirm the updated Issue.
+Publish only by the authorized [PR route](pr-processing.md#publication-boundary). Record scope, cause, decision, revision, evidence and remaining work; link progress.
+Verify through a controlled example or public interface. Add deployment evidence only if requested, and read back the agreed closeout.

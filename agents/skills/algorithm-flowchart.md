@@ -22,18 +22,14 @@ downstream implementation ../../.codex/personal/skills/algorithm-flowchart/SKILL
 
 ## 表示する内容
 
-[code-visualization](code-visualization.md) に従い、質問に必要な演算・分岐・反復と
-その接続を図に含めます。ノードには元の演算 ID やソース位置を対応付けます。
-証明状態の表示には、同じ実装を参照する定理グラフの辺、記録された状態、根拠を使います。
-証明との対応が得られた範囲を示すと、読者は実行経路と個々の保証をたどれます。
+[表示規約](code-visualization.md) に従い、必要な演算・分岐・反復をソースの位置や演算 ID に対応付けます。
+証明を表示する場合は同じ実装版の定理グラフ・状態・証拠だけを使い、対応範囲を示します。
 
-Markdown 内の図は `agent-canon docs check` で描画検査できます。SVG を成果物にする場合は、
-共有コンテナ内で Mermaid CLI に入力と出力を渡します。以下の `puppeteer.json` は
-同コンテナの Chromium 用の設定 `{"args":["--no-sandbox"]}` です。
+Markdown は `agent-canon docs check` で描画検査。SVG は共有コンテナの Mermaid CLI で描画します。
+コンテナの Chromium 用 `puppeteer.json` は `{"args":["--no-sandbox"]}` です。
 
 ```sh
 mmdc -p puppeteer.json -i algorithm.mmd -o algorithm.svg
 ```
 
-描画した図のノード名、辺、公開出力を実装や参照した IR と照合します。図を引用する文書には、
-対応するソースの版と、表示した証明状態の根拠を添えます。
+図を実装・IR と照合し、引用先にソース版と証拠を添えます。

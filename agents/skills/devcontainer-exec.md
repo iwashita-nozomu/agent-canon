@@ -13,15 +13,11 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/catalog/s
 
 ## Routing Boundary
 
-Use this command for an explicitly selected project Dev Container. Use the
-[shared runtime](agent-canon-bootstrap.md#command-shape) for AgentCanon tools
-and the project runner for its tests.
+Use this only for a selected project Dev Container. Use the [shared runtime](agent-canon-bootstrap.md#command-shape) for AgentCanon tools and the project runner for tests.
 
 ```bash
 devcontainer exec --workspace-folder <project-root> [--config <selector>] \
   zsh -lc '<exact-project-command>'
 ```
 
-Use the project's configured workspace, user and shell. Check identity or
-working directory with the same selector when a failure points to them.
-Report the command, environment and outcome.
+Use configured workspace, user and shell. Diagnose identity or directory failures with the same selector; report command, environment and result.

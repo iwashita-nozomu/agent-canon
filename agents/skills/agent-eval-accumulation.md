@@ -15,20 +15,12 @@ downstream implementation ../../.codex/personal/skills/agent-eval-accumulation/S
 
 ## Required Flow
 
-Use the [installed bootstrap](agent-canon-bootstrap.md#command-shape),
-the intended source and target revisions, and a unique run ID.
+Use the [installed bootstrap](agent-canon-bootstrap.md#command-shape), intended revisions and a unique run ID.
 
 ```bash
 "$BOOTSTRAP" "${COMMON[@]}" eval collect --root "$TARGET" --run-id "$RUN_ID"
 ```
 
-Check family results, required reports and source identity against the
-collection. Keep the external spool and original diagnostics for failed or
-corrupt outputs. Resolve the cause and rerun the affected producer.
-Use `eval-accumulation-check` for a requested whole-archive assessment.
+Check family results, required reports and identity. Preserve the external spool and diagnostics; repair and rerun only the affected producer. Use `eval-accumulation-check` for requested whole-archive checks.
 
-For authorized manual publication, run
-`"$BOOTSTRAP" "${COMMON[@]}" eval sync --run-id "$RUN_ID"`.
-Confirm the run identity, remote ref, tree and files in the publisher receipt.
-Report collection and publication separately. Preserve pending runs for
-the existing delivery service.
+For authorized manual publication, run `"$BOOTSTRAP" "${COMMON[@]}" eval sync --run-id "$RUN_ID"`. Check run ID, remote ref, tree and files in the receipt; report collection and publication separately. Leave pending runs to the delivery owner.
