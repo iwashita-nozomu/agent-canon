@@ -37,7 +37,6 @@
 // downstream implementation tool_selection.rs owns pure tool-selection evidence
 // downstream implementation catalog/mod.rs owns catalog, route, path, and source-span behavior
 // downstream implementation tool_proof_coverage.rs owns catalog-backed proof coverage reports
-// downstream implementation extract_docx.rs owns native DOCX bundle extraction
 // downstream implementation path_expansion.rs owns shared user-home path expansion
 // downstream implementation skill_document_reader.rs owns reusable bounded Skill document reads
 // downstream implementation main.rs consumes the shared runtime and CLI library APIs
@@ -68,7 +67,6 @@ pub mod execution_source_freeze;
 pub mod experiment_identity;
 pub mod experiment_registry;
 pub mod export_agent_loop_traces;
-pub mod extract_docx;
 pub mod formal_proof;
 pub mod git_read;
 pub mod github_status_lifecycle;

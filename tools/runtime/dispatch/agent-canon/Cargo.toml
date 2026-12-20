@@ -6,7 +6,6 @@
 # downstream implementation src/config.rs format-preserving managed Codex config update
 # downstream implementation src/python_algorithm_contract.rs Python algorithm contract checker
 # downstream implementation src/structured_analysis.rs structured analysis document inventory and cache build commands
-# downstream implementation src/extract_docx.rs native DOCX bundle extraction
 # downstream implementation src/python_cli_integer.rs exact Python integer division to binary64
 # downstream implementation src/open_ontology.rs optional structured RDF/OWL provider for formal-proof
 # @dependency-end
@@ -53,7 +52,6 @@ rustpython-parser = { version = "0.4.0", default-features = false, features = ["
 
 flate2 = { version = "=1.1.10", default-features = false, features = ["rust_backend"] }
 bzip2 = "=0.6.1"
-lzma-rust2 = { version = "=0.23.0", default-features = false, features = ["std"] }
 rawzip = { version = "=0.5.2", default-features = false, features = ["std"] }
 hmac = "=0.12.1"
 base64 = "=0.22.1"
