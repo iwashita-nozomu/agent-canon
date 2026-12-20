@@ -84,7 +84,7 @@ termination, residual quality, certificate soundness, or backend lowering
 correctness. It only makes implementation-shape evidence available to Lean.
 
 Proof themes consume this generated evidence as provenance, then choose
-theorem targets through `$formal-proof-workflow`. The theorem surface should be
+theorem targets through [the proof evidence contract](formal_proof.md#proof-evidence-contract). The theorem surface should be
 based on public-root projections and checker-backed obligations, not on a
 claim that generated low-level operation rows are already semantically correct.
 

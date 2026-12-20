@@ -8,7 +8,7 @@ upstream design structure-planning.md reusable document structure contract
 upstream design ../../ROOT_AGENTS.md general documentation boundary
 upstream design ../internal-routines/verification-result-structuring.md interpretation of measured quantities
 upstream design prose-reasoning-graph.md prose graph diagnostics and rewrite handoff overlay
-upstream design formal-proof-workflow.md mathematical claim proof-obligation routing
+upstream design ../../documents/tools/formal_proof.md mathematical claim proof-obligation routing
 upstream design code-visualization.md visualization selection and native renderer delegation
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/dependency_headers.rs validates this adapter dependency header
 @dependency-end
@@ -48,9 +48,9 @@ Put the steps for a requested how-to in its procedure.
 該当する事実のそばに置きます。
 
 If a diagram would clarify workflow, dependency, ownership, state, or handoff,
-state the question it answers and use `code-visualization`. Route a
-mathematical or implementation-derived claim through `formal-proof-workflow`
-when that proof is part of the request; present its scope, assumptions,
+state the question it answers and use `code-visualization`. When the user requests
+a proof, use the project's checker and [proof evidence contract](../../documents/tools/formal_proof.md#proof-evidence-contract);
+present the claim's scope, assumptions,
 limitations, and validation evidence accurately.
 
 For a file revision, save the edited text and read the resulting file or diff

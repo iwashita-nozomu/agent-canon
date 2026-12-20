@@ -218,7 +218,7 @@ performance comparison.
 
 - Use [`algorithm-proof-exploration`](algorithm-proof-exploration.md) when proof
   obligations should guide an algorithm choice or change, and
-  [`formal-proof-workflow`](formal-proof-workflow.md) when a formal claim needs
+  [the proof evidence contract](../../documents/tools/formal_proof.md#proof-evidence-contract) when a formal claim needs
   checker-backed status.
 - Use [`research-workflow`](research-workflow.md) for external method comparisons;
   [`experiment-lifecycle`](experiment-lifecycle.md) and

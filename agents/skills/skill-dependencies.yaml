@@ -703,14 +703,6 @@ skill_dependencies:
     successors: []
     order_constraints: []
     parallel_independent: []
-  formal-proof-workflow:
-    responsibility_group: research
-    required_prerequisites: []
-    routing_candidates: []
-    successors: []
-    order_constraints: []
-    parallel_independent:
-    - algorithm-proof-exploration
   lean-algorithm-design:
     responsibility_group: research
     required_prerequisites: []
@@ -722,7 +714,6 @@ skill_dependencies:
     responsibility_group: research
     required_prerequisites: []
     routing_candidates:
-    - formal-proof-workflow
     - computational-optimization
     - test-design
     successors: []
@@ -730,7 +721,6 @@ skill_dependencies:
     parallel_independent:
     - test-design
     - computational-optimization
-    - formal-proof-workflow
   algorithm-flowchart:
     responsibility_group: research
     required_prerequisites: []

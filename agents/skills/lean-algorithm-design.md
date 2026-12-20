@@ -3,7 +3,7 @@
 contract skill
 responsibility Documents Lean-first algorithm design before implementation.
 upstream design ../canonical/skills.md skill canon registry
-upstream design ./formal-proof-workflow.md checker-backed formal proof workflow
+upstream design ../../documents/tools/formal_proof.md checker-backed formal proof workflow
 upstream design ./algorithm-proof-exploration.md implementation-derived algorithm proof exploration
 upstream design ./computational-optimization.md optimization contract for numerical algorithms
 downstream design ../../.codex/personal/skills/lean-algorithm-design/SKILL.md Codex discovery shim
@@ -37,8 +37,8 @@ implementation or implementation-derived proof workflows.
   algorithm selection.
 - `$algorithm-proof-exploration` owns proving or repairing an existing
   implementation route after a production entrypoint exists.
-- `$formal-proof-workflow` owns terminal proof adoption, refutation, and
-  checked proof-status artifacts.
+- Author Lean proofs with the [official Lean skill](../../README.md#lean-4の公式スキル任意).
+  Classify the checked result using the [proof evidence contract](../../documents/tools/formal_proof.md#proof-evidence-contract).
 - `$computational-optimization` owns the numerical optimization contract:
   objective/residual, variables, constraints, derivatives, stopping policy,
   invariants, and failure semantics.
@@ -74,7 +74,7 @@ implementation or implementation-derived proof workflows.
    - theorem is too strong
    - inner-solver contract is insufficient
    - Lean model is missing a required algorithm component
-1. For a counterexample, [revisit the model and its premises](formal-proof-workflow.md#after-a-counterexample).
+1. For a counterexample, [revisit the model and its premises](../../documents/tools/formal_proof.md#after-a-counterexample).
    Revise the algorithm design when the witness exposes a mechanism failure
    within the intended problem class.
 1. Only after Lean design checks pass, write an implementation handoff:

@@ -5,7 +5,7 @@
 contract skill
 responsibility Documents theorem-driven algorithm exploration before final formal proof adoption.
 upstream design lean-algorithm-design.md Lean-first algorithm design workflow.
-upstream design formal-proof-workflow.md checker-backed formal proof workflow.
+upstream design ../../documents/tools/formal_proof.md checker-backed formal proof workflow.
 upstream design computational-optimization.md numerical optimization contract workflow.
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/jit_canonical_ir.rs builds JIT-canonical IR.
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/jit_ir_to_lean.rs lowers JIT-canonical IR into Lean evidence modules.
@@ -18,8 +18,8 @@ downstream implementation ../../.codex/personal/skills/algorithm-proof-explorati
 
 Use proof obligations to assess algorithm choices or a proposed algorithm change.
 The work identifies which mechanism or assumptions could establish the requested
-property, then hands checker-backed proof status to
-[`formal-proof-workflow`](formal-proof-workflow.md). An algorithm candidate,
+property, then reports checker-backed proof status under the
+[proof evidence contract](../../documents/tools/formal_proof.md#proof-evidence-contract). An algorithm candidate,
 extracted representation, or proof-search result is not itself a checked result.
 
 ## Use When
@@ -51,14 +51,15 @@ must be designed and checked before it is implemented.
    capability as a wrapper, dispatcher, runner, or schema.
 4. Compare candidate mechanisms against the theorem obligation. Keep a proposed
    algorithm change distinct from a checked theorem or refutation. A checked
-   counterexample calls for [revisiting the model and its premises](formal-proof-workflow.md#after-a-counterexample)
+   counterexample calls for [revisiting the model and its premises](../../documents/tools/formal_proof.md#after-a-counterexample)
    before proposing an algorithm change. Route a tooling failure to its owner.
 5. After an authorized algorithm change, derive evidence from the current
    implementation and recheck the same requested property. Do not carry forward
    stale extracted facts or treat a changed runtime contract, proof-only field,
    or diagnostic gate as proof of the algorithm.
 6. Hand the exact target, assumptions, checked evidence, and remaining proof
-   question to `formal-proof-workflow` for terminal proof status. Keep an open
+   question to the selected checker. Use the [proof evidence contract](../../documents/tools/formal_proof.md#proof-evidence-contract)
+   to classify the result. Keep an open
    proof question open; do not promote a promising candidate into a result.
 
 ## Evidence And Scope
@@ -85,8 +86,8 @@ make a proof pass unless the caller's contract explicitly requires that change.
 
 ## Related Skills
 
-- Use [`formal-proof-workflow`](formal-proof-workflow.md) to formalize the target
-  and adopt a proof, refutation, or unresolved status.
+- Use the project's checker to formalize the target; for Lean authoring, use the
+  [official Lean skill](../../README.md#lean-4の公式スキル任意).
 - Use [`computational-optimization`](computational-optimization.md) when the
   algorithm claim concerns numerical optimization or solver correctness.
 - Use [`lean-algorithm-design`](lean-algorithm-design.md) for checked algorithm

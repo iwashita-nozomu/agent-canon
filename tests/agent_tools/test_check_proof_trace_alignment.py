@@ -4,7 +4,7 @@
 # contract test
 # responsibility Tests proof trace code path and proposition alignment checker.
 # upstream implementation ../../tools/runtime/dispatch/agent-canon/src/check_proof_trace_alignment.rs checks anchors.
-# upstream design ../../agents/skills/formal-proof-workflow.md defines trace policy.
+# upstream design ../../documents/tools/formal_proof.md defines trace policy.
 # @dependency-end
 
 from __future__ import annotations

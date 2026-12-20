@@ -3,7 +3,7 @@
 contract skill
 responsibility Guides source-bound Mermaid views of implemented algorithms and available proof state.
 upstream design algorithm-proof-exploration.md JIT-canonical IR and theorem-obligation workflow.
-upstream design formal-proof-workflow.md checker-backed proof status.
+upstream design ../../documents/tools/formal_proof.md checker-backed proof status.
 upstream design code-visualization.md visualization selection and Mermaid renderer route.
 upstream design ../../documents/tools/jit_canonical_ir.md public JIT-canonical IR command and output.
 upstream design ../../documents/tools/jit_ir_to_lean.md public generated Lean evidence command and boundary.
@@ -29,7 +29,7 @@ downstream implementation ../../.codex/personal/skills/algorithm-flowchart/SKILL
 Lean 上の計算と対応させる場合は、公開出力に `answer`、`state`、`info` を持つ IR を
 [`jit-ir-to-lean`](../../documents/tools/jit_ir_to_lean.md) で変換します。
 生成モジュールは計算を表し、定理の検証結果は
-[formal-proof-workflow](formal-proof-workflow.md) が扱います。
+[the proof evidence contract](../../documents/tools/formal_proof.md#proof-evidence-contract) が扱います。
 
 ## 表示する内容
 

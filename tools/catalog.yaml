@@ -523,7 +523,6 @@ entries:
       - documents/tools/README.md
       - documents/tools/formal_proof.md
       - documents/tools/lean_capability_matrix.md
-      - agents/skills/formal-proof-workflow.md
       - references/agent-canon-technology-bibliography.md
     tests:
       - tests/agent_tools/test_formal_proof.py
@@ -549,7 +548,6 @@ entries:
       - documents/tools/README.md
       - documents/tools/lean_proof_env.md
       - documents/tools/lean_capability_matrix.md
-      - agents/skills/formal-proof-workflow.md
     tests:
       - tests/agent_tools/test_lean_proof_env.py
       - tools/runtime/dispatch/agent-canon/tests/lean_proof_env_native.rs
@@ -574,7 +572,6 @@ entries:
       - documents/tools/README.md
       - documents/tools/tool_proof_coverage.md
       - documents/tools/lean_capability_matrix.md
-      - agents/skills/formal-proof-workflow.md
     tests:
       - tests/agent_tools/test_tool_proof_coverage.py
 
@@ -610,7 +607,6 @@ entries:
       - tools/README.md
       - documents/tools/README.md
       - documents/tools/jit_canonical_ir.md
-      - agents/skills/formal-proof-workflow.md
     tests:
       - tests/agent_tools/test_jit_canonical_ir.py
 
@@ -633,7 +629,6 @@ entries:
       - documents/tools/README.md
       - documents/tools/stablehlo_value_closure.md
       - documents/tools/jit_canonical_ir.md
-      - agents/skills/formal-proof-workflow.md
     tests:
       - tests/agent_tools/test_stablehlo_value_closure.py
 
@@ -654,7 +649,6 @@ entries:
     docs:
       - tools/README.md
       - documents/tools/README.md
-      - agents/skills/formal-proof-workflow.md
       - agents/skills/algorithm-proof-exploration.md
     tests:
       - tests/agent_tools/test_theorem_graph_circularity_check.py
@@ -690,7 +684,6 @@ entries:
       - tools/README.md
       - documents/tools/README.md
       - documents/tools/cpp_source_canonical_ir.md
-      - agents/skills/formal-proof-workflow.md
     tests:
       - tests/agent_tools/test_cpp_source_canonical_ir.py
 
@@ -728,7 +721,6 @@ entries:
       - documents/tools/cpp_template_to_lean.md
       - documents/tools/cpp_source_canonical_ir.md
       - documents/tools/operational_ir_to_lean.md
-      - agents/skills/formal-proof-workflow.md
     tests:
       - tests/agent_tools/test_cpp_template_to_lean.py
 
@@ -763,7 +755,6 @@ entries:
       - tools/README.md
       - documents/tools/README.md
       - documents/tools/operational_ir_to_lean.md
-      - agents/skills/formal-proof-workflow.md
     tests:
       - tests/agent_tools/test_operational_ir_to_lean.py
 
@@ -786,7 +777,6 @@ entries:
       - tools/README.md
       - documents/tools/README.md
       - documents/tools/jit_ir_to_lean.md
-      - agents/skills/formal-proof-workflow.md
     tests:
       - tools/runtime/dispatch/agent-canon/src/jit_ir_to_lean.rs
 
@@ -809,7 +799,6 @@ entries:
       - tools/README.md
       - documents/tools/README.md
       - documents/tools/check_proof_trace_alignment.md
-      - agents/skills/formal-proof-workflow.md
     tests:
       - tests/agent_tools/test_check_proof_trace_alignment.py
 

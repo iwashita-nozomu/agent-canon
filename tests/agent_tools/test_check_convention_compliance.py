@@ -161,10 +161,6 @@ path: tools/runtime/dispatch/agent-canon/src/github_workflow_check.rs
     "agents/skills/long-form-writing.md": "long-form writing owner\n",
     "agents/skills/python-review.md": "Python review owner\n",
     "agents/skills/oop-readability-check.md": "OOP readability owner\n",
-    "agents/skills/formal-proof-workflow.md": (
-        "program contract public entrypoint return projection proof obligation "
-        "theorem surface\n"
-    ),
     "agents/skills/README.md": "skill owner index\n",
     "agents/skills/catalog.yaml": (
         "skill catalog routing entry skill format-only docs work "

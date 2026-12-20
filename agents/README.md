@@ -109,7 +109,6 @@ Explicit skill examples:
 ```text
 $repo-onboarding
 $research-workflow
-$formal-proof-workflow
 $adaptive-improvement-loop
 $paper-writing
 ```

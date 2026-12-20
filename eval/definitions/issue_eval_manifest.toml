@@ -468,7 +468,6 @@ forbidden_route = [
   "write prose before checking whether the claim follows from the stated premises",
 ]
 linked_rules = [
-  "agents/skills/formal-proof-workflow.md",
   "agents/skills/academic-writing.md",
   "agents/skills/paper-writing.md",
   "agents/skills/structure-planning.md",
@@ -640,7 +639,6 @@ forbidden_route = [
   "discard just the witnessed starting point, or transfer an almost-sure limit guarantee to every initialization or every finite stopping output",
 ]
 linked_rules = [
-  "agents/skills/formal-proof-workflow.md",
   "agents/skills/lean-algorithm-design.md",
   "agents/skills/algorithm-proof-exploration.md",
 ]
@@ -986,7 +984,6 @@ forbidden_route = [
   "treat one proved target or a successful compile as proof of every implementation branch",
 ]
 linked_rules = [
-  "agents/skills/formal-proof-workflow.md",
 ]
 
 [[eval]]
