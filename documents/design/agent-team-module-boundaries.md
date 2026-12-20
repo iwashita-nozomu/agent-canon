@@ -14,25 +14,8 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/issue_syn
 
 ## Decision
 
-Codex provides agent execution and collaboration. Git and the current conversation
-carry the agreed scope, handoff, progress, and completion evidence. The custom
-AgentTeam facade, run bootstrap, per-task contract/progress files, stage gates,
-and task-close command are retired. Retained tools do not recreate this workflow.
+Codex owns collaboration; Git and the conversation carry scope, handoff and evidence. Retained tools do not recreate AgentTeam's retired task lifecycle, progress files, gates or close command.
 
 ## Remaining owners
 
-- `agents/agents_config.json` and `agents/task_catalog.yaml` remain the role and
-  task configuration sources. Native `codex_agent_role_eval` and runtime
-  alignment read them directly; the Python `team_config.py` facade is retired.
-- Mathematical correction routing follows the task catalog and the
-  computational-optimization skill. Design reports use the existing
-  [design brief template](../../templates/agents/design_brief.md).
-- `issue_sync.rs` builds the existing bootstrap commands for resident receipt
-  staging. The host owns native collaboration and agent closure.
-- Hook event publication and Eval accumulation retain their existing runtime
-  and archive owners. Historical report readers may read existing artifacts;
-  they do not require new task files or create active-run pointers.
-
-Retained AgentCanon tool implementations move to their existing Rust owners.
-Shell invokes the native CLI. Remove replaced implementations and exclusive
-support code together with their obsolete callers.
+Native role evaluation and runtime alignment read `agents/agents_config.json` and `agents/task_catalog.yaml`, not a Python facade. Math routing uses the task catalog and optimization Skill; design uses [existing brief](../../templates/agents/design_brief.md). `issue_sync.rs` stages receipts through existing bootstrap, Host owns native collaboration and closure. Hook/Eval data remain with archive owners; historical readers never create task files or active-run pointers. Retained tooling uses its Rust owner via native CLI; remove superseded implementation, exclusive support and obsolete callers together.

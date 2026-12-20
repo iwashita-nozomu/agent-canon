@@ -34,28 +34,7 @@ Public native commands ship in per-OS/architecture zip/tar.gz with executable, L
 
 ## Responsibility Boundary
 
-```text
-Host
-  native agent-canon Rust CLI
-  bootstrap.sh / Skills / workflow shell
-  Git / GitHub / Docker / Codex adapters
-            |
-            | generic catalog tool run only
-            v
-Shared AgentCanon Tool Container (maximum one)
-  Python tools / LSP / catalog-native CLI / static analysis
-            |
-            +-- external runtime root
-            +-- allowlisted repository mounts
-
-Project Execution Environment
-  project Dockerfile / testrunner / product dependencies
-```
-
-Tool container に Docker socket、SSH agent、GitHub token、host `$HOME` を mount
-しません。Host adapter は operation allowlist から選び、任意 shell を実行しません。
-secret value、authorization header、credential path を stdout、receipt、eval、log に
-記録しません。
+Host owns native CLI, bootstrap, Git/GitHub/Docker/Codex adapters and the operation allowlist. The single shared tool container runs catalog dispatch against allowlisted targets and external runtime, never product execution. Product images, dependencies and tests stay with the project. No Docker socket, SSH agent, token or host home mounts; no arbitrary Host shell; no secrets, auth headers or credential paths in stdout, receipts, Eval or logs.
 
 ## Runtime And Cache Roots
 
@@ -81,64 +60,11 @@ The resident emits a strict `mounts.tsv` allowlist; Host validates scope and des
 
 ## Bootstrap Manifest
 
-`bootstrap/host/manifest.toml` は image、container、runtime、skill、archive lease を
-一つの lifecycle record へ結合します。`agent-canon-log` の branch、retention、
-legacy import policy は log repository が所有し、Bootstrap は local spool、archive
-checkout lease、publication receipt だけを所有します。
+[`bootstrap/host/manifest.toml`](../../bootstrap/host/manifest.toml) owns image, process/task limits, quota, link placement and archive lease. It distinguishes current/rollback/in-use/pre-existing/gc-eligible; archive policy belongs to `agent-canon-log`, bootstrap only owns local spool, lease and receipt.
 
-```toml
-[container]
-name_template = "agent-canon-tools"
-max_instances = 1
-cpus = 2
-memory_bytes = 4294967296
-pids_limit = 512
-max_parallel_tasks = 2
-task_timeout_seconds = 1800
-termination_grace_seconds = 10
-task_state_quota_bytes = 1073741824
-task_log_quota_bytes = 104857600
-runtime_quota_bytes = 2147483648
-cache_quota_bytes = 4294967296
-archive_lease_quota_bytes = 2147483648
-idle_stop_seconds = 3600
-max_image_generations = 2
-network = "none"
-labels = ["io.agent-canon.runtime=shared-v1", "io.agent-canon.control-root-digest"]
+Host owns Docker CLI/daemon/context/buildx, mode/architecture, UID/GID and failures; the Rust controller neither starts nor validates Docker, creates users or chooses caller identity. The host image key binds Dockerfile and `source=` inputs by [Git tree identity](../../bootstrap/container/image/digest.sh); name/labels prevent a second shared resident for the effective UID. [Container tests](../../tests/tools/test_bootstrap_container_contract.py) exercise these ownership boundaries.
 
-[skills]
-strategy = "managed-links"
-target = "runtime-root/codex-home/skills"
-
-[archive]
-remote = "git@github.com:iwashita-nozomu/agent-canon-log.git"
-```
-
-`tools/runtime/dispatch/agent-canon/src/bootstrap_runtime.rs` は native container controller であり、Docker を
-起動・検証しません。Docker CLI/daemon の版、daemon mode、buildx、context、host
-architecture、rootless/rootful、UID/GID の扱いと Docker command failure は Host shell
-adapter の責務です。`bootstrap/container/image/Dockerfile` と
-`bootstrap/container/lifecycle/entrypoint.sh` の container process identity と UID/GID
-mapping は Host/caller の責務であり、`tests/tools/test_bootstrap_container_contract.py`
-で契約化しています。AgentCanon は user 作成、`--user` 指定、UID/GID readback を行いません。
-container name と label
-は同じ effective UID に対する共有 runtime を1個に制限します。環境 image は
-`ghcr.io/iwashita-nozomu/agent-canon:env-<key>` で選び、key は
-`bootstrap/container/image/digest.sh` が Dockerfile とその
-`source=` bind inputs の Git tree identity から導出します。
-
-`bootstrap/host/manifest.toml` は current、rollback、in-use、pre-existing、gc-eligible を区別します。
-target add/remove が成功すると resident state owner は同じ
-`agent-canon.rollback-plan.v1` を `rollback_generation` の image identity と
-target mount snapshot から更新します。従って target だけが変わった世代も
-Host rollback の一つの plan で復元でき、成功後は反対方向の plan を再生成して
-同一 image の世代を切り替えられます。
-runtime/cache/archive は 80% high-water mark で GC を開始し、completed かつ
-unpinned な task/lease/cache を LRU で削除します。active、current、rollback、
-unpublished spool は削除しません。image は current/rollback の2世代、container は
-1個だけです。60分 idle で container を stop し、inspect absence と保持 state を
-readback します。`docker system prune` は使用せず、manifest-owned exact ID
-だけを削除します。pre-existing resource は削除対象外です。
+Successful target add/remove rebuilds `agent-canon.rollback-plan.v1` from rollback image + mount snapshot; successful rollback produces the reverse plan, even for target-only changes on the same image. GC at 80% high water deletes only completed unpinned owned LRU task/lease/cache exact IDs, not active/current/rollback/pre-existing/unpublished spool; never `docker system prune`. Keep two image generations and one resident; after manifest idle timeout stop, confirm absence and retain state.
 
 ## Container Image
 
@@ -150,50 +76,11 @@ Required runtime options: `--read-only --cap-drop=ALL --security-opt=no-new-priv
 
 ## Mount Registry And Generation Transaction
 
-allowlist に登録した exact root だけを mount します。`agent-canondevelop` parent
-root は既定登録できますが、home / workspace 全体は登録しません。
+Mount exact registered roots only (permitted default `agent-canondevelop`, never all home/workspace). Under external `lifecycle.lock`, enter `maintenance_pending`, close admission, read back zero active tasks, validate realpath/symlink/mode/collisions, stop old and verify absence, start and check candidate health/exact mounts, atomically switch `current-generation`, then reopen as ready. Task launch reserves generation/task ID/slot and increments active count under the same lock; no admission in `maintenance_pending`, `quiescing` or `runtime_unavailable`. Active tasks wait within limit or return `mount_update_blocked` without container change.
 
-target 追加は external `lifecycle.lock` の下で次の一 transaction とします。
+Old-stop failure returns `old_generation_stop_failed` without pointer switch. On candidate failure quarantine it, restart recorded old manifest, read it back before admission, and keep old pointer. If restart fails, return `runtime_unavailable` with absence/quarantine/pointer recorded. Old and candidate never run together. Separate per-task cwd/tmp/locks/reports/logs/receipts; 30-min timeout and 10-s SIGTERM→SIGKILL grace; reclaim stale processes/locks against receipt.
 
-```text
-acquire lock
-  -> state = maintenance_pending / task admission closed
-  -> active_task_count == 0 readback
-  -> canonical realpath / symlink / mode / collision validation
-  -> old generation stop / absence readback
-  -> candidate generation start
-  -> health check
-  -> exact mount readback
-  -> current-generation atomic switch
-  -> state = ready / task admission open
-```
-
-task launch も同じ `lifecycle.lock` の下で generation、task id、slot を予約し、
-active count を increment してから lock を離します。`maintenance_pending`、
-`quiescing`、`runtime_unavailable` では新規 task admission を拒否します。
-target add は admission を閉じた後に active task が0になるまで待つか、
-timeout で `mount_update_blocked` を返します。pointer/container/readback が完了する
-まで admission を再開しません。
-
-old stop が失敗した場合は pointer を変更せず `old_generation_stop_failed`
-で停止します。candidate が health/readback に失敗した場合は candidate を
-quarantineし、記録済み old manifest から old generation を再起動します。その
-readback まで pointer は old のままです。old restart も失敗した場合は
-`runtime_unavailable` とし、container absence、old/candidate quarantine、pointer の
-三者を receipt に固定します。atomic switch 後に old stop は行いません。
-active task がある場合は `mount_update_blocked` とし、container を変更しません。
-これにより、candidate と old は同時に実行中になりません。
-
-task ごとの cwd、TMPDIR、lock、report、log、receipt を分離します。timeout は30分、
-cancel は SIGTERM 後10秒で SIGKILL とし、stale process / lock を task receipt と
-照合して回収します。
-
-rootless/rootful daemon の分岐や Docker capability preflight は持ちません。
-Host-only state/lock/archive/Codex home は 0700 runtime root に残し、container
-へは `container-runtime/` だけを rw bind します。この exchange は sticky
-01777 とし、sanitized target registry と task I/O だけを置き、credential、Git
-state、control manifest は置きません。container process identity は Host/caller
-環境が決めます。
+No rootless/rootful fork or Docker preflight. Host state/lock/archive/Codex home remain in 0700 runtime root; only sticky 01777 `container-runtime/` is rw in resident, with sanitized registry/task I/O and no credentials, Git state or control manifest. Host/caller owns process identity.
 
 ## Command Compatibility And Catalog Cutover
 
@@ -206,30 +93,7 @@ agent-canon structured-analysis ...
 
 Python tool は flat executable を増やさず、次の namespace を使います。
 
-```bash
-agent-canon tool run <catalog-id> -- <args...>
-```
-
-catalog schema v2 は Python / Rust / native CLI command に対して次を型付きで持ちます。
-
-```text
-id, typed argv, runtime, execution_plane, cwd policy, env policy,
-stdin/stdout/stderr policy, exit/signal policy, side_effect_policy, output_root
-```
-
-`tools/runtime/dispatch/agent-canon/src/tool_dispatch.rs` は `tool-container` と
-`read-only`、`external-artifact`、`explicit-target-write` を列挙値にします。
-`native` runtime は catalog が宣言した executable argv を認証済み tool
-container 内で直接起動し、child argument を shell 評価しません。source mount
-上の catalog argv path と registered target 上の child path は別々に解決します。
-宣言された `external-runtime` output root は dispatcher が validation 後に作成します。
-shell command string を dispatcher authority にしません。
-
-catalog runtime inventory は command id、現行 entrypoint、runtime、argv、cwd、stream、
-exit/signal、side-effect、output policy を typed descriptor として保持します。Dispatcher
-は実行時に registered target、authenticated image/runtime、許可された environment、output
-root を検証し、native command の exit と streams をそのまま caller へ返します。全
-internal Python file を自動的に public catalog 化しません。
+External tools use `agent-canon tool run <catalog-id> -- <args...>`, not independent flat executables. Catalog v2 owns `id, typed argv, runtime, execution_plane, cwd policy, env policy, stdin/stdout/stderr policy, exit/signal policy, side_effect_policy, output_root`. Dispatcher resolves source argv separately from registered-target child paths and validates target, authenticated runtime/image, environment and output root. Execute native argv directly, never shell-evaluate it; return actual streams/status. `tool-container` supports `read-only`, `external-artifact`, `explicit-target-write`; create a declared `external-runtime` root only after validation. No automatic catalog entries for internal Python.
 
 ## Shell/Container Adapter Registry
 
@@ -279,18 +143,7 @@ stale/replayed/mismatched response は受理しません。
 
 ## Mutation Capability
 
-`tools/runtime/dispatch/agent-canon/src/bootstrap_runtime.rs` は分析を read-only mount で実行します。docs / memory / materializer など
-source target は read-only mount で実行します。tool output は宣言した runtime または
-target output root に限定し、runtime artifact を source mutation として扱いません。
-
-`RuntimeArtifactBoundary` は implicit output が source root 内なら拒否し、external
-rootへ atomic writeします。`__pycache__`、Cargo target、SQLite、event spool、eval、
-dashboard、report、tmp、cache を対象にします。archive transaction の spool/control
-だけは `runtime_spool_boundary` という別 capability で、external runtime または
-bootstrap が所有する正確な `<source>/.runtime` の `locks/` と `spool/` に限定して
-許可します。source の
-他の子、別 runtime root、symlink、`.runtime/archive/` は引き続き拒否し、archive/report
-出力は明示的な external archive clone に限定します。
+Analysis runs with source read-only; explicit target writes need their own capability. `RuntimeArtifactBoundary` atomically publishes to authorized external/declared roots and refuses implicit source-local output. Only `runtime_spool_boundary` admits archive transaction locks/spool in approved external runtime or the exact bootstrap-owned `<source>/.runtime/{locks,spool}`. Other source children, other roots, symlinks and `.runtime/archive/` stay denied; archive/report output targets the explicit external archive clone.
 
 ## Skill Installation
 

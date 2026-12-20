@@ -28,17 +28,11 @@ downstream design ../experiments/result-log-retention-and-visualization.md defin
 
 ## 4. 保存方針
 
-- 実装時は標準出力で出力します。通常の結果は既存の実行結果を使い、保持が必要な根拠だけ保存します。
-- 保持するテストログは `tests/logs/` の無視対象に置き、従来の `pytest.raw.txt`（生ログ）、`pytest.jsonl`（JSONL）、`exit_code.txt`（終了コード）を区別します。保存経路は [ログ保持の正本](../experiments/result-log-retention-and-visualization.md) に従います。
-- 実験や benchmark の raw result は `experiments/<topic>/result/<run-id>/` に置き、
-  human-readable report は `experiments/<topic>/report/<run-id>.md` に置きます。
-- user-facing claim の根拠になる run は、raw log だけでなく `summary.json`、
-  Markdown report、または compact JSONL summary を残します。
+通常は stdout を既存実行結果で確認し、根拠だけ保持します。`tests/logs/` は ignore 対象で `pytest.raw.txt`、`pytest.jsonl`、`exit_code.txt` を分離。実験/benchmark の raw は `experiments/<topic>/result/<run-id>/`、報告は `experiments/<topic>/report/<run-id>.md`。ユーザー向け主張には raw だけでなく `summary.json`、Markdown report または compact JSONL を残します。
 
 ## 5. ディレクトリ名規約（ログ）
 
-- 形式: `tests/logs/[YYYYMMDD]-[HHMMSS]`
-- 角括弧 `[]` を **必ず**入れます。
+`tests/logs/[YYYYMMDD]-[HHMMSS]`。角括弧を含めます。
 
 ## 6. 禁止事項
 
@@ -50,14 +44,4 @@ JSONL に非 JSON や一行複数レコードを混ぜません。
 
 ## 8. 検証
 
-Log record shape, ownership, and writer/reader boundaries are checked by the
-contracts that consume those records. Function names alone do not define a log
-writer contract.
-
-結果ログと可視化 helper:
-
-```bash
-tools/bin/agent-canon jsonl-to-md <input.jsonl> <output.md>
-tools/bin/agent-canon summarize-hlo-jsonl <hlo.jsonl> > summary.json
-dot -V
-```
+消費側の record/owner/writer 契約で検証し、関数名だけで writer の責務を決めません。関連ツール: `tools/bin/agent-canon jsonl-to-md <input.jsonl> <output.md>`、`tools/bin/agent-canon summarize-hlo-jsonl <hlo.jsonl> > summary.json`、`dot -V`。

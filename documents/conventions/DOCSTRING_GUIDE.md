@@ -26,43 +26,11 @@ downstream design ../../agents/skills/oop-type-design.md selects language-neutra
 
 ## Ownership and fixed projection paths
 
-| responsibility | canonical owner or projection path | role |
-| --- | --- | --- |
-| semantic contract | [documents/conventions/DOCSTRING_GUIDE.md](DOCSTRING_GUIDE.md) | 唯一の正本 |
-| canonical template skeleton | [documents/conventions/DOCSTRING_GUIDE.md#canonical-template-skeleton](DOCSTRING_GUIDE.md#canonical-template-skeleton) | 言語非依存の clause source |
-| reusable document-template projection | [templates/documents/design-document.template.md](../../templates/documents/design-document.template.md) | skeleton を参照する既存 template |
-| Python adapter projection | [documents/conventions/coding-conventions-python.md](coding-conventions-python.md) | Python docstring syntax / format |
-| C++ adapter projection | [documents/conventions/coding-conventions-cpp.md](coding-conventions-cpp.md) | C++ documentation syntax / native format |
-| Python code-template projection | `templates/experiments/_template/run.py` | runtime code への current projection |
-| Python module-template projection | `templates/experiments/_template/cases.py` | module responsibility の current projection |
-| Python public surface | [documents/conventions/coding-conventions-python.md](coding-conventions-python.md) | `__all__` と公開 export の owner |
-
-`__all__` は Docstring contract の一部ではありません。Python public surface owner へ
-分離し、Docstring 側では公開名、namespace、field、annotation を再掲しません。
+意味は本ガイド、構文と配置は [Python](coding-conventions-python.md) / [C++](coding-conventions-cpp.md)、利用側は [設計テンプレート](../../templates/documents/design-document.template.md) と `templates/experiments/_template/{run,cases}.py`。Python の `__all__` と公開名は Python 規約が所有し、Docstring へ再掲しません。
 
 ## Semantic contract
 
-Docstring は型名や namespace の説明ではなく、読者が実装の意味を再構築するための
-最小の責務契約です。次の clause は固定欄ではなく、実装・設計との意味関係がある場合
-だけ記載します。
-
-| clause | 記載する意味 |
-| --- | --- |
-| responsibility | この unit が存在する責務と観測可能な目的 |
-| precondition | 呼び出し側が満たすべき、コードだけでは自明でない条件 |
-| postcondition | 戻り値、状態、出力について呼び出し後に成立する条件 |
-| invariant | 呼び出し前後または lifecycle 中に保持される条件 |
-| side effect | I/O、mutation、cache、logging、environment、randomness、subprocess 等 |
-| failure semantics | exception、error code、partial effect、retry、rollback、fail-closed の意味 |
-| ownership / lifetime | resource、pointer、view、callback、borrow、transfer、release の責任 |
-| algorithm / design | correctness が algorithm、近似、順序、収束、数値安定性、設計 clause に依存する場合 |
-
-次の内容は Docstring の責務ではありません。
-
-- signature、annotation、namespace、access modifier、inheritance、field の全列挙
-- compiler / type checker が既に検証する型事実
-- 全引数・全属性・全 method・全例外の機械的な列挙
-- 使用例の一律要求、長い narrative、実装行の逐語的な説明
+対象の責務・観測可能な目的を一文で示し、[判断表](#reviewer-decision-matrix)から既存コード・仕様に足りない clause だけを選びます。名前空間、継承、access modifier、署名・型や compiler/checker で分かる事実、全 field/引数/例外や長い使用例・逐語説明は要求しません。
 
 ## Semantic delta and non-enforcement
 
@@ -70,85 +38,25 @@ Docstring は型名や namespace の説明ではなく、読者が実装の意�
 
 ## Reviewer decision matrix
 
-Reviewer は module / class / function という有限の Docstring 種別から欄を選びません。
-実装、design clause、observable effect の意味関係から、各 target / clause / adapter の
-projection 要否を導き、既存 DIC の path / clause / evidence trace に束縛します。同一
-Docstring に複数の関係が同時に成立してよく、関係がなければ追加 clause の projection
-は作りません。この matrix は関係を導く decision aid であり、結果分類や文章量・欄数を
-増やす checklist ではありません。
+| 観測できる意味 | 必要な clause |
+| --- | --- |
+| 呼出側の暗黙条件（単位、range、入力正規化） | `precondition` |
+| 非自明な返値、出力または遷移後の状態 | `postcondition` |
+| 状態・lifecycle を通じて保持する条件 | `invariant` |
+| I/O・mutation・cache・logging・環境・乱数・subprocess の発生、owner、順序、失敗時残存 | `side effect` |
+| 例外・エラー・部分書込み・timeout・再試行・rollback・fail-closed の意味 | `failure semantics` |
+| resource/view/callback/pointer/lock 等の借用・移管・解放・alias の期間 | `ownership / lifetime` |
+| アルゴリズム・近似・順序・収束・安定性・設計に依存する保証 | `algorithm / design` |
 
-| evidence in code or design | decision relation | clause | reviewer question |
-| --- | --- | --- | --- |
-| state transition、mutable state、lifecycle、aggregate operation | transition changes an observable state or preserves a state rule | postcondition / invariant | 遷移後の状態と保持条件が読者に復元できるか |
-| pure function with a nontrivial return、output、or result condition | result meaning is not derivable from the signature, types, or an obvious expression | postcondition | 副作用がなくても、返却結果の成立条件をコード再解析なしに判断できるか |
-| file/network/database/process access、mutation、cache、logging、environment access | operation crosses or changes an external boundary | side effect | effect の owner、trigger、順序、失敗時の残存状態が分かるか |
-| resource、pointer、view、iterator、callback、handle、lock、buffer | value or callback crosses a lifetime/ownership boundary | ownership / lifetime | borrow、transfer、release、alias、callback lifetime が誤読されないか |
-| exception、error result、partial write、retry、rollback、timeout、fail-closed | failure changes caller action or persisted state | failure semantics | failure 条件、partial effect、retry/rollback の意味が一致するか |
-| algorithm、approximation、ordering、convergence、numerical stability、proof/design clause | correctness depends on a non-obvious design choice | algorithm / design | どの設計条件を守る必要があるか、正本へ辿れるか |
-| non-obvious input normalization, precondition, unit, valid range | caller obligation is not evident from the signature | precondition | 境界で守るべき条件が明示されているか |
-| none of the above and no non-obvious public behavior | responsibility is sufficient; any omitted clause needs static-surface evidence | no additional clause | 不要な projection を足さず、省略根拠を trace へ残しているか |
-
-clause の owner、partial-effect semantics、algorithm/design source、または public
-contract が未確定で、実装者が Docstring で補ってはいけない場合は、既存 DIC の evidence
-trace から設計 owner へ返します。
+module/class/function で欄数を固定しません。自明なら責務以外を省き、根拠がなく contract を確定できないなら owner へ戻します。
 
 ### DIC path / clause / evidence trace
 
-既存の Design-Implementation Correspondence (DIC) record が semantic completeness の
-owner です。各 function に別の materialized record schema を追加せず、DIC-004 の変更
-target と clause ID、DIC-005 の forward / reverse coverage、そして validation / evidence
-locator を current projection に結び付けます。
-
-各 projection の trace は次の4点を持つ既存 DIC の対応関係として read back します。
-
-| trace field | content | positive completion evidence |
-| --- | --- | --- |
-| path | repo-relative current projection path | changed-path inventory と implementation target |
-| section | section、qualname、または cohesive responsibility region | projection anchor と責務境界 |
-| clause | `responsibility` などの clause と `DSC-*` / DIC clause ID | forward clause mapping |
-| evidence | source、static-surface、review、または canonical readback locator | reverse evidence mapping |
-
-present、omitted、owner-returned は projection の結果分類として DIC evidence に記録
-できます。omitted は static surface で意味が閉じる positive decision、owner-returned は
-未確定 contract を owner に戻す positive decision です。いずれも function ごとの新しい
-schema、全 function の record、固定 field の穴埋めを要求しません。
+既存の DIC-004（target と clause）・DIC-005（forward/reverse）で repository-relative `path`、section/qualname/責務範囲の `section`、semantic clause と DSC/DIC ID の `clause`、source/static/review/readback locator の `evidence` を対応させます。`present`、静的根拠のある `omitted`、未決内容の `owner-returned` を記録可。関数ごとの schema や台帳は追加しません。
 
 ## Canonical template skeleton
 
-この skeleton は固定全欄の form ではなく、責務と意味関係から必要な snippet を合成・
-選択する language-neutral な構造です。まず responsibility を置き、reviewer decision
-matrix で必要と判断された snippet だけを追加します。角括弧は optional であり、
-意味関係がなければ省略します。
-
-```text
-Docstring := ResponsibilitySnippet
-             [ + PreconditionSnippet ]
-             [ + PostconditionSnippet ]
-             [ + InvariantSnippet ]
-             [ + SideEffectSnippet ]
-             [ + FailureSnippet ]
-             [ + OwnershipLifetimeSnippet ]
-             [ + AlgorithmDesignSnippet ]
-
-ResponsibilitySnippet      := <one concise responsibility sentence>
-PreconditionSnippet        := <caller obligation not evident from static expression>
-PostconditionSnippet       := <non-obvious result or state condition after the operation>
-InvariantSnippet           := <state or lifecycle rule preserved across the operation>
-SideEffectSnippet          := <I/O, mutation, cache, logging, environment, or randomness>
-FailureSnippet             := <failure condition and partial/retry/rollback meaning>
-OwnershipLifetimeSnippet  := <borrow, transfer, release, alias, or callback lifetime>
-AlgorithmDesignSnippet     := <non-obvious correctness, ordering, convergence, or design rule>
-```
-
-Snippet は matrix の意味関係から選択し、同じ関係に対応する複数の snippet は必要な
-範囲で合成できます。`ResponsibilitySnippet` 以外に semantic delta がなければ、生成物
-は responsibility の一文だけです。空欄を埋めること、固定順序を守ること、各 snippet
-を一度ずつ使うことは completion 条件ではありません。matrix で選択された結果を既存 DIC の
-path / clause / evidence trace に束縛してから language adapter の syntax へ投影します。
-
-この skeleton の reusable document-template projection target は
-[templates/documents/design-document.template.md](../../templates/documents/design-document.template.md) です。そこへ semantic clause をコピー
-する代わりに、contract owner と設計・実装の対応を参照します。
+言語に依らず `ResponsibilitySnippet`（責務一文）に、必要な場合だけ次を加えます: `PreconditionSnippet`、`PostconditionSnippet`、`InvariantSnippet`、`SideEffectSnippet`、`FailureSnippet`、`OwnershipLifetimeSnippet`、`AlgorithmDesignSnippet`。選ぶ意味は [判断表](#reviewer-decision-matrix)を使い、固定順、全欄、各一回の条件はありません。必要なら合成して DIC に結び、[設計テンプレート](../../templates/documents/design-document.template.md)および言語 adapter はこの正本を参照します。
 
 ## Projection consumers and acceptance trace
 

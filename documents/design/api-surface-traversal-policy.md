@@ -12,49 +12,8 @@ downstream design ../../agents/canonical/ROOT_IMPLEMENTATION.md applies traversa
 
 # API Surface Traversal Before Negative Conclusions
 
-Fix the latest explicit user agreement under
-[SEP-01](../conventions/software-engineering-principles.md#sep-01-contract-first),
-then use the task-specific starting point in
-[SEP-06](../conventions/software-engineering-principles.md#sep-06-kiss): composition
-for new functionality, preservation review for the structure being repaired.
-Traversal informs that target; it does not redesign the target around an existing
-API or require deletion for every task. Before concluding that an API cannot
-satisfy it, collect a bounded public-surface trail:
-
-1. Public import/export surface, including `__all__` or documented exports.
-1. Function/class signatures and constructor/config fields.
-1. Nested public config fields and their public factory methods.
-1. Examples, README snippets, and tests that show caller-side configuration.
-1. The exact missing selector, method, field, or extension point if the
-   conclusion remains negative.
-
-This policy permits reading public surfaces needed to call the dependency
-correctly. It does not authorize patching vendor internals, changing reusable
-first-party APIs, or adding helper wrappers before the traversal is complete.
-
-When planning a fix, record the public surfaces examined and the exact missing
-capability when the conclusion is negative. Select the affected owner from that
-evidence in the existing design rationale or task packet.
+Fix the [agreed target](../conventions/software-engineering-principles.md#sep-01-contract-first) and use the [minimal evidence scope](../conventions/software-engineering-principles.md#sep-06-kiss). Before ruling out an API, check public imports/exports, signatures, constructor fields, nested configuration/factories, and examples/tests. Record the exact missing selector/method/field/extension and affected owner. Reading public surfaces grants no vendor patch, public API change or wrapper authority.
 
 ## After traversal: repair and migration
 
-Traversal selects the existing capability and responsible owner; it does not
-freeze the current API. New functionality starts with direct use, configuration,
-and composition, implementing only the evidenced gap. Under the
-[API change boundary](../../agents/canonical/ROOT_IMPLEMENTATION.md#public-api-additions),
-a requested fix also reconsiders preservation of the affected owner. Reuse sound
-parts, but do not add adaptation solely to protect an unnecessary or defective
-structure. Correct, remove, or replace it as needed for the simplest agreed result;
-update affected callers, tests, and documentation and remove superseded paths.
-Keep explicit compatibility requirements and actual access or authority limits
-visible, without inferring a freeze from public visibility or active use.
-
-A blanket rule that a bug-fix request cannot authorize a public change confuses
-unrelated expansion with necessary repair. When the existing surface cannot
-express the required behavior, freezing it leaves the defect unresolved or
-encourages duplicate implementations and caller workarounds. The governing
-boundary is the requested behavior and its affected contracts, not an unchanged
-signature. This follows [SEP-01](../conventions/software-engineering-principles.md#sep-01-contract-first):
-preserve required semantics while closing the API change and its migration.
-Do not turn this into permission for unrelated APIs, a new approval gate, or
-an obligation to audit consumers whose contracts are unchanged.
+Prefer direct use, configuration and composition. Implement only the evidenced gap, but repair or replace a defective or needless public surface when necessary for the agreed behavior, instead of freezing an old signature or adding an adapter only to preserve it. Preserve required semantics, explicit compatibility, access and authority; update affected callers/tests/docs and remove superseded paths under the [API change boundary](../../agents/canonical/ROOT_IMPLEMENTATION.md#public-api-additions). No unrelated API expansion, new approval stage or unchanged-consumer audit.

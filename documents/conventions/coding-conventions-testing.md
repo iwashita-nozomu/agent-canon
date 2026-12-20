@@ -18,22 +18,7 @@ downstream design ../../agents/skills/pr-processing.md consumes Issue-linked rep
 
 ## Source Basis
 
-この方針は、次の一次資料・公式資料を repo 方針へ翻訳したものです。
-
-- pytest official docs:
-  - <https://pytest.org/en/7.4.x/explanation/goodpractices.html>
-  - <https://doc.pytest.org/en/latest/how-to/fixtures.html>
-  - <https://pytest.org/en/8.1.x/how-to/parametrize.html>
-- Python official `unittest` docs:
-  - <https://docs.python.org/3/library/unittest.html>
-- Google Testing Blog / Software Engineering at Google:
-  - <https://testing.googleblog.com/2014/07/testing-on-toilet-dont-put-logic-in.html>
-  - <https://testing.googleblog.com/2010/12/test-sizes.html>
-  - <https://abseil.io/resources/swe-book/html/ch12.html>
-- Wilson et al. 2014, "Best Practices for Scientific Computing":
-  - <https://journals.plos.org/plosbiology/article?id=10.1371/journal.pbio.1001745>
-- Test design flexibility source packet:
-- [references/test-design-flexibility.md](../../references/test-design-flexibility.md)
+[pytest](https://docs.pytest.org/en/stable/), [unittest](https://docs.python.org/3/library/unittest.html), [Google testing](https://abseil.io/resources/swe-book/html/ch12.html) and [Best Practices for Scientific Computing](https://doi.org/10.1371/journal.pbio.1001745) inform this contract. [手法選択の一次資料](../../references/test-design-flexibility.md)。
 
 ## 1. 対象と目的
 
@@ -93,16 +78,7 @@ property や内部形状を test へ移しません。
 
 ### 3.2 Contract-Only Wrapper Gate
 
-`contract-only wrapper` は、既存の public contract を名前付け、型付け、設定化、
-薄い adapter 化、または canonical command へ接続するだけの変更です。入力 schema、
-型境界、設定 key、documented entrypoint、dependency header、routing marker、
-checker command のような static contract validation が主な evidence になります。
-
-実行テストの admission 条件は、新しい observable behavior、branch、parser error path、
-state mutation、diagnostic key、serialization shape、external process contract のいずれかです。
-該当する条件がある場合は、Contract Source、Behavior Contract、Observation Level、
-Observable Outcome、Oracle、Input Space、Adequacy Evidence、Do Not Freeze を test plan に
-固定してから最小の behavior example を作ります。
+型・名前・設定・薄い adapter で既存公開契約だけを配線する変更は、schema、型、entrypoint、header、marker、checker の静的検証を主とします。実行テストは、新規の観測挙動・branch・parser failure・mutation・診断キー・serialization・外部 process 契約に限り、同じ [独立 oracle](#3-unit-test-contract) を使います。
 
 contract-only wrapper の validation evidence は次のように固定します。
 
@@ -123,123 +99,40 @@ contract-only wrapper の validation evidence は次のように固定します�
 
 Validation repair scope は、changed contract、changed lines、または task plan が名指しした
 checker-owned property に結び付く finding です。formatter、lint、
-convention checker が既存 style debt や周辺 debt を表出した場合、その finding は residual
-evidence として記録し、現在の diff は requested contract に沿った semantic change に保ちます。
+convention checker が示す既存 debt は residual evidence とし、廃止挙動専用の検証は削除、残す保証は通常の入口で独立に確認します。固定件数・非契約文言や内部 call sequence は維持せず、adapter/protocol の公開拘束で必要な場合のみ理由を記録します。実際の失敗は [validation failure](../runtime/runtime-profiles-and-check-matrix.md#validation-failure-response) に従い、通すために保証を下げません。
 
-検証の要否は、現在の公開挙動と残す保証から決めます。廃止が承認された機能・旧実装に
-専用のテスト、fixture、CI、評価は一緒に削除します。必要な保証が残る場合は、
-通常の入口でその保証を確認できる独立した検証だけを残します。既存の件数や文言は、
-それ自体が契約でない限り維持しません。現行契約の失敗を通すためだけに保証を落としません。
-[検証に失敗した場合の判断](../runtime/runtime-profiles-and-check-matrix.md#validation-failure-response)を参照します。
-
-実装詳細に強く結合する test は、adapter 境界や protocol 境界を固定する場合だけ許可します。
-private member、内部 call sequence、全文 error prose、stdout 全文一致を固定する場合は、
-その対象が public contract である理由を test 名か test plan に残します。
-
-parser、formatter、normalizer、serializer、graph builder、router、mapping では、
-hand-picked example だけで終えず、契約に合う property / metamorphic relation を検討します。
-例: round-trip、idempotence、ordering、preservation、equivalent-input relation。
-
-必須方針:
-
-- 新規 test を作る前に、その test が検証する性質を既存の static analysis、
-  checker、formatter、dependency review、type checker、lint、docs check が
-  既に所有していないか確認します。所有している場合は、test を生成せず、
-  canonical command と evidence を validation に残します。
-- 1 test は 1 behavior / 1 failure reason を主語にします。
-- test 名は、対象 behavior と期待結果が読める名前にします。
-- Arrange / Act / Assert を読み分けられる構造にします。
-- expected value、exception class/category、documented public response shape、public state mutation、diagnostic key、public failure mode のどれを固定するかを明示します。
-- test body で expected を計算する複雑な logic、loop、branch を増やしません。
-  必要なら helper へ出し、非自明 helper は別途 test します。
-- production と同じ bug を複製しうる derived expected は避け、literal、
-  hand-computed value、small reference implementation、または domain invariant を
-  expected として置きます。
-- 乱数は固定 seed と bounded dimension を既定にします。
-- どの順で実行しても通るようにし、前の test が残した state に依存しません。
-
-許可される helper / fixture:
-
-- 重複する Arrange を短くする helper。
-- costly でない object construction を共有する pytest fixture。
-- 同じ assertion shape で複数 explicit case を走らせる `pytest.mark.parametrize`。
-
-禁止される helper / fixture:
-
-- assertion の意味を隠す万能 fixture。
-- production path と同じ計算で expected を作る helper。
-- 1 つの test body に複数 behavior を混ぜるための branch / mode flag。
+1 test は 1 behavior/failure、名前に観測結果を示し、Arrange/Act/Assert を分けます。期待値は literal、手計算、独立した小参照実装または invariant。production と同じロジック、隠れた分岐・順序依存を作らず、非自明な helper は独立検証します。parser/formatter/normalizer/serializer/graph/router/mapping は round-trip、idempotence、ordering、preservation、等価入力などの property/metamorphic も検討します。
 
 ## 4. 実行方法
 
-- **pytest を基本**にし、一括実行を標準とします。
-- テストは `tests/` を対象に収集します。
-- `if __name__ == "__main__":` による単体実行は **補助的に許可**します。
-- 新規 test file に `_run_all_tests()` は要求しません。既存 file の補助実行を保つ場合だけ、
-  `if __name__ == "__main__":` から pytest を呼ぶ薄い wrapper に留めます。
+テストは `tests/` を pytest で収集します。専用 `_run_all_tests()` を新規に要求せず、既存補助入口を保つときも `if __name__ == "__main__":` からの薄い pytest wrapper に留めます。
 
 ### 4.1 標準出力を表示する
 
-- managed experiment native owner: `cargo test --manifest-path tools/runtime/dispatch/agent-canon/Cargo.toml --test managed_experiment_native`
-- 全体: `pytest -q -s`
+pytest は `pytest -q -s`。native managed experiment は `cargo test --manifest-path tools/runtime/dispatch/agent-canon/Cargo.toml --test managed_experiment_native`。
 
 ### 4.2 `python file.py` での補助実行
 
-- どうしても単体で回したい場合は、`if __name__ == "__main__":` から `_run_all_tests()` を呼び出します。
-- この補助実行で数値 experiment の結果を出す場合は、**計算結果は標準出力へ 1 行 JSON** で出力します。
-- pytest fixture が必要な場合でも、`_run_all_tests()` から呼べる補助関数へ分離して両方から使えるようにします。
+既存 `_run_all_tests()` の補助実行で数値結果を出す場合は標準出力へ 1 行 JSON。必要な共通 setup は pytest fixture と補助入口から使える関数に分けます。
 
 ## 5. 想定解と標準出力ログ
 
-- **想定解のあるテストは、必ず想定解を用意**します。
-- unit test では、想定解は assertion に直接置きます。標準出力への出力は要求しません。
-- experiment / benchmark / broad smoke では、想定解や結果を **標準出力に出力**し、
-  結果と比較できるようにします。
-- log を出す場合は、1 行 1 レコードの辞書出力を基本にします。
+既知の期待値は unit test の assertion に直接置き、標準出力は不要。experiment / benchmark / broad smoke は期待値と実測値を 1 行 1 record の stdout に出します。
 
 ### 5.1 推奨キー
 
-- `case`: テスト名
-- `expected`: 想定値
-- `actual`: 実測値
-- `rel_err` / `abs_err`: 誤差
-- `seed`: 乱数 seed
-- `dim` / `m` / `s` / `g`: 条件
+`case`、`expected`、`actual`、`rel_err` / `abs_err`、`seed`、`dim` / `m` / `s` / `g`。
 
 ## 6. pytest Fixtures And Parametrization
 
-- pytest fixture は、明示的に必要な test 関数の引数として使います。
-- `autouse` fixture は、repo-wide 環境制御など明示的な理由がある場合だけ使います。
-- fixture は Arrange を共有するためのものです。Act / Assert を fixture に隠しません。
-- 同じ behavior を複数 input / expected で検証する場合は、
-  copy-paste より `pytest.mark.parametrize` を優先します。
-- case ごとに期待結果や failure mode が大きく違うなら、parametrize で分岐するより
-  test を分けます。
-- fixture や helper が非自明な計算を持つ場合は、その helper 自体を focused test で固定します。
+明示引数の fixture は Arrange の共有だけに用い、`autouse` は repo 全体の環境制御等に限ります。共通 behavior の explicit cases は `pytest.mark.parametrize`、異なる失敗・契約は別テスト。万能 fixture、Act/Assert の隠蔽、production と同じ expected 計算、mode 分岐を避けます。
 
 ## 7. 乱数・大規模テスト
 
-- 乱数を使う場合は **固定 seed** を使用します。
-- 悪条件・大規模ケースは **明示的に区別**し、ログに条件を出力します。
-- unit test の既定 dimension は、failure を局所化できる最小サイズにします。
-- GPU / long-running numerical validation は、unit test とは分けて profile と実行理由を記録します。
-- 数値計算、solver、optimizer、JAX / XLA / IREE lowering、convergence、residual、
-  benchmark、experiment validation の計算テストは GPU backend と slot evidence を
-  validation record に残します。slot が得られない場合は `gpu_validation_blocker`
-  を残します。CPU backend は明示 env / profile の時だけ validation target にします。
+固定 seed と局所化できる最小 dimension を使い、悪条件・大規模ケースは区別してログに条件を出します。long GPU/数値検証は unit と分け、選択 profile、理由、GPU backend/slot evidence（不足時は `gpu_validation_blocker`）を記録します。CPU は明示 env/profile の時だけ target とします。
 
 ## 8. 禁止事項
 
-- `test_runs`、`test_smoke`、`test_generated_*`、`test_can_run` などの名前で、
-  process success、import success、no-crash、exit code 0 だけを見る generated
-  placeholder test を追加しません。
-- `py_compile`、`compileall`、`ruff`、`pyright`、`mypy`、`cargo check`、
-  `cargo clippy`、`shellcheck`、AgentCanon checker、dependency/header check、
-  docs check の成功を pytest で包むだけの static-analysis duplicate test を
-  追加しません。必要な場合は該当 checker を validation route に直接入れます。
-- 本体モジュール内の `if __name__ == "__main__":` にテストを書きません。
-- 例外のみを根拠にせず、**既知解・残差・反復回数**で検証します。
-- repo 固有の directory 例を正本扱いせず、実在する `tests/` 配下だけを案内します。
-- test body に production と同等の algorithm を再実装して expected を作りません。
-- private implementation detail だけに結合した brittle test を増やしません。
-- skip、tolerance 緩和、expected 値の追従変更で数値 failure を緑化しません。
+- pytest で static checker 成功・単なる no-crash を包む generated placeholder、製品 module 内テスト、私的実装だけに結合する期待値は追加しません。
+- 数値失敗を skip、tolerance 緩和、期待値追従で緑化しません。例外だけでなく適切な既知解・残差・反復回数で確認します。
+- repo の例を普遍的な配置とはせず、実在する test の正本を案内します。

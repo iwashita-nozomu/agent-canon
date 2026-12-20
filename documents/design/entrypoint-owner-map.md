@@ -58,37 +58,11 @@ Relative destinations are resolved from the containing document, not the product
 
 ## Ownership and distribution boundary
 
-| Surface | Owns | Reading / distribution boundary |
-| --- | --- | --- |
-| source `AGENTS.md` | AgentCanon-specific owner links | automatically read from the source repo; not an input to consumer composition |
-| optional `SOURCE_ROUTING.md` | source-specific owner and starting section | only the matching unresolved decision |
-| `CODEX_WORKFLOW.md` | Codex phase selection and active auxiliary routes | selected task phase; shared constraints remain in ROOT |
-| `ROOT_AGENTS.md` | portable common behavior and consumer owner roles | self-contained without an AgentCanon checkout |
-| consumer-specific fragment | product, build/test, placement and local instructions | maintained by the consumer |
-| referencing consumer `AGENTS.md` | product-specific instructions | optional when the environment supplies common guidance |
-| generated consumer `AGENTS.md` | exact ROOT plus consumer-specific text | one regular tracked file, no live source dependency |
-
-Common constraints cannot be replaced by links to source-only Skills: a source-free
-consumer would lose the rule. Compact repetition and place source-specific procedures
-behind conditional routes, while retaining valid inputs, safety/authority, root fixes,
-verification, reporting, formatting and cleanup guarantees in the portable base.
+[AGENTS.md](../../AGENTS.md) is source-specific and automatically discovered; [ROOT_AGENTS.md](../../ROOT_AGENTS.md) is self-contained portable common rules. Optional `SOURCE_ROUTING.md` handles unresolved local ownership; `CODEX_WORKFLOW.md` selects a phase. Consumer fragments own product/build/test/placement. A referencing consumer's file can rely on the installed common guidance; a generated consumer file is one exact base+specific tracked regular file without live dependency. Never replace common input/authority/safety/root-fix/verification/reporting/formatting/cleanup constraints with source-only Skill links.
 
 ## Responsibility migration
 
-| Decision or operation | Existing procedure owner |
-| --- | --- |
-| Implementation basis and complete affected unit | ROOT_IMPLEMENTATION and engineering principles |
-| Design correspondence when selected | design-implementation-correspondence routine |
-| Execution failure, checkout, branch/storage, team | matching ROOT_EXECUTION section |
-| Reader-facing writing and delivery evidence | matching ROOT_DELIVERY section |
-| Current task phase | CODEX_WORKFLOW Reader Map |
-| Unresolved family, Skill, profile, or placement | the matching CODEX_ROUTING section |
-| Design/implementation and dependency context | CODEX_IMPLEMENTATION Reader Map |
-| Validation and delivery | CODEX_COMPLETION Reader Map |
-
-The transport Skill `codex-task-workflow` carries these selections and results. It
-must not reproduce full implementation or closeout checklists in both prose and
-Runtime Contract Clauses. Its existing named anchors remain routing surfaces.
+ROOT_IMPLEMENTATION, ROOT_EXECUTION and ROOT_DELIVERY select their existing implementation/execution/delivery procedures. CODEX_WORKFLOW chooses the phase; CODEX_ROUTING resolves ambiguity; CODEX_IMPLEMENTATION chooses design/dependency context; CODEX_COMPLETION chooses validation and closeout. The DIC routine owns design correspondence. `codex-task-workflow` is transport for those results and retains named anchors, not duplicate checklists or clauses.
 
 ## Consumer root composition
 
@@ -109,31 +83,6 @@ Details live in ROOT_IMPLEMENTATION / ROOT_EXECUTION / ROOT_DELIVERY; keep the e
 
 ## Codex automatic loading and on-demand reading
 
-The discovery distinction is documented by the existing
-[AGENTS guidance](https://developers.openai.com/codex/guides/agents-md/) and
-[Skill progressive disclosure](https://developers.openai.com/codex/skills/).
-This design puts the shared boundary in content that Codex discovers directly.
-It does not reinterpret ROOT's name or `@` as a native include. Codex discovers
-project instructions from the repository root to its working directory, not
-automatically for each target path. Root-launched work under `.github/` uses the
-local overlay only for that subtree.
+[Codex AGENTS discovery](https://developers.openai.com/codex/guides/agents-md/) reads root through the working directory, not a target file's ancestors automatically. `@` is not a native include. Root-launched work under `.github/` uses only that local overlay for its subtree. [Skill disclosure](https://developers.openai.com/codex/skills/) and [Skill Paths](../../agents/canonical/skills.md#skill-paths) keep adapter pointers thin, selected reads bounded and paths relative to real files. Reading volume is initial bytes plus selected un-read sections; this is not measured token/performance evidence.
 
-For entry `A` and needed, not-yet-read sections `S(task)`, the design reading amount
-is `bytes(A) + sum(bytes(s) for s in S(task))`. This counts selected document bytes,
-not actual model tokens or measured performance. Keep automatic/subtree instructions
-thin and do not move the same full-reading obligation to fallback names, comments,
-Skill descriptions, or linked files.
-
-[Skill Paths](../../agents/canonical/skills.md#skill-paths) already defines partial
-canonical reading and real-file-relative links. Root/common instructions now expose
-that meaning for thin generated adapters. Advertised commands are logical packets
-executed through the existing CLI owner; adapters remain pointers and need no new
-copy of procedure or generator schema. The materializer checks provenance for the
-whole catalog and writes only adapters whose generated bytes change. Review the
-changed projections and exercise the affected contracts. The graph owner checks
-the dependency graph.
-Reuse resolved roots and routes without setup or preflight probes.
-
-The scope is this entry/owner/consumer reading contract and its direct tests. Runtime
-reconstruction, all-profile validation, unrelated Issue closure, template deployment,
-and all-agent empirical evaluation are not added as completion requirements.
+Commands use the existing CLI owner. Materializer validates catalog provenance and rewrites only changed adapter bytes; verify affected projections/contracts with their owners. No hidden replacement of full-reading obligations, setup probes, generation schema, all-profile/empirical gates, template deployment or unrelated Issue close work.

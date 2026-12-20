@@ -16,16 +16,7 @@ downstream implementation ../../tests/tools/test_cpp_debug_tools.py existing pro
 
 ## Tool selection
 
-観測された症状に対応する節だけ読み、次の判断に必要な診断だけ選びます。全ツールの
-起動や全文読取りを通常編集の前提にしません。
-
-| 症状・必要な観測 | 選択する標準機能 |
-| --- | --- |
-| process / thread の状態、待機位置 | [System observation](#system-observation) の `ps` |
-| 開いている file descriptor、socket | 同節の `lsof` |
-| file / network / child-process の syscall と失敗理由 | 同節の `strace` |
-| Python の停止位置、frame、変数、fatal signal の traceback | [Python debugging](#python-debugging) の `pdb` / `faulthandler` |
-| C / C++ の crash、memory corruption、未初期化値、data race | [既存 C++ debugging](cpp-debugging.md) の GDB / Memcheck / sanitizer |
+必要な観測だけ選びます。[System observation](#system-observation) は thread/pid に `ps`、FD/socket に `lsof`、syscall に `strace`。[Python](#python-debugging) はフレームと fatal trace、[C++](cpp-debugging.md) は crash・memory・race。全ツールの一律起動や全文読込は不要。
 
 ## Provisioning and execution boundary
 
@@ -33,64 +24,21 @@ downstream implementation ../../tests/tools/test_cpp_debug_tools.py existing pro
 
 ## System observation
 
-`PID` は同じ実行環境・PID namespace で確認した担当対象です。全ホストの無制限走査や
-別 session の process への attach はしません。対象終了、PID 再利用、権限・namespace に
-よる不可視を区別し、取得できない情報を「異常なし」と扱いません。
+同じ環境・PID namespace で確認した担当 `PID` だけを対象にします。終了・再利用・不可視を区別し、取得不能は異常なしと見なしません。
 
-thread 状態を調べる場合は、procps の snapshot を使います。
+| 観測 | 標準コマンド |
+| --- | --- |
+| thread 状態と待機先 | `ps -L -p "$PID" -o pid,tid,stat,wchan:32,comm` |
+| FD / TCP のみ | `lsof -nP -p "$PID"` / `lsof -nP -a -p "$PID" -iTCP`（条件を AND） |
+| 許可済み syscall attach | `strace -f -tt -T -e trace=%file -o "$TRACE" -p "$PID"`。既存 storage の書込先を使い、症状に応じて %network/%process/futex 等を選ぶ |
 
-```bash
-ps -L -p "$PID" -o pid,tid,stat,wchan:32,comm
-```
-
-file descriptor を調べる場合は次を使います。`-nP` は名前・port 名の解決を省きます。
-
-```bash
-lsof -nP -p "$PID"
-```
-
-同じ PID の TCP socket だけ必要なら `lsof -nP -a -p "$PID" -iTCP` とします。
-`-a` なしでは選択条件が OR になり得るため、別 process の socket を混ぜません。
-
-syscall の調査が必要で attach が許可されている場合の file-operation 例です。
-`TRACE` は既存 task storage owner が選んだ書込可能な出力先で、新しい設定項目ではありません。
-
-```bash
-strace -f -tt -T -e trace=%file -o "$TRACE" -p "$PID"
-```
-
-network は `%network`、process lifecycle は `%process`、futex wait は `futex` など、
-対象症状に合わせて filter を選びます。`-f` は対象 thread と子 process も追跡します。
-必要な観測が得られたら既存の時間・出力上限内で detach します。この attach 形式では
-strace の Ctrl-C で対象を終了せず離脱できますが、起動形式の signal 動作と混同しません。
-ptrace や計測負荷で timing が変わるため、非再現を解消証明や通常性能値にはしません。
+`strace -f` は thread/child も追います。範囲・時間・出力を絞り、attach 時は Ctrl-C で対象を止めずに detach（起動形式とは別）。ptrace で timing が変わり得るため、非再現は解消の証拠でも性能値でもありません。
 
 ## Python debugging
 
-`PYTHON` は対象 runner の既存 interpreter、`MODULE` は実際の対象 module です。
-元が script 起動なら `-m "$MODULE"` の代わりに元の script path を維持します。
-例中の引数を元の値に置き換え、診断目的で別 Python や独立 runner を作りません。
+対象 runner と元の args/interpreter/module または script を保持します。対話は `"$PYTHON" -m pdb -m "$MODULE" <args>`、fatal traceback は `"$PYTHON" -X faulthandler -m "$MODULE" <args>`。pdb は `where`、`up/down`、`break`、`next/step`、`p` を必要分使い、追加実行の許可がなければ continue せず quit。式評価や `.pdbrc` も実行になります。
 
-停止位置や変数を対話調査するときは標準 pdb を使います。
-
-```bash
-"$PYTHON" -m pdb -m "$MODULE" <元のプログラム引数>
-```
-
-`where`、`up` / `down`、`break`、`next` / `step`、`p <変数>` で必要な frame を調べます。
-pdb は終了後に再開可能な状態へ戻るため、追加実行が許可されていなければ `quit` で終了し、
-そのまま `continue` して再実行しません。式評価や `.pdbrc` も実行を伴い得ます。
-
-fatal signal 時の Python traceback が必要な許可済み実行では、標準機能を有効にします。
-
-```bash
-"$PYTHON" -X faulthandler -m "$MODULE" <元のプログラム引数>
-```
-
-この設定だけでは通常の hang に timeout dump は発生しません。hang の traceback は
-対象が既に提供する `dump_traceback_later` / 登録済み signal handler などの診断機能を
-使い、未登録 signal を送信しません。必要な機能がなければ対象 owner に不足を返します。
-ユーザー主導 debugging の親直接実行と修正後検証の明示指示条件は、呼出元 skill に残します。
+faulthandler を指定するだけでは hang dump は起きません。既存の `dump_traceback_later` / 登録済み handler を使用し、未登録 signal は送らず、機能がなければ owner に戻します。ユーザー主導の直接実行・修正後検証の承認条件は呼出元 Skill を参照。
 
 ## Evidence and validation
 

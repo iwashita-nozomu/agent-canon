@@ -15,63 +15,37 @@ downstream design ../design/algorithm-implementation-boundary.md algorithm math-
 この文書は、コード、文書、workflow、環境設定の変更を main-first 運用で安全に閉じるための review 手順を定めます。
 現行の agent canon と skill canon に合わせて、必要な review family と実装判断を定めます。
 
-## この文書の読み方
-
-この文書は、変更 scope と受け入れ条件、review family の選び方、validation、finding disposition、merge 条件を説明します。レビュー結果は現在の Codex conversation と Git / PR / Issue の文脈で扱います。
-
 ## 適用範囲
 
-- 既定の統合先は `main` です。
-- レビューが必要な変更では、コード、テスト、文書、必要なら環境設定をまとめて確認します。
-- repo-wide な workflow 改造、agent system の変更、研究系の完了判定にも適用します。
+選択した review は、コード・テスト・文書、必要な環境/workflow と研究完了判定を扱い、統合先は原則 main。
 
 ## 変更前に確認すること
 
-合意した範囲と受け入れ条件を把握します。レビューと検証は、変更した性質と
-残る不確実性に合わせて選びます。
+合意 scope・acceptance・未確定点を先に固定し、変更する保証に必要なレビューと検証を選びます。
 
 ## Review Family の選び方
 
-変更の根拠と回帰は [change-review](../../agents/skills/change-review.md) で扱います。
-言語、設計、文書、研究の独立した判断が必要な場合は対応するレビューを選びます。
-C++ のビルドとテストは、変更対象を所有するプロジェクトの
-[ビルド契約](../design/cpp-build-layout.md) に従います。
+[change-review](../../agents/skills/change-review.md) を起点に、独立判断が必要な言語・設計・文書・研究の owner だけを選びます。C++ は [project build](../design/cpp-build-layout.md) の正規入口。
 
 ## Decision ownership and selected reruns
 
-レビュー結果は、判断と根拠を該当箇所と共に示します。修正で根拠が変わった範囲を
-確認し直します。修正後は前回の finding ID と disposition を引き継ぎ、対象 ID と
-修正で無効になった根拠に確認範囲を絞ります。IDの付与、resolved/rejectedの根拠、
-新規 regression への新しい ID は
-[change-review の focused recheck](../../agents/skills/change-review.md#review-and-recheck)
-に従います。合意した結果や範囲を変える判断はユーザーに確認します。
+判断と根拠を対象箇所に結び、修正後は前回 finding ID/disposition と無効になった根拠だけを [再確認](../../agents/skills/change-review.md#review-and-recheck)。合意した scope・結果変更はユーザーが判断します。
 
 ## 実行チェック
 
-変更した性質を確かめる方法は
-[検証の指針](../../agents/canonical/CODEX_COMPLETION.md#6-validation) と対象の契約から選びます。
-文書の体裁は [md-style-check](../../agents/skills/md-style-check.md)、
-読みやすさと根拠のつながりは対象本文で確かめます。
+[検証の指針](../../agents/canonical/CODEX_COMPLETION.md#6-validation) と対象契約で選択。文書は [md-style-check](../../agents/skills/md-style-check.md) と本文の意味を確認します。
 
 ## Review Flow
 
-要求と最終差分を照合し、保証を変えた箇所、参照の削除漏れ、根拠の不足を確認します。
-数式や仕様に基づく変更は [実装境界](../design/algorithm-implementation-boundary.md) と照合します。
-結果が期待と違う場合や未検証の場合は
-[テストの責務](coding-conventions-testing.md#3-unit-test-contract) に従い、
-前提、入力、実装、判定のどこが原因かを調べます。
+最終差分を要求・保証・削除後の参照と照合。数式・仕様は [実装境界](../design/algorithm-implementation-boundary.md)、失敗や未実行は [テスト責務](coding-conventions-testing.md#3-unit-test-contract) により前提/入力/実装/oracle を分離します。
 
 ## マージ条件
 
-合意した成果、必要な検証と選択したレビューの結果を統合する差分に照らします。
-統合と公開は [PRの手順](../../agents/skills/pr-processing.md#base-integration-and-merge-readiness)
-と [ブランチ運用](../operations/BRANCH_SCOPE.md) に従います。
+統合差分で合意結果と必要な検証/レビューを確認し、[PR](../../agents/skills/pr-processing.md#base-integration-and-merge-readiness)・[branch](../operations/BRANCH_SCOPE.md) の既存経路で公開。
 
 ## エビデンス保存
 
-- project-wide な分析や再利用する長文 report は `reports/` に置きます。
-- 一時メモや cross-run の補助知見は `documents/notes/` に置きます。
-- review context は current Codex conversation と Git / PR state で扱い、experiment、Eval、hook log、user-facing report の output は各 existing owner に置きます。
+再利用する長文・全体分析は `reports/`、補助知見は `documents/notes/`、実験/Eval/hook/ユーザー向け結果は各 owner。通常の review context は会話と Git/PR で追います。
 
 ## Findings の扱い
 
@@ -81,15 +55,7 @@ C++ のビルドとテストは、変更対象を所有するプロジェクト�
 
 ## Review Finding Issue Routing
 
-Current diff で解決する finding は selected review gate に戻します。後続の作業として
-durable に残す defect は既存または新規の repository-qualified GitHub Issue へつなぎ、
-Issue を唯一の durable authority とします。
-
-Durable operational defect は GitHub Issue を正本にします。オフライン時は
-private `agent-canon-log/feedback/issue-packets/pending/` にlocator/digestだけを置き、
-host adapterが `agent-canon issue-sync --sync-pending --repo <owner>/<repo>`
-で指定repoのpacketだけを再開します。他repoの保留は残し、adapterがIssueの
-URL/number/title/body/stateを照合できない場合や再送が曖昧な場合はpacketを解決しません。
+現差分で閉じる finding は選択レビューへ。後続の durable defect は repository-qualified GitHub Issue のみを正本とします。offline は private `agent-canon-log/feedback/issue-packets/pending/` に locator/digest のみ保存。`agent-canon issue-sync --sync-pending --repo <owner>/<repo>` を Host が指定 repo にだけ実行し、URL/number/title/body/state の照合なし・再送不明時は解決せず、別 repo の保留も残します。
 
 ## 関連正本
 

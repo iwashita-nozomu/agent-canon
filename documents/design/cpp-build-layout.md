@@ -21,15 +21,7 @@ target の owner boundary を定義します。AgentCanon 自身へ C++ CMake pr
 
 ## Owner axes
 
-この設計では、二つの独立した判断を分けます。
-
-| Issue / axis | Owns | Does not own |
-| --- | --- | --- |
-| #797: production source path `O(path)` | public header、production source、必要時の shared CMake helper の consumer path | CMake manifest topology、CTest registration、experiment run/result |
-| #802: target graph `G(manifest)` | 選択された CMake entrypoint と、その configure graph に属する consumer targets | production file relocation、experiment execution/retention |
-
-選択された layout profile の中で `O(path)` と `G(manifest)` は接続しますが、
-片方を変えただけで他方の移行や checker を要求しません。
+#797 の `O(path)` は production source/header/helper、#802 の `G(manifest)` は CMake entrypoint と consumer targets の責務です。選択 profile で接続しても、一方の変更を他方の移行・check の根拠としません。CTest、run/result はそれぞれの owner が扱います。
 
 ## C++ production path
 
@@ -37,20 +29,10 @@ root-aggregate の production header/implementation は project root の `includ
 
 ## CMake graph profiles
 
-一つの consumer project は、その既存 project/build owner がどちらか一方を選択します。
-profile identity は consumer の既存 CMake/design surface に属し、この文書は新しい
-profile registry、command flag、path-shape autodetection を追加しません。
+- `root-aggregate`: 既存 root `CMakeLists.txt` が production と実在 test/experiment を単一 graph に登録。source/install/export は project-owned。root CMake の強制・一律削除はしません。
+- `consumer-local`: `tests/cpp/<test-id>/CMakeLists.txt` / `experiments/<topic>/CMakeLists.txt` を個別 configure。他 graph や互換 root entrypoint を持ちません。
 
-| Profile | Entrypoint and graph | Consumer ownership |
-| --- | --- | --- |
-| `root-aggregate` | Project root の `CMakeLists.txt` が project identity と production target を所有し、存在する test/experiment consumers を同じ configure graph に登録する | Production source path と install/export は project owner が決定する。現在の root-CMake consumer が有効な layout であり、root CMake を一律に削除しません |
-| `consumer-local` | 選択された test または experiment の manifest を個別に configure し、他 consumer の graph に依存しません | `tests/cpp/<test-id>/CMakeLists.txt` と `experiments/<topic>/CMakeLists.txt` が各 consumer target を所有します。root aggregate を compatibility entrypoint として併置しません |
-
-`root-aggregate` は root CMake がある consumer で使える profile であり、すべての
-consumer にその entrypoint を要求する規則ではありません。`consumer-local` は明示的に
-選択された project layout であり、directory shape だけから要求したり自動選択したり
-しません。profile が consumer 側で決まっていない場合、AgentCanon は別 profile を
-推測・生成・強制せず、その consumer の build owner が判断します。
+選択は既存の project build owner。directory 形状で推測せず、registry・新 flag・自動判定は追加しません。
 
 ## Build and test ownership
 
@@ -62,19 +44,7 @@ consumer にその entrypoint を要求する規則ではありません。`cons
 
 ## Experiment boundary
 
-CMake は選択された native experiment target を build するまでを所有します。native
-executable の launch、run identity、config snapshot、raw/summary result、report、retention は
-既存 experiment lifecycle と artifact owners が所有します。`#866` は C++ experiment
-package と既存 materializer の境界を別途所有し、この文書は新しい template client を
-追加しません。
-
-owner が local/aggregate を選択し、[template の CMake 断片](experiment-topic-template.md#materialization)を採用します。
-
-生成された`<topic>.cpp`は、`experiment::run(const experiment::Request&)`のrequest/result型とCLI
-process boundaryを定義し、consumer-owned function definitionを呼び出します。両profileの初期targetはこの
-source fileを含むため、consumerはfunction bodyを同じfileへ実装します。別source fileへ分ける場合は
-selected CMake targetのownerがそのsourceを追加します。このcontractはconfigやdomain resultのschemaを
-選ばず、数値処理、decode、metricsはconsumer implementationが所有します。
+CMake は target build まで。run/config/result/report/retention は既存 lifecycle と artifact owner。選択 owner が [template の CMake 断片](experiment-topic-template.md#materialization)を使い、`<topic>.cpp` の CLI request/result 境界で `experiment::run(const experiment::Request&)` を実装します。別実装ファイルは selected target に追加。domain schema・計算・decode・metric は consumer、#866 の既存 package/materializer を使います。
 
 ## Scope and evidence
 

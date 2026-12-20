@@ -43,15 +43,11 @@ Evaluate a candidate before adoption, retain the incumbent on insufficient evide
 
 ## Validation selection and remote execution
 
-Changed paths, operation mode, and repository profile select semantic validation responsibilities once. Focused PR validation exists to distinguish the changed contract from a regression; repository-wide/full-confidence validation exists for cross-surface integration, manual acceptance, and mainline confidence. Remote GitHub Actions exist to replay the selected responsibility in a clean environment, not to add an independent path classifier or to execute unrelated toolchains.
-
-Diagnostic products such as runtime dashboards aggregate evidence that a single PR cannot observe. They therefore belong to schedule/manual diagnostics unless their own schema or generator is changed. Local deterministic classifiers belong to local/unit validation unless a remote environment adds an observable contract.
+Select once from path, operation and profile: focused PR checks for changed contracts; repository-wide checks for cross-surface acceptance/mainline. Remote CI replays the selected validation in a clean environment rather than adding a classifier. Aggregate diagnostics are schedule/manual unless their generator/schema changed; deterministic checks stay local unless the remote adds a contract.
 
 ## Issue and mirror responsibility
 
-Durable issue publication exists so a blocking or recurrent finding that cannot be closed in the current change is not lost when review ends. A finding should be promoted to a durable issue only when it is outside the current owner/scope, recurs, needs later work, or otherwise outlives the review. Findings fixed in the current diff, rejected hypotheses, and ordinary review questions do not require issue lifecycle state.
-
-Local issue/schema validation and remote GitHub reconciliation are separate responsibilities. Remote mirror reconciliation belongs to publication/main/manual synchronization where remote state matters; unrelated PRs should not require authenticated remote reconciliation.
+Publish a durable Issue only for recurrent, out-of-scope or later work; not fixed rows, rejected hypotheses or ordinary review questions. Local schema checks and remote GitHub reconciliation are separate; reconcile only on publication/main/manual when state matters.
 
 ## Structure planning and visualization
 
@@ -61,21 +57,15 @@ Use diagrams only when they clarify state, ownership, dependency or flows beyond
 
 ## Experiment and object-design responsibility
 
-Experiment correctness is primarily hypothesis, inputs, method, environment, metrics, outputs, and reproducibility. OOP responsibility mapping is selected only when stateful objects, plugin/factory boundaries, mutation ownership, or dependency direction are part of the experiment's risk. Pure numerical functions, scripts, and simple benchmarks do not need an invented object model.
-
-Experiment run identity/state has one owner: the experiment lifecycle. Result artifact identity, checksum, and role have one artifact owner. Reporting and publication are optional consumers chosen by the requested operation; wrappers must not re-own the same run state or force producer-specific artifacts that were never generated.
+Experiment evidence covers hypothesis, inputs, method, environment, metrics, outputs and reproducibility. Select OOP review only when stateful ownership, extensibility, mutation or dependency risk matters, not for numerical functions/simple scripts. Lifecycle owns run identity/state; the artifact owner owns role/identity/checksum. Reports/publication are selected consumers, not a second state or fabricated artifact source.
 
 ## Report writing and finding closure
 
-A report exists to connect reader-relevant claims to evidence while separating observations, inferences, material limitations, and next actions. These are semantic obligations, not a fixed heading count. Compact reports may satisfy them with paragraphs or tables; external/audit reports may choose stronger structure when the reader contract requires it.
-
-A report may close when accepted blocking findings are zero. Style/advisory findings, demonstrated false positives, and explicitly out-of-scope findings may remain with a short reason. Checker convergence to an empty raw finding set is not the termination predicate.
+Connect claims to evidence, keeping observations, inferences, limits and next actions distinct; no fixed heading count. Close at zero accepted blockers, not zero raw findings. Document deferred scope, advisory findings and demonstrated false positives briefly.
 
 ## Test design
 
-A regression test must identify the contract/behavior under test, a reachable counterexample or already-reproduced failure, and a stable decidable oracle. Additional mechanism traces are useful when the case is ambiguous or algorithmically complex, but fixed five-stage provenance fields are not required for every test.
-
-An existing public failing input or reproduction is itself reachability evidence. A separate null-hypothesis packet is needed only when reachability is genuinely unresolved.
+A regression test needs a contract, reachable input or reproduced failure and a stable decidable oracle. Existing failing input is evidence. Add mechanism or null-hypothesis detail only for unresolved or complex cases, not as a fixed provenance schema.
 
 ## Review, Python readability, and OOP/SOLID
 
@@ -85,10 +75,7 @@ OOP/SOLID review exists when inheritance/substitutability, dependency inversion,
 
 ## PR queue planning and agent topology
 
-Queue snapshots and dependency DAGs exist when multiple PRs/issues interact through source→pin order, conflict order, or publication dependencies. A single independent PR needs only its own base/head/diff/check/authority state.
-
-Multi-agent execution starts with one owner. Independent work, competing hypotheses,
-verification value, and write contention determine whether to delegate.
+Use a queue/DAG only for interacting source→pin, conflict or publication dependencies. Independent PRs need base/head/diff/check/authority. Start with one owner; delegate independent work, competing hypotheses or valuable validation without unmanaged write contention.
 
 ## Write controls
 
@@ -104,9 +91,7 @@ Task routing has one authoritative selected-skill set plus evidence-backed defer
 
 ## Structure repair and review scope
 
-Known deterministic drift with a known owner, expected state, canonical repair command, and readback is state reconciliation: detect, repair, read back, resume. Full structure planning is reserved for ambiguous ownership, mixed sources, overlapping scope, or multiple plausible target layouts.
-
-Structure review follows the reachable responsibility boundary: changed subtree, direct consumers/reverse edges, and the affected owner boundary. Recursive full-tree evidence is selected for root ownership changes, broad moves, or concrete overlap/uncovered-path evidence. Routine README/path/link changes do not require prose-graph execution unless direct review leaves a specific reader-flow hypothesis unresolved.
+Known owner, drift, expected state, repair and readback imply reconcile, not replan. Plan structure for uncertain or overlapping owners/sources/targets. Review changed subtree, direct readers/reverse edges and responsible boundary; full-tree only for root ownership, broad moves or grounded gap/overlap. Routine edits do not invoke prose-graph without a specific unresolved reader-flow issue.
 
 ## Coordination and runtime bundles
 
