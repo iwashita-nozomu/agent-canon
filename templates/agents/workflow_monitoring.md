@@ -30,7 +30,7 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/run_evalu
 
 ## Actual Tool And Agent Results（実際の tool / agent 結果）
 
-<!-- 選択した実行経路と、実際の tool call・subagent launch・completion・failure を、既存の behavior event と native result を根拠に記録します。期待経路は Markdown の owner / Skill link から読みます。run manifest や monitor row だけから実行・完了を推定しません。経路差だけを failure としません。 -->
+<!-- 想定経路は担当文書・スキル、実績は behavior events と native results から確認します。manifest や monitor row だけで実行・完了を推定せず、経路差だけで失敗としません。 -->
 
 ## Tool Warnings（tool warning）
 

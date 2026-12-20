@@ -70,7 +70,7 @@ upstream design ../../documents/design/dependency-manifest-design.md dependency 
 
 <!-- design が selected read-before-edit artifact をすべて命名するか確認します。request contract、schedule、design、active 時の design review/document flow review、post-implementation test design が active な場合だけ test plan、repo docs、code path、test、external reference を含めます。worker が chat context や未記載の仮定を必要とするなら revise とします。 -->
 
-semantic delta ごとに action 1件、obligation ごとに一次検証担当1人と独立した証拠を照合します。hard-edge closure は意味上のまとまりだけを示し、class、module、file の形は強制しません。
+semantic delta ごとに action 1件、obligation ごとに一次検証担当1人と distinct な supporting property を確認します。hard-edge closure は意味上のまとまりだけを示し、class、module、file の形は強制しません。
 
 ## Design Side-Effect Map Review（design side-effect map レビュー）
 

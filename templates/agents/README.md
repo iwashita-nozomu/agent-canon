@@ -14,4 +14,4 @@ downstream reference ./_partials/review_contract.md review evidence guidance
 Use the selected artifact's fields for the evidence and decision it needs.
 Reuse `_partials` where useful; the former automatic run-bundle renderer is retired.
 No manifest, receipt, schedule, or report for every role is required.
-Keep archival, mathematical, proof, and experiment evidence with its [owner](../../agents/canonical/ARTIFACT_PLACEMENT.md).
+Keep archives, proofs, and experiment evidence with their existing owners.
