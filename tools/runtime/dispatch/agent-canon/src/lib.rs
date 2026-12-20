@@ -34,8 +34,6 @@
 // downstream implementation eval_accumulation_check.rs validates native eval and hook result accumulation
 // downstream implementation report_artifact_checks.rs owns pure report artifact checks
 // downstream implementation run_evaluation.rs evaluates one selected run bundle
-// downstream implementation ../tests/opst_native.rs validates OPST data isolation, updates, EMA, and checkpoint resume
-// downstream implementation python_sequence_matcher.rs owns CPython-compatible sequence similarity
 // downstream implementation python_json.rs owns shared Python-compatible JSON values and canonical bytes
 // downstream implementation tool_selection.rs owns pure tool-selection evidence
 // downstream implementation catalog/mod.rs owns catalog, route, path, and source-span behavior
@@ -129,7 +127,6 @@ pub(crate) mod python_ast;
 pub mod python_cli_integer;
 pub(crate) mod python_cli_options;
 pub mod python_json;
-pub mod python_sequence_matcher;
 pub mod python_text;
 pub mod reference_materializer;
 pub mod repo_structure_contract;

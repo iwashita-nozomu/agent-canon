@@ -109,7 +109,7 @@ Commands:
   check-github-workflows [--root <repo-root>]\n  check-dependency-headers [--root <repo-root>] [--changed] [--surface <glob>]... [paths...]
   artifact-identity [--root ROOT] <materialize ARTIFACT|verify RECORD>
   classify-path-risk [--path PATH]... [--paths-file PATH] [--format text|json|github-output] [--full-confidence]
-  docs <check|format|find-redundant-designs|find-similar-designs|organize-designs|check-bootstrap|check-entrypoints> [options] [paths...]
+  docs <check|links|render-runtime-profile|check-bootstrap|check-entrypoints> [options] [paths...]
   codex-config --source-config <path>
   run-evaluation (--run-id ID|--report-dir PATH) [options]
   codex-hook [EVENT|--group EVENT] [--contract|--list]
@@ -220,7 +220,6 @@ fn main() {
     if args.len() >= 2 && args[1] == "codex-hook" {
         std::process::exit(agent_canon::hook_dispatcher::run(&args[2..]));
     }
-
 
     if args.len() >= 2 && args[1] == "compare-codex-token-footprints" {
         std::process::exit(token_footprints::run(&args[2..]));
@@ -496,7 +495,6 @@ fn main() {
     if args.len() >= 2 && args[1] == "structured-analysis" {
         std::process::exit(structured_analysis::run(&args[2..]));
     }
-
 
     if args.len() >= 2 && args[1] == "check-convention-compliance" {
         std::process::exit(agent_canon::convention_compliance::run(&args[2..]));

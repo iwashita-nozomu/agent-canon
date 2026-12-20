@@ -46,7 +46,6 @@ examples in a compact text block.
 ```bash
 tools/bin/agent-canon docs -h
 tools/bin/agent-canon docs check <paths...>
-tools/bin/agent-canon docs find-redundant-designs [--design-root <path>] [--delete] [--mutation-capability-json <json>] [--runtime-root <path>] [--output <path>]
 tools/bin/agent-canon docs check-entrypoints [--root <repo-root>] [--format text|json]
 tools/bin/agent-canon docs check-bootstrap [--root <path>] [--static-seed-consumer | --source-policy PATH]
 tools/bin/agent-canon template-bundle export --source-root <root> --source-ref <commit-ish> --profile static-seed --output <directory>
@@ -187,12 +186,7 @@ The `--apply` mode requires
 `--mutation-capability-json` with exactly `allowed_paths`, `purpose`,
 and `authority` fields; every changed file must be within its allowed source
 paths. The optional `--check` flag runs the complete docs check after rewriting.
-`docs find-redundant-designs` detects exact duplicates natively and requires an
-explicit external `--runtime-root` (or the equivalent runtime environment) for
-its report. Its `--delete` mode requires an explicit source mutation capability;
-all deletion grants and the external report destination are admitted before
-source files are removed. `docs find-similar-designs` compares design Markdown
-with the native SequenceMatcher owner and writes its report to the external
-runtime. `docs organize-designs` plans placements without source writes; its
-`--apply` mode requires an explicit mutation capability for every target. No
-documentation tool defaults output to the source checkout.
+
+To find design documents, use `git grep` or `rg` on titles, paths, and unique phrases.
+Compare candidates with `git diff --no-index`. Move or remove files only within
+an authorized change and run `docs check` afterward.
