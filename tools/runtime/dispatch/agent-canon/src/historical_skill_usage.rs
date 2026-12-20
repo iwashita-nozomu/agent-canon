@@ -5,7 +5,6 @@
 // upstream implementation python_json.rs parses accepted UTF-8 JSON records with Python semantics
 // upstream implementation python_text.rs owns Python bytes.splitlines line boundaries
 // downstream implementation main.rs exposes the read-only historical JSON command
-// downstream implementation ./agent_runtime_dashboard.rs consumes the readback records
 // @dependency-end
 
 //! Read historical skill-usage JSONL without writing or executing its contents.
@@ -17,12 +16,6 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 pub const SELECTOR: &str = "historical-skill-usage-read";
-
-pub(crate) struct SkillUsageRecords {
-    pub records: Vec<serde_json::Value>,
-    pub malformed_json_lines: u64,
-    pub non_object_lines: u64,
-}
 
 #[derive(Debug)]
 struct HistoricalSkillUsageReadback {
@@ -126,33 +119,6 @@ fn read_skill_usage_history(path: &Path) -> HistoricalSkillUsageReadback {
         malformed_by_reason: Some(malformed_by_reason),
         status,
     }
-}
-
-/// Return accepted records and privacy-safe malformed-line counts to the dashboard reader.
-pub(crate) fn read_skill_usage_records(path: &Path) -> Result<SkillUsageRecords, String> {
-    let readback = read_skill_usage_history(path);
-    let records = readback
-        .raw_records
-        .iter()
-        .map(|record| {
-            serde_json::from_str(record)
-                .map_err(|error| format!("decode accepted historical skill record: {error}"))
-        })
-        .collect::<Result<Vec<_>, _>>()?;
-    let malformed_count = |reason: &str| {
-        readback
-            .malformed_by_reason
-            .as_ref()
-            .into_iter()
-            .flatten()
-            .find_map(|(name, count)| (name == reason).then_some(*count as u64))
-            .unwrap_or_default()
-    };
-    Ok(SkillUsageRecords {
-        records,
-        malformed_json_lines: malformed_count("json"),
-        non_object_lines: malformed_count("field_type"),
-    })
 }
 
 fn readback_json(readback: &HistoricalSkillUsageReadback) -> Result<String, String> {

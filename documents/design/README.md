@@ -48,8 +48,6 @@ role と model の参照先は
   - `experiment_runner` の契約と実行モデル
 - [experiment-topic-template.md](experiment-topic-template.md)
   - single-source experiment topic scaffold、case/visualization owner、raw/summary result layout
-- [opst-implementation.md](opst-implementation.md)
-  - OPST curriculum selection, answer-free skill-evaluation handoff, local CPU training objective, EMA, and checkpoint limits
 - [python-module-group-contract.md](python-module-group-contract.md)
   - Python の structural duplicate analysis と module-group dependency priority
 - [entrypoint-owner-map.md](entrypoint-owner-map.md)

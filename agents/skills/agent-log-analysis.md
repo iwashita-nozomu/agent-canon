@@ -8,7 +8,6 @@ upstream design ../../documents/runtime/runtime-log-archive.md accumulated eval 
 upstream design ../../documents/tools/search-coordination.md coordinated search policy
 upstream design ../../documents/runtime/runtime-log-archive.md defines the external log archive mount
 downstream design issue-finding-report.md converts compact log findings into durable issues
-upstream implementation ../../tools/runtime/dispatch/agent-canon/src/agent_runtime_dashboard.rs owns the on-demand improvement guide
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/runtime_log_archive.rs resolves the mounted log archive
 downstream implementation ../../.codex/personal/skills/agent-log-analysis/SKILL.md exposes this workflow as a runtime skill
 downstream design agent-eval-accumulation.md repairs missing accumulated eval family evidence
@@ -35,12 +34,7 @@ or [eval collection](agent-eval-accumulation.md).
 
 ## Optional learned step diagnosis
 
-When OAT diagnosis was explicitly selected, read its records from the external runtime artifact at
-`eval-results/oat-step-diagnosis/diagnoses.jsonl`. It is a local, offline producer over the caller's
-explicit trace bundle; it does not discover sessions or collect logs. Its input
-contains the question, visible tool-event summaries, visible assistant output,
-and rubric outcome references. Hidden reasoning and private session storage are
-not inputs.
+For a new learned analysis, use the [upstream OAT project](https://github.com/deeplearning-wisc/OAT) in its own environment with explicitly authorized, visible trace evidence. Do not recover hidden reasoning or access private session storage. Historical results remain at `eval-results/oat-step-diagnosis/diagnoses.jsonl`.
 
 Preserve the model, calibration, and upstream revisions with each selected
 step. A selected step is an investigation candidate, not an established cause;

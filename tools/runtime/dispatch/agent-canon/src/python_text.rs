@@ -4,7 +4,6 @@
 // downstream implementation notebook_quality.rs preserves Python notebook text semantics
 // downstream implementation classify_path_risk.rs preserves Python changed-path file parsing
 // downstream implementation docs.rs preserves documentation line numbering
-// downstream implementation log_surface_inventory.rs preserves log-field source locations
 // downstream implementation tool_dispatch.rs shares input trimming
 // downstream implementation result_logs/mod.rs shares UTF-8 whitespace handling
 // downstream implementation token_footprints.rs preserves Python JSONL line splitting

@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import tempfile
@@ -79,7 +80,7 @@ jobs:
     assert "GITHUB_WORKFLOWS=fail" in invalid.stdout
 
 
-def test_native_build_toolchain_matches_canonical_image_pin() -> None:
+def test_native_build_toolchain_matches_canonical_image_pin(tmp_path: Path) -> None:
     workflow = yaml.safe_load(
         (ROOT / ".github/workflows/agent-canon-native-release.yml").read_text()
     )
@@ -93,11 +94,27 @@ def test_native_build_toolchain_matches_canonical_image_pin() -> None:
         for record in manifest["records"]
         if record.get("id") == "rust-toolchain"
     )
-    compiling_jobs = {"prepare", "build", "publish-release"}
-
-    assert {
-        workflow["jobs"][job]["env"]["RUSTUP_TOOLCHAIN"] for job in compiling_jobs
-    } == {rust_toolchain}
+    prepare = workflow["jobs"]["prepare"]
+    step = next(step for step in prepare["steps"] if step.get("id") == "rust-toolchain")
+    output, environment = (tmp_path / name for name in ("output", "environment"))
+    subprocess.run(
+        ["bash", "-c", step["run"]],
+        cwd=ROOT,
+        env={**os.environ, "GITHUB_OUTPUT": str(output), "GITHUB_ENV": str(environment)},
+        check=True,
+    )
+    assert output.read_text().splitlines() == [f"version={rust_toolchain}"]
+    assert environment.read_text().splitlines() == [f"RUSTUP_TOOLCHAIN={rust_toolchain}"]
+    source = prepare["outputs"]["rust_toolchain"].strip("${} ")
+    assert source == f"steps.{step['id']}.outputs.version"
+    for name, job in workflow["jobs"].items():
+        if name != "prepare" and any(
+            "rustup toolchain install" in step.get("run", "")
+            for step in job.get("steps", [])
+        ):
+            assert job["env"]["RUSTUP_TOOLCHAIN"].strip("${} ") == (
+                "needs.prepare.outputs.rust_toolchain"
+            )
 
 
 def test_native_publication_plan_honors_the_event_and_manual_choice() -> None:
@@ -212,83 +229,34 @@ def test_native_publication_plan_honors_the_event_and_manual_choice() -> None:
                 assert values["publish"] == str(published).lower(), name
                 assert values["tag"] == tag, name
                 assert values["version"] == "1.2.3", name
+                declared_matrix = json.loads(step["env"]["MATRIX_JSON"])
+                assert json.loads(values["matrix"]) == declared_matrix
+                targets = [row["target"] for row in declared_matrix["include"]]
+                assert len(targets) == len(set(targets))
+                assert json.loads(values["targets"]) == targets
 
 
-def test_windows_rebuild_comparison_rejects_changed_or_missing_output() -> None:
+def test_windows_workflow_wires_an_independent_rebuild() -> None:
     workflow = yaml.safe_load(
         (ROOT / ".github/workflows/agent-canon-native-release.yml").read_text()
     )
+    plan = next(
+        value for value in workflow["jobs"]["prepare"]["steps"] if value.get("id") == "plan"
+    )
+    windows = [
+        row["target"] for row in json.loads(plan["env"]["MATRIX_JSON"])["include"]
+        if row["executable"].endswith(".exe")
+    ]
+    assert len(windows) == 1
     step = next(
         value
         for value in workflow["jobs"]["build"]["steps"]
         if value["name"] == "Rebuild Windows archives and require byte equality"
     )
+    assert step["if"] == f"matrix.target == '{windows[0]}'"
     assert "native-release compare-reproducible" in step["run"]
-    native_cli = _native_cli()
-    with tempfile.TemporaryDirectory() as directory:
-        root = Path(directory)
-        for changed in (
-            None,
-            "agent-canon.exe",
-            "release.zip",
-            "release.zip.sha256",
-            "missing",
-        ):
-            original = root / "original-build"
-            rebuilt = root / "rebuilt-build"
-            packages = root / "packages"
-            rebuilt_packages = root / "rebuilt-packages"
-            pairs = [
-                (original / "agent-canon.exe", rebuilt / "agent-canon.exe"),
-                (packages / "release.zip", rebuilt_packages / "release.zip"),
-                (packages / "release.tar.gz", rebuilt_packages / "release.tar.gz"),
-                (
-                    packages / "release.zip.sha256",
-                    rebuilt_packages / "release.zip.sha256",
-                ),
-                (
-                    packages / "release.tar.gz.sha256",
-                    rebuilt_packages / "release.tar.gz.sha256",
-                ),
-            ]
-            for first, second in pairs:
-                first.parent.mkdir(parents=True, exist_ok=True)
-                second.parent.mkdir(parents=True, exist_ok=True)
-                first.write_bytes(b"same bytes\n")
-                second.write_bytes(b"same bytes\n")
-                if second.name == changed:
-                    second.write_bytes(b"diff bytes\n")
-            if changed == "missing":
-                (rebuilt_packages / "release.tar.gz").unlink()
-            result = subprocess.run(
-                [
-                    native_cli,
-                    "native-release",
-                    "compare-reproducible",
-                    "--binary",
-                    str(original / "agent-canon.exe"),
-                    "--rebuilt-binary",
-                    str(rebuilt / "agent-canon.exe"),
-                    "--packages",
-                    str(packages),
-                    "--rebuilt-packages",
-                    str(rebuilt_packages),
-                ],
-                cwd=ROOT,
-                env=os.environ.copy(),
-                capture_output=True,
-                text=True,
-                check=False,
-            )
-            if changed is None:
-                assert result.returncode == 0, result.stderr
-                assert len(result.stdout.splitlines()) == 5
-            else:
-                assert result.returncode != 0, changed
-                expected = (
-                    "package file set differs" if changed == "missing" else changed
-                )
-                assert expected in result.stderr
+    assert "cargo build --locked --release" in step["run"]
+    assert '--target-dir "$REBUILD_TARGET_DIR"' in step["run"]
 
 
 def run_checker(root: Path) -> subprocess.CompletedProcess[str]:

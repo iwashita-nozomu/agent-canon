@@ -2260,12 +2260,16 @@ fn executable_binding_names(record: &DependencyRecord, image_owned: bool) -> Vec
         }
         Method::RustToolchain => {
             let mut names = Vec::new();
-            if image_owned && record.provides.iter().any(|value| value == "cargo") {
-                names.push("cargo".to_string());
-            }
             if image_owned {
+                for tool in ["cargo", "rustc"] {
+                    if record.provides.iter().any(|value| value == tool) {
+                        names.push(tool.to_string());
+                    }
+                }
                 if let Some(executable) = &record.verification.executable {
-                    names.push(executable.clone());
+                    if !names.contains(executable) {
+                        names.push(executable.clone());
+                    }
                 }
             }
             if record
@@ -3317,7 +3321,8 @@ fn verify_rust_toolchain(
         &["rustup", "show", "active-toolchain"],
         "verify-rust-active",
     )?;
-    if !active.stdout.trim().starts_with(version) {
+    let active = active.stdout.split_whitespace().next().unwrap_or_default();
+    if active != version && !active.starts_with(&format!("{version}-")) {
         return Err(DependencyError::new(format!(
             "{}: Rust default toolchain is stale",
             record.id
@@ -3368,8 +3373,8 @@ fn verify_rust_toolchain(
             &["rustup", "run", version, tool, "--version"],
             "verify-rust-tool-version",
         )?;
-        if tool == "rust-analyzer" {
-            require_output(&output, &format!("rust-analyzer {version}"), &record.id)?;
+        if matches!(tool, "rustc" | "rust-analyzer") {
+            require_output(&output, &format!("{tool} {version}"), &record.id)?;
         }
     }
     Ok(())
@@ -10033,7 +10038,7 @@ method = "rust-toolchain"
 version = "1.99.1"
 source = "https://static.rust-lang.org"
 components = ["rustfmt"]
-verification = {{ kind = "rust-toolchain", executable = "rustc", args = ["--version"], output_contains = "rustc 1.99.1" }}
+verification = {{ kind = "rust-toolchain" }}
 deps = []
 provides = ["cargo", "rustc", "rustfmt"]
 failure_policy = "fail"

@@ -27,3 +27,36 @@ Codex CLI の設定キー、優先順位、利用可能なフラグは上流の�
 変更した設定だけを、対象の Codex 実行経路で確認します。
 フックのイベントと失敗時の挙動は
 `tools/bin/agent-canon codex-hook --contract` で確認できます。
+
+## Hook Severity Policy
+
+Runtime hooks must not become the reason normal read-only inspection, validation,
+repair, or PR evidence work cannot proceed. AgentCanon therefore uses these
+severity rules:
+
+- `block` is reserved for high-confidence public-accident prevention such as
+  obvious API keys or private keys in a prompt. Add new runtime blockers only
+  when the finding is deterministic, mechanically fixable, and safer to stop
+  immediately than to continue.
+- Process, search, reuse, planning, review completeness, style, OOP,
+  module-boundary, helper-first, log-surface, notebook, and closeout discipline
+  findings are warning/evidence by default. They should be fixed before
+  closeout, but they must not require moving hook config aside or disabling
+  hooks to keep working.
+- Active dispatcher failures are fail-open except for the high-confidence
+  secret and unauthorized destructive-Git decisions. Local spool failure never
+  changes either safety decision. Retired analyzer findings are produced by
+  their explicit owner command or skill, not downgraded child-hook output.
+- GitHub publication, review, planning, style, OOP, log-surface, notebook, and
+  closeout evidence remain owned by their explicit tools and workflow gates;
+  they are not active hook work.
+- AGENTS / ROOT_AGENTS policy prose should first ask whether a rule belongs in
+  a checker, warning hook, closeout gate, role TOML, workflow eval, or PR gate
+  before adding more prompt-only prohibitions.
+
+Legacy forwarders and migration wrappers report migration evidence through
+stable warning fields. A deprecated forwarder emits `*_FORWARDER=deprecated`,
+`*_FORWARDER_SEVERITY=fix-now`, caller chain, and the canonical command route.
+The tool implementation owns detailed fields such as `FORWARDER_CALLER`,
+`FORWARDER_ACTION`, `FORWARDER_PROMPT`, and `caller_process_chain`; this
+configuration reference owns the operator-facing routing policy.

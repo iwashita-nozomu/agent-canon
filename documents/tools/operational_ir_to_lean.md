@@ -4,7 +4,6 @@ contract reference
 responsibility Documents the native operational-ir-to-lean CLI and output contract.
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/operational_ir_to_lean.rs renders Lean evidence definitions.
 upstream design cpp_source_canonical_ir.md defines the C++ source envelope.
-upstream design jit_canonical_ir.md defines the shared thin operational IR shape.
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/cpp_template_to_lean.rs owns the canonical C++ template source route.
 downstream implementation ../../tests/agent_tools/test_operational_ir_to_lean.py validates the renderer.
 @dependency-end
@@ -87,7 +86,3 @@ Proof themes consume this generated evidence as provenance, then choose
 theorem targets through [the proof evidence contract](formal_proof.md#proof-evidence-contract). The theorem surface should be
 based on public-root projections and checker-backed obligations, not on a
 claim that generated low-level operation rows are already semantically correct.
-
-The existing `agent-canon jit-ir-to-lean` command remains the JIT/StableHLO
-renderer. It emits StableHLO and backend-specific evidence that this generic
-tool intentionally does not model.

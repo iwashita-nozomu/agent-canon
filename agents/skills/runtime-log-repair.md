@@ -9,7 +9,6 @@ upstream design ../../documents/runtime/runtime-log-archive.md runtime delivery 
 upstream design agent-eval-accumulation.md accumulated eval repair loop
 upstream design result-artifact-writeout.md durable raw and summary artifact writeout
 upstream design issue-finding-report.md durable issue candidate writing
-upstream implementation ../../tools/runtime/dispatch/agent-canon/src/agent_runtime_log.rs owns the on-demand improvement guide
 downstream implementation ../../.codex/personal/skills/runtime-log-repair/SKILL.md exposes this workflow as a runtime skill
 @dependency-end
 -->

@@ -1171,32 +1171,6 @@ _agent_canon_apply_volume_export() (
         return 2
       }
       ;;
-    guide)
-      [[ -d "$temporary/agent-improvement-guide" && ! -L "$temporary/agent-improvement-guide" ]] || {
-        _agent_canon_json_error volume_export_invalid "improvement guide tree is missing"
-        return 2
-      }
-      [[ -z "$(find "$temporary" -mindepth 1 -maxdepth 1 ! -name agent-improvement-guide -print -quit)" ]] || {
-        _agent_canon_json_error volume_export_invalid "improvement guide export contains an unexpected path"
-        return 2
-      }
-      [[ -z "$(find "$temporary/agent-improvement-guide" -type l -print -quit)" ]] || {
-        _agent_canon_json_error volume_export_invalid "improvement guide export contains a symlink"
-        return 2
-      }
-      [[ -z "$(find "$temporary/agent-improvement-guide" ! -type d ! -type f -print -quit)" ]] || {
-        _agent_canon_json_error volume_export_invalid "improvement guide export contains a special file"
-        return 2
-      }
-      begin_directory_transaction "$host_path" || {
-        _agent_canon_json_error volume_export_destination_invalid "improvement guide destination is not a regular directory"
-        return 2
-      }
-      mv -- "$temporary/agent-improvement-guide" "$host_path" || {
-        _agent_canon_json_error volume_export_failed "improvement guide could not be published"
-        return 2
-      }
-      ;;
     private-feedback)
       [[ -z "$(find "$temporary" -type l -print -quit)" ]] || {
         _agent_canon_json_error volume_export_invalid "private feedback contains a symlink"
@@ -1260,7 +1234,7 @@ _agent_canon_volume_copy() {
   fi
   [[ "$kind" == mount-registry || "$kind" == host-mounts ||
      "$kind" == private-log || "$kind" == codex-home || "$kind" == projection ||
-     "$kind" == eval || "$kind" == guide ||
+     "$kind" == eval ||
      "$kind" == private-feedback ]] ||
     _agent_canon_json_error volume_copy_invalid "volume copy kind is not allowlisted"
   if [[ "$direction" == import ]]; then
@@ -1456,10 +1430,6 @@ else
       source="$root/spool/$relative"; [ -d "$source" ] && [ ! -L "$source" ] || exit 73
       [ -z "$(find "$source" -type l -print -quit)" ] || exit 74
       tar -cf - -C "$root/spool" "$relative" ;;
-    guide)
-      source="$root/runtime/reports/agent-improvement-guide"; [ -d "$source" ] && [ ! -L "$source" ] || exit 80
-      [ -z "$(find "$source" -type l -print -quit)" ] || exit 81
-      tar -cf - -C "$root/runtime/reports" agent-improvement-guide ;;
     private-feedback)
       source="$root/runtime/spool/private-feedback"
       [ -d "$source" ] && [ ! -L "$source" ] || exit 75
@@ -2492,11 +2462,6 @@ _agent_canon_activate_resident() {
      ! _agent_canon_install_global_links "$container"; then
     _agent_canon_json_warning global_links_deferred \
       "Codex settings could not be completed; the resident remains available"
-  fi
-  if [[ "${AGENT_CANON_SUPPRESS_GLOBAL_LINKS:-0}" != 1 ]] &&
-     ! _agent_canon_install_rtk "$container"; then
-    _agent_canon_json_warning rtk_install_deferred \
-      "RTK host integration could not be completed; the resident remains available"
   fi
   _agent_canon_record_active_container "$container"
 }
@@ -3670,12 +3635,7 @@ _agent_canon_update_personal_config() {
   }
   config_mode=$(stat -c '%a' -- "$config_source")
   config_tmp=$(mktemp "${config_source%/*}/.config.toml.context.XXXXXX") || return $?
-  if ! {
-    if [[ "$3" == --rtk-home ]]; then
-      cat -- "$4/.codex/hooks.json" && printf '\0'
-    fi
-    cat -- "$config_source"
-  } | _agent_canon_container_exec "$container" --stdin \
+  if ! cat -- "$config_source" | _agent_canon_container_exec "$container" --stdin \
     agent-canon codex-config "$3" "$4" > "$config_tmp"; then
     rm -f -- "$config_tmp"
     _agent_canon_json_error config_update_failed \
@@ -4042,57 +4002,6 @@ _agent_canon_codex_bundle_install() {
   _agent_canon_with_replacement_lock _agent_canon_codex_bundle_install_locked
 }
 
-_agent_canon_install_rtk() {
-  local container=$1 home_root target staged
-  home_root=$(realpath -e -- "$HOME")
-  [[ "$AGENT_CANON_CONTROL_ROOT" == "$home_root" ]] || return 0
-  target="$home_root/.local/bin/rtk"
-  if [[ ! -e "$target" && ! -L "$target" ]]; then
-    mkdir -p -- "$home_root/.local/bin" || return $?
-    staged=$(mktemp "$home_root/.local/bin/.rtk-install.XXXXXX") || return $?
-    if [[ "$(uname -s)" == Linux ]]; then
-      if ! "$AGENT_CANON_DOCKER_CMD" cp "$container:/usr/local/bin/rtk" "$staged" ||
-         ! chmod 755 "$staged" ||
-         ! mv -f -- "$staged" "$target"; then
-        rm -f -- "$staged"
-        return 2
-      fi
-    else
-      if ! curl --fail --silent --show-error --location --proto '=https' \
-        --proto-redir '=https' \
-        --output "$staged" https://raw.githubusercontent.com/rtk-ai/rtk/v1.3.0/install.sh ||
-         ! RTK_VERSION=v1.3.0 RTK_INSTALL_DIR="$home_root/.local/bin" sh "$staged"; then
-        rm -f -- "$staged"
-        return 2
-      fi
-    fi
-    rm -f -- "$staged"
-  fi
-  [[ -x "$target" ]] || return 2
-  local config="$AGENT_CANON_REPOSITORY_ROOT/.codex/personal/config.toml"
-  local history="$home_root/.local/share/rtk"
-  [[ "${CODEX_HOME:-$home_root/.codex}" == "$home_root/.codex" &&
-     ! -L "$home_root/.codex/hooks.json" && "$home_root/.codex/config.toml" -ef "$config" ]] || return 2
-  local guidance="$home_root/.codex/AGENTS.md"
-  local brief="RTK condenses command output automatically. Use rtk bypass only for missing evidence. For small edits, read the target and tests together, trace boundary inputs through the existing code, then verify the change. Report the result and essential evidence once."
-  if [[ ! -L "$guidance" ]]; then
-    "$target" init -g --codex >/dev/null || return $?
-    # Only replace RTK's standalone pointer or its re-addition to our own brief.
-    if printf '@%s/.codex/RTK.md\n' "$home_root" | cmp -s - "$guidance" ||
-       printf '%s\n\n@%s/.codex/RTK.md\n' "$brief" "$home_root" | cmp -s - "$guidance"; then
-      staged=$(mktemp "$home_root/.codex/.rtk-guidance.XXXXXX") || return $?
-      printf '%s\n' "$brief" > "$staged" && mv -f -- "$staged" "$guidance" || return 2
-    fi
-  fi
-  [[ "$(command -v rtk)" -ef "$target" ]] || {
-    _agent_canon_json_warning rtk_path_missing "Add $home_root/.local/bin to the Codex PATH"
-    return 2
-  }
-  _agent_canon_validate_new_path "$history" "RTK history" || return 2
-  mkdir -p -m 700 -- "$history" || return $?
-  _agent_canon_update_personal_config "$container" "$config" --rtk-home "$home_root"
-}
-
 _agent_canon_install_global_links() {
   local container=${1:-}
   local home_root
@@ -4329,31 +4238,8 @@ _agent_canon_exec_tool_route_locked() {
   elif [[ "$operation" == tool || "$operation" == exec ]]; then
     _agent_canon_rewrite_target_args "${command_args[@]}"
   fi
-  if [[ "$operation" == tool && "${command_args[1]:-}" == export &&
-        "${command_args[2]:-}" == guide ]]; then
-    [[ ${#command_args[@]} -eq 5 &&
-       "${command_args[3]:-}" == --destination ]] ||
-      _agent_canon_json_error argument_invalid \
-        "tool export accepts only guide --destination <host-dir>"
-    local guide_destination guide_relative
-    guide_destination=$(realpath -m -- "${command_args[4]}" 2>/dev/null) ||
-      _agent_canon_json_error volume_copy_destination_invalid \
-        "improvement guide destination could not be canonicalized"
-    guide_relative=$(realpath -m --relative-to="$AGENT_CANON_CONTROL_ROOT" \
-      "$guide_destination") ||
-      _agent_canon_json_error volume_copy_destination_invalid \
-        "improvement guide destination could not be authorized"
-    [[ "$guide_relative" != . && "$guide_relative" != .. &&
-       "$guide_relative" != ../* ]] ||
-      _agent_canon_json_error volume_copy_destination_invalid \
-        "improvement guide destination must be a strict control-root descendant"
-    _agent_canon_validate_new_path "$guide_destination" "improvement guide destination"
-    _agent_canon_volume_copy export guide "$guide_destination"
-    return $?
-  fi
   if [[ "$operation" == tool && "${command_args[1]:-}" == export ]]; then
-    _agent_canon_json_error argument_invalid \
-      "tool export accepts only guide exports"
+    _agent_canon_json_error argument_invalid "tool export is not supported"
   fi
   local output_file error_file rc
   output_file=$(mktemp "$AGENT_CANON_RUNTIME_ROOT/.bootstrap.stdout.XXXXXX")
@@ -4765,9 +4651,7 @@ bootstrap_host_entrypoint() {
       fi
       exec_tool_rc=$?
       set -e
-      if ((exec_tool_rc == 0)) &&
-         [[ "$operation" != tool || "${command_args[1]:-}" != export ||
-            "${command_args[2]:-}" != guide ]]; then
+      if ((exec_tool_rc == 0)); then
         set +e
         _agent_canon_with_replacement_lock \
           _agent_canon_private_feedback_sync_current_locked \

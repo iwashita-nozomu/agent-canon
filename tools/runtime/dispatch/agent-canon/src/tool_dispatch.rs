@@ -1630,18 +1630,18 @@ mod tests {
     #[test]
     fn container_argv_resolves_eval_sources_without_rewriting_child_arguments() {
         let directory = temporary_directory();
-        let script = directory.join("eval/producers/generate_agent_improvement_guide.py");
+        let script = directory.join("eval/producers/fixture_report.py");
         fs::create_dir_all(script.parent().expect("producer directory"))
             .expect("create producer directory");
         fs::write(&script, "# fixture\n").expect("write producer fixture");
         let spec = ToolSpec {
             public: false,
-            tool_id: "generate-agent-improvement-guide".to_owned(),
-            path: "eval/producers/generate_agent_improvement_guide.py".to_owned(),
+            tool_id: "fixture-report".to_owned(),
+            path: "eval/producers/fixture_report.py".to_owned(),
             runtime: "python".to_owned(),
             argv: vec![
                 "python3".to_owned(),
-                "eval/producers/generate_agent_improvement_guide.py".to_owned(),
+                "eval/producers/fixture_report.py".to_owned(),
             ],
             execution_plane: "tool-container".to_owned(),
             cwd_policy: "target-root".to_owned(),

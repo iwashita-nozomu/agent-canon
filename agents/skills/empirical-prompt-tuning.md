@@ -8,9 +8,7 @@ upstream implementation ./catalog.yaml public skill identity, discovery, and com
 upstream implementation ./skill-dependencies.yaml prerequisites and routing relations
 upstream design ../../documents/design/responsibility-rationale.md evidence-based instruction revision
 upstream design ./research-workflow.md selection and final evaluation boundary
-upstream design ../../documents/design/opst-implementation.md OPST curriculum/training boundary
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/catalog/skill_materialization.rs generated runtime discovery shim
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/opst.rs optional OPST scenario projection
 @dependency-end
 -->
 
@@ -47,9 +45,3 @@ cases while another observation can resolve the decision. The parent retains
 the version that satisfies the required behavior and safety boundaries.
 Report the revisions, outcomes, regressions and remaining gaps. Verify adoption
 through the actual delivery route.
-
-## Optional OPST curriculum
-
-Use [OPST](../../documents/design/opst-implementation.md) only when selected.
-Transfer accepted questions and scenario IDs to evaluation. Keep answers,
-training state and grading evidence separate from evaluator inputs.

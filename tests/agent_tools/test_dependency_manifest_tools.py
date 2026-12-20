@@ -554,7 +554,7 @@ class DependencyManifestToolTest(unittest.TestCase):
         """Dependency targets that resolve above ROOT_DIR are rejected."""
         with tempfile.TemporaryDirectory() as tmp_dir:
             root = Path(tmp_dir)
-            workflow = root / ".github" / "workflows" / "agent-improvement-guide.yml"
+            workflow = root / ".github" / "workflows" / "fixture-dependency.yml"
             outside = root / "outside.md"
             outside.write_text("# Outside\n", encoding="utf-8")
             workflow.parent.mkdir(parents=True)
@@ -566,7 +566,7 @@ class DependencyManifestToolTest(unittest.TestCase):
                         "# responsibility Rejects root-escaping dependency paths.",
                         "# upstream reference ../../../outside.md escapes root",
                         "# @dependency-end",
-                        "name: Agent Improvement Guide",
+                        "name: Dependency Fixture",
                         "",
                     ]
                 ),

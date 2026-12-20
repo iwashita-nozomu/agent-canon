@@ -28,6 +28,9 @@ Fix the largest avoidable cost at its source. Use
 [matched evaluations](empirical-prompt-tuning.md#workflow) to compare
 completed work, including quality, side effects and handoff costs.
 
+RTK is optional. Use [upstream Codex setup](https://github.com/rtk-ai/rtk) and
+review the hook before enabling it. Existing host settings stay in place.
+
 ## Quantitative claims
 
 Count each session's final cumulative usage once, including failures and

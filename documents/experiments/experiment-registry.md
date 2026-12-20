@@ -139,14 +139,7 @@ branch 固有の探索コード、notebook、生成結果を持ちません。
 - branch にだけ残す実験は、main から implementation tree を削除し、
   `[[branch_topics]]` だけで辿れるようにします。
 
-新規 topic は、実験名を固定してから canonical create tool を実行します。
-tool が runnable scaffold、canonical な `README.md` / `provenance.toml`、および
-registry entry を一つの route で配置します。`templates/experiments/_template/` の直接コピーは
-利用者向けの作成手順にしません。
-
-```bash
-tools/bin/agent-canon create-experiment-topic <topic>
-```
+新規 topic は[作成手順](../design/experiment-topic-template.md#materialization)に従います。
 
 実行、publication、LATEST 更新には variant を必ず明示します。
 

@@ -3,7 +3,6 @@
 # responsibility Tests C++ source-canonical IR extraction into the shared thin operational IR.
 # upstream implementation ../../tools/runtime/dispatch/agent-canon/src/cpp_source_canonical_ir.rs extracts C++ source IR.
 # upstream design ../../documents/tools/cpp_source_canonical_ir.md documents the wrapper schema.
-# upstream design ../../documents/tools/jit_canonical_ir.md defines the inner IR shape.
 # @dependency-end
 """Tests for C++ source-canonical IR extraction."""
 

@@ -73,7 +73,6 @@ Rust first-class commands retain their existing public shape:
 ```bash
 agent-canon docs check ...
 agent-canon structured-analysis ...
-agent-canon oat-step-diagnosis --input <explicit-cohort.json> --oat-root <pinned-OAT-checkout> --proxy-model <local-snapshots/revision>
 ```
 
 Python tools are not made into flat global executables. A public catalog entry
@@ -89,12 +88,6 @@ is callable through the namespaced route using its typed descriptor:
 Catalog-declared native CLI commands use the same route and execute their fixed
 argv prefix directly inside the authenticated tool container; they do not add
 host executables or shell-command dispatch.
-
-`oat-step-diagnosis` is an explicit offline command. It uses only a caller-
-selected JSON cohort, a clean OAT checkout at the pinned revision, and a local
-Hugging Face snapshot; it does not discover sessions, download models, or run
-during ordinary log analysis. See the [OAT step diagnosis guide](../documents/tools/oat_step_diagnosis.md)
-for its cohort schema, split rules, artifact, and limits.
 
 ### Native CLI release workflow
 
@@ -151,7 +144,6 @@ catalog/checker owners rather than adding a second README registry.
 | --- | --- |
 | catalog shape and docs wiring | `tools/bin/agent-canon tool-catalog` |
 | responsibility scope | `tools/bin/agent-canon responsibility-scope --root .` |
-| scoped StableHLO SSA closure | `tools/bin/agent-canon stablehlo-value-closure` |
 | theorem graph proof-frontier checks | `tools/bin/agent-canon theorem-graph-circularity-check` |
 | generated artifact guard | `tools/bin/agent-canon generated-artifact-guard` |
 | archive state | `tools/bin/agent-canon runtime-log-archive-git status` |
@@ -176,12 +168,6 @@ runtime-log archive command to publish to the separate
 repository. Archive branch/retention belong to that repository. Publication is
 successful only after remote ref/tree/blob readback; failure retains spool and
 receipt for retry. See [Runtime Log Archive](../documents/runtime/runtime-log-archive.md).
-
-`tools/bin/agent-canon generate-agent-improvement-guide` reads the mounted
-runtime hook archive and repository-qualified GitHub Issue URLs from run-local
-private packets as read-only evidence. Its generated guide is another external
-runtime artifact and is not permission to change source, Issue, or archive
-state.
 
 ## Host adapters and credentials
 

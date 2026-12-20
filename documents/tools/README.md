@@ -26,7 +26,7 @@ project commands.
 
 ## Public command routes
 
-- [Code description length and Kolmogorov complexity bounds](code_complexity.md) compares committed trees with the standalone `agent-canon code-complexity` command.
+- Compare committed source with `git diff --stat BASE HEAD -- src`. For a compressed snapshot size, use `git archive --format=tar REV -- src | gzip -n -6 | wc -c` with identical paths and tools for both revisions. This is archive size, not a code-quality score or the historical v2 measurement.
 - `bootstrap.sh ... tool run --root <target> <catalog-id> -- <args...>` runs a
   typed catalog entry through the authenticated runtime.
 - `bootstrap.sh ... exec --root <target> -- <argv...>` runs an explicit argv
@@ -68,16 +68,15 @@ promote an internal tool, require a check, or revalidate a historical record.
 | --- | --- |
 | Select a task route or inspect the CLI | [Task routing](route.md), [AgentCanon CLI and docs formatting](agent-canon.md) |
 | Export bounded Codex runtime summaries | [Codex runtime summary export](codex_runtime_summary.md), [Runtime Log Archive](../runtime/runtime-log-archive.md) |
-| Diagnose selected agent trace steps | [OAT step diagnosis](oat_step_diagnosis.md), [Runtime Log Archive](../runtime/runtime-log-archive.md) |
+| Diagnose selected agent trace steps | [Runtime Log Archive](../runtime/runtime-log-archive.md) |
 | Search and inspect source | [Repository search](search-coordination.md) |
 | Plan dependency or repository changes | [SCIP code impact](scip_index.md), [Dependency changes](../rule/dependency-module-changes.md), [Standard Git checkouts](../rule/repository-topic-clone.md) |
 | Inspect repository structure and design evidence | [Repository structure](repo_structure_contract.md), [Path-risk classification](classify_path_risk.md), [Semantic responsibility contracts](semantic_responsibility.md) |
-| Review object contracts and test design | [Python readability](oop/python/readability.md), [C++ readability](oop/cpp/readability.md), [Test design](test_design.md) |
-| Inspect OPST curriculum and CPU training fixture | [OPST tool](opst.md), [OPST implementation boundary](../design/opst-implementation.md) |
+| Review object contracts | [Python readability](oop/python/readability.md), [C++ readability](oop/cpp/readability.md) |
 | Extract, analyze, or visualize documents | [DOCX extraction](extract_docx.md), [Dependency graph rendering](render_dependency_manifest_graph.md) |
 | Plan and check formal proofs | [Formal proof](formal_proof.md), [Lean capabilities](lean_capability_matrix.md), [Lean proof environment](lean_proof_env.md), [Tool proof coverage](tool_proof_coverage.md) |
-| Trace source and intermediate representations into proofs | [C++ source IR](cpp_source_canonical_ir.md), [C++ templates to Lean](cpp_template_to_lean.md), [JIT canonical IR](jit_canonical_ir.md), [StableHLO value closure](stablehlo_value_closure.md), [Operational IR to Lean](operational_ir_to_lean.md), [JIT IR to Lean](jit_ir_to_lean.md), [Proof trace alignment](check_proof_trace_alignment.md) |
-| Publish changes and share artifacts | [GitHub publication](../../agents/internal-routines/github-connected-work.md), [Wiki publication](wiki_publish.md), [HTML artifact access](html_artifact_access.md) |
+| Trace source and intermediate representations into proofs | [C++ source IR](cpp_source_canonical_ir.md), [C++ templates to Lean](cpp_template_to_lean.md), [Operational IR to Lean](operational_ir_to_lean.md), [Proof trace alignment](check_proof_trace_alignment.md) |
+| Publish changes and share artifacts | [GitHub publication](../../agents/internal-routines/github-connected-work.md), [Wiki publication](../../agents/skills/wiki-publication.md), [HTML artifact access](html_artifact_access.md) |
 | Maintain the native CLI release workflow | [Native CLI release workflow](../../tools/README.md#native-cli-release-workflow) |
 | Compose or export consumer instructions | [Entrypoint composition](entrypoint_composer.md), [Static seed export](export_static_seed.md) |
 | Maintain tool dependencies and imports | [Dependency and license inventory](dependency-tools-and-licenses.md), [Repository-local imports](repo-local-tool-imports.md) |

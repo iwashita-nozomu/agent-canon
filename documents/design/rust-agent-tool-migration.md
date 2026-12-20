@@ -116,12 +116,6 @@ Preserve these existing provider capabilities:
   lifecycle checks, and artifacts while preserving that provider and consumer
   `experiments/<topic>/run.py` execution. The native `managed_experiment.rs`
   owner implements this orchestration.
-- JIT extraction accepts `path.py::qualname` and an input factory, dynamically
-  calls Equinox/JAX lowering and shape/tree APIs, and produces StableHLO,
-  public-interface, and backend evidence. The native `jit_ir_to_lean.rs` owner
-  consumes downstream JSON; it does not replace this lowering contract.
-  The Rust provider's `jit_runtime.rs` connects to the external CPython/JAX
-  runtime through safe PyO3 APIs and retains dynamic lowering.
 - Preserve configured LSP servers while migrating `pylsp_jsonrpc` transport
   responsibilities. PDF extraction currently supports both `pypdf` and
   `pdftotext`; removing the pypdf-only case needs an explicit replacement
@@ -143,8 +137,7 @@ library remains owned by that environment. Keep the standalone AgentCanon CLI
 independent of this link so ordinary commands retain their Python-free startup.
 Provider selection and module/function calls belong in Rust. Existing consumer
 Python remains an input; no AgentCanon Python source or inline program is added.
-The consumers include PDF extraction, retained proof-trace loading, and dynamic
-JAX extraction through the provider's `jit-lower` command.
+The consumers include PDF extraction and retained proof-trace loading.
 
 This split follows PyO3's documented
 [dynamic embedding and interpreter selection](https://github.com/PyO3/pyo3/blob/main/guide/src/building-and-distribution.md#embedding-python-in-rust)

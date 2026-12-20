@@ -3,7 +3,6 @@
 # responsibility Tests experiment completion, terminal case invariants, and nested manifest readback.
 # upstream implementation ../../templates/experiments/_template/run.py owns schemas and artifact publication.
 # upstream implementation ../../templates/experiments/_template/cases.py owns case invariants.
-# upstream implementation ../../tools/runtime/dispatch/agent-canon/src/experiment_registry/create_experiment_topic.rs owns native topic materialization.
 # @dependency-end
 
 """experiment template の completion、state、manifest contract を検証します."""
@@ -24,7 +23,6 @@ import pytest
 TEMPLATE_ROOT = (
     Path(__file__).resolve().parents[2] / "templates" / "experiments" / "_template"
 )
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(TEMPLATE_ROOT))
 
 from run import (  # noqa: E402

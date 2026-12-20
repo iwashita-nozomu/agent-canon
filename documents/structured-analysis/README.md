@@ -72,7 +72,7 @@ AgentCanon から将来切り離す場合の集約先である。既存の正本
 
 `agent-canon structured-analysis build --root <workspace> --profile devcontainer`
 is the cache-build entrypoint used by DevContainer post-create. It writes
-`prose_graph.sqlite` and `diagnostics.sqlite` under
+`prose_graph.sqlite` under
 `${AGENT_CANON_STRUCTURED_ANALYSIS_HOME:-$HOME/.cache/agent-canon/structured-analysis}`.
 When `--out-dir` is explicit, only durable report artifacts such as
 `document_inventory.json`, `structured_analysis_build.json`, and `exports/`
@@ -81,8 +81,8 @@ are written there.
 The build is source-to-intermediate-representation only. It materializes
 git-visible files as the `artifact` layer, derives directory responsibility
 projection nodes from README and child artifact responsibility evidence, imports
-document inventory findings as the `document-canon` layer, then materializes
-warning rows into the separate `diagnostics.sqlite` database. It does not
+document inventory findings as the `document-canon` layer, and summarizes the
+graph’s diagnostics in the build report. It does not
 rewrite `README.md`, source files, or repository documents.
 
 ## Layer Model
@@ -92,7 +92,7 @@ Structured analysis は次の面を分ける。
 | Layer | Source of truth | Notes |
 | --- | --- | --- |
 | Artifact graph | git-visible file tree | directory/file nodes、`contains` edges、README-to-directory edges、directory responsibility projections。 |
-| Diagnostics graph | analysis warning snapshot | current warning run、severity、rule、target path、suggested action。 |
+| Diagnostics graph | source graph `diagnostics` table | severity、rule、target path、suggested action。 |
 | Prose source anchors | source document spans | sentence、EDU、paragraph、section の source-truth。 |
 | Lower reasoning graph | typed relations over anchors | supports、requires、refines、generalizes、concludes など。 |
 | Projection views | derived from lower graph | macro-claim、subtopic、reader-state、recommended format。 |

@@ -14,7 +14,6 @@
 // downstream implementation authority/mod.rs owns authenticated parent-root and child-handoff APIs
 // upstream implementation environment_dependencies.rs owns complete environment dependency plans and executable receipts
 // downstream implementation historical_skill_usage.rs reads archived skill-use history without writes
-// downstream implementation prompt_revision_candidates.rs analyzes selected completed run observations for the improvement guide
 // upstream implementation docs.rs owns Markdown checks, formatting, and link repair
 // upstream implementation source_mutation.rs owns exact-path source mutation capabilities
 // downstream implementation code_template_rendering.rs owns code template rendering
@@ -34,10 +33,6 @@
 // downstream implementation eval_accumulation_check.rs validates native eval and hook result accumulation
 // downstream implementation report_artifact_checks.rs owns pure report artifact checks
 // downstream implementation run_evaluation.rs evaluates one selected run bundle
-// downstream implementation opst.rs owns OPST curriculum selection and explicit trainable CPU backend
-// downstream implementation ../tests/opst_native.rs validates OPST data isolation, updates, EMA, and checkpoint resume
-// downstream implementation oat_diagnosis.rs routes selected observable traces to the pinned optional OAT provider
-// downstream implementation python_sequence_matcher.rs owns CPython-compatible sequence similarity
 // downstream implementation python_json.rs owns shared Python-compatible JSON values and canonical bytes
 // downstream implementation tool_selection.rs owns pure tool-selection evidence
 // downstream implementation catalog/mod.rs owns catalog, route, path, and source-span behavior
@@ -52,7 +47,6 @@
 // downstream implementation ../tests/lean_proof_env_native.rs validates native Lean proof environment planning
 // @dependency-end
 
-pub mod agent_runtime_dashboard;
 pub mod artifacts;
 pub mod authority;
 pub mod catalog;
@@ -101,14 +95,12 @@ pub mod hook_event_log;
 pub mod hook_safety;
 pub mod html_artifact_access;
 pub mod issue_sync;
-pub mod jit_canonical_ir;
 pub mod latest_result;
 pub mod lean_proof_env;
 pub mod learning_scope;
 pub mod log_policy;
 pub mod log_repository_identity;
 pub mod native_release;
-pub mod oat_diagnosis;
 #[path = "oop/cpp/readability.rs"]
 mod oop_cpp;
 #[path = "oop/python/readability.rs"]
@@ -117,7 +109,6 @@ mod oop_python;
 pub mod oop_readability;
 pub mod open_ontology;
 pub mod operational_ir_to_lean;
-pub mod opst;
 pub mod parent_repository_audit;
 pub mod path_expansion;
 pub mod path_resolution;
@@ -127,13 +118,11 @@ pub(crate) mod private_feedback_index;
 pub(crate) mod private_feedback_records;
 pub mod prompt_capture;
 pub mod prompt_classifier;
-pub(crate) mod prompt_revision_candidates;
 #[allow(dead_code)]
 pub(crate) mod python_ast;
 pub mod python_cli_integer;
 pub(crate) mod python_cli_options;
 pub mod python_json;
-pub mod python_sequence_matcher;
 pub mod python_text;
 pub mod reference_materializer;
 pub mod repo_structure_contract;
@@ -144,14 +133,12 @@ pub mod runtime_paths;
 pub mod skill_invocation;
 pub mod skill_lane_detector;
 pub mod source_mutation;
-pub mod stablehlo_value_closure;
 pub mod subagent_selection;
 pub mod template_bundle;
 pub mod theorem_graph_circularity_check;
 pub mod tool_dispatch;
 pub mod tool_proof_coverage;
 pub mod tool_selection;
-pub mod wiki_publish;
 pub mod workflow_context;
 
 #[cfg(test)]

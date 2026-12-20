@@ -2,7 +2,6 @@
 @dependency-start
 contract reference
 responsibility Documents the native cpp-source-canonical-ir command and output contract.
-upstream design jit_canonical_ir.md defines the shared thin operational IR shape.
 downstream implementation cpp_template_to_lean.md owns the canonical C++ to Lean route.
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/cpp_source_canonical_ir.rs extracts C++ source-canonical IR.
 downstream implementation ../../tests/agent_tools/test_cpp_source_canonical_ir.py validates C++ source extraction.
@@ -12,8 +11,7 @@ downstream implementation ../../tests/agent_tools/test_cpp_source_canonical_ir.p
 # cpp-source-canonical-ir
 
 `agent-canon cpp-source-canonical-ir` extracts a source-only C++ slice
-and emits the same nested thin operational IR used by the JIT-canonical
-frontend. It is the internal source envelope producer and diagnostic record
+and emits nested thin operational IR. It is the internal source envelope producer and diagnostic record
 tool behind `cpp-template-to-lean`; it is not the canonical user-facing C++
 to Lean route.
 

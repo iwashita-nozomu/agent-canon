@@ -5,8 +5,6 @@ responsibility Defines the single-source experiment topic template, materializat
 upstream design ../experiments/experiment-registry.md owns topic identity and registered execution
 upstream design ../experiments/result-log-retention-and-visualization.md owns result retention classes
 upstream design ./experiment_runner.md owns runner and experiment-side execution responsibilities
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/experiment_registry/create_experiment_topic.rs materializes one topic and registry entry
-downstream implementation ../../tools/catalog.yaml exposes the one public creator through typed target-write dispatch
 downstream implementation ../../templates/experiments/_template/run.py owns run aggregation and summary publication
 downstream implementation ../../templates/experiments/_template/cases.py owns case models and execution
 downstream implementation ../../templates/experiments/_template/visualization.py owns visualization status
@@ -24,7 +22,7 @@ downstream implementation ../../tests/tools/test_experiment_template_contracts.p
 
 ## 目的
 
-本設計は、`create-experiment-topic` が選択されたcopy sourceからexperiment topicとregistry entryを
+本設計は、選択された copy source から experiment topic と registry entry を
 materializeする契約を定める。Python profileは既存managed lifecycleへ接続するrunnable scaffoldを生成し、
 C++ profileはnative starter packageをdraft状態で生成する。topic固有のalgorithm、metric、visualization内容は
 汎用Python scaffoldへ実装しない。
@@ -60,7 +58,7 @@ templates/experiments/_cpp_template/
     └── .gitkeep
 ```
 
-C++ source packageは`optional/cases.py`も保持する。creatorは`--multi-case`選択時だけこれをtopic rootへ
+C++ source packageは`optional/cases.py`も保持する。複数 case が必要な場合だけこれを topic root へ
 materializeし、それ以外ではtopicにcase moduleを作らない。
 
 materialized topicは選択profileのCMake entrypointと、選択時だけのcase moduleを含む。
@@ -79,7 +77,7 @@ consumerはselected CMake targetへ含まれる`topic.cpp`で`experiment::run(co
 ## Clauses
 
 ETC clauses below describe the existing Python scaffold profile. The C++ package
-uses the same creator and registry transaction while keeping native execution
+uses the same registry contract while keeping native execution
 inside its selected CMake consumer graph.
 
 | clause | operation | resulting state | completion evidence |
@@ -90,8 +88,8 @@ inside its selected CMake consumer graph.
 | ETC-004 | artifact schema/I/Oを`run.py`、`cases.py`、`visualization.py`へ割り当てる | topic-local artifact framework fileが消える | atomic publication、schema/failure tests |
 | ETC-005 | `report/.gitkeep`と`result/.gitkeep`をmaterializeする | report/result rootsがfresh topicに存在する | create topic file inventory |
 | ETC-006 | topic-produced artifactを`result/<run-id>/raw`と`summary`へ分離する | 生結果とcompact evidenceが別ownerになる | result tree、manifest/required artifact readback |
-| ETC-007 | experiment-lifecycle skillからcreator commandへ直接routeする | skill readerが準備toolへ到達する | public/canonical skill、catalog/tool command check |
-| ETC-008 | creator/runner/docs/testsの旧pathを同じ変更で除去する | fallbackやstale consumerが残らない | forbidden-presence scan、focused suite |
+| ETC-007 | experiment-lifecycle skillから作成手順へ案内する | skill readerが手順へ到達する | public/canonical skill、catalog/tool command check |
+| ETC-008 | runner/docs/testsの旧pathを同じ変更で除去する | fallbackやstale consumerが残らない | forbidden-presence scan、focused suite |
 
 ## Module responsibility
 
@@ -166,66 +164,22 @@ operational stop condition など実行に必要な宣言だけを対象にす�
 
 ## Materialization
 
-canonical commandは次である。
-
-```bash
-tools/bin/agent-canon create-experiment-topic <topic>
-```
-
-tool-container経由ではcatalog entry `create-experiment-topic`を使い、登録済みparent targetへ
-explicit-target-writeします。`template-bundle`の`experiment-scaffold` profileは両方のsource packageを
-source-free exportし、topic materializationは既存creatorが所有します。
-
-C++ packageは同じcreatorの選択引数で生成する。CMake profileはconsumer ownerが選び、creatorは
-path shapeや既定値から推測しない。
-
-```bash
-tools/bin/agent-canon create-experiment-topic <topic> \
-  --template-profile cpp --cmake-profile <root-aggregate|consumer-local>
-```
-
-multi-case input adapterが必要な場合だけ`--multi-case`を追加する。生成後の`config.yaml`へ実際のcase
-inputsを入れるまでlauncherはfail closedし、空registryやsynthetic caseは生成しない。
-
-Python profileは従来通りregistry `defaults.topic_template_dir`またはcanonical defaultを解決し、single
-`copytree`でtopicを作成してREADME/provenance tokenを置換する。別directoryからREADME/provenanceをcopyしない。
-C++ profileでは
-`templates/experiments/_cpp_template`から共有filesをcopyし、選択されたCMake fragmentだけを
-`CMakeLists.txt`または`cmake-registration.cmake`としてmaterializeする。source packageは
-`template-bundle-manifest.toml`の`experiment-scaffold` exportにも含める。
-
-creatorはtopic packageと既存registry serializerが作るregistryをprivate staging pathへ準備し、
-topicをrenameした後に同じdirectoryでregistryをatomic replaceする。publish failure時は新topicを取り除き、
-明示`--force`で退避した既存topicを戻す。既存`--force` authorityとPython default behaviorを保つ。
-`--dry-run`は選択profileに応じたtarget file inventoryを表示する。
-
-`root-aggregate`の`cmake-registration.cmake`はroot manifestからincludeできるrequest fileであり、creatorは
-project root CMakeLists.txtを変更しない。consumer ownerによるincludeとnative configure/build/runの確認は
-このAgentCanon source changeでは主張しない。
-
-## Skill route
-
-```text
-.codex/personal/skills/experiment-lifecycle/SKILL.md
-  -> agents/skills/experiment-lifecycle.md#Topic Preparation
-  -> bootstrap.sh tool run create-experiment-topic -- <topic> [profile selection]
-  -> tools/runtime/dispatch/agent-canon/src/experiment_registry/create_experiment_topic.rs
-  -> templates/experiments/_template/ or _cpp_template/
-  -> experiments/registry.toml
-```
-
-catalog/tool command packetはtopic preparation commandをrequired commandとして公開し、skill textだけに
-埋め込まれたundiscoverable commandにしない。
+1. 作業先の正本と書き込み範囲を確認します。project に scaffold があればそれを使います。
+   なければ [template package](../../templates/README.md#experiment-copy-boundary) の該当言語だけを
+   未使用の `experiments/<topic>/` にコピーし、README・設定・provenance の仮名を実験名など実値に置き換えます。
+   既存ディレクトリや symlink は置き換えません。
+2. C++ は project owner が既存の build 構成に合う CMake 断片を選び、
+   `cmake/consumer-local.CMakeLists.txt` を topic-local `CMakeLists.txt` にするか、
+   `cmake/root-aggregate.registration.cmake` を project の root manifest から読み込みます。
+   `topic.cpp` に合わせて target/source 名を揃え、複数 case のときだけ `optional/cases.py` を採用します。
+3. [registry](../experiments/experiment-registry.md#update-rule) に entry を追加し、topic と同じ差分で確認します。
+   既存 registry の検査と project の標準 build/test を使います。
 
 ## Failure semantics
 
 | failure | result |
 | --- | --- |
-| selected template file missing | creatorがwrite前にfail |
 | topic path exists without `--force`, or registry identity collides | existing target stateを保持してfail |
-| topic or `experiments` path is a symlink | creatorがwrite前にfail |
-| staged registry publication fails | new topicを取り除き、既存topicとregistryを維持 |
-| explicit `--force` publication fails | new topicを取り除き、退避した既存topicとregistryを復元 |
 | incomplete config/provenance | summary state=`incomplete`、raw executionなし |
 | Python case registry/worker failure | typed failed case、summary failure evidenceを保持 |
 | C++ multi-case config is missing, empty, or invalid | case adapterがnative process起動前にfail |
@@ -250,15 +204,13 @@ forbidden_presence:
   visualize.ipynb, root-level topic summary.json/cases.jsonl fallback
 
 sufficient_behavior:
-  dry-run profile-specific exact inventory and force replacement readback,
   C++ single-case lacks cases.py and emits one selected CMake surface,
   C++ multi-case requires configured cases and launches the same native target,
   source-free export contains both template packages,
-  creator publishes topic and registry together,
   materialized incomplete/success/failure run,
   result/<run-id>/raw and summary readback,
   atomic artifact/checksum tests,
-  skill routing command readback
+  project entrypoint readback
 ```
 
 Targeted commands:
@@ -272,12 +224,12 @@ cargo test --manifest-path tools/runtime/dispatch/agent-canon/Cargo.toml --test 
 
 | clause | implementation | reverse evidence |
 | --- | --- | --- |
-| ETC-001/005/008 | template tree、creator、checker | file inventoryとold path absence |
+| ETC-001/005/008 | template tree、checker | file inventoryとold path absence |
 | ETC-002 | `cases.py` | case model/execution tests |
 | ETC-003 | `visualization.py` | status and old notebook absence |
 | ETC-004/006 | `run.py` | atomic summary/raw tree tests |
 | ETC-007 | public/canonical skill、catalog/tool commands | routing alignment check |
-| C++ profile | `_cpp_template/`、creator、template export manifest | selected CMake output、single/multi-case inventory、native launcher boundary |
+| C++ profile | `_cpp_template/`、template export manifest | selected CMake output、single/multi-case inventory、native launcher boundary |
 
 ## DIC status
 

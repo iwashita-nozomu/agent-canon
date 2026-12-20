@@ -45,11 +45,9 @@ examples in a compact text block.
 ```bash
 tools/bin/agent-canon docs -h
 tools/bin/agent-canon docs check <paths...>
-tools/bin/agent-canon docs find-redundant-designs [--design-root <path>] [--delete] [--mutation-capability-json <json>] [--runtime-root <path>] [--output <path>]
 tools/bin/agent-canon docs check-bootstrap [--root <path>] [--static-seed-consumer | --source-policy PATH]
 tools/bin/agent-canon template-bundle export --source-root <root> --source-ref <commit-ish> --profile static-seed --output <directory>
 tools/bin/agent-canon template-bundle committed-tree --source-root <root> --source-ref <commit-ish>
-tools/bin/agent-canon test-design check <test-paths...>
 tools/bin/agent-canon render-code-template --root <agent-canon-source> <template-path>
 tools/bin/agent-canon run-accumulated-agent-evals --root <root> --runtime-root <external-root> --run-id <id>
 tools/bin/agent-canon evaluate-codex-agent-roles --root <root> --generate-role-views [--projection live|consumer-static]
@@ -158,10 +156,7 @@ source snapshot. `template-bundle committed-tree` returns the resolved commit
 and complete Git tree entries for native consumers such as the dependency graph
 renderer.
 
-`test-design check` reports missing oracle, brittle coupling, exact
-mock/output/prose assertions, time coupling, unseeded randomness, and
-property/metamorphic candidates. Its detailed contract lives in
-[test_design.md](test_design.md).
+Review independent test oracles with the [test-design skill](../../agents/skills/test-design.md).
 
 `agent-canon route --prompt` returns the full selected `SKILLS`, `ACTIVE_SKILLS` for the
 current stage, and `DEFERRED_SKILLS` for dynamic wave triggers. Use it before
@@ -183,12 +178,7 @@ The `--apply` mode requires
 `--mutation-capability-json` with exactly `allowed_paths`, `purpose`,
 and `authority` fields; every changed file must be within its allowed source
 paths. The optional `--check` flag runs the complete docs check after rewriting.
-`docs find-redundant-designs` detects exact duplicates natively and requires an
-explicit external `--runtime-root` (or the equivalent runtime environment) for
-its report. Its `--delete` mode requires an explicit source mutation capability;
-all deletion grants and the external report destination are admitted before
-source files are removed. `docs find-similar-designs` compares design Markdown
-with the native SequenceMatcher owner and writes its report to the external
-runtime. `docs organize-designs` plans placements without source writes; its
-`--apply` mode requires an explicit mutation capability for every target. No
-documentation tool defaults output to the source checkout.
+
+To find design documents, use `git grep` or `rg` on titles, paths, and unique phrases.
+Compare candidates with `git diff --no-index`. Move or remove files only within
+an authorized change and run `docs check` afterward.

@@ -31,7 +31,7 @@ reports remain readable when present.
 | [`../fixtures/agent-behavior/scenarios.json`](../fixtures/agent-behavior/scenarios.json) | Fixed synthetic positive and negative cases for target/revision, grounding, artifact completion, delegation progress/scope, implementation contracts, metric missingness, and EMMA scope/action decisions. The opt-in route performs bounded local file operations, records actual before/after bytes and artifact readbacks, and calibrates the machine oracles; it does not run an agent or adopt a live candidate. Unmeasured token, cost, and memory counters remain unknown. | `tools/bin/agent-canon run-evaluation --scenario-fixtures`; add `--write --runtime-root <external-root>` to store the existing `agent_evaluation.md` report. `cargo test --test agent_behavior_scenarios_native` exercises the generic operations; `cargo test --test run_evaluation_native opt_in_scenario_fixture_mode_executes_and_reads_back_the_existing_report_artifact` exercises the EMMA gate through that same route. |
 | [`evaluate-codex-agent-roles`](../../tools/runtime/dispatch/agent-canon/src/codex_agent_role_eval/mod.rs) | Registered role TOMLs, cost buckets, required prohibitions, routing order, and optional bounded runtime metrics. | Included in bootstrap `eval collect`; the direct producer is `tools/bin/agent-canon evaluate-codex-agent-roles`. |
 | [`issue_eval_manifest.toml`](issue_eval_manifest.toml) | Issue-derived expected and forbidden routes, oracle types, and linked rules. This is a regression-case registry, not a runtime producer. | Follow the [issue-feedback route](#protocol-feedback-boundary); `eval collect` does not execute these cases. |
-| [`eval_result_families.toml`](eval_result_families.toml) | Filename, run-ID, and checker contracts for accumulated Markdown reports plus the optional runtime-local OAT JSONL family. | Validated by native `eval-accumulation-check`; the OAT family is selected explicitly, remains local, and is not a benchmark report or archive publication. |
+| [`eval_result_families.toml`](eval_result_families.toml) | Filename, run-ID, and checker contracts for accumulated Markdown reports plus the optional runtime-local OAT JSONL family. | Validated by native `eval-accumulation-check`; the historical OAT family is selected explicitly, remains local, and is not a benchmark report or archive publication. |
 
 ## Evidence limits
 
@@ -120,29 +120,3 @@ Follow the [prompt and skill evaluation checklist](../../documents/codex/prompt-
 and [issue label taxonomy](../../documents/operations/issue-label-taxonomy.md), then add a reusable
 case to `issue_eval_manifest.toml`. The [manifest coverage test](../../tests/agent_tools/test_issue_eval_manifest.py)
 checks issue coverage and unique IDs; it does not execute rubric cases.
-
-## Improvement guide evidence
-
-The [improvement guide](../../tools/runtime/dispatch/agent-canon/src/agent_runtime_dashboard.rs)
-reads existing private Issue references, knowledge, Eval reports, and archived
-hook observations. Its [workflow](../../.github/workflows/agent-improvement-guide.yml)
-runs on selected producer/test paths or manual dispatch; it does not create
-Issues or authorize repairs. Candidate, feedback, and selection counts overlap
-and have no shared required-selection denominator, so the guide is a diagnostic
-index rather than a routing-gap score. Confirm a violated contract and its
-cause before choosing a repair owner.
-
-For one explicitly selected completed run, pass `--observation <path>` to
-`generate-agent-improvement-guide`. The path must name one public or synthetic
-`agent-canon.completed-run-observation.v1` artifact under the external runtime.
-The default guide run does not scan for these observations. The artifact carries
-step identities, fingerprints, evidence locators, and any selected review; it
-does not carry transcripts or tool-output text. Repeated query/result
-fingerprints and recovery remain observations until a selected review cites a
-supported cause with a specific reason. Optional measured latency, retry, tool
-call, and token counts are reported only when supplied; missing metrics remain
-unknown. A prompt-gap review is a read-only input
-to `empirical-prompt-tuning`; its supplied instruction revision and nearby cases
-are required, and the guide does not apply or retain a candidate.
-The strict input contract is implemented in
-[`prompt_revision_candidates.rs`](../../tools/runtime/dispatch/agent-canon/src/prompt_revision_candidates.rs).
