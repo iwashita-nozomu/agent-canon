@@ -4,7 +4,6 @@ contract reference
 responsibility Defines retention and visualization rules for result logs and reports.
 upstream design ../conventions/coding-conventions-logging.md defines JSONL logging conventions
 downstream design experiment-report-style.md defines human-readable experiment reports
-upstream implementation ../../tools/runtime/dispatch/agent-canon/src/result_logs/mod.rs converts JSONL to Markdown and summarizes HLO JSONL
 downstream implementation ../../tools/validation/dependencies/docker_dependency_validator.sh validates runtime support
 @dependency-end
 -->
@@ -103,11 +102,29 @@ point to `summary/summary.json`, `summary/cases.jsonl`, or reader-facing Markdow
   the rendered artifact.
 - For HLO or compiler dumps, keep a compact JSON summary beside the raw dump.
 
-Canonical helper commands:
+For ad hoc local inspection, select the needed fields with jq. When a Markdown
+table is useful, use Pandoc's CSV reader, not a custom formatter:
 
 ```bash
-tools/bin/agent-canon jsonl-to-md <input.jsonl> <output.md>
-tools/bin/agent-canon summarize-hlo-jsonl <hlo.jsonl> > summary.json
+set -o pipefail
+jq -nr '(["case","status"], (inputs | [.case,.status])) | @csv' "$selected_jsonl" |
+  pandoc -f csv -t gfm
+```
+
+For HLO metadata counts, query the existing JSONL (bounded input for `-s`):
+
+```bash
+jq -s 'map(select(type == "object" and (.dialect | type == "string"))) |
+  group_by(.dialect) | map({dialect: .[0].dialect, records: length})' "$selected_hlo_jsonl"
+```
+
+These examples are views, not a fixed summary schema or run acceptance. For
+operation counts use the producer's parser and prescribed tally. Do not use failed
+pipeline output, publish raw logs, or pass irrelevant/private columns into a report.
+
+Other helper commands:
+
+```bash
 agent-canon html-artifact-access <report.html>
 git annex add <archive-path>
 agent-canon update-latest-result experiments/<topic>/result --variant <variant>

@@ -5,7 +5,6 @@
 // downstream implementation classify_path_risk.rs preserves Python changed-path file parsing
 // downstream implementation docs.rs preserves documentation line numbering
 // downstream implementation tool_dispatch.rs shares input trimming
-// downstream implementation result_logs/mod.rs shares UTF-8 whitespace handling
 // downstream implementation token_footprints.rs preserves Python JSONL line splitting
 // downstream implementation historical_skill_usage.rs preserves byte-oriented history splitting
 // downstream implementation codex_runtime_summary.rs preserves Python JSONL and subprocess-output line splitting

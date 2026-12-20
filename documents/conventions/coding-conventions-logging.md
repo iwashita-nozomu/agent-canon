@@ -83,10 +83,4 @@ Log record shape, ownership, and writer/reader boundaries are checked by the
 contracts that consume those records. Function names alone do not define a log
 writer contract.
 
-結果ログと可視化 helper:
-
-```bash
-tools/bin/agent-canon jsonl-to-md <input.jsonl> <output.md>
-tools/bin/agent-canon summarize-hlo-jsonl <hlo.jsonl> > summary.json
-dot -V
-```
+選んだ JSONL 項目の表化・集計は [可視化と保持](../experiments/result-log-retention-and-visualization.md#visualization-rules) を参照。Graphviz は使う場合だけ `dot -V` で確認します。

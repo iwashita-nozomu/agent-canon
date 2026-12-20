@@ -31,7 +31,6 @@
 // downstream implementation surface_manifest.rs provides native source classification snapshots
 // downstream implementation structured_analysis.rs routes structured prose/document analysis commands
 // downstream implementation notebook_quality.rs validates notebook quality as readable runnable demos
-// downstream implementation result_logs/mod.rs converts and summarizes JSONL result records
 // downstream implementation historical_skill_usage.rs reads archived skill-usage history
 // downstream implementation eval_accumulation_check.rs validates accumulated hook and eval results
 // downstream implementation token_footprints.rs routes token comparison and summary evidence
@@ -61,7 +60,6 @@ mod python_cli_options;
 mod python_module_groups;
 use agent_canon::python_text;
 mod responsibility_scope;
-mod result_logs;
 mod run_log_contract;
 mod runtime_log_archive;
 mod semantic_responsibility;
@@ -122,8 +120,6 @@ Commands:
   tool-proof-coverage [--root <repo-root>] [--format text|json|markdown] [--tool-id ID]... [--require-lean-verified]
   check-run-log-contract [paths...] [--root <repo-root>] [--exclude PATTERN]... [--format text|json] [--fail-on-finding]
   skill-document-reader <index|chunk> [options]
-  jsonl-to-md <input> <output>
-  summarize-hlo-jsonl [--top N] [--only-case CASE] <jsonl>
   historical-skill-usage-read --path <skill_usage.jsonl>
   issue-sync [--repo OWNER/REPO] [--issue-url URL] [options]
   eval-accumulation-check [--root ROOT] [--runtime-root ROOT] [--family-registry PATH] [--format text|json] [--compact-out PATH]
@@ -416,14 +412,6 @@ fn main() {
 
     if args.len() >= 2 && args[1] == operational_ir_to_lean::SELECTOR {
         std::process::exit(operational_ir_to_lean::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == "jsonl-to-md" {
-        std::process::exit(result_logs::run_jsonl_to_md(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == "summarize-hlo-jsonl" {
-        std::process::exit(result_logs::run_summary(&args[2..]));
     }
 
     if args.len() >= 2 && args[1] == agent_canon::historical_skill_usage::SELECTOR {

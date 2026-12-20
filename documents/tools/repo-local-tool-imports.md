@@ -56,8 +56,6 @@ legacy subtree wording is unrelated to tool import disposition.
 | ------ | -------------- | ----------- |
 | `scripts/audit/audit_log_schema.py` | retired | Removed with the unused standalone audit logger; active hook/Eval logs retain their native owners. |
 | `scripts/audit/audit_logger.py` | retired | Removed after confirming that only its own tests and catalog referred to it. |
-| `scripts/jsonl_to_md.sh` | `tools/analysis/documents/formatting/jsonl_to_md.py` | Reimplemented as Python CLI for testability. |
-| `scripts/hlo/summarize_hlo_jsonl.py` | `tools/analysis/hlo/summarization/summarize_hlo_jsonl.py` | Promoted as HLO JSONL summary helper. |
 | `scripts/tools/create_design_template.py` | `tools/validation/documentation/authoring/create_design_template.py` | Retired as superseded by the canonical [design document template](../../templates/documents/design-document.template.md). |
 | `scripts/restructure_code_review_skill.py` | Source repository only | Not promoted because it rewrites one historical skill layout. AgentCanon legacy tool storage is retired. |
 | `vendor/agent-canon/tools/experiments/artifacts/update_latest_result.py` | `tools/runtime/dispatch/agent-canon/src/latest_result.rs` | Promoted from jax_solver_util submodule diff as a latest-result pointer helper. |
