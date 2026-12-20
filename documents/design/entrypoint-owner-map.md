@@ -61,11 +61,9 @@ The ordered headings follow each surface's responsibility:
 | source `AGENTS.md` | `Repository Role`, `Runtime Owner Map` |
 | common `ROOT_AGENTS.md` and optional `SOURCE_ROUTING.md` | `Repository Role`, `Reader Map`, `Always-On Boundary`, `Runtime Owner Map`, `Task Entry`, `Validation Routing` |
 
-Source AGENTS applies when editing AgentCanon itself. The literal `@ROOT_AGENTS.md` is
-a locator, not a Codex include. Immediately below the title, the visible shared
-block is copied from ROOT's Always-On Boundary. Edit the canonical block once,
-then project the matching marked block into source AGENTS. The existing checker
-rejects missing, repeated, or different blocks. Subsequent text is local routing.
+AgentCanon installs the marked common section of `ROOT_AGENTS.md` in
+`~/.codex/AGENTS.md`. The source repository adds its own routing through
+`AGENTS.md`. Codex reads both layers in a source checkout.
 
 `CODEX_WORKFLOW.md` owns phase selection and active auxiliary routes, not a second
 common policy or repository-entry description. The phase map owns the `Reader Map`;
@@ -82,12 +80,12 @@ Relative destinations are resolved from the containing document, not the product
 
 | Surface | Owns | Reading / distribution boundary |
 | --- | --- | --- |
-| source `AGENTS.md` | visible shared block plus AgentCanon-specific owner links | automatically read from the source repo; not an input to consumer composition |
+| source `AGENTS.md` | AgentCanon-specific owner links | automatically read from the source repo; not an input to consumer composition |
 | optional `SOURCE_ROUTING.md` | source-specific owner and starting section | only the matching unresolved decision |
 | `CODEX_WORKFLOW.md` | Codex phase selection and active auxiliary routes | selected task phase; shared constraints remain in ROOT |
 | `ROOT_AGENTS.md` | portable common behavior and consumer owner roles | self-contained without an AgentCanon checkout |
 | consumer-specific fragment | product, build/test, placement and local instructions | maintained by the consumer |
-| referencing consumer `AGENTS.md` | optional reference plus product-specific instructions | include indispensable common rules visibly; a pointer alone is not a deployment |
+| referencing consumer `AGENTS.md` | product-specific instructions | optional when the environment supplies common guidance |
 | generated consumer `AGENTS.md` | exact ROOT plus consumer-specific text | one regular tracked file, no live source dependency |
 
 Common constraints cannot be replaced by links to source-only Skills: a source-free

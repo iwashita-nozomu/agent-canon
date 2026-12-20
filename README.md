@@ -293,6 +293,10 @@ in Git. A Git update refreshes them through the existing directory link.
 metadata and its generated adapters together using the native
 [skill shim materializer](documents/tools/agent-canon.md#commands).
 
+AgentCanon installs the common section of `ROOT_AGENTS.md` in `~/.codex/AGENTS.md`.
+Updates replace the managed block and preserve personal instructions.
+Repositories can add local guidance when needed.
+
 AgentCanon keeps the user’s settings in `~/.codex/config.toml`. Install and
 update migrate the former AgentCanon symlink to a regular file and supply
 [`developer_instructions`](https://developers.openai.com/codex/config-reference/)

@@ -1,24 +1,4 @@
-@ROOT_AGENTS.md
 # AgentCanon Repository Instructions
-
-<!-- common-start -->
-- Start at the named target. Map the full request, affected paths and assumptions
-  before narrowing the investigation. Revisit the scope when evidence leaves
-  part of the request unexplained. Respect explicit limits and preserve user work.
-- Before changing repository state, identify the checkout and apply its branch
-  rules, including when resuming. Read-only and Issue-only work needs no branch.
-- Use configured tools and transports. Protect credentials; do not invent permissions
-  or set up credentials as a workaround for authorization failures.
-- Preserve input contracts, memory safety and valid behavior. Do not change the agreed
-  mathematical model, guarantees or acceptance criteria without agreement.
-- Prefer existing owners and the simplest complete change. Keep instructions,
-  logic and evidence in one owning location; remove superseded copies.
-- Verify the requested result through its normal entry point or the appropriate
-  derivation. Report only what the evidence establishes and identify any gap.
-<!-- common-end -->
-
-[Shared instruction source](ROOT_AGENTS.md). The block above is projected from it;
-Codex does not expand the leading pointer.
 
 <!--
 @dependency-start

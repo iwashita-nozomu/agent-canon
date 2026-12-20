@@ -2463,6 +2463,8 @@ _agent_canon_activate_resident() {
       _agent_canon_json_warning global_links_deferred "Codex settings could not be completed; the resident remains available"
     _agent_canon_install_rtk "$container" ||
       _agent_canon_json_warning rtk_install_deferred "RTK setup deferred; the resident remains available"
+    _agent_canon_global_guidance install ||
+      _agent_canon_json_warning guidance_deferred "Check the personal Codex AGENTS.md and AgentCanon source"
   fi
   _agent_canon_record_active_container "$container"
 }
@@ -4041,6 +4043,60 @@ _agent_canon_codex_bundle_install() {
   _agent_canon_with_replacement_lock _agent_canon_codex_bundle_install_locked
 }
 
+# Only the delimited block belongs to AgentCanon. Keep personal guidance last.
+_agent_canon_global_guidance() {
+  local action=$1 home_root file stage source input=/dev/null
+  home_root=$(realpath -e -- "$HOME") || return $?
+  [[ "$AGENT_CANON_CONTROL_ROOT" == "$home_root" ]] || return 0
+  file="$home_root/.codex/AGENTS.md"
+  source="$AGENT_CANON_REPOSITORY_ROOT/ROOT_AGENTS.md"
+  [[ ! -L "$file" ]] || return 0
+  if [[ -f "$file" ]]; then
+    input=$file
+  elif [[ "$action" == remove ]]; then
+    return 0
+  fi
+  local start='<!-- agent-canon:global:start -->' end='<!-- agent-canon:global:end -->'
+  local brief='RTK condenses command output automatically. Use rtk bypass only for missing evidence.'
+  local legacy="$brief For small edits, read the target and tests together, trace boundary inputs through the existing code, then verify the change. Report the result and essential evidence once."
+  local common
+  if [[ "$action" == install ]]; then
+    common=$(sed -n '/^<!-- common-start -->$/,/^<!-- common-end -->$/p' "$source") || return $?
+    [[ "$common" == *'<!-- common-end -->' ]] || return 2
+  elif ! grep -Fxq "$start" "$input"; then
+    return 0
+  fi
+  stage=$(mktemp "$home_root/.codex/.AGENTS.XXXXXX") || return $?
+  if [[ "$action" == install ]]; then
+    printf '%s\n%s\n%s\n' "$start" "$common" "$end" > "$stage" || return $?
+  fi
+  if ! awk -v start="$start" -v end="$end" -v brief="$brief" -v legacy="$legacy" \
+      -v pointer="@$home_root/.codex/RTK.md" -v action="$action" '
+    $0 == start { if (inside) exit 2; inside=1; next }
+    $0 == end { if (!inside) exit 2; inside=0; next }
+    inside { next }
+    action == "install" && ($0 == legacy || $0 == brief || $0 == pointer) { rtk=1; next }
+    { lines[++n]=$0 }
+    END {
+      if (inside) exit 2
+      if (rtk) {
+        print brief
+        if (lines[n] == "") n--
+      }
+      for (i=1; i<=n; i++) print lines[i]
+    }' "$input" >> "$stage"; then
+    rm -f -- "$stage"
+    return 2
+  fi
+  if [[ ! -s "$stage" ]]; then
+    rm -f -- "$stage" "$file"
+  elif cmp -s -- "$stage" "$input"; then
+    rm -f -- "$stage"
+  else
+    mv -f -- "$stage" "$file"
+  fi
+}
+
 _agent_canon_install_rtk() {
   local container=$1 home_root target staged
   home_root=$(realpath -e -- "$HOME")
@@ -4072,16 +4128,8 @@ _agent_canon_install_rtk() {
   local history="$home_root/.local/share/rtk"
   [[ "${CODEX_HOME:-$home_root/.codex}" == "$home_root/.codex" &&
      ! -L "$home_root/.codex/hooks.json" && -f "$config" && ! -L "$config" ]] || return 2
-  local guidance="$home_root/.codex/AGENTS.md"
-  local brief="RTK condenses command output automatically. Use rtk bypass only for missing evidence."
-  if [[ ! -L "$guidance" ]]; then
+  if [[ ! -L "$home_root/.codex/AGENTS.md" ]]; then
     "$target" init -g --codex >/dev/null || return $?
-    # Only replace RTK's standalone pointer or its re-addition to our own brief.
-    if printf '@%s/.codex/RTK.md\n' "$home_root" | cmp -s - "$guidance" ||
-       printf '%s\n\n@%s/.codex/RTK.md\n' "$brief" "$home_root" | cmp -s - "$guidance"; then
-      staged=$(mktemp "$home_root/.codex/.rtk-guidance.XXXXXX") || return $?
-      printf '%s\n' "$brief" > "$staged" && mv -f -- "$staged" "$guidance" || return 2
-    fi
   fi
   [[ "$(command -v rtk)" -ef "$target" ]] || {
     _agent_canon_json_warning rtk_path_missing "Add $home_root/.local/bin to the Codex PATH"
@@ -4181,6 +4229,7 @@ _agent_canon_uninstall_locked() {
       _agent_canon_json_error uninstall_volume_remove_failed \
         "Docker could not remove the owned controller state volume"
   fi
+  _agent_canon_global_guidance remove || return $?
   _agent_canon_remove_global_links
   state_root="$AGENT_CANON_RUNTIME_ROOT/container-state"
   [[ ! -d "$state_root" || -L "$state_root" ]] || rm -rf -- "$state_root"

@@ -13,7 +13,8 @@ use toml_edit::{value as toml_value, DocumentMut, Item};
 
 const CONTEXT_WINDOW_KEY: &str = "model_context_window";
 const AUTO_COMPACT_KEY: &str = "model_auto_compact_token_limit";
-const GUIDANCE: &str = "Map the full request before narrowing scope. Select installed skills by intent, using agent-orchestration when ownership is unclear. Reuse existing paths. Trace failures to their cause, revisit assumptions when evidence falls short, and finish the requested work. Explain decisions from facts and reasons.";
+const PREVIOUS_GUIDANCE: &str = "Map the full request before narrowing scope. Select installed skills by intent, using agent-orchestration when ownership is unclear. Reuse existing paths. Trace failures to their cause, revisit assumptions when evidence falls short, and finish the requested work. Explain decisions from facts and reasons.";
+const GUIDANCE: &str = "Select installed skills by intent, using agent-orchestration when ownership is unclear. Trace failures to their cause and resume the requested work. Explain decisions from facts and reasons.";
 
 fn root_integer(document: &DocumentMut, key: &str) -> Option<i64> {
     document.get(key).and_then(Item::as_integer)
@@ -48,10 +49,12 @@ fn apply_context_defaults(
         .map_err(|_| "personal Codex config is invalid")?;
     set_root_integer(&mut personal, CONTEXT_WINDOW_KEY, context_window);
     set_root_integer(&mut personal, AUTO_COMPACT_KEY, auto_compact);
-    personal
-        .as_table_mut()
-        .entry("developer_instructions")
-        .or_insert(toml_value(GUIDANCE));
+    if matches!(
+        personal.get("developer_instructions").map(Item::as_str),
+        None | Some(Some(PREVIOUS_GUIDANCE))
+    ) {
+        personal["developer_instructions"] = toml_value(GUIDANCE);
+    }
     personal
         .as_table_mut()
         .entry("project_doc_fallback_filenames")

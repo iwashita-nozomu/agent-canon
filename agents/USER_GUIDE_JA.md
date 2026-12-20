@@ -61,7 +61,8 @@ install / update は Git 追跡された `~/agent-canon/.codex/personal/skills/`
 保守者は正本と catalog の変更に対応する adapter を同じ commit に含めます。利用時の生成・転送・全削除は行いません。uninstall が削除するのは
 AgentCanon所有のディレクトリリンクだけです。
 
-共通指示はユーザー環境の `~/.codex/config.toml` に保存します。導入・更新時に
+共通指示は `~/.codex/AGENTS.md` に置きます。更新時はAgentCanonの管理部分だけを入れ替えます。
+スキル選択の設定は `~/.codex/config.toml` に保存します。
 旧リンクを通常ファイルへ移行し、既存の `developer_instructions` を優先します。
 Codexは各階層で `AGENTS.override.md`、`AGENTS.md`、`ROOT_AGENTS.md` の順に1件を選びます。
 個人が設定した代替ファイル一覧を優先します。役割ごとのスキルは `~/.codex/agents/*.toml` が案内します。

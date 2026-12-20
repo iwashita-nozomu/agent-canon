@@ -12,8 +12,8 @@ downstream implementation tools/runtime/dispatch/agent-canon/src/entrypoint_comp
 ## Repository Role
 
 Each repository owns its product, environment, tests and local instructions.
-The [shared boundary](#always-on-boundary) belongs in the actual `AGENTS.md`,
-not behind a file pointer.
+The user installation places the [shared boundary](#always-on-boundary) in
+`~/.codex/AGENTS.md`.
 This file is the portable source; the consumer composer writes a self-contained copy.
 
 ## Reader Map
