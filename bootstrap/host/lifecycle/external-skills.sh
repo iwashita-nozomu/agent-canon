@@ -21,6 +21,7 @@ _agent_canon_external_skills() (
       ;;
     imozuru) remote=https://github.com/MaryCache/imozuru.git; requested=(imozuru imogui) ;;
     yomiyasu) remote=https://github.com/nanaism/yomiyasu.git; requested=(yomiyasu) ;;
+    nature-figure) remote=https://github.com/Yuan1z0825/nature-skills.git; requested=(nature-figure nature-shared) ;;
     officecli) remote=https://github.com/iOfficeAI/OfficeCLI.git; requested=(officecli) ;;
     mcp-builder|frontend-design|webapp-testing|theme-factory)
       remote=https://github.com/anthropics/skills.git
