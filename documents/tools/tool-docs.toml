@@ -121,10 +121,10 @@ summary = "Path/risk check matrix classifier documentation."
 [[tool]]
 id = "formal-proof"
 classification = "public"
-tool = "tools/runtime/dispatch/agent-canon/src/formal_proof.rs"
+tool = "tools/runtime/dispatch/agent-canon/src/open_ontology.rs"
 doc = "documents/tools/formal_proof.md"
 language = "rust"
-summary = "Formal proof scaffold planner documentation, including natural-language, Python AST, and package-retained trace routes."
+summary = "Proof evidence status and the optional checked RDF/OWL provider."
 
 [[tool]]
 id = "lean-proof-env"

@@ -75,7 +75,7 @@ mod token_footprints;
 use agent_canon::runtime_boundary;
 use agent_canon::{
     catalog, codex_runtime_summary, cpp_source_canonical_ir, cpp_template_to_lean,
-    entrypoint_composer, export_agent_loop_traces, extract_docx, formal_proof, native_release,
+    entrypoint_composer, export_agent_loop_traces, extract_docx, native_release, open_ontology,
     operational_ir_to_lean, report_artifact_checks, run_evaluation, skill_document_reader,
     template_bundle, theorem_graph_circularity_check, tool_dispatch, tool_proof_coverage,
 };
@@ -129,7 +129,6 @@ Commands:
   eval-accumulation-check [--root ROOT] [--runtime-root ROOT] [--family-registry PATH] [--format text|json] [--compact-out PATH]
   oop-python-readability|oop-cpp-readability [paths...] [--root ROOT] [options]
   lean-proof-env <init|smoke|agent-smoke|counterexample-smoke|all-smoke|check-file> [options]
-  formal-proof (--claim CLAIM|--claim-file PATH|--python-symbol PATH::QUALNAME) [options]
   formal-proof ontology <prepare|verify|preview> [options]
   check-semantic-responsibility-contract [paths...] [--root ROOT] [--template TEMPLATE] [--instance INSTANCE] [--artifact-root ARTIFACT_ROOT] [--format text|json]
   check-solid-evidence [paths...] [--root ROOT] [--changed] [--base-ref BASE_REF] [--evidence EVIDENCE] [--exclude EXCLUDE] [--verbose] [--format text|json]
@@ -324,8 +323,20 @@ fn main() {
     if args.len() >= 2 && args[1] == agent_canon::lean_proof_env::SELECTOR {
         std::process::exit(agent_canon::lean_proof_env::run(&args[2..]));
     }
-    if args.len() >= 2 && args[1] == formal_proof::SELECTOR {
-        std::process::exit(formal_proof::run(&args[2..]));
+    if args.get(1).is_some_and(|arg| arg == "formal-proof") {
+        match args.get(2).map(String::as_str) {
+            Some("ontology") => std::process::exit(open_ontology::run(&args[3..])),
+            None => std::process::exit(open_ontology::run(&[])),
+            Some("-h" | "--help" | "help") if args.len() == 3 => {
+                std::process::exit(open_ontology::run(&args[2..]))
+            }
+            _ => {
+                eprintln!(
+                    "usage: agent-canon formal-proof ontology <prepare|verify|preview> [options]"
+                );
+                std::process::exit(2);
+            }
+        }
     }
 
     if args.len() >= 2 && args[1] == check_solid_evidence::SELECTOR {

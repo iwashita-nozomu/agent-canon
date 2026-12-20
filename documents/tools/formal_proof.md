@@ -2,11 +2,10 @@
 @dependency-start
 contract reference
 responsibility Documents formal-proof CLI operator usage and proof-status boundary.
-upstream implementation ../../tools/runtime/dispatch/agent-canon/src/formal_proof.rs builds proof scaffold artifacts.
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/open_ontology.rs invokes and verifies the optional RDF/OWL provider.
 upstream environment ../../agent-canon-environment.toml pins the optional provider source and toolchain.
 upstream design ../../references/agent-canon-technology-bibliography.md records proof-assistant source evidence.
-downstream implementation ../../tests/agent_tools/test_formal_proof.py tests CLI output.
+downstream implementation ../../tools/runtime/dispatch/agent-canon/tests/open_ontology_acceptance.rs checks ontology routing and evidence.
 @dependency-end
 -->
 
@@ -39,119 +38,22 @@ of measure zero can still refute a universal claim.
 
 ## Reader Map
 
-- Owns the operator usage and proof-status boundary for `formal-proof CLI`.
-- Main path: the opening description defines purpose, followed by the command
-  example, output behavior, and proof-status limits.
-- Read this before generating proof-planning scaffolds from natural-language
-  claims or Python symbols.
-- Boundary: the tool scaffolds proof obligations; proof validity remains with
-  the target proof assistant and formal-proof workflow.
+For mathematical or implementation claims, formalize the target in the
+project's proof environment. Use the official Lean skills for Lean; use the
+project's checker for Isabelle, Coq or SMT-LIB. No unverified stub or
+source-derived claim is published as proof evidence. Keep temporary artifacts
+in the authorized runtime, not the source checkout or project package.
 
-`formal-proof CLI` turns a natural-language mathematical claim, or a selected
-Python symbol parsed through `ast.parse`, into a proof-planning scaffold. It
-does not prove the claim. Its output status is
-`scaffold_only_unverified` until a target proof assistant checks a completed
-formalization without placeholders such as `<FORMAL_TARGET>`, `sorry`, or
-`Admitted`.
+For an implementation proof, read the exact source and symbol as data;
+inspect its branches, returns and observable contract without importing or
+executing a target Python module merely to read it. Search existing lemmas and
+[literature](../../agents/skills/literature-survey.md) when relevant. Record the
+proof source, checker version and outcome. Adoption of a checked trace into a
+package is a separate project-owned write after review; use
+[trace alignment](check_proof_trace_alignment.md) for the retained trace.
 
-Use it from the repository root.  Writing a scaffold is an explicit runtime
-operation: choose a runtime root outside the checkout and place `--out-dir`
-below that root.  There is no source-local `reports/` fallback.
-
-```bash
-RUNTIME_ROOT=/abs/path/to/external/agent-canon-runtime/<run>
-tools/bin/agent-canon formal-proof \
-  --claim-file /path/to/claim.md \
-  --target lean \
-  --domain "linear algebra" \
-  --name spd_quadratic_form_positive \
-  --runtime-root "$RUNTIME_ROOT" \
-  --out-dir tasks/formal-proof/spd \
-  --format markdown
-```
-
-`--out-dir` may also be an absolute path, but it must resolve below
-`--runtime-root` (or `AGENT_CANON_RUNTIME_ROOT`) and outside the AgentCanon
-checkout.  A write request without that external capability fails before any
-directory is created.  The read-only planner route can omit `--out-dir` and
-prints the plan to stdout.
-
-The output directory contains:
-
-- `formal_proof_plan.json`
-- `formal_proof_plan.md`
-- `existing_proof_queries.txt`
-- `literature_queries.txt`
-- a target-language theorem scaffold such as `spd_quadratic_form_positive.lean`
-- an importable Python trace module such as
-  `spd_quadratic_form_positive_proof_trace.py`
-
-For implementation-derived proof planning, pass a Python source reference:
-
-```bash
-tools/bin/agent-canon formal-proof \
-  --python-symbol path/to/algorithm.py::<implementation_symbol> \
-  --target lean \
-  --domain "<mathematical domain>" \
-  --runtime-root "$RUNTIME_ROOT" \
-  --out-dir tasks/formal-proof/<topic> \
-  --format markdown
-```
-
-With `--python-symbol`, the tool reads the file as UTF-8 and does not import or
-execute the module. The plan records source path, source symbol, a signature
-summary, and additional obligations for extracted branch and return-expression
-structure. These fields are provenance and planning evidence only, not proof
-evidence.
-
-The generated trace is runtime evidence.  The formal-proof tool never writes
-it into a project package or the AgentCanon checkout.  If a project later
-decides to retain a checked trace as package data, that is a separate,
-explicit project-owned mutation after review; copy only the selected artifact
-and record its checker receipt.
-
-```python
-from my_package.proof_traces.spd_quadratic_form_positive_proof_trace import (
-    FORMAL_PROOF_TRACE,
-)
-
-assert FORMAL_PROOF_TRACE["status"] == "scaffold_only_unverified"
-```
-
-When imported, the generated module rewrites
-`FORMAL_PROOF_TRACE["library_trace_module_path"]` from its own `__file__`, so
-that field points to the installed package location. The generation-time paths
-are preserved separately as `origin_library_trace_module_path` and
-`origin_theorem_stub_path`. If the theorem stub is distributed beside the trace
-module, `runtime_theorem_stub_candidate_path` points to the co-located installed
-stub candidate.
-
-If a project stores JSON traces instead of Python trace modules, its
-`pyproject.toml` must include those JSON files as package data. The generated
-Python trace module avoids that extra packaging requirement.
-
-The generated query files are inputs for the project checker and
-`$literature-survey`. Search formal libraries and existing proofs before writing
-new lemmas. Verification authority remains with the target checker command
-reported in the plan, for example:
-
-```bash
-tools/bin/agent-canon lean-proof-env check-file \
-  --env-dir "$RUNTIME_ROOT/tasks/formal-proof/lean-proof-env" \
-  --lean-file "$RUNTIME_ROOT/tasks/formal-proof/spd/spd_quadratic_form_positive.lean" \
-  --execute
-```
-
-The Lean environment and its cache are runtime state and must use that same
-external root; do not pass a checkout-local `reports/`, `target/`, or package
-directory as `--env-dir`.  Other checker routes are `isabelle process`,
-`coqc`, `z3`, or `cvc5`.  Lean stubs should use the
-AgentCanon Mathlib/Aesop proof environment unless the theorem package itself
-owns a Mathlib-based theory.
-
-For algorithm-derived claims, a generated single-lemma scaffold is only one
-candidate proof route. If that route is too strong or fails, do not report the
-downstream theorem as false or impossible from that scaffold alone. Feed the
+For algorithm-derived claims, one proof attempt may be too strong or fail.
+Do not report the theorem as false or impossible from that attempt alone. Feed the
 attempt back into `$algorithm-proof-exploration` or the project checker as
 overlay evidence, then look for a weaker lemma, adjacent graph facts,
 code-derived identities, problem witnesses, or an algorithmic-blocker analysis
@@ -169,7 +71,7 @@ code facts, public `Problem` / config inputs, backend evidence, or a formal
 library theorem. A certified convergence or finite-stop subgraph must not rely
 on `Condition := Target` as its terminal problem-class witness.
 
-When a scaffold becomes a checked proof fragment, keep the package-retained
+When a proof fragment is checked, keep the package-retained
 trace current instead of leaving the evidence only in a work log. Add the
 checked theorem or solver artifact to the trace module, record the checker
 command and version, and keep any remaining implementation-instantiation
