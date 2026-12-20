@@ -82,4 +82,3 @@ publication is selected. It completes after remote ref/tree/blob readback.
 
 Use [cleanup and recovery](../../CONTAINER_OPERATIONS.md#cleanup-and-recovery)
 for authorized maintenance. Normal tasks share the running installation.
-
