@@ -125,13 +125,11 @@ source checkout.
 ```bash
 agent-canon docs links --root "$project" --consumer
 agent-canon experiment-registry --repo-root "$project" --profile cmake --cmake-entry CMakeLists.txt
-agent-canon check-github-workflows --root "$project" --consumer
+(cd "$project" && actionlint -shellcheck= -pyflakes=)
 agent-canon docs check-bootstrap --root "$project" --source-policy source-policy.toml
 ```
 
-`--consumer` は対象のGitHub Actionsワークフローを `actionlint` で検査し、
-`.github/actionlint.yaml` または `.github/actionlint.yml` の設定を使います。
-AgentCanon自身のPR雛形に対する検査は通常のモードが担います。
+GitHub Actions は対象リポジトリの設定を使って `actionlint` を直接実行します。
 
 `--source-policy` は対象リポジトリ内のTOMLを読み、Gitインデックス内の持ち込みを検査します。
 `source_name_pattern` はsubmodule記述、gitlinkの名前、symlinkの名前と指す先を照合する正規表現です。

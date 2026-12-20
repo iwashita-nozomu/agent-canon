@@ -106,7 +106,7 @@ path = "tools/runtime/dispatch/agent-canon/src/catalog/tool_catalog.rs"
 owners = ["tools/catalog.yaml"]
 [[checker.gates]]
 id = "github_workflow_pr_flow"
-path = "tools/runtime/dispatch/agent-canon/src/github_workflow_check.rs"
+path = "tools/validation/ci/checks/check_agent_canon_pr.sh"
 owners = ["tools/catalog.yaml"]
 [[checker.gates]]
 id = "bootstrap_container_runtime"

@@ -31,7 +31,7 @@ standalone AgentCanon の `.github/ISSUE_TEMPLATE/` と `.github/PULL_REQUEST_TE
 は source と同時更新する checked-in targets であり、手作業の第二正本ではありません。
 Template / derived parent の `.github` target は parent-owned regular content として
 保持し、AgentCanon source から反映しません。GitHub semantic validation は
-`tools/bin/agent-canon check-github-workflows --root .` を使用します。
+`actionlint` と `zizmor` を使用します。
 
 ## Remote Execution
 

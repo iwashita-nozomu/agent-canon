@@ -17,7 +17,6 @@
 // downstream implementation graph_client.rs exposes the in-process typed graph client API and native consumer CLI
 // downstream implementation source_dependency_graph.rs exports tracked-source facts and source target resolution
 // upstream implementation lib.rs exposes shared user-home path expansion
-// downstream implementation github_workflow_check.rs validates standalone workflows and PR templates
 // downstream implementation python_cli_options.rs resolves unique argparse-compatible option prefixes
 // downstream implementation ../../../../../tests/tools/test_fix_mermaid.py exercises document checks through this CLI
 // downstream implementation theorem_graph_circularity_check.rs validates theorem graph proof frontiers
@@ -50,7 +49,6 @@ pub mod classify_path_risk;
 mod config;
 mod dependency_headers;
 mod dependency_manifest;
-mod github_workflow_check;
 mod graph;
 pub mod graph_client;
 mod notebook_quality;
@@ -97,7 +95,7 @@ Commands:
   graph <build|status|query|context> [options]
   graph-client <status|query|context> --root <repo-root> [options] [--format json]
   source-dependency-graph [--root <repo-root> --edges-out PATH --manifests-out PATH] | resolve-targets --root ROOT --source FILE --target PATH | cycles --edges PATH --selected PATH [--scoped]
-  check-github-workflows [--root <repo-root>]\n  check-dependency-headers [--root <repo-root>] [--changed] [--surface <glob>]... [paths...]
+  check-dependency-headers [--root <repo-root>] [--changed] [--surface <glob>]... [paths...]
   artifact-identity [--root ROOT] <materialize ARTIFACT|verify RECORD>
   classify-path-risk [--path PATH]... [--paths-file PATH] [--format text|json|github-output] [--full-confidence]
   docs <check|links|render-runtime-profile|check-bootstrap> [options] [paths...]
@@ -289,10 +287,6 @@ fn main() {
     }
     if args.len() >= 2 && args[1] == "route" {
         std::process::exit(catalog::skill_routes::run_task_route(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == "check-github-workflows" {
-        std::process::exit(github_workflow_check::run(&args[2..]));
     }
 
     if args.len() >= 2 && args[1] == "tool-proof-coverage" {
