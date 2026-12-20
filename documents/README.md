@@ -16,17 +16,6 @@ downstream implementation ../tools/runtime/dispatch/agent-canon/src/structured_a
 個別文書は責務 directory に置き、直下へ戻しません。各 directory の README が、その
 配下の役割、構造、読者入口を所有します。
 
-## 読み方
-
-- 配置・分割・命名の判断は [文書規約](./rule/README.md) から始めます。
-- target state と実装境界は [設計](./design/README.md) を読みます。
-- AgentCanon tool runtime は [Bootstrap Runtime](./runtime/bootstrap-runtime.md) を読みます。
-  親レポの source-free onboarding は [Derived Repository Bootstrap](./contracts/derived-repo-bootstrap-runbook.md)
-  を読みます。root view、symlink、checked copy は現行の導線ではありません。
-- 機械可読の構造契約は [structure](./structure/) にあります。
-- cross-run の知見、比較、補助記録は [notes](./notes/) に置き、正本へ昇格した内容は所有する責務文書へ移します。
-- workflow、skill、subagent の正本は [agents/](../agents/) であり、この directory に複製しません。
-
 ## Directory Map
 
 | Directory | 役割 |
@@ -57,21 +46,8 @@ downstream implementation ../tools/runtime/dispatch/agent-canon/src/structured_a
 
 - AgentCanon の共有文書は、この source tree の責任 directory が正本です。
 - template / derived repo の active contract は、親レポの `documents/` が所有します。
-- reports、logs、raw evidence、experiment result は `reports/` または `experiments/`
-  に保存し、文書正本の代替にしません。
+- 実験結果とログは[結果の保存規約](./experiments/result-log-retention-and-visualization.md#retention-rules)に従い、文書正本の代替にしません。
 - 文書の追加・分割・移動・削除では、[参照と到達性](./rule/directory-structure.md#参照と到達性)
   に従って入口と直接の参照元を更新します。直下に互換Symlinkやchecked copyを残しません。
 
-## 代表的な経路
-
-- AgentCanon の更新: [agent-canon](./agent-canon/)
-- Codex の runtime 設定: [codex](./codex/)
-- 親レポの導入・環境: [contracts](./contracts/)
-- 共有tool runtimeの所有境界: [runtime](./runtime/)
-- 構造の機械検証: [structure](./structure/)
-- 文書の分割判断: [rule](./rule/)
-- cross-run の知見: [notes](./notes/)
-
-構造確認は `tree` と `repo-structure-contract` を使います。直下ファイルが
-`README.md` 以外に増えた場合は、責務を分類して適切な directory owner document を
-更新します。
+構造は `repo-structure-contract` で確認します。
