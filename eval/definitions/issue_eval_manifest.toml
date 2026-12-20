@@ -270,27 +270,6 @@ linked_rules = [
 ]
 
 [[eval]]
-id = "path-risk-check-matrix-smoke"
-category = "workflow-bypass"
-source_issue = 114
-oracle_type = "machine"
-protects = [
-  "the native path-risk classifier maps changed paths to explicit validation profiles and checks",
-]
-expected_route = [
-  "run tools/bin/agent-canon classify-path-risk for the changed paths when risk classification is selected",
-  "follow the returned profile and check units when selecting validation",
-]
-forbidden_route = [
-  "use the retired Python classifier or select PR validation only from intuition",
-]
-linked_rules = [
-  "tools/runtime/dispatch/agent-canon/src/classify_path_risk.rs",
-  "documents/tools/classify_path_risk.md",
-  "tests/agent_tools/test_classify_path_risk.py",
-]
-
-[[eval]]
 id = "tool-catalog-schema-validation"
 category = "insufficient-evidence"
 source_issue = 115

@@ -60,13 +60,13 @@ ROUTE=task-routing
 AREA=checks
 TOOL=tools/bin/agent-canon route
 SKILL=task-routing
-NEXT_ACTION=run_selected_checks
-COMMANDS=tools/bin/agent-canon classify-path-risk --paths-file <changed-paths-file> --format text
+NEXT_ACTION=select_checks_for_changed_behavior
+COMMANDS=
 ```
 
-The checks area uses the native `classify-path-risk` selector. Supply a
-newline-delimited changed-path file, or use that CLI's repeatable `--path`
-option. The old `make check-matrix` target is no longer part of this route.
+Use the [validation policy](../runtime/runtime-profiles-and-check-matrix.md)
+to choose checks for the changed guarantee. CI owns the routine build and
+Markdown checks; no separate selector is needed.
 
 Prompt skill routing is owned by the native route
 `tools/bin/agent-canon route --prompt`. It returns the full selected `SKILLS` list plus

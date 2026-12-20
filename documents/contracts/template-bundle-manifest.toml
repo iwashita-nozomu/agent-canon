@@ -31,7 +31,7 @@ producer = "tools/runtime/dispatch/agent-canon/src/template_bundle.rs"
 roots = [
   "LICENSE",
   "ROOT_AGENTS.md",
-  "documents/runtime/runtime-profiles-and-check-matrix.json",
+  "documents/runtime/runtime-profiles-and-check-matrix.md",
   "schemas/agent-canon/skill-catalog.schema.json",
   "schemas/agent-canon/skill-dependencies.schema.json",
   "schemas/agent-canon/tool-catalog.schema.json",

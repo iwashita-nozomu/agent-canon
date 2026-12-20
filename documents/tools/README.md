@@ -71,7 +71,7 @@ promote an internal tool, require a check, or revalidate a historical record.
 | Diagnose selected agent trace steps | [Runtime Log Archive](../runtime/runtime-log-archive.md) |
 | Search and inspect source | [Repository search](search-coordination.md) |
 | Plan dependency or repository changes | [SCIP code impact](scip_index.md), [Dependency changes](../rule/dependency-module-changes.md), [Standard Git checkouts](../rule/repository-topic-clone.md) |
-| Inspect repository structure and design evidence | [Repository structure](repo_structure_contract.md), [Path-risk classification](classify_path_risk.md), [Semantic responsibility contracts](semantic_responsibility.md) |
+| Inspect repository structure and design evidence | [Repository structure](repo_structure_contract.md), [Semantic responsibility contracts](semantic_responsibility.md) |
 | Review object contracts | [Python readability](oop/python/readability.md), [C++ readability](oop/cpp/readability.md) |
 | Extract, analyze, or visualize documents | [DOCX extraction](extract_docx.md), [Dependency graph rendering](render_dependency_manifest_graph.md) |
 | Plan and check formal proofs | [Formal proof](formal_proof.md), [Lean capabilities](lean_capability_matrix.md), [Lean proof environment](lean_proof_env.md), [Tool proof coverage](tool_proof_coverage.md) |

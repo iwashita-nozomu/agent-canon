@@ -2,7 +2,6 @@
 // contract implementation
 // responsibility Shares Python-compatible Unicode string and line handling across native callers.
 // downstream implementation notebook_quality.rs preserves Python notebook text semantics
-// downstream implementation classify_path_risk.rs preserves Python changed-path file parsing
 // downstream implementation docs.rs preserves documentation line numbering
 // downstream implementation tool_dispatch.rs shares input trimming
 // downstream implementation result_logs/mod.rs shares UTF-8 whitespace handling

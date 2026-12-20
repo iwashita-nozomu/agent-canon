@@ -4,7 +4,6 @@
 // upstream implementation python_text.rs owns shared Unicode line and whitespace semantics
 // upstream design ../../../../../documents/design/rust-agent-tool-migration.md Rust tool migration policy
 // upstream design ../../../../../agents/skills/md-style-check.md Markdown style check skill contract
-// upstream design ../../../../../documents/runtime/runtime-profiles-and-check-matrix.json canonical runtime profile inventory rendered by this module
 // upstream implementation source_mutation.rs owns explicit capability-bound source rewrites
 // upstream design ../../../../../documents/contracts/template-bootstrap.md default bootstrap doc contract
 // upstream design ../../../../../documents/contracts/static-seed-export.md source-free static-seed contract
@@ -145,20 +144,6 @@ const DERIVED_REPO_STALE_STRINGS: &[&str] = &[
 
 const SKIP_PARTS: &[&str] = &[".git", ".worktrees", "__pycache__", "Archive", "target"];
 
-const RUNTIME_PROFILE_DEPENDENCY_HEADER: &str = "<!--
-@dependency-start
-contract reference
-responsibility Defines AgentCanon runtime profiles and risk-based validation routing.
-upstream design ../../ROOT_AGENTS.md root runtime entrypoint and closeout model
-upstream design ./SHARED_RUNTIME_SURFACES.md shared runtime surface ownership policy
-downstream design ../../agents/canonical/CODEX_WORKFLOW.md Codex execution workflow
-downstream design ../agent-canon/agent-canon-parent-repo-latest-checklist.md parent repo latest-state checklist
-downstream implementation ../../tools/validation/ci/runners/run_all_checks.sh repo check runner
-downstream implementation ../../tools/catalog.yaml structured tool catalog
-@dependency-end
--->
-";
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Args {
     command: DocsCommand,
@@ -174,7 +159,6 @@ struct Args {
 enum DocsCommand {
     Check,
     Links,
-    RenderRuntimeProfile,
     Help,
 }
 
@@ -218,7 +202,6 @@ fn run_parsed(args: Args) -> i32 {
             args.check_after_apply,
             args.mutation_capability_json.as_deref(),
         ),
-        DocsCommand::RenderRuntimeProfile => render_runtime_profile_command(&root),
     }
 }
 
@@ -227,7 +210,6 @@ impl Args {
         let command = match args.first().map(|item| item.as_str()) {
             Some("check") => DocsCommand::Check,
             Some("links") => DocsCommand::Links,
-            Some("render-runtime-profile") => DocsCommand::RenderRuntimeProfile,
             Some("help") | Some("--help") | Some("-h") => DocsCommand::Help,
             Some(other) => return Err(format!("unknown docs command {other}")),
             None => return Err("missing docs command".to_string()),
@@ -609,7 +591,6 @@ commands:\n\
   check                   check Markdown lint, links, math, Mermaid, headings, and runtime-profile docs\n\
   links                   check Markdown links; --apply requires an exact source mutation capability\n\
   check-bootstrap         check bootstrap docs or a source-free static-seed consumer\n\
-  render-runtime-profile  render the runtime profile inventory\n\
   help, -h, --help        show this command contract\n\
 \n\
 options:\n\
@@ -629,22 +610,6 @@ examples:\n\
 
 fn print_usage() {
     eprintln!("{}", usage_text());
-}
-
-fn render_runtime_profile_command(root: &Path) -> i32 {
-    match render_runtime_profile_inventory(
-        &root.join("documents/runtime/runtime-profiles-and-check-matrix.json"),
-    ) {
-        Ok(rendered) => {
-            print!("{rendered}");
-            0
-        }
-        Err(message) => {
-            eprintln!("RUNTIME_PROFILE_INVENTORY_RENDER=fail");
-            eprintln!("RUNTIME_PROFILE_INVENTORY_FINDING={message}");
-            1
-        }
-    }
 }
 
 fn iter_static_seed_consumer_findings(root: &Path) -> Vec<String> {
@@ -1037,7 +1002,6 @@ fn render_check(root: &Path, raw_paths: &[String]) -> i32 {
         }
     }
     findings.extend(check_bootstrap_docs(root));
-    findings.extend(check_runtime_profile_inventory(root));
     succeeded &= render_findings(&findings, root);
     if succeeded {
         0
@@ -2115,187 +2079,6 @@ fn current_project_name(root: &Path) -> Option<String> {
         );
     }
     None
-}
-
-fn check_runtime_profile_inventory(root: &Path) -> Vec<Finding> {
-    let inventory_path = root.join("documents/runtime/runtime-profiles-and-check-matrix.json");
-    let doc_path = root.join("documents/runtime/runtime-profiles-and-check-matrix.md");
-    if !inventory_path.is_file() || !doc_path.is_file() {
-        return Vec::new();
-    }
-    let rendered = match render_runtime_profile_inventory(&inventory_path) {
-        Ok(rendered) => rendered,
-        Err(message) => {
-            return vec![Finding {
-                path: Some(inventory_path),
-                line: None,
-                message,
-            }];
-        }
-    };
-    let current = fs::read_to_string(&doc_path).unwrap_or_default();
-    if current == rendered {
-        Vec::new()
-    } else {
-        vec![Finding {
-            path: Some(doc_path),
-            line: None,
-            message:
-                "runtime profile inventory markdown drifts from documents/runtime/runtime-profiles-and-check-matrix.json"
-                    .to_string(),
-        }]
-    }
-}
-
-fn render_runtime_profile_inventory(path: &Path) -> Result<String, String> {
-    let raw = fs::read_to_string(path).map_err(|error| format!("read failed: {error}"))?;
-    let value: Value =
-        serde_json::from_str(&raw).map_err(|error| format!("invalid JSON: {error}"))?;
-    let object = value
-        .as_object()
-        .ok_or_else(|| "inventory JSON must be an object".to_string())?;
-    let title = required_string(object.get("title"), "inventory.title")?;
-    let summary = required_string_array(object.get("summary"), "inventory.summary")?;
-    let profile_classes =
-        required_array(object.get("profile_classes"), "inventory.profile_classes")?;
-    let risk_classes = required_array(object.get("risk_classes"), "inventory.risk_classes")?;
-    let check_matrix = required_array(object.get("check_matrix"), "inventory.check_matrix")?;
-    let compatibility_note = required_string_array(
-        object.get("compatibility_note"),
-        "inventory.compatibility_note",
-    )?;
-    let risk_note = required_string_array(object.get("risk_note"), "inventory.risk_note")?;
-    let validation_failure_response = required_string_array(
-        object.get("validation_failure_response"),
-        "inventory.validation_failure_response",
-    )?;
-    let closeout_rule =
-        required_string_array(object.get("closeout_rule"), "inventory.closeout_rule")?;
-
-    let mut output = String::new();
-    output.push_str(RUNTIME_PROFILE_DEPENDENCY_HEADER.trim_end());
-    output.push_str("\n\n");
-    output.push_str(&format!("# {title}\n\n"));
-    output.push_str("Source of truth: [runtime-profiles-and-check-matrix.json](runtime-profiles-and-check-matrix.json).\n\n");
-    output.push_str(&render_paragraph(&summary));
-    output.push('\n');
-    output.push_str("## Profile Classes\n\n");
-    let mut profile_rows = Vec::new();
-    for item in profile_classes {
-        let item = item
-            .as_object()
-            .ok_or_else(|| "inventory.profile_classes entries must be objects".to_string())?;
-        let profile_id = required_string(item.get("id"), "profile_classes.id")?;
-        let profile = required_string(item.get("profile"), "profile_classes.profile")?;
-        let activates = required_string_array(item.get("activates"), "profile_classes.activates")?;
-        let required_when =
-            required_string(item.get("required_when"), "profile_classes.required_when")?;
-        profile_rows.push(vec![
-            profile_id,
-            profile,
-            activates.join(", "),
-            required_when,
-        ]);
-    }
-    output.push_str(&render_table(
-        &["Profile ID", "Profile", "Activates", "Required when"],
-        &profile_rows,
-    ));
-    output.push('\n');
-    output.push_str(&render_paragraph(&compatibility_note));
-    output.push('\n');
-    output.push('\n');
-    output.push_str("## Risk Classes\n\n");
-    let mut risk_rows = Vec::new();
-    for item in risk_classes {
-        let item = item
-            .as_object()
-            .ok_or_else(|| "inventory.risk_classes entries must be objects".to_string())?;
-        risk_rows.push(vec![
-            required_string(item.get("risk"), "risk_classes.risk")?,
-            required_string(item.get("examples"), "risk_classes.examples")?,
-            required_string(
-                item.get("required_validation"),
-                "risk_classes.required_validation",
-            )?,
-        ]);
-    }
-    output.push_str(&render_table(
-        &["Risk", "Examples", "Required validation"],
-        &risk_rows,
-    ));
-    output.push('\n');
-    output.push_str(&render_paragraph(&risk_note));
-    output.push('\n');
-    output.push_str("## Validation Failure Response\n\n");
-    output.push_str(&render_paragraph(&validation_failure_response));
-    output.push('\n');
-    output.push_str("## Check Matrix\n\n");
-    let mut check_rows = Vec::new();
-    for item in check_matrix {
-        let item = item
-            .as_object()
-            .ok_or_else(|| "inventory.check_matrix entries must be objects".to_string())?;
-        check_rows.push(vec![
-            required_string(item.get("changed_surface"), "check_matrix.changed_surface")?,
-            required_string_array(item.get("required_check"), "check_matrix.required_check")?
-                .join("; "),
-        ]);
-    }
-    output.push_str(&render_table(
-        &["Changed surface", "Required check"],
-        &check_rows,
-    ));
-    output.push('\n');
-    output.push_str("## Closeout Rule\n\n");
-    output.push_str(&render_paragraph(&closeout_rule));
-    Ok(output.trim_end().to_string() + "\n")
-}
-
-fn required_string(value: Option<&Value>, name: &str) -> Result<String, String> {
-    let Some(value) = value.and_then(Value::as_str) else {
-        return Err(format!("{name} must be a non-empty string"));
-    };
-    if value.trim().is_empty() {
-        return Err(format!("{name} must be a non-empty string"));
-    }
-    Ok(value.to_string())
-}
-
-fn required_array<'a>(value: Option<&'a Value>, name: &str) -> Result<&'a Vec<Value>, String> {
-    value
-        .and_then(Value::as_array)
-        .ok_or_else(|| format!("{name} must be a list"))
-}
-
-fn required_string_array(value: Option<&Value>, name: &str) -> Result<Vec<String>, String> {
-    required_array(value, name)?
-        .iter()
-        .map(|item| {
-            item.as_str()
-                .map(str::to_string)
-                .ok_or_else(|| format!("{name} must be a list of strings"))
-        })
-        .collect()
-}
-
-fn render_paragraph(lines: &[String]) -> String {
-    lines.join("\n").trim_end().to_string() + "\n"
-}
-
-fn render_table(headers: &[&str], rows: &[Vec<String>]) -> String {
-    let mut output = String::new();
-    output.push_str("| ");
-    output.push_str(&headers.join(" | "));
-    output.push_str(" |\n| ");
-    output.push_str(&vec!["---"; headers.len()].join(" | "));
-    output.push_str(" |\n");
-    for row in rows {
-        output.push_str("| ");
-        output.push_str(&row.join(" | "));
-        output.push_str(" |\n");
-    }
-    output.trim_end().to_string() + "\n"
 }
 
 fn display_path(root: &Path, path: &Path) -> String {

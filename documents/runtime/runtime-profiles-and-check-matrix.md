@@ -13,19 +13,16 @@ downstream implementation ../../tools/catalog.yaml structured tool catalog
 
 # Runtime Profiles And Check Matrix
 
-Source of truth: [runtime-profiles-and-check-matrix.json](runtime-profiles-and-check-matrix.json).
-
 AgentCanon ships broad shared surfaces, but not every surface is mandatory for
 every repository task. Treat root views and tools as installed capability, then
 activate only the profile required by the current change.
-Each profile ID is a canonical inventory key.
 
 ## Profile Classes
 
 | Profile ID | Profile | Activates | Required when |
 | --- | --- | --- | --- |
 | bootstrap | Bootstrap | `bootstrap.sh`, `bootstrap/`, lifecycle parser and state | AgentCanon installation, start/stop, target, or lifecycle state changes |
-| tool-runtime | Tool runtime | Python/Rust tool dispatch, catalog, LSP | Shared AgentCanon analysis tools or language servers change |
+| tool-runtime | Tool runtime | Python/Rust tool dispatch, catalog | Shared AgentCanon analysis tools change |
 | container | Container | Dockerfile, entrypoint, manifest limits | The shared AgentCanon tool image or container contract changes |
 | mount-generation | Mount generation | target registry, generations, rollback | Target admission, mount generation, rollback, or concurrent lifecycle changes |
 | codex-surfaces | Codex surfaces | isolated skills, agents, hooks, runtime-local `CODEX_HOME` | Codex preparation, isolated runtime configuration, or owned-link cleanup changes |
@@ -38,17 +35,20 @@ Profiles may be combined, but every changed path must have one owner and one
 primary check route. Do not select `project` merely because a tool was invoked
 against a project target.
 
-
 ## Risk Classes
 
-| Risk | Examples | Required validation |
-| --- | --- | --- |
-| boundary | new mount, path default, write location, credential route | source before/after fingerprint, resolved paths, negative escape test |
-| compatibility | CLI rename, catalog entry, execution-plane change | schema-v2 parity fixture for argv/cwd/streams/exit/signal/writes |
-| lifecycle | install/start/stop/gc/uninstall, image/container ownership | exact IDs, labels, limits, health and absence readback |
-| concurrency | target add, rollback, task admission | lock trace, active count, candidate/old generation evidence |
-| archive | collect/sync, branch, push, readback | local spool, remote ref/tree/blob digest, duplicate/conflict result |
-| docs | user route, owner, migration, issue reference | link/header check and clean command examples |
+Check the changed user-visible guarantee through its normal entry point. Use a
+separate case only when the normal path would miss a consequential failure.
+These examples do not prescribe a fixture, commands, or a fixed evidence set.
+
+| Risk | What to verify when affected |
+| --- | --- |
+| Boundary | The action stays within its authorized scope and preserves user-owned data. |
+| Compatibility | A supported caller can still complete its task with the promised result. |
+| Lifecycle | The requested state is reached and unrelated resources are preserved. |
+| Concurrency | Competing actions cannot leave state corrupted or unavailable. |
+| Archive | The result can be retrieved as intended without loss or unintended duplication. |
+| Docs | Users can follow the changed instructions to the intended destination. |
 
 If a focused command is unavailable in a fresh checkout, report the missing
 owner/route; do not create a fallback that writes into source. Use one task
