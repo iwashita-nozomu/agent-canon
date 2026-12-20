@@ -25,8 +25,7 @@ Ubuntu などの Linux または WSL2 の開発 host。macOS・Windows native �
 
 - Linux filesystem 上で作業できること
 - `git` が使えること
-- `python3` が使えること
-- `make` が使えること
+- Python・Make の要件は各プロジェクトのビルド定義に従う
 - `docker` か `podman` の少なくとも 1 つが使えること
 - AgentCanon 自動同期を使う場合は、Linux / WSL の systemd user manager が使えること
 - repo workspace を置く path が決まっていること
@@ -107,32 +106,7 @@ source-only です。[親 devcontainer の正本](../design/devcontainer/parent-
   `AGENT_CANON_SECRET_DIR_MODE=rw` を設定します。container 側 path は
   `AGENT_CANON_SECRET_MOUNT` で上書きできます。
 
-## 9. 最低限の初期確認
-
-```bash
-uname -a
-python3 --version
-git --version
-make --version
-docker version
-git status --short
-make ci-quick
-make docker-build-check
-```
-
-`gh auth status`、`ssh -T git@github.com`、secret directory、Docker socket、
-`nvidia-smi` の確認は、対応する optional profile を明示選択した session だけで
-行います。profile を選択しない既定確認は host file、credential、socket、GPU の
-存在を要求しません。
-
-WSL2 で Docker Desktop 連携を使う場合の追加確認:
-
-```bash
-grep -i microsoft /proc/version
-docker context ls
-```
-
-## 10. 置き場の原則
+## 9. 置き場の原則
 
 - workspace は Linux filesystem 側に置く
 - confidential local Git repo や secret material は repo tree に置かず、

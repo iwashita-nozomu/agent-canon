@@ -18,10 +18,9 @@ source, runtime, or lifecycle state. Project code and project tests remain owned
 
 ## Optional AgentCanon tool runtime
 
-Use the [shared Bootstrap lifecycle](../runtime/bootstrap-runtime.md#one-command-family)
-only when the task needs AgentCanon tools. The authorized control root owns the
-ignored `.runtime/` directory; caches, reports, evals and temporary files stay
-outside source.
+[Install the shared runtime](../../README.md#quick-install) once per control root.
+Use [the registered target](../../agents/canonical/CLI_ENTRYPOINTS.md#tool-commands)
+for AgentCanon tools.
 
 ## Source and project boundaries
 
