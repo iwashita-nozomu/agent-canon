@@ -5,7 +5,7 @@
 contract skill
 responsibility Documents theorem-driven algorithm exploration before final formal proof adoption.
 upstream design lean-algorithm-design.md Lean-first algorithm design workflow.
-upstream design formal-proof-workflow.md checker-backed formal proof workflow.
+upstream design ../../documents/tools/formal_proof.md checker-backed formal proof workflow.
 upstream design computational-optimization.md numerical optimization contract workflow.
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/jit_canonical_ir.rs builds JIT-canonical IR.
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/jit_ir_to_lean.rs lowers JIT-canonical IR into Lean evidence modules.
@@ -30,4 +30,4 @@ by an authorized change.
 Use [Lean design](lean-algorithm-design.md) for a model developed before
 implementation. For existing code, connect the proof to the source revision
 and public inputs. Verify the resulting claim through
-[formal proof](formal-proof-workflow.md).
+[formal proof](../../documents/tools/formal_proof.md#proof-evidence-contract).

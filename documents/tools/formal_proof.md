@@ -4,7 +4,6 @@ contract reference
 responsibility Documents formal-proof CLI operator usage and proof-status boundary.
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/formal_proof.rs builds proof scaffold artifacts.
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/open_ontology.rs invokes and verifies the optional RDF/OWL provider.
-upstream design ../../agents/skills/formal-proof-workflow.md defines the natural-language to formal-proof workflow.
 upstream environment ../../agent-canon-environment.toml pins the optional provider source and toolchain.
 upstream design ../../references/agent-canon-technology-bibliography.md records proof-assistant source evidence.
 downstream implementation ../../tests/agent_tools/test_formal_proof.py tests CLI output.
@@ -12,6 +11,31 @@ downstream implementation ../../tests/agent_tools/test_formal_proof.py tests CLI
 -->
 
 # formal-proof CLI
+
+## Proof evidence contract
+
+Use the project-supported checker and state the target and assumptions first.
+For Lean 4 authoring, use the installed [official Lean skills](../../README.md#lean-4の公式スキル任意).
+For an implementation claim, bind evidence to the public inputs, selected path,
+observable output and current source revision. An abstract claim needs no
+implementation extraction. A scaffold, compilation, graph edge or unchecked
+proof escape is not evidence for the target. Record the checker and trusted axioms;
+do not weaken the target or modify production code just to make a proof pass.
+
+| Status | Evidence |
+| --- | --- |
+| `verified` | The declared target checks under the stated trust basis. |
+| `refuted` | A checked counterexample is realizable in the intended setting. |
+| `unprovable_under_assumptions` | A checked model of the premises falsifies the target, without establishing realizability. |
+| `unproven` | The proof search did not establish a result. |
+| `incomplete` | The formalization, extraction, checker, or implementation link is missing or failed. |
+
+### After a counterexample
+
+Retain the witness. Check compatibility with the full setting before changing
+premises. If an abstraction admitted an impossible case, justify the missing
+relation from the intended setting and recheck the original property. A witness
+of measure zero can still refute a universal claim.
 
 ## Reader Map
 
@@ -106,7 +130,7 @@ If a project stores JSON traces instead of Python trace modules, its
 `pyproject.toml` must include those JSON files as package data. The generated
 Python trace module avoids that extra packaging requirement.
 
-The generated query files are inputs for `$formal-proof-workflow` and
+The generated query files are inputs for the project checker and
 `$literature-survey`. Search formal libraries and existing proofs before writing
 new lemmas. Verification authority remains with the target checker command
 reported in the plan, for example:
@@ -128,7 +152,7 @@ owns a Mathlib-based theory.
 For algorithm-derived claims, a generated single-lemma scaffold is only one
 candidate proof route. If that route is too strong or fails, do not report the
 downstream theorem as false or impossible from that scaffold alone. Feed the
-attempt back into `$algorithm-proof-exploration` / `$formal-proof-workflow` as
+attempt back into `$algorithm-proof-exploration` or the project checker as
 overlay evidence, then look for a weaker lemma, adjacent graph facts,
 code-derived identities, problem witnesses, or an algorithmic-blocker analysis
 whose combined certified subgraph can close the target theorem. Adopt

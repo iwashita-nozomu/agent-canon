@@ -4,7 +4,7 @@
 # contract test
 # responsibility Tests Lean proof-obligation coverage reporting for cataloged tools.
 # upstream implementation ../../tools/runtime/dispatch/agent-canon/src/tool_proof_coverage.rs reports tool proof coverage
-# upstream design ../../agents/skills/formal-proof-workflow.md defines proof status policy
+# upstream design ../../documents/tools/formal_proof.md defines proof status policy
 # upstream design ../../tools/catalog.yaml structured AgentCanon tool catalog
 # @dependency-end
 

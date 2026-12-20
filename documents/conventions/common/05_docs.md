@@ -2,7 +2,7 @@
 @dependency-start
 contract policy
 responsibility Documents ドキュメント運用 for this repository.
-upstream design ../../../agents/skills/formal-proof-workflow.md mathematical claim grounding policy
+upstream design ../../tools/formal_proof.md mathematical claim grounding policy
 downstream design ../../../agents/skills/structure-planning.md applies responsibility and reading-activation split decisions
 downstream design ../../../agents/skills/structure-refactor.md repairs overloaded document boundaries
 downstream implementation ../../../tools/runtime/dispatch/agent-canon/src/docs.rs enforces Markdown math notation and fence rules

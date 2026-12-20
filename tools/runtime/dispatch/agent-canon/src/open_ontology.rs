@@ -2,7 +2,7 @@
 // contract implementation
 // responsibility Connects explicitly selected RDF/OWL claims and read-only ontology previews to a pinned external engine and independently built Lean checkers.
 // upstream design ../../../../../documents/tools/formal_proof.md owns the operator and status contract
-// upstream design ../../../../../agents/skills/formal-proof-workflow.md owns formal claim evidence boundaries
+// upstream design ../../../../../documents/tools/formal_proof.md owns formal claim evidence boundaries
 // upstream environment ../../../../../agent-canon-environment.toml pins the optional provider source and toolchain
 // upstream implementation ../../../../../tools/runtime/dispatch/agent-canon/src/formal_proof.rs owns the formal-proof CLI extension point
 // downstream implementation ../../../../../tools/runtime/dispatch/agent-canon/src/lib.rs exports the provider module

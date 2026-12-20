@@ -1,7 +1,7 @@
 // @dependency-start
 // contract implementation
 // responsibility Runs native Lake setup and Lean proof, interface, and counterexample checks without interpreting diagnostic text as success.
-// upstream design ../../../../../agents/skills/formal-proof-workflow.md owns proof workflow selection
+// upstream design ../../../../../documents/tools/formal_proof.md owns proof workflow selection
 // upstream implementation path_resolution.rs resolves selected environment and Lean file paths
 // downstream design ../../../../../documents/tools/lean_proof_env.md documents the CLI and native configuration boundary
 // downstream implementation ../tests/lean_proof_env_native.rs validates the shared API

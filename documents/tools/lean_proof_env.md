@@ -3,7 +3,7 @@
 contract reference
 responsibility Documents the native Lake and Lean boundary of lean-proof-env.
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/lean_proof_env.rs runs native setup and selected checks
-upstream design ../../agents/skills/formal-proof-workflow.md owns proof workflow selection
+upstream design formal_proof.md owns proof workflow selection
 upstream design lean_capability_matrix.md distinguishes proof and theorem-search capabilities
 @dependency-end
 -->

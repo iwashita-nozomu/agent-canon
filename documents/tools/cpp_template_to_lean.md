@@ -105,4 +105,4 @@ complete static path-class summary: zero-iteration and one-or-more-iteration
 classes for `while` / `for`, plus condition and source-line evidence. It only
 provides complete implementation-shape evidence for the selected source route.
 Theorem targets, assumptions, bridge lemmas, and checker-backed proof status
-remain owned by `$formal-proof-workflow` and the project proof theme.
+remain owned by [the proof evidence contract](formal_proof.md#proof-evidence-contract) and the project proof theme.
