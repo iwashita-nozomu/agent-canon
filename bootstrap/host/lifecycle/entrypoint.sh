@@ -2458,10 +2458,11 @@ _agent_canon_activate_resident() {
     /usr/local/bin/agent-canon-container-entrypoint activate || return $?
   _agent_canon_run_controller "$container" "$operation" || return $?
   _agent_canon_publish_controller_projection || return $?
-  if [[ "${AGENT_CANON_SUPPRESS_GLOBAL_LINKS:-0}" != 1 ]] &&
-     ! _agent_canon_install_global_links "$container"; then
-    _agent_canon_json_warning global_links_deferred \
-      "Codex settings could not be completed; the resident remains available"
+  if [[ "${AGENT_CANON_SUPPRESS_GLOBAL_LINKS:-0}" != 1 ]]; then
+    _agent_canon_install_global_links "$container" ||
+      _agent_canon_json_warning global_links_deferred "Codex settings could not be completed; the resident remains available"
+    _agent_canon_install_rtk "$container" ||
+      _agent_canon_json_warning rtk_install_deferred "RTK setup deferred; the resident remains available"
   fi
   _agent_canon_record_active_container "$container"
 }
@@ -3635,7 +3636,12 @@ _agent_canon_update_personal_config() {
   }
   config_mode=$(stat -c '%a' -- "$config_source")
   config_tmp=$(mktemp "${config_source%/*}/.config.toml.context.XXXXXX") || return $?
-  if ! cat -- "$config_source" | _agent_canon_container_exec "$container" --stdin \
+  if ! {
+    if [[ "$3" == --rtk-home ]]; then
+      cat -- "$4/.codex/hooks.json" && printf '\0'
+    fi
+    cat -- "$config_source"
+  } | _agent_canon_container_exec "$container" --stdin \
     agent-canon codex-config "$3" "$4" > "$config_tmp"; then
     rm -f -- "$config_tmp"
     _agent_canon_json_error config_update_failed \
@@ -4000,6 +4006,57 @@ _agent_canon_codex_bundle_install() {
     return 2
   }
   _agent_canon_with_replacement_lock _agent_canon_codex_bundle_install_locked
+}
+
+_agent_canon_install_rtk() {
+  local container=$1 home_root target staged
+  home_root=$(realpath -e -- "$HOME")
+  [[ "$AGENT_CANON_CONTROL_ROOT" == "$home_root" ]] || return 0
+  target="$home_root/.local/bin/rtk"
+  if [[ ! -e "$target" && ! -L "$target" ]]; then
+    mkdir -p -- "$home_root/.local/bin" || return $?
+    staged=$(mktemp "$home_root/.local/bin/.rtk-install.XXXXXX") || return $?
+    if [[ "$(uname -s)" == Linux ]]; then
+      if ! "$AGENT_CANON_DOCKER_CMD" cp "$container:/usr/local/bin/rtk" "$staged" ||
+         ! chmod 755 "$staged" ||
+         ! ln -- "$staged" "$target"; then
+        rm -f -- "$staged"
+        return 2
+      fi
+    else
+      if ! curl --fail --silent --show-error --location --proto '=https' \
+        --proto-redir '=https' \
+        --output "$staged" https://raw.githubusercontent.com/rtk-ai/rtk/v1.3.0/install.sh ||
+         ! RTK_VERSION=v1.3.0 RTK_INSTALL_DIR="$home_root/.local/bin" sh "$staged"; then
+        rm -f -- "$staged"
+        return 2
+      fi
+    fi
+    rm -f -- "$staged"
+  fi
+  [[ -x "$target" ]] || return 2
+  local config="$AGENT_CANON_REPOSITORY_ROOT/.codex/personal/config.toml"
+  local history="$home_root/.local/share/rtk"
+  [[ "${CODEX_HOME:-$home_root/.codex}" == "$home_root/.codex" &&
+     ! -L "$home_root/.codex/hooks.json" && "$home_root/.codex/config.toml" -ef "$config" ]] || return 2
+  local guidance="$home_root/.codex/AGENTS.md"
+  local brief="RTK condenses command output automatically. Use rtk bypass only for missing evidence."
+  if [[ ! -L "$guidance" ]]; then
+    "$target" init -g --codex >/dev/null || return $?
+    # Only replace RTK's standalone pointer or its re-addition to our own brief.
+    if printf '@%s/.codex/RTK.md\n' "$home_root" | cmp -s - "$guidance" ||
+       printf '%s\n\n@%s/.codex/RTK.md\n' "$brief" "$home_root" | cmp -s - "$guidance"; then
+      staged=$(mktemp "$home_root/.codex/.rtk-guidance.XXXXXX") || return $?
+      printf '%s\n' "$brief" > "$staged" && mv -f -- "$staged" "$guidance" || return 2
+    fi
+  fi
+  [[ "$(command -v rtk)" -ef "$target" ]] || {
+    _agent_canon_json_warning rtk_path_missing "Add $home_root/.local/bin to the Codex PATH"
+    return 2
+  }
+  _agent_canon_validate_new_path "$history" "RTK history" || return 2
+  mkdir -p -m 700 -- "$history" || return $?
+  _agent_canon_update_personal_config "$container" "$config" --rtk-home "$home_root"
 }
 
 _agent_canon_install_global_links() {

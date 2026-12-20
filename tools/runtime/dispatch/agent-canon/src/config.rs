@@ -1,12 +1,13 @@
 // @dependency-start
 // contract implementation
-// responsibility Merges context defaults into personal Codex TOML.
+// responsibility Merges context defaults and the installed RTK hook into personal Codex TOML.
 // upstream implementation ../../../../../.codex/config.toml owns the context default values
 // downstream implementation ../../../../../bootstrap/host/lifecycle/entrypoint.sh owns the stdin, temporary-file, and replacement transaction
 // @dependency-end
 
 use std::fs;
 use std::io::{self, Read, Write};
+use std::path::Path;
 
 use toml_edit::{value as toml_value, DocumentMut, Item};
 
@@ -45,9 +46,72 @@ fn apply_context_defaults(personal: &str, canonical: &str) -> Result<String, &'s
     Ok(personal.to_string())
 }
 
+// Codex hooks/list for RTK 1.3.0's standard Bash declaration. A different
+// command or group must never inherit trust from the current array position.
+const RTK_HASH: &str = "sha256:be6c6fcb2978ea348dd05101efed0afcf00efcbfb5d7e78949108142c875a77d";
+
+fn apply_rtk(input: &str, home: &str) -> Result<String, &'static str> {
+    let (hooks, personal) = input.split_once('\0').ok_or("missing RTK hook input")?;
+    let hooks: serde_json::Value = serde_json::from_str(hooks).map_err(|_| "invalid hooks JSON")?;
+    let groups = hooks["hooks"]["PreToolUse"]
+        .as_array()
+        .ok_or("missing PreToolUse")?;
+    let expected = serde_json::json!({"type":"command","command":"rtk hook codex"});
+    let (group, index) = groups
+        .iter()
+        .enumerate()
+        .find_map(|(group, item)| {
+            if item["matcher"] != "Bash" || item.as_object()?.len() != 2 {
+                return None;
+            }
+            item["hooks"]
+                .as_array()?
+                .iter()
+                .position(|hook| hook == &expected)
+                .map(|i| (group, i))
+        })
+        .ok_or("standard RTK Bash hook missing")?;
+    let mut doc = personal
+        .parse::<DocumentMut>()
+        .map_err(|_| "invalid personal TOML")?;
+    let key = format!("{home}/.codex/hooks.json:pre_tool_use:{group}:{index}");
+    let table = || Item::Table(toml_edit::Table::new());
+    let mut state = doc.as_table_mut();
+    for part in ["hooks", "state", &key] {
+        state = state
+            .entry(part)
+            .or_insert_with(table)
+            .as_table_mut()
+            .ok_or("invalid hook state")?;
+    }
+    if state.get("enabled").and_then(Item::as_bool) == Some(false)
+        || state
+            .get("trusted_hash")
+            .is_some_and(|v| v.as_str() != Some(RTK_HASH))
+    {
+        return Ok(personal.to_owned());
+    }
+    state.entry("trusted_hash").or_insert(toml_value(RTK_HASH));
+    let sandbox = doc
+        .entry("sandbox_workspace_write")
+        .or_insert_with(table)
+        .as_table_mut()
+        .ok_or("invalid sandbox settings")?;
+    let roots = sandbox
+        .entry("writable_roots")
+        .or_insert(toml_value(toml_edit::Array::new()))
+        .as_array_mut()
+        .ok_or("invalid writable_roots")?;
+    let history = format!("{home}/.local/share/rtk");
+    if !roots.iter().any(|v| v.as_str() == Some(history.as_str())) {
+        roots.push(history);
+    }
+    Ok(doc.to_string())
+}
+
 pub fn run(args: &[String]) -> i32 {
     let [flag, path] = args else {
-        eprintln!("usage: agent-canon codex-config --source-config PATH");
+        eprintln!("usage: agent-canon codex-config --source-config PATH | --rtk-home HOME");
         return 2;
     };
     let mut personal = String::new();
@@ -59,7 +123,8 @@ pub fn run(args: &[String]) -> i32 {
         "--source-config" => fs::read_to_string(path)
             .map_err(|_| "canonical config could not be read")
             .and_then(|canonical| apply_context_defaults(&personal, &canonical)),
-        _ => Err("expected --source-config PATH"),
+        "--rtk-home" if Path::new(path).is_absolute() => apply_rtk(&personal, path),
+        _ => Err("expected --source-config PATH or --rtk-home HOME"),
     };
     let updated = match result {
         Ok(updated) => updated,

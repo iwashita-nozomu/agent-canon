@@ -219,6 +219,11 @@ BOOTSTRAP="$INSTALL_ROOT/bootstrap.sh"
 COMMON=(--repository-root "$INSTALL_ROOT" --control-parent-root "$CONTROL_ROOT")
 ```
 
+The shared image includes RTK by default. For a personal installation, use
+`CONTROL_ROOT="$HOME"` and put `$HOME/.local/bin` on the Codex PATH. Bootstrap
+installs RTK there and registers its hook in the default Codex home.
+Existing user decisions to disable the hook take precedence.
+
 For a new runtime only, install it and register the target. Reuse both on
 later sessions. Runtime state is under the control root's `.runtime/`.
 
