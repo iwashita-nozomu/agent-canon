@@ -1187,13 +1187,6 @@ skill_families:
     discovery:
       name: literature-survey
       description: "Search papers, prior work and conflicting evidence."
-  - id: formal-proof-workflow
-    purpose: Formalize mathematical claims directly, bind implementation claims to a JIT-canonical code path, or verify explicitly selected structured RDF/OWL claims; keep checked results distinct from unresolved searches and tool or environment failures.
-    canonical_doc: agents/skills/formal-proof-workflow.md
-    shim: .codex/personal/skills/formal-proof-workflow/SKILL.md
-    discovery:
-      name: formal-proof-workflow
-      description: "Formalize claims, proof obligations and counterexamples."
   - id: lean-algorithm-design
     purpose: Design candidate algorithms directly in Lean before production implementation, prove or refute the mathematical design contract, and hand checked definitions to implementation.
     canonical_doc: agents/skills/lean-algorithm-design.md

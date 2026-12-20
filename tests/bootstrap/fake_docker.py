@@ -141,6 +141,8 @@ def _formatted_container(record: dict, fmt: str) -> str | None:
     """Return the scalar/container-list fields used by bootstrap readback."""
     if fmt == "{{.Id}}":
         return str(record["Id"])
+    if fmt == "{{println .Config.Image}}{{.Image}}":
+        return f"{record['Config']['Image']}\n{record.get('Image', '')}"
     if fmt == "{{.Config.Image}}":
         return str(record.get("Config", {}).get("Image", ""))
     if fmt == "{{.Config.User}}":
@@ -596,6 +598,7 @@ def main(argv: list[str]) -> int:
             "RepoTags": [ref],
             "Config": {
                 "Labels": {
+                    "io.agent-canon.runtime": "shared-v1",
                     "org.opencontainers.image.revision": revision,
                     "io.agent-canon.source-revision": revision,
                 }
@@ -642,11 +645,13 @@ def main(argv: list[str]) -> int:
     if argv[:2] == ["container", "ls"]:
         filters = _label_filters(argv)
         if "--format" not in argv:
+            ancestor = next((x[9:] for x in argv if x.startswith("ancestor=")), None)
             print(
                 "\n".join(
                     record["Id"]
                     for record in state["containers"].values()
                     if _matches_labels(record, filters)
+                    and (ancestor is None or record.get("Image") == ancestor)
                 )
             )
             return 0
@@ -726,6 +731,7 @@ def main(argv: list[str]) -> int:
                 image_record = ("image", restored)
         value = {
             "Id": cid,
+            "Image": image_record[1]["Id"] if image_record else "",
             "Name": "/" + name,
             "Config": {
                 "Image": image_ref,

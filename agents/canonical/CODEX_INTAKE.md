@@ -18,6 +18,7 @@ upstream design ../skills/long-form-writing.md specification input classificatio
 作業を分ける必要性を判断します。調査で判明した依存先と、変更を許可された範囲を区別します。
 
 ## Optional Context
+担当が判明している場合は、登録済みの入口から正本を直接読みます。
 
 - 初見のリポジトリは[入口と継続中の作業](../skills/repo-onboarding.md)を確認します。
 - 外部仕様は[要求と例の区別](../skills/long-form-writing.md#specification-input)を保ちます。

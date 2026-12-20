@@ -8,7 +8,7 @@ upstream design ../../agents/canonical/CODEX_SUBAGENTS.md owns role descriptions
 upstream design ../../agents/skills/agent-orchestration.md owns workflow and capability selection
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/codex_agent_role_eval/model_profiles.rs materializes role profile views
 downstream design ../../agents/skills/computational-optimization.md owns mathematical-intent review
-downstream design ../../agents/skills/formal-proof-workflow.md owns formal proof work
+downstream design ../tools/formal_proof.md owns formal proof work
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/hook_dispatcher.rs owns the native hook route
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/run_evaluation.rs owns native Eval execution
 @dependency-end
@@ -57,7 +57,7 @@ reviewer and implementation owner. Use
 [`computational-optimization`](../../agents/skills/computational-optimization.md)
 for optimization work; proof exploration and Lean evidence remain with
 [`algorithm-proof-exploration`](../../agents/skills/algorithm-proof-exploration.md)
-and [`formal-proof-workflow`](../../agents/skills/formal-proof-workflow.md).
+and [the proof evidence contract](../tools/formal_proof.md#proof-evidence-contract).
 These artifacts retain their own inputs, expected results, and validation.
 
 Codex hooks keep their behavior in [`hook_dispatcher.rs`](../../tools/runtime/dispatch/agent-canon/src/hook_dispatcher.rs)

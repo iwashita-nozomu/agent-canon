@@ -4,7 +4,7 @@
 # contract test
 # responsibility Tests natural-language to formal-proof scaffold planning.
 # upstream implementation ../../tools/runtime/dispatch/agent-canon/src/formal_proof.rs builds proof scaffold artifacts.
-# upstream design ../../agents/skills/formal-proof-workflow.md defines proof workflow requirements.
+# upstream design ../../documents/tools/formal_proof.md defines proof workflow requirements.
 # upstream design ../../documents/tools/formal_proof.md documents the CLI contract.
 # @dependency-end
 

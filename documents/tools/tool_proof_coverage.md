@@ -4,7 +4,7 @@ contract reference
 responsibility Documents the tool proof coverage checker.
 upstream design ../../tools/catalog.yaml structured AgentCanon tool catalog.
 upstream design lean_capability_matrix.md Lean capability routing policy.
-upstream design ../../agents/skills/formal-proof-workflow.md formal proof status policy.
+upstream design formal_proof.md formal proof status policy.
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/tool_proof_coverage.rs reports proof coverage.
 downstream implementation ../../tests/agent_tools/test_tool_proof_coverage.py tests checker behavior.
 @dependency-end

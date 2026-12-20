@@ -4,7 +4,7 @@ contract reference
 responsibility Documents the native StableHLO value-closure command.
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/stablehlo_value_closure.rs traces scoped StableHLO SSA dependencies.
 upstream design jit_canonical_ir.md defines the JIT-canonical operational IR input.
-downstream design ../../agents/skills/formal-proof-workflow.md consumes scoped closure reports for proposition-tree proof search.
+downstream design formal_proof.md consumes scoped closure reports for proposition-tree proof search.
 @dependency-end
 -->
 

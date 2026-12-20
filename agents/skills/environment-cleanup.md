@@ -23,6 +23,8 @@ and update consumers through [environment maintenance](environment-maintenance.m
 Verify normal operation through the project entry point.
 
 ## Rebuild cleanup
+AgentCanon keeps the previous image until the replacement succeeds, then
+releases it. Rebuild older versions from the corresponding Git revision.
 
 Before replacement, identify the existing and candidate resources by ID and
 path. Preserve pending logs, user data, shared resources and the generations

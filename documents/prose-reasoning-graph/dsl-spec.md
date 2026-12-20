@@ -694,9 +694,8 @@ missing warrants, weak bridges, or incomplete experiment plans should include a
   rewrite;
 - `verification_targets`: receiving skills or reviewers that can answer the
   question;
-- `conditional_verification_targets`: optional routes such as
-  `$formal-proof-workflow` when the claim is mathematical, proof-like, or
-  implementation-derived;
+- `conditional_verification_targets`: optional routes, such as the official Lean skill
+  when Lean has been selected for a proof;
 - `evidence_required`: artifacts or source-packet fields needed to settle the
   question;
 - `recursive_verification`: skill-local expansion policy with `max_depth`,
@@ -721,8 +720,8 @@ The route semantics are:
   warrants;
 - `$literature-survey` and `citation-evidence-review` verify external factual
   or scholarly support;
-- `$formal-proof-workflow` verifies mathematical, proof-like, or
-  implementation-derived claims through proof obligations or checker evidence;
+- The selected checker verifies mathematical or implementation-derived claims;
+  use the [proof evidence contract](../tools/formal_proof.md#proof-evidence-contract) to report the result;
 - `$experiment-lifecycle` verifies testable empirical claims and experiment
   plan completeness;
 - `$structure-planning` verifies reader-state transitions, section placement,

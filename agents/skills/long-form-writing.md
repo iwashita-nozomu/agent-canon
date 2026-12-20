@@ -8,7 +8,7 @@ upstream design structure-planning.md reusable document structure contract
 upstream design ../../ROOT_AGENTS.md general documentation boundary
 upstream design ../internal-routines/verification-result-structuring.md interpretation of measured quantities
 upstream design prose-reasoning-graph.md prose graph diagnostics and rewrite handoff overlay
-upstream design formal-proof-workflow.md mathematical claim proof-obligation routing
+upstream design ../../documents/tools/formal_proof.md mathematical claim proof-obligation routing
 upstream design code-visualization.md visualization selection and native renderer delegation
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/dependency_headers.rs validates this adapter dependency header
 @dependency-end

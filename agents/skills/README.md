@@ -36,7 +36,7 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/catalog/s
 
 ## Official System Skill Delegation
 
-一般的な作成は `$skill-creator`、外部導入は `$skill-installer`、
+一般的な作成は `$skill-creator`、個別の外部導入は `$skill-installer`、
 OpenAI製品の案内は `$openai-docs`、画像は `$imagegen` が担当します。
 各プロバイダーが操作と権限を管理し、依頼元が結果を確認します。
 
@@ -58,26 +58,32 @@ OpenAI製品の案内は `$openai-docs`、画像は `$imagegen` が担当しま�
 
 ## External Skill Installation And Updates
 
-利用するCodexで、導入するSkill名または配布元URLを `$skill-installer` へ渡します。
-候補を探す場合は同じSkillへ一覧を依頼します。
+AgentCanonが管理する外部スキルは、対象のホストCodexの `CODEX_HOME` を選び、
+ソース版Bootstrapで取得・リンクします。明示実行時のみ配布元の既定ブランチの最新を取り、
+再実行で更新します。通常の起動では通信しません。別経路の同名スキルや編集済みの取得元は上書きしません。
 
-```text
-$skill-installer <Skill名または配布元URL> を、このCodex環境へ導入して。
+```bash
+bash bootstrap.sh --control-parent-root "$HOME" codex external-skills <provider>
 ```
 
-取得・導入先の解決はinstallerに委譲し、版指定がなければ配布元の既定・最新経路を使います。
-配布元の必要な同梱物も、同じ取得revisionから保全します。
+| `<provider>` | 配布元・登録対象 |
+| --- | --- |
+| `lean`（既存の `codex lean-skills` でも可） | [Lean公式](https://github.com/leanprover/skills)。証明。セットアップも必要なら `--with-setup` |
+| `imozuru` | [MaryCache/imozuru](https://github.com/MaryCache/imozuru)。`imozuru` と `imogui` |
+| `yomiyasu` | [nanaism/yomiyasu](https://github.com/nanaism/yomiyasu)。明示された日本語推敲 |
+| `officecli` | [iOfficeAI/OfficeCLI](https://github.com/iOfficeAI/OfficeCLI/tree/main/skills/officecli)。Skillのみ。CLI本体は下記の既存経路 |
+| `mcp-builder`、`frontend-design`、`webapp-testing`、`theme-factory` | [Anthropic公式の例示スキル](https://github.com/anthropics/skills/tree/main/skills)から指定した一つ。実行依存は利用環境で確認 |
 
-導入済みの同一内容は保持します。更新時は差分とlocal変更への影響を示し、置換前にユーザーへ確認します。
-回答までは既存内容を使います。local変更を保全し、承認した内容と一致するものを適用します。
-
-対象Codexで導入物の登録名と有効状態を確認し、出典・取得revision・導入先・結果を既存taskに残して完了とします。
-AgentCanon自身のsource・生成adapterの変更は [Updating Skills](#updating-skills) で扱います。
+出力のrevisionと、新しい対象Codexセッションでの登録名・有効状態を確認します。
+内蔵スキルは再導入せず、Google Drive、Sites、Visualize、Notionなどのプラグインは
+各ホストの導入・認可経路を使います。Nessaは登録済みの場合だけ利用します。
+Spec Kitはユーザーが選んだプロジェクトで[上流のCodex統合](https://github.github.com/spec-kit/integrations/codex.html)
+を使用します。ここにない任意の外部候補は、配布元の手順を確認し、導入は別途明示された場合だけ行います。
 
 ### OfficeCLI
 
 [配布元Skill](https://github.com/iOfficeAI/OfficeCLI/tree/main/skills/officecli) は、
-上記の `$skill-installer` で対象Codexへ導入します。
+上記の `codex external-skills officecli` で対象Codexへ導入します。
 本体は共有imageの [依存manifest](../../bootstrap/container/image/dependencies.toml) が管理し、
 配置と `officecli --version` の実行を検証します。
 共有runtimeでの呼び出しは [既存のexec経路](agent-canon-bootstrap.md#command-shape) を使います。
@@ -85,7 +91,7 @@ AgentCanon自身のsource・生成adapterの変更は [Updating Skills](#updatin
 共有imageは `OFFICECLI_NO_AUTO_INSTALL=1` と `OFFICECLI_SKIP_UPDATE=1` を設定します。
 既存host CLIを使う場合も、この2変数を呼出しに適用します。
 Skill配置やMCP登録を行う `officecli install` / `officecli skills install` は、
-対象Codexのinstaller管理と競合するため使いません。
+Bootstrapが所有するSkill配置と競合するため使いません。
 専門Skillは必要時に配布元の `officecli load_skill` で読みます。
 根拠は配布元の [Installer](https://github.com/iOfficeAI/OfficeCLI/blob/v1.0.158/src/officecli/Core/Installer.cs) と
 [更新仕様](https://github.com/iOfficeAI/OfficeCLI/tree/v1.0.158#installation) にあります。

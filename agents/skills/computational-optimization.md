@@ -26,7 +26,7 @@ to be in a map's range, construct it from an admissible reference and hold it
 fixed. Check whether a natural condition justified by the wider problem
 excludes the example. Trace that justification independently and repeat the
 argument. State any additional premise and obtain agreement before changing
-the model. Use [formal proof](formal-proof-workflow.md) for checker-backed claims.
+the model. Use [formal proof](../../documents/tools/formal_proof.md#proof-evidence-contract) for checker-backed claims.
 
 ## Loss changes
 

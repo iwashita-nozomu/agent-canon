@@ -3,7 +3,7 @@
 contract reference
 responsibility Documents check-proof-trace-alignment operator usage.
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/check_proof_trace_alignment.rs checks proof trace anchors.
-upstream design ../../agents/skills/formal-proof-workflow.md defines proof trace alignment policy.
+upstream design formal_proof.md defines proof trace alignment policy.
 downstream implementation ../../tests/agent_tools/test_check_proof_trace_alignment.py tests CLI behavior.
 @dependency-end
 -->
