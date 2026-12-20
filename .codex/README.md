@@ -85,8 +85,10 @@ prove completion. Writer isolation follows
 ## Model Settings
 
 - `agents/model_profiles.toml` がモデル・推論設定・役割能力・コンテキスト・返却形式・継続条件の正本です。
-  `tools/bin/agent-canon evaluate-codex-agent-roles` が `.codex/agents/*.toml` と
-  `agents/agents_config.json` のロール対応表を更新し、登録との一致を検査します。プロンプト本文の配布先は TOML のみです。
+  `.codex/config.toml` は Codex にロールと読込先を登録し、
+  `agents/agents_config.json` は起動条件・引き継ぎ・論理ロールの運用データだけを保持します。
+  `tools/bin/agent-canon evaluate-codex-agent-roles --generate-role-views` は
+  Codex が読む `.codex/agents/*.toml` だけを生成します。`--check-role-views` で登録と投影を検査します。
   生成済みファイルは手で変更せず、更新後に readback を確認します。読み込み済みの
   セッションと不一致なら restart し、実際のモデル・推論設定を再確認します。
   利用できる組み合わせは実行中の Codex が判断します。
