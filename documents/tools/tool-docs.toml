@@ -63,14 +63,6 @@ language = "rust"
 summary = "Unified Rust CLI including Markdown documentation formatting and checks."
 
 [[tool]]
-id = "notebook-quality"
-classification = "internal"
-tool = "tools/runtime/dispatch/agent-canon/src/notebook_quality.rs"
-doc = "documents/tools/notebook_quality.md"
-language = "rust"
-summary = "Rust-native notebook quality checker for readable runnable demos."
-
-[[tool]]
 id = "check-algorithm-config-partition"
 classification = "internal"
 tool = "tools/runtime/dispatch/agent-canon/src/check_algorithm_config_partition.rs"

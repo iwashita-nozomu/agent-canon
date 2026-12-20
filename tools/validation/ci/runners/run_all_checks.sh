@@ -5,7 +5,6 @@
 # upstream implementation ../../../runtime/dispatch/agent-canon/src/runtime_paths.rs validates explicit control/runtime paths
 # upstream implementation ../../../runtime/dispatch/agent-canon/src/runtime_boundary.rs owns external CI state and exact cleanup
 # upstream implementation ../checks/run_python_quality_checks.sh owns Python static quality checks
-# upstream implementation ../../../runtime/dispatch/agent-canon/src/notebook_quality.rs validates notebooks as readable runnable demos
 # upstream implementation ../../../bin/agent-canon invokes the canonical Rust algorithm contract checker
 # upstream implementation ../../../runtime/dispatch/agent-canon/src/python_algorithm_contract.rs owns the algorithm contract checker
 # upstream implementation ../../../runtime/dispatch/agent-canon/src/convention_compliance.rs validates convention/workflow gate wiring
@@ -305,12 +304,6 @@ if run_agent_canon graph build --root "$WORKSPACE_ROOT" --profile default --form
   CANON_GRAPH_READY=1
 else
   echo "❌ canonical graph build 失敗"
-  EXIT_CODE=1
-fi
-if run_agent_canon notebook-quality --all 2>&1; then
-  echo "✅ notebook quality checks 成功"
-else
-  echo "❌ notebook quality checks 失敗"
   EXIT_CODE=1
 fi
 if [ -d python ]; then

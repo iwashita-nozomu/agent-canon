@@ -81,10 +81,6 @@ id = "dependency_review"
 path = "tools/analysis/dependencies/run_repo_dependency_review.sh"
 owners = ["tools/catalog.yaml"]
 [[checker.gates]]
-id = "notebook_quality"
-path = "tools/runtime/dispatch/agent-canon/src/notebook_quality.rs"
-owners = ["tools/catalog.yaml"]
-[[checker.gates]]
 id = "oop_readability"
 path = "tools/runtime/dispatch/agent-canon/src/oop/python/readability.rs"
 owners = ["tools/catalog.yaml"]

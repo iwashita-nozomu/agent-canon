@@ -6,7 +6,6 @@
 // upstream reference ../../../../../tests/fixtures/python_integer_division/python_golden.json freezes CPython 3.12.3 integer division results
 // downstream implementation token_footprints.rs uses Python-compatible integer division for token ratios
 // downstream implementation skill_document_reader.rs parses bounded reader options
-// downstream implementation notebook_quality.rs parses Python-compatible notebook thresholds
 // downstream implementation result_logs/mod.rs parses summary top limits
 // downstream implementation extract_docx.rs preserves Python heading digit selection and conversion behavior
 // downstream reference ../../../../../tests/fixtures/python_cli_integer/python_oracle.json freezes Python 3.12 Unicode 15.0 nondecimal digits
