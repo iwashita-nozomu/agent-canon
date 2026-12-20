@@ -10,9 +10,7 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/source_de
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/graph_client.rs exposes typed source dependency queries and explicit graph runtime commands
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/dependency_manifest.rs owns the explicit graph-analysis source snapshot parser
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/dependency_headers.rs validates selected canonical source manifests
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/tool_drift.rs consumes source-derived dependency facts
 downstream implementation ../../tools/analysis/dependencies/run_repo_dependency_review.sh owns source review and opt-in graph preparation
-downstream implementation ../../tools/runtime/dispatch/agent-canon/tests/graph_client_source_projection_native.rs verifies source projection invariants
 downstream implementation ../../tests/agent_tools/test_check_dependency_headers.py verifies source header regression coverage
 @dependency-end
 -->

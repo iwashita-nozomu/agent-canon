@@ -1,7 +1,6 @@
 // @dependency-start
 // contract implementation
 // responsibility Assembles one pure, deduplicatable behavior event from typed hook observations.
-// upstream reference ../../../../../tests/fixtures/behavior_event_assembly/python_golden.json records the retained assembly contract.
 // upstream implementation ./prompt_capture.rs owns bounded prompt evidence and redaction.
 // upstream implementation ./prompt_classifier.rs owns prompt classification.
 // upstream implementation ./tool_selection.rs owns tool observations.
@@ -9,7 +8,6 @@
 // upstream implementation ./workflow_context.rs owns read-only workflow context values.
 // upstream implementation ./python_json.rs owns Python-compatible canonical JSON bytes.
 // downstream implementation ../tests/behavior_event_assembly_native.rs checks the frozen CPython 3.12.3 assembly oracle.
-// downstream reference ../../../../../tests/fixtures/behavior_event_assembly/python_golden.json freezes old assembly inputs and outputs.
 // @dependency-end
 //! Pure behavior-event eligibility and assembly from typed hook observations.
 

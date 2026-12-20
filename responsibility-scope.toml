@@ -5,7 +5,6 @@
 # upstream design documents/structure/repo-structure-contract.toml separate path existence and kind contract
 # upstream design tools/catalog.yaml protecting tool ownership
 # downstream implementation tools/runtime/dispatch/agent-canon/src/responsibility_scope.rs validates this manifest
-# downstream implementation tools/runtime/dispatch/agent-canon/src/tool_drift.rs checks scope/tool trace links
 # @dependency-end
 
 catalog_kind = "agent_canon_responsibility_scope"
@@ -50,7 +49,7 @@ paths = [
   "templates/**",
 ]
 protecting_tools = [
-  "tools/runtime/dispatch/agent-canon/src/runtime_alignment.rs",
+  "tools/runtime/dispatch/agent-canon/src/catalog/skill_routes.rs",
 ]
 issues = []
 
@@ -103,7 +102,6 @@ exclude_paths = [
 ]
 protecting_tools = [
   "tools/runtime/dispatch/agent-canon/src/responsibility_scope.rs",
-  "tools/runtime/dispatch/agent-canon/src/tool_drift.rs",
 ]
 issues = []
 

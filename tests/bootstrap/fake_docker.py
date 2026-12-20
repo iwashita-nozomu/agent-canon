@@ -1421,10 +1421,6 @@ def main(argv: list[str]) -> int:
             reports = exchange / "archive" / "agent-canon-log" / "eval-results"
             reports.mkdir(parents=True, exist_ok=True)
             families = {
-                "workflow-selection": (
-                    "workflow-selection-eval-20260101T000000000000Z-0123456789-pass.md",
-                    f"WORKFLOW_SELECTION_EVAL_RUN_ID=workflow-{run_id}\n",
-                ),
                 "codex-agent-role": (
                     "codex-agent-role-eval-20260101T000000000000Z-0123456789-pass.md",
                     f"CODEX_AGENT_ROLE_EVAL_RUN_ID=role-{run_id}\n",
@@ -1447,17 +1443,10 @@ def main(argv: list[str]) -> int:
                 f"stdout=tasks/{run_id}/logs/01-codex-agent-role.stdout.txt:"
                 f"stderr=tasks/{run_id}/logs/01-codex-agent-role.stderr.txt"
             )
-            for name in ("workflow-selection",):
-                print(
-                    "ACCUMULATED_AGENT_EVAL_PRODUCER="
-                    f"{name}:{producer_status}:"
-                    f"stdout=tasks/{run_id}/logs/{name}.stdout.txt:"
-                    f"stderr=tasks/{run_id}/logs/{name}.stderr.txt"
-                )
-            print("ACCUMULATED_AGENT_EVAL_PRODUCERS=2")
+            print("ACCUMULATED_AGENT_EVAL_PRODUCERS=1")
             print(
                 "ACCUMULATED_AGENT_EVAL_FAILED="
-                + ("codex-agent-role,workflow-selection" if eval_failed else "-")
+                + ("codex-agent-role" if eval_failed else "-")
             )
             print(f"ACCUMULATED_AGENT_EVAL={'fail' if eval_failed else 'pass'}")
             return 1 if eval_failed else 0

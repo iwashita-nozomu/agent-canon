@@ -111,7 +111,6 @@ Codex チャットで「`astra_persistent` にこの範囲をレビューさせ�
 active hook declarations. Read back only the changed surface:
 
 ```bash
-tools/bin/agent-canon check-agent-runtime-alignment --root .
 tools/bin/agent-canon evaluate-codex-agent-roles --root . --check-role-views
 tools/bin/agent-canon codex-hook --contract
 ```

@@ -15,38 +15,11 @@ downstream implementation ../../tests/tools/test_fix_mermaid.py tests native Mer
 @dependency-end
 -->
 
-## Reader Map
-
-- Purpose: keep changed Markdown aligned with the document owner's formatting and
-  link rules.
-- Use when Markdown changes or a docs-check finding needs repair.
-- Boundary: the document owner decides meaning and evidence; this skill handles
-  formatting, headings, links, math, Mermaid, and the selected formatter route.
-
 ## Procedure
 
-Run formatting and checks in the shared tool runtime through the
-[Markdown execution procedure](../../documents/design/formatting.md#markdown-execution).
-For GitHub publication, use
-[GitHub rendering](../../documents/design/formatting.md#github-rendering).
-
-For a requested equation preview, render the expressions with an available
-renderer that supports the source syntax. If Pandoc's MathML writer cannot
-render an expression, try the shared image's `katex` command.
-Name the renderer used. Inspect GitHub's preview for changes that depend on
-hosted rendering when the preview is available. Record any remaining verification
-gaps with the reason.
-
-## Boundary
-
-Use `structure-planning`, docs completeness/consistency review, or report-writing
-only when the changed document owner selects them for a real structural or
-reader-facing decision.
-
-## Core References
-
-- [`coding-conventions-project.md`](../../documents/conventions/coding-conventions-project.md)
-- [`05_docs.md`](../../documents/conventions/common/05_docs.md)
-- [`.markdownlint-cli2.jsonc`](../../.markdownlint-cli2.jsonc)
-- [`dependencies.toml`](../../bootstrap/container/image/dependencies.toml)
-- `tools/runtime/dispatch/agent-canon/src/docs.rs`
+Use the [shared Markdown tools](../../documents/design/formatting.md#markdown-execution)
+to format and check changed files. Validate headings, links, math and Mermaid
+in the [target renderer](../../documents/design/formatting.md#github-rendering).
+For an equation that Pandoc's MathML writer cannot render, try the shared
+KaTeX command. Inspect the hosted preview for GitHub-specific behavior.
+Report the renderer and any remaining gap.

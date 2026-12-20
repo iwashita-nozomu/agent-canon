@@ -8,8 +8,6 @@
 // upstream implementation path_resolution.rs owns shared Python-compatible component matching
 // downstream implementation main.rs dispatches the native source dependency review command
 // downstream implementation graph_client.rs exposes typed source-derived dependency query and context
-// downstream implementation tool_drift.rs consumes source-derived dependency facts
-// downstream implementation ../tests/graph_client_source_projection_native.rs validates no-runtime projections
 // downstream implementation ../../../../../tests/agent_tools/test_dependency_graph_cycles.py verifies snapshot and normal-path boundaries
 // @dependency-end
 

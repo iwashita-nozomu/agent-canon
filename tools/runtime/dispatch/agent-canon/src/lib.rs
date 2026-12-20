@@ -16,7 +16,6 @@
 // downstream implementation historical_skill_usage.rs reads archived skill-use history without writes
 // downstream implementation prompt_revision_candidates.rs analyzes selected completed run observations for the improvement guide
 // upstream implementation docs.rs owns Markdown checks, formatting, and link repair
-// downstream implementation entrypoint_owner_map.rs owns the entrypoint grammar used by shared docs
 // upstream implementation source_mutation.rs owns exact-path source mutation capabilities
 // downstream implementation code_template_rendering.rs owns code template rendering
 // downstream implementation entrypoint_composer.rs owns consumer entrypoint composition
@@ -69,7 +68,6 @@ pub mod cpp_template_to_lean;
 pub mod dependency_manifest_graph;
 pub mod docs;
 pub mod entrypoint_composer;
-pub(crate) mod entrypoint_owner_map;
 pub mod execution_resource_plan;
 pub mod execution_resource_projection;
 pub mod execution_source_freeze;
@@ -85,8 +83,6 @@ pub mod historical_skill_usage;
 pub mod managed_experiment;
 pub mod server_readiness;
 pub mod skill_document_reader;
-pub mod skill_frontmatter;
-pub mod skill_shim_evaluation;
 // This shared source module also serves the CLI's AST tools; the reusable LSP
 // API uses only the newline and source-offset helpers from this owner.
 pub mod agent_behavior_scenarios;
@@ -143,7 +139,6 @@ pub mod reference_materializer;
 pub mod repo_structure_contract;
 pub mod report_artifact_checks;
 pub mod run_evaluation;
-pub mod runtime_alignment;
 pub mod runtime_boundary;
 pub mod runtime_paths;
 pub mod skill_invocation;
@@ -158,7 +153,6 @@ pub mod tool_proof_coverage;
 pub mod tool_selection;
 pub mod wiki_publish;
 pub mod workflow_context;
-pub mod workflow_selection_eval;
 
 #[cfg(test)]
 mod template_tests;

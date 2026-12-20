@@ -7,7 +7,6 @@
 // upstream implementation python_cli_integer.rs parses Python-compatible integer thresholds
 // downstream implementation main.rs exposes the notebook-quality selector
 // downstream implementation ../../../../../tools/validation/ci/runners/run_all_checks.sh runs default notebook validation
-// downstream implementation tool_rejection_preflight.rs predicts the notebook quality contract check
 // downstream implementation ../tests/notebook_quality_native.rs preserves notebook checker CLI oracles
 // downstream design ../../../../../documents/tools/notebook_quality.md documents the command contract
 // @dependency-end

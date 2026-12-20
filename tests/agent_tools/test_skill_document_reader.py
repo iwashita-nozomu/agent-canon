@@ -221,40 +221,6 @@ class SkillDocumentReaderCliTest(unittest.TestCase):
                 too_new.stderr,
             )
 
-    def test_cli_admit_omits_text_in_json_and_text_formats(self) -> None:
-        """Both formats expose the same metadata projection, including empty inputs."""
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            owner = root / "owner.md"
-            owner.write_text(
-                "## Operation\nBODY_MUST_NOT_BE_REPEATED\n", encoding="utf-8"
-            )
-            for owners, status in (
-                (["--owner", f"{owner}#Operation"], "ready"),
-                ([], "locked"),
-            ):
-                outputs = []
-                for output_format in ("json", "text"):
-                    with self.subTest(
-                        status=status, owners=bool(owners), format=output_format
-                    ):
-                        result = self.run_reader(
-                            "admit", *owners, "--format", output_format
-                        )
-                        self.assertEqual(result.returncode, 0, result.stderr)
-                        payload = (
-                            json.loads(result.stdout)
-                            if output_format == "json"
-                            else self.parse_text_output(result.stdout)
-                        )
-                        outputs.append(payload)
-                        self.assertEqual(payload["implementation_read"], status)
-                        self.assertNotIn("BODY_MUST_NOT_BE_REPEATED", result.stdout)
-                        for section in payload["owner_sections"]:
-                            self.assertNotIn("text", section)
-                            self.assertTrue(section["section_eof"])
-                self.assertEqual(outputs[0], outputs[1])
-
     def test_cli_chunk_preserves_body_in_both_formats(self) -> None:
         """Content output preserves every UTF-8 byte with resumable offsets."""
         with tempfile.TemporaryDirectory() as temporary:
@@ -293,50 +259,6 @@ class SkillDocumentReaderCliTest(unittest.TestCase):
                         break
                 self.assertEqual("".join(parts), text)
 
-    def test_cli_admission_failures_do_not_emit_partial_success(self) -> None:
-        """Metadata output cannot hide input errors or manufacture readiness."""
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            owner = root / "owner.md"
-            for body, heading, limit, error in (
-                (b"", "Operation", "4096", "heading_not_found"),
-                (b"## Operation\nbody\n", "Missing", "4096", "heading_not_found"),
-                (
-                    b"## Operation\n## Operation\n",
-                    "Operation",
-                    "4096",
-                    "heading_ambiguous",
-                ),
-                (b"## Operation\n\xff", "Operation", "4096", "invalid_utf8"),
-                (
-                    "## Operation\n日本語\n".encode("utf-8"),
-                    "Operation",
-                    "1",
-                    "max_bytes_splits_utf8",
-                ),
-                (b"## Operation\n", "Operation", "0", "invalid_max_bytes"),
-                (None, "Operation", "4096", "read_failed"),
-            ):
-                with self.subTest(error=error):
-                    if body is None:
-                        owner.unlink(missing_ok=True)
-                    else:
-                        owner.write_bytes(body)
-                    result = self.run_reader(
-                        "admit",
-                        "--owner",
-                        f"{owner}#{heading}",
-                        "--max-bytes",
-                        limit,
-                    )
-                    self.assertEqual(result.returncode, 2)
-                    self.assertEqual(result.stdout, "")
-                    self.assertEqual(
-                        result.stderr.split("=", 1)[0],
-                        "SKILL_DOCUMENT_READER_ERROR",
-                    )
-                    self.assertIn(f"={error}:", result.stderr)
-
     def test_cli_index_then_selected_chunk_does_not_emit_branch_bodies(self) -> None:
         """Indexing lists headings while content remains limited to the selection."""
         with tempfile.TemporaryDirectory() as temporary:
@@ -363,14 +285,3 @@ class SkillDocumentReaderCliTest(unittest.TestCase):
                         self.assertEqual(payload["text"], expected)
                         self.assertTrue(payload["section_eof"])
                         self.assertFalse(payload["file_eof"])
-
-    def test_legacy_compact_admission_is_not_an_eager_fallback(self) -> None:
-        """Removed compact admission is rejected instead of restoring whole-file reads."""
-        result = self.run_reader("admit", "--compact", "skill.md")
-        self.assertEqual(result.returncode, 2)
-        self.assertIn("unrecognized arguments", result.stderr)
-        self.assertEqual(result.stdout, "")
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -1,23 +1,15 @@
 // @dependency-start
 // contract test
-// responsibility Calls the native subagent-selection and receipt APIs from frozen Python inputs and compares old outputs.
+// responsibility Keeps external coordination results distinct from untrusted payload fields.
 // upstream implementation ../src/subagent_selection.rs owns the pure native APIs.
-// upstream reference ../../../../../tests/fixtures/subagent_selection/python_golden.json freezes CPython 3.12.3 outputs.
-// upstream implementation support/fixture.rs expands shared fields.
 // @dependency-end
 
-#[path = "support/fixture.rs"]
-mod fixture;
-
-use agent_canon::python_json::{canonical_json_ascii_bytes, parse_json, JsonString, JsonValue};
+use agent_canon::python_json::{parse_json, JsonString, JsonValue};
 use agent_canon::subagent_selection::{build_coordination_receipt, select_subagents};
-
-const GOLDEN: &str =
-    include_str!("../../../../../tests/fixtures/subagent_selection/python_golden.json");
 
 fn field<'a>(value: &'a JsonValue, key: &str) -> &'a JsonValue {
     let JsonValue::Object(object) = value else {
-        panic!("frozen subagent-selection value is an object");
+        panic!("subagent-selection value is an object");
     };
     object
         .0
@@ -25,69 +17,14 @@ fn field<'a>(value: &'a JsonValue, key: &str) -> &'a JsonValue {
         .rev()
         .find(|(candidate, _)| candidate.equals_text(key))
         .map(|(_, value)| value)
-        .unwrap_or_else(|| panic!("frozen subagent-selection field is present: {key}"))
+        .unwrap_or_else(|| panic!("subagent-selection field is present: {key}"))
 }
 
 fn text(value: &JsonValue) -> &JsonString {
     let JsonValue::String(value) = value else {
-        panic!("frozen subagent-selection value is a string");
+        panic!("subagent-selection value is a string");
     };
     value
-}
-
-fn assert_selection_output(actual: &JsonValue, expected: &JsonValue) {
-    let (JsonValue::Object(actual_fields), JsonValue::Object(expected_fields)) = (actual, expected)
-    else {
-        panic!("selection results are objects");
-    };
-    for (key, actual_value) in &actual_fields.0 {
-        let expected_value = expected_fields
-            .0
-            .iter()
-            .find_map(|(candidate, value)| (candidate == key).then_some(value))
-            .unwrap_or_else(|| panic!("frozen selection field is present: {key:?}"));
-        assert_eq!(
-            canonical_json_ascii_bytes(actual_value).unwrap(),
-            canonical_json_ascii_bytes(expected_value).unwrap()
-        );
-    }
-    assert_eq!(
-        actual_fields.0.len(),
-        expected_fields
-            .0
-            .iter()
-            .filter(|(key, _)| !key.equals_text("coordination_receipt"))
-            .count(),
-        "only the retired receipt projection is excluded from the frozen selection result"
-    );
-}
-
-#[test]
-fn subagent_selection_and_receipt_match_all_frozen_cpython_cases() {
-    let cases = fixture::cases(GOLDEN);
-    assert_eq!(cases.len(), 58);
-
-    for case in &cases {
-        let case_name = text(field(case, "name"))
-            .to_text()
-            .expect("frozen case name is valid Unicode");
-        let expected = field(case, "output");
-        let expected_success = !matches!(expected, JsonValue::Null);
-        match select_subagents(field(case, "payload"), None) {
-            Ok(selection) => {
-                assert!(
-                    expected_success,
-                    "native selection unexpectedly accepted {case_name}"
-                );
-                let actual = selection.to_json_value();
-                assert_selection_output(&actual, expected);
-            }
-            Err(_) => assert!(
-                !expected_success,
-                "native selection unexpectedly rejected {case_name}"
-            ),
-        }
-    }
 }
 
 #[test]

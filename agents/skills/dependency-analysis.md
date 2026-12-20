@@ -10,121 +10,43 @@ upstream design ./catalog.yaml registers this public skill
 @dependency-end
 -->
 
-## Reader Map
-
-- Purpose: locate causal code and use dependency evidence to decide the owner,
-  edit, and validation.
-- Use When: a repair's cause is unresolved, or a dependency question can change
-  the requested decision. Start with [Method](#method).
-- Boundary: dependency headers, code-symbol relations, and text-search matches
-  answer different questions; keep their evidence distinct.
-
-## Purpose
-
-Choose the smallest useful evidence for a cause or dependency question. Start
-from the requested target and its contract, then investigate further only where
-the result could change the selected owner, edit, or validation.
-
-## Use When
-
-- A requested diagnosis or repair has no established causal code or mechanism.
-- A dependency manifest or edge is changed or disputed.
-- A possible code reference or dependency may affect the requested scope.
-- An explicit cross-module/API change needs an execution order or affected
-  consumer identified.
-
 ## Method
 
-When the cause is open, use the following investigation to support a judgment
-or choose a repair. Reuse current cause evidence and follow the governing
-contract for new implementation and explicitly agreed replacements.
+Start at the requested path and compare the expected outcome with the observed
+input, state and output. Trace callers and consumers across the paths that
+could explain the symptoms. Check whether a working counterpart shares their
+assumptions. Use differences to distinguish competing causes.
 
-1. Start with the requested path and its contract or relevant diff. Check a
-   likely directory name as a path with `rg --files -- <name>`. Use it as the
-   path argument for searches within that target. If the path is missing or
-   leaves a question open, widen to the smallest scope that can answer it.
-2. Identify the question that remains open. A filename, search hit, stack frame,
-   or error-reporting site alone does not establish ownership or cause.
-3. Select only evidence that can resolve it. Keep manifest edges, code-symbol
-   relations, and text-search candidates separate: a header edge is not a call
-   graph, a symbol reference does not prove runtime reachability, and a text
-   match does not establish that a file owns the behavior.
-4. For a failure, compare expected and actual inputs, state, and outputs.
-   A working neighboring path can supply a hypothesis: align its input
-   assumptions, API action, and outcome with the reported path, then inspect
-   the difference that could change the outcome.
-   When the target provides a command that exercises the symptom, run it on
-   the reported input and any comparison inputs needed to identify the cause.
-   When the request calls for a batch, run the reported case and its
-   comparison checks together in one shell tool call. Within a batch,
-   capture each exit code immediately, print it with the condition label,
-   and continue with the remaining checks. For example,
-   `check_rc=0; command || check_rc=$?` captures the result under `set -e`.
-   Trace the relevant path from source and available observations to the
-   expression, branch, call, state update, or missing operation that produces
-   the difference, rather than stopping where the error becomes visible.
-   Record the revision, path, symbol or block, and the supported chain from
-   input/state through that operation to the observed effect in the existing
-   task record. If the cause is uncertain, identify what each relevant
-   explanation predicts and compare cases that isolate the predicted condition.
-   When the result conflicts with a prediction, update the explanation and run
-   the next useful check from the new evidence. A sufficient source derivation
-   can settle the question. If useful checks are exhausted or blocked, report
-   the remaining uncertainty and what evidence would resolve it.
-5. When a problem affects the requested result, derive the required final
-   state from its governing contract and change the supported cause at its
-   owner.
-   For code changes, check affected definitions, references, and callers, and
-   fix concrete related problems within scope. Use the project editor’s definition/reference navigation
-   only if unresolved symbol relations could change the repair or its validation.
-   Compare the resulting diff with changed and retained guarantees, and use the
-   selected validation route.
-   Do not turn an unresolved cause into a symptom-level fix or require inspecting
-   all related code before the located repair.
+Reproduce the reported case through the normal entry point when execution
+can settle the question. For a requested batch, run all conditions in one shell
+call, capture each exit code immediately (`rc=0; command || rc=$?`), and print
+it with the condition. Continue through the remaining checks.
 
-Inspect historical assets when a concrete question about reuse, continuity,
-or a suspected missing predecessor could change the repair.
+Trace the effect to the responsible expression, branch or missing operation.
+Reconsider the assumptions and affected paths whenever the explanation leaves
+a symptom or required outcome open. Repair the cause and verify the original
+result through the affected callers.
 
 ## Conditional evidence routes
 
-- For dependency-header format, graph semantics, or owner-tool questions, use
-  [dependency-manifest-design](../../documents/design/dependency-manifest-design.md)
-  and its existing check commands. Use `git diff --name-status -M` and
-  `git diff --stat` for the diff itself. When dependency expansion is needed,
-  run `tools/analysis/dependencies/run_repo_dependency_review.sh` directly for
-  the selected checkout; use `--fail-missing` when manifests are mandatory.
-  A rename can affect dependencies of both the old and new path.
-- If symbol/reference evidence could change scope, install the project’s supported
-  indexer or language server through its usual toolchain, and use the
-  [upstream tools directly](../../documents/tools/scip_index.md).
-  Missing or partial evidence is not proof of no references.
-- When source search is the starting point, treat matches as candidates. Expand
-  to a responsible edit scope only when source ownership or the governing
-  contract requires it.
+- Use `git diff --name-status -M` to trace both sides of a rename. Search hits
+  identify candidates. Confirm behavior in definitions and callers, using
+  [project navigation](../../documents/tools/scip_index.md) for unresolved links.
+- For declared dependencies, use the [manifest rules](../../documents/design/dependency-manifest-design.md)
+  and `tools/analysis/dependencies/run_repo_dependency_review.sh` when expanding
+  the graph. Use `--fail-missing` where manifests are required.
 
 ## Conditional cross-module resolution
 
-For an explicit cross-module/API change, inspect only the involved roots and
-edges. Distinguish source/API/build dependencies from repository pin edges;
-use the needed order and affected consumers in the current conversation when
-they determine implementation or validation order. Keep using the established
-cross-module handoff when this route needs it.
+Follow API and build dependencies to affected consumers. Distinguish their
+execution order from the order of repository pin updates.
 
 ## Interpretation
 
-Use only what the selected evidence establishes. Failed or unsupported relation
-queries, missing fields, and incomplete indexes remain verification gaps rather
-than evidence of no dependency. Keep code relations separate from manifest
-edges even when both inform one scope decision. Preserve the observed input,
-source location, causal reasoning, and remaining uncertainty in the current
-context when they affect the action. Before reporting a link to the cause,
-read the current source with line numbers (for example, `nl -ba <file>`).
-Match the link's path and line to the statement that the finding describes.
-Do not infer the absence of a relation from unsupported editor navigation.
+Connect the observed input to the operation and its effect. A partial index
+leaves reachability open. Verify each source citation against the current
+numbered lines, including the path and statement responsible for the effect.
 
 ## Conditional review
 
-If findings-first review is selected after the owner is known, use
-[change-review](change-review.md). For dependency evidence needed by an existing
-cross-surface plan, use its current handoff; do not require a new packet schema
-or fixed field list.
+Use [change-review](change-review.md) for findings on the resulting diff.

@@ -300,7 +300,7 @@ protects = [
   "tool docs and catalog drift are visible before PR closeout",
 ]
 expected_route = [
-  "run the native tool-catalog and tool-drift commands",
+  "load the native tool catalog",
   "add tests when catalog schema expectations change",
 ]
 forbidden_route = [
@@ -308,7 +308,6 @@ forbidden_route = [
 ]
 linked_rules = [
   "tools/runtime/dispatch/agent-canon/src/catalog/tool_catalog.rs",
-  "tools/runtime/dispatch/agent-canon/src/tool_drift.rs",
   "tools/runtime/dispatch/agent-canon/tests/catalog_native.rs",
 ]
 

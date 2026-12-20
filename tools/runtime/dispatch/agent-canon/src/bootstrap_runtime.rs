@@ -5344,17 +5344,12 @@ mod tests {
 
     #[test]
     fn eval_collect_spools_reports_from_the_producer_archive() {
-        eval_collect_export_case("complete", 2);
+        eval_collect_export_case("complete", 1);
     }
 
     #[test]
     fn eval_collect_retains_incomplete_exports_as_failed_collections() {
-        for (missing, reports) in [
-            ("all", 0),
-            ("workflow-selection", 1),
-            ("empty", 2),
-            ("stderr", 2),
-        ] {
+        for (missing, reports) in [("all", 0), ("empty", 1), ("stderr", 1)] {
             eval_collect_export_case(missing, reports);
         }
     }
@@ -5424,7 +5419,7 @@ while [ "$#" -gt 0 ]; do
   shift 2
 done
 mkdir -p "$log_dir"
-for family in codex-agent-role workflow-selection; do
+for family in codex-agent-role; do
   report="$runtime/archive/agent-canon-log/eval-results/$family/report.md"
   if [ "$MISSING_EVAL_EXPORT" != all ] && [ "$MISSING_EVAL_EXPORT" != "$family" ]; then
     mkdir -p "$(dirname "$report")"
@@ -5440,7 +5435,7 @@ for family in codex-agent-role workflow-selection; do
   fi
   printf 'ACCUMULATED_AGENT_EVAL_PRODUCER=%s:pass:stdout=%s/%s.stdout.txt:stderr=%s/%s.stderr.txt\n' "$family" "$log_dir" "$family" "$log_dir" "$family"
 done
-printf 'ACCUMULATED_AGENT_EVAL_PRODUCERS=2\nACCUMULATED_AGENT_EVAL=pass\n'
+printf 'ACCUMULATED_AGENT_EVAL_PRODUCERS=1\nACCUMULATED_AGENT_EVAL=pass\n'
 "#).unwrap();
         let producer_source = fs::read_to_string(&producer)
             .unwrap()
@@ -5464,7 +5459,7 @@ printf 'ACCUMULATED_AGENT_EVAL_PRODUCERS=2\nACCUMULATED_AGENT_EVAL=pass\n'
         );
         assert_eq!(
             collection["exported_files"]["producer_logs"],
-            if missing == "stderr" { 2 } else { 4 }
+            if missing == "stderr" { 1 } else { 2 }
         );
         assert_eq!(collection["source_tree_unchanged"], true);
         if missing != "complete" {
@@ -5495,7 +5490,7 @@ printf 'ACCUMULATED_AGENT_EVAL_PRODUCERS=2\nACCUMULATED_AGENT_EVAL=pass\n'
         }
         assert_eq!(result.unwrap()["status"], "ok");
         assert_eq!(collection["status"], "collected");
-        for family in ["codex-agent-role", "workflow-selection"] {
+        for family in ["codex-agent-role"] {
             assert_eq!(
                 fs::read(
                     fixture

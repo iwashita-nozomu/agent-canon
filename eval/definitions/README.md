@@ -5,9 +5,7 @@ responsibility Documents tracked Eval definitions, producer routes, and their ev
 upstream design ../../documents/codex/prompt-skill-evaluation-checklist.md issue-derived eval case contract
 upstream design ../../documents/runtime/runtime-log-archive.md external collection and archive contract
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/main.rs routes the native Eval commands
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/workflow_selection_eval.rs evaluates workflow selection
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/codex_agent_role_eval/mod.rs evaluates Codex roles
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/skill_shim_evaluation.rs produces shim evidence
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/eval_accumulation.rs runs the accumulated producer set
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/eval_accumulation_check.rs checks archived families
 @dependency-end
@@ -24,25 +22,19 @@ stub.
 
 ## Reader Map
 
-Choose the route for the evidence needed. The accumulated `eval collect` route
-covers only the Codex role and workflow-selection producers; other routes are
-separate and are not implied by collection.
+Scheduled collection produces Codex role reports. Historical workflow-selection
+reports remain readable when present.
 
 | Source | Evidence | Route |
 | --- | --- | --- |
 | [`agent_behavior_eval.toml`](agent_behavior_eval.toml) | Scores recorded behavior and closeout evidence for one selected run. It checks the evidence in the report or run bundle, not unrecorded actions. | `tools/bin/agent-canon run-evaluation` with one of `--run-id` or `--report-dir`; see the native [CLI entrypoint](../../tools/runtime/dispatch/agent-canon/src/main.rs) for options. |
 | [`../fixtures/agent-behavior/scenarios.json`](../fixtures/agent-behavior/scenarios.json) | Fixed synthetic positive and negative cases for target/revision, grounding, artifact completion, delegation progress/scope, implementation contracts, metric missingness, and EMMA scope/action decisions. The opt-in route performs bounded local file operations, records actual before/after bytes and artifact readbacks, and calibrates the machine oracles; it does not run an agent or adopt a live candidate. Unmeasured token, cost, and memory counters remain unknown. | `tools/bin/agent-canon run-evaluation --scenario-fixtures`; add `--write --runtime-root <external-root>` to store the existing `agent_evaluation.md` report. `cargo test --test agent_behavior_scenarios_native` exercises the generic operations; `cargo test --test run_evaluation_native opt_in_scenario_fixture_mode_executes_and_reads_back_the_existing_report_artifact` exercises the EMMA gate through that same route. |
-| [`workflow_selection_eval.toml`](workflow_selection_eval.toml) | Deterministic prompt-intake cases for expected workflow, skill, and tool labels; the manifest fixes 525 generated cases. Classification output does not prove that a live session invoked the selected skill or tool. | Included in bootstrap `eval collect`; the direct producer is `tools/bin/agent-canon evaluate-workflow-selection`. Use session evidence for actual invocations. |
 | [`evaluate-codex-agent-roles`](../../tools/runtime/dispatch/agent-canon/src/codex_agent_role_eval/mod.rs) | Registered role TOMLs, cost buckets, required prohibitions, routing order, and optional bounded runtime metrics. | Included in bootstrap `eval collect`; the direct producer is `tools/bin/agent-canon evaluate-codex-agent-roles`. |
-| [`skill_runtime_shim_eval.toml`](skill_runtime_shim_eval.toml) | Historical six-case Skill shim migration study; not a current validation gate. |
 | [`issue_eval_manifest.toml`](issue_eval_manifest.toml) | Issue-derived expected and forbidden routes, oracle types, and linked rules. This is a regression-case registry, not a runtime producer. | Follow the [issue-feedback route](#protocol-feedback-boundary); `eval collect` does not execute these cases. |
 | [`eval_result_families.toml`](eval_result_families.toml) | Filename, run-ID, and checker contracts for accumulated Markdown reports plus the optional runtime-local OAT JSONL family. | Validated by native `eval-accumulation-check`; the OAT family is selected explicitly, remains local, and is not a benchmark report or archive publication. |
 
 ## Evidence limits
 
-- **Workflow selection:** the producer checks static classification against
-  manifest labels. Use session evidence to establish which skills and tools
-  were actually invoked.
 - **Codex roles:** the role producer checks registered configuration,
   model/reasoning cost buckets, prohibitions, and routing order. Optional
   `--runtime-log <path>` metrics are limited to recorded fields such as
@@ -67,11 +59,7 @@ separate and are not implied by collection.
   changes, scope, typed-boundary contracts, and recorded metrics. Abstraction
   judgments remain `review_required`; this execution validates the oracles, not
   live-agent behavior, repeated-trial reliability, or an archived run result.
-- **Shim and issue cases:** the checked-in shim measurement JSON is a fixture;
-  generated measurements are external artifacts. The `packets` route keeps the
-  expected-route oracle separate from evaluator-facing prompts, and `tokens`
-  requires supplied host-evaluation observations. Issue-manifest rows capture
-  reusable expectations but are not executed by `eval collect`.
+- **Issue cases:** the historical manifest links issues to their original evidence. Scheduled collection runs the role producer.
 - **Review cases:** [`change-review/`](../fixtures/change-review/) contains
   frozen contract and boundary patches, a proposed repair, a focused
   recheck with prior finding identity, and an interrupted-host coverage record.
@@ -87,7 +75,7 @@ separate and are not implied by collection.
 
 ## Behavior Eval Closeout Gate
 
-Use bootstrap collection when accumulated role and workflow-selection reports
+Use bootstrap collection when accumulated role reports
 are required. The command writes producer logs and `collection.json` to the
 external runtime spool.
 

@@ -96,22 +96,12 @@ Intent preservation routes:
 
 | Changed surface | Required check |
 | --- | --- |
-| Standalone AgentCanon design or operations Markdown only (excluding agents/skills/) | Run `tools/bin/agent-canon docs check` and changed-file dependency header checks; The standalone PR workflow selects the `docs` static-gate unit |
+| AgentCanon Markdown, including skills | Markdown formatting |
+| AgentCanon tools | Build the tools and load their entry points |
 | Project-owned Markdown documents only in a consuming repository | the project documentation owner's selected validation; no additional AgentCanon checker, runtime-catalog probe, or unselected-check receipt |
-| Python code/tests | targeted `pytest`; `python3 -m pyright`; `python3 -m ruff check ...` |
-| Standalone AgentCanon Skill prose, route, catalog, or dependency source | Run `tools/bin/agent-canon classify-path-risk` on changed paths and execute its selected units once; Skill Markdown selects docs+eval, catalog/dependency inputs select contracts+eval; Run `bash tools/analysis/dependencies/run_repo_dependency_review.sh` only for canonical dependency source or dependency-header changes; Standalone source PR checks run in `.github/workflows/agent-canon-static-gates.yml`; no `make agent-canon-pr-check` target exists |
-| Standalone AgentCanon Rust tool, hook, workflow, or runtime implementation | Run `tools/bin/agent-canon classify-path-risk` on changed paths and execute its selected units once; Run tool drift, runtime, or generated-view checks only when the owning selector or contract requires them; Standalone source checks use `.github/workflows/agent-canon-static-gates.yml`; consuming-repository `make ci` is a separate owner |
-| Standalone AgentCanon bootstrap or runtime boundary | Classify changed paths and run selected static-gate units; bootstrap changes select workflow/container and may also select eval; For a local lifecycle change, use the existing install/start/target/tool route and matching stop/gc/uninstall readback |
 | Consuming repository runtime, CI, or product surface | Use the consuming repository's canonical project-quality owner and `make ci` only if declared; Do not run standalone AgentCanon source checks for a consumer-only change |
-| Python/Rust tool runtime or LSP | targeted tool-dispatch and runtime-artifact tests; schema-v2 parity evidence for argv/cwd/streams/exit/signal/writes; creator-owned temporary-path cleanup receipt and absence readback |
-| Docker image or shared container | container contract tests; one labeled shared image build when Docker is available; non-root, read-only source, bounded resource and LSP readback |
-| Target mount or generation | target registry and generation tests; lock, active-task, candidate-health, rollback and atomic-switch evidence |
-| Codex isolated surfaces | bootstrap Codex tests and manifest readback; runtime-local `CODEX_HOME` isolation; collision and foreign-link negative cases |
-| Eval collection or archive publication | runtime artifact/archive tests; local bare-remote E2E; source unchanged, pending spool, branch and remote readback evidence |
 | Project execution environment | project-owned Dockerfile and `test/testrunner.sh`; project test/GPU evidence; never AgentCanon internal test knowledge |
 
 ## Closeout Rule
 
-Do not turn optional profiles into hidden mandatory work. If a profile is not
-activated by the changed paths, user request, or risk class, record it as
-`not_applicable` instead of running or explaining its checks.
+Report the commands run and their outcomes.

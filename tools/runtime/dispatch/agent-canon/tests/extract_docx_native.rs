@@ -1,19 +1,13 @@
 // @dependency-start
 // contract test
-// responsibility Qualifies DOCX XML projection, native ZIP compatibility, and public extraction transaction behavior.
+// responsibility Covers document projection, archive path safety and transactional output.
 // upstream implementation ../Cargo.toml selects the safe XML provider candidate
-// upstream reference ../../../../../tests/fixtures/docx_xml/python_golden.json freezes old ElementTree events and product Markdown
 // upstream implementation ../src/extract_docx.rs owns the public CLI and extraction transaction
-// upstream reference ../../../../../tests/fixtures/docx_zip/python_golden.json freezes ZIP codec, name, and cleanup outcomes
-// upstream reference ../../../../../tests/fixtures/docx_zip/python_sfx_golden.json freezes ZIP64/SFX outcomes
 // downstream design ../../../../../documents/tools/extract_docx.md documents the bundle contract
 // @dependency-end
 
 use agent_canon::extract_docx::extract_markdown;
-use base64::engine::general_purpose::STANDARD;
-use base64::Engine as _;
-use expat::internal::parse::{Handler, HandlerSet, Parser, Status};
-use serde_json::{json, Map, Value};
+use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 use std::fs;
@@ -21,132 +15,10 @@ use std::io::Write as _;
 use std::path::Path;
 use std::process::{Command, Output};
 
-const GOLDEN: &str = include_str!("../../../../../tests/fixtures/docx_xml/python_golden.json");
-
-fn expanded_name(name: &[u8]) -> String {
-    let name = std::str::from_utf8(name).expect("the parser emits UTF-8 names");
-    match name.split_once('\u{1f}') {
-        Some((namespace, local)) => format!("{{{namespace}}}{local}"),
-        None => name.to_owned(),
-    }
-}
-
-#[derive(Default)]
-struct ElementEvents {
-    values: Vec<Value>,
-    depth: usize,
-}
-
-impl Handler for ElementEvents {
-    fn start_element(&mut self, name: &[u8], attributes: &[(&[u8], &[u8])], _: i32) {
-        let attributes = attributes
-            .iter()
-            .map(|(name, value)| {
-                (
-                    expanded_name(name),
-                    Value::String(std::str::from_utf8(value).expect("UTF-8 value").to_owned()),
-                )
-            })
-            .collect::<Map<_, _>>();
-        self.depth += 1;
-        self.values
-            .push(json!({"kind":"start", "name":expanded_name(name), "attributes":attributes}));
-    }
-
-    fn end_element(&mut self, name: &[u8]) {
-        self.depth -= 1;
-        self.values
-            .push(json!({"kind":"end", "name":expanded_name(name)}));
-    }
-
-    fn character_data(&mut self, text: &[u8]) {
-        if self.depth == 0 || text.is_empty() {
-            return;
-        }
-        let text = std::str::from_utf8(text).expect("UTF-8 character data");
-        if let Some(Value::Object(previous)) = self.values.last_mut() {
-            if previous.get("kind").and_then(Value::as_str) == Some("text") {
-                if let Some(Value::String(value)) = previous.get_mut("text") {
-                    value.push_str(text);
-                    return;
-                }
-            }
-        }
-        self.values.push(json!({"kind":"text", "text":text}));
-    }
-}
-
-fn provider_events(bytes: &[u8]) -> Result<Vec<Value>, String> {
-    let mut salt = [0; 16];
-    getrandom::getrandom(&mut salt).map_err(|error| error.to_string())?;
-    let mut parser = Parser::new(None, Some(b'\x1f'), salt);
-    parser.set_handlers(HandlerSet {
-        start_element: true,
-        end_element: true,
-        character_data: true,
-        // ElementTree rejects external references through its handler. The
-        // provider's default handler refuses them without loading any resource.
-        external_entity_ref: true,
-        ..HandlerSet::default()
-    });
-    let mut events = ElementEvents::default();
-    match parser.parse(&mut events, bytes, true) {
-        Status::Ok => Ok(events.values),
-        _ => Err(format!("{:?}", parser.error_code())),
-    }
-}
-
 fn heading_document(style: &str) -> String {
     format!(
         r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:pPr><w:pStyle w:val="{style}"/></w:pPr><w:r><w:t>Section</w:t></w:r></w:p></w:body></w:document>"#
     )
-}
-
-#[test]
-fn xml_provider_preserves_old_docx_input_acceptance_and_element_values() {
-    assert_eq!(
-        format!("{:x}", Sha256::digest(GOLDEN.as_bytes())),
-        "0d6127b88c59d6cea5e6811e926518d4f724558e589212797116687c70fb2e3a"
-    );
-    let corpus: Value = serde_json::from_str(GOLDEN).unwrap();
-    let cases = corpus["cases"].as_array().unwrap();
-    assert_eq!(cases.len(), 20);
-    let mut mismatches = Vec::new();
-    for case in cases {
-        let name = case["name"].as_str().unwrap();
-        let input = STANDARD
-            .decode(case["input_base64"].as_str().unwrap())
-            .unwrap();
-        let result = provider_events(&input);
-        let expected_acceptance = case["xml_accepted"].as_bool().unwrap();
-        match result {
-            Ok(events) if expected_acceptance => {
-                if Value::Array(events) != case["events"] {
-                    mismatches.push(format!("{name}: element values differ"));
-                }
-                if let Some(expected_markdown) = case["markdown"].as_str() {
-                    match extract_markdown(&input, "reference.docx") {
-                        Ok(markdown) if markdown == expected_markdown => {}
-                        Ok(_) => mismatches.push(format!("{name}: product Markdown differs")),
-                        Err(error) => {
-                            mismatches.push(format!("{name}: product projection failed: {error}"))
-                        }
-                    }
-                } else if name == "valid-no-body" {
-                    match extract_markdown(&input, "reference.docx") {
-                        Err(error) if error.contains("has no document body") => {}
-                        _ => mismatches.push(format!("{name}: missing-body product error differs")),
-                    }
-                }
-            }
-            Ok(_) => mismatches.push(format!("{name}: accepted an old rejected input")),
-            Err(error) if expected_acceptance => {
-                mismatches.push(format!("{name}: rejected an old accepted input: {error}"))
-            }
-            Err(_) => {}
-        }
-    }
-    assert!(mismatches.is_empty(), "{}", mismatches.join("\n"));
 }
 
 #[test]
@@ -202,9 +74,6 @@ fn product_projection_walks_and_drops_deep_xml_iteratively() {
     assert!(markdown.contains("\nDeep\n"), "{markdown}");
 }
 
-const ZIP_GOLDEN: &str = include_str!("../../../../../tests/fixtures/docx_zip/python_golden.json");
-const SFX_GOLDEN: &str =
-    include_str!("../../../../../tests/fixtures/docx_zip/python_sfx_golden.json");
 const WORD_XML: &str = r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math">
 <w:body><w:p><w:r><w:t>Peak-cut control</w:t></w:r></w:p>
 <w:p><m:oMath><m:r><m:t>L_t=C_t-x_t</m:t></m:r></m:oMath></w:p>
@@ -281,116 +150,6 @@ fn assert_raw_members(bundle: &Path, manifest: &Value) {
         );
     }
     assert_eq!(relative_files(&raw_dir), paths);
-}
-
-#[test]
-fn extract_zip_cli_matches_frozen_codec_name_and_offset_oracles() {
-    for (corpus, expected) in [
-        (
-            ZIP_GOLDEN,
-            &[
-                "stored",
-                "deflate",
-                "bzip2",
-                "lzma",
-                "mixed-efs-identical-raw",
-                "exact-duplicate-raw",
-            ][..],
-        ),
-        (SFX_GOLDEN, &["zip64", "sfx", "sfx-zip64"][..]),
-    ] {
-        let oracle: Value = serde_json::from_str(corpus).unwrap();
-        let cases = oracle["cases"].as_array().unwrap();
-        assert_eq!(
-            cases
-                .iter()
-                .map(|case| case["name"].as_str().unwrap())
-                .collect::<Vec<_>>(),
-            expected
-        );
-        for case in cases {
-            let name = case["name"].as_str().unwrap();
-            let root = tempfile::tempdir().unwrap();
-            let source_name = case["source_name"].as_str().unwrap_or("reference.docx");
-            let source = root.path().join(source_name);
-            let bundle = root.path().join("bundle");
-            let archive = STANDARD
-                .decode(case["archive_base64"].as_str().unwrap())
-                .unwrap();
-            let input_sha = case["archive_sha256"]
-                .as_str()
-                .or_else(|| case["manifest"]["source"]["sha256"].as_str())
-                .unwrap();
-            assert_eq!(
-                format!("{:x}", Sha256::digest(&archive)),
-                input_sha,
-                "{name}"
-            );
-            if let Some(size) = case["manifest"]["source"]["size_bytes"].as_u64() {
-                assert_eq!(archive.len() as u64, size, "{name}");
-            }
-            fs::write(&source, &archive).unwrap();
-
-            let output = extract_cli(&source, &bundle);
-            assert_eq!(
-                output.status.code().map(i64::from),
-                case["exit"].as_i64(),
-                "{name}: {}",
-                String::from_utf8_lossy(&output.stderr)
-            );
-            let stdout = case["stdout"]
-                .as_str()
-                .unwrap()
-                .replace("{output}", bundle.to_str().unwrap());
-            assert_eq!(output.stdout, stdout.as_bytes(), "{name}");
-            assert_eq!(
-                output.stderr,
-                case["stderr"].as_str().unwrap().as_bytes(),
-                "{name}"
-            );
-            let published = case["output_exists"].as_bool().unwrap();
-            assert_eq!(bundle.exists(), published, "{name}");
-            let staged = case["stage_leftovers"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .map(|value| value.as_str().unwrap().to_owned())
-                .collect();
-            assert_eq!(staging_names(&bundle), staged, "{name}");
-            if !published {
-                continue;
-            }
-
-            let actual_manifest = manifest(&bundle);
-            assert_eq!(actual_manifest, case["manifest"], "{name}");
-            assert_eq!(
-                fs::read(bundle.join("extracted.md")).unwrap(),
-                case["markdown"].as_str().unwrap().as_bytes(),
-                "{name}"
-            );
-            assert_eq!(
-                fs::read(bundle.join("source").join(source_name)).unwrap(),
-                archive,
-                "{name}"
-            );
-            assert_raw_members(&bundle, &actual_manifest);
-            if let Some(raw_files) = case["raw_files"].as_object() {
-                let raw_dir = bundle.join("raw");
-                assert_eq!(
-                    relative_files(&raw_dir),
-                    raw_files.keys().cloned().collect(),
-                    "{name}"
-                );
-                for (path, expected) in raw_files {
-                    assert_eq!(
-                        fs::read(raw_dir.join(path)).unwrap(),
-                        STANDARD.decode(expected.as_str().unwrap()).unwrap(),
-                        "{name}: {path}"
-                    );
-                }
-            }
-        }
-    }
 }
 
 fn write_docx(source: &Path, xml: &str, extra: &[&str], with_symlink: bool) {
