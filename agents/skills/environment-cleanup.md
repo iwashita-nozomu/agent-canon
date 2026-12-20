@@ -15,78 +15,23 @@ downstream implementation ../../.codex/config.toml host skill configuration
 @dependency-end
 -->
 
-## Purpose
-
-Dockerfile外に分散したdependency install、venv生成、Feature、host bootstrap、
-post-create lifecycleを除去し、次の期待構造へ戻します。
-
-```text
-Dockerfile -> canonical image -> docker run <canonical-full-test-command> -> pass
-```
-
-通常更新は復旧世代を保持し、明示された撤去は対象の専用資源まで削除します。
-
-## Use When
-
-- Docker、CI、Dev Container、Compose、dependency manifestを整理する
-- container起動後のinstallやworkspace-local environmentを除去する
-- host/CI/Dev Containerに分散したtoolchainをcanonical imageへ統合する
-- runtime capabilityのownerとfull test routeを一本化する
-- 環境を再構築・置換し、旧環境を廃棄する
-
 ## Route
 
-対象が alternate installer や lifecycle setup の削除なら、その実在する owner と
-affected consumers を確認し、変更した construction path の除去を read back します。
-dependency の配置が変わる場合だけ `dependency-design` を使い、image target や
-command を変える場合だけその consumer を `environment-maintenance` の同じ contract
-へ移行します。canonical image を置換・再構築する作業では、その image を build して
-`docker run` から repository 標準テストを実行し、廃棄は[Rebuild cleanup](#rebuild-cleanup)
-の exact-target route で完了します。
+Trace each obsolete installer, image or environment to its owner and active
+consumers. Move required dependencies into the [selected image](dependency-design.md)
+and update consumers through [environment maintenance](environment-maintenance.md).
+Verify normal operation through the project entry point.
 
 ## Rebuild cleanup
+AgentCanon keeps the previous image until the replacement succeeds, then
+releases it. Rebuild older versions from the corresponding Git revision.
 
-AgentCanon の通常更新では現行と直前の復旧世代を保持し、期限切れの所有資源を GC で整理します。
-完全撤去を依頼された場合は、未送信ログ、必要データ、復旧範囲を確認してから次を実施します。
+Before replacement, identify the existing and candidate resources by ID and
+path. Preserve pending logs, user data, shared resources and the generations
+required by the installed recovery policy. Transfer needed state and switch
+consumers before removing dedicated resources.
 
-1. 既存の設定・管理情報から、置換する旧環境と新環境のexact ID/path、専用資源、
-   共有資源、必要データの移行先を特定します。imageはtag書換え前のIDも保持し、
-   新環境が再利用する同一image・共有layer等を旧環境の専用資源と混同しません。
-   対象外の環境まで棚卸ししません。
-1. 必要データを移行し、使用中の処理・参照を切り替えるか安全に停止してから、
-   旧container/image、専用volume/network、venv/install tree、旧登録・リンクなど、
-   対象に実在する旧環境の実体と専用資源を削除します。共有資源・利用者データ・
-   他者所有物を巻き込む一括pruneやdirectory丸ごとの削除は行いません。
-1. 停止、改名、別directoryへの退避、backup/rollback用の温存を削除扱いにせず、
-   後続taskやGC待ちへ先送りしません。復旧は正本から再構築し、旧環境の実体を残しません。
-   失敗した候補環境のtask専用残骸も同じcleanupで削除します。
-1. 対象のexact ID/pathと旧参照・登録を読み戻し、不在を確認します。新環境の正常稼働や
-   tagの切替だけでは削除証拠になりません。削除失敗・残存・権限不足は再構築未完了とし、
-   対象、実行結果、原因、次操作を既存task/Issueへ記録して該当ownerで解消します。
-   記録だけで完了にせず、新しいchecker・schema・cleanup wrapperも追加しません。
-
-## Tool Commands
-
-Run only commands that prove the changed placement or image contract. The
-affected repository’s existing dependency validator applies once when placement
-changes. For AgentCanon’s typed build-input manifest, use the validation entry in
-[dependency-design](dependency-design.md#tool-commands) instead of also running its wrapper.
-Image build and full-test execution apply to an image replacement.
-
-```bash
-docker build -f <Dockerfile> --target <canonical-target> -t <image> .
-docker run --rm <runtime-wiring> <image> <canonical-full-test-command>
-```
-
-## Completion
-
-For an image replacement, the canonical image builds and its configured
-`docker run` test command passes without extra setup. For a narrower cleanup,
-read back the affected alternate construction paths and run the selected
-validation. Explicit retirement also requires exact old-environment and
-exclusive-resource deletion and absence readback as described above.
-
-## Boundary
-
-environment policyは`environment-maintenance`、dependency placementは`dependency-design`が所有します。
-このskillはcleanup unitとvalidation routeを接続し、別のenvironment schemaを定義しません。
+For authorized removal, recheck ownership and active references, then remove
+only the selected containers, images, volumes, networks, links and registrations.
+Include failed candidate resources owned by this task. Confirm removal by ID
+and path, and report any remaining resource and cause.

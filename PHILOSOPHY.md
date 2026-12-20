@@ -6,7 +6,7 @@ responsibility Defines the top-level AgentCanon philosophy for users, maintainer
 upstream design README.md AgentCanon source tree overview and first-read path.
 downstream design AGENTS.md repository runtime instruction entrypoint.
 downstream design ROOT_AGENTS.md root agent instruction source.
-downstream design agents/README.md workflow, skill, and runtime hub.
+downstream design agents/TASK_WORKFLOWS.md workflow contract owners.
 downstream design documents/README.md documentation ownership and policy index.
 downstream design documents/conventions/software-engineering-principles.md language- and paradigm-neutral engineering principles and decision precedence.
 downstream design documents/runtime/private-feedback-knowledge.md private knowledge and feedback contract.

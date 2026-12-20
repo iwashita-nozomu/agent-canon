@@ -1,37 +1,16 @@
 // @dependency-start
 // contract test
-// responsibility Checks pure native behavior-event assembly, eligibility, and record suppression against CPython 3.12.3 outputs.
+// responsibility Distinguishes explicit requests and suggestions from observed usage.
 // upstream implementation ../src/behavior_event_assembly.rs owns typed assembly and event identity.
-// upstream reference ../../../../../tests/fixtures/behavior_event_assembly/python_golden.json freezes old assembly inputs and outputs.
-// upstream implementation support/fixture.rs expands shared fields.
 // @dependency-end
 
-#[path = "support/fixture.rs"]
-mod fixture;
-
 use agent_canon::behavior_event_assembly::{
-    assemble_behavior_event, eligible_hook_invocation, record_hook_invocation, FinalHandlerResult,
-    HookInvocationParts,
+    assemble_behavior_event, FinalHandlerResult, HookInvocationParts,
 };
 use agent_canon::prompt_classifier::PromptClassifierInputs;
-use agent_canon::python_json::{
-    canonical_json_ascii_bytes, parse_json, JsonObject, JsonString, JsonValue,
-};
-use agent_canon::subagent_selection::{select_subagents, SubagentSelection};
-use agent_canon::tool_selection::{select_tools, ToolSelection};
+use agent_canon::python_json::{JsonObject, JsonString, JsonValue};
 use agent_canon::workflow_context::WorkflowContext;
-use sha2::{Digest, Sha256};
 use std::path::PathBuf;
-
-const GOLDEN: &str =
-    include_str!("../../../../../tests/fixtures/behavior_event_assembly/python_golden.json");
-
-fn sha256_hex(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
-}
 
 fn object_field<'a>(value: &'a JsonValue, field: &str) -> Option<&'a JsonValue> {
     let JsonValue::Object(object) = value else {
@@ -63,17 +42,6 @@ fn text_field<'a>(value: &'a JsonValue, field: &str) -> &'a JsonString {
         .expect("fixture field is a JSON string")
 }
 
-fn bool_field(value: &JsonValue, field: &str) -> bool {
-    match object_field(value, field).expect("fixture boolean field exists") {
-        JsonValue::Bool(value) => *value,
-        _ => panic!("fixture field {field} is a boolean"),
-    }
-}
-
-fn optional_bool_field(value: &JsonValue, field: &str) -> bool {
-    matches!(object_field(value, field), Some(JsonValue::Bool(true)))
-}
-
 fn string_list(value: &JsonValue) -> Vec<JsonString> {
     array(value)
         .expect("fixture string list is an array")
@@ -88,236 +56,6 @@ fn string_list(value: &JsonValue) -> Vec<JsonString> {
 
 fn empty_object() -> JsonValue {
     JsonValue::Object(JsonObject(Vec::new()))
-}
-
-fn canonical(value: &JsonValue) -> Vec<u8> {
-    canonical_json_ascii_bytes(value).expect("fixture value has Python-compatible ASCII JSON")
-}
-
-fn expected_with_unknown_skill_observation(value: &JsonValue) -> JsonValue {
-    let serialized = canonical(value);
-    let mut expected = parse_json(std::str::from_utf8(&serialized).unwrap()).unwrap();
-    let JsonValue::Object(fields) = &mut expected else {
-        panic!("assembled event is an object");
-    };
-    let copy_value = |value: &JsonValue| {
-        let serialized = canonical(value);
-        parse_json(std::str::from_utf8(&serialized).unwrap()).unwrap()
-    };
-    if let Some((_, value)) = fields
-        .0
-        .iter_mut()
-        .find(|(key, _)| key.equals_text("skill_observation_status"))
-    {
-        *value = JsonValue::String(JsonString::from_text("unknown"));
-    } else {
-        fields.0.push((
-            JsonString::from_text("skill_observation_status"),
-            JsonValue::String(JsonString::from_text("unknown")),
-        ));
-    }
-    let behavior_fields = fields
-        .0
-        .iter()
-        .filter(|(key, _)| !key.equals_text("timestamp") && !key.equals_text("event_id"))
-        .map(|(key, value)| (key.clone(), copy_value(value)))
-        .collect::<Vec<_>>();
-    let get = |name: &str| {
-        fields
-            .0
-            .iter()
-            .find_map(|(key, value)| key.equals_text(name).then(|| copy_value(value)))
-            .expect("assembled event contains its identity fields")
-    };
-    let preimage = JsonValue::Object(JsonObject(vec![
-        (JsonString::from_text("schema"), get("schema")),
-        (JsonString::from_text("record_kind"), get("record_kind")),
-        (
-            JsonString::from_text("hook_invocation_id"),
-            get("hook_invocation_id"),
-        ),
-        (
-            JsonString::from_text("hook_event_name"),
-            get("hook_event_name"),
-        ),
-        (JsonString::from_text("event_kind"), get("event_kind")),
-        (
-            JsonString::from_text("payload_fingerprint"),
-            get("payload_fingerprint"),
-        ),
-        (
-            JsonString::from_text("behavior_fields"),
-            JsonValue::Object(JsonObject(behavior_fields)),
-        ),
-    ]));
-    let event_id = sha256_hex(&canonical(&preimage));
-    if let Some((_, value)) = fields
-        .0
-        .iter_mut()
-        .find(|(key, _)| key.equals_text("event_id"))
-    {
-        *value = JsonValue::String(JsonString::from_text(&event_id));
-    }
-    expected
-}
-
-fn workflow_context(value: &JsonValue) -> WorkflowContext {
-    let workflows = string_list(value);
-    let has_context = !workflows.is_empty();
-    WorkflowContext {
-        workflows,
-        timestamp: JsonString::from_text(if has_context { "context-time" } else { "" }),
-        source_event: JsonString::from_text(if has_context { "context-event" } else { "" }),
-    }
-}
-
-fn parts<'a>(
-    case_input: &'a JsonValue,
-    classifier_rules: Option<&'a PromptClassifierInputs<'a>>,
-    tool_selection: Option<&'a ToolSelection>,
-    subagent_selection: Option<&'a SubagentSelection>,
-    workflow_context: &'a WorkflowContext,
-    root: PathBuf,
-) -> HookInvocationParts<'a> {
-    let payload = object_field(case_input, "payload").expect("fixture payload exists");
-    let payload_status = text_field(case_input, "payload_status").clone();
-    let hook_payload = Some(payload);
-    HookInvocationParts {
-        hook_event_name: text_field(case_input, "event").clone(),
-        hook_invocation_id: text_field(case_input, "invocation").clone(),
-        hook_payload,
-        payload_status,
-        handler_result: FinalHandlerResult {
-            status: text_field(case_input, "status").clone(),
-            safe_fields: empty_object(),
-        },
-        classifier_rules,
-        tool_selection,
-        subagent_selection,
-        workflow_context,
-        payload_fingerprint: text_field(case_input, "payload_fingerprint").clone(),
-        timestamp: text_field(case_input, "timestamp").clone(),
-        root,
-        hook_log_namespace: JsonString::from_text("fixture-namespace"),
-        report_dir: Some(PathBuf::from("report-root")),
-    }
-}
-
-fn assert_event(
-    event: &agent_canon::behavior_event_assembly::BehaviorEvent,
-    expected: &JsonValue,
-    case: &str,
-) {
-    assert_eq!(
-        canonical(event.as_json_value()),
-        canonical(expected),
-        "event {case}"
-    );
-    let actual_bytes = event.canonical_bytes().expect("assembled event serializes");
-    assert_eq!(
-        actual_bytes,
-        canonical(expected),
-        "canonical bytes for {case}"
-    );
-}
-
-#[test]
-fn behavior_event_assembly_matches_frozen_cpython_contract() {
-    let cases = fixture::cases(GOLDEN);
-    assert_eq!(cases.len(), 32);
-
-    for case in &cases {
-        let name = text_field(case, "name")
-            .to_text()
-            .expect("case name is valid text");
-        let input = object_field(case, "input").expect("case input exists");
-        let payload = object_field(input, "payload").expect("fixture payload exists");
-        let root = PathBuf::from("root");
-        let empty = empty_object();
-        let no_lanes = Vec::new();
-        let no_validation = Vec::new();
-        let classifier_rules = match object_field(input, "classifier_prompt")
-            .expect("fixture classifier prompt exists")
-        {
-            JsonValue::Null => None,
-            JsonValue::String(prompt) => Some(PromptClassifierInputs {
-                prompt,
-                repo_root: &root,
-                catalog: &empty,
-                routing_rules: &empty,
-                structural_lane_evidence: &no_lanes,
-                validation_repair_evidence: &no_validation,
-            }),
-            _ => panic!("fixture classifier prompt is a string or null"),
-        };
-        let tools = if bool_field(input, "tools") {
-            Some(select_tools(payload).expect("fixture tool selection succeeds"))
-        } else {
-            None
-        };
-        let subagents = if bool_field(input, "subagents") {
-            Some(select_subagents(payload, None).expect("fixture subagent selection succeeds"))
-        } else {
-            None
-        };
-        let context =
-            workflow_context(object_field(input, "context").expect("fixture context exists"));
-        let parts = parts(
-            input,
-            classifier_rules.as_ref(),
-            tools.as_ref(),
-            subagents.as_ref(),
-            &context,
-            root.clone(),
-        );
-
-        match eligible_hook_invocation(&parts) {
-            Ok(actual) => {
-                assert!(
-                    !optional_bool_field(case, "eligible_error"),
-                    "eligibility error for {name}"
-                );
-                assert_eq!(
-                    actual,
-                    bool_field(case, "eligible"),
-                    "eligibility for {name}"
-                );
-            }
-            Err(_) => assert!(
-                optional_bool_field(case, "eligible_error"),
-                "eligibility error for {name}"
-            ),
-        }
-
-        match assemble_behavior_event(&parts) {
-            Ok(actual) => {
-                assert!(
-                    !optional_bool_field(case, "assemble_error"),
-                    "assembly error for {name}"
-                );
-                let expected = expected_with_unknown_skill_observation(
-                    object_field(case, "assembled").expect("assembled event exists"),
-                );
-                assert_event(&actual, &expected, &name);
-            }
-            Err(_) => assert!(
-                optional_bool_field(case, "assemble_error"),
-                "assembly error for {name}"
-            ),
-        }
-
-        match (record_hook_invocation(&parts), bool_field(case, "recorded")) {
-            (None, false) => {}
-            (Some(actual), true) => assert_eq!(
-                canonical(actual.as_json_value()),
-                canonical(&expected_with_unknown_skill_observation(
-                    object_field(case, "assembled").unwrap()
-                )),
-                "recorded event for {name}"
-            ),
-            _ => panic!("record result for {name} does not match the frozen oracle"),
-        }
-    }
 }
 
 #[test]

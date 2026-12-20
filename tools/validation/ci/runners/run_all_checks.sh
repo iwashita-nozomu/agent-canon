@@ -11,13 +11,10 @@
 # upstream implementation ../../../runtime/dispatch/agent-canon/src/convention_compliance.rs validates convention/workflow gate wiring
 # upstream implementation ../../../runtime/dispatch/agent-canon/src/catalog/tool_catalog.rs validates structured tool catalog
 # upstream implementation ../../../runtime/dispatch/agent-canon/src/tool_proof_coverage.rs reports catalog proof obligations
-# upstream implementation ../../../runtime/dispatch/agent-canon/src/tool_drift.rs validates tool/convention trace contracts
 # upstream implementation ../../../runtime/dispatch/agent-canon/src/responsibility_scope.rs validates responsibility-scope coverage
 # upstream implementation ../../../runtime/dispatch/agent-canon/src/eval_accumulation.rs writes required eval family reports before accumulation validation
 # upstream implementation ../../../runtime/dispatch/agent-canon/src/eval_accumulation_check.rs validates eval result accumulation
 # upstream implementation ../../../runtime/dispatch/agent-canon/src/runtime_log_archive.rs manages mounted hook/eval log archive branches
-# upstream implementation ../../../runtime/dispatch/agent-canon/src/skill_frontmatter.rs validates runtime skill YAML frontmatter
-# upstream implementation ../../../runtime/dispatch/agent-canon/src/workflow_selection_eval.rs validates workflow selection routing cases
 # upstream implementation ../../../runtime/dispatch/agent-canon/src/github_workflow_check.rs runs GitHub workflow analyzers
 # upstream implementation ../../../../bootstrap/container/image/Dockerfile defines the shared tool image
 # upstream implementation ../../../runtime/dispatch/agent-canon/src/bootstrap_runtime.rs owns lifecycle readback
@@ -336,12 +333,6 @@ else
   echo "❌ convention compliance wiring checks 失敗"
   EXIT_CODE=1
 fi
-if run_agent_canon check-skill-frontmatter --root "${WORKSPACE_ROOT}" 2>&1; then
-  echo "✅ runtime skill frontmatter checks 成功"
-else
-  echo "❌ runtime skill frontmatter checks 失敗"
-  EXIT_CODE=1
-fi
 if run_agent_canon tool-catalog 2>&1; then
   echo "✅ tool catalog checks 成功"
 else
@@ -352,12 +343,6 @@ if run_agent_canon tool-proof-coverage 2>&1; then
   echo "✅ tool proof coverage checks 成功"
 else
   echo "❌ tool proof coverage checks 失敗"
-  EXIT_CODE=1
-fi
-if run_agent_canon tool-drift --root "${WORKSPACE_ROOT}" 2>&1; then
-  echo "✅ tool/convention drift checks 成功"
-else
-  echo "❌ tool/convention drift checks 失敗"
   EXIT_CODE=1
 fi
 if run_agent_canon responsibility-scope --root "$WORKSPACE_ROOT" 2>&1; then

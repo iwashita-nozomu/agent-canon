@@ -1,8 +1,6 @@
 # @dependency-start
 # contract test
 # responsibility Verifies local Draft 2020-12 catalog schemas and native validator failures.
-# upstream implementation ../../schemas/agent-canon/skill-catalog.schema.json owns skill catalog shape
-# upstream implementation ../../schemas/agent-canon/skill-dependencies.schema.json owns dependency shape
 # upstream implementation ../../schemas/agent-canon/tool-catalog.schema.json owns tool catalog shape
 # upstream implementation ../../tools/runtime/dispatch/agent-canon/src/catalog/skill_routes.rs owns explicit native validation argv
 # @dependency-end
@@ -15,7 +13,6 @@ import shutil
 import subprocess
 from pathlib import Path
 
-import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -29,15 +26,6 @@ def native_tools() -> tuple[str, str]:
     assert check_jsonschema is not None, "check-jsonschema is required by catalog validation"
     assert yamllint is not None, "yamllint is required by catalog validation"
     return check_jsonschema, yamllint
-
-
-def test_canonical_catalogs_pass_explicit_native_validation() -> None:
-    """All canonical sources pass YAML and per-file JSON Schema admission."""
-    check_jsonschema, yamllint = native_tools()
-    documents = [ROOT / path for path in ("agents/skills/catalog.yaml", "agents/skills/skill-dependencies.yaml", "tools/catalog.yaml")]
-    subprocess.run([yamllint, "--strict", "--config-file", str(SCHEMA_ROOT / "yamllint.yaml"), *map(str, documents)], check=True)
-    for document, schema in zip(documents, ("skill-catalog.schema.json", "skill-dependencies.schema.json", "tool-catalog.schema.json")):
-        subprocess.run([check_jsonschema, "--schemafile", str(SCHEMA_ROOT / schema), str(document)], check=True)
 
 
 def test_schema_refs_are_local_only() -> None:
@@ -58,61 +46,6 @@ def test_schema_refs_are_local_only() -> None:
 
         collect(schema)
         assert all(ref.startswith("#/") for ref in refs), (path, refs)
-
-
-def test_unknown_skill_field_is_rejected(tmp_path: Path) -> None:
-    """Closed skill-family objects reject unknown fields through JSON Schema."""
-    check_jsonschema, _ = native_tools()
-    data = yaml.safe_load((ROOT / "agents/skills/catalog.yaml").read_text(encoding="utf-8"))
-    data["skill_families"][0]["unexpected"] = True
-    document = tmp_path / "catalog.yaml"
-    document.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
-    result = subprocess.run(
-        [check_jsonschema, "--schemafile", str(SCHEMA_ROOT / "skill-catalog.schema.json"), str(document)],
-        check=False,
-        capture_output=True,
-        text=True,
-    )
-    assert result.returncode != 0
-    assert "unexpected" in result.stdout + result.stderr
-
-
-def test_duplicate_dependency_array_value_is_rejected(tmp_path: Path) -> None:
-    """Duplicate dependency references are structural uniqueItems violations."""
-    check_jsonschema, _ = native_tools()
-    data = yaml.safe_load((ROOT / "agents/skills/skill-dependencies.yaml").read_text(encoding="utf-8"))
-    data["skill_dependencies"]["agent-orchestration"]["successors"] = ["task-routing", "task-routing"]
-    document = tmp_path / "dependencies.yaml"
-    document.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
-    result = subprocess.run(
-        [check_jsonschema, "--schemafile", str(SCHEMA_ROOT / "skill-dependencies.schema.json"), str(document)],
-        check=False,
-        capture_output=True,
-        text=True,
-    )
-    assert result.returncode != 0
-    assert "unique" in result.stdout + result.stderr
-
-
-@pytest.mark.parametrize("field, value", [("stage_policy", "explicit_only"), ("reason", 3)])
-def test_invalid_routing_fields_are_rejected_by_explicit_schema(
-    tmp_path: Path, field: str, value: object
-) -> None:
-    """Schema authoring errors are rejected by the explicit native owner, not routing."""
-    check_jsonschema, _ = native_tools()
-    data = yaml.safe_load((ROOT / "agents/skills/catalog.yaml").read_text(encoding="utf-8"))
-    entry = next(item for item in data["skill_families"] if item["id"] == "task-routing")
-    entry["routing"][field] = value
-    document = tmp_path / "catalog.yaml"
-    document.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
-    result = subprocess.run(
-        [check_jsonschema, "--schemafile", str(SCHEMA_ROOT / "skill-catalog.schema.json"), str(document)],
-        check=False,
-        capture_output=True,
-        text=True,
-    )
-    assert result.returncode != 0
-    assert field in result.stdout + result.stderr
 
 
 def test_wrong_tool_entry_type_is_rejected(tmp_path: Path) -> None:

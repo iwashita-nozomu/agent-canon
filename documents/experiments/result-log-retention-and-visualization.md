@@ -71,8 +71,8 @@ JSONL and accumulated eval archive branch policy belong to
 - `tests/logs/[YYYYMMDD]-[HHMMSS]/` stores test-run raw logs, JSONL extracts,
   and exit-code records.
 
-Do not use `reports/` as the raw-data home for topic-specific experiments.
-Do not put raw experiment result trees directly under `documents/notes/`.
+The location of a file does not change its retention class: wrapping raw
+results in a report archive does not make them reader-facing evidence.
 
 ## Required Bundle Shape
 
@@ -124,8 +124,10 @@ directly from inside a container and tunneling to the container IP.
 
 - Keep source-of-truth reports and summaries in tracked paths only when they are
   durable project knowledge or release evidence.
-- Keep bulky raw run outputs untracked unless the task explicitly requires
-  publishing them.
+- Do not upload raw research outputs to GitHub, regardless of size or branch.
+  This includes per-run logs, case-level output, checkpoints, and bundles that
+  contain them. Keep them in approved external storage; GitHub may contain
+  report summaries, presentation figures, and external archive references.
 - Link-audit reports, transient Docker build logs, pycache, and local notebook
   checkpoints are runtime artifacts and remain outside the source checkout;
   clean their task-scoped external runtime directory before closeout.

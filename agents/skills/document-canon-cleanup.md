@@ -10,59 +10,16 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/structure
 @dependency-end
 -->
 
-
-## Purpose
-
-文書の正本、generated evidence、root view、重複見出し、stale 名称の境界を
-確認します。編集対象と正本が既に分かっている範囲は直接確認し、候補や
-所有者が曖昧な範囲だけ inventory で調べます。
-
-## Use When
-
-- 文書整理を行う
-- root view、generated report、eval result、closed issue record が正本文書と混ざって見える
-- ある文書を編集してよいか、正本へ戻すべきか判断したい
-- README、workflow、skill、tool docs の重複や stale path を探したい
-
-## Core Tool
-
-```bash
-agent-canon structured-analysis document-inventory --root .
-```
-
-保存が必要なときだけ、`--runtime-root` で指定した外部ランタイム内に
-`--json-out`（後続ツール向け）か `--markdown-out`（人が読む場合）を指定します。
-
-`--fail-on-findings` は gate 用です。通常の整理 pass では、まず report を出して分類を読みます。
-
-## Classification Rules
-
-- `accumulated_eval_result`: `.agent-canon/log-archive/eval-results/` の蓄積結果。正本 policy ではなく evidence。
-- `generated_report`: `reports/` 配下。再生成または evidence として扱い、source policy にしません。
-- `github_issue_record`: repository-qualified GitHub Issue URL/number。GitHubを正本とし、source treeに履歴mirrorを作りません。
-- `duplicate_heading_candidate`: H1 が重複する active 文書。merge、retitle、または両方が必要な理由を明記します。
-- `stale_name_candidate`: path 名が backup / copy / legacy / old / snapshot / stale を示す候補。現行正本か確認します。
-
 ## Cleanup Route
 
-Use `agent-canon structured-analysis document-inventory` when the candidate set
-or source/evidence/generated boundary is unresolved, or when the request asks for
-an inventory report. Classify only the findings in that selected scope. Leave
-accumulated evaluation results, generated reports, and closed Issue records with
-their source owners; if one must change, update its generator, manifest, open
-Issue record, or canonical document instead. Fix stale command references or
-duplicate headings only in the affected surface. Re-run inventory
-only when the cleanup changes the inventory result or the selected validation
-requires that readback.
+Trace the claims in each document to their sources and consumers.
+Use `agent-canon structured-analysis document-inventory --root .` to find
+candidate duplicates and stale names. Confirm overlap from content and
+ownership. Combine shared guidance at the source and link to it from each
+distinct context.
 
-## Selected Checks
-
-Choose the check that establishes the changed property. These commands are
-examples for their respective owners, not a required sequence for every document
-edit.
-
-```bash
-agent-canon check-convention-compliance
-```
-
-残す finding は、生成 evidence のように「非正本だが必要」なものだけにします。
+Keep historical evidence and generated results with their storage owner.
+Preserve useful rationale and update inbound links when moving or deleting
+content. Use [structure planning](structure-planning.md) where the audience
+or responsibility changes and [Markdown checks](md-style-check.md) for
+rendering and links.

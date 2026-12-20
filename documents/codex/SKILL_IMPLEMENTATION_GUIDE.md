@@ -13,8 +13,6 @@ AgentCanon の正本は `agents/skills/` と catalog、project 固有 skill の�
 
 ## 正本
 
-- 人間向けハブ: [agents/README.md](../../agents/README.md)
-- canonical layout: [agents/canonical/README.md](../../agents/canonical/README.md)
 - skill registry: [agents/canonical/skills.md](../../agents/canonical/skills.md)
 - human skill canon: [agents/skills/README.md](../../agents/skills/README.md)
 - machine-readable skill catalog: `agents/skills/catalog.yaml`
@@ -60,4 +58,3 @@ project 固有 skill は repository または対象 subtree に置きます。
 ## 整理ルール
 
 - AgentCanon public skill の追加は `agents/skills/<skill>.md` と `catalog.yaml`、project 固有 skill の追加はその repository の `.agents/skills/` で行います。
-- Skill 編集の検査は変更した契約から選びます。補助診断は [Optional Rejection Prediction](../../agents/COMMUNICATION_PROTOCOL.md#optional-rejection-prediction) に従い、文書編集の開始条件にしません。

@@ -1,7 +1,6 @@
 // @dependency-start
 // contract implementation
 // responsibility Provides Python difflib SequenceMatcher matching blocks and ratio for Unicode-scalar strings without custom junk.
-// downstream implementation ../tests/python_sequence_matcher_native.rs freezes CPython matching blocks and binary64 ratios.
 // @dependency-end
 
 use std::collections::HashMap;

@@ -39,28 +39,12 @@ language = "python"
 summary = "Python OOP readability checker documentation."
 
 [[tool]]
-id = "oop-python-rule-inventory"
-classification = "public"
-tool = "tools/runtime/dispatch/agent-canon/src/rule_inventory.rs"
-doc = "documents/tools/oop/python/rule_inventory.md"
-language = "python"
-summary = "Python OOP rule inventory documentation."
-
-[[tool]]
 id = "oop-cpp-readability"
 classification = "public"
 tool = "tools/runtime/dispatch/agent-canon/src/oop/cpp/readability.rs"
 doc = "documents/tools/oop/cpp/readability.md"
 language = "cpp"
 summary = "C++ OOP readability checker documentation."
-
-[[tool]]
-id = "oop-cpp-rule-inventory"
-classification = "public"
-tool = "tools/runtime/dispatch/agent-canon/src/rule_inventory.rs"
-doc = "documents/tools/oop/cpp/rule_inventory.md"
-language = "cpp"
-summary = "C++ OOP rule inventory documentation."
 
 [[tool]]
 id = "repo-structure-contract"

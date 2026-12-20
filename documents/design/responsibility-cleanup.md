@@ -186,9 +186,6 @@ identity を保った候補だけを再レビューへ進めます。この全�
 
 ## Validation and Rollback
 
-validation は変更面の既存 checker（`tools/bin/agent-canon check-skill-frontmatter`）を使い、necessary presence、forbidden presence、
-sufficient behavior を owner の契約に従って分類します（`tools/runtime/dispatch/agent-canon/src/catalog/skill_materialization.rs`）。公開 skill surface では catalog、
-dependency map、materialized shim、host-wiring source/input、[依存グラフのreadback](skill-tool-invocation-graph.md) を同じ source snapshot から検証します。失敗は owner で直し、同じ検査を再実行します。
 RC-09 の置換・廃止では、正本、不要な旧コードの除去、必要な利用側移行を検証し、廃止済み入口の負例と移行漏れを区別します。
 
 `tools/runtime/dispatch/agent-canon/src/catalog/skill_materialization.rs` の生成 target は

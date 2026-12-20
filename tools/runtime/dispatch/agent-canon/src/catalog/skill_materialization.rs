@@ -4,8 +4,6 @@
 // upstream implementation ./skill_routes.rs provides validated catalog, route, and dependency values
 // upstream design ../../../../../../documents/design/skill-runtime-shim-materialization.md owns the v3 record and projection contract
 // upstream implementation ../source_mutation.rs owns exact source paths and atomic materialization
-// downstream implementation ../skill_frontmatter.rs reports generated shim drift
-// downstream implementation ../../../../../../tests/agent_tools/test_skill_shim_materializer.py exercises the native CLI and independent migration/readback oracles
 // @dependency-end
 
 use super::skill_routes::{
@@ -38,13 +36,7 @@ const TEMPLATE_ID: &str = "skill-runtime-shim-md-v4";
 const SCHEMA_ID: &str = "agent_canon.skill_runtime_shim";
 const LEGACY_RECORD_SCHEMA_ID: &str = "agent_canon.skill_runtime_shim.materialization_record";
 pub const SELECTOR: &str = "skill-shim-materializer";
-const MATERIALIZER_USAGE: &str = "usage: agent-canon skill-shim-materializer {check,materialize,readback} [--root ROOT] --all [--output-root ROOT] [--format text|json] [--source-mutation-capability-json JSON]";
-
-/// The generated catalog-sized projection paths that differ from canonical rendering.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct SkillMaterializationCheck {
-    pub content_delta_paths: Vec<String>,
-}
+const MATERIALIZER_USAGE: &str = "usage: agent-canon skill-shim-materializer {materialize,readback} [--root ROOT] --all [--output-root ROOT] [--format text|json] [--source-mutation-capability-json JSON]";
 
 /// One fail-closed input, rendering, or readback error.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -114,7 +106,6 @@ pub enum SkillShimMaterializerFailure {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum MaterializerCommand {
-    Check,
     Materialize,
     Readback,
 }
@@ -297,45 +288,6 @@ struct RecordProvenance {
     materializer_id: String,
 }
 
-/// Render and compare every catalog-defined runtime Skill projection without writing files.
-pub fn check(root: &Path) -> Result<SkillMaterializationCheck, SkillMaterializationError> {
-    let plan = build_plan(root, None)?;
-    let drift = drift_paths(&plan)?;
-    Ok(SkillMaterializationCheck {
-        content_delta_paths: drift,
-    })
-}
-
-/// Return the complete native materializer check payload without writing files.
-pub fn check_payload(
-    root: &Path,
-    output_root: Option<&Path>,
-) -> Result<serde_json::Value, SkillMaterializationError> {
-    let plan = build_plan(root, output_root)?;
-    staged_readback(&plan)?;
-    let drift = drift_paths(&plan)?;
-    let record_digests = plan
-        .skills
-        .iter()
-        .map(|skill| (skill.skill.clone(), skill.record_digest.clone()))
-        .collect::<BTreeMap<_, _>>();
-    let projection_digests = plan
-        .skills
-        .iter()
-        .map(|skill| (skill.skill.clone(), skill.projection_digest.clone()))
-        .collect::<BTreeMap<_, _>>();
-    Ok(json!({
-        "schema": "agent_canon.skill_runtime_shim.check",
-        "version": 3,
-        "source_snapshot_digest": plan.source_snapshot_digest,
-        "record_digests": record_digests,
-        "projection_digests": projection_digests,
-        "content_delta_count": drift.len(),
-        "content_delta_paths": drift,
-        "status": if drift.is_empty() { "pass" } else { "fail" },
-    }))
-}
-
 /// Read every generated target and return the fixed-size readback manifest.
 pub fn readback_payload(
     root: &Path,
@@ -487,12 +439,14 @@ pub fn fixed_point_payload(
     }))
 }
 
-/// Run the retained all-skill check, materialize, or readback command.
+/// Run the Skill materialize or readback command.
 pub fn run(args: &[String]) -> i32 {
     let options = match parse_materializer_args(args) {
         Ok(Some(options)) => options,
         Ok(None) => {
-            println!("{MATERIALIZER_USAGE}\n\nRender, check, or materialize the v3 public Skill shim set.");
+            println!(
+                "{MATERIALIZER_USAGE}\n\nRead back or materialize the v3 public Skill shim set."
+            );
             return 0;
         }
         Err(error) => {
@@ -505,7 +459,6 @@ pub fn run(args: &[String]) -> i32 {
         return print_materializer_failure("all_required", "");
     }
     let result = match options.command {
-        MaterializerCommand::Check => check_payload(&options.root, options.output_root.as_deref()),
         MaterializerCommand::Readback => {
             readback_payload(&options.root, options.output_root.as_deref())
         }
@@ -531,13 +484,12 @@ fn parse_materializer_args(args: &[String]) -> Result<Option<MaterializerOptions
         return Err("the following arguments are required: command".to_owned());
     };
     let command = match command.as_str() {
-        "check" => MaterializerCommand::Check,
         "materialize" => MaterializerCommand::Materialize,
         "readback" => MaterializerCommand::Readback,
         "-h" | "--help" => return Ok(None),
         value => {
             return Err(format!(
-                "invalid choice: '{value}' (choose from 'check', 'materialize', 'readback')"
+                "invalid choice: '{value}' (choose from 'materialize', 'readback')"
             ))
         }
     };
@@ -882,23 +834,6 @@ pub fn render_catalog(root: &Path) -> Result<SkillShimCatalog, SkillMaterializat
             })
             .collect(),
     })
-}
-
-fn drift_paths(plan: &MaterializationPlan) -> Result<Vec<String>, SkillMaterializationError> {
-    let mut drift = Vec::new();
-    for skill in &plan.skills {
-        let target = plan.output_root.join(&skill.path);
-        let differs = if !target.is_file() {
-            true
-        } else {
-            fs::read(&target).map_err(io_error)?.as_slice() != skill.content.as_bytes()
-        };
-        if differs {
-            drift.push(relative_path(&plan.output_root, &target));
-        }
-    }
-    drift.sort();
-    Ok(drift)
 }
 
 struct ExistingTarget {

@@ -103,10 +103,6 @@ Docstring の意味契約へ混ぜません。
 - 対象差分と呼び出し元を確認し、挙動を足さない pass-through wrapper や重複 helper は、
   例外処理・契約・可読性を保ったまま既存実装へ統合できるか判断します。
 - helper / local function は、推測したカテゴリではなく、実際の責務を表す名前にします。
-- `tools/runtime/authority/task_authority.py` と
-  `tools/runtime/dispatch/agent-canon/src/responsibility_scope.rs` はこの規約の edit-time owner です。
-- 原因調査と必要な検証は上記 owner に従います。パスからの予測は
-  [Optional Rejection Prediction](../../agents/COMMUNICATION_PROTOCOL.md#optional-rejection-prediction) の補助診断であり、cause evidence の代替ではありません。
 
 ## SOLID 設計契約
 

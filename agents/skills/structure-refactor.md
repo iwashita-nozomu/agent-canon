@@ -18,50 +18,17 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/dependenc
 @dependency-end
 -->
 
-## Purpose
-
-Use `structure-refactor` for repository path/ownership/source-view changes. Separate deterministic state reconciliation from genuinely ambiguous structure design.
-
-## Deterministic drift fast path
-
-When all of these are known—canonical owner, expected state, canonical repair operation, and readback—repair directly:
-
-1. detect the drift;
-2. run the canonical repair/sync operation;
-3. read back the expected owner/path/view state;
-4. resume the original task.
-
-Examples include a stale generated/root view or a known missing projection with an existing sync owner. Do not require a full structure-repair packet or a negative receipt for this path.
-
-When ownership/source is ambiguous, sources are mixed, responsibilities overlap,
-multiple target layouts are plausible, or a repair would create a second source
-of truth, read [structure-planning](structure-planning.md#minimal-structure-decision) for that
-unresolved boundary; do not turn a known repair into a full planning exercise.
-
 ## Review scope
 
-Default review scope is the changed subtree plus affected direct consumers/reverse edges and the owner boundary. Expand to recursive full-tree inventory only when root ownership changes, a broad move crosses scopes, or concrete evidence indicates overlap, an uncovered path, or broken reverse edges.
+Identify the source, generated views and consumers for each affected path.
+Compare the intended layout with actual imports, generation commands and
+public entry points. Regenerate deterministic views from the responsible
+source. Resolve conflicting ownership before moving files.
 
-Unrelated stale findings do not automatically become acceptance blockers for a bounded refactor; route durable residuals to their owner.
+Use [refactor-loop](refactor-loop.md) for implementation changes and
+[document cleanup](document-canon-cleanup.md) for competing descriptions.
+Split documents by reader and responsibility following the
+[document structure rule](../../documents/conventions/common/05_docs.md#文書構造の判断).
 
-## Overloaded documents
-
-When a file couples independently needed responsibilities and causes unrelated
-reading, apply [Document Split Decision](../../documents/conventions/common/05_docs.md#文書構造の判断).
-Locate the exact mixed sections and incoming reader routes, then move details to
-their existing owner and remove the old copy. Update affected callers with a
-condition and direct section link; do not replace one large read with mandatory
-reads of every split file. Review representative applicable and inapplicable
-routes, including a mid-task change of responsibility, without a full-tree audit.
-
-## README and prose diagnostics
-
-Routine directory README path/link/ownership-statement updates use direct review plus the normal targeted docs checks. Run `prose_reasoning_graph` only when a substantive reader-flow rewrite leaves a specific ordering/bridge hypothesis unresolved. Do not run it once per changed README, do not require an output directory per file, and do not treat graph non-execution as failure.
-
-## Visualization
-
-Architecture/responsibility diagrams are selected only when they materially clarify the changed ownership/dependency relation. Delegate selected diagram rendering/coverage/readback to `code-visualization`; no filtered map becomes a second canon.
-
-## Completion
-
-Read back the repaired/moved paths, affected ownership/source boundary, reverse consumers relevant to the change, and the selected validation result. Full-tree and prose-graph evidence appear only when their concrete activation condition was met.
+Update affected links, registrations and generation inputs. Verify the
+resulting paths, consumer behavior and absence of retired references.

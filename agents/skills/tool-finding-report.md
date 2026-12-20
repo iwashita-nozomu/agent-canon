@@ -12,142 +12,23 @@ downstream implementation ../../.codex/personal/skills/tool-finding-report/SKILL
 @dependency-end
 -->
 
-## Reader Map
+## Procedure
 
-- Purpose: use selected tools to produce complete findings for the chosen scope,
-  ranking them when the request or repair decision needs prioritization.
-- Section path: Purpose, Use When, and Boundary define ownership; Finding Packet
-  and Procedure define selected artifacts and conditional ranking; Refactor
-  Integration explains how repair workflows consume the packet.
-- Use when: baseline findings, mechanical priority order, before/after impact,
-  or prompt-feedback evidence is needed before or after implementation.
-- Boundary: this skill reports findings and ranks them when needed; repair
-  choice belongs to the caller workflow, `refactor-loop`, or the relevant
-  implementation skill.
-
-## Purpose
-
-tool、checker、hook、static analysis、構造解析を使って選択した scope の問題を探します。
-raw result と structured artifact は依頼や handoff が必要とするときにまとめ、mechanical
-priority order、reader-facing report、before / after impact は依頼または repair/handoff の
-判断が必要とするときに加えます。
-
-この skill は実装修正を担当しません。実装は `refactor-loop`、通常 task execution、
-または該当 workflow が担当し、この skill の finding packet を入力にします。
-
-## Use When
-
-- user が tool で問題を探して報告するよう求めたとき
-- refactor / implementation の前に full baseline finding と mechanical priority order
-  を固定するとき
-- 実装後に finding が増えたか、priority が悪化したかを見たいとき
-- tool / hook / reviewer / subagent feedback を、次の handoff prompt や shared
-  skill / workflow prompt に戻す必要があるとき
-
-## Boundary
-
-- raw result、summary artifact、manifest、overwrite policy は
-  `result-artifact-writeout` の責務です。
-- reader-facing な narrative report、limitations、claim strength は
-  `report-writing` の責務です。
-- behavior-preserving な実装修正、repair slice、review gate、実際にどれを直すかの
-  取捨選択は `refactor-loop` または呼び出し元 workflow の責務です。
-- この skill は finding を自動で「削除対象」とは扱いません。tool は候補と根拠を
-  出し、実装側が責務境界、数理契約、API 契約を見て採否を決めます。
+Identify all requested decisions and the evidence needed for each. Reuse
+current findings and run the appropriate tool on the affected scope.
+Check the actual inputs, environment, exit status and output coverage.
+Trace reported symptoms through [dependency analysis](dependency-analysis.md#method)
+before assigning a cause.
 
 ## Finding Packet
 
-For an authorized Issue operation, use [issue-finding-report](issue-finding-report.md#publish-and-close).
-This finding packet does not publish or select a repository. Use
-the request, changed paths, or current owner boundary to select scope; use
-`repo-wide` only when requested or authorized by the parent scope and needed to
-answer the question. Preserve every result within the selected scope. Group identical
-owner/root-cause/fix records once and retain their evidence paths. A warning is
-a closeout obligation only when it is actionable or blocking.
+Connect each actionable finding to its source location, reachable effect and
+violated requirement. Combine symptoms with the same cause. Distinguish
+confirmed findings, limited coverage and tool failures. Preserve independent
+exit codes for a batch.
 
-tool finding report は、選択した scope の finding を一つの packet にまとめます。
-この skill は scope 内の finding を勝手に削らず、repair slice や実際の修正対象は
-上位 workflow が選びます。mechanical priority order は、依頼または repair decision
-が順位付けを必要とするときに作ります。
-
-以下の packet fields は選択した結果と handoff に必要なものを使います。
-inactive な比較、priority、warning、prompt feedback の空 placeholder は作りません。
-既存の downstream schema を使う場合は、その schema の必須値を維持します。
-
-- `scope`: selected path/range, baseline ref, excludes, dependency roots; `repo-wide`
-  scope の要求または decision need があればその根拠も残す
-- `commands`: 実行 command、cwd、exit status、tool version または commit
-- `raw_artifacts`: tool の raw text / JSON / JSONL
-- `structured_artifacts`: 正規化 JSON、full table、summary
-- `impact_artifacts`: before / after comparison、added / removed finding。比較が明示
-  されたときだけ作る補助 artifact
-- `mechanical_summary`: count and full finding table for the selected scope;
-  include mechanical priority order and actionability signals when ranking is
-  needed
-- `tool_warning_ledger`: actionable/blocking warning に継続が必要な場合だけ、
-  owner、status、repair/evidence route を記録する。非 blocking warning は
-  closeout gate にせず、必要なら raw output に残す
-- `priority_policy`: deterministic ranking inputs and weights when this run ranks
-  findings
-- `interpretation`: agent の解釈。観測事実と推論を分ける
-- `prompt_feedback_decision`: 根拠のある再発要因や、選択した downstream schema が要求する場合のみ記録
-- `handoff_boundary`: this skill reports findings and ranks them when needed;
-  the consumer skill decides repair slices, implementation, deferral, or
-  prompt/tool repair
-
-## Procedure
-
-Select only the steps that can affect the requested result. When deriving a
-structured artifact, retain its source result first; ranking, narrative
-reporting, warning tracking, and prompt feedback are conditional decisions, not
-stages every tool run must complete.
-
-1. Select scope from the request, parent scope, changed paths, and decision need.
-   Use repo-wide scope only when authorized by that scope and needed to answer
-   the question. Record the selected paths and excludes; set a comparison ref or
-   worktree only for an explicit before/after question.
-1. When the requested report, persistence owner, or implementation handoff needs
-   a durable raw result, save it first with `result-artifact-writeout`. Preserve
-   failed or partial output when it bears on that decision.
-   実装修正に渡すときは、失敗したコマンドと確認できなかった保証を既存の finding に記録します。
-1. Create the structured artifacts for the selected tool families and scope.
-   Do not truncate results within that scope; omit unrelated tool families.
-   - Python structure changes: review the scoped `git diff -- PATH`. Use the
-     project's installed Ruff for selected lint rules and inspect callers with
-     `git grep`; use dependency review only if the edit may cross module boundaries.
-   - Algorithm modules: `python-algorithm-contract-check`
-   - Module groups: `python-module-groups-check`
-   - OOP readability: `tools/bin/agent-canon oop-<language>-readability --format json`
-   - Dependency surface: `run_repo_dependency_review.sh` and related manifest tools
-1. When priority order is requested or needed to choose repair work, rank the
-   selected findings using the relevant available signals and retain the ranking
-   rule. Otherwise preserve the tool's ordering and report whether it supplied
-   priority.
-1. report では機械結果と agent interpretation を分けます。reader-facing report に
-   する場合は `report-writing` を使います。
-   - Use `report-writing` for a requested reader-facing narrative or
-     interpretation; a validation summary, command log, excerpt, or raw JSON
-     path alone does not provide that report. A requested Markdown or table
-     export can stay in its selected format without adding narrative.
-   - Use `structure-planning` before drafting when the report has an unresolved
-     reader-flow or comparison decision; a nontrivial finding packet alone does
-     not require a separate structure contract.
-   - report は full structured artifact を参照してよいですが、underlying artifact
-     は削らず、report 側に full table の保存先と取捨選択境界を明記します。
-1. 判断に必要な finding の原因・根拠・不確実性を担当へ返します。固定の分類は
-   選択した downstream schema が必要とする場合に限ります。継続対応が必要な warning は
-   既存の担当記録へ戻します。prompt / Skill / tool の変更は、この読み取り役ではなく
-   認可された担当が決めて実施します。
-
-## Refactor Integration
-
-When the selected findings drive a refactor, `refactor-loop` consumes this
-packet. Capture a baseline when it can distinguish the change, and rerun only
-the tools whose evidence can show whether the changed contract or next repair
-decision moved. Create before/after impact only when that comparison is
-requested. Preserve findings in the selected scope; the caller chooses which
-ones to repair.
-
-For a write-capable handoff, carry the packet path and the current repair
-boundary, including forbidden semantic changes and any established new-finding
-constraint. Include prompt feedback only when a prompt gap was found.
+Use [result writeout](result-artifact-writeout.md) for retained evidence,
+[report writing](report-writing.md) for reader-facing reports and
+[issue reporting](issue-finding-report.md) for authorized GitHub updates.
+For implementation changes use [code cleanup](code-cleanup.md) and verify
+the resulting behavior through the same entry point.

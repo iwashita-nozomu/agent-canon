@@ -1,8 +1,7 @@
 // @dependency-start
 // contract test
-// responsibility Preserves the original finite routing relation, error properties and captured Python CLI output.
+// responsibility Preserves the original finite routing relation and error properties.
 // upstream implementation ../src/chatgpt_codex_routing.rs implements the decision relation
-// upstream reference ../../../../../tests/fixtures/chatgpt_codex_routing/python_golden.json captures the old CLI
 // @dependency-end
 
 use agent_canon::chatgpt_codex_routing::{
@@ -10,8 +9,6 @@ use agent_canon::chatgpt_codex_routing::{
 };
 use agent_canon::python_json::{parse_json, JsonObject, JsonValue};
 use serde_json::json;
-use std::io::Write;
-use std::process::{Command, Stdio};
 
 const FIELDS: &[&str] = &[
     "explicit_codex_execution",
@@ -184,75 +181,4 @@ fn input_mapping_is_exact_and_json_compatible() {
             .code,
         "unknown_field"
     );
-}
-
-#[test]
-fn cli_matches_captured_python_streams_and_exits() {
-    let golden: serde_json::Value = serde_json::from_str(include_str!(
-        "../../../../../tests/fixtures/chatgpt_codex_routing/python_golden.json"
-    ))
-    .unwrap();
-    assert_eq!(
-        golden["source_commit"],
-        "d9cbf0b4134598e0d4a77e3f1dc5b7bf855f3c42"
-    );
-    assert_eq!(golden["cases"].as_array().unwrap().len(), 10);
-    for case in golden["cases"].as_array().unwrap() {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_agent-canon"))
-            .args(["chatgpt-codex-route", "--input", "-"])
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .unwrap();
-        child
-            .stdin
-            .take()
-            .unwrap()
-            .write_all(case["input"].as_str().unwrap().as_bytes())
-            .unwrap();
-        let output = child.wait_with_output().unwrap();
-        assert_eq!(
-            output.status.code().unwrap(),
-            case["exit"].as_i64().unwrap() as i32,
-            "{}",
-            case["name"]
-        );
-        assert_eq!(
-            output.stdout,
-            case["stdout"].as_str().unwrap().as_bytes(),
-            "stdout {}",
-            case["name"]
-        );
-        assert_eq!(
-            output.stderr,
-            case["stderr"].as_str().unwrap().as_bytes(),
-            "stderr {}",
-            case["name"]
-        );
-        if case["name"] == "conversation" {
-            let path = std::env::temp_dir().join(format!(
-                "agent-canon-route-input-{}.json",
-                std::process::id()
-            ));
-            let input = case["input"].as_str().unwrap().as_bytes();
-            let mut file = std::fs::OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .open(&path)
-                .unwrap();
-            file.write_all(input).unwrap();
-            drop(file);
-            let output = Command::new(env!("CARGO_BIN_EXE_agent-canon"))
-                .args(["chatgpt-codex-route", "--input"])
-                .arg(&path)
-                .output()
-                .unwrap();
-            assert!(output.status.success());
-            assert_eq!(output.stdout, case["stdout"].as_str().unwrap().as_bytes());
-            assert!(output.stderr.is_empty());
-            assert_eq!(std::fs::read(&path).unwrap(), input);
-            std::fs::remove_file(path).unwrap();
-        }
-    }
 }

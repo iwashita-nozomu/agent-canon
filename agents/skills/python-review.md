@@ -13,39 +13,20 @@ upstream design ../../documents/design/runtime-debugging.md conditional standard
 @dependency-end
 -->
 
-## Purpose
-
-Review Python diffs against the owning API/type/runtime contract and the exact validation route selected by the parent workflow. This reviewer does not expand every Python change into full-suite, OOP, SOLID, or layout work.
-
 ## Validation selection
 
-Run the exact parent-selected commands and any additional static/read-only confirmation needed by the changed mechanism. Pyright, Ruff/quality checks, convention checks, targeted tests, or docstring review are selected when their contracts are reachable. `pytest tests/` is not automatically added by this reviewer.
+Apply [change review](change-review.md) to the public API, types, state,
+dependencies and failure behavior. Use the agreed commands and the relevant
+project tools for type, lint, documentation and test evidence.
 
 ## Runtime debugging
 
-When a failure needs live frame inspection or fatal-signal tracebacks, read only
-[Python debugging](../../documents/design/runtime-debugging.md#python-debugging)
-and its execution boundary. Use the existing interpreter and runner; do not add
-packages for standard `pdb` or `faulthandler`. Select system observation only for
-process, file-descriptor, or syscall evidence that the current diagnosis needs.
-This is not a debugging gate for every Python diff or permission for extra reruns.
-
-## OOP/SOLID sensitivity
-
-Select OOP/SOLID evidence only when the diff changes inheritance/substitutability, responsibility ownership, stateful lifecycle/mutation, dependency inversion/DI, factory/plugin boundaries, or a public object model. Annotation-only edits, bounded dataclass/parser models, simple typed payloads, and ordinary helper functions do not activate SOLID review by category alone.
+Use the [existing interpreter and runner](../../documents/design/runtime-debugging.md#python-debugging)
+for live frames or fatal signals. Trace an observed failure to its cause.
 
 ## Readability
 
-Helper placement is guidance, not a blocking contract. A helper need not immediately follow its sole caller, and shared helpers need not be physically placed after public entries. Raise a blocking readability finding only for a concrete failure such as:
-
-- cyclic or inverted dependencies;
-- duplicated responsibility/logic that can diverge;
-- public/private API ambiguity;
-- state ownership or side effects that are materially hard to trace;
-- naming/layout that demonstrably obscures a safety/correctness boundary.
-
-Do not create a line/order checker or exact-layout test.
-
-## Review outcome
-
-Report findings first, distinguish blocking from advisory items, and tie each blocking item to the API/type/runtime contract or a concrete maintenance failure. When a finding needs durable follow-up escalation, read [change-review](change-review.md); ordinary resolved Python findings do not require issue publication. The dependency dictionary exposes this as a conditional candidate, not a prerequisite or automatic review activation.
+Check replacement boundaries, ownership and side effects where they change.
+Use [OOP diagnostics](oop-readability-check.md) for requested mechanical
+evidence. Tie blocking findings to reachable regressions or a concrete
+maintenance risk such as divergent logic or ambiguous ownership.

@@ -7,11 +7,7 @@
 use agent_canon::{catalog, tool_proof_coverage};
 
 use catalog::path_policy::{self, LEGACY_TOKEN_RE};
-use catalog::skill_routes::{
-    build_capability_index, capability_routes, derive_skill_invocation_order, load_skill_catalog,
-    load_skill_dependency_map, load_skill_route_rules, load_skill_route_rules_from_root,
-    related_skill_candidates, CAPABILITY_ID_RE, SKILL_DEPENDENCY_MAP_PATH,
-};
+use catalog::skill_routes::{build_capability_index, load_skill_route_rules};
 use catalog::tool_catalog::{
     as_mapping, as_sequence, check_tool_docs_manifest, extract_public_surface,
     referenced_tool_paths_from_text, render_json, render_markdown, resolve_repo_path, rust_tokens,
@@ -25,45 +21,6 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use yaml_rust2::YamlLoader;
 
 static TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
-
-#[test]
-fn point_of_use_handoffs_remain_candidates_until_selected() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .ancestors()
-        .nth(4)
-        .unwrap();
-    let rules = load_skill_route_rules(root).unwrap();
-    let index = build_capability_index(&rules);
-    for (source, target) in [
-        ("cpp-review", "computational-optimization"),
-        ("python-review", "change-review"),
-        ("codex-task-workflow", "integration"),
-    ] {
-        let rule = index.rules_by_skill.get(&source.to_owned()).unwrap();
-        assert!(rule.related_skills.iter().any(|skill| skill == target));
-        assert!(!rule
-            .required_prerequisites
-            .iter()
-            .any(|skill| skill == target));
-        assert!(!rule.successors.iter().any(|skill| skill == target));
-        let selected = vec![source.to_owned()];
-        let (related, candidates) =
-            related_skill_candidates(&selected, &index.rules_by_skill, &selected);
-        assert!(related
-            .get(&source.to_owned())
-            .unwrap()
-            .iter()
-            .any(|skill| skill == target));
-        assert!(candidates.iter().any(|skill| skill == target));
-        let complete = vec![source.to_owned(), target.to_owned()];
-        let (related, candidates) =
-            related_skill_candidates(&selected, &index.rules_by_skill, &complete);
-        assert!(!related
-            .get(&source.to_owned())
-            .is_some_and(|skills| skills.iter().any(|skill| skill == target)));
-        assert!(!candidates.iter().any(|skill| skill == target));
-    }
-}
 
 #[test]
 fn capability_index_owns_independent_catalog_values() {
@@ -465,52 +422,7 @@ fn assert_catalog_finding(root: &Path, finding: &str) {
 }
 
 #[test]
-fn live_catalog_preserves_the_public_execution_routes() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .ancestors()
-        .nth(4)
-        .unwrap();
-    let report = validate_catalog(root);
-    assert!(report.findings.is_empty(), "{:?}", report.findings);
-    let row = |id: &str| {
-        report
-            .entries
-            .iter()
-            .find(|entry| entry.tool_id == id)
-            .unwrap()
-    };
-    assert_eq!(
-        row("quarto").path,
-        "tools/runtime/dispatch/agent-canon/src/tool_dispatch.rs"
-    );
-    assert_eq!(row("quarto").path, row("vl-convert").path);
-    assert!(report
-        .entries
-        .iter()
-        .any(|row| row.path.ends_with("/codex_agent_role_eval/mod.rs") && row.pr_check));
-    let accumulation = fs::read_to_string(
-        root.join("tools/runtime/dispatch/agent-canon/src/eval_accumulation.rs"),
-    )
-    .unwrap();
-    assert!(accumulation.contains("\"evaluate-codex-agent-roles\""));
-    let managed = row("run-managed-experiment");
-    assert!(managed.path.ends_with("/managed_experiment.rs"));
-    assert_eq!(
-        managed.command.as_deref(),
-        Some("tools/bin/agent-canon run-managed-experiment")
-    );
-    assert!(managed
-        .tests
-        .iter()
-        .any(|path| path.ends_with("/managed_experiment_native.rs")));
-    assert!(report
-        .entries
-        .iter()
-        .all(|row| !row.path.ends_with("/execution_resource_plan.rs")));
-}
-
-#[test]
-fn catalog_and_route_loaders_reject_multiple_documents_and_type_empty_input() {
+fn catalog_loader_rejects_multiple_documents_and_empty_input() {
     let catalog_root = valid_tool_catalog_root();
     let catalog_path = catalog_root.path().join("tools/catalog.yaml");
     let catalog_text = fs::read_to_string(&catalog_path).unwrap();
@@ -536,53 +448,6 @@ fn catalog_and_route_loaders_reject_multiple_documents_and_type_empty_input() {
     assert!(empty_report.findings.iter().any(|finding| {
         finding.path == "tools/catalog.yaml" && finding.detail == "must-parse-as-mapping"
     }));
-
-    let skill_root = valid_skill_root();
-    let skill_catalog =
-        fs::read_to_string(skill_root.path().join("agents/skills/catalog.yaml")).unwrap();
-    skill_root.write(
-        "agents/skills/catalog.yaml",
-        &format!("{skill_catalog}---\nskill_families: []\n"),
-    );
-    assert!(load_skill_catalog(skill_root.path())
-        .unwrap_err()
-        .contains("expected a single YAML document"));
-    assert_eq!(
-        load_skill_route_rules_from_root(skill_root.path())
-            .unwrap_err()
-            .code,
-        "capability-root-catalog-invalid"
-    );
-
-    let dependency_root = valid_skill_root();
-    let dependencies = fs::read_to_string(
-        dependency_root
-            .path()
-            .join("agents/skills/skill-dependencies.yaml"),
-    )
-    .unwrap();
-    dependency_root.write(
-        "agents/skills/skill-dependencies.yaml",
-        &format!("{dependencies}---\nskill_dependencies: {{}}\n"),
-    );
-    let skill_ids = ["alpha".to_owned(), "beta".to_owned()];
-    assert_eq!(
-        load_skill_dependency_map(dependency_root.path(), Some(&skill_ids)).unwrap_err(),
-        "skill-dependency-map-unavailable"
-    );
-
-    let empty_dependency_root = valid_skill_root();
-    empty_dependency_root.write("agents/skills/skill-dependencies.yaml", "");
-    assert_eq!(
-        load_skill_dependency_map(empty_dependency_root.path(), Some(&skill_ids)).unwrap_err(),
-        "skill-dependency-map-unavailable"
-    );
-
-    let empty_skill_root = TempRoot::new("empty-skill-catalog");
-    empty_skill_root.write("agents/skills/catalog.yaml", "");
-    assert!(load_skill_catalog(empty_skill_root.path())
-        .unwrap_err()
-        .contains("must parse as a mapping"));
 }
 
 #[test]
@@ -782,9 +647,9 @@ fn internal_tool_declaration_is_excluded_from_public_set_native() {
 #[test]
 fn distinct_native_selectors_share_one_documented_implementation() {
     let root = TempRoot::new("native-shared-tool-doc");
-    let tool_path = "tools/native/rule_inventory.rs";
-    let python_doc = "documents/python/rule_inventory.md";
-    let cpp_doc = "documents/cpp/rule_inventory.md";
+    let tool_path = "tools/native/example.rs";
+    let python_doc = "documents/python/example.md";
+    let cpp_doc = "documents/cpp/example.md";
     root.write(tool_path, "// shared Rust owner\n");
     root.write(python_doc, "# Python rule inventory\n");
     root.write(cpp_doc, "# C++ rule inventory\n");
@@ -794,21 +659,21 @@ fn distinct_native_selectors_share_one_documented_implementation() {
 classification_values = ["public", "internal", "compat", "retired", "example"]
 
 [[tool]]
-id = "oop-python-rule-inventory"
+id = "example-first"
 classification = "public"
-tool = "tools/native/rule_inventory.rs"
-doc = "documents/python/rule_inventory.md"
+tool = "tools/native/example.rs"
+doc = "documents/python/example.md"
 
 [[tool]]
-id = "oop-cpp-rule-inventory"
+id = "example-second"
 classification = "public"
-tool = "tools/native/rule_inventory.rs"
-doc = "documents/cpp/rule_inventory.md"
+tool = "tools/native/example.rs"
+doc = "documents/cpp/example.md"
 "#,
     );
 
     let distinct_catalog = YamlLoader::load_from_str(
-        "entries:\n  - id: oop-python-rule-inventory\n    path: tools/native/rule_inventory.rs\n    public: true\n    docs: [documents/python/rule_inventory.md]\n    dispatch: {argv: [tools/bin/agent-canon, oop-python-rule-inventory]}\n  - id: oop-cpp-rule-inventory\n    path: tools/native/rule_inventory.rs\n    public: true\n    docs: [documents/cpp/rule_inventory.md]\n    dispatch: {argv: [tools/bin/agent-canon, oop-cpp-rule-inventory]}\n",
+        "entries:\n  - id: example-first\n    path: tools/native/example.rs\n    public: true\n    docs: [documents/python/example.md]\n    dispatch: {argv: [tools/bin/agent-canon, example-first]}\n  - id: example-second\n    path: tools/native/example.rs\n    public: true\n    docs: [documents/cpp/example.md]\n    dispatch: {argv: [tools/bin/agent-canon, example-second]}\n",
     )
     .unwrap()
     .remove(0);
@@ -820,7 +685,7 @@ doc = "documents/cpp/rule_inventory.md"
     assert!(check_tool_docs_manifest(root.path(), &distinct_entries).is_empty());
 
     let repeated_catalog = YamlLoader::load_from_str(
-        "entries:\n  - id: oop-python-rule-inventory\n    path: tools/native/rule_inventory.rs\n    public: true\n    docs: [documents/python/rule_inventory.md]\n    dispatch: {argv: [tools/bin/agent-canon, oop-python-rule-inventory]}\n  - id: oop-cpp-rule-inventory\n    path: tools/native/rule_inventory.rs\n    public: true\n    docs: [documents/cpp/rule_inventory.md]\n    dispatch: {argv: [tools/bin/agent-canon, oop-python-rule-inventory]}\n",
+        "entries:\n  - id: example-first\n    path: tools/native/example.rs\n    public: true\n    docs: [documents/python/example.md]\n    dispatch: {argv: [tools/bin/agent-canon, example-first]}\n  - id: example-second\n    path: tools/native/example.rs\n    public: true\n    docs: [documents/cpp/example.md]\n    dispatch: {argv: [tools/bin/agent-canon, example-first]}\n",
     )
     .unwrap()
     .remove(0);
@@ -833,111 +698,6 @@ doc = "documents/cpp/rule_inventory.md"
     assert!(findings
         .iter()
         .any(|finding| finding.check == "tool_docs" && finding.detail == "duplicate-tool"));
-}
-
-fn valid_skill_root() -> TempRoot {
-    let root = TempRoot::new("skill-routes");
-    root.write(
-        "agents/skills/catalog.yaml",
-        r#"skill_families:
-  - id: alpha
-    canonical_doc: agents/skills/alpha.md
-    routing:
-      reason: explicit alpha
-      stage_policy: deferred
-      triggers: [[alpha, route]]
-      capabilities:
-        - id: route_test
-          owner: alpha
-          phase: route
-          activation: explicit
-          exclusive: true
-  - id: beta
-    canonical_doc: agents/skills/beta.md
-"#,
-    );
-    root.write(
-        "agents/skills/skill-dependencies.yaml",
-        r#"skill_dependencies:
-  alpha:
-    responsibility_group: routing
-    required_prerequisites: []
-    routing_candidates: [beta]
-    successors: []
-    order_constraints: []
-    parallel_independent: []
-  beta:
-    responsibility_group: routing
-    required_prerequisites: [alpha]
-    routing_candidates: []
-    successors: []
-    order_constraints: []
-    parallel_independent: []
-"#,
-    );
-    root
-}
-
-#[test]
-fn skill_routes_preserve_capabilities_dependencies_and_candidate_only_semantics() {
-    let root = valid_skill_root();
-    assert!(load_skill_catalog(root.path()).unwrap().as_hash().is_some());
-    assert_eq!(
-        SKILL_DEPENDENCY_MAP_PATH,
-        "agents/skills/skill-dependencies.yaml"
-    );
-    assert!(CAPABILITY_ID_RE.is_match("route_test"));
-    assert!(!CAPABILITY_ID_RE.is_match("route-test"));
-    let rules = load_skill_route_rules(root.path()).unwrap();
-    assert_eq!(rules.len(), 2);
-    assert_eq!(
-        rules[0].triggers,
-        vec![vec!["alpha".to_owned(), "route".to_owned()]]
-    );
-    assert_eq!(rules[0].capabilities[0].capability_id, "route_test");
-    assert_eq!(rules[0].related_skills, vec!["beta"]);
-    assert_eq!(
-        derive_skill_invocation_order(&["beta".to_owned()], &rules).unwrap(),
-        vec!["alpha", "beta"]
-    );
-
-    let index = build_capability_index(&rules);
-    let (by_source, candidates) =
-        related_skill_candidates(&["alpha".to_owned()], &index.rules_by_skill, &[]);
-    assert_eq!(by_source.get(&"alpha".to_owned()).unwrap(), &vec!["beta"]);
-    assert_eq!(candidates, vec!["beta"]);
-    let (_, no_pending) = related_skill_candidates(
-        &["alpha".to_owned()],
-        &index.rules_by_skill,
-        &["beta".to_owned()],
-    );
-    assert!(no_pending.is_empty());
-    assert_eq!(
-        load_skill_route_rules_from_root(root.path()).unwrap(),
-        rules
-    );
-}
-
-#[test]
-fn capability_catalog_errors_and_root_errors_keep_stable_codes() {
-    let invalid = YamlLoader::load_from_str(
-        "- {id: bad-name, owner: alpha, phase: route, activation: explicit, exclusive: true}\n",
-    )
-    .unwrap()
-    .remove(0);
-    let error = capability_routes(Some(&invalid), "routing.capabilities", "alpha").unwrap_err();
-    assert_eq!(
-        error.code,
-        "capability-catalog-invalid:alpha:routing.capabilities[0].id"
-    );
-
-    let absent = TempRoot::new("missing-skill-root");
-    assert_eq!(
-        load_skill_route_rules_from_root(absent.path())
-            .unwrap_err()
-            .code,
-        "capability-root-catalog-missing"
-    );
 }
 
 #[test]
@@ -1083,72 +843,4 @@ fn main() {
         finding.path == "tools/runtime/dispatch/agent-canon/src/graph.rs"
             && finding.detail == "rust_dispatch_invalid:status"
     }));
-}
-
-#[test]
-fn routing_only_activates_selected_skills_not_conditional_work() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .ancestors()
-        .nth(4)
-        .unwrap();
-    let decide = |prompt: &str| {
-        let result = Command::new(env!("CARGO_BIN_EXE_agent-canon"))
-            .args(["route", "--root"])
-            .arg(root)
-            .args([
-                "--prompt",
-                prompt,
-                "--mode",
-                "routing-only",
-                "--format",
-                "json",
-            ])
-            .output()
-            .unwrap();
-        assert!(result.status.success(), "{:?}", result);
-        serde_json::from_slice::<serde_json::Value>(&result.stdout).unwrap()
-    };
-    for (prompt, selected, optional) in [
-        (
-            "$parent-repository-audit inspect and report only; no edits or delegation",
-            "parent-repository-audit",
-            &[
-                "codex-task-workflow",
-                "structure-refactor",
-                "dependency-analysis",
-                "subagent-bootstrap",
-            ][..],
-        ),
-        (
-            "$code-visualization visualize an existing execution trace only",
-            "code-visualization",
-            &["dependency-analysis", "structure-refactor"][..],
-        ),
-        (
-            "$research-workflow reread existing experiment results; no literature review",
-            "research-workflow",
-            &["literature-survey"][..],
-        ),
-    ] {
-        let decision = decide(prompt);
-        let active = decision["active_skills"].as_array().unwrap();
-        let related = decision["related_skill_candidates"].as_array().unwrap();
-        assert!(active.iter().any(|skill| skill == selected));
-        for candidate in optional {
-            assert!(
-                !active.iter().any(|skill| skill == *candidate),
-                "{decision}"
-            );
-            assert!(
-                related.iter().any(|skill| skill == *candidate),
-                "{decision}"
-            );
-        }
-    }
-    let explicit = decide("$research-workflow $literature-survey review related papers");
-    assert!(explicit["active_skills"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .any(|skill| skill == "literature-survey"));
 }

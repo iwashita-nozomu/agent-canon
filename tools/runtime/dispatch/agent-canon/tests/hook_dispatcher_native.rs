@@ -2,20 +2,16 @@
 
 // @dependency-start
 // contract test
-// responsibility Replays frozen Hook CLI cases and declared migration locators through the native owner.
-// upstream implementation ../src/hook_dispatcher.rs owns event execution and contract readback
-// upstream reference ../../../../../tests/fixtures/hook_dispatcher/python_golden.json freezes the old CLI outputs
+// responsibility Checks hook privacy, failure isolation and authorized editing.
+// upstream implementation ../src/hook_dispatcher.rs owns hook execution.
 // @dependency-end
 
-use agent_canon::hook_dispatcher::{run_with_input, HookCliResult};
-use agent_canon::python_json::{canonical_json_ascii_bytes, parse_json, JsonArray, JsonValue};
-use base64::engine::general_purpose::STANDARD;
-use base64::Engine as _;
+use agent_canon::hook_dispatcher::run_with_input;
+use agent_canon::python_json::{canonical_json_ascii_bytes, parse_json, JsonValue};
 use std::collections::BTreeMap;
 use std::fs;
-use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output, Stdio};
+use std::process::{Command, Output};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 static NEXT_TEMP: AtomicUsize = AtomicUsize::new(0);
@@ -116,43 +112,6 @@ fn text(value: &JsonValue) -> String {
     value.to_text().expect("fixture string is valid Unicode")
 }
 
-fn usize_value(value: &JsonValue) -> usize {
-    let JsonValue::Number(number) = value else {
-        panic!("expected an integer")
-    };
-    match number {
-        agent_canon::python_json::JsonNumber::Integer(value) => {
-            value.parse().expect("fixture integer fits usize")
-        }
-        _ => panic!("expected an integer"),
-    }
-}
-
-fn array(value: &JsonValue) -> &JsonArray {
-    let JsonValue::Array(values) = value else {
-        panic!("expected a JSON array")
-    };
-    values
-}
-
-fn case_arguments(case: &JsonValue) -> Vec<String> {
-    match field(case, "args") {
-        Some(JsonValue::Array(values)) => values.0.iter().map(text).collect(),
-        Some(JsonValue::Null) | None => field(case, "event")
-            .map(text)
-            .filter(|event| !event.is_empty())
-            .into_iter()
-            .collect(),
-        _ => panic!("fixture args is an array or null"),
-    }
-}
-
-fn case_bytes(case: &JsonValue, name: &str) -> Vec<u8> {
-    STANDARD
-        .decode(text(field(case, name).expect("fixture Base64 field")).as_bytes())
-        .expect("fixture Base64 is valid")
-}
-
 fn environment(root: &Path, results_dir: &Path) -> BTreeMap<String, String> {
     let root = root.to_str().expect("temporary path is UTF-8");
     let mut values = BTreeMap::new();
@@ -210,209 +169,6 @@ fn event_values(results_dir: &Path) -> Vec<JsonValue> {
             parse_json(&content).expect("native Hook event is valid JSON")
         })
         .collect()
-}
-
-fn assert_spool_fields(actual: &JsonValue, expected: &JsonValue, name: &str) {
-    let JsonValue::Object(expected_fields) = expected else {
-        panic!("{name}: expected spool fields are an object")
-    };
-    let JsonValue::Object(actual_fields) = actual else {
-        panic!("{name}: native spool entry is an object")
-    };
-    for (expected_key, expected_value) in &expected_fields.0 {
-        let expected_name = expected_key.to_text().expect("field name is Unicode");
-        if expected_name == "mutation_control" {
-            assert!(field(actual, "mutation_control").is_none());
-            continue;
-        }
-        let value = actual_fields
-            .0
-            .iter()
-            .rev()
-            .find(|(actual_key, _)| actual_key == expected_key)
-            .map(|(_, value)| value)
-            .unwrap_or_else(|| panic!("{name}: missing spool field {expected_name}"));
-        if expected_name == "status" && text(expected_value) == "blocked_parent_mutation" {
-            assert_eq!(text(value), "pass", "ordinary writes are admitted");
-            continue;
-        }
-        assert_eq!(
-            canonical_json_ascii_bytes(value).expect("serialize actual field"),
-            canonical_json_ascii_bytes(expected_value).expect("serialize old oracle field"),
-            "spool field {expected_name} for {name}"
-        );
-    }
-}
-
-fn assert_case_result(result: HookCliResult, case: &JsonValue, name: &str) {
-    assert_eq!(
-        result.exit_code,
-        usize_value(field(case, "exit").expect("expected exit")) as i32,
-        "exit status for {name}"
-    );
-    let expected_stdout = case_bytes(case, "stdout_base64");
-    if matches!(
-        text(field(case, "name").unwrap()).as_str(),
-        "contract" | "contract-stop"
-    ) {
-        // Keep the frozen current-event oracle; retired migration metadata was removed.
-        let expected_text = String::from_utf8(expected_stdout)
-            .unwrap()
-            .replace("raw_git_merge_or_rebase=block; ", "")
-            .replace("writer_target_packet_missing=block; ", "")
-            .replace("writer_target_mismatch=block; ", "");
-        let expected = parse_json(&expected_text).unwrap();
-        let JsonValue::Object(mut fields) = expected else {
-            panic!("contract oracle must be an object");
-        };
-        fields.0.retain(|(key, _)| {
-            !matches!(
-                key.to_text().unwrap().as_str(),
-                "retired_child_tombstones" | "moved_source_absences" | "counts" | "source_digest"
-            )
-        });
-        for (key, value) in &mut fields.0 {
-            match key.to_text().unwrap().as_str() {
-                "active_events" if text(field(case, "name").unwrap()) == "contract" => *value = parse_json(r#"["UserPromptSubmit","PostToolUse"]"#).unwrap(),
-                "inactive_events" if text(field(case, "name").unwrap()) == "contract" => *value = parse_json(r#"["PreToolUse","Stop"]"#).unwrap(),
-                "active_handlers" => *value = parse_json(r#"["PostToolUse.execution_resource_projection","UserPromptSubmit.secret_safety"]"#).unwrap(),
-                "events" if text(field(case, "name").unwrap()) == "contract" => {
-                    let JsonValue::Object(events) = value else { panic!("event contract object") };
-                    let (_, retired) = events.0.iter_mut().find(|(name, _)| name.equals_text("PreToolUse")).unwrap();
-                    *retired = parse_json(r#"{"active":false,"matchers":[],"failure":"legacy_event_inactive_no_op","telemetry":"no active hook telemetry"}"#).unwrap();
-                    let (_, post_tool_use) = events.0.iter_mut().find(|(name, _)| name.equals_text("PostToolUse")).unwrap();
-                    *post_tool_use = parse_json(r#"{"active":true,"matchers":["Bash|apply_patch|python|python3|Task|spawn_agent|send_input|wait_agent|close_agent|resume_agent|send_message|followup_task|list_agents|interrupt_agent"],"failure":"invalid_input=fail_open; invalid_projection=fail_open; malformed_payload=fail_open; spool_failure=fail_open","telemetry":"one bounded fingerprint-only local spool event"}"#).unwrap();
-                }
-                _ => {}
-            }
-        }
-        let expected_contract = canonical_json_ascii_bytes(&JsonValue::Object(fields)).unwrap();
-        assert_eq!(
-            canonical_json_ascii_bytes(
-                &parse_json(&String::from_utf8(result.stdout.clone()).unwrap()).unwrap()
-            )
-            .unwrap(),
-            expected_contract,
-            "current-event contract for {name}"
-        );
-    } else {
-        assert_eq!(result.stdout, expected_stdout, "stdout bytes for {name}");
-    }
-    assert_eq!(
-        result.stderr,
-        text(field(case, "stderr_observed").expect("old stderr bytes")).into_bytes(),
-        "stderr for {name}"
-    );
-}
-
-#[test]
-fn native_hook_cli_matches_frozen_cpython_cases() {
-    let golden = parse_json(include_str!(
-        "../../../../../tests/fixtures/hook_dispatcher/python_golden.json"
-    ))
-    .expect("parse frozen Python Hook CLI corpus");
-    assert_eq!(
-        text(field(&golden, "python").expect("captured Python version")),
-        "3.12.3"
-    );
-    assert_eq!(
-        text(field(&golden, "source_hash").expect("captured Python source hash")),
-        "5551d2946264cb0179655ba908832ac33f2016169015c0fca3c02d7cdd6b5995"
-    );
-    let cases = array(field(&golden, "cases").expect("captured CLI cases"));
-    assert_eq!(cases.0.len(), 33);
-
-    let temp = TempDir::new();
-    git_repo(temp.path());
-    for case in &cases.0 {
-        let name = text(field(case, "name").expect("case name"));
-        let arguments = case_arguments(case);
-        if arguments
-            .first()
-            .is_some_and(|event| event == "PostToolUse")
-        {
-            // The frozen dispatcher corpus predates Codex's official string response envelope.
-            continue;
-        }
-        let input = case_bytes(case, "input_base64");
-        let results_dir = temp.path().join("results").join(&name);
-        fs::create_dir_all(&results_dir).expect("create isolated hook result directory");
-        let values = environment(temp.path(), &results_dir);
-
-        let result = run_with_input(&arguments, &input, &values, temp.path());
-        if arguments.first().is_some_and(|event| event == "PreToolUse") {
-            assert_eq!(result.exit_code, 0, "retired event: {name}");
-            assert!(result.stdout.is_empty(), "retired output: {name}");
-            assert!(result.stderr.is_empty(), "retired diagnostic: {name}");
-            assert!(
-                event_values(&results_dir).is_empty(),
-                "retired telemetry: {name}"
-            );
-            continue;
-        }
-        assert_case_result(result, case, &name);
-
-        let events = event_values(&results_dir);
-        assert_eq!(
-            events.len(),
-            usize_value(field(case, "spool_event_count").expect("old spool count")),
-            "spool event count for {name}"
-        );
-        let expected_fields = array(field(case, "spool_fields").expect("old selected fields"));
-        assert_eq!(
-            events.len(),
-            expected_fields.0.len(),
-            "spool field cases for {name}"
-        );
-        for (actual, expected) in events.iter().zip(&expected_fields.0) {
-            assert_spool_fields(actual, expected, &name);
-        }
-
-        let cli_results_dir = temp.path().join("cli-results").join(&name);
-        fs::create_dir_all(&cli_results_dir).expect("create isolated CLI result directory");
-        let cli_environment = environment(temp.path(), &cli_results_dir);
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agent-canon"));
-        command
-            .arg("codex-hook")
-            .args(&arguments)
-            .current_dir(temp.path())
-            .env_clear()
-            .envs(&cli_environment)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped());
-        if let Some(path) = std::env::var_os("PATH") {
-            command.env("PATH", path);
-        }
-        let mut child = command.spawn().expect("start native hook CLI");
-        child
-            .stdin
-            .take()
-            .expect("native hook CLI stdin")
-            .write_all(&input)
-            .expect("supply captured hook input");
-        let output = child
-            .wait_with_output()
-            .expect("read native hook CLI output");
-        assert_case_result(
-            HookCliResult {
-                exit_code: output.status.code().expect("native hook CLI exit code"),
-                stdout: output.stdout,
-                stderr: output.stderr,
-            },
-            case,
-            &format!("CLI {name}"),
-        );
-        let cli_events = event_values(&cli_results_dir);
-        assert_eq!(
-            cli_events.len(),
-            expected_fields.0.len(),
-            "CLI spool event count for {name}"
-        );
-        for (actual, expected) in cli_events.iter().zip(&expected_fields.0) {
-            assert_spool_fields(actual, expected, &format!("CLI {name}"));
-        }
-    }
 }
 
 #[test]

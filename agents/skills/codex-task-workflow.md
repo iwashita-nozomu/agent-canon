@@ -13,52 +13,24 @@ downstream design ../../.codex/personal/skills/codex-task-workflow/SKILL.md runt
 @dependency-end
 -->
 
-
-## Purpose
-
-Carry a selected repository change through implementation, verification, and
-authorized delivery.
-
-## Use When
-
-Use after routing selects a repository change. Read-only advice keeps its scope.
-
 ## Execution route
 
-Work from the target, agreed outcome, and governing contract. Reuse the existing
-owner and tools. Use [Decision Order](agent-orchestration.md#decision-order) for
-a missing decision and [cause localization](dependency-analysis.md#method) when
-the failure owner is unclear.
-
-Use the [shared index](../../documents/conventions/README.md) to locate the
-specific convention relevant to the edit. Reuse the section during review.
+Use [Decision Order](agent-orchestration.md#decision-order) to establish
+the full task. Trace the current behavior and [its cause](dependency-analysis.md#method)
+through affected callers. Locate relevant [conventions](../../documents/conventions/README.md).
 
 ## Implementation and deletion
 
-Before adding code or moving a responsibility, use
-[code-decomposition](code-decomposition.md) to settle its placement and necessity.
-
-Keep caller changes and retirement in the same change. Use
-[change-review](change-review.md#procedure) to compare the final diff with the
-placement decision and remove obsolete code, redundant helpers or branches,
-unsupported stabilization, and unnecessary variables.
-
-## Coordination handoff
-
-When selected, use [subagent-bootstrap](subagent-bootstrap.md) for the handoff.
+Before adding code, explain its role and placement using
+[code-decomposition](code-decomposition.md). Apply the
+[implementation sequence](../canonical/CODEX_IMPLEMENTATION.md#5-implementation)
+to the owner, consumers and obsolete paths together.
+[Review the diff](change-review.md#procedure) for redundant branches, unused
+variables and unsupported stabilization.
 
 ## Validation and delivery
 
-Assess [completion readiness](../canonical/CODEX_COMPLETION.md#completion-readiness)
-against the requested result. Verify an implementation at its normal entry
-point or review the requested derivation itself. Use checks as evidence for
-the completed work.
-
-When a result fails or remains unverified, derive the required final state
-from the original requirement and compare it with the observed result using
-the [investigation guidance](../../ROOT_AGENTS.md#always-on-boundary).
-Repair the owning cause or choose a supported mechanism, then verify the
-original result at its normal entry point.
-
-Follow [Task Entry](../../ROOT_AGENTS.md#task-entry) when resuming or completing
-the task.
+Verify the requested behavior at its normal entry point or check the derivation.
+If evidence conflicts or falls short, revisit the assumptions, repair the
+cause and repeat the affected checks. Apply [completion readiness](../canonical/CODEX_COMPLETION.md#completion-readiness)
+to every requested outcome.

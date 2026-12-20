@@ -9,7 +9,6 @@ upstream design ../COMMUNICATION_PROTOCOL.md owns Fresh Subagent Context Capsule
 upstream design ../skills/user-guided-debugging.md owns guided cadence activation and execution ownership
 downstream design ../skills/subagent-bootstrap.md consumes the canonical private subagent startup route
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/catalog/skill_routes.rs strips private startup labels from prompt skill activation
-downstream implementation ../../tests/agent_tools/test_route.py checks historical startup labels are not public aliases
 @dependency-end
 -->
 

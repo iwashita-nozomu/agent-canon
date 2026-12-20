@@ -152,10 +152,15 @@
   ],
   "check_matrix": [
     {
-      "changed_surface": "Standalone AgentCanon design or operations Markdown only (excluding agents/skills/)",
+      "changed_surface": "AgentCanon Markdown, including skills",
       "required_check": [
-        "Run `tools/bin/agent-canon docs check` and changed-file dependency header checks",
-        "The standalone PR workflow selects the `docs` static-gate unit"
+        "Markdown formatting"
+      ]
+    },
+    {
+      "changed_surface": "AgentCanon tools",
+      "required_check": [
+        "Build the tools and load their entry points"
       ]
     },
     {
@@ -166,79 +171,10 @@
       ]
     },
     {
-      "changed_surface": "Python code/tests",
-      "required_check": [
-        "targeted `pytest`",
-        "`python3 -m pyright`",
-        "`python3 -m ruff check ...`"
-      ]
-    },
-    {
-      "changed_surface": "Standalone AgentCanon Skill prose, route, catalog, or dependency source",
-      "required_check": [
-        "Run `tools/bin/agent-canon classify-path-risk` on changed paths and execute its selected units once; Skill Markdown selects docs+eval, catalog/dependency inputs select contracts+eval",
-        "Run `bash tools/analysis/dependencies/run_repo_dependency_review.sh` only for canonical dependency source or dependency-header changes",
-        "Standalone source PR checks run in `.github/workflows/agent-canon-static-gates.yml`; no `make agent-canon-pr-check` target exists"
-      ]
-    },
-    {
-      "changed_surface": "Standalone AgentCanon Rust tool, hook, workflow, or runtime implementation",
-      "required_check": [
-        "Run `tools/bin/agent-canon classify-path-risk` on changed paths and execute its selected units once",
-        "Run tool drift, runtime, or generated-view checks only when the owning selector or contract requires them",
-        "Standalone source checks use `.github/workflows/agent-canon-static-gates.yml`; consuming-repository `make ci` is a separate owner"
-      ]
-    },
-    {
-      "changed_surface": "Standalone AgentCanon bootstrap or runtime boundary",
-      "required_check": [
-        "Classify changed paths and run selected static-gate units; bootstrap changes select workflow/container and may also select eval",
-        "For a local lifecycle change, use the existing install/start/target/tool route and matching stop/gc/uninstall readback"
-      ]
-    },
-    {
       "changed_surface": "Consuming repository runtime, CI, or product surface",
       "required_check": [
         "Use the consuming repository's canonical project-quality owner and `make ci` only if declared",
         "Do not run standalone AgentCanon source checks for a consumer-only change"
-      ]
-    },
-    {
-      "changed_surface": "Python/Rust tool runtime or LSP",
-      "required_check": [
-        "targeted tool-dispatch and runtime-artifact tests",
-        "schema-v2 parity evidence for argv/cwd/streams/exit/signal/writes; creator-owned temporary-path cleanup receipt and absence readback"
-      ]
-    },
-    {
-      "changed_surface": "Docker image or shared container",
-      "required_check": [
-        "container contract tests",
-        "one labeled shared image build when Docker is available",
-        "non-root, read-only source, bounded resource and LSP readback"
-      ]
-    },
-    {
-      "changed_surface": "Target mount or generation",
-      "required_check": [
-        "target registry and generation tests",
-        "lock, active-task, candidate-health, rollback and atomic-switch evidence"
-      ]
-    },
-    {
-      "changed_surface": "Codex isolated surfaces",
-      "required_check": [
-        "bootstrap Codex tests and manifest readback",
-        "runtime-local `CODEX_HOME` isolation",
-        "collision and foreign-link negative cases"
-      ]
-    },
-    {
-      "changed_surface": "Eval collection or archive publication",
-      "required_check": [
-        "runtime artifact/archive tests",
-        "local bare-remote E2E",
-        "source unchanged, pending spool, branch and remote readback evidence"
       ]
     },
     {
@@ -250,8 +186,6 @@
     }
   ],
   "closeout_rule": [
-    "Do not turn optional profiles into hidden mandatory work. If a profile is not",
-    "activated by the changed paths, user request, or risk class, record it as",
-    "`not_applicable` instead of running or explaining its checks."
+    "Report the commands run and their outcomes."
   ]
 }

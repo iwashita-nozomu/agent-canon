@@ -8,10 +8,7 @@
 // upstream design ../../../../../.codex/README.md summarizes hook behavior
 // upstream design ../../../../catalog.yaml owns structured tool registration
 // upstream implementation ../../../../validation/semantic/convention/convention_compliance_contracts.toml owns declarative checker inputs
-// upstream implementation skill_frontmatter.rs validates skill frontmatter
-// upstream implementation tool_drift.rs validates tool and convention trace contracts
 // downstream implementation ../../../../validation/ci/runners/run_all_checks.sh runs the convention gate
-// downstream implementation ../../../../../tests/agent_tools/test_check_convention_compliance.py checks independent source fixtures and missing contracts
 // @dependency-end
 
 use regex::Regex;

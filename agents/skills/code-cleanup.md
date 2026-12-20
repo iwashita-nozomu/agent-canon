@@ -14,25 +14,14 @@ downstream implementation ./skill-dependencies.yaml public skill dependency DAG
 @dependency-end
 -->
 
-## Purpose
-
-Clean the requested responsibility from its target source and governing
-contract. Keep cleanup within the requested unit.
-
 ## Route
 
-Use the shared [implementation and deletion sequence](../canonical/CODEX_IMPLEMENTATION.md#5-implementation)
-from the agreed final behavior, target source, current diff, and most recently
-incorporated path. RC-09 owns retirement and necessary caller migration.
+Trace the requested behavior through callers, public entry points, generated
+views and tests. Compare existing implementations before choosing what to
+keep. Preserve abstractions that own behavior, domain meaning or shared work.
 
-- Read control flow in the target and compare existing capabilities before
-  adding code. Do not add a compatibility layer as a cleanup step.
-- Remove relay-only packets, wrappers, types, and names. Keep abstractions only
-   for domain meaning, independent behavior, or a demonstrated shared responsibility.
-- For numerical code, establish the governing equations and required invariants.
-   When retiring numerical corrections, use [stabilization removal](computational-optimization.md#remove-unsupported-stabilization).
-   It specializes the same implementation sequence; follow it once.
-- Use [refactor-loop](refactor-loop.md) for structural migration and
-  [change-review](change-review.md) for the selected contract/retirement review.
-
-No new inventory, handoff schema, or full-repository scan is required by cleanup.
+Use [implementation and deletion](../canonical/CODEX_IMPLEMENTATION.md#5-implementation)
+to migrate callers and remove obsolete code, forwarding wrappers and related
+artifacts. For numerical corrections, apply the
+[governing invariants](computational-optimization.md#remove-unsupported-stabilization).
+For structural changes, use [refactor-loop](refactor-loop.md).

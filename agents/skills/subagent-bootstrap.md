@@ -15,48 +15,23 @@ downstream design ../../.codex/personal/skills/subagent-bootstrap/SKILL.md runti
 @dependency-end
 -->
 
-## Purpose
-
-Prepare and launch a selected specialist through native Codex collaboration.
-
-## Use When
-
-Use when the task route calls for a child, coordination, or resumption.
-
 ## Launch and Handoff
 
-Apply [Delegation selection](agent-orchestration.md#delegation-selection) before
-preparing a child handoff. Durable coordination can remain with the current agent.
-
-Resolve the task and role from the selected catalog route and
-[CODEX_SUBAGENTS](../canonical/CODEX_SUBAGENTS.md). Use [In-flight Skill reads](task-routing.md#in-flight-skill-reads)
-for the handoff and its prerequisites. Read the actual child result to confirm
-completion, and record the result or failure through the selected workflow.
-
-[COMMUNICATION_PROTOCOL](../COMMUNICATION_PROTOCOL.md#handoff-packet) owns handoff and context
-fields. For a write-capable child, pass its agreed Git checkout and allowed paths in the message; [repository-topic-clone](repository-topic-clone.md) owns checkout
-preparation. Read
-[direct-luna-communication](direct-luna-communication.md) only when Luna is the
-selected profile, and [subagent-startup](../internal-routines/subagent-startup.md)
-only when that private route is selected.
+Use [delegation selection](agent-orchestration.md#delegation-selection)
+and the [configured roles](../canonical/CODEX_SUBAGENTS.md).
+Pass the [assignment](../COMMUNICATION_PROTOCOL.md#handoff-packet) through
+native collaboration. Include the checkout and allowed paths for writers.
+For Luna, use [profile guidance](direct-luna-communication.md).
 
 ## Reuse and Parallel Work
 
-Reuse an active agent when owner, responsibility, context, write authority, and
-validation remain compatible. Use a fresh instance only for independent review,
-disjoint authority, incompatible context, or failed context integrity.
-
-Serialize writers that share a checkout. Parallel writers require disjoint
-scopes and distinct checkouts prepared by the repository-topic owner.
+Continue with the same agent while its responsibility, context, authority
+and validation still fit. Use a fresh agent for independent review or
+incompatible assignments. Give concurrent writers separate checkouts and
+disjoint paths. Serialize edits in a shared checkout.
 
 ## Subagent Return Investigation
 
-A timeout or empty update is an observation, not a cancellation or replacement
-decision. Preserve a nonterminal writer's scope and follow CODEX_SUBAGENTS for
-the active runtime's status, message, interrupt, and close capabilities. Return
-the concrete blocker and recovered evidence to the parent. Confirm the
-parent's execution authority before taking over blocked child work.
-
-## Validation
-
-Use the selected validation and review to confirm the assigned result.
+Read the actual result and verify the assigned outcome. On timeout, inspect
+the child's status and preserve its work until ownership is settled. Confirm
+authority and recover existing evidence before taking over.

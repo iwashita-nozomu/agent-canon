@@ -266,7 +266,6 @@ Targeted commands:
 ```bash
 python3 -m pytest -q tests/tools/test_experiment_template_contracts.py
 cargo test --manifest-path tools/runtime/dispatch/agent-canon/Cargo.toml --test managed_experiment_native
-tools/bin/agent-canon check-agent-runtime-alignment
 ```
 
 ## Design-to-Implementation Trace

@@ -406,28 +406,6 @@ def test_native_zizmor_rejects_default_checkout_credentials_in_artifact() -> Non
         assert "GITHUB_WORKFLOW_TOOL_EXIT=zizmor code=0" not in output
 
 
-def test_static_gate_uses_bootstrap_container_units() -> None:
-    path = ROOT / ".github" / "workflows" / "agent-canon-static-gates.yml"
-    workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
-    runs = [
-        str(step.get("run", ""))
-        for job in workflow["jobs"].values()
-        for step in job.get("steps", [])
-    ]
-    assert not any("check_agent_canon_pr.sh" in run for run in runs)
-    assert sum("run_standalone_static_gate_unit.sh" in run for run in runs) == 1
-
-
-def test_no_submodule_checkout_helper_remains() -> None:
-    forbidden = (
-        ROOT / ".github" / "scripts" / "checkout_agent_canon_submodule.sh",
-        ROOT / "tools" / "ci" / "checkout_agent_canon_submodule.sh",
-    )
-    assert all(not path.exists() for path in forbidden)
-    checker = ROOT / "tools/runtime/dispatch/agent-canon/src/github_workflow_check.rs"
-    assert "checkout_agent_canon_submodule" not in checker.read_text(encoding="utf-8")
-
-
 def test_workflows_do_not_restore_workspace_runtime_defaults() -> None:
     """GitHub workflows keep runtime state at each checked-out install root."""
     workflow_root = ROOT / ".github" / "workflows"

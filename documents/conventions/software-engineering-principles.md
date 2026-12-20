@@ -473,7 +473,7 @@ caller側の推論で前提として使えます。テスト値との違いや�
 
 レビューでは前提から結論への各対応と未証明部分を確認します。演繹的論証、機械検証済みの
 証明、実行試験、未確認を区別します。形式証明が必要な場合は既存の
-[formal-proof-workflow](../../agents/skills/formal-proof-workflow.md) を使い、そのcheckerと
+[the proof evidence contract](../tools/formal_proof.md#proof-evidence-contract) を使い、そのcheckerと
 実コードへの対応が確認できた範囲だけを機械検証済みとします。自然言語の論証や
 solverのtimeoutを、証明成功・反例・証明不能のいずれにも自動変換しません。
 

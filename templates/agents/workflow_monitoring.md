@@ -10,7 +10,6 @@ upstream design ../../agents/canonical/CODEX_WORKFLOW.md defines staged workflow
 upstream design ../../agents/skills/agent-learning.md defines feedback and self-improvement capture
 upstream design ../../eval/definitions/README.md defines observable behavior evidence
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/run_evaluation.rs evaluates monitoring evidence
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/tool_rejection_preflight.rs predicts pre-edit rejection gates
 @dependency-end
 -->
 

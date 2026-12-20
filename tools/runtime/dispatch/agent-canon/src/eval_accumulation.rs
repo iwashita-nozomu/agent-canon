@@ -4,7 +4,6 @@
 // upstream implementation ./runtime_boundary.rs validates runtime output paths and propagates root capabilities
 // upstream design ../../../../../eval/definitions/README.md owns the Eval family and accumulation contract
 // upstream implementation ./codex_agent_role_eval/mod.rs owns the Codex role Eval producer
-// upstream implementation ./workflow_selection_eval.rs owns the workflow selection Eval producer
 // downstream implementation ../../../../../tests/agent_tools/test_run_accumulated_agent_evals.py checks the native Shell route and capture semantics
 // @dependency-end
 
@@ -18,10 +17,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 pub const SELECTOR: &str = "run-accumulated-agent-evals";
-pub const PRODUCER_SELECTORS: &[(&str, &str)] = &[
-    ("codex-agent-role", "evaluate-codex-agent-roles"),
-    ("workflow-selection", "evaluate-workflow-selection"),
-];
+pub const PRODUCER_SELECTORS: &[(&str, &str)] =
+    &[("codex-agent-role", "evaluate-codex-agent-roles")];
 const DEFAULT_RUN_ID: &str = "agent-canon-accumulated-eval";
 const USAGE: &str = "usage: agent-canon run-accumulated-agent-evals [--root ROOT] [--target-root ROOT] [--runtime-root ROOT] [--run-id RUN_ID] [--log-dir DIR]";
 
@@ -344,68 +341,6 @@ fn render_results(root: &Path, results: &[ProducerResult]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn producer_commands_preserve_registered_native_families_and_archive_ownership() {
-        let root = Path::new("/source");
-        let runtime = Path::new("/runtime");
-        let producers = build_producers(root, "run-123", runtime);
-        assert_eq!(
-            producers
-                .iter()
-                .map(|producer| producer.name)
-                .collect::<Vec<_>>(),
-            ["codex-agent-role", "workflow-selection"]
-        );
-        for producer in &producers {
-            assert!(producer
-                .command
-                .iter()
-                .any(|argument| argument == "--accumulate"));
-            assert!(!producer
-                .command
-                .iter()
-                .any(|argument| argument == "--results-dir"));
-            assert!(producer
-                .command
-                .iter()
-                .any(|argument| argument == "/runtime"));
-        }
-        assert!(producers[1]
-            .command
-            .iter()
-            .any(|argument| argument == "run-123"));
-    }
-
-    #[test]
-    fn slug_and_result_lines_match_the_python_collector_contract() {
-        assert_eq!(safe_slug("run / 日本語"), "run");
-        assert_eq!(safe_slug("._--"), "run");
-        let results = [
-            ProducerResult {
-                name: "ok-family",
-                returncode: 0,
-                stdout_log: PathBuf::from("/runtime/logs/01-ok.stdout.txt"),
-                stderr_log: PathBuf::from("/runtime/logs/01-ok.stderr.txt"),
-            },
-            ProducerResult {
-                name: "bad-family",
-                returncode: 1,
-                stdout_log: PathBuf::from("/runtime/logs/02-bad.stdout.txt"),
-                stderr_log: PathBuf::from("/runtime/logs/02-bad.stderr.txt"),
-            },
-        ];
-        assert_eq!(
-            render_results(Path::new("/source"), &results),
-            concat!(
-                "ACCUMULATED_AGENT_EVAL_PRODUCER=ok-family:pass:stdout=/runtime/logs/01-ok.stdout.txt:stderr=/runtime/logs/01-ok.stderr.txt\n",
-                "ACCUMULATED_AGENT_EVAL_PRODUCER=bad-family:fail:stdout=/runtime/logs/02-bad.stdout.txt:stderr=/runtime/logs/02-bad.stderr.txt\n",
-                "ACCUMULATED_AGENT_EVAL_PRODUCERS=2\n",
-                "ACCUMULATED_AGENT_EVAL_FAILED=bad-family\n",
-                "ACCUMULATED_AGENT_EVAL=fail\n"
-            )
-        );
-    }
 
     #[test]
     fn child_environment_keeps_parent_target_and_runtime_roots_distinct() {

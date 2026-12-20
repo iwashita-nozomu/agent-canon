@@ -4,11 +4,10 @@
 @dependency-start
 contract agent-runtime
 responsibility Points readers to the public skill registry and internal routine registry.
-upstream design README.md canonical workflow index
+upstream design ../TASK_WORKFLOWS.md workflow contract owners
 upstream design ../skills/README.md public skill surface contract
 upstream design ../internal-routines/README.md internal routine registry
 upstream design ./CLI_ENTRYPOINTS.md logical command execution boundary
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/runtime_alignment.rs validates official system skill delegation
 @dependency-end
 -->
 
@@ -29,7 +28,7 @@ Keep the canonical source, generated adapter, and Codex discovery entry distinct
 | Git-distributed adapter | `.codex/personal/skills/<skill>/SKILL.md`; authored from the catalog and committed with source changes |
 | Installed AgentCanon entry | `~/.agents/skills/<skill>/SKILL.md`, through the bootstrap-managed directory link |
 | Repository-owned skill | `.agents/skills/<skill>/SKILL.md` in the owning repository or subtree |
-| External user skill | Host `$skill-installer` destination; its GitHub helper defaults to `${CODEX_HOME:-$HOME/.codex}/skills/<skill>/SKILL.md`. |
+| External user skill | Known source-backed external skills: host bootstrap links into the selected `CODEX_HOME`. Plugin and built-in skills follow their host. |
 
 External installation, newer-version questions, and discovery readback follow
 [External Skill Installation And Updates](../skills/README.md#external-skill-installation-and-updates).
