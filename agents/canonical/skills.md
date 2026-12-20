@@ -20,53 +20,19 @@ Workflow-routed review, validation, and compatibility routines live in
 
 ## Skill Paths
 
-Keep the canonical source, generated adapter, and Codex discovery entry distinct:
-
-| Responsibility | Path |
+| 所有 | 入口 |
 | --- | --- |
-| AgentCanon source | `agents/skills/<skill>.md` and `agents/skills/catalog.yaml` |
-| Git-distributed adapter | `.codex/personal/skills/<skill>/SKILL.md`; authored from the catalog and committed with source changes |
-| Installed AgentCanon entry | `~/.agents/skills/<skill>/SKILL.md`, through the bootstrap-managed directory link |
-| Repository-owned skill | `.agents/skills/<skill>/SKILL.md` in the owning repository or subtree |
-| External user skill | Known source-backed external skills: host bootstrap links into the selected `CODEX_HOME`. Plugin and built-in skills follow their host. |
+| AgentCanon 正本・登録表 | `agents/skills/<skill>.md` と `agents/skills/catalog.yaml` |
+| リポジトリ配布アダプター | `.codex/personal/skills/<skill>/SKILL.md`：正本変更と同じ差分に含める |
+| AgentCanon のホスト入口 | `~/.agents/skills/<skill>/SKILL.md`：明示の `$HOME` control root の場合 |
+| isolated Codex | `CODEX_HOME/skills/agent-canon`：`prepare` / `launch` が管理 |
+| 所有リポジトリのスキル | 対象 subtree の `.agents/skills/<skill>/SKILL.md` |
+| 外部スキル | [外部導入と更新](../skills/README.md#external-skill-installation-and-updates)。プラグインと内蔵スキルはホスト側 |
 
-External installation, newer-version questions, and discovery readback follow
-[External Skill Installation And Updates](../skills/README.md#external-skill-installation-and-updates).
+[Codexの検出規則](https://developers.openai.com/codex/skills/)と [bootstrapの所有範囲](../../README.md#source-and-artifact-boundary) が配置を定めます。対象セッションの `SKILL.md` と実ディレクトリから[正本の必要節](../skills/agent-orchestration.md#owner-first-read-trace)を読み、失敗時は同じ source binding のリンク・生成状態を bootstrap 側で確認します。編集は開発 checkout の正本。Git 更新はリンク先へ反映されます。
 
-[Codex skill discovery](https://developers.openai.com/codex/skills/) scans
-`.agents/skills` from the working directory to the repository root and the user
-`~/.agents/skills` directory; it supports symlinked skill folders. AgentCanon's
-[bootstrap lifecycle](../../README.md#source-and-artifact-boundary) owns the
-user directory link when the explicit control root is `$HOME`. Isolated
-`codex prepare` / `codex launch` use a single `CODEX_HOME/skills/agent-canon`
-directory link to the same distribution. Git updates refresh the linked skills.
-
-Read the selected session's registered `SKILL.md` under the active instruction
-hierarchy. Use [Owner-First Read Trace](../skills/agent-orchestration.md#owner-first-read-trace)
-to locate the canonical owner and the sections relevant to the current
-decision. Resolve links from the adapter's real directory. If a read fails,
-inspect that entry's target and generated state through the bootstrap owner,
-using the same source binding.
-Source maintenance edits the canonical owner in the selected development checkout.
-
-Start with the owner's reader map or common conditions and read the selected
-section. Reuse guidance from the same source while it remains in context.
-After truncation or compaction, retrieve the relevant text that is missing.
-When an owner invokes a tool, use the existing CLI, API, script, or Make entrypoint
-through [the Host entrypoint](CLI_ENTRYPOINTS.md#host-entrypoint), passing its
-native argv and retaining the current registered target and source-root resolution.
-The existing entrypoint remains responsible for its own arguments and
-semantics.
-
-Visibility and naming rules are owned by
-[Skill Visibility Naming](../skills/README.md#skill-visibility-naming).
-AgentCanon skill maintenance is governed by
-[Updating Skills](../skills/README.md#updating-skills).
+同じ指示はコンテキスト内で再利用し、圧縮後に必要になった箇所だけを補います。既存のコマンドは [host entrypoint](CLI_ENTRYPOINTS.md#host-entrypoint) でネイティブ argv と選択済み対象を維持します。命名・改修は [可視性](../skills/README.md#skill-visibility-naming)と [スキル更新](../skills/README.md#updating-skills)。
 
 ## Official System Skill Delegation
 
-Host-provided Codex skills remain outside the AgentCanon public catalog. The
-local routing table is maintained in
-[Official System Skill Delegation](../skills/README.md#official-system-skill-delegation).
-General authoring uses the host-provided `$skill-creator`; AgentCanon registration
-and distribution use [Updating Skills](../skills/README.md#updating-skills).
+ホスト提供スキルは公開登録表に複製しません。作成は `$skill-creator`、その他は[ホストの担当表](../skills/README.md#official-system-skill-delegation)、配布は[スキル更新](../skills/README.md#updating-skills)。

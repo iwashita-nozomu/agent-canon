@@ -15,10 +15,7 @@ downstream implementation ../../tests/tools/test_bootstrap_container_contract.py
 
 ## User Flow
 
-Run shared tools through the installed bootstrap and project tests through
-the project's own runner. Resolve the install root, authorized control root and
-target separately. Use the current resident directly. The host records the
-active image reference and ID in `host-state/active-image.tsv`.
+[host entrypoint](../canonical/CLI_ENTRYPOINTS.md#host-entrypoint) で install・control・target root を分け、現在の resident を使います。project test は project runner、稼働中の image ID と参照は `host-state/active-image.tsv`。
 
 ## Command Shape
 
@@ -36,13 +33,6 @@ host. Keep runtime output in the control root's `.runtime`.
 
 ## Boundary
 
-Use [bootstrap operations](../../documents/runtime/bootstrap-runtime.md)
-for installation, registration, lifecycle and recovery. Diagnose failures
-using the same roots. Use `status` for runtime problems and inspect target
-registration for target errors. Repair the cause, retry the requested command
-and check its actual output. Restrict cleanup to task-owned resources.
+導入・登録・復旧は [bootstrap 運用](../../documents/runtime/bootstrap-runtime.md)。同じ root の `status` または target 登録から原因を確認し、元のコマンド結果を読み戻します。後片付けは task 所有物だけ。
 
-The Codex hook can register a read-only target under existing user trust.
-`codex launch` prepares the runtime and starts Codex on the host.
-[Eval collection and publication](agent-eval-accumulation.md#required-flow)
-use the image's producers and the host's authenticated archive adapter.
+Codex hook の read-only 登録は既存の信頼範囲内。`codex launch` はホストで Codex を起動します。[Eval](agent-eval-accumulation.md#required-flow)は image 側の producer とホストの認証済みアーカイブ経路を使います。

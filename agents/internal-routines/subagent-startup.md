@@ -14,15 +14,7 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/catalog/s
 
 ## Reader Map
 
-- Purpose: defines the private startup route used inside subagent handoff
-  packets and generated run artifacts.
-- Use When: a parent, stage owner, or `$subagent-bootstrap` prepares a fresh
-  or reused subagent handoff and needs to name the internal startup owner
-  without creating a public skill.
-- Section path: Contract defines route identity; Handoff Use covers selected
-  context; Guided Debugging Boundary covers a change to manual cadence.
-- Boundary: this file is an internal routine. It is not a public Codex skill,
-  not a catalog entry, and not a `.codex/config.toml` activation surface.
+選択済みサブエージェントの内部入口。公開スキル・登録表・`.codex/config.toml` の起動面ではありません。
 
 ## Contract
 
@@ -46,16 +38,7 @@ or public prompt-routing skill lists.
 
 ## Handoff Use
 
-`$subagent-bootstrap` cites this routine when preparing startup handoffs. The
-schema for the handoff stays in [agents/COMMUNICATION_PROTOCOL.md](../COMMUNICATION_PROTOCOL.md); this
-routine owns the internal startup route and its child reader instructions.
-
-When delegation is selected, use the configured native Codex collaboration
-route and the packet contract in
-[COMMUNICATION_PROTOCOL](../COMMUNICATION_PROTOCOL.md#fresh-subagent-context-capsule).
-Keep route-specific context in that existing handoff; do not create a separate
-run startup field or another capsule schema. Role instructions do not authorize
-delegation that the parent task did not select.
+選択した委譲は [$subagent-bootstrap](../skills/subagent-bootstrap.md) と [共通 handoff](../COMMUNICATION_PROTOCOL.md#fresh-subagent-context-capsule) を使います。別の起動フィールド・capsule schema を作らず、親が選ばなかった委譲を役割側で許可しません。
 
 ## Guided Debugging Reader
 

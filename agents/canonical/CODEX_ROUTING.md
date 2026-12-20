@@ -12,22 +12,15 @@ upstream design ../task_catalog.yaml typed family and execution-route selection
 
 ## Runtime Profile And Risk Selection
 
-Identify the requested outputs, read and write authority and relevant execution
-environment. Use the project's own commands for its product. For AgentCanon,
-see [execution boundaries](ROOT_EXECUTION.md).
+成果、読書き権限、実行環境を確認します。製品は project の規定コマンド、AgentCanon は [実行境界](ROOT_EXECUTION.md)。
 
 ## Task Classification
 
-Match all requested outcomes to [task families](../task_catalog.yaml) before
-dividing the work. Distinguish conceptual advice, investigation and authorized
-changes. Reconsider the selected route when evidence crosses the initial
-boundary or fails to explain an outcome.
+概念的助言・調査・許可された変更を区別し、依頼全体を [task family](../task_catalog.yaml) に照らします。対象が広がる、説明できない成果が残る場合は経路を見直します。
 
 ## Contract-Required Skill Set
 
-Use [task routing](../skills/task-routing.md) to interpret the catalog and
-dependencies. Add expertise as its contribution becomes necessary. Reuse
-[the selected source](skills.md#skill-paths) and current evidence.
+[task routing](../skills/task-routing.md) の選択と [既存の正本](skills.md#skill-paths) を使い、必要になった専門家だけを追加します。
 
 ## 2. Workflow Selection
 

@@ -13,11 +13,7 @@ downstream design ./CODEX_WORKFLOW.md consumes task and closeout routes
 
 ## Host entrypoint
 
-Standalone native commands use the release-installed `agent-canon` on PATH.
-Shared-runtime catalog tools use the installed `bootstrap.sh` with explicit
-install, control and target roots. AgentCanon source commands, builds and tests
-use that runtime's current-source binary. Host release archives are updated
-separately from the source and Skill sync.
+リリース側は PATH の `agent-canon`、共有ツールは明示した install・control・target root の `bootstrap.sh` を使います。AgentCanon のソース、build、test はその runtime の current-source binary。リリースの更新はソース・スキル同期と別です。
 
 ```bash
 INSTALL_ROOT=/absolute/path/to/agent-canon
@@ -31,10 +27,7 @@ COMMON=(--repository-root "$INSTALL_ROOT" --control-parent-root "$CONTROL")
 "$BOOTSTRAP" "${COMMON[@]}" target add --root "$TARGET" --mode read-only
 ```
 
-The control root is explicit on every call. Bootstrap stores reconstructible
-state in the control root's ignored `.runtime/`; the host lifecycle command has
-no separate runtime-root override. A target is not discovered by scanning the
-parent workspace.
+各呼び出しで control root を渡します。既定の状態はその ignored `.runtime/` に保管し、host lifecycle に別の runtime root override はありません。周辺ディレクトリの探索で target を決めません。
 
 ## Tool commands
 
@@ -96,10 +89,4 @@ publication is selected. It completes after remote ref/tree/blob readback.
 
 ## Closeout
 
-Read `status` when needed. Choose stop, garbage collection, or uninstall only for
-its purpose and with the applicable authority; ordinary task completion does not
-stop or remove the shared installation. See [cleanup and recovery](../../CONTAINER_OPERATIONS.md#cleanup-and-recovery)
-for ownership, preservation, and readback. Never use `docker system prune`.
-
-Project builds, tests, GPU selection, and application dependencies remain
-project-owned and do not run through this tool container.
+通常タスクの完了で共有環境を停止・削除しません。必要時に `status` で確認し、許可された [停止・GC・アンインストールと復旧](../../CONTAINER_OPERATIONS.md#cleanup-and-recovery) を使います。`docker system prune` は使いません。プロジェクトのビルド・テスト・GPU・依存はプロジェクトが所有します。

@@ -16,32 +16,15 @@ and the [task workflow](../skills/codex-task-workflow.md) for delivery.
 
 ## Design Integrity Gate
 
-Before editing, explain the role of the proposed change and why it meets the
-request. Trace public inputs, actual callers, state ownership and failure
-conditions. For a defect, [establish the cause](../skills/dependency-analysis.md#method).
-For new logic, identify the existing mechanism and the remaining gap.
-
-Use [Decision Order](../skills/agent-orchestration.md#decision-order) if the
-required outcome, guarantees or main approach would change. Keep routine
-implementation choices with the responsible component.
+編集前に役割と要求を満たす理由を示し、公開入力・利用側・状態所有・失敗条件をたどります。バグは[原因](../skills/dependency-analysis.md#method)、新規処理は既存の仕組みと不足を確認します。成果・契約・基本方針を変える場合は [判断の順序](../skills/agent-orchestration.md#decision-order)、通常の実装判断は所有側で扱います。
 
 ## 5. Implementation
 
-1. Choose [placement and boundaries](../skills/code-decomposition.md) from
-   responsibility and dependencies. Reuse the existing execution path.
-2. Change the owner and consumers together. Regenerate affected views and
-   update [declared relationships](../../documents/design/dependency-manifest-design.md)
-   when their meaning changes.
-3. Retire superseded code, unused parameters and exclusive helpers. Check
-   [the resulting diff](../skills/change-review.md#procedure) for redundant
-   handling and caller regressions.
-4. Verify the original outcome. For a failed test, distinguish the input,
-   API action and independent oracle using [test design](../skills/test-design.md).
+1. [責務と依存](../skills/code-decomposition.md)から置き場所を決め、既存経路を再利用します。
+2. 所有側と利用側を揃え、生成物を更新し、意味が変われば[依存宣言](../../documents/design/dependency-manifest-design.md)を直します。
+3. 旧実装・不要な引数・専用補助を退役させ、[差分](../skills/change-review.md#procedure)から冗長処理と利用側の退行を確認します。
+4. [元の成果を確認](CODEX_COMPLETION.md#6-validation)し、テストの失敗は[入力・API・独立 oracle](../skills/test-design.md)を分けます。
 
 ### Return from a repair detour
 
-Keep the original target, operation and desired result in context.
-After repairing a prerequisite, resume that operation. A different failure
-or an uncovered outcome calls for a fresh look at the cause and method.
-Proceed with independent authorized work while a decision is pending.
-Respect explicit read, execution and stop limits.
+前提修正後は元の対象・操作・成果へ戻ります。新しい失敗や未達があれば原因と方法を見直します。許可済みの独立作業は続け、明示の読込・実行・停止条件を守ります。
