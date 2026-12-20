@@ -7,7 +7,6 @@ upstream design ../../agents/canonical/ARTIFACT_PLACEMENT.md artifact placement 
 @dependency-end
 -->
 
-
 - Run ID: {\{RUN_ID}}
 - Task: {\{TASK}}
 - Owner: {\{OWNER}}
@@ -19,8 +18,6 @@ upstream design ../../agents/canonical/ARTIFACT_PLACEMENT.md artifact placement 
 <!-- 変更した CI、Docker、experiment runner、automation、platform surface を列挙します。 -->
 
 ## Changes（変更）
-
-<!-- infra change、migration、拡張作業を記録します。 -->
 
 ## Operational Checks（運用確認）
 

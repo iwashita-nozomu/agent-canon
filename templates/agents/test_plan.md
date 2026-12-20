@@ -7,7 +7,6 @@ upstream design ../../agents/canonical/ARTIFACT_PLACEMENT.md artifact placement 
 @dependency-end
 -->
 
-
 - Run ID: {\{RUN_ID}}
 - Task: {\{TASK}}
 - Owner: {\{OWNER}}
@@ -67,8 +66,6 @@ typed failure を記録します。
 | --------------- | ----------------- | ---- | --------------- | ------------------ | ------ | ------ |
 
 ## Regression Cases To Keep（保持する regression case）
-
-<!-- 以前壊れた、または再発しやすく durable test にすべき scenario を記録します。 -->
 
 ## Placement Notes（配置メモ）
 

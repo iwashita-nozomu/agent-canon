@@ -30,7 +30,7 @@ upstream design ../../documents/design/dependency-manifest-design.md dependency 
 
 ## Reuse And Style Findings（reuse と style の指摘）
 
-<!-- implementation が detailed design document に従い、既存 code、naming、tests、docs style を mirror しているか記録します。 -->
+<!-- 設計と既存のコード・命名・テスト・文書を照合します。 -->
 
 ## Semantic Responsibility Candidate Review（意味的責務候補レビュー）
 
@@ -54,15 +54,11 @@ upstream design ../../documents/design/dependency-manifest-design.md dependency 
 
 ## User Request Trace Review（user request trace レビュー）
 
-<!-- diff が宣言された clause ID を満たすか、user が要求していない作業へ drift していないか記録します。 -->
-
 ## Dependency Analysis（dependency analysis）
 
 <!-- 依存分析を選択した場合だけ、その既存 route の結果を参照します。通常の review に repo-wide header gate を追加しません。 -->
 
 ## Revision Loop（改訂ループ）
-
-<!-- 採用した指摘への対応を記録します。 -->
 
 ## Review Rejection Response Review（reject 応答レビュー）
 
@@ -74,8 +70,6 @@ upstream design ../../documents/design/dependency-manifest-design.md dependency 
 
 ## Follow-Up（後続対応）
 
-<!-- 次の chunk に進む前に implementer が改訂する内容を記録します。 -->
-
 ## Decision（判定）
 
-<!-- Record the selected reviewer decision and finding dispositions. -->
+<!-- 採否と採用した指摘への対応を記録します。 -->

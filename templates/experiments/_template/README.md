@@ -13,31 +13,12 @@ downstream implementation ./run.py provides the runnable topic scaffold and atom
 
 # <Experiment topic>
 
-この文書は、実験の問い、仮説、比較対象、topic 固有の評価・観測、資源選定、結果 provenance を一つの
-topic record に整理します。評価指標、比較方法、研究上の成功判断は topic / research owner が定義し、
-共通 scaffold は run identity、artifact path、terminal / failure state、provenance / readback の運用だけを
-提供します。実験コードの共通 scaffold はこの directory の `run.py`、`cases.py`、
-`visualization.py` を利用し、topic 固有の algorithm と renderer はこの topic 内で実装します。
+問い・仮説・比較・結果の解釈は実験担当が定義します。共通 scaffold は実行ID、出力、終了・失敗状態と来歴を管理します。
 
 ## Reader Map
 
-実験開始前に question → hypothesis → cases/observables → resource/env → managed run → result/failure
-の順で確認します。実験毎の計画と machine-readable な値は `provenance.toml` に記録します。
-
-- `.gitignore`: topic-local raw input、raw output、中間物を通常 Git blob から除外する境界。
-- `README.md`: 研究の目的、判断、実行記録への参照。
-- `provenance.toml`: 実験計画・resource・run・result の機械可読な provenance。
-- `run.py`: managed runner の入口、case 集約、schema、atomic publication、manifest readback。
-- `cases.py`: `CaseSpec`、`CaseResult`、case registry、worker、failure classification。
-- `visualization.py`: 可視化 status と topic 固有 renderer の唯一の拡張点。既定では notebook を生成しない。
-- `config.yaml`: topic 固有の実験設定。
-- `report/`: 人間向けの report 出力領域。
-- `result/`: run ごとの機械生成結果領域。大規模な保持物は契約に従って annex へ移送する。
-
-pointer/payload の境界と native annex 操作の正本は
-[documents/operations/annex.md](../../documents/operations/annex.md) です。この README は
-topic に固有の適用だけを定め、annex の全体規約を複製しません。`result/<run-id>/summary/`
-などの Git pointer/metadata と、外部 annex worktree に保持する payload は別々に読み戻します。
+実行前に `provenance.toml` へ仮説・ケース・観測・資源を記録します。
+`run.py` が集約・公開、`cases.py` がケース実行、`visualization.py` が描画を担当します。
 
 ## Topic files
 
@@ -78,61 +59,26 @@ result/<run-id>/
     └── failure-evidence.json     # failure/incomplete のとき
 ```
 
-描画しない run では状態を `summary/summary.json` に記録し、`visualization-status.json` は生成しません。
-描画を要求した場合だけ、renderer の成功または失敗状態をこの JSON にも記録します。
+未要求の描画状態は `summary/summary.json` だけに記録します。
 
-`summary/summary.json` と `summary/cases.jsonl` が canonical path です。run root に同名の
-fallback を作成しません。case worker へ渡す出力先は `EXPERIMENT_RAW_DIR` または runner が
-解決した `raw/` です。summary の各 file は atomic replacement と readback digest を通して
-公開します。
+worker は `EXPERIMENT_RAW_DIR` または runner が解決した `raw/` に書きます。
+`summary/summary.json`・`summary/cases.jsonl` に run root の代替は作らず、要約は atomic に公開して digest を確認します。
 
 ## 計画・実行・結果解釈の境界
 
-- `provenance.toml` の plan は question、hypothesis、cases、observables、evidence targets、metrics、
-  比較・計算方法、expected mechanism、protocol、resource、operational stop/impossibility/input/
-  environment conditions を宣言する。evidence targets は後で読み返す observation / artifact の
-  記録先を示すだけで、閾値や研究上の判定を含めない。計画時点の研究上の結論、案の採否、
-  レビュー判断は実行開始条件にしない。
-- metric、比較対象、observation、stopping rule、研究上の結果解釈は topic / research owner が
-  必要な範囲で `README.md`、`provenance.toml`、`config.yaml` に定義する。
-- `success`、`failed`、`blocked`、`incomplete` は実行の terminal / failure state であり、
-  研究上の結論を表さない。
-- exit status と artifact readback は実行・証跡の observation として記録し、それだけから
-  研究上の成功を判定しない。
-- 実行後の support / reject / inconclusive、threshold interpretation、review は topic / research
-  owner の任意の結果解釈として report 等へ記録し、run の開始・完了をブロックしない。
-- 共通 lifecycle は run identity、`result/<run-id>/raw/` / `summary/` の path、
-  source/config/environment provenance、実在する artifact の role/checksum/readback、
-  failure evidence を記録する。
-- artifact は選択した producer / protocol が生成すると宣言したものだけを要求し、producer が
-  宣言していない observation、metric、filename を全 topic に課さない。
+- `provenance.toml` に問い・仮説・ケース・観測先・指標・比較・期待機序・手順・資源・入力／環境・停止条件を記録します。
+  観測先は記録先であり、結果の閾値・採否・レビューは実行条件にしません。
+- `success`、`failed`、`blocked`、`incomplete`、exit status、artifact readback は実行の証拠であり、研究結果の判定ではありません。
+- 研究上の解釈は担当者が報告に記録します。producer が宣言した成果物だけを要求し、追加の指標・ファイル名を全実験に課しません。
 
 ## 可視化
 
-可視化を必要とする topic は `visualization.py` の `render(run_dir, template_dir)` を実装し、
-HTML または画像を `summary/` など契約された出力先へ書きます。`EXPERIMENT_RUN_VISUALIZATION=1`
-で要求した renderer が利用できない場合、status は `blocked` となり、run の成功へ昇格しません。
-既定 template は notebook、実行済み notebook、共通の `artifact_*` module を持ちません。
+必要な場合だけ `visualization.py` の `render(run_dir, template_dir)` を実装し、所定の出力先へ書きます。
+`EXPERIMENT_RUN_VISUALIZATION=1` で renderer がなければ `blocked`。既定では notebook・共通 `artifact_*` module は生成しません。
 
 ## 再現性と保持
 
-`provenance.toml` と summary snapshot が実験の出典を保持します。結果の詳細は
-run の記録、保管と取得はプロジェクトの既存資料を参照します。
-これは index entry だけを外す操作であり、作業 tree の入力やログを移動・削除する操作ではありません。
-
-Git branch の通常の `push` は pointer/metadata の共有であって、annex payload の transfer ではありません。
-special remote が無い場合は、archive を source checkout の外にある設定済みの local annex worktree / spool
-へ保持し、local-only retention と明記します。source tree に payload を戻して remote durability を主張したり、
-未指定 remote へ広く同期したりしません。source checkout の branch/index/既存 dirty paths を保全し、annex
-worktree の clean 状態、archive key/content location、source/archive checksum をそれぞれ読み戻します。編集が必要な場合だけ owner の指示で
-`git annex unlock` を使い、手動 symlink、`.git/annex` 内部 metadata、広い `git annex sync`、確認を迂回する
-`git annex drop --force` は使いません。payload の分類は拡張子ではなく `data/`、canonical
-`result/<run-id>/raw/` と compact summary/source/config/report の役割で行います。
-
-稼働中 run は archive 対象の完成結果ではありません。process が利用している入力、ignored raw、log、
-dirty working tree を保全し、terminal state と compact evidence が確定した後だけ retention 判断を
-行います。topic branch には当該 topic の source と compact evidence だけを載せ、無関係な実験 payload
-は集積せず、共通依存は registry / dependency reference で参照します。
-
-保持期間と annex 移送は [documents/experiments/result-log-retention-and-visualization.md](../../documents/experiments/result-log-retention-and-visualization.md) の
-契約に従います。
+設定・実行の来歴は `provenance.toml` と summary に記録します。生結果は通常 Git に入れず、稼働中の入力・raw・ログは保全します。
+終了と証拠確定後に [保持規約](../../documents/experiments/result-log-retention-and-visualization.md) と
+[annex 手順](../../documents/operations/annex.md) に従います。Git push は payload の転送ではありません。
+外部転送がなければ local-only と明記し、未指定 remote へ公開・同期しません。

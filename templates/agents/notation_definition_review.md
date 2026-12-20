@@ -7,7 +7,6 @@ upstream design ../../agents/canonical/ARTIFACT_PLACEMENT.md artifact placement 
 @dependency-end
 -->
 
-
 - Run ID: {\{RUN_ID}}
 - Task: {\{TASK}}
 - Owner: {\{OWNER}}
@@ -30,7 +29,5 @@ upstream design ../../agents/canonical/ARTIFACT_PLACEMENT.md artifact placement 
 <!-- 同じ概念が同じ記法を保ち、overload や衝突しそうな記法を避けているか確認します。 -->
 
 ## Rewrite Targets（書き直し対象）
-
-<!-- 定義順と記法の規律を直す具体的な書き直し箇所を記録します。 -->
 
 {{>decision_approve_revise_escalate}}

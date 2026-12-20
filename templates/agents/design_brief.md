@@ -33,11 +33,9 @@ upstream design ../../documents/design/dependency-manifest-design.md dependency 
 
 ## Goals（目標）
 
-<!-- 実装で達成する目標を記録します。 -->
-
 ## Abstract Design Frame（抽象 design frame）
 
-<!-- file や patch を選ぶ前に、abstract responsibility model、concept graph、non-goal、future extension layer、evaluation axis、既存 canonical surface との関係を記述します。implementation slice は最寄りの file、helper、finding だけから選ばず、この frame から導出します。 -->
+<!-- 下の責務モデルから実装範囲を導きます。 -->
 
 <!-- Packet entry: entry_id=abstract-design-frame。active packet の responsibility_id と exact clause_refs、owner_refs、source_refs、dependency_refs、output_refs、reviewer_refs を記録し、prose から推論しません。 -->
 
@@ -115,8 +113,6 @@ upstream design ../../documents/design/dependency-manifest-design.md dependency 
 
 ## Patterns And Writing Style To Mirror（mirror する pattern と文体）
 
-<!-- implementation が従う既存の coding/documentation style を記録します。 -->
-
 ## Reader Path And Term Introduction（読者経路と用語導入）
 
 <!-- intended top-down reading order、使用前に定義する用語、reader が key decision point に到達する場所を記録します。 -->
@@ -141,8 +137,4 @@ upstream design ../../documents/design/dependency-manifest-design.md dependency 
 
 ## Validation And Rollback Plan（validation と rollback 計画）
 
-<!-- design の validation 方法と rollback または alternate route path を記述します。 -->
-
 ## Risks（リスク）
-
-<!-- tradeoff、既知の risk、alternate route option を記録します。 -->

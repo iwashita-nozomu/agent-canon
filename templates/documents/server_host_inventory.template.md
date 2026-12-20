@@ -7,14 +7,11 @@ responsibility Documents Server Host Inventory Template for this repository.
 
 # Server Host Inventory Template
 
-この template は、main server host の inventory と readiness gap を記録するためのものです。
-実値は host 固有なので、そのまま `documents/` に置かず、必要なら `documents/notes/` か infra 管理 repo に複製して使います。
+ホストの実値は AgentCanon に置かず、必要なら管理元の非公開記録に置きます。
 
 ## Reader Map
 
-この inventory は host identity → runtime/storage/mount → Git/mirror → validation → gap/owner/cleanup
-の順で読みます。ここには reader が再構築に必要な実値と evidence の所在を記録し、host
-固有値を AgentCanon の policy source に戻しません。
+再構築に必要な根拠の所在を記録します。
 
 - purpose:
 - intended reader and decision:

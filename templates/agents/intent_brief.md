@@ -7,7 +7,6 @@ upstream design ../../agents/canonical/ARTIFACT_PLACEMENT.md artifact placement 
 @dependency-end
 -->
 
-
 - Run ID: {\{RUN_ID}}
 - Task: {\{TASK}}
 - Owner: {\{OWNER}}
@@ -17,10 +16,7 @@ upstream design ../../agents/canonical/ARTIFACT_PLACEMENT.md artifact placement 
 
 ## User Intent（user intent）
 
-<!-- user request を具体的な implementation-facing language に書き直します。 -->
-
 ## Atomic User Request Clauses（atomic request clause）
-
 
 ## Must-Not-Do Drift（禁止する drift）
 
@@ -51,5 +47,3 @@ upstream design ../../agents/canonical/ARTIFACT_PLACEMENT.md artifact placement 
 <!-- requirements、research、execution planning、plan review、detailed design、detailed design review、document flow review、implementation を担当する agent/subagent を記録します。 -->
 
 ## Ambiguities（曖昧さ）
-
-<!-- unresolved question、assumption、escalation point を記録します。 -->

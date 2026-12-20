@@ -32,7 +32,7 @@ upstream design ../../documents/design/dependency-manifest-design.md dependency 
 
 ## Cross-Doc Coverage Review（文書横断 coverage レビュー）
 
-<!-- task が 1 つの document tree branch に閉じず、受入れ前に関連 cross-cutting packet docs を考慮したか確認します。task に影響する review policy、guardrail、lifecycle docs、migration/integration docs を無視していれば revise とします。 -->
+<!-- 関連する review、guardrail、lifecycle、migration/integration を確認します。判断に効く資料が不足なら revise。 -->
 
 ## Spec-To-Product Coverage Review（spec から product への coverage レビュー）
 
@@ -63,7 +63,5 @@ upstream design ../../documents/design/dependency-manifest-design.md dependency 
 <!-- tracked tree に残る durable product state が canonical path の current tree head だけか確認します。non-canonical design document、copied implementation、dated snapshot、backup path、mirrored tree が残れば revise とします。 -->
 
 ## Residual Risks（残存リスク）
-
-<!-- 残存リスク、承認メモ、escalation point を記録します。 -->
 
 {{>decision_approve_revise_escalate}}

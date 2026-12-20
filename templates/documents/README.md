@@ -26,31 +26,17 @@ downstream implementation ../experiments/_template/provenance.toml machine-reada
 | GitHub Issue | `github/issue/*.yml` | GitHub Issue Form YAML | observed facts、reproduction、owner、impact、options、acceptance、non-goal |
 | GitHub PR | [github/pull-request/agent_canon.md](github/pull-request/agent_canon.md) | GitHub Markdown template | essence、dependency closure、head/review/validation/artifact/cleanup evidence |
 
-GitHub template の canonical source と更新対象は [GitHub templates](github/README.md) を参照します。GitHub が実際に認識する
-standalone AgentCanon の `.github/ISSUE_TEMPLATE/` と `.github/PULL_REQUEST_TEMPLATE/`
-は source と同時更新する checked-in targets であり、手作業の第二正本ではありません。
-Template / derived parent の `.github` target は parent-owned regular content として
-保持し、AgentCanon source から反映しません。GitHub semantic validation は
-`tools/bin/agent-canon check-github-workflows --root .` を使用します。
+[GitHub 様式](github/README.md)に従い、standalone の対応ファイルと同時更新します。
+派生先の GitHub 設定は派生先が所有します。
 
 ## Remote Execution
 
-- `remote_execution_target.template.toml`
-  - 手動登録する SSH target の template
-- `remote_execution_repo.template.toml`
-  - repo ごとの clone URL と runtime profile の template
+SSH 接続先には `remote_execution_target.template.toml`、clone URL と実行 profile には `remote_execution_repo.template.toml` を使います。
 
 ## Server Host
 
-- [server_host_inventory.template.md](server_host_inventory.template.md)
-  - main server host の inventory と readiness gap を記録する template
-- `server_runtime_layout.template.toml`
-  - main server host の path、mount、builder 前提を記録する template
+[インベントリ](server_host_inventory.template.md)に準備状況、`server_runtime_layout.template.toml` にパス・mount・builder を記録します。
 
 ## Rule
 
-- host 固有の実値は repo に置きません
-- template の key 追加や意味変更は、関連設計文書と同じ変更で行います
-- 実値の例は匿名化し、必要なら `documents/notes/` に補助説明を書きます
-- checked-in standalone targets、run-local report、raw log、Issue/PR mirror は canonical
-  template source と別の責務として扱います。
+キーの意味変更は関連設計と同時に行います。実値や実行記録はここに置かず、説明用の例は匿名化します。

@@ -7,7 +7,6 @@ upstream design ../../agents/canonical/ARTIFACT_PLACEMENT.md artifact placement 
 @dependency-end
 -->
 
-
 - Run ID: {\{RUN_ID}}
 - Task: {\{TASK}}
 - Owner: {\{OWNER}}
@@ -18,8 +17,6 @@ upstream design ../../agents/canonical/ARTIFACT_PLACEMENT.md artifact placement 
 {{>findings_area_table}}
 
 ## Top-Down Readthrough（上からの通読）
-
-<!-- 最初の読者が後戻りせず文書を上から下へ読めるか確認します。 -->
 
 ## Term And Prerequisite Introduction（用語と前提の導入）
 
@@ -35,10 +32,6 @@ upstream design ../../agents/canonical/ARTIFACT_PLACEMENT.md artifact placement 
 
 ## Rewrite Targets（書き直し対象）
 
-<!-- 文書を順序どおり読めるようにする具体的な書き直し箇所を記録します。 -->
-
 ## Revision Loop（改訂ループ）
-
-<!-- 上からの読者経路を承認可能にするため designer が書き直す内容を記録します。 -->
 
 {{>decision_approve_revise_escalate}}

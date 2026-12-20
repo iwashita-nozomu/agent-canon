@@ -7,7 +7,6 @@ upstream design ../../agents/canonical/ARTIFACT_PLACEMENT.md artifact placement 
 @dependency-end
 -->
 
-
 - Run ID: {\{RUN_ID}}
 - Task: {\{TASK}}
 - Owner: {\{OWNER}}
@@ -29,5 +28,3 @@ upstream design ../../agents/canonical/ARTIFACT_PLACEMENT.md artifact placement 
 | ------- | -------- | ------ |
 
 ## Follow-Up（後続対応）
-
-<!-- blocking ではない cleanup 作業を記録します。 -->

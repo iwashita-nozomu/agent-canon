@@ -31,7 +31,7 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/run_evalu
 
 ## Scope（対象）
 
-<!-- 評価した run bundle と、証拠が workflow_monitoring.md、trace、run artifact、review artifact、validation log、user feedback のどこから来たかを記録します。task contract observation は contract_id、source、phase、final outcome、evidence_ref、response、agent-canon-log archive route を確認し、raw prompt や hidden reasoning を転記しません。 -->
+<!-- 証拠の所在と contract observation 表の各欄を記録します。生のプロンプトや非公開の推論は転記しません。 -->
 
 ## Rubric（評価基準）
 
@@ -42,7 +42,6 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/run_evalu
 
 | Observation ID | Contract ID | Source | Phase | Final Outcome | Evidence | Response |
 | -------------- | ----------- | ------ | ----- | ------------- | -------- | -------- |
-
 
 ## Feedback Actions（feedback 対応）
 

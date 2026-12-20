@@ -38,11 +38,7 @@ upstream design ../../documents/design/dependency-manifest-design.md dependency 
 
 ## Document Completeness Review（文書完全性レビュー）
 
-<!-- hidden assumption なしに implementation できるだけ design document が具体的か確認します。 -->
-
 ## Reuse And Style Review（reuse と style のレビュー）
-
-<!-- 既存 code、naming、API、test、docs style に従っているか確認します。 -->
 
 ## Cross-Doc Coverage Review（文書横断 coverage レビュー）
 
@@ -58,15 +54,13 @@ upstream design ../../documents/design/dependency-manifest-design.md dependency 
 
 ## Evidence Coverage Review（evidence coverage レビュー）
 
-<!-- 重要な design statement が current code、dependency-header context、既存 docs、parent document を根拠にしているかを prose と通常の Markdown link から確認します。リンク形式と local target は選択された docs owner の標準チェックで確認します。 -->
+<!-- 現行のコード・依存文書・親文書をリンクし、重要な判断の根拠を照合します。 -->
 
 ## Assumption Definition Review（仮定定義レビュー）
 
-<!-- implementation choice を導く専門用語、problem standard form、canonical form、normalization rule は、最初に使う前に本文の説明で定義されているか確認します。 -->
-
 ## Parent-Doc Alignment Review（parent doc 整合レビュー）
 
-<!-- upstream parent document との差分が current choice の governing source とともに記録されるか確認します。 -->
+<!-- 差分ごとに採用した正本を示します。 -->
 
 ## Refactor Tool Alignment Review（refactor tool 整合レビュー）
 
@@ -99,7 +93,7 @@ supporting property があることを確認します。hard-edge closure は se
 
 ## Implementation Readiness Review（implementation readiness レビュー）
 
-<!-- 未記載の仮定を補わずに設計資料から実装できるか確認します。 -->
+<!-- 未記載の仮定を補う必要があれば revise。用語・標準形・正規化規則は使用前に定義します。 -->
 
 ## Revision Loop（改訂ループ）
 

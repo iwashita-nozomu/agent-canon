@@ -124,7 +124,7 @@ downstream design workflow_monitoring.md records in-workflow monitoring and self
 
 ## Focused Recheck Evidence（focused recheck evidence）
 
-<!-- focused recheck が必要な場合だけ、修復した finding と影響を受けた evidence、および実際の再確認結果を記録します。 -->
+<!-- 必要になった再確認だけを記録します。 -->
 
 - focused_recheck_finding_ids:
 - focused_recheck_invalidated_evidence_ids:
@@ -150,7 +150,7 @@ downstream design workflow_monitoring.md records in-workflow monitoring and self
 
 ## Tool Warning Evidence（tool warning evidence）
 
-<!-- 実際に観測された warning と対応結果を、要求された成果物に必要な範囲で説明します。warning がない作業へ追加の管理記録は要求しません。 -->
+<!-- 観測した警告がある場合だけ記録します。 -->
 
 - tool_warning_monitoring_status:
 - tool_warning_open_items:
@@ -197,8 +197,6 @@ downstream design workflow_monitoring.md records in-workflow monitoring and self
 - report_artifact_recovery_evidence:
 
 ## Agent Evaluation Evidence（agent evaluation evidence）
-
-<!-- 旧評価の判定・スコア・対応・改善判断。現行タスクに評価台帳の生成を要求しません。 -->
 
 ## Runtime Log Archive Evidence（runtime log archive evidence）
 

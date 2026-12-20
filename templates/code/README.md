@@ -20,15 +20,8 @@ Docstring の意味契約は日本語で記述します。
 
 ## Reader Map
 
-- purpose: 責務境界、状態 invariant、型、Docstring、side effect、所有権を実装へ移す。
-- intended reader and decision: 実装者と reviewer が、どの template をどこへ materialize するか決める。
-- what this directory contains: Python Docstring と C++ interface/implementation の code templates、その renderer/readback 契約。
-- canonical source: `templates/code/`。
-- generated or local surface: 派生 repo の `python/`、または consumer owner が選ぶ `include/` / `src/`。
-- owner and responsibility boundary: code template は例示の型・Docstring・局所 invariant を所有し、
-  project-specific domain logic、依存、resource allocation、artifact retention は所有しない。
-- validation/readback: source renderer、生成先の byte/path readback、Python parse/D213、必要な consumer-native build/test。
-- lifecycle: materialize 後は派生 repo owner が domain adaptation、review、cleanup を管理する。
+実装者は下表で source を選び、派生先の責務に合わせて展開・検証します。
+配布後のアルゴリズム、依存、資源、保持、cleanup は派生先が所有します。
 
 ## Source Index
 
@@ -50,13 +43,7 @@ tools/bin/agent-canon render-code-template --root <agent-canon-source> python/do
   > python/docstring_template.py
 ```
 
-この例の write は destination owner の明示的な materialization route です。template source の
-複製を別の canonical owner として追加せず、派生 repo 側でのみ編集します。
-
 ## Adaptation Boundary
 
-- `ExampleState` は immutable state と非空値 invariant の具体例です。
-- `build_example_state()` は units/shapes を受け取り、型境界を越えた値を検証します。
-- C++ status pair は consumer が root `include/` / `src/` 等の production paths と CMake graph profile を選ぶ際の minimal compile/link surface です。
-- domain algorithm、network/file/device side effect、並列 resource、test oracle は利用 repo が所有します。
-- 新しい責務、reader、validation route、update cadence が発生した場合だけ別 template owner を設計します。
+`ExampleState` の非空・不変条件と `build_example_state()` の型・単位・形状は説明用です。
+C++ は派生先が build graph と配置を選びます。所有者、読者、検証、更新周期が異なる場合だけ別の様式を設けます。
