@@ -46,10 +46,8 @@ downstream implementation ../tools/runtime/dispatch/agent-canon/src/code_templat
 
 ## Consumer Migration Packet
 
-[静的シードの導入・検証](../documents/contracts/static-seed-export.md#source-free-consumer-validation)を使用し、
-既存の project config・実験・テスト・Docker/CI は保持します。親の AGENTS.md 合成は別工程です。
-[ROOT_AGENTS.md](../ROOT_AGENTS.md) と consumer 固有文書から通常ファイルを生成し、
-checkout・symlink・vendor・submodule・単数形 AGENT.md を追加しません。
+[静的シードの検証](../documents/contracts/static-seed-export.md#source-free-consumer-validation)を使い、既存の構成・実験・テスト・Docker/CI を保持します。
+親の AGENTS.md は [ROOT_AGENTS.md](../ROOT_AGENTS.md) と固有文書から別途合成し、checkout・symlink・vendor・submodule・単数形 AGENT.md は追加しません。
 
 ## Docstring Projection
 

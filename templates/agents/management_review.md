@@ -43,8 +43,7 @@ upstream design ../../agents/canonical/ARTIFACT_PLACEMENT.md artifact placement 
 | `blocking` | `changes-required` while unresolved |
 | `non-blocking`, `question`, `not-applicable`, `accepted-risk` | visible evidence only; does not force changes |
 
-<!-- management review is one owner gate; specialist checks remain bounded
-validators and do not create duplicate full-review artifacts. -->
+<!-- 管理レビューは一つ。専門検証を別の全面レビューにしません。 -->
 
 ## Context And Library Sweep Review（context と library sweep レビュー）
 

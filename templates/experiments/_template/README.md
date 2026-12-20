@@ -25,9 +25,7 @@ downstream implementation ./run.py provides the runnable topic scaffold and atom
 
 ## 実行契約
 
-topic は `tools/bin/agent-canon run-managed-experiment` から呼び出します。topic の `run.py` を
-直接起動せず、caller が `EXPERIMENT_RUN_DIR`、`EXPERIMENT_RUN_MANIFEST`、
-`EXPERIMENT_VARIANT` を設定した managed route を使います。
+`tools/bin/agent-canon run-managed-experiment` を使い、`run.py` は直接起動しません。caller が `EXPERIMENT_RUN_DIR`、`EXPERIMENT_RUN_MANIFEST`、`EXPERIMENT_VARIANT` を設定します。
 
 一回の結果は `result/<run-id>/` に作成し、生結果と要約を必ず次の二つへ分けます。
 

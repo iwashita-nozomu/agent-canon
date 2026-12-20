@@ -1,7 +1,6 @@
 # Historical closeout evidence
 
-Existing archived reports may contain these fields. New tasks report actual
-results through their selected workflow and do not create a closeout gate.
+This schema is for archived reports. New tasks do not create a closeout gate.
 
 <!--
 @dependency-start
@@ -18,9 +17,7 @@ downstream design workflow_monitoring.md records in-workflow monitoring and self
 
 ## Reader Map（読者 map）
 
-- この artifact 自体が明示的な成果物として要求された場合だけ使います。
-- 通常の移行・修正の完了に、closeout 台帳やこのファイルの作成は要求しません。
-- 指定された形式で、最終状態と実際の検証結果を伝えます。
+明示された場合だけ使い、最終状態と実際の検証結果を記録します。
 
 ## Gate Status（gate status）
 

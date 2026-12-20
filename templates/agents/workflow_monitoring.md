@@ -1,7 +1,6 @@
 # Historical Workflow Monitoring
 
-This schema describes archived reports consumed by explicit Eval. New tasks use
-Codex collaboration, Git and the conversation; they do not create this file.
+Historical schema for explicit Eval. Do not create this file for new tasks.
 <!--
 @dependency-start
 contract workflow
@@ -13,7 +12,6 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/run_evalu
 @dependency-end
 -->
 
-
 - Run ID: {{RUN_ID}}
 - Task: {{TASK}}
 - Owner: {{OWNER}}
@@ -23,14 +21,12 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/run_evalu
 
 ## Signals（signal）
 
-
 - failure-cause classification:
 - conflict intent / preserved user or design clause:
 - unexpected action report and parent handoff:
 - cleanup/materialization readback:
 
 ## Behavior Events（behavior event）
-
 
 ## Actual Tool And Agent Results（実際の tool / agent 結果）
 
@@ -40,9 +36,7 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/run_evalu
 
 - tool_warnings_status: pending
 
-
 ## Interventions（介入）
-
 
 ## Improvement Decisions（改善判断）
 
