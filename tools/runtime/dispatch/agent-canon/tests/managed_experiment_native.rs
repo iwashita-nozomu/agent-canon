@@ -170,10 +170,10 @@ fn managed_cli_freezes_source_once_and_publishes_provider_receipts() {
     assert!(result
         .join("runtime/post_tool_use_projection.json")
         .is_file());
-    assert!(fixture
+    assert!(!fixture
         .root
         .join("experiments/demo_topic/report/managed-success.md")
-        .is_file());
+        .exists());
     assert_eq!(
         fs::read_to_string(result.join("fixture-provider-called")).unwrap(),
         "called\n"
@@ -364,8 +364,8 @@ fn concurrent_same_identity_requests_have_one_winner_and_no_loser_residue() {
         fs::read_to_string(result.join("fixture-provider-called")).unwrap(),
         "called\n"
     );
-    assert!(fixture
+    assert!(!fixture
         .root
         .join("experiments/demo_topic/report/race-run.md")
-        .is_file());
+        .exists());
 }

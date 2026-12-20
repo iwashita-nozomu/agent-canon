@@ -32,7 +32,6 @@ mod linux {
         registry: Option<PathBuf>,
         registered: Option<String>,
         report: Option<PathBuf>,
-        skip_report: bool,
         config_json: Option<PathBuf>,
         config: Vec<String>,
         command: Vec<String>,
@@ -82,7 +81,7 @@ mod linux {
                 if inline.is_some() {
                     return Err(format!("argument {option}: ignored explicit argument"));
                 }
-                result.skip_report = true;
+                // Legacy invocations already asked for the default: no scaffold.
                 index += 1;
                 continue;
             }
@@ -827,28 +826,16 @@ mod linux {
         bytes.push(b'\n');
         file.write_all(&bytes).map_err(|error| error.to_string())
     }
-    fn report_stub(context: &RunContext) -> String {
-        let command = crate::lean_proof_env::shell_join(&context.command);
-        let registry = if context.registry.available {
-            context.registry.path.to_string_lossy().into_owned()
-        } else {
-            "(none)".into()
-        };
-        format!("# {}\n\n- Topic: {}\n- Variant: {}\n- Created At (UTC): {}\n- Result Dir: {}\n- Raw Dir: {}\n- Log Dir: {}\n- Run Manifest: {}\n- Eval Manifest: {}\n- Artifact Manifest: {}\n- Config: {}\n- Source Config Snapshot: {}\n- Registry: {}\n- Branch: {}\n- Commit: {}\n\n## Question\n\n<!-- What empirical question does this run answer? -->\n\n## Comparison Target\n\n<!-- main, baseline, previous run, or external reference. -->\n\n## Protocol\n\n- Command: `{command}`\n- Report Path: `{}`\n\n## Results\n\n<!-- Fill in summary/summary.json, summary/cases.jsonl, and the main observations after the run. -->\n\n## Reproducibility Record\n\n- `run_manifest.json`\n- `config.json`\n- `config_source.yaml`\n- `eval_manifest.json`\n- `artifact_manifest.json`\n- `command.json`\n- `environment.json`\n- `source_snapshot.json`\n- `run.log`\n- `logs/`\n- `logs/startup.jsonl`\n- `logs/stdout.log`\n- `logs/stderr.log`\n- `summary/summary.json`\n- `summary/cases.jsonl`\n\n## Critical Review Notes\n\n<!-- What this run still does not justify. -->\n",context.identity.run_name,context.identity.topic,context.identity.variant,context.created,context.paths.result.display(),context.paths.raw.display(),context.paths.logs.display(),context.paths.manifest.display(),context.paths.eval.display(),context.paths.artifacts.display(),context.paths.config.display(),context.paths.source_config.display(),registry,context.branch.as_deref().unwrap_or("(unknown)"),context.commit.as_deref().unwrap_or("(unknown)"),context.paths.report.display())
-    }
-
     struct ReservationReceipt {
         root: cap_std::fs::Dir,
         result: PathBuf,
         raw: PathBuf,
-        report: PathBuf,
         marker: PathBuf,
         token: String,
         identity: ExperimentIdentity,
         result_id: (u64, u64),
         raw_id: (u64, u64),
         marker_id: (u64, u64),
-        report_id: Option<(u64, u64)>,
         parents: Vec<ReservationParent>,
     }
     type ReservationParent = (PathBuf, bool, Option<(u64, u64)>);
@@ -981,17 +968,6 @@ mod linux {
             {
                 return false;
             }
-            if let Some(expected) = self.report_id {
-                let Ok((parent, name)) = parent_for(&self.root, &self.report, false) else {
-                    return false;
-                };
-                let Ok(metadata) = parent.symlink_metadata(name) else {
-                    return false;
-                };
-                if !metadata.is_file() || metadata_id(&metadata) != expected {
-                    return false;
-                }
-            }
             if !remove_empty_owned(&self.root, &self.raw, self.raw_id) {
                 return false;
             }
@@ -1004,14 +980,6 @@ mod linux {
             if !remove_empty_owned(&self.root, &self.result, self.result_id) {
                 return false;
             }
-            if self.report_id.is_some() {
-                let Ok((parent, name)) = parent_for(&self.root, &self.report, false) else {
-                    return false;
-                };
-                if parent.remove_file(name).is_err() {
-                    return false;
-                }
-            }
             for (path, preexisted, id) in self.parents.iter().rev() {
                 if !preexisted {
                     if let Some(id) = id {
@@ -1022,7 +990,7 @@ mod linux {
             true
         }
     }
-    fn reserve_paths(context: &RunContext, skip_report: bool) -> Result<ReservationReceipt> {
+    fn reserve_paths(context: &RunContext) -> Result<ReservationReceipt> {
         use cap_fs_ext::{FollowSymlinks, OpenOptionsFollowExt};
         use std::io::Write;
         let root = crate::source_mutation::open_root_nofollow(&context.root)
@@ -1045,7 +1013,6 @@ mod linux {
         for path in [
             result.parent().ok_or("result parent missing")?,
             raw.parent().ok_or("raw parent missing")?,
-            report.parent().ok_or("report parent missing")?,
         ] {
             let existed = directory_id(&root, path).is_ok();
             parents.push((path.to_path_buf(), existed, None));
@@ -1132,42 +1099,18 @@ mod linux {
             .map_err(|error| error.to_string())?;
         let marker_id = metadata_id(&file.metadata().map_err(|error| error.to_string())?);
         drop(file);
-        let mut receipt = ReservationReceipt {
+        Ok(ReservationReceipt {
             root,
             result,
             raw,
-            report,
             marker,
             token,
             identity: context.identity.clone(),
             result_id,
             raw_id,
             marker_id,
-            report_id: None,
             parents,
-        };
-        if !skip_report {
-            let operation = (|| -> Result<()> {
-                let (parent, name) = parent_for(&receipt.root, &receipt.report, true)?;
-                receipt.parents[2].2 = Some(metadata_id(
-                    &parent.dir_metadata().map_err(|error| error.to_string())?,
-                ));
-                let mut file = parent
-                    .open_with(name, &options)
-                    .map_err(|error| error.to_string())?;
-                receipt.report_id = Some(metadata_id(
-                    &file.metadata().map_err(|error| error.to_string())?,
-                ));
-                file.write_all(report_stub(context).as_bytes())
-                    .and_then(|_| file.sync_all())
-                    .map_err(|error| error.to_string())
-            })();
-            if let Err(error) = operation {
-                receipt.rollback();
-                return Err(error);
-            }
-        }
-        Ok(receipt)
+        })
     }
 
     struct EvalPatterns {
@@ -3147,7 +3090,7 @@ mod linux {
         let explicit = parse_config(&options)?;
         let mut manifest = build_manifest(&context)?;
         let mut config = build_config(&context, explicit)?;
-        let reservation = reserve_paths(&context, options.skip_report)?;
+        let reservation = reserve_paths(&context)?;
         let start = Instant::now();
         let source_config = match write_initial_artifacts(&context, &mut manifest, &mut config) {
             Ok(value) => value,
@@ -3562,17 +3505,17 @@ mod linux {
             std::fs::create_dir_all(root.join("experiments/demo_topic"))
                 .expect("topic directory creates");
             let empty = reservation_context(&root, "empty-run");
-            let receipt = reserve_paths(&empty, false).expect("reservation creates");
+            let receipt = reserve_paths(&empty).expect("reservation creates");
             assert!(empty.paths.result.is_dir());
             assert!(empty.paths.raw.is_dir());
-            assert!(empty.paths.report.is_file());
+            assert!(!empty.paths.report.exists());
             assert!(receipt.rollback());
             assert!(!empty.paths.result.exists());
             assert!(!empty.paths.raw.exists());
             assert!(!empty.paths.report.exists());
 
             let nonempty = reservation_context(&root, "nonempty-run");
-            let receipt = reserve_paths(&nonempty, true).expect("second reservation creates");
+            let receipt = reserve_paths(&nonempty).expect("second reservation creates");
             let artifact = nonempty.paths.result.join("partial.json");
             std::fs::write(&artifact, b"{}\n").expect("partial artifact writes");
             assert!(!receipt.rollback());
@@ -3581,7 +3524,7 @@ mod linux {
         }
 
         #[test]
-        fn skip_report_init_preserves_existing_report_collision() {
+        fn existing_report_collision_is_checked_without_initializing_report() {
             let temporary = tempfile::tempdir().expect("repository fixture");
             let root = std::fs::canonicalize(temporary.path()).expect("repository resolves");
             let context = reservation_context(&root, "existing-report");
@@ -3590,7 +3533,7 @@ mod linux {
             std::fs::write(&context.paths.report, "existing report\n")
                 .expect("existing report writes");
 
-            let error = reserve_paths(&context, true)
+            let error = reserve_paths(&context)
                 .err()
                 .expect("existing report blocks reservation");
 
@@ -3610,7 +3553,7 @@ mod linux {
             std::fs::create_dir_all(root.join("experiments/demo_topic"))
                 .expect("topic directory creates");
             let context = reservation_context(&root, "replaced-marker");
-            let receipt = reserve_paths(&context, true).expect("reservation creates");
+            let receipt = reserve_paths(&context).expect("reservation creates");
             let marker = context.root.join(&receipt.marker);
             let bytes = std::fs::read(&marker).expect("marker reads");
             let replacement = marker.with_file_name("replacement-marker.json");
