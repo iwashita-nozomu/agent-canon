@@ -59,7 +59,6 @@ pub mod container_runtime;
 pub mod convention_compliance;
 pub mod cpp_source_canonical_ir;
 pub mod cpp_template_to_lean;
-pub mod dependency_manifest_graph;
 pub mod docs;
 pub mod entrypoint_composer;
 pub mod execution_resource_plan;

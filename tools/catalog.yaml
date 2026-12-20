@@ -301,29 +301,6 @@ entries:
     tests:
       - tools/runtime/dispatch/agent-canon/tests/catalog_surfaces_native.rs
 
-  - id: render-dependency-manifest-graph
-    public: true
-    summary: Renders dependency manifest graph TSV artifacts into repo-local Graph IR JSON with directory containment, Markdown, DOT, and HTML projection reports under the shared Graph DSL Core projection contract.
-    path: tools/runtime/dispatch/agent-canon/src/dependency_manifest_graph.rs
-    family: agent_tools
-    role: checker
-    status: canonical
-    command: tools/bin/agent-canon render-dependency-manifest-graph --root . --scope full --bundle-dir reports/dependency-graph --format json
-    dispatch: {argv: ["tools/bin/agent-canon", "render-dependency-manifest-graph", "--root", ".", "--scope", "full", "--bundle-dir", "reports/dependency-graph", "--format", "json"]}
-    writes: true
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-      - documents/tools/render_dependency_manifest_graph.md
-      - documents/design/dependency-manifest-design.md
-      - documents/structured-analysis/graph-dsl.md
-      - documents/prose-reasoning-graph/dsl-spec.md
-    tests:
-      - tests/agent_tools/test_render_dependency_manifest_graph.py
-
   - id: classify-path-risk
     public: true
     summary: Classifies changed paths into runtime profiles and targeted validation checks.
@@ -735,7 +712,6 @@ entries:
       - tools/runtime/dispatch/agent-canon/src/template_tests.rs
       - tools/runtime/dispatch/agent-canon/tests/native_release_native.rs
       - tests/agent_tools/test_export_static_seed.py
-      - tests/agent_tools/test_render_dependency_manifest_graph.py
 
   - id: run-accumulated-agent-evals
     summary: Runs registered AgentCanon eval producers with append-only accumulation before archive validation.
