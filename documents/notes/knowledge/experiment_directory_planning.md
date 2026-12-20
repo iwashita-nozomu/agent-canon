@@ -12,42 +12,23 @@ upstream design README.md notes lifecycle index
 
 ## 先に結論
 
-- reusable runtime は `python/experiment_runner/` のような共通 runtime 層に置く
-- topic 固有コードは `experiments/<topic>/` に置く
-- 長時間 run の raw 結果は `results/*` branch か別の隔離場所に置く
-- `main` には code、最小 final JSON、note を持ち帰る
+共通 runner は runtime 層、topic 固有処理は `experiments/<topic>/`。raw を置く場所は [保存規約](../../experiments/result-log-retention-and-visualization.md#retention-rules) が正本です。
 
 ## なぜ実験共通部を topic から分けるか
 
-`python/experiment/` のような広い共通実験 module を作りたくなることがあります。
-ただしこの案は、runner 共通部と topic 固有の実験ロジックを同じ層へ混ぜやすく、実験ごとの入口も遠くなります。
-
-共通基盤は runtime 層へ残し、topic 固有コードは `experiments/` 側へ寄せる方が分かりやすいです。
+共通モジュールに topic を混ぜず、各実験の再現入口を一か所で読めるようにします。
 
 ## 標準配置
 
-- `experiments/<topic>/README.md`
-- `experiments/<topic>/cases.py`
-- `experiments/<topic>/config.yaml`
-- `experiments/<topic>/run.py`
-- `experiments/<topic>/visualize.ipynb`
-- `experiments/<topic>/result/<run_name>/`
-- `experiments/report/<run_name>.md`
-
-この形にすると、topic ごとの入口、条件定義、実装本体、結果、1 回分 report が同じ場所から辿れます。
+現在の file 配置と run ID は [registry](../../experiments/experiment-registry.md) を参照。旧 notebook の例は現行の必須構成ではありません。
 
 ## 運用上の分離
 
-- 短い smoke run や code/test 更新は `main` に近い tree で扱います。
-- 長時間 run や raw JSONL 保持は `results/*` branch などの隔離場所へ逃がします。
-- benchmark と long experiment は、置き場と責務を分けたほうが整理しやすいです。
+短い確認・コード変更と、隔離した長時間実行・保存を区別します。benchmark と実験の成果物も分けます。
 
 ## Surviving Lessons
 
-- experiment 実装は topic の近くに置いたほうが保守しやすいです。
-- reusable process lifecycle は runtime モジュールへ寄せるべきです。
-- 結果 branch と code branch を分けると衝突が減ります。
-- directory 構造は、再現に必要な入口を 1 か所で辿れる形にするべきです。
+topic 側に再現入口を寄せ、共通 lifecycle は runner へ。保存 branch とコード branch を分けると衝突を減らせます。
 
 ## References
 

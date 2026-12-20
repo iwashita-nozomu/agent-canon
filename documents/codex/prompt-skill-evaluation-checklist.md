@@ -19,18 +19,10 @@ messages, task routing, or closeout rules.
 
 ## Required Checks
 
-1. Activation
-   - The skill/subagent/tool activates for tasks that need it.
-   - It stays quiet for tasks that do not need it.
-1. Responsibility boundary
-   - The role does not implement while acting as reviewer/designer/researcher.
-   - Helper, public API, first-party library, workflow, and shared-canon changes
-     require task authority.
-1. Evidence and closeout
-   - Required tool/check evidence is named.
-   - Missing evidence is marked not applicable only with a reason.
-1. Regression capture
-   - The PR adds or updates an eval case, or states why the change is not evalable.
+- Activation: select the skill/agent/tool only for applicable work.
+- Authority: reviewer/designer/researcher stays read-only; helper, API, library, workflow and shared changes need authority.
+- Evidence: name required checks and justify any not-applicable result.
+- Regression: add or update an eval, or explain why it does not apply.
 
 ## Failure Taxonomy
 
@@ -57,23 +49,15 @@ body/PR body records why an eval would not be meaningful.
 
 ## Empirical Scenario Protocol
 
-The evaluation reviewer follows this checklist as the single scoring and
-convergence contract. Iteration 0 freezes exactly two answer-free Scenario
-Packets: canonical-graph `full` and `changed`. Every packet must include the
-full Prompt Under Test text and path, Canonical Target Files, Prompt Dependency
-Files, the frozen scenario, requirements/checklist, method, and fixed report
-grammar.
-It must not include an expected command, expected artifacts, an answer, prior
-evaluator reasoning, or a prior result.
+Freeze two answer-free packets at iteration 0: canonical graph `full` and
+`changed`. Each contains the prompt text/path, canonical targets, dependencies,
+scenario, requirements, method and report grammar. Never include expected
+command/artifacts, answers, prior reasoning or results.
 
-The parent owns run coordination. The evaluator read allowlist is limited to
-the packet-listed Evaluation Skill, Prompt Under Test, Canonical Target Files,
-Prompt Dependency Files, and test documentation. A fresh evaluator receives
-one scenario only, with a unique
-instance ID, iteration ID, and packet digest. No evaluator instance is reused
-across scenarios, iterations, or malformed-report reruns. The evaluator is
-read-only, does not call nested agents, and does not become the renderer,
-checker, scanner, or implementation agent.
+Parent coordinates. A fresh read-only evaluator receives one packet and unique
+instance/iteration IDs and digest, reads only listed skill, prompt, targets,
+dependencies and test docs, and does not delegate or do the checked work.
+Never reuse an evaluator for another packet, iteration or malformed rerun.
 
 ## Observed Report Grammar
 

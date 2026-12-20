@@ -29,28 +29,19 @@ external source clone 内部は親 tree に混ぜず、generated report を sour
 
 ## Evidence Sources
 
-- `documents/structure/repo-structure-contract.toml`
-- `responsibility-scope.toml`
-- `tools/runtime/dispatch/agent-canon/src/repo_structure_contract.rs`
-- `tools/runtime/dispatch/agent-canon/src/responsibility_scope.rs`
-- `tools/runtime/dispatch/agent-canon/src/parent_repository_audit.rs list`
+Structure contract、responsibility scope と各 native checker、および audit list。
 
 ## Repair Route
 
-owner skill は `structure-refactor`、主 tool は `repo-structure-contract` と
-`tools/bin/agent-canon responsibility-scope`。missing/kind mismatch は structure contract を修正し、一般
-path owner の判断は responsibility scope に追加して readback します。audit unit の
-path pattern や all-tracked fallback は作りません。
+`structure-refactor` が存在/kind を structure 側、所有者を scope 側で修正。audit selector に path pattern を足さない。
 
 ## Validation
 
-static structure contract と canonical scope map をそれぞれ一回判定します。runtime build は
-構造 invariant を静的に確定できない場合だけ、owner tool が指定した最小 command を実行します。
+各静的 contract を一回。静的に不明な項目だけ最小 runtime command。
 
 ## Close Condition
 
-structure contract と responsibility scope が pass し、修正後の対象 path readback が
-同じ結果を返す。audit unit の coverage/overlap を完了条件にしない。
+両 contract と対象 path の再読が一致。audit unit の coverage/overlap はゲート外。
 
 ## Related Change Surfaces
 

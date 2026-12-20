@@ -27,28 +27,19 @@ self-reference、cycle、孤立 manifest、古い header 形式がない。depen
 
 ## Evidence Sources
 
-- `@dependency-start` / `@dependency-end` headers
-- `tools/bin/agent-canon check-dependency-headers`
-- `tools/analysis/dependencies/check_dependency_graph.sh`
-- `tools/analysis/dependencies/run_repo_dependency_review.sh`
-- [documents/design/parent-repository-audit.md](../../design/parent-repository-audit.md) の dependency edge
+Tracked dependency header、native `check-dependency-headers`、dependency graph と repo-wide review。
 
 ## Repair Route
 
-owner skill は `dependency-analysis`、主 tool は `check-dependency-headers` native command、
-`check_dependency_graph.sh`、`run_repo_dependency_review.sh`。既存 helper と graph
-owner を再利用し、別の checker を増やさずに header/edge の正本を修正します。
+`dependency-analysis` が既存 checker で header/edge の正本を修正。新規 checker は不要。
 
 ## Validation
 
-header format、全 tree dependency review、graph self/cycle/orphan の static result を
-必要十分な証拠とします。実行時 import は static graph で判定不能なときだけ対象 package
-の owner-native command を使います。
+形式、全 tree、cycle/self/orphan を静的に検証。動的 import は必要な場合だけ owner-native command。
 
 ## Close Condition
 
-全対象 file の header と graph が pass し、変更した header/edge を readback して、
-design、skill、tool、runtime の関係が同じ責務境界を指している。
+対象 header/graph が pass し、設計・実装・skill/runtime の責務対応を readback。
 
 ## Related Change Surfaces
 

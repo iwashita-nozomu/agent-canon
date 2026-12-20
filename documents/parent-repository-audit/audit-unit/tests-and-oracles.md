@@ -26,29 +26,19 @@ Trace changed mechanisms to their invariant and existing test oracle; route unre
 
 ## Evidence Sources
 
-- production design、invariant、acceptance rule
-- 既存 `tests/` と project-native test command
-- profile check matrix
-- `pytest`、native configure/build/test、必要な static checker の結果
-- test-designer の oracle packet（未解決時のみ）
+Production invariant、既存 test/runner、profile matrix、未解決時の oracle packet。
 
 ## Repair Route
 
-owner skill は `test-design`、実装 owner は `python-review` または `cpp-review`。先に
-production mechanism を固定し、必要な test だけを writer に委譲します。static で完結する
-項目は test を作らず readback で close します。
+未解決の oracle は `test-design`、実装は `python-review` / `cpp-review`。静的に閉じる項目はテスト追加なし。
 
 ## Validation
 
-変更言語と対象 contract に対応する targeted test、必要な既存 regression、native toolchain
-の最小 command を選びます。全 `tests/`、全 CI、Docker image diff build は unit が明示的に
-必要としない限り実行しません。
+対象言語・契約に必要な最小 native test と既存 regression。不要な全 CI・Docker build は実行しない。
 
 ## Close Condition
 
-test oracle が invariant に対応し、対象 test が pass し、不要な追加 test/check がなく、
-test output と変更 source の readback が一致する。実行不能なら `repair_blocked` と理由を
-記録して次 unit へ進む。
+Oracle が invariant に対応し、test 出力と対象 source が一致。実行不能は `repair_blocked` を記録。
 
 ## Related Change Surfaces
 

@@ -519,147 +519,56 @@ profile-specific projection explicitly promotes them to an ordering constraint.
 
 ## Canonical Graph And Projection Views
 
-The canonical graph is the analysis substrate for prose. It contains
-text-anchored source units and typed semantic, discourse, argument, experiment,
-and presentation relations among them. A projection may select an ordering DAG
-from that graph for dependency-like relations, while non-ordering overlays
-remain normal typed edges.
+The canonical graph retains typed relations over source-truth anchors and spans.
+Sentences and EDUs are authoring anchors; paragraphs and sections contain them
+and preserve reader order. Inferred edges carry basis and confidence. Identify
+missing premises, warrants, definitions, baselines and reader-state transitions
+as diagnostics rather than inventing source nodes.
 
-Required canonical graph invariants:
+A projection view contracts or quotients a connected subgraph by shared
+purpose, topic, move or reader-state transition. Keep member canonical IDs and
+inference basis; derived macro-claims never become source truth. Only the
+selected ordering graph is topologically sorted. Report cyclic ordering
+constraints or contract their strongly connected components; source order is
+only a tie-breaker. Non-ordering overlays remain normal typed edges.
 
-- every source-truth prose node carries actual source text and provenance;
-- sentence and EDU nodes are the smallest default authoring anchors;
-- paragraph and section nodes are containers and reader-order anchors;
-- dependency-like relation subgraphs must either be acyclic or report strongly
-  connected components as diagnostics before projection;
-- inferred relation edges must include basis and confidence;
-- missing implicit premises, warrants, definitions, baselines, or reader-state
-  steps must be diagnostics, not invented source nodes.
+A source anchor reaches a `presentation`/`feature` node via `has_feature`.
+Its `payload_json` records `feature_kind`, `source_anchor_id`, `member_anchor_ids`,
+`basis`, and `basis_edge_ids`. Views recommend bullets for
+`parallel_sibling_set`, numbered lists for `dependency_sequence`, tables for
+`aligned_attribute_set`, figures for `relational_topology`, equations for
+`formal_constraint`. Do not recompute from titles, word counts or path lists.
+Authors may combine or reject views while retaining provenance. Do not require
+every projection or mutate source without an explicit operation.
 
-Macro prose structure is derived through projection. A projection may contract a
-connected canonical subgraph into a view, assign a role, and describe reader
-state or abstraction-level movement. It must retain the member canonical node
-ids so an agent can return to the source text.
-
-Projection may also recommend a non-prose presentation form from a materialized
-presentation feature subgraph, not from a fixed section-title, raw-word
-checklist, or numeric threshold. Bulleted lists fit a `parallel_sibling_set`
-feature, ordered lists fit a `dependency_sequence` feature, tables fit an
-`aligned_attribute_set` feature, figures fit a `relational_topology` feature,
-and equations fit a `formal_constraint` feature. These recommendations are
-presentation views over canonical anchors, not source-truth replacements. A
-renderer or LLM rewrite pass may accept, reject, or combine them, but must
-preserve provenance back to the member anchors.
-
-The feature subgraph is part of the `presentation` layer. A source anchor points
-to a `presentation` / `feature` node with a `has_feature` edge. The feature node
-records `feature_kind`, `source_anchor_id`, `member_anchor_ids`, `basis`, and
-`basis_edge_ids` in `payload_json`. Projection views read those feature nodes;
-they must not recompute the same decision from word counts, section names, or
-path-specific case lists.
-
-Projection may also carry corpus hints and the semantic prose IR metadata path.
-Corpus hints select the field-specific norms used to interpret rhetorical moves,
-expected evidence, diagrams, formulas, and evaluation criteria. They should be
-inferred from the deterministic semantic-IR pass over source text, user prompt, and
-optional term inputs, because prompt context may identify the intended academic
-field before the draft does.
-
-Projection implementations may use:
-
-- graph contraction over support, prerequisite, refinement, and conclusion
-  edges;
-- quotient graph construction over anchor nodes grouped by shared purpose,
-  topic, rhetorical move, or reader-state transition;
-- topological sorting only on the selected ordering subgraph;
-- strongly connected component contraction when dependency-like edges produce
-  cycles;
-- source order as a tie-breaker, never as sole evidence for macro roles.
-
-Projection implementations must not:
-
-- classify macro prose roles sequentially and then treat those labels as
-  canonical truth;
-- require every possible projection object to be written out;
-- let a generated projection view mutate source text without an explicit edit
-  operation;
-- hide the member anchor ids and inference basis for a projection view.
+Corpus hints and semantic IR metadata may inform domain norms for moves,
+evidence, diagrams, formulas and evaluation. Derive them deterministically
+from source, prompt and optional terms; they are not evidence themselves.
 
 ## Projection And Ordering
 
-A graph-to-text projection selects an ordering subgraph and emits a reader
-sequence. A projection must not topologically sort the full layered graph.
+Select ordering constraints in this order: `presentation/hard_before`,
+section→paragraph→sentence containment, profile constraints, requested phase
+preferences, `adjacency_preferred`, confidence, source order. The last three
+are soft; they cannot cause a hard cycle. Diagnose hard cycles without silently
+dropping edges. Reorder packets retain source IDs and disclose any relaxation.
 
-Projection order must use this priority:
-
-1. `presentation` edges with `order_kind=hard_before`.
-1. Form containment from section to paragraph to sentence.
-1. Requested profile constraints such as `writing`, `logic`, `experiment`,
-   `report`, `academic`, `paper`, or `all`.
-1. Phase preferences when the profile asks for genre move order.
-1. Discourse edges with `order_kind=adjacency_preferred` as soft queue
-   priorities, not hard topological constraints.
-1. Confidence score for soft ordering evidence.
-1. Source order as the final stable tie-breaker.
-
-If the hard selected ordering constraints have a cycle, the projection must
-record a diagnostic instead of silently dropping edges. A reorder edit
-operation may propose a priority topological sort, but the rewrite packet must
-preserve source ids and explain which hard constraints were relaxed. Soft
-`adjacency_preferred` conflicts influence priority and cannot by themselves
-force a topology cycle.
-
-Current MVP projection exports emit nodes, edges, diagnostics, edit operations,
-and `selected_ordering`. The `selected_ordering` object is the whole-document
-sentence-anchor order produced by priority topological sort over the selected
-ordering subgraph. A writing skill may inspect this as a candidate order when
-graph analysis is selected; it is not a mandatory sentence sequence or writing
-input. Ordinary writing uses source text, headings, and brief structure notes
-directly. Graph consistency cannot establish claim validity, and sound prose does
-not require graph registration. The [optional analysis boundary](../../agents/skills/prose-reasoning-graph.md)
-keeps graph artifacts, fixed packets, zero-finding checks, and projection round
-trips out of normal writing admission. Projection-view implementations should
-extend that export with derived
-macro views while still emitting source anchors, selected ordering
-edges, diagnostics, and edit operations. Full internal analysis nodes are
-available through debug-oriented projection exports for receiving skills and
-reviewers that need complete graph evidence.
+MVP exports nodes, edges, diagnostics, edit operations and `selected_ordering`,
+the priority topological sort of sentence anchors. Writers may use it as a
+candidate, not a mandatory order or validity proof. See
+[optional graph analysis](../../agents/skills/prose-reasoning-graph.md);
+ordinary writing uses source, headings and notes. Derived macro views should
+keep anchors, ordering edges and diagnostics; full internal nodes are debug
+exports.
 
 ## Graph Visualization Contract
 
-Graph visualization is a projection surface over this DSL object model. A
-visual artifact may be Markdown, Mermaid, DOT, SVG, or self-contained HTML, but
-its authority comes from the graph objects it projects: document records, node
-records, edge records, diagnostics, projection views, presentation features,
-adapter metadata, and `payload_json` provenance.
-
-Reusable graph renderers should consume a DSL projection payload or an adapter
-payload that can be losslessly mapped into DSL nodes and edges. Domain tools may
-still own source-specific extraction. For example, dependency-manifest graph
-TSV, semantic-provider comparison JSON, runtime-dashboard decision flows, and
-Source-bound IR / Lean evidence records are adapter inputs. Their visual
-reports are review projections over source facts, while the source checker,
-proof checker or dashboard producer keeps domain
-validation authority.
-
-Every graph visualization adapter records this boundary:
-
-- `adapter_name` and `adapter_version` identify the source extractor or legacy
-  renderer.
-- source nodes preserve path, symbol, document, provider, run, or other native
-  locators in `payload_json`.
-- edge kinds reuse registered relation vocabulary when available and otherwise
-  use an adapter extension namespace.
-- projection output preserves member node ids, source locators, edge basis,
-  diagnostic ids, and renderer decisions.
-- HTML or SVG viewers are inspection artifacts generated from projection data;
-  they are reproducible outputs with projected provenance and renderer
-  decisions.
-
-The canonical implementation direction is a shared `prose-reasoning-graph`
-projection / visualization entrypoint fed by adapters. Existing domain-specific
-renderers remain valid while they document their adapter mapping and route
-future reusable graph UI behavior through this contract.
+Markdown, Mermaid, DOT, SVG and HTML are derived from graph objects or a
+lossless adapter. Record `adapter_name`, `adapter_version`, native locators in
+`payload_json`, registered/namespaced edge kinds, member IDs, edge basis,
+diagnostic IDs and renderer decisions. Reproducible viewers are inspection
+artifacts; domain validation stays with the source checker. Prefer the shared
+projection entrypoint; domain renderers may retain documented mappings.
 
 ## Profiles And Skill Handoff
 
@@ -681,50 +590,22 @@ receiving skill remains authoritative for its own review gate.
 
 ## Verification Route Contract
 
-Uncertain logic and uncertain paragraph connections must not be silently
-rewritten as if they were settled. Diagnostics that identify unsupported claims,
-missing warrants, weak bridges, or incomplete experiment plans should include a
-`suggested_action_json.verification_route` object with:
+An unresolved claim, inference, bridge or experiment plan does not become
+settled prose. `suggested_action_json.verification_route` records the stable route
+ID, exact `verification_question`, `verification_targets`,
+`conditional_verification_targets` (e.g. selected Lean), `evidence_required`, and
+`recursive_verification` (`max_depth`, `closure_condition`,
+`unresolved_leaf_policy`, ordered `steps`). Each step has `id`, `route`,
+`question`, `if_unresolved`. At the bound preserve unresolved leaves with
+owner, route, missing evidence and next command.
 
-- `verification_route`: stable route id such as
-  `claim_support_verification`, `connection_verification`, or
-  `experiment_plan_verification`;
-- `verification_question`: the exact question that must be answered before
-  rewrite;
-- `verification_targets`: receiving skills or reviewers that can answer the
-  question;
-- `conditional_verification_targets`: optional routes, such as the official Lean skill
-  when Lean has been selected for a proof;
-- `evidence_required`: artifacts or source-packet fields needed to settle the
-  question;
-- `recursive_verification`: skill-local expansion policy with `max_depth`,
-  `closure_condition`, `unresolved_leaf_policy`, and ordered `steps`.
-
-Each recursive step must include:
-
-- `id`: stable step id inside the route;
-- `route`: skill or reviewer that owns the child question;
-- `question`: child question to answer;
-- `if_unresolved`: how to create the next child verification item or unresolved
-  leaf record.
-
-Recursive expansion is bounded by `max_depth` and by the closure condition, not
-by agent patience. If a child remains unresolved at the bound, the workflow must
-record an unresolved leaf with owner, route, missing evidence, and next
-verification command. It must not convert that leaf into settled prose.
-
-The route semantics are:
-
-- `logic-gap-review` verifies inference validity, missing premises, and
-  warrants;
-- `$literature-survey` and `citation-evidence-review` verify external factual
-  or scholarly support;
-- The selected checker verifies mathematical or implementation-derived claims;
-  use the [proof evidence contract](../tools/formal_proof.md#proof-evidence-contract) to report the result;
-- `$experiment-lifecycle` verifies testable empirical claims and experiment
-  plan completeness;
-- `$structure-planning` verifies reader-state transitions, section placement,
-  and discourse connection decisions.
+Use `claim_support_verification`, `connection_verification` or
+`experiment_plan_verification` as applicable. Logic review checks validity,
+premises and warrants; literature/citation review checks external support;
+the selected checker handles derived claims under the
+[proof evidence contract](../tools/formal_proof.md#proof-evidence-contract);
+experiment-lifecycle checks empirical plans; structure-planning checks readers,
+section placement and connections.
 
 ## Diagnostics Contract
 
@@ -764,76 +645,24 @@ they become stable workflow evidence.
 
 ## Edit Operation Contract
 
-The MVP operation kinds are:
-
-- `split_paragraph`: split one paragraph into smaller units.
-- `merge_paragraphs`: integrate adjacent paragraphs with overlapping focus.
-- `add_bridge`: add an explicit bridge between adjacent paragraphs.
-- `reorder_paragraphs`: check reader order against presentation, phase, and
-  discourse constraints.
-
-Rewrite packets must include:
-
-- operation id and kind;
-- target ids;
-- reason;
-- preservation requirements;
-- concrete change hints;
-- explicit do-not rules.
-
-Rewrite packets must not ask an LLM to invent new claims, change diagnostic
-severity, or replace the receiving skill's review responsibility.
+Operations: `split_paragraph`, `merge_paragraphs` (adjacent overlapping focus),
+`add_bridge`, and `reorder_paragraphs` (presentation, phase and discourse).
+Packets carry ID, kind, targets, reason, preservation rules, concrete hints
+and do-not rules. Never invent claims, change severity or substitute for
+the receiving review.
 
 ## Explanation Layer
 
-The explanation layer converts graph evidence into natural language. It must
-summarize:
-
-- graph layer item count and profile;
-- main claim path;
-- discourse edges;
-- gaps and diagnostics;
-- recommended next edits;
-- provenance and authority boundary.
-
-The explanation is a reader-facing summary of graph state. It is not a
-replacement for projection, diagnostics, or rewrite packets.
+Summarize layer counts/profile, claim path, discourse edges, gaps, next edits and provenance/authority. Do not replace projections, diagnostics or rewrite packets.
 
 ## Adapter Contract
 
-Future independent-tool work may ingest code, design documents, shell scripts,
-C++, Rust, or other structured sources. Adapters must map their source facts
-into the same object model before adding new durable vocabulary.
-
-Visualization adapters follow the same rule. A dependency graph renderer maps
-manifest edges into `artifact` nodes and dependency edges; a proof or JIT
-viewer maps source-bound records, Lean evidence definitions, and proof-status
-payloads into adapter nodes and projection edges; a semantic-provider HTML
-report maps provider deltas into artifact or projection nodes with comparison
-payloads. Each adapter may keep its source-specific CLI while the shared
-projection contract remains this DSL.
-
-An adapter must provide:
-
-- `adapter_name` and `adapter_version` in graph metadata;
-- source locator and language or format in document payload;
-- stable source spans or symbolic locations when character spans are
-  unavailable;
-- graph-local ids following this spec;
-- payload fields for native ids such as function name, shell command, C++
-  symbol, Rust item, file path, or design clause;
-- edges that use existing relation kinds when possible;
-- diagnostics that distinguish source facts from inferred claims.
-
-Code/design mirror checks must use explicit edges such as `implements`,
-`tests`, `documents`, `constrains`, `contradicts`, `calls`, `imports`,
-`includes`, `builds`, or `invokes` only after those relation kinds are added to
-this specification or documented in an adapter-specific extension document.
-
-Adapter experiments must not silently add first-class layers to the MVP layer
-registry. Until promoted, adapter-specific layers must use an extension
-namespace recorded in payload metadata and must not be required by general prose
-workflows.
+Map source facts first. Graph metadata records `adapter_name`/`adapter_version`;
+document payload records source locator and format. Preserve spans or symbolic
+locations, graph-local IDs, native identifiers and the distinction between
+facts and inference. Prefer registered relations; document extensions for
+new code/design relations. Unpromoted layers use a recorded namespace and
+cannot be required by general prose workflows.
 
 ## Validation Requirements
 

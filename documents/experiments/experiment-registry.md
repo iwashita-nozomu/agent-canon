@@ -17,33 +17,17 @@ server 上でどの実験コードを正式に実行するかを、topic ごと�
 
 ## この文書の読み方
 
-- この文書は、experiment topic の正本 entrypoint、実行 command、成果物入口を
-  `experiments/registry.toml` に集約する契約を扱います。
-- 主な順路は、役割、正本ファイル、branch-only topics、branch / worktree
-  metadata、update rule、server 実行ルール、validation です。
-- 実験 topic を追加、移動、正式実行するときに読みます。
-- 境界: branch 名は補助情報であり、topic 名と registry entry が正本です。
+Registry owns topic, entrypoint, run identity and execution metadata. Use CMake profile only for its C++ registry.
 
 ## 役割
 
-- experiment topic の正本 entrypoint を固定する
-- smoke / formal run の canonical inner command を固定する
-- `README.md`、`result/`、`report/` を固定し、topic README を通じて `visualization.py` renderer の入口を固定する
-- branch / worktree と実験 topic の対応を補助 metadata として残す
-
-branch 名は補助情報です。主キーにはしません。
-durable な正本は常に topic 名です。
-
-run の主キーは topic だけではなく、`(topic, variant, run_name)` の順序付き tuple です。
-値は `agentcanon.experiment-run-identity/v2` の nested `identity` object として
-manifest、report、result pointer に一度だけ記録します。managed run root の canonical path は
-`experiments/<topic>/result/<run-id>/` とし、topic-produced artifact はその run root の
-`raw/` と `summary/` に分けます。report は
-`experiments/<topic>/report/<run-id>.md`、raw archive は annex worktree の
-`experiments/<topic>/raw/<variant>/<run-id>.tar.gz` です。raw archive には raw 出力だけを収め、
-summary と `run_manifest.json` は checksum を manifest に記録します。report が必要な場合は
-別途 report owner が作成し、raw archive へ二重に保存しません。旧 topic-only layout は
-新しい runner、annex retention、LATEST updater から読み替えません。
+Topic name owns the durable entrypoint, commands and topic README renderer.
+Run identity is the ordered `(topic, variant, run_name)` tuple, recorded once
+as nested `agentcanon.experiment-run-identity/v2` in each manifest, report and
+pointer. Branch/worktree is auxiliary. Use the
+[result layout](result-log-retention-and-visualization.md#storage-classes) and
+raw-only annex archive with summary/manifest checksums. No old topic-only layout
+fallback in runner, publication or LATEST.
 
 ## CMake profile
 
@@ -98,36 +82,15 @@ command は Python interpreter の直後に exact canonical
 
 ## branch-only topics
 
-main に実験実装を残さず、隔離 branch だけで保持する実験は
-`[[branch_topics]]` に登録します。
-
-`[[branch_topics]]` は branch 管理用の index であり、main tree 上に
-`topic_dir` や `canonical_entrypoint` を要求しません。main に残すのは、
-実験名、保存 branch、主要 note、必要なら branch 内 entrypoint や result root
-だけです。これにより、main は実験 framework と registry だけを持ち、
-branch 固有の探索コード、notebook、生成結果を持ちません。
-
-少なくとも次を持ちます。
-
-- `name`
-- `status`
-- `remote_branch`
-- `primary_note`
-- 必要なら `source_commit`
-- 必要なら `branch_note`
-- 必要なら `branch_entrypoint`
-- 必要なら `result_root`
+`[[branch_topics]]` indexes implementations retained only on a branch. Main
+keeps `name`, `status`, `remote_branch`, `primary_note`, optionally
+`source_commit`, `branch_note`, `branch_entrypoint` and `result_root`, not code,
+notebooks, outputs or required main-tree entrypoints.
 
 ## branch / worktree metadata
 
-必要な場合だけ次を持てます。
-
-- `active_branch`
-- `active_worktree`
-- `scope_file`
-- `branch_note`
-
-これらは「今どこで触っているか」を補助する metadata であり、実験 topic の identity ではありません。
+Optional `active_branch`, `active_worktree`, `scope_file` and `branch_note`
+describe current work, not topic identity.
 
 ## update rule
 

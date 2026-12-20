@@ -31,37 +31,24 @@ bounded diagnostic に限り、proc が完全なら `pstree` 不在でも admiss
 
 ## Default devcontainer boundary
 
-この packet は GPU admission 実験を実行する場合の source authority であり、
-既定 devcontainer の起動要件ではない。default profile は host `sudo`、system
-group、GPU reservation lock、GPU runtime route、GPU auto-request を選択しない。
-GPU capability と project runtime provisioning は
-`.devcontainer/gpu-admission/devcontainer.json` と `.devcontainer/gpu-admission.sh`
-の明示 selector/entrypoint からだけ選択する。
+An optional GPU contract, not a default startup requirement. Choose
+`.devcontainer/gpu-admission/devcontainer.json` and `.devcontainer/gpu-admission.sh`
+explicitly; default has no host sudo, system group, reservation or GPU request.
 
 ## Devcontainer GPU-admission profile composition
 
-Issue [#521](https://github.com/iwashita-nozomu/agent-canon/issues/521) の opt-in owner は
-`.devcontainer/gpu-admission.sh` です。profile は project の GPU runtime を選択し、
-`gpus: all`、`DEVCONTAINER_GPU_MODE=enabled`、`DEVCONTAINER_GPU_REQUEST=all` と
-`AGENT_CANON_RUNTIME_ROUTE=MANAGED_CONTAINER` を出力します。default selector はこれらの
-fields、GPU probe、managed GPU admission に依存しません。
+[#521](https://github.com/iwashita-nozomu/agent-canon/issues/521) selects
+`gpus: all`, `DEVCONTAINER_GPU_MODE=enabled`, `DEVCONTAINER_GPU_REQUEST=all`,
+`AGENT_CANON_RUNTIME_ROUTE=MANAGED_CONTAINER`. No `group_add`, sudo, system
+group, session refresh or supplementary GID variable. CPU runs require no GPU
+route or probe.
 
-managed run は GPU request の場合だけ `AGENT_CANON_RUNTIME_ROUTE` を確認し、現在の
-`/proc/self/ns/pid` を process observation の namespace として使います。route と namespace
-から作る fingerprint は選択された route と現在の process namespace を識別するだけで、
-host-side PID translation や host process inventory の完全性を証明しません。PID/UUID join
-または inventory が不明なら既存の `UNKNOWN` disposition を維持し、選択候補にしません。
-CPU-only managed run は GPU runtime route を要求しません。
-
-GPU reservation は選択された project runtime 内の `/var/lib/agent-canon/runtime/locks`
-を使います。これは AgentCanon bootstrap tool runtime の `.runtime` とは別の所有境界です。
-managed run は未生成の shared-runtime provision/readback file を読みません。GPU UUID lock、
-lock-held fresh readback、quiescence、terminal coverage の acceptance 条件は変更しません。
-
-default 境界の authority は linked design/implementation であり、default 経路からの
-非選択は実験機能の wholesale deletion や R5 の runner/lifecycle semantics の変更を
-意味しません。GPU profile は `group_add`、system group、sudo、session refresh、
-supplementary-GID environment を使用しません。
+For a GPU request, route plus `/proc/self/ns/pid` identify only the current
+namespace. They do not prove host inventory or PID translation; unresolved
+PID/UUID joins remain `UNKNOWN`. Project runtime owns
+`/var/lib/agent-canon/runtime/locks`, not bootstrap's `.runtime`. Do not read
+unprovisioned shared-runtime receipts or change existing lock/readback,
+quiescence, completion and R5 runner semantics.
 
 ## GPU/MIG の証拠と状態
 

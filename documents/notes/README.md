@@ -55,11 +55,7 @@ host 固有 Git mirror 手順を置きます。
 
 ## 書き方
 
-- Markdown で書きます。
-- タイトルは日付より topic を主にします。
-- 文献由来の内容は出典を明示します。
-- 自分の仮説や解釈は `Idea:`、`Interpretation:`、`Consideration:` で分けます。
-- 重要情報をリンク先に逃がしすぎません。
-- 一度 `main` に置いた過去の note 本文はむやみに書き換えません。補足が必要なら追記で対応します。
-- host 固有の Git mirror や bare repo hook は [documents/notes/github-mirror-procedure.md](github-mirror-procedure.md) に残します。
-- 新しい note は category ごとの template から始めて構いません。
+トピックを主にした Markdown。文献には出典、解釈には `Idea:`、
+`Interpretation:` または `Consideration:` を付け、結論を本文に置きます。
+古い note は必要な補足だけ追記し、host 固有 mirror 手順は
+[mirror procedure](github-mirror-procedure.md) へ。カテゴリの template は任意です。

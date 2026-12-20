@@ -10,14 +10,7 @@ downstream design ../../agents/skills/codex-task-workflow.md task execution owne
 
 ## Reader Map
 
-- Owns the literature note that justifies local waterfall-style implementation
-  gates and handoff packets.
-- Main path: Question, Scope, Search Log, Primary Sources, Supporting Sources,
-  contrary evidence, Known/Contested/Open, and local implications.
-- Read this when revisiting why the local canon separates requirements,
-  design, implementation, and review gates.
-- Boundary: this is rationale and evidence, not the operational workflow
-  definition itself.
+要件・設計・実装・レビューの段階分けを検討した文献メモ。運用の正本は `codex-task-workflow`。
 
 ## Question
 
@@ -25,15 +18,7 @@ agent を使う repo の実装プロセスを、どのような段階ゲート�
 
 ## Scope
 
-- repo に持ち帰る code / docs / environment change の実装プロセス
-- family 選択後の implementation pass
-- security、verification、transition を含む closeout
-
-除外:
-
-- 研究 outer loop 全体の反復設計
-- 単一 experiment run の詳細手順
-- runtime 固有の prompt 設計
+対象は研究探索全体ではなく、repo のコード・文書・環境変更の実装 pass（security、検証、移行を含む）。単発実験・runtime prompt は対象外。
 
 ## Search Log
 
@@ -47,74 +32,49 @@ agent を使う repo の実装プロセスを、どのような段階ゲート�
 
 ### Winston W. Royce, 1970
 
-- `Managing the Development of Large Software Systems`
-- 典型的な段階列として requirements / analysis / design / coding / testing / operations を示す
-- ただし単純な一方向実装は risky で failure を招くと注意している
-- 設計先行、文書化、pilot model、test planning を強く要求している
+Managing the Development of Large Software Systems: 要件→分析→設計→実装→テスト→運用を示すが、単純な一方向移行を警戒し、先行設計・記録・pilot・テスト計画を重視。
 
 ### NASA Systems Engineering Handbook Rev 2, 2017
 
-- stakeholder expectations definition
-- technical requirements definition
-- logical decomposition
-- design solution definition
-- product implementation / integration / verification / validation / transition
-
-示唆:
-- 要件、設計、実装、検証、移行は gate を分けるべき
-- technical review は次段へ進む readiness 判定として使うべき
+期待と技術要件、論理分解と設計、実装・統合・検証・妥当性確認・移行を分け、技術レビューで次段への readiness を判断。
 
 ### NIST SP 800-218, 2022
 
-- secure software development practice は各 SDLC 実装へ統合すべきと整理
-- methodology 非依存なので waterfall でも verification gate に security を組み込むべき
+SSDF は方法論に依存せず、各 SDLC に secure practice を統合する。
 
 ### NIST SP 800-218A, 2024
 
-- AI model development 向けに SSDF を拡張
-- AI model development throughout the software development life cycle を明示
-
-示唆:
-- AI / agent を含む実装では、通常の verification に加えて AI 特有の risk を確認する必要がある
+SSDF を AI model development に拡張し、全 lifecycle を通じて AI 固有のリスクを扱う。
 
 ## Supporting Sources
 
 ### SEBoK Sequential Development Approach
 
-- sequential development は structured, phase-based process
-- large-scale / safety-critical / multi-organization efforts に向く
-- ただし Royce 本来の考え方として early iteration は残すべきと整理
+段階方式は大規模・安全重要・複数組織に適し、Royce 同様に初期反復を認める。
 
 ### SEBoK Technical Reviews and Audits
 
-- technical reviews and audits は decision gate の readiness 判定を支える
+各段階の readiness を技術レビュー・監査で判断。
 
 ### Google Engineering Practices
 
-- code review では local consistency を重視し、既存コードとの整合と関連文書更新を確認すべきと整理している
+コードの局所整合と関係文書の更新をレビュー。
 
 ### NASA Software Engineering Handbook
 
-- existing software reuse を設計と review の観点で明示的に扱う
-- 新規実装より前に、既存資産の利用可能性を確認すべきだと示唆する
+設計・レビューで既存ソフトウェアの再利用を先に検討。
 
 ## Contrary Or Narrowing Evidence
 
-- Royce 自身は、単純化された純粋 waterfall を推奨していない
-- SEBoK も、後工程での大きな戻りは高コストであり、初期段階の限定的な iteration を認めている
-- したがって、採用すべきなのは no-feedback waterfall ではなく、phase-gated waterfall
+Royce も SEBoK も手戻りを無視する単線型ではない。後段の高コストな戻りを抑えるため、限定的な初期反復を残した段階制を採用。
 
 ## Known
 
-- requirements freeze と design freeze を分けるのは妥当
-- reviewer を decision gate に割り当てると repo 運用へ落とし込みやすい
-- closeout 前の verification / validation / transition を分けると、commit / push / docs sync を統制しやすい
-- detailed design review で reuse-first と local consistency を強く見るのが妥当
+要件・設計の凍結を分け、各 gate に reviewer を割り当てる。設計で再利用・局所整合を、closeout で検証・妥当性確認・移行を分ける。
 
 ## Contested
 
-- research-heavy task まで完全単線化すると探索速度は落ちる
-- そのため、research loop 全体ではなく、repo に持ち帰る implementation pass だけを waterfall 化するのが現実的
+研究探索まで単線化すると探索速度が落ちるため、段階制は実装 pass に限定。
 
 ## Open
 

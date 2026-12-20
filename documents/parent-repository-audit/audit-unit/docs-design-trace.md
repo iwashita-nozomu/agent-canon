@@ -27,25 +27,19 @@ trace drift がない。
 
 ## Evidence Sources
 
-- root と directory の [README.md](../../../README.md)、[documents/README.md](../../README.md)
-- `documents/design/` の target state と correspondence
-- `tools/docs/` と Markdown/math/Mermaid formatter
-- 変更後の link/readback と docs-check output
+README/索引、設計と実装の対応、Markdown/math/Mermaid formatter、変更後リンクの readback。
 
 ## Repair Route
 
-owner skill は `long-form-writing`、formatter は `md-style-check`。既存 canonical document
-へ統合または参照し、generated inventory/report を第二の policy source にしません。
+`long-form-writing` と `md-style-check`。既存の正本に統合し、inventory を第二の policy にしない。
 
 ## Validation
 
-変更 Markdown の heading/list/link、math、Mermaid、design claim、reader path を対象に
-formatter と static checker を実行します。無関係な全 repo prose lint は追加しません。
+変更した構造、リンク、式、図、設計記述だけを対象にする。
 
 ## Close Condition
 
-正本と参照が一意で、変更文書の formatter/readback が pass し、design-to-implementation
-trace が対象責務を覆う。legacy checklist の全移行IDが対応 unit に一度だけ存在する。
+正本への到達、formatter、対象 design trace、旧移行 ID の一意性を確認。
 
 ## Related Change Surfaces
 

@@ -18,25 +18,16 @@ downstream design ../../agents/skills/gpu-execution.md route selection and opera
 
 ## Applicability
 
-Use this contract only when reservation is explicitly required. Ordinary GPU
-pytest, benchmark, diagnosis, and one-off container commands follow
-[gpu-execution](../../agents/skills/gpu-execution.md): run the configured project
-command first and diagnose its route only after failure. They do not require
-this adapter, its UUID locks, exact environment, immutable plan, or lifecycle receipts.
-
-The rules below describe the existing optional admitted route only. They do
-not override the ordinary route or change the admission implementation.
+Use this adapter only for explicit reservation. Otherwise
+[gpu-execution](../../agents/skills/gpu-execution.md) runs the configured
+project command directly and diagnoses that route only on relevant failure.
+The optional route below does not alter ordinary execution.
 
 ## Purpose
 
-GPU admission is a resource-safety mechanism, not an ExperimentRunner feature. The canonical
-NVIDIA evidence, occupancy closure, and UUID lock owners remain in
-`execution_resource_plan.rs`. A provider-independent adapter composes those owners and can run
-an arbitrary argv without a managed provider, registry, topic, cases, source snapshot, artifact
-schema, or completion-coverage handshake.
-
-The managed route remains available when those experiment lifecycle contracts are required. It
-is not a prerequisite for direct pytest, benchmark, diagnosis, or one-off GPU commands.
+The adapter composes canonical NVIDIA evidence, occupancy closure and full-UUID
+locks from `execution_resource_plan.rs`. It can run arbitrary argv without a
+managed provider or experiment registry, topic, cases, snapshot and coverage.
 
 ## Route selection
 
@@ -101,16 +92,11 @@ or stale observation is a typed preflight failure. UNKNOWN is never treated as F
 
 ## Identity and topology rules
 
-- Only complete opaque `GPU-...` and `MIG-...` identities observed in strict NVIDIA topology are
-  accepted. Integer indices and UUID prefixes are not identities.
-- A physical GPU with observed MIG children is not an executable leaf. Its MIG children are the
-  executable leaves. A physical GPU without MIG children is an executable leaf.
-- Candidate topology is compared with both the initial and post-lock structured observations.
-  A MIG enable/disable or join change aborts before child launch.
-- Existing caller visibility can restrict candidates but cannot be widened. Conflicting CUDA and
-  NVIDIA visibility sets abort.
-- The canonical shared runtime and UUID lock namespace remain
-  `/var/lib/agent-canon/runtime` and its canonical lock root.
+Only full opaque `GPU-...` / `MIG-...` executable leaf IDs are valid; a GPU
+with MIG children contributes only those children. Compare both structured
+observations against topology; abort on a MIG or join change. Caller
+visibility can restrict, not widen, selection. Conflicting CUDA/NVIDIA sets
+abort. Preserve the shared `/var/lib/agent-canon/runtime` lock namespace.
 
 ## Immutable plan and exact environment
 
@@ -137,59 +123,32 @@ values are cryptographically bound in fingerprints without being written in plai
 
 ## Docker injection
 
-GPU selection and Docker device injection remain separate responsibilities. Direct admission
-selects and locks full physical/MIG UUIDs and materializes the six exact environment values
-above. Within this optional admitted route, the Docker adapter has one invocation shape:
+The Docker adapter injects devices but does not choose or lock them:
 
 ```text
 bash tools/validation/ci/runners/run_gpu_container.sh \
   --image <image> [--name <name>] -- <argv...>
 ```
 
-The caller does not provide `--gpus`, `--device`, a CDI qualified name, or a runtime selector.
-The adapter validates the exact admitted environment first, then reads the connected Docker
-daemon's CDI inventory from `docker info` `DiscoveredDevices`. It does not treat the client
-host's CDI files or a local `nvidia-ctk` process as authority for a potentially remote Docker
-daemon.
+It checks the six admitted values, then reads `docker info`
+`DiscoveredDevices` from the connected daemon. No caller device/runtime
+selector, client CDI files, local `nvidia-ctk`, ordinal translation, partial CDI
+or execution retry. Use one `--device nvidia.com/gpu=<uuid>` per selected identity
+in order only if every exact name appears; otherwise use `--gpus all`. Missing,
+unreadable, partial, all-only or index-only inventory takes that fallback.
 
-For ordered selected set $U=(u_1,\ldots,u_k)$, define the exact CDI request set
-
-$$
-D(U)=\{\texttt{nvidia.com/gpu=}u_i \mid 1 \le i \le k\}.
-$$
-
-The adapter uses individual CDI injection only when every member of $D(U)$ is present in the
-daemon-discovered CDI inventory. It then emits one `--device` argument per selected identity in
-the same order. If the inventory exposes only `nvidia.com/gpu=all`, exposes index names only,
-contains a partial exact mapping, lacks the `DiscoveredDevices` field, or cannot be read, the
-adapter chooses the established `--gpus all` injection route instead.
-
-This is a capability decision inside one adapter, not a caller policy branch. The adapter never
-converts a UUID to an index, never mixes partial CDI and all injection, and never retries a failed
-workload with the other route. Capability observation is read-only; exactly one `docker run`
-starts the workload.
-
-In both branches, each of the six exact admitted values is serialized into the same `docker run`
-argv as `-e NAME=VALUE`. Device injection supplies container device/library access; the admitted
-environment narrows compute visibility to the locked full UUID/MIG set. Exposing all devices
-without the admitted environment, omitting one value, or accepting CPU fallback is not a
-successful GPU run.
-
-The container imports JAX only after Docker starts and must observe
-`jax.default_backend() == "gpu"`.
+One `docker run` gets all six exact `-e NAME=VALUE` settings, including the
+selected UUID visibility even with all injection. The container imports JAX
+only after start and requires `jax.default_backend() == "gpu"`.
 
 ## Child lifecycle and lock retention
 
-The direct adapter invokes an argv array with `shell=False` and `start_new_session=True`. On
-Linux it becomes a child subreaper before launch, tracks descendants by PID plus process start
-identity, ancestry, process group, session, and post-launch adoption, and excludes children that
-already belonged to the runner before launch.
-
-No signal or kill is sent. After `Popen` succeeds, diagnostic, procfs, fsync, or restoration
-errors are retained while observation continues. The UUID lock is released only after the root
-process has terminated and every AgentCanon-started descendant is proven quiescent. A close
-operation is attempted once; ambiguous or incomplete release is a typed failure and is not
-retried as a second descriptor-close attempt.
+Launch argv with `shell=False`, `start_new_session=True`; on Linux become subreaper.
+Track descendants by PID/start identity, ancestry, group, session and new
+adoption, excluding pre-existing children. Send no signal. After spawn,
+retain diagnostics/procfs/fsync/restoration errors and continue observing.
+Release only after root exit and proven descendant quiescence. Attempt close
+once; ambiguous/incomplete release is a typed failure, never a retry.
 
 ## Exit and evidence contract
 

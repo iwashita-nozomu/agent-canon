@@ -29,27 +29,19 @@ readback を監査します。
 
 ## Evidence Sources
 
-- qualified source clone の Git status、branch、remote/main、PR merge readback
-- `bootstrap.sh status` と runtime-root ownership/readback
-- source-unchanged and exact cleanup evidence
-- parent [AGENTS.md](../../../AGENTS.md) と source clone [AGENTS.md](../../../AGENTS.md)
+Source clone の Git/PR identity、runtime status、source 不変・cleanup evidence、親と source の AGENTS。
 
 ## Repair Route
 
-owner skill は `agent-canon-update`、主 tool は standalone source clone の
-`bootstrap.sh` と source PR workflow。source/runtime drift は source owner に routing
-し、親側で AgentCanon 正本を直接上書きしません。
+`agent-canon-update` と standalone `bootstrap.sh`。親で source 正本を上書きしない。
 
 ## Validation
 
-source clone identity、PR/main readback、runtime status、source-unchanged check、対象
-path diff で十分性を判定します。remote auth/network は静的に確定できない項目だけ owner
-command を条件付きで使います。
+Source/main、runtime 構成と対象 diff を検証。network は必要な場合だけ。
 
 ## Close Condition
 
-source clone、runtime root、ownership map が一致し、drift 修正後の対象 readback が clean
-になる。個人 runtime state や generated inventory を canonical source に追加しない。
+Clone/runtime/ownership を照合し、private state や inventory を正本に残さず readback。
 
 ## Related Change Surfaces
 

@@ -29,23 +29,19 @@ semantic route と typed tool command を持つ。shim は薄い adapter で、c
 
 ## Evidence Sources
 
-- `agents/skills/catalog.yaml`
-- `agents/skills/skill-dependencies.yaml`
-- `.codex/personal/skills/*/SKILL.md`
-- [スキルの登録情報](../../../agents/skills/catalog.yaml) と配布先
-- `.github/` とフックの設定
+Catalog、依存 map、配布 shim、CI/hook の宣言を照合。
 
 ## Repair Route
 
-スキルの手順は正本で編集し、登録内容が変わる場合だけ配布用の入口を生成します。
+canonical skill で手順を直し、登録変更時だけ入口を生成。
 
 ## Validation
 
-スキルの本文には Markdown の整形を適用します。
+対象の Markdown 整形。
 
 ## Close Condition
 
-対象の変更を担当する正本と利用側に反映します。
+正本と利用側へ反映して readback。
 
 ## Related Change Surfaces
 

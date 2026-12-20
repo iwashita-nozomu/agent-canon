@@ -27,26 +27,19 @@ path が明示され、source と parent-specific evidence が分離される。
 
 ## Evidence Sources
 
-- `templates/`、`reports/`、`evidence/`、`documents/notes/`、`.state/`
-- [documents/rule/README.md](../../rule/README.md)
-- `document-canon-cleanup` の inventory result
-- `result-artifact-writeout` の artifact manifest
-- `reports/agents/<run-id>/` の closeout evidence
+Template、evidence、report、note/state と root rule、inventory、artifact manifest。
 
 ## Repair Route
 
-owner skill は `document-canon-cleanup`、artifact は `result-artifact-writeout`。重複 policy
-は正本 owner へ戻し、generated file を手編集して canonical source にしません。
+`document-canon-cleanup` と `result-artifact-writeout`。生成物の手編集で正本を作らない。
 
 ## Validation
 
-path classification、source link、artifact manifest、重複/legacy document inventory を static
-に確認します。artifact producer の runtime 実行は保存契約を静的に確定できない場合だけです。
+分類、source link、manifest、重複/旧文書を静的に確認。保存契約が不明なときだけ producer。
 
 ## Close Condition
 
-canonical source、parent evidence、generated projection の分類が一意で、必要な artifact の
-path/manifest/readback が pass し、旧 checklist の二重正本が残っていない。
+Source、親証拠、生成物が一意に分かれ、path/manifest/readback が一致。
 
 ## Related Change Surfaces
 
