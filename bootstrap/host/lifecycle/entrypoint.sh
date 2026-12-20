@@ -1922,40 +1922,44 @@ _agent_canon_use_active_image() {
   _agent_canon_json_error active_image_missing "active resident image state is missing"
 }
 
+# A registry tag can move independently of an existing container. Docker
+# supplies the original reference and the immutable image ID together.
+_agent_canon_read_resident_image() {
+  local container=$1 error_code=$2 image
+  if ! image=$("$AGENT_CANON_DOCKER_CMD" container inspect \
+    --format '{{println .Config.Image}}{{.Image}}' "$container" 2>/dev/null); then
+    _agent_canon_json_error "$error_code" "resident image readback failed"
+    return 2
+  fi
+  AGENT_CANON_OBSERVED_IMAGE_REF=${image%%$'\n'*}
+  AGENT_CANON_OBSERVED_IMAGE_ID=${image#*$'\n'}
+  if [[ -z "$AGENT_CANON_OBSERVED_IMAGE_REF" || "$image" != *$'\n'* ||
+        ! "$AGENT_CANON_OBSERVED_IMAGE_ID" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+    _agent_canon_json_error "$error_code" "resident image reference or ID is invalid"
+    return 2
+  fi
+}
+
 _agent_canon_migrate_active_image() {
   local container=$1 image_ref image_id
-  if ! image_ref=$("$AGENT_CANON_DOCKER_CMD" container inspect \
-    --format '{{.Config.Image}}' "$container" 2>/dev/null); then
-    _agent_canon_json_error active_image_migration_failed "resident image reference readback failed"
-    return 2
-  fi
-  if ! image_id=$("$AGENT_CANON_DOCKER_CMD" image inspect \
-    --format '{{.Id}}' "$image_ref" 2>/dev/null); then
-    _agent_canon_json_error active_image_migration_failed "resident image ID readback failed"
-    return 2
-  fi
-  AGENT_CANON_IMAGE_REF=$image_ref
-  AGENT_CANON_EXPECTED_IMAGE_ID=$image_id
-  export AGENT_CANON_IMAGE_REF AGENT_CANON_EXPECTED_IMAGE_ID
   # Ownership is the migration gate. Configuration drift is repairable by the
   # caller and must not prevent it from learning the old image identity for
   # the replacement transaction.
-  _agent_canon_classify_existing_container "$container"
+  _agent_canon_classify_existing_container "$container" || return $?
+  _agent_canon_read_resident_image "$container" active_image_migration_failed || return $?
+  image_ref=$AGENT_CANON_OBSERVED_IMAGE_REF
+  image_id=$AGENT_CANON_OBSERVED_IMAGE_ID
+  AGENT_CANON_IMAGE_REF=$image_ref
+  AGENT_CANON_EXPECTED_IMAGE_ID=$image_id
+  export AGENT_CANON_IMAGE_REF AGENT_CANON_EXPECTED_IMAGE_ID
   _agent_canon_write_active_image "$image_ref" "$image_id"
 }
 
 _agent_canon_record_active_container() {
   local container=$1 image_ref image_id
-  if ! image_ref=$("$AGENT_CANON_DOCKER_CMD" container inspect \
-    --format '{{.Config.Image}}' "$container" 2>/dev/null); then
-    _agent_canon_json_error active_image_readback_failed "resident image reference readback failed"
-    return 2
-  fi
-  if ! image_id=$("$AGENT_CANON_DOCKER_CMD" image inspect \
-    --format '{{.Id}}' "$image_ref" 2>/dev/null); then
-    _agent_canon_json_error active_image_readback_failed "resident image ID readback failed"
-    return 2
-  fi
+  _agent_canon_read_resident_image "$container" active_image_readback_failed || return $?
+  image_ref=$AGENT_CANON_OBSERVED_IMAGE_REF
+  image_id=$AGENT_CANON_OBSERVED_IMAGE_ID
   _agent_canon_write_active_image "$image_ref" "$image_id"
 }
 
@@ -2201,16 +2205,9 @@ _agent_canon_validate_existing_container() {
     _agent_canon_json_error container_ownership_mismatch "resident ownership readback failed"
     return 2
   fi
-  if ! observed_image=$("$AGENT_CANON_DOCKER_CMD" container inspect \
-    --format '{{.Config.Image}}' "$container"); then
-    _agent_canon_json_error container_ownership_mismatch "resident image readback failed"
-    return 2
-  fi
-  if ! observed_image_id=$("$AGENT_CANON_DOCKER_CMD" image inspect \
-    --format '{{.Id}}' "$observed_image"); then
-    _agent_canon_json_error container_ownership_mismatch "resident image ID readback failed"
-    return 2
-  fi
+  _agent_canon_read_resident_image "$container" container_ownership_mismatch || return $?
+  observed_image=$AGENT_CANON_OBSERVED_IMAGE_REF
+  observed_image_id=$AGENT_CANON_OBSERVED_IMAGE_ID
   observed_network=$("$AGENT_CANON_DOCKER_CMD" container inspect \
     --format '{{.HostConfig.NetworkMode}}' "$container") || observed_network=unknown
   observed_rootfs=$("$AGENT_CANON_DOCKER_CMD" container inspect \
@@ -2557,21 +2554,14 @@ _agent_canon_prepare_forced_update_locked() {
       return $?
     fi
   else
-    if ! old_image_ref=$("$AGENT_CANON_DOCKER_CMD" container inspect \
-      --format '{{.Config.Image}}' "$container" 2>/dev/null); then
-      _agent_canon_json_error active_image_readback_failed "resident image reference readback failed"
-      return 2
-    fi
-    if ! old_image_id=$("$AGENT_CANON_DOCKER_CMD" image inspect \
-      --format '{{.Id}}' "$old_image_ref" 2>/dev/null); then
-      _agent_canon_json_error active_image_readback_failed "resident image ID readback failed"
-      return 2
-    fi
+    _agent_canon_classify_existing_container "$container" || return $?
+    _agent_canon_read_resident_image "$container" active_image_readback_failed || return $?
+    old_image_ref=$AGENT_CANON_OBSERVED_IMAGE_REF
+    old_image_id=$AGENT_CANON_OBSERVED_IMAGE_ID
     AGENT_CANON_IMAGE_REF=$old_image_ref
     AGENT_CANON_ACTIVE_IMAGE_ID=$old_image_id
     AGENT_CANON_EXPECTED_IMAGE_ID=$old_image_id
     export AGENT_CANON_IMAGE_REF AGENT_CANON_ACTIVE_IMAGE_ID AGENT_CANON_EXPECTED_IMAGE_ID
-    _agent_canon_classify_existing_container "$container" || return $?
   fi
   old_image_ref=${AGENT_CANON_IMAGE_REF:-$old_image_ref}
   old_image_id=${AGENT_CANON_ACTIVE_IMAGE_ID:-$old_image_id}
@@ -3036,22 +3026,11 @@ _agent_canon_gc_locked() {
   # container ID: the daemon may have recreated the named resident.
   if _agent_canon_read_container_identity "$live_name" >/dev/null 2>&1; then
     live_id=$AGENT_CANON_OBSERVED_CONTAINER_ID
-    if ! live_ref=$("$AGENT_CANON_DOCKER_CMD" container inspect \
-      --format '{{.Config.Image}}' "$live_name" 2>/dev/null); then
-      _agent_canon_json_error gc_resident_readback_failed "resident image reference could not be read"
-    fi
-    live_ref=${live_ref//$'\n'/}
+    _agent_canon_read_resident_image "$live_name" gc_resident_readback_failed || return $?
+    live_ref=$AGENT_CANON_OBSERVED_IMAGE_REF
+    live_image_id=$AGENT_CANON_OBSERVED_IMAGE_ID
     container_keep_json+=("{\"id\":\"$(_agent_canon_json_escape "$live_id")\",\"name\":\"$(_agent_canon_json_escape "$live_name")\"}")
     kept_container_ids+=("$live_id")
-    [[ -n "$live_ref" ]] ||
-      _agent_canon_json_error gc_resident_readback_failed "resident image reference is empty"
-    if ! live_image_id=$("$AGENT_CANON_DOCKER_CMD" image inspect \
-      --format '{{.Id}}' "$live_ref" 2>/dev/null); then
-      _agent_canon_json_error gc_resident_readback_failed "resident image ID could not be read"
-    fi
-    live_image_id=${live_image_id//$'\n'/}
-    [[ "$live_image_id" =~ ^sha256:[0-9a-f]{64}$ ]] ||
-      _agent_canon_json_error gc_resident_readback_failed "resident image ID is invalid"
     kept_image_ids+=("$live_image_id")
     kept_image_refs+=("$live_ref")
   else

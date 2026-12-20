@@ -243,8 +243,9 @@ and generation lock), `container-state/` (mount registry and global links),
 and `source-sync/`. The install root supplies source independently of these paths.
 
 After install, update, or rollback readback, `host-state/active-image.tsv`
-atomically records the exact resident `Config.Image` reference and immutable
-image ID. Ordinary `start`, `status`, `target`, `tool`, and Codex routes consume
+atomically records the resident’s original `Config.Image` reference and its
+immutable `Image` ID from the same Docker inspection. It does not resolve the
+original tag again after the container has been created. Ordinary `start`, `status`, `target`, `tool`, and Codex routes consume
 that record; they do not recompute an image tag. Candidate image
 selection is limited to install/update/sync, and rollback may persist the
 immutable ID used to recreate the resident.
@@ -374,7 +375,8 @@ the failed operation.
 `stop` removes the owned container but retains runtime state and spool data.
 `gc` removes only exact stale Docker container IDs and image tag references or
 IDs carrying both the AgentCanon runtime label and the current control-root
-label. It keeps the live resident, its `Config.Image`, active image state,
+label. It keeps the live resident, its original image reference and immutable ID,
+active image state,
 rollback identity, and images of kept containers. It never uses `docker system
 prune`, prefix matching, or foreign/other-control resources. The resident
 controller's existing GC continues to enforce completed, unpinned,

@@ -141,6 +141,8 @@ def _formatted_container(record: dict, fmt: str) -> str | None:
     """Return the scalar/container-list fields used by bootstrap readback."""
     if fmt == "{{.Id}}":
         return str(record["Id"])
+    if fmt == "{{println .Config.Image}}{{.Image}}":
+        return f"{record['Config']['Image']}\n{record.get('Image', '')}"
     if fmt == "{{.Config.Image}}":
         return str(record.get("Config", {}).get("Image", ""))
     if fmt == "{{.Config.User}}":
@@ -726,6 +728,7 @@ def main(argv: list[str]) -> int:
                 image_record = ("image", restored)
         value = {
             "Id": cid,
+            "Image": image_record[1]["Id"] if image_record else "",
             "Name": "/" + name,
             "Config": {
                 "Image": image_ref,
