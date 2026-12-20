@@ -17,4 +17,6 @@ Set `EXPERIMENT_EXECUTABLE` to the built binary and run with `config.yaml` throu
 
 Use `--multi-case` only for real cases: the added `cases.py` validates a non-empty `cases` list and passes IDs to the same executable. No Python worker or example case is added.
 
-`visualization.py` may render raw files to static HTML after a run; it does not launch or configure the executable.
+`visualization.py` reads the raw native output files and can render them as a
+static HTML file after a run. It does not launch the executable or select
+configuration.
