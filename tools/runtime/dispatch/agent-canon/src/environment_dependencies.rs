@@ -3937,7 +3937,6 @@ enum DependencyCommand {
     Validate,
     DryRun,
     Install,
-    Boundary,
     ImageInstall,
     ImageVerify,
 }
@@ -3948,7 +3947,6 @@ impl DependencyCommand {
             "validate" => Self::Validate,
             "dry-run" => Self::DryRun,
             "install" => Self::Install,
-            "boundary" => Self::Boundary,
             "image-install" => Self::ImageInstall,
             "image-verify" => Self::ImageVerify,
             _ => return None,
@@ -3991,7 +3989,7 @@ enum ParsedDependencyCli {
     Arguments(Box<DependencyCliArgs>),
 }
 
-const DEPENDENCY_USAGE: &str = "usage: agent-canon environment-dependencies [-h] [--workspace WORKSPACE] [--manifest MANIFEST] [--receipts RECEIPTS] [--final-binary-dir FINAL_BINARY_DIR] [--records RECORDS [RECORDS ...]] [--format {text,json}] {validate,dry-run,install,boundary,image-install,image-verify}";
+const DEPENDENCY_USAGE: &str = "usage: agent-canon environment-dependencies [-h] [--workspace WORKSPACE] [--manifest MANIFEST] [--receipts RECEIPTS] [--final-binary-dir FINAL_BINARY_DIR] [--records RECORDS [RECORDS ...]] [--format {text,json}] {validate,dry-run,install,image-install,image-verify}";
 
 fn parse_dependency_option(value: &str) -> std::result::Result<DependencyOption, String> {
     resolve_long_option_prefix(value, &DEPENDENCY_OPTIONS).map_err(|error| match error {
@@ -4027,7 +4025,7 @@ fn parse_dependency_cli(args: &[String]) -> std::result::Result<ParsedDependency
             if command.is_none() && !token.starts_with('-') {
                 command = Some(DependencyCommand::parse(token).ok_or_else(|| {
                     format!(
-                        "argument command: invalid choice: {:?} (choose from 'validate', 'dry-run', 'install', 'boundary', 'image-install', 'image-verify')",
+                        "argument command: invalid choice: {:?} (choose from 'validate', 'dry-run', 'install', 'image-install', 'image-verify')",
                         token
                     )
                 })?);
@@ -7830,80 +7828,6 @@ fn install_plan(plan: &DependencyPlan, workspace: &Path, receipts: &Path) -> Res
     Installer::new(false, None).install(plan, workspace, receipts, None, None)
 }
 
-#[derive(Debug, Clone)]
-struct BoundaryFinding {
-    category: String,
-    path: String,
-    detail: String,
-}
-
-impl BoundaryFinding {
-    fn render(&self) -> String {
-        format!(
-            "AGENT_CANON_RUNTIME_BOUNDARY_FINDING={}:{}:{}",
-            self.category, self.path, self.detail
-        )
-    }
-}
-
-fn environment_boundary_report(workspace: &Path) -> (Vec<String>, Vec<BoundaryFinding>) {
-    let mut checked = Vec::new();
-    let mut findings = Vec::new();
-    let required = [
-        ("bootstrap.sh", true),
-        ("bootstrap/container/image/dependencies.toml", false),
-        ("bootstrap/container/image/Dockerfile", false),
-        ("bootstrap/container/lifecycle/entrypoint.sh", true),
-        (
-            "tools/runtime/dispatch/agent-canon/src/environment_dependencies.rs",
-            false,
-        ),
-        (
-            "tools/runtime/dispatch/agent-canon/src/bootstrap_runtime.rs",
-            false,
-        ),
-        (
-            "tools/runtime/dispatch/agent-canon/src/runtime_boundary.rs",
-            false,
-        ),
-        ("CONTAINER_OPERATIONS.md", false),
-    ];
-    for (relative, executable) in required {
-        checked.push(relative.to_string());
-        let path = workspace.join(relative);
-        if !path.is_file() {
-            findings.push(BoundaryFinding {
-                category: "bootstrap-runtime".to_string(),
-                path: relative.to_string(),
-                detail: "missing-file".to_string(),
-            });
-            continue;
-        }
-        if executable && !is_executable(&path) {
-            findings.push(BoundaryFinding {
-                category: "bootstrap-runtime".to_string(),
-                path: relative.to_string(),
-                detail: "not-executable".to_string(),
-            });
-        }
-    }
-    (checked, findings)
-}
-
-fn is_executable(path: &Path) -> bool {
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        fs::metadata(path)
-            .map(|metadata| metadata.permissions().mode() & 0o111 != 0)
-            .unwrap_or(false)
-    }
-    #[cfg(not(unix))]
-    {
-        path.is_file()
-    }
-}
-
 fn resolve_cli_workspace(path: &Path) -> Result<PathBuf> {
     let absolute = if path.is_absolute() {
         path.to_path_buf()
@@ -7952,11 +7876,9 @@ fn dependency_dry_run(plan: &DependencyPlan) -> Value {
 #[derive(Debug)]
 struct DependencyCliOutput {
     payload: Value,
-    exit_status: i32,
     sources: Option<Vec<String>>,
     order: Option<Vec<String>>,
     completed: Option<Vec<String>>,
-    boundary_findings: Vec<BoundaryFinding>,
 }
 
 fn dependency_cli_output(args: &DependencyCliArgs) -> Result<DependencyCliOutput> {
@@ -7969,26 +7891,6 @@ fn dependency_cli_output(args: &DependencyCliArgs) -> Result<DependencyCliOutput
             "--records is only supported by image-install and image-verify",
         ));
     }
-    if args.command == DependencyCommand::Boundary {
-        let (checked, findings) = environment_boundary_report(&workspace);
-        let status = if findings.is_empty() { "pass" } else { "fail" };
-        return Ok(DependencyCliOutput {
-            payload: json!({
-                "status": status,
-                "checked": checked,
-                "findings": findings.iter().map(|finding| json!({
-                    "category": finding.category,
-                    "path": finding.path,
-                    "detail": finding.detail,
-                })).collect::<Vec<_>>(),
-            }),
-            exit_status: i32::from(!findings.is_empty()),
-            sources: None,
-            order: None,
-            completed: None,
-            boundary_findings: findings,
-        });
-    }
     let plan = load_plan(&workspace, args.manifest.as_deref())?;
     match args.command {
         DependencyCommand::Validate => Ok(DependencyCliOutput {
@@ -7998,7 +7900,6 @@ fn dependency_cli_output(args: &DependencyCliArgs) -> Result<DependencyCliOutput
                 "order": plan.order,
                 "plan_fingerprint": plan.fingerprint,
             }),
-            exit_status: 0,
             sources: Some(
                 plan.sources
                     .iter()
@@ -8007,15 +7908,12 @@ fn dependency_cli_output(args: &DependencyCliArgs) -> Result<DependencyCliOutput
             ),
             order: Some(plan.order.clone()),
             completed: None,
-            boundary_findings: Vec::new(),
         }),
         DependencyCommand::DryRun => Ok(DependencyCliOutput {
             payload: dependency_dry_run(&plan),
-            exit_status: 0,
             sources: None,
             order: Some(plan.order.clone()),
             completed: None,
-            boundary_findings: Vec::new(),
         }),
         DependencyCommand::Install => {
             let receipts = args
@@ -8031,11 +7929,9 @@ fn dependency_cli_output(args: &DependencyCliArgs) -> Result<DependencyCliOutput
                     "completed": completed,
                     "plan_fingerprint": plan.fingerprint,
                 }),
-                exit_status: 0,
                 sources: None,
                 order: None,
                 completed: Some(completed),
-                boundary_findings: Vec::new(),
             })
         }
         DependencyCommand::ImageInstall => {
@@ -8049,11 +7945,9 @@ fn dependency_cli_output(args: &DependencyCliArgs) -> Result<DependencyCliOutput
                     "image_root": image_dependencies_root(),
                     "plan_fingerprint": plan.fingerprint,
                 }),
-                exit_status: 0,
                 sources: None,
                 order: None,
                 completed: Some(completed),
-                boundary_findings: Vec::new(),
             })
         }
         DependencyCommand::ImageVerify => {
@@ -8065,15 +7959,10 @@ fn dependency_cli_output(args: &DependencyCliArgs) -> Result<DependencyCliOutput
                     "image_root": image_dependencies_root(),
                     "plan_fingerprint": plan.fingerprint,
                 }),
-                exit_status: 0,
                 sources: None,
                 order: None,
                 completed: None,
-                boundary_findings: Vec::new(),
             })
-        }
-        DependencyCommand::Boundary => {
-            unreachable!("handled before dependency plan loading")
         }
     }
 }
@@ -8115,9 +8004,6 @@ pub fn run_cli(args: &[String]) -> i32 {
                 if parsed.command == DependencyCommand::ImageVerify {
                     println!("AGENT_CANON_IMAGE_VERIFY=pass");
                 }
-                for finding in &output.boundary_findings {
-                    println!("{}", finding.render());
-                }
                 if let Some(sources) = &output.sources {
                     println!("AGENT_CANON_TOOL_DEPENDENCY_SOURCES={}", sources.join(","));
                 }
@@ -8131,7 +8017,7 @@ pub fn run_cli(args: &[String]) -> i32 {
                     );
                 }
             }
-            output.exit_status
+            0
         }
         Err(error) => {
             if parsed.command == DependencyCommand::ImageVerify {

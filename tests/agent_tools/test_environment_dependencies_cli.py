@@ -123,53 +123,16 @@ class EnvironmentDependenciesCliTests(unittest.TestCase):
             "2.0.0",
         )
 
-    def test_boundary_checks_the_native_runtime_contract(self) -> None:
-        paths = {
-            "bootstrap.sh": True,
-            "bootstrap/container/image/dependencies.toml": False,
-            "bootstrap/container/image/Dockerfile": False,
-            "bootstrap/container/lifecycle/entrypoint.sh": True,
-            "tools/runtime/dispatch/agent-canon/src/environment_dependencies.rs": False,
-            "tools/runtime/dispatch/agent-canon/src/bootstrap_runtime.rs": False,
-            "tools/runtime/dispatch/agent-canon/src/runtime_boundary.rs": False,
-            "CONTAINER_OPERATIONS.md": False,
-        }
-        for relative, executable in paths.items():
-            path = self.root / relative
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text("fixture\n", encoding="utf-8")
-            if executable:
-                path.chmod(0o755)
-
-        boundary = self.run_cli("boundary", "--format", "json")
-        self.assertEqual(boundary.returncode, 0, boundary.stdout + boundary.stderr)
-        payload = json.loads(boundary.stdout)
-        self.assertEqual(payload["status"], "pass")
-        self.assertEqual(payload["checked"], list(paths))
-        self.assertEqual(payload["findings"], [])
-
-        (self.root / "CONTAINER_OPERATIONS.md").unlink()
-        missing = self.run_cli("boundary", "--format", "json")
-        self.assertEqual(missing.returncode, 1)
-        self.assertEqual(
-            json.loads(missing.stdout)["findings"],
-            [
-                {
-                    "category": "bootstrap-runtime",
-                    "path": "CONTAINER_OPERATIONS.md",
-                    "detail": "missing-file",
-                }
-            ],
-        )
-
-    def test_invalid_format_and_retired_project_install_are_usage_errors(self) -> None:
+    def test_invalid_format_and_retired_routes_are_usage_errors(self) -> None:
         invalid_format = self.run_cli("validate", "--format=xml")
         self.assertEqual(invalid_format.returncode, 2)
         self.assertIn("invalid choice", invalid_format.stderr)
 
-        retired = self.run_cli("project-install")
-        self.assertEqual(retired.returncode, 2)
-        self.assertIn("invalid choice", retired.stderr)
+        for command in ("project-install", "boundary"):
+            with self.subTest(command=command):
+                retired = self.run_cli(command)
+                self.assertEqual(retired.returncode, 2)
+                self.assertIn("invalid choice", retired.stderr)
 
     def test_install_command_keeps_warning_and_provider_closure_semantics(self) -> None:
         manifest = """schema = "agent-canon.tool-dependencies"
