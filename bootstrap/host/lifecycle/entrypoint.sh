@@ -83,6 +83,7 @@ USAGE
     printf '\n  exec --root PATH -- COMMAND [ARGS...]  Pass all arguments after -- to the tool.\n'
   elif [[ "$operation" == codex ]]; then
     printf '\n  codex lean-skills [--with-setup]  Install or update official Lean skills in the selected host Codex home.\n'
+    printf '  codex external-skills <provider>   Install or update one registered external skill pack.\n'
   elif [[ "$operation" == eval ]]; then
     printf '\n  eval sync --run-id ID\n'
   fi
@@ -4648,11 +4649,15 @@ bootstrap_host_entrypoint() {
     fi
   fi
   _agent_canon_validate_roots
-  if [[ "$operation" == codex && "${command_args[1]:-}" == lean-skills ]]; then
+  if [[ "$operation" == codex && ( "${command_args[1]:-}" == lean-skills || "${command_args[1]:-}" == external-skills ) ]]; then
     # Host skills are opt-in. Do not contact their provider during runtime startup.
-    # shellcheck source=bootstrap/host/lifecycle/lean-skills.sh
-    source "$AGENT_CANON_REPOSITORY_ROOT/bootstrap/host/lifecycle/lean-skills.sh"
-    _agent_canon_lean_skills "${command_args[@]:2}"
+    # shellcheck source=bootstrap/host/lifecycle/external-skills.sh
+    source "$AGENT_CANON_REPOSITORY_ROOT/bootstrap/host/lifecycle/external-skills.sh"
+    if [[ "${command_args[1]}" == lean-skills ]]; then
+      _agent_canon_external_skills lean "${command_args[@]:2}"
+    else
+      _agent_canon_external_skills "${command_args[@]:2}"
+    fi
     return $?
   fi
   AGENT_CANON_DOCKER_CMD=${AGENT_CANON_DOCKER:-docker}

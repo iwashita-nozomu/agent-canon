@@ -123,9 +123,8 @@ This keeps the source and artifact identity established by CI through publicatio
 
 ## External Skills
 
-外部Skillを追加するときは、利用するCodexで
-[外部Skillの共通導入手順](agents/skills/README.md#external-skill-installation-and-updates)
-を使います。導入するSkill名または配布元URLを組み込みの`skill-installer`へ渡します。
+外部スキルは[配布元ごとの導入・更新](agents/skills/README.md#external-skill-installation-and-updates)を参照してください。
+本文をこのリポジトリに複製しません。
 
 ### Lean 4の公式スキル（任意）
 
