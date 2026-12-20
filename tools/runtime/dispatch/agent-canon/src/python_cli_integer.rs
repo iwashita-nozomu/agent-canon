@@ -5,7 +5,6 @@
 // upstream environment ../Cargo.toml pins exact rational and numeric trait dependencies
 // upstream reference ../../../../../tests/fixtures/python_integer_division/python_golden.json freezes CPython 3.12.3 integer division results
 // downstream implementation token_footprints.rs uses Python-compatible integer division for token ratios
-// downstream implementation skill_document_reader.rs parses bounded reader options
 // downstream implementation notebook_quality.rs parses Python-compatible notebook thresholds
 // downstream implementation result_logs/mod.rs parses summary top limits
 // downstream implementation extract_docx.rs preserves Python heading digit selection and conversion behavior

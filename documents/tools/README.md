@@ -48,7 +48,7 @@ global Python executable, or Host Cargo fallback.
 | runtime artifact and bootstrap boundaries | Rust `runtime_paths.rs`, `runtime_boundary.rs`, `bootstrap_runtime.rs` |
 | eval and archive | [Eval commands and evidence](../../eval/definitions/README.md), native `runtime-log-archive-git` and `codex-runtime-summary` |
 | docs and structure | Rust `agent-canon docs`, `repo-structure-contract` |
-| Skill loading | `bootstrap.sh ... tool run --root <registered-project> skill-document-reader -- ...` via the persistent AgentCanon tool container (bounded UTF-8 chunks) |
+| Skill loading | [Codex Skill discovery](../../agents/canonical/skills.md#skill-paths) と [必要な箇所だけ読む](../../agents/skills/agent-orchestration.md#owner-first-read-trace) |
 | review and completion | native Codex collaboration, selected review Skills, Git and delivery readback |
 
 Each tool that writes requires an external runtime/output root or an explicit
@@ -83,11 +83,6 @@ promote an internal tool, require a check, or revalidate a historical record.
 
 Keep guide additions, moves, and removals connected through the existing
 [reference maintenance rule](../rule/directory-structure.md#参照と到達性).
-
-## Skill reader output
-
-`skill-document-reader` の本文取得は `chunk`、見出し一覧は `index` を使います。
-長い本文は `chunk` の `next_offset` から続きを取得します。
 
 ## Validation
 

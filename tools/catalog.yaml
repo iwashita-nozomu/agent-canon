@@ -1278,38 +1278,6 @@ entries:
       - tools/validation/ci/guides/PRE_REVIEW_GUIDE.md
     tests: []
 
-  - id: skill-document-reader
-    summary: Reads compact Skills and task-relevant canonical sections in bounded UTF-8 chunks.
-    path: tools/runtime/dispatch/agent-canon/src/skill_document_reader.rs
-    family: agent_tools
-    role: helper
-    status: canonical
-    command: bootstrap.sh --control-parent-root <root> tool run --root <registered-project> skill-document-reader --
-    writes: false
-    dispatch:
-      runtime: rust
-      argv: [tools/bin/agent-canon, skill-document-reader]
-      execution_plane: tool-container
-      cwd: source-root
-      env: allowlisted
-      stdin: inherited
-      stdout: inherited
-      stderr: inherited
-      exit: propagate
-      signal: propagate
-      side_effect: read-only
-      output_root: none
-      written_paths: []
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - agents/skills/agent-orchestration.md
-      - agents/canonical/CODEX_INTAKE.md
-    tests:
-      - tests/agent_tools/test_skill_document_reader.py
-
   - id: issue-sync
     summary: Runs the body-free Issue publication receipt preflight and staging adapter in the resident AgentCanon tool container.
     path: tools/runtime/dispatch/agent-canon/src/issue_sync.rs

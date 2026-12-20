@@ -40,7 +40,6 @@
 // downstream implementation lib.rs exposes the selected native Lean proof environment API
 // downstream implementation tool_dispatch.rs routes typed catalog commands through the native CLI
 // downstream implementation catalog/skill_routes.rs routes explicit skill capabilities
-// downstream implementation skill_document_reader.rs serves the bounded Skill document reader CLI
 // downstream implementation extract_docx.rs routes the native DOCX extraction command
 // @dependency-end
 
@@ -76,7 +75,7 @@ use agent_canon::runtime_boundary;
 use agent_canon::{
     catalog, codex_runtime_summary, cpp_source_canonical_ir, cpp_template_to_lean,
     entrypoint_composer, export_agent_loop_traces, extract_docx, formal_proof, native_release,
-    operational_ir_to_lean, report_artifact_checks, run_evaluation, skill_document_reader,
+    operational_ir_to_lean, report_artifact_checks, run_evaluation,
     template_bundle, theorem_graph_circularity_check, tool_dispatch, tool_proof_coverage,
 };
 use std::env;
@@ -121,7 +120,6 @@ Commands:
   route [--area AREA] [--prompt TEXT|--prompt-file PATH] [options]
   tool-proof-coverage [--root <repo-root>] [--format text|json|markdown] [--tool-id ID]... [--require-lean-verified]
   check-run-log-contract [paths...] [--root <repo-root>] [--exclude PATTERN]... [--format text|json] [--fail-on-finding]
-  skill-document-reader <index|chunk> [options]
   jsonl-to-md <input> <output>
   summarize-hlo-jsonl [--top N] [--only-case CASE] <jsonl>
   historical-skill-usage-read --path <skill_usage.jsonl>
@@ -301,10 +299,6 @@ fn main() {
 
     if args.len() >= 2 && args[1] == "check-run-log-contract" {
         std::process::exit(run_log_contract::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == "skill-document-reader" {
-        std::process::exit(skill_document_reader::run(&args[2..]));
     }
 
     if args.len() >= 2 && args[1] == "classify-path-risk" {
