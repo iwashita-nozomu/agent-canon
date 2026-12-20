@@ -204,16 +204,28 @@ Markdownの実行環境は [Markdown execution](documents/design/formatting.md#m
 
 ## Operations and validation
 
-イメージ・コンテナ・ホストアダプターは [Container Operations](CONTAINER_OPERATIONS.md)、
-検査は [変更責務別のチェック表](documents/runtime/runtime-profiles-and-check-matrix.md)、
-ブランチからmainの照合までは [AgentCanon Update](agents/skills/agent-canon-update.md) に従います。
-文書変更の最小確認は次のとおりです。
+Read [Container Operations](CONTAINER_OPERATIONS.md) before changing the image,
+container limits, or host adapter. Read
+[Runtime Profiles And Check Matrix](documents/runtime/runtime-profiles-and-check-matrix.md)
+to select checks by changed responsibility. Read
+[AgentCanon Update](agents/skills/agent-canon-update.md) for source branch,
+review, publication, and main readback.
+
+Issue ownership is explicit: [#841](https://github.com/iwashita-nozomu/agent-canon/issues/841)
+owns local bootstrap, shared runtime, source side-effect, and eval lifecycle;
+[#821](https://github.com/iwashita-nozomu/agent-canon/issues/821) owns prebuilt
+artifact build/distribution only. Do not use #821 as the lifecycle issue.
+
+The minimum focused checks for documentation changes are:
 
 ```bash
 tools/bin/agent-canon docs check-bootstrap --root .
 bash tools/validation/semantic/dependencies/check_dependency_header_format.sh --root . --changed
 git diff --check
 ```
+
+Use the canonical AgentCanon checks selected by the runtime profile for code,
+container, bootstrap, or archive changes.
 
 ## License
 
