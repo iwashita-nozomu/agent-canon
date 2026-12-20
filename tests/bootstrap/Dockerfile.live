@@ -65,6 +65,7 @@ ARG TEST_PROFILE=live-projection
 # but installs only the tools required by run_all_checks. Its package and
 # toolchain layer depends on the installer inputs above, not the whole source.
 # Full-check selects mmdc and its typed Puppeteer/browser runtime closure.
+# Reuse the locked CLI built here as both the installer and the final CLI.
 RUN if [ "${TEST_PROFILE}" = "full-checks" ]; then \
       apt-get update; \
       apt-get install --yes --no-install-recommends \
@@ -89,17 +90,10 @@ RUN if [ "${TEST_PROFILE}" = "full-checks" ]; then \
         --manifest /opt/agent-canon/source/bootstrap/container/image/dependencies.toml \
         --records ruff basedpyright check-jsonschema yamllint shellcheck actionlint zizmor rust-toolchain python3-pytest \
         markdownlint-cli2 node quarto lychee mermaid-cli \
-        --format text; \
-      rm -f /usr/local/bin/rustup-init /usr/local/bin/agent-canon-dependency-bootstrap; \
+        --format text || exit $?; \
+      mv /usr/local/bin/agent-canon-dependency-bootstrap /usr/local/bin/agent-canon || exit $?; \
+      rm -f /usr/local/bin/rustup-init; \
       rm -rf /tmp/* /var/lib/apt/lists/*; \
-    fi
-
-RUN if [ "${TEST_PROFILE}" = "full-checks" ]; then \
-      CARGO_TARGET_DIR=/tmp/agent-canon-test-cargo-target cargo build \
-        --locked --release \
-        --manifest-path /opt/agent-canon/source/tools/runtime/dispatch/agent-canon/Cargo.toml; \
-      install -m 0555 /tmp/agent-canon-test-cargo-target/release/agent-canon /usr/local/bin/agent-canon; \
-      rm -rf /tmp/agent-canon-test-cargo-target /tmp/*; \
     fi
 
 COPY . /opt/agent-canon/source
