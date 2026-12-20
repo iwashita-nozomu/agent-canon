@@ -112,7 +112,7 @@ impl GateTemplate {
 const CAUSE_INVESTIGATION_GATE_TEMPLATES: &[GateTemplate] = &[GateTemplate {
     gate: "cause_investigation_guard",
     command_template: r#"printf '%s' '{"hookEventName":"PreToolUse","tool_name":"apply_patch","tool_input":{"patch":"*** Begin Patch\n*** Update File: {path}\n*** End Patch\n"}}' | tools/bin/agent-canon tool-rejection-preflight --gate cause_investigation"#,
-    handoff: "record Observation, Hypothesis or Root Cause, Expected Fix Surface or Selected Surface, and Validation Before Edit or Support Evidence before code edits; for validation failures include failing_contract, observation_level, cause_classification, intent_preservation, and evidence for same-intent repair or escalation before write-capable repair",
+    handoff: "record Observation, Hypothesis or Root Cause, Expected Fix Surface or Selected Surface, and Validation Before Edit or Support Evidence before code edits; for a failed check, name the live guarantee and observed failure",
 }];
 const PYTHON_GATE_TEMPLATES: &[GateTemplate] = &[
     GateTemplate {

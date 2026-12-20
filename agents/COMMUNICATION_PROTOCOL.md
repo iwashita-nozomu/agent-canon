@@ -333,10 +333,6 @@ and a successful tool call do not establish a review decision.
 - `finding`
 - `severity`
 - `required_change`
-- `intent_preservation`: validation-failure response values are the canonical
-  slugs from `documents/runtime/runtime-profiles-and-check-matrix.json`; reviewer
-  withdrawal, supersession, owner-boundary, or unsafe-replacement rationale
-  belongs in `revert_or_discard_authority` instead of extending this field
 - `revert_or_discard_authority`: rollback、revert、または slice discard を求める
   場合だけ、撤回 / 置換 / owner 外 / unsafe replacement / escalation の根拠を書く
 - `evidence`

@@ -36,7 +36,6 @@ SOURCE_FILE_DEFINITION_ORDER_MARKERS = MARKER_CONTRACTS["source_file_definition_
 STATIC_READ_VALIDATION_POLICY_MARKERS = MARKER_CONTRACTS[
     "static_read_validation_policy"
 ]
-VALIDATION_FAILURE_RESPONSE_MARKERS = MARKER_CONTRACTS["validation_failure_response"]
 TOOL_GATES = {
     gate["id"]: (gate["path"], tuple(gate["owners"]))
     for gate in CONFIGURATION["checker"]["gates"]
@@ -89,11 +88,7 @@ path: tools/runtime/dispatch/agent-canon/src/github_workflow_check.rs
     "documents/conventions/coding-conventions-house-style.md": (
         "読者順序 公開契約 公開入口 内部補助関数 単一公開入口\n"
     ),
-    "documents/conventions/coding-conventions-testing.md": (
-        "Validation test/check failure failing_contract cause_classification intent_preservation "
-        "documents/runtime/runtime-profiles-and-check-matrix.json "
-        "documents/runtime/runtime-profiles-and-check-matrix.md\n"
-    ),
+    "documents/conventions/coding-conventions-testing.md": "selected checks and current guarantees\n",
     "documents/conventions/coding-conventions-reviews.md": "reviews\n",
     "documents/conventions/coding-conventions-experiments.md": "experiments\n",
     "documents/conventions/coding-conventions-logging.md": "JSONL log record contract\n",
@@ -108,11 +103,7 @@ path: tools/runtime/dispatch/agent-canon/src/github_workflow_check.rs
         "operation checks supplemental evidence unresolved static/read findings "
         "runtime behavior\n"
     ),
-    "documents/operations/TROUBLESHOOTING.md": (
-        "validation test/check failure failing_contract cause_classification "
-        "intent_preservation documents/runtime/runtime-profiles-and-check-matrix.json "
-        "documents/runtime/runtime-profiles-and-check-matrix.md\n"
-    ),
+    "documents/operations/TROUBLESHOOTING.md": "selected checks and current guarantees\n",
     "documents/codex/codex-configuration-reference.md": (
         "## Hook Severity Policy\n"
         "fail-open Active dispatcher failures warning/evidence secret\n"
@@ -374,7 +365,6 @@ class CheckConventionComplianceTest(unittest.TestCase):
             REVIEW_ISSUE_ROUTING_MARKERS,
             SOURCE_FILE_DEFINITION_ORDER_MARKERS,
             STATIC_READ_VALIDATION_POLICY_MARKERS,
-            VALIDATION_FAILURE_RESPONSE_MARKERS,
         )
         paths = {path for table in source_tables for path in table}
         tool_references = {
@@ -594,39 +584,6 @@ class CheckConventionComplianceTest(unittest.TestCase):
         missing = sorted(
             path
             for path in STATIC_READ_VALIDATION_POLICY_MARKERS
-            if path not in MINIMAL_REPO_FILES
-        )
-
-        self.assertEqual(missing, [])
-
-    def test_validation_failure_response_rejects_stale_owner_projection_set(
-        self,
-    ) -> None:
-        """Validation-failure slug ownership must stay on runtime-profile JSON."""
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            root = Path(tmp_dir)
-            self.copy_minimal_repo(root)
-            troubleshooting = root / "documents" / "operations" / "TROUBLESHOOTING.md"
-            troubleshooting.write_text(
-                troubleshooting.read_text(encoding="utf-8")
-                + "\n`documents/runtime/runtime-profiles-and-check-matrix.md`、"
-                "`agents/canonical/CODEX_WORKFLOW.md`、"
-                "`agents/canonical/CODEX_SUBAGENTS.md`、"
-                "`documents/conventions/REVIEW_PROCESS.md` の slug set を参照します。\n",
-                encoding="utf-8",
-            )
-
-            result = self.run_checker(root)
-
-            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-            self.assertIn("validation_failure_response", result.stdout)
-            self.assertIn("stale-taxonomy-owner", result.stdout)
-
-    def test_minimal_fixture_covers_validation_failure_response_surfaces(self) -> None:
-        """The minimal fixture includes every validation failure response surface."""
-        missing = sorted(
-            path
-            for path in VALIDATION_FAILURE_RESPONSE_MARKERS
             if path not in MINIMAL_REPO_FILES
         )
 

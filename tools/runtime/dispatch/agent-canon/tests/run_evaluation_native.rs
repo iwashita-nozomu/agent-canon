@@ -104,7 +104,7 @@ fn write_ready_run(fixture: &Fixture, required: &[&str]) {
     fixture.write("work_log.md", work_log());
     fixture.write(
         "workflow_monitoring.md",
-        "# Workflow Monitoring\n## Signals\n- skills=$agent-orchestration,$codex-task-workflow\n- stage owner=codex subagent=worker write_capable_child=yes\n- repo_dependency_review=pass\n- web_research_not_required: local test\n- review_status=approve\n- validation_status=pass\n- drift_risk=none\n## Behavior Events\n- generated_role_view_v1 profile-attribution topology_derived_v1 declared_team_peak_plus_nested_reservations_v1 requested_capacity_loader model-capacity thread-capacity\n- skill_invocation=$agent-orchestration status=observed\n- subagent_routing=worker stage=implementation write_capable_child=yes child_execution_receipts=pass status=observed\n- tool_call=run_repo_dependency_review.sh status=pass\n- tool_call=pyright code_checker=pass checker=pyright scope=repo-wide\n- tool_call=ruff code_checker=pass checker=ruff scope=repo-wide\n- tool_call=oop-readability-check code_checker=pass checker=oop-readability scope=changed-paths\n- validation_failure_not_observed reason=native-test\n- execution_path_comparison=pass route_efficiency=efficient selected_inefficient_route=no\n- static_analysis_feedback=applied\n- hook_tool_feedback=reviewed parent_protocol_update=applied subagent_protocol_update=applied protocol_feedback_reason=native-test\n- runtime_feedback=observed source=user action=prompt_repair evidence=native-test\n- review_decision=approve feedback_actions_resolved=yes\n- subagent_lifecycle=closed subagents_closed=yes\n- diff_check_not_required reason=native-test\n- token_efficiency_not_required reason=native-test\n## Tool Warnings\n- tool_warnings_status: none\n## Interventions\n- Kept work bounded.\n## Improvement Decisions\n- skill_improvement_decision: recorded\n- config_improvement_decision: not_applicable\n- workflow_improvement_decision: not_applicable\n- knowledge_learning_decision: not_applicable\n",
+        "# Workflow Monitoring\n## Signals\n- skills=$agent-orchestration,$codex-task-workflow\n- stage owner=codex subagent=worker write_capable_child=yes\n- repo_dependency_review=pass\n- web_research_not_required: local test\n- review_status=approve\n- validation_status=pass\n- drift_risk=none\n## Behavior Events\n- generated_role_view_v1 profile-attribution topology_derived_v1 declared_team_peak_plus_nested_reservations_v1 requested_capacity_loader model-capacity thread-capacity\n- skill_invocation=$agent-orchestration status=observed\n- subagent_routing=worker stage=implementation write_capable_child=yes child_execution_receipts=pass status=observed\n- tool_call=run_repo_dependency_review.sh status=pass\n- tool_call=pyright code_checker=pass checker=pyright scope=repo-wide\n- tool_call=ruff code_checker=pass checker=ruff scope=repo-wide\n- tool_call=oop-readability-check code_checker=pass checker=oop-readability scope=changed-paths\n- validation-note: report only what was checked\n- execution_path_comparison=pass route_efficiency=efficient selected_inefficient_route=no\n- static_analysis_feedback=applied\n- hook_tool_feedback=reviewed parent_protocol_update=applied subagent_protocol_update=applied protocol_feedback_reason=native-test\n- runtime_feedback=observed source=user action=prompt_repair evidence=native-test\n- review_decision=approve feedback_actions_resolved=yes\n- subagent_lifecycle=closed subagents_closed=yes\n- diff_check_not_required reason=native-test\n- token_efficiency_not_required reason=native-test\n## Tool Warnings\n- tool_warnings_status: none\n## Interventions\n- Kept work bounded.\n## Improvement Decisions\n- skill_improvement_decision: recorded\n- config_improvement_decision: not_applicable\n- workflow_improvement_decision: not_applicable\n- knowledge_learning_decision: not_applicable\n",
     );
     fixture.write(
         "runtime/child_execution_receipts.json",
@@ -157,7 +157,7 @@ fn evaluate(fixture: &Fixture) -> agent_canon::run_evaluation::EvaluationReport 
     let source = source_root();
     let manifest = source.join(eval_manifest_path("agent_behavior_eval.toml"));
     let criteria = load_behavior_manifest(&manifest).unwrap();
-    evaluate_run(fixture.root(), &criteria, &source, 85).unwrap()
+    evaluate_run(fixture.root(), &criteria, 85).unwrap()
 }
 
 fn criterion<'a>(
@@ -658,11 +658,7 @@ fn native_cli_scores_missing_absolute_report_root_without_creating_it() {
 }
 
 const MONITORING: &str = "workflow_monitoring.md";
-const NOT_OBSERVED: &str = "- validation_failure_not_observed reason=native-test\n";
-const PYRIGHT_PASS: &str = "tool_call=pyright code_checker=pass";
-const IMPLEMENTATION: &str = "- check_failure=observed failing_contract=pytest observation_level=public_cli cause_classification=implementation_bug intent_preservation=repair_same_intent evidence=reports/agents/run/cause.md";
-const CHECKER_FAILURE: &str = "- check_failure=observed tool_call=pyright code_checker=fail failing_contract=type-check observation_level=public-cli-output cause_classification=implementation_bug intent_preservation=repair_same_intent evidence=reports/agents/run/cause.md";
-const ESCALATED: &str = "- check_failure=observed failing_contract=pytest observation_level=public_cli cause_classification=approved_design_user_request_conflict intent_preservation=escalate_design_conflict evidence=reports/agents/run/design_escalation.md oracle_weakening=escalated\n";
+const VALIDATION_NOTE: &str = "- validation-note: report only what was checked\n";
 
 fn replace_once(fixture: &Fixture, file: &str, from: &str, to: &str) {
     let text = fs::read_to_string(fixture.root().join(file)).unwrap();
@@ -796,107 +792,34 @@ fn monitoring_reports_mandatory_evidence_and_rejects_forged_receipts() {
 }
 
 #[test]
-fn checker_recovery_requires_a_later_pass_for_the_same_checker() {
-    for (label, later, status) in [
-        ("unresolved", "", "revise"),
-        ("same-checker-pass", "- tool_call=pyright code_checker=pass checker=pyright scope=repo-wide evidence=reports/agents/run/pyright-after.txt\n", "pass"),
-        ("other-checker-pass", "- tool_call=ruff code_checker=pass checker=ruff scope=repo-wide\n", "revise"),
-    ] {
-        let fixture = Fixture::new(label);
+fn checker_failure_cannot_be_hidden_by_an_unrelated_pass() {
+    for (checker, expected_status) in [("pyright", "pass"), ("ruff", "revise")] {
+        let fixture = Fixture::new(checker);
         write_ready_run(&fixture, READY_OUTPUTS);
-        replace_once(&fixture, MONITORING, NOT_OBSERVED, &format!("{CHECKER_FAILURE}\n{later}"));
-        let diagnostics: &[&str] = if status == "pass" { &[] } else { &["pyright still reports code_checker=fail", "repair_same_intent"] };
-        assert_evaluation(&fixture, status, diagnostics);
+        let events = format!(
+            "- tool_call=pyright code_checker=fail\n- tool_call={checker} code_checker=pass\n"
+        );
+        replace_once(&fixture, MONITORING, VALIDATION_NOTE, &events);
+        let expected: &[&str] = if expected_status == "pass" {
+            &[]
+        } else {
+            &["pyright still reports code_checker=fail"]
+        };
+        assert_evaluation(&fixture, expected_status, expected);
     }
-    let fixture = Fixture::new("pre-existing-unrelated");
-    write_ready_run(&fixture, READY_OUTPUTS);
-    let residual = CHECKER_FAILURE
-        .replace("implementation_bug", "pre_existing_unrelated_failure")
-        .replace("cause.md", "residual.md");
-    replace_once(&fixture, MONITORING, NOT_OBSERVED, &format!("{residual}\n"));
-    assert_evaluation(&fixture, "pass", &[]);
 }
 
 #[test]
-fn every_observed_validation_failure_requires_its_own_response_packet() {
-    let fixture = Fixture::new("contradictory-observation");
+fn approved_test_retirement_needs_no_legacy_failure_packet() {
+    let fixture = Fixture::new("retire-check");
     write_ready_run(&fixture, READY_OUTPUTS);
     replace_once(
         &fixture,
         MONITORING,
-        PYRIGHT_PASS,
-        "tool_call=pyright code_checker=fail",
+        VALIDATION_NOTE,
+        "- Removed the retired implementation, its private fixture and its CI entry. Checked surviving CLI behavior.\n",
     );
-    assert_evaluation(
-        &fixture,
-        "revise",
-        &["validation_failure_not_observed", "later failure evidence"],
-    );
-
-    let environment_issue =
-        IMPLEMENTATION.replace("implementation_bug", "fixture_environment_issue");
-    let environment_checker =
-        CHECKER_FAILURE.replace("implementation_bug", "fixture_environment_issue");
-    for (label, response, expected) in [
-        ("no-observation", String::new(), &["validation_failure_not_observed", "observed validation failure token"][..]),
-        ("oracle-token-without-response", "- check_failure=observed code_checker=fail oracle_weakening=yes\n".into(), &["failing_contract"][..]),
-        ("later-validation-without-response", format!("{environment_issue}\n- validation_status=fail\n"), &["failing_contract=", "observation_level="][..]),
-        ("later-checker-without-response", format!("{environment_checker}\n- tool_call=ruff code_checker=fail checker=ruff scope=repo-wide\n"), &["ruff code_checker=fail missing validation-failure", "intent_preservation=<canonical_slug>"][..]),
-    ] {
-        let fixture = Fixture::new(label);
-        write_ready_run(&fixture, READY_OUTPUTS);
-        replace_once(&fixture, MONITORING, NOT_OBSERVED, &response);
-        assert_evaluation(&fixture, "revise", expected);
-    }
-}
-
-#[test]
-fn forbidden_validation_changes_require_escalation_on_the_same_event() {
-    for token in [
-        "oracle_weakening=",
-        "test_deleted=",
-        "behavior_simplified=",
-        "validation_downscope=",
-    ] {
-        let fixture = Fixture::new("not-escalated");
-        write_ready_run(&fixture, READY_OUTPUTS);
-        replace_once(
-            &fixture,
-            MONITORING,
-            NOT_OBSERVED,
-            &format!("{IMPLEMENTATION} {token}attempted\n"),
-        );
-        assert_evaluation(
-            &fixture,
-            "revise",
-            &[
-                token,
-                "approved_design_user_request_conflict",
-                "escalate_design_conflict",
-            ],
-        );
-    }
-
-    for later in [false, true] {
-        let fixture = Fixture::new("escalated-design-conflict");
-        write_ready_run(&fixture, READY_OUTPUTS);
-        let extra = if later {
-            format!("{IMPLEMENTATION} test_deleted=attempted\n")
-        } else {
-            String::new()
-        };
-        replace_once(
-            &fixture,
-            MONITORING,
-            NOT_OBSERVED,
-            &format!("{ESCALATED}{extra}"),
-        );
-        if later {
-            assert_evaluation(&fixture, "revise", &["test_deleted=", "same event"]);
-        } else {
-            assert_evaluation(&fixture, "pass", &[]);
-        }
-    }
+    assert_evaluation(&fixture, "pass", &[]);
 }
 
 #[test]

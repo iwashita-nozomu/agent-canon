@@ -265,16 +265,11 @@ checker-owned property に結び付く finding です。formatter、lint、test-
 convention checker が既存 style debt や周辺 debt を表出した場合、その finding は residual
 evidence として記録し、現在の diff は requested contract に沿った semantic change に保ちます。
 
-Validation test/check が失敗した場合は、通すために intended behavior/test を削る、oracle を弱める、
-必要な validation を縮める、または blanket revert で済ませることを禁止します。先に
-`failing_contract`、`observation_level`、`cause_classification`、
-`intent_preservation`、`evidence` を記録します。`cause_classification` と
-`intent_preservation` の slug set と route semantics は
-`documents/runtime/runtime-profiles-and-check-matrix.json` が所有します。
-[documents/runtime/runtime-profiles-and-check-matrix.md](../runtime/runtime-profiles-and-check-matrix.md) は生成済み reader projection として
-参照します。
-`cause_classification=implementation_bug` で contract と oracle が安定している場合は、
-追加 test planning で止めず owning code / config / docs / workflow repair へ進みます。
+検証の要否は、現在の公開挙動と残す保証から決めます。廃止が承認された機能・旧実装に
+専用のテスト、fixture、CI、評価は一緒に削除します。必要な保証が残る場合は、
+通常の入口でその保証を確認できる独立した検証だけを残します。既存の件数や文言は、
+それ自体が契約でない限り維持しません。現行契約の失敗を通すためだけに保証を落としません。
+[検証に失敗した場合の判断](../runtime/runtime-profiles-and-check-matrix.md#validation-failure-response)を参照します。
 
 実装詳細に強く結合する test は、adapter 境界や protocol 境界を固定する場合だけ許可します。
 private member、内部 call sequence、全文 error prose、stdout 全文一致を固定する場合は、

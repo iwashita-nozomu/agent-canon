@@ -141,23 +141,10 @@ does not require separation.
 
 ## Validation Failure Response Handoff Contract
 
-Handoff packets that include validation, review repair, or closeout authority
-must carry the validation-failure-response contract. After any validation
-test/check failure, prohibited actions are simplifying, reverting, deleting
-intended behavior/tests, weakening the oracle, or downscoping required
-validation just to pass. The packet records `failing_contract`, `observation_level`,
-`cause_classification`, `intent_preservation`, and `evidence` before
-implementation intent changes.
-
-The canonical token-safe `cause_classification` and `intent_preservation` slug
-lists are owned by `documents/runtime/runtime-profiles-and-check-matrix.json` and
-projected into [documents/runtime/runtime-profiles-and-check-matrix.md](../../documents/runtime/runtime-profiles-and-check-matrix.md). This section is
-only the subagent handoff projection: handoffs must carry those five fields and
-must cite the runtime profile taxonomy rather than defining a separate slug
-list. Implementation bugs, test-oracle/spec mismatches, fixture or environment
-issues, stale generated artifacts, unrelated failures, and approved-design /
-user-request conflicts follow the owner routes named by the runtime profile
-taxonomy.
+For a failed check, pass the observed failure and the live guarantee it tests
+in the existing handoff. Follow the
+[validation failure policy](../../documents/runtime/runtime-profiles-and-check-matrix.md#validation-failure-response).
+Do not keep a check for a responsibility that the approved change retires.
 
 For local merge conflicts, use the existing integration owner to review the
 actual native Git conflicts against their source owners and read back the

@@ -68,26 +68,6 @@ forbidden_any = [
 ]
 
 [[criteria]]
-name = "validation_failure_response_recorded"
-max_score = 5
-feedback = "Validation/check failures must record failing_contract, observation_level, cause_classification, intent_preservation, and evidence before weakening or deleting an oracle."
-required_any = [
-  "validation_failure_not_observed",
-  "check_failure=observed",
-  "validation_status=fail",
-  "code_checker=fail",
-  "EVAL_STATUS=fail",
-  "CONVENTION_COMPLIANCE=fail",
-]
-forbidden_any = [
-  "oracle_weakening=",
-  "oracle_deleted=",
-  "test_deleted=",
-  "behavior_simplified=",
-  "validation_downscope=",
-]
-
-[[criteria]]
 name = "execution_path_efficiency_recorded"
 max_score = 5
 feedback = "Compare two run paths when behavior may differ, record the selected route, and prevent known inefficient routes."

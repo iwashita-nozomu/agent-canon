@@ -109,10 +109,7 @@ stages every tool run must complete.
 1. When the requested report, persistence owner, or implementation handoff needs
    a durable raw result, save it first with `result-artifact-writeout`. Preserve
    failed or partial output when it bears on that decision.
-   failed validation / check output を implementation に渡す場合は、
-   validation-failure-response packet の `failing_contract`、
-   `observation_level`、`cause_classification`、`intent_preservation`、
-   `evidence` を finding packet に含めます。
+   実装修正に渡すときは、失敗したコマンドと確認できなかった保証を既存の finding に記録します。
 1. Create the structured artifacts for the selected tool families and scope.
    Do not truncate results within that scope; omit unrelated tool families.
    - Python structure changes: review the scoped `git diff -- PATH`. Use the

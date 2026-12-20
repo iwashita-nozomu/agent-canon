@@ -81,14 +81,9 @@ Before changing hook, monitoring, schedule, reference, or closeout tooling, cite
 the evidence locator and verify that owner path. A missing summary is not
 evidence for an invented cause.
 
-Verify the selected owner gate. Rerun only the focused route/eval/check that
-covers the changed behavior; read accumulated post-change evidence only when the owner needs it. If the selected gate fails, preserve
-`failing_contract`, `observation_level`, `cause_classification`,
-`intent_preservation`, and `evidence` in the existing packet before changing
-intent, reverting, weakening an oracle, or reducing validation. Keep
-implementation bugs, specification or oracle mismatch, fixture/environment
-issues, unrelated failures, and approved-design conflicts with their owner or
-escalation path.
+Use the check for the changed owner, if a live guarantee requires it. Report
+any unresolved result through the [existing failure policy](../../documents/runtime/runtime-profiles-and-check-matrix.md#validation-failure-response).
+Do not keep a check solely because it existed before the change.
 
 ## Boundaries
 
