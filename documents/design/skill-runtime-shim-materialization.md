@@ -25,10 +25,7 @@ Codex は `.codex/personal/skills/<name>/SKILL.md` からスキルを発見し�
 
 ## Adapter-Only / Canonical-Prose Handling
 
-配布用の入口には名前、説明と正本への参照を置きます。手順と判断理由は
-[正本](../../agents/skills/README.md#updating-skills)で一度だけ説明します。
-本文の修正は Markdown の整形が対象です。登録内容が変わる場合は
-`skill-shim-materializer materialize` で該当する入口を生成します。
-
-生成先は許可されたパスに限ります。導入先では管理対象のリンクと利用者の
-ファイルを区別し、既存のローカル変更を保ちます。
+入口は名前・説明・正本リンクだけ。手順は
+[正本](../../agents/skills/README.md#updating-skills) に置き、本文変更は Markdown 整形、
+登録変更は `skill-shim-materializer materialize` で確認します。
+生成先は許可パスのみとし、管理対象リンクと利用者ファイルを区別してローカル変更を保持します。

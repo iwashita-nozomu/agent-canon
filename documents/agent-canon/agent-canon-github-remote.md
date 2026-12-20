@@ -14,32 +14,16 @@ AgentCanon repository.
 
 ## Canonical defaults
 
-- URL: `https://github.com/iwashita-nozomu/agent-canon.git`
-- integration branch: `main`
-- source work: one Issue-qualified branch and pull request
-
-The remote is used by the source PR workflow, not by a parent vendor checkout
-or Git submodule. Parent repositories do not need an AgentCanon token, source
-checkout, network access, or root projection for normal project operation.
+`https://github.com/iwashita-nozomu/agent-canon.git` の `main` が正本。
+1 Issue-qualified branch/PR とし、親に vendor、submodule、root projection は持ち込みません。
 
 ## Source clone and publication
 
-Use an ignored qualified clone under the parent workspace when editing from a
-parent task. Verify the remote explicitly before publishing:
-
-```bash
-git remote get-url origin
-gh repo view iwashita-nozomu/agent-canon
-```
-
-Push the Issue-qualified branch and open/update the PR in
-`iwashita-nozomu/agent-canon`. Merge through the normal PR route, then fetch
-and read back `main` before any parent documentation or integration update.
+親作業からは ignored の [作業用 checkout](../rule/repository-topic-clone.md) を使い、
+公開前に `git remote get-url origin` と `gh repo view iwashita-nozomu/agent-canon` で確認。
+対象 PR の規定経路と merged `main` の読み戻しを親側の更新より先に行います。
 
 ## Runtime and credentials
 
-AgentCanon tools run through `bootstrap.sh` with an explicit
-`--control-parent-root`; the host derives runtime storage from that control
-root. Credentials remain in the host GitHub client process; they are not
-written to source, runtime, or a global environment file. A failed remote lookup is recorded as source/host evidence
-and does not trigger a vendor, submodule, or hidden clone fallback.
+runtime は `bootstrap.sh --control-parent-root` で選び、資格情報は host GitHub
+client に残します。接続失敗を記録し、隠れた clone・vendor・submodule に切り替えません。
