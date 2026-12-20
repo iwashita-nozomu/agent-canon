@@ -61,9 +61,9 @@ The ordered headings follow each surface's responsibility:
 | source `AGENTS.md` | `Repository Role`, `Runtime Owner Map` |
 | common `ROOT_AGENTS.md` and optional `SOURCE_ROUTING.md` | `Repository Role`, `Reader Map`, `Always-On Boundary`, `Runtime Owner Map`, `Task Entry`, `Validation Routing` |
 
-AgentCanon installs the marked common section of `ROOT_AGENTS.md` in
-`~/.codex/AGENTS.md`. The source repository adds its own routing through
-`AGENTS.md`. Codex reads both layers in a source checkout.
+AgentCanon supplies the common section of `ROOT_AGENTS.md` as the user-level
+`developer_instructions` default. Codex reads personal and repository
+`AGENTS.md` files independently.
 
 `CODEX_WORKFLOW.md` owns phase selection and active auxiliary routes, not a second
 common policy or repository-entry description. The phase map owns the `Reader Map`;
