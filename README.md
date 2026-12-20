@@ -127,6 +127,27 @@ This keeps the source and artifact identity established by CI through publicatio
 [外部Skillの共通導入手順](agents/skills/README.md#external-skill-installation-and-updates)
 を使います。導入するSkill名または配布元URLを組み込みの`skill-installer`へ渡します。
 
+### Lean 4の公式スキル（任意）
+
+ホストのCodexでLean 4の証明を書く場合、対象Codexの `CODEX_HOME`
+（未設定時は `$HOME/.codex`）を選び、ソース版Bootstrapから導入します。
+Leanの開発環境を準備するスキルも必要なら `--with-setup` を加えます。
+
+```bash
+bash bootstrap.sh --control-parent-root "$HOME" codex lean-skills
+```
+
+明示的に実行したときだけ、[Lean公式の配布元](https://github.com/leanprover/skills)
+（[Apache-2.0](https://github.com/leanprover/skills/blob/main/LICENSE)）の最新 `main` を
+`CODEX_HOME/.agent-canon-lean-skills/` に取得し、`lean-proof` と必要な
+`lean-setup` をリンクします。再実行で更新します。別経路で導入した同名スキルや
+ローカルで修正した取得内容は上書きしません。出力のリビジョンを確認し、新しい
+Codexセッションで公式スキルを選択します（確認時の登録名は `$lean:lean-proof` と
+`$lean:lean4-setup`）。
+
+この操作はホストのCodex向けで、分離コンテナのCodex、標準の起動・同期、成果物の
+バンドルには加えません。LeanとMathlibのバージョン・依存はプロジェクト側で管理します。
+
 ## Notionまとめプラグイン（任意）
 
 調査・文献・会話をNotionに整理する[スキル](plugins/notion-summary/skills/notion-summary/SKILL.md)と、

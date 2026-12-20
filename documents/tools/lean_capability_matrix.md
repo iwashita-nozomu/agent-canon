@@ -22,82 +22,19 @@ The matrix is evidence for workflow design, not proof authority.  A claim is
 verified only when the target Lean file checks without `sorry`, unchecked
 axioms, or an equivalent proof escape hatch.
 
-## Reader Map
+## Leanの選択と検証
 
-Use this matrix to answer which Lean, Mathlib, Aesop, Plausible, search, and
-machine-interface features should be tried for a proof frontier before changing
-an algorithm or returning a blocker. Start with Source Sweep and Capability
-Table, then read Default Lean Attempt Order for routing.
-Optimization/Solver Mapping and Cleanup Rule cover specialized frontiers and
-retirement of temporary proof paths.
+証明の進め方・ゴール診断・補題検索は公式
+[`lean-proof`](https://github.com/leanprover/skills/tree/main/skills/lean-proof)、
+環境セットアップは必要に応じて公式
+[`lean-setup`](https://github.com/leanprover/skills/tree/main/skills/lean-setup) を使います。
+[導入手順](../../README.md#lean-4の公式スキル任意)を参照してください。
 
-## Source Sweep
-
-Primary and near-primary sources used for this matrix:
-
-| Source | URL | Used For |
-| --- | --- | --- |
-| Lean Language Reference | <https://lean-lang.org/doc/reference/latest/> | Kernel, tactic reference, simplifier, `grind`, Lake, library-search tactic behavior. |
-| Theorem Proving in Lean 4 | <https://lean-lang.org/theorem_proving_in_lean4/> | Basic theorem-proving workflow, tactics, propositions, induction, structures, type classes. |
-| Mathlib documentation | <https://leanprover-community.github.io/mathlib4_docs/Mathlib> | Mathlib module and tactic surface. |
-| Searching for Theorems in Mathlib | <https://leanprover-community.github.io/blog/posts/searching-for-theorems-in-mathlib/> | Search workflow and limitations for Mathlib theorem discovery. |
-| Aesop documentation | <https://leanprover-community.github.io/mathlib4_docs/Aesop/Frontend/Tactic.html> | `aesop` / `aesop?` behavior and generated proof suggestion route. |
-| Aesop repository | <https://github.com/leanprover-community/aesop> | Aesop as white-box proof search for Lean 4. |
-| Plausible repository | <https://github.com/leanprover-community/plausible> | Property-based counterexample search integrated with Lean tactics and `#eval` checks. |
-| Loogle | <https://loogle.lean-lang.org/> | Type/signature and pattern search over Lean/Mathlib definitions and theorems. |
-| LeanSearch | <https://leansearch.net/> | Natural-language theorem search over Mathlib4, with privacy caveat. |
-| LeanSearchClient repository | <https://github.com/leanprover-community/LeanSearchClient> | Lean-side command syntax for LeanSearch, LeanStateSearch, and Loogle services. |
-| Pantograph repository | <https://github.com/leanprover/Pantograph> | Machine-to-machine Lean 4 interface candidate for proof-search agents. |
-| Lean REPL repository | <https://github.com/leanprover-community/repl> | JSON stdin/stdout REPL candidate for lightweight Lean agent harnesses. |
-| LeanDojo repository | <https://github.com/lean-dojo/LeanDojo> | Programmatic Lean interaction and theorem-proving benchmark lineage; original package is deprecated in favor of newer LeanDojo work. |
-
-## Capability Table
-
-| Frontier Shape | Lean Feature | Use First When | Algorithm-Proof Use | Boundary |
-| --- | --- | --- | --- | --- |
-| Definitional equality, direct code equation | `rfl`, `rw`, `simp`, `simpa`, `simp only`, `simp_all` | IR code facts already expose the expression, and the proof just needs substitution/normalization. | Step updates, residual bindings, linear-solver reconstruction equations. | Do not hand-copy formulas; use IR-generated equation facts and then simplify. |
-| Direct theorem or local hypothesis closes goal | `exact`, `apply`, `assumption`, `have`, `suffices`, `calc` | The target theorem is already in context or one library lemma away. | Bridge lemmas that compose checked fragments. | `exact?` / `apply?` may suggest candidates, but suggestions must be copied into a checked proof. |
-| Propositional structure, records, constructors | `constructor`, `cases`, `rcases`, `obtain`, `use`, `aesop`, `aesop?` | The goal is packaging, conjunction/disjunction, existential witness, structure field extraction, or relation composition. | Solver-chain certificate packaging, proof-status minimality, path-indexed handoffs. | Aesop is a search tactic, not a certificate by itself; retain the checked proof text or checker log. |
-| Nat/Int linear arithmetic | `omega`, `grind` | The goal is over `Nat`/`Int`, floors, monotone counters, bounded iteration indices, or finite-hit statements. | Floor preservation, finite-prefix counters, proof-status minimality over graph depths. | `omega` is specialized; `grind` may do more but can explode on large branchy encodings. |
-| Ordered ring/field linear inequalities | Mathlib `linarith` | The goal is linear arithmetic over ordered rings/fields after normalization. | Budget inequalities once encoded over `Real` or an ordered semiring with appropriate hypotheses. | Needs Mathlib environment and suitable algebraic hypotheses. |
-| Polynomial/nonlinear arithmetic | Mathlib `nlinarith`, `ring`, `ring_nf`, `norm_num` | Multiplicative constants, squared quantities, or polynomial recurrence bounds appear. | Local recurrence inequalities of the form `R_next <= c * R^2 + ...`; algebraic normalization before `linarith`/`nlinarith`. | Does not solve analytic estimates or missing Lipschitz/Taylor assumptions. |
-| Positivity and monotonicity | Mathlib `positivity`, `gcongr`, monotonicity lemmas | A proof needs nonnegativity, order-preserving maps, or bound propagation through expressions. | Floor bounds, norm bounds, damping factors, safe denominators. | Requires the positivity/monotonicity premise to be expressible; it cannot invent problem-class facts. |
-| Broad first-order / SMT-style search | Lean `grind` | Constructors, equalities, inequalities, case splits, and small algebraic facts are mixed. | Retrying compact frontier lemmas before declaring an algorithmic blocker. | Use on focused obligations; avoid feeding a whole generated graph into one `grind` goal. |
-| Theorem discovery | `exact?`, `apply?`, `rw?`, `simp?`, Loogle, LeanSearch, Mathlib docs | A statement looks standard or library-backed. | Search for norm/order/algebra/topology lemmas before creating local stubs. | Search is heuristic; absence of a result is not unprovability. |
-| Counterexample search for over-strong claims | Plausible `plausible`, `Plausible.Testable.check` | The proposition is executable over sampled finite data, or a local encoding can produce sampled witnesses. | Refute too-strong bridge candidates before treating them as algorithm blockers. | A Plausible counterexample refutes the encoded executable claim, not every analytic real-valued theorem. |
-| Agent theorem-search interface | LeanSearchClient import surface, LeanSearch/Loogle service commands | An agent needs a Lean-side theorem-search entrypoint or a service-backed search query. | Retrieve candidate lemmas for focused frontier nodes before writing local stubs. | Service calls are heuristic and may be unavailable; final proof still requires kernel/lake checking. |
-| Machine-to-machine proof interaction | Pantograph, Lean REPL, LeanDojo-style harnesses | The task needs tactic execution state, proof search, benchmark data, or a persistent agent harness. | Future proof-search backend for generated frontier nodes. | Treat as optional backend infrastructure; do not make normal local proof checks depend on heavyweight services. |
-
-proof target は既存の Lean プロジェクトに `.lean` として書き、
-Lean の診断と InfoView で未解決のゴールを確認します。
-検証はプロジェクトの toolchain で `lake env lean <file>` を直接実行します。
-
-## Default Lean Attempt Order
-
-For each selected frontier node:
-
-1. Bind the theorem statement to IR code facts or an explicit top-level
-   `Problem + Config + ImplementedTrace` assumption.
-1. Try direct proof normalization: `rfl`, `rw`, `simp only`, `simp`, `simpa`,
-   `exact`, `apply`.
-1. Try structural automation: `constructor`, `cases`/`rcases`, `obtain`,
-   `use`, then `aesop?` / `aesop`.
-1. Classify arithmetic:
-   - `Nat` / `Int`: try `omega`, then focused `grind`.
-   - ordered linear arithmetic: normalize with `simp` / `ring_nf`, then
-     `linarith`.
-   - polynomial inequalities: normalize with `ring` / `ring_nf` / `norm_num`,
-     then `nlinarith`.
-   - positivity or monotonicity: try `positivity`, `gcongr`, and relevant
-     Mathlib order lemmas.
-1. Search existing facts: `exact?`, `apply?`, `rw?`, `simp?`, Loogle,
-   LeanSearch, and Mathlib docs.  Adopt only checked suggestions.
-1. Before treating a strong candidate as a blocker, try an executable
-   Plausible counterexample probe when the claim can be sampled without
-   changing the theorem's meaning.
-1. If the frontier remains open, decide whether the failure is an
-   implementation/code-fact gap, a missing top-level problem/config property, a
-   backend axiom boundary, or an algorithmic blocker.
+実装由来の命題は、生成されたコードの等式または明示した
+`Problem + Config + ImplementedTrace` と結び付けます。証明候補は対象プロジェクトの
+`lake env lean <file>` で検証し、形式化に必要な仮定と実装対応を別々に確認します。
+探索の失敗やサンプルベースの反例候補だけで未証明・反証を取り違えません。
+ローカルの候補探索・検査環境には既存の [AgentCanon検証入口](formal_proof.md) を使います。
 
 ## Optimization And Solver Mapping
 

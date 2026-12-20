@@ -66,6 +66,13 @@ inputs to this work; they are not proof evidence.
    assumption, or equivalent hole; disclose the axioms and trust basis that
    remain in the checked result.
 
+## Lean 4を選んだ場合
+
+Leanコードを書く場合だけ、導入済みの公式証明スキル（`$lean:lean-proof`）を使います。
+開発環境を準備する場合は公式セットアップスキル（`$lean:lean4-setup`）を使います。[公式スキルの導入手順](../../README.md#lean-4の公式スキル任意)を参照してください。
+対象命題・仮定・実装との対応はこの手順が保持し、検査結果は依然としてプロジェクトの
+Leanチェッカーから取得します。別の証明系ではこれらのスキルを読みません。
+
 ## Evidence Status
 
 | Status | Meaning |
