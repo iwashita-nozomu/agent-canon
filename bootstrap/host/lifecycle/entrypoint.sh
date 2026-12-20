@@ -2459,6 +2459,8 @@ _agent_canon_activate_resident() {
   _agent_canon_run_controller "$container" "$operation" || return $?
   _agent_canon_publish_controller_projection || return $?
   if [[ "${AGENT_CANON_SUPPRESS_GLOBAL_LINKS:-0}" != 1 ]]; then
+    # The systemd user service may omit the directory containing Codex and RTK.
+    local -x PATH="$PATH:$HOME/.local/bin"
     _agent_canon_install_global_links "$container" ||
       _agent_canon_json_warning global_links_deferred "Codex settings could not be completed; the resident remains available"
     _agent_canon_install_rtk "$container" ||
