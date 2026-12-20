@@ -11,17 +11,11 @@ upstream design ../canonical/CODEX_SUBAGENTS.md owns capacity and logical-role l
 
 ## Inputs
 
-Use the [native handoff](subagent-bootstrap.md#launch-and-handoff).
-Give Luna the assigned outcome, relevant sources, known reuse options and
-remaining gap. Specify the logical role, selected skills, requested effort,
-read and write limits, validation and expected result in the conversation.
+[native handoff](subagent-bootstrap.md#launch-and-handoff)を使い、Luna の役割、Skill、effort、対象の根拠と再利用先、残る不足、読書き範囲、検証と成果を会話で渡します。
 
 ## Continuation
 
-Use [the existing child](subagent-bootstrap.md#reuse-and-parallel-work) for
-compatible work and send what changed. If the user requires Luna, report
-availability problems before changing models. The parent retains publication,
-merge and release decisions.
+互換な作業は [既存の子](subagent-bootstrap.md#reuse-and-parallel-work)に差分を渡します。Luna指定時は他モデルへの変更前に利用可否を伝え、公開・merge・release の判断は親に残します。
 
 ## Output
 

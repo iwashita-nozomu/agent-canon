@@ -12,21 +12,8 @@ upstream implementation ../../tools/runtime/dispatch/agent-canon/src/export_agen
 
 ## Procedure
 
-Keep the full requested outcome and acceptance criteria in view. Compare
-current behavior with the governing assumptions and prior results.
-Investigate competing explanations and reuse the evidence that still applies.
-For numerical changes, use [method choice](computational-optimization.md#method-choice)
-before proposing adjustments.
-
-Make each change independently interpretable. Use
-[experiment selection](experiment-lifecycle.md#method) for new measurements.
-Reassess the explanation when a result contradicts it or leaves the decision
-open. Remove superseded changes as the solution evolves. Finish when the
-requested outcome is established.
+全成果と採否条件を保ち、既存結果・前提と現在挙動から競合する説明を調べます。[数値手法](computational-optimization.md#method-choice)を確認し、[判断に必要な測定](experiment-lifecycle.md#method)だけ一変更ずつ追加します。説明と合わない結果が出たら再検討し、不要になった変更を除き、依頼した成果を確立したら終えます。
 
 ## Agent-path comparisons
 
-Compare source revisions and actual execution records. Use
-[matched evaluations](empirical-prompt-tuning.md#workflow) for behavioral
-changes and [tokens](tokens.md) for whole-task cost. Record the decision
-and supporting evidence with the existing results.
+版と実際の記録を照合し、挙動は[同条件の評価](empirical-prompt-tuning.md#workflow)、費用は[トークン計測](tokens.md)で比較します。判断と根拠は既存記録へ。

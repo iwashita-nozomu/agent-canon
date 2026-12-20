@@ -14,22 +14,9 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/catalog/s
 
 ## Workflow
 
-Start from observed behavior and the full requested outcome. Locate the cause
-in discovery, instructions, handoff or execution. For each affected block,
-identify the decision it changes, its evidence and the owner already covering
-it. Remove duplicate requirements and unsupported safeguards. Keep conditions
-that protect real inputs, permissions or data. Check inherited roles before
-editing shared instructions.
+観測した挙動と依頼から、検出・指示・引継ぎ・実行のどこで原因が生じるかを確認します。各指示は変更する判断、その根拠、既存の所有側を照合し、重複する手順と根拠がない制約を削ります。現実の入力・権限・データの保護は残し、共有指示は継承先を確認します。
 
-Compare the retained and candidate revisions on the same inputs, model,
-permissions and success criteria. Use ordinary requests in fresh sessions for
-discovery tests. Verify the effective instructions, actual tool calls and
-finished artifact. Check neighboring cases affected by a shared change.
-
-For writing, assess factual support, preservation of source meaning, ordering,
-readability and requested scope. Have an independent evaluator cite the relevant
-passages. Use [held-out evaluation](research-workflow.md#selection-and-final-evaluation)
-for generalization claims and [token accounting](tokens.md) for cost.
+現行版と候補版は同じ入力・モデル・権限・成功条件で比較します。検出は通常の依頼を新規セッションで実行し、適用指示、実際のツール呼出し、成果物、近接する影響例を確認します。文章は根拠・原文の意味・順序・読みやすさ・範囲を、独立の評価者が該当箇所を示して評価します。[未使用データ](research-workflow.md#selection-and-final-evaluation)で汎化を、[トークン計測](tokens.md)で費用を扱います。
 
 ## Scenario Packet
 
@@ -40,8 +27,4 @@ synthetic `run-evaluation --scenario-fixtures` results.
 
 ## Candidate instruction iteration
 
-Use failure evidence to revise the responsible block. Repeat the affected
-cases while another observation can resolve the decision. The parent retains
-the version that satisfies the required behavior and safety boundaries.
-Report the revisions, outcomes, regressions and remaining gaps. Verify adoption
-through the actual delivery route.
+失敗根拠に対応する指示だけ直し、判断が変わる範囲で再確認します。親が要求と安全境界を満たす版を選択。版・結果・退行・未確認を報告し、通常の配布経路で採用を確認します。

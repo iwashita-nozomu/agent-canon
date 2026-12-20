@@ -12,20 +12,9 @@ upstream design ./catalog.yaml registers this public skill
 
 ## Method
 
-Start at the requested path and compare the expected outcome with the observed
-input, state and output. Trace callers and consumers across the paths that
-could explain the symptoms. Check whether a working counterpart shares their
-assumptions. Use differences to distinguish competing causes.
+指定の入口で実際の入力・状態・出力と期待挙動を比較します。利用側と正常経路の違いから原因を分け、担当の式、分岐、欠落した操作を突き止めます。説明できない症状や成果が残れば前提を見直し、修正後は元の入口で確認します。
 
-Reproduce the reported case through the normal entry point when execution
-can settle the question. For a requested batch, run all conditions in one shell
-call, capture each exit code immediately (`rc=0; command || rc=$?`), and print
-it with the condition. Continue through the remaining checks.
-
-Trace the effect to the responsible expression, branch or missing operation.
-Reconsider the assumptions and affected paths whenever the explanation leaves
-a symptom or required outcome open. Repair the cause and verify the original
-result through the affected callers.
+必要時は通常入口で再現します。複数条件を依頼された場合は一回のシェル呼出しにまとめ、各終了コードをその場で取得して（`rc=0; command || rc=$?`）条件と出力し、後続条件も確認します。
 
 ## Conditional evidence routes
 
@@ -43,9 +32,7 @@ execution order from the order of repository pin updates.
 
 ## Interpretation
 
-Connect the observed input to the operation and its effect. A partial index
-leaves reachability open. Verify each source citation against the current
-numbered lines, including the path and statement responsible for the effect.
+観測した入力・担当処理・影響を結びます。検索や部分インデックスだけでは到達は未確認。引用するファイルと行を現在の版で確認します。
 
 ## Conditional review
 
