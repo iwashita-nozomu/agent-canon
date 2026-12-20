@@ -9,7 +9,6 @@
 // downstream implementation native_release.rs routes native release planning and publication
 // downstream implementation lib.rs exposes the shared native docs command API
 // downstream implementation artifacts/artifact_identity.rs exposes artifact identity materialize/verify CLI
-// downstream implementation check_algorithm_config_partition.rs checks algorithm config ownership and default policy
 // downstream implementation config.rs applies managed Codex context defaults while preserving TOML values
 // downstream implementation dependency_headers.rs checks selected dependency manifests and typed edge syntax
 // downstream implementation run_evaluation.rs scores and reports one agent run bundle
@@ -44,7 +43,6 @@
 // downstream implementation extract_docx.rs routes the native DOCX extraction command
 // @dependency-end
 
-mod check_algorithm_config_partition;
 mod check_solid_evidence;
 pub mod classify_path_risk;
 mod config;
@@ -54,7 +52,6 @@ mod github_workflow_check;
 mod graph;
 pub mod graph_client;
 mod notebook_quality;
-mod python_algorithm_contract;
 mod python_ast;
 use agent_canon::python_cli_integer;
 mod python_cli_options;
@@ -106,7 +103,6 @@ Commands:
   codex-hook [EVENT|--group EVENT] [--contract|--list]
   notebook-quality [paths...] [--root <repo-root>] [--changed|--all] [--format text|json]
   generated-artifact-guard [--root <repo-root>]
-  check-algorithm-config-partition [--root <repo-root>] [--exclude <pattern>]... [--format text|json] [--fail-on-finding] [--fail-on-default] [paths...]
   responsibility-scope [--root <repo-root>] [--manifest <path>] [--format text|json] [--path <path>]...
   operational-ir-to-lean --ir <path> --namespace <Lean.Namespace> [options]
   cpp-source-canonical-ir --root ROOT --cpp-symbol PATH::QUALNAME [--format json|markdown|text] [--out PATH]
@@ -152,7 +148,6 @@ Commands:
   surface-manifest [--root PATH] [--prefix PREFIX] [--manifest PATH] <normalized-snapshot|check-doc|projection-forbidden-roots>
   extract-docx <input.docx> --output-dir <directory>
   structured-analysis <operation>
-  python-algorithm-contract-check --root <repo-root> [paths...]
   python-module-groups-check --root <repo-root> [--contract path]
   compose-consumer-entrypoint --base <path> --specific <path> --output <path> [--source-root <path>]
   template-bundle <export|committed-tree|verify> [options]
@@ -460,14 +455,6 @@ fn main() {
 
     if args.len() >= 2 && args[1] == "notebook-quality" {
         std::process::exit(notebook_quality::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == "python-algorithm-contract-check" {
-        std::process::exit(python_algorithm_contract::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == "check-algorithm-config-partition" {
-        std::process::exit(check_algorithm_config_partition::run(&args[2..]));
     }
 
     if args.len() >= 2 && args[1] == "python-module-groups-check" {

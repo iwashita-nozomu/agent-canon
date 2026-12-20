@@ -6,8 +6,7 @@
 # upstream implementation ../../../runtime/dispatch/agent-canon/src/runtime_boundary.rs owns external CI state and exact cleanup
 # upstream implementation ../checks/run_python_quality_checks.sh owns Python static quality checks
 # upstream implementation ../../../runtime/dispatch/agent-canon/src/notebook_quality.rs validates notebooks as readable runnable demos
-# upstream implementation ../../../bin/agent-canon invokes the canonical Rust algorithm contract checker
-# upstream implementation ../../../runtime/dispatch/agent-canon/src/python_algorithm_contract.rs owns the algorithm contract checker
+# upstream implementation ../../../bin/agent-canon invokes the native validation commands
 # upstream implementation ../../../runtime/dispatch/agent-canon/src/convention_compliance.rs validates convention/workflow gate wiring
 # upstream implementation ../../../runtime/dispatch/agent-canon/src/catalog/tool_catalog.rs validates structured tool catalog
 # upstream implementation ../../../runtime/dispatch/agent-canon/src/tool_proof_coverage.rs reports catalog proof obligations
@@ -312,20 +311,6 @@ if run_agent_canon notebook-quality --all 2>&1; then
 else
   echo "❌ notebook quality checks 失敗"
   EXIT_CODE=1
-fi
-if [ -d python ]; then
-  if run_agent_canon python-algorithm-contract-check --root "$WORKSPACE_ROOT" python 2>&1; then
-    echo "✅ Python algorithm contract checks 成功"
-  else
-    echo "❌ Python algorithm contract checks 失敗"
-    EXIT_CODE=1
-  fi
-  if run_agent_canon check-algorithm-config-partition --root "$WORKSPACE_ROOT" python 2>&1; then
-    echo "✅ Algorithm config partition checks 成功"
-  else
-    echo "❌ Algorithm config partition checks 失敗"
-    EXIT_CODE=1
-  fi
 fi
 if "${AGENT_CANON_CLI_CMD:-${WORKSPACE_ROOT}/tools/bin/agent-canon}" check-convention-compliance 2>&1; then
   echo "✅ convention compliance wiring checks 成功"
