@@ -1224,13 +1224,20 @@ fn safe_run_id(value: &str) -> Result<(), ArchiveError> {
     Ok(())
 }
 
+fn blob_spec(commit: &str, path: &Path) -> String {
+    let path = path
+        .to_string_lossy()
+        .replace(std::path::MAIN_SEPARATOR, "/");
+    format!("{commit}:{path}")
+}
+
 fn archive_blob_at(
     context: &ArchiveContext,
     commit: &str,
     path: &Path,
 ) -> Result<Vec<u8>, ArchiveError> {
     let relative = safe_archive_relative_path(&path.to_string_lossy())?;
-    let spec = format!("{}:{}", commit, relative.to_string_lossy());
+    let spec = blob_spec(commit, &relative);
     let output = Command::new("git")
         .arg("-C")
         .arg(&context.archive_root)
@@ -2433,7 +2440,7 @@ fn verify_legacy_import_readback(
     }
     for record in concrete_records {
         let destination = PathBuf::from(record.destination.as_deref().unwrap_or_default());
-        let spec = format!("{commit_oid}:{}", destination.to_string_lossy());
+        let spec = blob_spec(commit_oid, &destination);
         let kind = git(
             &context.archive_root,
             &["cat-file".to_owned(), "-t".to_owned(), spec],
