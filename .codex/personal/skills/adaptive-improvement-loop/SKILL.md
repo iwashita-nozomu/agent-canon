@@ -11,10 +11,4 @@ upstream design ../../../../agents/skills/adaptive-improvement-loop.md owner
 @dependency-end
 -->
 
-# adaptive-improvement-loop
-
-## Canonical Skill
-
-Canonical workflow and policy: [adaptive-improvement-loop](../../../../agents/skills/adaptive-improvement-loop.md).
-
-1. Read the canonical owner before applying this skill.
+Read the [canonical skill](../../../../agents/skills/adaptive-improvement-loop.md) before applying it.

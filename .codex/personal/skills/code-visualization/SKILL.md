@@ -11,10 +11,4 @@ upstream design ../../../../agents/skills/code-visualization.md owner
 @dependency-end
 -->
 
-# code-visualization
-
-## Canonical Skill
-
-Canonical workflow and policy: [code-visualization](../../../../agents/skills/code-visualization.md).
-
-1. Read the canonical owner before applying this skill.
+Read the [canonical skill](../../../../agents/skills/code-visualization.md) before applying it.

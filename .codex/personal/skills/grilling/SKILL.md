@@ -11,10 +11,4 @@ upstream design ../../../../agents/skills/grilling.md owner
 @dependency-end
 -->
 
-# grilling
-
-## Canonical Skill
-
-Canonical workflow and policy: [grilling](../../../../agents/skills/grilling.md).
-
-1. Read the canonical owner before applying this skill.
+Read the [canonical skill](../../../../agents/skills/grilling.md) before applying it.

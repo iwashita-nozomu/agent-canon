@@ -11,10 +11,4 @@ upstream design ../../../../agents/skills/structure-refactor.md owner
 @dependency-end
 -->
 
-# structure-refactor
-
-## Canonical Skill
-
-Canonical workflow and policy: [structure-refactor](../../../../agents/skills/structure-refactor.md).
-
-1. Read the canonical owner before applying this skill.
+Read the [canonical skill](../../../../agents/skills/structure-refactor.md) before applying it.

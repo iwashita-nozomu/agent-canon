@@ -11,10 +11,4 @@ upstream design ../../../../agents/skills/agent-learning.md owner
 @dependency-end
 -->
 
-# agent-learning
-
-## Canonical Skill
-
-Canonical workflow and policy: [agent-learning](../../../../agents/skills/agent-learning.md).
-
-1. Read the canonical owner before applying this skill.
+Read the [canonical skill](../../../../agents/skills/agent-learning.md) before applying it.

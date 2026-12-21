@@ -11,10 +11,4 @@ upstream design ../../../../agents/skills/report-writing.md owner
 @dependency-end
 -->
 
-# report-writing
-
-## Canonical Skill
-
-Canonical workflow and policy: [report-writing](../../../../agents/skills/report-writing.md).
-
-1. Read the canonical owner before applying this skill.
+Read the [canonical skill](../../../../agents/skills/report-writing.md) before applying it.

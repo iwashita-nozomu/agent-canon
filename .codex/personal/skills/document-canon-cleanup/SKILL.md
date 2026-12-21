@@ -11,10 +11,4 @@ upstream design ../../../../agents/skills/document-canon-cleanup.md owner
 @dependency-end
 -->
 
-# document-canon-cleanup
-
-## Canonical Skill
-
-Canonical workflow and policy: [document-canon-cleanup](../../../../agents/skills/document-canon-cleanup.md).
-
-1. Read the canonical owner before applying this skill.
+Read the [canonical skill](../../../../agents/skills/document-canon-cleanup.md) before applying it.

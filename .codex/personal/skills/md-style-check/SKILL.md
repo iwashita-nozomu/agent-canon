@@ -11,10 +11,4 @@ upstream design ../../../../agents/skills/md-style-check.md owner
 @dependency-end
 -->
 
-# md-style-check
-
-## Canonical Skill
-
-Canonical workflow and policy: [md-style-check](../../../../agents/skills/md-style-check.md).
-
-1. Read the canonical owner before applying this skill.
+Read the [canonical skill](../../../../agents/skills/md-style-check.md) before applying it.
