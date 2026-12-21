@@ -17,29 +17,24 @@ upstream design change-review.md evidence-driven review and recheck
 
 ## Purpose
 
-公開挙動を保ち、変更の原因になっている責務・依存の単位を簡単にする。
-変更する責務、残す API・失敗時の挙動・状態遷移、利用側が必要とする保証を先に特定する。
-機能追加や公開 API の変更は、合意された範囲でのみ行う。
+公開 API、失敗時の挙動、状態遷移、利用側の保証を押さえ、責務ごと簡単にする。
+機能や公開 API の変更は合意した範囲に限る。
 
 ## 既存機能で置き換える
 
-- 改名は、既存の言語サーバーやエディタの意味を区別できる rename を選ぶ。
-  移動や大量変換も、既存の言語・ビルドツールが処理できる範囲はそれに委ねる。
-  適用前に対象を絞り、差分と呼び出し元を確認する。対応しない言語や設定ファイルは個別に編集する。
-- 既存ライブラリや標準ツールが同じ挙動を満たすなら、専用実装を残さず置換する。
-  [RC-09](../../documents/design/responsibility-cleanup.md#duplicate-implementation-retirement)
-  に従い、実際の利用側を移してから旧経路を消す。新しい解析器、ラッパー、検査を
-  機械的な置換だけのために追加しない。
-- 責務・配置は [code-decomposition](code-decomposition.md) に従う。
-  C++では[選択中のビルド構成](../../documents/design/cpp-build-layout.md)と実際の
-  CMakeターゲットを確認し、ディレクトリ配置から依存方向を推定しない。
+- 行数は候補探しに使い、削る単位は機能・経路で決める。実際の入口から登録・実装・利用側を辿る。
+  指示は実際に読み込まれる経路から見て、同じ判断を変える説明は正本に寄せる。観測がないだけでは未使用としない。
+- 不要なら経路ごと削除し、必要なら既存機能を直接使う。改名や移動は既存の言語・ビルドツールを優先する。
+  標準ツールに置き換えられる表示と、維持すべき判定を分ける。テスト専用の処理は本番から外し、独立した判定根拠は残す。
+- [RC-09](../../documents/design/responsibility-cleanup.md#duplicate-implementation-retirement) に従い、利用側を移し、
+  旧実装・登録・専用テスト・文書を揃えて除く。機械的な置換のためにラッパーや検査を増やさない。
+- 配置は [code-decomposition](code-decomposition.md) に従う。C++ の依存は
+  [選択中のビルド構成](../../documents/design/cpp-build-layout.md)と実際の CMake ターゲットで確認する。
 
 ## 移行と確認
 
-- 共有ソースと利用側を変える場合は、既存の[依存順](dependency-analysis.md#conditional-cross-module-resolution)に従う。
-  公開済みのソースを必要とする利用側は、ソース検証・公開後に更新する。
-  同時でないと互換性を保てない同一リポジトリ内の変更は、一つの検証可能な単位にする。
-- [共通の実装手順](../canonical/CODEX_IMPLEMENTATION.md#5-implementation)を使い、
-  生成物は正本から更新する。変更した経路を通常の入口で実行し、残す保証と利用側を
-  [既存のレビュー](change-review.md#review-and-recheck)で確認する。
-  追加の工程、専門家、全体検査は、変更した保証や未解決のリスクが必要とするときだけ選ぶ。
+- [共通の実装手順](../canonical/CODEX_IMPLEMENTATION.md#5-implementation)と[依存順](dependency-analysis.md#conditional-cross-module-resolution)に従う。
+  同時変更が必要な利用側は同じ差分に含め、生成物は正本から更新する。
+- 変更した入口で残す保証だけを確認する。追加検査は未解決のリスクに合わせ、未確認は[レビュー](change-review.md#review-and-recheck)に残す。
+- 削減を並行するなら、担当する責務を分け、同じ起点から重複・積み上げを除いた純減を数える。
+  次の候補に使える判断と保留理由を短く残し、同じ手で進まなければ探索方法を変える。厳密な比較実験は不要。
