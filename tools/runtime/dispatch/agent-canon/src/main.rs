@@ -111,7 +111,7 @@ Commands:
   operational-ir-to-lean --ir <path> --namespace <Lean.Namespace> [options]
   cpp-source-canonical-ir --root ROOT --cpp-symbol PATH::QUALNAME [--format json|markdown|text] [--out PATH]
   cpp-template-to-lean --root ROOT --cpp-symbol PATH::QUALNAME --namespace NAMESPACE [options]
-  theorem-graph-circularity-check --graph <path> [--out <path>] [--format text|json|markdown] [--fail-on-finding]
+  theorem-graph-circularity-check --graph <path> [--out <path>] [--format text|json] [--fail-on-finding]
   compare-codex-token-footprints [--baseline-session <path> --candidate-session <path>] | [--session-glob <pattern>...]
   export-codex-runtime-summary [options]
   export-agent-loop-traces --events-dir PATH --trace-id ID --codex-trace-key KEY [--root PATH] [--runtime-root PATH]
