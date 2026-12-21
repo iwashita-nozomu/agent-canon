@@ -17,24 +17,17 @@ upstream design change-review.md evidence-driven review and recheck
 
 ## Purpose
 
-公開 API、失敗時の挙動、状態遷移、利用側の保証を押さえ、責務ごと簡単にする。
-機能や公開 API の変更は合意した範囲に限る。
+公開 API・失敗時の挙動・状態遷移・利用側の保証を保ち、責務を簡単にする。機能や公開 API の変更は合意範囲に限る。
 
 ## 既存機能で置き換える
 
-- 行数は候補探しに使い、削る単位は機能・経路で決める。実際の入口から登録・実装・利用側を辿る。
-  指示は実際に読み込まれる経路から見て、同じ判断を変える説明は正本に寄せる。観測がないだけでは未使用としない。
-- 不要なら経路ごと削除し、必要なら既存機能を直接使う。改名や移動は既存の言語・ビルドツールを優先する。
-  標準ツールに置き換えられる表示と、維持すべき判定を分ける。テスト専用の処理は本番から外し、独立した判定根拠は残す。
-- [RC-09](../../documents/design/responsibility-cleanup.md#duplicate-implementation-retirement) に従い、利用側を移し、
-  旧実装・登録・専用テスト・文書を揃えて除く。機械的な置換のためにラッパーや検査を増やさない。
-- 配置は [code-decomposition](code-decomposition.md) に従う。C++ の依存は
-  [選択中のビルド構成](../../documents/design/cpp-build-layout.md)と実際の CMake ターゲットで確認する。
+- 行数は優先度の目安。実際の入口から登録・実装・利用側を辿り、機能ごと見直す。指示の重複は実際の読み込み先で確認し、観測なしを未使用とはみなさない。
+- 不要な経路は削除し、必要な機能には既存ツールを直接使う。表示と判定を分け、テスト専用処理は独立した判定根拠を保って本番から外す。
+- 改名・移動は既存の言語・ビルドツールを優先し、影響範囲と差分を確認する。[責務と配置](code-decomposition.md)に従い、C++ は[ビルド構成](../../documents/design/cpp-build-layout.md)と実際の CMake ターゲットで依存を確認する。
+- [RC-09](../../documents/design/responsibility-cleanup.md#duplicate-implementation-retirement) に従い、利用側を移して旧実装・登録・専用テスト・文書を揃えて除く。代替ラッパーや検査は増やさない。
 
 ## 移行と確認
 
-- [共通の実装手順](../canonical/CODEX_IMPLEMENTATION.md#5-implementation)と[依存順](dependency-analysis.md#conditional-cross-module-resolution)に従う。
-  同時変更が必要な利用側は同じ差分に含め、生成物は正本から更新する。
-- 変更した入口で残す保証だけを確認する。追加検査は未解決のリスクに合わせ、未確認は[レビュー](change-review.md#review-and-recheck)に残す。
-- 削減を並行するなら、担当する責務を分け、同じ起点から重複・積み上げを除いた純減を数える。
-  次の候補に使える判断と保留理由を短く残し、同じ手で進まなければ探索方法を変える。厳密な比較実験は不要。
+- [依存順](dependency-analysis.md#conditional-cross-module-resolution)に従い、公開ソースを使う下流は検証・公開後に更新。同時変更が必要な利用側は同じ差分に含める。
+- [共通実装手順](../canonical/CODEX_IMPLEMENTATION.md#5-implementation)で生成物を正本から更新。通常の入口で残す保証を確認し、未確認を[レビュー](change-review.md#review-and-recheck)に残す。追加検査は具体的なリスクに絞る。
+- 並行作業は責務を分け、同じ起点から重複・積み上げを除いた純減を数える。判断の根拠と保留理由を短く残し、進まなければ探索方法を変える。厳密な比較実験は不要。
