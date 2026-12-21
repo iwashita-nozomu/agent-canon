@@ -58,7 +58,6 @@ mod python_algorithm_contract;
 mod python_ast;
 use agent_canon::python_cli_integer;
 mod python_cli_options;
-mod python_module_groups;
 use agent_canon::python_text;
 mod responsibility_scope;
 mod result_logs;
@@ -153,7 +152,6 @@ Commands:
   extract-docx <input.docx> --output-dir <directory>
   structured-analysis <operation>
   python-algorithm-contract-check --root <repo-root> [paths...]
-  python-module-groups-check --root <repo-root> [--contract path]
   compose-consumer-entrypoint --base <path> --specific <path> --output <path> [--source-root <path>]
   template-bundle <export|committed-tree|verify> [options]
   runtime-log-archive-git <archive command> [options]
@@ -468,10 +466,6 @@ fn main() {
 
     if args.len() >= 2 && args[1] == "check-algorithm-config-partition" {
         std::process::exit(check_algorithm_config_partition::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == "python-module-groups-check" {
-        std::process::exit(python_module_groups::run_check(&args[2..]));
     }
 
     eprintln!("agent-canon: unknown or missing command");
