@@ -21,7 +21,7 @@ upstream design change-review.md evidence-driven review and recheck
 
 ## 既存機能で置き換える
 
-- 行数は優先度の目安。実際の入口から登録・実装・利用側を辿り、機能ごと見直す。指示の重複は実際の読み込み先で確認し、観測なしを未使用とはみなさない。
+- 行数は優先度の目安。実際の入口と指示の読み込み先を辿り、CI や内部の呼び出し元だけで未使用と判断せず、置換前に Issue で定めた入出力契約と確認済みの下流利用を照合する。
 - 不要な経路は削除し、必要な機能には既存ツールを直接使う。表示と判定を分け、テスト専用処理は独立した判定根拠を保って本番から外す。
 - 改名・移動は既存の言語・ビルドツールを優先し、影響範囲と差分を確認する。[責務と配置](code-decomposition.md)に従い、C++ は[ビルド構成](../../documents/design/cpp-build-layout.md)と実際の CMake ターゲットで依存を確認する。
 - [RC-09](../../documents/design/responsibility-cleanup.md#duplicate-implementation-retirement) に従い、利用側を移して旧実装・登録・専用テスト・文書を揃えて除く。代替ラッパーや検査は増やさない。
