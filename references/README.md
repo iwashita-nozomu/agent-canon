@@ -59,41 +59,25 @@ destination's visibility; a locator and a permitted short excerpt may suffice.
 
 ## DOI Metadata Lookup
 
-When a DOI is already known and bibliographic identification is useful, run this
-lookup from the host shell. By default, it uses DOI Foundation content
-negotiation, which selects the registration agency for the DOI, and requests
-CSL JSON:
+For a known, bare public DOI (begins with `10.`, has a suffix, no whitespace),
+use the host's curl and jq. DOI content negotiation selects the registration agency.
 
 ```bash
-bash tools/analysis/documents/literature_metadata.sh "10.1234/example.doi" \
-  > /tmp/example.csl.json 2> /tmp/example.provenance.md
+doi='10.1234/example.doi'
+encoded=$(jq -ner --arg doi "$doi" '$doi | split("/") | map(@uri) | join("/")')
+url="https://doi.org/$encoded"
+curl --fail --location --silent --show-error --path-as-is \
+  --connect-timeout 10 --max-time 60 --proto '=https' --proto-redir '=https' \
+  --header 'Accept: application/vnd.citationstyles.csl+json' "$url"
 ```
 
-Use `--provider crossref` only when the DOI is known to be registered with
-Crossref and the Crossref REST API is the intended source:
-
-```bash
-bash tools/analysis/documents/literature_metadata.sh --provider crossref "10.1234/example.doi" \
-  > /tmp/example.csl.json 2> /tmp/example.provenance.md
-```
-
-The host shell is the network caller for this command; it does not change the
-shared tool runtime's network configuration. It sends the DOI to the selected
-provider with `Accept: application/vnd.citationstyles.csl+json`, writes response
-bytes unchanged to stdout, and writes the selected route, DOI, request URL, and
-retrieval time to stderr. It uses the host's existing `curl`; it does not perform
-broader discovery, maintain a cache, or fetch full text. A nonzero exit means
-retrieval failed; discard any response bytes already written to stdout.
-
-Keep the raw response only when it helps the research record. Otherwise record
-the source URL, retrieval time, and source identity check in the existing
-Markdown source note; do not create an artifact for every lookup. Metadata is a
-source identity aid, not evidence for a publication's claims. Crossref documents
-that the DOI resolver selects among registration agencies and that its own
-REST endpoint does not return a DataCite-registered DOI; see [Crossref content
-negotiation](https://www.crossref.org/documentation/retrieve-metadata/content-negotiation/)
-and the [Crossref REST API](https://www.crossref.org/documentation/retrieve-metadata/rest-api/)
-(accessed 2026-12-17). Verify the identity against the publication before use.
+Only for a DOI known to be registered with Crossref and an intended REST
+lookup, set `url="https://api.crossref.org/v1/works/$encoded/transform"` instead.
+Discard response bytes on a nonzero exit; failure does not establish that a
+publication is absent. Record the verified identity, request URL and UTC
+retrieval time in the existing source note when used. Raw JSON is optional and
+metadata is not evidence of a publication's claims. See [Crossref's DOI
+negotiation guide](https://www.crossref.org/documentation/retrieve-metadata/content-negotiation/).
 
 ## Optional PDF / HTML Materialization
 
