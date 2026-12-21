@@ -62,7 +62,6 @@ mod python_module_groups;
 use agent_canon::python_text;
 mod responsibility_scope;
 mod result_logs;
-mod run_log_contract;
 mod runtime_log_archive;
 mod semantic_responsibility;
 mod skill_projection_registry;
@@ -120,7 +119,6 @@ Commands:
   capability-route [--capability ID] [--mode routing-only|repo-changing] [--format text|json|markdown] [--root PATH]
   route [--area AREA] [--prompt TEXT|--prompt-file PATH] [options]
   tool-proof-coverage [--root <repo-root>] [--format text|json|markdown] [--tool-id ID]... [--require-lean-verified]
-  check-run-log-contract [paths...] [--root <repo-root>] [--exclude PATTERN]... [--format text|json] [--fail-on-finding]
   skill-document-reader <index|chunk> [options]
   jsonl-to-md <input> <output>
   summarize-hlo-jsonl [--top N] [--only-case CASE] <jsonl>
@@ -297,10 +295,6 @@ fn main() {
 
     if args.len() >= 2 && args[1] == "tool-proof-coverage" {
         std::process::exit(tool_proof_coverage::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == "check-run-log-contract" {
-        std::process::exit(run_log_contract::run(&args[2..]));
     }
 
     if args.len() >= 2 && args[1] == "skill-document-reader" {
