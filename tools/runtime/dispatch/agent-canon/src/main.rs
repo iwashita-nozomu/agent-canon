@@ -146,7 +146,6 @@ Commands:
   parent-repository-audit <list|check> --root ROOT [options]
   html-artifact-access REPORT_PATH [options]
   sync-experiment-registry-context --topic TOPIC [options]
-  server-readiness [--layout <layout.toml>]
   environment-dependencies <validate|dry-run|install|boundary|project-install|image-install|image-verify> [options]
   chatgpt-codex-route --input <packet.json|->
   surface-manifest [--root PATH] [--prefix PREFIX] [--manifest PATH] <normalized-snapshot|check-doc|projection-forbidden-roots>
@@ -364,9 +363,6 @@ fn main() {
     }
     if args.len() >= 2 && args[1] == agent_canon::codex_agent_role_eval::SELECTOR {
         std::process::exit(agent_canon::codex_agent_role_eval::run(&args[2..]));
-    }
-    if args.len() >= 2 && args[1] == agent_canon::server_readiness::SELECTOR {
-        std::process::exit(agent_canon::server_readiness::run(&args[2..]));
     }
     if args.len() >= 2 && args[1] == "chatgpt-codex-route" {
         std::process::exit(agent_canon::chatgpt_codex_routing::run_cli(&args[2..]));

@@ -75,7 +75,6 @@ pub mod github_status_lifecycle;
 pub mod gpu_command_admission;
 pub mod historical_skill_usage;
 pub mod managed_experiment;
-pub mod server_readiness;
 pub mod skill_document_reader;
 // This shared source module also serves the CLI's AST tools; the reusable LSP
 // API uses only the newline and source-offset helpers from this owner.

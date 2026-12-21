@@ -11,8 +11,7 @@ downstream design ../tools/html_artifact_access.md documents remote HTML artifac
 この文書は、repo を日常運用する main server host の最小契約をまとめます。
 remote execution contract が「repo が外部 server から実行される条件」を定義するのに対し、ここでは「この repo を主に回す host 自身が満たすべき条件」を固定します。
 
-readiness は native `agent-canon server-readiness` command で確認します。Python を使う
-server workflow や Docker builder は layout で選択した場合だけ host requirement になります。
+Python を使う server workflow や Docker builder は layout で選択した場合だけ host requirement になります。
 
 ## この文書の読み方
 
@@ -49,9 +48,6 @@ server workflow や Docker builder は layout で選択した場合だけ host r
 - path / mount / builder 前提を
   `vendor/agent-canon/templates/documents/server_runtime_layout.template.toml`
   で明文化する
-- `tools/bin/agent-canon server-readiness` で host の基本 readiness を確認する
-- `AGENT_CANON_HOST_WORKSPACE_ROOT=/path/to/workspace tools/bin/agent-canon server-readiness`
-  または `--layout <layout.toml>` で、対象 workspace と host-specific requirements を明示する
 
 ## Storage Rule
 
@@ -88,25 +84,11 @@ server workflow や Docker builder は layout で選択した場合だけ host r
 
 ## Validation
 
-AgentCanon standalone source root では source-root の template を指定します。
+standalone / derived parent とも、対象 host の inventory と layout を基準に次を確認します。
 
-```bash
-tools/bin/agent-canon server-readiness
-AGENT_CANON_HOST_WORKSPACE_ROOT=/path/to/workspace \
-  tools/bin/agent-canon server-readiness
-tools/bin/agent-canon server-readiness \
-  --layout templates/documents/server_runtime_layout.template.toml
-```
-
-Template / derived parent root では vendored AgentCanon の template を指定します。
-
-```bash
-agent-canon server-readiness
-AGENT_CANON_HOST_WORKSPACE_ROOT=/path/to/workspace \
-  agent-canon server-readiness
-agent-canon server-readiness \
-  --layout vendor/agent-canon/templates/documents/server_runtime_layout.template.toml
-```
+- `command -v git` を実行し、layout が要求する場合だけ Codex、指定 Python、指定 builder も `command -v` で確認します。
+- 対象 workspace と layout の各 path の実在・必要な読み書き権限を確認します。Linux / WSL では `findmnt -T <path> -no FSTYPE,SOURCE` の結果を layout の想定と比較し、Docker の state と socket をネットワーク共有に置かない条件を確認します。
+- 選択した builder のみ、現在の shell から `docker version` または `podman info` で確認します。ローカル socket を使う場合は、実際の socket へのアクセスも確認します。
 
 Container runtime は次の command で確認します。
 

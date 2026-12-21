@@ -79,9 +79,6 @@ runtime_schema:
     - id: rust-sync-experiment-registry-context
       selector: sync-experiment-registry-context
       path: tools/runtime/dispatch/agent-canon/src/experiment_registry/context.rs
-    - id: rust-server-readiness
-      selector: server-readiness
-      path: tools/runtime/dispatch/agent-canon/src/server_readiness.rs
     - id: rust-chatgpt-codex-route
       selector: chatgpt-codex-route
       path: tools/runtime/dispatch/agent-canon/src/chatgpt_codex_routing.rs
