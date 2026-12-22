@@ -11,10 +11,4 @@ upstream design ../../../../agents/skills/responsibility-cleanup.md owner
 @dependency-end
 -->
 
-# responsibility-cleanup
-
-## Canonical Skill
-
-Canonical workflow and policy: [responsibility-cleanup](../../../../agents/skills/responsibility-cleanup.md).
-
-1. Read the canonical owner before applying this skill.
+Read the [canonical skill](../../../../agents/skills/responsibility-cleanup.md) before applying it.

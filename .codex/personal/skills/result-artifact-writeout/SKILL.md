@@ -11,10 +11,4 @@ upstream design ../../../../agents/skills/result-artifact-writeout.md owner
 @dependency-end
 -->
 
-# result-artifact-writeout
-
-## Canonical Skill
-
-Canonical workflow and policy: [result-artifact-writeout](../../../../agents/skills/result-artifact-writeout.md).
-
-1. Read the canonical owner before applying this skill.
+Read the [canonical skill](../../../../agents/skills/result-artifact-writeout.md) before applying it.

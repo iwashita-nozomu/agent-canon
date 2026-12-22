@@ -11,10 +11,4 @@ upstream design ../../../../agents/skills/parent-repository-audit.md owner
 @dependency-end
 -->
 
-# parent-repository-audit
-
-## Canonical Skill
-
-Canonical workflow and policy: [parent-repository-audit](../../../../agents/skills/parent-repository-audit.md).
-
-1. Read the canonical owner before applying this skill.
+Read the [canonical skill](../../../../agents/skills/parent-repository-audit.md) before applying it.

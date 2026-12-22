@@ -11,10 +11,4 @@ upstream design ../../../../agents/skills/agent-canon-bootstrap.md owner
 @dependency-end
 -->
 
-# agent-canon-bootstrap
-
-## Canonical Skill
-
-Canonical workflow and policy: [agent-canon-bootstrap](../../../../agents/skills/agent-canon-bootstrap.md).
-
-1. Read the canonical owner before applying this skill.
+Read the [canonical skill](../../../../agents/skills/agent-canon-bootstrap.md) before applying it.
