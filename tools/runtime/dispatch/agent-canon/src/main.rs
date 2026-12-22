@@ -74,9 +74,9 @@ mod token_footprints;
 #[cfg(not(test))]
 use agent_canon::runtime_boundary;
 use agent_canon::{
-    catalog, codex_runtime_summary, cpp_source_canonical_ir, cpp_template_to_lean,
+    catalog, codex_runtime_summary,
     entrypoint_composer, export_agent_loop_traces, extract_docx, formal_proof, native_release,
-    operational_ir_to_lean, report_artifact_checks, run_evaluation, skill_document_reader,
+    report_artifact_checks, run_evaluation, skill_document_reader,
     template_bundle, theorem_graph_circularity_check, tool_dispatch, tool_proof_coverage,
 };
 use std::env;
@@ -108,9 +108,6 @@ Commands:
   generated-artifact-guard [--root <repo-root>]
   check-algorithm-config-partition [--root <repo-root>] [--exclude <pattern>]... [--format text|json] [--fail-on-finding] [--fail-on-default] [paths...]
   responsibility-scope [--root <repo-root>] [--manifest <path>] [--format text|json] [--path <path>]...
-  operational-ir-to-lean --ir <path> --namespace <Lean.Namespace> [options]
-  cpp-source-canonical-ir --root ROOT --cpp-symbol PATH::QUALNAME [--format json|markdown|text] [--out PATH]
-  cpp-template-to-lean --root ROOT --cpp-symbol PATH::QUALNAME --namespace NAMESPACE [options]
   theorem-graph-circularity-check --graph <path> [--out <path>] [--format text|json|markdown] [--fail-on-finding]
   compare-codex-token-footprints [--baseline-session <path> --candidate-session <path>] | [--session-glob <pattern>...]
   export-codex-runtime-summary [options]
@@ -216,14 +213,6 @@ fn main() {
 
     if args.len() >= 2 && args[1] == export_agent_loop_traces::SELECTOR {
         std::process::exit(export_agent_loop_traces::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == cpp_source_canonical_ir::SELECTOR {
-        std::process::exit(cpp_source_canonical_ir::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == cpp_template_to_lean::SELECTOR {
-        std::process::exit(cpp_template_to_lean::run(&args[2..]));
     }
 
     if args.len() >= 2 && args[1] == theorem_graph_circularity_check::SELECTOR {
@@ -408,10 +397,6 @@ fn main() {
 
     if args.len() >= 2 && args[1] == "source-dependency-graph" {
         std::process::exit(source_dependency_graph::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == operational_ir_to_lean::SELECTOR {
-        std::process::exit(operational_ir_to_lean::run(&args[2..]));
     }
 
     if args.len() >= 2 && args[1] == "jsonl-to-md" {

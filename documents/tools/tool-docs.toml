@@ -143,30 +143,6 @@ language = "rust"
 summary = "Tool behavior and performance Lean proof-obligation coverage checker documentation."
 
 [[tool]]
-id = "cpp-source-canonical-ir"
-classification = "internal"
-tool = "tools/runtime/dispatch/agent-canon/src/cpp_source_canonical_ir.rs"
-doc = "documents/tools/cpp_source_canonical_ir.md"
-language = "rust"
-summary = "C++ source-only operational IR wrapper documentation."
-
-[[tool]]
-id = "cpp-template-to-lean"
-classification = "public"
-tool = "tools/runtime/dispatch/agent-canon/src/cpp_template_to_lean.rs"
-doc = "documents/tools/cpp_template_to_lean.md"
-language = "rust"
-summary = "Full C++ template source root to complete Lean evidence route documentation."
-
-[[tool]]
-id = "operational-ir-to-lean"
-classification = "internal"
-tool = "tools/runtime/dispatch/agent-canon/src/operational_ir_to_lean.rs"
-doc = "documents/tools/operational_ir_to_lean.md"
-language = "rust"
-summary = "Shared thin operational IR to Lean evidence renderer documentation."
-
-[[tool]]
 id = "check-proof-trace-alignment"
 classification = "public"
 tool = "tools/runtime/dispatch/agent-canon/src/check_proof_trace_alignment.rs"
