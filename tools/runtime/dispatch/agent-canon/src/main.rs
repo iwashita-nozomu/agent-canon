@@ -138,7 +138,6 @@ Commands:
   check-proof-trace-alignment --trace-module PATH [options]
   reference-materializer --url URL [--input PATH|--fetch] [options]
   repo-structure-contract [--root ROOT] [--contract PATH] [options]
-  check-agent-canon-log-policy [--input PATH|--remote URL] [--commit SHA]
   render-code-template [--root SOURCE_ROOT] TEMPLATE
   skill-shim-materializer <materialize|readback> [options]
   run-accumulated-agent-evals [options]
@@ -358,9 +357,6 @@ fn main() {
     }
     if args.len() >= 2 && args[1] == "repo-structure-contract" {
         std::process::exit(agent_canon::repo_structure_contract::run(&args[2..]));
-    }
-    if args.len() >= 2 && args[1] == "check-agent-canon-log-policy" {
-        std::process::exit(agent_canon::log_policy::run(&args[2..]));
     }
     if args.len() >= 2 && args[1] == agent_canon::codex_agent_role_eval::SELECTOR {
         std::process::exit(agent_canon::codex_agent_role_eval::run(&args[2..]));
