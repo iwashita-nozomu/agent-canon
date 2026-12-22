@@ -1256,7 +1256,7 @@ fn validate(
     let canon_root = requested_root.clone();
     let registry_path = resolve_eval_manifest(&canon_root, family_registry);
     let contracts = load_family_contracts(&registry_path).map_err(ValidationError::Other)?;
-    let hook_dirs = hook_result_search_dirs(&requested_root, &canon_root, runtime_root)
+    let hook_dirs = hook_result_search_dirs(&canon_root, runtime_root)
         .map_err(ValidationError::Archive)?;
     let (hook_files, hook_entries, hook_legacy_missing_namespace, hook_findings) =
         hook_result_findings(&canon_root, &hook_dirs).map_err(ValidationError::Other)?;
@@ -1314,12 +1314,7 @@ fn is_warning_finding(finding: &Finding) -> bool {
     if finding.check == "hook_jsonl" && mounted_archive_path_label(&finding.path) {
         return true;
     }
-    (finding.detail.starts_with("missing-")
-        && finding.detail.ends_with("-eval-run-id")
-        && finding
-            .path
-            .contains("archive/agent-canon-log/eval-results/legacy-import/"))
-        || (finding.check == "behavior_event" && finding.detail == "legacy-behavior-schema")
+    finding.check == "behavior_event" && finding.detail == "legacy-behavior-schema"
 }
 
 fn blocking_findings(report: &EvalAccumulationReport) -> Vec<&Finding> {

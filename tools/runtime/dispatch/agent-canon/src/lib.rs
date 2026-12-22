@@ -98,7 +98,6 @@ pub mod issue_sync;
 pub mod latest_result;
 pub mod lean_proof_env;
 pub mod learning_scope;
-pub mod log_policy;
 pub mod log_repository_identity;
 pub mod native_release;
 #[path = "oop/cpp/readability.rs"]
