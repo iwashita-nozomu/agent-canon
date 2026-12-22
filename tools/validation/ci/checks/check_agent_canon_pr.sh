@@ -8,7 +8,6 @@
 # upstream implementation ../../../runtime/dispatch/agent-canon/src/runtime_paths.rs validates explicit control/runtime paths
 # upstream implementation ../../../runtime/dispatch/agent-canon/src/runtime_boundary.rs owns PR scratch, archive, and receipt output boundaries
 # upstream implementation ../../../runtime/dispatch/agent-canon/src/report_artifact_checks.rs rejects regenerated report leftovers before PR check pass
-# upstream implementation ../../../runtime/dispatch/agent-canon/src/github_workflow_check.rs native GitHub workflow analyzers
 # @dependency-end
 
 set -euo pipefail
@@ -63,7 +62,17 @@ export TMPDIR="$(runtime_boundary_path "${AGENT_CANON_RUNTIME_ROOT}/tmp")"
 mkdir -p "${TMPDIR}"
 
 cli="${AGENT_CANON_NATIVE_BIN:-${AGENT_CANON_CLI:-${CANON_TOOLS_ROOT}/bin/agent-canon}}"
-"${cli}" check-github-workflows --root "${WORKSPACE_ROOT}"
+workflow_status=0
+if compgen -G '.github/workflows/*.y*ml' >/dev/null; then
+  workflow_files=(.github/workflows/*.y*ml)
+  shellcheck_bin="$(command -v shellcheck)" || exit 127
+  actionlint -no-color \
+    -config-file tools/validation/ci/config/actionlint.yaml \
+    -shellcheck "$shellcheck_bin" "${workflow_files[@]}" || workflow_status=$?
+  zizmor --strict-collection --format=plain --color=never --no-progress \
+    "${workflow_files[@]}" || { lint_status=$?; if [[ "$workflow_status" -eq 0 ]]; then workflow_status=$lint_status; fi; }
+fi
+[[ "$workflow_status" -eq 0 ]] || exit "$workflow_status"
 "${cli}" docs check
 "${cli}" generated-artifact-guard --root "${WORKSPACE_ROOT}"
 

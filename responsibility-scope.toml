@@ -167,7 +167,7 @@ paths = [
   ".github/**",
 ]
 protecting_tools = [
-  "tools/runtime/dispatch/agent-canon/src/github_workflow_check.rs",
+  "tools/validation/ci/checks/check_agent_canon_pr.sh",
 ]
 issues = []
 

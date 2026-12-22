@@ -14,7 +14,6 @@
 # upstream implementation ../../../runtime/dispatch/agent-canon/src/eval_accumulation.rs writes required eval family reports before accumulation validation
 # upstream implementation ../../../runtime/dispatch/agent-canon/src/eval_accumulation_check.rs validates eval result accumulation
 # upstream implementation ../../../runtime/dispatch/agent-canon/src/runtime_log_archive.rs manages mounted hook/eval log archive branches
-# upstream implementation ../../../runtime/dispatch/agent-canon/src/github_workflow_check.rs runs GitHub workflow analyzers
 # upstream implementation ../../../../bootstrap/container/image/Dockerfile defines the shared tool image
 # upstream implementation ../../../runtime/dispatch/agent-canon/src/bootstrap_runtime.rs owns lifecycle readback
 # @dependency-end
@@ -358,11 +357,18 @@ fi
 echo "RUST_CHECKS=owned_by_bootstrap_container_static_gate"
 if [ "$SKIP_GITHUB_WORKFLOWS" -eq 1 ]; then
   echo "GITHUB_WORKFLOW_CHECKS=skip reason=already_checked_by_parent_gate"
-elif run_agent_canon check-github-workflows --root "${WORKSPACE_ROOT}" 2>&1; then
-  echo "✅ GitHub workflow checks 成功"
 else
-  echo "❌ GitHub workflow checks 失敗"
-  EXIT_CODE=1
+  workflow_status=0
+  if compgen -G '.github/workflows/*.y*ml' >/dev/null; then
+    workflow_files=(.github/workflows/*.y*ml)
+    shellcheck_bin="$(command -v shellcheck)" || exit 127
+    actionlint -no-color \
+      -config-file tools/validation/ci/config/actionlint.yaml \
+      -shellcheck "$shellcheck_bin" "${workflow_files[@]}" || workflow_status=$?
+    zizmor --strict-collection --format=plain --color=never --no-progress \
+      "${workflow_files[@]}" || { lint_status=$?; if [[ "$workflow_status" -eq 0 ]]; then workflow_status=$lint_status; fi; }
+  fi
+  if [[ "$workflow_status" -ne 0 ]]; then EXIT_CODE=1; fi
 fi
 if "$PYTHON_BIN" -m pytest -q \
   tests/tools/test_bootstrap_container_contract.py 2>&1; then

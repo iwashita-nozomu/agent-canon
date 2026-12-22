@@ -4,7 +4,6 @@ contract reference
 responsibility Documents GitHub Copilot and PR automation configuration boundaries.
 upstream design ../../ROOT_AGENTS.md defines PR mutation authority and Copilot-visible evidence rules.
 upstream implementation ../../.github/PULL_REQUEST_TEMPLATE/agent_canon.md records template / derived repo AgentCanon-pin PR evidence fields.
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/github_workflow_check.rs runs GitHub workflow analyzers.
 @dependency-end
 -->
 
@@ -48,7 +47,6 @@ Copilot / PR automation policy:
 - [ROOT_AGENTS.md](../../ROOT_AGENTS.md): repository-wide PR mutation authority rules.
 - [.github/PULL_REQUEST_TEMPLATE/agent_canon.md](../../.github/PULL_REQUEST_TEMPLATE/agent_canon.md): template / derived repo
   AgentCanon-pin PR checklist and evidence fields.
-- `tools/runtime/dispatch/agent-canon/src/github_workflow_check.rs`: runs the GitHub workflow analyzers.
 
 Repository-specific Copilot MCP server settings, Copilot environment variables,
 secrets, and setup workflows are not shared by AgentCanon unless a future
@@ -59,7 +57,8 @@ AgentCanon PR explicitly adds a reusable non-secret surface.
 After changing PR automation, Copilot, or GitHub workflow surfaces, run:
 
 ```bash
-python3 tools/runtime/dispatch/agent-canon/src/github_workflow_check.rs
+actionlint -config-file tools/validation/ci/config/actionlint.yaml -shellcheck "$(command -v shellcheck)"
+zizmor --strict-collection .github/workflows
 ```
 
 Parent repositories do not synchronize a vendor checkout or root view. If an
