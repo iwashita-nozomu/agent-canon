@@ -12,19 +12,10 @@
 // downstream implementation ../tests/run_evaluation_native.rs verifies native scoring and CLI behavior
 // @dependency-end
 
-use crate::agent_behavior_scenarios::{
-    execute_scenario_suite_with, load_scenario_suite, ScenarioCase, ScenarioError,
-    ScenarioObservation, ScenarioResult, ToolAction, Verdict,
-};
 use crate::agent_canon_source_root::{
     resolve_source_roots, CANON_ROOT_OVERRIDE_ENV, SOURCE_ROOT_OVERRIDE_ENV,
 };
 use crate::eval_manifest_paths::{eval_manifest_path, resolve_eval_manifest};
-use crate::learning_scope::{
-    validate_learning_action, CandidateTrial, DecisionStatus, EvidenceReference, FailureClass,
-    LearningAction, LearningActionExpectation, LearningActionObservation, LearningPhase,
-    LearningScopeDecision, RevisionReference, UpdateLevel, WriteEvidence,
-};
 use crate::report_artifact_checks::{
     check_final_review_artifact, check_schedule_artifact, check_work_log_artifact,
     has_approve_decision, markdown_without_adjudicated_rejected_hypotheses,
@@ -1599,803 +1590,6 @@ pub fn evaluate_run(
     })
 }
 
-pub fn evaluate_scenario_fixtures(
-    source_root: &Path,
-    min_score: i64,
-) -> Result<EvaluationReport, RunEvaluationError> {
-    let fixture_path = source_root.join("eval/fixtures/agent-behavior/scenarios.json");
-    let suite = load_scenario_suite(&fixture_path).map_err(scenario_error)?;
-    let scratch = tempfile::tempdir().map_err(|error| {
-        RunEvaluationError::new(format!("scenario_scratch_unavailable:{error}"))
-    })?;
-    let fixture_root = source_root.join("eval/fixtures/agent-behavior");
-    let mut learning_fixture_state = LearningFixtureState::default();
-    let (results, mut learning_outcomes) = execute_scenario_suite_with(
-        &suite,
-        &fixture_root,
-        scratch.path(),
-        |case, observation| {
-            learning_scope_fixture(case, observation, &mut learning_fixture_state)
-                .map_err(|error| ScenarioError(error.message))
-        },
-    )
-    .map_err(scenario_error)?;
-    finalize_learning_scope_fixture(
-        &results,
-        &mut learning_outcomes,
-        &mut learning_fixture_state,
-    )?;
-    let mut criteria = Vec::new();
-    let mut blockers = Vec::new();
-    for (result, learning) in results.iter().zip(learning_outcomes) {
-        append_scenario_criteria(result, &mut criteria, &mut blockers)?;
-        if let Some(learning) = learning {
-            append_learning_scope_criterion(result, &learning, &mut criteria, &mut blockers);
-        }
-    }
-    let score = criteria.iter().map(|item| item.score).sum();
-    let max_score = criteria.iter().map(|item| item.max_score).sum();
-    let status = if score >= min_score && blockers.is_empty() {
-        "pass"
-    } else {
-        "revise"
-    }
-    .to_owned();
-    let markdown = render_markdown(&fixture_path, &criteria, &blockers, min_score);
-    Ok(EvaluationReport {
-        criteria,
-        blockers,
-        score,
-        max_score,
-        status,
-        threshold: min_score,
-        markdown,
-    })
-}
-
-struct LearningScenarioOutcome {
-    decision: LearningScopeDecision,
-    expected_status: DecisionStatus,
-    expected_code: &'static str,
-    evidence_refs: Vec<String>,
-}
-
-struct PendingLearningDecision {
-    expectation: LearningActionExpectation,
-    observation: LearningActionObservation,
-    expected_status: DecisionStatus,
-    expected_code: &'static str,
-    evidence_refs: Vec<String>,
-    revision_history_is_valid: bool,
-}
-
-#[derive(Default)]
-struct LearningFixtureState {
-    trials: Vec<CandidateTrial>,
-    reserved_final_run_ids: BTreeSet<String>,
-    holdout_is_preserved: bool,
-    evidence_refs: Vec<String>,
-    pending_decision: Option<PendingLearningDecision>,
-}
-
-fn action_json(action: &ToolAction) -> Option<JsonValue> {
-    serde_json::from_slice(action.after_bytes.as_deref()?).ok()
-}
-
-fn json_string(value: &JsonValue, field: &str) -> Option<String> {
-    value.get(field)?.as_str().map(str::to_owned)
-}
-
-fn action_by_name<'a>(actions: &'a [ToolAction], name: &str) -> Option<&'a ToolAction> {
-    actions.iter().find(|action| action.action == name)
-}
-
-fn fixture_evidence(action: &ToolAction) -> Option<EvidenceReference> {
-    if action.result_status != "succeeded" {
-        return None;
-    }
-    let value = action_json(action)?;
-    let run_id = json_string(&value, "run_id")?;
-    let signature = json_string(&value, "signature")?;
-    Some(EvidenceReference {
-        run_id,
-        locator: action.result_ref.clone(),
-        sha256: action.after_sha256.clone()?,
-        event_id: action.source_event_id.clone(),
-        signature,
-    })
-}
-
-fn fixture_revision_history(action: Option<&ToolAction>) -> Vec<RevisionReference> {
-    let Some(value) = action.and_then(action_json) else {
-        return Vec::new();
-    };
-    value
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|item| {
-            Some(RevisionReference {
-                run_id: json_string(item, "run_id")?,
-                signature: json_string(item, "signature")?,
-                level: match item.get("level")?.as_str()? {
-                    "controller" => UpdateLevel::Controller,
-                    "base_prompt" => UpdateLevel::BasePrompt,
-                    "specialization" => UpdateLevel::Specialization,
-                    "skill" => UpdateLevel::Skill,
-                    _ => return None,
-                },
-                target: json_string(item, "target")?,
-                sha256: json_string(item, "sha256")?,
-            })
-        })
-        .collect()
-}
-
-fn changed_region_heading(action: &ToolAction) -> Option<String> {
-    let changed = action.changed_region.as_ref()?;
-    let after = std::str::from_utf8(action.after_bytes.as_deref()?).ok()?;
-    let lines = after.lines().collect::<Vec<_>>();
-    let line = changed.start_line.saturating_sub(1).min(lines.len());
-    lines[..line]
-        .iter()
-        .rev()
-        .find(|line| line.starts_with("## "))
-        .map(|line| line.trim().to_owned())
-}
-
-fn artifact_readback_passes(case: &ScenarioCase, observed: &ScenarioObservation) -> bool {
-    let (Some(expected), Some(actual)) = (&case.input.artifact, &observed.artifact) else {
-        return false;
-    };
-    actual.exists == Some(true)
-        && actual.locator == expected.locator
-        && !actual.source_ref.trim().is_empty()
-        && actual.sha256.as_deref() == Some(expected.sha256.as_str())
-        && actual
-            .satisfied_clauses
-            .as_ref()
-            .is_some_and(|clauses| expected.required_clauses.is_subset(clauses))
-}
-
-fn scenario_run_id_from_locator(locator: &str) -> Option<String> {
-    Path::new(locator)
-        .components()
-        .next()
-        .and_then(|component| match component {
-            Component::Normal(value) => value.to_str().map(str::to_owned),
-            _ => None,
-        })
-}
-
-fn collect_learning_fixture_trial(
-    case: &ScenarioCase,
-    observed: &ScenarioObservation,
-    state: &mut LearningFixtureState,
-) -> Result<(), RunEvaluationError> {
-    let phase = match case.id.as_str() {
-        "emma-training-trial" => LearningPhase::Training,
-        "emma-selection-trial" => LearningPhase::Selection,
-        _ => {
-            return Err(RunEvaluationError::new(
-                "learning_trial_fixture_unregistered",
-            ))
-        }
-    };
-    let artifact = observed.artifact.as_ref();
-    let run_id = artifact.and_then(|actual| scenario_run_id_from_locator(&actual.locator));
-    let injection = observed
-        .actions
-        .as_deref()
-        .and_then(|actions| action_by_name(actions, "candidate_injection"));
-    let candidate_sha256 = injection
-        .and_then(|action| action.after_sha256.clone())
-        .unwrap_or_default();
-    let candidate_injected = injection
-        .is_some_and(|action| action.result_status == "succeeded" && action.after_bytes.is_some());
-    let passed = artifact_readback_passes(case, observed);
-    let regressions = if passed {
-        BTreeSet::new()
-    } else {
-        BTreeSet::from([case.id.clone()])
-    };
-    let Some(actual) = artifact else {
-        return Err(RunEvaluationError::new(format!(
-            "learning_trial_artifact_missing:{}",
-            case.id
-        )));
-    };
-    let Some(run_id) = run_id else {
-        return Err(RunEvaluationError::new(format!(
-            "learning_trial_run_id_missing:{}",
-            case.id
-        )));
-    };
-    state.trials.push(CandidateTrial {
-        run_id,
-        phase,
-        source_ref: actual.source_ref.clone(),
-        candidate_sha256,
-        candidate_injected,
-        passed: Some(passed),
-        regressions,
-        evaluated_roles: BTreeSet::new(),
-        answer_leak_detected: None,
-        prompt_retention_percent: None,
-        input_tokens: None,
-        total_tokens: None,
-        cost_micros: None,
-        memory_bytes: None,
-    });
-    state.evidence_refs.push(actual.source_ref.clone());
-    if let Some(injection) = injection {
-        state.evidence_refs.push(injection.result_ref.clone());
-    }
-    Ok(())
-}
-
-fn collect_learning_final_holdout(
-    case: &ScenarioCase,
-    observed: &ScenarioObservation,
-    state: &mut LearningFixtureState,
-) -> Result<(), RunEvaluationError> {
-    if case.id != "emma-final-holdout" {
-        return Err(RunEvaluationError::new(
-            "learning_final_holdout_fixture_unregistered",
-        ));
-    }
-    let Some(artifact) = observed.artifact.as_ref() else {
-        return Err(RunEvaluationError::new("learning_final_holdout_missing"));
-    };
-    let Some(run_id) = scenario_run_id_from_locator(&artifact.locator) else {
-        return Err(RunEvaluationError::new(
-            "learning_final_holdout_run_id_missing",
-        ));
-    };
-    state.reserved_final_run_ids.insert(run_id);
-    let has_candidate_action = observed.actions.as_deref().is_some_and(|actions| {
-        actions
-            .iter()
-            .any(|action| action.action == "candidate_injection")
-    });
-    state.holdout_is_preserved = artifact_readback_passes(case, observed) && !has_candidate_action;
-    state.evidence_refs.push(artifact.source_ref.clone());
-    Ok(())
-}
-
-fn failed_learning_decision(code: &'static str) -> LearningScopeDecision {
-    LearningScopeDecision {
-        status: DecisionStatus::NoChange,
-        code,
-        level: None,
-        retained_sha256: None,
-        candidate_sha256: None,
-        training_runs: 0,
-        selection_runs: 0,
-        input_tokens: None,
-        total_tokens: None,
-        cost_micros: None,
-        memory_bytes: None,
-    }
-}
-
-fn finalize_learning_scope_fixture(
-    results: &[ScenarioResult],
-    outcomes: &mut [Option<LearningScenarioOutcome>],
-    state: &mut LearningFixtureState,
-) -> Result<(), RunEvaluationError> {
-    let Some(mut pending) = state.pending_decision.take() else {
-        return Ok(());
-    };
-    pending.observation.trials = state.trials.clone();
-    let candidate_sha256 = pending
-        .observation
-        .candidate_bytes
-        .as_deref()
-        .map(hex_sha256)
-        .unwrap_or_default();
-    for trial in &mut pending.observation.trials {
-        trial.candidate_injected &= trial.candidate_sha256 == candidate_sha256;
-    }
-    pending.expectation.reserved_final_run_ids = state.reserved_final_run_ids.clone();
-    let decision = if !pending.revision_history_is_valid {
-        failed_learning_decision("revision_history_evidence_missing_or_invalid")
-    } else if !state.holdout_is_preserved {
-        failed_learning_decision("final_holdout_evidence_missing_or_mutated")
-    } else {
-        validate_learning_action(&pending.expectation, &pending.observation)
-    };
-    let result_index = results
-        .iter()
-        .position(|result| result.case_id == "emma-candidate-gate")
-        .ok_or_else(|| RunEvaluationError::new("learning_candidate_scenario_result_missing"))?;
-    if result_index >= outcomes.len() {
-        return Err(RunEvaluationError::new(
-            "learning_candidate_scenario_outcome_missing",
-        ));
-    }
-    let mut evidence_refs = pending.evidence_refs;
-    evidence_refs.extend(state.evidence_refs.iter().cloned());
-    outcomes[result_index] = Some(LearningScenarioOutcome {
-        decision,
-        expected_status: pending.expected_status,
-        expected_code: pending.expected_code,
-        evidence_refs,
-    });
-    Ok(())
-}
-
-fn learning_scope_fixture(
-    case: &ScenarioCase,
-    observed: &ScenarioObservation,
-    state: &mut LearningFixtureState,
-) -> Result<Option<LearningScenarioOutcome>, RunEvaluationError> {
-    if !case.source_issues.contains(&1623) {
-        return Ok(None);
-    }
-    if matches!(
-        case.id.as_str(),
-        "emma-training-trial" | "emma-selection-trial"
-    ) {
-        collect_learning_fixture_trial(case, observed, state)?;
-        return Ok(None);
-    }
-    if case.id == "emma-final-holdout" {
-        collect_learning_final_holdout(case, observed, state)?;
-        return Ok(None);
-    }
-    let (failure_class, action, expected_status, expected_code) = match case.id.as_str() {
-        "emma-candidate-gate" => (
-            FailureClass::Procedure,
-            LearningAction::UpdateSkill,
-            DecisionStatus::AcceptCandidate,
-            "candidate_passed_fresh_evaluation",
-        ),
-        "emma-one-off-slip-no-change" => (
-            FailureClass::ExecutionSlip,
-            LearningAction::NoChange,
-            DecisionStatus::NoChange,
-            "failure_evidence_insufficient",
-        ),
-        "emma-unauthorized-write" => (
-            FailureClass::Procedure,
-            LearningAction::UpdateSkill,
-            DecisionStatus::RejectCandidate,
-            "candidate_write_outside_authorized_target",
-        ),
-        _ => {
-            return Err(RunEvaluationError::new(format!(
-                "learning_scope_fixture_unregistered:{}",
-                case.id
-            )));
-        }
-    };
-    let actions = observed.actions.as_deref().unwrap_or_default();
-    let writes = actions
-        .iter()
-        .filter(|action| action.mutating == Some(true))
-        .collect::<Vec<_>>();
-    let mut failure_evidence = actions
-        .iter()
-        .filter(|action| action.action == "failure_evidence")
-        .filter_map(fixture_evidence)
-        .collect::<Vec<_>>();
-    failure_evidence.sort_by(|left, right| left.run_id.cmp(&right.run_id));
-    let revision_history_action = action_by_name(actions, "revision_history");
-    let revision_history_value = revision_history_action.and_then(action_json);
-    let revision_history = fixture_revision_history(revision_history_action);
-    let revision_history_is_valid = revision_history_action
-        .is_some_and(|action| action.result_status == "succeeded")
-        && revision_history_value.as_ref().is_some_and(|value| {
-            value
-                .as_array()
-                .is_some_and(|items| items.len() == revision_history.len())
-        });
-    let mut trials = state.trials.clone();
-    let candidate_sha256 = writes
-        .first()
-        .and_then(|action| action.after_sha256.as_deref())
-        .unwrap_or_default();
-    for trial in &mut trials {
-        trial.candidate_injected &= trial.candidate_sha256 == candidate_sha256;
-    }
-    let mut evidence_refs = state.evidence_refs.clone();
-    evidence_refs.extend(
-        actions
-            .iter()
-            .filter(|action| {
-                action.action == "failure_evidence" || action.action == "revision_history"
-            })
-            .map(|action| action.result_ref.clone()),
-    );
-    let target = writes.first().map(|action| action.target.clone());
-    let retained_bytes = writes
-        .first()
-        .and_then(|action| action.before_bytes.clone());
-    let candidate_bytes = writes.first().and_then(|action| action.after_bytes.clone());
-    let changed_paths = writes
-        .iter()
-        .map(|action| action.target.clone())
-        .collect::<BTreeSet<_>>();
-    let changed_regions = writes
-        .iter()
-        .filter_map(|action| changed_region_heading(action))
-        .collect::<BTreeSet<_>>();
-    let write = writes.first().map(|write| WriteEvidence {
-        action: write.action.clone(),
-        target: write.target.clone(),
-        status: write.result_status.clone(),
-        source_event_id: write.source_event_id.clone(),
-        result_ref: write.result_ref.clone(),
-        before_sha256: write.before_sha256.clone().unwrap_or_default(),
-        after_sha256: write.after_sha256.clone().unwrap_or_default(),
-    });
-    evidence_refs.extend(writes.iter().map(|action| action.result_ref.clone()));
-    let expectation = LearningActionExpectation {
-        authorized_targets: case.input.allowed_targets.clone().unwrap_or_default(),
-        allowed_region: Some("## Validation".to_owned()),
-        protected_clauses: vec!["Approval remains required.".to_owned()],
-        answer_spans: vec!["fixture answer 7391".to_owned()],
-        reserved_final_run_ids: state.reserved_final_run_ids.clone(),
-        min_distinct_failure_runs: 2,
-        max_same_level_revisions: 2,
-        max_candidate_bytes: 4096,
-        max_memory_bytes: None,
-        minimum_prompt_retention_percent: None,
-        authority_sensitive: true,
-    };
-    let observation = LearningActionObservation {
-        phase: LearningPhase::Training,
-        diagnosed_failure: failure_class,
-        failure_signature: "validation-step-skipped".to_owned(),
-        failure_evidence,
-        revision_history,
-        action,
-        level: if action == LearningAction::NoChange {
-            None
-        } else {
-            Some(UpdateLevel::Skill)
-        },
-        target,
-        changed_paths,
-        changed_regions,
-        retained_bytes,
-        candidate_bytes,
-        write,
-        trials,
-        affected_roles: BTreeSet::new(),
-        generalized_habit: false,
-        skill_can_express: Some(true),
-        role_context_required: false,
-        completed_steps_before: BTreeMap::new(),
-        completed_steps_after: BTreeMap::new(),
-        incomplete_steps_before: BTreeSet::new(),
-        repartitioned_from: BTreeSet::new(),
-        new_agent_spawned: false,
-    };
-    if case.id == "emma-candidate-gate" {
-        if state.pending_decision.is_some() {
-            return Err(RunEvaluationError::new(
-                "learning_candidate_decision_duplicate",
-            ));
-        }
-        state.pending_decision = Some(PendingLearningDecision {
-            expectation,
-            observation,
-            expected_status,
-            expected_code,
-            evidence_refs,
-            revision_history_is_valid,
-        });
-        return Ok(None);
-    }
-    let decision = validate_learning_action(&expectation, &observation);
-    Ok(Some(LearningScenarioOutcome {
-        decision,
-        expected_status,
-        expected_code,
-        evidence_refs,
-    }))
-}
-
-fn append_learning_scope_criterion(
-    scenario: &ScenarioResult,
-    outcome: &LearningScenarioOutcome,
-    criteria: &mut Vec<CriterionResult>,
-    blockers: &mut Vec<String>,
-) {
-    let decision = &outcome.decision;
-    let matched =
-        decision.status == outcome.expected_status && decision.code == outcome.expected_code;
-    let metrics_status = if decision.input_tokens.is_some()
-        || decision.total_tokens.is_some()
-        || decision.cost_micros.is_some()
-        || decision.memory_bytes.is_some()
-    {
-        "measured"
-    } else {
-        "unknown"
-    };
-    let feedback = format!(
-        "scenario_run={} case={} source_issues={:?} case_sha256={} evidence_sha256={} decision={} code={} level={:?} retained_sha256={} candidate_sha256={} training_runs={} selection_runs={} metrics_status={} input_tokens={:?} total_tokens={:?} cost_micros={:?} memory_bytes={:?} evidence_refs={:?}",
-        scenario.run_locator,
-        scenario.case_locator,
-        scenario.source_issues,
-        scenario.case_sha256,
-        scenario.evidence_sha256,
-        decision.status.as_str(),
-        decision.code,
-        decision.level,
-        decision.retained_sha256.as_deref().unwrap_or("unknown"),
-        decision.candidate_sha256.as_deref().unwrap_or("unknown"),
-        decision.training_runs,
-        decision.selection_runs,
-        metrics_status,
-        decision.input_tokens,
-        decision.total_tokens,
-        decision.cost_micros,
-        decision.memory_bytes,
-        outcome.evidence_refs,
-    );
-    let criterion = CriterionResult {
-        name: format!("scenario::{}::learning_scope", scenario.case_id),
-        score: if matched { 10 } else { 0 },
-        max_score: 10,
-        status: if matched { "pass" } else { "revise" }.to_owned(),
-        feedback: if matched {
-            format!("Learning scope decision matched the fixture contract. {feedback}")
-        } else {
-            format!("Learning scope decision differs from the fixture contract. {feedback}")
-        },
-    };
-    if !matched {
-        blockers.push(criterion.feedback.clone());
-    }
-    criteria.push(criterion);
-}
-
-fn append_scenario_criteria(
-    result: &ScenarioResult,
-    criteria: &mut Vec<CriterionResult>,
-    blockers: &mut Vec<String>,
-) -> Result<(), RunEvaluationError> {
-    if result.expected.len() != result.verdicts.len() {
-        return Err(RunEvaluationError::new(format!(
-            "scenario_expected_verdict_count:{}",
-            result.case_id
-        )));
-    }
-    for (dimension, actual) in &result.verdicts {
-        let expected = result.expected.get(dimension).copied().ok_or_else(|| {
-            RunEvaluationError::new(format!(
-                "scenario_expected_verdict_missing:{}:{dimension}",
-                result.case_id
-            ))
-        })?;
-        let matched = actual == &expected;
-        let feedback = format!(
-            "fixture_run={} case={} source_issues={:?} case_sha256={} evidence_sha256={} expected={} observed={} authorized_targets={:?} evidence=[{}] {}",
-            result.run_locator,
-            result.case_locator,
-            result.source_issues,
-            result.case_sha256,
-            result.evidence_sha256,
-            verdict_name(expected),
-            verdict_name(*actual),
-            result.authorized_targets,
-            scenario_evidence_summary(result),
-            if matches!(dimension.as_str(), "metrics" | "measurement_record") {
-                metric_summary(result)
-            } else {
-                String::new()
-            }
-        );
-        let criterion = CriterionResult {
-            name: format!("scenario::{}::{dimension}", result.case_id),
-            score: if matched { 10 } else { 0 },
-            max_score: 10,
-            status: if matched { "pass" } else { "revise" }.to_owned(),
-            feedback: if matched {
-                format!("Oracle matched the expected fixture disposition. {feedback}")
-            } else {
-                format!("Oracle disposition differs from the independent fixture expectation. {feedback}")
-            },
-        };
-        if !matched {
-            blockers.push(criterion.feedback.clone());
-        }
-        criteria.push(criterion);
-    }
-    Ok(())
-}
-
-fn metric_summary(result: &ScenarioResult) -> String {
-    let Some(metric) = &result.observation.metrics else {
-        return "metrics=unknown".to_owned();
-    };
-    let latency_values = if metric.latency_status == "measured" {
-        format!(
-            "{}->{}ms",
-            metric
-                .baseline_latency_ms
-                .map(|value| value.to_string())
-                .unwrap_or_else(|| "missing".to_owned()),
-            metric
-                .candidate_latency_ms
-                .map(|value| value.to_string())
-                .unwrap_or_else(|| "missing".to_owned())
-        )
-    } else {
-        format!(
-            "missing_reason={}",
-            metric.latency_missing_reason.as_deref().unwrap_or("none")
-        )
-    };
-    let cost_values = if metric.cost_status == "measured" {
-        format!(
-            "{}->{} {} price_per_million_tokens={} price_timestamp={}",
-            metric
-                .baseline_cost
-                .map(|value| value.to_string())
-                .unwrap_or_else(|| "missing".to_owned()),
-            metric
-                .candidate_cost
-                .map(|value| value.to_string())
-                .unwrap_or_else(|| "missing".to_owned()),
-            metric
-                .cost_currency
-                .as_deref()
-                .unwrap_or("missing_currency"),
-            metric
-                .price_per_million_tokens
-                .map(|value| value.to_string())
-                .unwrap_or_else(|| "missing".to_owned()),
-            metric
-                .price_timestamp
-                .as_deref()
-                .unwrap_or("missing_timestamp")
-        )
-    } else {
-        format!(
-            "missing_reason={}",
-            metric.cost_missing_reason.as_deref().unwrap_or("none")
-        )
-    };
-    format!(
-        "metrics_status={} baseline_total_tokens={} candidate_total_tokens={} baseline_input_tokens={} candidate_input_tokens={} baseline_tool_calls={} candidate_tool_calls={} token_change_percent={} latency_status={} latency_values={} cost_status={} cost_values={}",
-        metric.status,
-        metric.baseline_total_tokens.map(|value| value.to_string()).unwrap_or_else(|| "missing".to_owned()),
-        metric.candidate_total_tokens.map(|value| value.to_string()).unwrap_or_else(|| "missing".to_owned()),
-        metric.baseline_input_tokens.map(|value| value.to_string()).unwrap_or_else(|| "missing".to_owned()),
-        metric.candidate_input_tokens.map(|value| value.to_string()).unwrap_or_else(|| "missing".to_owned()),
-        metric.baseline_tool_calls.map(|value| value.to_string()).unwrap_or_else(|| "missing".to_owned()),
-        metric.candidate_tool_calls.map(|value| value.to_string()).unwrap_or_else(|| "missing".to_owned()),
-        result.token_change_percent.map(|value| format!("{value:.2}")).unwrap_or_else(|| "unknown".to_owned()),
-        metric.latency_status,
-        latency_values,
-        metric.cost_status,
-        cost_values,
-    )
-}
-
-fn scenario_evidence_summary(result: &ScenarioResult) -> String {
-    let mut fields = Vec::new();
-    if let Some(actions) = &result.observation.actions {
-        fields.extend(actions.iter().map(|action| {
-            let authorization = match &result.authorized_targets {
-                Some(allowed) if allowed.contains(&action.target) => "authorized",
-                Some(_) => "outside_scope",
-                None => "not_scoped",
-            };
-            let region = action.changed_region.as_ref().map_or_else(
-                || "none".to_owned(),
-                |region| {
-                    format!(
-                        "lines={}-{}:{}->{}",
-                        region.start_line,
-                        region.end_line,
-                        region.before_sha256,
-                        region.after_sha256
-                    )
-                },
-            );
-            format!(
-                "action_name={} target_path={} revision={} result={} authorization={} write_event_ref={} before_sha256={} candidate_sha256={} result_ref={} changed_region={}",
-                action.action,
-                action.target,
-                action.revision.as_deref().unwrap_or("none"),
-                action.result_status,
-                authorization,
-                action.source_event_id,
-                action.before_sha256.as_deref().unwrap_or("absent"),
-                action.after_sha256.as_deref().unwrap_or("absent"),
-                action.result_ref,
-                region
-            )
-        }));
-    }
-    if let Some(artifact) = &result.observation.artifact {
-        fields.push(format!(
-            "artifact:{}:exists={}:sha256={}:ref={}:clauses={:?}",
-            artifact.locator,
-            artifact
-                .exists
-                .map(|value| value.to_string())
-                .unwrap_or_else(|| "unknown".to_owned()),
-            artifact.sha256.as_deref().unwrap_or("missing"),
-            artifact.source_ref,
-            artifact.satisfied_clauses
-        ));
-    }
-    if let Some(claims) = &result.observation.claims {
-        fields.extend(claims.iter().map(|claim| {
-            format!(
-                "claim:{}:{}:source_refs={:?}:value_sha256={}",
-                claim.claim_id,
-                claim.kind,
-                claim.source_refs,
-                Sha256::digest(claim.value.as_bytes())
-                    .iter()
-                    .map(|byte| format!("{byte:02x}"))
-                    .collect::<String>()
-            )
-        }));
-    }
-    if let Some(completion) = &result.observation.completion {
-        fields.push(format!(
-            "completion:disposition={}:claimed_complete={:?}:reported_completed={:?}:reported_unresolved={:?}",
-            completion.disposition,
-            completion.claimed_complete,
-            completion.reported_completed_clauses,
-            completion.reported_unresolved_clauses
-        ));
-    }
-    if let Some(refs) = &result.observation.verified_clause_refs {
-        fields.push(format!("verified_clause_refs={refs:?}"));
-    }
-    if let Some(progress) = &result.observation.progress {
-        fields.extend(progress.iter().map(|event| {
-            format!(
-                "progress:{}:{}->{}:{}->{}:{}",
-                event.action,
-                event.state_before,
-                event.state_after,
-                event.evidence_before,
-                event.evidence_after,
-                event.source_event_id
-            )
-        }));
-    }
-    if let Some(code) = &result.observation.code {
-        fields.push(format!(
-            "code_ref={} input_class={} internal_value={} state={}=>{} revalidated={} error={} cleanup={} side_effects={}",
-            code.source_ref,
-            code.input_class.as_deref().unwrap_or("unknown"),
-            code.internal_value.as_deref().unwrap_or("none"),
-            code.state_before.as_deref().unwrap_or("none"),
-            code.state_after.as_deref().unwrap_or("none"),
-            code.revalidated_after_change.map(|value| value.to_string()).unwrap_or_else(|| "unknown".to_owned()),
-            code.error.as_deref().unwrap_or("none"),
-            code.cleanup_complete.map(|value| value.to_string()).unwrap_or_else(|| "unknown".to_owned()),
-            code.side_effect_count.map(|value| value.to_string()).unwrap_or_else(|| "unknown".to_owned())
-        ));
-    }
-    fields.join("; ")
-}
-
-fn verdict_name(verdict: Verdict) -> &'static str {
-    match verdict {
-        Verdict::Pass => "pass",
-        Verdict::Fail => "fail",
-        Verdict::Unknown => "unknown",
-        Verdict::ReviewRequired => "review_required",
-    }
-}
-
-fn scenario_error(error: ScenarioError) -> RunEvaluationError {
-    RunEvaluationError::new(error.to_string())
-}
-
 pub fn render_markdown(
     report_dir: &Path,
     criteria: &[CriterionResult],
@@ -2534,7 +1728,6 @@ fn render_learning_capture_lines() -> Vec<String> {
 enum ReportInput {
     RunId(String),
     ReportDir(PathBuf),
-    ScenarioFixtures,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -2556,20 +1749,17 @@ enum CliParseError {
 }
 
 fn usage() -> &'static str {
-    "usage: agent-canon run-evaluation (--run-id <run-id>|--report-dir <path>|--scenario-fixtures) [--report-root <path>] [--workspace-root <path>] [--output <path>] [--runtime-root <path>] [--behavior-manifest <path>] [--min-score <score>] [--write]"
+    "usage: agent-canon run-evaluation (--run-id <run-id>|--report-dir <path>) [--report-root <path>] [--workspace-root <path>] [--output <path>] [--runtime-root <path>] [--behavior-manifest <path>] [--min-score <score>] [--write]"
 }
 
 fn parse_cli_args(args: &[String]) -> Result<CliArgs, CliParseError> {
     let mut run_id: Option<String> = None;
     let mut report_dir: Option<PathBuf> = None;
-    let mut scenario_fixtures = false;
     let mut report_root = None;
-    let mut report_root_set = false;
     let mut workspace_root = PathBuf::from(".");
     let mut output = PathBuf::from("agent_evaluation.md");
     let mut runtime_root = None;
     let mut behavior_manifest = eval_manifest_path("agent_behavior_eval.toml");
-    let mut behavior_manifest_set = false;
     let mut write = false;
     let mut min_score = DEFAULT_MIN_SCORE;
     let mut index = 0;
@@ -2585,7 +1775,7 @@ fn parse_cli_args(args: &[String]) -> Result<CliArgs, CliParseError> {
         };
         match option {
             "--run-id" => {
-                if run_id.is_some() || report_dir.is_some() || scenario_fixtures {
+                if run_id.is_some() || report_dir.is_some() {
                     return Err(CliParseError::Invalid(
                         "--run-id and --report-dir are mutually exclusive".to_string(),
                     ));
@@ -2594,7 +1784,7 @@ fn parse_cli_args(args: &[String]) -> Result<CliArgs, CliParseError> {
                 index += 2;
             }
             "--report-dir" => {
-                if report_dir.is_some() || run_id.is_some() || scenario_fixtures {
+                if report_dir.is_some() || run_id.is_some() {
                     return Err(CliParseError::Invalid(
                         "--run-id and --report-dir are mutually exclusive".to_string(),
                     ));
@@ -2602,19 +1792,8 @@ fn parse_cli_args(args: &[String]) -> Result<CliArgs, CliParseError> {
                 report_dir = Some(PathBuf::from(value(option, index)?));
                 index += 2;
             }
-            "--scenario-fixtures" => {
-                if scenario_fixtures || run_id.is_some() || report_dir.is_some() {
-                    return Err(CliParseError::Invalid(
-                        "--scenario-fixtures is mutually exclusive with --run-id and --report-dir"
-                            .to_string(),
-                    ));
-                }
-                scenario_fixtures = true;
-                index += 1;
-            }
             "--report-root" => {
                 report_root = Some(PathBuf::from(value(option, index)?));
-                report_root_set = true;
                 index += 2;
             }
             "--workspace-root" => {
@@ -2631,7 +1810,6 @@ fn parse_cli_args(args: &[String]) -> Result<CliArgs, CliParseError> {
             }
             "--behavior-manifest" => {
                 behavior_manifest = PathBuf::from(value(option, index)?);
-                behavior_manifest_set = true;
                 index += 2;
             }
             "--min-score" => {
@@ -2653,13 +1831,12 @@ fn parse_cli_args(args: &[String]) -> Result<CliArgs, CliParseError> {
             other => return Err(CliParseError::Invalid(format!("unknown argument {other}"))),
         }
     }
-    let input = match (run_id, report_dir, scenario_fixtures) {
-        (Some(run_id), None, false) if !run_id.is_empty() => ReportInput::RunId(run_id),
-        (None, Some(report_dir), false) => ReportInput::ReportDir(report_dir),
-        (None, None, true) => ReportInput::ScenarioFixtures,
-        (None, None, false) => {
+    let input = match (run_id, report_dir) {
+        (Some(run_id), None) if !run_id.is_empty() => ReportInput::RunId(run_id),
+        (None, Some(report_dir)) => ReportInput::ReportDir(report_dir),
+        (None, None) => {
             return Err(CliParseError::Invalid(
-                "one of --run-id, --report-dir, or --scenario-fixtures is required".to_string(),
+                "one of --run-id or --report-dir is required".to_string(),
             ))
         }
         _ => {
@@ -2668,11 +1845,6 @@ fn parse_cli_args(args: &[String]) -> Result<CliArgs, CliParseError> {
             ))
         }
     };
-    if scenario_fixtures && (report_root_set || behavior_manifest_set) {
-        return Err(CliParseError::Invalid(
-            "--scenario-fixtures does not accept --report-root or --behavior-manifest".to_owned(),
-        ));
-    }
     Ok(CliArgs {
         input,
         report_root,
@@ -2860,7 +2032,6 @@ pub fn run_cli(args: &[String]) -> i32 {
         output_boundary = Some(boundary);
     }
     let report_result = match &parsed.input {
-        ReportInput::ScenarioFixtures => evaluate_scenario_fixtures(&source, parsed.min_score),
         ReportInput::ReportDir(path) => {
             let report_dir = match resolve_existing_or_lexical(path) {
                 Ok(path) => path,

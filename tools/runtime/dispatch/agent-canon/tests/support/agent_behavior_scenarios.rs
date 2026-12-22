@@ -1,10 +1,9 @@
 // @dependency-start
-// contract implementation
+// contract test
 // responsibility Executes bounded synthetic behavior fixtures and grades actual readbacks with independent machine oracles.
-// upstream design ../../../../../eval/fixtures/agent-behavior/scenarios.json defines the task stimuli and expected outcomes.
-// upstream design ../../../../../eval/definitions/issue_eval_manifest.toml registers issue-derived scenario coverage.
-// downstream implementation ./run_evaluation.rs exposes the opt-in fixture route through the existing Eval CLI and report.
-// downstream implementation ../tests/agent_behavior_scenarios_native.rs verifies the fixture oracle contract.
+// upstream design ../../../../../../eval/fixtures/agent-behavior/scenarios.json defines the task stimuli and expected outcomes.
+// upstream design ../../../../../../eval/definitions/issue_eval_manifest.toml registers issue-derived scenario coverage.
+// downstream implementation ../agent_behavior_scenarios_native.rs verifies the fixture oracle contract.
 // @dependency-end
 //! Machine oracles for bounded, synthetic agent-behavior regression scenarios.
 
