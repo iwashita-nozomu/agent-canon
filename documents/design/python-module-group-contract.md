@@ -3,13 +3,12 @@
 <!--
 @dependency-start
 contract design
-responsibility Defines parent-owned Python module group declarations and validation.
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/python_module_groups.rs validates the contract
+responsibility Defines parent-owned Python module group declarations.
 @dependency-end
 -->
 
 Module-group definitions are parent-repository design state. AgentCanon owns the
-policy and validation tool; the parent repository owns the concrete group list.
+policy; the parent repository owns the concrete group list.
 
 The default parent-repo contract path is:
 
@@ -32,19 +31,10 @@ The contract is intentionally small. A repository should use design-level groups
 that humans and agents can reason about, usually on the order of tens of groups,
 not a generated group for every file.
 
-## Contract Validation
+## Contract Review
 
-`python-module-groups-check` validates that the parent-repo contract exists and
-that the contract submodule list matches the production Python package
-submodules discovered under `python/`.
-
-The checker excludes tests, type stubs, egg-info directories, cache directories,
-and other non-production surfaces. It reports:
-
-- missing contract file;
-- production Python submodules missing from the contract;
-- contract submodules that no longer exist;
-- duplicate submodule ownership.
-
-The checker does not decide group semantics. If a group boundary is wrong, the
-parent repo updates `documents/design/python-module-groups.toml`.
+When a production module is added, moved, or removed, compare the parent
+repository's changed package paths with the registry. Match each production
+submodule to one group and remove obsolete entries. Test, stub, cache, and
+build directories are outside the registry. The parent repository owns the
+review and any project-specific checks.
