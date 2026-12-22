@@ -1311,24 +1311,6 @@ entries:
     tests:
       - tests/agent_tools/test_check_solid_evidence.py
 
-  - id: check-run-log-contract
-    summary: Checks that run-log summaries resolve from amp.Info and avoid direct writer surfaces.
-    path: tools/runtime/dispatch/agent-canon/src/run_log_contract.rs
-    family: agent_tools
-    role: checker
-    status: canonical
-    command: tools/bin/agent-canon check-run-log-contract
-    dispatch: {argv: ["tools/bin/agent-canon", "check-run-log-contract"]}
-    writes: false
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/conventions/coding-conventions-logging.md
-    tests:
-      - tools/runtime/dispatch/agent-canon/tests/contract_cli_native.rs
-
   - id: python-algorithm-contract-check
     summary: Validates amp algorithm module public surface, callable Algorithm, nested ownership, and concrete Info schema with Rust analysis over Python AST JSON.
     path: tools/runtime/dispatch/agent-canon/src/python_algorithm_contract.rs
