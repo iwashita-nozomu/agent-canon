@@ -625,8 +625,8 @@ class EvalAccumulationCheckTest(unittest.TestCase):
             self.assertIn("EVAL_ACCUMULATION_CODEX_AGENT_ROLE_REPORTS=1", result.stdout)
             self.assertIn("EVAL_ACCUMULATION=pass", result.stdout)
 
-    def test_legacy_eval_archive_missing_run_id_is_warning(self) -> None:
-        """Legacy imported eval reports without run ids should not block CI."""
+    def test_legacy_import_does_not_supply_current_evidence(self) -> None:
+        """Historical reports and unscoped hook files are not current evidence."""
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
             self.write_fixture(root)
@@ -642,13 +642,30 @@ class EvalAccumulationCheckTest(unittest.TestCase):
                 / "workflow-selection-eval-20260511T071608729709Z-1a2183faf0-pass.md"
             ).write_text("# Legacy report without run id\n", encoding="utf-8")
 
-            result = self.run_checker(root)
+            hook_root = self.hook_path(root).parents[2]
+            historical = hook_root / "legacy-import"
+            historical.mkdir()
+            (historical / "old.jsonl").write_text("{not-json}\n", encoding="utf-8")
+            (hook_root / "old.jsonl").write_text("{not-json}\n", encoding="utf-8")
+            other = hook_root / "other-source" / "test" / "hook.jsonl"
+            other.parent.mkdir(parents=True)
+            other.write_text(json.dumps(self.hook_entry("hook-1")) + "\n", encoding="utf-8")
+            duplicate = self.run_checker(root)
+            self.assertNotEqual(duplicate.returncode, 0, duplicate.stdout + duplicate.stderr)
+            self.assertIn("duplicate", duplicate.stdout)
+            other.write_text(json.dumps(self.hook_entry("hook-2")) + "\n", encoding="utf-8")
 
+            result = self.run_checker(root, "--format", "json")
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertIn("EVAL_ACCUMULATION_FINDINGS=1", result.stdout)
-            self.assertIn("EVAL_ACCUMULATION_BLOCKING_FINDINGS=0", result.stdout)
-            self.assertIn("EVAL_ACCUMULATION_WARNINGS=1", result.stdout)
-            self.assertIn("EVAL_ACCUMULATION=pass", result.stdout)
+            payload = json.loads(result.stdout)
+            self.assertEqual(payload["hook_files"], 2)
+            self.assertEqual(payload["hook_entries"], 2)
+            self.assertEqual(payload["warning_count"], 0)
+            for report in self.eval_family_dir(root, "workflow-selection").glob("*.md"):
+                report.unlink()
+            missing = self.run_checker(root)
+            self.assertNotEqual(missing.returncode, 0, missing.stdout + missing.stderr)
+            self.assertIn("no-workflow-selection-eval-reports", missing.stdout)
 
     def test_unmounted_archive_is_environment_error(self) -> None:
         """Fresh CI checkouts must mount the external archive before validation."""

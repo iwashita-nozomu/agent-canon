@@ -25,7 +25,7 @@ the intended source and target revisions, and a unique run ID.
 Check family results, required reports and source identity against the
 collection. Keep the external spool and original diagnostics for failed or
 corrupt outputs. Resolve the cause and rerun the affected producer.
-Use `eval-accumulation-check` for a requested whole-archive assessment.
+Use `eval-accumulation-check` for a requested whole-archive assessment of current reports. Historical imports are not current evidence.
 
 For authorized manual publication, run
 `"$BOOTSTRAP" "${COMMON[@]}" eval sync --run-id "$RUN_ID"`.

@@ -2067,71 +2067,6 @@ pub fn render_json(report: &CatalogReport, public: Option<&PublicSurfaceReport>)
     serde_json::to_string_pretty(&JsonValue::Object(payload)).expect("catalog JSON serialization")
 }
 
-/// Escapes the only Markdown table delimiter used by the report projection.
-pub fn markdown_cell(value: &str) -> String {
-    value.replace('|', "\\|")
-}
-
-/// Renders the catalog validation report and tool crosswalk.
-pub fn render_markdown(report: &CatalogReport) -> String {
-    let status = if report.findings.is_empty() {
-        "pass"
-    } else {
-        "fail"
-    };
-    let mut lines = vec![
-        "# AgentCanon Tool Catalog".to_owned(),
-        String::new(),
-        format!("- Status: `{status}`"),
-        format!("- Findings: `{}`", report.findings.len()),
-        format!("- Entries: `{}`", report.entries.len()),
-        String::new(),
-    ];
-    if !report.findings.is_empty() {
-        lines.extend([
-            "## Findings".to_owned(),
-            String::new(),
-            "| Check | Path | Detail |".to_owned(),
-            "| ----- | ---- | ------ |".to_owned(),
-        ]);
-        for finding in &report.findings {
-            lines.push(format!(
-                "| {} | `{}` | {} |",
-                markdown_cell(&finding.check),
-                markdown_cell(&finding.path),
-                markdown_cell(&finding.detail)
-            ));
-        }
-        lines.push(String::new());
-    }
-    lines.extend([
-        "## Tool Crosswalk".to_owned(),
-        String::new(),
-        "| ID | Family | Audience | Placement | Status | Default | Path | Summary |".to_owned(),
-        "| -- | ------ | -------- | --------- | ------ | ------- | ---- | ------- |".to_owned(),
-    ]);
-    for entry in &report.entries {
-        let default = [entry.ci.then_some("ci"), entry.pr_check.then_some("pr")]
-            .into_iter()
-            .flatten()
-            .collect::<Vec<_>>()
-            .join(",");
-        let default = if default.is_empty() { "-" } else { &default };
-        lines.push(format!(
-            "| `{}` | {} | {} | {} | {} | {} | `{}` | {} |",
-            markdown_cell(&entry.tool_id),
-            markdown_cell(&entry.family),
-            markdown_cell(&entry.audience),
-            markdown_cell(&entry.placement),
-            markdown_cell(&entry.status),
-            markdown_cell(default),
-            markdown_cell(&entry.path),
-            markdown_cell(&entry.summary)
-        ));
-    }
-    lines.join("\n")
-}
-
 enum CatalogCliArgs {
     Help,
     Run {
@@ -2145,10 +2080,9 @@ enum CatalogCliArgs {
 enum CatalogOutputFormat {
     Text,
     Json,
-    Markdown,
 }
 
-const CLI_USAGE: &str = "usage: tool_catalog.py [-h] [--root ROOT] [--format {text,json,markdown}]";
+const CLI_USAGE: &str = "usage: tool_catalog.py [-h] [--root ROOT] [--format {text,json}]";
 
 fn parse_cli_args(args: &[String]) -> CatalogCliArgs {
     let mut root = PathBuf::from(".");
@@ -2223,13 +2157,12 @@ fn parse_output_format(value: &str) -> Option<CatalogOutputFormat> {
     match value {
         "text" => Some(CatalogOutputFormat::Text),
         "json" => Some(CatalogOutputFormat::Json),
-        "markdown" => Some(CatalogOutputFormat::Markdown),
         _ => None,
     }
 }
 
 fn invalid_format_error(value: &str) -> String {
-    format!("argument --format: invalid choice: '{value}' (choose from 'text', 'json', 'markdown')")
+    format!("argument --format: invalid choice: '{value}' (choose from 'text', 'json')")
 }
 
 fn write_cli_help<W: std::io::Write>(output: &mut W) -> std::io::Result<()> {
@@ -2246,7 +2179,7 @@ fn write_cli_help<W: std::io::Write>(output: &mut W) -> std::io::Result<()> {
         output,
         "  --root ROOT           Repository root. Defaults to cwd."
     )?;
-    writeln!(output, "  --format {{text,json,markdown}}")
+    writeln!(output, "  --format {{text,json}}")
 }
 
 fn run_with_io<W: std::io::Write, E: std::io::Write>(
@@ -2271,12 +2204,6 @@ fn run_with_io<W: std::io::Write, E: std::io::Write>(
             if writeln!(stdout, "{}", render_json(&report, Some(&public))).is_err() {
                 return 1;
             }
-        }
-        CatalogOutputFormat::Markdown => {
-            if writeln!(stdout, "{}", render_markdown(&report)).is_err() {
-                return 1;
-            }
-            return if report.findings.is_empty() { 0 } else { 1 };
         }
         CatalogOutputFormat::Text => {
             for finding in report.findings.iter().chain(&public.findings) {

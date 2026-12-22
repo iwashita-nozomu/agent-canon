@@ -21,7 +21,7 @@ use crate::runtime_boundary::RuntimeSpoolBoundary;
 use crate::runtime_boundary::{
     resolve_external_artifact_path, RuntimeArtifactBoundary, RUNTIME_ROOT_ENV,
 };
-use std::collections::{BTreeMap, HashSet};
+use std::collections::BTreeMap;
 use std::env;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -548,7 +548,7 @@ pub fn canonical_source_root(root: &Path) -> Result<PathBuf, String> {
     Ok(marker_resolved_root(&resolved)?.unwrap_or(resolved))
 }
 
-/// Return the active and legacy-import eval directories for one family.
+/// Return the canonical eval directory for one family.
 pub fn eval_result_search_dirs(
     canon_root: &Path,
     family: &str,
@@ -556,13 +556,7 @@ pub fn eval_result_search_dirs(
 ) -> Result<Vec<PathBuf>, String> {
     let family_slug = archive_safe_slug(family);
     let archive_root = log_archive_root(canon_root, runtime_root)?;
-    Ok(unique_paths([
-        archive_root.join("eval-results").join(&family_slug),
-        archive_root
-            .join("eval-results")
-            .join("legacy-import")
-            .join(family_slug),
-    ]))
+    Ok(vec![archive_root.join("eval-results").join(family_slug)])
 }
 
 /// Resolve one optional Eval result directory owned by the external runtime root.
@@ -581,28 +575,26 @@ pub fn runtime_eval_result_search_dir(
     RuntimeArtifactBoundary::resolve_read_path(canon_root, runtime_root, &path).map(Some)
 }
 
-/// Return repository-scoped, legacy-import, and unscoped hook result directories.
+/// Return current repository-scoped hook directories across the archive.
 pub fn hook_result_search_dirs(
-    requested_root: &Path,
     canon_root: &Path,
     runtime_root: Option<&Path>,
 ) -> Result<Vec<PathBuf>, String> {
-    let archive_root = log_archive_root(canon_root, runtime_root)?;
-    let source_key = repo_log_key(requested_root, &source_identity_environment())
-        .map_err(|error| format!("source repository key is unavailable: {error}"))?;
-    Ok(unique_paths([
-        archive_root.join("hook-runs").join(source_key),
-        archive_root.join("hook-runs").join("legacy-import"),
-        archive_root.join("hook-runs"),
-    ]))
-}
-
-fn unique_paths<const N: usize>(paths: [PathBuf; N]) -> Vec<PathBuf> {
-    let mut seen = HashSet::new();
-    paths
-        .into_iter()
-        .filter(|path| seen.insert(path.clone()))
-        .collect()
+    let root = log_archive_root(canon_root, runtime_root)?.join("hook-runs");
+    if !root.is_dir() {
+        return Ok(Vec::new());
+    }
+    let mut dirs = Vec::new();
+    for entry in std::fs::read_dir(&root).map_err(|err| err.to_string())? {
+        let entry = entry.map_err(|err| err.to_string())?;
+        if entry.file_type().map_err(|err| err.to_string())?.is_dir()
+            && entry.file_name() != "legacy-import"
+        {
+            dirs.push(entry.path());
+        }
+    }
+    dirs.sort();
+    Ok(dirs)
 }
 
 fn archive_safe_slug(value: &str) -> String {
@@ -736,20 +728,21 @@ mod source_root_tests {
         );
         let archive = mounted_log_archive_root(&canon, Some(&runtime)).unwrap();
         assert_eq!(archive, runtime.join("archive").join("agent-canon-log"));
+        let hook_root = archive.join("hook-runs");
+        let mut current = vec![hook_root.join(&key), hook_root.join("other-source")];
+        current.sort();
+        for directory in &current {
+            fs::create_dir_all(directory).unwrap();
+        }
+        fs::create_dir_all(hook_root.join("legacy-import")).unwrap();
+        fs::write(hook_root.join("unscoped.jsonl"), "old").unwrap();
         assert_eq!(
-            hook_result_search_dirs(&source, &canon, Some(&runtime)).unwrap(),
-            vec![
-                archive.join("hook-runs").join(&key),
-                archive.join("hook-runs/legacy-import"),
-                archive.join("hook-runs"),
-            ]
+            hook_result_search_dirs(&canon, Some(&runtime)).unwrap(),
+            current
         );
         assert_eq!(
             eval_result_search_dirs(&canon, "workflow-selection", Some(&runtime)).unwrap(),
-            vec![
-                archive.join("eval-results/workflow-selection"),
-                archive.join("eval-results/legacy-import/workflow-selection"),
-            ]
+            vec![archive.join("eval-results/workflow-selection")]
         );
         assert_eq!(
             hook_event_spool_root(&source, Some(&runtime)).unwrap(),

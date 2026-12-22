@@ -19,8 +19,31 @@ mod linux {
     use serde_json::{json, Value};
     use sha2::{Digest, Sha256};
     use std::collections::BTreeMap;
+    use std::io::Write;
     use std::path::{Path, PathBuf};
     use std::process::{Command, Stdio};
+
+    fn provider(kind: &str, bytes: &[u8]) -> Result<Value> {
+        let executable = std::env::var_os("AGENT_CANON_PYTHON_PROVIDER")
+            .unwrap_or_else(|| "agent-canon-python-provider".into());
+        let mut child = Command::new(executable)
+            .arg(kind)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .map_err(|error| error.to_string())?;
+        child
+            .stdin
+            .take()
+            .ok_or("provider stdin unavailable")?
+            .write_all(bytes)
+            .map_err(|error| error.to_string())?;
+        let output = child
+            .wait_with_output()
+            .map_err(|error| error.to_string())?;
+        serde_json::from_slice(&output.stdout).map_err(|error| format!("provider response: {error}"))
+    }
 
     type Result<T> = std::result::Result<T, String>;
     #[derive(Default)]
@@ -274,7 +297,7 @@ mod linux {
     ) -> Result<Vec<String>> {
         let input = serde_json::to_vec(&json!({"command":command,"placeholders":placeholders}))
             .map_err(|error| error.to_string())?;
-        let output = crate::reference_materializer::provider("format-command", &input)?;
+        let output = provider("format-command", &input)?;
         output
             .get("command")
             .and_then(Value::as_array)
@@ -766,7 +789,7 @@ mod linux {
         value.lines().next().map(str::to_owned)
     }
     fn build_manifest(context: &RunContext) -> Result<JsonValue> {
-        let metadata = crate::reference_materializer::provider("system-metadata", &[])?;
+        let metadata = provider("system-metadata", &[])?;
         let platform = metadata
             .get("platform")
             .and_then(Value::as_str)

@@ -136,8 +136,6 @@ fn native_cli_exposes_all_archive_subcommands() {
         "status",
         "check-clean",
         "archive-agent-reports",
-        "import-legacy",
-        "import-eval-results",
         "archive-eval",
         "archive-agent-report",
         "push",

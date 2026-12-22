@@ -117,9 +117,9 @@ Preserve these existing provider capabilities:
   `experiments/<topic>/run.py` execution. The native `managed_experiment.rs`
   owner implements this orchestration.
 - Preserve configured LSP servers while migrating `pylsp_jsonrpc` transport
-  responsibilities. PDF extraction currently supports both `pypdf` and
-  `pdftotext`; removing the pypdf-only case needs an explicit replacement
-  dependency decision.
+  responsibilities. Optional PDF extraction uses Poppler
+  `pdftotext` per the [reference workflow](../../references/README.md#optional-pdf--html-extraction),
+  not the CPython provider. It is not a default runtime dependency.
 
 Native parser, Python runtime binding, and filesystem capability dependencies
 require their own investigated design and validation. Do not weaken

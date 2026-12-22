@@ -11,10 +11,4 @@ upstream design ../../../../agents/skills/oop-readability-check.md owner
 @dependency-end
 -->
 
-# oop-readability-check
-
-## Canonical Skill
-
-Canonical workflow and policy: [oop-readability-check](../../../../agents/skills/oop-readability-check.md).
-
-1. Read the canonical owner before applying this skill.
+Read the [canonical skill](../../../../agents/skills/oop-readability-check.md) before applying it.

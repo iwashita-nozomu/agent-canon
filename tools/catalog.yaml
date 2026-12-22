@@ -67,9 +67,6 @@ runtime_schema:
     - id: rust-skill-dependency-map
       selector: skill-dependency-map
       path: tools/runtime/dispatch/agent-canon/src/catalog/skill_dependency_graph.rs
-    - id: rust-check-agent-canon-log-policy
-      selector: check-agent-canon-log-policy
-      path: tools/runtime/dispatch/agent-canon/src/log_policy.rs
     - id: rust-parent-repository-audit
       selector: parent-repository-audit
       path: tools/runtime/dispatch/agent-canon/src/parent_repository_audit.rs
@@ -79,9 +76,6 @@ runtime_schema:
     - id: rust-sync-experiment-registry-context
       selector: sync-experiment-registry-context
       path: tools/runtime/dispatch/agent-canon/src/experiment_registry/context.rs
-    - id: rust-server-readiness
-      selector: server-readiness
-      path: tools/runtime/dispatch/agent-canon/src/server_readiness.rs
     - id: rust-chatgpt-codex-route
       selector: chatgpt-codex-route
       path: tools/runtime/dispatch/agent-canon/src/chatgpt_codex_routing.rs
@@ -107,10 +101,6 @@ runtime_schema:
       selector: structured-analysis
       path: tools/runtime/dispatch/agent-canon/src/structured_analysis.rs
       writes: true
-    - id: rust-python-module-groups-check
-      public: true
-      selector: python-module-groups-check
-      path: tools/runtime/dispatch/agent-canon/src/python_module_groups.rs
     - id: rust-historical-skill-usage-read
       selector: historical-skill-usage-read
       path: tools/runtime/dispatch/agent-canon/src/historical_skill_usage.rs
@@ -243,7 +233,7 @@ entries:
       - tools/runtime/dispatch/agent-canon/tests/source_mutation_native.rs
 
   - id: tool-catalog
-    summary: Validates the structured tool catalog and renders the tool crosswalk.
+    summary: Validates the structured tool catalog and reports findings and entries.
     path: tools/runtime/dispatch/agent-canon/src/catalog/tool_catalog.rs
     family: agent_tools
     role: catalog
@@ -440,111 +430,6 @@ entries:
       - agents/skills/algorithm-proof-exploration.md
     tests:
       - tests/agent_tools/test_theorem_graph_circularity_check.py
-
-  - id: cpp-source-canonical-ir
-    summary: Extracts source-only C++ records into the shared thin operational IR.
-    path: tools/runtime/dispatch/agent-canon/src/cpp_source_canonical_ir.rs
-    family: agent_tools
-    role: helper
-    status: canonical
-    audience: internal
-    placement: support_library
-    command: tools/bin/agent-canon cpp-source-canonical-ir
-    dispatch:
-      runtime: rust
-      argv: [tools/bin/agent-canon, cpp-source-canonical-ir]
-      execution_plane: tool-container
-      cwd: target-root
-      env: allowlisted
-      stdin: inherited
-      stdout: captured
-      stderr: captured
-      exit: propagate
-      signal: propagate
-      side_effect: explicit-target-write
-      output_root: explicit-target
-      written_paths: []
-    writes: true
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-      - documents/tools/cpp_source_canonical_ir.md
-    tests:
-      - tests/agent_tools/test_cpp_source_canonical_ir.py
-
-  - id: cpp-template-to-lean
-    public: true
-    summary: Fully expands C++ template source roots into complete Lean evidence definitions.
-    path: tools/runtime/dispatch/agent-canon/src/cpp_template_to_lean.rs
-    family: agent_tools
-    role: helper
-    status: canonical
-    audience: skill
-    placement: skill_helper
-    command: tools/bin/agent-canon cpp-template-to-lean
-    dispatch:
-      runtime: rust
-      argv: [tools/bin/agent-canon, cpp-template-to-lean]
-      execution_plane: tool-container
-      cwd: target-root
-      env: allowlisted
-      stdin: inherited
-      stdout: captured
-      stderr: captured
-      exit: propagate
-      signal: propagate
-      side_effect: explicit-target-write
-      output_root: explicit-target
-      written_paths: []
-    writes: true
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-      - documents/tools/cpp_template_to_lean.md
-      - documents/tools/cpp_source_canonical_ir.md
-      - documents/tools/operational_ir_to_lean.md
-    tests:
-      - tests/agent_tools/test_cpp_template_to_lean.py
-
-  - id: operational-ir-to-lean
-    summary: Renders shared thin operational IR records into Lean evidence definitions.
-    path: tools/runtime/dispatch/agent-canon/src/operational_ir_to_lean.rs
-    family: agent_tools
-    role: helper
-    status: canonical
-    audience: internal
-    placement: support_library
-    command: tools/bin/agent-canon operational-ir-to-lean
-    dispatch:
-      runtime: rust
-      argv: [tools/bin/agent-canon, operational-ir-to-lean]
-      execution_plane: tool-container
-      cwd: target-root
-      env: allowlisted
-      stdin: inherited
-      stdout: captured
-      stderr: captured
-      exit: propagate
-      signal: propagate
-      side_effect: explicit-target-write
-      output_root: explicit-target
-      written_paths: []
-    writes: true
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-      - documents/tools/operational_ir_to_lean.md
-    tests:
-      - tests/agent_tools/test_operational_ir_to_lean.py
 
   - id: check-proof-trace-alignment
     public: true
@@ -1320,26 +1205,6 @@ entries:
       - tools/runtime/dispatch/agent-canon/tests/issue_sync_native.rs
       - tests/agent_tools/test_tool_dispatch.py
 
-  - id: reference-materializer
-    summary: Converts consulted PDF or HTML references into Markdown files under references/.
-    path: tools/runtime/dispatch/agent-canon/src/reference_materializer.rs
-    family: agent_tools
-    role: sync
-    status: canonical
-    command: tools/bin/agent-canon reference-materializer
-    dispatch: {runtime: rust, argv: ["tools/bin/agent-canon", "reference-materializer"]}
-    writes: true
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-      - references/README.md
-    tests:
-      - tests/agent_tools/test_reference_materializer.py
-
-
   - id: evaluate-codex-agent-roles
     summary: Evaluates and optionally accumulates Codex subagent role behavior, routing, model settings, and runtime metrics.
     path: tools/runtime/dispatch/agent-canon/src/codex_agent_role_eval/mod.rs
@@ -1397,24 +1262,6 @@ entries:
       - agents/skills/oop-readability-check.md
     tests:
       - tests/agent_tools/test_check_solid_evidence.py
-
-  - id: check-run-log-contract
-    summary: Checks that run-log summaries resolve from amp.Info and avoid direct writer surfaces.
-    path: tools/runtime/dispatch/agent-canon/src/run_log_contract.rs
-    family: agent_tools
-    role: checker
-    status: canonical
-    command: tools/bin/agent-canon check-run-log-contract
-    dispatch: {argv: ["tools/bin/agent-canon", "check-run-log-contract"]}
-    writes: false
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/conventions/coding-conventions-logging.md
-    tests:
-      - tools/runtime/dispatch/agent-canon/tests/contract_cli_native.rs
 
   - id: python-algorithm-contract-check
     summary: Validates amp algorithm module public surface, callable Algorithm, nested ownership, and concrete Info schema with Rust analysis over Python AST JSON.
@@ -1615,27 +1462,6 @@ entries:
     tests:
       - tools/runtime/dispatch/agent-canon/tests/managed_experiment_native.rs
 
-  - id: html-artifact-access
-    public: true
-    summary: Prints SSH tunnel and static-server commands for remote HTML artifacts.
-    path: tools/runtime/dispatch/agent-canon/src/html_artifact_access.rs
-    family: experiments
-    role: helper
-    status: canonical
-    command: tools/bin/agent-canon html-artifact-access
-    dispatch: {runtime: rust, argv: ["tools/bin/agent-canon", "html-artifact-access"]}
-    writes: false
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-      - documents/tools/html_artifact_access.md
-      - documents/experiments/result-log-retention-and-visualization.md
-    tests:
-      - tests/tools/test_html_artifact_access.py
-
   - id: update-latest-result
     summary: Updates LATEST pointers for experiment result roots.
     path: tools/runtime/dispatch/agent-canon/src/latest_result.rs
@@ -1675,25 +1501,6 @@ entries:
     tests:
       - tests/tools/test_save_experiment_result_annex.py
 
-
-  - id: notebook-quality
-    summary: Validates notebooks as readable runnable demos instead of fine-grained tests.
-    path: tools/runtime/dispatch/agent-canon/src/notebook_quality.rs
-    family: validation
-    role: checker
-    status: canonical
-    command: tools/bin/agent-canon notebook-quality --all
-    dispatch: {runtime: rust, argv: ["tools/bin/agent-canon", "notebook-quality", "--all"]}
-    writes: false
-    default_wiring:
-      ci: true
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-      - documents/tools/notebook_quality.md
-    tests:
-      - tools/runtime/dispatch/agent-canon/tests/notebook_quality_native.rs
 
   - id: extract-docx
     public: true
