@@ -687,7 +687,6 @@ forbidden_route = [
   "interpret provider retrieval failure as proof that the cited work does not exist",
 ]
 linked_rules = [
-  "tools/analysis/documents/literature_metadata.sh",
   "references/README.md",
   "agents/skills/literature-survey.md",
 ]
