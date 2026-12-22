@@ -1229,26 +1229,6 @@ entries:
       - tools/runtime/dispatch/agent-canon/tests/issue_sync_native.rs
       - tests/agent_tools/test_tool_dispatch.py
 
-  - id: reference-materializer
-    summary: Converts consulted PDF or HTML references into Markdown files under references/.
-    path: tools/runtime/dispatch/agent-canon/src/reference_materializer.rs
-    family: agent_tools
-    role: sync
-    status: canonical
-    command: tools/bin/agent-canon reference-materializer
-    dispatch: {runtime: rust, argv: ["tools/bin/agent-canon", "reference-materializer"]}
-    writes: true
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-      - references/README.md
-    tests:
-      - tests/agent_tools/test_reference_materializer.py
-
-
   - id: evaluate-codex-agent-roles
     summary: Evaluates and optionally accumulates Codex subagent role behavior, routing, model settings, and runtime metrics.
     path: tools/runtime/dispatch/agent-canon/src/codex_agent_role_eval/mod.rs
