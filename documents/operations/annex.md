@@ -11,50 +11,19 @@ downstream design README.md exposes the operations reader route.
 
 # git-annex を使う作業の境界
 
-この文書は、Git の branch に記録される pointer/metadata と、git-annex が保持する
-実体 (payload) を分けて扱うための共通の入口です。branch の命名・worktree・commit・
-push は [BRANCH_SCOPE.md](BRANCH_SCOPE.md) が所有します。実験結果の保持は
-[Result Log Retention And Visualization](../experiments/result-log-retention-and-visualization.md)、
-private feedback は [Private feedback and knowledge](../runtime/private-feedback-knowledge.md)
-の所有です。これらの所有者が指定しない annex 操作を、この文書から自動的に開始しません。
+共通の pointer/payload 境界です。具体的な配置・保持・転送は各 owner に従い、この文書から書き込みを自動開始しません。
 
 ## Reader map
 
-- branch、worktree、commit、push の判断: [BRANCH_SCOPE.md](BRANCH_SCOPE.md)。
-- 実験結果の retention: [Result Log Retention And Visualization](../experiments/result-log-retention-and-visualization.md)。
-- private feedback の外部保管: [Private feedback and knowledge](../runtime/private-feedback-knowledge.md)。
-- result artifact の具体的な writeout: [result-artifact-writeout](../../agents/skills/result-artifact-writeout.md)。
-- 上記に該当しない annex の pointer/payload 操作: この文書。
+[Branch](BRANCH_SCOPE.md)、[実験結果保持](../experiments/result-log-retention-and-visualization.md)、[private feedback](../runtime/private-feedback-knowledge.md)、[artifact writeout](../../agents/skills/result-artifact-writeout.md) が各手順の正本です。
 
 ## 操作前に固定すること
 
-1. 対象 repository/worktree、branch、対象 path、payload の所有者、使用する remote を
-   固定します。repository 固有の branch/storage policy があれば、それをこの共通文書
-   より先に読みます。新規 branch は repository の既存方針に従って選び、既存の互換
-   branch や明示された PR branch を後から別名へ移しません。
-2. 対象が pointer/metadata だけなのか、現在の payload の存在・転送・削除まで含むのかを
-   明示します。Git branch を push したことは payload が remote に転送された証拠では
-   ありません。
-3. 操作の結果として変わるものを分けて記録します。Git の commit/ref と payload の
-   transfer/local availability は別の readback で確認します。
+既存の storage policy を使い、repo/worktree、branch、exact path、payload owner、remote、metadata と転送/削除の範囲を固定します。既存の互換 branch や指定 PR branch を勝手に改名しません。Git の commit/ref と payload の availability/transfer は別に読み戻します。
 
 ## pointer と payload
 
-git-annex が管理する path は、Git tree に symlink または pointer file を記録し、実体を
-annex object store に保持します。pointer が存在しても、この checkout に payload がある
-とは限りません。また、locked/unlocked は annex 管理から外れることを意味しません。
-
-- locked path は通常の annex 表現です。
-- unlocked path は編集用の表現で、pointer 自体は Git に記録され、実体は annex に残ります。
-  unlock は表現変更と、設定によっては内容の copy を伴う書き込みです。必要な作業だけで
- 使い、常に手動で lock へ戻すという blanket rule は置きません。
-- pointer と object の対応、symlink、`.git/annex/objects/` の内容を手で編集しません。
-  状態が不明・payload が見つからない場合は、推測で修復せず owner に返します。
-
-git-annex の内部 metadata を持つ `git-annex` branch は、通常の作業 branch、`main`、
-`source`、`results`、`archive` の merge 対象にしません。git-annex が管理する内部 tracking
-ref なので、ref 更新や metadata 操作は native git-annex に委ねます。これは通常の Git 保守や
-checkout 全般を禁止する規則ではありません。
+Git tree に symlink/pointer、annex store に実体があります。locked/unlocked と payload の有無・annex 管理は別。unlock は書き込みでコピーを伴うことがあり、一律 lock に戻しません。symlink・pointer 対応・`.git/annex/objects/` を手で直さず、内部 `git-annex` tracking branch を通常 branch に merge しません。
 
 ## native operation の選び方
 
@@ -77,18 +46,7 @@ read-only の status/info/whereis 等を使い、必要な場合だけその出�
 
 ## failure semantics
 
-- git-annex、remote、設定、または owner の許可が不足している場合は停止し、手動 copy や
-  別の host 設定へ切り替えません。
-- pointer はあるが payload がない場合は「metadata は存在、payload は未確認」として保持し、
-  `get`/`copy` を自動実行しません。
-- `drop` が必要な copy を検証できない場合は成功扱いにせず、payload を保持します。
-- `sync` が成功しても、Git metadata の更新と payload transfer の成否を同一視しません。
-- path が locked/unlocked のどちらであるかを、手動 symlink 編集や一律 lock/unlock の根拠に
-  しません。native operation の readback と owner の retention policy を優先します。
-
-この repository の既存 annex route を使う場合は、明示された `--annex-repo`、対象 result
-directory、retention decision、checksum/readback をその route の owner に渡します。共通文書
-はその CLI/API や archive policy を置き換えません。
+git-annex、設定、remote、権限または payload が不足するときは推測で修復せず保持して owner に返します。pointer があっても実体は未確認。自動 get/copy、手動転送、host 変更、force drop は不可。drop の安全性と sync の metadata/payload 成功は別に確認。既存実験 route へ指定 `--annex-repo`、result dir、retention、checksum/readback を渡し、この文書で置換しません。
 
 ## 参照
 

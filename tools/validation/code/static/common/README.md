@@ -10,8 +10,4 @@ upstream implementation ../../../../analysis/dependencies/run_repo_dependency_re
 @dependency-end
 -->
 
-Common static-analysis entrypoints cover repo surfaces regardless of implementation language.
-
-Select one check for the finding. Use the project's installed Git, ripgrep,
-Ruff, or BasedPyright directly. Use the [dependency review](../../../../../agents/skills/dependency-analysis.md)
-only for dependency-manifest evidence. Do not dispatch a bundle of unrelated checks.
+Select the relevant command (project Git, ripgrep, Ruff or BasedPyright). For dependency-manifest evidence only, use [dependency review](../../../../../agents/skills/dependency-analysis.md); do not bundle unrelated checks.

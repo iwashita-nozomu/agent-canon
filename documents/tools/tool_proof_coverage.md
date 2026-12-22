@@ -12,36 +12,11 @@ downstream implementation ../../tests/agent_tools/test_tool_proof_coverage.py te
 
 # Tool Proof Coverage
 
-`tools/runtime/dispatch/agent-canon/src/tool_proof_coverage.rs` reports formal proof-obligation
-coverage for catalog entries selected by the caller. Without a selection it is
-an observational report; it does not create a universal Lean backlog.
-
-The checker does not prove that tools are correct. It prevents the stronger
-mistake: claiming Lean verification when the catalog only has tests, docs, or
-external runtime assumptions.
+Report catalog proof evidence, not tool correctness or a universal Lean backlog. Ordinary tests and runtime assumptions do not constitute a Lean proof.
 
 ## Contract
 
-For each cataloged tool, the checker emits:
-
-- intended-behavior proof status;
-- performance proof status;
-- performance model shape;
-- the next witness needed before the claim can become Lean verified.
-
-By default the checker passes when catalog rows can be classified. A workflow
-that genuinely needs a proof selects the exact tool IDs and enables strict
-mode:
-
-```bash
-tools/bin/agent-canon tool-proof-coverage \
-  --tool-id check-dependency-headers \
-  --require-lean-verified
-```
-
-Strict mode without `--tool-id` fails with a typed selection error. Missing or
-unavailable proof evidence remains a failure for the selected tool; it is not
-reported as pass or deferred success.
+Output separates intended-behavior status, performance status/model and the next missing witness. Default runs classify the catalog. Use `tool-proof-coverage --tool-id <catalog-id> --require-lean-verified` for selected proof requirements; strict mode without IDs is a typed selection error. Missing/unavailable evidence is failure for the selected tool.
 
 ## Verified Proof Metadata
 
@@ -63,21 +38,4 @@ as `sorry`, `admit`, or unchecked `axiom`.
 
 ## Output
 
-```bash
-tools/bin/agent-canon tool-proof-coverage
-tools/bin/agent-canon tool-proof-coverage --format markdown
-tools/bin/agent-canon tool-proof-coverage --format json
-tools/bin/agent-canon tool-proof-coverage --tool-id <catalog-id> --require-lean-verified
-```
-
-The compact text output includes counts such as:
-
-- `TOOL_PROOF_COVERAGE_TOOLS`;
-- `TOOL_PROOF_COVERAGE_BEHAVIOR_LEAN_VERIFIED`;
-- `TOOL_PROOF_COVERAGE_PERFORMANCE_LEAN_VERIFIED`;
-- `TOOL_PROOF_COVERAGE_FINDINGS`;
-- `TOOL_PROOF_COVERAGE`.
-
-This keeps proof coverage separate from ordinary test evidence. Tests can show
-observed behavior; Lean proof status is only upgraded when checker-backed proof
-artifacts exist.
+Select `--format markdown` or `--format json` for structured output; compact text reports `TOOL_PROOF_COVERAGE` plus `_TOOLS`, `_BEHAVIOR_LEAN_VERIFIED`, `_PERFORMANCE_LEAN_VERIFIED`, and `_FINDINGS`.

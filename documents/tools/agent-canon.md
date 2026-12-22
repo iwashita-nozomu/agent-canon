@@ -13,32 +13,11 @@ downstream design ../../agents/skills/md-style-check.md routes Markdown style wo
 
 # agent-canon CLI
 
-`agent-canon` is the canonical Rust entrypoint for deterministic AgentCanon
-tooling. This page covers the command families that share the wrapper.
-`agent-canon docs` owns Markdown documentation formatting and adjacent checks.
-`agent-canon test-design` owns resilient test-design diagnostics.
-The host lifecycle invokes `codex-config` after native compilation to project
-the two managed context defaults into the personal Codex config. It passes the
-personal TOML through stdin and receives the format-preserving result through
-stdout, which the host writes to its same-directory temporary file before the
-atomic replacement. This helper does not create a separate host configuration
-route.
-Deterministic prompt-to-skill routing is owned by
-`tools/bin/agent-canon route --prompt`.
-
-Use `tools/bin/agent-canon docs -h` as the option contract before opening
-implementation files. The help output lists commands, shared options, and
-examples in a compact text block.
+The native CLI covers deterministic tools; see `tools/bin/agent-canon docs -h` for documentation options. Host lifecycle uses `codex-config` to project two context defaults, preserving TOML format through stdin/stdout and host atomic replacement; it is not a separate configuration route.
 
 ## Reader Map
 
-- Owns the documented command families for the unified Rust `agent-canon`
-  wrapper, especially docs checks and test-design diagnostics.
-- Main path: Commands and Legacy Entrypoints.
-- Read this before using `agent-canon docs` or deciding whether a legacy
-  Python entrypoint should forward to the Rust wrapper.
-- Boundary: prompt-to-skill routing is owned by
-  `tools/bin/agent-canon route --prompt`.
+[Task routing](route.md) owns prompt selection; the commands here cover native documentation, adopted roles and evidence projections.
 
 ## Commands
 
@@ -54,65 +33,18 @@ tools/bin/agent-canon evaluate-codex-agent-roles --root <root> --generate-role-v
 tools/bin/agent-canon evaluate-codex-agent-roles --root <root> --check-role-views [--projection live|consumer-static]
 tools/bin/agent-canon skill-shim-materializer {materialize,readback} --root <root> --all
 agent-canon codex-config --source-config <read-only-source-config>
-tools/bin/agent-canon route --prompt "<request>" --mode routing-only --format json
 tools/bin/agent-canon export-agent-loop-traces --events-dir <runtime-relative-posttooluse-dir> --trace-id <task-rep> --codex-trace-key <key> [--root <source-root>] [--runtime-root <external-root>]
 ```
 
-`render-code-template` writes the selected canonical template bytes to stdout;
-the caller selects a destination. `run-accumulated-agent-evals` runs the
-registered native role and workflow producers and captures their output under
-the external runtime owner. `skill-shim-materializer` uses the catalog-derived
-native v3 owner for checks, external readback, or capability-scoped source
-materialization.
+Templates print canonical bytes to stdout; role/workflow evals capture only to the external runtime. Skill shim operations use catalog-backed native v3 materialization, scoped write/readback only.
 
 ### Agent loop trace export
 
-`export-agent-loop-traces` reads one selected hook-event directory through the
-read-only external runtime boundary and writes JSON Lines to stdout. The event
-directory is relative to `--runtime-root` (or `AGENT_CANON_RUNTIME_ROOT`) and
-must contain only regular `.json` hook event files. Supply a unique task and
-repetition in `--trace-id` and the exact `codex_trace_key` recorded by that run.
-For the default hook spool, select the existing per-hook event directory under
-`spool/hook-events/<repo-key>/<runtime-namespace>`; the event records retain the
-hook name and `codex_trace_key` needed to select `PostToolUse` events for one run
-([hook event path owner](../../tools/runtime/dispatch/agent-canon/src/hook_event_log.rs)).
-The exporter includes only matching `PostToolUse` events that record a
-subagent invocation, and emits the fields `trace_id`, `agent`, and `ts` for the
-single-agent-loop kit's trace reader. It does not inspect tool payloads or write
-an artifact; redirect stdout to a file under the external runtime when the
-upstream comparison script needs a `traces.jsonl` path. Missing trace identity,
-agent target or type, timestamp, or matching completed invocation fails instead of
-producing an empty trace that could look like no subagents were used.
-The `agent` label comes from `subagent_targets`, then `subagent_target`, then
-`subagent_agent_type`; verify it uses the same identifiers as `by_agent` in the
-baseline results before running chain coverage.
+Read regular JSON records from a selected runtime-relative hook spool directory (`--runtime-root` or `AGENT_CANON_RUNTIME_ROOT`). Supply unique task/repetition `--trace-id` and exact `codex_trace_key`. Only matching `PostToolUse` completed subagent invocations emit `trace_id`, `agent`, `ts` JSONL; no tool payload inspection or artifact writes. Missing identity, target/type, timestamp or matching invocation fails instead of returning a misleading empty trace. Resolve agent as `subagent_targets`, `subagent_target`, then `subagent_agent_type`; match baseline `by_agent` labels before chain comparison. Redirect stdout only to the external runtime if a trace file is needed.
 
-`check` invokes the configured `markdownlint-cli2` and offline `lychee` commands
-for the selected Markdown paths, parses each file with Quarto's embedded
-Pandoc AST, and validates Mermaid fences with `mmdc`. Provider output and exit
-status are passed through. AgentCanon retains only the checks the standard
-providers do not own: per-depth unordered-marker consistency, the exact math
-delimiter convention, workspace-absolute local targets, bootstrap-facing docs,
-and runtime profile inventory drift. Mermaid validation renders to a temporary
-directory; it never rewrites diagram source. When no path is supplied, the
-command checks the repository documentation targets used by the shared docs
-gate.
+`docs check` uses [Markdown providers](../design/formatting.md#markdown-execution) for lint, offline links, Pandoc AST and Mermaid rendering; it forwards provider findings/status. Native checks retain marker-depth consistency, math delimiters, workspace-absolute links, Bootstrap docs and profile drift. Checks do not rewrite Mermaid or config. Project markdownlint/lychee configs override bundled temp defaults; provider invalid-config errors leave originals untouched. With no paths, use the existing docs-gate targets. Install providers or use the shared runtime.
 
-The native CLI includes default Markdown and link settings. A project's
-`.markdownlint-cli2.jsonc` and `tools/validation/documentation/config/lychee.toml`
-take precedence when present. Absent settings use temporary copies of the
-bundled defaults; the command creates no configuration inside the project.
-Invalid project settings are reported by the provider and remain unchanged.
-The external providers themselves must be installed or supplied by the shared
-runtime.
-
-If the command contract is unclear, run `tools/bin/agent-canon docs -h` first.
-
-`docs check-bootstrap` validates bootstrap-facing documentation and can validate
-an exported static seed or source-hidden consumer root with
-`--static-seed-consumer`. It reads the selected root and emits the existing
-bootstrap-check findings and pass/fail markers without resolving an AgentCanon
-source checkout.
+`docs check-bootstrap --static-seed-consumer` checks the selected exported/source-hidden tree without resolving AgentCanon source. See [static seed](export_static_seed.md#validate-a-source-free-consumer).
 
 ## 下流リポジトリの検査
 
@@ -135,40 +67,9 @@ AgentCanon自身のPR雛形に対する検査は通常のモードが担いま�
 
 `--source-policy` は対象リポジトリ内のTOMLを読み、Gitインデックス内の持ち込みを検査します。
 `source_name_pattern` はsubmodule記述、gitlinkの名前、symlinkの名前と指す先を照合する正規表現です。
-`forbidden_paths` はファイルまたはディレクトリ、`forbidden_path_fragments` はパス名の部分文字列です。
-`references` では対象パス、その中で許可する個別ファイル、禁止する文字列を指定します。
+`forbidden_paths` は exact file/directory、`forbidden_path_fragments` は部分文字列。`references` に対象 path・許可する個別 file・禁止文字列を置きます。書式の例は `source-policy.toml` の owner に従います。実験と製品の実行は対象プロジェクトが担当します。
 
-```toml
-source_name_pattern = '(?i)agent[\W_]*canon'
-forbidden_paths = ["vendor/agent-canon", ".agent-canon"]
-forbidden_path_fragments = ["agent-canon-static-seed"]
-
-[[references]]
-paths = [".github/workflows"]
-forbidden = ["vendor/agent-canon", "checkout_agent_canon_submodule"]
-```
-
-リンク検査とワークフロー検査は既存の共有ツール環境でも実行できます。
-登録検査と持ち込み検査はRust製CLIが担当し、製品のビルドや実験はプロジェクトが実行します。
-
-`template-bundle export --profile static-seed` exports the exact allowlisted
-source snapshot. `template-bundle committed-tree` returns the resolved commit
-and complete Git tree entries for native consumers such as the dependency graph
-renderer.
-
-Review independent test oracles with the [test-design skill](../../agents/skills/test-design.md).
-
-`agent-canon route --prompt` returns the full selected `SKILLS`, `ACTIVE_SKILLS` for the
-current stage, and `DEFERRED_SKILLS` for dynamic wave triggers. Use it before
-broad skill-selection prose or subagent fan-out.
-
-Use [Pandoc](../design/formatting.md#markdown-execution) to format Markdown.
-
-`check` uses `markdownlint-cli2` and offline `lychee` for lint and links.
-Quarto's Pandoc reads GitHub Flavored Markdown, and `mmdc` renders the Mermaid
-blocks found in the document. The check reports Pandoc-style Mermaid fences
-and unclosed `$$` display math blocks. GitHub's hosted preview uses its own
-renderer. [GitHub Mermaid syntax](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/creating-diagrams)
+`template-bundle export --profile static-seed` は許可リストの committed bytes、`committed-tree` は解決した commit と全 tree entries を返します。[検証の設計](../../agents/skills/test-design.md) と [routing](route.md) は各 owner を参照してください。
 
 ## Link repair and source mutation
 

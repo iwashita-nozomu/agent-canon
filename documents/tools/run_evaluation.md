@@ -24,19 +24,6 @@ prints status and score lines without creating the report.
 
 ## Artifact selection and scoring
 
-The evaluator reads selected required outputs from
-`team_manifest.yaml` `roles[].required_outputs`. Its `artifacts` list records
-materialized files. A required output missing from either source or disk fails
-the fixed 8-point artifact-completeness criterion. An absent or invalid
-selection record is a revise blocker because requiredness is unknown.
+`team_manifest.yaml` selects `roles[].required_outputs`; `artifacts` records materialized paths. Missing required output in the list or on disk fails the 8-point completeness criterion; an absent/invalid selection is a revise blocker.
 
-The fixed 10-point planning criterion checks `schedule.md` and `work_log.md`
-only when selected. A run selecting neither receives 10 points for this
-criterion; other criteria still run. Missing or invalid selected files receive
-0/10. Present schedules require content under the stage-plan, clause-coverage, and
-planned-work-unit sections plus at least one planned-work-unit table row. Present
-work logs require a nonempty `## Entries` section with at least one bullet row.
-
-The evaluator also checks request traceability, monitoring, tool warnings,
-orchestration intake, review, closeout, dependency evidence, retrospective
-feedback, validation-failure evidence, and manifest-defined behavior criteria.
+The 10-point planning criterion evaluates only selected `schedule.md` and `work_log.md` (neither selected → 10; selected missing/invalid → 0). A schedule needs nonempty stage-plan, clause-coverage and planned-work-unit sections and a planned-work-unit table row. A log needs a nonempty `## Entries` with a bullet. Other checks still run: traceability, monitoring/tool warnings, orchestration, review/closeout, dependencies, feedback/failure evidence and manifest behavior criteria.
