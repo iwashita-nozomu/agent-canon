@@ -59,75 +59,48 @@ destination's visibility; a locator and a permitted short excerpt may suffice.
 
 ## DOI Metadata Lookup
 
-When a DOI is already known and bibliographic identification is useful, run this
-lookup from the host shell. By default, it uses DOI Foundation content
-negotiation, which selects the registration agency for the DOI, and requests
-CSL JSON:
+For a known, bare public DOI (begins with `10.`, has a suffix, no whitespace),
+use the host's curl and jq. DOI content negotiation selects the registration agency.
 
 ```bash
-bash tools/analysis/documents/literature_metadata.sh "10.1234/example.doi" \
-  > /tmp/example.csl.json 2> /tmp/example.provenance.md
+doi='10.1234/example.doi'
+encoded=$(jq -ner --arg doi "$doi" '$doi | split("/") | map(@uri) | join("/")')
+url="https://doi.org/$encoded"
+curl --fail --location --silent --show-error --path-as-is \
+  --connect-timeout 10 --max-time 60 --proto '=https' --proto-redir '=https' \
+  --header 'Accept: application/vnd.citationstyles.csl+json' "$url"
 ```
 
-Use `--provider crossref` only when the DOI is known to be registered with
-Crossref and the Crossref REST API is the intended source:
+Only for a DOI known to be registered with Crossref and an intended REST
+lookup, set `url="https://api.crossref.org/v1/works/$encoded/transform"` instead.
+Discard response bytes on a nonzero exit; failure does not establish that a
+publication is absent. Record the verified identity, request URL and UTC
+retrieval time in the existing source note when used. Raw JSON is optional and
+metadata is not evidence of a publication's claims. See [Crossref's DOI
+negotiation guide](https://www.crossref.org/documentation/retrieve-metadata/content-negotiation/).
+
+## Optional PDF / HTML extraction
+
+Use the existing note and a passage locator by default. If authorized
+extraction helps locate the passage, use a previously obtained local file.
+Keep source and generated text in an approved external, task-owned directory;
+select a new output path rather than overwriting an existing record.
 
 ```bash
-bash tools/analysis/documents/literature_metadata.sh --provider crossref "10.1234/example.doi" \
-  > /tmp/example.csl.json 2> /tmp/example.provenance.md
+# From the approved external work directory:
+pdftotext -layout source.pdf source.pdf.txt
+pandoc --sandbox --from=html --to=plain source.html --output=source.html.txt
+sha256sum source.pdf    # or source.html, when recording a reproducible extract
 ```
 
-The host shell is the network caller for this command; it does not change the
-shared tool runtime's network configuration. It sends the DOI to the selected
-provider with `Accept: application/vnd.citationstyles.csl+json`, writes response
-bytes unchanged to stdout, and writes the selected route, DOI, request URL, and
-retrieval time to stderr. It uses the host's existing `curl`; it does not perform
-broader discovery, maintain a cache, or fetch full text. A nonzero exit means
-retrieval failed; discard any response bytes already written to stdout.
+Use the command that matches the actual input. PDF text extraction needs
+Poppler's `pdftotext`; for scanned pages or failed extraction record the
+limitation and check the original passage rather than citing empty output.
+Pandoc reads the local HTML without rendering it as an interactive web page.
 
-Keep the raw response only when it helps the research record. Otherwise record
-the source URL, retrieval time, and source identity check in the existing
-Markdown source note; do not create an artifact for every lookup. Metadata is a
-source identity aid, not evidence for a publication's claims. Crossref documents
-that the DOI resolver selects among registration agencies and that its own
-REST endpoint does not return a DataCite-registered DOI; see [Crossref content
-negotiation](https://www.crossref.org/documentation/retrieve-metadata/content-negotiation/)
-and the [Crossref REST API](https://www.crossref.org/documentation/retrieve-metadata/rest-api/)
-(accessed 2026-12-17). Verify the identity against the publication before use.
-
-## Optional PDF / HTML Materialization
-
-For a material claim, a retrievable source URL and passage locator in the
-existing note are usually enough. Materialize PDF or HTML only when retaining
-extracted source text is requested or materially helps later work, and the
-source and destination permissions allow it. Do not capture every page or
-download every consulted source by default.
-
-When materialization is useful, use the existing tool:
-
-```bash
-AGENT_CANON_PARENT_ROOT=/abs/path/to/parent-repository \
-agent-canon reference-materializer --root /abs/path/to/parent-repository \
-  --url "https://example.com/source.pdf" \
-  --input /path/to/downloaded-source.pdf
-```
-
-AgentCanon extracts HTML titles and text with the Rust
-[html5gum tokenizer](https://docs.rs/html5gum/0.9.2/html5gum/).
-PDF extraction uses `pypdf` through the
-[provider](../tools/runtime/python-provider/README.md) and supports
-`pdftotext`.
-
-`AGENT_CANON_PARENT_ROOT` must name the authenticated Git repository that owns
-the reference output. The materializer has no source-checkout or `$HOME`
-fallback: without this explicit parent capability it fails before creating a
-file. Runtime logs, temporary downloads, and extracted intermediates remain in
-the external runtime root; only the requested Markdown source record is
-published into the parent-owned `references/` tree.
-
-The output is a Markdown file under `references/external/` with source URL,
-kind, retrieval time, content hash, extraction method, and extracted text. HTML
-sources are acceptable when they carry the same source material as the PDF.
-Source recording uses the existing Markdown source note; a URL-capture hook is
-not required. Keep only the passage and artifact detail needed to support the
-claim and reproduce the selected extraction.
+Review the result against the original. If retention is authorized, record
+the URL, retrieval time, format, source SHA-256, extraction method/version and
+passage locator in the existing parent-owned note. Keep only permitted excerpts,
+not whole extracted documents or raw research outputs. No command automatically
+fetches a URL, publishes to GitHub, or writes into the source tree. Existing
+reference records retain their original provenance.

@@ -195,7 +195,7 @@ def run_experiment(run_dir: Path) -> RunSummary:
     visualization_status = "not_requested"
     if completion.is_complete:
         try:
-            visualization_status = execute_visualization(summary_dir, template_dir)
+            visualization_status = execute_visualization(summary_dir, template_dir, atomic_write_json)
         except Exception as error:
             visualization_status = "blocked"
             if status is RunState.SUCCESS:

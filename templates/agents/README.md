@@ -25,3 +25,5 @@ The `_partials` directory contains shared reader and review structures. Reuse
 that content when useful; no active run or template expansion is required.
 Mathematical assumptions, proof obligations and experiment artifacts retain
 their domain owners. A report describes actual results and their limitations.
+
+[専門レビューの共通様式](specialist_review.md) は、成果物・ベンチマーク・データ再利用・機械学習・再現性・科学計算を扱います。

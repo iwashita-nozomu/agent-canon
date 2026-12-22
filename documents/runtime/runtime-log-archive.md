@@ -42,7 +42,7 @@ Start with [Standalone Bootstrap And Shared Tool Runtime](bootstrap-runtime.md)
 for the command family and lifecycle. Use
 `eval_archive_paths.rs` for path resolution and
 `tools/bin/agent-canon runtime-log-archive-git <command>` for archive state, clone, commit, push, and
-readback. Use `tools/bin/agent-canon eval-accumulation-check` to validate the external archive.
+readback. Use `tools/bin/agent-canon eval-accumulation-check` to validate current canonical eval reports and repository-scoped hook logs across the external archive. Legacy imports and unscoped historical hook files remain provenance, not current acceptance evidence.
 Use `tools/bin/agent-canon export-codex-runtime-summary` to append a bounded,
 prompt-free Codex runtime summary and cross-chat index through the native
 external-runtime boundary.

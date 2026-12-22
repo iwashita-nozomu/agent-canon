@@ -11,10 +11,4 @@ upstream design ../../../../agents/skills/cpp-review.md owner
 @dependency-end
 -->
 
-# cpp-review
-
-## Canonical Skill
-
-Canonical workflow and policy: [cpp-review](../../../../agents/skills/cpp-review.md).
-
-1. Read the canonical owner before applying this skill.
+Read the [canonical skill](../../../../agents/skills/cpp-review.md) before applying it.

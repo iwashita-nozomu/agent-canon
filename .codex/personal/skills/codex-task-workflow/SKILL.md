@@ -11,10 +11,4 @@ upstream design ../../../../agents/skills/codex-task-workflow.md owner
 @dependency-end
 -->
 
-# codex-task-workflow
-
-## Canonical Skill
-
-Canonical workflow and policy: [codex-task-workflow](../../../../agents/skills/codex-task-workflow.md).
-
-1. Read the canonical owner before applying this skill.
+Read the [canonical skill](../../../../agents/skills/codex-task-workflow.md) before applying it.

@@ -16,19 +16,16 @@ The [shared image build](../../../bootstrap/container/image/Dockerfile) installs
 the executable. Direct callers can install the crate with
 `cargo install --locked --path tools/runtime/python-provider` and
 place `agent-canon-python-provider` on `PATH`, or set
-`AGENT_CANON_PYTHON_PROVIDER` to its executable path. Python's normal runtime
-environment supplies optional packages such as `pypdf`.
+`AGENT_CANON_PYTHON_PROVIDER` to its executable path.
 
-The `runtime` and `pdf-extract` commands write one JSON result.
-`pdf-extract` reads PDF bytes from stdin.
+The `runtime` command writes one JSON result.
 The native `check-proof-trace-alignment` command selects the provider's
 `proof-trace-alignment` operation. That operation loads the existing trace
 mapping and uses CPython's standard AST APIs while Rust checks the contracts,
 source tokens, expression patterns, and branch/return counts. It emits the
 existing text or JSON report and exit code.
 Provider exceptions return status `fail` and exit code 1; invalid CLI arguments
-return exit code 2. The PDF operation calls the installed `pypdf`. Trace loading
-executes the selected existing module through `runpy`.
+return exit code 2. Trace loading executes the selected existing module through `runpy`.
 
 The caller owns its provider environment and input/output filesystem authority.
 Retire an old Python owner after its consumer and independent validation move to

@@ -13,34 +13,13 @@
 
 from __future__ import annotations
 
-import json
 import os
-import tempfile
+from collections.abc import Callable
 from pathlib import Path
 from typing import NoReturn
 
 
 VISUALIZATION_STATUS_NAME = "visualization-status.json"
-
-
-def _atomic_write_json(path: Path, payload: dict[str, object]) -> None:
-    """JSON status を同一 directory の一時 file 経由で atomic に公開します."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    descriptor, temporary_name = tempfile.mkstemp(
-        prefix=f".{path.name}.", suffix=".tmp", dir=path.parent, text=True
-    )
-    temporary_path = Path(temporary_name)
-    try:
-        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
-            handle.write(
-                json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
-            )
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(temporary_path, path)
-    except Exception:
-        temporary_path.unlink(missing_ok=True)
-        raise
 
 
 def render(run_dir: Path, template_dir: Path) -> NoReturn:
@@ -49,7 +28,11 @@ def render(run_dir: Path, template_dir: Path) -> NoReturn:
     raise NotImplementedError("implement render in this experiment topic")
 
 
-def execute_visualization(run_dir: Path, template_dir: Path) -> str:
+def execute_visualization(
+    run_dir: Path,
+    template_dir: Path,
+    atomic_write_json: Callable[[Path, dict[str, object]], None],
+) -> str:
     """要求された可視化を実行し、未実装なら blocked として保持します."""
     requested = os.environ.get("EXPERIMENT_RUN_VISUALIZATION", "0") == "1"
     if not requested:
@@ -62,7 +45,7 @@ def execute_visualization(run_dir: Path, template_dir: Path) -> str:
             if isinstance(error, NotImplementedError)
             else "infrastructure_environment"
         )
-        _atomic_write_json(
+        atomic_write_json(
             run_dir / VISUALIZATION_STATUS_NAME,
             {
                 "state": "blocked",
@@ -77,7 +60,7 @@ def execute_visualization(run_dir: Path, template_dir: Path) -> str:
                 "visualization_requested_but_renderer_unimplemented"
             ) from error
         raise
-    _atomic_write_json(
+    atomic_write_json(
         run_dir / VISUALIZATION_STATUS_NAME,
         {
             "state": "success",

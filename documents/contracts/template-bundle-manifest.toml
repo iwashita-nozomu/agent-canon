@@ -44,7 +44,6 @@ roots = [
   ".codex/hooks.json",
   ".codex/personal/skills",
   "agents/skills",
-  "tools/analysis/documents/literature_metadata.sh",
   "tools/catalog.yaml",
 ]
 

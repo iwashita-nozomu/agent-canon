@@ -11,10 +11,4 @@ upstream design ../../../../agents/skills/worktree-health.md owner
 @dependency-end
 -->
 
-# worktree-health
-
-## Canonical Skill
-
-Canonical workflow and policy: [worktree-health](../../../../agents/skills/worktree-health.md).
-
-1. Read the canonical owner before applying this skill.
+Read the [canonical skill](../../../../agents/skills/worktree-health.md) before applying it.

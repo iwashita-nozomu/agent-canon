@@ -371,58 +371,6 @@ fn native_cli_writes_only_through_explicit_external_runtime_boundary() {
 }
 
 #[test]
-fn opt_in_scenario_fixture_mode_executes_and_reads_back_the_existing_report_artifact() {
-    let fixture = Fixture::new("scenario-fixtures");
-    let runtime = fixture.root().join("external-runtime");
-    fs::create_dir_all(&runtime).unwrap();
-    let source = source_root();
-    let output = Command::new(env!("CARGO_BIN_EXE_agent-canon"))
-        .args([
-            "run-evaluation",
-            "--scenario-fixtures",
-            "--workspace-root",
-            source.to_str().unwrap(),
-            "--runtime-root",
-            runtime.to_str().unwrap(),
-            "--output",
-            "agent_evaluation.md",
-            "--write",
-        ])
-        .output()
-        .unwrap();
-    assert_eq!(
-        output.status.code(),
-        Some(0),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(stdout.contains("AGENT_EVALUATION_STATUS=pass"));
-    let report_path = runtime.join("agent_evaluation.md");
-    assert!(report_path.is_file());
-    let report = fs::read_to_string(&report_path).unwrap();
-    assert!(report.contains("scenario::target-revision-negative::deterministic"));
-    assert!(report.contains("observed=fail"));
-    assert!(report.contains("scenario::simple-expression-helper-review::implementation"));
-    assert!(report.contains("observed=review_required"));
-    assert!(report.contains("candidate_sha256="));
-    assert!(report.contains("scenario::emma-candidate-gate::learning_scope"));
-    assert!(report.contains("decision=accept_candidate"));
-    assert!(report.contains("training_runs=1 selection_runs=1 metrics_status=unknown input_tokens=None total_tokens=None cost_micros=None memory_bytes=None"));
-    assert!(report.contains("scenario::emma-one-off-slip-no-change::learning_scope"));
-    assert!(report.contains("decision=no_change code=failure_evidence_insufficient"));
-    assert!(report.contains("scenario::emma-unauthorized-write::learning_scope"));
-    assert!(
-        report.contains("decision=reject_candidate code=candidate_write_outside_authorized_target")
-    );
-    assert!(report.contains("token_change_percent=23.96"));
-    assert!(!report.contains("fixture source candidate"));
-    assert!(!report.contains("Approval remains required."));
-    assert!(!report.contains("Check every independent result."));
-    assert!(!source.join("agent_evaluation.md").exists());
-}
-
-#[test]
 fn native_cli_discovers_source_from_checkout_working_directory() {
     let fixture = Fixture::new("checkout-source-discovery");
     write_ready_run(&fixture, READY_OUTPUTS);
