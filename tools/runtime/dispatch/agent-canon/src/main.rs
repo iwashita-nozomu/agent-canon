@@ -81,7 +81,6 @@ const HELP: &str = "AgentCanon's native command line interface.
 
 Usage: agent-canon <command> [arguments]
   run-gpu-command [options] -- COMMAND ...
-  render-dependency-manifest-graph [--root ROOT] [--scope full|changed] [--bundle-dir DIR | --ir-out PATH] [--markdown-out PATH] [--dot-out PATH] [--html-out PATH]
   run-managed-experiment [options] -- COMMAND ...
   experiment-registry [--repo-root ROOT] [--registry PATH] [--profile python|cmake] [--cmake-entry PATH]
 
@@ -308,9 +307,6 @@ fn main() {
     }
     if args.len() >= 2 && args[1] == "run-gpu-command" {
         std::process::exit(agent_canon::gpu_command_admission::run(&args[2..]));
-    }
-    if args.len() >= 2 && args[1] == agent_canon::dependency_manifest_graph::SELECTOR {
-        std::process::exit(agent_canon::dependency_manifest_graph::run(&args[2..]));
     }
     if args.len() >= 2 && args[1] == agent_canon::managed_experiment::SELECTOR {
         std::process::exit(agent_canon::managed_experiment::run(&args[2..]));

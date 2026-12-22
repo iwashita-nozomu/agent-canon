@@ -6,7 +6,6 @@
 # upstream design ../../../documents/design/dependency-manifest-design.md dependency graph semantics
 # upstream implementation ../../runtime/dispatch/agent-canon/src/source_dependency_graph.rs owns source parsing, canonical binding, and review export
 # upstream implementation ../../runtime/dispatch/agent-canon/src/runtime_boundary.rs owns external graph scratch and TSV publication
-# downstream implementation ../../runtime/dispatch/agent-canon/src/dependency_manifest_graph.rs renders exported dependency TSV
 # downstream implementation ../../../tests/agent_tools/test_dependency_manifest_tools.py verifies source-derived graph review
 # downstream implementation ../../../tests/agent_tools/test_dependency_graph_cycles.py verifies normalized full-topology SCC scope
 # @dependency-end

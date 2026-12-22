@@ -63,14 +63,6 @@ language = "rust"
 summary = "Rust-native algorithm InitializeConfig/SolveConfig ownership and runtime-default checker."
 
 [[tool]]
-id = "render-dependency-manifest-graph"
-classification = "public"
-tool = "tools/runtime/dispatch/agent-canon/src/dependency_manifest_graph.rs"
-doc = "documents/tools/render_dependency_manifest_graph.md"
-language = "rust"
-summary = "Dependency manifest graph Markdown, DOT, and HTML renderer documentation."
-
-[[tool]]
 id = "export-codex-runtime-summary"
 classification = "public"
 tool = "tools/runtime/dispatch/agent-canon/src/codex_runtime_summary.rs"

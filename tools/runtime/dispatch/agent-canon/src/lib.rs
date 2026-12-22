@@ -57,7 +57,6 @@ pub mod codex_agent_role_eval;
 pub mod codex_runtime_summary;
 pub mod container_runtime;
 pub mod convention_compliance;
-pub mod dependency_manifest_graph;
 pub mod docs;
 pub mod entrypoint_composer;
 pub mod execution_resource_plan;

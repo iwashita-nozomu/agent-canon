@@ -129,16 +129,8 @@ fields are derived by the parent and cannot be supplied as parent decisions by
 the evaluator. The parent also owns iteration convergence and final completion;
 neither is implied by `evaluation_status=pass`. The route requirements are:
 
-- `full` uses exactly `tools/bin/agent-canon render-dependency-manifest-graph --root . --scope full --bundle-dir reports/dependency-graph --format json`.
-- `changed` uses exactly `tools/bin/agent-canon render-dependency-manifest-graph --root . --scope changed --bundle-dir reports/dependency-graph --format json`, and only when changed scope is explicit.
-- `--json` is invalid. The canonical graph owns dependency status and facts.
-  The renderer performs one typed query and owns the six projections; no
-  supplied-input or parser fallback exists.
-- The bundle contains exactly `dependency_graph.tsv`,
-  `dependency_graph.ir.json`, `dependency_graph.md`, `dependency_graph.dot`,
-  `dependency_graph.html`, and `manifest.json`.
-- This route does not select a separate raw checker, scan, helper, or Mermaid
-  route.
+- `full` reviews the full dependency topology; `changed` reviews the explicitly selected changed scope. Do not silently substitute full for changed or change the source revision.
+- Use the canonical [dependency review](../tools/render_dependency_manifest_graph.md). Record actual command, scope, checker exit and findings; make cycles, isolated manifests, broken references and shared/consumer boundaries visible from the observed evidence. Keep output compact. A summary or diagram is an optional view, not proof of checker success.
 
 An iteration converges only when both frozen scenarios have valid reports,
 parent-passing requirements, `ambiguity=none`, and the exact route checks pass.
