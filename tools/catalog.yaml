@@ -233,7 +233,7 @@ entries:
       - tools/runtime/dispatch/agent-canon/tests/source_mutation_native.rs
 
   - id: tool-catalog
-    summary: Validates the structured tool catalog and renders the tool crosswalk.
+    summary: Validates the structured tool catalog and reports findings and entries.
     path: tools/runtime/dispatch/agent-canon/src/catalog/tool_catalog.rs
     family: agent_tools
     role: catalog

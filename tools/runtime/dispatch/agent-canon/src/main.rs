@@ -107,7 +107,7 @@ Commands:
   compare-codex-token-footprints [--baseline-session <path> --candidate-session <path>] | [--session-glob <pattern>...]
   export-codex-runtime-summary [options]
   export-agent-loop-traces --events-dir PATH --trace-id ID --codex-trace-key KEY [--root PATH] [--runtime-root PATH]
-  tool-catalog [--root <repo-root>] [--format text|json|markdown]
+  tool-catalog [--root <repo-root>] [--format text|json]
   tool <run|inventory> [options]
   capability-route [--capability ID] [--mode routing-only|repo-changing] [--format text|json|markdown] [--root PATH]
   route [--area AREA] [--prompt TEXT|--prompt-file PATH] [options]
