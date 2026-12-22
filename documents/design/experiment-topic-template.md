@@ -22,109 +22,31 @@ downstream implementation ../../tests/tools/test_experiment_template_contracts.p
 
 ## 目的
 
-本設計は、選択された copy source から experiment topic と registry entry を
-materializeする契約を定める。Python profileは既存managed lifecycleへ接続するrunnable scaffoldを生成し、
-C++ profileはnative starter packageをdraft状態で生成する。topic固有のalgorithm、metric、visualization内容は
-汎用Python scaffoldへ実装しない。
+選択した template source から topic と registry entry を作る契約です。Python は実行可能な managed scaffold、C++ は draft native package。研究 algorithm・metric・可視化の意味は consumer が実装します。
 
 ## Target structure
 
-```text
-templates/experiments/_template/
-├── README.md
-├── provenance.toml
-├── run.py
-├── cases.py
-├── visualization.py
-├── config.yaml
-├── report/
-│   └── .gitkeep
-└── result/
-    └── .gitkeep
+[Python package](../../templates/experiments/_template/)と [C++ package](../../templates/experiments/_cpp_template/) の source tree が唯一の copy source です。共通の README/provenance/config/run/visualization と report/result roots、Python の `cases.py`、C++ の `topic.cpp` と選択した CMake 断片を扱います。第二 source/copy/symlink/fallback は作りません。
 
-templates/experiments/_cpp_template/
-├── README.md
-├── provenance.toml
-├── config.yaml
-├── topic.cpp
-├── run.py
-├── visualization.py
-├── cmake/
-│   ├── consumer-local.CMakeLists.txt
-│   └── root-aggregate.registration.cmake
-├── report/
-│   └── .gitkeep
-└── result/
-    └── .gitkeep
-```
-
-C++ source packageは`optional/cases.py`も保持する。複数 case が必要な場合だけこれを topic root へ
-materializeし、それ以外ではtopicにcase moduleを作らない。
-
-materialized topicは選択profileのCMake entrypointと、選択時だけのcase moduleを含む。
-README/provenanceの第二copy source、compatibility copy、symlink、fallback templateは持たない。
-
-既存Python scaffoldは従来通り`cases.py`を含み、managed case lifecycleを所有する。C++ profileは
-`topic.cpp`をnative targetにし、`run.py`を実行境界、`visualization.py`をraw output readerに限定する。
-固定一件caseでは`cases.py`を作らない。明示的にmulti-caseを選んだ時だけ、既存`CaseSpec` field contract
-のinput adapterをmaterializeし、`run.py`がnon-empty case configを列挙して同じC++ targetへ渡す。
-Python case workerやempty/example registryは生成しない。C++ sourceはconfig pathとoptional case identityを
-持つ`experiment::Request`、raw output stringを返す`experiment::Result`、CLI process boundaryを定義する。
-consumerはselected CMake targetへ含まれる`topic.cpp`で`experiment::run(const experiment::Request&)`を
-実装する。config/result schemaとalgorithmはconsumer-ownedのままにする。registryはdraftのままにし、
-生成だけでbuild・run・scientific resultの完了を宣言しない。
+C++ 固定一件は `cases.py` なし。複数 case を明示した時だけ `optional/cases.py` の `CaseSpec` 契約を materialize し、`run.py` が非空 config の各 case を同じ native target へ渡します。Python worker や例示 registry は生成しません。`topic.cpp` は config path と任意 case ID の `experiment::Request`、raw string を持つ `experiment::Result`、CLI 境界を定義し、consumer が `experiment::run(const experiment::Request&)` を実装します。registry の draft を build/run/研究結果の根拠に昇格させません。
 
 ## Clauses
 
-ETC clauses below describe the existing Python scaffold profile. The C++ package
-uses the same registry contract while keeping native execution
-inside its selected CMake consumer graph.
-
-| clause | operation | resulting state | completion evidence |
-| --- | --- | --- | --- |
-| ETC-001 | README/provenanceをrunnable template rootへ統合する | copy sourceが一つになる | old document template absence、dry-run/template inventory |
-| ETC-002 | case model、registry、execution/failureを`cases.py`へ統合する | case ownerが一moduleになる | import graph、case success/failure tests |
-| ETC-003 | visualization ownerを`visualization.py`一つにする | notebook/module二重入口が消える | old notebook absence、status tests |
-| ETC-004 | artifact schema/I/Oを`run.py`、`cases.py`、`visualization.py`へ割り当てる | topic-local artifact framework fileが消える | atomic publication、schema/failure tests |
-| ETC-005 | `report/.gitkeep`と`result/.gitkeep`をmaterializeする | report/result rootsがfresh topicに存在する | create topic file inventory |
-| ETC-006 | topic-produced artifactを`result/<run-id>/raw`と`summary`へ分離する | 生結果とcompact evidenceが別ownerになる | result tree、manifest/required artifact readback |
-| ETC-007 | experiment-lifecycle skillから作成手順へ案内する | skill readerが手順へ到達する | public/canonical skill、catalog/tool command check |
-| ETC-008 | runner/docs/testsの旧pathを同じ変更で除去する | fallbackやstale consumerが残らない | forbidden-presence scan、focused suite |
+ETC-001/005/008: one source for package files, README and provenance; materialize report/result roots, with no fallback files. ETC-002/003/004/006: keep case, run and visualization owners separate and [verify the raw/summary split](#run-layout). ETC-007: use the existing [lifecycle Skill](../../agents/skills/experiment-lifecycle.md). C++ uses the same registry with its selected project-owned CMake graph.
 
 ## Module responsibility
 
 ### `cases.py`
 
-- `CaseSpec`、`CaseResult`とcross-field invariant
-- `CASES` registry
-- one-case worker extension point
-- case execution durationとfailure classification
-- JSON-compatible case record projection
-
-case codeはrun-level summary、atomic file publication、visualizationを所有しない。
+`CaseSpec` / `CaseResult` と相互制約、`CASES`、単一 worker、duration/failure と JSON-compatible record を所有。集約・書込み・可視化は所有しません。
 
 ### `run.py`
 
-- managed runner admission
-- run、raw、summary directory resolution
-- config/provenance completion readback
-- run-level state/summary/manifest type
-- atomic text/JSON/JSONL publication
-- case orchestrationとrun-level operational state
-- summary artifact digest readbackとfile snapshot identity
-
-独立`artifact_schema.py`と`artifact_io.py`は作らない。統合後もatomic replacement、typed terminal state、
-failure evidence、digest/readbackを維持する。
+managed admission、run/raw/summary path、config/provenance、run state/summary/manifest、case orchestration と atomic text/JSON/JSONL、digest/identity readback を所有します。`artifact_schema.py`/`artifact_io.py` を分離しません。
 
 ### `visualization.py`
 
-- visualization requested/blocked/success status
-- requested renderingのstatus JSONをatomicにpublication
-- not-requested statusは`summary.json`だけに記録し、status JSONは生成しない
-- topic固有rendererのextension point
-
-既定templateはnotebookを生成しない。topicが可視化を必要とする場合はmaterialized
-`visualization.py`をtopic内で実装する。
+topic 固有 renderer と requested/blocked/success を所有。選択時だけ status JSON を atomically publish し、not requested は `summary.json` にのみ記録。既定で notebook を生成しません。
 
 ## Run layout
 
@@ -189,51 +111,10 @@ operational stop condition など実行に必要な宣言だけを対象にす�
 
 ## Validation
 
-```text
-necessary_presence:
-  Python: README.md, provenance.toml, run.py, cases.py, visualization.py,
-          config.yaml, report/.gitkeep, result/.gitkeep
-  C++ single-case: README.md, provenance.toml, config.yaml, <topic>.cpp,
-                   run.py, visualization.py, selected CMake surface, report/.gitkeep,
-                   result/.gitkeep; cases.py absent
-  C++ multi-case: C++ single-case plus cases.py
+[package の実ファイル](#target-structure)と registry を照合します。C++ は selected CMake 入口一つ、single-case で `cases.py` 不在、multi-case は設定済み case と同一 target。source-free export は両 package を持ちます。旧 `templates/documents/experiment`、`case_model.py`、`case_execution.py`、`artifact_schema.py`、`artifact_io.py`、`visualize.ipynb`、root summary/cases fallback は置きません。
 
-forbidden_presence:
-  templates/documents/experiment,
-  case_model.py, case_execution.py, artifact_schema.py, artifact_io.py,
-  visualize.ipynb, root-level topic summary.json/cases.jsonl fallback
-
-sufficient_behavior:
-  C++ single-case lacks cases.py and emits one selected CMake surface,
-  C++ multi-case requires configured cases and launches the same native target,
-  source-free export contains both template packages,
-  materialized incomplete/success/failure run,
-  result/<run-id>/raw and summary readback,
-  atomic artifact/checksum tests,
-  project entrypoint readback
-```
-
-Targeted commands:
-
-```bash
-python3 -m pytest -q tests/tools/test_experiment_template_contracts.py
-cargo test --manifest-path tools/runtime/dispatch/agent-canon/Cargo.toml --test managed_experiment_native
-```
-
-## Design-to-Implementation Trace
-
-| clause | implementation | reverse evidence |
-| --- | --- | --- |
-| ETC-001/005/008 | template tree、checker | file inventoryとold path absence |
-| ETC-002 | `cases.py` | case model/execution tests |
-| ETC-003 | `visualization.py` | status and old notebook absence |
-| ETC-004/006 | `run.py` | atomic summary/raw tree tests |
-| ETC-007 | public/canonical skill、catalog/tool commands | routing alignment check |
-| C++ profile | `_cpp_template/`、template export manifest | selected CMake output、single/multi-case inventory、native launcher boundary |
+`python3 -m pytest -q tests/tools/test_experiment_template_contracts.py` と `cargo test --manifest-path tools/runtime/dispatch/agent-canon/Cargo.toml --test managed_experiment_native` は generated incomplete/success/failure、raw/summary の readback、atomic artifact/checksum と project 入口を検証します。
 
 ## DIC status
 
-ETC-001〜ETC-008はowner、target path、state、failure semantics、validationが固定され、implementation-ready
-である。C++ profileはconsumer-selected CMake surfaceとsource-free package boundaryを持つ。旧fileを
-compatibility import、copy、symlinkとして残す変更、sibling raw path、第二visualization entry、document
-template fallbackはdesign driftとしてrejectする。
+ETC-001..008 bind the selected template source, module owners, failures and validation. Retired files must not persist as compatibility imports, copies, symlinks or fallback results.

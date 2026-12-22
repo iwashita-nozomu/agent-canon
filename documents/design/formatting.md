@@ -16,11 +16,7 @@ downstream implementation ../../.vscode/settings.json editor formatting adapter
 
 ## Ownership and purpose
 
-AgentCanon keeps formatter settings as tracked, tool-native configuration at
-its root. This page owns their location and direct use; the mandatory execution
-boundary is [Validation Routing](../../ROOT_AGENTS.md#validation-routing).
-Keep that boundary in the common root rather than copying a second formatter
-checklist into every Skill.
+共有設定は下表の各ツール固有ファイルです。実行条件は [Validation Routing](../../ROOT_AGENTS.md#validation-routing) が所有します。
 
 | Surface | Configuration owner | Formatting operation |
 |----|----|----|
@@ -31,17 +27,11 @@ checklist into every Skill.
 | Markdown | Quarto's Pandoc GFM writer | [Markdown execution](#markdown-execution) |
 | VS Code integration | [Settings](../../.vscode/settings.json), [recommendations](../../.vscode/extensions.json) | Format on save for Python, C/C++/CUDA and Rust using the selected native formatter |
 
-Run commands from the repository's existing working context and name the edited
-files. Rust's language edition comes from the owning Cargo manifest and existing
-command, not a new runtime selector or a value copied into the shared style.
-A crate-wide command is appropriate only within the repository's accepted scope;
-do not expand a bounded edit to a whole-workspace reformat.
+既存の作業場所で編集対象だけを指定します。Rust edition は crate manifest から取り、crate 全体の整形はその範囲が承認されたときだけ行います。
 
 ### Markdown execution
 
-For every Markdown file in the requested work, use Quarto's Pandoc in the shared
-tool runtime to produce a GFM candidate in the writable task area. Emit YAML
-front matter through the GFM writer.
+対象 Markdown は Quarto の Pandoc で、書き込み可能な作業場所に front matter 付き GFM 候補を出力します。
 
 ``` bash
 quarto pandoc "$source" --from=gfm+tex_math_dollars+yaml_metadata_block \
@@ -81,34 +71,11 @@ verification.
 
 ## Engineering rationale
 
-The requirement is to keep the edited, validated, and submitted content aligned.
-Native configuration gives the editor and CLI the same formatting inputs without
-an AgentCanon-specific schema, dispatcher, wrapper, or configuration sync service.
-Ruff and rustfmt retain their ordinary style choices; clang-format uses its LLVM
-baseline. Only basic whitespace and style choices are written down, not a dump of
-every tool default or an exact toolchain version.
-
-EditorConfig covers whitespace rather than parsing source syntax. Its Markdown
-exception preserves meaningful hard breaks. Format on save reduces omission for
-editor changes, but CLI edits, generated files and conflict resolutions may not
-produce an editor save event. It therefore supplements, never replaces, actual
-formatter execution on the final edited content. A clean check result alone
-also does not establish that the write operation was performed.
-
-Put the actual command, target files, result and any execution limitation in the
-existing Issue/PR validation record as required by the shared boundary. No new
-receipt format, pre-commit framework, environment probe, or broad CI gate is
-needed. The existing Ruff lint overlays remain independent; this configuration
-does not add lint rules or suppress findings.
+The editor and CLI share native settings; do not create a dispatcher, extra schema or sync layer. EditorConfig handles whitespace, including Markdown hard breaks; format on save cannot cover CLI, generated or conflict edits. Run the selected formatter on the final content, and capture the scope, command, result and limits in the existing validation record. Lint overlays stay independent.
 
 ## Consumer adoption boundary
 
-These files are AgentCanon's maintained baseline, not permission to overwrite a
-consumer repository's formatting policy. When adoption is explicitly requested,
-use the applicable native settings in that consumer's own tracked configuration
-and preserve deliberate project overrides. Ordinary consumer work uses its
-already selected settings. No live AgentCanon dependency, symlink, automatic
-copy/sync, personal-dotfile requirement, or unrelated consumer migration is added.
+Do not change consumer policy without requested adoption. Keep existing consumer settings and deliberate overrides in that project's native tracked config, with no live AgentCanon dependency, sync or unrelated migration.
 
 ## Native references
 
