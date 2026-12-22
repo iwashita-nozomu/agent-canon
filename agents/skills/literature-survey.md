@@ -14,7 +14,7 @@ upstream design prose-reasoning-graph.md prose graph claim and evidence handoff 
 同じ主張を別の用語で扱う研究、原典、反証、適用条件を変える資料を探します。
 調査結果から仮定や検索語を見直し、結論を左右する不足を追います。
 
-書誌同定は[DOIメタデータ](../../tools/analysis/documents/literature_metadata.sh)、
+書誌同定は[DOIメタデータ](../../references/README.md#doi-metadata-lookup)、
 引用の連鎖を追う調査は[既存の外部スキル](README.md#installed-external-skill-handoffs)
 を利用できます。外部には公開可能な検索語だけを渡します。
 

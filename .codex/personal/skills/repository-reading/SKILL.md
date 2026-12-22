@@ -11,10 +11,4 @@ upstream design ../../../../agents/skills/repository-reading.md owner
 @dependency-end
 -->
 
-# repository-reading
-
-## Canonical Skill
-
-Canonical workflow and policy: [repository-reading](../../../../agents/skills/repository-reading.md).
-
-1. Read the canonical owner before applying this skill.
+Read the [canonical skill](../../../../agents/skills/repository-reading.md) before applying it.

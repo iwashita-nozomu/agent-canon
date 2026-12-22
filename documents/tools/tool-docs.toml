@@ -23,14 +23,6 @@ language = "rust"
 summary = "Short task-routing tool documentation."
 
 [[tool]]
-id = "html-artifact-access"
-classification = "public"
-tool = "tools/runtime/dispatch/agent-canon/src/html_artifact_access.rs"
-doc = "documents/tools/html_artifact_access.md"
-language = "rust"
-summary = "Remote HTML artifact browser-access command documentation."
-
-[[tool]]
 id = "oop-python-readability"
 classification = "public"
 tool = "tools/runtime/dispatch/agent-canon/src/oop/python/readability.rs"
@@ -63,28 +55,12 @@ language = "rust"
 summary = "Unified Rust CLI including Markdown documentation formatting and checks."
 
 [[tool]]
-id = "notebook-quality"
-classification = "internal"
-tool = "tools/runtime/dispatch/agent-canon/src/notebook_quality.rs"
-doc = "documents/tools/notebook_quality.md"
-language = "rust"
-summary = "Rust-native notebook quality checker for readable runnable demos."
-
-[[tool]]
 id = "check-algorithm-config-partition"
 classification = "internal"
 tool = "tools/runtime/dispatch/agent-canon/src/check_algorithm_config_partition.rs"
 doc = "documents/tools/check_algorithm_config_partition.md"
 language = "rust"
 summary = "Rust-native algorithm InitializeConfig/SolveConfig ownership and runtime-default checker."
-
-[[tool]]
-id = "render-dependency-manifest-graph"
-classification = "public"
-tool = "tools/runtime/dispatch/agent-canon/src/dependency_manifest_graph.rs"
-doc = "documents/tools/render_dependency_manifest_graph.md"
-language = "rust"
-summary = "Dependency manifest graph Markdown, DOT, and HTML renderer documentation."
 
 [[tool]]
 id = "export-codex-runtime-summary"
@@ -141,30 +117,6 @@ tool = "tools/runtime/dispatch/agent-canon/src/tool_proof_coverage.rs"
 doc = "documents/tools/tool_proof_coverage.md"
 language = "rust"
 summary = "Tool behavior and performance Lean proof-obligation coverage checker documentation."
-
-[[tool]]
-id = "cpp-source-canonical-ir"
-classification = "internal"
-tool = "tools/runtime/dispatch/agent-canon/src/cpp_source_canonical_ir.rs"
-doc = "documents/tools/cpp_source_canonical_ir.md"
-language = "rust"
-summary = "C++ source-only operational IR wrapper documentation."
-
-[[tool]]
-id = "cpp-template-to-lean"
-classification = "public"
-tool = "tools/runtime/dispatch/agent-canon/src/cpp_template_to_lean.rs"
-doc = "documents/tools/cpp_template_to_lean.md"
-language = "rust"
-summary = "Full C++ template source root to complete Lean evidence route documentation."
-
-[[tool]]
-id = "operational-ir-to-lean"
-classification = "internal"
-tool = "tools/runtime/dispatch/agent-canon/src/operational_ir_to_lean.rs"
-doc = "documents/tools/operational_ir_to_lean.md"
-language = "rust"
-summary = "Shared thin operational IR to Lean evidence renderer documentation."
 
 [[tool]]
 id = "check-proof-trace-alignment"

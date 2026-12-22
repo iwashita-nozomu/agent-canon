@@ -12,27 +12,90 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/catalog/t
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/convention_compliance.rs validates shared convention wiring
 @dependency-end
 -->
+
 # Dependency Tools And Licenses
+
+この文書は、AgentCanon が依存関係の解析、環境構築、検証で使う主な
+tool を人間向けにまとめます。機械可読の正本は次のままです。
+
+- AgentCanon 内部 tool の正本: `tools/catalog.yaml`
+- 外部 toolchain / compiled tool の正本: `agent-canon-environment.toml`
+- Docker / devcontainer への配置責務: [CONTAINER_OPERATIONS.md](../../CONTAINER_OPERATIONS.md)
+
+この文書は license advice ではありません。配布、再配布、商用利用、
+container image 公開、model weight 共有を行う前に、該当 version の
+package metadata、upstream license、distro copyright file、model card を再確認
+してください。
 
 ## Reader Map
 
-Tools and provenance are in [catalog](../../tools/catalog.yaml), [environment contract](../../agent-canon-environment.toml) and [image dependencies](../../bootstrap/container/image/dependencies.toml). This is a dated evidence index, not licensing advice.
+Use this document to answer which dependency-related tools and external runtime
+tools AgentCanon summarizes for readers, and where license evidence must be
+rechecked. Start with Source Relationship and Verification Policy, then read
+Staleness Risk before relying on a snapshot. The remaining sections group
+AgentCanon-owned dependency tools, runtime/environment tools, Rust crate
+snapshots, boundaries, and upstream license evidence.
 
 ## Source Relationship
 
-The index reads those manifests plus upstream/distro evidence; [container operations](../../CONTAINER_OPERATIONS.md) owns placement. Project-specific package or image dependencies belong to the project.
+この図は、文書がどの正本を読者向けの一覧へ射影しているかを示します。
+図は license authority を主張せず、source の責務境界だけを表します。
+
+```mermaid
+flowchart TD
+  catalog["tools/catalog.yaml"] --> doc["dependency-tools-and-licenses.md"]
+  env["agent-canon-environment.toml"] --> doc
+  container["CONTAINER_OPERATIONS.md"] --> doc
+  upstream["Upstream package or model license"] --> doc
+  doc --> readme["documents/tools/README.md"]
+  doc --> checks["docs check / dependency header checks"]
+```
 
 ## Verification Policy
 
-`local` = source metadata; `upstream` = official package/license checked on 2026-06-11; `distro` = distro copyright; `model-card` = weight/artifact terms, not software license; `unresolved` = not established. Inspect resolved crate licenses with `cargo metadata --manifest-path tools/runtime/dispatch/agent-canon/Cargo.toml --format-version 1`; inspect distro copyright paths with `dpkg-query -L <package>`. Recheck the actual release/package/model before any distribution or commercial use.
+- `local` は AgentCanon source tree 内の metadata で確認できる license です。
+- `upstream` は 2026-06-11 に upstream project / official package page で確認した
+  license です。
+- `distro` は Debian / Ubuntu などの package が持つ copyright file を確認する
+  必要がある license です。
+- `model-card` は software license ではなく、model artifact の card / repository が
+  authority です。
+- `unresolved` は local source だけでは license を断定しない entry です。
+
+再確認コマンドの例:
+
+```bash
+cargo metadata --manifest-path tools/runtime/dispatch/agent-canon/Cargo.toml --format-version 1 \
+  | jq -r '.packages[] | [.name, .version, (.license // "NOASSERTION")] | @tsv'
+
+dpkg-query -L <debian-package> | rg '/copyright$'
+sed -n '1,160p' /usr/share/doc/<debian-package>/copyright
+```
 
 ## Staleness Risk
 
-Changed versions, sources, base image, package managers, model selector, distribution scope, or missing evidence require rechecking. Changes to Dockerfile, dependency manifest or Cargo manifest trigger targeted refresh. Record the authoritative URL or local metadata path and evidence class; do not infer compatibility from this index.
+License information is a time-bound snapshot, not a permanent fact. Treat this
+table as stale and rerun the verification policy when any of these events occur:
+
+- a tool version, install source, default model selector, package manager, or
+  container base changes;
+- AgentCanon starts distributing a compiled binary, container image, packaged
+  archive, or bundled model artifact;
+- a PR changes `bootstrap/container/image/Dockerfile`,
+  `bootstrap/container/image/dependencies.toml`, or `tools/runtime/dispatch/agent-canon/Cargo.toml`;
+- an upstream license, model card, distro package copyright file, or package
+  metadata source is unavailable, inconsistent, or moved.
+
+The closeout rule for those changes is: refresh the relevant row in this
+document, record the source URL or local metadata path used, and state whether
+the license was verified from `local`, `upstream`, `distro`, `model-card`, or
+left `unresolved`. Do not claim license compatibility from this document alone.
 
 ## AgentCanon-Owned Dependency Tools
 
-All rows use the repository or Rust crate license as local evidence.
+この表の tool は AgentCanon repository 内の実装です。license は repository
+license の `LICENSE` と、Rust crate については `tools/runtime/dispatch/agent-canon/Cargo.toml`
+を根拠にします。
 
 | Tool | Command | Purpose | Writes | License Status |
 | --- | --- | --- | --- | --- |
@@ -41,7 +104,6 @@ All rows use the repository or Rust crate license as local evidence.
 | `check-dependency-header-format` | `bash tools/validation/semantic/dependencies/check_dependency_header_format.sh` | selected path の manifest context projection を検証します。 | no | local: Apache-2.0 |
 | `check-dependency-headers` | `tools/bin/agent-canon check-dependency-headers` | explicitly selected files の dependency manifest declaration と typed edge/path grammar を検証します。 | no | local: Apache-2.0 |
 | `check-dependency-graph` | `bash tools/analysis/dependencies/check_dependency_graph.sh` | dependency manifest graph、self reference、cycle、edit-scope expansion を検証します。 | no | local: Apache-2.0 |
-| `render-dependency-manifest-graph` | `tools/bin/agent-canon render-dependency-manifest-graph` | canonical dependency query から TSV / Graph IR / Markdown / DOT / HTML projection を生成します。 | yes | local: Apache-2.0 |
 
 ## AgentCanon Runtime And Environment Tools
 
@@ -93,11 +155,37 @@ All rows use the repository or Rust crate license as local evidence.
 
 ## Rust Crate Dependency Snapshot
 
-AgentCanon's crate license is Apache-2.0. The 2026-06-18 metadata snapshot recorded Apache-2.0, MIT, OR/AND variants involving BSD-2/3-Clause, Unlicense, Zlib, and Unicode-3.0; `yaml-rust2` reports MIT OR Apache-2.0. Snapshot only: regenerate from the actual lockfile/registry before distributing a binary or image.
+The AgentCanon Rust CLI declared its own license as Apache-2.0 in
+`tools/runtime/dispatch/agent-canon/Cargo.toml`. On 2026-06-18, `cargo metadata` for
+`tools/runtime/dispatch/agent-canon/Cargo.toml` reported these license families in direct and
+transitive crates:
+
+- Apache-2.0
+- MIT
+- MIT OR Apache-2.0 / MIT/Apache-2.0
+- (Apache-2.0 OR MIT) AND BSD-3-Clause
+- BSD-2-Clause OR Apache-2.0 OR MIT
+- Unlicense OR MIT
+- Zlib
+- Unicode-3.0, through `unicode-ident`
+
+The direct Rust CLI dependency `yaml-rust2` was added for catalog-backed YAML
+routing metadata parsing and reports `MIT OR Apache-2.0` in `cargo metadata`.
+
+The exact crate set is lockfile- and registry-dependent. Regenerate the snapshot
+with the command in [Verification Policy](#verification-policy) before publishing
+a binary distribution or container image.
 
 ## Boundary
 
-Do not turn this evidence index into another tool or version registry; verify current owner metadata, distro packages and model terms. Project-specific dependencies belong under the target project's environment/package ownership.
+- This document may summarize license evidence, but it does not replace
+  upstream license files or distro package metadata.
+- `tools/catalog.yaml` remains the structured catalog for AgentCanon-owned
+  tools. Do not copy every catalog entry into this page.
+- `agent-canon-environment.toml` remains the machine-readable source for shared
+  toolchain and compiled-tool expectations.
+- Project-specific dependencies belong in the derived repository's own
+  `docker/README.md`, package manifest, or environment documentation.
 
 ## Upstream License Evidence Checked
 

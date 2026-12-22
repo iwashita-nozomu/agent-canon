@@ -74,7 +74,7 @@ responsibility Documents Server Host Inventory Template for this repository.
 - `df -h`:
 - `mount`:
 - `docker version`:
-- `tools/bin/agent-canon server-readiness --layout <layout.toml>`:
+- layout の path・mount・選択 builder の確認結果:
 
 ## Gaps
 

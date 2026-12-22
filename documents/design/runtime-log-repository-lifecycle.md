@@ -29,7 +29,7 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/tests/runtime
 | source root / logical archive paths | AgentCanon source-root/path owners | path は durable locator、実体は runtime resolve | `agent_canon_source_root.rs`, `eval_archive_paths.rs` |
 | operator preflight | `runtime-log-archive-git` の `ensure`, `status`, `check-clean` | archive clone、fetch、branch、dirty state を準備・観測する。publication transaction は開始しない | CLI parser と `archive_status_summary` |
 | internal sync transaction | `runtime-log-archive-git` | stage→snapshot→commit→compare/rebase/push→readback の順序を実行する | `prepare_archive_transaction`, `stage_archive_paths`, `publish_prepared_archive`, `_compare_and_push`, `_verify_remote_archive_readback` |
-| legacy import / source deletion boundary | import command owner + external policy authority | `--delete-source` は legacy import-only。通常 sync/archive/push/ensure/status では authority がない | `LegacyImportPlan`, `_legacy_import_plan`, `_finalize_legacy_import` |
+| 旧ログ保持 | agent-canon-log | 既存ログを保持し、移行・削除を通常同期に含めない | [移行履歴](../runtime/runtime-log-archive-migration.md) |
 | design/implementation correspondence | [agents/internal-routines/design-implementation-correspondence.md](../../agents/internal-routines/design-implementation-correspondence.md) | clause fingerprint、target/validation digest、forward/reverse review を要求する | DIC routine |
 
 ## Exact Data / State Model
@@ -107,20 +107,7 @@ snapshot は source bytes を size/hash 付きで一度読み、同一 source �
 
 ### Legacy and retention
 
-外部固定 policy artifact は [agent-canon-log `docs/migration/legacy-inventory.json`](https://github.com/iwashita-nozomu/agent-canon-log/blob/9f10130184539beaebe8991bbcfb5665d476fbe5/docs/migration/legacy-inventory.json) である。merge `9f101301` の read-only inventory は次を固定する。
-
-| 証跡 | exact value | 意味 |
-| --- | ---: | --- |
-| `legacy_branch_count` | `42` | remote の全 legacy `logs/*` branch を preservation inventory に含む |
-| `observation_snapshot.remote_log_ref_count` | `42` | 同一 observation の remote ref 件数 |
-| `legacy_branches` | 42 rows | 各 branch の name、count、digest、head、tree を保存 |
-| `legacy_to_stable` | 42 keys | 各 legacy branch を stable branch `logs/github.com-iwashita-nozomu-agent-canon-log-b748513d5bba954b360f59d7` へ mapping し、status は `authority_required`、data move は未実施 |
-| `main_legacy_import.count` | `26` | main 側 `hook-runs/legacy-import` の保存観測。42 branch count と混同しない |
-| `mode` / blockers | `read_only` / 3 blockers | delete、merge、rewrite、migration は inventory の副作用ではない |
-
-従って現行 contract は「42 branch の preservation/inventory/mapping evidence を残す」までで、42 branch を自動 merge/delete しない。`tools/runtime/dispatch/agent-canon/src/log_policy.rs` は network retrieval と deterministic byte validation を分離し、merge `9f101301` の blob digest、42 rows、42 mappings、read-only blockers、main observation を機械的に readback する。migration は dry-run manifest、explicit authority、exact remote readback の三条件を満たす [documents/runtime/runtime-log-archive-migration.md](../runtime/runtime-log-archive-migration.md) の legacy-import route でのみ進む。retention/deletion の一般 policy は #4 owner であり、AgentCanon #461 は retention authority を発明しない。
-
-`--delete-source` は明示的な authority boundary である。現行 CLI でこの flag を持つのは `import-legacy`（hook JSONL）と `import-eval-results`（eval Markdown）の二つだけで、`ensure`、`status`、`check-clean`、`archive-agent-report(s)`、`sync`、`push` の parser/API にこの authority を追加しない。許可された legacy import は `LegacyImportPlan` と append-only `legacy-import/import-index.jsonl` を作り、`_finalize_legacy_import` が source/destination mapping、immutable copy、digest/readback、inventory、archive commit/tree/index、remote push/ref/blob readback の全てを確認した後に、mapped source files だけを削除する。いずれかが失敗した場合は source を保持する。flag の存在だけで deletion を正当化せず、operator の explicit authority と #4 policy evidence が必要である。
+AgentCanon は旧ログの移行・削除を実行しない。既存ログと履歴の保持・移行は agent-canon-log の責務である。2026-05-25 の旧 source-tree ログ移行は実施済みであり、42 branch の inventory は移行を許可しない過去の観測記録である。通常の起動・同期・評価でこの固定 inventory を再取得・検証する必要はない。移行が別途必要なら対象・元 head・保存先を確認し、明示的な権限に基づき転送・readback してから処置する。旧ログの削除は自動化しない。
 
 ## Invariants
 
@@ -133,16 +120,16 @@ snapshot は source bytes を size/hash 付きで一度読み、同一 source �
 - `RL-007` concurrent writer は lock と bounded compare/rebase を使い、force push と silent overwrite を許さない。
 - `RL-008` push 後に commit/tree/index/cursor/projection/remote ref を readback し、未照合を成功としない。
 - `RL-009` #4 policy の stable branch、merge、legacy inventory、retention/deletion authority と #461 consumer adapter の identity/root/snapshot/publication owner を混ぜない。
-- `RL-010` exact 42 legacy branch preservation/inventory/mapping evidence は #4 artifact の read-only observation として保持し、authority なしに merge/delete/migrate しない。
-- `RL-011` `--delete-source` は legacy import-only の explicit authority boundary であり、copy/readback/inventory/commit 後だけ mapped source に適用する。
+- `RL-010` 過去の inventory は履歴であり、通常動作の入力にしない。旧ログは authority なしに merge/delete/migrate しない。
+- `RL-011` AgentCanon のアーカイブ CLI は旧 source の削除を行わない。
 - `RL-012` retention deletion は external policy authority が選択した route でのみ実行し、AgentCanon は missing authority を blocked とする。
 - `RL-013` command order、state transition、remote relationship、identity override の変更は既存 snapshot/readback と比較し、design drift を implementation に流さない。
 - `RL-014` design handoff は `implementation_targets` と `validation_route` の ordered packet digest を持ち、observed packet が digest と違えば blocked である。
-- `RL-015` current implementation が override/remote relationship の検証、legacy copy/readback/inventory/commit 後の deletion order、または explicit authority boundary を満たさない場合、contract を緩和せず design drift として blocked にする。実装差異は override validation や deletion order の省略理由にならない。
+- `RL-015` override/remote relationship の検証および既存ログの保持を維持する。
 
 ## Side Effects
 
-preflight の clone/fetch/branch selection は `tools/runtime/dispatch/agent-canon/src/runtime_log_archive.rs:ensure` の operator-visible repository state を変え得るが、runtime log publication ではない。内部 transaction の stage/commit/push は archive repository の append-only state を変える。snapshot、digest、inventory、readback は deterministic evidence を生成する。legacy source deletion は上記 explicit authority が全 readback を通過した場合だけ許可され、通常 sync/push の副作用には含まれない。
+preflight の clone/fetch/branch selection は repository state の準備であり、publication ではない。内部 transaction の stage/commit/push は append-only state を変える。既存ログを削除しない。
 
 ## Failure Semantics
 
@@ -154,8 +141,7 @@ preflight の clone/fetch/branch selection は `tools/runtime/dispatch/agent-can
 | same destination with different digest | `collision` / `retained` | new snapshot identity または owner repair |
 | non-fast-forward | `retryable` | bounded fetch/rebase/compare。force push はしない |
 | commit/tree/index/cursor/projection/remote readback mismatch (`tools/runtime/dispatch/agent-canon/src/runtime_log_archive.rs`) | `retained` | receipt と source を保持し、exact identity を再検証 |
-| legacy branch not inventoried/mapped or external authority missing | `blocked` | #4 inventory/policy を参照し、migration/deletion を実行しない |
-| `--delete-source` outside legacy import or before readback | `blocked` | authority boundary violation。source は保持 |
+| 旧ログに別途移行が必要 | `blocked` | 通常の CLI では処置せず、明示的な権限と転送結果を確認する |
 | implementation target/validation route packet digest drift ([agents/internal-routines/design-implementation-correspondence.md](../../agents/internal-routines/design-implementation-correspondence.md)) | `blocked` | design routine で packet を再生成・再レビュー |
 
 ## Validation / Readback
@@ -177,7 +163,7 @@ tools/bin/agent-canon runtime-log-archive-git push
 tools/bin/agent-canon runtime-log-archive-git check-clean --porcelain
 ```
 
-`sync --no-push` は stage/snapshot/commit/compare の local evidence を作るが push/readback success を意味しない。成功判定は push 後の branch/remote ref/commit/tree/index/cursor/projection readback と retained-source check を含む。legacy import の `--delete-source` は mapping manifest、destination digest、commit/tree readback を別に記録してから source deletion を許可する。
+`sync --no-push` は stage/snapshot/commit/compare の local evidence を作るが push/readback success を意味しない。成功判定は push 後の branch/remote ref/commit/tree/index/cursor/projection readback と retained-source check を含む。既存ログの削除は行わない。
 
 ## Exact Implementation Links
 
@@ -190,8 +176,7 @@ tools/bin/agent-canon runtime-log-archive-git check-clean --porcelain
 | internal transaction | same file `prepare_archive_transaction`, `stage_archive_paths`, `snapshot_hook_spool_events`, `publish_prepared_archive`, `_compare_and_push`, `_verify_remote_archive_readback` | stage/snapshot/commit/push/ref/tree/blob readback order and retry tests |
 | immutable report snapshots | same file `report_snapshot_digest`, `_archive_agent_report_prepared`, `command_archive_agent_report` | content-addressed idempotence and collision tests |
 | concurrency | same file `PreparedArchiveTransaction`, `acquire_publication_attempt_lock`, `_rebase_to_remote`, `_compare_and_push` | two-writer retry without force and remote-ref readback test |
-| legacy import and flag boundary | same file CLI `import-legacy`, `import-eval-results`, `LegacyImportPlan`, `_legacy_import_plan`, `_finalize_legacy_import` | parser accepts `--delete-source` only on these legacy commands; append-only import index, commit/tree/index/remote readback, failure-retained source tests |
-| policy inventory / retention authority | external [PR #4 merge `9f101301`](https://github.com/iwashita-nozomu/agent-canon-log/commit/9f10130184539beaebe8991bbcfb5665d476fbe5), [`docs/migration/legacy-inventory.json`](https://github.com/iwashita-nozomu/agent-canon-log/blob/9f10130184539beaebe8991bbcfb5665d476fbe5/docs/migration/legacy-inventory.json); local verifier `log_policy.rs` | exact blob digest, 42 branch/ref rows, 42 mappings, read-only blockers, main observation; retrieval and deterministic validation remain separate |
+| 旧ログ保持 | [移行履歴](../runtime/runtime-log-archive-migration.md) | 既存ログを保持する。通常動作に固定 inventory の再取得を要求しない |
 | publication/readback | same file `publish_prepared_archive`, `command_push`, `command_sync`, `finalize_hook_spool_readback` | commit/tree/index/cursor/projection/remote-ref readback evidence |
 
 ## Exact #4 / #461 Owner Split
@@ -207,10 +192,10 @@ AgentCanon-log PR #4 (merge `9f101301`) owns archive policy, stable branch polic
 | `RL-004` | current preflight and transaction owner | `runtime-log-archive-git` CLI `ensure/status/check-clean`, `prepare_archive_transaction`, `stage_archive_paths`, `publish_prepared_archive`, `_verify_remote_archive_readback` | any preflight/transaction state or order change must preserve the split and exact sequence |
 | `RL-005..RL-006` | current snapshot/archive owner | `runtime-log-archive-git:report_snapshot_digest`, `:snapshot_hook_spool_events`, `:_archive_agent_report_prepared` | bytes, digest, idempotence, collision, or retention-on-failure changes cite clauses |
 | `RL-007..RL-008` | current concurrency/publication/readback owner | `runtime-log-archive-git:acquire_publication_attempt_lock`, `:_compare_and_push`, `:_verify_remote_archive_readback`, `:finalize_hook_spool_readback` | lock/retry/force/readback changes require lifecycle evidence |
-| `RL-009..RL-012` | external policy + current legacy command owner | #4 `docs/migration/legacy-inventory.json`; local `log_policy.rs:validate`; `runtime-log-archive-git:LegacyImportPlan`, `:_legacy_import_plan`, `:_finalize_legacy_import`; [documents/runtime/runtime-log-archive-migration.md](../runtime/runtime-log-archive-migration.md) | branch preservation, mapping, deletion, or retention changes require external authority, exact inventory evidence, and post-push readback |
+| `RL-009..RL-012` | external policy | [移行履歴](../runtime/runtime-log-archive-migration.md) | 旧ログ保持、通常同期から移行・削除を分離 |
 | `RL-013` | current command/readback owner | `runtime-log-archive-git:command_sync`, `:command_push`, `:command_check_clean`; [documents/runtime/runtime-log-archive.md](../runtime/runtime-log-archive.md) | public command/order/remote-readback changes are design drift until reviewed |
 | `RL-014` | universal correspondence routine | [agents/internal-routines/design-implementation-correspondence.md](../../agents/internal-routines/design-implementation-correspondence.md) | every implementation target and validation route packet carries ordered list plus digest; observed drift blocks |
-| `RL-015` | current identity/legacy owners and design review owner | `tools/runtime/dispatch/agent-canon/src/log_repository_identity.rs:source_repository_id_for_write`, `runtime-log-archive-git:command_import_legacy`, `:command_import_eval_results`, `:_finalize_legacy_import`, [agents/internal-routines/design-implementation-correspondence.md](../../agents/internal-routines/design-implementation-correspondence.md) | implementation mismatch cannot weaken override validation, explicit authority, copy/readback/inventory/commit-before-delete order |
+| `RL-015` | current identity owner | `tools/runtime/dispatch/agent-canon/src/log_repository_identity.rs:source_repository_id_for_write` | identity validation と保持方針を維持 |
 
 Reverse mapping rule: every changed implementation path, public command, identity field, remote relationship, archive state, branch/ref operation, snapshot field, lock/retry behavior, legacy disposition, retention reference, deletion boundary, or readback field must cite one or more `RL-*` clauses. A current implementation link without clause evidence is incomplete; a planned link is not a claim that production code or tests changed.
 
@@ -218,14 +203,12 @@ Reverse mapping rule: every changed implementation path, public command, identit
 
 | kind | statement | evidence / owner | status |
 | --- | --- | --- | --- |
-| request contract | #4/#461 owner split、stable identity/root/branch/snapshot/concurrency/legacy/retention、preflight/transaction split、42 evidence、delete boundary | user request; `RL-001..RL-015` | fixed |
-| external fixed evidence | merge `9f101301` inventory has exact 42 remote legacy refs, 42 mapping rows, main import observation, read-only blockers | [policy artifact](https://github.com/iwashita-nozomu/agent-canon-log/blob/9f10130184539beaebe8991bbcfb5665d476fbe5/docs/migration/legacy-inventory.json), `docs/migration/legacy-inventory.json` | checked |
-| current state | AgentCanon #461 consumer adapter exists for identity, root, paths, snapshots, locks, bounded push, legacy import parser, and readback | exact implementation links above; lifecycle tests | checked |
+| request contract | stable identity/root/branch/snapshot/concurrency/retention、preflight/transaction split | `RL-001..RL-015` | fixed |
+| current state | AgentCanon #461 consumer adapter exists for identity, root, paths, snapshots, locks, bounded push and readback | exact implementation links above; lifecycle tests | checked |
 | target state | external policy owns retention/deletion while AgentCanon owns consumer lifecycle and exact readback | [documents/runtime/runtime-log-archive.md](../runtime/runtime-log-archive.md), PR #4 | fixed |
 | packet contract | implementation targets and validation route are ordered logical lists with independent canonical digests | `agents/internal-routines/design-implementation-correspondence.md:Record` | fixed |
-| scope | this workstream implements the post-merge identity, legacy-finalize, policy-verifier, regression, and trace obligations without changing external policy ownership | git diff scope; implementation correspondence readback | explicit |
 | assumption | `normalization` means the validated `normalize_remote` procedure and stable id digest in `tools/runtime/dispatch/agent-canon/src/log_repository_identity.rs` | `RL-001`, `log_repository_identity.rs` | explicit |
 
 ## Clause IDs
 
-この文書の design clauses は `RL-001` から `RL-015` です。#4 policy owner と #461 consumer owner を混ぜる変更、stable identity を path/chat に戻す変更、42 legacy evidence を省略する変更、`--delete-source` を通常 sync/push に広げる変更、override validation や copy/readback/inventory/commit-before-delete order を現行実装との差異を理由に緩和する変更、immutable snapshot を mutable mirror に戻す変更、または exact command order を省略する変更は implementation ではなく design drift として扱います。
+この文書の design clauses は `RL-001` から `RL-015`。identity、immutable snapshot、readback、既存ログ保持および外部 policy owner の境界を維持する。

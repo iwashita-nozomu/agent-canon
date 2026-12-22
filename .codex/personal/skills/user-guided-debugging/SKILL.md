@@ -11,10 +11,4 @@ upstream design ../../../../agents/skills/user-guided-debugging.md owner
 @dependency-end
 -->
 
-# user-guided-debugging
-
-## Canonical Skill
-
-Canonical workflow and policy: [user-guided-debugging](../../../../agents/skills/user-guided-debugging.md).
-
-1. Read the canonical owner before applying this skill.
+Read the [canonical skill](../../../../agents/skills/user-guided-debugging.md) before applying it.

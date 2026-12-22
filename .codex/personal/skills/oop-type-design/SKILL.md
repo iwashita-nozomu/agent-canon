@@ -11,10 +11,4 @@ upstream design ../../../../agents/skills/oop-type-design.md owner
 @dependency-end
 -->
 
-# oop-type-design
-
-## Canonical Skill
-
-Canonical workflow and policy: [oop-type-design](../../../../agents/skills/oop-type-design.md).
-
-1. Read the canonical owner before applying this skill.
+Read the [canonical skill](../../../../agents/skills/oop-type-design.md) before applying it.

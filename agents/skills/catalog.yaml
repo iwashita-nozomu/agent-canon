@@ -695,12 +695,6 @@ skill_families:
       - [可視化]
       - [図示]
       reason: Codex skill metadata selection or an explicit public skill id owns route activation; prose remains context evidence
-      capabilities:
-        - id: dependency_manifest_graph
-          owner: code_visualization
-          phase: repo_changing
-          activation: explicit_capability
-          exclusive: true
   - id: html-output
     purpose: Produce polished browser-readable HTML artifacts only when HTML is explicit, including layout gates, optional ImageGen assets, and local/external browser server publication.
     canonical_doc: agents/skills/html-output.md

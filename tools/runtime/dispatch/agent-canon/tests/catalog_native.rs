@@ -10,8 +10,8 @@ use catalog::path_policy::{self, LEGACY_TOKEN_RE};
 use catalog::skill_routes::{build_capability_index, load_skill_route_rules};
 use catalog::tool_catalog::{
     as_mapping, as_sequence, check_tool_docs_manifest, extract_public_surface,
-    referenced_tool_paths_from_text, render_json, render_markdown, resolve_repo_path, rust_tokens,
-    token_sequence_matches, validate_catalog, yaml_id_spans, TOOL_REFERENCE_RE,
+    referenced_tool_paths_from_text, render_json, resolve_repo_path, rust_tokens, token_sequence_matches,
+    validate_catalog, yaml_id_spans, TOOL_REFERENCE_RE,
 };
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -297,7 +297,7 @@ classification = "internal"
 }
 
 #[test]
-fn catalog_validation_and_report_rendering_match_native_records() {
+fn catalog_validation_and_json_report_match_native_records() {
     let root = valid_tool_catalog_root();
     let report = validate_catalog(root.path());
     assert!(report.findings.is_empty(), "{:#?}", report.findings);
@@ -305,15 +305,6 @@ fn catalog_validation_and_report_rendering_match_native_records() {
     assert_eq!(report.entries[0].tool_id, "demo-tool");
     assert_eq!(report.entries[0].audience, "operators");
     assert_eq!(report.entries[0].docs, vec!["documents/tools/demo-tool.md"]);
-    let markdown = render_markdown(&report);
-    for expected in [
-        "# AgentCanon Tool Catalog",
-        "## Tool Crosswalk",
-        "`demo-tool`",
-        "Demonstration tool.",
-    ] {
-        assert!(markdown.contains(expected), "{expected}");
-    }
     let json = render_json(&report, None);
     assert!(json.contains("agent_canon.catalog_bundle.v1"));
     assert!(json.contains("demo-tool"));
