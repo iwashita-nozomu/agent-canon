@@ -1,7 +1,6 @@
 // @dependency-start
 // contract implementation
 // responsibility Reads bounded Git command output for native repository diagnostics.
-// upstream implementation notebook_quality.rs supplies the existing concurrent pipe-drain pattern
 // @dependency-end
 
 use std::io::Read;

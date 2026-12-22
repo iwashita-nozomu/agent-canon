@@ -30,7 +30,6 @@
 // downstream implementation python_text.rs shares Python-compatible Unicode string trimming
 // downstream implementation surface_manifest.rs provides native source classification snapshots
 // downstream implementation structured_analysis.rs routes structured prose/document analysis commands
-// downstream implementation notebook_quality.rs validates notebook quality as readable runnable demos
 // downstream implementation result_logs/mod.rs converts and summarizes JSONL result records
 // downstream implementation historical_skill_usage.rs reads archived skill-usage history
 // downstream implementation eval_accumulation_check.rs validates accumulated hook and eval results
@@ -53,7 +52,6 @@ mod dependency_manifest;
 mod github_workflow_check;
 mod graph;
 pub mod graph_client;
-mod notebook_quality;
 mod python_algorithm_contract;
 mod python_ast;
 use agent_canon::python_cli_integer;
@@ -104,7 +102,6 @@ Commands:
   codex-config --source-config <path> [hook-marketplace] | --remove-guidance | --rtk-home <home>
   run-evaluation (--run-id ID|--report-dir PATH) [options]
   codex-hook [EVENT|--group EVENT] [--contract|--list]
-  notebook-quality [paths...] [--root <repo-root>] [--changed|--all] [--format text|json]
   generated-artifact-guard [--root <repo-root>]
   check-algorithm-config-partition [--root <repo-root>] [--exclude <pattern>]... [--format text|json] [--fail-on-finding] [--fail-on-default] [paths...]
   responsibility-scope [--root <repo-root>] [--manifest <path>] [--format text|json] [--path <path>]...
@@ -429,10 +426,6 @@ fn main() {
 
     if args.len() >= 2 && args[1] == "artifact-identity" {
         std::process::exit(agent_canon::artifacts::artifact_identity::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == "notebook-quality" {
-        std::process::exit(notebook_quality::run(&args[2..]));
     }
 
     if args.len() >= 2 && args[1] == "python-algorithm-contract-check" {

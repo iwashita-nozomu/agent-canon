@@ -1568,25 +1568,6 @@ entries:
       - tests/tools/test_save_experiment_result_annex.py
 
 
-  - id: notebook-quality
-    summary: Validates notebooks as readable runnable demos instead of fine-grained tests.
-    path: tools/runtime/dispatch/agent-canon/src/notebook_quality.rs
-    family: validation
-    role: checker
-    status: canonical
-    command: tools/bin/agent-canon notebook-quality --all
-    dispatch: {runtime: rust, argv: ["tools/bin/agent-canon", "notebook-quality", "--all"]}
-    writes: false
-    default_wiring:
-      ci: true
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-      - documents/tools/notebook_quality.md
-    tests:
-      - tools/runtime/dispatch/agent-canon/tests/notebook_quality_native.rs
-
   - id: extract-docx
     public: true
     summary: Decomposes an authorized DOCX into a searchable and auditable reference bundle.
