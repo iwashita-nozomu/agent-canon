@@ -140,7 +140,6 @@ Commands:
   run-accumulated-agent-evals [options]
   update-latest-result RESULT_ROOT --variant VARIANT [--result-dir PATH]
   parent-repository-audit <list|check> --root ROOT [options]
-  html-artifact-access REPORT_PATH [options]
   sync-experiment-registry-context --topic TOPIC [options]
   environment-dependencies <validate|dry-run|install|boundary|project-install|image-install|image-verify> [options]
   chatgpt-codex-route --input <packet.json|->
@@ -256,9 +255,6 @@ fn main() {
     }
     if args.len() >= 2 && args[1] == "parent-repository-audit" {
         std::process::exit(agent_canon::parent_repository_audit::run(&args[2..]));
-    }
-    if args.len() >= 2 && args[1] == "html-artifact-access" {
-        std::process::exit(agent_canon::html_artifact_access::run(&args[2..]));
     }
     if args.len() >= 2 && args[1] == "environment-dependencies" {
         std::process::exit(agent_canon::environment_dependencies::run_cli(&args[2..]));
