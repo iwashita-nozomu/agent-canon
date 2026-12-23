@@ -16,9 +16,8 @@ version = 1
 [toolchain.rust]
 owner = "agent-canon"
 install_surface = "bootstrap/container/image/dependencies.toml"
-manual_install_summary = "Use bootstrap.sh to build or reuse the shared image-owned Rust toolchain."
+manual_install_summary = "Native distribution does not require Docker; explicit archive start uses the legacy image toolchain."
 manual_install_commands = [
-  "bash bootstrap.sh --control-parent-root <parent> install",
   "bash bootstrap.sh --control-parent-root <parent> start",
 ]
 required_binaries = [

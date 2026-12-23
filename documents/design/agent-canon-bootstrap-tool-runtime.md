@@ -52,7 +52,7 @@ Bootstrap alone manages these fixed paths. `runtime_boundary.rs` rejects source-
 
 The native CLI bypasses `bootstrap.sh`; [operator routes](../runtime/bootstrap-runtime.md#one-command-family) use installed absolute bootstrap, explicit install/control root and registered target, not cwd. Host Docker/Git adapters launch the resident controller through `docker exec`; Docker absence is typed `runtime_unavailable`, never a host Python/Cargo fallback.
 
-Install/update/status create or read back verified image/resident state. Sync holds `replacement.lock` once, fetches `origin main`, resets installed `main` with `checkout --force -B main FETCH_HEAD`, selects source-sync/env-key state and changes owned resident, links or timer only if needed. GC dry-run does no setup/chmod; real GC under the lock deletes only stale owned exact IDs/references and joins Host and resident GC in the receipt.
+Ordinary install/update distribute host configuration. Sync updates installed main and native distribution without replacing a resident. Explicit archive start/status maintain their image state. GC dry-run does no setup/chmod; real GC under the lock deletes only stale owned exact IDs/references and joins Host and resident GC in the receipt.
 
 The resident emits a strict `mounts.tsv` allowlist; Host validates scope and destination before replacement. Target removal commits the registry first, replaces the owned resident, and succeeds only if both registry and mount set equal `T - {d}`. Report an unregistered digest before requiring a nonexistent mount. Replacement failure remains nonzero and uses the existing recovery path, without altering any foreign resident. [Target regressions](../../tests/bootstrap/test_target_remove.py) exercise the contract, not live Docker acceptance.
 
@@ -68,7 +68,7 @@ Successful target add/remove rebuilds `agent-canon.rollback-plan.v1` from rollba
 
 Build one digest-pinned Ubuntu 24.04 image per supported platform. `bootstrap/container/image/Dockerfile` runs one apt update and installs manifest dependencies in one layer, then assets/materializer and native CLI/Python provider at `/usr/local/bin`. Keep offline Rust tooling/Cargo archives and indices; install loads them into shared cache, not a project/task image, container, venv, toolchain or volume. BuildKit owns compilation cache.
 
-Receipts bind manifest, observed Rust source, Cargo.lock and binary digest/version. Image keys cover Dockerfile, context exclusions and declared inputs; CI runs shared tools on each supported image before release. Install/sync/update select the keyed image and verify its tools. No legacy editor/post-create/GPU/Compose/workspace setup is included.
+Receipts bind manifest, observed Rust source, Cargo.lock and binary digest/version. Image keys cover Dockerfile, context exclusions and declared inputs; CI runs shared tools on each supported image before release. Explicit archive image operations select the keyed image and verify their tools. No legacy editor/post-create/GPU/Compose/workspace setup is included.
 
 Required runtime options: `--read-only --cap-drop=ALL --security-opt=no-new-privileges --network=none --cpus=2 --memory=4g --pids-limit=512` plus tmpfs `/tmp`. Mount source read-only at `/opt/agent-canon/source`, and writable cache at `/var/lib/agent-canon/cache`. Run shipped tools from `/usr/local/bin`.
 
@@ -144,7 +144,7 @@ Analysis runs with source read-only; explicit target writes need their own capab
 
 ## Skill Installation
 
-Isolated `codex prepare` does not edit global `$CODEX_HOME`: runtime `codex-home/` gets verified manifest links for skills/agents/hooks/config. Host links target the live install checkout, while resident validates canonical image source. The project-launcher uses this isolated home for that process; it does not materialize template `.codex`, symlinks or vendored source or require starting Codex from the AgentCanon clone.
+The user owns Codex home and session startup. The distribution does not create its own isolated session runtime.
 
 Host install/update with explicit `$HOME` manages the configured Skill projections and individual agent/config files. See [runtime operations](../runtime/bootstrap-runtime.md) for the current placement and migration/uninstall behavior. Preserve unrelated hooks, auth, sessions, history, cache, plugins, rules, MCP, TUI/trust, other links and regular paths. Normal Git updates need no relinking. Report that existing sessions are not refreshed automatically and verify the selected surfaces in a new session. Project `AGENTS.md` remains project-owned.
 
@@ -152,9 +152,9 @@ Host install/update with explicit `$HOME` manages the configured Skill projectio
 
 Use existing producers and `runtime-log-archive-git`, not a second publisher. `eval collect` in the tool container writes external `agent_canon.eval_collection.v1` with run/task IDs, source repo/HEAD, AgentCanon revision/tool digest, family status, metrics, timestamp and `source_tree_unchanged`.
 
-`eval sync` verifies collection and generation in resident and writes body-free external spool TSV. Only Host resolves the mount and runs the credentialed archive owner once; resident has no network, credentials or archive checkout. Preserve spool and failure receipt when offline. After non-force push require remote-ref/tree/blob digest readback. Successful `exec` uses the same Host handoff for private feedback. Use the existing bare-remote test for collect→spool→commit→push→fetch/readback, duplicate no-op and conflict.
+`eval sync` verifies collection and generation in resident and writes body-free external spool TSV. Only Host resolves the mount and runs the credentialed archive owner once; resident has no network, credentials or archive checkout. Preserve spool and failure receipt when offline. After non-force push require remote-ref/tree/blob digest readback. Private Issue receipt staging uses the existing Host handoff for archive publication. Use the existing bare-remote test for collect→spool→commit→push→fetch/readback, duplicate no-op and conflict.
 
-Bootstrap sync adds no candidate checkout, second lock, local build or Git rollback. Image failure leaves the old resident running; failed resident update does not roll Git back, and uses only resident-owner rollback.
+Source sync does not start or replace the legacy archive resident. An already running archive can drain pending records; stopped archive state remains untouched.
 
 ## Tracked Reports Migration
 

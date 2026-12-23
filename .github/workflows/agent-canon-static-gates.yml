@@ -44,10 +44,10 @@ jobs:
           git --git-dir="${candidate_bare}" symbolic-ref HEAD refs/heads/main
           git clone --no-local --branch main --single-branch "${candidate_bare}" "${candidate_source}"
 
-      - name: Start one shared tool runtime
+      - name: Start archive-only evaluation runtime
         id: start_runtime
         run: |
-          "${AGENT_CANON_CANDIDATE_SOURCE}/bootstrap.sh" --control-parent-root "${AGENT_CANON_CONTROL_PARENT_ROOT}" install
+          "${AGENT_CANON_CANDIDATE_SOURCE}/bootstrap.sh" --control-parent-root "${AGENT_CANON_CONTROL_PARENT_ROOT}" start
 
       - name: Collect main records for the archive
         run: |

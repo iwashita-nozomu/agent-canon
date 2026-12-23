@@ -30,8 +30,7 @@ and review the final diff for remaining dependencies.
 
 ## Runtime bootstrap
 
-Use the [installed bootstrap](agent-canon-bootstrap.md#command-shape) for
-shared commands and lifecycle operations. Keep analysis read-only and place
+Use native commands directly; the [installed bootstrap](agent-canon-bootstrap.md#command-shape) distributes the setup and maintains its own archive. Keep analysis read-only and place
 runtime artifacts outside source. For writes, honor the tool's authorized
 root and paths and confirm the resulting changes.
 

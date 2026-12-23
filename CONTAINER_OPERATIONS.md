@@ -12,7 +12,7 @@ downstream implementation tools/runtime/dispatch/agent-canon/tests/bootstrap_run
 @dependency-end
 -->
 
-The standalone AgentCanon tool runtime is separate from project development, builds, tests, GPU and Compose; each project owns those routes.
+The retained AgentCanon runtime is only for legacy internal evaluation and archive publication. Host-side distribution, native tools and Codex do not require a resident. Projects own their development, builds, tests, GPU and Compose.
 
 ## Operating boundary
 

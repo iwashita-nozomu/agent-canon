@@ -206,7 +206,7 @@ current hook integration still uses the shared runtime described below.
 
 ## Quick install
 
-The commands below manage the shared tool runtime. The native Rust CLI and
+The commands below distribute host-side skills, roles and settings. Ordinary install and update do not start a container. The native Rust CLI and
 Codex plugin use the separate distribution routes above. Set the paths to the
 existing AgentCanon installation, authorized control root, and target project.
 
@@ -223,19 +223,16 @@ The shared image includes RTK by default. For a personal installation, use
 installs RTK there and registers its hook in the default Codex home.
 Existing user decisions to disable the hook take precedence.
 
-For a new runtime only, install it and register the target. Reuse both on
-later sessions. Runtime state is under the control root's `.runtime/`.
+Install the checked-out distribution. Ordinary project work does not register a target.
 
 ```bash
 "$BOOTSTRAP" "${COMMON[@]}" install
-"$BOOTSTRAP" "${COMMON[@]}" target add --root "$PROJECT_ROOT" --mode read-only
 ```
 
 Start standard Codex directly (CLI or application). Ordinary project execution does not use AgentCanon.
 
-Choose other operations only for their purpose: `codex prepare` for preparation
-without launching, `status` for diagnosis, `update` for an intentional update,
-and `eval collect`/`eval sync` for selected evidence collection and delivery.
+Choose other operations only for their purpose: `status` for diagnosis, `update` for source and native distribution updates,
+and `eval collect`/`eval sync` for selected evidence collection and delivery. The legacy archive-only evaluation environment is started explicitly with `start` and registered only for that operation.
 `stop`, `gc`, and `uninstall` are separate lifecycle actions. Use `gc --dry-run`
 to inspect cleanup targets before an authorized cleanup; ordinary startup and
 completion do not require cleanup.
@@ -266,10 +263,6 @@ targets, and SQLite state are external runtime artifacts and must not appear as
 implicit writes beneath the source checkout. This includes `__pycache__` and
 tool-generated report directories.
 
-`codex prepare` installs verified skills, agents, hooks, and configuration as
-manifest-managed links under the selected runtime root's isolated `codex-home`.
-It remains separate from the global Codex links below; Codex is started directly by the user. Conflicting pre-existing paths fail
-closed, and uninstall removes only links owned by this installation.
 
 When the explicit control root is `$HOME`, `install` and `update` also converge
 these user-facing links:
@@ -281,11 +274,6 @@ these user-facing links:
 
 The catalog-owned `~/agent-canon/.codex/personal/skills/` adapters are tracked
 in Git. A Git update refreshes them through the existing directory link.
-`codex prepare` uses the same adapters through its isolated
-`codex-home/skills/agent-canon` link. Maintainers commit changes to discovery
-metadata and its generated adapters together using the native
-[skill shim materializer](documents/tools/agent-canon.md#commands).
-
 AgentCanon supplies the common section of `ROOT_AGENTS.md` through
 [`developer_instructions`](https://developers.openai.com/codex/config-reference/)
 in `~/.codex/config.toml`. The installer marks its default with `# AgentCanon`.

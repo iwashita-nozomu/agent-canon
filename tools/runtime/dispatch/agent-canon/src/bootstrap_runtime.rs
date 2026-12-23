@@ -297,14 +297,13 @@ fn parse_operation_args(operation: &str, args: &[String]) -> Result<ParsedOperat
     let mut flags = BTreeSet::new();
     let mut remainder = Vec::new();
     let (suboperation, start, positional_count) = match operation {
-        "target" | "tool" | "eval" | "task" | "codex" => {
+        "target" | "tool" | "eval" | "task" => {
             let value = args.first().map(String::as_str).unwrap_or_default();
             let valid = match operation {
                 "target" => ["add", "remove"].contains(&value),
                 "tool" => value == "run",
                 "eval" => ["collect", "sync"].contains(&value),
                 "task" => ["admit", "release"].contains(&value),
-                "codex" => value == "prepare",
                 _ => false,
             };
             if !valid {
@@ -1454,13 +1453,6 @@ impl BootstrapRuntime {
                 )),
             },
             "gc" => self.gc(args.flags.contains("--dry-run")),
-            "codex" => match args.options.get("--codex-operation").map(String::as_str) {
-                Some("prepare") => self.codex_prepare(),
-                _ => Err(BootstrapError::new(
-                    "container_control_unsupported",
-                    "unsupported Codex operation in resident controller",
-                )),
-            },
             other => Err(BootstrapError::new(
                 "container_control_unsupported",
                 format!("{other} requires host-owned Docker or a project execution plane"),
@@ -1597,9 +1589,6 @@ impl BootstrapRuntime {
                 Some(&state),
             ))
         })?;
-        if operation == "install" {
-            let _ = self.codex_prepare()?;
-        }
         Ok(result)
     }
 
@@ -2836,115 +2825,6 @@ impl BootstrapRuntime {
         })
     }
 
-    fn codex_prepare(&self) -> Result<Value> {
-        self.locked(|| {
-            let mut state = self.read_state()?;
-            self.fs.ensure_directory(&self.paths.codex_home, 0o700)?;
-            let skills = self.paths.repository_root.join(".codex/personal/skills");
-            let skills_meta = fs::symlink_metadata(&skills).map_err(|_| BootstrapError::new("skill_source_missing", skills.display().to_string()))?;
-            if skills_meta.file_type().is_symlink() || !skills_meta.is_dir() {
-                return Err(BootstrapError::new("skill_source_missing", skills.display().to_string()));
-            }
-            let projection_root = env::var("AGENT_CANON_HOST_INSTALL_ROOT").ok().filter(|value| !value.trim().is_empty()).map(|value| {
-                if !Path::new(&value).is_absolute() || value.chars().any(char::is_control) {
-                    Err(BootstrapError::new("codex_projection_root_invalid", "host install root must be an absolute path without controls"))
-                } else { Ok(PathBuf::from(value)) }
-            }).transpose()?;
-            let link_source = |source: &Path| {
-                if let (Some(projection), Ok(relative)) = (&projection_root, source.strip_prefix(&self.paths.repository_root)) {
-                    projection.join(relative)
-                } else { source.to_path_buf() }
-            };
-            let mut desired = vec![("skills".to_string(), "agent-canon".to_string(), skills.clone(), link_source(&skills))];
-            for (surface, source) in [
-                ("agents", self.paths.repository_root.join(".codex/agents")),
-                ("hooks", self.paths.repository_root.join(".codex/hooks")),
-                ("config", self.paths.repository_root.join(".codex/config.toml")),
-            ] {
-                if fs::symlink_metadata(&source).is_ok() {
-                    let metadata = fs::symlink_metadata(&source).map_err(|error| BootstrapError::new("codex_source_invalid", error.to_string()))?;
-                    if metadata.file_type().is_symlink() {
-                        return Err(BootstrapError::new("symlink_path_rejected", format!("Codex source is a symlink: {}", source.display())));
-                    }
-                    desired.push((surface.to_string(), source.file_name().unwrap_or_default().to_string_lossy().to_string(), source.clone(), link_source(&source)));
-                }
-            }
-            let private_skills = self.paths.runtime_root.join("private-skills");
-            if fs::symlink_metadata(&private_skills).is_ok_and(|metadata| metadata.is_dir() && !metadata.file_type().is_symlink()) {
-                let mut private_files = Vec::new();
-                collect_regular_files(&private_skills, &private_skills, &mut private_files)?;
-                private_files.sort();
-                for source in private_files {
-                    let relative = source.strip_prefix(&private_skills).map_err(|error| BootstrapError::new("codex_source_invalid", error.to_string()))?.to_string_lossy().to_string();
-                    desired.push(("skills".to_string(), relative, source.clone(), source));
-                }
-            }
-            let desired_targets = desired.iter().map(|(surface, relative, _, _)| {
-                if surface == "config" {
-                    self.paths.codex_home.join(relative)
-                } else {
-                    self.paths.codex_home.join(surface).join(relative)
-                }
-            }).collect::<BTreeSet<_>>();
-            let previous_manifest = self.paths.codex_home.join("manifest.json");
-            let previous_entries = if let Some(bytes) = self.fs.read(&previous_manifest, "Codex manifest")? {
-                let manifest: Value = serde_json::from_slice(&bytes).map_err(|_| BootstrapError::new("codex_manifest_invalid", "runtime-local Codex manifest is invalid"))?;
-                manifest.get("links").and_then(Value::as_array).cloned().unwrap_or_default()
-            } else { Vec::new() };
-            let mut stale_links = Vec::new();
-            for entry in previous_entries {
-                if entry.get("managed").and_then(Value::as_bool) != Some(true) { continue; }
-                let Some(target_value) = entry.get("target").and_then(Value::as_str) else { continue; };
-                let target = PathBuf::from(target_value);
-                if desired_targets.contains(&target) || !target.starts_with(&self.paths.codex_home) { continue; }
-                let Some(source_value) = entry.get("source").and_then(Value::as_str) else { continue; };
-                if let Ok(metadata) = fs::symlink_metadata(&target) {
-                    if metadata.file_type().is_symlink() {
-                        let existing = fs::read_link(&target).map_err(|error| BootstrapError::new("codex_manifest_invalid", error.to_string()))?;
-                        let actual = if existing.is_absolute() { existing } else { target.parent().unwrap_or(&self.paths.codex_home).join(existing) };
-                        if actual.as_path() == Path::new(source_value) {
-                            self.fs.remove_entry(&target)?;
-                            stale_links.push(target.to_string_lossy().to_string());
-                        }
-                    }
-                }
-            }
-            let mut links = Vec::new();
-            for (surface, relative, source, published_source) in desired {
-                let target = if surface == "config" { self.paths.codex_home.join(&relative) } else { self.paths.codex_home.join(&surface).join(&relative) };
-                if let Some(parent) = target.parent() { self.fs.ensure_directory(parent, 0o700)?; }
-                #[cfg(unix)]
-                let mut created = false;
-                #[cfg(not(unix))]
-                let created = false;
-                match fs::symlink_metadata(&target) {
-                    Ok(metadata) if metadata.file_type().is_symlink() => {
-                        let existing = fs::read_link(&target).map_err(|error| BootstrapError::new("skill_collision", error.to_string()))?;
-                        let expected = published_source.clone();
-                        let actual = if existing.is_absolute() { existing } else { target.parent().unwrap_or(&self.paths.codex_home).join(existing) };
-                        if actual != expected { return Err(BootstrapError::new("skill_collision", format!("managed Codex target already exists: {}", target.display()))); }
-                    }
-                    Ok(_) => return Err(BootstrapError::new("skill_collision", format!("managed Codex target already exists: {}", target.display()))),
-                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                        #[cfg(unix)]
-                        std::os::unix::fs::symlink(&published_source, &target).map_err(|error| BootstrapError::new("skill_link_failed", error.to_string()))?;
-                        #[cfg(not(unix))]
-                        return Err(BootstrapError::new("skill_link_failed", "Codex skill links require a symlink-capable platform"));
-                        #[cfg(unix)]
-                        {created = true;}
-                    }
-                    Err(error) => return Err(BootstrapError::new("skill_link_failed", error.to_string())),
-                }
-                links.push(json!({"surface":surface,"source":published_source,"validation_source":source,"relative":relative,"target":target,"created":created,"managed":true}));
-            }
-            self.atomic_json(&previous_manifest, &json!({"schema":"agent-canon.managed-codex-home.v1","source_root":projection_root.as_ref().unwrap_or(&self.paths.repository_root),"manifest_digest":self.manifest_digest,"stale_links_removed":stale_links,"links":links}), 0o600)?;
-            state["managed_links"] = Value::Array(links.clone());
-            self.write_state(&mut state)?;
-            let current = state.get("state").and_then(Value::as_str).unwrap_or("uninstalled").to_string();
-            self.result(self.receipt("codex_prepare", "ok", "codex_home_ready", (Some(&current), Some(&current)), json!({"codex_home":self.paths.codex_home,"links":links,"requires_new_session":true}), Some(&state)))
-        })
-    }
-
     fn gc(&self, dry_run: bool) -> Result<Value> {
         self.locked(|| {
             let mut state = self.read_state()?;
@@ -3456,41 +3336,6 @@ fn copy_tree(filesystem: &RuntimeFs, source: &Path, destination: &Path) -> Resul
     Ok(count)
 }
 
-fn collect_regular_files(root: &Path, directory: &Path, output: &mut Vec<PathBuf>) -> Result<()> {
-    let metadata = fs::symlink_metadata(directory)
-        .map_err(|error| BootstrapError::new("codex_source_invalid", error.to_string()))?;
-    if metadata.file_type().is_symlink() || !metadata.is_dir() {
-        return Err(BootstrapError::new(
-            "codex_source_invalid",
-            format!("unsafe Codex source directory: {}", directory.display()),
-        ));
-    }
-    for entry in fs::read_dir(directory)
-        .map_err(|error| BootstrapError::new("codex_source_invalid", error.to_string()))?
-    {
-        let path = entry
-            .map_err(|error| BootstrapError::new("codex_source_invalid", error.to_string()))?
-            .path();
-        let metadata = fs::symlink_metadata(&path)
-            .map_err(|error| BootstrapError::new("codex_source_invalid", error.to_string()))?;
-        if metadata.file_type().is_symlink() {
-            continue;
-        }
-        if metadata.is_dir() {
-            collect_regular_files(root, &path, output)?;
-        } else if metadata.is_file() {
-            if !path.starts_with(root) {
-                return Err(BootstrapError::new(
-                    "codex_source_invalid",
-                    "Codex source escaped its owner directory",
-                ));
-            }
-            output.push(path);
-        }
-    }
-    Ok(())
-}
-
 fn eval_export_complete(
     filesystem: &RuntimeFs,
     reports: &Path,
@@ -3997,8 +3842,6 @@ fn source_identity(options: &BTreeMap<String, String>) -> Result<Value> {
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
-    #[cfg(unix)]
-    use std::os::unix::fs::MetadataExt as StdMetadataExt;
     use std::os::unix::fs::PermissionsExt as StdPermissionsExt;
     use std::sync::{Mutex, MutexGuard};
 
@@ -4403,80 +4246,7 @@ mod tests {
         assert!(bounded_preview(&"あ".repeat(600), 512).chars().count() <= 512);
     }
 
-    #[cfg(unix)]
-    #[test]
-    fn codex_prepare_uses_one_directory_link_and_preserves_link_identity() {
-        let fixture = Fixture::new();
-        fixture.install();
-        let first = fixture.runtime.codex_prepare().expect("prepare Codex home");
-        assert_eq!(first["code"], "codex_home_ready");
-        let link = fixture.runtime.paths.codex_home.join("skills/agent-canon");
-        let expected = fixture
-            .runtime
-            .paths
-            .repository_root
-            .join(".codex/personal/skills");
-        assert_eq!(fs::read_link(&link).expect("skills link"), expected);
-        let before = fs::symlink_metadata(&link).expect("link identity");
-        fixture
-            .runtime
-            .codex_prepare()
-            .expect("repeat Codex preparation");
-        let after = fs::symlink_metadata(&link).expect("link readback");
-        assert_eq!(before.ino(), after.ino());
-    }
 
-    #[cfg(unix)]
-    #[test]
-    fn codex_prepare_removes_only_stale_manifest_owned_links() {
-        let fixture = Fixture::new();
-        fixture.install();
-        let codex_home = &fixture.runtime.paths.codex_home;
-        let stale_source = fixture
-            .runtime
-            .paths
-            .repository_root
-            .join(".codex/personal/skills/integration/SKILL.md");
-        let stale_target = codex_home.join("skills/integration/SKILL.md");
-        fs::create_dir_all(stale_target.parent().unwrap()).expect("stale link parent");
-        std::os::unix::fs::symlink(&stale_source, &stale_target).expect("old managed file link");
-        let foreign = codex_home.join("skills/foreign/SKILL.md");
-        fs::create_dir_all(foreign.parent().unwrap()).expect("foreign link parent");
-        fs::write(&foreign, "user-owned skill\n").expect("foreign file");
-        let manifest_path = codex_home.join("manifest.json");
-        let mut manifest: Value = serde_json::from_slice(
-            &fixture
-                .runtime
-                .fs
-                .read(&manifest_path, "Codex manifest")
-                .unwrap()
-                .unwrap(),
-        )
-        .unwrap();
-        let links = manifest["links"].as_array_mut().unwrap();
-        links.push(
-            json!({"surface":"skills","source":stale_source,"target":stale_target,"managed":true}),
-        );
-        fixture
-            .runtime
-            .atomic_json(&manifest_path, &manifest, 0o600)
-            .expect("prior manifest");
-
-        fixture
-            .runtime
-            .codex_prepare()
-            .expect("reconcile Codex links");
-        assert!(!stale_target.is_symlink());
-        assert_eq!(fs::read_to_string(&foreign).unwrap(), "user-owned skill\n");
-        assert_eq!(
-            fs::read_link(codex_home.join("skills/agent-canon")).unwrap(),
-            fixture
-                .runtime
-                .paths
-                .repository_root
-                .join(".codex/personal/skills")
-        );
-    }
 
     #[test]
     fn eval_sync_requires_matching_success_and_writes_only_a_body_free_request() {

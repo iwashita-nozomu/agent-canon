@@ -29,7 +29,7 @@ project commands.
 - Compare committed source with `git diff --stat BASE HEAD -- src`. For a compressed snapshot size, use `git archive --format=tar REV -- src | gzip -n -6 | wc -c` with identical paths and tools for both revisions. This is archive size, not a code-quality score or the historical v2 measurement.
 - Run native AgentCanon commands and external programs directly.
 - `bootstrap.sh ... eval collect` and `eval sync` are internal evaluation and archive operations.
-- `bootstrap.sh ... codex prepare` explicitly prepares configuration; start Codex directly.
+- The host distribution installs skills and role definitions; start Codex directly.
 
 There is no `tools/agent-canon` alias, vendor checkout, source projection,
 global Python executable, or Host Cargo fallback.

@@ -17,7 +17,7 @@ project / host workflow の責務であり、AgentCanon の tool container に�
 ## 最初の一回
 
 `<authorized-parent-root>` は明示的に許可された親レポの root、`<project-root>` は
-解析対象の project root とします。既定 runtime は control root の
+解析対象の project root とします。通常の配布・更新はホスト上で完了し、コンテナを起動しません。既定 runtime は control root の
 `.runtime/` です。これは bootstrap だけが所有する ignored directory で、一般の
 eval/report/log output を source tree に置く許可ではありません。
 
@@ -26,8 +26,6 @@ ROOT=<authorized-parent-root>
 BOOTSTRAP=/path/to/agent-canon/bootstrap.sh
 
 "$BOOTSTRAP" --control-parent-root "$ROOT" install
-"$BOOTSTRAP" --control-parent-root "$ROOT" \
-  target add --root <project-root> --mode read-only
 ```
 
 control root は必須です。runtime root を指定した場合も control root の下でなければ
@@ -72,6 +70,8 @@ agent-canon structured-analysis ...
 AgentCanon の catalog はコマンドの案内であり、実行仲介ではありません。
 
 ## Eval と agent-canon-log
+
+この旧アーカイブ専用経路を選ぶ場合だけ `start` で環境を作り、対象を登録します。通常の作業には不要です。
 
 ```bash
 "$BOOTSTRAP" --control-parent-root "$ROOT" \

@@ -16,7 +16,7 @@ downstream implementation ../../.codex/personal/skills/agent-eval-accumulation/S
 ## Required Flow
 
 Use the [installed bootstrap](agent-canon-bootstrap.md#command-shape),
-the intended source and target revisions, and a unique run ID.
+the intended source and target revisions, and a unique run ID. Only this selected legacy archive operation needs the archive runtime; explicitly start and register its read-only target if not already available.
 
 ```bash
 "$BOOTSTRAP" "${COMMON[@]}" eval collect --run-id "$RUN_ID"

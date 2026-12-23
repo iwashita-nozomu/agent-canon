@@ -380,7 +380,7 @@ _agent_canon_sync_operation() (
   # delivery of already-pending runtime artifacts.
   set +e
   local install_root=${AGENT_CANON_REPOSITORY_ROOT:-}
-  local candidate_image_ref rc=0 source_rc=0 native_rc=0 hook_rc=0 eval_rc=0 feedback_rc=0 archive_rc=0 container eval_request_ids eval_run_id
+  local source_rc=0 native_rc=0 hook_rc=0 eval_rc=0 feedback_rc=0 archive_rc=0 container eval_request_ids eval_run_id
   local sync_index=1 sync_token
   while ((sync_index < ${#command_args[@]})); do
     sync_token=${command_args[sync_index]}
@@ -422,38 +422,11 @@ _agent_canon_sync_operation() (
   _agent_canon_update_native_cli
   native_rc=$?
   if ((source_rc == 0)); then
-    local image_rc=0
-    unset AGENT_CANON_LOCAL_BUILD
-    unset AGENT_CANON_ALLOW_BUILD
-    if _agent_canon_image "" --defer-pull; then
-      candidate_image_ref=$AGENT_CANON_IMAGE_REF
-      if _agent_canon_replace_resident_locked "$candidate_image_ref" update; then
-        :
-      else
-        source_rc=$?
-        ((source_rc != 0)) || source_rc=2
-        _agent_canon_source_sync_failure resident_update_failed \
-          "source advanced but resident replacement failed"
-      fi
-    else
-      image_rc=$?
-      if ((image_rc == 75)); then
-        _agent_canon_json_warning source_image_deferred \
-          "candidate image unavailable; keeping the active resident and retrying on the next sync"
-      else
-        source_rc=$image_rc
-        _agent_canon_source_sync_failure source_image_unavailable \
-          "source advanced but the exact GHCR image could not be prepared"
-      fi
+    if [[ "${AGENT_CANON_SUPPRESS_GLOBAL_LINKS:-0}" != 1 ]]; then
+      _agent_canon_install_global_links "" || source_rc=$?
     fi
-    if ((source_rc == 0 && image_rc == 0)); then
-      # Scheduler rendering is a warning-only source phase; pending archive
-      # delivery below remains part of every timer-triggered sync.
-      if ! _agent_canon_scheduler_locked enable; then
-        printf '{"schema":"agent-canon.bootstrap-receipt.v2","status":"warning","code":"systemd_user_unavailable","detail":"automatic sync remains manual"}\n' >&2
-      fi
-      printf '{"schema":"agent-canon.bootstrap-receipt.v2","status":"ok","operation":"sync","code":"%s","commit":"%s"}\n' \
-        "$AGENT_CANON_SYNC_CODE" "$AGENT_CANON_SYNC_SOURCE_HEAD"
+    if ! _agent_canon_scheduler_locked enable; then
+      _agent_canon_json_warning systemd_user_unavailable "automatic sync remains manual"
     fi
   fi
 
@@ -473,8 +446,11 @@ _agent_canon_sync_operation() (
     hook_rc=2
   fi
 
-  if _agent_canon_use_active_image "$(_agent_canon_container_name)"; then
-    if container=$(_agent_canon_ensure_container); then
+  if [[ -f "$AGENT_CANON_RUNTIME_ROOT/host-state/active-image.tsv" ]] &&
+     command -v "$AGENT_CANON_DOCKER_CMD" >/dev/null 2>&1 &&
+     [[ "$("$AGENT_CANON_DOCKER_CMD" container inspect --format '{{.State.Running}}' "$(_agent_canon_container_name)" 2>/dev/null)" == true ]]; then
+    if _agent_canon_use_active_image "$(_agent_canon_container_name)"; then
+      container=$(_agent_canon_container_name)
       if _agent_canon_init_state_volume; then
         local eval_request_ids
         if eval_request_ids=$(_agent_canon_volume_copy list eval ""); then
@@ -503,9 +479,6 @@ _agent_canon_sync_operation() (
       eval_rc=$?
       feedback_rc=$eval_rc
     fi
-  else
-    eval_rc=$?
-    feedback_rc=$eval_rc
   fi
 
   ((hook_rc == 0)) || archive_rc=$hook_rc
@@ -637,6 +610,30 @@ _agent_canon_rewrite_target_args() {
     index=$((index + 1))
   done
   command_args=("${rewritten[@]}")
+}
+
+_agent_canon_prepare_distribution_state() {
+  AGENT_CANON_STATE_ROOT="$AGENT_CANON_RUNTIME_ROOT/container-state"
+  export AGENT_CANON_STATE_ROOT
+  _agent_canon_validate_new_path "$AGENT_CANON_STATE_ROOT" "distribution link state" || return $?
+  _agent_canon_validate_new_path "$AGENT_CANON_RUNTIME_ROOT/host-state" "host state" || return $?
+  mkdir -p -m 700 "$AGENT_CANON_RUNTIME_ROOT" "$AGENT_CANON_RUNTIME_ROOT/host-state" "$AGENT_CANON_STATE_ROOT" || return $?
+  _agent_canon_ensure_source_sync_state
+}
+
+_agent_canon_distribution_install() {
+  local operation=$1
+  if [[ "$operation" == update ]]; then
+    _agent_canon_advance_source "$AGENT_CANON_REPOSITORY_ROOT" || return $?
+    _agent_canon_update_native_cli || return $?
+  fi
+  local -x PATH="$PATH:$HOME/.local/bin"
+  if [[ "${AGENT_CANON_SUPPRESS_GLOBAL_LINKS:-0}" != 1 ]]; then
+    _agent_canon_install_global_links "" || return $?
+    _agent_canon_install_rtk "" ||
+      _agent_canon_json_warning rtk_install_deferred "optional host RTK setup did not complete"
+  fi
+  printf '{"schema":"agent-canon.bootstrap-receipt.v2","status":"ok","operation":"%s","code":"distribution_ready"}\n' "$operation"
 }
 
 _agent_canon_prepare_host_runtime() {
@@ -3000,8 +2997,7 @@ _agent_canon_remove_install_resident() {
 }
 
 _agent_canon_install_locked() {
-  # Select the candidate image before removing the owned resident.
-  _agent_canon_advance_source "$AGENT_CANON_REPOSITORY_ROOT" || return $?
+  # Select the candidate image only after an explicit archive lifecycle request.
   AGENT_CANON_ALLOW_BUILD=1
   export AGENT_CANON_ALLOW_BUILD
   _agent_canon_image "${1:-}" || return $?
@@ -3502,7 +3498,7 @@ _agent_canon_remove_global_links() {
         ;;
     esac
   done < "$manifest"
-  if ((${#failures[@]})); then
+  if [[ -n "${failures[*]-}" ]]; then
     _agent_canon_json_error uninstall_links_failed "owned global link cleanup failed: ${failures[*]}"
     return 2
   fi
@@ -3526,11 +3522,6 @@ _agent_canon_codex_bundle_uninstall_locked() {
       done
     fi
   fi
-  target_digest=$(_agent_canon_target_digest "$AGENT_CANON_REPOSITORY_ROOT" || true)
-  if [[ -n "$target_digest" ]]; then
-    _agent_canon_target_operation_locked remove "$AGENT_CANON_REPOSITORY_ROOT" \
-      "$target_digest" "/targets/$target_digest" >/dev/null || return $?
-  fi
   printf '{"schema":"agent-canon.bootstrap-receipt.v2","status":"ok","operation":"codex_bundle_uninstall","code":"owned_links_removed"}\n'
 }
 
@@ -3540,13 +3531,14 @@ _agent_canon_codex_bundle_uninstall() {
       "Codex bundle removal requires a source-free package"
     return 2
   }
-  _agent_canon_with_replacement_lock _agent_canon_codex_bundle_uninstall_locked
+  _agent_canon_codex_bundle_uninstall_locked
 }
 
 _agent_canon_apply_context_defaults() {
   local container=$1 config="$HOME/.codex/config.toml" legacy="$AGENT_CANON_REPOSITORY_ROOT/.codex/personal/config.toml"
   local stage market="$HOME/.codex/agent-canon-hooks" plugin=agent-canon@agent-canon-user-bundle
-  local -a marketplace=()
+  local source_config="$AGENT_CANON_REPOSITORY_ROOT/.codex/config.toml"
+  local marketplace=
   if [[ -L "$config" ]]; then
     [[ "$(readlink -f -- "$config")" == "$legacy" ]] || {
       _agent_canon_json_warning config_link_collision "preserving personal link: $config"
@@ -3562,25 +3554,27 @@ _agent_canon_apply_context_defaults() {
   if [[ "$HOME/.agents/skills" -ef "$AGENT_CANON_REPOSITORY_ROOT/.codex/personal/skills" ]] &&
      grep -Fq agent-canon-user-bundle "$config" && command -v codex >/dev/null &&
      CODEX_HOME="$HOME/.codex" codex plugin list --marketplace agent-canon-user-bundle --json |
-       _agent_canon_container_exec "$container" --stdin jq -e --arg id "$plugin" --arg old "$HOME/.runtime/agent-canon-plugin" --arg new "$market" '
+       jq -e --arg id "$plugin" --arg old "$HOME/.runtime/agent-canon-plugin" --arg new "$market" '
          any(.installed[]; .pluginId == $id and .enabled and .source.source == "local"
            and (.source.path == $old or .source.path == $new))' >/dev/null; then
     mkdir -p "$market/.agents/plugins" "$market/.codex-plugin" "$market/hooks" || return $?
     printf '%s\n' '{"name":"agent-canon-user-bundle","plugins":[{"name":"agent-canon","source":{"source":"local","path":"./"}}]}' > "$market/.agents/plugins/marketplace.json" || return $?
     printf '%s\n' '{"name":"agent-canon","version":"0.1.0","hooks":"./hooks/hooks.json"}' > "$market/.codex-plugin/plugin.json" || return $?
-    _agent_canon_container_exec "$container" --stdin jq --arg root "$AGENT_CANON_REPOSITORY_ROOT" '
-      .hooks[][].hooks[].command |= (split("\"$(git rev-parse --show-toplevel)/bootstrap.sh\"") | join(($root + "/bootstrap.sh") | @sh))
-    ' < "$AGENT_CANON_REPOSITORY_ROOT/.codex/hooks.json" > "$market/hooks/hooks.json" || return $?
-    marketplace=("$market")
+    cp -- "$AGENT_CANON_REPOSITORY_ROOT/.codex/hooks.json" "$market/hooks/hooks.json" || return $?
+    marketplace="$market"
   fi
   if command -v ocr >/dev/null 2>&1; then
     (cd "$HOME" && git --version && OCR_NO_UPDATE=1 ocr version) >&2 ||
       _agent_canon_json_warning ocr_unavailable "Optional Open Code Review could not report its version"
   fi
-  _agent_canon_update_personal_config "$container" "$config" --source-config \
-    "$AGENT_CANON_SOURCE_DESTINATION/.codex/config.toml" "${marketplace[@]}" || return $?
-  if (( ${#marketplace[@]} )); then
+  if [[ -n "$container" ]]; then
+    source_config="$AGENT_CANON_SOURCE_DESTINATION/.codex/config.toml"
+  fi
+  if [[ -n "$marketplace" ]]; then
+    _agent_canon_update_personal_config "$container" "$config" --source-config "$source_config" "$marketplace" || return $?
     CODEX_HOME="$HOME/.codex" codex plugin add "$plugin" >/dev/null
+  else
+    _agent_canon_update_personal_config "$container" "$config" --source-config "$source_config"
   fi
 }
 
@@ -3636,17 +3630,8 @@ _agent_canon_codex_bundle_install_locked() {
       "Codex bundle root must be a regular directory"
     return 2
   }
-  bundle_target_digest=$(printf '%s' "$bundle_root" | sha256sum | awk '{print $1}')
-  bundle_container_root="/targets/$bundle_target_digest"
-  _agent_canon_target_operation_locked add "$bundle_root" \
-    "$bundle_target_digest" "$bundle_container_root" >/dev/null || return $?
-  container=$(_agent_canon_container_name)
-  _agent_canon_use_active_image "$container" || return $?
-  container=$(_agent_canon_ensure_container) || return $?
   records=$(mktemp "$AGENT_CANON_RUNTIME_ROOT/.codex-bundle-install.XXXXXX") || return $?
-  if ! _agent_canon_container_exec "$container" \
-    agent-canon template-bundle \
-    verify --root "$AGENT_CANON_SOURCE_DESTINATION" --format install-tsv > "$records"; then
+  if ! "$(_agent_canon_host_native_cli)" template-bundle verify --root "$bundle_root" --format install-tsv > "$records"; then
     rm -f -- "$records"
     _agent_canon_json_error codex_bundle_invalid \
       "Codex user bundle validation failed"
@@ -3783,7 +3768,7 @@ _agent_canon_codex_bundle_install() {
       "Codex bundle installation requires a verified source-free package"
     return 2
   }
-  _agent_canon_with_replacement_lock _agent_canon_codex_bundle_install_locked
+  _agent_canon_codex_bundle_install_locked
 }
 
 # RTK's Codex initializer also writes AGENTS.md. Only publish its hook file.
@@ -3807,7 +3792,7 @@ _agent_canon_install_rtk() {
   if [[ ! -e "$target" && ! -L "$target" ]]; then
     mkdir -p -- "$home_root/.local/bin" || return $?
     staged=$(mktemp "$home_root/.local/bin/.rtk-install.XXXXXX") || return $?
-    if [[ "$(uname -s)" == Linux ]]; then
+    if [[ -n "$container" && "$(uname -s)" == Linux ]]; then
       if ! "$AGENT_CANON_DOCKER_CMD" cp "$container:/usr/local/bin/rtk" "$staged" ||
          ! chmod 755 "$staged" ||
          ! ln -- "$staged" "$target"; then
@@ -4182,7 +4167,7 @@ bootstrap_host_entrypoint() {
       _agent_canon_json_error repository_root_invalid "sync install root is not an existing directory"
     fi
   fi
-  if [[ "$operation" == exec || "$operation" == template || ( "$operation" == codex && "${command_args[1]:-}" == launch ) ]]; then
+  if [[ "$operation" == exec || "$operation" == template || ( "$operation" == codex && ( "${command_args[1]:-}" == launch || "${command_args[1]:-}" == prepare ) ) ]]; then
     _agent_canon_json_error unsupported_operation "use project commands, native template-bundle, or Codex directly"
     return 2
   fi
@@ -4202,9 +4187,36 @@ bootstrap_host_entrypoint() {
     fi
     return $?
   fi
+  if [[ "$operation" == status && ! -e "$AGENT_CANON_RUNTIME_ROOT/host-state/active-image.tsv" ]]; then
+    printf '{"schema":"agent-canon.bootstrap-receipt.v2","status":"ok","operation":"status","container":{"running":false},"runtime_root":"%s","source_sync":%s}\n' "$AGENT_CANON_RUNTIME_ROOT" "$(_agent_canon_source_sync_json)"
+    return 0
+  fi
   AGENT_CANON_DOCKER_CMD=${AGENT_CANON_DOCKER:-docker}
   export AGENT_CANON_REPOSITORY_ROOT AGENT_CANON_SOURCE_FREE_BUNDLE \
     AGENT_CANON_CONTROL_ROOT AGENT_CANON_RUNTIME_ROOT
+  if [[ ( "$operation" == install || "$operation" == update ) && ${#command_args[@]} -eq 1 ]] ||
+     [[ "$operation" == sync || "$operation" == scheduler ]] ||
+     [[ "$operation" == codex && ( "${command_args[1]:-}" == bundle-install || "${command_args[1]:-}" == bundle-uninstall ) ]] ||
+     [[ "$operation" == uninstall && ! -e "$AGENT_CANON_RUNTIME_ROOT/host-state/active-image.tsv" ]]; then
+    _agent_canon_prepare_distribution_state || return $?
+    case "$operation" in
+      install|update) _agent_canon_distribution_install "$operation"; return $? ;;
+      sync) _agent_canon_sync_operation; return $? ;;
+      scheduler) _agent_canon_scheduler_locked "${command_args[1]:-status}"; return $? ;;
+      codex)
+        [[ ${#command_args[@]} -eq 2 ]] || return 2
+        if [[ "${command_args[1]}" == bundle-install ]]; then
+          _agent_canon_codex_bundle_install
+        else
+          _agent_canon_codex_bundle_uninstall
+        fi
+        return $? ;;
+      uninstall)
+        _agent_canon_remove_guidance ""
+        _agent_canon_remove_global_links
+        return $? ;;
+    esac
+  fi
   if ! command -v "$AGENT_CANON_DOCKER_CMD" >/dev/null 2>&1 &&
      [[ ! -x "$AGENT_CANON_DOCKER_CMD" ]]; then
     _agent_canon_json_error runtime_unavailable "Docker executable is unavailable"
@@ -4283,6 +4295,16 @@ bootstrap_host_entrypoint() {
         "$container" "$running" "$health" "$resident_drift" "$AGENT_CANON_RUNTIME_ROOT" "$source_sync_json"
       return 0
       ;;
+    start)
+      if [[ ! -e "$AGENT_CANON_RUNTIME_ROOT/host-state/active-image.tsv" ]]; then
+        _agent_canon_install "$image_ref"
+        return $?
+      fi
+      _agent_canon_use_active_image "$(_agent_canon_container_name)"
+      _agent_canon_ensure_start_resident >/dev/null || return $?
+      _agent_canon_run_controller "$(_agent_canon_container_name)" start
+      return $?
+      ;;
     stop)
       _agent_canon_with_replacement_lock _agent_canon_stop_locked
       return $?
@@ -4290,10 +4312,6 @@ bootstrap_host_entrypoint() {
     uninstall)
       _agent_canon_with_replacement_lock _agent_canon_uninstall_locked
       return $?
-      ;;
-    scheduler)
-      _agent_canon_scheduler "${command_args[1]:-status}"
-      return
       ;;
     install)
       # Do not use if/|| around the install transaction. Bash suppresses
@@ -4342,32 +4360,6 @@ bootstrap_host_entrypoint() {
         "$target_action" "$target_host_root" "$target_digest" "$target_container_root"
       return $?
       ;;
-    codex)
-      local codex_action=${command_args[1]:-} codex_project=${AGENT_CANON_PROJECT_ROOT:-}
-      if [[ "$codex_action" == bundle-install ]]; then
-        [[ ${#command_args[@]} -eq 2 ]] ||
-          _agent_canon_json_error argument_invalid "codex bundle-install takes no arguments"
-        _agent_canon_codex_bundle_install
-        return $?
-      fi
-      if [[ "$codex_action" == bundle-uninstall ]]; then
-        [[ ${#command_args[@]} -eq 2 ]] ||
-          _agent_canon_json_error argument_invalid "codex bundle-uninstall takes no arguments"
-        _agent_canon_codex_bundle_uninstall
-        return $?
-      fi
-      [[ "$codex_action" == prepare ]] || {
-        _agent_canon_json_error unsupported_operation "use Codex directly; explicit prepare only"
-        return 2
-      }
-      _agent_canon_use_active_image "$(_agent_canon_container_name)"
-      local codex_container codex_prepare_rc=0
-      codex_container=$(_agent_canon_ensure_container 0)
-      _agent_canon_run_controller "$codex_container" codex prepare || codex_prepare_rc=$?
-      ((codex_prepare_rc == 0)) || return "$codex_prepare_rc"
-      _agent_canon_volume_copy export codex-home "$AGENT_CANON_STATE_ROOT/codex-home"
-      return 0
-      ;;
     tool)
       # Private issue publication receipt path only; not an executable catalog.
       [[ "${command_args[1]:-}" == run ]] || return 2
@@ -4375,16 +4367,10 @@ bootstrap_host_entrypoint() {
       _agent_canon_with_replacement_lock _agent_canon_private_feedback_sync_current_locked "$(_agent_canon_container_name)"
       return $?
       ;;
-    install|update|start|stop|rollback|uninstall|target|task|gc|eval)
-      if [[ "$operation" != install && "$operation" != update ]]; then
-        _agent_canon_use_active_image "$(_agent_canon_container_name)"
-      fi
+    task|eval)
+      _agent_canon_use_active_image "$(_agent_canon_container_name)"
       local container
-      if [[ "$operation" == start ]]; then
-        container=$(_agent_canon_ensure_start_resident)
-      else
-        container=$(_agent_canon_ensure_container 0)
-      fi
+      container=$(_agent_canon_ensure_container 0)
       if [[ "$operation" == eval ]]; then
         _agent_canon_rewrite_target_args "${command_args[@]}"
       fi
@@ -4421,10 +4407,6 @@ bootstrap_host_entrypoint() {
         fi
       fi
       return "$rc"
-      ;;
-    sync)
-      _agent_canon_with_replacement_lock _agent_canon_sync_operation
-      return $?
       ;;
     *)
       _agent_canon_json_error unsupported_operation "unsupported bootstrap operation: $operation"
