@@ -11,7 +11,6 @@
 // downstream implementation artifacts/artifact_identity.rs exposes artifact identity materialize/verify CLI
 // downstream implementation config.rs applies managed Codex context defaults while preserving TOML values
 // downstream implementation dependency_headers.rs checks selected dependency manifests and typed edge syntax
-// downstream implementation run_evaluation.rs scores and reports one agent run bundle
 // downstream implementation graph_client.rs exposes the in-process typed graph client API and native consumer CLI
 // downstream implementation source_dependency_graph.rs exports tracked-source facts and source target resolution
 // upstream implementation lib.rs exposes shared user-home path expansion
@@ -47,7 +46,7 @@ mod token_footprints;
 
 use agent_canon::{
     catalog, codex_runtime_summary, entrypoint_composer, export_agent_loop_traces, open_ontology,
-    native_release, report_artifact_checks, run_evaluation, template_bundle,
+    native_release, report_artifact_checks, template_bundle,
     theorem_graph_circularity_check,
 };
 use std::env;
@@ -67,7 +66,6 @@ Commands:
   artifact-identity [--root ROOT] <materialize ARTIFACT|verify RECORD>
   docs <links --consumer|check-bootstrap> [options]
   codex-config --source-config <path> [hook-marketplace] | --remove-guidance | --rtk-home <home>
-  run-evaluation (--run-id ID|--report-dir PATH) [options]
   codex-hook [EVENT|--group EVENT] [--contract|--list]
   generated-artifact-guard [--root <repo-root>]
   responsibility-scope [--root <repo-root>] [--manifest <path>] [--format text|json] [--path <path>]...
@@ -127,9 +125,6 @@ fn main() {
         std::process::exit(native_release::run(&args[2..]));
     }
 
-    if args.len() >= 2 && args[1] == "run-evaluation" {
-        std::process::exit(run_evaluation::run_cli(&args[2..]));
-    }
 
     if args.len() >= 2 && args[1] == "runtime-log-archive-git" {
         std::process::exit(runtime_log_archive::run(&args[2..]));

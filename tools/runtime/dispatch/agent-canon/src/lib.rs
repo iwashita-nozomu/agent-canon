@@ -28,8 +28,7 @@
 // downstream implementation eval_manifest_paths.rs resolves Eval manifest inputs
 // downstream implementation eval_archive_paths.rs resolves native read-only eval archive paths
 // downstream implementation eval_accumulation_check.rs validates native eval and hook result accumulation
-// downstream implementation report_artifact_checks.rs owns pure report artifact checks
-// downstream implementation run_evaluation.rs evaluates one selected run bundle
+// downstream implementation report_artifact_checks.rs owns generated artifact guard
 // downstream implementation python_json.rs owns shared Python-compatible JSON values and canonical bytes
 // downstream implementation tool_selection.rs owns pure tool-selection evidence
 // downstream implementation catalog/mod.rs owns catalog, route, path, and source-span behavior
@@ -88,7 +87,6 @@ pub mod python_json;
 pub mod python_text;
 pub mod repo_structure_contract;
 pub mod report_artifact_checks;
-pub mod run_evaluation;
 pub mod runtime_boundary;
 pub mod runtime_paths;
 pub mod skill_invocation;
