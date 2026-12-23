@@ -9,7 +9,7 @@
 _agent_canon_external_skills() (
   local home_dir=${CODEX_HOME:-$HOME/.codex} source_root skills_root lock stage
   local provider=${1:-} remote revision checkout skill target expected output_key=external-skill
-  local -a requested=() available=()
+  local -a requested=() available=() retired=()
   [[ $# -gt 0 ]] && shift
   case "$provider" in
     lean)
@@ -22,6 +22,7 @@ _agent_canon_external_skills() (
     imozuru) remote=https://github.com/MaryCache/imozuru.git; requested=(imozuru imogui) ;;
     yomiyasu) remote=https://github.com/nanaism/yomiyasu.git; requested=(yomiyasu) ;;
     nature-figure) remote=https://github.com/Yuan1z0825/nature-skills.git; requested=(nature-figure nature-shared) ;;
+    research-scholar) remote=https://github.com/Yash-Kavaiya/research-scholar-agent-skills.git ;;
     officecli) remote=https://github.com/iOfficeAI/OfficeCLI.git; requested=(officecli) ;;
     mcp-builder|frontend-design|webapp-testing|theme-factory)
       remote=https://github.com/anthropics/skills.git
@@ -34,7 +35,7 @@ _agent_canon_external_skills() (
   if [[ $# -ne 0 ]]; then
     _agent_canon_json_error argument_invalid "unexpected external skill arguments"; return 2
   fi
-  if [[ ${#available[@]} -eq 0 ]]; then available=("${requested[@]}"); fi
+  if [[ "$provider" != research-scholar && ${#available[@]} -eq 0 ]]; then available=("${requested[@]}"); fi
   unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR
   if [[ "$home_dir" != /* || -L "$home_dir" ]]; then
     _agent_canon_json_error codex_home_invalid "Codex home must be an absolute non-symlink directory"
@@ -57,19 +58,6 @@ _agent_canon_external_skills() (
   trap 'rm -rf -- "$lock"' EXIT
   stage=$lock/source
 
-  # Keep already-managed entries valid when publishing a shared upstream revision.
-  for skill in "${available[@]}"; do
-    [[ "$(readlink "$skills_root/$skill" 2>/dev/null || :)" == "$source_root/current/skills/$skill" ]] || continue
-    [[ " ${requested[*]} " == *" $skill "* ]] || requested+=("$skill")
-  done
-  for skill in "${requested[@]}"; do
-    target=$skills_root/$skill
-    expected=$source_root/current/skills/$skill
-    if [[ ( -e "$target" || -L "$target" ) && "$(readlink "$target" 2>/dev/null || :)" != "$expected" ]]; then
-      _agent_canon_json_error external_skill_collision "preserving separately installed skill: $skill"
-      return 2
-    fi
-  done
   if [[ -e "$source_root/current" || -L "$source_root/current" ]]; then
     checkout=$(readlink "$source_root/current" 2>/dev/null || :)
     if [[ ! "$checkout" =~ ^[0-9a-f]{40}$ || ! -d "$source_root/$checkout/.git" || -L "$source_root/$checkout" ||
@@ -85,6 +73,37 @@ _agent_canon_external_skills() (
   git -c core.hooksPath=/dev/null clone --quiet --depth 1 -- "$remote" "$stage" || return 2
   revision=$(git -C "$stage" rev-parse HEAD) || return 2
   [[ "$revision" =~ ^[0-9a-f]{40}$ ]] || return 2
+  if [[ "$provider" == research-scholar ]]; then
+    # Discover the upstream bundle rather than freeze its skill list.
+    for target in "$stage"/skills/*/SKILL.md; do
+      [[ -f "$target" ]] || continue
+      skill=${target%/SKILL.md}
+      requested+=("${skill##*/}")
+    done
+    if [[ ${#requested[@]} -eq 0 ]]; then
+      _agent_canon_json_error external_skill_upstream_invalid "upstream contains no skills"
+      return 2
+    fi
+    available=("${requested[@]}")
+    for target in "$skills_root"/*; do
+      skill=${target##*/}
+      [[ "$(readlink "$target" 2>/dev/null || :)" == "$source_root/current/skills/$skill" ]] || continue
+      [[ -f "$stage/skills/$skill/SKILL.md" ]] || retired+=("$target")
+    done
+  fi
+  # Keep already-managed entries valid when publishing a shared upstream revision.
+  for skill in "${available[@]}"; do
+    [[ "$(readlink "$skills_root/$skill" 2>/dev/null || :)" == "$source_root/current/skills/$skill" ]] || continue
+    [[ " ${requested[*]} " == *" $skill "* ]] || requested+=("$skill")
+  done
+  for skill in "${requested[@]}"; do
+    target=$skills_root/$skill
+    expected=$source_root/current/skills/$skill
+    if [[ ( -e "$target" || -L "$target" ) && "$(readlink "$target" 2>/dev/null || :)" != "$expected" ]]; then
+      _agent_canon_json_error external_skill_collision "preserving separately installed skill: $skill"
+      return 2
+    fi
+  done
   for skill in "${requested[@]}"; do
     if [[ ! -f "$stage/skills/$skill/SKILL.md" || -L "$stage/skills/$skill" || -L "$stage/skills/$skill/SKILL.md" ]]; then
       _agent_canon_json_error external_skill_upstream_invalid "upstream skill was not found: $skill"
@@ -103,6 +122,10 @@ _agent_canon_external_skills() (
   fi
   ln -s -- "$revision" "$lock/current" || return 2
   mv -fT -- "$lock/current" "$source_root/current" || return 2
+  for target in ${retired[@]+"${retired[@]}"}; do
+    [[ "$(readlink "$target" 2>/dev/null || :)" == "$source_root/current/skills/${target##*/}" ]] || continue
+    rm -- "$target" || return 2
+  done
   for skill in "${requested[@]}"; do
     target=$skills_root/$skill
     expected=$source_root/current/skills/$skill

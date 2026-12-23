@@ -115,6 +115,20 @@ Codexセッションで公式スキルを選択します（確認時の登録名
 この操作はホストのCodex向けで、分離コンテナのCodex、標準の起動・同期、成果物の
 バンドルには加えません。LeanとMathlibのバージョン・依存はプロジェクト側で管理します。
 
+## Research Scholar Agent Skills（任意）
+
+[上流のスキル集](https://github.com/Yash-Kavaiya/research-scholar-agent-skills)を明示的に導入・更新します。
+文献検索・引用確認・研究設計・論文執筆などのスキルを、取得した最新の上流からリンクします。
+
+```bash
+bash bootstrap.sh --control-parent-root "$HOME" codex external-skills research-scholar
+```
+
+本体は AgentCanon に転載せず、通常の起動・同期にも追加しません。
+上流のスクリプトや追加依存は導入時に実行・インストールしません。
+論文検索に外部APIを使う場合は公開可能な検索語だけを送ります。
+AgentCanon の研究・Notion 運用規約は維持します。
+
 ## Notionまとめプラグイン（任意）
 
 調査・文献・会話をNotionに整理する[スキル](plugins/notion-summary/skills/notion-summary/SKILL.md)と、
