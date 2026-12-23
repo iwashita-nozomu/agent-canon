@@ -97,7 +97,6 @@ pub mod run_evaluation;
 pub mod runtime_boundary;
 pub mod runtime_paths;
 pub mod skill_invocation;
-pub mod skill_lane_detector;
 pub mod source_mutation;
 pub mod subagent_selection;
 pub mod template_bundle;

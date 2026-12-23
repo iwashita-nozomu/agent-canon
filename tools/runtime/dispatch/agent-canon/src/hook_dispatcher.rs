@@ -708,9 +708,6 @@ fn dispatch_event(
         .cloned()
         .unwrap_or_default();
     let classifier_catalog = classifier_skill_catalog(&active_root, environment);
-    let empty_classifier_mapping = empty_object();
-    let no_lane_evidence = Vec::new();
-    let no_validation_evidence = Vec::new();
     let selection_result = select_tools(payload_data)
         .map_err(|error| error.message)
         .and_then(|tools| {
@@ -722,11 +719,7 @@ fn dispatch_event(
         Ok((tools, subagents)) => {
             let rules = PromptClassifierInputs {
                 prompt: &classifier_prompt,
-                repo_root: &active_root,
                 catalog: &classifier_catalog,
-                routing_rules: &empty_classifier_mapping,
-                structural_lane_evidence: &no_lane_evidence,
-                validation_repair_evidence: &no_validation_evidence,
             };
             (Some(tools), Some(subagents), Some(rules))
         }
