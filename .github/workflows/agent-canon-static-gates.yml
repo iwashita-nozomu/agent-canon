@@ -25,38 +25,61 @@ jobs:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     env:
-      AGENT_CANON_CONTROL_PARENT_ROOT: ${{ github.workspace }}/..
+      CARGO_TARGET_DIR: ${{ runner.temp }}/agent-canon-eval-build
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          fetch-depth: 0
           persist-credentials: false
 
-      - name: Prepare candidate source for bootstrap main synchronization
+      - name: Build native evaluator
         run: |
-          candidate_source="${AGENT_CANON_CONTROL_PARENT_ROOT}/agent-canon-static-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          candidate_bare="${candidate_source}.git"
-          printf 'AGENT_CANON_CANDIDATE_SOURCE=%s\n' "${candidate_source}" >> "${GITHUB_ENV}"
-          printf 'AGENT_CANON_CANDIDATE_BARE=%s\n' "${candidate_bare}" >> "${GITHUB_ENV}"
-          git init --bare "${candidate_bare}"
-          git push "${candidate_bare}" HEAD:refs/heads/main
-          git --git-dir="${candidate_bare}" symbolic-ref HEAD refs/heads/main
-          git clone --no-local --branch main --single-branch "${candidate_bare}" "${candidate_source}"
+          version="$(sh bootstrap/container/image/rust-version.sh bootstrap/container/image/dependencies.toml)"
+          rustup toolchain install "$version" --profile minimal
+          cargo +"$version" build --release --locked --manifest-path tools/runtime/dispatch/agent-canon/Cargo.toml
 
-      - name: Start archive-only evaluation runtime
-        id: start_runtime
+      - name: Collect main records using the native evaluator
         run: |
-          "${AGENT_CANON_CANDIDATE_SOURCE}/bootstrap.sh" --control-parent-root "${AGENT_CANON_CONTROL_PARENT_ROOT}" start
-
-      - name: Collect main records for the archive
-        run: |
+          set -euo pipefail
           run_id="main-${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          echo "MAIN_EVAL_SPOOL=$(realpath -m "$AGENT_CANON_CONTROL_PARENT_ROOT/.runtime/container-state/spool/$run_id")" >> "$GITHUB_ENV"
-          "${AGENT_CANON_CANDIDATE_SOURCE}/bootstrap.sh" --control-parent-root "${AGENT_CANON_CONTROL_PARENT_ROOT}" eval collect --run-id "$run_id"
+          spool="$(mktemp -d "${RUNNER_TEMP}/agent-canon-eval.XXXXXX")"
+          echo "MAIN_EVAL_SPOOL=$spool" >> "$GITHUB_ENV"
+          mkdir -p "$spool/eval-results/codex-agent-role" "$spool/producer-logs"
+          before="$(git rev-parse HEAD)"
+          status_before="$(git status --porcelain=v1 --untracked-files=all)"
+          tree_before="$(git rev-parse 'HEAD^{tree}' | sha256sum | cut -d' ' -f1)"
+          [[ "$before" == "$GITHUB_SHA" && -z "$status_before" ]]
+          rc=0
+          "$CARGO_TARGET_DIR/release/agent-canon" evaluate-codex-agent-roles \
+            --root "$GITHUB_WORKSPACE" --runtime-root "$spool" --run-id "$run_id" \
+            --accumulate --results-dir "$spool/eval-results/codex-agent-role" \
+            >"$spool/producer-logs/01-codex-agent-role.stdout.txt" \
+            2>"$spool/producer-logs/01-codex-agent-role.stderr.txt" || rc=$?
+          after="$(git rev-parse HEAD)"
+          status_after="$(git status --porcelain=v1 --untracked-files=all)"
+          tree_after="$(git rev-parse 'HEAD^{tree}' | sha256sum | cut -d' ' -f1)"
+          results="$(find "$spool/eval-results" -type f | wc -l)"
+          logs="$(find "$spool/producer-logs" -type f | wc -l)"
+          [[ "$rc" == 0 && "$results" -gt 0 && "$logs" -gt 0 &&
+             "$before" == "$after" && "$tree_before" == "$tree_after" && -z "$status_after" ]]
+          jq -n --arg run "$run_id" --arg source "$GITHUB_WORKSPACE" \
+            --arg head "$before" --arg tree "$tree_before" \
+            --arg timestamp "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --argjson results "$results" --argjson logs "$logs" \
+            '{
+              schema:"agent_canon.eval_collection.v1", run_id:$run, task_id:$run,
+              source_repository:$source, agent_canon_commit:$head,
+              source_head_before:$head, source_head_after:$head,
+              source_git_status_before:"", source_git_status_after:"",
+              source_tree_digest_before:$tree, source_tree_digest_after:$tree,
+              source_tree_unchanged:true, status:"collected", timestamp:$timestamp,
+              capabilities:["github-actions-native-eval","external-runtime-write"],
+              family_status:{"codex-agent-role":"pass"},
+              producer_matrix:[{name:"codex-agent-role",exit:0,status:"pass"}],
+              exported_files:{eval_results:$results,producer_logs:$logs}
+            }' > "$spool/collection.json"
 
       - name: Upload successful main Eval collection
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: agent-canon-main-eval-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
@@ -73,13 +96,3 @@ jobs:
           name: agent-canon-eval-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ env.MAIN_EVAL_SPOOL }}/producer-logs/
           retention-days: 7
-
-      - name: Release shared tool runtime
-        if: always()
-        run: |
-          if [[ -n "${AGENT_CANON_CANDIDATE_SOURCE:-}" ]]; then
-            if [[ -d "${AGENT_CANON_CONTROL_PARENT_ROOT}/.runtime" ]]; then
-              "${AGENT_CANON_CANDIDATE_SOURCE}/bootstrap.sh" --control-parent-root "${AGENT_CANON_CONTROL_PARENT_ROOT}" uninstall
-            fi
-            rm -rf -- "${AGENT_CANON_CANDIDATE_SOURCE}" "${AGENT_CANON_CANDIDATE_BARE}"
-          fi
