@@ -4,7 +4,7 @@ contract reference
 responsibility Documents the unified Rust CLI surface and selected command contracts.
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/export_agent_loop_traces.rs projects selected external runtime hook events into trace JSONL.
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/hook_event_log.rs owns hook-event spool paths and Codex trace keys.
-upstream implementation ../../tools/runtime/dispatch/agent-canon/src/docs.rs implements docs check, format, and check-bootstrap.
+upstream implementation ../../tools/runtime/dispatch/agent-canon/src/docs.rs implements source-free bootstrap and consumer link checks.
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/docs.rs implements the native exact duplicate-design route.
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/config.rs implements the lifecycle-only TOML context projection
 downstream design ../../agents/skills/md-style-check.md routes Markdown style work to this tool.
@@ -23,7 +23,7 @@ The native CLI covers deterministic tools; see `tools/bin/agent-canon docs -h` f
 
 ```bash
 tools/bin/agent-canon docs -h
-tools/bin/agent-canon docs check <paths...>
+tools/bin/agent-canon docs links --consumer [--root <path>]
 tools/bin/agent-canon docs check-bootstrap [--root <path>] [--static-seed-consumer | --source-policy PATH]
 tools/bin/agent-canon template-bundle export --source-root <root> --source-ref <commit-ish> --profile static-seed --output <directory>
 tools/bin/agent-canon template-bundle committed-tree --source-root <root> --source-ref <commit-ish>
@@ -41,7 +41,7 @@ Templates print canonical bytes to stdout; role/workflow evals capture only to t
 
 Read regular JSON records from a selected runtime-relative hook spool directory (`--runtime-root` or `AGENT_CANON_RUNTIME_ROOT`). Supply unique task/repetition `--trace-id` and exact `codex_trace_key`. Only matching `PostToolUse` completed subagent invocations emit `trace_id`, `agent`, `ts` JSONL; no tool payload inspection or artifact writes. Missing identity, target/type, timestamp or matching invocation fails instead of returning a misleading empty trace. Resolve agent as `subagent_targets`, `subagent_target`, then `subagent_agent_type`; match baseline `by_agent` labels before chain comparison. Redirect stdout only to the external runtime if a trace file is needed.
 
-`docs check` uses [Markdown providers](../design/formatting.md#markdown-execution) for lint, offline links, Pandoc AST and Mermaid rendering; it forwards provider findings/status. Native checks retain marker-depth consistency, math delimiters, workspace-absolute links, Bootstrap docs and profile drift. Checks do not rewrite Mermaid or config. Project markdownlint/lychee configs override bundled temp defaults; provider invalid-config errors leave originals untouched. With no paths, use the existing docs-gate targets. Install providers or use the shared runtime.
+Ordinary Markdown checks, formatting and link repairs use [native tools](../design/formatting.md#markdown-execution) directly.
 
 `docs check-bootstrap --static-seed-consumer` checks the selected exported/source-hidden tree without resolving AgentCanon source. See [static seed](export_static_seed.md#validate-a-source-free-consumer).
 
@@ -62,13 +62,4 @@ GitHub Actions は対象リポジトリの設定を使って `actionlint` を直
 
 ## Link repair and source mutation
 
-`tools/bin/agent-canon docs links` is the native link audit route and does not
-create `reports/broken_links.txt`; without apply it runs the canonical docs check.
-The `--apply` mode requires
-`--mutation-capability-json` with exactly `allowed_paths`, `purpose`,
-and `authority` fields; every changed file must be within its allowed source
-paths. The optional `--check` flag runs the complete docs check after rewriting.
-
-To find design documents, use `git grep` or `rg` on titles, paths, and unique phrases.
-Compare candidates with `git diff --no-index`. Move or remove files only within
-an authorized change and run `docs check` afterward.
+Use `git grep` or `rg` to find the intended target, edit only authorized paths and inspect the diff. Run the relevant native [Markdown/link checks](../design/formatting.md#markdown-execution) afterward. Never guess a target from a filename or mutate files outside the approved scope.

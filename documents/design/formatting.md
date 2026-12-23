@@ -40,11 +40,15 @@ quarto pandoc "$source" --from=gfm+tex_math_dollars+yaml_metadata_block \
 
 Inspect the candidate's diff for changes to content or document metadata before
 applying it to the work checkout. Update generated Markdown through its owning
-generator. Run the native checker directly against the edited checkout:
+generator. Use the configured native tools directly on edited Markdown. For changed links,
+check local targets offline; validate changed math or diagrams in the actual renderer.
 
 ```bash
-agent-canon docs check --root "$PWD" <edited-paths>
+markdownlint-cli2 <edited-paths>
+lychee --config tools/validation/documentation/config/lychee.toml <edited-paths>
 ```
+
+Use the project's own link-check configuration where provided, or `lychee --offline` for local targets. For Mermaid, render the changed diagram with `mmdc -i diagram.mmd -o "$preview"`. For fixed experiment templates, resolve links in the intended generated topic layout rather than rewriting their relative targets. Check that local links are portable, stay within the authorized repository and resolve uniquely before repairing them.
 
 ### GitHub rendering
 

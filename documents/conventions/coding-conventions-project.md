@@ -55,7 +55,7 @@ downstream implementation ../../tools/validation/semantic/convention/convention_
 - 長めの reader-facing Markdown は、先頭付近に文書内容、主な章のまとまり、
   読むべき場面、誤用を避ける境界を示す reader map を置きます。詳細は
   [documents/conventions/common/05_docs.md](common/05_docs.md) を正本にします。
-- Markdown を編集したら、対象の `.md` に formatter を適用し、その後で `tools/bin/agent-canon docs check` を通します。
+- Markdown を編集したら、対象の `.md` に formatter を適用し、その後で [native Markdown checks](../design/formatting.md#markdown-execution) を通します。
 - 上の Markdown 運用は `documents/`、`tools/`、`scripts/`、`.github/`、root `README.md`、`QUICK_START.md` を含む正本文書に適用します。
 - 日付付きの途中報告、個別メモ、比較の試行錯誤は `documents/notes/` に置きます。
 - 役割・ワークフローの正本は [Workflow Contract Owners](../../agents/TASK_WORKFLOWS.md#workflow-contract-owners) から辿ります。

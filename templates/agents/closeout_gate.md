@@ -91,7 +91,7 @@ downstream design workflow_monitoring.md records in-workflow monitoring and self
 
 <!-- canonical な Markdown/math/Mermaid formatter/check route 1 つと selected non-Python static evidence を記録します。重複する CI、formatter、checker、coverage、mutation、private-helper、checker-retest route は追加の W2 gate ではありません。 -->
 
-- canonical_format_check_route: tools/bin/agent-canon docs check <changed-markdown-paths>
+- canonical_format_check_route: markdownlint-cli2 <changed-markdown-paths>
 - canonical_format_check_status:
 - selected_non_python_static_evidence:
 - typed_owner_boundary_status:

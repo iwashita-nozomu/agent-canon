@@ -16,7 +16,6 @@
 // downstream implementation source_dependency_graph.rs exports tracked-source facts and source target resolution
 // upstream implementation lib.rs exposes shared user-home path expansion
 // downstream implementation python_cli_options.rs resolves unique argparse-compatible option prefixes
-// downstream implementation ../../../../../tests/tools/test_fix_mermaid.py exercises document checks through this CLI
 // downstream implementation theorem_graph_circularity_check.rs validates theorem graph proof frontiers
 // downstream implementation semantic_responsibility.rs validates contract schemas, identities, and references
 // downstream implementation responsibility_scope.rs validates tracked-path owner coverage and planned path owners
@@ -66,7 +65,7 @@ Commands:
   source-dependency-graph [--root <repo-root> --edges-out PATH --manifests-out PATH] | resolve-targets --root ROOT --source FILE --target PATH | cycles --edges PATH --selected PATH [--scoped]
   check-dependency-headers [--root <repo-root>] [--changed] [--surface <glob>]... [paths...]
   artifact-identity [--root ROOT] <materialize ARTIFACT|verify RECORD>
-  docs <check|links|check-bootstrap> [options] [paths...]
+  docs <links --consumer|check-bootstrap> [options]
   codex-config --source-config <path> [hook-marketplace] | --remove-guidance | --rtk-home <home>
   run-evaluation (--run-id ID|--report-dir PATH) [options]
   codex-hook [EVENT|--group EVENT] [--contract|--list]
@@ -245,8 +244,6 @@ fn main() {
     }
 
     if args.len() >= 2 && args[1] == "docs" {
-        // Existing docs commands also run docs.rs post-format visualization
-        // identity readback when a projection coverage marker is present.
         std::process::exit(agent_canon::docs::run(&args[2..]));
     }
 

@@ -73,7 +73,7 @@ if compgen -G '.github/workflows/*.y*ml' >/dev/null; then
     "${workflow_files[@]}" || { lint_status=$?; if [[ "$workflow_status" -eq 0 ]]; then workflow_status=$lint_status; fi; }
 fi
 [[ "$workflow_status" -eq 0 ]] || exit "$workflow_status"
-"${cli}" docs check
+git ls-files -z -- '*.md' | xargs -0 -r markdownlint-cli2
 "${cli}" generated-artifact-guard --root "${WORKSPACE_ROOT}"
 
 echo "AGENT_CANON_PR_CHECK=pass"
