@@ -69,7 +69,7 @@ promote an internal tool, require a check, or revalidate a historical record.
 | Inspect repository structure and design evidence | [Repository structure](repo_structure_contract.md), [Semantic responsibility contracts](semantic_responsibility.md) |
 | Review object contracts | [Python readability](oop/python/readability.md), [C++ readability](oop/cpp/readability.md) |
 | Read or visualize documents | [Local DOCX reading](#read-docx-locally), [Dependency graph rendering](render_dependency_manifest_graph.md) |
-| Plan and check formal proofs | [Formal proof](formal_proof.md), [Lean capabilities](lean_capability_matrix.md), [Tool proof coverage](tool_proof_coverage.md) |
+| Plan and check formal proofs | [Formal proof](formal_proof.md), [Lean capabilities](lean_capability_matrix.md) |
 | Verify alignment of source and proof traces | [Proof trace alignment](check_proof_trace_alignment.md) |
 | Publish changes and share artifacts | [GitHub publication](../../agents/internal-routines/github-connected-work.md), [Wiki publication](../../agents/skills/wiki-publication.md), [HTML artifact access](html_artifact_access.md) |
 | Maintain the native CLI release workflow | [Native CLI release workflow](../../tools/README.md#native-cli-release-workflow) |
@@ -85,7 +85,6 @@ Validate the selected owner rather than every tool family:
 
 ```bash
 tools/bin/agent-canon tool-catalog
-agent-canon check-convention-compliance
 tools/bin/agent-canon docs check-bootstrap --root .
 ```
 

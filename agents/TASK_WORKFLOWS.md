@@ -40,7 +40,3 @@ semantic delta がある場合、Implementation Source Packet に `artifact:sema
 ## Actual Route Evidence
 
 期待経路は選択済みの workflow と Skill、実際の spawn・完了・失敗は hook log と native ToolCall、照合は Eval の所有側で扱います。manifest や監視行だけから要件・完了を推定せず、経路差だけを Eval 失敗としません。
-
-## Validation
-
-- `agent-canon check-convention-compliance`

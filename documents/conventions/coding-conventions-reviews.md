@@ -60,7 +60,3 @@ Git 管理し、同じ branch でレビュー結果と実装を扱う場合も�
 - `reviews/` 以外へ新規レビュー文書を置くことを禁止します。
 - `main` と worktree の指摘を同じ事実として混ぜることを禁止します。
 - review directory を履歴保管庫として使うことを禁止します。
-
-## 11. 検証
-
-- この文書の規範表現、禁止表現、検証経路は `agent-canon check-convention-compliance` で確認します。

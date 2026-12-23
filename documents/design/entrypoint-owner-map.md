@@ -8,7 +8,6 @@ downstream design ../../ROOT_AGENTS.md portable common base
 downstream design ../../agents/canonical/SOURCE_ROUTING.md source owner selection
 downstream design ../../.github/AGENTS.md GitHub subtree overlay
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/entrypoint_composer.rs consumer root composition
-downstream implementation ../../tools/validation/semantic/convention/convention_compliance_contracts.toml canonical marker ownership
 downstream implementation ../../tools/runtime/dispatch/agent-canon/tests/catalog_native.rs conditional candidate regression
 downstream design ../../agents/canonical/ROOT_DELIVERY.md source delivery detail
 downstream design ../../agents/canonical/ROOT_EXECUTION.md source execution detail

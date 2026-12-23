@@ -31,6 +31,7 @@ required_any = [
   "repo_dependency_review=pass",
   "tool_call=make ci",
   "static_analysis=pass",
+  # Legacy checker signals recognize historical evidence only.
   "tool_call=check_convention_compliance.py",
   "tool_call=tools/bin/agent-canon check-convention-compliance",
   "CONVENTION_COMPLIANCE=pass",

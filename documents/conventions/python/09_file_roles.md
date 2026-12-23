@@ -45,10 +45,3 @@ responsibility Documents Python の配置と定義順 for this repository.
 - 例外: `dataclass` default factory、`typing.overload`、decorator target、
   registration table のように Python 評価順や型チェッカが近接配置を必要とする
   場合は、近接配置を採用し、直前に `# 責務:` または短い理由コメントを置きます。
-
-## 検証
-
-- この文書の定義順規約は `agent-canon check-convention-compliance`
-  の `source_file_definition_order` marker contract で経路の網羅を確認します。
-- 個別 Python ファイルの定義順は、変更差分ごとの `python-review` と
-  `check-convention-compliance` の根拠で確認します。

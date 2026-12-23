@@ -49,7 +49,7 @@ mod token_footprints;
 use agent_canon::{
     catalog, codex_runtime_summary, entrypoint_composer, export_agent_loop_traces, open_ontology,
     native_release, report_artifact_checks, run_evaluation, template_bundle,
-    theorem_graph_circularity_check, tool_proof_coverage,
+    theorem_graph_circularity_check,
 };
 use std::env;
 
@@ -79,7 +79,6 @@ Commands:
   tool-catalog [--root <repo-root>] [--format text|json]
   capability-route [--capability ID] [--mode routing-only|repo-changing] [--format text|json|markdown] [--root PATH]
   route [--area AREA] [--prompt TEXT|--prompt-file PATH] [options]
-  tool-proof-coverage [--root <repo-root>] [--format text|json|markdown] [--tool-id ID]... [--require-lean-verified]
   historical-skill-usage-read --path <skill_usage.jsonl>
   issue-sync [--repo OWNER/REPO] [--sync-pending|--receipt-preflight|--stage-publication-receipt] [options]
   eval-accumulation-check [--root ROOT] [--runtime-root ROOT] [--family-registry PATH] [--format text|json] [--compact-out PATH]
@@ -191,9 +190,6 @@ fn main() {
         std::process::exit(catalog::skill_routes::run_task_route(&args[2..]));
     }
 
-    if args.len() >= 2 && args[1] == "tool-proof-coverage" {
-        std::process::exit(tool_proof_coverage::run(&args[2..]));
-    }
 
     if args.len() >= 2 && args[1] == report_artifact_checks::GENERATED_ARTIFACT_GUARD_SELECTOR {
         std::process::exit(report_artifact_checks::run_generated_artifact_guard(
@@ -270,9 +266,6 @@ fn main() {
         std::process::exit(agent_canon::historical_skill_usage::run(&args[2..]));
     }
 
-    if args.len() >= 2 && args[1] == "check-convention-compliance" {
-        std::process::exit(agent_canon::convention_compliance::run(&args[2..]));
-    }
 
     if args.len() >= 2 && args[1] == "runtime-paths" {
         std::process::exit(agent_canon::runtime_paths::run(&args[2..]));
