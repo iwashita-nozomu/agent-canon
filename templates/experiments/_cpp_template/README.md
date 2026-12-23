@@ -32,6 +32,6 @@ passes each case identity and the config path to the same native executable,
 which owns case decoding and computation. It does not
 provide a Python calculation worker or an example case.
 
-`visualization.py` reads the raw native output files and can render them as a
-static HTML file after a run. It does not launch the executable or select
-configuration.
+Read native raw stdout locally with `less`. The fixed `visualization.py` is the
+topic-owned entry for scientific figures; implement it as needed from the run
+results. Do not convert or copy raw stdout into a report.

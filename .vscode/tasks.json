@@ -4,7 +4,7 @@
     {
       "label": "AgentCanon: Docs Check",
       "type": "shell",
-      "command": "\"${workspaceFolder}/tools/bin/agent-canon\" docs check",
+      "command": "cd \"${workspaceFolder}\" && git ls-files -z -- '*.md' | xargs -0 -r markdownlint-cli2",
       "group": "test",
       "problemMatcher": []
     },

@@ -59,10 +59,10 @@ container. Reservation, if required, is owned by the project or its existing sch
 
 ## Public commands
 
-Rust first-class commands retain their existing public shape:
+Use native providers directly for standard operations:
 
 ```bash
-agent-canon docs check ...
+markdownlint-cli2 <edited-paths>
 ```
 
 Run native and external tools in the environment that owns them. Use `agent-canon <command>` for AgentCanon's own native commands.
@@ -111,7 +111,7 @@ catalog/checker owners rather than adding a second README registry.
 | archive state | `tools/bin/agent-canon runtime-log-archive-git status` |
 | Codex runtime summary export | `tools/bin/agent-canon export-codex-runtime-summary` |
 | eval archive structure | `tools/bin/agent-canon eval-accumulation-check` |
-| Markdown/links/Mermaid | `tools/bin/agent-canon docs check` |
+| Markdown/links/Mermaid | [native Markdown checks](../documents/design/formatting.md#markdown-execution) |
 
 ## Artifact and archive route
 

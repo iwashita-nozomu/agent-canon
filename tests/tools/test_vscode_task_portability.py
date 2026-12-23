@@ -73,7 +73,7 @@ class VscodeTaskPortabilityTest(unittest.TestCase):
             workspace = Path(tmp_dir)
             self.write_exec(
                 workspace / "tools" / "bin" / "agent-canon",
-                '#!/usr/bin/env bash\ncase "$1 $2" in\n  "docs check") echo DOCS_BIN=standalone ;;\n  "check-dependency-headers --changed") echo DEP_HEADERS=standalone ;;\n  *) exit 2 ;;\nesac',
+                '#!/usr/bin/env bash\ncase "$1 $2" in\n  "check-dependency-headers --changed") echo DEP_HEADERS=standalone ;;\n  *) exit 2 ;;\nesac',
             )
             self.write_exec(
                 workspace
@@ -93,12 +93,6 @@ class VscodeTaskPortabilityTest(unittest.TestCase):
                 "echo CHECK_HEADER_FORMAT=standalone",
             )
 
-            self.assertIn(
-                "DOCS_BIN=standalone",
-                run_shell_command_in_workspace(
-                    workspace, commands["AgentCanon: Docs Check"]
-                ).stdout,
-            )
             headers = run_shell_command_in_workspace(
                 workspace, commands["AgentCanon: Dependency Headers"]
             )
@@ -117,7 +111,7 @@ class VscodeTaskPortabilityTest(unittest.TestCase):
             )
             self.write_exec(
                 workspace / "tools" / "bin" / "agent-canon",
-                '#!/usr/bin/env bash\ncase "$1 $2" in\n  "docs check") echo DOCS_BIN=standalone ;;\n  "check-dependency-headers --changed") echo DEP_HEADERS=standalone ;;\n  *) exit 2 ;;\nesac',
+                '#!/usr/bin/env bash\ncase "$1 $2" in\n  "check-dependency-headers --changed") echo DEP_HEADERS=standalone ;;\n  *) exit 2 ;;\nesac',
             )
             self.write_exec(
                 workspace
@@ -137,15 +131,9 @@ class VscodeTaskPortabilityTest(unittest.TestCase):
                 "echo CHECK_HEADER_FORMAT=standalone",
             )
 
-            docs = run_shell_command_in_workspace(
-                workspace, commands["AgentCanon: Docs Check"]
-            )
             headers = run_shell_command_in_workspace(
                 workspace, commands["AgentCanon: Dependency Headers"]
             )
-            self.assertEqual(docs.returncode, 0, docs.stderr)
-            self.assertIn("DOCS_BIN=standalone", docs.stdout)
-            self.assertNotIn("BAD_PARENT_VIEW", docs.stdout)
             self.assertEqual(headers.returncode, 0, headers.stderr)
             self.assertIn("DEP_HEADERS=standalone", headers.stdout)
 

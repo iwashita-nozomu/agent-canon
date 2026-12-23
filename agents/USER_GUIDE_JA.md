@@ -59,10 +59,10 @@ Codexの `/hooks` で更新されたフックの内容を確認し、実行を�
 
 ## Tool を呼ぶ
 
-Rust の既存 first-class command は公開形を保ちます。
+標準ツールは直接実行します。
 
 ```bash
-agent-canon docs check ...
+markdownlint-cli2 <edited-paths>
 ```
 
 外部ツールとプロジェクトのプログラムは、各実行環境で直接呼び出します。

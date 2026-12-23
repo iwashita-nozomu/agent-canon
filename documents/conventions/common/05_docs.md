@@ -39,4 +39,4 @@ downstream implementation ../../../tools/runtime/dispatch/agent-canon/src/docs.r
 
 ## 検証
 
-体裁とリンクは既存の `agent-canon docs check` で確認します。
+体裁とリンクは[既存の Markdown 検査](../../design/formatting.md#markdown-execution) で確認します。

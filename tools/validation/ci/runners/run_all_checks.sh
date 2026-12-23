@@ -330,7 +330,7 @@ fi
 echo "1️⃣  documentation checks を実行中..."
 if [ "$SKIP_DOCS" -eq 1 ]; then
   echo "DOCS_CHECKS=skip reason=already_checked_by_parent_gate"
-elif run_agent_canon docs check 2>&1; then
+elif git ls-files -z -- '*.md' | xargs -0 -r markdownlint-cli2; then
   echo "✅ documentation checks 成功"
 else
   echo "❌ documentation checks 失敗"

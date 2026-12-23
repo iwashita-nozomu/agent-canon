@@ -89,5 +89,5 @@ responsibility Documents Server Host Inventory Template for this repository.
 - dependency and side-effect map:
 - failure-cause classification:
 - conflict intent / preserved host contract:
-- formatter/readback: `tools/bin/agent-canon docs check <path>`（Markdown）
+- formatter/readback: `markdownlint-cli2 <path>`（Markdown）
 - cleanup command and reconstructibility evidence:

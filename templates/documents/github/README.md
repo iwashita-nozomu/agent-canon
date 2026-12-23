@@ -34,7 +34,7 @@ risk/follow-up の順で記録します。Alternatives / independent review は�
 - intended reader and decision: issue author、PR author/reviewer、maintainer、親repo integrator。
 - what this directory contains: Issue Form YAML、config、AgentCanon PR Markdown source。
 - checked-in surface: standalone AgentCanon の `.github/ISSUE_TEMPLATE/` と `.github/PULL_REQUEST_TEMPLATE/`。
-- validation: YAML parse、`agent-canon docs check`、`actionlint` と `zizmor`。
+- validation: YAML parse、native Markdown checks、`actionlint` と `zizmor`。
 - lifecycle: checked-in targets、temporary clone、run-local evidence の retention/cleanup owner。
 
 ## 責務
@@ -81,7 +81,7 @@ duplicate owner を作らず、source と checked-in standalone targets を同�
   checker route として、対象 surface に対応する検証結果を束ねる。dependency graph
   などの internal subcommand は `check_agent_canon_pr.sh` の実行責務であり、checklist
   authority として重複掲載しない。
-- GitHub YAML parse、PandocでのMarkdown整形、`agent-canon docs check`、および gate が呼び出す
+- GitHub YAML parse、PandocでのMarkdown整形、native Markdown checks、および gate が呼び出す
   `actionlint` と `zizmor` を実行する。
 - Maintenance Issue Form は canonical source と checked-in standalone target の
   `name:` 以下を read back し、operational field ID、required flag、表示順の一致を確認する。

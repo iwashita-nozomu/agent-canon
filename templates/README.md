@@ -119,6 +119,6 @@ template source へ戻しません。
 - Markdown/math/Mermaid formatter、post-format readback、targeted validation
 - artifact retention、再構築、lifecycle cleanup owner
 
-Markdown の整形・数式・Mermaid は source repository の canonical docs checker を使い、formatter/fixer
+Markdown の整形・リンク・数式・Mermaid は [既存の標準ツール](../documents/design/formatting.md#markdown-execution) を使い、formatter
 後は同じ source path を read back します。examples は適応可能な placeholder にし、単一 repository の
 path、GPU 番号、serial throttle、固有 API を template の意味として固定しません。

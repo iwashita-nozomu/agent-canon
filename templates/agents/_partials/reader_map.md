@@ -17,7 +17,7 @@ upstream design ../README.md partial expansion and generated artifact boundary.
 - owner and responsibility boundary:
 - required readback and targeted validation:
 - formatter: Quarto Pandoc GFM writer
-- checker command: `tools/bin/agent-canon docs check <paths...>`
+- checker command: `markdownlint-cli2 <paths...>`
 - post-format source readback:
 - rendered/projection readback identity:
 - lifecycle retention and cleanup owner:
