@@ -19,7 +19,6 @@
 // downstream implementation native_release.rs owns source-bound native releases
 // downstream implementation open_ontology.rs owns optional Open Ontologies provider integration
 // downstream implementation codex_runtime_summary.rs owns bounded Codex runtime summary export
-// downstream implementation export_agent_loop_traces.rs projects selected completed subagent events into the single-agent-loop trace format
 // downstream implementation template_bundle.rs owns native template package operations
 // downstream implementation python_text.rs shares Python-compatible Unicode whitespace semantics
 // downstream implementation python_cli_integer.rs parses Python-compatible integer options
@@ -48,7 +47,6 @@ pub mod codex_runtime_summary;
 pub mod docs;
 pub mod entrypoint_composer;
 pub mod experiment_identity;
-pub mod export_agent_loop_traces;
 pub mod git_read;
 pub mod historical_skill_usage;
 pub mod skill_document_reader;

@@ -27,14 +27,15 @@ reports remain readable when present.
 | Source | Evidence | Route |
 | --- | --- | --- |
 | [Synthetic behavior fixtures](../fixtures/agent-behavior/scenarios.json) | Fixed behavioral and missing-evidence oracles with temporary reads/writes. No live model run or archive publication. | `cargo test --test agent_behavior_scenarios_native --test learning_scope_native` from the native crate. |
-| [`evaluate-codex-agent-roles`](../../tools/runtime/dispatch/agent-canon/src/codex_agent_role_eval/mod.rs) | Registered role TOMLs, cost buckets, required prohibitions, routing order, and optional bounded runtime metrics. | Selected main Actions collection calls `tools/bin/agent-canon evaluate-codex-agent-roles`. |
+| [`evaluate-codex-agent-roles`](../../tools/runtime/dispatch/agent-canon/src/codex_agent_role_eval/mod.rs) | Registered role TOMLs, generated model views, and optional bounded runtime metrics. | Selected main Actions collection calls `tools/bin/agent-canon evaluate-codex-agent-roles`. |
 | [`issue_eval_manifest.toml`](issue_eval_manifest.toml) | Issue-derived expected and forbidden routes, oracle types, and linked rules. This is a regression-case registry, not a runtime producer. | Follow the [issue-feedback route](#protocol-feedback-boundary); the role evaluator does not execute these cases. |
 | [`eval_result_families.toml`](eval_result_families.toml) | Filename, run-ID, and checker contracts for accumulated Markdown reports plus the optional runtime-local OAT JSONL family. | Validated by native `eval-accumulation-check`; the historical OAT family is selected explicitly, remains local, and is not a benchmark report or archive publication. |
 
 ## Evidence limits
 
 - **Codex roles:** the role producer checks registered configuration,
-  model/reasoning cost buckets, prohibitions, and routing order. Optional
+  model/reasoning configuration against its declared profile registry, not
+  hard-coded candidate routing preferences. Optional
   `--runtime-log <path>` metrics are limited to recorded fields such as
   `agent`, `tokens`, `latency_ms`, `retry_count`, `parent_intervention`,
   `format_violation`, and `output_used`. Without runtime metrics the

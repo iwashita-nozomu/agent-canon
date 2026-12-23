@@ -2,7 +2,6 @@
 @dependency-start
 contract reference
 responsibility Documents the unified Rust CLI surface and selected command contracts.
-upstream implementation ../../tools/runtime/dispatch/agent-canon/src/export_agent_loop_traces.rs projects selected external runtime hook events into trace JSONL.
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/hook_event_log.rs owns hook-event spool paths and Codex trace keys.
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/docs.rs implements source-free bootstrap and consumer link checks.
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/docs.rs implements the native exact duplicate-design route.
@@ -32,7 +31,6 @@ tools/bin/agent-canon evaluate-codex-agent-roles --root <root> --generate-role-v
 tools/bin/agent-canon evaluate-codex-agent-roles --root <root> --check-role-views [--projection live|consumer-static]
 tools/bin/agent-canon skill-shim-materializer {materialize,readback} --root <root> --all
 agent-canon codex-config --source-config <read-only-source-config>
-tools/bin/agent-canon export-agent-loop-traces --events-dir <runtime-relative-posttooluse-dir> --trace-id <task-rep> --codex-trace-key <key> [--root <source-root>] [--runtime-root <external-root>]
 ```
 
 Templates print canonical bytes to stdout; role/workflow evals capture only to the external runtime. Skill shim operations use catalog-backed native v3 materialization, scoped write/readback only.

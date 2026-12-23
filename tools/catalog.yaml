@@ -780,24 +780,6 @@ entries:
     tests:
       - tests/agent_tools/test_evaluate_codex_agent_roles.py
 
-  - id: compare-codex-token-footprints
-    summary: Compares Codex session token footprints for efficiency review.
-    path: tools/runtime/dispatch/agent-canon/src/token_footprints.rs
-    family: agent_tools
-    role: checker
-    status: canonical
-    command: tools/bin/agent-canon compare-codex-token-footprints
-    dispatch: {runtime: rust, argv: ["tools/bin/agent-canon", "compare-codex-token-footprints"]}
-    writes: true
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-    tests:
-      - tests/agent_tools/test_compare_codex_token_footprints.py
-
   - id: update-latest-result
     summary: Updates LATEST pointers for experiment result roots.
     path: tools/runtime/dispatch/agent-canon/src/latest_result.rs

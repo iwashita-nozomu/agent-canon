@@ -942,7 +942,6 @@ forbidden_route = [
 ]
 linked_rules = [
   "agents/skills/adaptive-improvement-loop.md",
-  "tools/runtime/dispatch/agent-canon/src/export_agent_loop_traces.rs",
   "agents/skills/test-design.md",
 ]
 
