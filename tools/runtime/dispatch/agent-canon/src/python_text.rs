@@ -1,7 +1,6 @@
 // @dependency-start
 // contract implementation
 // responsibility Shares Python-compatible Unicode string and line handling across native callers.
-// downstream implementation classify_path_risk.rs preserves Python changed-path file parsing
 // downstream implementation docs.rs preserves documentation line numbering
 // downstream implementation token_footprints.rs preserves Python JSONL line splitting
 // downstream implementation historical_skill_usage.rs preserves byte-oriented history splitting

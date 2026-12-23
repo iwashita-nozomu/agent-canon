@@ -1,7 +1,6 @@
 // @dependency-start
 // contract test
 // responsibility Verifies native template rendering, static-seed export, composition, native packaging and external artifact boundaries.
-// upstream implementation code_template_rendering.rs explicit-root code renderer
 // upstream implementation entrypoint_composer.rs consumer root composer
 // upstream implementation template_bundle.rs profile and archive owner
 // upstream design ../../../../../documents/contracts/static-seed-export.md static-seed export contract
@@ -9,7 +8,7 @@
 // downstream implementation lib.rs library-owned Template test module
 // @dependency-end
 
-use crate::{code_template_rendering, entrypoint_composer, template_bundle};
+use crate::{entrypoint_composer, template_bundle};
 
 use flate2::read::GzDecoder;
 use serde_json::Value;
@@ -87,7 +86,7 @@ roots = ["templates/agents"]
 roots = ["templates/documents"]
 
 [profiles.codex-user]
-roots = ["ROOT_AGENTS.md", ".codex/hooks.json", ".codex/personal/skills", "agents/skills", "bootstrap.sh", "bootstrap/host/lifecycle/entrypoint.sh", "LICENSE", "tools/agent/templates", "documents/runtime/runtime-profiles-and-check-matrix.json"]
+roots = ["ROOT_AGENTS.md", ".codex/hooks.json", ".codex/personal/skills", "agents/skills", "bootstrap.sh", "bootstrap/host/lifecycle/entrypoint.sh", "LICENSE", "tools/agent/templates", "documents/runtime/runtime-profiles-and-check-matrix.md"]
 
 [profiles.native-cli]
 roots = ["LICENSE"]
@@ -107,8 +106,8 @@ roots = ["templates/experiments"]
     );
     write(
         &source,
-        "documents/runtime/runtime-profiles-and-check-matrix.json",
-        b"{\"schema\":\"fixture\"}\n",
+        "documents/runtime/runtime-profiles-and-check-matrix.md",
+        b"# Validation guidance\n",
     );
     write(&source, "LICENSE", b"Fixture license\n");
     write(
@@ -314,37 +313,6 @@ fn sha256(bytes: &[u8]) -> String {
         .iter()
         .map(|byte| format!("{byte:02x}"))
         .collect()
-}
-
-#[test]
-fn code_template_reader_uses_explicit_root_and_rejects_escape() {
-    let temporary = TemporaryDirectory::new("code");
-    let source = source_fixture(temporary.path());
-    write(&source, "templates/code/python/example.py", b"value = 3\n");
-    assert_eq!(
-        code_template_rendering::render_code_template(&source, "python/example.py")
-            .expect("read code template"),
-        "value = 3\n"
-    );
-    let error = code_template_rendering::render_code_template(&source, "../../Cargo.toml")
-        .expect_err("reject an owner-root escape");
-    assert!(error.to_string().contains("escapes owner"));
-    let error = code_template_rendering::render_code_template(&source, "missing.py")
-        .expect_err("report a missing template");
-    assert!(error.to_string().contains("not found"));
-    assert_eq!(
-        fs::read(source.join("Cargo.toml")).unwrap(),
-        b"[package]\nname = \"agent-canon\"\nversion = \"0.1.0\"\n"
-    );
-    #[cfg(unix)]
-    {
-        let outside = temporary.path().join("outside.py");
-        fs::write(&outside, b"outside\n").unwrap();
-        std::os::unix::fs::symlink(&outside, source.join("templates/code/escape.py")).unwrap();
-        let error = code_template_rendering::render_code_template(&source, "escape.py")
-            .expect_err("reject an escaping template symlink");
-        assert!(error.to_string().contains("escapes owner"));
-    }
 }
 
 #[test]

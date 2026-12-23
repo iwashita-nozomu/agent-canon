@@ -13,12 +13,9 @@ downstream implementation ../../tools/catalog.yaml structured tool catalog
 
 # Runtime Profiles And Check Matrix
 
-Source of truth: [runtime-profiles-and-check-matrix.json](runtime-profiles-and-check-matrix.json).
-
 AgentCanon ships broad shared surfaces, but not every surface is mandatory for
 every repository task. Treat root views and tools as installed capability, then
 activate only the profile required by the current change.
-Each profile ID is a canonical inventory key.
 
 ## Profile Classes
 
@@ -40,13 +37,16 @@ against a project target.
 
 ## Risk Classes
 
-| Risk | Examples | Required validation |
-| --- | --- | --- |
-| boundary | new mount, path default, write location, credential route | source before/after fingerprint, resolved paths, negative escape test |
-| compatibility | CLI rename, catalog entry, execution-plane change | schema-v2 parity fixture for argv/cwd/streams/exit/signal/writes |
-| lifecycle | host install/update/uninstall | owned links and preserved user files |
-| archive | collect/sync, branch, push, readback | local spool, remote ref/tree/blob digest, duplicate/conflict result |
-| docs | user route, owner, migration, issue reference | link/header check and clean command examples |
+Choose the smallest independent check of the affected guarantee through its
+normal entry. These examples do not prescribe a fixed fixture or check count.
+
+| Risk | What to verify when affected |
+| --- | --- |
+| Boundary | The authorized scope and user-owned data are preserved. |
+| Compatibility | The supported caller obtains its promised result. |
+| Lifecycle | The requested host state is reached, preserving unrelated resources. |
+| Archive | The existing archive owner verifies byte-level remote readback and no unintended duplication. |
+| Docs | The changed instructions lead to the intended destination. |
 
 Use external task-owned paths and the owning project or native CLI.
 Keep old data intact; no routine runtime cleanup or additional preflight.

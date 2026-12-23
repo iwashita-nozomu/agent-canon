@@ -4,7 +4,7 @@ contract reference
 responsibility Documents レビュー手順とポリシー for this repository.
 upstream design README.md durable document index
 upstream design ../runtime/private-feedback-knowledge.md GitHub Issue authority and private packet policy
-upstream design ../runtime/runtime-profiles-and-check-matrix.json validation profile taxonomy owner
+upstream design ../runtime/runtime-profiles-and-check-matrix.md validation profile taxonomy owner
 downstream design ../../agents/skills/change-review.md stable finding identity and focused recheck owner
 downstream design ../design/algorithm-implementation-boundary.md algorithm math-to-code boundary policy
 @dependency-end

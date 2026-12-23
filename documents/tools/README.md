@@ -43,7 +43,7 @@ global Python executable, or Host Cargo fallback.
 | runtime artifact and bootstrap boundaries | Rust `runtime_paths.rs`, `runtime_boundary.rs` |
 | eval and archive | [Eval commands and evidence](../../eval/definitions/README.md), native `runtime-log-archive-git` and `codex-runtime-summary` |
 | docs and structure | Rust `agent-canon docs`, `repo-structure-contract` |
-| Skill loading | `agent-canon skill-document-reader ...` |
+| Skill loading | [Codex Skill discovery](../../agents/canonical/skills.md#skill-paths) |
 | review and completion | native Codex collaboration, selected review Skills, Git and delivery readback |
 
 Each tool that writes requires an external runtime/output root or an explicit
@@ -66,7 +66,7 @@ promote an internal tool, require a check, or revalidate a historical record.
 | Diagnose selected agent trace steps | [Runtime Log Archive](../runtime/runtime-log-archive.md) |
 | Search and inspect source | [Repository search](search-coordination.md) |
 | Plan dependency or repository changes | [SCIP code impact](scip_index.md), [Dependency changes](../rule/dependency-module-changes.md), [Standard Git checkouts](../rule/repository-topic-clone.md) |
-| Inspect repository structure and design evidence | [Repository structure](repo_structure_contract.md), [Path-risk classification](classify_path_risk.md), [Semantic responsibility contracts](semantic_responsibility.md) |
+| Inspect repository structure and design evidence | [Repository structure](repo_structure_contract.md), [Semantic responsibility contracts](semantic_responsibility.md) |
 | Review object contracts | [Python readability](oop/python/readability.md), [C++ readability](oop/cpp/readability.md) |
 | Read or visualize documents | [Local DOCX reading](#read-docx-locally), [Dependency graph rendering](render_dependency_manifest_graph.md) |
 | Plan and check formal proofs | [Formal proof](formal_proof.md), [Lean capabilities](lean_capability_matrix.md), [Tool proof coverage](tool_proof_coverage.md) |
@@ -78,11 +78,6 @@ promote an internal tool, require a check, or revalidate a historical record.
 
 Keep guide additions, moves, and removals connected through the existing
 [reference maintenance rule](../rule/directory-structure.md#参照と到達性).
-
-## Skill reader output
-
-`skill-document-reader` の本文取得は `chunk`、見出し一覧は `index` を使います。
-長い本文は `chunk` の `next_offset` から続きを取得します。
 
 ## Validation
 

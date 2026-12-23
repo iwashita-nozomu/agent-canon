@@ -18,7 +18,6 @@
 // downstream implementation python_cli_options.rs resolves unique argparse-compatible option prefixes
 // downstream implementation ../../../../../tests/tools/test_fix_mermaid.py exercises document checks through this CLI
 // downstream implementation theorem_graph_circularity_check.rs validates theorem graph proof frontiers
-// downstream implementation classify_path_risk.rs owns native path-risk and static-gate selection
 // downstream implementation semantic_responsibility.rs validates contract schemas, identities, and references
 // downstream implementation responsibility_scope.rs validates tracked-path owner coverage and planned path owners
 // downstream implementation python_cli_integer.rs shares Python-compatible CLI integer parsing
@@ -30,10 +29,8 @@
 // downstream implementation codex_runtime_summary.rs routes bounded Codex runtime summary export
 // downstream implementation export_agent_loop_traces.rs projects selected task-scoped hook events into upstream trace JSONL
 // downstream implementation catalog/skill_routes.rs routes explicit skill capabilities
-// downstream implementation skill_document_reader.rs serves the bounded Skill document reader CLI
 // @dependency-end
 
-pub mod classify_path_risk;
 mod config;
 mod dependency_headers;
 mod dependency_manifest;
@@ -50,8 +47,8 @@ mod surface_manifest;
 mod token_footprints;
 
 use agent_canon::{
-    catalog, codex_runtime_summary, entrypoint_composer, export_agent_loop_traces, formal_proof,
-    native_release, report_artifact_checks, run_evaluation, skill_document_reader, template_bundle,
+    catalog, codex_runtime_summary, entrypoint_composer, export_agent_loop_traces, open_ontology,
+    native_release, report_artifact_checks, run_evaluation, template_bundle,
     theorem_graph_circularity_check, tool_proof_coverage,
 };
 use std::env;
@@ -69,14 +66,13 @@ Commands:
   source-dependency-graph [--root <repo-root> --edges-out PATH --manifests-out PATH] | resolve-targets --root ROOT --source FILE --target PATH | cycles --edges PATH --selected PATH [--scoped]
   check-dependency-headers [--root <repo-root>] [--changed] [--surface <glob>]... [paths...]
   artifact-identity [--root ROOT] <materialize ARTIFACT|verify RECORD>
-  classify-path-risk [--path PATH]... [--paths-file PATH] [--format text|json|github-output] [--full-confidence]
-  docs <check|links|render-runtime-profile|check-bootstrap> [options] [paths...]
+  docs <check|links|check-bootstrap> [options] [paths...]
   codex-config --source-config <path> [hook-marketplace] | --remove-guidance | --rtk-home <home>
   run-evaluation (--run-id ID|--report-dir PATH) [options]
   codex-hook [EVENT|--group EVENT] [--contract|--list]
   generated-artifact-guard [--root <repo-root>]
   responsibility-scope [--root <repo-root>] [--manifest <path>] [--format text|json] [--path <path>]...
-  theorem-graph-circularity-check --graph <path> [--out <path>] [--format text|json|markdown] [--fail-on-finding]
+  theorem-graph-circularity-check --graph <path> [--out <path>] [--format text|json] [--fail-on-finding]
   compare-codex-token-footprints [--baseline-session <path> --candidate-session <path>] | [--session-glob <pattern>...]
   export-codex-runtime-summary [options]
   export-agent-loop-traces --events-dir PATH --trace-id ID --codex-trace-key KEY [--root PATH] [--runtime-root PATH]
@@ -84,18 +80,15 @@ Commands:
   capability-route [--capability ID] [--mode routing-only|repo-changing] [--format text|json|markdown] [--root PATH]
   route [--area AREA] [--prompt TEXT|--prompt-file PATH] [options]
   tool-proof-coverage [--root <repo-root>] [--format text|json|markdown] [--tool-id ID]... [--require-lean-verified]
-  skill-document-reader <index|chunk> [options]
   historical-skill-usage-read --path <skill_usage.jsonl>
   issue-sync [--repo OWNER/REPO] [--issue-url URL] [options]
   eval-accumulation-check [--root ROOT] [--runtime-root ROOT] [--family-registry PATH] [--format text|json] [--compact-out PATH]
-  formal-proof (--claim CLAIM|--claim-file PATH|--python-symbol PATH::QUALNAME) [options]
   formal-proof ontology <prepare|verify|preview> [options]
   check-semantic-responsibility-contract [paths...] [--root ROOT] [--template TEMPLATE] [--instance INSTANCE] [--artifact-root ARTIFACT_ROOT] [--format text|json]
   save-experiment-result-annex --raw-dir PATH [--annex-repo PATH] [options]
   github-status-lifecycle --repo OWNER/REPO --issue NUMBER --facts-json PATH [options]
   check-proof-trace-alignment --trace-module PATH [options]
   repo-structure-contract [--root ROOT] [--contract PATH] [options]
-  render-code-template [--root SOURCE_ROOT] TEMPLATE
   skill-shim-materializer <materialize|readback> [options]
   run-accumulated-agent-evals [options]
   update-latest-result RESULT_ROOT --variant VARIANT [--result-dir PATH]
@@ -180,9 +173,6 @@ fn main() {
     if args.len() >= 2 && args[1] == "save-experiment-result-annex" {
         std::process::exit(agent_canon::annex_retention::run(&args[2..]));
     }
-    if args.len() >= 2 && args[1] == "render-code-template" {
-        std::process::exit(agent_canon::code_template_rendering::run(&args[2..]));
-    }
     if args.len() >= 2 && args[1] == "skill-shim-materializer" {
         std::process::exit(catalog::skill_materialization::run(&args[2..]));
     }
@@ -210,14 +200,6 @@ fn main() {
         std::process::exit(tool_proof_coverage::run(&args[2..]));
     }
 
-    if args.len() >= 2 && args[1] == "skill-document-reader" {
-        std::process::exit(skill_document_reader::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == "classify-path-risk" {
-        std::process::exit(classify_path_risk::run(&args[2..]));
-    }
-
     if args.len() >= 2 && args[1] == report_artifact_checks::GENERATED_ARTIFACT_GUARD_SELECTOR {
         std::process::exit(report_artifact_checks::run_generated_artifact_guard(
             &args[2..],
@@ -228,8 +210,18 @@ fn main() {
         std::process::exit(semantic_responsibility::run(&args[2..]));
     }
 
-    if args.len() >= 2 && args[1] == formal_proof::SELECTOR {
-        std::process::exit(formal_proof::run(&args[2..]));
+    if args.get(1).is_some_and(|arg| arg == "formal-proof") {
+        match args.get(2).map(String::as_str) {
+            Some("ontology") => std::process::exit(open_ontology::run(&args[3..])),
+            None => std::process::exit(open_ontology::run(&[])),
+            Some("-h" | "--help" | "help") if args.len() == 3 => {
+                std::process::exit(open_ontology::run(&args[2..]))
+            }
+            _ => {
+                eprintln!("usage: agent-canon formal-proof ontology <prepare|verify|preview> [options]");
+                std::process::exit(2);
+            }
+        }
     }
 
     if args.len() >= 2 && args[1] == "github-status-lifecycle" {

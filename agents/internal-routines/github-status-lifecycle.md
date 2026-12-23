@@ -14,17 +14,10 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/github_st
 
 ## Status and evidence
 
-対象リポジトリで許可された状態変更は `github-status-lifecycle` に委ねます。
-`[status_lifecycle]` で定義したラベルと `legacy_aliases` を管理対象とし、
-利用者が付けた他のラベルを保ちます。
+権限のある変更だけを `github-status-lifecycle` に委ねます。`[status_lifecycle]` と `legacy_aliases` だけを管理し、他ラベルを保持します。
 
-| 状態 | 根拠 | ラベル |
-| --- | --- | --- |
-| active | 実装中または修正が必要 | `active` |
-| review-ready | 引き継ぎ可能で必要な確認が完了 | `ready_for_review` |
-| review-ready-unverified | 引き継ぎ可能だが外部条件で必要な確認が残る | `ready_for_review` と `needs_verification` |
+- 実装中・要修正 → `active`
+- 引継ぎ可能・確認完了 → `ready_for_review`
+- 引継ぎ可能・外部条件で未確認 → `ready_for_review` と `needs_verification`
 
-対象のIssue、修正内容、判断根拠、結果、ブランチやPRへのリンクを照合します。
-外部条件で確認を保留した場合は対象の性質、試した方法と必要な条件を明記します。
-更新前にリモートの現状を確認し、差分だけを反映して同じIssueを読み戻します。
-失敗時は実際の状態から再開します。
+Issue、修正、根拠、結果、branch/PR を照合。未確認なら対象・試した方法・必要条件を記録します。更新前に remote を読み、差分だけ適用して同じ Issue を読み戻し、失敗時は実状態から再開します。

@@ -12,7 +12,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 pub const SELECTOR: &str = "theorem-graph-circularity-check";
 
@@ -700,158 +700,6 @@ pub fn render_text(report: &TheoremGraphReport) -> String {
     lines.join("\n") + "\n"
 }
 
-fn dependency_path_from_output(output: Option<&Path>) -> String {
-    let source =
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/theorem_graph_circularity_check.rs");
-    let Some(output) = output else {
-        return source.to_string_lossy().into_owned();
-    };
-    let parent = output.parent().unwrap_or_else(|| Path::new("."));
-    let parent = if parent.is_absolute() {
-        parent.to_path_buf()
-    } else {
-        std::env::current_dir()
-            .unwrap_or_else(|_| PathBuf::from("."))
-            .join(parent)
-    };
-    pathdiff::diff_paths(&source, parent)
-        .unwrap_or(source)
-        .to_string_lossy()
-        .into_owned()
-}
-
-pub fn render_markdown(report: &TheoremGraphReport, dependency_path: &str) -> String {
-    let reach_ids: HashSet<_> = report
-        .forbidden_reachability_findings
-        .iter()
-        .map(|f| f.check_id.as_str())
-        .collect();
-    let reach_count = reach_ids.len() + report.forbidden_reachability_passed_checks.len();
-    let mut lines = vec![
-        "<!--".into(),
-        "@dependency-start".into(),
-        "responsibility Records theorem-graph circularity, leaf-origin, and forbidden-reachability checks.".into(),
-        format!("upstream implementation {dependency_path} generates this report from a theorem graph JSON."),
-        "downstream design check_finite_stop_goal.py consumes circularity and reachability counts.".into(),
-        "@dependency-end".into(),
-        "-->".into(),
-        "".into(),
-        "# Theorem Graph Circularity Check".into(),
-        "".into(),
-        format!("- checks: `{}`", report.check_count),
-        format!("- findings: `{}`", report.findings.len()),
-        format!("- passed: `{}`", report.passed_checks.len()),
-        format!("- directed cycles: `{}`", report.directed_cycles.len()),
-        format!("- leaf-origin checks: `{}`", report.leaf_origin_check_count),
-        format!("- leaf-origin findings: `{}`", report.leaf_origin_findings.len()),
-        format!("- forbidden-reachability checks: `{reach_count}`"),
-        format!("- forbidden-reachability findings: `{}`", report.forbidden_reachability_findings.len()),
-        "".into(),
-        "| Check | Severity | Start | Reached | Path | Edge Kinds | Explanation |".into(),
-        "| --- | --- | --- | --- | --- | --- | --- |".into(),
-    ];
-    for finding in &report.findings {
-        lines.push(format!(
-            "| `{}` | `{}` | `{}` | `{}` (`{}`) | `{}` | `{}` | {} |",
-            finding.check_id,
-            finding.severity,
-            finding.start,
-            finding.reached,
-            finding.reached_kind,
-            finding.path.join(" -> "),
-            finding.edge_kinds.join(" -> "),
-            if finding.explanation.is_empty() {
-                "None"
-            } else {
-                &finding.explanation
-            }
-        ));
-    }
-    if !report.passed_checks.is_empty() {
-        lines.extend(["".into(), "## Passed Checks".into(), "".into()]);
-        lines.extend(report.passed_checks.iter().map(|id| format!("- `{id}`")));
-    }
-    if !report.directed_cycles.is_empty() {
-        lines.extend(["".into(), "## Directed Cycles".into(), "".into()]);
-        lines.extend(
-            report
-                .directed_cycles
-                .iter()
-                .map(|cycle| format!("- `{}`", cycle.join(" -> "))),
-        );
-    }
-    if !report.leaf_origin_findings.is_empty() {
-        lines.extend([
-            "".into(),
-            "## Leaf-Origin Findings".into(),
-            "".into(),
-            "| Check | Severity | Leaf | Kind | Status | Origin | Path | Explanation |".into(),
-            "| --- | --- | --- | --- | --- | --- | --- | --- |".into(),
-        ]);
-        for finding in &report.leaf_origin_findings {
-            lines.push(format!(
-                "| `{}` | `{}` | `{}` | `{}` | `{}` | `{}` | `{}` | {} |",
-                finding.check_id,
-                finding.severity,
-                finding.leaf,
-                finding.leaf_kind,
-                finding.leaf_status,
-                finding.leaf_origin,
-                finding.path.join(" -> "),
-                if finding.explanation.is_empty() {
-                    "None"
-                } else {
-                    &finding.explanation
-                }
-            ));
-        }
-    }
-    if !report.leaf_origin_passed_checks.is_empty() {
-        lines.extend(["".into(), "## Leaf-Origin Passed Checks".into(), "".into()]);
-        lines.extend(
-            report
-                .leaf_origin_passed_checks
-                .iter()
-                .map(|id| format!("- `{id}`")),
-        );
-    }
-    if !report.forbidden_reachability_findings.is_empty() {
-        lines.extend(["".into(), "## Forbidden Reachability Findings".into(), "".into(), "| Check | Severity | Reached | Kind | Status | Origin | Path | Edge Kinds | Explanation |".into(), "| --- | --- | --- | --- | --- | --- | --- | --- | --- |".into()]);
-        for finding in &report.forbidden_reachability_findings {
-            lines.push(format!(
-                "| `{}` | `{}` | `{}` | `{}` | `{}` | `{}` | `{}` | `{}` | {} |",
-                finding.check_id,
-                finding.severity,
-                finding.reached,
-                finding.reached_kind,
-                finding.reached_status,
-                finding.reached_origin,
-                finding.path.join(" -> "),
-                finding.edge_kinds.join(" -> "),
-                if finding.explanation.is_empty() {
-                    "None"
-                } else {
-                    &finding.explanation
-                }
-            ));
-        }
-    }
-    if !report.forbidden_reachability_passed_checks.is_empty() {
-        lines.extend([
-            "".into(),
-            "## Forbidden Reachability Passed Checks".into(),
-            "".into(),
-        ]);
-        lines.extend(
-            report
-                .forbidden_reachability_passed_checks
-                .iter()
-                .map(|id| format!("- `{id}`")),
-        );
-    }
-    lines.join("\n") + "\n"
-}
-
 #[derive(Default)]
 struct CliArgs {
     graph: Option<PathBuf>,
@@ -869,7 +717,7 @@ fn parse_args(args: &[String]) -> Result<Option<CliArgs>, String> {
     while index < args.len() {
         match args[index].as_str() {
             "--help" | "-h" => {
-                println!("Usage: agent-canon {SELECTOR} --graph PATH [--out PATH] [--format text|json|markdown] [--fail-on-finding]");
+                println!("Usage: agent-canon {SELECTOR} --graph PATH [--out PATH] [--format text|json] [--fail-on-finding]");
                 return Ok(None);
             }
             "--fail-on-finding" => parsed.fail_on_finding = true,
@@ -892,8 +740,8 @@ fn parse_args(args: &[String]) -> Result<Option<CliArgs>, String> {
     if parsed.graph.is_none() {
         return Err("--graph is required".into());
     }
-    if !["text", "json", "markdown"].contains(&parsed.format.as_str()) {
-        return Err("--format must be text, json, or markdown".into());
+    if !["text", "json"].contains(&parsed.format.as_str()) {
+        return Err("--format must be text or json".into());
     }
     Ok(Some(parsed))
 }
@@ -923,7 +771,6 @@ fn run_inner(args: &[String]) -> Result<i32, String> {
             let json = serde_json::to_value(&report).map_err(|error| error.to_string())?;
             serde_json::to_string_pretty(&json).map_err(|error| error.to_string())? + "\n"
         }
-        "markdown" => render_markdown(&report, &dependency_path_from_output(args.out.as_deref())),
         _ => render_text(&report),
     };
     if let Some(out) = args.out {

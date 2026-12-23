@@ -18,15 +18,6 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/tests/chatgpt
 
 ## Route by requested outcome
 
-Use chat for explanation, planning and reasoning from available information.
-Use Codex for an explicit execution request, a workspace change, an observation
-that needs local state or commands, iterative repair, or repository delivery.
-For a mixed request, retain the full objective and send the execution portion
-with its evidence requirements to [orchestration](../skills/agent-orchestration.md).
+Use chat for explanation, planning and reasoning from available evidence; use Codex for requested execution, workspace state/changes, iterative repair or repository delivery. For mixed work, retain the whole goal and send the execution/evidence scope to [orchestration](../skills/agent-orchestration.md).
 
-Respect an explicit chat-only limit. Explain any result that requires workspace
-access and complete the supported analysis. Use an authorized connected
-session for [GitHub work](github-connected-work.md).
-
-The [native routing implementation](../../tools/runtime/dispatch/agent-canon/src/chatgpt_codex_routing.rs)
-defines the machine-readable inputs, decision and reason ordering.
+Honor chat-only limits, identify unsupported local results and finish supported analysis. Use [authorized GitHub transport](github-connected-work.md). [Native selector](../../tools/runtime/dispatch/agent-canon/src/chatgpt_codex_routing.rs) owns typed inputs, decisions and reason order.
