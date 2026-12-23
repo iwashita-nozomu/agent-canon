@@ -13,7 +13,6 @@
 # upstream implementation ../../../runtime/dispatch/agent-canon/src/eval_accumulation.rs writes required eval family reports before accumulation validation
 # upstream implementation ../../../runtime/dispatch/agent-canon/src/eval_accumulation_check.rs validates eval result accumulation
 # upstream implementation ../../../runtime/dispatch/agent-canon/src/runtime_log_archive.rs manages mounted hook/eval log archive branches
-# upstream implementation ../../../../bootstrap/container/image/Dockerfile defines the shared tool image
 # @dependency-end
 set -euo pipefail
 
@@ -332,7 +331,7 @@ else
   echo "❌ eval accumulation checks 失敗"
   EXIT_CODE=1
 fi
-echo "RUST_CHECKS=owned_by_bootstrap_container_static_gate"
+echo "RUST_CHECKS=owned_by_native_release"
 if [ "$SKIP_GITHUB_WORKFLOWS" -eq 1 ]; then
   echo "GITHUB_WORKFLOW_CHECKS=skip reason=already_checked_by_parent_gate"
 else
@@ -348,15 +347,6 @@ else
   fi
   if [[ "$workflow_status" -ne 0 ]]; then EXIT_CODE=1; fi
 fi
-if "$PYTHON_BIN" -m pytest -q \
-  tests/tools/test_bootstrap_container_contract.py 2>&1; then
-  echo "✅ bootstrap container / lifecycle contract checks 成功"
-else
-  echo "❌ bootstrap container / lifecycle contract checks 失敗"
-  EXIT_CODE=1
-fi
-echo ""
-
 # 1. Markdown / link checks
 echo "1️⃣  documentation checks を実行中..."
 if [ "$SKIP_DOCS" -eq 1 ]; then

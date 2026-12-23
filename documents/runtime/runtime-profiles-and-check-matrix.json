@@ -31,10 +31,9 @@
       "id": "container",
       "profile": "Container",
       "activates": [
-        "optional developer image",
-        "dependency manifest"
+        "project-owned configuration"
       ],
-      "required_when": "Optional AgentCanon developer environment changes"
+      "required_when": "Project environment changes"
     },
     {
       "id": "codex-surfaces",

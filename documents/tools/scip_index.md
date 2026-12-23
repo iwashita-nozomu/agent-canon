@@ -14,8 +14,7 @@ environment configuration; for example,
 [clangd](https://clangd.llvm.org/installation) can read a compile database.
 If the project uses the SCIP format, use its upstream language indexer
 and the [SCIP CLI](https://github.com/scip-code/scip) directly.
-The shared image already provisions SCIP, scip-clang and scip-python for
-supported targets. See the installed commands' `--help` for their options.
+See the installed commands' `--help` for their options.
 Keep generated indexes out of Git.
 
 Check that the index covers the relevant source and commit. A reference is

@@ -9,7 +9,6 @@ upstream design ../../CONTAINER_OPERATIONS.md shared image and product environme
 downstream design cpp-debugging.md selected native stack and memory diagnostics
 downstream design ../../agents/skills/python-review.md conditional Python diagnostic reader
 downstream design ../../agents/skills/user-guided-debugging.md conditional parent-executed diagnostic reader
-downstream implementation ../../bootstrap/container/image/Dockerfile native utility provisioning
 @dependency-end
 -->
 
@@ -19,7 +18,7 @@ downstream implementation ../../bootstrap/container/image/Dockerfile native util
 
 ## Provisioning and execution boundary
 
-共有 image の既存 apt が `strace`、`lsof`、`procps`、対象 interpreter が標準 Python 診断を提供します。wrapper、parser、tool ID、第二 installer や pin は増やしません。image 提供と製品側利用は別。対象 owner の runner、image、interpreter、入力、resource/rerun 制限を保ち、手段がなければ owner に戻します。成功時の preflight は不要です。既存 cap-drop、seccomp、read-only、network を維持し、ptrace 拒否を `--privileged`、`SYS_PTRACE`、`seccomp=unconfined` で回避しません。
+対象環境の標準 package manager で `strace`、`lsof`、`procps` を導入し、対象 interpreter の標準 Python 診断を使います。wrapper、parser、tool ID、第二 installer や pin は増やしません。image 提供と製品側利用は別。対象 owner の runner、image、interpreter、入力、resource/rerun 制限を保ち、手段がなければ owner に戻します。成功時の preflight は不要です。既存 cap-drop、seccomp、read-only、network を維持し、ptrace 拒否を `--privileged`、`SYS_PTRACE`、`seccomp=unconfined` で回避しません。
 
 ## System observation
 

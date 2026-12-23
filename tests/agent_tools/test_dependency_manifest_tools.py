@@ -43,13 +43,6 @@ REPO_REVIEW = (
     / "dependencies"
     / "run_repo_dependency_review.sh"
 )
-DOCKER_VALIDATOR = (
-    PROJECT_ROOT
-    / "tools"
-    / "validation"
-    / "dependencies"
-    / "docker_dependency_validator.sh"
-)
 
 
 def runtime_root_for(root: Path) -> Path:
@@ -333,75 +326,6 @@ class DependencyManifestToolTest(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertIn("REPO_DEPENDENCY_REVIEW_PATHS=2", result.stdout)
             self.assertIn("REPO_DEPENDENCY_REVIEW=pass", result.stdout)
-
-    def test_docker_validator_accepts_project_extras_in_parent_layout(self) -> None:
-        """The standalone bootstrap manifest validates without legacy Dev Container state."""
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            root = Path(tmp_dir)
-            (root / "python").mkdir()
-            (root / "docker").mkdir()
-            native_tools = root / "tools" / "bin"
-            native_tools.mkdir(parents=True)
-            (native_tools / "agent-canon").symlink_to(
-                PROJECT_ROOT / "tools" / "bin" / "agent-canon"
-            )
-            manifest = root / "bootstrap" / "container" / "image" / "dependencies.toml"
-            manifest.parent.mkdir(parents=True)
-            manifest.write_text(
-                "\n".join(
-                    [
-                        'schema = "agent-canon.tool-dependencies"',
-                        "schema_version = 2",
-                        "",
-                        "[[records]]",
-                        'id = "fixture"',
-                        'package = "fixture"',
-                        'method = "apt-package"',
-                        'version = "1.0"',
-                        'source = "fixture"',
-                        'verification = { kind = "apt-package" }',
-                        "deps = []",
-                        'provides = ["fixture"]',
-                        'failure_policy = "fail"',
-                        "",
-                    ]
-                ),
-                encoding="utf-8",
-            )
-            (root / "pyproject.toml").write_text(
-                "[project]\ndependencies = []\n[project.optional-dependencies]\ndev = []\n",
-                encoding="utf-8",
-            )
-            (root / "docker" / "Dockerfile").write_text(
-                "FROM ubuntu:22.04\n",
-                encoding="utf-8",
-            )
-            (root / ".dockerignore").write_text(
-                ".git\n.state\n",
-                encoding="utf-8",
-            )
-            (root / ".gitignore").write_text(".venv/\nvenv/\n", encoding="utf-8")
-            (root / "README.md").write_text(
-                "PYTHONPATH=/workspace/python\nUse docker run for execution.\n",
-                encoding="utf-8",
-            )
-            (root / "docker" / "README.md").write_text(
-                "Parent product image dependencies.\n",
-                encoding="utf-8",
-            )
-            result = subprocess.run(
-                ["bash", str(DOCKER_VALIDATOR)],
-                cwd=root,
-                check=False,
-                capture_output=True,
-                text=True,
-            )
-
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertIn("AGENT_CANON_TOOL_DEPENDENCY=pass", result.stdout)
-            self.assertIn("AGENT_CANON_TOOL_DEPENDENCY_ORDER=fixture", result.stdout)
-            self.assertNotIn("missing-file", result.stdout)
-            self.assertNotIn("unsupported requirement syntax", result.stdout)
 
     def test_format_accepts_line_comment_manifest(self) -> None:
         """Line-comment manifests are valid for Python-like files."""

@@ -56,13 +56,12 @@ setup、親固有 setup の owner split を監査します。
 - `.zshenv`、`ZDOTDIR`、`.zshrc`、shell startup の mount/source/readback
 - host file mount inventory と default/optional profile の create/tool-availability readback
 - [documents/runtime/runtime-profiles-and-check-matrix.md](../../runtime/runtime-profiles-and-check-matrix.md)
-- `tools/validation/dependencies/docker_dependency_validator.sh` と container config parser
+- プロジェクトの Compose 設定と package manifest
 - host driver は `nvidia-smi` 等の host evidence、image 側は driver 非同梱の static readback
 
 ## Repair Route
 
-owner skill は `environment-maintenance`、主 tool は `docker_dependency_validator.sh`、
-bootstrap container contract checkerとproject-owned environment checker。Ubuntu base、user/sudo、
+owner skill は `environment-maintenance`、検証はプロジェクト固有の標準ツールで行います。Ubuntu base、user/sudo、
 owner split、host driver の static 誤りを先に修正し、runtime command は static に確定
 できない invariant だけ実行します。
 

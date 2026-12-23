@@ -26,7 +26,7 @@ Each profile ID is a canonical inventory key.
 | --- | --- | --- | --- |
 | bootstrap | Bootstrap | `bootstrap.sh`, host distribution, source sync | Host installation or native distribution changes |
 | tool-runtime | Tool runtime | native CLI, catalog | AgentCanon tools change |
-| container | Container | optional developer image, dependency manifest | Optional AgentCanon developer environment changes |
+| container | Container | project-owned configuration | Project environment changes |
 | codex-surfaces | Codex surfaces | skills, agents, hooks, owned host links | Codex distribution or owned links change |
 | eval-archive | Eval archive | eval producer, external spool, archive Git adapter | Eval collection, source-unchanged evidence, or agent-canon-log publication changes |
 | docs | Docs | README, guides, runtime contracts | User-facing AgentCanon command, owner, migration, or runtime documentation changes |

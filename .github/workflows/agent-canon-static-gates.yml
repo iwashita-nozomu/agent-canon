@@ -33,9 +33,7 @@ jobs:
         run: |
           export CARGO_TARGET_DIR="$RUNNER_TEMP/agent-canon-eval-build"
           echo "CARGO_TARGET_DIR=$CARGO_TARGET_DIR" >> "$GITHUB_ENV"
-          version="$(sh bootstrap/container/image/rust-version.sh bootstrap/container/image/dependencies.toml)"
-          rustup toolchain install "$version" --profile minimal
-          cargo +"$version" build --release --locked --manifest-path tools/runtime/dispatch/agent-canon/Cargo.toml
+          cargo build --release --locked --manifest-path tools/runtime/dispatch/agent-canon/Cargo.toml
 
       - name: Collect main records using the native evaluator
         run: |

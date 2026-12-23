@@ -131,7 +131,6 @@ class = "shared_policy"
 description = "Shared policy, design, operational documents, root metadata, memory, notes, and references."
 paths = [
   ".clang-format",
-  ".dockerignore",
   ".editorconfig",
   ".gitattributes",
   ".gitignore",
@@ -143,6 +142,7 @@ paths = [
   "responsibility-scope.toml",
   "ruff.toml",
   "rustfmt.toml",
+  "rust-toolchain.toml",
   "documents/**",
   "memory/**",
   "references/**",

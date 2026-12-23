@@ -17,8 +17,7 @@ GPU resources, or own project containers.
 ## Host/container activation boundary
 
 Each project owns Make/Compose, dependencies and execution. Codex owns its
-sessions. Invoke native analysis tools directly. The optional developer image
-is independent of bootstrap and starts no resident.
+sessions. Invoke native analysis tools directly in their owner environment.
 
 ## One command family
 
