@@ -384,11 +384,6 @@ def _run_source_free_resident_native(
             "AGENT_CANON_CURRENT_IMAGE_REF",
         }:
             environment[key] = value
-        elif key in {
-            "AGENT_CANON_ROLLBACK_MOUNTS_FILE",
-            "AGENT_CANON_RESTORE_TARGETS_FILE",
-        }:
-            environment[key] = str(volume_root / "host-mounts.tsv")
     Path(environment["HOME"]).mkdir(parents=True, exist_ok=True)
     Path(environment["AGENT_CANON_PRIVATE_LOG_ROOT"]).mkdir(parents=True, exist_ok=True)
 
@@ -783,7 +778,8 @@ def main(argv: list[str]) -> int:
         }
         save(state)
         return 0
-    if argv[:1] == ["run"]:
+    request = argv[:1] == ["run"] and "--entrypoint" in argv and argv[argv.index("--entrypoint") + 1] == "agent-canon"
+    if argv[:1] == ["run"] and not request:
         # Map the initializer's validated mounts to test-owned paths and execute
         # its captured shell body without retaining a task container.
         if "--mount" not in argv:
@@ -849,9 +845,7 @@ def main(argv: list[str]) -> int:
 
             source = Path(input_source) if input_source else None
             if copy_direction == "clear":
-                if kind == "host-mounts":
-                    (backing / "host-mounts.tsv").unlink(missing_ok=True)
-                elif kind in {"eval", "private-feedback"}:
+                if kind in {"eval", "private-feedback"}:
                     lock_root = backing / "runtime"
                     if not lock_root.is_dir() or lock_root.is_symlink():
                         return 1
@@ -944,8 +938,6 @@ def main(argv: list[str]) -> int:
                     print(run_id)
             elif copy_direction == "import":
                 destinations = {
-                    "mount-registry": backing / "mount-registry.toml",
-                    "host-mounts": backing / "host-mounts.tsv",
                     "private-log": backing / "private-log",
                     "codex-home": backing / "codex-home",
                 }
@@ -957,39 +949,33 @@ def main(argv: list[str]) -> int:
                     or source.is_symlink()
                 ):
                     return 1
-                if kind in {"mount-registry", "host-mounts"}:
-                    if destination.is_symlink() or destination.is_file():
-                        destination.unlink()
-                    shutil.copy2(source, destination)
-                    destination.chmod(0o444 if kind == "mount-registry" else 0o600)
-                else:
-                    if not source.is_dir():
+                if not source.is_dir():
+                    return 1
+                if kind == "codex-home" and not valid_codex_links(source):
+                    return 1
+                if destination.exists() or destination.is_symlink():
+                    if destination.is_symlink() or not destination.is_dir():
                         return 1
-                    if kind == "codex-home" and not valid_codex_links(source):
-                        return 1
-                    if destination.exists() or destination.is_symlink():
-                        if destination.is_symlink() or not destination.is_dir():
-                            return 1
-                        if (
-                            kind == "private-log"
-                            and subprocess.run(
-                                [
-                                    "diff",
-                                    "-qr",
-                                    "--no-dereference",
-                                    "--exclude=.agent-canon-private-log-v1",
-                                    "--",
-                                    source,
-                                    destination,
-                                ],
-                                stdout=subprocess.DEVNULL,
-                                check=False,
-                            ).returncode
-                            == 0
-                        ):
-                            return 0
-                        shutil.rmtree(destination)
-                    shutil.copytree(source, destination, symlinks=kind == "codex-home")
+                    if (
+                        kind == "private-log"
+                        and subprocess.run(
+                            [
+                                "diff",
+                                "-qr",
+                                "--no-dereference",
+                                "--exclude=.agent-canon-private-log-v1",
+                                "--",
+                                source,
+                                destination,
+                            ],
+                            stdout=subprocess.DEVNULL,
+                            check=False,
+                        ).returncode
+                        == 0
+                    ):
+                        return 0
+                    shutil.rmtree(destination)
+                shutil.copytree(source, destination, symlinks=kind == "codex-home")
             elif copy_direction == "export":
 
                 def emit_tar(
@@ -1279,7 +1265,7 @@ def main(argv: list[str]) -> int:
         destination.mkdir(parents=True, exist_ok=True)
         shutil.copytree(source, destination, dirs_exist_ok=True)
         return 0
-    if argv[:1] == ["exec"]:
+    if argv[:1] == ["exec"] or request:
         index = argv.index("--workdir") + 2
         workdir_container = argv[index - 1]
         exec_environment = {}
@@ -1290,6 +1276,23 @@ def main(argv: list[str]) -> int:
         identifier = argv[index]
         command = argv[index + 1 :]
         controller_start = "start" in command
+        if request:
+            command.insert(0, "agent-canon")
+            mounts = []
+            for i, option in enumerate(argv):
+                if option != "--mount":
+                    continue
+                fields = argv[i + 1].split(",")
+                values = dict(f.split("=", 1) for f in fields if "=" in f)
+                src = values["src"]
+                if values["type"] == "volume":
+                    src = state["volumes"][src]["Mountpoint"]
+                mounts.append({"Type": values["type"], "Name": values["src"], "Source": src,
+                               "Destination": values["dst"], "RW": "readonly" not in fields})
+            return _run_source_free_resident_native(
+                command, exec_environment, {"Mounts": mounts},
+                Path(mounts[0]["Source"]) / "runtime", workdir_container,
+            )
         found = find(state, identifier)
         if not found:
             return 0

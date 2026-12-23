@@ -107,18 +107,17 @@ from the same checkout's native executable.
 
 Invoke the prescribed command first; the dispatcher retains its admission checks.
 Only after a relevant failure, follow [bootstrap](../agents/skills/agent-canon-bootstrap.md)
-for route diagnosis and authorized target/lifecycle repair. Do not prepend `status`
-or `target add` to every tool invocation.
+for runtime diagnosis. Pass the project root with the command.
 
 The descriptor owns argv, cwd, stream, exit/signal, runtime, and effect policy;
-the dispatcher validates the registered target and authenticated runtime when
+the dispatcher validates the request root and authenticated runtime when
 the command is invoked. It rejects unknown IDs and shell command strings, and
 does not infer that every internal Python file is a public command. For a
 caller-selected direct command, use the argv-only route:
 
 ```bash
 ./bootstrap.sh --control-parent-root <root> \
-  exec --root <registered-project> -- <existing-command> <args...>
+  exec --root <project> -- <existing-command> <args...>
 ```
 
 ## Source maintenance guides
@@ -151,7 +150,7 @@ catalog/checker owners rather than adding a second README registry.
 | eval archive structure | `tools/bin/agent-canon eval-accumulation-check` |
 | path-risk/profile selection | `tools/bin/agent-canon classify-path-risk` |
 | Markdown/links/Mermaid | `tools/bin/agent-canon docs check` |
-| bounded Skill reading | `bootstrap.sh ... tool run --root <registered-project> skill-document-reader -- ...` (shared tool container) |
+| bounded Skill reading | `bootstrap.sh ... tool run --root <project> skill-document-reader -- ...` (shared tool container) |
 
 ## Artifact and archive route
 

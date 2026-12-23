@@ -22,12 +22,13 @@ Run AgentCanon tools in the shared runtime and project tests with the project ru
 ```bash
 INSTALL_ROOT=<absolute-installed-agent-canon-root>
 BOOTSTRAP="$INSTALL_ROOT/bootstrap.sh"
-ROOT=<authorized-parent-workspace>
+ROOT=<installed-control-root>
+PROJECT_ROOT="$PWD"
 COMMON=(--repository-root "$INSTALL_ROOT" --control-parent-root "$ROOT")
-"$BOOTSTRAP" "${COMMON[@]}" tool run --root <project-root> <catalog-id> -- <args...>
+"$BOOTSTRAP" "${COMMON[@]}" tool run --root "$PROJECT_ROOT" <catalog-id> -- <args...>
 ```
 
-Use `exec --root <project-root> -- agent-canon <args>` for native AgentCanon commands.
+Use `exec --root "$PROJECT_ROOT" -- agent-canon <args>` for native AgentCanon commands.
 Targets are read-only. Return tool output to the authorized writer on the
 host. Keep runtime output in the control root's `.runtime`.
 
@@ -36,7 +37,7 @@ host. Keep runtime output in the control root's `.runtime`.
 [Install and update](../../documents/runtime/bootstrap-runtime.md) prepare the tools.
 For a failed operation, use its error to locate the cause and retry after repair.
 
-The Codex hook can register a read-only target under existing user trust.
+The Codex hook mounts the project read-only for the trusted request.
 `codex launch` prepares the runtime and starts Codex on the host.
 [Eval collection and publication](agent-eval-accumulation.md#required-flow)
 use the image's producers and the host's authenticated archive adapter.

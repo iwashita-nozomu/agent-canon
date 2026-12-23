@@ -99,10 +99,6 @@ class NativeToolDispatchTests(unittest.TestCase):
         self.runtime = self.control / "runtime"
         self.runtime.mkdir(parents=True)
         self.image_number = 0
-        (self.runtime / "state.json").write_text(
-            json.dumps({"targets": {"fixture": {"root": str(self.target)}}}),
-            encoding="utf-8",
-        )
         self.captured_request = self.base / "request.json"
         self._write_echo_tool()
         self._write_bootstrap()
@@ -432,7 +428,7 @@ class NativeToolDispatchTests(unittest.TestCase):
         self.assertEqual(unknown_id.returncode, 2)
         self.assertIn(b"TOOL_DISPATCH_ERROR=unknown-id:missing", unknown_id.stderr)
 
-    def test_container_dispatch_authenticates_markers_and_uses_registered_target(
+    def test_container_dispatch_authenticates_markers_and_uses_request_root(
         self,
     ) -> None:
         environment = self._container_environment()
@@ -663,10 +659,6 @@ def _native_vl_convert_route(
     )
     for marker in marker_paths:
         marker.chmod(0o444)
-    (runtime_root / "state.json").write_text(
-        json.dumps({"targets": {"fixture": {"root": str(target_root)}}}),
-        encoding="utf-8",
-    )
 
     monkeypatch.setenv("AGENT_CANON_EXECUTION_PLANE", "tool-container")
     monkeypatch.setenv("AGENT_CANON_IMAGE_ROOT", str(image_root))
@@ -685,7 +677,6 @@ def _native_vl_convert_route(
     monkeypatch.setenv("AGENT_CANON_TARGET_ROOT", str(target_root))
     monkeypatch.setenv("AGENT_CANON_OUTPUT_ROOT", str(output_root))
     monkeypatch.setenv("HOME", str(home))
-    monkeypatch.delenv("AGENT_CANON_MOUNT_REGISTRY", raising=False)
     return target_root, runtime_root, output_root
 
 

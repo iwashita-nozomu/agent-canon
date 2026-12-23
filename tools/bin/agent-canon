@@ -31,8 +31,8 @@ fi
 
 tool_run=0
 if [ "${1:-}" = "tool" ] && [ "${2:-}" = "run" ]; then
-  runtime_root="${AGENT_CANON_RUNTIME_ROOT:-${canon_root}/.runtime}"
   control_root="${AGENT_CANON_CONTROL_PARENT_ROOT:-}"
+  runtime_root="${AGENT_CANON_RUNTIME_ROOT:-${control_root}/.runtime}"
   if [ -z "$control_root" ]; then
     echo "agent-canon tool run requires AGENT_CANON_CONTROL_PARENT_ROOT" >&2
     exit 2

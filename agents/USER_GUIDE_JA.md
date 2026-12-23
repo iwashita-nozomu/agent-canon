@@ -22,12 +22,11 @@ project / host workflow の責務であり、AgentCanon の tool container に�
 eval/report/log output を source tree に置く許可ではありません。
 
 ```bash
-ROOT=<authorized-parent-root>
+ROOT=<installed-control-root>
 BOOTSTRAP=/path/to/agent-canon/bootstrap.sh
 
 "$BOOTSTRAP" --control-parent-root "$ROOT" install
-"$BOOTSTRAP" --control-parent-root "$ROOT" \
-  target add --root <project-root> --mode read-only
+"$BOOTSTRAP" --control-parent-root "$ROOT" exec --root "$PWD" -- agent-canon --version
 ```
 
 control root は必須です。runtime root を指定した場合も control root の下でなければ
@@ -80,7 +79,7 @@ Python tool は flat な global executable にしません。schema-v2 parity fi
 
 ```bash
 "$BOOTSTRAP" --control-parent-root "$ROOT" \
-  tool run --root <project-root> <verified-catalog-id> -- <args...>
+  tool run --root "$PWD" <verified-catalog-id> -- <args...>
 ```
 
 parity は argv、cwd、stdin/stdout/stderr、exit/signal、written paths を比較します。
@@ -92,7 +91,7 @@ shell string、未知の catalog id、internal Python file の自動公開は許
 
 ```bash
 "$BOOTSTRAP" --control-parent-root "$ROOT" \
-  eval collect --root <project-root> --run-id <run-id>
+  eval collect --root "$PWD" --run-id <run-id>
 "$BOOTSTRAP" --control-parent-root "$ROOT" \
   eval sync --run-id <run-id>
 ```
@@ -122,7 +121,7 @@ socket、host HOME、GitHub token は渡しません。
 
 ## 失敗、rollback、終了
 
-target 変更は active task が0になるまで admission を閉じて generation を切り替えます。
+共有イメージの変更は active task が0になるまで admission を閉じて generation を切り替えます。
 active task 中は `mount_update_blocked`、candidate の health/readback 失敗は candidate
 quarantine と旧 generation 維持、旧 generation も復旧できなければ
 `runtime_unavailable` です。`status` で generation、container、mount、limit、receipt

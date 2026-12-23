@@ -224,12 +224,10 @@ The shared image includes RTK by default. For a personal installation, use
 installs RTK there and registers its hook in the default Codex home.
 Existing user decisions to disable the hook take precedence.
 
-For a new runtime only, install it and register the target. Reuse both on
-later sessions. Runtime state is under the control root's `.runtime/`.
+Install once per control root. Each tool request mounts its project read-only for the duration of the command.
 
 ```bash
 "$BOOTSTRAP" "${COMMON[@]}" install
-"$BOOTSTRAP" "${COMMON[@]}" target add --root "$PROJECT_ROOT" --mode read-only
 ```
 
 For a normal Codex session, run only the launch command. It prepares and

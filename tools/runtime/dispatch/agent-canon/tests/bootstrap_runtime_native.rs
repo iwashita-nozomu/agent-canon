@@ -128,7 +128,7 @@ fn status_is_native_and_does_not_require_docker() {
 }
 
 #[test]
-fn target_task_and_gc_operations_share_one_native_state_owner() {
+fn task_admission_uses_the_request_root_and_shares_gc_state() {
     let fixture = Fixture::new();
     let target = fixture._temporary.path().join("target");
     fs::create_dir_all(&target).expect("target directory");
@@ -138,25 +138,6 @@ fn target_task_and_gc_operations_share_one_native_state_owner() {
         "{}",
         String::from_utf8_lossy(&installed.stderr)
     );
-
-    let target_output = fixture.run(
-        &[
-            "target",
-            "add",
-            "--root",
-            target.to_str().unwrap(),
-            "--mode",
-            "read-only",
-        ],
-        &[],
-    );
-    assert!(
-        target_output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&target_output.stderr)
-    );
-    assert_eq!(payload(&target_output)["operation"], "target_add");
-
     let admitted = fixture.run(
         &[
             "task",

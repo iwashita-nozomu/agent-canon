@@ -4,7 +4,7 @@
 contract agent-runtime
 responsibility Documents static-check selection and read-only full-confidence execution for this repository.
 upstream design ../canonical/skills.md skill canon registry
-upstream design ../../documents/runtime/bootstrap-runtime.md shared runtime and target registration boundary
+upstream design ../../documents/runtime/bootstrap-runtime.md shared runtime and request-scoped project access boundary
 @dependency-end
 -->
 

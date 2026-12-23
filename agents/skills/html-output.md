@@ -24,10 +24,10 @@ relevant widths.
 ## Standard document rendering
 
 Use the [shared bootstrap](agent-canon-bootstrap.md#command-shape) with
-the registered project, a relative source path and a unique output name.
+the selected project, a relative source path and a unique output name.
 
 ```bash
-PROJECT_ROOT=/path/to/registered-project
+PROJECT_ROOT=/path/to/project
 SOURCE=reports/example.qmd
 OUTPUT_DIR=/var/lib/agent-canon/runtime/tool-output
 OUTPUT_NAME=report-unique

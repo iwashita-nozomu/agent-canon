@@ -6,7 +6,6 @@ import hashlib
 import json
 import os
 import subprocess
-import tomllib
 from pathlib import Path
 from typing import Any
 
@@ -119,54 +118,18 @@ print(json.dumps({'state': json.loads((root / 'runtime/state.json').read_text())
             path = directory / filename
             assert not path.is_symlink(), str(path)
             assert (path.read_text() if path.exists() else None) == contents, str(path)
-    registry = tomllib.loads(projection["mounts.toml"])
-    assert registry["schema"] == "agent-canon.mount-registry.v2"
-    for records in (state["targets"], registry.get("targets", {})):
-        assert set(records) == set(targets)
-        for key in targets:
-            assert records[key]["root"] == f"/targets/{key}"
-            assert records[key]["mode"] == "read-only"
-    assert {key: record["host_root"] for key, record in state["targets"].items()} == {
-        key: str(path) for key, path in targets.items()
-    }
-    assert sorted(projection["mounts.tsv"].splitlines()) == sorted(
-        f"target\t{key}\t{path}\t/targets/{key}\tread-only"
-        for key, path in targets.items()
-    )
-    for key, path in targets.items():
-        assert run(DOCKER, "exec", name, "cat", f"/targets/{key}/marker.txt") == (
-            path / "marker.txt"
-        ).read_text()
-
-    # Rollback describes its own prior generation, not the current target set.
-    rollback = state.get("rollback_generation")
-    if rollback:
-        previous = state["generations"][rollback]["targets"]
-        plan = projection["rollback-plan.tsv"]
-        assert plan is not None
-        assert plan.splitlines()[0] == "schema\tagent-canon.rollback-plan.v1"
-        rows = [line.split("\t") for line in plan.splitlines()]
-        assert sorted(
-            (row[2], row[3], row[4])
-            for row in rows
-            if row[0] == "mount" and row[3].startswith("/targets/")
-        ) == sorted(
-            (record["host_root"], record["root"], "true")
-            for record in previous.values()
-        )
-        rollback_mounts = projection["rollback-mounts.tsv"]
-        if rollback_mounts is not None:
-            assert sorted(rollback_mounts.splitlines()) == sorted(
-                f"target\t{key}\t{record['host_root']}\t{record['root']}\tread-only"
-                for key, record in previous.items()
-            )
+    assert "targets" not in state
+    for name in ("mounts.tsv", "mounts.toml", "rollback-mounts.tsv"):
+        assert projection[name] is None
+    if state.get("rollback_generation"):
+        assert "mount\t" not in projection["rollback-plan.tsv"]
     return {"id": container["Id"], "image": container["Image"], **resident}
 
 
-def test_topic_registration_anchor_status_remove_share_projection(
+def test_requests_do_not_change_the_anchor_projection(
     tmp_path: Path,
 ) -> None:
-    """Keep one control-root resident, including a nonempty rollback snapshot."""
+    """Project execution must leave the resident unchanged."""
     anchor = create_source_checkout(tmp_path / "anchor")
     topic = tmp_path / "topic"
     run(
@@ -236,31 +199,12 @@ def test_topic_registration_anchor_status_remove_share_projection(
                     path.parent.mkdir(parents=True, exist_ok=True)
                     path.write_bytes(contents)
 
-        cleanup_source = topic
         for path in targets.values():
-            bootstrap(topic, control, "target", "add", "--root", str(path))
-        registered = readback(topic, control, targets)
-        assert readback(anchor, control, targets) == registered
-        assert registered["image"] == initial["image"]
-
-        removed = next(key for key, path in targets.items() if path.name == "removed")
-        cleanup_source = anchor
-        bootstrap(anchor, control, "target", "remove", "--root", str(targets[removed]))
-        assert targets[removed].is_dir()  # Not a missing-host-checkout scenario.
-        remaining = {key: path for key, path in targets.items() if key != removed}
-        after = readback(anchor, control, remaining)
-        assert readback(topic, control, remaining) == after
-        assert after["image"] == initial["image"]
-        assert after["id"] != registered["id"]  # A real resident reconstruction.
-        rollback = after["state"]["rollback_generation"]
-        assert set(after["state"]["generations"][rollback]["targets"]) == set(targets)
-
-        # Consume the same rollback plan through the public anchor lifecycle.
-        bootstrap(anchor, control, "rollback")
-        restored = readback(anchor, control, targets)
-        assert readback(topic, control, targets) == restored
-        assert restored["image"] == initial["image"]
-        assert restored["id"] != after["id"]
+            result = bootstrap(anchor, control, "exec", "--root", str(path),
+                               "--", "agent-canon", "--version")
+            assert json.loads(result)["details"]["exit"] == 0
+            assert readback(anchor, control, {})["id"] == initial["id"]
+            assert readback(topic, control, {})["id"] == initial["id"]
         for source in (anchor, topic):
             for relative, contents in stale.items():
                 path = source / ".runtime" / relative

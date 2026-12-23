@@ -54,7 +54,7 @@ section. Reuse guidance from the same source while it remains in context.
 After truncation or compaction, retrieve the relevant text that is missing.
 When an owner invokes a tool, use the existing CLI, API, script, or Make entrypoint
 through [the Host entrypoint](CLI_ENTRYPOINTS.md#host-entrypoint), passing its
-native argv and retaining the current registered target and source-root resolution.
+native argv and retaining the requested project and source-root resolution.
 The existing entrypoint remains responsible for its own arguments and
 semantics.
 

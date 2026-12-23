@@ -46,7 +46,7 @@ against a project target.
 | boundary | new mount, path default, write location, credential route | source before/after fingerprint, resolved paths, negative escape test |
 | compatibility | CLI rename, catalog entry, execution-plane change | schema-v2 parity fixture for argv/cwd/streams/exit/signal/writes |
 | lifecycle | install/start/stop/gc/uninstall, image/container ownership | exact IDs, labels, limits, health and absence readback |
-| concurrency | target add, rollback, task admission | lock trace, active count, candidate/old generation evidence |
+| concurrency | project execution, rollback, task admission | lock trace, active count, candidate/old generation evidence |
 | archive | collect/sync, branch, push, readback | local spool, remote ref/tree/blob digest, duplicate/conflict result |
 | docs | user route, owner, migration, issue reference | link/header check and clean command examples |
 
