@@ -10,7 +10,6 @@ upstream design ../agents/canonical/CODEX_SUBAGENTS.md subagent routing
 downstream implementation ./hooks.json project-local hook declarations
 downstream implementation ../tools/runtime/dispatch/agent-canon/src/hook_dispatcher.rs owns the in-process active lifecycle contract
 downstream implementation ../tools/runtime/dispatch/agent-canon/src/hook_safety.rs owns pure secret and destructive-Git leaves
-downstream implementation ../tools/runtime/dispatch/agent-canon/src/execution_resource_projection.rs validates exact PostToolUse projection bytes
 downstream design ../tools/runtime/dispatch/agent-canon/src/hook_dispatcher.rs RETIRED_HOOK_ROUTES assigns former child routes to explicit owners
 @dependency-end
 -->
@@ -46,7 +45,7 @@ downstream design ../tools/runtime/dispatch/agent-canon/src/hook_dispatcher.rs R
 
 ## Hook Context
 
-`hooks.json` は有効な `UserPromptSubmit` と `PostToolUse` を宣言します。
+`hooks.json` は有効な `UserPromptSubmit` と受動的な `PostToolUse` を宣言します。実行・GPU割当・実験結果の転送は行いません。
 [`HOOK_EVENT_CONTRACTS`](../tools/runtime/dispatch/agent-canon/src/hook_dispatcher.rs) が
 有効・無効イベント、matcher、失敗時の扱いとログ方針の正本です。
 廃止経路の引継ぎ先は同ファイルの `RETIRED_HOOK_ROUTES` を確認します。

@@ -4,7 +4,6 @@
 contract reference
 responsibility Documents `experiment_runner` 設計方針 for this repository.
 upstream design README.md durable document index
-upstream design ../experiments/gpu-admission-r5-source-packet.md fixes the ff97 managed lifecycle binding
 @dependency-end
 -->
 
@@ -48,7 +47,7 @@ runner は fresh spawn、timeout、terminate/kill/cleanup、親での completion
 
 `experiments/<topic>/run.py --config experiments/<topic>/config.yaml --run-dir experiments/<topic>/result/<run-id>` は必要に応じて `--limit` / `--site` / `--day` などを受け、debug で単一 case を直接実行できます。checked-in `config.yaml` に worker 数、case 範囲、backend、dtype、timeout、allocator、feature flag、比較対象を置きます。
 
-正式実行は `make experiment-smoke TOPIC=<topic>` と `make experiment-formal TOPIC=<topic>` から `tools/bin/agent-canon run-managed-experiment` を通します。topic alias も同じ境界を使います。request/manifest/report/pointer は実行 ID `(topic, variant, run_name)` を `agentcanon.experiment-run-identity/v2` の `identity` で持ちます。README に config、Make 入口、直接実行例、`result/<run-id>/{raw,summary}/` と主要 artifact、report/renderer の再生成コマンドを記載します。
+正式実行はプロジェクトの Make/Compose または既存スケジューラから直接行います。AgentCanon は実行を仲介しません。request/manifest/report/pointer は実行 ID `(topic, variant, run_name)` を `agentcanon.experiment-run-identity/v2` の `identity` で持ちます。README に config、Make 入口、直接実行例、`result/<run-id>/{raw,summary}/` と主要 artifact、report/renderer の再生成コマンドを記載します。
 
 ## 4. 標準の組み立て方
 

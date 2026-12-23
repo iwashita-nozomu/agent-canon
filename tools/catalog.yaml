@@ -73,9 +73,6 @@ runtime_schema:
     - id: rust-environment-dependencies
       selector: environment-dependencies
       path: tools/runtime/dispatch/agent-canon/src/environment_dependencies.rs
-    - id: rust-sync-experiment-registry-context
-      selector: sync-experiment-registry-context
-      path: tools/runtime/dispatch/agent-canon/src/experiment_registry/context.rs
     - id: rust-chatgpt-codex-route
       selector: chatgpt-codex-route
       path: tools/runtime/dispatch/agent-canon/src/chatgpt_codex_routing.rs
@@ -1002,28 +999,6 @@ entries:
     tests:
       - tests/agent_tools/test_tool_dispatch.py
 
-  - id: run-gpu-container
-    summary: Runs an admitted GPU container through one entrypoint and internally selects exact CDI or --gpus all injection.
-    path: tools/validation/ci/runners/run_gpu_container.sh
-    family: ci
-    role: runner
-    status: canonical
-    audience: skill
-    placement: skill_helper
-    command: bash tools/validation/ci/runners/run_gpu_container.sh --image <image> -- <argv...>
-    dispatch: {argv: ["bash", "tools/validation/ci/runners/run_gpu_container.sh", "--image", "<image>", "--", "<argv...>"]}
-    writes: true
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-      - agents/skills/gpu-execution.md
-      - documents/experiments/gpu-direct-command.md
-    tests:
-      - tests/tools/test_run_gpu_container.py
-
   - id: agent-canon-cli
     public: true
     summary: Stable wrapper for the AgentCanon Rust CLI, migration audit, migration plan, docs, search, and analysis tools.
@@ -1205,25 +1180,6 @@ entries:
       - documents/tools/README.md
     tests:
       - tests/agent_tools/test_evaluate_codex_agent_roles.py
-
-  - id: check-experiment-registry
-    summary: Validates Python and consumer CMake experiment registrations.
-    path: tools/runtime/dispatch/agent-canon/src/experiment_registry.rs
-    family: ci
-    role: checker
-    status: canonical
-    command: tools/bin/agent-canon experiment-registry
-    dispatch: {runtime: rust, argv: ["tools/bin/agent-canon", "experiment-registry"], execution_plane: tool-container, cwd: source-root, env: allowlisted, stdin: inherited, stdout: captured, stderr: captured}
-    writes: false
-    default_wiring:
-      ci: true
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-      - documents/experiments/experiment-registry.md
-    tests:
-      - tools/runtime/dispatch/agent-canon/tests/experiment_registry_native.rs
 
   - id: check-solid-evidence
     summary: Checks SOLID-sensitive Python changes have path-covered OOP readability evidence.
@@ -1423,25 +1379,6 @@ entries:
       - documents/experiments/result-log-retention-and-visualization.md
     tests:
       - tests/tools/test_result_log_tools.py
-
-  - id: run-managed-experiment
-    summary: Creates and tracks shared managed experiment runs.
-    path: tools/runtime/dispatch/agent-canon/src/managed_experiment.rs
-    family: experiments
-    role: experiment
-    status: canonical
-    command: tools/bin/agent-canon run-managed-experiment
-    dispatch: {runtime: rust, argv: ["tools/bin/agent-canon", "run-managed-experiment"]}
-    writes: true
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-      - documents/experiments/experiment-registry.md
-    tests:
-      - tools/runtime/dispatch/agent-canon/tests/managed_experiment_native.rs
 
   - id: update-latest-result
     summary: Updates LATEST pointers for experiment result roots.

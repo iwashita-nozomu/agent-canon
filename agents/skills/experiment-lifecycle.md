@@ -29,12 +29,7 @@ rerunning and identify any changed condition.
 ## Topic boundary
 
 Keep orchestration, per-case logic, artifacts and rendering with their project
-owners. For a managed experiment, use the registered command:
-
-```bash
-tools/bin/agent-canon run-managed-experiment \
-  --topic <topic> --variant <variant> --skip-report-init -- <project run command>
-```
+owners. Use the project Make/Compose entry point or existing scheduler. Keep the fixed topic directory template and project-owned artifact record; no AgentCanon runner or registry is required.
 
 Follow [result retention](retention.md) when removing code or invalidating results.
 For an experiment branch, record its origin, purpose and difference and complete

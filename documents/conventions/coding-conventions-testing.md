@@ -109,7 +109,7 @@ convention checker が示す既存 debt は residual evidence とし、廃止挙
 
 ### 4.1 標準出力を表示する
 
-pytest は `pytest -q -s`。native managed experiment は `cargo test --manifest-path tools/runtime/dispatch/agent-canon/Cargo.toml --test managed_experiment_native`。
+pytest は `pytest -q -s`。実験はプロジェクトの規定実行入口で検証します。
 
 ### 4.2 `python file.py` での補助実行
 

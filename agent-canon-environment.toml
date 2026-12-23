@@ -2,15 +2,12 @@
 # contract configuration
 # responsibility Defines machine-readable AgentCanon development environment expectations.
 # upstream design CONTAINER_OPERATIONS.md canonical shared tool-runtime ownership boundary
-# upstream design documents/experiments/gpu-admission-r5-source-packet.md exact shared runtime artifact identity
 # upstream design documents/design/rust-agent-tool-migration.md Rust tool migration policy
 # upstream implementation bootstrap.sh installs and starts the shared tool runtime
 # downstream implementation tools/runtime/dispatch/agent-canon/src/structured_analysis.rs implements structured-analysis cache build tooling
 # downstream implementation tools/runtime/dispatch/agent-canon/src/open_ontology.rs checks the registered optional provider pin before use
 # downstream environment agents/skills/gpu-execution.md routes the audited provider identity
 # downstream environment documents/tools/dependency-tools-and-licenses.md projects environment tool ownership for readers
-# downstream environment tools/runtime/dispatch/agent-canon/tests/managed_experiment_native.rs verifies provider identity binding
-# downstream environment tools/runtime/dispatch/agent-canon/src/managed_experiment.rs binds the audited external provider identity
 # @dependency-end
 
 manifest_kind = "agent_canon_environment"
@@ -88,22 +85,6 @@ compose_user = "PROJECT_UID:PROJECT_GID (materialized host UID/GID)"
 compose_group_add = "omitted; primary PROJECT_UID:PROJECT_GID identity only"
 compose_bind_source = "${runtime_root}/container-runtime (bootstrap-owned)"
 compose_bind_target = "/var/lib/agent-canon/runtime"
-
-[external_provider.experiment_runner_admitted]
-owner = "managed experiment adapter contract"
-activation = "managed_experiment_only"
-direct_gpu_command_required = false
-repository = "https://github.com/iwashita-nozomu/experiment-runner"
-merged_commit = "71b3630266151703bdf88b11741b7492eca92fb4"
-contract_path = "documents/experiment-runner-admission.md"
-contract_sha256 = "2de2b63aac3076e6aacdf1ff10b2c35a0235e835504aeff2db92a7750a720d85"
-executable = "experiment-runner-admitted"
-invocation = "experiment-runner-admitted --request <path> --result <path>"
-request_schema = "agentcanon-managed-run/v1"
-result_schema = "agentcanon-managed-run-result/v1"
-identity_binding = "managed request metadata and managed-run receipt"
-installation_owner = "consumer repository when managed mode is selected"
-agent_canon_install_policy = "forbidden; audit the consumer-provided executable only in managed mode"
 
 [external_provider.open_ontologies]
 owner = "formal-proof"

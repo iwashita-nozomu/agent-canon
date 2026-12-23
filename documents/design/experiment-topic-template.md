@@ -2,7 +2,7 @@
 @dependency-start
 contract design
 responsibility Defines the single-source experiment topic template, materialization route, compact module boundary, and raw/summary run layout.
-upstream design ../experiments/experiment-registry.md owns topic identity and registered execution
+upstream design ../experiments/experiment-registry.md describes project-owned experiment identity
 upstream design ../experiments/result-log-retention-and-visualization.md owns result retention classes
 upstream design ./experiment_runner.md owns runner and experiment-side execution responsibilities
 downstream implementation ../../templates/experiments/_template/run.py owns run aggregation and summary publication
@@ -22,17 +22,17 @@ downstream implementation ../../tests/tools/test_experiment_template_contracts.p
 
 ## 目的
 
-選択した template source から topic と registry entry を作る契約です。Python は実行可能な managed scaffold、C++ は draft native package。研究 algorithm・metric・可視化の意味は consumer が実装します。
+選択した template source から topic を作る契約です。Python は実行可能な project-owned scaffold、C++ は draft native package。研究 algorithm・metric・可視化の意味は consumer が実装します。
 
 ## Target structure
 
 [Python package](../../templates/experiments/_template/)と [C++ package](../../templates/experiments/_cpp_template/) の source tree が唯一の copy source です。共通の README/provenance/config/run/visualization と report/result roots、Python の `cases.py`、C++ の `topic.cpp` と選択した CMake 断片を扱います。第二 source/copy/symlink/fallback は作りません。
 
-C++ 固定一件は `cases.py` なし。複数 case を明示した時だけ `optional/cases.py` の `CaseSpec` 契約を materialize し、`run.py` が非空 config の各 case を同じ native target へ渡します。Python worker や例示 registry は生成しません。`topic.cpp` は config path と任意 case ID の `experiment::Request`、raw string を持つ `experiment::Result`、CLI 境界を定義し、consumer が `experiment::run(const experiment::Request&)` を実装します。registry の draft を build/run/研究結果の根拠に昇格させません。
+C++ 固定一件は `cases.py` なし。複数 case を明示した時だけ `optional/cases.py` の `CaseSpec` 契約を materialize し、`run.py` が非空 config の各 case を同じ native target へ渡します。Python worker や例示 registry は生成しません。`topic.cpp` は config path と任意 case ID の `experiment::Request`、raw string を持つ `experiment::Result`、CLI 境界を定義し、consumer が `experiment::run(const experiment::Request&)` を実装します。未完成の scaffold を build/run/研究結果の根拠に昇格させません。
 
 ## Clauses
 
-ETC-001/005/008: one source for package files, README and provenance; materialize report/result roots, with no fallback files. ETC-002/003/004/006: keep case, run and visualization owners separate and [verify the raw/summary split](#run-layout). ETC-007: use the existing [lifecycle Skill](../../agents/skills/experiment-lifecycle.md). C++ uses the same registry with its selected project-owned CMake graph.
+ETC-001/005/008: one source for package files, README and provenance; materialize report/result roots, with no fallback files. ETC-002/003/004/006: keep case, run and visualization owners separate and [verify the raw/summary split](#run-layout). ETC-007: use the existing [lifecycle Skill](../../agents/skills/experiment-lifecycle.md). C++ uses its project-owned CMake graph.
 
 ## Module responsibility
 
@@ -42,7 +42,7 @@ ETC-001/005/008: one source for package files, README and provenance; materializ
 
 ### `run.py`
 
-managed admission、run/raw/summary path、config/provenance、run state/summary/manifest、case orchestration と atomic text/JSON/JSONL、digest/identity readback を所有します。`artifact_schema.py`/`artifact_io.py` を分離しません。
+run/raw/summary path、config/provenance、run state/summary/manifest、case orchestration と atomic text/JSON/JSONL、digest/identity readback を所有します。`artifact_schema.py`/`artifact_io.py` を分離しません。
 
 ### `visualization.py`
 
@@ -67,17 +67,14 @@ experiments/<topic>/result/<run-id>/
 
 `EXPERIMENT_RUN_DIR`はrun root、`EXPERIMENT_RAW_DIR`は`raw/`、`EXPERIMENT_SUMMARY_DIR`は
 `summary/`を指す。topic workerにはraw directoryを渡し、compact aggregateはsummary directoryへ
-publishする。managed runnerが所有するroot-level manifest/logはownerのまま維持できるが、topic-produced
+publishする。プロジェクト独自のroot-level manifest/logは維持できるが、topic-produced
 artifactをrun rootへ追加しない。
 
-registry/runnerのrequired eval artifactは`summary/summary.json`と`summary/cases.jsonl`を参照する。
+topicのsummary artifactは`summary/summary.json`と`summary/cases.jsonl`を参照する。
 旧root-level `summary.json` / `cases.jsonl`はfallbackにしない。
 
 `summary/artifact-manifest.json` schema v2 は各fileのSHA-256、size、line count、device/inodeの識別子、
-mtime/ctime（内容更新/属性変更時刻）を記録します。managed runnerは同じpathのfile identityとsnapshotが一致するときだけ
-digestを`eval_manifest.json`と`artifact_manifest.json`で共有します。更新されたmanifestやsnapshotが
-変わったfileは再読し、最終化中にeval digestとartifact digestが不一致ならrun finalizationを失敗させます。
-manifestの書き込みに失敗した場合、outer `artifact_manifest.json` は公開しません。
+mtime/ctime（内容更新/属性変更時刻）を記録します。
 
 plan の completion は question、observables、evidence targets、protocol、resource、入力・環境条件、
 operational stop condition など実行に必要な宣言だけを対象にする。研究上の結果解釈、
@@ -94,14 +91,13 @@ operational stop condition など実行に必要な宣言だけを対象にす�
    `cmake/consumer-local.CMakeLists.txt` を topic-local `CMakeLists.txt` にするか、
    `cmake/root-aggregate.registration.cmake` を project の root manifest から読み込みます。
    `topic.cpp` に合わせて target/source 名を揃え、複数 case のときだけ `optional/cases.py` を採用します。
-3. [registry](../experiments/experiment-registry.md#update-rule) に entry を追加し、topic と同じ差分で確認します。
-   既存 registry の検査と project の標準 build/test を使います。
+3. プロジェクトの既存 Make/Compose またはスケジューラに実行入口を置き、標準 build/test を使います。
 
 ## Failure semantics
 
 | failure | result |
 | --- | --- |
-| topic path exists without `--force`, or registry identity collides | existing target stateを保持してfail |
+| topic path exists | existing target stateを保持してfail |
 | incomplete config/provenance | summary state=`incomplete`、raw executionなし |
 | Python case registry/worker failure | typed failed case、summary failure evidenceを保持 |
 | C++ multi-case config is missing, empty, or invalid | case adapterがnative process起動前にfail |
@@ -111,9 +107,9 @@ operational stop condition など実行に必要な宣言だけを対象にす�
 
 ## Validation
 
-[package の実ファイル](#target-structure)と registry を照合します。C++ は selected CMake 入口一つ、single-case で `cases.py` 不在、multi-case は設定済み case と同一 target。source-free export は両 package を持ちます。旧 `templates/documents/experiment`、`case_model.py`、`case_execution.py`、`artifact_schema.py`、`artifact_io.py`、`visualize.ipynb`、root summary/cases fallback は置きません。
+[package の実ファイル](#target-structure)を照合します。C++ は selected CMake 入口一つ、single-case で `cases.py` 不在、multi-case は設定済み case と同一 target。source-free export は両 package を持ちます。旧 `templates/documents/experiment`、`case_model.py`、`case_execution.py`、`artifact_schema.py`、`artifact_io.py`、`visualize.ipynb`、root summary/cases fallback は置きません。
 
-`python3 -m pytest -q tests/tools/test_experiment_template_contracts.py` と `cargo test --manifest-path tools/runtime/dispatch/agent-canon/Cargo.toml --test managed_experiment_native` は generated incomplete/success/failure、raw/summary の readback、atomic artifact/checksum と project 入口を検証します。
+`python3 -m pytest -q tests/tools/test_experiment_template_contracts.py` は generated incomplete/success/failure、raw/summary の readback、atomic artifact/checksum と project 入口を検証します。
 
 ## DIC status
 

@@ -20,7 +20,6 @@ use crate::behavior_event_assembly::{
     record_hook_invocation, FinalHandlerResult, HookInvocationParts,
 };
 use crate::catalog::skill_routes::load_public_skill_ids;
-use crate::execution_resource_projection::{projection_context_payload, validate_projection_bytes};
 use crate::hook_event_input::PostToolUseInput;
 use crate::hook_event_log::{utc_now, HookLogContext};
 use crate::hook_safety::{payload_prompt_json, secret_block_payload, secret_kind_json};
@@ -81,7 +80,7 @@ pub const HOOK_EVENT_CONTRACTS: [(&str, HookEventContract); 4] = [
         HookEventContract {
             active: true,
             matchers: &["Bash|apply_patch|python|python3|Task|spawn_agent|send_input|wait_agent|close_agent|resume_agent|send_message|followup_task|list_agents|interrupt_agent"],
-            failure: "invalid_input=fail_open; invalid_projection=fail_open; malformed_payload=fail_open; spool_failure=fail_open",
+            failure: "invalid_input=fail_open; malformed_payload=fail_open; spool_failure=fail_open",
             telemetry: "one bounded fingerprint-only local spool event",
         },
     ),
@@ -96,10 +95,8 @@ pub const HOOK_EVENT_CONTRACTS: [(&str, HookEventContract); 4] = [
     ),
 ];
 
-pub const ACTIVE_HOOK_HANDLERS: [&str; 2] = [
-    "PostToolUse.execution_resource_projection",
-    "UserPromptSubmit.secret_safety",
-];
+pub const ACTIVE_HOOK_HANDLERS: [&str; 2] =
+    ["PostToolUse.observation", "UserPromptSubmit.secret_safety"];
 
 /// Result of one CLI invocation with caller-supplied stdin and root environment.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -549,10 +546,6 @@ fn official_payload(event: &str, mut payload: JsonValue) -> Result<JsonValue, St
     Ok(payload)
 }
 
-fn projection_payload(stdout: &str) -> JsonValue {
-    projection_context_payload(stdout)
-}
-
 fn serde_safety_payload(value: SerdeValue) -> Result<JsonValue, String> {
     let text = serde_json::to_string(&value)
         .map_err(|error| format!("safety payload serialization failed: {error}"))?;
@@ -692,18 +685,7 @@ fn dispatch_event(
             }
         } else if event == "PostToolUse" {
             match PostToolUseInput::parse(payload) {
-                Ok(input) if !input.invokes_managed_execution() => {
-                    status = "not_applicable".to_owned();
-                }
-                Ok(input) => match input.response_text().and_then(|response| {
-                    validate_projection_bytes(&response).ok().map(|_| response)
-                }) {
-                    Some(response) => {
-                        output = Some(projection_payload(&response));
-                        status = "projection_forwarded".to_owned();
-                    }
-                    None => status = "invalid_projection".to_owned(),
-                },
+                Ok(_) => status = "not_applicable".to_owned(),
                 Err(_) => status = "invalid_input".to_owned(),
             }
         }

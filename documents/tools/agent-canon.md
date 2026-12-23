@@ -51,15 +51,7 @@ Read regular JSON records from a selected runtime-relative hook spool directory 
 製品のビルド環境から独立して、インストール済みのネイティブCLIを対象リポジトリに向けます。
 `docs links --consumer` はGit管理下のMarkdownを確認します。ローカルリンクが
 リポジトリ内に解決することを既存のMarkdown解析で確かめ、`lychee` で確認します。
-`experiment-registry --profile cmake` は[実験登録](../experiments/experiment-registry.md#cmake-profile)
-と、プロジェクトが指定したCMakeの入口を確認します。
-
-```bash
-agent-canon docs links --root "$project" --consumer
-agent-canon experiment-registry --repo-root "$project" --profile cmake --cmake-entry CMakeLists.txt
-(cd "$project" && actionlint -shellcheck= -pyflakes=)
-agent-canon docs check-bootstrap --root "$project" --source-policy source-policy.toml
-```
+実験の CMake 登録と検証はプロジェクトが所有します。
 
 GitHub Actions は対象リポジトリの設定を使って `actionlint` を直接実行します。
 

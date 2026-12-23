@@ -56,8 +56,7 @@ docker run --rm --gpus device=<selected-GPU> <image> <argv...>
 ```
 
 This is a project execution route, not a requirement of the AgentCanon tool
-container. The [admission adapter](../documents/experiments/gpu-direct-command.md)
-is optional and applies only when reservation is explicitly required.
+container. Reservation, if required, is owned by the project or its existing scheduler.
 
 The AgentCanon runtime uses one shared image and at most one resident container
 per authorized control root. It does not create project/task-specific images,

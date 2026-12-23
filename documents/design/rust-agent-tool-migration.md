@@ -110,12 +110,7 @@ No substantial Python implementation belongs in Rust or bootstrap strings.
 
 Preserve these existing provider capabilities:
 
-- Managed experiment orchestration already exchanges typed request/result
-  files with the pinned `experiment-runner-admitted` provider declared in
-  `agent-canon-environment.toml`. Port admission, fingerprints, receipts,
-  lifecycle checks, and artifacts while preserving that provider and consumer
-  `experiments/<topic>/run.py` execution. The native `managed_experiment.rs`
-  owner implements this orchestration.
+- Experiment execution and resource selection belong to the consumer project.
 - Preserve configured LSP servers while migrating `pylsp_jsonrpc` transport
   responsibilities. Optional PDF extraction uses Poppler
   `pdftotext` per the [reference workflow](../../references/README.md#optional-pdf--html-extraction),

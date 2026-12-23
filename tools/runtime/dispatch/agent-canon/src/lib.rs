@@ -59,19 +59,13 @@ pub mod container_runtime;
 pub mod convention_compliance;
 pub mod docs;
 pub mod entrypoint_composer;
-pub mod execution_resource_plan;
-pub mod execution_resource_projection;
-pub mod execution_source_freeze;
 pub mod experiment_identity;
-pub mod experiment_registry;
 pub mod export_agent_loop_traces;
 pub mod extract_docx;
 pub mod formal_proof;
 pub mod git_read;
 pub mod github_status_lifecycle;
-pub mod gpu_command_admission;
 pub mod historical_skill_usage;
-pub mod managed_experiment;
 pub mod skill_document_reader;
 // This shared source module also serves the CLI's AST tools; the reusable LSP
 // API uses only the newline and source-offset helpers from this owner.

@@ -25,7 +25,7 @@ downstream implementation ../tools/runtime/dispatch/agent-canon/src/structured_a
 | [contracts/](./contracts/) | 親レポの bootstrap、host、remote、devcontainer、license 契約 |
 | [conventions/](./conventions/) | 言語、レビュー、logging、OOP、docstring の共通規約 |
 | [design/](./design/) | 数理・API・依存・build・tooling の設計境界 |
-| [experiments/](./experiments/) | 実験、GPU admission、ExperimentRunner、結果保持 |
+| [experiments/](./experiments/) | 実験テンプレート、実行入口、結果保持 |
 | [notes/](./notes/) | cross-run insight、experiment/research summary、branch/worktree/failure の補助記録 |
 | [operations/](./operations/) | branch、checklist、troubleshooting、legacy cleanup |
 | [parent-repository/](./parent-repository/) | parent repository structure と current redirect |

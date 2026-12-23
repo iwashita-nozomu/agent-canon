@@ -1059,7 +1059,7 @@ skill_families:
         - ["実験結果"]
         - ["実験", "結果"]
   - id: experiment-review
-    purpose: Review experiment topics for the managed runner route and run.py inner entrypoint, GPU/JAX environment ownership, artifact schemas, visualization.py renderer, and README run contracts.
+    purpose: Review experiment topics for the project-owned execution entrypoint, GPU/JAX environment ownership, artifact schemas, visualization.py renderer, and README run contracts.
     canonical_doc: agents/skills/experiment-review.md
     shim: .codex/personal/skills/experiment-review/SKILL.md
     discovery:
@@ -1067,7 +1067,7 @@ skill_families:
       description: "Review experiment code, registries, figures and reports."
     routing:
       stage_policy: active
-      reason: experiment topic review, managed runner route, environment ownership, artifact schema, or visualization.py readiness is in scope
+      reason: experiment topic review, project execution, environment ownership, artifact schema, or visualization.py readiness is in scope
       triggers:
         - ["実験", "レビュー"]
         - ["実験", "review"]
@@ -1079,7 +1079,7 @@ skill_families:
         - ["preallocation", "experiment"]
         - ["visualization.py", "artifact", "experiment"]
   - id: gpu-execution
-    purpose: Route ordinary GPU/CUDA/JAX/XLA/IREE workloads through native project Docker device selection, with strict full-UUID admission or managed ExperimentRunner lifecycle only when those contracts are required.
+    purpose: Use the project-owned GPU/CUDA/JAX/XLA/IREE execution entrypoint.
     canonical_doc: agents/skills/gpu-execution.md
     shim: .codex/personal/skills/gpu-execution/SKILL.md
     discovery:
@@ -1087,7 +1087,7 @@ skill_families:
       description: "Select GPUs and run CUDA, JAX or XLA workloads."
     routing:
       stage_policy: active
-      reason: GPU/CUDA/JAX/XLA/IREE execution, native Docker device selection, optional strict admission, managed experiment execution, or preallocation-disabled validation is in scope
+      reason: GPU/CUDA/JAX/XLA/IREE project execution and device selection is in scope
       triggers:
         - ["gpu", "実行"]
         - ["gpu", "利用"]

@@ -50,7 +50,6 @@ RUN --mount=type=bind,source=bootstrap/container/image/dependencies.toml,target=
     --mount=type=bind,source=bootstrap/container/image/rust-version.sh,target=/opt/agent-canon/source/bootstrap/container/image/rust-version.sh,readonly \
     --mount=type=bind,source=tools,target=/opt/agent-canon/source/tools,readonly \
     --mount=type=bind,source=.markdownlint-cli2.jsonc,target=/opt/agent-canon/source/.markdownlint-cli2.jsonc,readonly \
-    --mount=type=bind,source=documents/experiments/gpu-admission-r5-ordered-integration-interface.json,target=/opt/agent-canon/source/documents/experiments/gpu-admission-r5-ordered-integration-interface.json,readonly \
     --mount=type=cache,target=/var/lib/agent-canon/cache/cargo-target,sharing=locked \
     set -eux; \
     export CARGO_HOME=/usr/local/share/agent-canon/toolchains/cargo; \

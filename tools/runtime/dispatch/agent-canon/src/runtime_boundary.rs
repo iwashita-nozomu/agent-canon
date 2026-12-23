@@ -375,27 +375,6 @@ impl RuntimeDirectory {
         options.read(true).follow(FollowSymlinks::No);
         Ok(parent.directory.open_with(name, &options)?.into_std())
     }
-    pub(crate) fn create_file_once(
-        &self,
-        relative: &Path,
-        mode: u32,
-    ) -> std::io::Result<std::fs::File> {
-        use cap_fs_ext::{FollowSymlinks, OpenOptionsFollowExt};
-        let (parent, name) = self.parent(relative, false)?;
-        let mut options = cap_std::fs::OpenOptions::new();
-        options
-            .write(true)
-            .create_new(true)
-            .follow(FollowSymlinks::No);
-        #[cfg(unix)]
-        {
-            use cap_std::fs::OpenOptionsExt;
-            options.mode(mode);
-        }
-        #[cfg(not(unix))]
-        let _ = mode;
-        Ok(parent.directory.open_with(name, &options)?.into_std())
-    }
     pub(crate) fn open(path: &Path, create: bool) -> std::io::Result<Self> {
         if !path.is_absolute() {
             return Err(std::io::Error::new(
