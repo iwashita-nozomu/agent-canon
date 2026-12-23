@@ -88,7 +88,6 @@ pub mod skill_invocation;
 pub mod source_mutation;
 pub mod subagent_selection;
 pub mod template_bundle;
-pub mod theorem_graph_circularity_check;
 pub mod tool_selection;
 pub mod workflow_context;
 

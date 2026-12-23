@@ -15,7 +15,6 @@
 // downstream implementation source_dependency_graph.rs exports tracked-source facts and source target resolution
 // upstream implementation lib.rs exposes shared user-home path expansion
 // downstream implementation python_cli_options.rs resolves unique argparse-compatible option prefixes
-// downstream implementation theorem_graph_circularity_check.rs validates theorem graph proof frontiers
 // downstream implementation semantic_responsibility.rs validates contract schemas, identities, and references
 // downstream implementation responsibility_scope.rs validates tracked-path owner coverage and planned path owners
 // downstream implementation python_cli_integer.rs shares Python-compatible CLI integer parsing
@@ -42,7 +41,6 @@ mod surface_manifest;
 use agent_canon::{
     catalog, codex_runtime_summary, entrypoint_composer, open_ontology,
     native_release, template_bundle,
-    theorem_graph_circularity_check,
 };
 use std::env;
 
@@ -63,7 +61,6 @@ Commands:
   codex-config --source-config <path> [hook-marketplace] | --remove-guidance | --rtk-home <home>
   codex-hook [EVENT|--group EVENT] [--contract|--list]
   responsibility-scope [--root <repo-root>] [--manifest <path>] [--format text|json] [--path <path>]...
-  theorem-graph-circularity-check --graph <path> [--out <path>] [--format text|json] [--fail-on-finding]
   export-codex-runtime-summary [options]
   tool-catalog [--root <repo-root>] [--format text|json]
   capability-route [--capability ID] [--mode routing-only|repo-changing] [--format text|json|markdown] [--root PATH]
@@ -134,10 +131,6 @@ fn main() {
         std::process::exit(codex_runtime_summary::run(&args[2..]));
     }
 
-
-    if args.len() >= 2 && args[1] == theorem_graph_circularity_check::SELECTOR {
-        std::process::exit(theorem_graph_circularity_check::run(&args[2..]));
-    }
 
     if args.len() >= 2 && args[1] == "issue-sync" {
         std::process::exit(agent_canon::issue_sync::run(&args[2..]));

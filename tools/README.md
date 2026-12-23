@@ -106,7 +106,6 @@ catalog/checker owners rather than adding a second README registry.
 | --- | --- |
 | catalog shape and docs wiring | `tools/bin/agent-canon tool-catalog` |
 | responsibility scope | `tools/bin/agent-canon responsibility-scope --root .` |
-| theorem graph proof-frontier checks | `tools/bin/agent-canon theorem-graph-circularity-check` |
 | archive state | `tools/bin/agent-canon runtime-log-archive-git status` |
 | Codex runtime summary export | `tools/bin/agent-canon export-codex-runtime-summary` |
 | eval archive structure | `tools/bin/agent-canon eval-accumulation-check` |
