@@ -3,9 +3,9 @@
 <!--
 @dependency-start
 contract design
-responsibility Defines the authority boundary between tracked dependency source and optional persisted graph analysis.
+responsibility Defines the authority boundary between tracked dependency source.
 upstream design dependency-manifest-design.md dependency manifest DSL, relation, and review semantics
-downstream design ../../agents/canonical/CLI_ENTRYPOINTS.md public source and persisted graph command routes
+downstream design ../../agents/canonical/CLI_ENTRYPOINTS.md public source command routes
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/source_dependency_graph.rs derives source dependency facts
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/graph_client.rs exposes typed source dependency queries and explicit graph runtime commands
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/dependency_manifest.rs owns the explicit graph-analysis source snapshot parser
@@ -18,7 +18,7 @@ downstream implementation ../../tests/agent_tools/test_check_dependency_headers.
 This design specializes the dependency-manifest design for authority and runtime
 ownership in `tools/runtime/dispatch/agent-canon/src/source_dependency_graph.rs`. It replaces the
 former assumption that dependency correctness must be read from persisted graph state. The native
-`GraphClient` API retains persisted operations for explicit graph analysis. The manifest DSL, relation meanings,
+`GraphClient` API retains the source-derived query and context operations. The manifest DSL, relation meanings,
 bidirectional review, cycle review, and changed-path selection remain owned by
 [dependency-manifest-design.md](dependency-manifest-design.md).
 
@@ -28,7 +28,7 @@ Persisted graph availability, build tooling and freshness do not determine facts
 
 ## Mathematical Model
 
-Let $S$ be the selected tracked bytes and canonical bindings, $P(S)$ their deterministic dependency projection, and $R$ persisted graph state. Validate source properties as $V(S)$, independent of $R$. An optional $C(S,R)=P(S)+E(S,R)$ can add relations/evidence but never decides facts owned by $S$.
+Let $S$ be the selected tracked bytes and canonical bindings, and $P(S)$ their deterministic dependency projection. Validate source properties as $V(S)$; archival evidence does not decide source facts.
 
 ## Authority Invariants
 
@@ -45,14 +45,8 @@ Let $S$ be the selected tracked bytes and canonical bindings, $P(S)$ their deter
 | tool/convention drift links | canonical tracked source | no |
 | vector-search dependency context | canonical tracked source | no |
 | repository dependency review and TSV/DOT rendering | canonical tracked source | no |
-| explicit `graph build` / `graph status` | persisted graph runtime | yes |
-| non-dependency graph relations and token graph context | persisted graph runtime | yes |
 
-The native `GraphClient` API retains the typed response boundary. Its
-full-repository dependency query and tokenless path context are source-derived.
-`build`, `status`, non-dependency relation queries, and token context remain
-explicit persisted-graph operations. This split prevents broad caller churn
-without making graph runtime state implicit.
+The native `GraphClient` API retains source-derived complete dependency queries and tokenless path context. Use the project indexer or Git/rg for other relations.
 
 ## Explicit Dependency Analysis
 
@@ -60,7 +54,7 @@ Only selected dependency analysis uses these checks. Ordinary edits, PRs and CI 
 
 ## Repository Review Contract
 
-The [source review](../../tools/analysis/dependencies/run_repo_dependency_review.sh) defaults to scan, format, relation/cycle, TSV/DOT and edit scope directly from source. Explicit `--ensure-graph` prepares persisted graph state and exits before source review.
+The [source review](../../tools/analysis/dependencies/run_repo_dependency_review.sh) defaults to scan, format, relation/cycle, TSV/DOT and edit scope directly from source.
 
 ### Normalized cycle review and snapshot reuse (Issue #1306)
 
@@ -74,7 +68,7 @@ Existing typed responses may retain their shape, never persisted authority. The 
 
 ## Non-Goals
 
-This boundary changes neither the manifest DSL nor graph, archive and review features owned elsewhere.
+The manifest DSL, source containment, and independent archive verification remain unchanged.
 
 ## Validation
 

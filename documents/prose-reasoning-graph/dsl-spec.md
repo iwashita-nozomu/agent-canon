@@ -17,9 +17,7 @@ downstream implementation ../../.codex/personal/skills/prose-reasoning-graph/SKI
 # Prose Reasoning Graph DSL Specification
 
 This document is the prose adapter/profile contract over the shared
-[Graph DSL Core](../structured-analysis/graph-dsl.md). The current implementation
-stores the graph in SQLite, but the SQLite database is an intermediate analysis
-artifact. The durable source of truth for prose vocabulary, prose layers,
+[Graph DSL Core](../structured-analysis/graph-dsl.md). The representation is storage-independent. The durable source of truth for prose vocabulary, prose layers,
 projection rules, validation, and extension rules is this specification.
 Generic storage object families and cross-adapter contract validation are owned
 by Graph DSL Core.
@@ -100,17 +98,7 @@ unquestioned truth.
 
 ## Storage Boundary
 
-The MVP persists graph data in SQLite because agents need durable intermediate
-artifacts during a run. The database must not be treated as a durable authoring
-source. A task may delete or regenerate a graph DB from the source document and
-the same analysis profile.
-
-DB creation commands require the caller to select an external runtime root with
-`AGENT_CANON_RUNTIME_ROOT`. The default graph DB is created below that root;
-callers may pass `--db <path>` when an explicit artifact location is needed,
-but the path must remain inside the selected runtime root. Source-tree, HOME,
-and XDG/cache fallbacks are invalid because graph state is runtime output, not
-source state.
+Analysis representation is task-owned and optional. When saving an artifact, choose an authorized external destination; source prose and its evidence remain authoritative. AgentCanon does not provide a persistent graph database or database-creation command.
 
 Durable state consists of:
 

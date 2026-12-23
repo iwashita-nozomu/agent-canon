@@ -1,8 +1,8 @@
 //! Source-bound runtime-event materialization and durable outcome receipt.
 
 use super::context_discovery::{self, RuntimeEventSource};
+use super::publication_validation;
 use super::{archive_runtime_root, ArchiveContext, ArchiveError, CommandOptions};
-use crate::graph;
 use agent_canon::authority::{
     AttestationRequest, NonEmptyTrimmedString, Nonce128, ParentOwnedNoReplaceOutcome,
     ParentOwnedPathReceipt, ParentRootAttestor,
@@ -1029,7 +1029,7 @@ fn load_publication_chain(
                     "observation disappeared",
                 )
             })?;
-        let value = graph::validate_runtime_publication_observation(&raw)
+        let value = publication_validation::validate_runtime_publication_observation(&raw)
             .map_err(|detail| error("publication_observation_invalid", detail))?;
         let observation: Observation = serde_json::from_value(value)
             .map_err(|detail| error("publication_observation_invalid", detail.to_string()))?;
@@ -1133,7 +1133,7 @@ fn load_publication_chain(
         }
         let raw = super::read_file_nofollow(&entry.path())
             .map_err(|detail| error("publication_receipt_uncertain", detail.to_string()))?;
-        let value = graph::validate_runtime_publication_receipt(&raw)
+        let value = publication_validation::validate_runtime_publication_receipt(&raw)
             .map_err(|detail| error("publication_receipt_invalid", detail))?;
         let receipt: Receipt = serde_json::from_value(value)
             .map_err(|detail| error("publication_receipt_invalid", detail.to_string()))?;
@@ -1318,7 +1318,7 @@ fn persist_outcome(
         .strip_prefix(&context.source_root)
         .map_err(|_| error("publication_receipt_invalid", "receipt escapes source root"))?;
     let receipt_relative = context.source_root.join(receipt_relative);
-    let validated = graph::validate_runtime_publication_receipt(&raw_receipt)
+    let validated = publication_validation::validate_runtime_publication_receipt(&raw_receipt)
         .map_err(|detail| error("publication_receipt_invalid", detail))?;
     Ok(DurableReceipt {
         path: receipt_relative,
