@@ -122,10 +122,6 @@ config_file = "agents/ml_science_reviewer.toml"
 description = "Read-only reviewer for symbol, abbreviation, terminology, unit, and definition-before-use discipline in academic documents."
 config_file = "agents/notation_definition_reviewer.toml"
 
-[agents.oop_readability_reviewer]
-description = "Read-only reviewer that documents mechanical OOP readability reports without changing their verdicts."
-config_file = "agents/oop_readability_reviewer.toml"
-
 [agents.plan_reviewer]
 description = "Read-only reviewer for execution plans, stage order, reviewer separation, validation sequencing, and rollback readiness."
 config_file = "agents/plan_reviewer.toml"

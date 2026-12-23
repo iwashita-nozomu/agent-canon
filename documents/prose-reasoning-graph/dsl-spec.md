@@ -54,7 +54,6 @@ This specification is binding for:
 
 - prose graph layers and allowed prose MVP layer names;
 - graph visualization adapters and projection artifacts;
-- document responsibility contracts and responsibility-derived coverage checks;
 - directory responsibility projections derived from README and child artifact
   responsibility evidence;
 - document, node, edge, diagnostic, edit operation, judgement, and metadata
@@ -129,79 +128,6 @@ The graph database may materialize derived analysis objects for convenience, but
 source-truth must remain recoverable from source text anchors and source spans.
 Projection artifacts may be regenerated with a new projection profile without
 rewriting the source document.
-
-## Document Responsibility Contract
-
-Each repository document may declare its responsibility in the top dependency
-manifest. Responsibility validation is a `document-canon` layer in the
-structured graph. The Rust `agent-canon structured-analysis document-inventory`
-command reads the declared responsibility and upstream design trace, then emits
-generic `document_responsibility_gap` findings when the document does not cover
-the source surface it claims as part of its stated job. The Python
-`prose-reasoning-graph` parser does not create this layer directly, but
-workflows materialize the findings in the same structured graph DB before
-diagnostic integration.
-
-When structured-analysis imports those findings into a graph DB, they
-materialize under the `document-canon` layer as diagnostics and finding nodes.
-They participate in the same diagnostic, integration, verification, and rewrite
-loop as prose-source diagnostics.
-The checker must not use superficial predicates such as named-heading presence
-or visual-block presence as standalone warning conditions. A downstream
-document is checked when it cites an upstream design document that declares
-coverage rules; no Rust-side path, section-name, figure, or responsibility-word
-case list decides the rule.
-
-Design documents may declare reusable coverage rules in their dependency
-manifest with `coverage <id> requires <term group>; <term group>`. Each term
-group is satisfied when at least one `|`-separated alternative appears in the
-downstream document that cites the design as `upstream design`. This keeps
-responsibility validation generic: the checker reads the design document's
-declared coverage rules instead of hard-coding path-specific cases. Missing
-coverage is recorded in the finding reason, for example
-`missing_responsibility_coverage=dsl_design_trace` or
-`missing_responsibility_coverage=graph_format_trace`, while the finding kind
-remains `document_responsibility_gap`.
-
-A `document_responsibility_gap` diagnostic must set
-`suggested_action_json.verification_route` to
-`document_responsibility_verification`. The route metadata must identify the
-downstream path, upstream design path, missing coverage reason, required
-evidence, and recursive verification steps. The checker records the route and
-the missing coverage groups; the skill loop owns expansion into child
-questions, downstream span selection, rewrite packet creation, and rerunning the
-same checker until the gap is closed, explicitly limited, or preserved as an
-unresolved finding.
-
-## Directory Responsibility Contract
-
-Directory responsibility is a derived projection over repository artifact and
-document structure. A directory node is not itself prose source truth. The
-structured-analysis adapter derives a `directory_responsibility` node from, in
-priority order, the directory `README.md` dependency-manifest responsibility,
-the `README.md` title, descendant artifact dependency-manifest
-responsibilities, or a path-only alternate route.
-
-The projection must preserve evidence edges. The directory node connects to the
-derived responsibility node with `has_responsibility`; README and child
-artifact nodes that support the projection connect to the responsibility node
-with `supports`. The responsibility node payload records `basis`,
-`readme_path`, `evidence_paths`, descendant counts, child kind counts, and
-whether the projection came from document structure.
-
-When a directory README exists but its declared responsibility has low lexical
-coverage of child artifact responsibilities, structured-analysis emits
-`directory_responsibility_low_child_coverage` on the `artifact` layer. The
-diagnostic is advisory. Its verification route is
-`directory_responsibility_verification`, which asks the skill loop to identify
-the missing child responsibilities, choose the README paragraph or dependency
-manifest line that should carry the directory responsibility, and rerun
-structured-analysis after any rewrite.
-
-This contract extends document responsibility checks without replacing them.
-Document responsibility verifies whether one document covers declared upstream
-design coverage. Directory responsibility verifies whether a directory-level
-projection covers the responsibilities of child documents and code artifacts.
 
 ## Graph Object Model
 
@@ -311,22 +237,6 @@ field-specific vocabulary.
 Corpus hints are calibration metadata, not evidence. A downstream literature
 search, evaluator, or reviewer may use them to choose examples and norms, but
 must still cite or inspect actual sources before making scholarly claims.
-
-Word extraction uses the Rust `structured-analysis lexicon` operation. It
-uses Unicode Normalization Form C (NFC) so canonically equivalent spellings
-compare alike, applies Unicode case folding, and uses ICU4X 1.3.2 dictionary word
-boundaries. Only segments containing Unicode letters are eligible: ASCII
-segments need at least three characters and non-ASCII segments at least two;
-the shared stop-word list removes common English and Japanese function words.
-Punctuation, emoji, and number-only segments are not concept words. The IR,
-concept extraction, responsibility coverage, and lexical overlap use the same
-terms. Source text and its offsets retain their original spelling.
-
-Top terms are ranked by frequency in document text, with ties resolved by first
-appearance. The prompt affects domain hints but does not add document terms.
-English domain cues use identifier boundaries; Japanese cues also recognize
-software-related phrases. Their `lexical_keyword_matching` basis describes a
-heuristic hint, not a measured probability or a loaded scholarly corpus.
 
 ### Edge
 

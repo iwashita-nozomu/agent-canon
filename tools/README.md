@@ -70,7 +70,6 @@ Rust first-class commands retain their existing public shape:
 
 ```bash
 agent-canon docs check ...
-agent-canon structured-analysis ...
 ```
 
 Run native and external tools in the environment that owns them. Use `agent-canon <command>` for AgentCanon's own native commands.

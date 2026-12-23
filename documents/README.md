@@ -6,7 +6,6 @@ upstream design ./rule/README.md filename、配置、分割規約。
 upstream design ./design/README.md target state と実装境界。
 upstream design ./runtime/bootstrap-runtime.md shared bootstrap runtime policy。
 downstream design ./parent-repository/README.md parent repository structure and projection boundary。
-downstream implementation ../tools/runtime/dispatch/agent-canon/src/structured_analysis.rs document inventory。
 @dependency-end
 -->
 
@@ -34,7 +33,7 @@ downstream implementation ../tools/runtime/dispatch/agent-canon/src/structured_a
 | [rule/](./rule/) | 文書配置、命名、依存変更の抽象規約 |
 | [runtime/](./runtime/) | bootstrap runtime、profile、log archive の契約 |
 | [structure/](./structure/) | repository structure の機械可読契約 |
-| [structured-analysis/](./structured-analysis/) | 構造化文書・依存・DB分析 |
+| [Graph DSL Core](./structured-analysis/graph-dsl.md) | 共有グラフの保存契約 |
 | [tools/](./tools/) | 文書・依存・証明・可視化toolの読者向け説明 |
 
 各 directory の詳細は、その directory の README を読みます。root index は内容を

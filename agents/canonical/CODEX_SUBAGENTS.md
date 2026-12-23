@@ -10,7 +10,6 @@ upstream design ../../documents/codex/prompt-skill-evaluation-checklist.md empir
 upstream design ../../documents/design/request-intent-and-update-relation.md compact reuse, parallel handoff, and cleanup projection
 downstream design CODEX_WORKFLOW.md workflow consumes subagent routing contract
 downstream implementation ../../.codex/config.toml Codex runtime config consumes subagent routing
-downstream implementation ../../.codex/agents/oop_readability_reviewer.toml OOP readability report reviewer role
 @dependency-end
 -->
 
@@ -29,7 +28,6 @@ downstream implementation ../../.codex/agents/oop_readability_reviewer.toml OOP 
 
 - raw checker/stat artifacts -> artifact_reviewer
 - reader-facing narrative interpretation -> report_reviewer
-- OOP mechanical reports -> oop_readability_reviewer
 - repo-wide drift and integration risk -> project_reviewer
 
 コードは[変更レビュー](../skills/change-review.md)、指示の実行評価は

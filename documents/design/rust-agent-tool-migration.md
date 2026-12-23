@@ -178,11 +178,6 @@ a selected native parser/provider/capability design produces `contract-first`.
 Other candidates are `port-now`, subject to their existing authority and
 behavior contracts. No `keep-python` class remains.
 
-Document-canon inventory is already implemented by native
-`structured-analysis document-inventory`. Its generic responsibility findings
-remain derived from dependency declarations and upstream coverage rules.
-Preserve this owner rather than restoring a Python compatibility implementation.
-
 ## Native Surface Manifest and Producer Identity
 
 `agent-canon surface-manifest` owns the normalized snapshot, document check, and
