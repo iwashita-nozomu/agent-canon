@@ -68,15 +68,7 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" == pull_request && -n "$PR_BASE" ]] &&
             git merge-base --is-ancestor "$PR_BASE" HEAD &&
             git diff --quiet --no-ext-diff --no-textconv "$PR_BASE" HEAD -- \
-              tools/runtime/python-provider \
-              tools/runtime/dispatch/agent-canon/src/check_proof_trace_alignment.rs \
-              tools/runtime/dispatch/agent-canon/src/path_resolution.rs \
-              tools/runtime/dispatch/agent-canon/src/python_cli_options.rs \
-              tools/runtime/dispatch/agent-canon/src/main.rs \
-              tools/runtime/dispatch/agent-canon/src/lib.rs \
-              tools/runtime/dispatch/agent-canon/Cargo.toml \
-              tools/runtime/dispatch/agent-canon/Cargo.lock \
-              tests/agent_tools/test_check_proof_trace_alignment.py \
+              tools/runtime tools/bin tests \
               rust-toolchain.toml .cargo .github/workflows .github/actions; then
             full=false
           fi
