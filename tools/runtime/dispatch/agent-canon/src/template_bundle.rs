@@ -2709,7 +2709,7 @@ pub(crate) fn verify_native_packages(
     let source = GitSource::open(source_root)?;
     let commit = source.commit(source_ref)?;
     let tree = source.tree(&commit)?;
-    let (manifest, _) = source.resolve_profile(&commit)?;
+    let (manifest, manifest_digest) = source.resolve_profile(&commit)?;
     let version = native_release_version(&source.root, &commit)?;
     if targets.is_empty()
         || targets.iter().collect::<BTreeSet<_>>().len() != targets.len()
@@ -2797,6 +2797,7 @@ pub(crate) fn verify_native_packages(
                 ("target", Value::String(target.clone())),
                 ("source_commit", Value::String(commit.clone())),
                 ("source_tree", Value::String(tree.clone())),
+                ("manifest_digest", Value::String(manifest_digest.clone())),
             ];
             if source_identity
                 .iter()
@@ -2804,21 +2805,39 @@ pub(crate) fn verify_native_packages(
             {
                 return Err(bundle_error("native archive source identity differs"));
             }
+            let expected_files = payload
+                .iter()
+                .filter(|(name, _)| name.as_str() != PROVENANCE_PATH && name.as_str() != SUMS_PATH)
+                .map(|(name, bytes)| json!({"path": name, "sha256": digest(bytes)}))
+                .collect::<Vec<_>>();
+            let expected_sums = payload
+                .iter()
+                .filter(|(name, _)| name.as_str() != SUMS_PATH)
+                .map(|(name, bytes)| format!("{}  {name}\n", digest(bytes)))
+                .collect::<String>();
+            if provenance.get("files") != Some(&Value::Array(expected_files))
+                || payload[SUMS_PATH] != expected_sums.as_bytes()
+            {
+                return Err(bundle_error("native archive payload checksum differs"));
+            }
             if previous.as_ref().is_some_and(|before| before != &payload) {
                 return Err(bundle_error(
                     "native archive formats contain different payloads",
                 ));
             }
             previous = Some(payload);
-            for (name, artifact) in [(filename, path), (sidecar_name, sidecar)] {
-                let bytes = fs::read(artifact)
-                    .map_err(|_| bundle_error("native release metadata is unreadable"))?;
-                records.push(json!({
-                    "path": name,
-                    "sha256": digest(&bytes),
-                    "size": bytes.len(),
-                }));
+            let archive = fs::read(path)
+                .map_err(|_| bundle_error("native release metadata is unreadable"))?;
+            let archive_digest = digest(&archive);
+            let checksum = fs::read(sidecar)
+                .map_err(|_| bundle_error("native release metadata is unreadable"))?;
+            if checksum != format!("{archive_digest}  {filename}\n").as_bytes() {
+                return Err(bundle_error("native archive sidecar checksum differs"));
             }
+            records.extend([
+                json!({"path": filename, "sha256": archive_digest, "size": archive.len()}),
+                json!({"path": sidecar_name, "sha256": digest(&checksum), "size": checksum.len()}),
+            ]);
         }
     }
     records.sort_by(|left, right| {
