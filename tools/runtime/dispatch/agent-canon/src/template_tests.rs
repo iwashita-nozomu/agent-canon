@@ -86,7 +86,7 @@ roots = ["templates/agents"]
 roots = ["templates/documents"]
 
 [profiles.codex-user]
-roots = ["ROOT_AGENTS.md", ".codex/hooks.json", ".codex/personal/skills", "agents/skills", "bootstrap.sh", "bootstrap/host/lifecycle/entrypoint.sh", "LICENSE", "tools/agent/templates", "documents/runtime/runtime-profiles-and-check-matrix.json"]
+roots = ["ROOT_AGENTS.md", ".codex/hooks.json", ".codex/personal/skills", "agents/skills", "bootstrap.sh", "bootstrap/host/lifecycle/entrypoint.sh", "LICENSE", "tools/agent/templates", "documents/runtime/runtime-profiles-and-check-matrix.md"]
 
 [profiles.native-cli]
 roots = ["LICENSE"]
@@ -106,8 +106,8 @@ roots = ["templates/experiments"]
     );
     write(
         &source,
-        "documents/runtime/runtime-profiles-and-check-matrix.json",
-        b"{\"schema\":\"fixture\"}\n",
+        "documents/runtime/runtime-profiles-and-check-matrix.md",
+        b"# Validation guidance\n",
     );
     write(&source, "LICENSE", b"Fixture license\n");
     write(

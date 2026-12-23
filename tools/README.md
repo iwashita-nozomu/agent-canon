@@ -111,7 +111,6 @@ catalog/checker owners rather than adding a second README registry.
 | archive state | `tools/bin/agent-canon runtime-log-archive-git status` |
 | Codex runtime summary export | `tools/bin/agent-canon export-codex-runtime-summary` |
 | eval archive structure | `tools/bin/agent-canon eval-accumulation-check` |
-| path-risk/profile selection | `tools/bin/agent-canon classify-path-risk` |
 | Markdown/links/Mermaid | `tools/bin/agent-canon docs check` |
 
 ## Artifact and archive route

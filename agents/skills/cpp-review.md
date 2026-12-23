@@ -6,7 +6,7 @@ responsibility Reviews selected C/C++ contract, build, ownership, and performanc
 upstream design ../canonical/skills.md skill canon registry
 upstream design ./catalog.yaml public skill and capability projection
 upstream design ./skill-dependencies.yaml prerequisite and reviewer order
-upstream design ../../documents/runtime/runtime-profiles-and-check-matrix.json C++ validation profile owner
+upstream design ../../documents/runtime/runtime-profiles-and-check-matrix.md C++ validation profile owner
 upstream design ../../documents/conventions/DOCSTRING_GUIDE.md semantic Docstring contract and sparse C++ projection
 upstream design ../../documents/design/cpp-debugging.md native debugging selection and evidence boundary
 @dependency-end

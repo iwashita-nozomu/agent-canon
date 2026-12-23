@@ -18,7 +18,6 @@
 // downstream implementation python_cli_options.rs resolves unique argparse-compatible option prefixes
 // downstream implementation ../../../../../tests/tools/test_fix_mermaid.py exercises document checks through this CLI
 // downstream implementation theorem_graph_circularity_check.rs validates theorem graph proof frontiers
-// downstream implementation classify_path_risk.rs owns native path-risk and static-gate selection
 // downstream implementation semantic_responsibility.rs validates contract schemas, identities, and references
 // downstream implementation responsibility_scope.rs validates tracked-path owner coverage and planned path owners
 // downstream implementation python_cli_integer.rs shares Python-compatible CLI integer parsing
@@ -32,7 +31,6 @@
 // downstream implementation catalog/skill_routes.rs routes explicit skill capabilities
 // @dependency-end
 
-pub mod classify_path_risk;
 mod config;
 mod dependency_headers;
 mod dependency_manifest;
@@ -68,8 +66,7 @@ Commands:
   source-dependency-graph [--root <repo-root> --edges-out PATH --manifests-out PATH] | resolve-targets --root ROOT --source FILE --target PATH | cycles --edges PATH --selected PATH [--scoped]
   check-dependency-headers [--root <repo-root>] [--changed] [--surface <glob>]... [paths...]
   artifact-identity [--root ROOT] <materialize ARTIFACT|verify RECORD>
-  classify-path-risk [--path PATH]... [--paths-file PATH] [--format text|json|github-output] [--full-confidence]
-  docs <check|links|render-runtime-profile|check-bootstrap> [options] [paths...]
+  docs <check|links|check-bootstrap> [options] [paths...]
   codex-config --source-config <path> [hook-marketplace] | --remove-guidance | --rtk-home <home>
   run-evaluation (--run-id ID|--report-dir PATH) [options]
   codex-hook [EVENT|--group EVENT] [--contract|--list]
@@ -201,10 +198,6 @@ fn main() {
 
     if args.len() >= 2 && args[1] == "tool-proof-coverage" {
         std::process::exit(tool_proof_coverage::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == "classify-path-risk" {
-        std::process::exit(classify_path_risk::run(&args[2..]));
     }
 
     if args.len() >= 2 && args[1] == report_artifact_checks::GENERATED_ARTIFACT_GUARD_SELECTOR {
