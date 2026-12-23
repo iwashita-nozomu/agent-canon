@@ -314,7 +314,7 @@ body:
     id: ai_assistance
     attributes:
       label: AI Assistance
-      description: AIを使った場合に、実際の内容を記録します。
+      description: 各Agentの実際の役割・貢献と成果、検証、人の判断を記録します。AI未使用はその旨を記します。
       placeholder: |
         Tools
         Purpose

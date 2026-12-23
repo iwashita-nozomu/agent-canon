@@ -26,6 +26,7 @@ Use local instructions and reuse verified facts.
 - Preserve input contracts, memory safety and valid behavior. Change the agreed model, guarantees or acceptance criteria only with agreement.
 - Prefer existing owners and the simplest complete change. Keep instructions, logic and evidence with one owner; remove superseded copies.
 - Verify through the normal entry point or appropriate derivation. Report only evidenced results and remaining gaps.
+- Always report each contributing Agent’s actual role and result at task completion; the parent integrates delegated contributions without inventing evidence.
 <!-- common-end -->
 
 ## Runtime Owner Map

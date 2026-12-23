@@ -44,6 +44,8 @@ necessary contract excerpts, completed work, open dependencies and evidence
 locations. On resumption, reconcile changes against the original request.
 Preserve the user's latest corrections and compatible earlier requirements.
 
+Return each Agent’s actual work, results and evidence in the existing handback; use the [contribution guidance](skills/academic-writing.md#ai-assistance).
+
 ## Review Decision Boundary
 
 [レビュー](skills/change-review.md#review-and-recheck)は重要な指摘と根拠・影響した保証を返し、実装側が採用した指摘を修正し、親が全成果とコンポーネント間の影響を確認します。

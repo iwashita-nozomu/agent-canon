@@ -36,7 +36,7 @@ upstream design ../../README.md canonical template owner and checked-in target b
 
 ## AI Assistance
 
-<!-- AIを使った場合に、実際の内容を記載します。 -->
+<!-- 各Agentの実際の役割・貢献と成果、検証、人の判断を記載します。AI未使用はその旨を記します。 -->
 
 - **Tools**
 - **Purpose**

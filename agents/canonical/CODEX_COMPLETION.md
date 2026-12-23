@@ -21,4 +21,4 @@ Use [delivery guidance](ROOT_DELIVERY.md) for the operation the user requested.
 
 ## Completion Readiness
 
-委譲を含む統合結果を全成果と照合し、公開時は宛先で読み戻します。[結果・理由・根拠](ROOT_DELIVERY.md#result-reporting)を伝え、阻害された成果は試した方法・残る条件を示します。完了後は次の指示を待ちます。
+委譲を含む統合結果を全成果と照合し、公開時は宛先で読み戻します。[結果・理由・根拠とAgentの貢献](ROOT_DELIVERY.md#result-reporting)を伝え、阻害された成果は試した方法・残る条件を示します。完了後は次の指示を待ちます。

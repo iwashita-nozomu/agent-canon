@@ -32,6 +32,6 @@ disjoint paths. Serialize edits in a shared checkout.
 
 ## Subagent Return Investigation
 
-Read the actual result and verify the assigned outcome. On timeout, inspect
+Read the actual result, verify the assigned outcome and retain the [handback contribution](../COMMUNICATION_PROTOCOL.md#fresh-subagent-context-capsule). On timeout, inspect
 the child's status and preserve its work until ownership is settled. Confirm
 authority and recover existing evidence before taking over.

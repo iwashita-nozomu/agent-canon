@@ -32,7 +32,7 @@ upstream design ../../agents/skills/result-visualize.md results presentation for
 | Results | 観測事実。主要指標と同じ箇所に件数、ばらつき、成功/失敗とその種別、比較範囲。数値結果を実行時間・実行状態と区別し、例外や負の結果も残す。 |
 | Discussion / Limitations | 図表を根拠に問いへ答える。別解釈と未検証範囲を明示し、観測範囲を越えて一般化しない。 |
 | Reproducibility Record | commit、実行コマンド、環境、入力と設定、結果の所在。 |
-| AI Assistance | 使用した場合に役割、確認した人間の判断、未検証箇所。 |
+| AI Assistance | [各Agentの実際の貢献・検証・人の判断](../../agents/skills/academic-writing.md#ai-assistance)。AI未使用も明記。 |
 | Artifacts and Carry-Over / Critical Review | manifest 等へのリンク、次回へ持ち越す判断、選択したレビューの結論と残る検証。 |
 
 ## 図表と sweep

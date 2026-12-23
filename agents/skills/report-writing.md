@@ -20,7 +20,7 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/dependenc
 
 依頼への答えと[根拠](../internal-routines/verification-result-structuring.md#structure-before-writeout)を整理し、[構成](structure-planning.md#before-prose)を決めます。必要な[結果の図](result-visualize.md#chart-families)または[構造図](code-visualization.md)を用意し、[本文](long-form-writing.md)を書きます。
 
-実験ではブランチの起点・目的・差分を明示します。仮定は[予備検討](academic-writing.md#mathematical-preliminary-preparation)、AI利用は[AI Assistance](academic-writing.md#ai-assistance)を参照します。
+実験ではブランチの起点・目的・差分を明示します。仮定は[予備検討](academic-writing.md#mathematical-preliminary-preparation)。報告には[各Agentの貢献](academic-writing.md#ai-assistance)を記載します。
 
 ## Numerical and runtime results
 

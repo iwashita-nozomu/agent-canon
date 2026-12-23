@@ -21,11 +21,10 @@ Link the governing model; state the objective, minimal assumptions and proof obl
 
 ## AI Assistance
 
-数理・実験レポート、論文、Issue、PRでAIを使った場合は、提出先の形式に沿って
-`AI Assistance` に実績を記します。
+通常の完了・中断報告にもAgentの貢献を必ず記します。各Agentは実際の担当・実施内容・成果・確認状況を引継ぎ、親は自らの作業と委譲先ごとの具体的な貢献を統合します。未実施・未確認を成果として書かず、AI未使用ならその旨を記します。数理・実験レポート、論文、Issue、PRは既存の `AI Assistance` と提出先の形式に従い、非公開の情報は許可された範囲に留めます。
 
-- Tools — 使用したツール
+- Tools — 実際に使用したAgent・ツール（名前または役割）
 - Purpose — 利用目的
-- Contribution — 支援した導出、実装、実験など
-- Verification — 実際の検証と結果
+- Contribution — 各Agentが実際に行った調査、導出、実装、レビュー、実験などと具体的成果
+- Verification — 実際の検証と結果、未確認事項
 - Human decisions — 人が決めた問題設定、仮定、採否基準など

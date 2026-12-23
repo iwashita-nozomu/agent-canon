@@ -29,4 +29,4 @@ Follow [integration](integration.md) for base updates and conflicts. Check requi
 
 ## Publication boundary
 
-Follow [target, authority and remote readback](../internal-routines/github-connected-work.md), [new Issues](issue-finding-report.md), [status updates](../internal-routines/github-status-lifecycle.md), and [AI disclosure](academic-writing.md#ai-assistance). Confirm payload before writing and check remote state before retrying an ambiguous write.
+Follow [target, authority and remote readback](../internal-routines/github-connected-work.md), [new Issues](issue-finding-report.md), [status updates](../internal-routines/github-status-lifecycle.md), and [AI disclosure](academic-writing.md#ai-assistance) in every Issue and PR. Confirm payload before writing and check remote state before retrying an ambiguous write.

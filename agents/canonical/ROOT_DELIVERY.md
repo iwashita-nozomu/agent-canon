@@ -21,7 +21,7 @@ upstream design ../internal-routines/verification-result-structuring.md verifica
 
 ## Result reporting
 
-[検証結果と報告](../internal-routines/verification-result-structuring.md#structure-before-writeout)を正本とし、観測、判断に関係する失敗・未検証、成果物を結びます。
+[検証結果と報告](../internal-routines/verification-result-structuring.md#structure-before-writeout)を正本とし、観測、判断に関係する失敗・未検証、成果物を結び、[各Agentの貢献](../skills/academic-writing.md#ai-assistance)を完了報告に統合します。
 
 ## Commit and push decisions
 
