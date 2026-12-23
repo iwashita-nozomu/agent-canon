@@ -36,7 +36,6 @@
 // downstream implementation codex_runtime_summary.rs routes bounded Codex runtime summary export
 // downstream implementation export_agent_loop_traces.rs projects selected task-scoped hook events into upstream trace JSONL
 // downstream implementation lib.rs exposes the selected native Lean proof environment API
-// downstream implementation tool_dispatch.rs routes typed catalog commands through the native CLI
 // downstream implementation catalog/skill_routes.rs routes explicit skill capabilities
 // downstream implementation skill_document_reader.rs serves the bounded Skill document reader CLI
 // downstream implementation extract_docx.rs routes the native DOCX extraction command
@@ -68,19 +67,15 @@ mod token_footprints;
 #[cfg(not(test))]
 use agent_canon::runtime_boundary;
 use agent_canon::{
-    catalog, codex_runtime_summary,
-    entrypoint_composer, export_agent_loop_traces, extract_docx, formal_proof, native_release,
-    report_artifact_checks, run_evaluation, skill_document_reader,
-    template_bundle, theorem_graph_circularity_check, tool_dispatch, tool_proof_coverage,
+    catalog, codex_runtime_summary, entrypoint_composer, export_agent_loop_traces, extract_docx,
+    formal_proof, native_release, report_artifact_checks, run_evaluation, skill_document_reader,
+    template_bundle, theorem_graph_circularity_check, tool_proof_coverage,
 };
 use std::env;
 
 const HELP: &str = "AgentCanon's native command line interface.
 
 Usage: agent-canon <command> [arguments]
-  run-gpu-command [options] -- COMMAND ...
-  run-managed-experiment [options] -- COMMAND ...
-  experiment-registry [--repo-root ROOT] [--registry PATH] [--profile python|cmake] [--cmake-entry PATH]
 
 Commands:
   evaluate-codex-agent-roles [--root ROOT] [--runtime-root PATH] [--accumulate] [--format text|json]
@@ -105,7 +100,6 @@ Commands:
   export-codex-runtime-summary [options]
   export-agent-loop-traces --events-dir PATH --trace-id ID --codex-trace-key KEY [--root PATH] [--runtime-root PATH]
   tool-catalog [--root <repo-root>] [--format text|json]
-  tool <run|inventory> [options]
   capability-route [--capability ID] [--mode routing-only|repo-changing] [--format text|json|markdown] [--root PATH]
   route [--area AREA] [--prompt TEXT|--prompt-file PATH] [options]
   tool-proof-coverage [--root <repo-root>] [--format text|json|markdown] [--tool-id ID]... [--require-lean-verified]
@@ -130,7 +124,6 @@ Commands:
   run-accumulated-agent-evals [options]
   update-latest-result RESULT_ROOT --variant VARIANT [--result-dir PATH]
   parent-repository-audit <list|check> --root ROOT [options]
-  sync-experiment-registry-context --topic TOPIC [options]
   environment-dependencies <validate|dry-run|install|boundary|project-install|image-install|image-verify> [options]
   chatgpt-codex-route --input <packet.json|->
   surface-manifest [--root PATH] [--prefix PREFIX] [--manifest PATH] <normalized-snapshot|check-doc|projection-forbidden-roots>
@@ -206,9 +199,6 @@ fn main() {
         std::process::exit(theorem_graph_circularity_check::run(&args[2..]));
     }
 
-    if args.len() >= 2 && args[1] == "bootstrap-runtime" {
-        std::process::exit(agent_canon::bootstrap_runtime::run(&args[2..]));
-    }
     if args.len() >= 2
         && ["oop-python-readability", "oop-cpp-readability"].contains(&args[1].as_str())
     {
@@ -252,10 +242,6 @@ fn main() {
         std::process::exit(catalog::skill_dependency_graph::run_graph_cli(&args[2..]));
     }
 
-    if args.len() >= 2 && args[1] == "tool" {
-        std::process::exit(tool_dispatch::run_cli(&args[2..]));
-    }
-
     if args.len() >= 2 && args[1] == "capability-route" {
         std::process::exit(catalog::skill_routes::run_capability_route(&args[2..]));
     }
@@ -296,18 +282,6 @@ fn main() {
         std::process::exit(check_solid_evidence::run(&args[2..]));
     }
 
-    if args.len() >= 2 && args[1] == agent_canon::experiment_registry::SELECTOR {
-        std::process::exit(agent_canon::experiment_registry::run(&args[2..]));
-    }
-    if args.len() >= 2 && args[1] == "run-gpu-command" {
-        std::process::exit(agent_canon::gpu_command_admission::run(&args[2..]));
-    }
-    if args.len() >= 2 && args[1] == agent_canon::managed_experiment::SELECTOR {
-        std::process::exit(agent_canon::managed_experiment::run(&args[2..]));
-    }
-    if args.len() >= 2 && args[1] == "sync-experiment-registry-context" {
-        std::process::exit(agent_canon::experiment_registry::context::run(&args[2..]));
-    }
     if args.len() >= 2 && args[1] == "github-status-lifecycle" {
         std::process::exit(agent_canon::github_status_lifecycle::run(&args[2..]));
     }
@@ -388,18 +362,6 @@ fn main() {
 
     if args.len() >= 2 && args[1] == "runtime-paths" {
         std::process::exit(agent_canon::runtime_paths::run(&args[2..]));
-    }
-
-    if args.len() >= 2
-        && matches!(
-            args[1].as_str(),
-            "run-container-pack"
-                | "run-in-repo-container"
-                | "run-python-in-dockerfile"
-                | "run-repo-program"
-        )
-    {
-        std::process::exit(agent_canon::container_runtime::run(&args[1], &args[2..]));
     }
 
     if args.len() >= 2 && args[1] == "artifact-identity" {

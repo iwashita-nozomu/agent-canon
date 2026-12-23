@@ -6,18 +6,18 @@ contract reference
 responsibility Defines the sole Host entrypoint and typed command routes for the standalone AgentCanon runtime.
 upstream implementation ../../bootstrap.sh owns Host lifecycle admission
 upstream design ../../documents/runtime/bootstrap-runtime.md owns runtime, target, eval, and cleanup semantics
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/bootstrap_runtime.rs implements the command family
+downstream implementation ../../bootstrap/host/lifecycle/entrypoint.sh implements host distribution
 downstream design ./CODEX_WORKFLOW.md consumes task and closeout routes
 @dependency-end
 -->
 
-## Host entrypoint
+## Direct execution
 
-Standalone native commands use the release-installed `agent-canon` on PATH.
-Shared-runtime catalog tools use the installed `bootstrap.sh` with explicit
-install, control and target roots. AgentCanon source commands, builds and tests
-use that runtime's current-source binary. Host release archives are updated
-separately from the source and Skill sync.
+Use the project's Make/Compose, the selected scheduler, or native CLI directly from the project. Use `agent-canon <command>` only for AgentCanon's own tools; `agent-canon tool-catalog` is a discovery index, not a dispatcher.
+
+Use the standard `codex` command or application to start a session. Installation and update distribute skills, role definitions and configuration; they do not launch Codex or register project execution.
+
+The archive and install commands below use an explicit control root.
 
 ```bash
 INSTALL_ROOT=/absolute/path/to/agent-canon
@@ -27,66 +27,16 @@ TARGET=<selected-source-or-project-root>
 COMMON=(--repository-root "$INSTALL_ROOT" --control-parent-root "$CONTROL")
 ```
 
-The control root is explicit on every call. Bootstrap stores reconstructible
-state in the control root's ignored `.runtime/`; the host lifecycle command has
-no separate runtime-root override. A target is not discovered by scanning the
-parent workspace.
-
-## Tool commands
-
-Use a catalog ID for a typed public tool command:
-
-```bash
-"$BOOTSTRAP" "${COMMON[@]}" tool run route -- --list
-```
-
-Use the explicit argv-only route for a caller-selected command. The command
-runs inside the resident tool container with the target as its working
-directory:
-
-```bash
-"$BOOTSTRAP" "${COMMON[@]}" exec -- \
-  agent-canon graph build --root . --profile default --format json
-"$BOOTSTRAP" "${COMMON[@]}" exec -- \
-  agent-canon graph status --root . --profile default --format json
-"$BOOTSTRAP" "${COMMON[@]}" exec -- \
-  agent-canon graph query --root . --profile default --all --format json
-"$BOOTSTRAP" "${COMMON[@]}" exec -- \
-  agent-canon graph context --root . --profile default --path README.md --format json
-```
-
-No route accepts a shell command string. Python tools use their image path or
-a catalog ID; they do not gain flat global executable names.
-
-## Task and Codex routes
-
-`install` and `update` create one explicit control-root directory link for
-skills, per-file role links, and the personal `~/.codex/config.toml` source.
-They preserve foreign entries and do not link project hooks or
-authentication/session/cache state. `codex launch` prepares and exports the
-isolated Codex home, then sets `CODEX_HOME` only for the launched child.
-
-```bash
-"$BOOTSTRAP" "${COMMON[@]}" codex launch --project-root "$TARGET"
-```
-
-Use `codex prepare` separately only when preparing the isolated home without
-starting Codex.
-
 ## Evaluation and archive
 
-```bash
-"$BOOTSTRAP" "${COMMON[@]}" eval collect --run-id <run-id>
-```
-
-Collection runs the registered producers inside the tool image. Use the
-[Eval publication route](../skills/agent-eval-accumulation.md) only when archive
-publication is selected. It completes after remote ref/tree/blob readback.
+Run the selected native evaluator with an external runtime root. Main CI
+collects artifacts without a shared runtime. Use the existing [archive
+owner](../../documents/runtime/runtime-log-archive.md) to publish evidence.
 
 ## Closeout
 
 Use [cleanup and recovery](../../CONTAINER_OPERATIONS.md#cleanup-and-recovery)
-for authorized maintenance. Normal tasks share the running installation.
+for authorized maintenance. No runtime service is required.
 
 Project builds, tests, GPU selection, and application dependencies remain
 project-owned and do not run through this tool container.

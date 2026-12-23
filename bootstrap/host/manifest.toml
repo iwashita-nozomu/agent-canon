@@ -1,40 +1,7 @@
-# AgentCanon shared tool-runtime lifecycle manifest.
-# This file contains policy only; runtime ownership is recorded under the
-# source-owned runtime root selected by bootstrap.sh.
-
-[container]
-name_template = "agent-canon-tools"
-max_instances = 1
-cpus = 2
-memory_bytes = 4294967296
-pids_limit = 512
-max_parallel_tasks = 2
-task_timeout_seconds = 1800
-termination_grace_seconds = 10
-task_state_quota_bytes = 1073741824
-task_log_quota_bytes = 104857600
-runtime_quota_bytes = 2147483648
-cache_quota_bytes = 4294967296
-archive_lease_quota_bytes = 2147483648
-idle_stop_seconds = 3600
-max_image_generations = 2
-network = "none"
-labels = ["io.agent-canon.runtime=shared-v1", "io.agent-canon.control-root-digest"]
-
-[skills]
-strategy = "managed-links"
-target = "runtime-root/codex-home/skills"
-
+# Archive transport bounds; no execution or resident resource policy.
 [archive]
 remote = "git@github.com:iwashita-nozomu/agent-canon-log.git"
 main_eval_max_members = 128
-
-[registry]
-image = "ghcr.io/iwashita-nozomu/agent-canon"
-source_branch = "main"
-
-[private_feedback]
-# The host control plane owns this private checkout. The tool container only
-# receives the external runtime spool and never receives Git credentials.
-remote = "git@github.com:iwashita-nozomu/agent-canon-log.git"
-operational_clone = "install-root-parent/agent-canon-log"
+artifact_max_bytes = 1073741824
+entry_max_bytes = 104857600
+runtime_max_bytes = 2147483648

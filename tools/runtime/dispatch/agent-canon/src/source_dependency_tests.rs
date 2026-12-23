@@ -275,12 +275,6 @@ fn source_selection_and_header_failures_match_the_review_contract() {
     assert!(!source_dependency_graph::is_text_source(
         "reports/review.md"
     ));
-    assert!(!source_dependency_graph::is_text_source(
-        "tests/fixtures/nvidia/raw.txt"
-    ));
-    assert!(source_dependency_graph::is_text_source(
-        "tests/fixtures/nvidia/raw.TXT"
-    ));
     assert!(source_dependency_graph::source_paths(root)
         .unwrap()
         .contains(&"documents/consumer.md".to_string()));

@@ -4,7 +4,7 @@ contract reference
 responsibility Defines the source-to-parent evidence handoff without granting source checkout mutation authority.
 upstream design ../../documents/runtime/runtime-log-archive.md owns archive publication.
 upstream design ./agent-canon-update-route.md owns source branch and parent readback.
-upstream implementation ../../bootstrap.sh owns runtime lifecycle and eval collection.
+upstream implementation ../../bootstrap.sh owns native distribution and legacy archive maintenance.
 @dependency-end
 -->
 
@@ -20,7 +20,7 @@ The handoff packet names:
 - source branch, merge commit, and tree digest;
 - focused and runtime-profile validation results;
 - external runtime root and cleanup readback;
-- eval collection receipt and, when requested, archive publication receipt.
+- native evaluation result and, when requested, archive publication receipt.
 
 The parent reads the merged `main` commit and performs parent-owned validation
 in its own repository. AgentCanon tool/eval artifacts remain under the explicit

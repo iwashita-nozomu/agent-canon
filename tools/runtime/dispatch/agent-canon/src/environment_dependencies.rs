@@ -7966,10 +7966,6 @@ fn environment_boundary_report(workspace: &Path) -> (Vec<String>, Vec<BoundaryFi
             false,
         ),
         (
-            "tools/runtime/dispatch/agent-canon/src/bootstrap_runtime.rs",
-            false,
-        ),
-        (
             "tools/runtime/dispatch/agent-canon/src/runtime_boundary.rs",
             false,
         ),

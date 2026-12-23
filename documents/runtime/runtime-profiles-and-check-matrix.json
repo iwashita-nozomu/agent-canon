@@ -13,51 +13,39 @@
       "profile": "Bootstrap",
       "activates": [
         "`bootstrap.sh`",
-        "`bootstrap/`",
-        "lifecycle parser and state"
+        "host distribution",
+        "source sync"
       ],
-      "required_when": "AgentCanon installation, start/stop, target, or lifecycle state changes"
+      "required_when": "Host installation or native distribution changes"
     },
     {
       "id": "tool-runtime",
       "profile": "Tool runtime",
       "activates": [
-        "Python/Rust tool dispatch",
-        "catalog",
-        "LSP"
+        "native CLI",
+        "catalog"
       ],
-      "required_when": "Shared AgentCanon analysis tools or language servers change"
+      "required_when": "AgentCanon tools change"
     },
     {
       "id": "container",
       "profile": "Container",
       "activates": [
-        "Dockerfile",
-        "entrypoint",
-        "manifest limits"
+        "optional developer image",
+        "dependency manifest"
       ],
-      "required_when": "The shared AgentCanon tool image or container contract changes"
-    },
-    {
-      "id": "mount-generation",
-      "profile": "Mount generation",
-      "activates": [
-        "target registry",
-        "generations",
-        "rollback"
-      ],
-      "required_when": "Target admission, mount generation, rollback, or concurrent lifecycle changes"
+      "required_when": "Optional AgentCanon developer environment changes"
     },
     {
       "id": "codex-surfaces",
       "profile": "Codex surfaces",
       "activates": [
-        "isolated skills",
+        "skills",
         "agents",
         "hooks",
-        "runtime-local `CODEX_HOME`"
+        "owned host links"
       ],
-      "required_when": "Codex preparation, isolated runtime configuration, or owned-link cleanup changes"
+      "required_when": "Codex distribution or owned links change"
     },
     {
       "id": "eval-archive",
@@ -119,13 +107,8 @@
     },
     {
       "risk": "lifecycle",
-      "examples": "install/start/stop/gc/uninstall, image/container ownership",
-      "required_validation": "exact IDs, labels, limits, health and absence readback"
-    },
-    {
-      "risk": "concurrency",
-      "examples": "project execution, rollback, task admission",
-      "required_validation": "lock trace, active count, candidate/old generation evidence"
+      "examples": "host install/update/uninstall",
+      "required_validation": "owned links and preserved user files"
     },
     {
       "risk": "archive",
@@ -139,11 +122,8 @@
     }
   ],
   "risk_note": [
-    "If a focused command is unavailable in a fresh checkout, report the missing",
-    "owner/route; do not create a fallback that writes into source. Use one task",
-    "temporary directory outside the source checkout and one shared tool image at",
-    "most. Track any image/container created for validation and remove that exact",
-    "resource after evidence is captured. Preserve unknown and user-owned resources."
+    "Use external task-owned paths and the owning project or native CLI.",
+    "Keep old data intact; no routine runtime cleanup or additional preflight."
   ],
   "validation_failure_response": [
     "Judge a failure against the current approved behavior, not against a fixed list of test files, commands, counts, or wording. Diagnose and report unresolved failures; do not weaken a current guarantee just to pass.",

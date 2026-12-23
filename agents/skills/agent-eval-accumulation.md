@@ -15,20 +15,16 @@ downstream implementation ../../.codex/personal/skills/agent-eval-accumulation/S
 
 ## Required Flow
 
-Use the [installed bootstrap](agent-canon-bootstrap.md#command-shape),
-the intended source and target revisions, and a unique run ID.
+Run the selected native evaluator directly, with an external runtime directory.
 
 ```bash
-"$BOOTSTRAP" "${COMMON[@]}" eval collect --run-id "$RUN_ID"
+agent-canon evaluate-codex-agent-roles --root "$SOURCE" \
+  --runtime-root "$RUNTIME_ROOT" --run-id "$RUN_ID" --accumulate
 ```
 
-Check family results, required reports and source identity against the
-collection. Keep the external spool and original diagnostics for failed or
-corrupt outputs. Resolve the cause and rerun the affected producer.
-Use `eval-accumulation-check` for a requested whole-archive assessment of current reports. Historical imports are not current evidence.
-
-For authorized manual publication, run
-`"$BOOTSTRAP" "${COMMON[@]}" eval sync --run-id "$RUN_ID"`.
-Confirm the run identity, remote ref, tree and files in the publisher receipt.
-Report collection and publication separately. Preserve pending runs for
-the existing delivery service.
+Check the result and original diagnostics; rerun only a failed producer.
+Use `eval-accumulation-check` for a requested whole-archive assessment.
+Main CI collects its native results as Actions artifacts; the existing
+archive owner verifies and publishes them. For a previously collected
+versioned bundle, use the archive owner's `archive-eval` with its explicit
+source, spool and run ID, after authorization. Preserve pending data on failure.

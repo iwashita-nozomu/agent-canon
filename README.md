@@ -62,12 +62,12 @@ used by Rust's standard library. Building on that baseline keeps the published
 CLI usable on Ubuntu 22.04 and newer glibc environments.
 
 The archive supplies AgentCanon itself. Commands that invoke external CLIs need
-those providers on PATH; the shared-runtime installation below supplies the
-repository's configured providers through its `exec` and catalog routes.
+those providers on PATH in their owning environment. Bootstrap does not install
+or execute project providers.
 Docs commands include their default Markdown/link settings. Existing project
 settings take precedence, so a fresh project needs no AgentCanon config tree.
 
-The shared-runtime sync timer also updates the managed native installation at
+The host sync timer also updates the managed native installation at
 `~/.local/bin/agent-canon`, pointing into `~/.local/share/agent-canon/native/`.
 It selects the latest stable release, verifies the archives through the existing
 native package verifier, and atomically switches the link after the new CLI runs.
@@ -80,12 +80,10 @@ directory, then uses the installed `agent-canon` on PATH. A normal native CLI
 installation therefore also enables the source commands shown in this repository.
 Set AGENT_CANON_NATIVE_BIN to select a particular executable; that explicit
 selection takes precedence and is not replaced when it is unavailable.
-The generic agent-canon tool run catalog route uses the native CLI and
-continues to use its registered shared runtime.
+Native tools run directly in their owning environment. The catalog is a discovery index.
 
 Knowledge and feedback commands use the native executable to write and inspect
-the private spool. The existing host/container sync publication lifecycle
-remains owned by the shared runtime.
+the private spool. The native archive owner handles authorized body-free receipts; raw and private knowledge remain local.
 
 ### Native CLI CI/CD
 
@@ -203,11 +201,11 @@ its projected skills, roles, guidance, hooks, and linked documentation and
 templates. Links to development resources point to the original commit.
 Plugin installation manages
 skills and hooks; optional agent/guidance projection remains separate. The
-current hook integration still uses the shared runtime described below.
+hook integration calls the installed native CLI.
 
 ## Quick install
 
-The commands below manage the shared tool runtime. The native Rust CLI and
+The commands below distribute host-side skills, roles and settings. Ordinary install and update do not start a container. The native Rust CLI and
 Codex plugin use the separate distribution routes above. Set the paths to the
 existing AgentCanon installation, authorized control root, and target project.
 
@@ -224,42 +222,21 @@ The shared image includes RTK by default. For a personal installation, use
 installs RTK there and registers its hook in the default Codex home.
 Existing user decisions to disable the hook take precedence.
 
-Install once per control root. Run commands from the working directory. Explicit exec and tool run requests can write files there. Evaluation and hooks use read-only mounts.
+Install the checked-out distribution. Ordinary project work does not register a target.
 
 ```bash
 "$BOOTSTRAP" "${COMMON[@]}" install
 ```
 
-For a normal Codex session, run only the launch command. It prepares and
-exports the isolated Codex home itself.
+Start standard Codex directly (CLI or application). Ordinary project execution does not use AgentCanon.
 
-```bash
-"$BOOTSTRAP" "${COMMON[@]}" codex launch --project-root "$PROJECT_ROOT"
-```
+Use `status`, `update`, `sync` and `uninstall` only for host distribution.
+The old resident runtime, task registration and execution proxy have been
+retired. Legacy Docker resources remain untouched; migrate them explicitly
+with the previous revision and the normal archive owner if needed.
 
-Choose other operations only for their purpose: `codex prepare` for preparation
-without launching, `status` for diagnosis, `update` for an intentional update,
-and `eval collect`/`eval sync` for selected evidence collection and delivery.
-`stop`, `gc`, and `uninstall` are separate lifecycle actions. Use `gc --dry-run`
-to inspect cleanup targets before an authorized cleanup; ordinary startup and
-completion do not require cleanup.
-
-The complete user journey, target modes, generation rollback, limits, failure
-codes, cleanup, and archive handoff are in
-[Standalone Bootstrap And Shared Tool Runtime](documents/runtime/bootstrap-runtime.md).
-
-The shared-runtime route has one image and at most one resident AgentCanon tool
-container per authorized control root. The image contains Python, Rust, and
-language-server tools only. The project owns its own Docker/test runner; AgentCanon never mounts
-project test directories into the tool runtime and does not create a project-
-specific image, container, virtualenv, Cargo toolchain, or volume.
-
-Bootstrap treats the Docker CLI/daemon as an available host capability and
-reports Docker's exit code and stderr when a command fails. Container process
-identity, UID/GID mapping, and root/rootless policy belong to the host and
-caller environment; AgentCanon does not create a user, pass `--user`, or
-validate those settings. Host state, credentials, Git metadata, and global
-Codex configuration are not mounted into the container.
+See [host distribution](documents/runtime/bootstrap-runtime.md) and
+[archive publication](documents/runtime/runtime-log-archive.md).
 
 ## Source and artifact boundary
 
@@ -270,11 +247,6 @@ targets, and SQLite state are external runtime artifacts and must not appear as
 implicit writes beneath the source checkout. This includes `__pycache__` and
 tool-generated report directories.
 
-`codex prepare` installs verified skills, agents, hooks, and configuration as
-manifest-managed links under the selected runtime root's isolated `codex-home`.
-It remains separate from the global Codex links below; `codex launch` sets
-`CODEX_HOME` only in the child process. Conflicting pre-existing paths fail
-closed, and uninstall removes only links owned by this installation.
 
 When the explicit control root is `$HOME`, `install` and `update` also converge
 these user-facing links:
@@ -286,11 +258,6 @@ these user-facing links:
 
 The catalog-owned `~/agent-canon/.codex/personal/skills/` adapters are tracked
 in Git. A Git update refreshes them through the existing directory link.
-`codex prepare` uses the same adapters through its isolated
-`codex-home/skills/agent-canon` link. Maintainers commit changes to discovery
-metadata and its generated adapters together using the native
-[skill shim materializer](documents/tools/agent-canon.md#commands).
-
 AgentCanon supplies the common section of `ROOT_AGENTS.md` through
 [`developer_instructions`](https://developers.openai.com/codex/config-reference/)
 in `~/.codex/config.toml`. The installer marks its default with `# AgentCanon`.
@@ -306,14 +273,11 @@ Codex refreshes it as a hooks-only plugin. The source link supplies the skills.
 
 ## Evaluation and archive
 
-`eval collect` writes a versioned collection and receipt to the external runtime
-spool. `eval sync` publishes through the typed host Git adapter to the separate
-[`iwashita-nozomu/agent-canon-log`](https://github.com/iwashita-nozomu/agent-canon-log)
-repository. The log repository owns branch and retention policy; AgentCanon owns
-the local spool and publication receipt. Archive or network failure preserves
-the spool for retry and never dirties this source tree. Publication is complete
-only after remote ref/tree/blob readback. See
-[Runtime Log Archive](documents/runtime/runtime-log-archive.md).
+Main CI runs the native evaluator directly and uploads its versioned evidence.
+The existing archive owner verifies the artifact and publishes it to
+[`agent-canon-log`](https://github.com/iwashita-nozomu/agent-canon-log).
+Report publication only after remote ref/tree/blob readback. Keep failed
+or undelivered evidence for retry. See [Runtime Log Archive](documents/runtime/runtime-log-archive.md).
 
 ## Compatibility and tool routing
 
@@ -326,21 +290,8 @@ Other native commands include:
 agent-canon structured-analysis ...
 ```
 
-Python tools are not exposed as a new collection of flat global executables.
-Only catalog entries with schema-v2 parity evidence can use the bootstrap-owned route:
-
-```bash
-/absolute/path/to/agent-canon/bootstrap.sh \
-  --repository-root /absolute/path/to/agent-canon \
-  --control-parent-root <authorized-control-root> \
-  tool run <catalog-id> -- <args...>
-```
-
-Parity covers argv, cwd, stdin/stdout/stderr, exit and signal behavior, and
-written paths. Unverified internal tools are not exposed through the public
-bootstrap command family. The dispatcher rejects shell command strings and does
-not infer public status for every internal Python file. See [tools/README.md](tools/README.md)
-and [the tool catalog](tools/catalog.yaml).
+Use the project's installed Python, native CLI, Compose, or external utility directly.
+AgentCanon's catalog documents its own capabilities; it is not a command execution broker.
 
 ## Repository layout
 
@@ -370,12 +321,11 @@ parent's ignored repository-topic checkout at
 `<anchor>/workspace/<topic>/agent-canon`, selecting the lifecycle mode from the
 repository relationship. Do not add a submodule, vendor checkout, source symlink, or `notes/` /
 `tests/` projection to the parent. The parent owns project tests and the user
-workflow; AgentCanon owns only the shared runtime source.
+workflow; AgentCanon owns only its shared guidance and native tooling.
 
 ## Operations and validation
 
-Read [Container Operations](CONTAINER_OPERATIONS.md) before changing the image,
-container limits, or host adapter. Read
+Read [Container Operations](CONTAINER_OPERATIONS.md) before changing optional tool environments or the host adapter. Read
 [Runtime Profiles And Check Matrix](documents/runtime/runtime-profiles-and-check-matrix.md)
 to select checks by changed responsibility. Read
 [AgentCanon Update](agents/skills/agent-canon-update.md) for source branch,

@@ -315,7 +315,7 @@ fn stage_receipt(
             value.keys().map(String::as_str).collect::<BTreeSet<_>>() != required
         }) || old["schema"] != "agent-canon.private-feedback-sync-request.v1"
             || old["operation"] != "sync"
-            || old["execution_plane"] != "agentcanon_tool_container"
+            || !matches!(old["execution_plane"].as_str(), Some("agentcanon_tool_container" | "host_spool"))
             || !old["requested_at"].is_string()
             || !old["source_commit"].as_str().is_some_and(valid_commit)
         {
@@ -325,7 +325,7 @@ fn stage_receipt(
             ));
         }
     } else {
-        directory.write_once(request_path,format!("{}\n",json!({"schema":"agent-canon.private-feedback-sync-request.v1","operation":"sync","execution_plane":"agentcanon_tool_container","requested_at":now()?,"source_commit":source_commit})).as_bytes()).map_err(io)?;
+        directory.write_once(request_path,format!("{}\n",json!({"schema":"agent-canon.private-feedback-sync-request.v1","operation":"sync","execution_plane":"host_spool","requested_at":now()?,"source_commit":source_commit})).as_bytes()).map_err(io)?;
     }
     let Some(payload) = payload else {
         return Ok(spool.join(request_path));
@@ -734,115 +734,43 @@ fn cohesive_issue(record: &Issue, handoff: &Value) -> bool {
     })
 }
 
-/// Host GitHub operations stage receipts through the existing resident route.
-struct ContainerReceiptStager {
-    prefix: Vec<String>,
+/// Stage receipts directly into the caller-owned private host spool.
+struct HostReceiptStager {
+    runtime: PathBuf,
+    checkout: PathBuf,
     checkout_head: String,
-    checkout_repository: String,
 }
 
-impl ContainerReceiptStager {
-    fn new(runtime: &Path, checkout: &Path, repository: &str) -> Result<Self> {
-        let environment = std::env::vars().collect::<BTreeMap<_, _>>();
-        let source = crate::agent_canon_source_root::resolve_source_roots(checkout, &environment)
-            .map_err(|error| fail(error.code, error.detail))?
-            .source_root;
-        let bootstrap = std::env::var_os("AGENT_CANON_BOOTSTRAP")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| source.join("bootstrap.sh"));
-        let bootstrap = if bootstrap.is_absolute() {
-            bootstrap
-        } else {
-            source.join(bootstrap)
-        };
-        if !bootstrap.is_file() {
-            return Err(fail(
-                "issue_receipt_route_unavailable",
-                "AgentCanon bootstrap entrypoint is unavailable",
-            ));
-        }
+impl HostReceiptStager {
+    fn new(runtime: &Path, checkout: &Path) -> Result<Self> {
         let checkout = checkout.canonicalize().map_err(io)?;
-        let head = Command::new("git")
+        let result = Command::new("git")
             .arg("-C")
             .arg(&checkout)
             .args(["rev-parse", "--verify", "HEAD"])
             .output()
             .map_err(io)?;
-        let head = String::from_utf8_lossy(&head.stdout).trim().to_owned();
-        if !valid_commit(&head) {
+        let head = String::from_utf8_lossy(&result.stdout).trim().to_owned();
+        if !result.status.success() || !valid_commit(&head) {
             return Err(fail(
                 "checkout-identity-unresolved",
                 "receipt staging checkout commit is unavailable",
             ));
         }
         Ok(Self {
-            prefix: vec![
-                bootstrap.to_string_lossy().into_owned(),
-                "--control-parent-root".into(),
-                std::env::var("AGENT_CANON_CONTROL_PARENT_ROOT")
-                    .unwrap_or_else(|_| "<control-parent-root>".into()),
-                "--runtime-root".into(),
-                runtime.to_string_lossy().into_owned(),
-                "tool".into(),
-                "run".into(),
-                "--root".into(),
-                checkout.to_string_lossy().into_owned(),
-                "issue-sync".into(),
-                "--".into(),
-            ],
+            runtime: runtime.to_owned(),
+            checkout,
             checkout_head: head,
-            checkout_repository: repository.to_owned(),
         })
     }
 
     fn execute(&self, payload: Option<&Value>) -> Result<()> {
-        let mut args = self.prefix.clone();
-        args.push(
-            if payload.is_some() {
-                "--stage-publication-receipt"
-            } else {
-                "--receipt-preflight"
-            }
-            .into(),
-        );
-        args.extend([
-            "--checkout-head".into(),
-            self.checkout_head.clone(),
-            "--checkout-repository".into(),
-            self.checkout_repository.clone(),
-        ]);
-        if let Some(payload) = payload {
-            for (flag, field) in [
-                ("--repo", "repository"),
-                ("--receipt-number", "number"),
-                ("--receipt-url", "url"),
-                ("--receipt-state", "state"),
-                ("--receipt-action", "action"),
-                ("--receipt-source-finding-kind", "source_finding_kind"),
-            ] {
-                args.extend([flag.into(), payload[field].as_str().unwrap_or("").into()]);
-            }
-            for (flag, field) in [
-                ("--receipt-responsibility", "responsibility"),
-                ("--receipt-occurrence-location", "occurrence_locations"),
-            ] {
-                for value in payload[field].as_array().into_iter().flatten() {
-                    args.extend([flag.into(), value.as_str().unwrap_or("").into()]);
-                }
-            }
-        }
-        let result = Command::new(&args[0]).args(&args[1..]).output();
-        if result.is_ok_and(|result| result.status.success()) {
-            return Ok(());
-        }
-        Err(fail(
-            if payload.is_some() {
-                "issue_receipt_write_failed"
-            } else {
-                "issue_receipt_route_unavailable"
-            },
-            "container receipt command failed",
-        ))
+        stage_receipt(&self.runtime, &self.checkout, payload, &self.checkout_head)
+            .map(|_| ())
+            .map_err(|_| fail(
+                if payload.is_some() { "issue_receipt_write_failed" } else { "issue_receipt_route_unavailable" },
+                "private host receipt staging failed",
+            ))
     }
 }
 
@@ -905,7 +833,7 @@ fn sync_packets(log: &Path, runtime: &Path, source: &Path, requested_repo: &str)
     let stager = if packets.is_empty() {
         None
     } else {
-        Some(ContainerReceiptStager::new(runtime, source, &repository)?)
+        Some(HostReceiptStager::new(runtime, source)?)
     };
     for (path, payload) in packets {
         if payload["route"] == "issue-worker" {
@@ -1086,6 +1014,11 @@ fn sync_packets(log: &Path, runtime: &Path, source: &Path, requested_repo: &str)
     }
     Ok(json!({"schema":PACKET,"status":"synced","repository":repository,"issues":urls}))
 }
+/// Shared validation for the archive owner's body-free receipt ingestion.
+pub fn valid_publication_receipt(value: &Value) -> bool {
+    validate_receipt(value).is_ok()
+}
+
 fn validate_receipt(value: &Value) -> Result<()> {
     let fields = BTreeSet::from([
         "repository",

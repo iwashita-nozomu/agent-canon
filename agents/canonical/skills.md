@@ -37,9 +37,7 @@ External installation, newer-version questions, and discovery readback follow
 `.agents/skills` from the working directory to the repository root and the user
 `~/.agents/skills` directory; it supports symlinked skill folders. AgentCanon's
 [bootstrap lifecycle](../../README.md#source-and-artifact-boundary) owns the
-user directory link when the explicit control root is `$HOME`. Isolated
-`codex prepare` / `codex launch` use a single `CODEX_HOME/skills/agent-canon`
-directory link to the same distribution. Git updates refresh the linked skills.
+user directory link when the explicit control root is `$HOME`. The user selects their Codex home.
 
 Read the selected session's registered `SKILL.md` under the active instruction
 hierarchy. Use [Owner-First Read Trace](../skills/agent-orchestration.md#owner-first-read-trace)

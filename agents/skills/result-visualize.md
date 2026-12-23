@@ -36,13 +36,11 @@ Use [code visualization](code-visualization.md) for structure and flow.
 
 ## Native Vega-Lite Rendering
 
-Pass the project-relative specification and local data to the
-[shared runtime](agent-canon-bootstrap.md#command-shape). Supply the values
+Pass the project-relative specification and local data to the native Vega-Lite CLI. Supply the values
 used in the claim from the owning computation. Use a fresh output path and
 retain converter diagnostics on failure.
 
 ```bash
-OUTPUT=/var/lib/agent-canon/runtime/tool-output/<figure-id>.svg
-"$BOOTSTRAP" "${COMMON[@]}" tool run vl-convert -- \
-  vl2svg --input "$SPEC" --output "$OUTPUT" --vl-version 6.1
+OUTPUT=/path/to/authorized-output/<figure-id>.svg
+vl-convert vl2svg --input "$SPEC" --output "$OUTPUT" --vl-version 6.1
 ```

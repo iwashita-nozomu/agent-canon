@@ -5,7 +5,7 @@ responsibility Defines C++ production path ownership and the consumer-owned CMak
 upstream design ../conventions/coding-conventions-cpp.md C++ source and header conventions
 upstream design ../conventions/coding-conventions-project.md project layout ownership
 upstream design ../conventions/coding-conventions-testing.md test source and execution ownership
-upstream design ../experiments/experiment-registry.md managed experiment identity and execution
+upstream design ../experiments/experiment-registry.md project experiment identity and execution
 upstream design ../experiments/result-log-retention-and-visualization.md result and retention ownership
 upstream design ../structure/repo-structure-contract.toml repository path-existence profiles, not CMake graph selection
 downstream design ../../agents/skills/cpp-review.md owns selected project-native C++ review

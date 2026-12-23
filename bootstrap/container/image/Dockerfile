@@ -5,7 +5,7 @@
 # upstream design ../../../documents/design/cpp-debugging.md native diagnostic provisioning and execution boundary
 # upstream design ../../../documents/design/runtime-debugging.md system and Python diagnostic selection
 # upstream implementation ../../../tools/runtime/container/seed-cargo-cache.sh offline Cargo cache setup
-# downstream implementation ../lifecycle/entrypoint.sh resident liveness and dispatch
+# downstream implementation ../lifecycle/entrypoint.sh optional environment verification
 # @dependency-end
 
 FROM ubuntu:24.04@sha256:33ceb71981b602c1a7443a53469e4dba065f7503eab3078a2d7a57a2ab987517
@@ -32,25 +32,14 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     OFFICECLI_SKIP_UPDATE=1 \
     PATH=/usr/local/bin:/usr/local/share/agent-canon/toolchains/cargo/bin:/usr/bin:/bin
 
-LABEL org.opencontainers.image.title="AgentCanon shared tool runtime" \
-      org.opencontainers.image.version="24.04" \
-      io.agent-canon.runtime="shared-v1" \
-      io.agent-canon.container.max-instances="1" \
-      io.agent-canon.run.read-only-rootfs="true" \
-      io.agent-canon.run.network="none" \
-      io.agent-canon.run.cap-drop="ALL" \
-      io.agent-canon.run.no-new-privileges="true" \
-      io.agent-canon.run.cpus="2" \
-      io.agent-canon.run.memory="4g" \
-      io.agent-canon.run.pids-limit="512" \
-      io.agent-canon.run.tmpfs="/tmp"
+LABEL org.opencontainers.image.title="AgentCanon optional developer tool environment" \
+      org.opencontainers.image.version="24.04"
 
 # Build the executable tools and install their shared providers.
 RUN --mount=type=bind,source=bootstrap/container/image/dependencies.toml,target=/opt/agent-canon/source/bootstrap/container/image/dependencies.toml,readonly \
     --mount=type=bind,source=bootstrap/container/image/rust-version.sh,target=/opt/agent-canon/source/bootstrap/container/image/rust-version.sh,readonly \
     --mount=type=bind,source=tools,target=/opt/agent-canon/source/tools,readonly \
     --mount=type=bind,source=.markdownlint-cli2.jsonc,target=/opt/agent-canon/source/.markdownlint-cli2.jsonc,readonly \
-    --mount=type=bind,source=documents/experiments/gpu-admission-r5-ordered-integration-interface.json,target=/opt/agent-canon/source/documents/experiments/gpu-admission-r5-ordered-integration-interface.json,readonly \
     --mount=type=cache,target=/var/lib/agent-canon/cache/cargo-target,sharing=locked \
     set -eux; \
     export CARGO_HOME=/usr/local/share/agent-canon/toolchains/cargo; \
@@ -92,12 +81,10 @@ RUN --mount=type=bind,source=bootstrap/container/image/dependencies.toml,target=
     gdb -nx --version; valgrind --version; strace -V; lsof -v; ps --version; \
     rm -rf /var/lib/apt/lists/*
 
-# The host supplies the source checkout and registered project inputs at runtime.
+# Optional explicit tool verification/cache setup; no resident entrypoint.
 RUN --mount=type=bind,source=bootstrap/container/lifecycle/entrypoint.sh,target=/src/entrypoint.sh,readonly \
-    --mount=type=bind,source=bootstrap/container/dispatch/tool-wrapper.sh,target=/src/tool-wrapper.sh,readonly \
     set -eux; \
-    install -m 0555 /src/entrypoint.sh /usr/local/bin/agent-canon-container-entrypoint; \
-    install -m 0555 /src/tool-wrapper.sh /usr/local/bin/agent-canon-tool
+    install -m 0555 /src/entrypoint.sh /usr/local/bin/agent-canon-container-entrypoint
 
 ENV AGENT_CANON_CONTROL_PARENT_ROOT=/var/lib/agent-canon \
     AGENT_CANON_RUNTIME_ROOT=/var/lib/agent-canon/runtime \
@@ -107,6 +94,4 @@ ENV AGENT_CANON_CONTROL_PARENT_ROOT=/var/lib/agent-canon \
     AGENT_CANON_RUNTIME_MARKER_DIGEST=sha256:86eded2c0e3aa36f3fe24e59a54f4eb18b0a152161d889617560a7553947ca13
 
 WORKDIR /workspace
-HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 CMD ["/usr/local/bin/agent-canon-container-entrypoint", "health"]
-ENTRYPOINT ["/usr/local/bin/agent-canon-container-entrypoint"]
-CMD ["resident"]
+CMD ["bash"]

@@ -1,103 +1,90 @@
 <!--
 @dependency-start
 contract agent-runtime
-responsibility Describes the standalone AgentCanon bootstrap and shared tool-runtime user contract.
-upstream design ../../documents/design/agent-canon-bootstrap-tool-runtime.md shared runtime design
-upstream implementation ../../bootstrap.sh Host entrypoint
-upstream implementation ../../tools/runtime/dispatch/agent-canon/src/bootstrap_runtime.rs lifecycle owner
-downstream design runtime-profiles-and-check-matrix.md validation profiles
+responsibility Owns host distribution and explicit external evidence boundary.
+upstream implementation ../../bootstrap.sh host entrypoint
+upstream implementation ../../bootstrap/host/lifecycle/entrypoint.sh distribution and synchronization
 downstream design runtime-log-archive.md archive publication
 @dependency-end
 -->
 
 # Standalone Bootstrap And Shared Tool Runtime
 
-The source checkout supplies host Bash/Git/Docker bootstrap; the shared image runs tools offline with a project mount scoped to one invocation. Project product/test containers, GPU, CI and arbitrary host commands remain outside this runtime. Env image identity is the Dockerfile plus its `source=` inputs' Git tree identity, not checkout path or commit. The published Ubuntu 24.04 OCI image includes the native CLI/provider, Python, Rust/LSP, eval configuration and offline Cargo archives/index (not build products or unpacked crate sources). CI verifies both architectures; PRs do not publish. Builds reuse available main image layers and embed cache metadata.
+AgentCanon distributes instructions, skills, roles and native tools on the host.
+It does not launch project jobs, register projects, start a resident, allocate
+GPU resources, or own project containers.
 
 ## Host/container activation boundary
 
-Host shell owns Docker, source Git, systemd and credentials. Lifecycle commands use the resident. Commands with a project root use a temporary container from the active image with the same limits and state volume. The request mounts the current working directory. Git metadata stays read-only. The resident holds no project mounts. See [the source transition](#install-source-transition).
+Each project owns Make/Compose, dependencies and execution. Codex owns its
+sessions. Invoke native analysis tools directly. The optional developer image
+is independent of bootstrap and starts no resident.
 
 ## One command family
 
-Use the [installed source entrypoint](../../README.md#quick-install) and explicit `--control-parent-root`; invocation cwd and topic checkout do not select runtime state. The native release archive supplies the CLI, and the installed checkout supplies `bootstrap.sh` and its catalog. A topic bootstrap is only for validating lifecycle-source changes. The effective root is `<control-root>/.runtime/`; use the install's sibling `agent-canon-log` for the archive. No implicit home/cache/local fallback. Different source checkouts under one control root reuse its resident and volume.
+```bash
+./bootstrap.sh --control-parent-root <authorized-root> install
+./bootstrap.sh --control-parent-root <authorized-root> update
+./bootstrap.sh --control-parent-root <authorized-root> status
+./bootstrap.sh --control-parent-root <authorized-root> uninstall
+```
 
-| Need | Operation |
-| --- | --- |
-| Reconstruct, reconcile local source, refresh remote source | `install`, `update`, `sync --install-root <install-root>` |
-| Activate or diagnose | `start`, `status` |
-| Prepare or launch isolated Codex | `codex prepare`, `codex launch --project-root <project-root>` |
-| Run catalog tool | `tool run <catalog-id> -- <args...>` |
-| Archive selected eval | `eval collect`, `eval sync` |
-| Manage scheduler | `scheduler enable`, `scheduler disable`, `scheduler status` |
-| Retire or recover | `stop`, `rollback`, `gc [--dry-run]`, `uninstall` |
+Use `sync --install-root <install-root>` for source/native updates and archive
+delivery. The Linux/WSL systemd user timer invokes that host operation; no
+resident is created. Without systemd, sync is explicit. Use the selected
+native evaluator and [archive owner](runtime-log-archive.md), instead of
+bootstrap, for evaluation and publication.
 
-Run `exec` and `tool run` from the working directory. Both can write there. The host maps the calling user to UID and GID 0 inside rootless Docker and uses the caller IDs on rootful Docker. Eval collection and trusted hooks use read-only project mounts.
+## Install source transition
 
-Installation prepares the image before replacing the owned resident. The named volume retains receipts, spool, archive and cache. Run `exec -- agent-canon --version` directly. Switching projects leaves the resident unchanged.
-
-Before create, the host exclusively publishes `.runtime/source-sync/source-sync.json`; its directory is read-only at `/var/lib/agent-canon/source-sync`, not in `container-state`. Schema `agent-canon.source-sync.v1` requires `status`, `code`, `updated_at`, `source_root`, `remote`, `remote_url`, `branch`, `source_head`, `source_tree`; `failure` is present only for failure. Invalid/legacy values are unavailable until the next atomic host transition.
-
-### Install source transition
-
-Under `replacement.lock`, public `install` and `sync` run `git -C <install-root> fetch origin main` then `git -C <install-root> checkout --force -B main FETCH_HEAD`. Git/network errors are the source failure; HEAD/tree are telemetry. Publish source state before image selection, and never roll back the source checkout for a later resident, image, link, or systemd failure.
-
-For a home control root with the linked CLI in the managed `~/.local/share/agent-canon/native/` layout, every sync (including the 15-minute timer when source is current) checks the latest stable native release for the installed target. It downloads via host curl, verifies tag/provenance/archive with the current CLI, executes the candidate before atomically switching the link, and retains prior versions. Report native adoption, source/runtime update and archive delivery separately.
-
-Sync only pulls the env image and reuses a current resident with required mounts. Failed pulls keep the resident, record `source_image_deferred`, proceed with archive delivery and retry next sync. Replacement failure follows runtime rollback. Foreign resources remain out of scope.
+Update and sync advance the installed source using `origin/main`. They update
+the managed native release and links without modifying project checkouts.
+Source synchronization failure does not discard pending archive records.
 
 ## What is installed and where
 
-`install`/ `update` adopt an exact local image ID, otherwise pull the published `:env-<key>` and fall back to a local build; `--local-build` skips that pull. Docker selects amd64/arm64 automatically. Image preparation failure preserves the existing resident. A pre-existing unowned image is not overwritten or uninstalled.
+Host installation manages exact skill/role/config links, the installed
+native command, and opt-in external skill installation. Preserve personal
+configuration, unrelated links, login and session state. The legacy filename
+`container-state/global-links.tsv` remains the distribution link record;
+nothing under it is a managed execution service.
 
-### Resident storage and identity
+## Resident storage and identity
 
-The named state volume mounts at `/var/lib/agent-canon`; resident runs as caller UID:GID, volume helpers as `0:0`. The host keeps image/lock in `host-state/`, global links in `container-state/`, and telemetry in `source-sync/`. After install/update/rollback readback, atomically store `Config.Image` and immutable `Image` ID from the same observation in `host-state/active-image.tsv`. Ordinary start/status/tool/Codex consume this state; only install/update/sync select candidate tags. Rollback may store the exact ID used; main/latest are not identity.
-
-`update` never touches Git state. On preparation/activation failure, restore the previous v2 generation, container and image. After successful replacement, retire only the old image's exact control-bound rollback tag and unique matching env tag, env first; a different tag, any referencing container, inventory error or removal failure prevents removal and leaves retry. To recover an older env run update from its Git revision. Registry images are untouched.
-
-Under [manifest limits](../../bootstrap/host/manifest.toml): one resident, two admitted tasks/CPUs, 4 GiB, 512 PIDs, 30-minute timeout plus 10-second grace, network off, read-only root, all capabilities dropped, `no-new-privileges` and writable `/tmp` tmpfs. Apply runtime, task, cache and lease quotas before GC.
-
-On Linux/WSL with systemd user support install enables one-shot `agent-canon-sync.timer`; scheduler controls it and uninstall removes it. Without that support, macOS and native Windows are one-shot-only, with no cron/daemon/webhook/linger substitute. macOS needs Bash 5, `flock`, and GNU coreutils when export uses GNU realpath. Use the same PATH and shell for `gc --dry-run`.
-
-Home install/update applies [managed Codex links](../../README.md#source-and-artifact-boundary) and [global-link ownership](../../CONTAINER_OPERATIONS.md#operating-boundary), not project hooks, login/runtime data, plugins, rules, MCP, unrelated TUI or trust choices. Foreign entries are preserved (or warned); no scan of `~/.codex/skills/.system` or legacy farms. `codex prepare` creates the separate manifest-managed `codex-home/` and links `skills/agent-canon` to the tracked shims; launch sets `CODEX_HOME` only for the child. Git updates those files in place, and a new Codex session uses them. Uninstall removes only owned links and restores regular personal config. For external Skills use the [target Codex route](../../agents/skills/README.md#external-skill-installation-and-updates).
-
-The image includes RTK. Home install/update uses a free `~/.local/bin` path (verified image binary on Linux, official installer on macOS), generates the hook in a temporary home seeded with existing hooks, then installs the resulting hooks file. For the default Codex home it records standard RTK Bash trust and history workspace-write root only within that integration, preserving disabled hooks and conflicting trust settings. RTK and its settings survive AgentCanon uninstall.
-
-Optional Open Code Review uses the Codex shell default `OCR_NO_UPDATE=1`; when installed, bootstrap reports its version and host Git.
-The shared image configures OfficeCLI without automatic installs, updates or background document sessions.
-
-With no resident, `UserPromptSubmit` still runs the native prompt checker on the host, preserving secret blocking with no new mounts/telemetry; `PostToolUse` records unavailability and skips resident projection.
+The resident controller and image publication workflow are retired.
+Status reports whether a legacy host state record exists, not whether an old
+daemon is running. Normal install/update/status/uninstall/sync does not access
+old Docker resources, migrate volumes, or clear old pending files.
 
 ## Targets, generations, and failure recovery
 
-Under `lifecycle.lock`: close admission, drain tasks, validate realpath/mode/collisions, stop old resident and verify absence, start candidate and verify health/mounts, switch `current-generation` atomically, reopen admission. Never intentionally run both containers. Active tasks return `mount_update_blocked`; verification failure quarantines the candidate. Failure to restore the prior resident returns `runtime_unavailable`, with pointer, quarantine and absence evidence intact. `rollback` requires zero active tasks and restores the previous image. Use `status` first to inspect generation, mounts, limits and receipt after a relevant failure, not before ordinary work.
-
-### Installation diagnostics
-
-Image `verify-tools` exercises the dependency manifest and a Markdown/KaTeX example; CI uses the same offline, empty-cache activation for both architectures. Docker health/profile metadata warnings, Codex link collisions and failed optional projection/rollback cleanup are not standalone controller errors. Filesystem permissions, manifest task limits and Docker ownership remain separate; the failed operation's Docker, tool-verification or controller error is retained.
-
-`stop` removes only the owned container; state/spool stay. `gc --dry-run` reads ownership without changing the runtime; actual GC takes the replacement lock and reports controller receipts. Keep the live resident, active/rollback image IDs and kept-container images; GC only exact control-labelled owned IDs/tags and eligible completed unpinned state. No prefix matching or system prune. `uninstall` requires zero active tasks, removes owned resources and links only, and retains external state/owner receipts for absence readback. Keep pending spools and their cache.
+There is no target registration, task lease, shared image generation or rollback
+API. Old volumes and original evidence remain unchanged. If an owner explicitly
+requests migration, use the previously installed revision and the canonical
+archive owner to export only that data and verify remote readback before any
+separate cleanup. Do not invoke generic Docker prune.
 
 ## Tool routes and compatibility
 
-Use native format/test routes for AgentCanon source and the [shared Markdown execution route](../design/formatting.md#markdown-execution). For typed Rust and catalog/Python routes follow the [tool guide](../tools/README.md#public-command-routes); no flat Python executables, unknown IDs, shell strings or implicit public status. Project verification remains project-owned.
+Use native CLI commands from their owning environment. The catalog is a
+discovery index. Do not restore old bootstrap exec/tool/eval/task wrappers.
 
 ## Evaluation and archive route
 
-Use the [collection and publication contract](runtime-log-archive.md#collection-contract). The observed target must not copy AgentCanon source/config/eval files. Collection exports precreated log/output trees even after producer failure, preserving its original error. An external lease, not a vendor clone or symlink, holds archive checkout data; eval root spool and private-feedback resident spool are separate. Keep all outputs and secret-bearing data out of source and receipts.
+Main CI runs the native evaluator on the standard runner and saves its versioned
+artifact. The archive owner validates provenance and the original bytes.
+Issue publication receipts are staged body-free in the host external spool and
+published only under the selected source repository. Raw feedback and foreign
+repository data remain local. Private knowledge and legacy volume migration
+require their explicit archive owner's decision; no automatic export.
 
 ## Cleanup and user movement
 
-Install once per control root and run the selected project directly. `codex launch` prepares its isolated home as part of startup.
-
-Reuse the same runtime under the authorized root. Use distinct task IDs, paths and locks. For explicitly authorized deletion, stop, resolve pending archive delivery, GC and uninstall, then verify archive readback and owned-resource absence. Do not delete a runtime with pending spool, rollback or archive leases. For a parent project use its ignored development clone, not a vendored or test-mount arrangement.
+Uninstall removes only its owned links and scheduler configuration, preserving
+legacy state and user files. Project resources remain project-owned.
 
 ## Related owners
 
-- [Bootstrap design](../design/agent-canon-bootstrap-tool-runtime.md) owns the implementation contract.
-- [Runtime log archive](runtime-log-archive.md) owns archive publication and readback.
-- [Runtime profiles and checks](runtime-profiles-and-check-matrix.md) selects validation by changed surface.
-- [AgentCanon update skill](../../agents/skills/agent-canon-update.md) owns source/update workflow.
-- [Issue #841](https://github.com/iwashita-nozomu/agent-canon/issues/841) owns local bootstrap/runtime lifecycle.
-- [Issue #821](https://github.com/iwashita-nozomu/agent-canon/issues/821) owns prebuilt artifact distribution; it is not the local lifecycle owner.
+- [Native evaluation](../../agents/skills/agent-eval-accumulation.md)
+- [Archive ownership](runtime-log-archive.md)
+- [Optional tool environment](../../CONTAINER_OPERATIONS.md)

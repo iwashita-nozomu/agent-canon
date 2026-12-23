@@ -48,18 +48,14 @@ impl EvalArtifactLimits {
         let manifest = text
             .parse::<toml_edit::DocumentMut>()
             .map_err(|_| ArchiveError::new("github_eval_limits_invalid", ""))?;
-        let container = manifest
-            .get("container")
-            .and_then(toml_edit::Item::as_table)
-            .ok_or_else(|| ArchiveError::new("github_eval_limits_invalid", ""))?;
         let archive = manifest
             .get("archive")
             .and_then(toml_edit::Item::as_table)
             .ok_or_else(|| ArchiveError::new("github_eval_limits_invalid", ""))?;
         Ok(Self {
-            artifact_bytes: positive_limit(container, "task_state_quota_bytes")?,
-            entry_bytes: positive_limit(container, "task_log_quota_bytes")?,
-            runtime_bytes: positive_limit(container, "runtime_quota_bytes")?,
+            artifact_bytes: positive_limit(archive, "artifact_max_bytes")?,
+            entry_bytes: positive_limit(archive, "entry_max_bytes")?,
+            runtime_bytes: positive_limit(archive, "runtime_max_bytes")?,
             members: positive_limit(archive, "main_eval_max_members")?,
         })
     }

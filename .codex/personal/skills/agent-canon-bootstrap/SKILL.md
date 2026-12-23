@@ -1,6 +1,6 @@
 ---
 name: agent-canon-bootstrap
-description: "Install, run or inspect shared AgentCanon tools and LSPs."
+description: "Install, update or remove AgentCanon host distribution."
 ---
 
 <!--

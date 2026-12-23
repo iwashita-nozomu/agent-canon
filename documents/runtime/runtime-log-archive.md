@@ -81,13 +81,11 @@ responsibility and occurrence locators, source finding kind, and timestamp.
 Issue/private bodies, digests, fingerprints, credentials, and generated IDs do
 not enter the receipt. A publisher reads the GitHub result back first, writes
 and reads back this receipt, and only then removes a pending packet. Failed or
-uncertain publication retains the pending packet. The native
-`runtime-log-archive-git sync` command stages this published namespace with the existing private archive
-families so the host shell remains the Git publisher. The publisher injects a
-resident writer and invokes `bootstrap.sh ... tool run/exec issue-sync --
---stage-publication-receipt`; its runtime/spool route is a precondition for
-GitHub mutation and its sync request is consumed by the existing
-host-shell private-feedback archive adapter.
+uncertain publication retains the pending packet. The native receipt writer stages directly into the caller-owned host spool.
+The existing `runtime-log-archive-git sync` owner validates and publishes only
+body-free receipts matching its explicit source repository. Raw feedback and
+knowledge are not uploaded by this route. Original host or legacy spool records
+remain available for explicit retention decisions.
 
 Scheduled sync publishes local archive data before looking up main-branch Eval
 artifacts. When the GitHub CLI or its metadata request is unavailable on the
@@ -95,21 +93,9 @@ execution host, sync reports `RUNTIME_LOG_ARCHIVE_MAIN_EVAL_STATUS=deferred`.
 The next sync retries the lookup. Invalid metadata and artifacts retain their
 failure status.
 
-The receipt ToolCall keeps the AgentCanon source root (the owner of
-`bootstrap.sh` and the resident image) separate from the registered product
-target root taken from `checkout_identity.git_root`; the generated command uses
-`<agentcanon_source_root>/bootstrap.sh ... tool run
-issue-sync ...`.
-Online Issue reads remain on the host publisher's GitHub route; the resident
-`issue-sync` entry accepts only body-free receipt preflight, stage, and
-readback inputs.
-
 The durable archive layout and its operational checkout are owned by
 `agent-canon-log`; consumers should use its current branch contract rather
-than hard-code a second local layout. Bootstrap eval publication passes this
-checkout explicitly to the host archive adapter. The resident container sees
-only the external spool and selected local artifacts and never creates an
-archive clone under `$RUNTIME`.
+than hard-code a second local layout. The native archive owner receives its source-qualified identity and explicit external spool.
 All report manifests and snapshots use paths relative to that same explicit
 archive checkout (`agent-reports/<repo-key>/...`); `$RUNTIME` holds producer
 spools, staging data, and the explicitly selected local OAT diagnosis artifact.
@@ -169,8 +155,7 @@ The main push job collects the Codex role report. Each attempt uses the
 identity `main-<sha>-<run>-<attempt>`. Existing workflow-selection reports
 remain readable in the archive.
 
-For a main push, that eval unit calls `bootstrap.sh ... eval collect` once in
-the existing shared runtime. It uploads a dedicated
+For a main push, the standard Actions runner builds and calls the native role evaluator directly. It uploads a dedicated
 `agent-canon-main-eval-<run>-<attempt>` artifact only after successful collection.
 Collection succeeds when each registered producer has one successful result,
 a nonempty Markdown report in its family directory, and both stdout/stderr
@@ -208,18 +193,10 @@ failure does not authorize new credentials or discard pending data.
 
 ### Collection fields and source boundary
 
-`eval collect` runs existing producers in the shared tool container and writes
-an `agent_canon.eval_collection.v1` bundle and receipt under the runtime spool.
-The producer definitions, role/config surfaces, and eval manifests are part of
-the image-owned AgentCanon snapshot. The selected repository is a separate
-read-only observation target and does not need AgentCanon source files.
-The bundle records at least:
-
-- run and task id;
-- source repository identity and source HEAD/fingerprint;
-- AgentCanon commit and tool/image digest;
-- eval family status and metrics;
-- timestamp and `source_tree_unchanged` result.
+Main CI writes `agent_canon.eval_collection.v1` in an external runner spool.
+The producer runs against the clean checked-out revision without a resident.
+Its bundle records run identity, clean source/head/tree before and after,
+AgentCanon revision, producer status, file counts and timestamp.
 
 Hook and runtime producers use the same external boundary. They append immutable
 records or content-addressed files; they do not rewrite a prior result. A
@@ -233,13 +210,14 @@ and the resulting artifact identity.
 
 ## Publication sequence
 
-The supported user route is:
+The normal host `runtime-log-archive-git sync --include-main-evals` consumes
+main CI artifacts. To publish an already collected versioned external bundle,
+use the existing archive owner with the exact source root and run:
 
 ```bash
-./bootstrap.sh --control-parent-root <root> \
-  eval collect --run-id <run-id>
-./bootstrap.sh --control-parent-root <root> \
-  eval sync --run-id <run-id>
+agent-canon runtime-log-archive-git --source-root <source> \
+  --canon-root <canon> --runtime-root <runtime> \
+  archive-eval --spool-root <spool> --run-id <run-id>
 ```
 
 The typed host Git adapter performs the following bounded sequence:
@@ -262,10 +240,7 @@ adapter; the resident tool container remains `network=none`.
 
 Publication is complete only after remote readback. A network, authentication,
 branch, collision, or readback failure leaves the original spool and a typed
-sync request in place. Re-run the same `eval sync --run-id <run-id>` command to
-resume it. The controller reuses the request only when its bytes still identify
-the same run, target, and source root; a request that differs under the same run
-ID fails closed. The archive publisher deduplicates an already published run,
+sync request in place. Retry the same archive-owner operation with the original source and bundle. The archive publisher deduplicates an already published run,
 checks its remote blobs again, and reports `duplicate_noop` without appending a
 second copy. A pending spool is not silently deleted and is not counted as
 successful publication.
@@ -329,19 +304,18 @@ Docker/Git cleanup command.
 `bootstrap status` reports resident state and its returned `receipt_path`;
 `runtime-log-archive-git status` reports archive branch match, dirty keys, and
 the next archive action. Neither command reports a selected eval run's remote
-publication result. Capture the exact `eval sync` output: its controller JSON
-includes the request status and `receipt_path`, while the archive adapter prints
+publication result. Capture the exact archive-owner output, which prints
 `RUNTIME_LOG_ARCHIVE_EVAL_RUN_ID`, `RUNTIME_LOG_ARCHIVE_EVAL_STATUS`,
 `RUNTIME_LOG_ARCHIVE_EVAL_COMMIT`, `RUNTIME_LOG_ARCHIVE_EVAL_TREE`,
 `RUNTIME_LOG_ARCHIVE_EVAL_REMOTE_REF`, and `RUNTIME_LOG_ARCHIVE_EVAL_BLOBS`.
 Check that exact output and receipt after retry. A held lease or an archive
 branch mismatch fails closed. Resolve the owning lease or branch
-explicitly, then retry the same `eval sync --run-id`; do not silently fall back
+explicitly, then retry the same archive-owner operation; do not silently fall back
 to source-local storage.
 
 The host records the source path with each collection. Before publication it checks that the path matches the digest in the request. Restore a missing checkout at its original path before retrying. Keep pending runs intact if the source cannot be verified.
 
-Bootstrap `eval sync` supplies a repository-qualified source identity.
+For legacy resident spools, retain original source-qualified identity and export them with the previously installed revision before retirement.
 `archive-eval` selects that stable branch while holding the archive transaction
 lock, so one shared runtime can publish sequentially for multiple
 repositories. Branch selection still fetches first and reuses the clean/

@@ -4,7 +4,6 @@
 # upstream design README.md shared tool family ownership
 # upstream design ../documents/tools/repo-local-tool-imports.md legacy import disposition ledger
 # downstream implementation runtime/dispatch/agent-canon/src/catalog/tool_catalog.rs validates this catalog
-# downstream implementation runtime/dispatch/agent-canon/src/tool_dispatch.rs loads typed runtime descriptors
 # downstream implementation runtime/dispatch/agent-canon/src/catalog/skill_routes.rs routes explicit capabilities
 # downstream design ../documents/tools/tool-docs.toml maps same-named tool docs
 # downstream implementation ../tools/runtime/dispatch/agent-canon/tests/catalog_native.rs validates canonical visualization tool registration
@@ -24,8 +23,6 @@ runtime_schema:
     - python
     - rust
     - native
-  execution_planes:
-    - tool-container
   cwd_policies:
     - source-root
     - target-root
@@ -51,9 +48,6 @@ runtime_schema:
   # Native selectors with no separate entry below. The dispatcher registers
   # them here. Only rows with public: true appear in the user inventory.
   rust_public_commands:
-    - id: rust-bootstrap-runtime
-      selector: bootstrap-runtime
-      path: tools/runtime/dispatch/agent-canon/src/bootstrap_runtime.rs
     - id: rust-github-status-lifecycle
       selector: github-status-lifecycle
       path: tools/runtime/dispatch/agent-canon/src/github_status_lifecycle.rs
@@ -73,9 +67,6 @@ runtime_schema:
     - id: rust-environment-dependencies
       selector: environment-dependencies
       path: tools/runtime/dispatch/agent-canon/src/environment_dependencies.rs
-    - id: rust-sync-experiment-registry-context
-      selector: sync-experiment-registry-context
-      path: tools/runtime/dispatch/agent-canon/src/experiment_registry/context.rs
     - id: rust-chatgpt-codex-route
       selector: chatgpt-codex-route
       path: tools/runtime/dispatch/agent-canon/src/chatgpt_codex_routing.rs
@@ -302,7 +293,6 @@ entries:
     dispatch:
       runtime: rust
       argv: [tools/bin/agent-canon, classify-path-risk]
-      execution_plane: tool-container
       cwd: source-root
       env: allowlisted
       stdin: inherited
@@ -338,7 +328,6 @@ entries:
     dispatch:
       runtime: rust
       argv: [tools/bin/agent-canon, formal-proof]
-      execution_plane: tool-container
       cwd: source-root
       env: allowlisted
       stdin: inherited
@@ -505,7 +494,6 @@ entries:
     dispatch:
       runtime: native
       argv: [tools/bin/agent-canon, generated-artifact-guard]
-      execution_plane: tool-container
       cwd: source-root
       env: allowlisted
       stdin: inherited
@@ -540,7 +528,6 @@ entries:
     dispatch:
       runtime: native
       argv: [tools/bin/agent-canon, compose-consumer-entrypoint]
-      execution_plane: tool-container
       cwd: source-root
       env: allowlisted
       stdin: inherited
@@ -572,7 +559,6 @@ entries:
     dispatch:
       runtime: native
       argv: [tools/bin/agent-canon, template-bundle]
-      execution_plane: tool-container
       cwd: source-root
       env: allowlisted
       stdin: inherited
@@ -706,105 +692,6 @@ entries:
       - tests/agent_tools/test_check_dependency_headers.py
       - tools/runtime/dispatch/agent-canon/tests/runtime_log_archive_native.rs
 
-  - id: officecli
-    summary: Reads Office documents in the shared runtime.
-    path: tools/runtime/dispatch/agent-canon/src/tool_dispatch.rs
-    family: agent_tools
-    role: helper
-    status: canonical
-    audience: skill
-    placement: skill_helper
-    command: bootstrap.sh --control-parent-root <root> tool run officecli -- <officecli-args...>
-    writes: false
-    dispatch:
-      runtime: native
-      argv: [officecli]
-      execution_plane: tool-container
-      cwd: target-root
-      env: allowlisted
-      stdin: inherited
-      stdout: inherited
-      stderr: inherited
-      exit: propagate
-      signal: propagate
-      side_effect: read-only
-      output_root: none
-      written_paths: []
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - agents/skills/slides.md
-    tests: []
-    test_exempt_reason: Delegates document reads to OfficeCLI.
-
-  - id: quarto
-    summary: Runs Quarto's native CLI in the shared tool container for registered project inputs and external artifacts.
-    path: tools/runtime/dispatch/agent-canon/src/tool_dispatch.rs
-    family: agent_tools
-    role: helper
-    status: canonical
-    audience: skill
-    placement: skill_helper
-    command: bootstrap.sh --control-parent-root <root> tool run quarto -- <quarto-args...>
-    writes: true
-    dispatch:
-      runtime: native
-      argv: [quarto]
-      execution_plane: tool-container
-      cwd: target-root
-      env: allowlisted
-      stdin: inherited
-      stdout: inherited
-      stderr: inherited
-      exit: propagate
-      signal: propagate
-      side_effect: external-artifact
-      output_root: external-runtime
-      written_paths: []
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - agents/skills/paper-writing.md
-      - agents/skills/html-output.md
-      - documents/contracts/quarto-html-output.toml
-    tests:
-      - tests/agent_tools/test_tool_dispatch.py
-      - tests/agent_tools/test_paper_writing_citeproc.py
-
-  - id: vl-convert
-    summary: Converts a selected native Vega-Lite specification to a static artifact with the official shared CLI.
-    path: tools/runtime/dispatch/agent-canon/src/tool_dispatch.rs
-    family: agent_tools
-    role: helper
-    status: canonical
-    audience: skill
-    placement: skill_helper
-    command: bootstrap.sh --control-parent-root <root> tool run vl-convert -- <vl-convert-args...>
-    writes: true
-    dispatch:
-      runtime: native
-      argv: [vl-convert]
-      execution_plane: tool-container
-      cwd: target-root
-      env: allowlisted
-      stdin: inherited
-      stdout: inherited
-      stderr: inherited
-      exit: propagate
-      signal: propagate
-      side_effect: external-artifact
-      output_root: external-runtime
-      written_paths: []
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - agents/skills/result-visualize.md
-    tests:
-      - tests/agent_tools/test_tool_dispatch.py
-
   - id: route
     public: true
     summary: Maps long proposed tool/skill names to short task-routing areas and owns deterministic prompt skill routing.
@@ -817,7 +704,6 @@ entries:
     dispatch:
       runtime: rust
       argv: [tools/bin/agent-canon, route]
-      execution_plane: tool-container
       cwd: target-root
       env: allowlisted
       stdin: inherited
@@ -969,61 +855,6 @@ entries:
     tests:
       - tests/agent_tools/test_dependency_manifest_tools.py
 
-  - id: scip
-    summary: Runs the official SCIP CLI against standard index.scip artifacts in the shared tool container.
-    path: tools/runtime/dispatch/agent-canon/src/tool_dispatch.rs
-    family: agent_tools
-    role: helper
-    status: canonical
-    audience: skill
-    placement: skill_helper
-    command: bootstrap.sh --control-parent-root <root> tool run scip -- <scip-cli-args...>
-    writes: false
-    dispatch:
-      runtime: native
-      argv: [scip]
-      execution_plane: tool-container
-      cwd: target-root
-      env: allowlisted
-      stdin: inherited
-      stdout: inherited
-      stderr: inherited
-      exit: propagate
-      signal: propagate
-      side_effect: read-only
-      output_root: none
-      written_paths: []
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - documents/tools/scip_index.md
-      - documents/tools/dependency-tools-and-licenses.md
-    tests:
-      - tests/agent_tools/test_tool_dispatch.py
-
-  - id: run-gpu-container
-    summary: Runs an admitted GPU container through one entrypoint and internally selects exact CDI or --gpus all injection.
-    path: tools/validation/ci/runners/run_gpu_container.sh
-    family: ci
-    role: runner
-    status: canonical
-    audience: skill
-    placement: skill_helper
-    command: bash tools/validation/ci/runners/run_gpu_container.sh --image <image> -- <argv...>
-    dispatch: {argv: ["bash", "tools/validation/ci/runners/run_gpu_container.sh", "--image", "<image>", "--", "<argv...>"]}
-    writes: true
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-      - agents/skills/gpu-execution.md
-      - documents/experiments/gpu-direct-command.md
-    tests:
-      - tests/tools/test_run_gpu_container.py
-
   - id: agent-canon-cli
     public: true
     summary: Stable wrapper for the AgentCanon Rust CLI, migration audit, migration plan, docs, search, and analysis tools.
@@ -1126,12 +957,11 @@ entries:
     family: agent_tools
     role: helper
     status: canonical
-    command: bootstrap.sh --control-parent-root <root> tool run skill-document-reader --
+    command: agent-canon skill-document-reader
     writes: false
     dispatch:
       runtime: rust
       argv: [tools/bin/agent-canon, skill-document-reader]
-      execution_plane: tool-container
       cwd: source-root
       env: allowlisted
       stdin: inherited
@@ -1153,17 +983,16 @@ entries:
       - tests/agent_tools/test_skill_document_reader.py
 
   - id: issue-sync
-    summary: Runs the body-free Issue publication receipt preflight and staging adapter in the resident AgentCanon tool container.
+    summary: Stages body-free Issue publication receipts into the caller-owned host spool.
     path: tools/runtime/dispatch/agent-canon/src/issue_sync.rs
     family: agent_tools
     role: sync
     status: canonical
-    command: bootstrap.sh --control-parent-root <control-parent-root> tool run issue-sync -- --receipt-preflight
+    command: agent-canon issue-sync --runtime-root <runtime-root> --checkout-root <project-root> --receipt-preflight
     writes: true
     dispatch:
       runtime: rust
       argv: [tools/bin/agent-canon, issue-sync]
-      execution_plane: tool-container
       cwd: target-root
       env: allowlisted
       stdin: inherited
@@ -1184,7 +1013,6 @@ entries:
       - documents/runtime/runtime-log-archive.md
     tests:
       - tools/runtime/dispatch/agent-canon/tests/issue_sync_native.rs
-      - tests/agent_tools/test_tool_dispatch.py
 
   - id: evaluate-codex-agent-roles
     summary: Evaluates and optionally accumulates Codex subagent role behavior, routing, model settings, and runtime metrics.
@@ -1193,7 +1021,7 @@ entries:
     role: checker
     status: canonical
     command: tools/bin/agent-canon evaluate-codex-agent-roles
-    dispatch: {runtime: rust, argv: ["tools/bin/agent-canon", "evaluate-codex-agent-roles"], execution_plane: tool-container, cwd: source-root, env: allowlisted, stdin: inherited, stdout: captured, stderr: captured}
+    dispatch: {runtime: rust, argv: ["tools/bin/agent-canon", "evaluate-codex-agent-roles"], cwd: source-root, env: allowlisted, stdin: inherited, stdout: captured, stderr: captured}
     writes: true
     default_wiring:
       ci: true
@@ -1205,25 +1033,6 @@ entries:
       - documents/tools/README.md
     tests:
       - tests/agent_tools/test_evaluate_codex_agent_roles.py
-
-  - id: check-experiment-registry
-    summary: Validates Python and consumer CMake experiment registrations.
-    path: tools/runtime/dispatch/agent-canon/src/experiment_registry.rs
-    family: ci
-    role: checker
-    status: canonical
-    command: tools/bin/agent-canon experiment-registry
-    dispatch: {runtime: rust, argv: ["tools/bin/agent-canon", "experiment-registry"], execution_plane: tool-container, cwd: source-root, env: allowlisted, stdin: inherited, stdout: captured, stderr: captured}
-    writes: false
-    default_wiring:
-      ci: true
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-      - documents/experiments/experiment-registry.md
-    tests:
-      - tools/runtime/dispatch/agent-canon/tests/experiment_registry_native.rs
 
   - id: check-solid-evidence
     summary: Checks SOLID-sensitive Python changes have path-covered OOP readability evidence.
@@ -1423,25 +1232,6 @@ entries:
       - documents/experiments/result-log-retention-and-visualization.md
     tests:
       - tests/tools/test_result_log_tools.py
-
-  - id: run-managed-experiment
-    summary: Creates and tracks shared managed experiment runs.
-    path: tools/runtime/dispatch/agent-canon/src/managed_experiment.rs
-    family: experiments
-    role: experiment
-    status: canonical
-    command: tools/bin/agent-canon run-managed-experiment
-    dispatch: {runtime: rust, argv: ["tools/bin/agent-canon", "run-managed-experiment"]}
-    writes: true
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-      - documents/experiments/experiment-registry.md
-    tests:
-      - tools/runtime/dispatch/agent-canon/tests/managed_experiment_native.rs
 
   - id: update-latest-result
     summary: Updates LATEST pointers for experiment result roots.

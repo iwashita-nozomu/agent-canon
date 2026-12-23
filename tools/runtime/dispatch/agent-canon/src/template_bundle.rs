@@ -1369,9 +1369,7 @@ fn codex_hook_configuration(source: &[u8]) -> BundleResult<Vec<u8>> {
                         "canonical hook command is invalid: {event}"
                     )));
                 }
-                let command = format!(
-                    "bash \"${{PLUGIN_ROOT}}/bootstrap.sh\" --control-parent-root \"${{AGENT_CANON_CONTROL_PARENT_ROOT:-${{HOME}}}}\" codex hook {event}"
-                );
+                let command = format!("agent-canon codex-hook {event}");
                 hook.as_object_mut()
                     .ok_or_else(|| {
                         bundle_error(format!("canonical hook command is invalid: {event}"))

@@ -15,7 +15,6 @@
 # upstream implementation ../../../runtime/dispatch/agent-canon/src/eval_accumulation_check.rs validates eval result accumulation
 # upstream implementation ../../../runtime/dispatch/agent-canon/src/runtime_log_archive.rs manages mounted hook/eval log archive branches
 # upstream implementation ../../../../bootstrap/container/image/Dockerfile defines the shared tool image
-# upstream implementation ../../../runtime/dispatch/agent-canon/src/bootstrap_runtime.rs owns lifecycle readback
 # @dependency-end
 set -euo pipefail
 
@@ -33,7 +32,6 @@ set -euo pipefail
 #   bash tools/validation/ci/runners/run_all_checks.sh --quick   # broad checks with ruff skipped
 #   bash tools/validation/ci/runners/run_all_checks.sh --quick --skip-docs --skip-github-workflows
 #                                               # targeted CI reuse after those checks already ran
-#   bash tools/validation/ci/runners/run_all_checks.sh --skip-experiments
 #                                               # skip the optional experiment registry gate
 #
 # 前提条件:
@@ -158,7 +156,6 @@ PYTHON_BIN="${PYTHON_BIN:-python3}"
 QUICK_MODE=0
 SKIP_DOCS=0
 SKIP_GITHUB_WORKFLOWS=0
-SKIP_EXPERIMENTS=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --quick)
@@ -171,10 +168,6 @@ while [[ $# -gt 0 ]]; do
       ;;
     --skip-github-workflows)
       SKIP_GITHUB_WORKFLOWS=1
-      shift
-      ;;
-    --skip-experiments)
-      SKIP_EXPERIMENTS=1
       shift
       ;;
     *)
@@ -391,23 +384,7 @@ else
 fi
 echo ""
 
-# 2. experiment registry checks
-echo "2️⃣  experiment registry checks を実行中..."
-if [ "$SKIP_EXPERIMENTS" -eq 1 ]; then
-  echo "EXPERIMENT_REGISTRY=skip reason=skip_experiments_option"
-  echo "experiment registry validation skipped by --skip-experiments"
-elif [ ! -e experiments/registry.toml ]; then
-  echo "EXPERIMENT_REGISTRY=skip"
-  echo "experiment registry absent in this checkout; skipping registry validation"
-elif run_agent_canon experiment-registry 2>&1; then
-  echo "✅ experiment registry checks 成功"
-else
-  echo "❌ experiment registry checks 失敗"
-  EXIT_CODE=1
-fi
-echo ""
-
-# 3. Python quality checks
+# 2. Python quality checks
 python_quality_args=()
 if [ "$QUICK_MODE" -eq 1 ]; then
   python_quality_args+=(--quick)

@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
 # @dependency-start
 # contract tool
-# responsibility Runs live-projection, lean-proof, and full-check profiles in one disposable test image.
+# responsibility Runs lean-proof and full-check profiles in one disposable test image.
 # upstream implementation ./Dockerfile.live provides Python, Git, and Docker CLI
 # downstream implementation ../../tools/validation/ci/runners/run_all_checks.sh owns the full-check body
-# downstream implementation ./test_live_projection_authority.py validates live projection authority
 # downstream design ./lean-proof-dependencies.toml pins the native proof toolchain
 # downstream implementation ../../tools/runtime/dispatch/agent-canon/src/environment_dependencies.rs installs the selected proof profile dependencies
 # downstream implementation ../../tools/runtime/dispatch/agent-canon/src/lean_proof_env.rs runs native Lean checks
@@ -17,16 +16,16 @@ source "${SCRIPT_DIR}/../../tools/repository/support/repo_paths.sh"
 WORKSPACE_ROOT="$(agent_canon_repo_root "${BASH_SOURCE[0]}")"
 
 usage() {
-  printf 'usage: %s [live-projection|lean-proof|full-checks]\n' "${BASH_SOURCE[0]}" >&2
+  printf 'usage: %s [lean-proof|full-checks]\n' "${BASH_SOURCE[0]}" >&2
 }
 
 if [[ "$#" -gt 1 ]]; then
   usage
   exit 2
 fi
-TEST_PROFILE="${1:-live-projection}"
+TEST_PROFILE="${1:-lean-proof}"
 case "${TEST_PROFILE}" in
-  live-projection|lean-proof|full-checks) ;;
+  lean-proof|full-checks) ;;
   *)
     usage
     exit 2
@@ -34,7 +33,6 @@ case "${TEST_PROFILE}" in
 esac
 
 SOURCE_IMAGE="/opt/agent-canon/source"
-TEST_NODE="${SOURCE_IMAGE}/tests/bootstrap/test_live_projection_authority.py::test_topic_registration_anchor_status_remove_share_projection"
 LEAN_PROOF_COMMAND='
 set -euo pipefail
 
@@ -159,30 +157,6 @@ cleanup() {
   exit "${status}"
 }
 
-DOCKER_SOCKET_PATH=""
-if [[ "${TEST_PROFILE}" == "live-projection" ]]; then
-  # Match Docker CLI precedence without forwarding its context or auth files:
-  # DOCKER_CONTEXT wins, then DOCKER_HOST, then the configured current context.
-  if [[ -n "${DOCKER_CONTEXT:-}" ]]; then
-    DOCKER_ENDPOINT="$(docker context inspect --format '{{.Endpoints.docker.Host}}' "${DOCKER_CONTEXT}")"
-  elif [[ -n "${DOCKER_HOST:-}" ]]; then
-    DOCKER_ENDPOINT="${DOCKER_HOST}"
-  else
-    CURRENT_DOCKER_CONTEXT="$(docker context show)"
-    DOCKER_ENDPOINT="$(docker context inspect --format '{{.Endpoints.docker.Host}}' "${CURRENT_DOCKER_CONTEXT}")"
-  fi
-
-  case "${DOCKER_ENDPOINT}" in
-    unix:///*)
-      DOCKER_SOCKET_PATH="${DOCKER_ENDPOINT#unix://}"
-      ;;
-    *)
-      echo "the live Docker test requires a local Unix-socket Docker endpoint" >&2
-      exit 2
-      ;;
-  esac
-fi
-
 TEST_WORKAREA="$(mktemp -d)"
 trap cleanup EXIT
 trap 'exit 130' INT
@@ -224,17 +198,7 @@ DOCKER_RUN_ARGS=(
   --mount "type=bind,source=${TEST_WORKAREA},target=${TEST_WORKAREA}"
   --env "AGENT_CANON_RUNTIME_ROOT=${TEST_WORKAREA}/runtime"
 )
-if [[ "${TEST_PROFILE}" == "live-projection" ]]; then
-  # Only the live projection regression invokes the host Docker daemon from
-  # inside the test container. The Lean proof checks need only their workarea.
-  DOCKER_RUN_ARGS+=(
-    --mount "type=bind,source=${DOCKER_SOCKET_PATH},target=/var/run/docker.sock"
-    --env AGENT_CANON_LIVE_DOCKER=1
-    --env DOCKER_HOST=unix:///var/run/docker.sock
-  )
-  DOCKER_WORKDIR="${TEST_WORKAREA}"
-  DOCKER_COMMAND=(python3 -m pytest -vv "${TEST_NODE}")
-elif [[ "${TEST_PROFILE}" == "lean-proof" ]]; then
+if [[ "${TEST_PROFILE}" == "lean-proof" ]]; then
   DOCKER_WORKDIR="${SOURCE_IMAGE}"
   DOCKER_COMMAND=(bash -euo pipefail -c "${LEAN_PROOF_COMMAND}")
 else

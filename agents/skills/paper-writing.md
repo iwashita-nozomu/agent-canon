@@ -7,7 +7,7 @@ responsibility Documents paper-writing for this repository.
 upstream design ../canonical/skills.md skill canon registry
 upstream design structure-planning.md reusable paper structure contract
 upstream design prose-reasoning-graph.md prose graph diagnostics and rewrite handoff overlay
-upstream design agent-canon-bootstrap.md project shared-container command route
+upstream design agent-canon-bootstrap.md registered-project shared-container command route
 upstream design ../../documents/contracts/quarto-html-output.toml Quarto/Pandoc provider version
 @dependency-end
 -->
@@ -33,13 +33,12 @@ when relevant to the requested section.
 ## Citation rendering
 
 Use the author's bibliography, CSL style and Pandoc citation keys.
-Run Quarto's Pandoc in the [shared runtime](agent-canon-bootstrap.md).
+Use Pandoc directly in the project's environment.
 
 ``` bash
 # Choose a new output filename for each render.
-OUTPUT=/var/lib/agent-canon/runtime/tool-output/paper.html
-"$BOOTSTRAP" "${COMMON[@]}" tool run quarto -- \
-  pandoc "$MANUSCRIPT" \
+OUTPUT=/path/to/authorized-output/paper.html
+pandoc "$MANUSCRIPT" \
   --citeproc \
   --bibliography "$BIBLIOGRAPHY" \
   --csl "$CSL_STYLE" \

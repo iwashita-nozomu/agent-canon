@@ -31,7 +31,7 @@ downstream implementation ../../tools/validation/semantic/convention/convention_
 - `scripts/` は repo-local bootstrap の入口です。template 固有の初期化、slug 置換、bare remote 初期化だけをここに置きます。
 - `docker/` は template / project の runtime image、build library、dependency pack の定義です。
 - `bootstrap.sh` / `bootstrap/` は AgentCanon-owned shared Python/Rust/LSP tool runtime の正本です。親の `.devcontainer/` は存在する場合も project-owned で、AgentCanon runtime の installer/fallback ではありません。
-- `experiments/` は Python managed experiment の registry、run、result、report の正本です。
+- `experiments/` は 実験の run、result、report の正本です。
 - C++ の production source path と target graph は [cpp-build-layout.md](../design/cpp-build-layout.md)
   の consumer-selected profile が所有します。`root-aggregate` は project root の既存 CMake
   entrypoint を使い、`consumer-local` は選択 consumer の manifest を個別に構成します。
@@ -136,7 +136,7 @@ configure/build/test/install command は、選択した profile の project CMak
 
 ## 6. 実験運用
 
-- Python managed experiment の registry、run、result、report は `experiments/` 配下に集約します。
+- 実験の run、result、report は `experiments/` 配下に集約します。
 - Native C++ experiment source と target の path/name は selected CMake profile と project
   owner が決め、build と run を分離します。run/config/result/report/retention は existing
   experiment lifecycle owners に残します。

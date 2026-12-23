@@ -13,7 +13,6 @@
 # upstream implementation ../../tools/runtime/dispatch/agent-canon/src/skill_projection_registry.rs owns native generated view resolution
 # upstream implementation ../../documents/runtime/shared-runtime-surfaces.toml is embedded by the graph CLI
 # downstream design ./lean-proof-dependencies.toml pins the native Lean test toolchain
-# downstream implementation ./test_live_projection_authority.py exercises the shared host Docker daemon
 # downstream implementation ../../tools/runtime/dispatch/agent-canon/src/lean_proof_env.rs owns native Lean behavior
 # @dependency-end
 
@@ -60,7 +59,7 @@ COPY bootstrap/container/image/dependencies.toml bootstrap/container/image/rust-
      /opt/agent-canon/source/bootstrap/container/image/
 
 # The profile first affects the provider/build layers below, not common setup.
-ARG TEST_PROFILE=live-projection
+ARG TEST_PROFILE=lean-proof
 # The full-check profile uses the same typed providers as the shared image,
 # but installs only the tools required by run_all_checks. Its package and
 # toolchain layer depends on the installer inputs above, not the whole source.

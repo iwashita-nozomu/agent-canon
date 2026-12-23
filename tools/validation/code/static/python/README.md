@@ -15,10 +15,7 @@ Python review uses existing canonical tools rather than parallel wrappers.
 Default commands:
 
 ```bash
-./bootstrap.sh --control-parent-root <root> \
-  exec -- basedpyright \
-  --project /opt/agent-canon/source/tools/validation/code/config/basedpyright-explicit-any.json \
-  <target>
+basedpyright --project <agent-canon-source>/tools/validation/code/config/basedpyright-explicit-any.json <target>
 ```
 
 Select either the standalone AgentCanon source or one project target before

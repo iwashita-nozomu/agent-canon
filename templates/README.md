@@ -70,7 +70,7 @@ background task は再生成や上流探索を行いません。
 topic 準備は[既存 template の利用手順](../documents/design/experiment-topic-template.md#materialization)を参照してください。
 
 生成後のtopic filesはAgentCanon source/runtime/networkをimport・参照しません。consumer run ownerがraw
-directoryとbuilt executableを渡します。Python profileの`run.py`、`cases.py`、`visualization.py`は既存managed lifecycle contractを使います。C++
+directoryとbuilt executableを渡します。Python profileの`run.py`、`cases.py`、`visualization.py`はprojectの実行入口を使います。C++
 profileのnative targetが数値処理を所有し、`run.py`はbounded launch、`visualization.py`はraw output
 rendererを所有します。固定一件caseは`cases.py`を作らず、explicit multi-case selectionだけが既存`CaseSpec`
 field shapeのoptional adapterをmaterializeします。run identity、process lifecycle、summary/failure

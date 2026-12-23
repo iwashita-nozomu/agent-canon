@@ -1,7 +1,6 @@
 // @dependency-start
 // contract implementation
 // responsibility Provides Python-compatible JSON values, parsing, equality, number formatting, and compact ASCII canonicalization.
-// downstream implementation execution_resource_projection.rs reuses strict parsing for exact projections.
 // downstream implementation result_logs/mod.rs retains result-log output formatting over the shared values.
 // downstream implementation eval_accumulation_check.rs parses hook JSONL with Python-compatible values
 // downstream implementation codex_runtime_summary.rs preserves Python JSON parsing and canonical append bytes.
