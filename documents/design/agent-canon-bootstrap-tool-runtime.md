@@ -50,7 +50,7 @@ Bootstrap alone manages these fixed paths. `runtime_boundary.rs` rejects source-
 
 ## Top-Level Bootstrap
 
-The native CLI bypasses `bootstrap.sh`; [operator routes](../runtime/bootstrap-runtime.md#one-command-family) use installed absolute bootstrap, explicit install/control root and registered target, not cwd. Host Docker/Git adapters launch the resident controller through `docker exec`; Docker absence is typed `runtime_unavailable`, never a host Python/Cargo fallback.
+The native CLI bypasses `bootstrap.sh`; [operator routes](../runtime/bootstrap-runtime.md#one-command-family) use installed absolute bootstrap, explicit install/control root; archive collection binds the current checkout for that request. Host Docker/Git adapters launch the resident controller through `docker exec`; Docker absence is typed `runtime_unavailable`, never a host Python/Cargo fallback.
 
 Ordinary install/update distribute host configuration. Sync updates installed main and native distribution without replacing a resident. Explicit archive start/status maintain their image state. GC dry-run does no setup/chmod; real GC under the lock deletes only stale owned exact IDs/references and joins Host and resident GC in the receipt.
 
@@ -72,13 +72,13 @@ Receipts bind manifest, observed Rust source, Cargo.lock and binary digest/versi
 
 Required runtime options: `--read-only --cap-drop=ALL --security-opt=no-new-privileges --network=none --cpus=2 --memory=4g --pids-limit=512` plus tmpfs `/tmp`. Mount source read-only at `/opt/agent-canon/source`, and writable cache at `/var/lib/agent-canon/cache`. Run shipped tools from `/usr/local/bin`.
 
-## Mount Registry And Generation Transaction
+## Archive Image Generation Transaction
 
-Mount exact registered roots only (permitted default `agent-canondevelop`, never all home/workspace). Under external `lifecycle.lock`, enter `maintenance_pending`, close admission, read back zero active tasks, validate realpath/symlink/mode/collisions, stop old and verify absence, start and check candidate health/exact mounts, atomically switch `current-generation`, then reopen as ready. Task launch reserves generation/task ID/slot and increments active count under the same lock; no admission in `maintenance_pending`, `quiescing` or `runtime_unavailable`. Active tasks wait within limit or return `mount_update_blocked` without container change.
+Mount only the current collection checkout read-only for that request, never all home/workspace. Under external `lifecycle.lock`, enter `maintenance_pending`, close admission, read back zero active tasks, validate realpath/symlink/mode/collisions, stop old and verify absence, start and check candidate health/exact mounts, atomically switch `current-generation`, then reopen as ready. Task launch reserves generation/task ID/slot and increments active count under the same lock; no admission in `maintenance_pending`, `quiescing` or `runtime_unavailable`. Active tasks wait within limit or return `mount_update_blocked` without container change.
 
 Old-stop failure returns `old_generation_stop_failed` without pointer switch. On candidate failure quarantine it, restart recorded old manifest, read it back before admission, and keep old pointer. If restart fails, return `runtime_unavailable` with absence/quarantine/pointer recorded. Old and candidate never run together. Separate per-task cwd/tmp/locks/reports/logs/receipts; 30-min timeout and 10-s SIGTERM→SIGKILL grace; reclaim stale processes/locks against receipt.
 
-No rootless/rootful fork or Docker preflight. Host state/lock/archive/Codex home remain in 0700 runtime root; only sticky 01777 `container-runtime/` is rw in resident, with sanitized registry/task I/O and no credentials, Git state or control manifest. Host/caller owns process identity.
+No rootless/rootful fork or Docker preflight. Host state/lock/archive/Codex home remain in 0700 runtime root; only sticky 01777 `container-runtime/` is rw in resident, with sanitized task I/O and no credentials, Git state or control manifest. Host/caller owns process identity.
 
 ## Command Compatibility And Catalog Cutover
 
