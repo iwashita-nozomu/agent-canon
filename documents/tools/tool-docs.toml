@@ -39,14 +39,6 @@ language = "rust"
 summary = "Unified Rust CLI including Markdown documentation formatting and checks."
 
 [[tool]]
-id = "check-algorithm-config-partition"
-classification = "internal"
-tool = "tools/runtime/dispatch/agent-canon/src/check_algorithm_config_partition.rs"
-doc = "documents/tools/check_algorithm_config_partition.md"
-language = "rust"
-summary = "Rust-native algorithm InitializeConfig/SolveConfig ownership and runtime-default checker."
-
-[[tool]]
 id = "export-codex-runtime-summary"
 classification = "public"
 tool = "tools/runtime/dispatch/agent-canon/src/codex_runtime_summary.rs"

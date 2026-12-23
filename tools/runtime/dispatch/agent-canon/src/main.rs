@@ -9,7 +9,6 @@
 // downstream implementation native_release.rs routes native release planning and publication
 // downstream implementation lib.rs exposes the shared native docs command API
 // downstream implementation artifacts/artifact_identity.rs exposes artifact identity materialize/verify CLI
-// downstream implementation check_algorithm_config_partition.rs checks algorithm config ownership and default policy
 // downstream implementation config.rs applies managed Codex context defaults while preserving TOML values
 // downstream implementation dependency_headers.rs checks selected dependency manifests and typed edge syntax
 // downstream implementation run_evaluation.rs scores and reports one agent run bundle
@@ -38,14 +37,12 @@
 // downstream implementation extract_docx.rs routes the native DOCX extraction command
 // @dependency-end
 
-mod check_algorithm_config_partition;
 pub mod classify_path_risk;
 mod config;
 mod dependency_headers;
 mod dependency_manifest;
 mod graph;
 pub mod graph_client;
-mod python_algorithm_contract;
 mod python_ast;
 use agent_canon::python_cli_integer;
 mod python_cli_options;
@@ -88,7 +85,6 @@ Commands:
   run-evaluation (--run-id ID|--report-dir PATH) [options]
   codex-hook [EVENT|--group EVENT] [--contract|--list]
   generated-artifact-guard [--root <repo-root>]
-  check-algorithm-config-partition [--root <repo-root>] [--exclude <pattern>]... [--format text|json] [--fail-on-finding] [--fail-on-default] [paths...]
   responsibility-scope [--root <repo-root>] [--manifest <path>] [--format text|json] [--path <path>]...
   theorem-graph-circularity-check --graph <path> [--out <path>] [--format text|json|markdown] [--fail-on-finding]
   compare-codex-token-footprints [--baseline-session <path> --candidate-session <path>] | [--session-glob <pattern>...]
@@ -120,7 +116,6 @@ Commands:
   chatgpt-codex-route --input <packet.json|->
   surface-manifest [--root PATH] [--prefix PREFIX] [--manifest PATH] <normalized-snapshot|check-doc|projection-forbidden-roots>
   extract-docx <input.docx> --output-dir <directory>
-  python-algorithm-contract-check --root <repo-root> [paths...]
   compose-consumer-entrypoint --base <path> --specific <path> --output <path> [--source-root <path>]
   template-bundle <export|committed-tree|verify> [options]
   runtime-log-archive-git <archive command> [options]
@@ -334,14 +329,6 @@ fn main() {
 
     if args.len() >= 2 && args[1] == "artifact-identity" {
         std::process::exit(agent_canon::artifacts::artifact_identity::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == "python-algorithm-contract-check" {
-        std::process::exit(python_algorithm_contract::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == "check-algorithm-config-partition" {
-        std::process::exit(check_algorithm_config_partition::run(&args[2..]));
     }
 
     eprintln!("agent-canon: unknown or missing command");

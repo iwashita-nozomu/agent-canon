@@ -67,13 +67,6 @@ The planner does not exhaustively detect arbitrary Python execution. An absent
 known marker does not establish completion. The plan always leaves overall
 completion unverified; a port needs the evidence below.
 
-The `python-algorithm-contract-check` extractor is ported to the registry
-`rustpython-parser` and `rustpython-ast` 0.4.0 crates. The existing Rust file
-selection, analyzer, CLI, and report schema remain the owner contract. Selected
-AST features provide source locations, arbitrary-size integer literals,
-expression unparse, and visitor traversal. Old/new fixture comparison remains
-the acceptance oracle for CPython AST behavior.
-
 Private feedback/knowledge storage now belongs to `private_feedback.rs`; its
 packaged Python adapter and custom task monitoring writer are retired. The planner
 retains its adapter-marker observation so a future reintroduced delegation is

@@ -993,46 +993,6 @@ entries:
     tests:
       - tests/agent_tools/test_evaluate_codex_agent_roles.py
 
-  - id: python-algorithm-contract-check
-    summary: Validates amp algorithm module public surface, callable Algorithm, nested ownership, and concrete Info schema with Rust analysis over Python AST JSON.
-    path: tools/runtime/dispatch/agent-canon/src/python_algorithm_contract.rs
-    family: agent_tools
-    role: checker
-    status: canonical
-    command: tools/bin/agent-canon python-algorithm-contract-check
-    dispatch: {argv: ["tools/bin/agent-canon", "python-algorithm-contract-check"]}
-    writes: false
-    default_wiring:
-      ci: true
-      pr_check: false
-    docs:
-      - documents/tools/README.md
-      - tools/README.md
-      - documents/design/jax_util/algorithm_module_contract.md
-      - tools/validation/ci/runners/run_all_checks.sh
-    tests:
-      - tools/runtime/dispatch/agent-canon/src/python_algorithm_contract.rs
-      - tools/runtime/dispatch/agent-canon/tests/python_algorithm_contract_cli.rs
-
-  - id: check-algorithm-config-partition
-    summary: Checks InitializeConfig/SolveConfig field ownership and hidden runtime defaults with RustPython AST analysis.
-    path: tools/runtime/dispatch/agent-canon/src/check_algorithm_config_partition.rs
-    family: agent_tools
-    role: checker
-    status: canonical
-    command: tools/bin/agent-canon check-algorithm-config-partition
-    dispatch: {argv: ["tools/bin/agent-canon", "check-algorithm-config-partition"]}
-    writes: false
-    default_wiring:
-      ci: true
-      pr_check: false
-    docs:
-      - documents/tools/check_algorithm_config_partition.md
-      - documents/design/jax_util/algorithm_module_contract.md
-      - tools/validation/ci/runners/run_all_checks.sh
-    tests:
-      - tests/agent_tools/test_check_algorithm_config_partition.py
-
   - id: evaluate-agent-run
     public: true
     summary: Evaluates a run bundle using its selected role outputs and records native agent feedback.

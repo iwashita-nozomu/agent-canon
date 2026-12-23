@@ -1,7 +1,6 @@
 // @dependency-start
 // contract implementation
 // responsibility Shares Python source normalization, module naming, source spans, and CPython-compatible AST dumps.
-// downstream implementation python_algorithm_contract.rs extracts native algorithm-module contracts
 // @dependency-end
 
 use rustpython_ast::{Expr, Ranged};
