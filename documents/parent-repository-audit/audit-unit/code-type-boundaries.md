@@ -19,16 +19,15 @@ source を、design trace と dependency header から読みます。既存 tool
 ## Owner Responsibility
 
 `oop-type-design` が責務・object invariant・型境界を一つの implementation/verification
-path として定義し、`oop-readability-check` と `python-review` / `cpp-review` がその
-同じ path の機械的 evidence と各言語 validation を所有します。OOP を別の audit unit
+path として定義し、`python-review` / `cpp-review` がその
+同じ path のレビューと各言語 validation を所有します。OOP を別の audit unit
 や別の ownership manifest として重複列挙しません。
 
 ## Invariant
 
 数学的 object、algorithm、implementation boundary、public type、object state/operation
 owner が一致し、曖昧な `Any`/`None` runtime 分岐、根拠のない hardcoded number、重複
-helper、legacy wrapper が新たな責務境界を作らない。mechanical OOP report と reviewer
-judgement は同じ対象に対する補完 evidence として記録します。
+helper、legacy wrapper が新たな責務境界を作らない。利用側と実際の責務境界をレビューします。
 
 ## Evidence Sources
 
@@ -36,33 +35,32 @@ judgement は同じ対象に対する補完 evidence として記録します。
 - `documents/design/` の implementation trace
 - BasedPyright `reportExplicitAny`、Ruff `PLR2004`、および native clang-tidy
 - dependency graph
-- `oop-readability-check` の対象 report
 - reviewer が確認した責務境界、state ownership、helper boundary
 
 ## Repair Route
 
-owner skill は `oop-type-design`、mechanical evidence は `oop-readability-check`、language
+owner skill は `oop-type-design`、language
 repair は `python-review` または `cpp-review`。tool は既存 BasedPyright、Ruff、clang-tidy、
 dependency checker を使い、既存 option/adapter で足りない場合だけ design issue として
 戻します。
 
 ## Validation
 
-型境界、object responsibility、dependency direction、対象 static checker、OOP report、
+型境界、object responsibility、dependency direction、対象 static checker、
 変更言語の最小 native validation を必要十分とします。未変更言語の全 suite や Docker
 build は実行しません。
 
 ## Close Condition
 
 型・OOP 責務の design trace が実装に対応し、static finding が解消または根拠付きで分類
-され、mechanical OOP evidence と reviewer judgement の対象が一致し、対象 source の
+され、対象 source の
 readback と選択された validator が pass する。
 
 ## Related Change Surfaces
 
 `surface:code.type-boundary`、`surface:code.oop-responsibility`、`surface:implementation.trace`、
 `surface:language.python`、`surface:language.native`。public API、型、algorithm boundary、
-OOP checker の契約変更時だけ本 unit を更新します。
+オブジェクト契約変更時だけ本 unit を更新します。
 
 ## Legacy Migration IDs
 

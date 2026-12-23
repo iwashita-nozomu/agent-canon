@@ -87,11 +87,6 @@ runtime_schema:
       selector: docs
       path: tools/runtime/dispatch/agent-canon/src/docs.rs
       writes: true
-    - id: rust-structured-analysis
-      public: true
-      selector: structured-analysis
-      path: tools/runtime/dispatch/agent-canon/src/structured_analysis.rs
-      writes: true
     - id: rust-historical-skill-usage-read
       selector: historical-skill-usage-read
       path: tools/runtime/dispatch/agent-canon/src/historical_skill_usage.rs
@@ -107,8 +102,6 @@ family_values:
   - agent_tools
   - ci
   - docs
-  - oop_python
-  - oop_cpp
   - data
   - hlo
   - experiments
@@ -161,16 +154,6 @@ families:
     summary: Markdown, link, design-document, and skill-shim maintenance helpers.
     audience: skill
     placement: skill_helper
-  oop_python:
-    root: tools/validation/code/oop/python
-    summary: Python-specific OOP readability and rule inventory tools.
-    audience: user
-    placement: validation_checker
-  oop_cpp:
-    root: tools/validation/code/oop/cpp
-    summary: C++-specific OOP readability and rule inventory tools.
-    audience: user
-    placement: validation_checker
   data:
     root: tools/analysis/documents/formatting
     summary: Portable result-data transformations.
@@ -351,30 +334,6 @@ entries:
     tests:
       - tests/agent_tools/test_formal_proof.py
       - tools/runtime/dispatch/agent-canon/tests/open_ontology_acceptance.rs
-
-  - id: lean-proof-env
-    public: true
-    summary: Creates and checks reusable Lean 4 proof environments with Mathlib/Aesop for formal-proof workflows.
-    path: tools/runtime/dispatch/agent-canon/src/lean_proof_env.rs
-    family: agent_tools
-    role: helper
-    status: canonical
-    audience: skill
-    placement: skill_helper
-    command: tools/bin/agent-canon lean-proof-env
-    dispatch: {argv: ["tools/bin/agent-canon", "lean-proof-env"]}
-    writes: true
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-      - documents/tools/lean_proof_env.md
-      - documents/tools/lean_capability_matrix.md
-    tests:
-      - tests/agent_tools/test_lean_proof_env.py
-      - tools/runtime/dispatch/agent-canon/tests/lean_proof_env_native.rs
 
   - id: tool-proof-coverage
     public: true
@@ -1034,128 +993,6 @@ entries:
     tests:
       - tests/agent_tools/test_evaluate_codex_agent_roles.py
 
-  - id: check-solid-evidence
-    summary: Checks SOLID-sensitive Python changes have path-covered OOP readability evidence.
-    path: tools/runtime/dispatch/agent-canon/src/check_solid_evidence.rs
-    family: agent_tools
-    role: checker
-    status: canonical
-    command: tools/bin/agent-canon check-solid-evidence --changed --evidence <oop-readability-report>
-    dispatch: {argv: ["tools/bin/agent-canon", "check-solid-evidence", "--changed", "--evidence", "<oop-readability-report>"]}
-    writes: false
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/conventions/coding-conventions-python.md
-      - agents/skills/oop-readability-check.md
-    tests:
-      - tests/agent_tools/test_check_solid_evidence.py
-
-  - id: python-algorithm-contract-check
-    summary: Validates amp algorithm module public surface, callable Algorithm, nested ownership, and concrete Info schema with Rust analysis over Python AST JSON.
-    path: tools/runtime/dispatch/agent-canon/src/python_algorithm_contract.rs
-    family: agent_tools
-    role: checker
-    status: canonical
-    command: tools/bin/agent-canon python-algorithm-contract-check
-    dispatch: {argv: ["tools/bin/agent-canon", "python-algorithm-contract-check"]}
-    writes: false
-    default_wiring:
-      ci: true
-      pr_check: false
-    docs:
-      - documents/tools/README.md
-      - tools/README.md
-      - documents/design/jax_util/algorithm_module_contract.md
-      - tools/validation/ci/runners/run_all_checks.sh
-    tests:
-      - tools/runtime/dispatch/agent-canon/src/python_algorithm_contract.rs
-      - tools/runtime/dispatch/agent-canon/tests/python_algorithm_contract_cli.rs
-
-  - id: check-algorithm-config-partition
-    summary: Checks InitializeConfig/SolveConfig field ownership and hidden runtime defaults with RustPython AST analysis.
-    path: tools/runtime/dispatch/agent-canon/src/check_algorithm_config_partition.rs
-    family: agent_tools
-    role: checker
-    status: canonical
-    command: tools/bin/agent-canon check-algorithm-config-partition
-    dispatch: {argv: ["tools/bin/agent-canon", "check-algorithm-config-partition"]}
-    writes: false
-    default_wiring:
-      ci: true
-      pr_check: false
-    docs:
-      - documents/tools/check_algorithm_config_partition.md
-      - documents/design/jax_util/algorithm_module_contract.md
-      - tools/validation/ci/runners/run_all_checks.sh
-    tests:
-      - tests/agent_tools/test_check_algorithm_config_partition.py
-
-  - id: oop-python-readability
-    public: true
-    summary: Scores Python OOP readability risks.
-    path: tools/runtime/dispatch/agent-canon/src/oop/python/readability.rs
-    family: oop_python
-    role: checker
-    status: canonical
-    command: tools/bin/agent-canon oop-python-readability
-    dispatch: {runtime: rust, argv: [tools/bin/agent-canon, oop-python-readability]}
-    writes: false
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - documents/tools/oop/python/readability.md
-      - documents/conventions/object-oriented-design.md
-    tests:
-      - tests/agent_tools/test_analyze_oop_readability.py
-
-  - id: oop-cpp-readability
-    public: true
-    summary: Scores C++ OOP readability risks.
-    path: tools/runtime/dispatch/agent-canon/src/oop/cpp/readability.rs
-    family: oop_cpp
-    role: checker
-    status: canonical
-    command: tools/bin/agent-canon oop-cpp-readability
-    dispatch: {runtime: rust, argv: [tools/bin/agent-canon, oop-cpp-readability]}
-    writes: false
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - documents/tools/oop/cpp/readability.md
-      - documents/conventions/object-oriented-design.md
-    tests:
-      - tests/agent_tools/test_analyze_oop_readability.py
-
-  - id: structured-document-inventory
-    summary: Builds the structured-analysis SQLite cache, emits and validates the Graph DSL Core storage contract, summarizes its diagnostics, and finds document-canon cleanup candidates.
-    path: tools/runtime/dispatch/agent-canon/src/structured_analysis.rs
-    family: root
-    role: inventory
-    status: canonical
-    command: tools/bin/agent-canon structured-analysis build --root . --profile manual
-    dispatch: {argv: ["tools/bin/agent-canon", "structured-analysis", "build", "--root", ".", "--profile", "manual"]}
-    writes: true
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-      - documents/structured-analysis/README.md
-      - documents/structured-analysis/graph-dsl.md
-      - documents/structured-analysis/database-design.md
-      - documents/structured-analysis/document-canon-analysis.md
-      - documents/design/rust-agent-tool-migration.md
-      - agents/skills/document-canon-cleanup.md
-    tests:
-      - tools/runtime/dispatch/agent-canon/src/structured_analysis.rs
-
-
   - id: evaluate-agent-run
     public: true
     summary: Evaluates a run bundle using its selected role outputs and records native agent feedback.
@@ -1195,44 +1032,6 @@ entries:
     tests:
       - tests/agent_tools/test_compare_codex_token_footprints.py
 
-  - id: jsonl-to-md
-    summary: Converts JSONL result logs into Markdown tables.
-    path: tools/runtime/dispatch/agent-canon/src/result_logs/mod.rs
-    family: data
-    role: helper
-    status: canonical
-    command: tools/bin/agent-canon jsonl-to-md
-    dispatch: {argv: ["tools/bin/agent-canon", "jsonl-to-md"]}
-    writes: true
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-      - documents/experiments/result-log-retention-and-visualization.md
-    tests:
-      - tests/tools/test_result_log_tools.py
-
-  - id: summarize-hlo-jsonl
-    summary: Summarizes HLO JSONL dialect, tag, and operation counts.
-    path: tools/runtime/dispatch/agent-canon/src/result_logs/mod.rs
-    family: hlo
-    role: helper
-    status: canonical
-    command: tools/bin/agent-canon summarize-hlo-jsonl
-    dispatch: {argv: ["tools/bin/agent-canon", "summarize-hlo-jsonl"]}
-    writes: false
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-      - documents/experiments/result-log-retention-and-visualization.md
-    tests:
-      - tests/tools/test_result_log_tools.py
-
   - id: update-latest-result
     summary: Updates LATEST pointers for experiment result roots.
     path: tools/runtime/dispatch/agent-canon/src/latest_result.rs
@@ -1271,26 +1070,3 @@ entries:
       - agents/skills/experiment-lifecycle.md
     tests:
       - tests/tools/test_save_experiment_result_annex.py
-
-
-  - id: extract-docx
-    public: true
-    summary: Decomposes an authorized DOCX into a searchable and auditable reference bundle.
-    path: tools/runtime/dispatch/agent-canon/src/extract_docx.rs
-    family: docs
-    role: helper
-    status: canonical
-    audience: user
-    placement: user_entrypoint
-    command: tools/bin/agent-canon extract-docx INPUT.docx --output-dir OUTPUT_DIR
-    dispatch: {runtime: rust, argv: ["tools/bin/agent-canon", "extract-docx", "INPUT.docx", "--output-dir", "OUTPUT_DIR"]}
-    writes: true
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-      - documents/tools/extract_docx.md
-    tests:
-      - tools/runtime/dispatch/agent-canon/tests/extract_docx_native.rs

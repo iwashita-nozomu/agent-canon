@@ -23,22 +23,6 @@ language = "rust"
 summary = "Short task-routing tool documentation."
 
 [[tool]]
-id = "oop-python-readability"
-classification = "public"
-tool = "tools/runtime/dispatch/agent-canon/src/oop/python/readability.rs"
-doc = "documents/tools/oop/python/readability.md"
-language = "python"
-summary = "Python OOP readability checker documentation."
-
-[[tool]]
-id = "oop-cpp-readability"
-classification = "public"
-tool = "tools/runtime/dispatch/agent-canon/src/oop/cpp/readability.rs"
-doc = "documents/tools/oop/cpp/readability.md"
-language = "cpp"
-summary = "C++ OOP readability checker documentation."
-
-[[tool]]
 id = "repo-structure-contract"
 classification = "public"
 tool = "tools/runtime/dispatch/agent-canon/src/repo_structure_contract.rs"
@@ -53,14 +37,6 @@ tool = "tools/bin/agent-canon"
 doc = "documents/tools/agent-canon.md"
 language = "rust"
 summary = "Unified Rust CLI including Markdown documentation formatting and checks."
-
-[[tool]]
-id = "check-algorithm-config-partition"
-classification = "internal"
-tool = "tools/runtime/dispatch/agent-canon/src/check_algorithm_config_partition.rs"
-doc = "documents/tools/check_algorithm_config_partition.md"
-language = "rust"
-summary = "Rust-native algorithm InitializeConfig/SolveConfig ownership and runtime-default checker."
 
 [[tool]]
 id = "export-codex-runtime-summary"
@@ -103,14 +79,6 @@ language = "rust"
 summary = "Formal proof scaffold planner documentation, including natural-language, Python AST, and package-retained trace routes."
 
 [[tool]]
-id = "lean-proof-env"
-classification = "public"
-tool = "tools/runtime/dispatch/agent-canon/src/lean_proof_env.rs"
-doc = "documents/tools/lean_proof_env.md"
-language = "rust"
-summary = "Lean Mathlib/Aesop proof environment setup and checker routing documentation."
-
-[[tool]]
 id = "tool-proof-coverage"
 classification = "public"
 tool = "tools/runtime/dispatch/agent-canon/src/tool_proof_coverage.rs"
@@ -125,14 +93,6 @@ tool = "tools/runtime/dispatch/agent-canon/src/check_proof_trace_alignment.rs"
 doc = "documents/tools/check_proof_trace_alignment.md"
 language = "rust"
 summary = "Proof trace code-path and proposition alignment checker documentation."
-
-[[tool]]
-id = "extract-docx"
-classification = "public"
-tool = "tools/runtime/dispatch/agent-canon/src/extract_docx.rs"
-doc = "documents/tools/extract_docx.md"
-language = "rust"
-summary = "Native DOCX decomposition into searchable and auditable reference bundles."
 
 [[tool]]
 id = "evaluate-agent-run"

@@ -44,4 +44,4 @@ JSONL に非 JSON や一行複数レコードを混ぜません。
 
 ## 8. 検証
 
-消費側の record/owner/writer 契約で検証し、関数名だけで writer の責務を決めません。関連ツール: `tools/bin/agent-canon jsonl-to-md <input.jsonl> <output.md>`、`tools/bin/agent-canon summarize-hlo-jsonl <hlo.jsonl> > summary.json`、`dot -V`。
+消費側の record/owner/writer 契約で検証し、関数名だけで writer の責務を決めません。選んだ JSONL 項目の表化・集計は [可視化と保持](../experiments/result-log-retention-and-visualization.md#visualization-rules) を参照。Graphviz は使う場合だけ `dot -V` で確認します。

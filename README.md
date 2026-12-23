@@ -284,11 +284,6 @@ or undelivered evidence for retry. See [Runtime Log Archive](documents/runtime/r
 Rust first-class commands keep their command names in the selected runtime.
 The Markdown checker runs with Quarto, markdownlint-cli2, and lychee in the
 [shared tool runtime](documents/design/formatting.md#markdown-execution).
-Other native commands include:
-
-```bash
-agent-canon structured-analysis ...
-```
 
 Use the project's installed Python, native CLI, Compose, or external utility directly.
 AgentCanon's catalog documents its own capabilities; it is not a command execution broker.

@@ -15,13 +15,12 @@ downstream implementation ../../tests/agent_tools/test_check_dependency_headers.
 downstream implementation ../../tests/agent_tools/test_dependency_manifest_tools.py verifies manifest shell tools
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/dependency_manifest.rs owns the sole complete-file manifest parser and source snapshot
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/graph.rs owns canonical graph materialization and queries
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/structured_analysis.rs owns the shared graph storage schema
+downstream implementation ../../tools/runtime/dispatch/agent-canon/src/graph/storage.rs owns the shared graph storage schema
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/main.rs dispatches public graph commands
 downstream implementation ../../tools/bin/agent-canon provides the stable bootstrap CLI for public graph commands
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/graph_client.rs provides the native typed graph client API
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/source_dependency_graph.rs exports tracked-source dependency review inputs
 downstream design ../structured-analysis/graph-dsl.md maps dependency manifest evidence into Graph DSL Core
-downstream design ../structured-analysis/dependency-header-analysis.md maps manifest graph evidence into structured analysis
 @dependency-end
 -->
 

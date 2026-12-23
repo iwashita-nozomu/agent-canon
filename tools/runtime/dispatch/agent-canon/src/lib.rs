@@ -27,7 +27,6 @@
 // downstream implementation python_cli_integer.rs parses Python-compatible integer options
 // downstream implementation python_cli_options.rs resolves Python-compatible long-option prefixes
 // upstream implementation path_resolution.rs owns non-strict physical path resolution shared by source and validation tools
-// downstream implementation lean_proof_env.rs owns native Lean proof environment planning and execution
 // downstream implementation eval_manifest_paths.rs resolves canonical/legacy Eval manifests
 // downstream implementation eval_archive_paths.rs resolves native read-only eval archive paths
 // downstream implementation eval_accumulation_check.rs validates native eval and hook result accumulation
@@ -37,14 +36,12 @@
 // downstream implementation tool_selection.rs owns pure tool-selection evidence
 // downstream implementation catalog/mod.rs owns catalog, route, path, and source-span behavior
 // downstream implementation tool_proof_coverage.rs owns catalog-backed proof coverage reports
-// downstream implementation extract_docx.rs owns native DOCX bundle extraction
 // downstream implementation path_expansion.rs owns shared user-home path expansion
 // downstream implementation skill_document_reader.rs owns reusable bounded Skill document reads
 // downstream implementation main.rs consumes the shared runtime and CLI library APIs
 // downstream implementation ../tests/artifacts_native.rs validates the shared artifact API
 // downstream implementation ../tests/catalog_native.rs validates the shared catalog API
 // downstream implementation template_tests.rs validates native Template APIs
-// downstream implementation ../tests/lean_proof_env_native.rs validates native Lean proof environment planning
 // @dependency-end
 
 pub mod artifacts;
@@ -60,7 +57,6 @@ pub mod docs;
 pub mod entrypoint_composer;
 pub mod experiment_identity;
 pub mod export_agent_loop_traces;
-pub mod extract_docx;
 pub mod formal_proof;
 pub mod git_read;
 pub mod github_status_lifecycle;
@@ -82,16 +78,9 @@ pub mod hook_event_log;
 pub mod hook_safety;
 pub mod issue_sync;
 pub mod latest_result;
-pub mod lean_proof_env;
 pub mod learning_scope;
 pub mod log_repository_identity;
 pub mod native_release;
-#[path = "oop/cpp/readability.rs"]
-mod oop_cpp;
-#[path = "oop/python/readability.rs"]
-mod oop_python;
-#[path = "oop/readability.rs"]
-pub mod oop_readability;
 pub mod open_ontology;
 pub mod parent_repository_audit;
 pub mod path_expansion;
@@ -103,7 +92,6 @@ pub(crate) mod private_feedback_records;
 pub mod prompt_capture;
 pub mod prompt_classifier;
 #[allow(dead_code)]
-pub(crate) mod python_ast;
 pub mod python_cli_integer;
 pub(crate) mod python_cli_options;
 pub mod python_json;

@@ -63,7 +63,6 @@ Rust の既存 first-class command は公開形を保ちます。
 
 ```bash
 agent-canon docs check ...
-agent-canon structured-analysis ...
 ```
 
 外部ツールとプロジェクトのプログラムは、各実行環境で直接呼び出します。

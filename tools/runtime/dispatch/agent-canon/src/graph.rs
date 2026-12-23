@@ -3,7 +3,7 @@
 // responsibility Owns the one-build AgentCanon dependency graph and optional persisted runtime-evidence snapshot.
 // upstream implementation dependency_manifest.rs provides the complete-file source snapshot
 // upstream implementation skill_projection_registry.rs provides native generated skill-view owner mapping
-// upstream implementation structured_analysis.rs provides the graph storage schema
+// upstream implementation graph/storage.rs provides the graph storage schema
 // downstream implementation main.rs dispatches the public graph command
 // downstream implementation graph_client.rs invokes existing graph commands in-process
 // downstream implementation graph_client.rs consumes typed graph responses
@@ -18,7 +18,7 @@ use crate::dependency_manifest::{
 use crate::runtime_boundary::{
     resolve_runtime_root, resolve_runtime_root_at, stable_source_key, validate_external_target,
 };
-use crate::structured_analysis::{initialize_graph_schema, validate_graph_connection};
+mod storage;
 use rusqlite::{params, Connection, OpenFlags, OptionalExtension};
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
@@ -29,6 +29,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicU64, Ordering as AtomicOrdering};
+use storage::{initialize_graph_schema, validate_graph_connection};
 
 const GRAPH_SCHEMA_VERSION: &str = "graph_storage_core.v1";
 const RUNTIME_EVENT_SCHEMA: &str = "agent_canon.runtime_event.v1";

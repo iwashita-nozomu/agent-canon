@@ -340,7 +340,7 @@ fn extract_archive(
         if members.len() as u64 >= limits.members {
             return Err(github_error("github_eval_member_quota_exceeded"));
         }
-        let header_name = agent_canon::extract_docx::decode_zip_member_name(
+        let header_name = decode_zip_name_untruncated(
             entry.file_path().as_ref(),
             entry.flags().is_utf8(),
         )
@@ -496,6 +496,38 @@ fn extract_archive(
     Ok(())
 }
 
+// Decode ZIP names before any path or central/local identity checks.
+fn decode_zip_name_untruncated(raw_name: &[u8], utf8_name: bool) -> Result<String, String> {
+    if utf8_name {
+        return std::str::from_utf8(raw_name)
+            .map(str::to_owned)
+            .map_err(|error| format!("ZIP member name is not valid UTF-8: {error}"));
+    }
+    Ok(raw_name.iter().copied().map(cp437_char).collect())
+}
+
+fn cp437_char(byte: u8) -> char {
+    const HIGH: &[u32] = &[
+        0x00c7, 0x00fc, 0x00e9, 0x00e2, 0x00e4, 0x00e0, 0x00e5, 0x00e7, 0x00ea, 0x00eb, 0x00e8,
+        0x00ef, 0x00ee, 0x00ec, 0x00c4, 0x00c5, 0x00c9, 0x00e6, 0x00c6, 0x00f4, 0x00f6, 0x00f2,
+        0x00fb, 0x00f9, 0x00ff, 0x00d6, 0x00dc, 0x00a2, 0x00a3, 0x00a5, 0x20a7, 0x0192, 0x00e1,
+        0x00ed, 0x00f3, 0x00fa, 0x00f1, 0x00d1, 0x00aa, 0x00ba, 0x00bf, 0x2310, 0x00ac, 0x00bd,
+        0x00bc, 0x00a1, 0x00ab, 0x00bb, 0x2591, 0x2592, 0x2593, 0x2502, 0x2524, 0x2561, 0x2562,
+        0x2556, 0x2555, 0x2563, 0x2551, 0x2557, 0x255d, 0x255c, 0x255b, 0x2510, 0x2514, 0x2534,
+        0x252c, 0x251c, 0x2500, 0x253c, 0x255e, 0x255f, 0x255a, 0x2554, 0x2569, 0x2566, 0x2560,
+        0x2550, 0x256c, 0x2567, 0x2568, 0x2564, 0x2565, 0x2559, 0x2558, 0x2552, 0x2553, 0x256b,
+        0x256a, 0x2518, 0x250c, 0x2588, 0x2584, 0x258c, 0x2590, 0x2580, 0x03b1, 0x00df, 0x0393,
+        0x03c0, 0x03a3, 0x03c3, 0x00b5, 0x03c4, 0x03a6, 0x0398, 0x03a9, 0x03b4, 0x221e, 0x03c6,
+        0x03b5, 0x2229, 0x2261, 0x00b1, 0x2265, 0x2264, 0x2320, 0x2321, 0x00f7, 0x2248, 0x00b0,
+        0x2219, 0x00b7, 0x221a, 0x207f, 0x00b2, 0x25a0, 0x00a0,
+    ];
+    if byte < 0x80 {
+        char::from(byte)
+    } else {
+        char::from_u32(HIGH[usize::from(byte - 0x80)]).expect("the CP437 table contains scalars")
+    }
+}
+
 fn zip_member_bytes(
     archive: &RawZipArchive<impl rawzip::ReaderAt>,
     member: &ZipMember,
@@ -508,7 +540,7 @@ fn zip_member_bytes(
     let local_header = entry
         .local_header(&mut local_header_buffer)
         .map_err(|_| github_error("github_eval_zip_invalid"))?;
-    let local_name = agent_canon::extract_docx::decode_zip_member_name(
+    let local_name = decode_zip_name_untruncated(
         local_header.file_path().as_ref(),
         local_header.flags().is_utf8(),
     )
@@ -1032,7 +1064,26 @@ fn deliver_one_artifact(
 
 #[cfg(test)]
 mod tests {
-    use super::{artifact_name, normalized_member_path, stage_run_id};
+    use super::{
+        artifact_name, decode_zip_name_untruncated, normalized_member_path, stage_run_id,
+    };
+
+    #[test]
+    fn zip_header_name_uses_the_declared_encoding() {
+        assert_eq!(
+            decode_zip_name_untruncated("é.txt".as_bytes(), true).unwrap(),
+            "é.txt"
+        );
+        assert_eq!(
+            decode_zip_name_untruncated(b"\x82.txt", false).unwrap(),
+            "é.txt"
+        );
+        assert!(decode_zip_name_untruncated(b"\x82.txt", true).is_err());
+        assert_eq!(
+            decode_zip_name_untruncated(b"prefix\0suffix", true).unwrap(),
+            "prefix\0suffix"
+        );
+    }
 
     #[test]
     fn accepted_artifact_paths_are_scoped_to_collection_families() {

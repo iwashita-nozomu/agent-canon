@@ -81,14 +81,6 @@ id = "dependency_review"
 path = "tools/analysis/dependencies/run_repo_dependency_review.sh"
 owners = ["tools/catalog.yaml"]
 [[checker.gates]]
-id = "oop_readability"
-path = "tools/runtime/dispatch/agent-canon/src/oop/python/readability.rs"
-owners = ["tools/catalog.yaml"]
-[[checker.gates]]
-id = "oop_cpp_readability"
-path = "tools/runtime/dispatch/agent-canon/src/oop/cpp/readability.rs"
-owners = ["tools/catalog.yaml"]
-[[checker.gates]]
 id = "behavior_eval"
 path = "tools/runtime/dispatch/agent-canon/src/run_evaluation.rs"
 owners = ["tools/catalog.yaml"]

@@ -61,26 +61,7 @@ checked-in `python/` と共有 runtime、`tests/` の pytest、運用入口の P
 
 ## SOLID 設計契約
 
-OOP / SOLID の起動は [オブジェクト指向設計方針の適用条件](./object-oriented-design.md#この文書の読み方)
-に従います。object contract が実質的に変わる場合だけ、Python 固有の
-`tools/runtime/dispatch/agent-canon/src/oop/readability.rs` を SOLID principle signal の primary OOP evidence route にします。
-class や型の存在、意味を変えない annotation 修正だけでは追加検査を起動しません。
-`tools/runtime/dispatch/agent-canon/src/oop/readability.rs` の `SOLID_PRINCIPLES_BY_KIND` が finding kind から
-SOLID 見出しへの機械投影を所有します。
-`check-solid-evidence` は SOLID-sensitive な Python 差分と
-OOP readability report の `scanned_paths` coverage を照合します。
-
-Single responsibility、Open/closed、Liskov substitution、Interface segregation、Dependency inversion の
-意味と共通実装判断は [SOLID との対応](./object-oriented-design.md#solid-との対応) を正本とします。
-Python 入口に第二の意味・実装契約・signal 対応表は置きません。静的 signal は semantic proof ではなく、
-正本の判断手順で caller contract と実際の evidence に照らして扱います。
-
-上記条件で SOLID / OOP review が選択された場合だけ、pytest wrapper ではなく該当 checker command を
-validation route に置きます。repo-wide の OOP review が選択された場合は `$oop-readability-check` を使い、
-Markdown / JSON report の SOLID principle signal counts、OOP dimension、finding kind、`path:line` を
-既存 design artifact に引用します。その closeout では
-`tools/bin/agent-canon check-solid-evidence --changed --evidence <oop-readability-report>`
-で選択対象の path と evidence の対応を確認します。未選択の OOP review へ追加の closeout gate を作りません。
+公開契約や責務が変わる場合は、[オブジェクト指向設計方針](./object-oriented-design.md#solid-との対応)に従い、実際の利用側と状態・副作用の境界をレビューします。型注釈だけの変更に別の検査は不要です。
 
 ## 目次
 

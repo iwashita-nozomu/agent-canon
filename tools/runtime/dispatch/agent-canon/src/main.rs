@@ -9,7 +9,6 @@
 // downstream implementation native_release.rs routes native release planning and publication
 // downstream implementation lib.rs exposes the shared native docs command API
 // downstream implementation artifacts/artifact_identity.rs exposes artifact identity materialize/verify CLI
-// downstream implementation check_algorithm_config_partition.rs checks algorithm config ownership and default policy
 // downstream implementation config.rs applies managed Codex context defaults while preserving TOML values
 // downstream implementation dependency_headers.rs checks selected dependency manifests and typed edge syntax
 // downstream implementation run_evaluation.rs scores and reports one agent run bundle
@@ -22,52 +21,40 @@
 // downstream implementation theorem_graph_circularity_check.rs validates theorem graph proof frontiers
 // downstream implementation classify_path_risk.rs owns native path-risk and static-gate selection
 // downstream implementation semantic_responsibility.rs validates contract schemas, identities, and references
-// downstream implementation check_solid_evidence.rs validates SOLID evidence coverage for Python changes
 // downstream implementation responsibility_scope.rs validates tracked-path owner coverage and planned path owners
-// downstream implementation python_ast.rs shares native Python AST helper behavior
 // downstream implementation python_cli_integer.rs shares Python-compatible CLI integer parsing
 // downstream implementation python_text.rs shares Python-compatible Unicode string trimming
 // downstream implementation surface_manifest.rs provides native source classification snapshots
-// downstream implementation structured_analysis.rs routes structured prose/document analysis commands
-// downstream implementation result_logs/mod.rs converts and summarizes JSONL result records
 // downstream implementation historical_skill_usage.rs reads archived skill-usage history
 // downstream implementation eval_accumulation_check.rs validates accumulated hook and eval results
 // downstream implementation token_footprints.rs routes token comparison and summary evidence
 // downstream implementation codex_runtime_summary.rs routes bounded Codex runtime summary export
 // downstream implementation export_agent_loop_traces.rs projects selected task-scoped hook events into upstream trace JSONL
-// downstream implementation lib.rs exposes the selected native Lean proof environment API
 // downstream implementation catalog/skill_routes.rs routes explicit skill capabilities
 // downstream implementation skill_document_reader.rs serves the bounded Skill document reader CLI
-// downstream implementation extract_docx.rs routes the native DOCX extraction command
 // @dependency-end
 
-mod check_algorithm_config_partition;
-mod check_solid_evidence;
 pub mod classify_path_risk;
 mod config;
 mod dependency_headers;
 mod dependency_manifest;
 mod graph;
 pub mod graph_client;
-mod python_algorithm_contract;
-mod python_ast;
 use agent_canon::python_cli_integer;
 mod python_cli_options;
 use agent_canon::python_text;
 mod responsibility_scope;
-mod result_logs;
 mod runtime_log_archive;
 mod semantic_responsibility;
 mod skill_projection_registry;
 pub mod source_dependency_graph;
-mod structured_analysis;
 mod surface_manifest;
 mod token_footprints;
 
 #[cfg(not(test))]
 use agent_canon::runtime_boundary;
 use agent_canon::{
-    catalog, codex_runtime_summary, entrypoint_composer, export_agent_loop_traces, extract_docx,
+    catalog, codex_runtime_summary, entrypoint_composer, export_agent_loop_traces,
     formal_proof, native_release, report_artifact_checks, run_evaluation, skill_document_reader,
     template_bundle, theorem_graph_circularity_check, tool_proof_coverage,
 };
@@ -93,7 +80,6 @@ Commands:
   run-evaluation (--run-id ID|--report-dir PATH) [options]
   codex-hook [EVENT|--group EVENT] [--contract|--list]
   generated-artifact-guard [--root <repo-root>]
-  check-algorithm-config-partition [--root <repo-root>] [--exclude <pattern>]... [--format text|json] [--fail-on-finding] [--fail-on-default] [paths...]
   responsibility-scope [--root <repo-root>] [--manifest <path>] [--format text|json] [--path <path>]...
   theorem-graph-circularity-check --graph <path> [--out <path>] [--format text|json|markdown] [--fail-on-finding]
   compare-codex-token-footprints [--baseline-session <path> --candidate-session <path>] | [--session-glob <pattern>...]
@@ -104,17 +90,12 @@ Commands:
   route [--area AREA] [--prompt TEXT|--prompt-file PATH] [options]
   tool-proof-coverage [--root <repo-root>] [--format text|json|markdown] [--tool-id ID]... [--require-lean-verified]
   skill-document-reader <index|chunk> [options]
-  jsonl-to-md <input> <output>
-  summarize-hlo-jsonl [--top N] [--only-case CASE] <jsonl>
   historical-skill-usage-read --path <skill_usage.jsonl>
   issue-sync [--repo OWNER/REPO] [--issue-url URL] [options]
   eval-accumulation-check [--root ROOT] [--runtime-root ROOT] [--family-registry PATH] [--format text|json] [--compact-out PATH]
-  oop-python-readability|oop-cpp-readability [paths...] [--root ROOT] [options]
-  lean-proof-env <init|smoke|agent-smoke|counterexample-smoke|all-smoke|check-file> [options]
   formal-proof (--claim CLAIM|--claim-file PATH|--python-symbol PATH::QUALNAME) [options]
   formal-proof ontology <prepare|verify|preview> [options]
   check-semantic-responsibility-contract [paths...] [--root ROOT] [--template TEMPLATE] [--instance INSTANCE] [--artifact-root ARTIFACT_ROOT] [--format text|json]
-  check-solid-evidence [paths...] [--root ROOT] [--changed] [--base-ref BASE_REF] [--evidence EVIDENCE] [--exclude EXCLUDE] [--verbose] [--format text|json]
   save-experiment-result-annex --raw-dir PATH [--annex-repo PATH] [options]
   github-status-lifecycle --repo OWNER/REPO --issue NUMBER --facts-json PATH [options]
   check-proof-trace-alignment --trace-module PATH [options]
@@ -127,9 +108,6 @@ Commands:
   environment-dependencies <validate|dry-run|install|boundary|project-install|image-install|image-verify> [options]
   chatgpt-codex-route --input <packet.json|->
   surface-manifest [--root PATH] [--prefix PREFIX] [--manifest PATH] <normalized-snapshot|check-doc|projection-forbidden-roots>
-  extract-docx <input.docx> --output-dir <directory>
-  structured-analysis <operation>
-  python-algorithm-contract-check --root <repo-root> [paths...]
   compose-consumer-entrypoint --base <path> --specific <path> --output <path> [--source-root <path>]
   template-bundle <export|committed-tree|verify> [options]
   runtime-log-archive-git <archive command> [options]
@@ -199,18 +177,6 @@ fn main() {
         std::process::exit(theorem_graph_circularity_check::run(&args[2..]));
     }
 
-    if args.len() >= 2
-        && ["oop-python-readability", "oop-cpp-readability"].contains(&args[1].as_str())
-    {
-        std::process::exit(agent_canon::oop_readability::run(
-            &args[2..],
-            if args[1] == "oop-python-readability" {
-                "python"
-            } else {
-                "cpp"
-            },
-        ));
-    }
     if args.len() >= 2 && args[1] == "issue-sync" {
         std::process::exit(agent_canon::issue_sync::run(&args[2..]));
     }
@@ -271,15 +237,8 @@ fn main() {
         std::process::exit(semantic_responsibility::run(&args[2..]));
     }
 
-    if args.len() >= 2 && args[1] == agent_canon::lean_proof_env::SELECTOR {
-        std::process::exit(agent_canon::lean_proof_env::run(&args[2..]));
-    }
     if args.len() >= 2 && args[1] == formal_proof::SELECTOR {
         std::process::exit(formal_proof::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == check_solid_evidence::SELECTOR {
-        std::process::exit(check_solid_evidence::run(&args[2..]));
     }
 
     if args.len() >= 2 && args[1] == "github-status-lifecycle" {
@@ -310,10 +269,6 @@ fn main() {
         std::process::exit(responsibility_scope::run(&args[2..]));
     }
 
-    if args.len() >= 2 && args[1] == "extract-docx" {
-        std::process::exit(extract_docx::run(&args[2..]));
-    }
-
     if args.len() >= 2 && args[1] == "docs" {
         // Existing docs commands also run docs.rs post-format visualization
         // identity readback when a projection coverage marker is present.
@@ -340,20 +295,8 @@ fn main() {
         std::process::exit(source_dependency_graph::run(&args[2..]));
     }
 
-    if args.len() >= 2 && args[1] == "jsonl-to-md" {
-        std::process::exit(result_logs::run_jsonl_to_md(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == "summarize-hlo-jsonl" {
-        std::process::exit(result_logs::run_summary(&args[2..]));
-    }
-
     if args.len() >= 2 && args[1] == agent_canon::historical_skill_usage::SELECTOR {
         std::process::exit(agent_canon::historical_skill_usage::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == "structured-analysis" {
-        std::process::exit(structured_analysis::run(&args[2..]));
     }
 
     if args.len() >= 2 && args[1] == "check-convention-compliance" {
@@ -366,14 +309,6 @@ fn main() {
 
     if args.len() >= 2 && args[1] == "artifact-identity" {
         std::process::exit(agent_canon::artifacts::artifact_identity::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == "python-algorithm-contract-check" {
-        std::process::exit(python_algorithm_contract::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == "check-algorithm-config-partition" {
-        std::process::exit(check_algorithm_config_partition::run(&args[2..]));
     }
 
     eprintln!("agent-canon: unknown or missing command");
@@ -389,7 +324,7 @@ mod runtime_boundary {
     use std::path::{Path, PathBuf};
 
     pub(crate) use agent_canon::runtime_boundary::{
-        runtime_root_is_explicit, stable_source_key, test_runtime_root_path,
+        stable_source_key, test_runtime_root_path,
         validate_external_target,
     };
 

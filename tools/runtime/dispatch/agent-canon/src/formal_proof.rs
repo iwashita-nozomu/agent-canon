@@ -1,9 +1,7 @@
 // @dependency-start
 // contract implementation
 // responsibility Builds formal-proof scaffold plans and provides the optional structured RDF/OWL verification route.
-// upstream implementation python_ast.rs owns native source parsing utilities
 // upstream implementation ../../../python-provider/src/proof_trace_alignment.rs owns safe CPython AST-unparse access
-// upstream implementation lean_proof_env.rs owns the native Lean environment command contract
 // upstream implementation runtime_boundary.rs owns external artifact writes
 // downstream implementation open_ontology.rs owns the pinned optional RDF/OWL provider route
 // downstream implementation main.rs exposes the formal-proof selector
@@ -508,29 +506,12 @@ fn target_info(target: &str) -> (&'static str, &'static str) {
         .expect("target was validated by argument parsing")
 }
 
-fn shell_quote(value: &str) -> String {
-    crate::lean_proof_env::shell_join(&[value.to_owned()])
-}
-
-fn verification_commands(stub_path: &str, target: &str, runtime_root: Option<&str>) -> Vec<String> {
+fn verification_commands(stub_path: &str, target: &str) -> Vec<String> {
     match target {
-        "lean" => {
-            let env_dir = runtime_root.map_or_else(
-                || "${AGENT_CANON_RUNTIME_ROOT}/tasks/formal-proof/lean-proof-env".to_owned(),
-                |runtime| {
-                    shell_quote(
-                        &Path::new(runtime)
-                            .expanduser()
-                            .join("tasks/formal-proof/lean-proof-env")
-                            .to_string_lossy(),
-                    )
-                },
-            );
-            vec![format!(
-                "tools/bin/agent-canon lean-proof-env check-file --env-dir {env_dir} --lean-file {} --execute",
-                shell_quote(stub_path)
-            )]
-        }
+        "lean" => vec![format!(
+            "lake env lean '{}'",
+            stub_path.replace('\'', "'\"'\"'")
+        )],
         "isabelle" => vec![format!("isabelle process -T GeneratedClaim {stub_path}")],
         "coq" => vec![format!("coqc {stub_path}")],
         _ => vec![
@@ -540,37 +521,12 @@ fn verification_commands(stub_path: &str, target: &str, runtime_root: Option<&st
     }
 }
 
-trait ExpandUserPath {
-    fn expanduser(&self) -> PathBuf;
-}
-
-impl ExpandUserPath for Path {
-    fn expanduser(&self) -> PathBuf {
-        let Some(value) = self.to_str() else {
-            return self.to_path_buf();
-        };
-        if value == "~" {
-            return env::var_os("HOME")
-                .map(PathBuf::from)
-                .unwrap_or_else(|| self.to_path_buf());
-        }
-        if let Some(suffix) = value.strip_prefix("~/") {
-            return env::var_os("HOME")
-                .map(PathBuf::from)
-                .map(|home| home.join(suffix))
-                .unwrap_or_else(|| self.to_path_buf());
-        }
-        self.to_path_buf()
-    }
-}
-
 fn build_plan(
     claim_text: &str,
     target: &str,
     domains: &[String],
     name: &str,
     source: Option<&PythonAstSource>,
-    runtime_root: Option<&str>,
 ) -> FormalProofPlan {
     let sections = parse_sections(claim_text);
     let theorem_target = sections
@@ -615,7 +571,7 @@ fn build_plan(
         proof_obligations: obligations,
         existing_proof_queries: existing_proof_queries(claim_text, domains, target),
         literature_queries: literature_queries(claim_text, domains),
-        verification_commands: verification_commands(&verification_stub, target, runtime_root),
+        verification_commands: verification_commands(&verification_stub, target),
         theorem_stub_path: None,
         theorem_stub_name: None,
         library_trace_module_path: None,
@@ -1067,11 +1023,13 @@ fn write_outputs(
     written.origin_theorem_stub_path = Some(theorem_relative);
     written.origin_library_trace_module_path = Some(trace_relative);
     written.trace_path_semantics = "library_trace_module_path is generation-context until the generated trace module is imported; the module rewrites that field from __file__ and keeps origin_* paths for generation provenance.".into();
-    written.verification_commands = verification_commands(
-        written.theorem_stub_path.as_deref().unwrap_or_default(),
-        &written.target,
-        runtime_root.map(|path| path.to_string_lossy()).as_deref(),
-    );
+    let lean_path = theorem_path.to_string_lossy();
+    let verification_path = if written.target == "lean" {
+        lean_path.as_ref()
+    } else {
+        written.theorem_stub_path.as_deref().unwrap_or_default()
+    };
+    written.verification_commands = verification_commands(verification_path, &written.target);
     let write = |path: &Path, content: &str| -> Result<(), String> {
         let relative = path
             .strip_prefix(boundary.root())
@@ -1174,17 +1132,7 @@ pub fn run(args: &[String]) -> i32 {
                 .map(|source| normalize_identifier(&source.qualname))
         })
         .unwrap_or_else(|| "generated_claim".into());
-    let mut plan = build_plan(
-        &claim_text,
-        target,
-        &domains,
-        &name,
-        source.as_ref(),
-        runtime_root
-            .as_deref()
-            .map(|path| path.to_string_lossy())
-            .as_deref(),
-    );
+    let mut plan = build_plan(&claim_text, target, &domains, &name, source.as_ref());
     if let Some(output_dir) = options.out_dir.as_deref() {
         match write_outputs(
             &plan,

@@ -9,10 +9,6 @@ upstream design ./coding-conventions-python.md Python convention entrypoint
 upstream design ./coding-conventions-cpp.md C++ source/header ownership and target boundary
 upstream design ../design/protocols.md Protocol and type-boundary placement contract
 upstream design ../design/semantic-responsibility-contract.md semantic responsibility allocation and hard-edge grouping
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/oop/readability.rs Python OOP typed-boundary evidence
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/oop/readability.rs C++ OOP typed-boundary evidence
-downstream implementation ../../tools/catalog.yaml records OOP tool catalog status
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/catalog/tool_catalog.rs validates OOP catalog entries
 upstream implementation ../../bootstrap.sh standalone runtime entrypoint
 @dependency-end
 -->
@@ -76,8 +72,6 @@ SOLID は、この文書の責務、状態、契約、公開面の規約をレ�
 一般原則の優先順位、KISS / YAGNI / DRY、abstraction admission は
 [software-engineering-principles.md](software-engineering-principles.md) が所有します。この section は object model が material に
 変わる場合の specialization であり、全 change へ一律適用しません。
-機械 checker は finding kind を SOLID principle signal へ投影し、Markdown / JSON report に集計を出します。
-投影の正本は `tools/runtime/dispatch/agent-canon/src/oop/readability.rs` の `SOLID_PRINCIPLES_BY_KIND` です。
 
 - Single responsibility: 曖昧名、state 過多、副作用混在、不要 wrapper、責務語彙の広がりを同じ責務境界の risk として読む。
 - Open/closed: `Optional` / `None` / `nullptr` routing や深い分岐を、現在の variant 契約と既存の拡張点に照らして確認する。signal だけで variant や entrypoint の増設を要求しない。
@@ -85,21 +79,19 @@ SOLID は、この文書の責務、状態、契約、公開面の規約をレ�
 - Interface segregation: public method / field / parameter 過多を、利用側が必要とする最小契約へ分ける候補として読む。
 - Dependency inversion: public annotation 欠落や `Optional` 境界を、具象詳細へ寄りすぎた抽象境界の risk として読む。
 
-SOLID signal は設計レビューの入口です。最終判断では機械 finding の `path:line`、OOP dimension、周辺 contract、既存例外規約を併読します。
+SOLID signal は設計レビューの入口です。実際の呼び出し元、周辺の契約、例外規約を確認します。
 
-| Principle | Source-informed meaning | Local implementation contract | Static risk route |
-|---|---|---|---|
-| Single responsibility | change reason / change actor で責務を切る。 | class / function / module の主語を 1 つの責務語彙に固定し、計算、IO、persistence、rendering、orchestration、reporting を分ける。 | `mixed_morphism_effect`、`vague_class_name`、`module_helper_bucket`、`instance_attributes`、`public_methods` |
-| Open/closed | 安定した policy を extension point で拡張可能にする。 | 現在の variant と利用者契約を既存 API の直接利用・合成で表す。より単純な既存手段では満たせない不足を根拠に、必要な拡張点を選ぶ。将来予測だけで registry や新 API を追加しない。 | `none_runtime_branch`、`null_runtime_branch`、`optional_boundary`、`cognitive_complexity` |
-| Liskov substitution | subtype は supertype の証明済み性質を保存する。 | 継承は置換可能な契約の特殊化に限定し、入力条件、戻り値、例外、invariant、history property を保存する。 | `base_classes` と type checker / shared behavior contract |
-| Interface segregation | client は使う role contract だけへ依存する。 | fat Protocol / ABC / class surface を caller role ごとの role-specific contract に分ける。 | `public_methods`、`public_fields`、`parameters` |
-| Dependency inversion | high-level policy と low-level detail は stable abstraction に依存する。 | composition root / factory / adapter で具象生成を閉じ、policy layer は `Protocol`、typed value、stable interface を受ける。 | OOP primary signal は `missing_public_annotations` と `optional_boundary`。module dependency は変更対象packageの実契約ownerがある場合に確認 |
+| Principle | Source-informed meaning | Local implementation contract |
+| --- | --- | --- |
+| Single responsibility | change reason / change actor で責務を切る。 | class / function / module の主語を 1 つの責務語彙に固定し、計算、IO、persistence、rendering、orchestration、reporting を分ける。 |
+| Open/closed | 安定した policy を extension point で拡張可能にする。 | 現在の variant と利用者契約を既存 API の直接利用・合成で表す。より単純な既存手段では満たせない不足を根拠に、必要な拡張点を選ぶ。将来予測だけで registry や新 API を追加しない。 |
+| Liskov substitution | subtype は supertype の証明済み性質を保存する。 | 継承は置換可能な契約の特殊化に限定し、入力条件、戻り値、例外、invariant、history property を保存する。 |
+| Interface segregation | client は使う role contract だけへ依存する。 | fat Protocol / ABC / class surface を caller role ごとの role-specific contract に分ける。 |
+| Dependency inversion | high-level policy と low-level detail は stable abstraction に依存する。 | composition root / factory / adapter で具象生成を閉じ、policy layer は `Protocol`、typed value、stable interface を受ける。 |
 
 この表は Martin の SOLID 系 article、Liskov/Wing の behavioral subtyping、
 Parnas の information-hiding modularity、Python の PEP 544 Protocol から得た
-設計語彙を、AgentCanon の operational guidance と static risk signal に写像したものです。
-checker は semantic proof ではなく静的な risk signal を出し、review は source contract、
-caller graph、design artifact と合わせて判断します。
+設計語彙を、AgentCanon の 設計レビューの指針にしたものです。判断は実際の利用側・契約・設計資料に基づきます。
 
 ## 規約
 
@@ -172,82 +164,11 @@ public class、public dataclass、public `Protocol` は module docstring と `__
 - 旧 class 名と新 class 名を互換 alias で併存させることを禁止します。
 - test double のためだけに production `Protocol` を増やすことを禁止します。
 
-## 機械評価
+## レビューでの判断
 
-OOP 的な可読性は reviewer の判断を必要としますが、危険な形は機械的な signal として先に報告します。
-Python surface では次を baseline として使います。
-
-```bash
-tools/bin/agent-canon oop-python-readability python tools tests
-```
-
-C++ surface では `tools/runtime/dispatch/agent-canon/src/oop/readability.rs` に selected profile の native
-source/consumer paths を渡します。この command は選択された path を読むだけで、CMake profile
-は選択しません。
-
-この tool は次の risk を検出します。
-
-- `Manager`、`Helper`、`Util`、`Thing` のような責務不明 class 名。
-- 長すぎる function / class、public method 過多、引数過多。
-- Python の instance attribute 過多、static method だけの namespace class、module-level helper bucket、public annotation 欠落。
-- Python の `Optional` / `None` runtime 分岐、純粋変換と副作用の混在。
-- C++ の public field 過多、base class 過多、巨大 function / class、`nullptr` runtime 分岐。
-- control-flow が深く、人間が追う負荷が高い function。
-- 数理的に不要な identity function、pass-through function、stateless callable class。
-- domain contract を足さない trivial formatting function。
-
-Markdown / JSON report は、上記 finding を SOLID principle signal としても集計します。
-この集計は reviewer が risk を Single responsibility、Open/closed、Liskov substitution、Interface segregation、Dependency inversion の見出しで読むための機械分類です。
-
-C++ checker は schema / DTO / config / metrics などの named aggregate value
-object、annotated primitive ABI / `__nad_` exported ABI function、式 DSL の
-terminal identity morphism、compact numeric scalar wrapper を意図的な境界として扱います。
-これらの許容は [documents/tools/oop/cpp/readability.md](../tools/oop/cpp/readability.md) に固定し、behavior を持つ
-public state owner や domain contract のない wrapper の finding とは区別します。
-
-`OOP_READABILITY` は error / gate / review の signal class で決めます。
-`public_methods`、`parameters`、`instance_attributes`、`public_fields`、
-`cognitive_complexity` のような surface / control-flow finding は boundary
-review signal として扱い、数値だけで split / extract を要求しません。各 finding は
-owner overlap、state ownership、API boundary、dependency boundary のいずれか一つへ
-typed evidence として写像します。分割は caller contract、
-state ownership、既存責務語彙、または周辺 source shape から安定した境界が
-読める場合だけ行います。
-`OOP_READABILITY=pass` は behavior correctness や設計妥当性を保証しません。
-重要な変更では、機械 report の status、count、path、line を正本にします。
-
-```bash
-tools/bin/agent-canon oop-python-readability \
-  --format markdown \
-  --include-snippets \
-  --exclude vendor \
-  --exclude reports \
-  --review-prompt-out reports/agents/<run-id>/oop_readability_reviewer_prompt.md \
-  python include src tests \
-  > reports/agents/<run-id>/oop_readability_report.md
-```
-
-外部 repo、bare repo snapshot、派生 template を読み取り専用で評価する場合は、commit SHA、展開方法、解析 path、除外 path を report と同じ run bundle に残します。
-`vendor/`、過去の `reports/`、生成物、別 canon snapshot を混ぜると、対象 repo の OOP risk と持ち込み artifact の risk が区別できなくなります。
-除外した surface を後で評価する必要がある場合は、別 report として分けます。
-
-
-`oop_readability_reviewer` は `oop_readability_report.md` を読み、typed boundary evidence、count、path、line、status を変えずに文書化します。
-false positive / allowed warning は reviewer の推測ではなく、機械 finding に `path:line` で紐づけて design artifact に書きます。
-
-## Finding から Decision への Triage
-
-`tools/oop/*/readability.py` の finding は、chat の感想や自動 backlog 化で終わらせず、次の decision へ triage します。機械 finding は signal であり、境界変更、split、extract の指示ではありません。
-
-- boundary change with evidence: caller contract、state ownership、domain vocabulary、effect boundary、validated decision point、または stable reusable behavior がある場合だけ境界を変える。
-- flatten / name decision while keeping code contiguous: `cognitive_complexity` は、分岐意味の命名や flatten で読めるなら、新しい helper や class を増やさず同じ source region に保つ。
-- inline / delete wrapper: `identity_function`、`pass_through_function`、`trivial_format_function` は、domain contract が無ければ削除または caller へ inline する。
-- accept as intentional boundary: value object、adapter、ABI、framework contract、DSL terminal など、周辺 contract が境界の意図を説明する場合は許容する。
-- false positive: test-only organization、generated shape、typed protocol、schema / DTO など、checker の静的 heuristic が設計 intent を読めない場合は false positive として記録する。
-- defer with rationale: 呼び出し contract、ownership、validation が足りない場合は、予定する境界変更を書かず、必要な evidence と owner を記録して defer する。
-
-decision record には、少なくとも `path:line`、finding kind、tool fact、agent judgment、選んだ outcome、根拠、validation または defer 理由を含めます。
-機械 finding を許容する場合も、許容理由を design artifact か run bundle に残し、境界 evidence と設計判断を混同しません。
+- 数や形式ではなく、実際の利用側から責務・状態・副作用の境界を確認します。
+- 深い分岐は同じ場所で読みやすくできるなら分割せず、契約を足さないラッパーは削除します。
+- DTOや設定などの意図したデータ境界は、副作用の所有者とは区別します。
 
 ## 例外
 

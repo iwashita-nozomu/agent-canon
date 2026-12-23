@@ -140,29 +140,17 @@ skill_dependencies:
     order_constraints: []
     parallel_independent:
     - oop-type-design
-  oop-readability-check:
-    responsibility_group: design
-    required_prerequisites: []
-    routing_candidates: []
-    successors: []
-    order_constraints: []
-    parallel_independent:
-    - oop-type-design
-    - code-visualization
-    - test-design
   oop-type-design:
     responsibility_group: design
     required_prerequisites: []
     routing_candidates:
     - python-review
     - cpp-review
-    - oop-readability-check
     successors: []
     order_constraints: []
     parallel_independent:
     - python-review
     - cpp-review
-    - oop-readability-check
   result-artifact-writeout:
     responsibility_group: evidence
     required_prerequisites: []
@@ -433,11 +421,9 @@ skill_dependencies:
     - html-output
     - md-style-check
     - test-design
-    - oop-readability-check
     successors: []
     order_constraints: []
     parallel_independent:
-    - oop-readability-check
     - prose-reasoning-graph
     - structure-planning
     - html-output
@@ -457,13 +443,11 @@ skill_dependencies:
     responsibility_group: design
     required_prerequisites: []
     routing_candidates:
-    - oop-readability-check
     - change-review
     successors: []
     order_constraints: []
     parallel_independent:
     - change-review
-    - oop-readability-check
     - code-visualization
     - experiment-lifecycle
     - gpu-execution

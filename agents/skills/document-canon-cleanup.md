@@ -6,16 +6,14 @@ responsibility Documents document-canon cleanup workflow for this repository.
 upstream design README.md shared skill canon
 upstream design ../canonical/CODEX_WORKFLOW.md shared workflow contract
 downstream implementation ../../.codex/personal/skills/document-canon-cleanup/SKILL.md exposes runtime skill
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/structured_analysis.rs canonical document inventory implementation
 @dependency-end
 -->
 
 ## Cleanup Route
 
 Trace the claims in each document to their sources and consumers.
-Use `agent-canon structured-analysis document-inventory --root .` to find
-candidate duplicates and stale names. Confirm overlap from content and
-ownership. Combine shared guidance at the source and link to it from each
+Use `git ls-files -- "*.md"` and `rg` to find candidate duplicates and
+references. Confirm overlap from content and ownership. Combine shared guidance at the source and link to it from each
 distinct context.
 
 Keep historical evidence and generated results with their storage owner.

@@ -1,6 +1,6 @@
 # @dependency-start
 # contract environment
-# responsibility Defines AgentCanon's disposable live, proof, and full-check test image.
+# responsibility Defines AgentCanon's disposable full-check test image.
 # upstream implementation ./docker.sh selects and runs each test capability profile
 # upstream implementation ../../tools/runtime/dispatch/agent-canon/src/environment_dependencies.rs owns the native typed installer
 # upstream implementation ../../tools/runtime/dispatch/agent-canon/src/authority/mod.rs owns parent-root receipt boundaries
@@ -12,8 +12,6 @@
 # upstream implementation ../../tools/runtime/dispatch/agent-canon/src/surface_manifest.rs owns the native surface snapshot
 # upstream implementation ../../tools/runtime/dispatch/agent-canon/src/skill_projection_registry.rs owns native generated view resolution
 # upstream implementation ../../documents/runtime/shared-runtime-surfaces.toml is embedded by the graph CLI
-# downstream design ./lean-proof-dependencies.toml pins the native Lean test toolchain
-# downstream implementation ../../tools/runtime/dispatch/agent-canon/src/lean_proof_env.rs owns native Lean behavior
 # @dependency-end
 
 FROM ubuntu:24.04@sha256:33ceb71981b602c1a7443a53469e4dba065f7503eab3078a2d7a57a2ab987517
@@ -59,7 +57,7 @@ COPY bootstrap/container/image/dependencies.toml bootstrap/container/image/rust-
      /opt/agent-canon/source/bootstrap/container/image/
 
 # The profile first affects the provider/build layers below, not common setup.
-ARG TEST_PROFILE=lean-proof
+ARG TEST_PROFILE=full-checks
 # The full-check profile uses the same typed providers as the shared image,
 # but installs only the tools required by run_all_checks. Its package and
 # toolchain layer depends on the installer inputs above, not the whole source.
