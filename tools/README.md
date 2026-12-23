@@ -113,7 +113,6 @@ catalog/checker owners rather than adding a second README registry.
 | eval archive structure | `tools/bin/agent-canon eval-accumulation-check` |
 | path-risk/profile selection | `tools/bin/agent-canon classify-path-risk` |
 | Markdown/links/Mermaid | `tools/bin/agent-canon docs check` |
-| bounded Skill reading | `agent-canon skill-document-reader ...` |
 
 ## Artifact and archive route
 

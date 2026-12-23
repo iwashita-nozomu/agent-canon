@@ -30,7 +30,6 @@
 // downstream implementation codex_runtime_summary.rs routes bounded Codex runtime summary export
 // downstream implementation export_agent_loop_traces.rs projects selected task-scoped hook events into upstream trace JSONL
 // downstream implementation catalog/skill_routes.rs routes explicit skill capabilities
-// downstream implementation skill_document_reader.rs serves the bounded Skill document reader CLI
 // @dependency-end
 
 pub mod classify_path_risk;
@@ -51,7 +50,7 @@ mod token_footprints;
 
 use agent_canon::{
     catalog, codex_runtime_summary, entrypoint_composer, export_agent_loop_traces, formal_proof,
-    native_release, report_artifact_checks, run_evaluation, skill_document_reader, template_bundle,
+    native_release, report_artifact_checks, run_evaluation, template_bundle,
     theorem_graph_circularity_check, tool_proof_coverage,
 };
 use std::env;
@@ -84,7 +83,6 @@ Commands:
   capability-route [--capability ID] [--mode routing-only|repo-changing] [--format text|json|markdown] [--root PATH]
   route [--area AREA] [--prompt TEXT|--prompt-file PATH] [options]
   tool-proof-coverage [--root <repo-root>] [--format text|json|markdown] [--tool-id ID]... [--require-lean-verified]
-  skill-document-reader <index|chunk> [options]
   historical-skill-usage-read --path <skill_usage.jsonl>
   issue-sync [--repo OWNER/REPO] [--issue-url URL] [options]
   eval-accumulation-check [--root ROOT] [--runtime-root ROOT] [--family-registry PATH] [--format text|json] [--compact-out PATH]
@@ -208,10 +206,6 @@ fn main() {
 
     if args.len() >= 2 && args[1] == "tool-proof-coverage" {
         std::process::exit(tool_proof_coverage::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == "skill-document-reader" {
-        std::process::exit(skill_document_reader::run(&args[2..]));
     }
 
     if args.len() >= 2 && args[1] == "classify-path-risk" {
