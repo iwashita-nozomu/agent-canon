@@ -57,9 +57,6 @@ runtime_schema:
     - id: rust-skill-dependency-map
       selector: skill-dependency-map
       path: tools/runtime/dispatch/agent-canon/src/catalog/skill_dependency_graph.rs
-    - id: rust-parent-repository-audit
-      selector: parent-repository-audit
-      path: tools/runtime/dispatch/agent-canon/src/parent_repository_audit.rs
     - id: rust-chatgpt-codex-route
       selector: chatgpt-codex-route
       path: tools/runtime/dispatch/agent-canon/src/chatgpt_codex_routing.rs

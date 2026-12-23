@@ -77,7 +77,6 @@ pub mod learning_scope;
 pub mod log_repository_identity;
 pub mod native_release;
 pub mod open_ontology;
-pub mod parent_repository_audit;
 pub mod path_expansion;
 pub mod path_resolution;
 pub mod private_feedback;

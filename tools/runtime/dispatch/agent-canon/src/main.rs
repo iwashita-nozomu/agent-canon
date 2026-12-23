@@ -92,7 +92,6 @@ Commands:
   skill-shim-materializer <materialize|readback> [options]
   run-accumulated-agent-evals [options]
   update-latest-result RESULT_ROOT --variant VARIANT [--result-dir PATH]
-  parent-repository-audit <list|check> --root ROOT [options]
   chatgpt-codex-route --input <packet.json|->
   surface-manifest [--root PATH] [--prefix PREFIX] [--manifest PATH] <normalized-snapshot|check-doc|projection-forbidden-roots>
   compose-consumer-entrypoint --base <path> --specific <path> --output <path> [--source-root <path>]
@@ -181,9 +180,6 @@ fn main() {
     }
     if args.len() >= 2 && args[1] == "update-latest-result" {
         std::process::exit(agent_canon::latest_result::run(&args[2..]));
-    }
-    if args.len() >= 2 && args[1] == "parent-repository-audit" {
-        std::process::exit(agent_canon::parent_repository_audit::run(&args[2..]));
     }
     if args.len() >= 2 && args[1] == "skill-dependency-map" {
         std::process::exit(catalog::skill_dependency_graph::run_graph_cli(&args[2..]));
