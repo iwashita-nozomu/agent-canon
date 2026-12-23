@@ -311,6 +311,15 @@ _agent_canon_update_native_cli() (
       --output "$native_update_stage/assets/$package_name.$suffix" \
       "https://github.com/iwashita-nozomu/agent-canon/releases/download/$tag/$package_name.$suffix"
   done
+  # Compare checksum output for the known archive names.
+  (
+    cd "$native_update_stage/assets"
+    if [[ "$(uname -s)" == Darwin ]]; then
+      shasum -a 256 "$package_name.tar.gz" "$package_name.zip"
+    else
+      sha256sum "$package_name.tar.gz" "$package_name.zip"
+    fi | cmp -- - <(cat "$package_name.tar.gz.sha256" "$package_name.zip.sha256")
+  )
   "$current" template-bundle native-verify \
     --source-root "$AGENT_CANON_REPOSITORY_ROOT" --source-ref "refs/tags/$tag" \
     --root "$native_update_stage/assets" --target "$target"
