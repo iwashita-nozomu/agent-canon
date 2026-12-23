@@ -826,7 +826,7 @@ pub(super) fn deliver_main_evals(
                     continue;
                 }
             };
-            if run.get("event").and_then(Value::as_str) != Some("push")
+            if !matches!(run.get("event").and_then(Value::as_str), Some("push" | "workflow_dispatch"))
                 || run.get("head_branch").and_then(Value::as_str) != Some("main")
                 || run.get("path").and_then(Value::as_str) != Some(WORKFLOW_PATH)
                 || run.get("workflow_id").and_then(Value::as_i64) != Some(workflow_id)

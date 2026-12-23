@@ -22,14 +22,14 @@ stub.
 
 ## Reader Map
 
-Scheduled collection produces Codex role reports. Historical workflow-selection
+Explicit collection produces Codex role reports. Historical workflow-selection
 reports remain readable when present.
 
 | Source | Evidence | Route |
 | --- | --- | --- |
 | [`agent_behavior_eval.toml`](agent_behavior_eval.toml) | Scores recorded behavior and closeout evidence for one selected run. It checks the evidence in the report or run bundle, not unrecorded actions. | `tools/bin/agent-canon run-evaluation` with one of `--run-id` or `--report-dir`; see the native [CLI entrypoint](../../tools/runtime/dispatch/agent-canon/src/main.rs) for options. |
 | [Synthetic behavior fixtures](../fixtures/agent-behavior/scenarios.json) | Fixed behavioral and missing-evidence oracles with temporary reads/writes. No live model run or archive publication. | `cargo test --test agent_behavior_scenarios_native --test learning_scope_native` from the native crate. |
-| [`evaluate-codex-agent-roles`](../../tools/runtime/dispatch/agent-canon/src/codex_agent_role_eval/mod.rs) | Registered role TOMLs, cost buckets, required prohibitions, routing order, and optional bounded runtime metrics. | Main Actions collection calls `tools/bin/agent-canon evaluate-codex-agent-roles`. |
+| [`evaluate-codex-agent-roles`](../../tools/runtime/dispatch/agent-canon/src/codex_agent_role_eval/mod.rs) | Registered role TOMLs, cost buckets, required prohibitions, routing order, and optional bounded runtime metrics. | Selected main Actions collection calls `tools/bin/agent-canon evaluate-codex-agent-roles`. |
 | [`issue_eval_manifest.toml`](issue_eval_manifest.toml) | Issue-derived expected and forbidden routes, oracle types, and linked rules. This is a regression-case registry, not a runtime producer. | Follow the [issue-feedback route](#protocol-feedback-boundary); the role evaluator does not execute these cases. |
 | [`eval_result_families.toml`](eval_result_families.toml) | Filename, run-ID, and checker contracts for accumulated Markdown reports plus the optional runtime-local OAT JSONL family. | Validated by native `eval-accumulation-check`; the historical OAT family is selected explicitly, remains local, and is not a benchmark report or archive publication. |
 
@@ -42,7 +42,7 @@ reports remain readable when present.
   `format_violation`, and `output_used`. Without runtime metrics the
   configuration result remains available with
   `ROLE_RUNTIME_METRICS_STATUS=missing`; compact runtime totals are `null`.
-  Main CI does not pass `--runtime-log`, so it does not supply those
+  The Actions Eval does not pass `--runtime-log`, so it does not supply those
   optional metrics by itself.
 - **Recorded behavior:** `agent_behavior_eval.toml` scores evidence present in
   the selected run. It cannot establish actions omitted from that evidence.
@@ -57,7 +57,7 @@ reports remain readable when present.
   changes, scope, typed-boundary contracts, and recorded metrics. Abstraction
   judgments remain `review_required`; this execution validates the oracles, not
   live-agent behavior, repeated-trial reliability, or an archived run result.
-- **Issue cases:** the historical manifest links issues to their original evidence. Scheduled collection runs the role producer.
+- **Issue cases:** the historical manifest links issues to their original evidence. The selected collection runs the role producer.
 - **Review cases:** [`change-review/`](../fixtures/change-review/) contains
   frozen contract and boundary patches, a proposed repair, a focused
   recheck with prior finding identity, and an interrupted-host coverage record.

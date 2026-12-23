@@ -22,7 +22,7 @@ jobs:
           git ls-files -z -- '*.md' | xargs -0 -r npx --yes markdownlint-cli2@0.17.2
 
   archive:
-    if: github.event_name == 'push'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683

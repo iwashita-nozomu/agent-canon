@@ -24,7 +24,7 @@ agent-canon evaluate-codex-agent-roles --root "$SOURCE" \
 
 Check the result and original diagnostics; rerun only a failed producer.
 Use `eval-accumulation-check` for a requested whole-archive assessment.
-Main CI collects its native results as Actions artifacts; the existing
+For a selected main Eval, dispatch the existing Actions workflow explicitly; the
 archive owner verifies and publishes them. For a previously collected
 versioned bundle, use the archive owner's `archive-eval` with its explicit
 source, spool and run ID, after authorization. Preserve pending data on failure.
