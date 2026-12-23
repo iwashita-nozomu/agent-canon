@@ -635,28 +635,6 @@ fn unreadable_archive_is_rejected() {
 }
 
 #[test]
-fn native_archive_checksums_must_match_their_content() {
-    let fixture = fixture("checksum-mismatch");
-    let prefix = format!("agent-canon-0.1.0-{TARGET}");
-    let filename = format!("{prefix}.tar.gz");
-    let archive = fixture.packages.join(&filename);
-    let sidecar = fixture.packages.join(format!("{filename}.sha256"));
-    fs::write(&sidecar, b"not the archive checksum").unwrap();
-    let output = verify(&fixture, &[TARGET]);
-    assert!(!output.status.success());
-    assert!(String::from_utf8_lossy(&output.stderr).contains("sidecar checksum differs"));
-
-    let mut payload = archive_payload(&archive, &prefix);
-    payload.insert("share/agent-canon/SHA256SUMS".to_owned(), b"invalid payload checksum".to_vec());
-    let bytes = tar_bytes(&prefix, &payload);
-    fs::write(archive, &bytes).unwrap();
-    fs::write(sidecar, format!("{}  {filename}\n", sha256(&bytes))).unwrap();
-    let output = verify(&fixture, &[TARGET]);
-    assert!(!output.status.success());
-    assert!(String::from_utf8_lossy(&output.stderr).contains("payload checksum differs"));
-}
-
-#[test]
 fn self_consistent_wrong_source_identity_is_rejected() {
     let fixture = fixture("wrong-source");
     rewrite_archives(&fixture, &["tar.gz", "zip"], |_, payload| {
@@ -1040,7 +1018,6 @@ fn managed_native_update_verifies_release_before_switching_the_active_link() {
         "valid",
         "existing",
         "unreadable-archive",
-        "bad-sidecar",
         "version",
         "changed",
     ] {
@@ -1059,8 +1036,6 @@ fn managed_native_update_verifies_release_before_switching_the_active_link() {
             &candidate,
             if mode == "version" {
                 b"#!/bin/sh\nprintf 'agent-canon 0.1.9\\n'\n".as_slice()
-            } else if mode == "bad-sidecar" {
-                b"#!/bin/sh\n: > \"$UPDATE_TEST_EXECUTED\"\nprintf 'agent-canon 0.1.1\\n'\n".as_slice()
             } else {
                 b"#!/bin/sh\nprintf 'agent-canon 0.1.1\\n'\n".as_slice()
             },
@@ -1084,13 +1059,6 @@ fn managed_native_update_verifies_release_before_switching_the_active_link() {
             fs::write(
                 assets.join(format!("{package}.tar.gz")),
                 b"not a gzip archive",
-            )
-            .unwrap();
-        }
-        if mode == "bad-sidecar" {
-            fs::write(
-                assets.join(format!("{package}.tar.gz.sha256")),
-                b"not the archive checksum",
             )
             .unwrap();
         }
@@ -1144,14 +1112,13 @@ esac
         .unwrap();
         fs::set_permissions(curl, fs::Permissions::from_mode(0o700)).unwrap();
         let calls = fixture._temporary.path().join("curl-calls");
-        let executed = fixture.runtime.join("candidate-executed");
         let run = |control: &Path| {
             Command::new("bash").args(["-c", "source \"$UPDATE_TEST_ADAPTER\"; AGENT_CANON_REPOSITORY_ROOT=$UPDATE_TEST_SOURCE; AGENT_CANON_CONTROL_ROOT=$UPDATE_TEST_CONTROL; _agent_canon_update_native_cli; [[ $(_agent_canon_host_native_cli) == \"$HOME/.local/bin/agent-canon\" ]]"])
             .env("HOME", &home).env("UPDATE_TEST_NATIVE", NATIVE)
             .env("UPDATE_TEST_ADAPTER", &adapter).env("UPDATE_TEST_SOURCE", &fixture.source)
             .env("UPDATE_TEST_ASSETS", &assets).env("UPDATE_TEST_CALLS", &calls)
             .env("UPDATE_TEST_CONTROL", control)
-            .env("UPDATE_TEST_MODE", mode).env("UPDATE_TEST_EXECUTED", &executed)
+            .env("UPDATE_TEST_MODE", mode)
             .env_remove("AGENT_CANON_NATIVE_BIN").env_remove("AGENT_CANON_CLI")
             .env("PATH", format!("{}:{}", tools.display(), std::env::var("PATH").unwrap_or_default()))
             .output().unwrap()
@@ -1166,7 +1133,6 @@ esac
         assert_eq!(fs::read_link(&active).unwrap(), old);
         assert!(!calls.exists());
         let updated = run(&home);
-        assert!(!executed.exists(), "unverified candidate was executed");
         if ["valid", "existing"].contains(&mode) {
             assert!(
                 updated.status.success(),

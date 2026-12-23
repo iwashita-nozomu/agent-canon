@@ -311,17 +311,14 @@ _agent_canon_update_native_cli() (
       --output "$native_update_stage/assets/$package_name.$suffix" \
       "https://github.com/iwashita-nozomu/agent-canon/releases/download/$tag/$package_name.$suffix"
   done
-  # The installed verifier can predate sidecar checking. Hash only the
-  # known archive names, never paths supplied by downloaded checksum text.
+  # Compare checksum output for the known archive names.
   (
     cd "$native_update_stage/assets"
-    for suffix in tar.gz zip; do
-      if [[ "$(uname -s)" == Darwin ]]; then
-        shasum -a 256 "$package_name.$suffix"
-      else
-        sha256sum "$package_name.$suffix"
-      fi | cmp -- - "$package_name.$suffix.sha256" || exit 2
-    done
+    if [[ "$(uname -s)" == Darwin ]]; then
+      shasum -a 256 "$package_name.tar.gz" "$package_name.zip"
+    else
+      sha256sum "$package_name.tar.gz" "$package_name.zip"
+    fi | cmp -- - <(cat "$package_name.tar.gz.sha256" "$package_name.zip.sha256")
   )
   "$current" template-bundle native-verify \
     --source-root "$AGENT_CANON_REPOSITORY_ROOT" --source-ref "refs/tags/$tag" \

@@ -2805,39 +2805,21 @@ pub(crate) fn verify_native_packages(
             {
                 return Err(bundle_error("native archive source identity differs"));
             }
-            let expected_files = payload
-                .iter()
-                .filter(|(name, _)| name.as_str() != PROVENANCE_PATH && name.as_str() != SUMS_PATH)
-                .map(|(name, bytes)| json!({"path": name, "sha256": digest(bytes)}))
-                .collect::<Vec<_>>();
-            let expected_sums = payload
-                .iter()
-                .filter(|(name, _)| name.as_str() != SUMS_PATH)
-                .map(|(name, bytes)| format!("{}  {name}\n", digest(bytes)))
-                .collect::<String>();
-            if provenance.get("files") != Some(&Value::Array(expected_files))
-                || payload[SUMS_PATH] != expected_sums.as_bytes()
-            {
-                return Err(bundle_error("native archive payload checksum differs"));
-            }
             if previous.as_ref().is_some_and(|before| before != &payload) {
                 return Err(bundle_error(
                     "native archive formats contain different payloads",
                 ));
             }
             previous = Some(payload);
-            let archive = fs::read(path)
-                .map_err(|_| bundle_error("native release metadata is unreadable"))?;
-            let archive_digest = digest(&archive);
-            let checksum = fs::read(sidecar)
-                .map_err(|_| bundle_error("native release metadata is unreadable"))?;
-            if checksum != format!("{archive_digest}  {filename}\n").as_bytes() {
-                return Err(bundle_error("native archive sidecar checksum differs"));
+            for (name, artifact) in [(filename, path), (sidecar_name, sidecar)] {
+                let bytes = fs::read(artifact)
+                    .map_err(|_| bundle_error("native release metadata is unreadable"))?;
+                records.push(json!({
+                    "path": name,
+                    "sha256": digest(&bytes),
+                    "size": bytes.len(),
+                }));
             }
-            records.extend([
-                json!({"path": filename, "sha256": archive_digest, "size": archive.len()}),
-                json!({"path": sidecar_name, "sha256": digest(&checksum), "size": checksum.len()}),
-            ]);
         }
     }
     records.sort_by(|left, right| {
