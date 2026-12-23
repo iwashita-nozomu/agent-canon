@@ -15,7 +15,6 @@
 // downstream implementation historical_skill_usage.rs reads archived skill-use history without writes
 // upstream implementation docs.rs owns Markdown checks, formatting, and link repair
 // upstream implementation source_mutation.rs owns exact-path source mutation capabilities
-// downstream implementation code_template_rendering.rs owns code template rendering
 // downstream implementation entrypoint_composer.rs owns consumer entrypoint composition
 // downstream implementation native_release.rs owns source-bound native releases
 // downstream implementation open_ontology.rs owns optional Open Ontologies provider integration
@@ -48,7 +47,6 @@ pub mod authority;
 pub mod catalog;
 pub mod chatgpt_codex_routing;
 pub mod check_proof_trace_alignment;
-pub mod code_template_rendering;
 pub mod codex_agent_role_eval;
 pub mod codex_runtime_summary;
 pub mod convention_compliance;

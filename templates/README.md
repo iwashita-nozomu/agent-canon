@@ -11,7 +11,6 @@ downstream implementation ./code/README.md materializable code and Docstring tem
 downstream implementation ./experiments/_template/run.py runnable experiment scaffold source
 downstream design ./experiments/_cpp_template/README.md describes the C++ experiment package
 downstream implementation ../tools/runtime/dispatch/agent-canon/src/template_bundle.rs produces the exact default-consumer seed
-downstream implementation ../tools/runtime/dispatch/agent-canon/src/code_template_rendering.rs renders AgentCanon-internal code templates through the native CLI
 @dependency-end
 -->
 
@@ -40,7 +39,7 @@ to a fresh external directory and records the source commit and bundle digest.
 | --- | --- | --- |
 | [templates/agents/](agents/README.md) | task-start、run bundle、review、closeout の artifact template | AgentCanon source 内で agent team が render する |
 | [templates/documents/](documents/README.md) | README、design、experiment、host、remote execution、GitHub source | standalone AgentCanon target と source を同時に更新する |
-| [templates/code/](code/README.md) | parse-valid module/class/function と Docstring の materializable source | source-owned renderer が destination owner へ materialize する |
+| [templates/code/](code/README.md) | parse-valid module/class/function と Docstring の materializable source | 確定した Git コミットから取得する |
 | [templates/experiments/_template/](experiments/_template/README.md) | 既存Python experiment scaffold の frozen source | selected Python topic が新規 topic へ copy する |
 | [templates/experiments/_cpp_template/](experiments/_cpp_template/README.md) | profile-selected C++-first experiment package | selected C++ topic がCMake profileに応じたfilesをcopyする |
 | `templates/agents/_partials/` | reader map、review contract、finding/decision の再利用部品 | top-level agent artifact の render 時だけ展開する |
