@@ -4,7 +4,7 @@
 // contract implementation
 // responsibility Provides the AgentCanon Rust CLI entrypoint.
 // upstream design ../../../../../documents/design/rust-agent-tool-migration.md Rust tool migration policy
-// upstream implementation lib.rs exposes report_artifact_checks.rs and shares runtime-boundary and artifact APIs with the CLI
+// upstream implementation lib.rs shares runtime-boundary and artifact APIs with the CLI
 // downstream implementation lib.rs owns the existing private-feedback command route
 // downstream implementation native_release.rs routes native release planning and publication
 // downstream implementation lib.rs exposes the shared native docs command API
@@ -46,7 +46,7 @@ mod token_footprints;
 
 use agent_canon::{
     catalog, codex_runtime_summary, entrypoint_composer, export_agent_loop_traces, open_ontology,
-    native_release, report_artifact_checks, template_bundle,
+    native_release, template_bundle,
     theorem_graph_circularity_check,
 };
 use std::env;
@@ -67,7 +67,6 @@ Commands:
   docs <links --consumer|check-bootstrap> [options]
   codex-config --source-config <path> [hook-marketplace] | --remove-guidance | --rtk-home <home>
   codex-hook [EVENT|--group EVENT] [--contract|--list]
-  generated-artifact-guard [--root <repo-root>]
   responsibility-scope [--root <repo-root>] [--manifest <path>] [--format text|json] [--path <path>]...
   theorem-graph-circularity-check --graph <path> [--out <path>] [--format text|json] [--fail-on-finding]
   compare-codex-token-footprints [--baseline-session <path> --candidate-session <path>] | [--session-glob <pattern>...]
@@ -179,12 +178,6 @@ fn main() {
         std::process::exit(catalog::skill_routes::run_task_route(&args[2..]));
     }
 
-
-    if args.len() >= 2 && args[1] == report_artifact_checks::GENERATED_ARTIFACT_GUARD_SELECTOR {
-        std::process::exit(report_artifact_checks::run_generated_artifact_guard(
-            &args[2..],
-        ));
-    }
 
     if args.len() >= 2 && args[1] == semantic_responsibility::SELECTOR {
         std::process::exit(semantic_responsibility::run(&args[2..]));

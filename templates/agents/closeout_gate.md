@@ -6,7 +6,6 @@ This schema is for archived reports. New tasks do not create a closeout gate.
 @dependency-start
 contract template
 responsibility Documents Closeout Gate for this repository.
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/report_artifact_checks.rs rejects generated report roots before closeout
 downstream design workflow_monitoring.md records in-workflow monitoring and self-improvement decisions
 @dependency-end
 -->
@@ -186,8 +185,6 @@ downstream design workflow_monitoring.md records in-workflow monitoring and self
 
 - report_artifact_placement_status:
 - report_artifact_outside_current_run_bundle:
-- generated_artifact_guard_status:
-- generated_artifact_guard_blockers:
 - report_artifact_recovery_evidence:
 
 ## Agent Evaluation Evidence（agent evaluation evidence）

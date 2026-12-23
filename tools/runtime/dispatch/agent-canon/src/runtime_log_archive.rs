@@ -9,7 +9,6 @@ mod hook_spool;
 // upstream implementation ../../../../../tools/runtime/dispatch/agent-canon/src/runtime_boundary.rs owns external runtime and spool capabilities
 // upstream implementation ../../../../../tools/runtime/dispatch/agent-canon/src/log_repository_identity.rs owns stable source identity
 // upstream implementation ../../../../../tools/runtime/dispatch/agent-canon/src/eval_archive_paths.rs owns mounted archive and spool path projection
-// upstream implementation ../../../../../tools/runtime/dispatch/agent-canon/src/report_artifact_checks.rs owns generated report and review checks
 // downstream implementation main.rs exposes the native runtime-log-archive-git CLI
 // downstream implementation ../../../../../bootstrap/host/lifecycle/entrypoint.sh invokes archive-eval on the host adapter
 // downstream implementation ../tests/runtime_log_archive_native.rs validates archive command/output behavior

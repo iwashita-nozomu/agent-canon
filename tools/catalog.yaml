@@ -349,36 +349,6 @@ entries:
     tests:
       - tests/agent_tools/test_eval_accumulation_check.py
 
-  - id: generated-artifact-guard
-    summary: Rejects mechanically regenerated report outputs left in the source tree.
-    path: tools/runtime/dispatch/agent-canon/src/report_artifact_checks.rs
-    family: agent_tools
-    role: checker
-    status: canonical
-    command: tools/bin/agent-canon generated-artifact-guard [--root <repo-root>]
-    dispatch:
-      runtime: native
-      argv: [tools/bin/agent-canon, generated-artifact-guard]
-      cwd: source-root
-      env: allowlisted
-      stdin: inherited
-      stdout: captured
-      stderr: captured
-      exit: propagate
-      signal: propagate
-      side_effect: read-only
-    writes: false
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-      - agents/canonical/ARTIFACT_PLACEMENT.md
-      - templates/agents/closeout_gate.md
-    tests:
-      - tools/runtime/dispatch/agent-canon/tests/generated_artifact_guard_native.rs
-
   - id: compose-consumer-entrypoint
     public: true
     summary: Composes a consumer-owned root AGENTS.md from the common ROOT_AGENTS.md base and specific instructions.

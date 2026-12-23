@@ -21,7 +21,7 @@ Workflow・役割・スキルの選択は [Codex Routing](canonical/CODEX_ROUTIN
 
 [task catalog](task_catalog.yaml) が family、役割、標準の専門家と適用順を定義し、`agents_config.json` が review pack、`.codex/agents/*.toml` が実効の役割・書込権限を持ちます。スキルは [登録表](skills/catalog.yaml) と[配布経路](canonical/skills.md#skill-paths)を参照します。
 
-実装・終結は [task workflow](skills/codex-task-workflow.md) と [completion](canonical/CODEX_COMPLETION.md) が正本。機械判定は `tools/runtime/dispatch/agent-canon/src/report_artifact_checks.rs`、失敗時は [validation-failure-response](../documents/runtime/runtime-profiles-and-check-matrix.md#validation-failure-response) を参照します。
+実装・終結は [task workflow](skills/codex-task-workflow.md) と [completion](canonical/CODEX_COMPLETION.md) が正本。失敗時は [validation-failure-response](../documents/runtime/runtime-profiles-and-check-matrix.md#validation-failure-response) を参照します。
 
 ## Native Coordination
 
