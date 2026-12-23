@@ -1,12 +1,10 @@
 #!/usr/bin/env bash
 # @dependency-start
 # contract tool
-# responsibility Runs lean-proof and full-check profiles in one disposable test image.
+# responsibility Runs the full-check profile in one disposable test image.
 # upstream implementation ./Dockerfile.live provides Python, Git, and Docker CLI
 # downstream implementation ../../tools/validation/ci/runners/run_all_checks.sh owns the full-check body
-# downstream design ./lean-proof-dependencies.toml pins the native proof toolchain
 # downstream implementation ../../tools/runtime/dispatch/agent-canon/src/environment_dependencies.rs installs the selected proof profile dependencies
-# downstream implementation ../../tools/runtime/dispatch/agent-canon/src/lean_proof_env.rs runs native Lean checks
 # @dependency-end
 
 set -euo pipefail
@@ -16,16 +14,16 @@ source "${SCRIPT_DIR}/../../tools/repository/support/repo_paths.sh"
 WORKSPACE_ROOT="$(agent_canon_repo_root "${BASH_SOURCE[0]}")"
 
 usage() {
-  printf 'usage: %s [lean-proof|full-checks]\n' "${BASH_SOURCE[0]}" >&2
+  printf 'usage: %s [full-checks]\n' "${BASH_SOURCE[0]}" >&2
 }
 
 if [[ "$#" -gt 1 ]]; then
   usage
   exit 2
 fi
-TEST_PROFILE="${1:-lean-proof}"
+TEST_PROFILE="${1:-full-checks}"
 case "${TEST_PROFILE}" in
-  lean-proof|full-checks) ;;
+  full-checks) ;;
   *)
     usage
     exit 2
@@ -33,87 +31,6 @@ case "${TEST_PROFILE}" in
 esac
 
 SOURCE_IMAGE="/opt/agent-canon/source"
-LEAN_PROOF_COMMAND='
-set -euo pipefail
-
-tool=/opt/agent-canon/source/tools/bin/agent-canon
-runtime_root="${AGENT_CANON_RUNTIME_ROOT:?}"
-# The installer anchors receipts to a Git workspace; the disposable container owns it.
-workspace="$(mktemp -d /tmp/agent-canon-lean-workspace.XXXXXX)"
-env_dir="${runtime_root}/tasks/formal-proof/lean-proof-env"
-fixtures="${runtime_root}/lean-proof-fixtures"
-export HOME="${runtime_root}/home"
-export ELAN_HOME="${runtime_root}/elan"
-export PATH="${ELAN_HOME}/bin:${PATH}"
-mkdir -p "${fixtures}" "${HOME}"
-git -C "${workspace}" init --quiet
-"${tool}" environment-dependencies install \
-  --workspace "${workspace}" \
-  --manifest /opt/agent-canon/source/tests/bootstrap/lean-proof-dependencies.toml \
-  --format json
-
-printf "%s\n" "import Mathlib" "" "example : True := by trivial" > "${fixtures}/positive.lean"
-printf "%s\n" "import Mathlib" "" "example : False := by trivial" > "${fixtures}/negative.lean"
-printf "%s\n" \
-  "/--" \
-  "error: Tactic \`assumption\` failed" \
-  "" \
-  "⊢ False" \
-  "-/" \
-  "#guard_msgs in" \
-  "example : False := by trivial" \
-  > "${fixtures}/guarded-negative.lean"
-printf "%s\n" \
-  "import Plausible" \
-  "" \
-  "/-- error: Found a counter-example! -/" \
-  "#guard_msgs in" \
-  "#eval Plausible.Testable.check (forall (n : Nat), n < n) { quiet := true }" \
-  "" \
-  "example : False := by trivial" \
-  > "${fixtures}/counterexample-type-error.lean"
-
-"${tool}" lean-proof-env all-smoke \
-  --env-dir "${env_dir}" \
-  --lean-toolchain "leanprover/lean4:v4.30.0" \
-  --execute --format json
-"${tool}" lean-proof-env check-file \
-  --env-dir "${env_dir}" \
-  --lean-file "${fixtures}/positive.lean" \
-  --execute --format json
-"${tool}" lean-proof-env check-file \
-  --env-dir "${env_dir}" \
-  --lean-file "${fixtures}/guarded-negative.lean" \
-  --execute --format json
-
-expect_lean_failure() {
-  local source_file="$1"
-  local result_file="$2"
-  local status
-  if "${tool}" lean-proof-env check-file \
-    --env-dir "${env_dir}" \
-    --lean-file "${source_file}" \
-    --execute --format json > "${result_file}" 2>&1; then
-    cat "${result_file}" >&2
-    echo "expected native Lean failure for ${source_file}" >&2
-    return 1
-  else
-    status="$?"
-  fi
-  if [[ "${status}" -ne 1 ]] \
-    || ! grep -Fq "\"status\": \"failed\"" "${result_file}"; then
-    cat "${result_file}" >&2
-    echo "native Lean failure did not match the expected check-file failure: ${source_file}" >&2
-    return 1
-  fi
-  cat "${result_file}"
-}
-
-expect_lean_failure "${fixtures}/negative.lean" "${fixtures}/negative-result.json"
-expect_lean_failure \
-  "${fixtures}/counterexample-type-error.lean" \
-  "${fixtures}/counterexample-type-error-result.json"
-'
 IMAGE_BUILT=0
 IMAGE_TAG=""
 
@@ -198,31 +115,26 @@ DOCKER_RUN_ARGS=(
   --mount "type=bind,source=${TEST_WORKAREA},target=${TEST_WORKAREA}"
   --env "AGENT_CANON_RUNTIME_ROOT=${TEST_WORKAREA}/runtime"
 )
-if [[ "${TEST_PROFILE}" == "lean-proof" ]]; then
-  DOCKER_WORKDIR="${SOURCE_IMAGE}"
-  DOCKER_COMMAND=(bash -euo pipefail -c "${LEAN_PROOF_COMMAND}")
-else
-  mkdir -p \
-    "${TEST_WORKAREA}/control" \
-    "${TEST_WORKAREA}/runtime" \
-    "${TEST_WORKAREA}/runtime/cache/ruff" \
-    "${TEST_WORKAREA}/runtime/cache/pytest" \
-    "${TEST_WORKAREA}/cache/home"
-  DOCKER_RUN_ARGS+=(
-    --read-only
-    --tmpfs /tmp:rw,nosuid,nodev
-    --env "AGENT_CANON_CONTROL_PARENT_ROOT=${TEST_WORKAREA}/control"
-    --env "AGENT_CANON_CHILD_PURPOSE=standalone-static-gate-unit"
-    --env "AGENT_CANON_CLI_CMD=/usr/local/bin/agent-canon"
-    --env "CARGO_HOME=${TEST_WORKAREA}/runtime/cache/cargo-home"
-    --env "TMPDIR=${TEST_WORKAREA}/runtime/tmp"
-    --env "RUFF_CACHE_DIR=${TEST_WORKAREA}/runtime/cache/ruff"
-    --env "PYTEST_ADDOPTS=-o cache_dir=${TEST_WORKAREA}/runtime/cache/pytest"
-    --env "HOME=${TEST_WORKAREA}/cache/home"
-  )
-  DOCKER_WORKDIR="${SOURCE_IMAGE}"
-  DOCKER_COMMAND=(bash "${SOURCE_IMAGE}/tools/validation/ci/runners/run_all_checks.sh")
-fi
+mkdir -p \
+  "${TEST_WORKAREA}/control" \
+  "${TEST_WORKAREA}/runtime" \
+  "${TEST_WORKAREA}/runtime/cache/ruff" \
+  "${TEST_WORKAREA}/runtime/cache/pytest" \
+  "${TEST_WORKAREA}/cache/home"
+DOCKER_RUN_ARGS+=(
+  --read-only
+  --tmpfs /tmp:rw,nosuid,nodev
+  --env "AGENT_CANON_CONTROL_PARENT_ROOT=${TEST_WORKAREA}/control"
+  --env "AGENT_CANON_CHILD_PURPOSE=standalone-static-gate-unit"
+  --env "AGENT_CANON_CLI_CMD=/usr/local/bin/agent-canon"
+  --env "CARGO_HOME=${TEST_WORKAREA}/runtime/cache/cargo-home"
+  --env "TMPDIR=${TEST_WORKAREA}/runtime/tmp"
+  --env "RUFF_CACHE_DIR=${TEST_WORKAREA}/runtime/cache/ruff"
+  --env "PYTEST_ADDOPTS=-o cache_dir=${TEST_WORKAREA}/runtime/cache/pytest"
+  --env "HOME=${TEST_WORKAREA}/cache/home"
+)
+DOCKER_WORKDIR="${SOURCE_IMAGE}"
+DOCKER_COMMAND=(bash "${SOURCE_IMAGE}/tools/validation/ci/runners/run_all_checks.sh")
 
 # Clear root-owned task files before the host removes the empty workarea directory.
 DOCKER_COMMAND=(

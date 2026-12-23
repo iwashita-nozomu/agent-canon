@@ -61,7 +61,6 @@
     ]
   },
   "changed_paths": [
-    ".codex/hooks/oop_readability_guard.py",
     ".codex/hooks/skill_usage_logger.py",
     "documents/conventions/REVIEW_PROCESS.md",
     "notes/knowledge/coding_decision_methods.md",
@@ -74,8 +73,6 @@
     "reports/agents/convergence-w2-gates-completion-20260716/ordered_integration_interface.json",
     "responsibility-scope.toml",
     "rust/agent-canon/src/docs.rs",
-    "tests/agent_tools/test_analyze_oop_readability.py",
-    "tests/agent_tools/test_check_solid_evidence.py",
     "tests/agent_tools/test_codex_hooks.py",
     "tests/agent_tools/test_smoke_test_research_perspective_pack.py",
     "tests/agent_tools/test_task_start_and_close.py",

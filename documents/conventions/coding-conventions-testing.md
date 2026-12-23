@@ -89,13 +89,7 @@ contract-only wrapper の validation evidence は次のように固定します�
   canonical checker validation への移行を repair route として扱います。
 - pytest smoke、execution-only test、no-crash test、exit-code wrapper、数値 smoke は
   該当 checker command の直接実行を validation route に置きます。
-- SOLID / OOP boundary assertion は checker-owned property として扱います。
-  Single responsibility、Open/closed、Liskov substitution、Interface segregation、
-  Dependency inversion の risk は `$oop-readability-check`、
-  `tools/runtime/dispatch/agent-canon/src/oop/readability.rs` / `tools/runtime/dispatch/agent-canon/src/oop/readability.rs`、
-  type checker と dependency review の evidence route に置きます。
-  実行テストは observable behavior、shared behavior contract、または public API regression
-  を固定する場合に限ります。
+- SOLID / OOP の設計判断は、実際の利用側と変更された契約をレビューして行います。実行テストは利用者から観測できる挙動を対象にします。
 
 Validation repair scope は、changed contract、changed lines、または task plan が名指しした
 checker-owned property に結び付く finding です。formatter、lint、

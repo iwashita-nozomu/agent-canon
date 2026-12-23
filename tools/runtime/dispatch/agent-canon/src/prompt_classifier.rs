@@ -213,19 +213,6 @@ const SKILL_KEYWORDS: &[SkillKeywordRule] = &[
         ],
     ),
     (
-        "oop-readability-check",
-        &[
-            &["oop", "readability"],
-            &["oop", "可読"],
-            &["オブジェクト指向", "可読"],
-            &["readability", "guard"],
-            &["readability", "mechanical verdict"],
-            &["readability", "check"],
-            &["可読性", "class"],
-            &["可読性", "method"],
-        ],
-    ),
-    (
         "academic-writing",
         &[
             &["academic writing"],
@@ -553,7 +540,6 @@ const WORKFLOW_KEYWORDS: &[SimpleKeywordRule] = &[
             "run_repo_dependency_review.sh",
             "runtime_log_archive_git.py",
             "runtime-log-archive-git",
-            "oop-readability-check",
             "mechanical verdict",
             "failed validation",
             "validation failure",

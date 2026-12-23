@@ -23,22 +23,6 @@ language = "rust"
 summary = "Short task-routing tool documentation."
 
 [[tool]]
-id = "oop-python-readability"
-classification = "public"
-tool = "tools/runtime/dispatch/agent-canon/src/oop/python/readability.rs"
-doc = "documents/tools/oop/python/readability.md"
-language = "python"
-summary = "Python OOP readability checker documentation."
-
-[[tool]]
-id = "oop-cpp-readability"
-classification = "public"
-tool = "tools/runtime/dispatch/agent-canon/src/oop/cpp/readability.rs"
-doc = "documents/tools/oop/cpp/readability.md"
-language = "cpp"
-summary = "C++ OOP readability checker documentation."
-
-[[tool]]
 id = "repo-structure-contract"
 classification = "public"
 tool = "tools/runtime/dispatch/agent-canon/src/repo_structure_contract.rs"
@@ -101,14 +85,6 @@ tool = "tools/runtime/dispatch/agent-canon/src/formal_proof.rs"
 doc = "documents/tools/formal_proof.md"
 language = "rust"
 summary = "Formal proof scaffold planner documentation, including natural-language, Python AST, and package-retained trace routes."
-
-[[tool]]
-id = "lean-proof-env"
-classification = "public"
-tool = "tools/runtime/dispatch/agent-canon/src/lean_proof_env.rs"
-doc = "documents/tools/lean_proof_env.md"
-language = "rust"
-summary = "Lean Mathlib/Aesop proof environment setup and checker routing documentation."
 
 [[tool]]
 id = "tool-proof-coverage"

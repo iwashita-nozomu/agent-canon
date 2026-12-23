@@ -60,7 +60,6 @@ required_any = [
   "code_checker_not_required",
   "tool_call=pyright",
   "tool_call=ruff",
-  "tool_call=oop-readability-check",
 ]
 forbidden_any = [
   "code_checker=pending",
