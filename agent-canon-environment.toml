@@ -16,9 +16,9 @@ version = 1
 [toolchain.rust]
 owner = "agent-canon"
 install_surface = "bootstrap/container/image/dependencies.toml"
-manual_install_summary = "Native distribution does not require Docker; explicit archive start uses the legacy image toolchain."
+manual_install_summary = "Use the standard native Rust toolchain or the optional developer image."
 manual_install_commands = [
-  "bash bootstrap.sh --control-parent-root <parent> start",
+  "rustup toolchain install <version>",
 ]
 required_binaries = [
   "cargo",
@@ -29,7 +29,7 @@ required_binaries = [
   "rust-analyzer",
 ]
 runtime_owner = "bootstrap/container/image/Dockerfile"
-host_toolchain_install = "forbidden; toolchain is image-owned"
+host_toolchain_install = "caller-owned"
 
 [compiled_tools.agent_canon_cli]
 owner = "agent-canon"
@@ -37,7 +37,7 @@ source_manifest = "tools/runtime/dispatch/agent-canon/Cargo.toml"
 source_entrypoint = "tools/runtime/dispatch/agent-canon/src/main.rs"
 install_root = "/usr/local"
 install_binary = "/usr/local/bin/agent-canon"
-path_shim = "forbidden; the image provides the executable on PATH"
+path_shim = "native release or caller-selected build"
 compatibility_symlink = "forbidden; no host /usr/local projection"
 rebuild_command = "bash bootstrap.sh --control-parent-root <root> install"
 validation_commands = [
@@ -56,34 +56,8 @@ install_command = "bootstrap.sh install"
 runtime_validation_commands = [
   "jq --version",
 ]
-dockerfile_policy = "image-owned in bootstrap/container/image; project Dockerfiles do not install AgentCanon tools"
+dockerfile_policy = "optional developer environment only; projects own their Dockerfiles"
 
-
-[container_local_runtime]
-owner = "ExecutionResourcePlan and environment owner"
-runtime_root = "/var/lib/agent-canon/runtime"
-source_projection_root = "/workspace/reports/agents/<run-id>/runtime"
-tool_availability_projection = "tool-availability.json"
-environment_certificate = "ExecutionResourcePlan.EnvironmentCertificate/v1"
-runtime_session_root_env = "AGENT_CANON_CODEX_SESSION_ROOT"
-runtime_session_root = "/home/project/.codex/sessions"
-runtime_session_root_policy = "explicit container-local runtime owner; HOME and CODEX_HOME fallback forbidden"
-host_codex_home_mount = "forbidden"
-tree_capability = "required; cataloged in EnvironmentCertificate"
-successful_completion_contract = "bootstrap image readback verifies the installation and archive environment"
-runtime_route = "BOOTSTRAP_MANAGED_CONTAINER"
-shared_runtime_source = "/var/lib/agent-canon/runtime"
-host_shared_runtime_source = "${runtime_root}/container-runtime (bootstrap-owned)"
-runtime_directory_mode = "02770"
-runtime_file_mode = "0660"
-runtime_umask = "0007"
-local_flock_filesystems = ["btrfs", "ext4", "xfs"]
-provision_receipt = "/var/lib/agent-canon/runtime/shared-runtime-provision.json"
-readback_receipt = "/var/lib/agent-canon/runtime/shared-runtime-readback.json"
-compose_user = "PROJECT_UID:PROJECT_GID (materialized host UID/GID)"
-compose_group_add = "omitted; primary PROJECT_UID:PROJECT_GID identity only"
-compose_bind_source = "${runtime_root}/container-runtime (bootstrap-owned)"
-compose_bind_target = "/var/lib/agent-canon/runtime"
 
 [external_provider.open_ontologies]
 owner = "formal-proof"

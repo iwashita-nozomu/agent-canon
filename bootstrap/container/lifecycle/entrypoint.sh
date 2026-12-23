@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # @dependency-start
 # contract environment
-# responsibility Starts the resident, verifies its image tools, and dispatches source-mounted commands.
-# upstream design ../../../documents/design/agent-canon-bootstrap-tool-runtime.md resident container lifecycle
-# downstream implementation ../image/Dockerfile shared tool image and Docker healthcheck
+# responsibility Optional image tool verification and offline cache seeding.
+# upstream design ../../../documents/design/agent-canon-bootstrap-tool-runtime.md optional tool environment
+# downstream implementation ../image/Dockerfile optional tool image
 # @dependency-end
 
 set -euo pipefail
@@ -44,18 +44,7 @@ EOF
     grep -q '<math' "$scratch/equation.xml"
 )
 
-health() {
-    return 0
-}
-
 case "${1:-}" in
-    health|--healthcheck)
-        [[ "$#" -eq 1 ]] || {
-            echo "usage: $0 health" >&2
-            exit 64
-        }
-        health
-        ;;
     verify-tools)
         [[ "$#" -eq 1 ]] || {
             echo "usage: $0 verify-tools" >&2
@@ -63,19 +52,15 @@ case "${1:-}" in
         }
         verify_tools
         ;;
-    # A sync started with an older host script still sends compile after fetching the image.
-    activate|compile)
+    activate)
         [[ "$#" -eq 1 ]] || {
             echo "usage: $0 activate" >&2
             exit 64
         }
         activate
         ;;
-    resident)
-        exec sleep infinity
-        ;;
     *)
-        echo "usage: $0 health | resident | activate | verify-tools" >&2
+        echo "usage: $0 activate | verify-tools" >&2
         exit 64
         ;;
 esac

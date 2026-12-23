@@ -26,6 +26,7 @@ def run_adapter(tmp_path: Path, script: str) -> subprocess.CompletedProcess[str]
             "AGENT_CANON_STATE_ROOT": str(state),
             "AGENT_CANON_RUNTIME_ROOT": str(tmp_path),
             "AGENT_CANON_REPOSITORY_ROOT": str(tmp_path),
+            "AGENT_CANON_PRIVATE_LOG_ROOT": str(tmp_path / "private-log"),
             "TEST_CALLS": str(tmp_path / "calls"),
         },
         check=False,
@@ -34,34 +35,12 @@ def run_adapter(tmp_path: Path, script: str) -> subprocess.CompletedProcess[str]
     )
 
 
-def test_resident_request_is_exported_before_host_request_lookup(
-    tmp_path: Path,
-) -> None:
-    """A request that only exists in the volume still reaches the publisher."""
-    result = run_adapter(
-        tmp_path,
-        r"""
-_agent_canon_volume_copy() {
-  printf '%s\n' "$1 $2" >> "$TEST_CALLS"
-  mkdir -p "$3"
-  printf 'invalid-request\n' > "$3/sync-request.json"
-}
-_agent_canon_private_feedback_sync resident
-""",
-    )
-    calls = tmp_path / "calls"
-    assert calls.exists(), "resident spool was never exported"
-    assert calls.read_text().splitlines() == ["export private-feedback"]
-    assert result.returncode == 2
-    assert "private_feedback_sync_request_invalid" in result.stderr
-
-
 @pytest.mark.parametrize("fetch_status", [0, 1])
 @pytest.mark.parametrize("resident_running", [False, True])
 def test_source_sync_attempts_pending_delivery_independently(
     tmp_path: Path, fetch_status: int, resident_running: bool
 ) -> None:
-    """Host delivery is independent of source sync; drain legacy records only from an existing running resident."""
+    """Host delivery is independent of source sync; do not open a legacy resident."""
     archive_cli = tmp_path / "tools/bin/agent-canon"
     archive_cli.parent.mkdir(parents=True)
     archive_cli.write_text(
@@ -125,7 +104,5 @@ _agent_canon_sync_operation
     calls = tmp_path / "calls"
     assert calls.exists(), result.stderr
     expected = ["hook-sync"]
-    if resident_running:
-        expected.extend(["eval-export run-1", "eval-sync run-1", "feedback-sync"])
     assert calls.read_text().splitlines() == expected
     assert result.returncode == (0 if fetch_status == 0 else 2), result.stderr

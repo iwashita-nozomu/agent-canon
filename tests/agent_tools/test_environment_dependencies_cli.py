@@ -130,7 +130,6 @@ class EnvironmentDependenciesCliTests(unittest.TestCase):
             "bootstrap/container/image/Dockerfile": False,
             "bootstrap/container/lifecycle/entrypoint.sh": True,
             "tools/runtime/dispatch/agent-canon/src/environment_dependencies.rs": False,
-            "tools/runtime/dispatch/agent-canon/src/bootstrap_runtime.rs": False,
             "tools/runtime/dispatch/agent-canon/src/runtime_boundary.rs": False,
             "CONTAINER_OPERATIONS.md": False,
         }

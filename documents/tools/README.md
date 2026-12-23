@@ -40,7 +40,7 @@ global Python executable, or Host Cargo fallback.
 | --- | --- |
 | tool discovery and route selection | `tools/catalog.yaml` and native command references |
 | search and source/dependency analysis | Git, source graph, GraphClient, and semantic index |
-| runtime artifact and bootstrap boundaries | Rust `runtime_paths.rs`, `runtime_boundary.rs`, `bootstrap_runtime.rs` |
+| runtime artifact and bootstrap boundaries | Rust `runtime_paths.rs`, `runtime_boundary.rs` |
 | eval and archive | [Eval commands and evidence](../../eval/definitions/README.md), native `runtime-log-archive-git` and `codex-runtime-summary` |
 | docs and structure | Rust `agent-canon docs`, `repo-structure-contract` |
 | Skill loading | `agent-canon skill-document-reader ...` |

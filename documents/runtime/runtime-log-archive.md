@@ -81,13 +81,11 @@ responsibility and occurrence locators, source finding kind, and timestamp.
 Issue/private bodies, digests, fingerprints, credentials, and generated IDs do
 not enter the receipt. A publisher reads the GitHub result back first, writes
 and reads back this receipt, and only then removes a pending packet. Failed or
-uncertain publication retains the pending packet. The native
-`runtime-log-archive-git sync` command stages this published namespace with the existing private archive
-families so the host shell remains the Git publisher. The publisher injects a
-the fixed private receipt writer and invokes `bootstrap.sh ... tool run --root <target> issue-sync --
---stage-publication-receipt`; its runtime/spool route is a precondition for
-GitHub mutation and its sync request is consumed by the existing
-host-shell private-feedback archive adapter.
+uncertain publication retains the pending packet. The native receipt writer stages directly into the caller-owned host spool.
+The existing `runtime-log-archive-git sync` owner validates and publishes only
+body-free receipts matching its explicit source repository. Raw feedback and
+knowledge are not uploaded by this route. Original host or legacy spool records
+remain available for explicit retention decisions.
 
 Scheduled sync publishes local archive data before looking up main-branch Eval
 artifacts. When the GitHub CLI or its metadata request is unavailable on the
@@ -95,21 +93,9 @@ execution host, sync reports `RUNTIME_LOG_ARCHIVE_MAIN_EVAL_STATUS=deferred`.
 The next sync retries the lookup. Invalid metadata and artifacts retain their
 failure status.
 
-The receipt ToolCall keeps the AgentCanon source root (the owner of
-`bootstrap.sh` and the resident image) separate from the registered product
-target root taken from `checkout_identity.git_root`; the generated command uses
-`<agentcanon_source_root>/bootstrap.sh ... tool run
-issue-sync ...`.
-Online Issue reads remain on the host publisher's GitHub route; the resident
-`issue-sync` entry accepts only body-free receipt preflight, stage, and
-readback inputs.
-
 The durable archive layout and its operational checkout are owned by
 `agent-canon-log`; consumers should use its current branch contract rather
-than hard-code a second local layout. Bootstrap eval publication passes this
-checkout explicitly to the host archive adapter. The resident container sees
-only the external spool and selected local artifacts and never creates an
-archive clone under `$RUNTIME`.
+than hard-code a second local layout. The native archive owner receives its source-qualified identity and explicit external spool.
 All report manifests and snapshots use paths relative to that same explicit
 archive checkout (`agent-reports/<repo-key>/...`); `$RUNTIME` holds producer
 spools, staging data, and the explicitly selected local OAT diagnosis artifact.

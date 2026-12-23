@@ -12,9 +12,13 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/runtime_b
 
 # Private feedback and knowledge
 
-Private feedback uses the install's sibling `agent-canon-log` clone (private `0700`, source-qualified stable branch from `runtime-log-archive-git repo-key`; `main` is schema/config only). The control root authorizes access, not the checkout location. The resident mounts the operational checkout read-only and has no Git credentials. See [the archive contract](runtime-log-archive.md#publication-sequence) for publication authority.
-
-Private spool is `/var/lib/agent-canon/runtime/spool/private-feedback/`, not the root eval spool. Host stages only that subtree in `<control-root>/.runtime/container-state/spool/`. Adds/captures create or reuse typed body-free requests; explicit sync can retry. Successful managed work or scheduled sync attempts delivery through the host's Git/Git-annex adapter and clears only an unchanged, remotely acknowledged snapshot. Failures/changes stay pending.
+Private feedback uses the caller's explicit host runtime root under
+`spool/private-feedback/`. Native commands stage records and body-free sync
+requests without launching an AgentCanon service. The canonical archive owner
+publishes only validated Issue receipt metadata for its selected source repository;
+raw feedback, private knowledge and foreign repository records remain local.
+Explicit migration of legacy volumes is a separate task and preserves original
+evidence. See [the archive contract](runtime-log-archive.md#publication-sequence).
 
 ## Commands
 

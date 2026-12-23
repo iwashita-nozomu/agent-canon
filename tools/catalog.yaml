@@ -23,8 +23,6 @@ runtime_schema:
     - python
     - rust
     - native
-  execution_planes:
-    - tool-container
   cwd_policies:
     - source-root
     - target-root
@@ -50,9 +48,6 @@ runtime_schema:
   # Native selectors with no separate entry below. The dispatcher registers
   # them here. Only rows with public: true appear in the user inventory.
   rust_public_commands:
-    - id: rust-bootstrap-runtime
-      selector: bootstrap-runtime
-      path: tools/runtime/dispatch/agent-canon/src/bootstrap_runtime.rs
     - id: rust-github-status-lifecycle
       selector: github-status-lifecycle
       path: tools/runtime/dispatch/agent-canon/src/github_status_lifecycle.rs
@@ -298,7 +293,6 @@ entries:
     dispatch:
       runtime: rust
       argv: [tools/bin/agent-canon, classify-path-risk]
-      execution_plane: tool-container
       cwd: source-root
       env: allowlisted
       stdin: inherited
@@ -334,7 +328,6 @@ entries:
     dispatch:
       runtime: rust
       argv: [tools/bin/agent-canon, formal-proof]
-      execution_plane: tool-container
       cwd: source-root
       env: allowlisted
       stdin: inherited
@@ -501,7 +494,6 @@ entries:
     dispatch:
       runtime: native
       argv: [tools/bin/agent-canon, generated-artifact-guard]
-      execution_plane: tool-container
       cwd: source-root
       env: allowlisted
       stdin: inherited
@@ -536,7 +528,6 @@ entries:
     dispatch:
       runtime: native
       argv: [tools/bin/agent-canon, compose-consumer-entrypoint]
-      execution_plane: tool-container
       cwd: source-root
       env: allowlisted
       stdin: inherited
@@ -568,7 +559,6 @@ entries:
     dispatch:
       runtime: native
       argv: [tools/bin/agent-canon, template-bundle]
-      execution_plane: tool-container
       cwd: source-root
       env: allowlisted
       stdin: inherited
@@ -714,7 +704,6 @@ entries:
     dispatch:
       runtime: rust
       argv: [tools/bin/agent-canon, route]
-      execution_plane: tool-container
       cwd: target-root
       env: allowlisted
       stdin: inherited
@@ -973,7 +962,6 @@ entries:
     dispatch:
       runtime: rust
       argv: [tools/bin/agent-canon, skill-document-reader]
-      execution_plane: tool-container
       cwd: source-root
       env: allowlisted
       stdin: inherited
@@ -995,17 +983,16 @@ entries:
       - tests/agent_tools/test_skill_document_reader.py
 
   - id: issue-sync
-    summary: Runs the body-free Issue publication receipt preflight and staging adapter in the resident AgentCanon tool container.
+    summary: Stages body-free Issue publication receipts into the caller-owned host spool.
     path: tools/runtime/dispatch/agent-canon/src/issue_sync.rs
     family: agent_tools
     role: sync
     status: canonical
-    command: bootstrap.sh --control-parent-root <control-parent-root> tool run --root <registered-target-root> issue-sync -- --receipt-preflight
+    command: agent-canon issue-sync --runtime-root <runtime-root> --checkout-root <project-root> --receipt-preflight
     writes: true
     dispatch:
       runtime: rust
       argv: [tools/bin/agent-canon, issue-sync]
-      execution_plane: tool-container
       cwd: target-root
       env: allowlisted
       stdin: inherited
@@ -1034,7 +1021,7 @@ entries:
     role: checker
     status: canonical
     command: tools/bin/agent-canon evaluate-codex-agent-roles
-    dispatch: {runtime: rust, argv: ["tools/bin/agent-canon", "evaluate-codex-agent-roles"], execution_plane: tool-container, cwd: source-root, env: allowlisted, stdin: inherited, stdout: captured, stderr: captured}
+    dispatch: {runtime: rust, argv: ["tools/bin/agent-canon", "evaluate-codex-agent-roles"], cwd: source-root, env: allowlisted, stdin: inherited, stdout: captured, stderr: captured}
     writes: true
     default_wiring:
       ci: true

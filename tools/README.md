@@ -6,7 +6,7 @@ contract tool
 responsibility Documents the standalone AgentCanon tool surface and execution-plane boundary.
 upstream design ../documents/runtime/bootstrap-runtime.md shared bootstrap user contract
 upstream design ../documents/runtime/runtime-log-archive.md external archive publication contract
-upstream implementation runtime/dispatch/agent-canon/src/bootstrap_runtime.rs lifecycle implementation
+upstream implementation ../bootstrap/host/lifecycle/entrypoint.sh host distribution
 upstream implementation runtime/dispatch/agent-canon/src/runtime_boundary.rs external artifact boundary
 upstream design catalog.yaml public tool registry
 downstream implementation runtime/dispatch/agent-canon/src/catalog/tool_catalog.rs validates catalog documentation

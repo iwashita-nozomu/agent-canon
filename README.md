@@ -62,12 +62,12 @@ used by Rust's standard library. Building on that baseline keeps the published
 CLI usable on Ubuntu 22.04 and newer glibc environments.
 
 The archive supplies AgentCanon itself. Commands that invoke external CLIs need
-those providers on PATH; the shared-runtime installation below supplies the
-repository's configured providers through its `exec` and catalog routes.
+those providers on PATH in their owning environment. Bootstrap does not install
+or execute project providers.
 Docs commands include their default Markdown/link settings. Existing project
 settings take precedence, so a fresh project needs no AgentCanon config tree.
 
-The shared-runtime sync timer also updates the managed native installation at
+The host sync timer also updates the managed native installation at
 `~/.local/bin/agent-canon`, pointing into `~/.local/share/agent-canon/native/`.
 It selects the latest stable release, verifies the archives through the existing
 native package verifier, and atomically switches the link after the new CLI runs.
@@ -83,8 +83,7 @@ selection takes precedence and is not replaced when it is unavailable.
 Native tools run directly in their owning environment. The catalog is a discovery index.
 
 Knowledge and feedback commands use the native executable to write and inspect
-the private spool. The existing host/container sync publication lifecycle
-remains owned by the shared runtime.
+the private spool. The native archive owner handles authorized body-free receipts; raw and private knowledge remain local.
 
 ### Native CLI CI/CD
 
@@ -202,7 +201,7 @@ its projected skills, roles, guidance, hooks, and linked documentation and
 templates. Links to development resources point to the original commit.
 Plugin installation manages
 skills and hooks; optional agent/guidance projection remains separate. The
-current hook integration still uses the shared runtime described below.
+hook integration calls the installed native CLI.
 
 ## Quick install
 
@@ -231,28 +230,13 @@ Install the checked-out distribution. Ordinary project work does not register a 
 
 Start standard Codex directly (CLI or application). Ordinary project execution does not use AgentCanon.
 
-Choose other operations only for their purpose: `status` for diagnosis, `update` for source and native distribution updates,
-Selected evaluation uses the native evaluator directly; main CI delivers standard Actions artifacts.
-`stop`, `gc`, and `uninstall` are separate lifecycle actions. Use `gc --dry-run`
-to inspect cleanup targets before an authorized cleanup; ordinary startup and
-completion do not require cleanup.
+Use `status`, `update`, `sync` and `uninstall` only for host distribution.
+The old resident runtime, task registration and execution proxy have been
+retired. Legacy Docker resources remain untouched; migrate them explicitly
+with the previous revision and the normal archive owner if needed.
 
-The complete user journey, target modes, generation rollback, limits, failure
-codes, cleanup, and archive handoff are in
-[Standalone Bootstrap And Shared Tool Runtime](documents/runtime/bootstrap-runtime.md).
-
-The shared-runtime route has one image and at most one resident AgentCanon tool
-container per authorized control root. The image contains Python, Rust, and
-language-server tools only. The project owns its own Docker/test runner; AgentCanon never mounts
-project test directories into the tool runtime and does not create a project-
-specific image, container, virtualenv, Cargo toolchain, or volume.
-
-Bootstrap treats the Docker CLI/daemon as an available host capability and
-reports Docker's exit code and stderr when a command fails. Container process
-identity, UID/GID mapping, and root/rootless policy belong to the host and
-caller environment; AgentCanon does not create a user, pass `--user`, or
-validate those settings. Host state, credentials, Git metadata, and global
-Codex configuration are not mounted into the container.
+See [host distribution](documents/runtime/bootstrap-runtime.md) and
+[archive publication](documents/runtime/runtime-log-archive.md).
 
 ## Source and artifact boundary
 
@@ -337,12 +321,11 @@ parent's ignored repository-topic checkout at
 `<anchor>/workspace/<topic>/agent-canon`, selecting the lifecycle mode from the
 repository relationship. Do not add a submodule, vendor checkout, source symlink, or `notes/` /
 `tests/` projection to the parent. The parent owns project tests and the user
-workflow; AgentCanon owns only the shared runtime source.
+workflow; AgentCanon owns only its shared guidance and native tooling.
 
 ## Operations and validation
 
-Read [Container Operations](CONTAINER_OPERATIONS.md) before changing the image,
-container limits, or host adapter. Read
+Read [Container Operations](CONTAINER_OPERATIONS.md) before changing optional tool environments or the host adapter. Read
 [Runtime Profiles And Check Matrix](documents/runtime/runtime-profiles-and-check-matrix.md)
 to select checks by changed responsibility. Read
 [AgentCanon Update](agents/skills/agent-canon-update.md) for source branch,

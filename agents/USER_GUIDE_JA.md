@@ -75,40 +75,12 @@ AgentCanon の catalog はコマンドの案内であり、実行仲介ではあ
 artifact に保存し、既存 archive owner が検証・公開します。旧 volume に残る
 未公開結果は消さず、旧版と正規 archive owner で回収します。
 
-## Target mode とコンテナ
+## 更新と削除
 
-通常は `read-only` target を使います。意図的な source mutation は
-`explicit-target-write` を持つ operation だけが、target、allowed paths、purpose、
-before/after、receipt を要求して行います。
-
-tool container は全プロジェクトで共有する一個だけです。CPU 2、memory 4 GiB、PIDs 512、
-network 無効、read-only rootfs、capability 全 drop、`no-new-privileges`、task timeout
-30分、termination grace 10秒が既定です。daemon が rootful でも rootless でも分岐せず、
-container process は常に non-root UID です。project image、project test、GPU、Docker
-socket、host HOME、GitHub token は渡しません。
-
-## 失敗、rollback、終了
-
-target 変更は active task が0になるまで admission を閉じて generation を切り替えます。
-active task 中は `mount_update_blocked`、candidate の health/readback 失敗は candidate
-quarantine と旧 generation 維持、旧 generation も復旧できなければ
-`runtime_unavailable` です。`status` で generation、container、mount、limit、receipt
-を確認し、必要なら active task がない状態で `rollback` します。
-
-```bash
-"$BOOTSTRAP" --control-parent-root "$ROOT" stop
-"$BOOTSTRAP" --control-parent-root "$ROOT" gc
-"$BOOTSTRAP" --control-parent-root "$ROOT" uninstall
-```
-
-`stop` は container を消して state と未同期 spool を残します。`gc` は完了かつ pin の
-ない、この installation の所有物だけを削除します。`uninstall` は managed image、
-container、links、state を削除しますが、親レポ、foreign な global Codex entry、
-pre-existing Docker resource は削除しません。AgentCanon が所有した exact link だけを
-削除し、personal config は regular file に戻します。legacy の per-skill farm は列挙せず、
-`~/.agents/skills` の AgentCanon-owned directory link だけを削除します。
-旧版の未公開 spool があれば保存し、archive readback を確認してから退役します。`docker system prune`
-は使いません。
+`bootstrap.sh ... update` と `sync` はホスト上で配布を更新します。
+`uninstall` は所有するリンクとscheduler設定のみを外します。
+旧常駐環境・volume・未公開spoolは自動で読取・移行・削除しません。
+必要な旧データは別途、旧版と正規archive ownerで明示的に回収します。
 
 ## AgentCanon を編集する場合
 

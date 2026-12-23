@@ -503,28 +503,20 @@ skill_families:
         - ["agent-canon", "pr"]
         - ["agentcanon", "ソース", "更新"]
   - id: agent-canon-bootstrap
-    purpose: Own the explicit host-controlled lifecycle of one shared non-root AgentCanon Python, Rust, and LSP tool runtime, for legacy archive backlog and installation. Native evaluation does not use that runtime.
+    purpose: Distribute AgentCanon instructions, skills, roles and the native CLI on the host.
     canonical_doc: agents/skills/agent-canon-bootstrap.md
     shim: .codex/personal/skills/agent-canon-bootstrap/SKILL.md
     discovery:
       name: agent-canon-bootstrap
-      description: "Install, run or inspect shared AgentCanon tools and LSPs."
+      description: "Install, update or remove AgentCanon host distribution."
     routing:
       stage_policy: active
-      reason: AgentCanon distribution or legacy archive backlog is in scope
+      reason: AgentCanon host distribution is in scope
       triggers:
         - ["agent-canon", "bootstrap"]
         - ["agentcanon", "bootstrap"]
         - ["bootstrap.sh", "agent-canon"]
-        - ["shared", "tool", "runtime"]
-        - ["resident", "tool", "container"]
-        - ["agent-canon", "tool", "run"]
-        - ["target", "registry", "agent-canon"]
-        - ["agent-canon", "LSP", "container"]
-        - ["agent-canon-log", "eval"]
         - ["AgentCanon", "副作用", "分離"]
-        - ["AgentCanon", "ツール", "コンテナ"]
-        - ["AgentCanon", "評価", "収集"]
   - id: repository-topic-clone
     purpose: Create, reuse, merge, publish, and clean task checkouts with standard Git.
     canonical_doc: agents/skills/repository-topic-clone.md

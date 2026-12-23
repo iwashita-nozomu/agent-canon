@@ -23,7 +23,7 @@ Graph build/status bind explicit producer replay and reject content change. Quer
 
 ## Boundary
 
-The resident is a tool environment, not the project runner. Use [the runtime contract](bootstrap-runtime.md#hostcontainer-activation-boundary) and [archive boundary](runtime-log-archive.md) for read-only source, external evidence, outputs and credentials.
+AgentCanon has no managed runtime service. Use [the runtime contract](bootstrap-runtime.md#hostcontainer-activation-boundary) and [archive boundary](runtime-log-archive.md) for read-only source, external evidence, outputs and credentials.
 
 ## Validation
 

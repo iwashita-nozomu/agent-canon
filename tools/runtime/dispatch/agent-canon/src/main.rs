@@ -199,9 +199,6 @@ fn main() {
         std::process::exit(theorem_graph_circularity_check::run(&args[2..]));
     }
 
-    if args.len() >= 2 && args[1] == "bootstrap-runtime" {
-        std::process::exit(agent_canon::bootstrap_runtime::run(&args[2..]));
-    }
     if args.len() >= 2
         && ["oop-python-readability", "oop-cpp-readability"].contains(&args[1].as_str())
     {

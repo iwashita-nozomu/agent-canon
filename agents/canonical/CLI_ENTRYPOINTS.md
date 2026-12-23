@@ -6,7 +6,7 @@ contract reference
 responsibility Defines the sole Host entrypoint and typed command routes for the standalone AgentCanon runtime.
 upstream implementation ../../bootstrap.sh owns Host lifecycle admission
 upstream design ../../documents/runtime/bootstrap-runtime.md owns runtime, target, eval, and cleanup semantics
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/bootstrap_runtime.rs implements the command family
+downstream implementation ../../bootstrap/host/lifecycle/entrypoint.sh implements host distribution
 downstream design ./CODEX_WORKFLOW.md consumes task and closeout routes
 @dependency-end
 -->
@@ -36,7 +36,7 @@ owner](../../documents/runtime/runtime-log-archive.md) to publish evidence.
 ## Closeout
 
 Use [cleanup and recovery](../../CONTAINER_OPERATIONS.md#cleanup-and-recovery)
-for authorized maintenance. Normal tasks share the running installation.
+for authorized maintenance. No runtime service is required.
 
 Project builds, tests, GPU selection, and application dependencies remain
 project-owned and do not run through this tool container.

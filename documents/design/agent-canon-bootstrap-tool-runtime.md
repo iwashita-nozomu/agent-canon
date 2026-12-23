@@ -1,174 +1,64 @@
-# AgentCanon Bootstrap And Tool Runtime
 <!--
 @dependency-start
-contract design
-responsibility Defines the host bootstrap, shared AgentCanon tool runtime, external artifact boundary, skill installation, eval publication, and migration contract.
-upstream design ../../README.md standalone AgentCanon source entrypoint and user journey
-upstream design ../runtime/runtime-log-archive.md agent-canon-log publication and append-only archive policy
-upstream design ../../agents/skills/agent-canon-update.md AgentCanon source and parent integration workflow
-upstream implementation ../../tools/runtime/dispatch/agent-canon/src/environment_dependencies.rs native dependency planning and image installation logic
-upstream implementation ../../tools/runtime/dispatch/agent-canon/src/runtime_log_archive.rs existing archive publication owner
-downstream implementation ../../bootstrap.sh host bootstrap entrypoint
-downstream implementation ../../bootstrap/container/image/Dockerfile shared Python, Rust, and native CLI tool image
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/bootstrap_runtime.rs resident container lifecycle and mount registry
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/runtime_boundary.rs external runtime artifact boundary
-downstream implementation ../../.github/workflows/agent-canon-native-release.yml builds and publishes native CLI archives
+contract agent-runtime
+responsibility Defines host distribution and the boundary of independent native tools.
+upstream implementation ../../bootstrap.sh host distribution entrypoint
+downstream implementation ../../bootstrap/host/lifecycle/entrypoint.sh host distribution
+downstream design ../runtime/bootstrap-runtime.md user operations
+downstream design ../runtime/runtime-log-archive.md archive publication
 @dependency-end
 -->
 
-この文書は `iwashita-nozomu/agent-canon#841` の実装正本です。
-`iwashita-nozomu/agent-canon#821` は prebuilt artifact の build / distribution
-だけを所有し、この文書は local bootstrap、tool runtime、skill、eval、cleanup を
-所有します。Template の source-free 化は下流の別 PR とし、AgentCanon merge 後に
-実施します。
+# AgentCanon Bootstrap And Tool Environment
 
-## Reader Map
-
-Use this for bootstrap distribution, runtime ownership, mounts, generations and host capability boundaries; [operator guide](../runtime/bootstrap-runtime.md) owns execution and recovery steps.
-
-## Native CLI Distribution
-
-Public native commands ship in per-OS/architecture zip/tar.gz with executable, LICENSE, source/toolchain provenance and archive/resource checksums. Basic native commands run without checkout, user Cargo or Docker. `tools/bin/agent-canon` uses `AGENT_CANON_NATIVE_BIN` or crate `target/{release,debug}` without auto-building. External programs run directly in their owning environment. The optional Python 3.10+ feedback adapter under `share/agent-canon` handles private spool I/O; publication stays with the shared runtime owner.
-
-## Responsibility Boundary
-
-Host owns native CLI, bootstrap, Git/GitHub/Docker/Codex adapters and the operation allowlist. The single shared tool container runs catalog dispatch against allowlisted targets and external runtime, never product execution. Product images, dependencies and tests stay with the project. No Docker socket, SSH agent, token or host home mounts; no arbitrary Host shell; no secrets, auth headers or credential paths in stdout, receipts, Eval or logs.
-
-## Runtime And Cache Roots
-
-`--control-parent-root` selects one installation control root (not cwd or project root). Its ignored `.runtime/` is the only bootstrap-owned, rebuildable runtime state; host does not accept a separate runtime override. Keep evaluation/report/SQLite/log/analysis output in declared external runtime, with no source, `$HOME/.local` or `$HOME/.cache` fallback. The private log clone is `<install-root-parent>/agent-canon-log`. Projects share `mounts.toml`, container ID and image digest; existing Docker owner at another root returns `shared_runtime_owned_elsewhere`, not a second instance.
-
-| Runtime surface | Role |
-| --- | --- |
-| `current-generation`, `rollback-generation`, `lifecycle.lock`, `mounts.toml` | Host generation/admission state |
-| `codex-home/`, `spool/`, `cache/{cargo,pycache,tool-metadata}/` | Tool state, archive queue, reinstallable caches |
-| `tasks/<task-id>/{tmp,locks,reports,logs,receipts}` | Scoped work |
-| `container-runtime/` | Sticky 01777 exchange, no credentials/control state |
-| `source-sync/source-sync.json` | Host-written, resident read-only |
-
-Bootstrap alone manages these fixed paths. `runtime_boundary.rs` rejects source-local artifacts; analysis is read-only, telemetry external, and tool mutation needs explicit target capability.
+See [the host distribution contract](../runtime/bootstrap-runtime.md). Bootstrap
+is a host Git/native-release/link maintenance adapter. Each project owns
+its own execution and dependency environment; AgentCanon owns no resident,
+target registration, task admission, GPU dispatch, or project launcher.
 
 ## Top-Level Bootstrap
 
-The native CLI bypasses `bootstrap.sh`; [operator routes](../runtime/bootstrap-runtime.md#one-command-family) use installed absolute bootstrap, explicit install/control root; archive collection binds the current checkout for that request. Host Docker/Git adapters launch the resident controller through `docker exec`; Docker absence is typed `runtime_unavailable`, never a host Python/Cargo fallback.
-
-Ordinary install/update distribute host configuration. Sync updates installed main and native distribution without replacing a resident. Explicit archive start/status maintain their image state. GC dry-run does no setup/chmod; real GC under the lock deletes only stale owned exact IDs/references and joins Host and resident GC in the receipt.
-
-Project mounts are scoped to archive collection requests and are read-only. No project registration or generic command launcher is provided.
+Install/update/sync distribute canonical instructions, skills, roles and the
+native CLI. Start standard Codex directly. External skills are acquired only
+when selected. Project execution uses its own Make/Compose or scheduler.
 
 ## Bootstrap Manifest
 
-[`bootstrap/host/manifest.toml`](../../bootstrap/host/manifest.toml) owns image, process/task limits, quota, link placement and archive lease. It distinguishes current/rollback/in-use/pre-existing/gc-eligible; archive policy belongs to `agent-canon-log`, bootstrap only owns local spool, lease and receipt.
-
-Host owns Docker CLI/daemon/context/buildx, mode/architecture, UID/GID and failures; the Rust controller neither starts nor validates Docker, creates users or chooses caller identity. The host image key binds Dockerfile and `source=` inputs by [Git tree identity](../../bootstrap/container/image/digest.sh); name/labels prevent a second shared resident for the effective UID. [Container tests](../../tests/tools/test_bootstrap_container_contract.py) exercise these ownership boundaries.
-
-Rollback remains an archive image lifecycle operation; no project mount registry is maintained.
+The [host manifest](../../bootstrap/host/manifest.toml) retains archive transport
+size limits only; these protect data ingestion, not execution. The optional
+[image dependency manifest](../../bootstrap/container/image/dependencies.toml)
+belongs to environment audits and native release toolchain selection.
 
 ## Container Image
 
-Build one digest-pinned Ubuntu 24.04 image per supported platform. `bootstrap/container/image/Dockerfile` runs one apt update and installs manifest dependencies in one layer, then assets/materializer and native CLI/Python provider at `/usr/local/bin`. Keep offline Rust tooling/Cargo archives and indices; install loads them into shared cache, not a project/task image, container, venv, toolchain or volume. BuildKit owns compilation cache.
+The optional developer Dockerfile may be built explicitly by its owner; native
+distribution and CI evaluation never require it. No health daemon, resident
+CMD, image generation registry or runtime volume controller is maintained.
 
-Receipts bind manifest, observed Rust source, Cargo.lock and binary digest/version. Image keys cover Dockerfile, context exclusions and declared inputs; CI runs shared tools on each supported image before release. Explicit archive image operations select the keyed image and verify their tools. No legacy editor/post-create/GPU/Compose/workspace setup is included.
+## Mount Registry And Generation Transaction
 
-Required runtime options: `--read-only --cap-drop=ALL --security-opt=no-new-privileges --network=none --cpus=2 --memory=4g --pids-limit=512` plus tmpfs `/tmp`. Mount source read-only at `/opt/agent-canon/source`, and writable cache at `/var/lib/agent-canon/cache`. Run shipped tools from `/usr/local/bin`.
-
-## Archive Image Generation Transaction
-
-Mount only the current collection checkout read-only for that request, never all home/workspace. Under external `lifecycle.lock`, enter `maintenance_pending`, close admission, read back zero active tasks, validate realpath/symlink/mode/collisions, stop old and verify absence, start and check candidate health/exact mounts, atomically switch `current-generation`, then reopen as ready. Task launch reserves generation/task ID/slot and increments active count under the same lock; no admission in `maintenance_pending`, `quiescing` or `runtime_unavailable`. Active tasks wait within limit or return `mount_update_blocked` without container change.
-
-Old-stop failure returns `old_generation_stop_failed` without pointer switch. On candidate failure quarantine it, restart recorded old manifest, read it back before admission, and keep old pointer. If restart fails, return `runtime_unavailable` with absence/quarantine/pointer recorded. Old and candidate never run together. Separate per-task cwd/tmp/locks/reports/logs/receipts; 30-min timeout and 10-s SIGTERM→SIGKILL grace; reclaim stale processes/locks against receipt.
-
-No rootless/rootful fork or Docker preflight. Host state/lock/archive/Codex home remain in 0700 runtime root; only sticky 01777 `container-runtime/` is rw in resident, with sanitized task I/O and no credentials, Git state or control manifest. Host/caller owns process identity.
-
-## Command Compatibility And Catalog Cutover
-
-既存 Rust first-class command は維持します。
-
-```bash
-agent-canon docs check ...
-agent-canon structured-analysis ...
-```
-
-Python tool は flat executable を増やさず、次の namespace を使います。
-
-External tools and project execution are not owned by AgentCanon. The only retained private execution route is its own archived Issue receipt staging, which accepts a fixed body-free native operation. The catalog is documentation; native Codex owns session launch and hook invocation.
-
-## Shell/Container Adapter Registry
-
-Bootstrap v1 の Host adapter operation は次の enum だけです。
-
-```text
-docker.image.ensure
-docker.image.inspect
-docker.image.remove-owned
-docker.container.create
-docker.container.start
-docker.container.stop
-docker.container.remove-owned
-docker.container.inspect
-git.target.head
-git.target.status
-git.archive.clone
-git.archive.fetch
-git.archive.commit
-git.archive.push
-git.archive.readback
-embedding.https.request
-```
-
-Issue/PR/comment など GitHub 操作は Bootstrap の authority に含めず、Host workflow
-の GitHub owner が実行します。上記の Docker/Git 操作は Host shell が実行し、
-`tools/runtime/dispatch/agent-canon/src/bootstrap_runtime.rs` は Docker argv を発行しません。Host
-entrypoint は `agent-canon bootstrap-runtime` を resident container の `docker exec` で起動し、
-shell fragment ではなく固定された Docker argv と exact path を扱います。
-receipt は operation、digest、byte count、exitだけを
-保存し、secret、header、raw embedding payload を保存しません。
-redaction test に canary secret を渡し、stdout/stderr/receipt/eval/spool の byte scan で
-
-resident container は `network=none` を維持します。local embedding は container
-内で実行し、remote embedding は `embedding.https.request` だけを使います。
-呼び出しは `AGENT_CANON_EMBEDDING_ALLOWED_ENDPOINTS` の明示許可を必須とし、allowlisted HTTPS
-endpoint/provider/model、data-egress purpose、source content digest、item/byte count を
-receipt に残します。endpoint への raw `curl`、arbitrary URL、redirect、container
-network は許可しません。
-
-container/Host 間は runtime root 内の task-scoped request/response directory を使い、
-schema、owner UID、mode 0600、nonce、deadline、request digest を照合します。
-`embedding.rs` の remote-provider raw `curl` は request envelope 書込みと
-response digest readback へ置換し、Host adapter が HTTPS を実行します。
-stale/replayed/mismatched response は受理しません。
-
-## Mutation Capability
-
-Analysis runs with source read-only; explicit target writes need their own capability. `RuntimeArtifactBoundary` atomically publishes to authorized external/declared roots and refuses implicit source-local output. Only `runtime_spool_boundary` admits archive transaction locks/spool in approved external runtime or the exact bootstrap-owned `<source>/.runtime/{locks,spool}`. Other source children, other roots, symlinks and `.runtime/archive/` stay denied; archive/report output targets the explicit external archive clone.
-
-## Skill Installation
-
-The user owns Codex home and session startup. The distribution does not create its own isolated session runtime.
-
-Host install/update with explicit `$HOME` manages the configured Skill projections and individual agent/config files. See [runtime operations](../runtime/bootstrap-runtime.md) for the current placement and migration/uninstall behavior. Preserve unrelated hooks, auth, sessions, history, cache, plugins, rules, MCP, TUI/trust, other links and regular paths. Normal Git updates need no relinking. Report that existing sessions are not refreshed automatically and verify the selected surfaces in a new session. Project `AGENTS.md` remains project-owned.
+Retired. Preserve original legacy state. Any authorized migration is a separate
+operation with the prior installed revision, original source identity and the
+existing archive owner. Do not interpret status as permission to cleanup.
 
 ## Eval Collection And agent-canon-log
 
-Native main CI collects the existing role evaluator in a standard Actions
-artifact. The existing `runtime-log-archive-git` owner verifies provenance,
-source identity, counts, original bytes and remote ref/tree/blob readback.
-Do not launch evaluations through bootstrap. Preserve legacy pending spools
-for explicit old-version export and normal archive publication.
+Main CI uses the native role evaluator on a standard runner. Evidence remains
+external; the existing archive owner validates source identity, original bytes,
+remote ref/tree/blob and retries. Body-free Issue receipt staging uses the
+caller-owned host spool without a subprocess launcher. Only receipts for the
+selected source repository are automatically archived.
 
 ## Tracked Reports Migration
 
-Classify tracked `reports/` as generated output, durable evidence or canonical source. Archive runtime output only after every writer uses external storage; read back SHA-256, archive commit and remote blob before deleting in a separate change. Keep design evidence as canonical source or immutable archive locator. On failure retain source and spool.
-
-## Implementation Write Set
-
-The [original plan](https://github.com/iwashita-nozomu/agent-canon/blob/8b81764fe0b926cba10c2bfa8a657b0445402fa4/documents/design/agent-canon-bootstrap-tool-runtime.md#implementation-write-set) is history; current boundaries are in the dependency header and owner sections.
+Classify tracked reports as generated output, durable evidence or canonical
+source. Archive runtime output only after writers use external storage; read
+back source SHA-256, archive commit and remote blob before removing a source
+copy in a separately authorized change. Preserve design evidence and raw data
+under their owners. Unknown legacy volume contents remain untouched.
 
 ## Validation
 
-Verify shared generation across projects, task vs target-change contention, zero tasks before changing target, new-generation liveness, preserved stop state, source unchanged, archive readback and only owned cleanup. Existing native runtime, container contract and log archive tests own those checks.
-
-## Reviewer Finding Closure
-
-Design and implementation findings are tracked in repository-qualified
-`iwashita-nozomu/agent-canon#841`; validation rechecks only evidence invalidated by the current diff.
+Verify surviving public host distribution, source synchronization, native
+evaluation, and archive readback. Do not retain tests for deleted lifecycle
+or dispatch contracts.

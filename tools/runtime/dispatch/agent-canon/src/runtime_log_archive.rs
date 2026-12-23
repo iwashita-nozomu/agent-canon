@@ -1863,6 +1863,16 @@ fn prepare_eval_bundle(
         RuntimeArtifactBoundary::for_source(&context.source_root, Some(&runtime_root), false)
             .map_err(|error| ArchiveError::new("eval_spool_invalid", error))?;
     let pairs = eval_bundle_files(spool_root, run_id, &spool_boundary)?;
+    prepare_immutable_archive_pairs(transaction, pairs)
+}
+
+type ArchiveFile = (PathBuf, PathBuf, Vec<u8>);
+
+fn prepare_immutable_archive_pairs(
+    transaction: &PreparedArchiveTransaction,
+    pairs: Vec<ArchiveFile>,
+) -> Result<(Vec<PathBuf>, usize), ArchiveError> {
+    let context = &transaction.context;
     let archive_boundary =
         RuntimeArtifactBoundary::for_source(&context.canon_root, Some(&context.archive_root), true)
             .map_err(|error| ArchiveError::new("archive_root_invalid", error))?;
@@ -1905,6 +1915,48 @@ fn prepare_eval_bundle(
         .map(|(_, path, _)| context.archive_root.join(path))
         .collect::<Vec<_>>();
     Ok((required, new_pairs.len()))
+}
+
+// Issue publication receipts are already staged by the native writer. Only
+// the source repository's own metadata-only receipts enter this transaction.
+// Raw feedback, knowledge, legacy volumes and foreign repository spools are
+// not traversed, copied or removed by this path.
+fn prepare_host_issue_receipts(
+    transaction: &PreparedArchiveTransaction,
+) -> Result<Vec<PathBuf>, ArchiveError> {
+    let context = &transaction.context;
+    let remote = source_remote(&context.source_root)
+        .map_err(|error| ArchiveError::new("source_identity_preflight_failed", error.to_string()))?;
+    let identity = normalize_remote(&remote)
+        .map_err(|error| ArchiveError::new("source_identity_preflight_failed", error.to_string()))?;
+    let Some(repository) = identity.strip_prefix("github.com/") else {
+        return Ok(Vec::new());
+    };
+    let destination = safe_archive_relative_path(&format!("feedback/issue-packets/published/{repository}"))?;
+    let runtime = archive_runtime_root(context)?;
+    let boundary = RuntimeArtifactBoundary::for_source(&context.source_root, Some(&runtime), false)
+        .map_err(|error| ArchiveError::new("private_feedback_spool_invalid", error))?;
+    let source = boundary.resolve(&Path::new("spool/private-feedback").join(&destination))
+        .map_err(|error| ArchiveError::new("private_feedback_spool_invalid", error))?;
+    match fs::symlink_metadata(&source) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) => return Err(ArchiveError::new("private_feedback_spool_invalid", error.to_string())),
+        Ok(metadata) if metadata.is_dir() && !metadata.file_type().is_symlink() => {},
+        Ok(_) => return Err(ArchiveError::new("private_feedback_spool_invalid", "receipt directory")),
+    }
+    let pairs = collect_eval_files(&boundary, &source, &destination)?;
+    for (_, relative, bytes) in &pairs {
+        let value: Value = serde_json::from_slice(bytes)
+            .map_err(|_| ArchiveError::new("private_feedback_receipt_invalid", "receipt JSON"))?;
+        let number = value.get("number").and_then(Value::as_str).unwrap_or_default();
+        if !agent_canon::issue_sync::valid_publication_receipt(&value)
+            || value.get("repository").and_then(Value::as_str) != Some(repository)
+            || *relative != destination.join(format!("{number}.json")) {
+            return Err(ArchiveError::new("private_feedback_receipt_invalid", "receipt identity"));
+        }
+    }
+    let (required, _) = prepare_immutable_archive_pairs(transaction, pairs)?;
+    Ok(required)
 }
 
 fn command_archive_eval(
@@ -2072,6 +2124,7 @@ fn command_sync(context: &ArchiveContext, options: &CommandOptions) -> Result<i3
             summary.skipped
         );
     }
+    let issue_receipts = prepare_host_issue_receipts(&transaction)?;
     let mut receipt =
         publish_prepared_archive(&transaction, options.value("message"), no_pull, no_push);
     receipt.dedup_index_sha256 = ingest.index_sha256.clone();
@@ -2099,6 +2152,10 @@ fn command_sync(context: &ArchiveContext, options: &CommandOptions) -> Result<i3
             return Ok(1);
         }
         _ => {}
+    }
+    if !issue_receipts.is_empty() {
+        verify_remote_archive_readback(context, &receipt, &issue_receipts)?;
+        println!("RUNTIME_LOG_ARCHIVE_HOST_ISSUE_RECEIPTS={}", issue_receipts.len());
     }
     drop(transaction);
     if include_main_evals {

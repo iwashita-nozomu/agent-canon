@@ -13,7 +13,6 @@
 from __future__ import annotations
 
 import re
-import stat
 import subprocess
 from pathlib import Path
 
@@ -32,8 +31,7 @@ def test_dockerfile_is_digest_pinned_without_agentcanon_user_policy() -> None:
     assert "AGENT_CANON_RUNTIME_UID" not in text
     assert "AGENT_CANON_RUNTIME_GID" not in text
     assert "USER agentcanon" not in text
-    assert 'ENTRYPOINT ["/usr/local/bin/agent-canon-container-entrypoint"]' in text
-    assert 'CMD ["resident"]' in text
+    assert 'CMD ["bash"]' in text
     assert "rootless" not in text.lower()
     digests = re.findall(r"@sha256:([0-9a-f]{64})(?:\s|$)", text, re.MULTILINE)
     assert len(digests) == 1
@@ -49,7 +47,7 @@ def test_dockerfile_is_digest_pinned_without_agentcanon_user_policy() -> None:
     assert "CARGO_TARGET_DIR=/var/lib/agent-canon/cache/cargo-target" in text
     assert "test -x" not in text
     assert "command -v" not in text
-    assert "HEALTHCHECK" in text
+    assert "HEALTHCHECK" not in text
     assert "COPY --from=" not in text
     assert "/.devcontainer/" not in text
 
@@ -113,47 +111,8 @@ def test_dockerfile_does_not_pull_project_or_host_tooling() -> None:
     assert " git " in text
 
 
-def test_entrypoint_is_executable_and_has_strict_health_dispatch() -> None:
-    mode = ENTRYPOINT.stat().st_mode
-    assert mode & stat.S_IXUSR
-    assert mode & stat.S_IXGRP
-    assert mode & stat.S_IXOTH
-    text = ENTRYPOINT.read_text(encoding="utf-8")
-    assert "set -euo pipefail" in text
-    assert 'case "${1:-}" in' in text
-    assert "health|--healthcheck)" in text
-    assert '[[ "${uid}" == "0" ]]' not in text
-    assert (
-        "usage: $0 health | resident | activate | verify-tools"
-        in text
-    )
-    assert 'exec "$@"' not in text
-    assert "sleep infinity" in text
-    assert "resident)" in text
-    assert "activate|compile)" in text
-    assert "verify-tools)" in text
-    subprocess.run(["bash", "-n", str(ENTRYPOINT)], check=True)
 
 
-def test_entrypoint_rejects_untyped_command_and_accepts_typed_resident() -> None:
-    rejected = subprocess.run(
-        ["bash", str(ENTRYPOINT), "sleep", "infinity"],
-        check=False,
-        capture_output=True,
-        text=True,
-    )
-    assert rejected.returncode == 64
-    assert "resident" in rejected.stderr
-
-    # Do not leave a test sleep process behind; timeout proves the resident
-    # route entered its long-lived command and is terminated by the harness.
-    resident = subprocess.run(
-        ["timeout", "0.2", "bash", str(ENTRYPOINT), "resident"],
-        check=False,
-        capture_output=True,
-        text=True,
-    )
-    assert resident.returncode == 124
 
 
 

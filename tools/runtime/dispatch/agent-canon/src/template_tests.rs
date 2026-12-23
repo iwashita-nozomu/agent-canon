@@ -140,11 +140,6 @@ roots = ["templates/experiments"]
     );
     write(
         &source,
-        "tools/runtime/dispatch/agent-canon/src/bootstrap_runtime.rs",
-        b"# runtime\n",
-    );
-    write(
-        &source,
         ".codex/hooks.json",
         br#"{"hooks":{"UserPromptSubmit":[{"hooks":[{"type":"command","command":"old"}]}],"PostToolUse":[{"hooks":[{"type":"command","command":"old"}]}]}}"#,
     );

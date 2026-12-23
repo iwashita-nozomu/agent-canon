@@ -336,7 +336,7 @@ fn cli_preserves_unique_prefix_equals_and_rejects_flag_values() {
 
 #[cfg(unix)]
 #[test]
-fn failed_resident_preflight_preserves_packet_before_any_github_operation() {
+fn failed_host_spool_preflight_preserves_packet_before_any_github_operation() {
     use std::os::unix::fs::PermissionsExt;
     let root = fixture();
     assert!(Command::new("git")
@@ -375,36 +375,31 @@ fn failed_resident_preflight_preserves_packet_before_any_github_operation() {
     )
     .unwrap();
     let trace = private.path().join("commands");
-    let bootstrap = private.path().join("bootstrap.sh");
-    fs::write(
-        &bootstrap,
-        "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$TRACE\"\nexit 9\n",
-    )
-    .unwrap();
-    fs::set_permissions(&bootstrap, fs::Permissions::from_mode(0o700)).unwrap();
-    let source = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .ancestors()
-        .nth(4)
-        .unwrap();
+    let runtime = private.path().join("runtime");
+    let request = runtime.join("spool/private-feedback/sync-request.json");
+    fs::create_dir_all(request.parent().unwrap()).unwrap();
+    fs::write(&request, b"invalid request").unwrap();
+    let gh = private.path().join("gh");
+    fs::write(&gh, "#!/bin/sh\nprintf called > \"$TRACE\"\nexit 9\n").unwrap();
+    fs::set_permissions(&gh, fs::Permissions::from_mode(0o700)).unwrap();
+    let path = std::env::join_paths(std::iter::once(private.path().to_path_buf()).chain(
+        std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()),
+    )).unwrap();
     let result = Command::new(env!("CARGO_BIN_EXE_agent-canon"))
         .args(["issue-sync", "--sync-pending", "--log-root"])
         .arg(&log)
         .arg("--runtime-root")
-        .arg(private.path().join("runtime"))
+        .arg(&runtime)
         .current_dir(root.path())
-        .env("AGENT_CANON_SOURCE_ROOT", source)
-        .env_remove("AGENT_CANON_ROOT")
-        .env("AGENT_CANON_BOOTSTRAP", &bootstrap)
+        .env("PATH", path)
         .env("TRACE", &trace)
         .output()
         .unwrap();
     assert_eq!(result.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&result.stderr).contains("issue_receipt_route_unavailable"));
     assert!(pending.is_file());
-    let args = fs::read_to_string(trace).unwrap();
-    assert!(args.contains("tool\nrun\n--root\n"));
-    assert!(args.contains("issue-sync\n--\n--receipt-preflight\n"));
-    assert!(args.contains("--checkout-repository\nowner/repo\n"));
+    assert!(!trace.exists(), "GitHub was called despite invalid local receipt spool");
+    assert_eq!(fs::read(&request).unwrap(), b"invalid request");
 }
 
 #[cfg(unix)]
@@ -490,12 +485,23 @@ fn retry_uses_exact_readback_and_keeps_packet_when_receipt_staging_fails() {
     )
     .unwrap();
     let gh = private.path().join("gh");
-    fs::write(&gh,"#!/bin/sh\nprintf '%s ' \"$@\" >> \"$TRACE\"\nprintf '\\n' >> \"$TRACE\"\ncase \"$2\" in list) printf '[{\"number\":42}]\\n';; view) /bin/cat \"$RECORD\";; *) exit 77;; esac\n").unwrap();
-    let bootstrap = private.path().join("bootstrap.sh");
-    fs::write(&bootstrap,"#!/bin/sh\nprintf '%s ' \"$@\" >> \"$TRACE\"\nprintf '\\n' >> \"$TRACE\"\ncase \" $* \" in *' --stage-publication-receipt '*) exit \"$STAGE_EXIT\";; *) exit 0;; esac\n").unwrap();
-    for script in [&gh, &bootstrap] {
-        fs::set_permissions(script, fs::Permissions::from_mode(0o700)).unwrap();
-    }
+    let runtime = private.path().join("runtime");
+    let conflicting_receipt = runtime.join("spool/private-feedback/feedback/issue-packets/published/owner/repo/42.json");
+    fs::write(&gh, r#"#!/bin/sh
+printf '%s ' "$@" >> "$TRACE"
+printf '\n' >> "$TRACE"
+case "$2" in
+ list) printf '[{"number":42}]\n';;
+ view)
+   if [ "$STAGE_EXIT" != 0 ]; then
+     mkdir -p "$(dirname "$CONFLICT")"
+     printf 'invalid receipt' > "$CONFLICT"
+   fi
+   /bin/cat "$RECORD";;
+ *) exit 77;;
+esac
+"#).unwrap();
+    fs::set_permissions(&gh, fs::Permissions::from_mode(0o700)).unwrap();
     let trace = private.path().join("trace");
     let source = Path::new(env!("CARGO_MANIFEST_DIR"))
         .ancestors()
@@ -510,13 +516,13 @@ fn retry_uses_exact_readback_and_keeps_packet_when_receipt_staging_fails() {
             .args(["issue-sync", "--sync-pending", "--log-root"])
             .arg(&log)
             .arg("--runtime-root")
-            .arg(private.path().join("runtime"))
+            .arg(&runtime)
             .current_dir(root.path())
             .env("PATH", &path)
             .env("TRACE", &trace)
             .env("RECORD", &record)
             .env("STAGE_EXIT", stage_exit)
-            .env("AGENT_CANON_BOOTSTRAP", &bootstrap)
+            .env("CONFLICT", &conflicting_receipt)
             .env("AGENT_CANON_SOURCE_ROOT", source)
             .env_remove("AGENT_CANON_ROOT")
             .output()
@@ -531,6 +537,8 @@ fn retry_uses_exact_readback_and_keeps_packet_when_receipt_staging_fails() {
     );
     assert!(String::from_utf8_lossy(&failed.stderr).contains("issue_receipt_write_failed"));
     assert!(pending.is_file());
+    assert_eq!(fs::read(&conflicting_receipt).unwrap(), b"invalid receipt");
+    fs::remove_file(&conflicting_receipt).unwrap();
     let succeeded = invoke("0");
     assert!(
         succeeded.status.success(),
@@ -540,7 +548,9 @@ fn retry_uses_exact_readback_and_keeps_packet_when_receipt_staging_fails() {
     assert!(!pending.exists());
     let trace = fs::read_to_string(trace).unwrap();
     assert!(!trace.contains("issue create"));
-    assert!(trace.contains("--receipt-action noop"));
+    let receipt: Value = serde_json::from_slice(&fs::read(&conflicting_receipt).unwrap()).unwrap();
+    assert_eq!(receipt["action"], "noop");
+    assert!(receipt.get("body").is_none());
     assert!(!trace.contains("Issue body"));
 }
 

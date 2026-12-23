@@ -415,6 +415,47 @@ fn archive_retention_reports_and_eval_publication_preserve_contracts() {
 }
 
 #[test]
+fn host_issue_receipts_use_the_existing_repository_archive_without_a_resident() {
+    let (temporary, source, canon, archive, runtime, _) = fixture();
+    let remote = bare_archive_remote(temporary.path());
+    let stage = |repository: &str| {
+        let url = format!("https://github.com/{repository}/issues/45");
+        let output = Command::new(NATIVE)
+            .args(["issue-sync", "--repo", repository, "--stage-publication-receipt",
+                   "--receipt-number", "45", "--receipt-url", &url,
+                   "--receipt-state", "open", "--receipt-action", "create"])
+            .arg("--runtime-root").arg(&runtime)
+            .current_dir(&source).output().unwrap();
+        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+        PathBuf::from(serde_json::from_slice::<serde_json::Value>(&output.stdout).unwrap()["receipt"]
+            .as_str().unwrap())
+    };
+    let current = stage("example/source");
+    let other = stage("example/other");
+    let raw = runtime.join("spool/private-feedback/raw/preserved.txt");
+    fs::create_dir_all(raw.parent().unwrap()).unwrap();
+    fs::write(&raw, b"synthetic raw feedback, must stay local").unwrap();
+    let bytes = fs::read(&current).unwrap();
+    let run = || archive_command(&source, &canon, &archive, &runtime,
+                                   remote.to_str().unwrap(), &["sync", "--no-agent-reports"], None);
+    let first = run();
+    assert!(first.status.success(), "{}", String::from_utf8_lossy(&first.stderr));
+    let output = String::from_utf8_lossy(&first.stdout);
+    let branch = output.lines().find_map(|line| line.strip_prefix("RUNTIME_LOG_ARCHIVE_BRANCH=")).unwrap();
+    let relative = "feedback/issue-packets/published/example/source/45.json";
+    let published = git(&remote, &["show", &format!("refs/heads/{branch}:{relative}")]);
+    assert_eq!(published.as_bytes(), &bytes);
+    assert!(!archive.join("feedback/issue-packets/published/example/other/45.json").exists());
+    assert!(!archive.join("raw/preserved.txt").exists());
+    assert_eq!(fs::read(&current).unwrap(), bytes);
+    assert!(other.is_file() && raw.is_file());
+    let head = git(&remote, &["rev-parse", &format!("refs/heads/{branch}")]);
+    let retry = run();
+    assert!(retry.status.success(), "{}", String::from_utf8_lossy(&retry.stderr));
+    assert_eq!(git(&remote, &["rev-parse", &format!("refs/heads/{branch}")]), head);
+}
+
+#[test]
 fn sync_publishes_to_the_selected_local_archive_branch_and_reads_back_clean_state() {
     let (temporary, source, canon, archive, runtime, _) = fixture();
     let root = temporary.path();
