@@ -3,7 +3,7 @@
 <!--
 @dependency-start
 contract reference
-responsibility Documents the standalone AgentCanon source repository and its shared tool runtime entrypoint.
+responsibility Documents the standalone AgentCanon source repository and host installation entrypoint.
 upstream design PHILOSOPHY.md design-time philosophy
 upstream design AGENTS.md source-tree instruction entrypoint
 upstream design documents/runtime/bootstrap-runtime.md bootstrap and tool-runtime user contract
@@ -11,8 +11,7 @@ downstream design CONTAINER_OPERATIONS.md container operation policy
 @dependency-end
 -->
 
-この repository は AgentCanon の正本です。policy、workflow、skill、role、validation
-contract、Python/Rust tool の source を所有します。project の domain code、project の
+この repository は AgentCanon の正本です。共通指示・workflow・skill・role・固有の検証契約とCLIを所有します。project の domain code、project の
 build/test、GitHub Issue/PR、GPU 実行は所有しません。AgentCanon は parent repository に
 vendor するものではなく、必要な作業時に明示的な development clone を作成して扱います。
 
@@ -64,8 +63,7 @@ CLI usable on Ubuntu 22.04 and newer glibc environments.
 The archive supplies AgentCanon itself. Commands that invoke external CLIs need
 those providers on PATH in their owning environment. Bootstrap does not install
 or execute project providers.
-Docs commands include their default Markdown/link settings. Existing project
-settings take precedence, so a fresh project needs no AgentCanon config tree.
+Ordinary Markdown uses the project's standard formatting and link tools.
 
 The host sync timer also updates the managed native installation at
 `~/.local/bin/agent-canon`, pointing into `~/.local/share/agent-canon/native/`.
@@ -266,7 +264,7 @@ AgentCanon's catalog documents its own capabilities; it is not a command executi
 | [eval/](eval/README.md) | Evaluation definitions, implementations, and static fixtures |
 | `tools/runtime/dispatch/agent-canon/` | Compiled AgentCanon tools |
 | `tests/` | AgentCanon mechanism tests |
-| `bootstrap/` | Shared image and lifecycle manifest used by `bootstrap.sh` |
+| `bootstrap/` | Host installation and lifecycle used by `bootstrap.sh` |
 
 The default runtime root is intentionally limited to the bootstrap-owned
 ignored directory below the install checkout:

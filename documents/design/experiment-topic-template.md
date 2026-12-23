@@ -11,7 +11,7 @@ downstream implementation ../../templates/experiments/_template/visualization.py
 downstream implementation ../../templates/experiments/_cpp_template/topic.cpp owns the native target extension point
 downstream implementation ../../templates/experiments/_cpp_template/run.py owns bounded native launch and raw readback
 downstream implementation ../../templates/experiments/_cpp_template/optional/cases.py owns the selected native CaseSpec field model
-downstream implementation ../../templates/experiments/_cpp_template/visualization.py owns native raw-output rendering
+downstream implementation ../../templates/experiments/_cpp_template/visualization.py owns the native topic visualization extension point
 downstream implementation ../../documents/contracts/template-bundle-manifest.toml exports both package sources
 downstream implementation ../../agents/skills/experiment-lifecycle.md exposes topic preparation
 downstream implementation ../../tests/tools/test_experiment_template_contracts.py validates materialized behavior
@@ -46,7 +46,7 @@ run/raw/summary path、config/provenance、run state/summary/manifest、case orc
 
 ### `visualization.py`
 
-topic 固有 renderer と requested/blocked/success を所有。選択時だけ status JSON を atomically publish し、not requested は `summary.json` にのみ記録。既定で notebook を生成しません。
+topic 固有 renderer と requested/blocked/success を所有。C++ の固定入口は研究対象に応じて実装し、生 stdout はそのまま確認して報告へ複写しません。選択時だけ status JSON を atomically publish し、not requested は `summary.json` にのみ記録。既定で notebook を生成しません。
 
 ## Run layout
 
