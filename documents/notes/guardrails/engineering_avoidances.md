@@ -12,70 +12,36 @@ upstream design README.md notes lifecycle index
 
 ## この文書の読み方
 
-- この note は、repo-wide に繰り返し避けるべき実装、設計、文書、workflow、実験運用の pattern を短く固定します。
-- `## Avoid` が本体で、根拠は `## Source`、読み直すタイミングは `## When To Re-Read` にあります。
-- 新しい worktree、Docker / CI / dependency 更新、実験 loop closeout、repo-wide workflow 整理の前に読み返します。
-- avoid list は guardrail であり、正本 policy や task-specific design packet の代替ではありません。
+横断的な失敗例の索引。正本 policy や承認済み design の代わりにしません。
 
 ## Avoid
 
-- 会話だけを根拠に実装、設計変更、文書改訂へ進める
-- 承認済み design packet があるのに、文書を読まず会話文脈、記憶、推測で実装する
-- `Implementation Source Packet` や `Design-To-Implementation Trace` がないまま worker が編集を始める
-- design artifact path、design section、または test plan item を根拠で結べない実装 slice を進める
-- design packet と repo docs / code の矛盾を worker がその場で解釈して実装する
-- `documents/`、`documents/notes/`、`references/` の context sweep をせずに着手する
-- dependency surface、導入済みライブラリ、既存実装候補を見ずに、新規 helper や新規 module を足す
-- `python/`、`tests/`、`src/`、`include/`、`lib/`、`tools/`、`scripts/` の reuse sweep をせずに新しい file や module を増やす
-- 既存実装や導入済みライブラリでは足りない理由を書かずに、完全新規実装を選ぶ
-- compatibility-preservation drift として、旧入口、旧名、旧 wrapper、旧 config route を残して caller migration を先送りする
-- duplicate implementation として、同じ責務、同じ normalized body、同じ tool behavior、同じ DSL / contract を別 path に再実装する
-- canonical owner を確認せず、互換 helper、mirror、wrapper、alternate route を足す
-- approved design と current request の矛盾を local fallback、wrapper、helper、分岐、互換 route、test 緩和で吸収し、design owner への escalation を省く
-- `git status --short --branch`、`git remote -v`、alternate route の `git config --get-regexp '^remote\\..*\\.url$'` / `.git/config` を確認せず、PR 文脈や template 名から push 先 repository を推定する
-- 過去ログ由来の user trait や task requirement を、今回の user request や現在の repository facts と混同する
-- notes、guardrails、documents、prior logs、local code / tests で解決できる曖昧さを調べずにユーザーへ戻す
-- unknown や open question を silent assumption に変換して要件を埋める
-- 欠落 file / path を見つけたときに、parent root、qualified AgentCanon source clone、明示 runtime root を確認せず、すぐ再作成、削除済み判定、repo-local 例外扱いにする
-- Spark を要件定義、詳細設計、重要レビュー、最終判断に使う
-- chunk、slice、checkpoint、subpass の完了を user request 全体の完了として報告する
-- `plan_reviewer`、`detailed_design_reviewer`、`document_flow_reviewer` を同じ instance で兼務する
-- 学術文章で `notation_definition_reviewer` や `logic_gap_reviewer` を立てずに author 自己判断だけで閉じる
-- review feedback を反映せずに次段へ handoff する
-- 正本を更新せずに runtime entrypoint だけ直す
-- host-global install を repo の正本手順にする
-- host runtime で repo-local virtual environment を作る。container runtime でも canonical tool を通さずに `venv/`、`env/`、`.conda/`、`conda-env/` や ad hoc env manager を増やす
-- agent helper、CI、review、validation、container runner、experiment helper を root `scripts/` に置く
-- partial run を正式結果として扱う
-- spot run、debug run、smoke run を比較表、method 採否、正式 report、review evidence に使う
-- correctness evidence と performance evidence を混同する
-- raw failure count だけを見て、environment noise、case mix、failure kind を分離せずに解釈する
-- success case だけを集計して、failure case、worst case、trade-off を落とす
-- ordered difficulty 軸を飛び飛びに測って frontier や failure onset を結論する
-- code change、protocol change、XLA / runtime flag change を 1 つの iteration に混ぜる
-- 実験 script 側で runner、scheduler、GPU slot 管理、timeout cleanup、pid registry、monitoring loop を重複実装する
-- 実験 script 側で `CUDA_VISIBLE_DEVICES`、`JAX_PLATFORMS`、`XLA_*` を場当たり的に組み立てる
-- GPU backend の単一 slot failure を CPU fallback route に読み替える
-- protocol にない ad hoc output path、手作業 rename、partial-run resume protocol を増やす
-- user request が generic path の usable smoke を求めているのに、specialized path の tuning だけで完了扱いにする
-- scope で禁止された runner 変更、function fusion、別経路追加を、性能改善のために横滑りで入れる
-- current user request にない実装 slice を「ついで」として入れる
-- 詳細設計または明白な局所 precedent にない variable、function、class、file、CLI flag、config key、public API identifier を worker が自由裁量で作る
-- stale または別 branch / 別 path の `WORKTREE_SCOPE.md` を現在の worktree に流用する
-- current task の明示された scope や approved design owner の範囲外へ編集を広げる
-- raw 結果だけ残して、読み方や判断を note / report に落とさない
-- JAX の任意 callable を current native runtime が直接理解できるものとして扱う
-- generic callable path、specialized coeff path、export-based generic path を 1 つの実装 slice で混同する
-- generic path の完了条件を specialized coeff path の evidence だけで満たした扱いにする
-- export worker に live Python object reference を渡す。cross-process 境界では serializable manifest と reconstruction recipe を使う
-- runtime materialization を compile DAG node として扱う。`LoadedProgram` は runtime vertex / lifetime scope に属する
-- external runner が process model を持つのに、bridge-local な追加 process spawn を足す
-- toy-only、dense Jacobian、baseline 未比較の結果から trainer replacement、scalability、superiority、広い theorem を主張する
-- 理論 note が一般 weighted case の正しい抽象でないと示した unrestricted permutation-group enumeration を継続投資対象にする
-- failure-onset dimension を記録せず、implementation bug と真の frontier limit を混同する
-- `documents/notes/` に置くべき一時メモを `documents/` へ混ぜる
-- validation を飛ばして commit / push だけ進める
-- required review、validation、commit / push を省略して完了扱いにする
+- **根拠なしの実装:** 会話や古いログ・別 worktree の scope を今回の要求に置き換えない。
+  Approved design、実装 packet、trace、test plan と既存資料・コードを確認。衝突を
+  fallback、wrapper、分岐、test 緩和で隠さず担当へ返す。調べて解ける曖昧さは先に調べる。
+- **二重化・越権:** 既存ライブラリ・責務・実入口を見ずに helper、DSL、互換経路を増やさない。
+  旧 caller の移行を先送りしない。設計や局所 precedent にない API・設定・識別子、範囲外の
+  fusion や runner 変更を追加しない。欠落 path は 親/source の実際の境界 を確認して判断。
+- **公開先・完了の誤認:** Git の branch・実 remote を確認せず push しない。途中 slice、
+  未反映の review、未検証の実装を完了扱いしない。正本と runtime 入口を揃え、必要な
+  review、検証、認可済み公開を終える。
+- **役割の混同:** Spark を要件、詳細設計、重要レビュー、最終判断に使わない。plan/design/flow
+  review の instance を兼務させず、学術文の記号・論理 review を著者判断だけで閉じない。
+- **環境の増殖:** Host-global install や ad hoc venv を repo の正本にしない。agent/CI/検証・
+  実験 helper を root `scripts/` に集めず、外部 runner と bridge の spawn を重複させない。
+- **比較の誤り:** partial/spot/debug/smoke は正式比較ではない。correctness と性能、
+  環境ノイズと失敗型、成功・失敗・worst case を分ける。難度を飛び飛びに測って frontier を
+  断定せず、failure-onset dimension を記録。baseline なし、玩具入力、dense Jacobian で
+  trainer 代替・性能優越・スケーラビリティ・一般定理を主張しない。
+- **実験境界の破壊:** コード・protocol・runtime flag を混ぜて効果を測らない。runner、
+  scheduler、GPU slot/env、cleanup、monitoring を topic で再実装せず CPU fallback にも
+  しない。ad hoc path、rename、resume を足さず、raw だけで note/report を省略しない。
+- **異なる数値経路の混同:** 任意 JAX callable を native で直接動くと見なさない。
+  generic、specialized coefficient、export generic を分け、specialized evidence で
+  generic 要求を閉じない。Process 間は serializable manifest と reconstruction recipe。
+  `LoadedProgram` は runtime lifetime であり compile DAG node ではない。
+- **根拠のない探索と配置:** 一般 weighted case に合わない unrestricted permutation-group
+  enumeration は継続しない。一時メモは `documents/notes/`、正本と分ける。
 
 ## Source
 
@@ -83,7 +49,4 @@ upstream design README.md notes lifecycle index
 
 ## When To Re-Read
 
-- 新しい worktree を切った直後
-- Docker、CI、dependency を更新する前
-- 実験 loop を閉じる前
-- repo-wide な workflow 整理を始める前
+新規 worktree、Docker/CI/依存更新、実験 closeout、横断 workflow の整理前。

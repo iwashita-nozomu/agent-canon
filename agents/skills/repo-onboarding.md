@@ -10,20 +10,12 @@ upstream design ./pr-processing.md Issue and PR write authorization and readback
 
 ## Read Order
 
-Start at the requested location. Use its AGENTS.md and README to identify
-the public entry points, dependencies and commands for the full request.
-Trace affected consumers across directories. For a whole-repository survey,
-use [repository-reading](repository-reading.md).
+指定先の AGENTS.md と README から入口、依存、コマンド、影響する利用側を確認します。全体の調査は [repository-reading](repository-reading.md)。
 
 ## Issue First
 
-For a linked Issue, read the request and latest decisions. Follow its PR,
-branch and evidence to the current source. Reuse compatible work, including
-changes still on a topic branch. Apply [branch rules](../../documents/operations/BRANCH_SCOPE.md)
-before creating or resuming work.
+関連 Issue の依頼と最新判断から PR・branch・根拠をたどります。[ブランチ規約](../../documents/operations/BRANCH_SCOPE.md)に従い、未統合の差分を含む互換な作業を再利用します。
 
 ## Issue Progress Writeback
 
-Use [pr-processing](pr-processing.md) for authorized publication. Record
-material changes, verification and blockers once where the next contributor
-can find the work. Link the branch or PR even if delivery stops early.
+[PR処理](pr-processing.md)で許可された作業だけを公開します。変更・検証・阻害要因を一ヶ所に残し、途中でも branch または PR をリンクします。

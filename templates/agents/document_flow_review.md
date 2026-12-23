@@ -18,7 +18,7 @@ upstream design ../../agents/canonical/ARTIFACT_PLACEMENT.md artifact placement 
 
 ## Top-Down Readthrough（上からの通読）
 
-<!-- 最初の読者が後戻りせず文書を上から下へ読めるか確認します。 -->
+<!-- 最初の読者が順に理解でき、前提と判断が実装詳細より先に出るかを確認します。 -->
 
 ## Term And Prerequisite Introduction（用語と前提の導入）
 

@@ -26,11 +26,11 @@ upstream design ../../documents/design/dependency-manifest-design.md dependency 
 | Hypothesis | Snapshot Ref | Reachable Input / Control Path | Contract Ref | Witness / Static Proof | Adjudication | Reason Code | Evidence Ref | Follow-Up Action |
 | ---------- | ------------ | ----------------------------- | ------------ | ---------------------- | ------------ | ----------- | ------------ | ----------------- |
 
-<!-- reviewer output は仮説入力です。decision-owning reviewer は current snapshot、reachable path、contract、witness/static proof がそろい、behavior、owner/design boundary、correctness、validation、publication state のいずれかを変える仮説だけを受け付けます。却下行は reason_code と evidence_ref を使い、edit、revert、rollback、publication を許可しません。 -->
+<!-- reviewer の仮説は現行 snapshot・到達経路・契約・witness/static proof で判定します。却下理由と根拠を残し、編集・revert・rollback・公開の許可にはしません。 -->
 
 ## Reuse And Style Findings（reuse と style の指摘）
 
-<!-- implementation が detailed design document に従い、既存 code、naming、tests、docs style を mirror しているか記録します。 -->
+<!-- 設計と既存のコード・命名・テスト・文書を照合します。 -->
 
 ## Semantic Responsibility Candidate Review（意味的責務候補レビュー）
 
