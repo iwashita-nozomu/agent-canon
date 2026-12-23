@@ -54,7 +54,7 @@ The native CLI bypasses `bootstrap.sh`; [operator routes](../runtime/bootstrap-r
 
 Ordinary install/update distribute host configuration. Sync updates installed main and native distribution without replacing a resident. Explicit archive start/status maintain their image state. GC dry-run does no setup/chmod; real GC under the lock deletes only stale owned exact IDs/references and joins Host and resident GC in the receipt.
 
-The resident emits a strict `mounts.tsv` allowlist; Host validates scope and destination before replacement. Target removal commits the registry first, replaces the owned resident, and succeeds only if both registry and mount set equal `T - {d}`. Report an unregistered digest before requiring a nonexistent mount. Replacement failure remains nonzero and uses the existing recovery path, without altering any foreign resident. [Target regressions](../../tests/bootstrap/test_target_remove.py) exercise the contract, not live Docker acceptance.
+Project mounts are scoped to archive collection requests and are read-only. No project registration or generic command launcher is provided.
 
 ## Bootstrap Manifest
 
@@ -62,7 +62,7 @@ The resident emits a strict `mounts.tsv` allowlist; Host validates scope and des
 
 Host owns Docker CLI/daemon/context/buildx, mode/architecture, UID/GID and failures; the Rust controller neither starts nor validates Docker, creates users or chooses caller identity. The host image key binds Dockerfile and `source=` inputs by [Git tree identity](../../bootstrap/container/image/digest.sh); name/labels prevent a second shared resident for the effective UID. [Container tests](../../tests/tools/test_bootstrap_container_contract.py) exercise these ownership boundaries.
 
-Successful target add/remove rebuilds `agent-canon.rollback-plan.v1` from rollback image + mount snapshot; successful rollback produces the reverse plan, even for target-only changes on the same image. GC at 80% high water deletes only completed unpinned owned LRU task/lease/cache exact IDs, not active/current/rollback/pre-existing/unpublished spool; never `docker system prune`. Keep two image generations and one resident; after manifest idle timeout stop, confirm absence and retain state.
+Rollback remains an archive image lifecycle operation; no project mount registry is maintained.
 
 ## Container Image
 

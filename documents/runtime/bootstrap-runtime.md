@@ -12,11 +12,11 @@ downstream design runtime-log-archive.md archive publication
 
 # Standalone Bootstrap And Shared Tool Runtime
 
-The source checkout supplies host Bash/Git/Docker bootstrap; one offline, bounded resident supplies shared tools for explicitly registered targets. Project product/test containers, GPU, CI and arbitrary host commands remain outside this runtime. Env image identity is the Dockerfile plus its `source=` inputs' Git tree identity, not checkout path or commit. The published Ubuntu 24.04 OCI image includes the native CLI/provider, Python, Rust/LSP, eval configuration and offline Cargo archives/index (not build products or unpacked crate sources). CI verifies both architectures; PRs do not publish. Builds reuse available main image layers and embed cache metadata.
+The source checkout supplies host Bash/Git/Docker bootstrap; one optional offline, bounded resident supplies private archive collection. Project product/test containers, GPU, CI and arbitrary host commands remain outside this runtime. Env image identity is the Dockerfile plus its `source=` inputs' Git tree identity, not checkout path or commit. The published Ubuntu 24.04 OCI image includes the native CLI/provider, Python, Rust/LSP, eval configuration and offline Cargo archives/index (not build products or unpacked crate sources). CI verifies both architectures; PRs do not publish. Builds reuse available main image layers and embed cache metadata.
 
 ## Host/container activation boundary
 
-Host shell owns Docker, source Git, systemd and credentials. The controller runs via `docker exec`, not host Python or Docker RPC. The host validates the controller's strict `mounts.tsv` before create; mounts are exact targets with read-only Git metadata, plus read-only installed source at `/opt/agent-canon/source`, source-sync telemetry and credential-free state. No Docker socket, host home, Git credentials or network access enters the resident. For source refresh and replacement see [the source transition](#install-source-transition).
+Host shell owns Docker, source Git, systemd and credentials. The controller runs via `docker exec`, not host Python or Docker RPC. Archive collection binds only its current checkout read-only with read-only Git metadata; archive residents mount only read-only installed source at `/opt/agent-canon/source`, source-sync telemetry and credential-free state. No Docker socket, host home, Git credentials or network access enters the resident. For source refresh and replacement see [the source transition](#install-source-transition).
 
 ## One command family
 
@@ -26,15 +26,14 @@ Use the [installed source entrypoint](../../README.md#quick-install) and explici
 | --- | --- |
 | Reconstruct, reconcile local source, refresh remote source | `install`, `update`, `sync --install-root <install-root>` |
 | Activate or diagnose | `start`, `status` |
-| Register exact checkout | `target add --root <project-root> --mode read-only` |
 
 | Archive selected eval | `eval collect`, `eval sync` |
 | Manage scheduler | `scheduler enable`, `scheduler disable`, `scheduler status` |
 | Retire or recover | `stop`, `rollback`, `gc [--dry-run]`, `uninstall` |
 
-Only explicit read-only targets are supported; use native diff/output and host Git publication for authoring. Linked worktrees bind their common Git directory read-only at its original path. Outputs/build directories stay checkout-local or in an explicitly named run-specific external mount; shared data/cache writes require parent-owned scope and concurrency coordination. Target selection is automatic; project `--skip-build` changes only build reuse.
+Archive collection uses the request's current checkout read-only; use native diff/output and host Git publication for authoring. Linked worktrees bind their common Git directory read-only at its original path. Outputs/build directories stay checkout-local or in an explicitly named run-specific external mount; shared data/cache writes require parent-owned scope and concurrency coordination. Choose project build options in the project.
 
-Ordinary `install` and `update` distribute native skills and roles on the host. Explicit archive `start` provisions the retained legacy archive environment when needed; the named volume retains receipts, spool, archive and cache. Failed archive activation removes the failed container; retry explicit start. `update` and `target add` may prune only syntactically valid derived entries with missing, nondirectory or symlink hosts. Identical target+resident gives an unchanged receipt. Explicit archive commands fail for a missing registered target rather than prune it. Keep typed receipts under the runtime root.
+Ordinary `install` and `update` distribute native skills and roles on the host. Explicit archive `start` provisions the retained legacy archive environment when needed; the named volume retains receipts, spool, archive and cache. Failed archive activation removes the failed container; retry explicit start. No project registration is kept. Keep typed receipts under the runtime root.
 
 Before create, the host exclusively publishes `.runtime/source-sync/source-sync.json`; its directory is read-only at `/var/lib/agent-canon/source-sync`, not in `container-state`. Schema `agent-canon.source-sync.v1` requires `status`, `code`, `updated_at`, `source_root`, `remote`, `remote_url`, `branch`, `source_head`, `source_tree`; `failure` is present only for failure. Invalid/legacy values are unavailable until the next atomic host transition.
 
@@ -52,7 +51,7 @@ Explicit archive image operations adopt an exact local image ID, otherwise pull 
 
 ### Resident storage and identity
 
-The named state volume mounts at `/var/lib/agent-canon`; resident runs as caller UID:GID, volume helpers as `0:0`. The host keeps image/lock in `host-state/`, mount registry/global links in `container-state/`, and telemetry in `source-sync/`. After install/update/rollback readback, atomically store `Config.Image` and immutable `Image` ID from the same observation in `host-state/active-image.tsv`. Explicit archive lifecycle operations consume this state; only explicit archive image operations select candidate tags. Rollback may store the exact ID used; main/latest are not identity.
+The named state volume mounts at `/var/lib/agent-canon`; resident runs as caller UID:GID, volume helpers as `0:0`. The host keeps image/lock in `host-state/`, global links in `container-state/`, and telemetry in `source-sync/`. After install/update/rollback readback, atomically store `Config.Image` and immutable `Image` ID from the same observation in `host-state/active-image.tsv`. Explicit archive lifecycle operations consume this state; only explicit archive image operations select candidate tags. Rollback may store the exact ID used; main/latest are not identity.
 
 `update` never touches Git state. On preparation/activation failure, restore the previous v2 generation, container and image. After successful replacement, retire only the old image's exact control-bound rollback tag and unique matching env tag, env first; a different tag, any referencing container, inventory error or removal failure prevents removal and leaves retry. To recover an older env run update from its Git revision. Registry images are untouched.
 
@@ -71,7 +70,7 @@ Native Codex invokes `agent-canon codex-hook` directly. No hook starts a residen
 
 ## Targets, generations, and failure recovery
 
-Under `lifecycle.lock`: close admission, drain tasks, validate realpath/mode/collisions, stop old resident and verify absence, start candidate and verify health/mounts, switch `current-generation` atomically, reopen admission. Never intentionally run both containers. Active tasks return `mount_update_blocked`; verification failure quarantines the candidate. Failure to restore the prior resident returns `runtime_unavailable`, with pointer, quarantine and absence evidence intact. `rollback` requires zero active tasks and restores verified target registration on the same image. Use `status` first to inspect generation, mounts, limits and receipt after a relevant failure, not before ordinary work.
+Under `lifecycle.lock`: close admission, drain tasks, validate realpath/mode/collisions, stop old resident and verify absence, start candidate and verify health/mounts, switch `current-generation` atomically, reopen admission. Never intentionally run both containers. Active tasks return `mount_update_blocked`; verification failure quarantines the candidate. Failure to restore the prior resident returns `runtime_unavailable`, with pointer, quarantine and absence evidence intact. `rollback` requires zero active tasks and restores the selected archive image. Use `status` first to inspect generation, mounts, limits and receipt after a relevant failure, not before ordinary work.
 
 ### Installation diagnostics
 
@@ -108,6 +107,6 @@ Reuse the same runtime under the authorized root; isolate tasks with distinct ID
 
 - `bootstrap_runtime::eval_collect` の collection schema は image digest、producer matrix、source の不変性を記録し、`runtime-log-archive-git archive-eval` が検証する。既存の native role evaluator と標準 CI の artifact 生成へ移し、native collection の証跡を明示して旧記録を保存する。
 - `issue-sync` の private receipt writer と private-feedback の spool は旧 named volume からホストへ export する契約を持つ。直接の外部 runtime spool と既存 archive publisher に移し、公開前の receipt preflight と保存済みの証跡を保持する。
-- 上記移行後、resident controller、Docker image/lifecycle、target registration、volume copy と専用 image CI は不要。native release の Rust toolchain 指定は標準の toolchain 設定へ移す。
+- 上記移行後、resident controller、Docker image/lifecycle、volume copy と専用 image CI は不要。native release の Rust toolchain 指定は標準の toolchain 設定へ移す。
 
 宿主側の通常の実行経路にこれらを再導入しません。
