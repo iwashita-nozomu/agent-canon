@@ -145,11 +145,17 @@ pub fn load_snapshot(
         .canonicalize()
         .map_err(|error| format!("source_root_invalid:{error}"))?;
     let revision = resolve_revision(&repository, source_ref)?;
-    let catalog_bytes = read_git_file(&repository, &revision, "agents/skills/catalog.yaml")?;
+    let catalog_bytes = read_git_file(
+        &repository,
+        &revision,
+        "agents/skills/catalog.yaml",
+        "source_file_unavailable",
+    )?;
     let dependency_bytes = read_git_file(
         &repository,
         &revision,
         "agents/skills/skill-dependencies.yaml",
+        "source_file_unavailable",
     )?;
     let rules = load_rules(&catalog_bytes, &dependency_bytes)?;
     build_snapshot(&repository, &revision, rules, allowlist)
@@ -340,44 +346,14 @@ fn read_document(
     source_path: &str,
     resource_id: &str,
 ) -> Result<SourceDocument, String> {
-    validate_source_path(source_path)?;
-    if !matches!(
-        git_file_mode(repository, revision, source_path)?.as_str(),
-        "100644" | "100755"
-    ) {
-        return Err(format!("source_file_not_regular:{}", source_path));
-    }
-
-    let object = format!("{revision}:{source_path}");
-    let size_output = git(repository)
-        .args(["cat-file", "-s", object.as_str()])
-        .output()
-        .map_err(|error| format!("git_unavailable:{error}"))?;
-    if !size_output.status.success() {
-        return Err(format!("source_file_unavailable:{}", source_path));
-    }
-    let size = String::from_utf8(size_output.stdout)
-        .map_err(|_| "source_file_size_invalid".to_owned())?
-        .trim()
-        .parse::<u64>()
-        .map_err(|_| "source_file_size_invalid".to_owned())?;
-    if size > MAX_RESOURCE_BYTES {
-        return Err(format!("source_file_size_limit_exceeded:{}", source_path));
-    }
-    let bytes_output = git(repository)
-        .args(["cat-file", "blob", object.as_str()])
-        .output()
-        .map_err(|error| format!("git_unavailable:{error}"))?;
-    if !bytes_output.status.success() || bytes_output.stdout.len() as u64 != size {
-        return Err(format!("source_file_read_failed:{}", source_path));
-    }
-    if bytes_output.stdout.is_empty() {
+    let bytes = read_git_file(repository, revision, source_path, "source_file_read_failed")?;
+    if bytes.is_empty() {
         return Err(format!("source_file_empty:{}", source_path));
     }
-    if bytes_output.stdout.contains(&0) {
+    if bytes.contains(&0) {
         return Err(format!("source_file_not_text:{}", source_path));
     }
-    let reader = SkillDocumentReader::from_bytes(PathBuf::from(source_path), bytes_output.stdout)
+    let reader = SkillDocumentReader::from_bytes(PathBuf::from(source_path), bytes)
         .map_err(|_| format!("source_file_not_utf8:{}", source_path))?;
     let size = reader.bytes().len() as u64;
     let sha256 = sha256(reader.bytes());
@@ -402,7 +378,12 @@ fn read_document(
     })
 }
 
-fn read_git_file(repository: &Path, revision: &str, path: &str) -> Result<Vec<u8>, String> {
+fn read_git_file(
+    repository: &Path,
+    revision: &str,
+    path: &str,
+    blob_error: &'static str,
+) -> Result<Vec<u8>, String> {
     validate_source_path(path)?;
     if !matches!(
         git_file_mode(repository, revision, path)?.as_str(),
@@ -431,7 +412,7 @@ fn read_git_file(repository: &Path, revision: &str, path: &str) -> Result<Vec<u8
         .output()
         .map_err(|error| format!("git_unavailable:{error}"))?;
     if !output.status.success() {
-        return Err(format!("source_file_unavailable:{}", path));
+        return Err(format!("{blob_error}:{path}"));
     }
     if output.stdout.len() as u64 != size {
         return Err(format!("source_file_read_failed:{}", path));
