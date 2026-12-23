@@ -71,14 +71,6 @@ language = "rust"
 summary = "Proof evidence status and the optional checked RDF/OWL provider."
 
 [[tool]]
-id = "tool-proof-coverage"
-classification = "public"
-tool = "tools/runtime/dispatch/agent-canon/src/tool_proof_coverage.rs"
-doc = "documents/tools/tool_proof_coverage.md"
-language = "rust"
-summary = "Tool behavior and performance Lean proof-obligation coverage checker documentation."
-
-[[tool]]
 id = "check-proof-trace-alignment"
 classification = "public"
 tool = "tools/runtime/dispatch/agent-canon/src/check_proof_trace_alignment.rs"

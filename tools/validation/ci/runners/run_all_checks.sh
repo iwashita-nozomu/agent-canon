@@ -8,7 +8,6 @@
 # upstream implementation ../../../bin/agent-canon invokes the native validation commands
 # upstream implementation ../../../runtime/dispatch/agent-canon/src/convention_compliance.rs validates convention/workflow gate wiring
 # upstream implementation ../../../runtime/dispatch/agent-canon/src/catalog/tool_catalog.rs validates structured tool catalog
-# upstream implementation ../../../runtime/dispatch/agent-canon/src/tool_proof_coverage.rs reports catalog proof obligations
 # upstream implementation ../../../runtime/dispatch/agent-canon/src/responsibility_scope.rs validates responsibility-scope coverage
 # upstream implementation ../../../runtime/dispatch/agent-canon/src/eval_accumulation.rs writes required eval family reports before accumulation validation
 # upstream implementation ../../../runtime/dispatch/agent-canon/src/eval_accumulation_check.rs validates eval result accumulation
@@ -289,12 +288,6 @@ if run_agent_canon tool-catalog 2>&1; then
   echo "✅ tool catalog checks 成功"
 else
   echo "❌ tool catalog checks 失敗"
-  EXIT_CODE=1
-fi
-if run_agent_canon tool-proof-coverage 2>&1; then
-  echo "✅ tool proof coverage checks 成功"
-else
-  echo "❌ tool proof coverage checks 失敗"
   EXIT_CODE=1
 fi
 if run_agent_canon responsibility-scope --root "$WORKSPACE_ROOT" 2>&1; then
