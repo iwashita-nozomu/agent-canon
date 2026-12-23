@@ -21,7 +21,6 @@ ROOT = Path(__file__).resolve().parents[2]
 CONTAINER = ROOT / "bootstrap" / "container"
 DOCKERFILE = CONTAINER / "image" / "Dockerfile"
 ENTRYPOINT = CONTAINER / "lifecycle" / "entrypoint.sh"
-WRAPPER = CONTAINER / "dispatch" / "tool-wrapper.sh"
 ROOT_DOCKERIGNORE = ROOT / ".dockerignore"
 IMAGE_DIGEST = CONTAINER / "image" / "digest.sh"
 
@@ -124,9 +123,8 @@ def test_entrypoint_is_executable_and_has_strict_health_dispatch() -> None:
     assert 'case "${1:-}" in' in text
     assert "health|--healthcheck)" in text
     assert '[[ "${uid}" == "0" ]]' not in text
-    assert 'exec /usr/local/bin/agent-canon-tool "$@"' in text
     assert (
-        "usage: $0 health | resident | activate | verify-tools | tool run <catalog-id> -- [args...]"
+        "usage: $0 health | resident | activate | verify-tools"
         in text
     )
     assert 'exec "$@"' not in text
@@ -158,18 +156,6 @@ def test_entrypoint_rejects_untyped_command_and_accepts_typed_resident() -> None
     assert resident.returncode == 124
 
 
-def test_typed_tool_wrapper_rejects_arbitrary_dispatch() -> None:
-    mode = WRAPPER.stat().st_mode
-    assert mode & stat.S_IXUSR
-    text = WRAPPER.read_text(encoding="utf-8")
-    assert "tool" in text and "run" in text
-    assert "tool_dispatch.py" not in text
-    assert "/usr/local/bin/agent-canon" in text
-    assert "--container-exec" in text
-    assert "AGENT_CANON_EXECUTION_PLANE=tool-container" in text
-    assert "--root /opt/agent-canon/source" in text
-    assert "usage: agent-canon tool run" in text
-    assert '[[ "${1:-}" != "tool" || "${2:-}" != "run" ]]' in text
 
 
 def test_single_repository_dockerignore_is_deny_by_default() -> None:

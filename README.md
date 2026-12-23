@@ -80,8 +80,7 @@ directory, then uses the installed `agent-canon` on PATH. A normal native CLI
 installation therefore also enables the source commands shown in this repository.
 Set AGENT_CANON_NATIVE_BIN to select a particular executable; that explicit
 selection takes precedence and is not replaced when it is unavailable.
-The generic agent-canon tool run catalog route uses the native CLI and
-continues to use its registered shared runtime.
+Native tools run directly in their owning environment. The catalog is a discovery index.
 
 Knowledge and feedback commands use the native executable to write and inspect
 the private spool. The existing host/container sync publication lifecycle
@@ -224,18 +223,15 @@ The shared image includes RTK by default. For a personal installation, use
 installs RTK there and registers its hook in the default Codex home.
 Existing user decisions to disable the hook take precedence.
 
-Install once per control root. Run commands from the working directory. Explicit exec and tool run requests can write files there. Evaluation and hooks use read-only mounts.
+For a new runtime only, install it and register the target. Reuse both on
+later sessions. Runtime state is under the control root's `.runtime/`.
 
 ```bash
 "$BOOTSTRAP" "${COMMON[@]}" install
+"$BOOTSTRAP" "${COMMON[@]}" target add --root "$PROJECT_ROOT" --mode read-only
 ```
 
-For a normal Codex session, run only the launch command. It prepares and
-exports the isolated Codex home itself.
-
-```bash
-"$BOOTSTRAP" "${COMMON[@]}" codex launch --project-root "$PROJECT_ROOT"
-```
+Start standard Codex directly (CLI or application). Ordinary project execution does not use AgentCanon.
 
 Choose other operations only for their purpose: `codex prepare` for preparation
 without launching, `status` for diagnosis, `update` for an intentional update,
@@ -272,8 +268,7 @@ tool-generated report directories.
 
 `codex prepare` installs verified skills, agents, hooks, and configuration as
 manifest-managed links under the selected runtime root's isolated `codex-home`.
-It remains separate from the global Codex links below; `codex launch` sets
-`CODEX_HOME` only in the child process. Conflicting pre-existing paths fail
+It remains separate from the global Codex links below; Codex is started directly by the user. Conflicting pre-existing paths fail
 closed, and uninstall removes only links owned by this installation.
 
 When the explicit control root is `$HOME`, `install` and `update` also converge
@@ -326,21 +321,8 @@ Other native commands include:
 agent-canon structured-analysis ...
 ```
 
-Python tools are not exposed as a new collection of flat global executables.
-Only catalog entries with schema-v2 parity evidence can use the bootstrap-owned route:
-
-```bash
-/absolute/path/to/agent-canon/bootstrap.sh \
-  --repository-root /absolute/path/to/agent-canon \
-  --control-parent-root <authorized-control-root> \
-  tool run <catalog-id> -- <args...>
-```
-
-Parity covers argv, cwd, stdin/stdout/stderr, exit and signal behavior, and
-written paths. Unverified internal tools are not exposed through the public
-bootstrap command family. The dispatcher rejects shell command strings and does
-not infer public status for every internal Python file. See [tools/README.md](tools/README.md)
-and [the tool catalog](tools/catalog.yaml).
+Use the project's installed Python, native CLI, Compose, or external utility directly.
+AgentCanon's catalog documents its own capabilities; it is not a command execution broker.
 
 ## Repository layout
 

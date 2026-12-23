@@ -93,10 +93,8 @@ RUN --mount=type=bind,source=bootstrap/container/image/dependencies.toml,target=
 
 # The host supplies the source checkout and registered project inputs at runtime.
 RUN --mount=type=bind,source=bootstrap/container/lifecycle/entrypoint.sh,target=/src/entrypoint.sh,readonly \
-    --mount=type=bind,source=bootstrap/container/dispatch/tool-wrapper.sh,target=/src/tool-wrapper.sh,readonly \
     set -eux; \
-    install -m 0555 /src/entrypoint.sh /usr/local/bin/agent-canon-container-entrypoint; \
-    install -m 0555 /src/tool-wrapper.sh /usr/local/bin/agent-canon-tool
+    install -m 0555 /src/entrypoint.sh /usr/local/bin/agent-canon-container-entrypoint
 
 ENV AGENT_CANON_CONTROL_PARENT_ROOT=/var/lib/agent-canon \
     AGENT_CANON_RUNTIME_ROOT=/var/lib/agent-canon/runtime \

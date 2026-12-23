@@ -82,7 +82,7 @@ Spec Kitはユーザーが選んだプロジェクトで[上流のCodex統合](h
 
 ### OfficeCLI
 
-[共有環境](agent-canon-bootstrap.md#command-shape)の `tool run officecli -- <args>` を使います。
+導入済みの `officecli <args>` を直接使います。
 専門機能は `officecli load_skill`、コメントの読取は [slides](slides.md#powerpoint-comments) を参照します。
 
 ## Updating Skills

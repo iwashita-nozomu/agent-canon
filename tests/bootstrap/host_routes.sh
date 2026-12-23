@@ -17,7 +17,7 @@ _agent_canon_eval_sync_locked() { echo "$1" >> "$sandbox/delivery"; }
 _agent_canon_exec_tool_route_locked() { printf '%s\0' "$@" > "$sandbox/argv"; }
 _agent_canon_private_feedback_sync_current_locked() { :; }
 host() (bootstrap_host_entrypoint "$PWD" --control-parent-root "$sandbox/control" "$@")
-host exec --help | grep -q 'COMMAND'
+host --help | grep -q 'Use project commands'
 AGENT_CANON_REPOSITORY_ROOT=$PWD
 AGENT_CANON_SOURCE_FREE_BUNDLE=0
 AGENT_CANON_CONTROL_ROOT="$sandbox/control"
@@ -33,9 +33,18 @@ if ! command -v flock >/dev/null; then
   grep -q replacement_lock_unavailable "$sandbox/error"
   exit 0
 fi
-args=(exec -- agent-canon --local-build --image-ref a --help "" "a b")
-host "${args[@]}"
-printf '%s\0' exec "${args[@]}" | cmp - "$sandbox/argv"
+# Retired paths must reject before touching Docker.
+for retired in exec template; do
+  rc=0
+  host "$retired" 2>"$sandbox/error" || rc=$?
+  [[ $rc == 2 && ! -e "$sandbox/docker" ]]
+done
+rc=0
+host codex launch --project-root "$sandbox/control" 2>"$sandbox/error" || rc=$?
+[[ $rc == 2 && ! -e "$sandbox/docker" ]]
+rc=0
+host tool run --root "$sandbox/control" quarto -- --version 2>"$sandbox/error" || rc=$?
+[[ $rc == 2 && ! -e "$sandbox/docker" ]]
 for invalid in '--unknown run' '--run-id one --run-id two' '--run-id' '--run-id --run-id' ''; do
   read -ra options <<< "$invalid"
   rc=0

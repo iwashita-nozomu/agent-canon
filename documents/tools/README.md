@@ -27,14 +27,9 @@ project commands.
 ## Public command routes
 
 - Compare committed source with `git diff --stat BASE HEAD -- src`. For a compressed snapshot size, use `git archive --format=tar REV -- src | gzip -n -6 | wc -c` with identical paths and tools for both revisions. This is archive size, not a code-quality score or the historical v2 measurement.
-- `bootstrap.sh ... tool run <catalog-id> -- <args...>` runs a
-  typed catalog entry through the authenticated runtime.
-- `bootstrap.sh ... exec -- <argv...>` runs an explicit argv
-  command selected by the caller.
-- `bootstrap.sh ... eval collect` and `eval sync` own evaluation collection and
-  publication to `agent-canon-log`.
-- `bootstrap.sh ... codex prepare|launch` owns the isolated runtime-local Codex
-  home.
+- Run native AgentCanon commands and external programs directly.
+- `bootstrap.sh ... eval collect` and `eval sync` are internal evaluation and archive operations.
+- `bootstrap.sh ... codex prepare` explicitly prepares configuration; start Codex directly.
 
 There is no `tools/agent-canon` alias, vendor checkout, source projection,
 global Python executable, or Host Cargo fallback.
@@ -43,12 +38,12 @@ global Python executable, or Host Cargo fallback.
 
 | Family | Canonical owner |
 | --- | --- |
-| typed dispatch and route selection | `tools/runtime/dispatch/agent-canon/src/tool_dispatch.rs`, `tools/catalog.yaml` |
+| tool discovery and route selection | `tools/catalog.yaml` and native command references |
 | search and source/dependency analysis | Git, source graph, GraphClient, and semantic index |
 | runtime artifact and bootstrap boundaries | Rust `runtime_paths.rs`, `runtime_boundary.rs`, `bootstrap_runtime.rs` |
 | eval and archive | [Eval commands and evidence](../../eval/definitions/README.md), native `runtime-log-archive-git` and `codex-runtime-summary` |
 | docs and structure | Rust `agent-canon docs`, `repo-structure-contract` |
-| Skill loading | `bootstrap.sh ... tool run skill-document-reader -- ...` via the persistent AgentCanon tool container (bounded UTF-8 chunks) |
+| Skill loading | `agent-canon skill-document-reader ...` |
 | review and completion | native Codex collaboration, selected review Skills, Git and delivery readback |
 
 Each tool that writes requires an external runtime/output root or an explicit

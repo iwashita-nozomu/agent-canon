@@ -571,7 +571,7 @@ fn profile_and_codex_exports_are_commit_bound_source_free_and_verifiable() {
         assert!(hook["hooks"][event][0]["hooks"][0]["command"]
             .as_str()
             .unwrap()
-            .contains(&format!("codex hook {event}")));
+            .contains(&format!("codex-hook {event}")));
     }
     let verified = template_bundle::verify_codex_user_bundle(&first).unwrap();
     assert_eq!(verified["bundle_digest"], one["bundle_digest"]);

@@ -22,11 +22,12 @@ project / host workflow の責務であり、AgentCanon の tool container に�
 eval/report/log output を source tree に置く許可ではありません。
 
 ```bash
-ROOT=<installed-control-root>
+ROOT=<authorized-parent-root>
 BOOTSTRAP=/path/to/agent-canon/bootstrap.sh
 
 "$BOOTSTRAP" --control-parent-root "$ROOT" install
-"$BOOTSTRAP" --control-parent-root "$ROOT" exec -- agent-canon --version
+"$BOOTSTRAP" --control-parent-root "$ROOT" \
+  target add --root <project-root> --mode read-only
 ```
 
 control root は必須です。runtime root を指定した場合も control root の下でなければ
@@ -35,14 +36,7 @@ control root は必須です。runtime root を指定した場合も control roo
 
 ## Codex を起動する
 
-```bash
-"$BOOTSTRAP" --control-parent-root "$ROOT" \
-  codex launch --project-root <project-root>
-```
-
-`launch` は起動時に runtime root 内の isolated `codex-home/` に manifest 管理の skill、agent、
-hook、設定リンクを作ります。これは global link とは別の実行用経路です。衝突する既存
-パスは fail closed で、uninstall が削除できるのはこの installation が作成したリンクだけです。
+標準の Codex CLI またはアプリを直接起動します。AgentCanon はスキル・共通指示・ロールを配布するだけで、セッションの起動を仲介しません。
 
 control root に `$HOME` を明示した場合、install / update は次のリンクを管理します。
 
@@ -74,24 +68,14 @@ agent-canon docs check ...
 agent-canon structured-analysis ...
 ```
 
-Python tool は flat な global executable にしません。schema-v2 parity fixture が確認済み
-の catalog entry だけを使います。
-
-```bash
-"$BOOTSTRAP" --control-parent-root "$ROOT" \
-  tool run <verified-catalog-id> -- <args...>
-```
-
-parity は argv、cwd、stdin/stdout/stderr、exit/signal、written paths を比較します。
-未確認の内部Python entryはpublic bootstrap commandとして公開されません。
-
-shell string、未知の catalog id、internal Python file の自動公開は許可しません。
+外部ツールとプロジェクトのプログラムは、各実行環境で直接呼び出します。
+AgentCanon の catalog はコマンドの案内であり、実行仲介ではありません。
 
 ## Eval と agent-canon-log
 
 ```bash
 "$BOOTSTRAP" --control-parent-root "$ROOT" \
-  eval collect --run-id <run-id>
+  eval collect --root <project-root> --run-id <run-id>
 "$BOOTSTRAP" --control-parent-root "$ROOT" \
   eval sync --run-id <run-id>
 ```
@@ -110,16 +94,18 @@ push 後の remote ref/tree/blob readback まで成功扱いにしません。
 ## Target mode とコンテナ
 
 通常は `read-only` target を使います。意図的な source mutation は
-実行したいディレクトリに移動してから `exec` または `tool run` を呼びます。実行中はそのディレクトリに書き込めます。評価とフックでは読み取り専用です。
+`explicit-target-write` を持つ operation だけが、target、allowed paths、purpose、
+before/after、receipt を要求して行います。
 
-実行用コンテナはコマンド終了時に破棄します。CPU 2、memory 4 GiB、PIDs 512、ネットワーク無効、タスクの制限時間
-30分、termination grace 10秒が既定です。rootless Docker ではコンテナ内の UID 0 がホストの実行者に対応します。
-project image、project test、GPU、Docker
+tool container は全プロジェクトで共有する一個だけです。CPU 2、memory 4 GiB、PIDs 512、
+network 無効、read-only rootfs、capability 全 drop、`no-new-privileges`、task timeout
+30分、termination grace 10秒が既定です。daemon が rootful でも rootless でも分岐せず、
+container process は常に non-root UID です。project image、project test、GPU、Docker
 socket、host HOME、GitHub token は渡しません。
 
 ## 失敗、rollback、終了
 
-共有イメージの変更は active task が0になるまで admission を閉じて generation を切り替えます。
+target 変更は active task が0になるまで admission を閉じて generation を切り替えます。
 active task 中は `mount_update_blocked`、candidate の health/readback 失敗は candidate
 quarantine と旧 generation 維持、旧 generation も復旧できなければ
 `runtime_unavailable` です。`status` で generation、container、mount、limit、receipt

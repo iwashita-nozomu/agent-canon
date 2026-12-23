@@ -22,7 +22,7 @@ target host のセットアップ自体は利用者責務にしつつ、repo 側
 
 - CPU 前提の default runtime pack を 1 つ持つ
 - GPU を要する場合だけ追加 pack を持つ
-- `agent-canon run-container-pack --pack ... --print-only` で preview できる
+- プロジェクトが所有する Compose の `docker compose config` で構成を確認できる
 - `README.md` か `docker/README.md` に runtime の役割が書かれている
 
 ## branch と commit の扱い

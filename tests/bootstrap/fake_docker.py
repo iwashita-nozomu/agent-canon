@@ -392,7 +392,6 @@ def _run_source_free_resident_native(
         test_bin = Path(os.environ["FAKE_DOCKER_STATE"]).parent / ".fake-docker-bin"
         test_bin.mkdir(mode=0o700, parents=True, exist_ok=True)
         for name, executable in (
-            ("agent-canon-tool", binary),
             ("agent-canon", Path(native)),
         ):
             link = test_bin / name
@@ -1380,9 +1379,6 @@ def main(argv: list[str]) -> int:
             )
         if command == ["agent-canon", "--version"]:
             print("agent-canon 0.1.0")
-            return 0
-        if command[:3] == ["agent-canon-tool", "tool", "run"]:
-            print("route output: " + " ".join(command[3:]))
             return 0
         if command[:2] == [
             "agent-canon",

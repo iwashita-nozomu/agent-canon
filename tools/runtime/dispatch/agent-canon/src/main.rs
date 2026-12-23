@@ -36,7 +36,6 @@
 // downstream implementation codex_runtime_summary.rs routes bounded Codex runtime summary export
 // downstream implementation export_agent_loop_traces.rs projects selected task-scoped hook events into upstream trace JSONL
 // downstream implementation lib.rs exposes the selected native Lean proof environment API
-// downstream implementation tool_dispatch.rs routes typed catalog commands through the native CLI
 // downstream implementation catalog/skill_routes.rs routes explicit skill capabilities
 // downstream implementation skill_document_reader.rs serves the bounded Skill document reader CLI
 // downstream implementation extract_docx.rs routes the native DOCX extraction command
@@ -70,7 +69,7 @@ use agent_canon::runtime_boundary;
 use agent_canon::{
     catalog, codex_runtime_summary, entrypoint_composer, export_agent_loop_traces, extract_docx,
     formal_proof, native_release, report_artifact_checks, run_evaluation, skill_document_reader,
-    template_bundle, theorem_graph_circularity_check, tool_dispatch, tool_proof_coverage,
+    template_bundle, theorem_graph_circularity_check, tool_proof_coverage,
 };
 use std::env;
 
@@ -101,7 +100,6 @@ Commands:
   export-codex-runtime-summary [options]
   export-agent-loop-traces --events-dir PATH --trace-id ID --codex-trace-key KEY [--root PATH] [--runtime-root PATH]
   tool-catalog [--root <repo-root>] [--format text|json]
-  tool <run|inventory> [options]
   capability-route [--capability ID] [--mode routing-only|repo-changing] [--format text|json|markdown] [--root PATH]
   route [--area AREA] [--prompt TEXT|--prompt-file PATH] [options]
   tool-proof-coverage [--root <repo-root>] [--format text|json|markdown] [--tool-id ID]... [--require-lean-verified]
@@ -247,10 +245,6 @@ fn main() {
         std::process::exit(catalog::skill_dependency_graph::run_graph_cli(&args[2..]));
     }
 
-    if args.len() >= 2 && args[1] == "tool" {
-        std::process::exit(tool_dispatch::run_cli(&args[2..]));
-    }
-
     if args.len() >= 2 && args[1] == "capability-route" {
         std::process::exit(catalog::skill_routes::run_capability_route(&args[2..]));
     }
@@ -371,18 +365,6 @@ fn main() {
 
     if args.len() >= 2 && args[1] == "runtime-paths" {
         std::process::exit(agent_canon::runtime_paths::run(&args[2..]));
-    }
-
-    if args.len() >= 2
-        && matches!(
-            args[1].as_str(),
-            "run-container-pack"
-                | "run-in-repo-container"
-                | "run-python-in-dockerfile"
-                | "run-repo-program"
-        )
-    {
-        std::process::exit(agent_canon::container_runtime::run(&args[1], &args[2..]));
     }
 
     if args.len() >= 2 && args[1] == "artifact-identity" {

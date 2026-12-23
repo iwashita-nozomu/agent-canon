@@ -63,13 +63,6 @@ case "${1:-}" in
         }
         verify_tools
         ;;
-    tool)
-        [[ "${2:-}" == "run" && "$#" -ge 3 ]] || {
-            echo "usage: $0 tool run <catalog-id> -- [args...]" >&2
-            exit 64
-        }
-        exec /usr/local/bin/agent-canon-tool "$@"
-        ;;
     # A sync started with an older host script still sends compile after fetching the image.
     activate|compile)
         [[ "$#" -eq 1 ]] || {
@@ -82,7 +75,7 @@ case "${1:-}" in
         exec sleep infinity
         ;;
     *)
-        echo "usage: $0 health | resident | activate | verify-tools | tool run <catalog-id> -- [args...]" >&2
+        echo "usage: $0 health | resident | activate | verify-tools" >&2
         exit 64
         ;;
 esac

@@ -4,7 +4,6 @@
 # upstream design README.md shared tool family ownership
 # upstream design ../documents/tools/repo-local-tool-imports.md legacy import disposition ledger
 # downstream implementation runtime/dispatch/agent-canon/src/catalog/tool_catalog.rs validates this catalog
-# downstream implementation runtime/dispatch/agent-canon/src/tool_dispatch.rs loads typed runtime descriptors
 # downstream implementation runtime/dispatch/agent-canon/src/catalog/skill_routes.rs routes explicit capabilities
 # downstream design ../documents/tools/tool-docs.toml maps same-named tool docs
 # downstream implementation ../tools/runtime/dispatch/agent-canon/tests/catalog_native.rs validates canonical visualization tool registration
@@ -703,105 +702,6 @@ entries:
       - tests/agent_tools/test_check_dependency_headers.py
       - tools/runtime/dispatch/agent-canon/tests/runtime_log_archive_native.rs
 
-  - id: officecli
-    summary: Reads Office documents in the shared runtime.
-    path: tools/runtime/dispatch/agent-canon/src/tool_dispatch.rs
-    family: agent_tools
-    role: helper
-    status: canonical
-    audience: skill
-    placement: skill_helper
-    command: bootstrap.sh --control-parent-root <root> tool run officecli -- <officecli-args...>
-    writes: false
-    dispatch:
-      runtime: native
-      argv: [officecli]
-      execution_plane: tool-container
-      cwd: target-root
-      env: allowlisted
-      stdin: inherited
-      stdout: inherited
-      stderr: inherited
-      exit: propagate
-      signal: propagate
-      side_effect: read-only
-      output_root: none
-      written_paths: []
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - agents/skills/slides.md
-    tests: []
-    test_exempt_reason: Delegates document reads to OfficeCLI.
-
-  - id: quarto
-    summary: Runs Quarto's native CLI in the shared tool container for registered project inputs and external artifacts.
-    path: tools/runtime/dispatch/agent-canon/src/tool_dispatch.rs
-    family: agent_tools
-    role: helper
-    status: canonical
-    audience: skill
-    placement: skill_helper
-    command: bootstrap.sh --control-parent-root <root> tool run quarto -- <quarto-args...>
-    writes: true
-    dispatch:
-      runtime: native
-      argv: [quarto]
-      execution_plane: tool-container
-      cwd: target-root
-      env: allowlisted
-      stdin: inherited
-      stdout: inherited
-      stderr: inherited
-      exit: propagate
-      signal: propagate
-      side_effect: external-artifact
-      output_root: external-runtime
-      written_paths: []
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - agents/skills/paper-writing.md
-      - agents/skills/html-output.md
-      - documents/contracts/quarto-html-output.toml
-    tests:
-      - tests/agent_tools/test_tool_dispatch.py
-      - tests/agent_tools/test_paper_writing_citeproc.py
-
-  - id: vl-convert
-    summary: Converts a selected native Vega-Lite specification to a static artifact with the official shared CLI.
-    path: tools/runtime/dispatch/agent-canon/src/tool_dispatch.rs
-    family: agent_tools
-    role: helper
-    status: canonical
-    audience: skill
-    placement: skill_helper
-    command: bootstrap.sh --control-parent-root <root> tool run vl-convert -- <vl-convert-args...>
-    writes: true
-    dispatch:
-      runtime: native
-      argv: [vl-convert]
-      execution_plane: tool-container
-      cwd: target-root
-      env: allowlisted
-      stdin: inherited
-      stdout: inherited
-      stderr: inherited
-      exit: propagate
-      signal: propagate
-      side_effect: external-artifact
-      output_root: external-runtime
-      written_paths: []
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - agents/skills/result-visualize.md
-    tests:
-      - tests/agent_tools/test_tool_dispatch.py
-
   - id: route
     public: true
     summary: Maps long proposed tool/skill names to short task-routing areas and owns deterministic prompt skill routing.
@@ -966,39 +866,6 @@ entries:
     tests:
       - tests/agent_tools/test_dependency_manifest_tools.py
 
-  - id: scip
-    summary: Runs the official SCIP CLI against standard index.scip artifacts in the shared tool container.
-    path: tools/runtime/dispatch/agent-canon/src/tool_dispatch.rs
-    family: agent_tools
-    role: helper
-    status: canonical
-    audience: skill
-    placement: skill_helper
-    command: bootstrap.sh --control-parent-root <root> tool run scip -- <scip-cli-args...>
-    writes: false
-    dispatch:
-      runtime: native
-      argv: [scip]
-      execution_plane: tool-container
-      cwd: target-root
-      env: allowlisted
-      stdin: inherited
-      stdout: inherited
-      stderr: inherited
-      exit: propagate
-      signal: propagate
-      side_effect: read-only
-      output_root: none
-      written_paths: []
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - documents/tools/scip_index.md
-      - documents/tools/dependency-tools-and-licenses.md
-    tests:
-      - tests/agent_tools/test_tool_dispatch.py
-
   - id: agent-canon-cli
     public: true
     summary: Stable wrapper for the AgentCanon Rust CLI, migration audit, migration plan, docs, search, and analysis tools.
@@ -1101,7 +968,7 @@ entries:
     family: agent_tools
     role: helper
     status: canonical
-    command: bootstrap.sh --control-parent-root <root> tool run skill-document-reader --
+    command: agent-canon skill-document-reader
     writes: false
     dispatch:
       runtime: rust
@@ -1133,7 +1000,7 @@ entries:
     family: agent_tools
     role: sync
     status: canonical
-    command: bootstrap.sh --control-parent-root <control-parent-root> tool run issue-sync -- --receipt-preflight
+    command: bootstrap.sh --control-parent-root <control-parent-root> tool run --root <registered-target-root> issue-sync -- --receipt-preflight
     writes: true
     dispatch:
       runtime: rust
@@ -1159,7 +1026,6 @@ entries:
       - documents/runtime/runtime-log-archive.md
     tests:
       - tools/runtime/dispatch/agent-canon/tests/issue_sync_native.rs
-      - tests/agent_tools/test_tool_dispatch.py
 
   - id: evaluate-codex-agent-roles
     summary: Evaluates and optionally accumulates Codex subagent role behavior, routing, model settings, and runtime metrics.

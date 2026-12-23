@@ -84,7 +84,7 @@ and reads back this receipt, and only then removes a pending packet. Failed or
 uncertain publication retains the pending packet. The native
 `runtime-log-archive-git sync` command stages this published namespace with the existing private archive
 families so the host shell remains the Git publisher. The publisher injects a
-resident writer and invokes `bootstrap.sh ... tool run/exec issue-sync --
+the fixed private receipt writer and invokes `bootstrap.sh ... tool run --root <target> issue-sync --
 --stage-publication-receipt`; its runtime/spool route is a precondition for
 GitHub mutation and its sync request is consumed by the existing
 host-shell private-feedback archive adapter.

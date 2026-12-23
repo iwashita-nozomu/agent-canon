@@ -19,7 +19,7 @@ downstream design ../../agents/skills/cpp-review.md selects debugging evidence w
 
 製品 binary の再実行、live debugging、sanitizer build は、その製品の既存 runner / image
 が所有します。共有 resident を製品 test runner に変えず、追加 package の存在を理由に
-未登録の `tool run` ID や任意実行経路を増やしません。既存プロジェクトで必要な package
+独自の実行仲介を追加しません。既存プロジェクトで必要な package
 が欠ける場合も、無断の host install や別 image への切替ではなく、その環境 owner に
 導入箇所を返します。共有イメージの提供と製品環境での利用確認は別の成果です。
 

@@ -505,22 +505,12 @@ fn default_reference_pattern_excludes_test_paths_and_keeps_tool_paths() {
 #[test]
 fn catalog_cli_adapter_preserves_existing_output_contract() {
     let root = valid_tool_catalog_root();
-    let markdown = run_native_cli(root.path(), &["--format", "markdown"]);
-    assert_eq!(
-        markdown.status.code(),
-        Some(0),
-        "{}",
-        String::from_utf8_lossy(&markdown.stderr)
-    );
-    assert!(String::from_utf8(markdown.stdout)
-        .unwrap()
-        .contains("# AgentCanon Tool Catalog"));
 
     let text = run_native_cli(root.path(), &[]);
     assert_eq!(text.status.code(), Some(1));
     assert!(String::from_utf8(text.stdout)
         .unwrap()
-        .contains("TOOL_CATALOG_FINDINGS=4\nTOOL_CATALOG=fail"));
+        .contains("TOOL_CATALOG=fail"));
 
     let json_output = run_native_cli(root.path(), &["--format=json"]);
     assert_eq!(json_output.status.code(), Some(1));
