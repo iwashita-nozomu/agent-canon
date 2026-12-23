@@ -449,29 +449,8 @@ entries:
       - tools/runtime/dispatch/agent-canon/tests/native_release_native.rs
       - tests/agent_tools/test_export_static_seed.py
 
-  - id: run-accumulated-agent-evals
-    summary: Runs registered AgentCanon eval producers with append-only accumulation before archive validation.
-    path: tools/runtime/dispatch/agent-canon/src/eval_accumulation.rs
-    family: agent_tools
-    role: runner
-    status: canonical
-    command: tools/bin/agent-canon run-accumulated-agent-evals --run-id <run-id>
-    dispatch: {runtime: rust, argv: ["tools/bin/agent-canon", "run-accumulated-agent-evals"]}
-    writes: true
-    default_wiring:
-      ci: true
-      pr_check: true
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-      - eval/definitions/README.md
-      - agents/skills/agent-eval-accumulation.md
-      - documents/runtime/runtime-log-archive.md
-    tests:
-      - tests/agent_tools/test_run_accumulated_agent_evals.py
-
   - id: runtime-log-archive-git
-    summary: Produces immutable native context certificates, materializes prepared runtime artifacts with confirmed outcome receipts, and checkpoints atomic hook-event spool files through one prepared archive transaction.
+    summary: Publishes selected Eval bundles, hook-event spools and explicit agent reports with source-bound archive readback.
     path: tools/runtime/dispatch/agent-canon/src/runtime_log_archive.rs
     family: agent_tools
     role: sync

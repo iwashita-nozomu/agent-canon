@@ -58,7 +58,6 @@ pub mod skill_document_reader;
 pub mod agent_canon_source_root;
 pub mod annex_retention;
 pub mod behavior_event_assembly;
-pub mod eval_accumulation;
 pub mod eval_accumulation_check;
 pub mod eval_archive_paths;
 pub mod eval_manifest_paths;

@@ -3,7 +3,7 @@
 # @dependency-start
 # contract test
 # responsibility Verifies eval child runtime propagation and source immutability.
-# upstream implementation ../../tools/runtime/dispatch/agent-canon/src/eval_accumulation.rs propagates typed runtime roots
+# upstream implementation ../../tools/runtime/dispatch/agent-canon/src/codex_agent_role_eval/mod.rs writes through an explicit runtime root
 # upstream design ../../documents/design/agent-canon-bootstrap-tool-runtime.md external artifact boundary
 # @dependency-end
 
@@ -51,7 +51,7 @@ def _tracked_snapshot() -> tuple[str, dict[str, str]]:
 
 def test_eval_producers_leave_source_status_and_bytes_unchanged(tmp_path: Path) -> None:
     """Real producer execution must leave AgentCanon source unchanged."""
-    runtime = tmp_path / "runtime"
+    runtime = tmp_path.resolve() / "runtime"
     runtime.mkdir()
     before_status, before_files = _tracked_snapshot()
     environment = os.environ.copy()
@@ -61,7 +61,8 @@ def test_eval_producers_leave_source_status_and_bytes_unchanged(tmp_path: Path) 
     result = subprocess.run(
         [
             str(ROOT / "tools/bin/agent-canon"),
-            "run-accumulated-agent-evals",
+            "evaluate-codex-agent-roles",
+            "--accumulate",
             "--root",
             str(ROOT),
             "--run-id",

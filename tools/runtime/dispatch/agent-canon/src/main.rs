@@ -85,7 +85,6 @@ Commands:
   check-proof-trace-alignment --trace-module PATH [options]
   repo-structure-contract [--root ROOT] [--contract PATH] [options]
   skill-shim-materializer <materialize|readback> [options]
-  run-accumulated-agent-evals [options]
   update-latest-result RESULT_ROOT --variant VARIANT [--result-dir PATH]
   surface-manifest [--root PATH] [--prefix PREFIX] [--manifest PATH] <normalized-snapshot|check-doc|projection-forbidden-roots>
   compose-consumer-entrypoint --base <path> --specific <path> --output <path> [--source-root <path>]
@@ -165,9 +164,6 @@ fn main() {
     }
     if args.len() >= 2 && args[1] == "skill-shim-materializer" {
         std::process::exit(catalog::skill_materialization::run(&args[2..]));
-    }
-    if args.len() >= 2 && args[1] == "run-accumulated-agent-evals" {
-        std::process::exit(agent_canon::eval_accumulation::run(&args[2..]));
     }
     if args.len() >= 2 && args[1] == "update-latest-result" {
         std::process::exit(agent_canon::latest_result::run(&args[2..]));

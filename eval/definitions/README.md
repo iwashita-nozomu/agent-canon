@@ -6,7 +6,6 @@ upstream design ../../documents/codex/prompt-skill-evaluation-checklist.md issue
 upstream design ../../documents/runtime/runtime-log-archive.md external collection and archive contract
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/main.rs routes the native Eval commands
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/codex_agent_role_eval/mod.rs evaluates Codex roles
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/eval_accumulation.rs runs the accumulated producer set
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/eval_accumulation_check.rs checks archived families
 @dependency-end
 -->
