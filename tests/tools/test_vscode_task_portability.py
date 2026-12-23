@@ -44,10 +44,6 @@ class VscodeTaskPortabilityTest(unittest.TestCase):
         path.write_text(text + "\n", encoding="utf-8")
         path.chmod(0o755)
 
-    def write_py(self, path: Path, text: str) -> None:
-        """Write and chmod one executable Python stub."""
-        self.write_exec(path, "#!/usr/bin/env python3\n" + text)
-
     def task_commands(self) -> dict[str, str]:
         """Return task commands keyed by label."""
         tasks = json.loads(TASKS_JSON.read_text(encoding="utf-8"))
@@ -79,15 +75,6 @@ class VscodeTaskPortabilityTest(unittest.TestCase):
                 workspace / "tools" / "bin" / "agent-canon",
                 '#!/usr/bin/env bash\ncase "$1 $2" in\n  "check-dependency-headers --changed") echo DEP_HEADERS=standalone ;;\n  *) exit 2 ;;\nesac',
             )
-            self.write_py(
-                workspace
-                / "tools"
-                / "validation"
-                / "semantic"
-                / "convention"
-                / "check_convention_compliance.py",
-                'print("CONVENTION=standalone")',
-            )
             self.write_exec(
                 workspace
                 / "tools"
@@ -106,14 +93,9 @@ class VscodeTaskPortabilityTest(unittest.TestCase):
                 "echo CHECK_HEADER_FORMAT=standalone",
             )
 
-            convention = run_shell_command_in_workspace(
-                workspace, commands["AgentCanon: Convention Check"]
-            )
             headers = run_shell_command_in_workspace(
                 workspace, commands["AgentCanon: Dependency Headers"]
             )
-            self.assertEqual(convention.returncode, 0, convention.stderr)
-            self.assertIn("CONVENTION=standalone", convention.stdout)
             self.assertEqual(headers.returncode, 0, headers.stderr)
             self.assertIn("DEP_HEADERS=standalone", headers.stdout)
 
@@ -131,15 +113,6 @@ class VscodeTaskPortabilityTest(unittest.TestCase):
                 workspace / "tools" / "bin" / "agent-canon",
                 '#!/usr/bin/env bash\ncase "$1 $2" in\n  "check-dependency-headers --changed") echo DEP_HEADERS=standalone ;;\n  *) exit 2 ;;\nesac',
             )
-            self.write_py(
-                workspace
-                / "tools"
-                / "validation"
-                / "semantic"
-                / "convention"
-                / "check_convention_compliance.py",
-                'print("CONVENTION=standalone")',
-            )
             self.write_exec(
                 workspace
                 / "tools"
@@ -158,14 +131,9 @@ class VscodeTaskPortabilityTest(unittest.TestCase):
                 "echo CHECK_HEADER_FORMAT=standalone",
             )
 
-            convention = run_shell_command_in_workspace(
-                workspace, commands["AgentCanon: Convention Check"]
-            )
             headers = run_shell_command_in_workspace(
                 workspace, commands["AgentCanon: Dependency Headers"]
             )
-            self.assertEqual(convention.returncode, 0, convention.stderr)
-            self.assertIn("CONVENTION=standalone", convention.stdout)
             self.assertEqual(headers.returncode, 0, headers.stderr)
             self.assertIn("DEP_HEADERS=standalone", headers.stdout)
 

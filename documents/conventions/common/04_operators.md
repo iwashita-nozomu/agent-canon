@@ -26,7 +26,3 @@ responsibility Documents 演算子記法（共通） for this repository.
 
 - 記法の混在は括弧で明示し、読み間違いを避けます。
 - 線形と非線形の区別、禁止事項、投影・前処理の細かい表記は言語別規約で定めます。
-
-## 検証
-
-- この文書の規範表現は `agent-canon check-convention-compliance` の convention assertions inventory で確認します。

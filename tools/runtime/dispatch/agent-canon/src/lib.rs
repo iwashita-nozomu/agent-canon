@@ -33,7 +33,6 @@
 // downstream implementation python_json.rs owns shared Python-compatible JSON values and canonical bytes
 // downstream implementation tool_selection.rs owns pure tool-selection evidence
 // downstream implementation catalog/mod.rs owns catalog, route, path, and source-span behavior
-// downstream implementation tool_proof_coverage.rs owns catalog-backed proof coverage reports
 // downstream implementation path_expansion.rs owns shared user-home path expansion
 // downstream implementation skill_document_reader.rs owns reusable bounded Skill document reads
 // downstream implementation main.rs consumes the shared runtime and CLI library APIs
@@ -49,7 +48,6 @@ pub mod chatgpt_codex_routing;
 pub mod check_proof_trace_alignment;
 pub mod codex_agent_role_eval;
 pub mod codex_runtime_summary;
-pub mod convention_compliance;
 pub mod docs;
 pub mod entrypoint_composer;
 pub mod experiment_identity;
@@ -99,7 +97,6 @@ pub mod source_mutation;
 pub mod subagent_selection;
 pub mod template_bundle;
 pub mod theorem_graph_circularity_check;
-pub mod tool_proof_coverage;
 pub mod tool_selection;
 pub mod workflow_context;
 

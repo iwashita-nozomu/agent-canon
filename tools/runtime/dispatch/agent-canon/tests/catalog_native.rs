@@ -4,7 +4,7 @@
 // upstream implementation ../src/catalog/mod.rs native catalog core under test
 // @dependency-end
 
-use agent_canon::{catalog, tool_proof_coverage};
+use agent_canon::catalog;
 
 use catalog::path_policy::{self, LEGACY_TOKEN_RE};
 use catalog::skill_routes::{build_capability_index, load_skill_route_rules};
@@ -367,12 +367,6 @@ fn catalog_loader_rejects_multiple_documents_and_empty_input() {
     assert!(catalog_report.findings.iter().any(|finding| {
         finding.check == "catalog"
             && finding.path == "tools/catalog.yaml"
-            && finding.detail == "yaml-parse-failed"
-    }));
-    let (_, proof_findings) = tool_proof_coverage::load_catalog_entries(catalog_root.path());
-    assert!(proof_findings.iter().any(|finding| {
-        finding.check == "catalog"
-            && finding.tool_id == "tools/catalog.yaml"
             && finding.detail == "yaml-parse-failed"
     }));
 
