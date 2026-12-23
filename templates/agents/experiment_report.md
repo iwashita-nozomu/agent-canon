@@ -41,19 +41,11 @@ change、根拠のない conclusion を昇格させる場所にはしません�
 
 ### Question（問い）
 
-<!-- この run はどの empirical question を扱ったか。 -->
-
 ### Formulation（定式化）
-
-<!-- mathematical/algorithmic setup を prose で記録します。 -->
 
 ### Comparison Target（比較対象）
 
-<!-- main、baseline、prior method、external reference。 -->
-
 ### Metrics（metric）
-
-<!-- accuracy、time、memory、failure rate、robustness など。 -->
 
 ## Protocol（protocol）
 
@@ -85,8 +77,6 @@ change、根拠のない conclusion を昇格させる場所にはしません�
 
 ### Exceptions and Failures（例外と failure）
 
-<!-- unexpected outcome、unstable region、failure pattern。 -->
-
 ### Figures（figure）
 
 <!-- 各 figure は axis name、unit、linear/log scale、読み方を示す一文を持ちます。 -->
@@ -95,15 +85,9 @@ change、根拠のない conclusion を昇格させる場所にはしません�
 
 ### Supported Interpretation（証拠に支えられた解釈）
 
-<!-- 観測結果が支える内容。 -->
-
 ### Comparison with Baseline or Prior Work（baseline/prior work との比較）
 
-<!-- finding が main、baseline、literature とどう関係するか。 -->
-
 ### Speculative Interpretation（推測的解釈）
-
-<!-- さらに evidence が必要な可能性のある説明。 -->
 
 ## Conclusion（結論）
 
@@ -129,22 +113,16 @@ change、根拠のない conclusion を昇格させる場所にはしません�
 
 ## Artifacts and Carry-Over（artifact と carry-over）
 
-<!-- main に run artifact として残す output と、durable docs、notes、summary に昇格する result。 -->
+<!-- 残す要約・派生成果と保持先を示し、生結果は通常 Git に載せません。 -->
 
 ## Critical Review（批判的レビュー）
 
 ### Overclaim Risk（過大主張リスク）
 
-<!-- この report だけではまだ正当化できない発言。 -->
-
 ### Missing Evidence（不足 evidence）
-
-<!-- これから実行または比較する必要があるもの。 -->
 
 ### Alternative Explanation（代替説明）
 
-<!-- 競合する妥当な interpretation。 -->
-
 ### Next Check（次の確認）
 
-<!-- この report が正当化する次の具体的な experiment または code change。 -->
+<!-- 次の実験・変更を今回の根拠から示します。 -->

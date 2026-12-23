@@ -11,19 +11,9 @@ downstream reference ./_partials/review_contract.md review evidence guidance
 @dependency-end
 -->
 
-Use a template when the selected writing or review task needs that artifact.
-Choose the existing project owner and include the sections that express its
-purpose, inputs, findings and evidence. Templates do not require task manifests,
-progress files, schedules, approval receipts or a report for every role.
-
-Codex provides agent collaboration. Git and the conversation carry task scope
-and handoff. The former AgentTeam renderer and automatic run-bundle generation
-are retired. Existing archived reports remain readable through their archive
-owner.
-
-The `_partials` directory contains shared reader and review structures. Reuse
-that content when useful; no active run or template expansion is required.
-Mathematical assumptions, proof obligations and experiment artifacts retain
-their domain owners. A report describes actual results and their limitations.
+Use the selected artifact's fields for the evidence and decision it needs.
+Reuse `_partials` where useful; the former automatic run-bundle renderer is retired.
+No manifest, receipt, schedule, or report for every role is required.
+Keep archives, proofs, and experiment evidence with their existing owners.
 
 [専門レビューの共通様式](specialist_review.md) は、成果物・ベンチマーク・データ再利用・機械学習・再現性・科学計算を扱います。

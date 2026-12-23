@@ -8,7 +8,6 @@ upstream design ../../documents/design/dependency-manifest-design.md dependency 
 @dependency-end
 -->
 
-
 - Run ID: {\{RUN_ID}}
 - Task: {\{TASK}}
 - Owner: {\{OWNER}}
@@ -65,7 +64,5 @@ upstream design ../../documents/design/dependency-manifest-design.md dependency 
 <!-- tracked tree に残る durable product state が canonical path の current tree head だけか確認します。non-canonical design document、copied implementation、dated snapshot、backup path、mirrored tree が残れば revise とします。 -->
 
 ## Residual Risks（残存リスク）
-
-<!-- 残存リスク、承認メモ、escalation point を記録します。 -->
 
 {{>decision_approve_revise_escalate}}

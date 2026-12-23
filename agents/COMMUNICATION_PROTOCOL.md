@@ -16,18 +16,11 @@ downstream design skills/codex-task-workflow.md consumes the active design packe
 
 ## Native Collaboration
 
-Use [configured roles](canonical/CODEX_SUBAGENTS.md) and the host's native
-collaboration tools. Keep decisions in the conversation or the existing
-project record. The user authorizes scope. The parent coordinates ownership,
-integration, verification and publication.
+[構成済みの役割](canonical/CODEX_SUBAGENTS.md)とホストの native collaboration を使います。権限は利用者、担当・統合・検証・公開は親が調整し、判断は会話または既存のプロジェクト記録に残します。
 
 ## Pre-Edit Repository Investigation
 
-Apply [task intake](canonical/CODEX_INTAKE.md#1-intake) before dividing work.
-Trace dependencies and competing explanations across the requested outcomes.
-Share the current evidence, including assumptions that could change the
-boundary. Use [design integrity](canonical/CODEX_IMPLEMENTATION.md#design-integrity-gate)
-when a decision changes the implementation.
+分担前に[依頼の入口](canonical/CODEX_INTAKE.md#1-intake)で依存と競合する説明を調べ、境界を変える前提と根拠を共有します。実装判断は[設計の照合](canonical/CODEX_IMPLEMENTATION.md#design-integrity-gate)。
 
 ## Handoff Packet
 
@@ -53,7 +46,4 @@ Preserve the user's latest corrections and compatible earlier requirements.
 
 ## Review Decision Boundary
 
-Apply [review and recheck](skills/change-review.md#review-and-recheck).
-Return evidence for each material finding and identify affected guarantees.
-The implementer resolves accepted findings. The parent checks the result
-against the complete request, including cross-component effects.
+[レビュー](skills/change-review.md#review-and-recheck)は重要な指摘と根拠・影響した保証を返し、実装側が採用した指摘を修正し、親が全成果とコンポーネント間の影響を確認します。

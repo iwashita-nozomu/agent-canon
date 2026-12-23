@@ -17,35 +17,16 @@ upstream design ../../documents/notes/knowledge/unix-linux-philosophy.md optiona
 
 ## Contract and valid domain
 
-Preserve the agreed domain, outputs, resource limits, failure semantics and
-memory safety. Trace any stronger internal assumption back to every valid
-public input. Correct obsolete design choices when the required behavior
-demands it. Confirm changes to agreed guarantees before implementing them.
+Preserve agreed domain, outputs, resource bounds, failure semantics and memory safety; show stronger internal assumptions hold for every valid public input. Correct obsolete design when required; confirm changes to guarantees first.
 
 ## Machine-facing and streaming contracts
 
-Follow the caller's protocol for result channels, diagnostics, encoding and
-exit status. Preserve ordering, bounded memory, backpressure and the distinction
-between partial delivery and completion. Handle cancellation and broken pipes
-at the transport boundary.
+Honor caller channels, diagnostics, encoding, exit status, ordering, bounded memory and backpressure. Distinguish partial delivery from completion; handle cancellation and broken pipes at the transport boundary.
 
 ## Simplest complete implementation
 
-Use the [engineering principles](../../documents/conventions/software-engineering-principles.md)
-to choose the simplest full solution across owner and callers. Reuse existing
-providers. At each trust boundary, validate external input once and rely on
-the resulting type and upstream guarantees. Add error handling for reachable
-conditions with required behavior.
-
-Use [mathematical fidelity](../skills/computational-optimization.md#mathematical-fidelity)
-for numerical work and [retention](../skills/retention.md) for linked results.
-Keep dependency constraints at their existing owner and justify new pins by
-a concrete compatibility, integrity or reproducibility need.
+Apply [engineering principles](../../documents/conventions/software-engineering-principles.md) across owner and callers. Reuse providers; validate once per trust boundary, then rely on types and upstream guarantees. Handle reachable required errors. Use [mathematical fidelity](../skills/computational-optimization.md#mathematical-fidelity) and [retention](../skills/retention.md) where relevant. Keep dependency constraints with their owner and justify new pins by compatibility, integrity or reproducibility.
 
 ## Public API additions
 
-Demonstrate the unmet caller requirement and choose the smallest sufficient
-interface. Keep environment setup and presentation at their callers.
-Explain durable tradeoffs in the responsible design. Use the
-[existing migration procedure](CODEX_IMPLEMENTATION.md#5-implementation)
-to update consumers and retire redundant paths.
+Show unmet caller need; choose the smallest adequate interface and keep setup/presentation with callers. Record durable tradeoffs at the design owner and use the [migration procedure](CODEX_IMPLEMENTATION.md#5-implementation) to update consumers and retire redundant paths.

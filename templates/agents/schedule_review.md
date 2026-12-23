@@ -7,7 +7,6 @@ upstream design ../../agents/canonical/ARTIFACT_PLACEMENT.md artifact placement 
 @dependency-end
 -->
 
-
 - Run ID: {\{RUN_ID}}
 - Task: {\{TASK}}
 - Owner: {\{OWNER}}
@@ -33,10 +32,6 @@ upstream design ../../agents/canonical/ARTIFACT_PLACEMENT.md artifact placement 
 
 ## Risks（リスク）
 
-<!-- schedule のリスクと sequencing issue を記録します。 -->
-
 ## Revision Loop（改訂ループ）
-
-<!-- planner に戻す必要がある責務、変更内容、未解決の阻害事項を記録します。 -->
 
 {{>decision_approve_revise_escalate}}

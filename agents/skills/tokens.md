@@ -17,24 +17,15 @@ downstream design ./agent-eval-accumulation.md accumulated eval evidence route
 
 ## Task workflow
 
-For configuration questions, use the active limits and role settings.
-For measured usage, run
+Use active limits and role settings for configuration. For usage run
 `agent-canon compare-codex-token-footprints --session-glob '<path>/*.jsonl'`.
-Check exclusions and inspect high-cost sessions for repeated input, tool output,
-retries and delegation. Match RTK history (`rtk gain -H`) to the commands
-before attributing savings to filtering.
-
-Fix the largest avoidable cost at its source. Use
-[matched evaluations](empirical-prompt-tuning.md#workflow) to compare
-completed work, including quality, side effects and handoff costs.
+Inspect exclusions, repeated inputs, output, retries and children; match `rtk gain -H` to commands before attributing savings.
+Fix the largest avoidable cost and compare completed work, quality, side effects and handoff in [matched evaluations](empirical-prompt-tuning.md#workflow).
 
 ## Quantitative claims
 
-Count each session's final cumulative usage once, including failures and
-children. Apply the [model and tier rates](https://help.openai.com/en/articles/12642688-chatgpt-rate-card-for-plus-pro-and-business)
-per million tokens. Reasoning is included in output.
+Count final cumulative usage once per session, including failures and children. Reasoning is output; apply [model and tier rates](https://help.openai.com/en/articles/12642688-chatgpt-rate-card-for-plus-pro-and-business) per million tokens.
 
 `((input - cached) * input_rate + cached * cached_rate + output * output_rate) / 1_000_000`
 
-Report the unit, rate basis, observed totals and missing coverage. Distinguish
-file size, command output and actual model usage.
+Report units, rates, observed totals and gaps. Do not equate file or command-output size with billed usage.

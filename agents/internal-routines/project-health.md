@@ -10,14 +10,11 @@ upstream design ../canonical/skills.md skill canon registry
 
 ## Purpose
 
-日次・週次・継続運用での健康状態を監視し、automation の壊れ方を早めに見つけます。
+定期的に CI/CD、文書、ランタイム、環境のずれを観測します。
 
 ## Use When
 
-- project health の監視
-- CI / CD 健全性確認
-- routine maintenance の起点作り
-- 運用上の drift 検出
+日次・週次・継続運用では [対象領域](#monitoring-areas) を確認します。
 
 ## Core References
 
@@ -27,28 +24,16 @@ upstream design ../canonical/skills.md skill canon registry
 
 ## Expected Outcome
 
-- CI / docs / agent runtime / environment のどこに drift があるか分かる
-- routine maintenance で今すぐ直すものと監視継続でよいものが分かる
-- repo-wide な review を開くべきか、局所修正で済むか判断できる
+`fix now`、`follow-up`、`watch` に分け、局所修正か全体レビューかを示します。
 
 ## Monitoring Areas
 
-- agent runtime と skill mirror の同期
-- 基礎品質の drift（profile は runtime matrix で選択）
-- Docker / dependency / runtime の drift
-- docs、workflow、tool 導線の stale 化
-- 長く残っている worktree、branch、未整理 note
+実行環境とスキル配布、CI/CD の品質、Docker と依存、文書・業務手順の参照、残った作業ツリー・ブランチ・ノート。
 
 ## Selection
 
-変更や観測した drift の責務を [documents/runtime/runtime-profiles-and-check-matrix.md](../../documents/runtime/runtime-profiles-and-check-matrix.md)
-で分類し、該当 profile の route だけを選びます。直近の変更がないという
-理由で基礎 command を一律に実行しません。repo-wide な兆候がある場合だけ
-`project-review` に調査を委譲し、findings を `fix now`、`follow-up`、`watch`
-に整理します。
+観測された変更やずれを [検証プロファイル](../../documents/runtime/runtime-profiles-and-check-matrix.md) で分類し、該当経路だけを使います。変更がないことを理由に共通チェックを一律実行しません。
 
 ## Boundary
 
-- 変更差分のレビューは [`change-review`](../skills/change-review.md) を使います。
-- repo-wide review の最上位入口としては `project-review` を使います。
-- profile の activation と check の対応は runtime profile/check matrix が所有します。
+差分は [change-review](../skills/change-review.md)。全体の兆候があるときだけ [project-review](project-review.md) に進みます。

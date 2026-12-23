@@ -8,7 +8,6 @@ upstream design ../../documents/design/dependency-manifest-design.md dependency 
 @dependency-end
 -->
 
-
 - Run ID: {\{RUN_ID}}
 - Task: {\{TASK}}
 - Owner: {\{OWNER}}
@@ -19,19 +18,12 @@ upstream design ../../documents/design/dependency-manifest-design.md dependency 
 
 ## Reader Map（読者 map）
 
-この template は owning gate だけでは判定できない独立した unresolved design claim がある場合に
-だけ materialize します。選択時は implementation 前の detailed design artifact 自体の review を
-所有します。対象の exact design artifact を記録し、document completeness、reuse/style、cross-doc
-coverage、upstream requirement、abstract design frame、evidence、assumption、parent-doc alignment、
-source packet、side effect、canonical tree head、naming、design-to-implementation trace、readiness
-を確認してから approve、revise、escalate を判定します。top-down の読者経路は document-flow
-review artifact が別に確認し、この template は hidden assumption なしに reviewed design から
-implementation を進められるかを確認します。approve は以下に記録した current artifact だけに
-適用します。
+担当レビューだけでは判定できない主張が残る場合に、実装前の詳細設計をレビューします。
+承認は記録した版だけに適用し、通読順は文書の読者経路レビューで扱います。
 
 ## Design Artifact Under Review（review 対象 design artifact）
 
-<!-- この gate が選択されたら exact design_brief.md path、revision または section set、source packet、reviewer separation evidence を記録します。review target が chat summary、implementation diff、worker summary、stale design artifact なら revise とします。 -->
+<!-- 対象は現行の設計資料。チャット・実装差分・作業者の要約・旧版だけなら revise。 -->
 
 - Design artifact path:
 - Design revision or section set:
@@ -46,11 +38,7 @@ implementation を進められるかを確認します。approve は以下に記
 
 ## Document Completeness Review（文書完全性レビュー）
 
-<!-- hidden assumption なしに implementation できるだけ design document が具体的か確認します。 -->
-
 ## Reuse And Style Review（reuse と style のレビュー）
-
-<!-- 既存 code、naming、API、test、docs style に従っているか確認します。 -->
 
 ## Cross-Doc Coverage Review（文書横断 coverage レビュー）
 
@@ -66,15 +54,13 @@ implementation を進められるかを確認します。approve は以下に記
 
 ## Evidence Coverage Review（evidence coverage レビュー）
 
-<!-- 重要な design statement が current code、dependency-header context、既存 docs、parent document を根拠にしているかを prose と通常の Markdown link から確認します。リンク形式と local target は選択された docs owner の標準チェックで確認します。 -->
+<!-- 現行のコード・依存文書・親文書をリンクし、重要な判断の根拠を照合します。 -->
 
 ## Assumption Definition Review（仮定定義レビュー）
 
-<!-- implementation choice を導く専門用語、problem standard form、canonical form、normalization rule は、最初に使う前に本文の説明で定義されているか確認します。 -->
-
 ## Parent-Doc Alignment Review（parent doc 整合レビュー）
 
-<!-- upstream parent document との差分が current choice の governing source とともに記録されるか確認します。 -->
+<!-- 差分ごとに採用した正本を示します。 -->
 
 ## Refactor Tool Alignment Review（refactor tool 整合レビュー）
 
@@ -84,10 +70,7 @@ implementation を進められるかを確認します。approve は以下に記
 
 <!-- design が selected read-before-edit artifact をすべて命名するか確認します。request contract、schedule、design、active 時の design review/document flow review、post-implementation test design が active な場合だけ test plan、repo docs、code path、test、external reference を含めます。worker が chat context や未記載の仮定を必要とするなら revise とします。 -->
 
-design に semantic delta がある場合、review は run-local semantic responsibility contract を
-含めます。delta ごとに 1 action、obligation ごとに 1 primary verification owner、distinct な
-supporting property があることを確認します。hard-edge closure は semantic grouping evidence
-としてだけ readback し、class、module、file shape を強制しません。
+semantic delta ごとに action 1件、obligation ごとに一次検証担当1人と distinct な supporting property を確認します。hard-edge closure は意味上のまとまりだけを示し、class、module、file の形は強制しません。
 
 ## Design Side-Effect Map Review（design side-effect map レビュー）
 

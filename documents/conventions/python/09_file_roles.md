@@ -11,18 +11,11 @@ responsibility Documents Python の配置と定義順 for this repository.
 
 ## 要約
 
-- ディレクトリごとに置くものを固定します。
-- Python ファイル内の定義は、読者順序と依存順序が追える単位で並べます。
-- クラスや Protocol の詳細設計は、この章では扱いません。
-- API 詳細設計は、この章では扱いません。
+ファイルの配置と、読者順序・依存順序を扱います。API・型の設計は担当規約を参照します。
 
 ## 文書動線
 
-- すべての言語に共通する書き方は
-  [ハウススタイル規約](../coding-conventions-house-style.md) を見ます。
-- Python 全体の規約は [Python コーディング規約](../coding-conventions-python.md) を見ます。
-- Python 差分の確認手順は [python-review](../../../agents/skills/python-review.md) を見ます。
-- この章は、配置先と定義順だけを判断する入口です。
+[Python 規約](../coding-conventions-python.md) と [python-review](../../../agents/skills/python-review.md)。
 
 ## 規約
 

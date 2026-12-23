@@ -10,23 +10,17 @@ upstream design ../canonical/skills.md skill canon registry
 
 ## Purpose
 
-実験結果から、採用、追加検証、手法の見直しを判断します。
+結果から採用・追加検証・手法変更を判断します。
 
 ## Canonical Loop
 
-問いと比較対象を確認し、結論に必要な変更と証拠を選びます。比較条件を揃え、
-作用を切り分けたい場合は変更を分けます。結果の違いまたは欠落があれば、
-仮定を読み直し、既存結果の解析、追加検証、再実行から適切なものを選びます。
-実行と保存は [experiment-lifecycle](../skills/experiment-lifecycle.md) に従います。
+問い・対照・条件を揃え、必要な変更と根拠を選びます。作用を切り分ける場合は変更を分けます。差・欠落には仮定を再確認し、既存結果の解析、追加検証、再実行を選びます。実行・保存は [experiment-lifecycle](../skills/experiment-lifecycle.md)。
 
 ## Decision States
 
-- `report_rewrite_required` は、既存の証拠で説明を修正します。
-- `extra_validation_required` は、結論に必要な証拠を補います。
-- `rerun_required` は、実装や比較条件を直し、新しいrunで確認します。
-- `approved` は、合意した結果を根拠が支えている状態です。
+- `report_rewrite_required`: 既存証拠で説明を修正。
+- `extra_validation_required`: 結論の不足証拠を補う。
+- `rerun_required`: 実装・比較条件を修正し新しい run。
+- `approved`: 合意した結果を証拠が支持。
 
-既存の報告や記録に比較の根拠と判断を残します。雛形を使う場合は、依頼に合う
-[実験変更](../../templates/agents/experiment_change_loop.md)、
-[実行記録](../../templates/agents/experiment_log.md)、
-[判断記録](../../templates/agents/decision_log.md) を選びます。
+比較根拠と判断は既存報告に記録。必要なら [実験変更](../../templates/agents/experiment_change_loop.md)、[実行](../../templates/agents/experiment_log.md)、[判断](../../templates/agents/decision_log.md) の雛形を選びます。

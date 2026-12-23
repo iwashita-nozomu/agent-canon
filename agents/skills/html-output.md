@@ -15,10 +15,7 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/dependenc
 
 ## Activation
 
-Use this route for requested HTML output or a browser preview. Organize
-the page around the reader's task. Make key evidence and primary actions
-visible. Check navigation, text wrapping, contrast and controls at the
-relevant widths.
+For requested HTML or browser preview, foreground the reader's task, evidence and actions; check navigation, wrapping, contrast and controls at relevant widths.
 
 ## Standard document rendering
 

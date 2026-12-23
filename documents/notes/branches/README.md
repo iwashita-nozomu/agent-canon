@@ -13,32 +13,22 @@ upstream design ../README.md notes lifecycle index
 
 ## 役割
 
-- その branch が何のために存在したかを短く残す
-- どこまで `main` に取り込まれたかを示す
-- 先に読むべき note、result、report への入口をまとめる
+例外的に branch の目的、main への反映状況、必要な note・result への導線を残します。
 
 ## Format
 
-- 1 branch 1 file を基本にします
-- タイトルは branch 名そのものではなく topic-first で付けます
-- branch 名、役割、現在の状態、読むべき note、主要な知見を最初に書きます
-- 関連する知見や結果の carry-over 先をここから辿れるようにします
+原則 1 branch 1 file。topic を表す題名の下に branch 名、状態、主要知見、移行先を記載します。
 
 ## Retention Labels
 
-- `persistent`
-  - 継続的な入口または raw 結果の保管先として残します
-- `keep-while-active`
-  - 対応する worktree や実験が動いている間だけ残します
-- `delete-ok`
-  - 知見の吸収が終わっており、削除してよい branch です
+- `persistent`: 継続利用または raw 結果の保管。
+- `keep-while-active`: worktree や実験が有効な間に限り保持。
+- `delete-ok`: 知見の移行が完了。削除操作は [Branch Scope](../../operations/BRANCH_SCOPE.md) に従います。
 
 ## Workflow
 
-1. branch を切ったら、必要に応じて同時にこのディレクトリへ branch summary を作ります。
-1. 保存する知見や結果の carry-over target を、この summary から辿れるようにします。
-1. branch を閉じる前に、関連 note と final JSON のリンクを更新します。
+必要時に要約を作り、閉じる前に移行先、関連 note、final JSON の参照を更新します。
 
 ## Template
 
-- [BRANCH_NOTE_TEMPLATE.md](BRANCH_NOTE_TEMPLATE.md)
+[BRANCH_NOTE_TEMPLATE.md](BRANCH_NOTE_TEMPLATE.md)
