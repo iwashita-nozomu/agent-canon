@@ -20,4 +20,4 @@ downstream design ../skills/pr-processing.md invokes this routine inside the pub
 
 設定済みの GitHub transport を直接使います。例えば `gh issue view <number> --repo <owner/name> --json number,url,state,labels,comments` で現在の状態、`gh label list --repo <owner/name>` で必要ラベルを確認します。根拠は同じ Issue の既存 comment を照合するか、許可された `gh issue comment` で追加し、返された comment の内容・Issue identity を読み戻します。未確認の対象・試した方法・必要条件も記録します。
 
-直前状態の managed labels と必要ラベルの差分だけを `gh issue edit --add-label/--remove-label` または対応する connector 操作で反映します。legacy aliases も対象とし、管理外ラベルは変更しません。同じ Issue を読み戻して必要ラベルと他ラベル、根拠 comment が維持されたことを確認します。応答途絶・競合・不一致では再読し、未反映の許可済み差分だけを判断します。無断 rollback や comment 二重送信は行いません。
+直前状態の managed labels と必要ラベルの差分だけを `gh issue edit --add-label/--remove-label` または対応する connector 操作で反映します。legacy aliases も対象とし、管理外ラベルは変更しません。同じ Issue を読み戻して必要ラベルと他ラベル、根拠 comment が維持されたことを確認します。応答途絶・競合・不一致では再読し、未反映の許可済み差分だけを判断します。無断 rollback や comment 二重送信は行いません。新規 Issue の公開 receipt は既存の issue-sync staging を使います。

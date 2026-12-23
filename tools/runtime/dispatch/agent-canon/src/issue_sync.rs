@@ -235,13 +235,6 @@ fn sections(body: &str) -> BTreeMap<String, String> {
         .map(|(key, value)| (key, value.join("\n").trim().into()))
         .collect()
 }
-fn report(issues: &[Issue], checked: usize) -> Value {
-    let mut findings = Vec::new();
-    let rows:Vec<_>=issues.iter().map(|issue|{match reference(&issue.url,""){Err(_)=>findings.push(json!({"check":"identity","path":issue.url,"detail":"invalid-github-url"})),Ok(reference)if reference.repo!=issue.repository||reference.number!=issue.number=>findings.push(json!({"check":"identity","path":issue.url,"detail":"repository-number-mismatch"})),_=>{}}for(field,value)in[("title",&issue.title),("body",&issue.body)]{if value.trim().is_empty(){findings.push(json!({"check":"field","path":issue.url,"detail":format!("missing-{field}")}));}}let sections=sections(&issue.body);let clauses:Vec<_>=["problem","required_action","done","close_condition"].into_iter().map(|kind|{let value=sections.get(kind).cloned().unwrap_or_default();let grounded=!value.is_empty()&&(value.to_lowercase().contains("evidence")||value.to_lowercase().contains("user"));json!({"repository":issue.repository,"issue_number":issue.number,"issue_url":issue.url,"clause_kind":kind,"clause":value,"state":if grounded{"grounded"}else if kind=="problem"{"unproven"}else{"advisory"},"authority":"github-issue-body"})}).collect();json!({"repository":issue.repository,"number":issue.number,"title":issue.title,"state":issue.state,"url":issue.url,"clauses":clauses})}).collect();
-    findings
-        .sort_by_key(|value| format!("{}:{}:{}", value["check"], value["path"], value["detail"]));
-    json!({"status":if findings.is_empty(){"pass"}else{"fail"},"issues":rows,"findings":findings,"github_checked":checked,"github_unavailable":0})
-}
 fn receipt_path(repository: &str, number: &str) -> Result<PathBuf> {
     let repository = repo_path(repository)?;
     if number.is_empty()
@@ -1090,10 +1083,9 @@ fn validate_receipt(value: &Value) -> Result<()> {
 }
 
 pub fn run(args: &[String]) -> i32 {
-    const USAGE:&str="usage: agent-canon issue-sync [--repo OWNER/REPO] [--issue-url URL] [--github-check] [--receipt-preflight|--stage-publication-receipt] [options]";
+    const USAGE:&str="usage: agent-canon issue-sync [--repo OWNER/REPO] [--sync-pending|--receipt-preflight|--stage-publication-receipt] [options]";
     let names = [
         "--repo",
-        "--issue-url",
         "--offline-title",
         "--body-locator",
         "--body-digest",
@@ -1117,7 +1109,6 @@ pub fn run(args: &[String]) -> i32 {
     let mut values = BTreeMap::<String, Vec<String>>::new();
     let mut flags = BTreeSet::new();
     let flag_names = [
-        "--github-check",
         "--sync-pending",
         "--receipt-preflight",
         "--stage-publication-receipt",
@@ -1154,8 +1145,7 @@ pub fn run(args: &[String]) -> i32 {
             return 0;
         }
         if [
-            "--github-check",
-            "--sync-pending",
+                "--sync-pending",
             "--receipt-preflight",
             "--stage-publication-receipt",
             "--record-publication-receipt",
@@ -1313,21 +1303,7 @@ pub fn run(args: &[String]) -> i32 {
                 get("--repo"),
             );
         }
-        let Some(references) = values.get("--issue-url") else {
-            return Err(fail("lookup_required", "GITHUB_ISSUE_LOOKUP_REQUIRED=1"));
-        };
-        let mut issues = Vec::new();
-        for value in references {
-            issues.push(read(&reference(value, get("--repo"))?)?);
-        }
-        Ok(report(
-            &issues,
-            if flags.contains("--github-check") {
-                issues.len()
-            } else {
-                0
-            },
-        ))
+        Err(fail("operation_required", "select pending sync, offline packet, or receipt staging"))
     })();
     match result {
         Ok(report) => {
@@ -1357,10 +1333,6 @@ pub fn run(args: &[String]) -> i32 {
             i32::from(report["status"] == "fail")
         }
         Err(error) => {
-            if error.code == "lookup_required" {
-                println!("GITHUB_ISSUE_LOOKUP_REQUIRED=1");
-                return 2;
-            }
             eprintln!(
                 "{}",
                 json!({"status":"error","code":error.code,"detail":error.detail})

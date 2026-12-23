@@ -81,7 +81,7 @@ Commands:
   route [--area AREA] [--prompt TEXT|--prompt-file PATH] [options]
   tool-proof-coverage [--root <repo-root>] [--format text|json|markdown] [--tool-id ID]... [--require-lean-verified]
   historical-skill-usage-read --path <skill_usage.jsonl>
-  issue-sync [--repo OWNER/REPO] [--issue-url URL] [options]
+  issue-sync [--repo OWNER/REPO] [--sync-pending|--receipt-preflight|--stage-publication-receipt] [options]
   eval-accumulation-check [--root ROOT] [--runtime-root ROOT] [--family-registry PATH] [--format text|json] [--compact-out PATH]
   formal-proof ontology <prepare|verify|preview> [options]
   check-semantic-responsibility-contract [paths...] [--root ROOT] [--template TEMPLATE] [--instance INSTANCE] [--artifact-root ARTIFACT_ROOT] [--format text|json]
