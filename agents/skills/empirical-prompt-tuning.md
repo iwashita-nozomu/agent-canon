@@ -8,7 +8,6 @@ upstream implementation ./catalog.yaml public skill identity, discovery, and com
 upstream implementation ./skill-dependencies.yaml prerequisites and routing relations
 upstream design ../../documents/design/responsibility-rationale.md evidence-based instruction revision
 upstream design ./research-workflow.md selection and final evaluation boundary
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/catalog/skill_materialization.rs generated runtime discovery shim
 @dependency-end
 -->
 

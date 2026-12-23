@@ -1,7 +1,7 @@
 // @dependency-start
 // contract implementation
 // responsibility Resolves generated skill views to catalog and internal-routine owners without Python execution.
-// upstream design ../../../../../documents/design/skill-runtime-shim-materialization.md materializer path contract
+// upstream design ../../../../../documents/design/skill-runtime-shim-materialization.md Git-tracked discovery adapter path contract
 // upstream design ../../../../../agents/skills/catalog.yaml public skill identity and owner paths
 // downstream implementation surface_manifest.rs publishes generated projections in the native surface snapshot
 // @dependency-end

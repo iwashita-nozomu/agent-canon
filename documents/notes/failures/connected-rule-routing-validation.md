@@ -41,7 +41,7 @@ Python 3.13 の `ast.parse` と部分 source・合成 marker・owner stub によ
 ## Safe Alternative and Recheck Conditions
 
 [接続経路](../../../agents/internal-routines/github-connected-work.md) で base/head・部分検証・
-残件を記録。完全 checkout で既存の materializer・graph・[formatter](../../design/formatting.md) と
-入口/2回帰/生成物/docs/依存の検証を行います。独自 CI/formatter/generator や新環境は不要。
+残件を記録。当時は完全 checkout で materializer・graph・[formatter](../../design/formatting.md) と
+入口/2回帰/生成物/docs/依存を検証する方針でした。現行では Skill 入口を Git で直接編集・配布するため、materializer は不要です。独自 CI/formatter/generator や新環境は不要。
 Source、executable、runtime、head の等価性が変わった項目だけ再検証し、別 revision の
 CI 結果は流用しません。後続結果は [Issue #1331](https://github.com/iwashita-nozomu/agent-canon/issues/1331)。

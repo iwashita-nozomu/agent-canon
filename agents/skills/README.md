@@ -96,5 +96,5 @@ Spec Kitはユーザーが選んだプロジェクトで[上流のCodex統合](h
 は判断の分かれる箇所に残します。
 
 変更した正本と参照元を照合し、登録情報を変更したときは
-[配布用ファイル](../../README.md#source-and-artifact-boundary)を再生成します。
+[配布用の `SKILL.md`](../../documents/design/skill-runtime-shim-materialization.md)とカタログを直接編集し、同じ Git 差分で確認します。
 スキルの検査は Markdown の整形に限ります。

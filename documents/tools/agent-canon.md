@@ -30,12 +30,11 @@ tools/bin/agent-canon template-bundle committed-tree --source-root <root> --sour
 tools/bin/agent-canon evaluate-codex-agent-roles --root <root> --runtime-root <external-root> --run-id <id> --accumulate
 tools/bin/agent-canon evaluate-codex-agent-roles --root <root> --generate-role-views [--projection live|consumer-static]
 tools/bin/agent-canon evaluate-codex-agent-roles --root <root> --check-role-views [--projection live|consumer-static]
-tools/bin/agent-canon skill-shim-materializer {materialize,readback} --root <root> --all
 agent-canon codex-config --source-config <read-only-source-config>
 tools/bin/agent-canon export-agent-loop-traces --events-dir <runtime-relative-posttooluse-dir> --trace-id <task-rep> --codex-trace-key <key> [--root <source-root>] [--runtime-root <external-root>]
 ```
 
-Templates print canonical bytes to stdout; role/workflow evals capture only to the external runtime. Skill shim operations use catalog-backed native v3 materialization, scoped write/readback only.
+Templates print canonical bytes to stdout; role/workflow evals capture only to the external runtime.
 
 ### Agent loop trace export
 

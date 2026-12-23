@@ -48,9 +48,6 @@ runtime_schema:
   # Native selectors with no separate entry below. The dispatcher registers
   # them here. Only rows with public: true appear in the user inventory.
   rust_public_commands:
-    - id: rust-skill-shim-materializer
-      selector: skill-shim-materializer
-      path: tools/runtime/dispatch/agent-canon/src/catalog/skill_materialization.rs
     - id: rust-skill-dependency-map
       selector: skill-dependency-map
       path: tools/runtime/dispatch/agent-canon/src/catalog/skill_dependency_graph.rs

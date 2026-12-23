@@ -6,7 +6,6 @@ responsibility Preserves a narrow compatibility route for an explicitly selected
 upstream design ../canonical/skills.md public skill registry
 upstream design ../../documents/design/agent-canon-bootstrap-tool-runtime.md AgentCanon tool-container boundary
 upstream design ./agent-canon-bootstrap.md shared AgentCanon tool-runtime owner
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/catalog/skill_materialization.rs runtime discovery shim
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/catalog/skill_routes.rs prompt route
 @dependency-end
 -->
