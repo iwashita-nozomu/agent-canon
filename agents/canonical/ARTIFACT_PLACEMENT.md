@@ -5,7 +5,6 @@ contract agent-runtime
 responsibility Owns placement of task artifacts and routes durable document creation to its structure owner.
 upstream design ../TASK_WORKFLOWS.md workflow contract owners
 upstream design ../../documents/rule/directory-structure.md document placement, responsibility split, and reader reachability
-upstream implementation ../../tools/runtime/dispatch/agent-canon/src/report_artifact_checks.rs generated artifact guard
 @dependency-end
 -->
 

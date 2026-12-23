@@ -7,7 +7,7 @@
 # upstream design ../../../../.github/PULL_REQUEST_TEMPLATE.md standalone AgentCanon PR checklist
 # upstream implementation ../../../runtime/dispatch/agent-canon/src/runtime_paths.rs validates explicit control/runtime paths
 # upstream implementation ../../../runtime/dispatch/agent-canon/src/runtime_boundary.rs owns PR scratch, archive, and receipt output boundaries
-# upstream implementation ../../../runtime/dispatch/agent-canon/src/report_artifact_checks.rs rejects regenerated report leftovers before PR check pass
+# upstream design ../../../../.gitignore repository-local generated artifact exclusions
 # @dependency-end
 
 set -euo pipefail
@@ -74,6 +74,11 @@ if compgen -G '.github/workflows/*.y*ml' >/dev/null; then
 fi
 [[ "$workflow_status" -eq 0 ]] || exit "$workflow_status"
 git ls-files -z -- '*.md' | xargs -0 -r markdownlint-cli2
-"${cli}" generated-artifact-guard --root "${WORKSPACE_ROOT}"
+# Only tracked files can enter the PR; repository ignore rules are the source of truth.
+tracked_ignored="$(git ls-files --cached --ignored --exclude-per-directory=.gitignore)"
+if [[ -n "$tracked_ignored" ]]; then
+  printf 'Tracked files excluded by repository ignore rules:\n%s\n' "$tracked_ignored" >&2
+  exit 1
+fi
 
 echo "AGENT_CANON_PR_CHECK=pass"

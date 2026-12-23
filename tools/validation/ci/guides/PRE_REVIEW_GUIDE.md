@@ -10,29 +10,16 @@ upstream implementation ../../code/config/ruff-docstrings.toml owns the native D
 @dependency-end
 -->
 
-## Reader Map
-
-[Verifier wrapper](../runners/pre_review.sh) selects the [Python gate](../checks/run_python_quality_checks.sh); the gate owns the Python check list.
-
-## Entry Contract
-
-The wrapper runs the shared gate and optionally writes external verification evidence. Update the gate for check behavior and this guide for report behavior.
-
-## Commands
-
-```bash
-bash tools/validation/ci/runners/pre_review.sh [--quick]
-bash tools/validation/ci/checks/run_python_quality_checks.sh
-```
-
-Quick uses pytest/BasedPyright without Ruff; full uses the checked-in docstring/magic-value overlays. Explicit selected Docstring review: `ruff check --config tools/validation/code/config/ruff-docstrings.toml --select D <repo-relative.py>` (D213). Ruff failure there affects the explicit review, not shared PR correctness.
-
-`check_agent_canon_pr.sh` validates shared surfaces, not a second project gate. Derived parent workflows own project lint/type/tests via `make ci` and marker `AGENT_CANON_PR_PROJECT_QUALITY=delegated` / `parent_ci`, independent of job name. Standalone uses existing static gates and does not invoke `run_all_checks.sh`.
-
-## Report Evidence
-
-If requested, set `AGENT_REPORT_DIR` below the external runtime. The wrapper writes `verification.txt` with start/end, workspace root, `python_quality=pass|fail` and final status.
-
 ## Validation
 
-Run `bash -n` on the changed wrapper/gate when changing shell code.
+Use the owning project's CI (`make ci` if declared). Standalone AgentCanon
+uses its existing Actions workflows. Select the relevant native check for
+the changed guarantee: `pytest`, BasedPyright, Ruff, Markdown lint,
+`actionlint` or `zizmor`.
+
+For explicit Docstring review, use the checked-in overlay:
+`ruff check --config tools/validation/code/config/ruff-docstrings.toml --select D <repo-relative.py>`.
+
+The existing wrapper commands remain available to explicit callers; they are
+not required for normal project validation. Report the selected command output
+and unresolved findings without a separate shared-gate receipt.

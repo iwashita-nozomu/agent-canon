@@ -54,9 +54,6 @@ runtime_schema:
     - id: rust-skill-dependency-map
       selector: skill-dependency-map
       path: tools/runtime/dispatch/agent-canon/src/catalog/skill_dependency_graph.rs
-    - id: rust-chatgpt-codex-route
-      selector: chatgpt-codex-route
-      path: tools/runtime/dispatch/agent-canon/src/chatgpt_codex_routing.rs
     - id: rust-version
       public: true
       selector: --version
@@ -352,36 +349,6 @@ entries:
     tests:
       - tests/agent_tools/test_eval_accumulation_check.py
 
-  - id: generated-artifact-guard
-    summary: Rejects mechanically regenerated report outputs left in the source tree.
-    path: tools/runtime/dispatch/agent-canon/src/report_artifact_checks.rs
-    family: agent_tools
-    role: checker
-    status: canonical
-    command: tools/bin/agent-canon generated-artifact-guard [--root <repo-root>]
-    dispatch:
-      runtime: native
-      argv: [tools/bin/agent-canon, generated-artifact-guard]
-      cwd: source-root
-      env: allowlisted
-      stdin: inherited
-      stdout: captured
-      stderr: captured
-      exit: propagate
-      signal: propagate
-      side_effect: read-only
-    writes: false
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-      - agents/canonical/ARTIFACT_PLACEMENT.md
-      - templates/agents/closeout_gate.md
-    tests:
-      - tools/runtime/dispatch/agent-canon/tests/generated_artifact_guard_native.rs
-
   - id: compose-consumer-entrypoint
     public: true
     summary: Composes a consumer-owned root AGENTS.md from the common ROOT_AGENTS.md base and specific instructions.
@@ -452,29 +419,8 @@ entries:
       - tools/runtime/dispatch/agent-canon/tests/native_release_native.rs
       - tests/agent_tools/test_export_static_seed.py
 
-  - id: run-accumulated-agent-evals
-    summary: Runs registered AgentCanon eval producers with append-only accumulation before archive validation.
-    path: tools/runtime/dispatch/agent-canon/src/eval_accumulation.rs
-    family: agent_tools
-    role: runner
-    status: canonical
-    command: tools/bin/agent-canon run-accumulated-agent-evals --run-id <run-id>
-    dispatch: {runtime: rust, argv: ["tools/bin/agent-canon", "run-accumulated-agent-evals"]}
-    writes: true
-    default_wiring:
-      ci: true
-      pr_check: true
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-      - eval/definitions/README.md
-      - agents/skills/agent-eval-accumulation.md
-      - documents/runtime/runtime-log-archive.md
-    tests:
-      - tests/agent_tools/test_run_accumulated_agent_evals.py
-
   - id: runtime-log-archive-git
-    summary: Produces immutable native context certificates, materializes prepared runtime artifacts with confirmed outcome receipts, and checkpoints atomic hook-event spool files through one prepared archive transaction.
+    summary: Publishes selected Eval bundles, hook-event spools and explicit agent reports with source-bound archive readback.
     path: tools/runtime/dispatch/agent-canon/src/runtime_log_archive.rs
     family: agent_tools
     role: sync
@@ -833,27 +779,6 @@ entries:
       - documents/tools/README.md
     tests:
       - tests/agent_tools/test_evaluate_codex_agent_roles.py
-
-  - id: evaluate-agent-run
-    public: true
-    summary: Evaluates a run bundle using its selected role outputs and records native agent feedback.
-    path: tools/runtime/dispatch/agent-canon/src/run_evaluation.rs
-    family: root
-    role: checker
-    status: canonical
-    command: tools/bin/agent-canon run-evaluation --report-dir <report-dir>
-    dispatch: {argv: ["tools/bin/agent-canon", "run-evaluation", "--report-dir", "<report-dir>"]}
-    writes: true
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-      - documents/tools/run_evaluation.md
-    tests:
-      - tools/runtime/dispatch/agent-canon/tests/run_evaluation_native.rs
-      - tools/runtime/dispatch/agent-canon/tests/run_evaluation_native.rs
 
   - id: compare-codex-token-footprints
     summary: Compares Codex session token footprints for efficiency review.

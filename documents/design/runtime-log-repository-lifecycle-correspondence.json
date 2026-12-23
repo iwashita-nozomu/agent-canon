@@ -47,10 +47,8 @@
     {"path": "tests/tools/test_bootstrap_container_contract.py", "owner_stage": "validation", "change_kind": "modify"},
     {"path": "tools/runtime/dispatch/agent-canon/tests/bootstrap_runtime_native.rs", "owner_stage": "validation", "change_kind": "modify"},
     {"path": "tools/runtime/dispatch/agent-canon/src/runtime_log_archive.rs", "owner_stage": "implementation", "change_kind": "modify"},
-    {"path": "tools/runtime/dispatch/agent-canon/src/runtime_log_archive/context_discovery.rs", "owner_stage": "implementation", "change_kind": "add"},
     {"path": "tools/runtime/dispatch/agent-canon/src/runtime_log_archive/github_eval_delivery.rs", "owner_stage": "implementation", "change_kind": "add"},
     {"path": "tools/runtime/dispatch/agent-canon/src/runtime_log_archive/hook_spool.rs", "owner_stage": "implementation", "change_kind": "add"},
-    {"path": "tools/runtime/dispatch/agent-canon/src/runtime_log_archive/runtime_event.rs", "owner_stage": "implementation", "change_kind": "add"},
     {"path": "tools/runtime/dispatch/agent-canon/tests/runtime_log_archive_native.rs", "owner_stage": "validation", "change_kind": "modify"},
     {"path": "tools/runtime/dispatch/agent-canon/src/bootstrap_runtime.rs", "owner_stage": "implementation", "change_kind": "modify"}
   ],

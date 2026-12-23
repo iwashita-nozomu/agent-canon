@@ -6,7 +6,6 @@ upstream design ../../documents/codex/prompt-skill-evaluation-checklist.md issue
 upstream design ../../documents/runtime/runtime-log-archive.md external collection and archive contract
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/main.rs routes the native Eval commands
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/codex_agent_role_eval/mod.rs evaluates Codex roles
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/eval_accumulation.rs runs the accumulated producer set
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/eval_accumulation_check.rs checks archived families
 @dependency-end
 -->
@@ -27,7 +26,6 @@ reports remain readable when present.
 
 | Source | Evidence | Route |
 | --- | --- | --- |
-| [`agent_behavior_eval.toml`](agent_behavior_eval.toml) | Scores recorded behavior and closeout evidence for one selected run. It checks the evidence in the report or run bundle, not unrecorded actions. | `tools/bin/agent-canon run-evaluation` with one of `--run-id` or `--report-dir`; see the native [CLI entrypoint](../../tools/runtime/dispatch/agent-canon/src/main.rs) for options. |
 | [Synthetic behavior fixtures](../fixtures/agent-behavior/scenarios.json) | Fixed behavioral and missing-evidence oracles with temporary reads/writes. No live model run or archive publication. | `cargo test --test agent_behavior_scenarios_native --test learning_scope_native` from the native crate. |
 | [`evaluate-codex-agent-roles`](../../tools/runtime/dispatch/agent-canon/src/codex_agent_role_eval/mod.rs) | Registered role TOMLs, cost buckets, required prohibitions, routing order, and optional bounded runtime metrics. | Selected main Actions collection calls `tools/bin/agent-canon evaluate-codex-agent-roles`. |
 | [`issue_eval_manifest.toml`](issue_eval_manifest.toml) | Issue-derived expected and forbidden routes, oracle types, and linked rules. This is a regression-case registry, not a runtime producer. | Follow the [issue-feedback route](#protocol-feedback-boundary); the role evaluator does not execute these cases. |
@@ -44,9 +42,9 @@ reports remain readable when present.
   `ROLE_RUNTIME_METRICS_STATUS=missing`; compact runtime totals are `null`.
   The Actions Eval does not pass `--runtime-log`, so it does not supply those
   optional metrics by itself.
-- **Recorded behavior:** `agent_behavior_eval.toml` scores evidence present in
-  the selected run. It cannot establish actions omitted from that evidence.
-  New behavior-event rows use `agent-canon.behavior-event.v1`; the accumulation
+- **Recorded behavior:** evaluate actual run artifacts and Codex logs for the
+  selected task; fixed Markdown phrases are not evidence of an action. Historical
+  reports remain readable with their original scores. New behavior-event rows use `agent-canon.behavior-event.v1`; the accumulation
   checker requires `workflow_attribution_kind` to match its owner/context lists
   and `prompt_capture_status` to match redacted excerpt, digest, character-count,
   and truncation fields. Legacy behavior-shaped rows remain migration warnings,

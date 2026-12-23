@@ -1,4 +1,3 @@
-use serde_json::json;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -44,7 +43,6 @@ fn archive_command(
     runtime: &Path,
     remote: &str,
     args: &[&str],
-    session_root: Option<&Path>,
 ) -> Output {
     let mut command = Command::new(NATIVE);
     command
@@ -60,11 +58,6 @@ fn archive_command(
         .arg("--remote")
         .arg(remote)
         .args(args);
-    if let Some(root) = session_root {
-        command.env("AGENT_CANON_CODEX_SESSION_ROOT", root);
-    } else {
-        command.env_remove("AGENT_CANON_CODEX_SESSION_ROOT");
-    }
     command.output().unwrap()
 }
 
@@ -87,7 +80,6 @@ fn fixture() -> (
     PathBuf,
     PathBuf,
     PathBuf,
-    PathBuf,
 ) {
     let temp = std::env::temp_dir();
     #[cfg(unix)]
@@ -98,7 +90,6 @@ fn fixture() -> (
     let canon = root.join("agent-canon");
     let archive = root.join("archive");
     let runtime = root.join("runtime");
-    let sessions = root.join("sessions");
     init_repo(&source);
     init_repo(&canon);
     fs::create_dir_all(&runtime).unwrap();
@@ -107,7 +98,6 @@ fn fixture() -> (
         use std::os::unix::fs::PermissionsExt;
         fs::set_permissions(&runtime, fs::Permissions::from_mode(0o700)).unwrap();
     }
-    fs::create_dir_all(&sessions).unwrap();
     git(
         &source,
         &[
@@ -117,7 +107,7 @@ fn fixture() -> (
             "https://github.com/example/source.git",
         ],
     );
-    (temporary, source, canon, archive, runtime, sessions)
+    (temporary, source, canon, archive, runtime)
 }
 
 #[test]
@@ -129,13 +119,10 @@ fn native_cli_exposes_all_archive_subcommands() {
     assert!(output.status.success());
     let help = String::from_utf8_lossy(&output.stdout);
     for command in [
-        "append-context-discovery",
-        "materialize-runtime-event",
         "repo-key",
         "ensure",
         "status",
         "check-clean",
-        "archive-agent-reports",
         "archive-eval",
         "archive-agent-report",
         "push",
@@ -146,157 +133,8 @@ fn native_cli_exposes_all_archive_subcommands() {
 }
 
 #[test]
-fn append_and_materialize_bind_the_exact_rollout_or_reject_unsupported_publication() {
-    let (_temporary, source, canon, archive, runtime, sessions) = fixture();
-    let context_id = "11111111-1111-4111-8111-111111111111";
-    let parent_id = "22222222-2222-4222-8222-222222222222";
-    let turn_id = "33333333-3333-4333-8333-333333333333";
-    let session = json!({
-        "type":"session_meta",
-        "payload":{
-            "id":context_id,
-            "parent_thread_id":parent_id,
-            "agent_role":"reviewer",
-            "cwd":source.to_string_lossy(),
-            "source":{"subagent":{"thread_spawn":{"parent_thread_id":parent_id,"agent_role":"reviewer"}}}
-        }
-    });
-    let complete = json!({"type":"event_msg","payload":{"type":"task_complete","turn_id":turn_id}});
-    let mut rollout = serde_json::to_vec(&session).unwrap();
-    rollout.push(b'\n');
-    rollout.extend_from_slice(&serde_json::to_vec(&complete).unwrap());
-    rollout.push(b'\n');
-    let date = sessions.join("2026/11/13");
-    fs::create_dir_all(&date).unwrap();
-    let rollout_path = date.join(format!("rollout-2026-11-13T09-27-36Z-{context_id}.jsonl"));
-    fs::write(&rollout_path, rollout).unwrap();
-
-    let run_id = "run-native-1";
-    let active = source.join("reports/agents").join(run_id);
-    fs::create_dir_all(&active).unwrap();
-    fs::write(
-        source.join("reports/agents/.active_run"),
-        format!("{run_id}\n"),
-    )
-    .unwrap();
-    let design = source.join("docs/design.md");
-    fs::create_dir_all(design.parent().unwrap()).unwrap();
-    fs::write(&design, "# Design\n\nReviewed architecture.\n").unwrap();
-    let design_sha = {
-        use sha2::{Digest, Sha256};
-        Sha256::digest(fs::read(&design).unwrap())
-            .iter()
-            .map(|byte| format!("{byte:02x}"))
-            .collect::<String>()
-    };
-    fs::write(
-        active.join("change_review.md"),
-        format!("# Change Review\n\n- Design artifact path: `docs/design.md`\n- review_target_sha256={design_sha}\n\n## Decision\n\nAPPROVE\n\n## Evidence\n\nSource-bound native review fixture.\n"),
-    ).unwrap();
-    git(&source, &["add", "reports/agents", "docs/design.md"]);
-    git(&source, &["commit", "-m", "fixture review evidence"]);
-
-    let append = archive_command(
-        &source,
-        &canon,
-        &archive,
-        &runtime,
-        "https://example.com/agent-canon-log.git",
-        &[
-            "append-context-discovery",
-            "--run-id",
-            run_id,
-            "--agent-context-id",
-            context_id,
-            "--turn-id",
-            turn_id,
-        ],
-        Some(&sessions),
-    );
-    if !cfg!(target_os = "linux") {
-        assert!(!append.status.success());
-        assert!(String::from_utf8_lossy(&append.stdout)
-            .contains("CONTEXT_DISCOVERY_ERROR_CODE=context_publication_failure"));
-        assert!(!fs::read_dir(&active).unwrap().any(|entry| entry
-            .unwrap()
-            .file_name()
-            .to_string_lossy()
-            .starts_with("context_discovery.")));
-        return;
-    }
-    assert!(
-        append.status.success(),
-        "{}",
-        String::from_utf8_lossy(&append.stdout)
-    );
-    let append_stdout = String::from_utf8_lossy(&append.stdout);
-    assert!(append_stdout.contains("CONTEXT_DISCOVERY_APPEND=pass"));
-    let certificate = fs::read_dir(&active)
-        .unwrap()
-        .map(Result::unwrap)
-        .map(|entry| entry.path())
-        .find(|path| {
-            path.file_name()
-                .unwrap()
-                .to_string_lossy()
-                .starts_with("context_discovery.")
-        })
-        .unwrap();
-    let certificate_value: serde_json::Value =
-        serde_json::from_slice(&fs::read(&certificate).unwrap()).unwrap();
-    assert_eq!(
-        certificate_value["rollout"]["path"],
-        rollout_path.to_string_lossy().as_ref()
-    );
-    assert_eq!(certificate_value["context"]["turn_id"], turn_id);
-
-    let materialize = archive_command(
-        &source,
-        &canon,
-        &archive,
-        &runtime,
-        "https://example.com/agent-canon-log.git",
-        &[
-            "materialize-runtime-event",
-            "--result-family",
-            "review",
-            "--run-id",
-            run_id,
-            "--gate-id",
-            "change-review",
-            "--base-ref",
-            "HEAD",
-        ],
-        Some(&sessions),
-    );
-    assert!(
-        materialize.status.success(),
-        "{}{}",
-        String::from_utf8_lossy(&materialize.stdout),
-        String::from_utf8_lossy(&materialize.stderr)
-    );
-    let output = String::from_utf8_lossy(&materialize.stdout);
-    assert!(output.contains("RUNTIME_EVENT_OUTCOME=committed"));
-    let unit = output
-        .lines()
-        .find_map(|line| line.strip_prefix("RUNTIME_EVENT_UNIT_ID="))
-        .unwrap();
-    let event = active.join(format!("runtime_event.{unit}.json"));
-    let event_value: serde_json::Value = serde_json::from_slice(&fs::read(event).unwrap()).unwrap();
-    assert_eq!(
-        event_value["source_event"]["record_sha256"],
-        certificate_value["rollout"]["task_complete"]["record_sha256"]
-    );
-    assert_eq!(event_value["gate"]["result"], "APPROVE");
-    assert_eq!(
-        event_value["publication_intent"]["prepared_state"],
-        "prepared"
-    );
-}
-
-#[test]
 fn archive_retention_reports_and_eval_publication_preserve_contracts() {
-    let (temporary, source, canon, archive, runtime, _) = fixture();
+    let (temporary, source, canon, archive, runtime) = fixture();
     let remote = bare_archive_remote(temporary.path());
     let run = |args: &[&str]| {
         archive_command(
@@ -306,7 +144,6 @@ fn archive_retention_reports_and_eval_publication_preserve_contracts() {
             &runtime,
             remote.to_str().unwrap(),
             args,
-            None,
         )
     };
     let status = || {
@@ -320,7 +157,7 @@ fn archive_retention_reports_and_eval_publication_preserve_contracts() {
     assert!(String::from_utf8_lossy(&key.stdout)
         .contains("RUNTIME_LOG_ARCHIVE_REPO_KEY=github.com-example-source-"));
     let before = status();
-    let retained = run(&["sync", "--no-agent-reports", "--no-push"]);
+    let retained = run(&["sync", "--no-push"]);
     assert!(retained.status.success());
     assert!(String::from_utf8_lossy(&retained.stdout)
         .contains("RUNTIME_LOG_ARCHIVE_SYNC=partial_retained"));
@@ -329,6 +166,11 @@ fn archive_retention_reports_and_eval_publication_preserve_contracts() {
     let reports = source.join("reports/agents");
     fs::create_dir_all(reports.join("run-1")).unwrap();
     fs::write(reports.join("run-1/review.md"), "durable report\n").unwrap();
+    fs::create_dir_all(reports.join("unselected")).unwrap();
+    let unselected = reports.join("unselected/review.md");
+    fs::write(&unselected, b"unselected report").unwrap();
+    assert!(run(&["sync", "--no-push"]).status.success());
+    assert!(!archive.join("agent-reports").exists());
     let marker = |output: &Output, key: &str| {
         assert!(output.status.success(), "{output:?}");
         String::from_utf8_lossy(&output.stdout)
@@ -338,11 +180,11 @@ fn archive_retention_reports_and_eval_publication_preserve_contracts() {
             .to_owned()
     };
     let snapshot = run(&[
-        "archive-agent-reports",
-        "--report-root",
-        reports.to_str().unwrap(),
+        "archive-agent-report",
+        "--report-dir",
+        reports.join("run-1").to_str().unwrap(),
     ]);
-    marker(&snapshot, "RUNTIME_LOG_ARCHIVE_AGENT_REPORTS=pass");
+    marker(&snapshot, "RUNTIME_LOG_ARCHIVE_AGENT_REPORT=pass");
     let key = marker(&snapshot, "RUNTIME_LOG_ARCHIVE_REPO_KEY=");
     let snapshots = fs::read_dir(archive.join("agent-reports").join(key).join("run-1"))
         .unwrap()
@@ -412,11 +254,13 @@ fn archive_retention_reports_and_eval_publication_preserve_contracts() {
     );
     assert_eq!(marker(&retry, "RUNTIME_LOG_ARCHIVE_EVAL_NEW_FILES="), "0");
     assert_eq!(head(), committed);
+    assert_eq!(fs::read(&unselected).unwrap(), b"unselected report");
+    assert!(!snapshots[0].path().parent().unwrap().parent().unwrap().join("unselected").exists());
 }
 
 #[test]
 fn host_issue_receipts_use_the_existing_repository_archive_without_a_resident() {
-    let (temporary, source, canon, archive, runtime, _) = fixture();
+    let (temporary, source, canon, archive, runtime) = fixture();
     let remote = bare_archive_remote(temporary.path());
     let stage = |repository: &str| {
         let url = format!("https://github.com/{repository}/issues/45");
@@ -437,7 +281,7 @@ fn host_issue_receipts_use_the_existing_repository_archive_without_a_resident() 
     fs::write(&raw, b"synthetic raw feedback, must stay local").unwrap();
     let bytes = fs::read(&current).unwrap();
     let run = || archive_command(&source, &canon, &archive, &runtime,
-                                   remote.to_str().unwrap(), &["sync", "--no-agent-reports"], None);
+                                   remote.to_str().unwrap(), &["sync"]);
     let first = run();
     assert!(first.status.success(), "{}", String::from_utf8_lossy(&first.stderr));
     let output = String::from_utf8_lossy(&first.stdout);
@@ -457,7 +301,7 @@ fn host_issue_receipts_use_the_existing_repository_archive_without_a_resident() 
 
 #[test]
 fn sync_publishes_to_the_selected_local_archive_branch_and_reads_back_clean_state() {
-    let (temporary, source, canon, archive, runtime, _) = fixture();
+    let (temporary, source, canon, archive, runtime) = fixture();
     let root = temporary.path();
     let remote = bare_archive_remote(root);
 
@@ -468,7 +312,6 @@ fn sync_publishes_to_the_selected_local_archive_branch_and_reads_back_clean_stat
         &runtime,
         remote.to_str().unwrap(),
         &["ensure"],
-        None,
     );
     assert!(
         ensure.status.success(),
@@ -483,8 +326,7 @@ fn sync_publishes_to_the_selected_local_archive_branch_and_reads_back_clean_stat
         &archive,
         &runtime,
         remote.to_str().unwrap(),
-        &["sync", "--no-agent-reports"],
-        None,
+        &["sync"],
     );
     assert!(
         sync.status.success(),
@@ -541,7 +383,7 @@ esac
             .arg(&runtime)
             .arg("--remote")
             .arg(&remote)
-            .args(["sync", "--no-agent-reports", "--include-main-evals"])
+            .args(["sync", "--include-main-evals"])
             .env(
                 "PATH",
                 format!(
@@ -588,7 +430,6 @@ esac
         &runtime,
         remote.to_str().unwrap(),
         &["check-clean", "--porcelain"],
-        None,
     );
     assert!(
         status.status.success(),

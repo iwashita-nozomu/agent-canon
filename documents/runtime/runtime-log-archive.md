@@ -87,8 +87,10 @@ body-free receipts matching its explicit source repository. Raw feedback and
 knowledge are not uploaded by this route. Original host or legacy spool records
 remain available for explicit retention decisions.
 
-Scheduled sync publishes local archive data before looking up main-branch Eval
-artifacts. When the GitHub CLI or its metadata request is unavailable on the
+Scheduled sync publishes local hook events and Issue receipts before looking up
+main-branch Eval artifacts. Agent reports are selected individually through
+`archive-agent-report --report-dir <run>`; sync does not scan source report
+directories. Existing archived reports and runtime-event records are retained. When the GitHub CLI or its metadata request is unavailable on the
 execution host, sync reports `RUNTIME_LOG_ARCHIVE_MAIN_EVAL_STATUS=deferred`.
 The next sync retries the lookup. Invalid metadata and artifacts retain their
 failure status.

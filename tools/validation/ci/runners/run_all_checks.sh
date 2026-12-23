@@ -8,7 +8,7 @@
 # upstream implementation ../../../bin/agent-canon invokes the native validation commands
 # upstream implementation ../../../runtime/dispatch/agent-canon/src/catalog/tool_catalog.rs validates structured tool catalog
 # upstream implementation ../../../runtime/dispatch/agent-canon/src/responsibility_scope.rs validates responsibility-scope coverage
-# upstream implementation ../../../runtime/dispatch/agent-canon/src/eval_accumulation.rs writes required eval family reports before accumulation validation
+# upstream implementation ../../../runtime/dispatch/agent-canon/src/codex_agent_role_eval/mod.rs writes the selected role Eval report
 # upstream implementation ../../../runtime/dispatch/agent-canon/src/eval_accumulation_check.rs validates eval result accumulation
 # upstream implementation ../../../runtime/dispatch/agent-canon/src/runtime_log_archive.rs manages mounted hook/eval log archive branches
 # @dependency-end
@@ -289,19 +289,22 @@ else
   echo "❌ responsibility scope checks 失敗"
   EXIT_CODE=1
 fi
-accumulated_eval_args=(
-  --root "${WORKSPACE_ROOT}"
-  --runtime-root "${AGENT_CANON_CI_RUNTIME_ROOT}"
-  --run-id run-all-checks
-  --log-dir "${AGENT_CANON_CI_EVAL_LOG_DIR_VALUE}"
-)
-if AGENT_CANON_HOOK_ARCHIVE_DIR="${AGENT_CANON_CI_HOOK_ARCHIVE_DIR}" \
-  run_agent_canon run-accumulated-agent-evals "${accumulated_eval_args[@]}" 2>&1; then
-  echo "✅ accumulated agent eval producers 成功"
+role_eval_log_dir="$(mktemp -d "${AGENT_CANON_CI_EVAL_LOG_DIR_VALUE}/role-eval.XXXXXX")"
+if (
+  umask 077
+  AGENT_CANON_HOOK_ARCHIVE_DIR="${AGENT_CANON_CI_HOOK_ARCHIVE_DIR}" \
+    run_agent_canon evaluate-codex-agent-roles \
+      --root "${WORKSPACE_ROOT}" --runtime-root "${AGENT_CANON_CI_RUNTIME_ROOT}" \
+      --run-id run-all-checks --accumulate \
+      >"${role_eval_log_dir}/01-codex-agent-role.stdout.txt" \
+      2>"${role_eval_log_dir}/01-codex-agent-role.stderr.txt"
+); then
+  echo "✅ Codex role Eval 成功"
 else
-  echo "❌ accumulated agent eval producers 失敗"
+  echo "❌ Codex role Eval 失敗"
   EXIT_CODE=1
 fi
+printf 'Codex role Eval logs: %s\n' "${role_eval_log_dir}"
 if AGENT_CANON_HOOK_ARCHIVE_DIR="${AGENT_CANON_CI_HOOK_ARCHIVE_DIR}" \
   run_agent_canon eval-accumulation-check \
     --root "${WORKSPACE_ROOT}" --runtime-root "${AGENT_CANON_CI_RUNTIME_ROOT}" 2>&1; then

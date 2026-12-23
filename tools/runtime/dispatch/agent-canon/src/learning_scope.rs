@@ -2,7 +2,6 @@
 // contract implementation
 // responsibility Validates evidence-backed agent-learning scope, bounded edits, and candidate retention decisions.
 // upstream design ../../../../../agents/skills/empirical-prompt-tuning.md owns fresh candidate evaluation and retained-version adoption.
-// upstream implementation run_evaluation.rs owns retained run artifacts and evaluation report rendering.
 // downstream implementation ../tests/learning_scope_native.rs checks scope and action outcomes.
 // @dependency-end
 //! Evidence checks for scoped agent-behavior learning proposals.

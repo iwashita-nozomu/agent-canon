@@ -170,7 +170,6 @@ class ResponsibilityScopeTest(unittest.TestCase):
         self.assertIn(".vscode/**", runtime_paths)
         expected_owners = {
             "tools/runtime/dispatch/agent-canon/src/runtime_log_archive.rs": "eval-and-hook-evidence",
-            "tools/runtime/dispatch/agent-canon/src/runtime_log_archive/runtime_event.rs": "eval-and-hook-evidence",
             "tools/runtime/dispatch/agent-canon/src/runtime_log_archive/hook_spool.rs": "eval-and-hook-evidence",
             "tools/runtime/dispatch/agent-canon/src/eval_archive_paths.rs": "shared-tooling",
             "tools/runtime/dispatch/agent-canon/src/log_repository_identity.rs": "shared-tooling",

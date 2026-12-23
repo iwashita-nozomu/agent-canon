@@ -1,14 +1,13 @@
 # Historical Workflow Monitoring
 
-Historical schema for explicit Eval. Do not create this file for new tasks.
+Historical monitoring schema. Do not create this file for new tasks.
 <!--
 @dependency-start
 contract workflow
-responsibility Documents historical monitoring fields consumed by explicit run evaluation.
+responsibility Documents historical monitoring evidence fields.
 upstream design ../../agents/canonical/CODEX_WORKFLOW.md defines staged workflow and closeout gates
 upstream design ../../agents/skills/agent-learning.md defines feedback and self-improvement capture
 upstream design ../../eval/definitions/README.md defines observable behavior evidence
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/run_evaluation.rs evaluates monitoring evidence
 @dependency-end
 -->
 

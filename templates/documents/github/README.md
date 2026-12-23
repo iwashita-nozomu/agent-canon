@@ -76,13 +76,8 @@ duplicate owner を作らず、source と checked-in standalone targets を同�
 ## 更新と検証
 
 - source の依存header、Issue taxonomy、eval reference、PR workflow referenceを更新する。
-- template / derived repo の AgentCanon PR checklist は parent gate command
-  `make agent-canon-pr-check` を一つだけ公開する。この gate が changed-surface
-  checker route として、対象 surface に対応する検証結果を束ねる。dependency graph
-  などの internal subcommand は `check_agent_canon_pr.sh` の実行責務であり、checklist
-  authority として重複掲載しない。
-- GitHub YAML parse、PandocでのMarkdown整形、native Markdown checks、および gate が呼び出す
-  `actionlint` と `zizmor` を実行する。
+- template / derived repo の検証は project 自身の CI（定義済みなら `make ci`）に従う。
+- 変更した GitHub workflow は `actionlint` と `zizmor`、Markdown は既存の formatter/linter を直接使う。
 - Maintenance Issue Form は canonical source と checked-in standalone target の
   `name:` 以下を read back し、operational field ID、required flag、表示順の一致を確認する。
 
