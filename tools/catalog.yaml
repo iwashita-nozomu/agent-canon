@@ -208,26 +208,6 @@ entries:
     tests:
       - tests/agent_tools/test_responsibility_scope.py
 
-  - id: runtime-surface-inventory
-    summary: Validates AgentCanon-owned standalone runtime, tool, eval, and archive surface classification.
-    path: tools/runtime/dispatch/agent-canon/src/surface_manifest.rs
-    family: agent_tools
-    role: checker
-    status: canonical
-    command: tools/bin/agent-canon surface-manifest --root . --prefix . --manifest documents/runtime/shared-runtime-surfaces.toml normalized-snapshot
-    dispatch: {argv: ["tools/bin/agent-canon", "surface-manifest", "--root", ".", "--prefix", ".", "--manifest", "documents/runtime/shared-runtime-surfaces.toml", "normalized-snapshot"]}
-    writes: false
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-      - documents/runtime/SHARED_RUNTIME_SURFACES.md
-      - documents/runtime/shared-runtime-surfaces.toml
-    tests:
-      - tools/runtime/dispatch/agent-canon/tests/catalog_surfaces_native.rs
-
   - id: formal-proof
     public: true
     summary: Verifies selected RDF/OWL claims and read-only ontology previews with pinned Open Ontologies and Lean checkers.

@@ -19,7 +19,6 @@
 // downstream implementation responsibility_scope.rs validates tracked-path owner coverage and planned path owners
 // downstream implementation python_cli_integer.rs shares Python-compatible CLI integer parsing
 // downstream implementation python_text.rs shares Python-compatible Unicode string trimming
-// downstream implementation surface_manifest.rs provides native source classification snapshots
 // downstream implementation historical_skill_usage.rs reads archived skill-usage history
 // downstream implementation eval_accumulation_check.rs validates accumulated hook and eval results
 // downstream implementation codex_runtime_summary.rs routes bounded Codex runtime summary export
@@ -36,7 +35,6 @@ mod runtime_log_archive;
 mod semantic_responsibility;
 mod skill_projection_registry;
 pub mod source_dependency_graph;
-mod surface_manifest;
 
 use agent_canon::{
     catalog, codex_runtime_summary, entrypoint_composer, open_ontology,
@@ -75,7 +73,6 @@ Commands:
   repo-structure-contract [--root ROOT] [--contract PATH] [options]
   skill-shim-materializer <materialize|readback> [options]
   update-latest-result RESULT_ROOT --variant VARIANT [--result-dir PATH]
-  surface-manifest [--root PATH] [--prefix PREFIX] [--manifest PATH] <normalized-snapshot|check-doc|projection-forbidden-roots>
   compose-consumer-entrypoint --base <path> --specific <path> --output <path> [--source-root <path>]
   template-bundle <export|committed-tree|verify> [options]
   runtime-log-archive-git <archive command> [options]
@@ -189,10 +186,6 @@ fn main() {
 
     if args.len() >= 2 && args[1] == "check-dependency-headers" {
         std::process::exit(dependency_headers::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == "surface-manifest" {
-        std::process::exit(surface_manifest::run(&args[2..]));
     }
 
     if args.len() >= 2 && args[1] == responsibility_scope::SELECTOR {
