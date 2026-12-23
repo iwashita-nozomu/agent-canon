@@ -41,27 +41,31 @@ jobs:
         run: |
           set -euo pipefail
           run_id="main-${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          spool="$(mktemp -d "${RUNNER_TEMP}/agent-canon-eval.XXXXXX")"
+          spool="$(cd "$(mktemp -d "${RUNNER_TEMP}/agent-canon-eval.XXXXXX")" && pwd -P)"
+          source_root="$(pwd -P)"
           echo "MAIN_EVAL_SPOOL=$spool" >> "$GITHUB_ENV"
           mkdir -p "$spool/eval-results/codex-agent-role" "$spool/producer-logs"
           before="$(git rev-parse HEAD)"
           status_before="$(git status --porcelain=v1 --untracked-files=all)"
           tree_before="$(git rev-parse 'HEAD^{tree}' | sha256sum | cut -d' ' -f1)"
-          [[ "$before" == "$GITHUB_SHA" && -z "$status_before" ]]
+          if [[ "$before" != "$GITHUB_SHA" || -n "$status_before" ]]; then exit 1; fi
           rc=0
           "$CARGO_TARGET_DIR/release/agent-canon" evaluate-codex-agent-roles \
-            --root "$GITHUB_WORKSPACE" --runtime-root "$spool" --run-id "$run_id" \
+            --root "$source_root" --runtime-root "$spool" --run-id "$run_id" \
             --accumulate --results-dir "$spool/eval-results/codex-agent-role" \
             >"$spool/producer-logs/01-codex-agent-role.stdout.txt" \
             2>"$spool/producer-logs/01-codex-agent-role.stderr.txt" || rc=$?
           after="$(git rev-parse HEAD)"
           status_after="$(git status --porcelain=v1 --untracked-files=all)"
           tree_after="$(git rev-parse 'HEAD^{tree}' | sha256sum | cut -d' ' -f1)"
-          results="$(find "$spool/eval-results" -type f | wc -l)"
-          logs="$(find "$spool/producer-logs" -type f | wc -l)"
-          [[ "$rc" == 0 && "$results" -gt 0 && "$logs" -gt 0 &&
-             "$before" == "$after" && "$tree_before" == "$tree_after" && -z "$status_after" ]]
-          jq -n --arg run "$run_id" --arg source "$GITHUB_WORKSPACE" \
+          results="$(find "$spool/eval-results" -type f | wc -l | tr -d "[:space:]")"
+          logs="$(find "$spool/producer-logs" -type f | wc -l | tr -d "[:space:]")"
+          if [[ "$rc" != 0 || "$results" -le 0 || "$logs" -le 0 ||
+                "$before" != "$after" || "$tree_before" != "$tree_after" || -n "$status_after" ]]; then
+            echo "Native evaluation or source integrity check failed" >&2
+            exit 1
+          fi
+          jq -n --arg run "$run_id" --arg source "$source_root" \
             --arg head "$before" --arg tree "$tree_before" \
             --arg timestamp "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
             --argjson results "$results" --argjson logs "$logs" \
