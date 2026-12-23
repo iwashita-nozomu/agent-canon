@@ -3,7 +3,6 @@
 // responsibility Resolves paths using non-strict filesystem semantics, including symbolic links with missing targets.
 // downstream implementation source_dependency_graph.rs delegates Python-compatible path-component matching
 // downstream implementation semantic_responsibility.rs delegates its checked references to this shared resolver
-// downstream implementation token_footprints.rs expands Python-compatible session glob patterns
 // downstream implementation codex_runtime_summary.rs expands legacy session glob patterns
 // @dependency-end
 

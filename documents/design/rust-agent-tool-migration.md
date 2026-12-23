@@ -96,9 +96,7 @@ not actual container admission or runtime identity.
 
 Retain consumer Python functions, JAX execution, and explicitly contracted
 external Python producer interfaces. Keep basic CLI paths independent of Python.
-External runtime connections do not exempt AgentCanon-owned logic from migration;
-the default surface-manifest producer is native, with explicit external
-producer identity, root/foreign restrictions, and stale guards preserved.
+External runtime connections do not exempt AgentCanon-owned logic from migration.
 No substantial Python implementation belongs in Rust or bootstrap strings.
 
 Preserve these existing provider capabilities:
@@ -171,29 +169,9 @@ a selected native parser/provider/capability design produces `contract-first`.
 Other candidates are `port-now`, subject to their existing authority and
 behavior contracts. No `keep-python` class remains.
 
-## Native Surface Manifest and Producer Identity
+## Source dependency graph
 
-`agent-canon surface-manifest` owns the normalized snapshot, document check, and
-forbidden-root listing. The `runtime-surface-inventory` catalog ID and graph's
-default snapshot route select the Rust parser and native generated-projection
-helper. The former owned Python surface-manifest entrypoint is retired.
-
-The snapshot keeps schema `agent-canon.surface-manifest.v2`. Default producer
-identity v3 hashes the actual executing native binary and binds the selected
-source root and manifest. Only that current executable may use the native
-outside-source-root exception. Explicit external Python producer identity v2
-retains its original source-root containment, paired-path, hash, foreign-reader,
-and stale-evidence checks. The existing
-[runtime-surface owner](../runtime/SHARED_RUNTIME_SURFACES.md) defines this
-version transition and the retained external interface.
-
-The native skill-projection registry serves both
-`source_dependency_graph.rs` and `surface_manifest.rs`; the source graph CLI and
-its active consumers now use the native owner. The frozen Python source-query,
-context, and export corpus remains an independent compatibility oracle.
-External Python execution selected by an explicit v2 identity is a retained
-provider capability; it does not mean the native default delegates to an owned
-Python tool.
+The native skill-projection registry serves the source dependency graph. Read the standalone [surface inventory](../runtime/SHARED_RUNTIME_SURFACES.md) directly rather than generating a duplicate snapshot.
 
 ## Native DOCX Extraction and Caller Closure
 

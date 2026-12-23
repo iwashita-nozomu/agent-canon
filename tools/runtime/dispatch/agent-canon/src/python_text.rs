@@ -2,7 +2,6 @@
 // contract implementation
 // responsibility Shares Python-compatible Unicode string and line handling across native callers.
 // downstream implementation docs.rs preserves documentation line numbering
-// downstream implementation token_footprints.rs preserves Python JSONL line splitting
 // downstream implementation historical_skill_usage.rs preserves byte-oriented history splitting
 // downstream implementation codex_runtime_summary.rs preserves Python JSONL and subprocess-output line splitting
 // @dependency-end

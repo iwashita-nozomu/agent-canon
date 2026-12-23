@@ -15,17 +15,13 @@
 // downstream implementation source_dependency_graph.rs exports tracked-source facts and source target resolution
 // upstream implementation lib.rs exposes shared user-home path expansion
 // downstream implementation python_cli_options.rs resolves unique argparse-compatible option prefixes
-// downstream implementation theorem_graph_circularity_check.rs validates theorem graph proof frontiers
 // downstream implementation semantic_responsibility.rs validates contract schemas, identities, and references
 // downstream implementation responsibility_scope.rs validates tracked-path owner coverage and planned path owners
 // downstream implementation python_cli_integer.rs shares Python-compatible CLI integer parsing
 // downstream implementation python_text.rs shares Python-compatible Unicode string trimming
-// downstream implementation surface_manifest.rs provides native source classification snapshots
 // downstream implementation historical_skill_usage.rs reads archived skill-usage history
 // downstream implementation eval_accumulation_check.rs validates accumulated hook and eval results
-// downstream implementation token_footprints.rs routes token comparison and summary evidence
 // downstream implementation codex_runtime_summary.rs routes bounded Codex runtime summary export
-// downstream implementation export_agent_loop_traces.rs projects selected task-scoped hook events into upstream trace JSONL
 // downstream implementation catalog/skill_routes.rs routes explicit skill capabilities
 // @dependency-end
 
@@ -33,21 +29,16 @@ mod config;
 mod dependency_headers;
 mod dependency_manifest;
 pub mod graph_client;
-use agent_canon::python_cli_integer;
 mod python_cli_options;
-use agent_canon::python_text;
 mod responsibility_scope;
 mod runtime_log_archive;
 mod semantic_responsibility;
 mod skill_projection_registry;
 pub mod source_dependency_graph;
-mod surface_manifest;
-mod token_footprints;
 
 use agent_canon::{
-    catalog, codex_runtime_summary, entrypoint_composer, export_agent_loop_traces, open_ontology,
+    catalog, codex_runtime_summary, entrypoint_composer, open_ontology,
     native_release, template_bundle,
-    theorem_graph_circularity_check,
 };
 use std::env;
 
@@ -68,10 +59,7 @@ Commands:
   codex-config --source-config <path> [hook-marketplace] | --remove-guidance | --rtk-home <home>
   codex-hook [EVENT|--group EVENT] [--contract|--list]
   responsibility-scope [--root <repo-root>] [--manifest <path>] [--format text|json] [--path <path>]...
-  theorem-graph-circularity-check --graph <path> [--out <path>] [--format text|json] [--fail-on-finding]
-  compare-codex-token-footprints [--baseline-session <path> --candidate-session <path>] | [--session-glob <pattern>...]
   export-codex-runtime-summary [options]
-  export-agent-loop-traces --events-dir PATH --trace-id ID --codex-trace-key KEY [--root PATH] [--runtime-root PATH]
   tool-catalog [--root <repo-root>] [--format text|json]
   capability-route [--capability ID] [--mode routing-only|repo-changing] [--format text|json|markdown] [--root PATH]
   route [--area AREA] [--prompt TEXT|--prompt-file PATH] [options]
@@ -85,7 +73,6 @@ Commands:
   repo-structure-contract [--root ROOT] [--contract PATH] [options]
   skill-shim-materializer <materialize|readback> [options]
   update-latest-result RESULT_ROOT --variant VARIANT [--result-dir PATH]
-  surface-manifest [--root PATH] [--prefix PREFIX] [--manifest PATH] <normalized-snapshot|check-doc|projection-forbidden-roots>
   compose-consumer-entrypoint --base <path> --specific <path> --output <path> [--source-root <path>]
   template-bundle <export|committed-tree|verify> [options]
   runtime-log-archive-git <archive command> [options]
@@ -136,21 +123,11 @@ fn main() {
         std::process::exit(agent_canon::hook_dispatcher::run(&args[2..]));
     }
 
-    if args.len() >= 2 && args[1] == "compare-codex-token-footprints" {
-        std::process::exit(token_footprints::run(&args[2..]));
-    }
 
     if args.len() >= 2 && args[1] == "export-codex-runtime-summary" {
         std::process::exit(codex_runtime_summary::run(&args[2..]));
     }
 
-    if args.len() >= 2 && args[1] == export_agent_loop_traces::SELECTOR {
-        std::process::exit(export_agent_loop_traces::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == theorem_graph_circularity_check::SELECTOR {
-        std::process::exit(theorem_graph_circularity_check::run(&args[2..]));
-    }
 
     if args.len() >= 2 && args[1] == "issue-sync" {
         std::process::exit(agent_canon::issue_sync::run(&args[2..]));
@@ -209,10 +186,6 @@ fn main() {
 
     if args.len() >= 2 && args[1] == "check-dependency-headers" {
         std::process::exit(dependency_headers::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == "surface-manifest" {
-        std::process::exit(surface_manifest::run(&args[2..]));
     }
 
     if args.len() >= 2 && args[1] == responsibility_scope::SELECTOR {

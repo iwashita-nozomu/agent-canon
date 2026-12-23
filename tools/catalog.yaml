@@ -208,26 +208,6 @@ entries:
     tests:
       - tests/agent_tools/test_responsibility_scope.py
 
-  - id: runtime-surface-inventory
-    summary: Validates AgentCanon-owned standalone runtime, tool, eval, and archive surface classification.
-    path: tools/runtime/dispatch/agent-canon/src/surface_manifest.rs
-    family: agent_tools
-    role: checker
-    status: canonical
-    command: tools/bin/agent-canon surface-manifest --root . --prefix . --manifest documents/runtime/shared-runtime-surfaces.toml normalized-snapshot
-    dispatch: {argv: ["tools/bin/agent-canon", "surface-manifest", "--root", ".", "--prefix", ".", "--manifest", "documents/runtime/shared-runtime-surfaces.toml", "normalized-snapshot"]}
-    writes: false
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-      - documents/runtime/SHARED_RUNTIME_SURFACES.md
-      - documents/runtime/shared-runtime-surfaces.toml
-    tests:
-      - tools/runtime/dispatch/agent-canon/tests/catalog_surfaces_native.rs
-
   - id: formal-proof
     public: true
     summary: Verifies selected RDF/OWL claims and read-only ontology previews with pinned Open Ontologies and Lean checkers.
@@ -263,27 +243,6 @@ entries:
       - references/agent-canon-technology-bibliography.md
     tests:
       - tools/runtime/dispatch/agent-canon/tests/open_ontology_acceptance.rs
-
-  - id: theorem-graph-circularity-check
-    summary: Checks theorem graph circularity, proof-leaf origins, and forbidden reachability.
-    path: tools/runtime/dispatch/agent-canon/src/theorem_graph_circularity_check.rs
-    family: agent_tools
-    role: checker
-    status: canonical
-    audience: internal
-    placement: support_library
-    command: tools/bin/agent-canon theorem-graph-circularity-check
-    dispatch: {argv: ["tools/bin/agent-canon", "theorem-graph-circularity-check"]}
-    writes: true
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-      - agents/skills/algorithm-proof-exploration.md
-    tests:
-      - tests/agent_tools/test_theorem_graph_circularity_check.py
 
   - id: check-proof-trace-alignment
     public: true
@@ -779,24 +738,6 @@ entries:
       - documents/tools/README.md
     tests:
       - tests/agent_tools/test_evaluate_codex_agent_roles.py
-
-  - id: compare-codex-token-footprints
-    summary: Compares Codex session token footprints for efficiency review.
-    path: tools/runtime/dispatch/agent-canon/src/token_footprints.rs
-    family: agent_tools
-    role: checker
-    status: canonical
-    command: tools/bin/agent-canon compare-codex-token-footprints
-    dispatch: {runtime: rust, argv: ["tools/bin/agent-canon", "compare-codex-token-footprints"]}
-    writes: true
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-    tests:
-      - tests/agent_tools/test_compare_codex_token_footprints.py
 
   - id: update-latest-result
     summary: Updates LATEST pointers for experiment result roots.
