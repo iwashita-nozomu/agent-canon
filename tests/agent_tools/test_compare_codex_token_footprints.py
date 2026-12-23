@@ -117,67 +117,6 @@ def write_two_event_session(path: Path, total_tokens: int) -> None:
 class CompareCodexTokenFootprintsTest(unittest.TestCase):
     """Verify session token footprint comparison status and evidence."""
 
-    def test_candidate_token_footprint_below_half_passes(self) -> None:
-        """A candidate at or below half the baseline should pass mechanically."""
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            root = Path(tmp_dir)
-            baseline = root / "baseline.jsonl"
-            candidate = root / "candidate.jsonl"
-            report = root / "comparison.md"
-            write_session(baseline, total_tokens=200)
-            write_session(candidate, total_tokens=80)
-
-            result = subprocess.run(
-                [
-                    NATIVE_CLI,
-                    "compare-codex-token-footprints",
-                    "--baseline-session",
-                    str(baseline),
-                    "--candidate-session",
-                    str(candidate),
-                    "--report-out",
-                    str(report),
-                ],
-                cwd=PROJECT_ROOT,
-                check=False,
-                capture_output=True,
-                text=True,
-            )
-
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertIn("TOKEN_FOOTPRINT_COMPARISON=pass", result.stdout)
-            self.assertIn("TOKEN_FOOTPRINT_RATIO=0.400", result.stdout)
-            report_text = report.read_text(encoding="utf-8")
-            self.assertIn("comparison_status: pass", report_text)
-
-    def test_candidate_token_footprint_above_half_fails(self) -> None:
-        """A candidate above the target ratio should fail mechanically."""
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            root = Path(tmp_dir)
-            baseline = root / "baseline.jsonl"
-            candidate = root / "candidate.jsonl"
-            write_session(baseline, total_tokens=200)
-            write_session(candidate, total_tokens=120)
-
-            result = subprocess.run(
-                [
-                    NATIVE_CLI,
-                    "compare-codex-token-footprints",
-                    "--baseline-session",
-                    str(baseline),
-                    "--candidate-session",
-                    str(candidate),
-                ],
-                cwd=PROJECT_ROOT,
-                check=False,
-                capture_output=True,
-                text=True,
-            )
-
-            self.assertEqual(result.returncode, 1)
-            self.assertIn("TOKEN_FOOTPRINT_COMPARISON=fail", result.stdout)
-            self.assertIn("TOKEN_FOOTPRINT_BELOW_TARGET=no", result.stdout)
-
     def test_comparison_requires_a_nonnegative_json_integer_total(self) -> None:
         """Invalid cumulative totals stay unmeasured; valid threshold controls remain."""
         invalid = [
@@ -186,7 +125,12 @@ class CompareCodexTokenFootprintsTest(unittest.TestCase):
             ("boolean", False, True),
             ("fractional", 50.5, True),
         ]
-        valid = [(50, "pass", "0.500", "yes"), (51, "fail", "0.510", "no")]
+        valid = [
+            (40, "pass", "0.400", "yes"),
+            (50, "pass", "0.500", "yes"),
+            (51, "fail", "0.510", "no"),
+            (60, "fail", "0.600", "no"),
+        ]
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             baseline = root / "baseline.jsonl"
@@ -226,7 +170,8 @@ class CompareCodexTokenFootprintsTest(unittest.TestCase):
             for total, status, ratio, below in valid:
                 with self.subTest(candidate=total):
                     candidate = root / f"valid-{total}.jsonl"
-                    write_session_total(candidate, total)
+                    report = root / f"valid-{total}.md"
+                    write_session(candidate, total)
                     result = subprocess.run(
                         [
                             NATIVE_CLI,
@@ -235,6 +180,8 @@ class CompareCodexTokenFootprintsTest(unittest.TestCase):
                             str(baseline),
                             "--candidate-session",
                             str(candidate),
+                            "--report-out",
+                            str(report),
                         ],
                         cwd=PROJECT_ROOT,
                         check=False,
@@ -247,6 +194,11 @@ class CompareCodexTokenFootprintsTest(unittest.TestCase):
                     self.assertIn(
                         f"TOKEN_FOOTPRINT_BELOW_TARGET={below}", result.stdout
                     )
+                    if status == "pass":
+                        self.assertIn(
+                            "comparison_status: pass",
+                            report.read_text(encoding="utf-8"),
+                        )
 
     def test_summary_reports_valid_and_excluded_session_counts(self) -> None:
         """A mixed glob summarizes only valid files and counts excluded inputs."""
