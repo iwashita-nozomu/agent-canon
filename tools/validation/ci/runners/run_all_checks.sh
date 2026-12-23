@@ -279,13 +279,6 @@ EXIT_CODE=0
 
 # 0. agent/runtime sync checks
 echo "0️⃣  agent/runtime sync checks を実行中..."
-CANON_GRAPH_READY=0
-if run_agent_canon graph build --root "$WORKSPACE_ROOT" --profile default --format json; then
-  CANON_GRAPH_READY=1
-else
-  echo "❌ canonical graph build 失敗"
-  EXIT_CODE=1
-fi
 if "${AGENT_CANON_CLI_CMD:-${WORKSPACE_ROOT}/tools/bin/agent-canon}" check-convention-compliance 2>&1; then
   echo "✅ convention compliance wiring checks 成功"
 else

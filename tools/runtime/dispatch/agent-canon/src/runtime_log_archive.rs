@@ -3,6 +3,7 @@ mod context_discovery;
 mod github_eval_delivery;
 mod hook_spool;
 mod runtime_event;
+mod publication_validation;
 // @dependency-start
 // contract implementation
 // responsibility Owns archive path/identity resolution, bounded Git branch lifecycle, immutable runtime-event publication, and source-bound archive readback.

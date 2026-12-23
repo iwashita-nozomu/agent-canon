@@ -14,8 +14,6 @@ downstream implementation ../../tools/analysis/dependencies/run_repo_dependency_
 downstream implementation ../../tests/agent_tools/test_check_dependency_headers.py verifies the native manifest checker CLI
 downstream implementation ../../tests/agent_tools/test_dependency_manifest_tools.py verifies manifest shell tools
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/dependency_manifest.rs owns the sole complete-file manifest parser and source snapshot
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/graph.rs owns canonical graph materialization and queries
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/graph/storage.rs owns the shared graph storage schema
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/main.rs dispatches public graph commands
 downstream implementation ../../tools/bin/agent-canon provides the stable bootstrap CLI for public graph commands
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/graph_client.rs provides the native typed graph client API
@@ -74,16 +72,7 @@ contract kinds, changed-scope selection, and source-derived projections.
 
 When explicitly selected, `run_repo_dependency_review.sh` runs source scan,
 format, relation/cycle, and TSV/DOT projection checks for dependency analysis.
-The normal PR and CI routes do not invoke a dependency-header gate or require a
-dependency receipt. Persisted graph commands remain explicit analysis
-capabilities rather than ordinary edit or PR prerequisites.
-
-The normal repository review route remains independent of graph executables and
-databases. `--ensure-graph` and `tools/bin/agent-canon graph
-build|status|query|context` are explicit analysis capabilities with their own
-runtime contract. They are mutually exclusive with source review where the
-wrapper promises an ensure-only route. Ordinary PR validation does not select
-or consume dependency-header graph evidence.
+Ordinary PR and CI validation do not require dependency-header receipts. Explicit analysis reads tracked sources directly.
 
 ## Manifest Block
 
@@ -256,74 +245,9 @@ remain visible there but do not assert prerequisite ordering and are excluded
 from cycle detection. A prerequisite cycle may cross direction spellings and
 the `design`, `implementation`, and `environment` kinds.
 
-## Explicit Graph Analysis Artifact
+## Source-Derived Analysis
 
-`tools/runtime/dispatch/agent-canon/src/dependency_manifest.rs::ManifestParser` is the sole
-complete-file parser. `agent-canon graph build` captures its parent-profile
-source snapshot and atomically publishes the parent-owned SQLite database at
-`.agent-canon/knowledge-graph/graph.sqlite`. Source facts and their typed
-completeness diagnostics are required for this explicit graph artifact. A
-captured runtime event plus latest committed receipt is an optional producer
-snapshot: when
-`reports/agents/.active_run` is absent, or the pointed active run has no
-captured runtime-event certificate, the same Rust builder publishes a
-source-only graph with explicit `runtime_evidence=null`. The empty-run case is
-an observability closeout condition, not a semantic graph prerequisite. Once a
-captured certificate is present, duplicate, malformed, missing, uncertain, or
-source-mismatched runtime evidence remains a fail-closed runtime boundary.
-`status`, `query`, and `context` are read-only; they never rebuild or fall back
-to a header scan.
-Canonical current-tree consumers let `status` derive the current producer and
-manifest identity. The PR selector's trusted-base readback instead repeats the
-exact current producer identity and exact base-tree manifest used by its
-preceding build. `status` validates those explicit typed inputs, re-probes the
-base snapshot, and compares the resulting HEAD/source/input fingerprints with
-the persisted integration record; a missing, changed, or substituted input
-fails before diagnostic classification.
-
-Explicit graph freshness recovery belongs only to the `--ensure-graph` route.
-That route may admit one canonical build followed by status read-back under its
-own typed status contract; every other stale reason, typed-unavailable status,
-persisted read-back corruption, producer mismatch, incomplete or invalid
-status, build failure, and non-fresh read-back fails closed. The normal source
-review wrapper does not perform this recovery or treat its result as a receipt
-prerequisite. The graph producer continues to own its existing lock, staging,
-atomic rename, and durability read-back.
-
-The standalone runtime dashboard workflow is the periodic producer authority,
-not an ordinary graph consumer. Only its scheduled event invokes the
-source-root-resolved canonical Graph CLI to run one direct `graph build`; pull
-request, push, and manual-dispatch events skip that step. A fresh checkout with
-no ignored graph database therefore starts from the producer rather than from
-consumer status. The Graph CLI emits build exit `0` only with `status=fresh`;
-that result is required before the workflow runs `graph status` readback.
-Build failure and published incomplete status fail before readback. The
-read-only status command must then return exit `0` and fresh while revalidating
-the persisted publication, snapshot HEAD,
-source/content/input fingerprints, and producer identity. The scheduled build
-uses the producer's existing lock, staging, atomic rename, and durability
-contract. Its cron value remains owned only by that workflow.
-
-source snapshot の候補 path は、解決先の内容ではなく候補 path 自体の
-filesystem object を読む。`dependency_manifest.rs` の単一 source-path
-byte/mode reader は対象を `symlink_metadata` で判定し、regular file では
-`fs::read` の bytes と mode `100644` を返す。symlink では `read_link` が
-返すリンク先表現の raw bytes（対応する Unix の `OsStrExt::as_bytes`）と
-mode `120000` を返し、target が directory であってもその内容へ展開しない。
-`to_string_lossy` や推測による非 Unix fallback は使わない。missing path は
-従来契約どおり空 bytes と `exists=false` で扱う。broken symlink は
-`symlink_metadata` が取得できる限り path 自体が存在するため `exists=true` とし、
-symlink の target 表現を identity/hash の入力にする。
-
-source fingerprint の各 identity 行は path、exists、file mode、source bytes の
-hash を結合する。したがって、同じ bytes `foo` を持つ regular file (`100644`) と
-target が `foo` の symlink (`120000`) は異なる fingerprint になる。
-
-この reader は source fingerprint と snapshot capture の双方から共有し、
-各経路が symlink / regular file / missing の読み方を二重実装しない。
-
-The canonical machine interface is the four JSON graph operations documented
-in [agents/canonical/CLI_ENTRYPOINTS.md](../../agents/canonical/CLI_ENTRYPOINTS.md). A dependency query uses
+The native `graph-client query` and `graph-client context` read source facts directly. A dependency query uses
 `--all --relation dependency --direction both --depth 0` and preserves stable
 fact IDs, source spans, producer, evidence reference, authority, and the
 dependency detail. Python consumers use `GraphClient` and
@@ -357,102 +281,12 @@ downstream<TAB>implementation<TAB>tools/example.py<TAB>tests/tools/test_example.
 - rows are sorted and de-duplicated before writing
 
 This dependency graph contains declared header facts only. SCIP code
-definitions/references remain a separate evidence source: consult the project indexer directly; the standard `index.scip` artifact is not mirrored. The dependency graph build does not invoke a code indexer.
-
-Completeness is explicit. Unresolved targets, ambiguous bindings, uncovered
-eligible sources, and excluded sources are persisted as typed sets. A published
-incomplete graph is inspectable through status but cannot authorize query or
-context evidence. Freshness binds parent HEAD, dirty fingerprint, source
-snapshot, producer hashes, profile pair `default`/`parent`, schema, and tool
-versions; stale state is reported and never silently rebuilt.
+definitions/references remain a separate evidence source: consult the project indexer directly; the standard `index.scip` artifact is not mirrored. The source dependency projection does not invoke a code indexer.
 
 GitHub Issue records are external authority and are not traversed as source
 documents or dependency-header owners. Repository-qualified URLs/numbers may
 be cited by active canon, while private offline packets contain only locator
 and digest metadata under `agent-canon-log`.
-
-### Executable finite-set contract
-
-For one captured source/producer state `S` and public profile `p=default`, graph
-build constructs named finite sets rather than inferring completeness from row
-counts:
-
-- `P(S)` is the snapshot candidate-source set, `X(S)` is the set of explicit
-  source exclusions, and `U(S)=P(S)\X(S)` is the eligible source set.
-- `D` is the canonical `ManifestParser` declaration-ID set. `R` is the set of
-  accepted explicit producer relation IDs. Inferred relations are not members
-  of `R`.
-- `G` is the set of semantic node, declaration, explicit/projection relation,
-  and diagnostic members represented by the Graph DSL store. `Vp` is the
-  default profile projection of `G`.
-- `X_R(S,p)`, `Unresolved(S,p)`, `Ambiguous(S,p)`, and `Uncovered(S,p)` are
-  explicit diagnostic-ID sets. A fresh profile requires all three latter sets
-  to be empty; a structurally valid nonempty result is `incomplete`.
-
-The candidate stores these exact sorted sets in
-`metadata.mathematical_contract`, together with typed functions
-`source_identity:U(S)->V(G)`, `relation_endpoints:(R union reverse(R))->V(G)^2`,
-and `reverse_projection:R->reverse(R)`. Candidate validation directly decides
-the following equalities and totality conditions:
-
-$$
-P(S) = U(S) union X(S)
-U(S) intersect X(S) = empty
-domain(source_identity) = U(S)
-domain(reverse_projection) = R
-Vp subset G and, for default, Vp = G
-Unresolved(S,p) = Ambiguous(S,p) = Uncovered(S,p) = empty  iff  status=fresh
-$$
-
-Every relation kind is parsed through the closed `RelationKind` registry. Each
-accepted relation has two existing endpoint IDs, one authoritative producer
-artifact, and a nonempty evidence reference. Exclusion dominance forbids a
-member of `X(S)` from becoming a source identity or relation endpoint. Every
-`r in R` has exactly one `reverse:r`, with swapped endpoints, the same typed
-kind and evidence reference, and `inferred=true`; no other inferred relation is
-accepted.
-
-For a seed `s`, relation selector `k`, direction `a`, and requested depth `d`,
-query uses the monotone operator on the finite lattice
-`powerset(V(G) x {0..d})`:
-
-$$
-F(C) = {(s,0)} union C union
-       {(v,n+1) | (u,n) in C, n < d, and a k-typed edge permits u -> v}
-$$
-
-It iterates from the empty set until equality and returns the minimum depth for
-each member of `mu F`. Validation applies `F` once more to decide fixed-point
-equality and requires a typed predecessor at depth `n-1` for every non-seed
-member; closure and generatedness together decide leastness. Direction, depth,
-or result-size thresholds are not completeness substitutes.
-
-For a seeded `query --path <path>` response without `--all`, nodes whose path
-matches the seed start at depth zero. `direction` selects traversal over the
-fact's `from`/`to` endpoints (`outgoing`, `incoming`, or `both`); `depth` is the
-maximum number of traversed relations. Each returned node carries its minimum
-distance as `minimum_depth`. The existing `query --all` route remains an
-unseeded full graph projection and does not assign path-relative depths.
-
-`input_fingerprint` binds the source snapshot, schema/profile pair, and
-authoritative producer identities/content. Runtime-dashboard rows are a
-non-authorizing observation projection: when present, its immutable producer
-ID/version is an input-freshness term, while its exact captured payload hash
-remains in the producer artifact and `graph_fingerprint`. Runtime absence is
-an explicit source-only fingerprint term rather than an incomplete graph.
-New hook activity therefore does not make graph observation self-invalidating,
-and context still returns the exact runtime snapshot bound to that graph
-fingerprint when one exists. Persisted logical records are rehashed on status;
-modifying a node, relation, diagnostic, producer record, or mathematical
-witness yields `invalid`.
-
-Publication is the state transition `T(old,candidate)`. The transition reaches
-`new` only after candidate schema, finite-set, relation, fingerprint, and
-integration validation and an atomic rename plus directory sync. Producer,
-write, validation, rename, or sync failure returns an error and requires the
-durable target's existence/content hash to equal `old`; sync failure rolls the
-renamed candidate back before returning. The executable failure-seam tests
-compare bytes/hashes, not retry counts or timing heuristics.
 
 When a repo has known graph-cycle debt, PR gates may run
 `run_repo_dependency_review.sh --cycle-report-only --report-dir <dir>` and
@@ -618,9 +452,7 @@ Responsibilities:
 
 Template repos expose `make dependency-review-surfaces` to run an explicit
 strict review against both the parent root view and `vendor/agent-canon` source
-tree. Persisted graph preparation is available only through the explicit
-`--ensure-graph` route; it exits before source review and is never a normal
-receipt prerequisite.
+tree. Source dependency review is independent of archived evidence.
 
 ## Usage Boundary
 

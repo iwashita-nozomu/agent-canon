@@ -12,7 +12,6 @@
 // downstream implementation config.rs applies managed Codex context defaults while preserving TOML values
 // downstream implementation dependency_headers.rs checks selected dependency manifests and typed edge syntax
 // downstream implementation run_evaluation.rs scores and reports one agent run bundle
-// downstream implementation graph.rs routes one-build dependency and runtime-evidence graph commands
 // downstream implementation graph_client.rs exposes the in-process typed graph client API and native consumer CLI
 // downstream implementation source_dependency_graph.rs exports tracked-source facts and source target resolution
 // upstream implementation lib.rs exposes shared user-home path expansion
@@ -38,7 +37,6 @@ pub mod classify_path_risk;
 mod config;
 mod dependency_headers;
 mod dependency_manifest;
-mod graph;
 pub mod graph_client;
 use agent_canon::python_cli_integer;
 mod python_cli_options;
@@ -51,12 +49,10 @@ pub mod source_dependency_graph;
 mod surface_manifest;
 mod token_footprints;
 
-#[cfg(not(test))]
-use agent_canon::runtime_boundary;
 use agent_canon::{
-    catalog, codex_runtime_summary, entrypoint_composer, export_agent_loop_traces,
-    formal_proof, native_release, report_artifact_checks, run_evaluation, skill_document_reader,
-    template_bundle, theorem_graph_circularity_check, tool_proof_coverage,
+    catalog, codex_runtime_summary, entrypoint_composer, export_agent_loop_traces, formal_proof,
+    native_release, report_artifact_checks, run_evaluation, skill_document_reader, template_bundle,
+    theorem_graph_circularity_check, tool_proof_coverage,
 };
 use std::env;
 
@@ -69,8 +65,7 @@ Commands:
   skill-dependency-map graph [options]
   knowledge|k <search|read|add|status|sync|capture>
   feedback|f <add|status|sync|capture>
-  graph <build|status|query|context> [options]
-  graph-client <status|query|context> --root <repo-root> [options] [--format json]
+  graph-client <query|context> --root <repo-root> [options] [--format json]
   source-dependency-graph [--root <repo-root> --edges-out PATH --manifests-out PATH] | resolve-targets --root ROOT --source FILE --target PATH | cycles --edges PATH --selected PATH [--scoped]
   check-dependency-headers [--root <repo-root>] [--changed] [--surface <glob>]... [paths...]
   artifact-identity [--root ROOT] <materialize ARTIFACT|verify RECORD>
@@ -279,10 +274,6 @@ fn main() {
         std::process::exit(agent_canon::private_feedback::run(&args[1..]));
     }
 
-    if args.len() >= 2 && args[1] == "graph" {
-        std::process::exit(graph::run(&args[2..]));
-    }
-
     if args.len() >= 2 && args[1] == "graph-client" {
         std::process::exit(graph_client::run(&args[2..]));
     }
@@ -314,37 +305,3 @@ fn main() {
 
 #[cfg(test)]
 mod source_dependency_tests;
-
-#[cfg(test)]
-mod runtime_boundary {
-    use std::path::{Path, PathBuf};
-
-    pub(crate) use agent_canon::runtime_boundary::{
-        stable_source_key, test_runtime_root_path,
-        validate_external_target,
-    };
-
-    // Cargo builds the library as a normal dependency of the binary test target, without `cfg(test)`.
-    // Preserve only the binary test fixture selection and delegate all resolution to the library.
-    pub(crate) fn resolve_runtime_root(source_root: &Path) -> Result<PathBuf, String> {
-        resolve_runtime_root_at(source_root, None)
-    }
-
-    pub(crate) fn resolve_runtime_root_at(
-        source_root: &Path,
-        requested: Option<&Path>,
-    ) -> Result<PathBuf, String> {
-        match requested {
-            Some(requested) => {
-                agent_canon::runtime_boundary::resolve_runtime_root_at(source_root, Some(requested))
-            }
-            None => {
-                let test_root = test_runtime_root_path(source_root)?;
-                agent_canon::runtime_boundary::resolve_runtime_root_at(
-                    source_root,
-                    Some(&test_root),
-                )
-            }
-        }
-    }
-}

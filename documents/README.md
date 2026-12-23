@@ -33,7 +33,7 @@ downstream design ./parent-repository/README.md parent repository structure and 
 | [rule/](./rule/) | 文書配置、命名、依存変更の抽象規約 |
 | [runtime/](./runtime/) | bootstrap runtime、profile、log archive の契約 |
 | [structure/](./structure/) | repository structure の機械可読契約 |
-| [Graph DSL Core](./structured-analysis/graph-dsl.md) | 共有グラフの保存契約 |
+| [Graph DSL Core](./structured-analysis/graph-dsl.md) | 共有グラフの概念表現 |
 | [tools/](./tools/) | 文書・依存・証明・可視化toolの読者向け説明 |
 
 各 directory の詳細は、その directory の README を読みます。root index は内容を
