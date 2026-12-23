@@ -11,6 +11,4 @@ upstream design ../../documents/runtime/bootstrap-runtime.md shared runtime and 
 
 ## AgentCanon
 
-CI builds the native tools and loads them through `--version` and the
-provider's `runtime` entry point. Skill Markdown uses the
-[formatting configuration](../../.markdownlint-cli2.jsonc).
+CI は native build 後に `--version` と provider `runtime` を実行します。Skill Markdown は [書式設定](../../.markdownlint-cli2.jsonc)。

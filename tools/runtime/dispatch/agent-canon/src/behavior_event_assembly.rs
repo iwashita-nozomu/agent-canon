@@ -306,11 +306,7 @@ fn signal_bundle(parts: &HookInvocationParts<'_>) -> Result<SignalBundle, Behavi
             let empty_rules = empty_object();
             let rules = PromptClassifierInputs {
                 prompt: &empty_prompt,
-                repo_root: &parts.root,
                 catalog: &empty_rules,
-                routing_rules: &empty_rules,
-                structural_lane_evidence: &[],
-                validation_repair_evidence: &[],
             };
             prompt_intake_signals(&rules)
         }

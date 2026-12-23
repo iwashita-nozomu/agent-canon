@@ -2,11 +2,10 @@
 @dependency-start
 contract reference
 responsibility Documents formal-proof CLI operator usage and proof-status boundary.
-upstream implementation ../../tools/runtime/dispatch/agent-canon/src/formal_proof.rs builds proof scaffold artifacts.
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/open_ontology.rs invokes and verifies the optional RDF/OWL provider.
 upstream environment ../../agent-canon-environment.toml pins the optional provider source and toolchain.
 upstream design ../../references/agent-canon-technology-bibliography.md records proof-assistant source evidence.
-downstream implementation ../../tests/agent_tools/test_formal_proof.py tests CLI output.
+downstream implementation ../../tools/runtime/dispatch/agent-canon/tests/open_ontology_acceptance.rs checks ontology routing and evidence.
 @dependency-end
 -->
 
@@ -39,34 +38,15 @@ of measure zero can still refute a universal claim.
 
 ## Reader Map
 
-The scaffold is `scaffold_only_unverified`; complete it and use the target checker rather than accepting placeholders (`<FORMAL_TARGET>`, `sorry`, `Admitted`). Run from the repo root:
+Formalize the declared target in the project's proof environment using the
+official Lean skill or the selected checker. Read the exact implementation
+source as data rather than executing it to extract obligations. Keep temporary
+artifacts in the authorized runtime; record source, checker version and outcome.
+Adopt only checked evidence through the project's [trace alignment](check_proof_trace_alignment.md).
 
-```bash
-tools/bin/agent-canon formal-proof --claim-file /path/to/claim.md --target lean \
-  --domain "linear algebra" --name spd_quadratic_form_positive \
-  --runtime-root "$RUNTIME_ROOT" --out-dir tasks/formal-proof/spd --format markdown
-```
-
-Choose an external runtime root via flag or `AGENT_CANON_RUNTIME_ROOT`; an absolute or relative `--out-dir` must resolve beneath it. Omit `--out-dir` to print without writing. Output is the JSON/Markdown plan, `existing_proof_queries.txt`, `literature_queries.txt`, theorem stub and Python trace. `--python-symbol path.py::<symbol>` instead of `--claim-file` parses UTF-8 with `ast.parse` without executing the module, collecting its source path, symbol, signature, branches and returns as obligations/provenance, not proof.
-
-Only the parent may separately adopt reviewed traces into a package with checker evidence. `FORMAL_PROOF_TRACE["library_trace_module_path"]` then follows `__file__`; generation paths are `origin_library_trace_module_path` and `origin_theorem_stub_path`, and a colocated stub is `runtime_theorem_stub_candidate_path`. A retained JSON trace needs package-data declaration; a Python module does not.
-
-The generated query files are inputs for the project checker and
-`$literature-survey`. Search formal libraries and existing proofs before writing
-new lemmas. Verification authority remains with the target checker command
-reported in the plan, for example:
-
-```bash
-lake env lean "$RUNTIME_ROOT/tasks/formal-proof/spd/spd_quadratic_form_positive.lean"
-```
-
-Run the command from the selected Lean package. Use the official setup skill
-when the project does not already have a Lean environment. Follow the package's
-toolchain and dependencies; other targets use their project-supported checker.
-
-For algorithm-derived claims, a generated single-lemma scaffold is only one
+For algorithm-derived claims, a single-lemma attempt is only one
 candidate proof route. If that route is too strong or fails, do not report the
-downstream theorem as false or impossible from that scaffold alone. Feed the
+downstream theorem as false or impossible from that attempt alone. Feed the
 attempt back into `$algorithm-proof-exploration` or the project checker as
 overlay evidence, then look for a weaker lemma, adjacent graph facts,
 code-derived identities, problem witnesses, or an algorithmic-blocker analysis
@@ -79,7 +59,7 @@ Circular conditions that unfold into the target are `projection_only` or `circul
 
 ## Optional structured RDF/OWL provider
 
-Select Open Ontologies explicitly for RDF/OWL preservation or read-only preview, not natural-language fact checking. [Provider configuration](../../agent-canon-environment.toml) pins source, lockfile digest, license and Lean toolchain for independent `oo-cert` / `oo-horn`. `prepare` fetches/builds on request, not in the shared image; Cargo, Elan/Lake and upstream native dependencies (including OpenSSL/libclang) are required. Missing source, toolchain, dependencies or checker is incomplete, without fallback.
+Select Open Ontologies explicitly for RDF/OWL preservation or read-only preview, not natural-language fact checking. [Provider configuration](../../agent-canon-environment.toml) pins source, lockfile digest, license and Lean toolchain for independent `oo-cert` / `oo-horn`. `prepare` fetches/builds on request, directly in the selected environment; Cargo, Elan/Lake and upstream native dependencies (including OpenSSL/libclang) are required. Missing source, toolchain, dependencies or checker is incomplete, without fallback.
 
 ```bash
 tools/bin/agent-canon formal-proof ontology prepare --runtime-root "$RUNTIME_ROOT"

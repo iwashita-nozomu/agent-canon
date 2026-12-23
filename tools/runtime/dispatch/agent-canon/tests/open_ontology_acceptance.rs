@@ -63,6 +63,42 @@ fn optional_provider_pin_is_registered_outside_the_shared_image() {
 }
 
 #[test]
+fn ontology_help_and_checkout_boundary_stay_on_the_provider_route() {
+    let help = run_provider(&["--help"]);
+    assert!(help.status.success());
+    let stdout = String::from_utf8(help.stdout).expect("UTF-8 help");
+    assert!(stdout.contains("formal-proof ontology prepare"));
+    assert!(stdout.contains("formal-proof ontology verify"));
+    assert!(stdout.contains("formal-proof ontology preview"));
+
+    let checkout = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .ancestors()
+        .nth(4)
+        .expect("locate source checkout")
+        .canonicalize()
+        .expect("resolve source checkout");
+    let forbidden = checkout.join(format!(".ontology-boundary-probe-{}", std::process::id()));
+    assert!(!forbidden.exists());
+    let refusal = run_provider(&["prepare", "--runtime-root", forbidden.to_str().unwrap()]);
+    assert_eq!(refusal.status.code(), Some(2));
+    let stderr = String::from_utf8(refusal.stderr).expect("UTF-8 diagnostic");
+    assert!(stderr.contains("inside the AgentCanon checkout"), "{stderr}");
+    assert!(!forbidden.exists());
+}
+
+#[test]
+fn retired_scaffold_flags_do_not_enter_the_ontology_route() {
+    let result = Command::new(env!("CARGO_BIN_EXE_agent-canon"))
+        .args(["formal-proof", "--claim", "a value equals itself"])
+        .output()
+        .expect("start AgentCanon native CLI");
+    assert_eq!(result.status.code(), Some(2));
+    assert!(result.stdout.is_empty());
+    let stderr = String::from_utf8(result.stderr).expect("UTF-8 diagnostic");
+    assert!(stderr.contains("formal-proof ontology"), "{stderr}");
+}
+
+#[test]
 #[ignore = "requires the pinned Open Ontologies source and its Cargo/Lean toolchains"]
 fn pinned_provider_checks_claims_and_previews_delta_without_applying_it() {
     let source_root = std::env::var_os("AGENT_CANON_OPEN_ONTOLOGIES_ROOT")

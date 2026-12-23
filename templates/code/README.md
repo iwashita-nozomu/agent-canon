@@ -8,7 +8,6 @@ upstream design ../README.md centralized template index and canonical source bou
 downstream implementation ./python/docstring_template.py parse-valid module/class/function example.
 downstream implementation ./cpp/include/agent_canon_template/status.hpp minimal C++ interface template.
 downstream implementation ./cpp/src/status.cpp matching C++ implementation template.
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/code_template_rendering.rs native code-template renderer/readback route.
 @dependency-end
 -->
 
@@ -22,36 +21,32 @@ Docstring の意味契約は日本語で記述します。
 
 - purpose: 責務境界、状態 invariant、型、Docstring、side effect、所有権を実装へ移す。
 - intended reader and decision: 実装者と reviewer が、どの template をどこへ materialize するか決める。
-- what this directory contains: Python Docstring と C++ interface/implementation の code templates、その renderer/readback 契約。
+- what this directory contains: Python Docstring と C++ interface/implementation の code templates、その取得契約。
 - canonical source: `templates/code/`。
 - generated or local surface: 派生 repo の `python/`、または consumer owner が選ぶ `include/` / `src/`。
 - owner and responsibility boundary: code template は例示の型・Docstring・局所 invariant を所有し、
   project-specific domain logic、依存、resource allocation、artifact retention は所有しない。
-- validation/readback: source renderer、生成先の byte/path readback、Python parse/D213、必要な consumer-native build/test。
+- validation/readback: 確定した Git source、生成先の byte/path readback、Python parse/D213、必要な consumer-native build/test。
 - lifecycle: materialize 後は派生 repo owner が domain adaptation、review、cleanup を管理する。
 
 ## Source Index
 
-| source | responsibility | materialization / renderer route |
-| --- | --- | --- |
-| `python/docstring_template.py` | module/class/function Docstring と具体的な state/type boundary の例 | `tools/bin/agent-canon render-code-template --root <agent-canon-source> python/docstring_template.py` または source copy |
-| `cpp/include/agent_canon_template/status.hpp` + `cpp/src/status.cpp` | one interface/implementation pair for a consumer-selected production path | `tools/bin/agent-canon render-code-template --root <agent-canon-source> cpp/include/agent_canon_template/status.hpp` and `tools/bin/agent-canon render-code-template --root <agent-canon-source> cpp/src/status.cpp`; consumer chooses `include/` and `src/` destinations |
+| 追跡ファイル | 用途 |
+| --- | --- |
+| `python/docstring_template.py` | Docstring・状態・型境界の例 |
+| `cpp/include/agent_canon_template/status.hpp` と `cpp/src/status.cpp` | C++ インターフェースと実装の例 |
 
 ## Materialization Contract
 
-1. source を変更せず、派生 repo の責務に合わせた新しい destination へ copy する。
-1. Python templates は `python -m py_compile` と D213 checker を copy 前後で実行する。C++ source は選択 consumer graph から configure/build/test し、この template は CMake entrypoint や target を追加しない。
-1. owner、invariant/state、Args の units/shapes、Returns、Raises、side effects、ownership を
-   domain-specific な値へ置換し、例示のまま成功扱いにしない。
-1. renderer を使った場合は rendered source と destination の path/sha256 を read back する。
+承認済みソースの確定したコミットの固定パスから内容を取得します。
 
 ```bash
-tools/bin/agent-canon render-code-template --root <agent-canon-source> python/docstring_template.py \
-  > python/docstring_template.py
+git -C "$SOURCE" show "$SOURCE_COMMIT:templates/code/python/docstring_template.py"
 ```
 
-この例の write は destination owner の明示的な materialization route です。template source の
-複製を別の canonical owner として追加せず、派生 repo 側でのみ編集します。
+取得内容を確認し、派生先の許可済みパスへコピーします。状態、型、単位・形状、
+例外、副作用は派生先の契約に合わせ、Python は `py_compile` と D213、C++ は
+派生先の configure/build/test で確認します。CMake の入口やターゲットは含めません。
 
 ## Adaptation Boundary
 

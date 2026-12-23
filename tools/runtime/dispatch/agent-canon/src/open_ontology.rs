@@ -4,7 +4,6 @@
 // upstream design ../../../../../documents/tools/formal_proof.md owns the operator and status contract
 // upstream design ../../../../../documents/tools/formal_proof.md owns formal claim evidence boundaries
 // upstream environment ../../../../../agent-canon-environment.toml pins the optional provider source and toolchain
-// upstream implementation ../../../../../tools/runtime/dispatch/agent-canon/src/formal_proof.rs owns the formal-proof CLI extension point
 // downstream implementation ../../../../../tools/runtime/dispatch/agent-canon/src/lib.rs exports the provider module
 // downstream implementation ../../../../../tools/runtime/dispatch/agent-canon/src/main.rs routes the formal-proof CLI selector
 // @dependency-end

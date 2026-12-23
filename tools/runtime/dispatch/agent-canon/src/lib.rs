@@ -15,7 +15,6 @@
 // downstream implementation historical_skill_usage.rs reads archived skill-use history without writes
 // upstream implementation docs.rs owns Markdown checks, formatting, and link repair
 // upstream implementation source_mutation.rs owns exact-path source mutation capabilities
-// downstream implementation code_template_rendering.rs owns code template rendering
 // downstream implementation entrypoint_composer.rs owns consumer entrypoint composition
 // downstream implementation native_release.rs owns source-bound native releases
 // downstream implementation open_ontology.rs owns optional Open Ontologies provider integration
@@ -26,7 +25,7 @@
 // downstream implementation python_cli_integer.rs parses Python-compatible integer options
 // downstream implementation python_cli_options.rs resolves Python-compatible long-option prefixes
 // upstream implementation path_resolution.rs owns non-strict physical path resolution shared by source and validation tools
-// downstream implementation eval_manifest_paths.rs resolves canonical/legacy Eval manifests
+// downstream implementation eval_manifest_paths.rs resolves Eval manifest inputs
 // downstream implementation eval_archive_paths.rs resolves native read-only eval archive paths
 // downstream implementation eval_accumulation_check.rs validates native eval and hook result accumulation
 // downstream implementation report_artifact_checks.rs owns pure report artifact checks
@@ -48,7 +47,6 @@ pub mod authority;
 pub mod catalog;
 pub mod chatgpt_codex_routing;
 pub mod check_proof_trace_alignment;
-pub mod code_template_rendering;
 pub mod codex_agent_role_eval;
 pub mod codex_runtime_summary;
 pub mod convention_compliance;
@@ -56,7 +54,6 @@ pub mod docs;
 pub mod entrypoint_composer;
 pub mod experiment_identity;
 pub mod export_agent_loop_traces;
-pub mod formal_proof;
 pub mod git_read;
 pub mod github_status_lifecycle;
 pub mod historical_skill_usage;
@@ -100,7 +97,6 @@ pub mod run_evaluation;
 pub mod runtime_boundary;
 pub mod runtime_paths;
 pub mod skill_invocation;
-pub mod skill_lane_detector;
 pub mod source_mutation;
 pub mod subagent_selection;
 pub mod template_bundle;

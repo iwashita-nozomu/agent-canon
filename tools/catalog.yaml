@@ -54,10 +54,6 @@ runtime_schema:
     - id: rust-skill-shim-materializer
       selector: skill-shim-materializer
       path: tools/runtime/dispatch/agent-canon/src/catalog/skill_materialization.rs
-    - id: rust-render-code-template
-      public: true
-      selector: render-code-template
-      path: tools/runtime/dispatch/agent-canon/src/code_template_rendering.rs
     - id: rust-skill-dependency-map
       selector: skill-dependency-map
       path: tools/runtime/dispatch/agent-canon/src/catalog/skill_dependency_graph.rs
@@ -262,49 +258,16 @@ entries:
     tests:
       - tools/runtime/dispatch/agent-canon/tests/catalog_surfaces_native.rs
 
-  - id: classify-path-risk
-    public: true
-    summary: Classifies changed paths into runtime profiles and targeted validation checks.
-    path: tools/runtime/dispatch/agent-canon/src/classify_path_risk.rs
-    family: agent_tools
-    role: checker
-    status: canonical
-    command: tools/bin/agent-canon classify-path-risk
-    dispatch:
-      runtime: rust
-      argv: [tools/bin/agent-canon, classify-path-risk]
-      cwd: source-root
-      env: allowlisted
-      stdin: inherited
-      stdout: inherited
-      stderr: inherited
-      exit: propagate
-      signal: propagate
-      side_effect: read-only
-      output_root: none
-      written_paths: []
-    writes: false
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-      - documents/tools/classify_path_risk.md
-      - documents/runtime/runtime-profiles-and-check-matrix.md
-    tests:
-      - tests/agent_tools/test_classify_path_risk.py
-
   - id: formal-proof
     public: true
-    summary: Builds mathematical or Python AST-sourced proof scaffolds and optionally verifies selected RDF/OWL claims and read-only ontology previews with pinned Open Ontologies and Lean checkers.
-    path: tools/runtime/dispatch/agent-canon/src/formal_proof.rs
+    summary: Verifies selected RDF/OWL claims and read-only ontology previews with pinned Open Ontologies and Lean checkers.
+    path: tools/runtime/dispatch/agent-canon/src/open_ontology.rs
     family: agent_tools
     role: helper
     status: canonical
     audience: skill
     placement: skill_helper
-    command: tools/bin/agent-canon formal-proof
+    command: tools/bin/agent-canon formal-proof ontology
     dispatch:
       runtime: rust
       argv: [tools/bin/agent-canon, formal-proof]
@@ -329,7 +292,6 @@ entries:
       - documents/tools/lean_capability_matrix.md
       - references/agent-canon-technology-bibliography.md
     tests:
-      - tests/agent_tools/test_formal_proof.py
       - tools/runtime/dispatch/agent-canon/tests/open_ontology_acceptance.rs
 
   - id: tool-proof-coverage
@@ -886,37 +848,6 @@ entries:
       - documents/tools/README.md
       - tools/validation/ci/guides/PRE_REVIEW_GUIDE.md
     tests: []
-
-  - id: skill-document-reader
-    summary: Reads compact Skills and task-relevant canonical sections in bounded UTF-8 chunks.
-    path: tools/runtime/dispatch/agent-canon/src/skill_document_reader.rs
-    family: agent_tools
-    role: helper
-    status: canonical
-    command: agent-canon skill-document-reader
-    writes: false
-    dispatch:
-      runtime: rust
-      argv: [tools/bin/agent-canon, skill-document-reader]
-      cwd: source-root
-      env: allowlisted
-      stdin: inherited
-      stdout: inherited
-      stderr: inherited
-      exit: propagate
-      signal: propagate
-      side_effect: read-only
-      output_root: none
-      written_paths: []
-    default_wiring:
-      ci: false
-      pr_check: false
-    docs:
-      - tools/README.md
-      - agents/skills/agent-orchestration.md
-      - agents/canonical/CODEX_INTAKE.md
-    tests:
-      - tests/agent_tools/test_skill_document_reader.py
 
   - id: issue-sync
     summary: Stages body-free Issue publication receipts into the caller-owned host spool.
