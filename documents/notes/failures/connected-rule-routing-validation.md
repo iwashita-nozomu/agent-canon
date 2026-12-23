@@ -2,10 +2,9 @@
 
 ## Scope
 
-2026-10-03、AgentCanon Issue #1331 の読取経路修正。基準は
-`85cbe467a75185be5b9acfad23f73f10dbda0439`、作業ブランチは
-`fix/1331-point-of-use-rule-routing`。この記録は当該セッションの取得・検証の
-制約を扱い、利用者の開発環境やAgentCanon runtime全体の障害を断定しません。
+2026-10-03、[Issue #1331](https://github.com/iwashita-nozomu/agent-canon/issues/1331)。
+Base `85cbe467a75185be5b9acfad23f73f10dbda0439`、branch
+`fix/1331-point-of-use-rule-routing`。このセッション外の障害は未確認。
 
 ## Failure Kind and Trigger
 
@@ -29,36 +28,20 @@ AgentCanon tool containerではありません。Markdownの正確な対象は�
 
 ## Why It Matters
 
-生成Skillは薄い参照adapterですが、`skill_shim_materializer.py::build_record` は
-catalog・依存辞書・canonical Skill本文のdigestをrecordへ含めます。今回の依存辞書変更は
-全70個のadapter recordを更新対象にします。本文の参照が解決することだけでは生成物の
-整合性を証明できません。既存materializerとgraph ownerの生成・readbackを実施するまで、
-この修正はDraftとして扱い、古いdigestを手作業で置換しません。
+`skill_shim_materializer.py::build_record` が catalog・依存辞書・Skill digest を含むため、
+当時の全70 adapter に影響。参照解決だけでは整合しません。既存 materializer/graph owner の
+生成・readback まで draft とし、digest の手置換はしません。
 
 ## Current Understanding
 
-接続による読取・公開と、ローカルのsource取得・tool実行は別の結果です。DNS失敗の
-詳細原因や利用者環境の状態は未確定です。現在の判断に必要なのは、独立した編集・公開を
-接続経路で継続でき、正規format・全生成物の検証を成功扱いできないという境界です。
-
-Python構文は `ast.parse` で確認しました。入口回帰は、変更source、合成marker manifest、
-存在確認用owner stubを持つ隔離fixture上で17件成功しています。これはPython 3.13の
-fixture検証であり、完全checkoutのmarker一致、全参照先内容、production候補投影、
-Skill生成、実エージェントの読取行動を確認した結果ではありません。
+GitHub での読取・公開と checkout/runtime は別経路。DNS の原因は未確定。
+Python 3.13 の `ast.parse` と部分 source・合成 marker・owner stub による入口回帰17件は成功。
+本番候補投影、全参照、Skill 生成、agent 読取、正規 format の検証ではありません。
 
 ## Safe Alternative and Recheck Conditions
 
-公開は既存 [GitHub connected work](../../../agents/internal-routines/github-connected-work.md)
-で進め、正確なbase/head、部分検証と残件をIssue/PRへ残します。別runner、独自CI、
-formatter代替、手書きgeneratorを作らず、失敗した同一取得を前提変更なしに反復しません。
-
-完全checkoutとその既存tool runtimeを利用できる担当は、このブランチに最新mainを
-取り込み、既存materializerでadapterを再生成・readbackし、graph ownerで該当投影を
-確認します。その後、[formatter設定](../../design/formatting.md)の操作を変更ファイルへ
-実行し、入口検査・2回帰suite・Skill依存/生成物・docs/変更dependencyの正規検証を行います。
-具体的なcontrol root・targetは担当の既存値を使い、新規環境構築をこのIssueの条件にしません。
-
-同じ制約下では上の失敗を再利用できます。完全sourceの取得、executable、runtime経路、
-対象headが変わった場合に関連する操作だけ再検証し、成功・反証をこのtopicへ接続します。
-正確なPR/headと後続結果の正本は [Issue #1331](https://github.com/iwashita-nozomu/agent-canon/issues/1331)
-です。別revisionのCI成功を今回の生成・format成功に流用しません。
+[接続経路](../../../agents/internal-routines/github-connected-work.md) で base/head・部分検証・
+残件を記録。完全 checkout で既存の materializer・graph・[formatter](../../design/formatting.md) と
+入口/2回帰/生成物/docs/依存の検証を行います。独自 CI/formatter/generator や新環境は不要。
+Source、executable、runtime、head の等価性が変わった項目だけ再検証し、別 revision の
+CI 結果は流用しません。後続結果は [Issue #1331](https://github.com/iwashita-nozomu/agent-canon/issues/1331)。

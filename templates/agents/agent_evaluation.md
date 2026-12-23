@@ -43,7 +43,6 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/run_evalu
 | Observation ID | Contract ID | Source | Phase | Final Outcome | Evidence | Response |
 | -------------- | ----------- | ------ | ----- | ------------- | -------- | -------- |
 
-
 ## Feedback Actions（feedback 対応）
 
 | Action ID | Severity | Action | Status |

@@ -12,38 +12,23 @@ upstream design README.md notes lifecycle index
 
 ## Benchmark を選ぶとき
 
-- 同じマシンで前後比較したい。
-- 実装変更の影響を責務単位で切り出して見たい。
+同じマシン・同条件で、実装変更の前後差を切り分ける場合。
 
 ## Experiment を選ぶとき
 
-- dimension、level、dtype など複数条件をまとめて探索したい。
-- JSONL を逐次保存し、run 内 progress と失敗分類を残したい。
-- timeout、OOM、worker failure を記録したい。
-- 可視化や最終集計を後段で再生成したい。
-
-Experiment でも canonical な運用は resume ではなく fresh run です。途中で止まったら、停止理由を残して 0 から再実行します。
+次元・level・dtype の sweep、途中経過と timeout・OOM・worker 失敗の分類、
+可視化・集計の再生成が必要な場合。中断時は理由を残し、出力を継ぎ足さず fresh run。
 
 ## この repo での置き場
 
-- benchmark は topic に近い `experiments/` 配下に置く。
-- topic 固有の experiment helper は `experiments/<topic>/` または `experiments/<area>/<topic>/` に置く。
-- 汎用の実行基盤は `python/experiment_runner/` に置く。
+いずれも topic に近い `experiments/`。汎用実行基盤は外部 `experiment_runner`。
 
 ## 判断の目安
 
-- 「実装変更の前後比較」なら benchmark。
-- 「条件 sweep と failure analysis」なら experiment。
-- 迷ったら、まず benchmark で局所差分を見ます。追加の条件探索が必要になった時点で experiment に拡張します。
+まず知りたい差だけを測り、追加条件が必要なら experiment に広げます。
 
 ## 参照
 
-- [documents/conventions/python/20_benchmark_policy.md](../../conventions/python/20_benchmark_policy.md) in standalone
-  AgentCanon; `vendor/agent-canon/documents/conventions/python/20_benchmark_policy.md`
-  in template roots
-- [documents/conventions/python/30_experiment_directory_structure.md](../../conventions/python/30_experiment_directory_structure.md) in standalone
-  AgentCanon; `vendor/agent-canon/documents/conventions/python/30_experiment_directory_structure.md`
-  in template roots
-- [documents/conventions/coding-conventions-experiments.md](../../conventions/coding-conventions-experiments.md) in standalone AgentCanon;
-  `vendor/agent-canon/documents/conventions/coding-conventions-experiments.md` in
-  template roots
+[ベンチマーク方針](../../conventions/python/20_benchmark_policy.md)、
+[配置規約](../../conventions/python/30_experiment_directory_structure.md)、
+[実験運用規約](../../conventions/coding-conventions-experiments.md)。

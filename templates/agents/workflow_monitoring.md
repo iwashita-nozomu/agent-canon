@@ -1,7 +1,6 @@
 # Historical Workflow Monitoring
 
-This schema describes archived reports consumed by explicit Eval. New tasks use
-Codex collaboration, Git and the conversation; they do not create this file.
+Historical schema for explicit Eval. Do not create this file for new tasks.
 <!--
 @dependency-start
 contract workflow
@@ -12,7 +11,6 @@ upstream design ../../eval/definitions/README.md defines observable behavior evi
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/run_evaluation.rs evaluates monitoring evidence
 @dependency-end
 -->
-
 
 - Run ID: {{RUN_ID}}
 - Task: {{TASK}}

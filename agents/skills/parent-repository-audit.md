@@ -15,10 +15,7 @@ downstream implementation ../../.codex/personal/skills/parent-repository-audit/S
 
 ## Capability And Routing
 
-Use the explicit `parent_repository_audit` capability for a consumer repository.
-Identify every requested surface before selecting units. Read the
-[audit definitions](../../documents/parent-repository-audit/README.md) and
-the consumer's own contracts.
+Use explicit `parent_repository_audit` for consumer repositories. Identify all requested surfaces before selecting units using the [audit definitions](../../documents/parent-repository-audit/README.md) and consumer contracts.
 
 ## Deterministic Unit Selection
 
@@ -35,9 +32,7 @@ dependencies and write boundaries when ordering work.
 
 ## Audit And Repair Loop
 
-Compare each unit's evidence with its guarantee. Trace shared causes across
-units, repair the responsible implementation when authorized, and recheck
-the affected consumers. Retain the observed status for each requested unit.
+Check each unit's evidence against its guarantee, trace common causes, and when authorized repair at the owner and recheck affected consumers. Record each requested unit's observed status.
 
 ```bash
 agent-canon parent-repository-audit check \

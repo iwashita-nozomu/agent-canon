@@ -37,7 +37,6 @@ relative URLの解決はGitに任せ、必要ならsubmodule内の `git remote g
    consumerは、その既存方式を使い、実際に採用された入力を確認します。
 4. consumerのIssue/PRへ、利用した依存PRまたはrevision、変更path、実入力と検証結果を記録します。
    入力を更新した場合は、その変更が影響するconsumer検証を行います。
-   入力を更新した場合は、その変更が影響するconsumer検証を行います。
 
 依存単体の開発検証と、consumerが採用したpinによる検証は、それぞれの入力で報告します。
 merge前のPR headを採用するかはconsumerの既存受入条件で判断します。

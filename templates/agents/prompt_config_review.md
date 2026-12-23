@@ -8,7 +8,6 @@ upstream design ../../agents/canonical/CODEX_SUBAGENTS.md Codex subagent role in
 @dependency-end
 -->
 
-
 - Run ID: {\{RUN_ID}}
 - Task: {\{TASK}}
 - Owner: {\{OWNER}}
@@ -30,5 +29,3 @@ upstream design ../../agents/canonical/CODEX_SUBAGENTS.md Codex subagent role in
 <!-- 変更が Codex custom-agent schema と config precedence に整合するか記録します。 -->
 
 ## Follow-Up（後続対応）
-
-<!-- blocking ではない prompt/config cleanup 作業を記録します。 -->

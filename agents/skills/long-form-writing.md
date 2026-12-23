@@ -16,29 +16,12 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/dependenc
 
 ## Procedure
 
-Read the requested files and their sources. Identify the reader and the
-question the document answers. Use [structure-planning](structure-planning.md#before-prose)
-to settle section order and evidence before drafting.
+Use [structure planning](structure-planning.md#before-prose) to identify the reader's question, sources and section order.
 
-Explain the finished system. In a design document, give the purpose, each
-component's responsibility, the public guarantees and the reasons for the
-design. State each fact once. Link to operational details in the runbook.
-Keep pending decisions, TODOs and progress in the Issue or conversation.
-Include procedures when the reader requested a how-to.
+Describe the finished system: purpose, component responsibilities, public guarantees and rationale. State each fact once, link operating details to the runbook, and keep pending work in the Issue or conversation. Include procedures for how-to requests.
 
-For a file edit, save the change and read the result. Check that each conclusion
-follows from its [evidence](../internal-routines/verification-result-structuring.md#structure-before-writeout)
-and that the requested files contain the finished text.
-Use [Markdown checks](md-style-check.md) or the requested
-[external writing service](README.md#installed-external-skill-handoffs).
+Read back edits and verify [evidence](../internal-routines/verification-result-structuring.md#structure-before-writeout). Use [Markdown checks](md-style-check.md) or the requested [external service](README.md#installed-external-skill-handoffs).
 
 ## Specification input
 
-Identify the adopted revision and source location. Preserve the distinction
-between requirements, recommendations and examples. Resolve unclear values
-from the governing sources or ask when the choice changes the result.
-Apply [RFC 8174](https://www.rfc-editor.org/rfc/rfc8174.html) when adopted by
-the source. Check the original for meaning carried by layout or markings.
-
-Link the defining API operation, schema, type or DDL for field constraints.
-Explain the behavior and transitions the reader needs to understand.
+Identify revision and source location; preserve requirements, recommendations, examples and meaning carried by layout or markings. Apply [RFC 8174](https://www.rfc-editor.org/rfc/rfc8174.html) only when adopted. Ask when unresolved choices change the result. Link the defining operation, schema, type or DDL for field constraints and explain the relevant behavior and transitions.

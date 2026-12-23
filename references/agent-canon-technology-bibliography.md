@@ -16,46 +16,9 @@ downstream design ../tools/README.md documents root tool inventory.
 
 Access date: 2026-05-24.
 
-This bibliography registers external sources consulted for AgentCanon
-technology choices. It complements
-[agents/workflows/workflow-references.md](../agents/workflows/workflow-references.md): that file remains the workflow and
-review-method bibliography, while this file maps implementation/runtime
-surfaces to primary technical sources.
-
-Artifact retention decision for this pass: no external PDFs, HTML snapshots,
-SQLite databases, provider payloads, or vector caches were
-retained in the tracked tree. The durable retained artifact is this source
-record.
-
-## Reader Map
-
-Use this bibliography to answer which external technical sources support
-AgentCanon runtime, LLM agent, semantic-index, discourse, proof, compiler,
-static-analysis, environment, security, and documentation choices. Start with
-Coverage Map to find the source cluster, then read the matching topical section.
-The out-of-scope section prevents related sources from being treated as adopted
-implementation authority.
-
-## Coverage Map
-
-- Agent runtime: `$openai-docs` source route for OpenAI/Codex product docs and
-  API reference, Model Context Protocol, JSON-RPC.
-- LLM agent methods: chain-of-thought, ReAct, Reflexion, Toolformer, Tree of
-  Thoughts.
-- Semantic indexing and discourse structure: Transformer/BERT/SBERT,
-  vector-space search, provider-compatible embeddings via `$openai-docs` API
-  reference route, discourse relations/connectives, SQLite, SHA-256, and Rust
-  crates used by the Rust CLI.
-- Formal proof support: Lean 4, mathlib theorem search, LeanSearch,
-  Isabelle/Sledgehammer, CoqHammer, and informal-to-formal proof sketching.
-- Compiler and proof graph tooling: LLVM Kaleidoscope, MLIR, CompCert,
-  CakeML, Lean metaprogramming, and code property graphs.
-- Static/dependency analysis: Python AST, Pyright, Ruff, pytest, program
-  dependence graphs, code property graphs.
-- Runtime and operations: Rust/Cargo, Dev Containers, GitHub Actions, Git
-  worktrees/submodules.
-- Security and documentation: GitHub secret scanning, Gitleaks, TruffleHog,
-  detect-secrets, CommonMark, markdownlint, YAML, TOML.
+Read the relevant technical section only. For workflow and review sources, see
+the [workflow bibliography](../agents/workflows/workflow-references.md). This
+bibliography records sources, not operating policy.
 
 ## Agent Runtime And Tool Protocols
 
@@ -107,20 +70,10 @@ SOFTWARE.
 
 ## Semantic Indexing And Embeddings
 
-| Source | URL or DOI | AgentCanon surface | Claim used | Limitations | Decision |
-| --- | --- | --- | --- | --- | --- |
-| Attention Is All You Need | <https://arxiv.org/abs/1706.03762> | Transformer/attention background for embedding models | Transformer attention is a foundation for modern language encoders and LLMs. | Architectural background only; AgentCanon does not inspect attention maps. | Use as theoretical background, not implementation authority. |
-| BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding | <https://arxiv.org/abs/1810.04805> | Encoder-model background | Bidirectional Transformer pretraining supports transfer to language understanding tasks. | BERT itself is not the configured local model. | Use as encoder background for semantic embeddings. |
-| Sentence-BERT: Sentence Embeddings using Siamese BERT-Networks | <https://arxiv.org/abs/1908.10084> | Dense vector similarity and cosine-ranking rationale | Siamese/triplet fine-tuning can produce semantically meaningful sentence embeddings comparable with cosine similarity. | Candidate quality depends on model/domain and threshold tuning. | Use as main paper reference for sentence-level semantic vectors. |
-| A Vector Space Model for Automatic Indexing | <https://doi.org/10.1145/361219.361220> | Deterministic vector baseline and TF-IDF-style search | Vector representations and similarity ranking are a classic information retrieval basis. | Classic lexical vector space is not equivalent to neural embeddings. | Use as background for deterministic lexical-vector providers. |
-| SQLite database file format | <https://www.sqlite.org/fileformat.html> | SQLite cache layout and generated DB policy | SQLite stores database state in a main database file and may use rollback or WAL files during transactions. | Low-level format details are not an API contract for application logic. | Use for generated cache and artifact-retention policy. |
-| SQLite write-ahead logging | <https://www.sqlite.org/wal.html> | Database publish/locking behavior | WAL mode records committed changes in a separate log and supports readers with a stable end mark. | AgentCanon currently publishes completed temporary DBs rather than relying on repo-local WAL artifacts. | Use to explain SQLite sidecar files and why DB caches are ignored. |
-| `$openai-docs` API reference route | host-provided Codex skill | Provider-compatible vector request/response shape | Embedding request/response shape is checked through `$openai-docs` Docs MCP / API reference when the OpenAI-compatible provider contract changes. | Provider implementations may support only a subset of the API schema. | Adopt as an explicit provider-contract route, not as a requirement to use remote OpenAI. |
-| FIPS 180-4 Secure Hash Standard | <https://csrc.nist.gov/pubs/fips/180-4/upd1/final> | SHA-256 content hashing in Rust CLI tools | FIPS 180-4 specifies SHA-1 and SHA-2 hash algorithms including SHA-256. | NIST notes FIPS 180-4 is planned for revision; keep hash usage conventional, not cryptographic-policy-heavy. | Adopt for SHA-256 naming and standards reference. |
-| rusqlite crate docs | <https://docs.rs/rusqlite/latest/rusqlite/> | Rust SQLite access | `rusqlite` is an ergonomic Rust wrapper around SQLite. | Crate version in AgentCanon is pinned separately in `Cargo.toml` and `Cargo.lock`. | Adopt for Rust SQLite API reference. |
-| serde_json crate docs | <https://docs.rs/serde_json/latest/serde_json/> | JSON and JSONL output from Rust tools | `serde_json` serializes/deserializes JSON and provides untyped `Value` support. | Docs describe latest crate; validate against locked version for API changes. | Adopt for JSON output implementation reference. |
-| sha2 crate docs | <https://docs.rs/sha2/latest/sha2/> | Rust SHA-256 implementation | `sha2` provides SHA-2 hash functions in Rust. | Cryptographic security depends on correct use and dependency version. | Adopt for implementation dependency reference. |
-| yaml-rust2 crate docs | <https://docs.rs/yaml-rust2/latest/yaml_rust2/> | Rust catalog-backed YAML parsing | `yaml-rust2` parses YAML into structured `Yaml` values used by the Rust skill router. | Docs describe latest crate; validate parser behavior against the locked version in `Cargo.lock`. | Adopt for `agents/skills/catalog.yaml` routing metadata parsing. |
+The built-in semantic index and embedding transfer were retired in PR #2173.
+The [historical source record](https://github.com/iwashita-nozomu/agent-canon/blob/6bebf8c3fce1d71e03a899e7522a61bf1fee3125/references/agent-canon-technology-bibliography.md#semantic-indexing-and-embeddings)
+retains the original decisions. For live crate APIs, match the version in
+`Cargo.lock`.
 
 ## Discourse Relations, Connectives, And Structure Planning
 
@@ -213,12 +166,3 @@ Access date for this section: 2026-06-12.
 | markdownlint repository | <https://github.com/DavidAnson/markdownlint> | Markdown lint rules and docs checks | markdownlint provides configurable Markdown linting rules. | Repo-local rule selection determines actual enforcement. | Adopt for Markdown lint tooling reference. |
 | YAML 1.2.2 specification | <https://yaml.org/spec/1.2.2/> | GitHub Actions, manifests, run bundles | YAML 1.2.2 defines the YAML data language and clarifies YAML 1.2. | Parser behavior can vary; CI must validate actual files. | Adopt for YAML format references. |
 | TOML 1.0.0 specification | <https://toml.io/en/v1.0.0> | `.codex/agents/*.toml`, config files | TOML is a minimal configuration format mapping unambiguously to hash tables. | TOML format validity does not validate semantic role policy. | Adopt for TOML config format references. |
-
-## Out-Of-Scope Or Related-Only Sources
-
-- Workflow/review/research-process literature remains indexed in
-  [agents/workflows/workflow-references.md](../agents/workflows/workflow-references.md); this file only adds technology
-  sources that map to AgentCanon implementation and runtime surfaces.
-- No single source here authorizes deletion, document consolidation, dependency
-  rewrites, or model-generated conclusions. AgentCanon tools remain advisory
-  unless a strict checker, dependency analysis, and human/review gate agree.

@@ -12,38 +12,11 @@ downstream design refactor-loop.md boundary decisions in structural refactoring
 
 ## Decide the boundary
 
-Use when adding or moving a responsibility, or deciding whether to split,
-combine, or keep functions, types, files, or modules. Start with the affected
-entry point and trace its callers, state ownership, and dependencies. Before
-writing code, state its intended path or symbol, its role in that flow, and
-the requested behavior the existing code leaves unmet. Compare direct use,
-composition, and extension of the existing owner. Add a separate unit when
-it can own a distinct responsibility that the existing owner cannot provide.
+対象の入口から利用側・状態所有・依存をたどり、変更する symbol の責務と、既存コードが満たさない要求を示します。既存の所有側を直接使う／組み合わせる／拡張する方法を比較します。
 
-- **Keep together** code that enforces the same invariant or owns the same
-  state and lifecycle. Combine fragments when callers must navigate several
-  layers to understand one operation or when a change repeatedly crosses the
-  same boundary.
-- **Split** when a function can name and express a meaningful sub-operation
-  or a module can own an independently changing design decision behind a
-  focused interface. Let callers express what they need while the owner hides
-  representation, algorithm, or external protocol details. Extend an existing
-  owner when it already provides the needed responsibility.
-- **Compare the resulting code.** Trace the same input through existing and
-  new callers. If the same rule would need the same fix in several places,
-  implement it once, migrate the callers, and remove superseded branches.
-  Keep independently changing policies and independent test oracles separate.
-  Choose the simplest readable design across callers, state, and failure paths.
-
-For example, keep the steps that validate and commit an update with the state
-that owns its invariant. An input format that can change independently can live
-in an adapter that translates it to the owner's existing input type. A private
-helper can name a meaningful step without introducing a new module or API.
-
-Confirm the chosen boundary against real callers and imports, including public
-entry points, dependency direction, hidden details, and ownership guarantees
-affected by the move. Use the owning workflow's existing validation for the
-affected behavior.
+- **まとめる**：同じ不変条件、状態、ライフサイクルを複数箇所に散らさない。利用側で単一の操作を追うための層を増やさない。
+- **分ける**：独立に変わる設計判断、表現や外部プロトコルを隠す境界、意味を持つ演算があるとき。単なる命名なら private helper を使う。
+- **確かめる**：実際の呼び出し、公開入口、依存方向と変更した保証を確認する。重複する規則を所有側へ移し、[利用側を移行](refactor-loop.md#移行と確認)する。独立した方針とテストの oracle は混ぜない。
 
 ## Sources
 

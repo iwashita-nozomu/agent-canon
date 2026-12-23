@@ -10,13 +10,11 @@ upstream design ../canonical/skills.md skill canon registry
 
 ## Purpose
 
-文書が存在するだけでなく、読者が作業や判断に必要な情報を欠かさず持っているかをレビューします。
+対象読者の作業や判断に必要な情報が揃うか確認します。
 
 ## Use When
 
-- README、設計文書、workflow 文書の不足確認
-- 読者の理解や判断に必要な情報の欠落確認
-- 実装変更後に docs が追随しているかの確認
+README、設計、手順書の不足や実装変更への追従を確認するとき。
 
 ## Core References
 
@@ -27,11 +25,8 @@ upstream design ../canonical/skills.md skill canon registry
 
 ## Review criteria
 
-文書の目的と想定読者から、理解や判断に必要な情報が揃っているかを確かめます。
-説明文書は判断の根拠と参照先、手順書は実際の操作に必要な入力と結果を確認します。
-欠落は読者への影響と、補うべき正本を示します。
+説明には判断根拠と参照先、手順には必要な入力と結果があるか確認し、欠落の影響と補う正本を示します。
 
 ## Boundary
 
-- Markdown の体裁だけを見るなら `md-style-check` を使います。
-- 文書間の矛盾や stale route を潰すなら `docs-consistency-review` を使います。
+体裁は [md-style-check](../skills/md-style-check.md)、文書間の矛盾や古い参照は [docs-consistency-review](docs-consistency-review.md)。

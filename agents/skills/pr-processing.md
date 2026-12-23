@@ -17,31 +17,16 @@ downstream design ../../.codex/personal/skills/pr-processing/SKILL.md runtime di
 
 ## Work from the current connected session
 
-Use [the configured GitHub connection](../internal-routines/github-connected-work.md).
-Identify each requested repository, Issue or PR and the authorized operation.
-For a collection, establish the full set before choosing an order. Check each
-base, head, diff and review state. Order by dependencies, shared files or
-conflicts, refreshing affected branches after each merge.
+Follow [GitHub connected work](../internal-routines/github-connected-work.md#use-and-boundary). For a queue establish all targets; check base, head, diff, and review state. Sequence dependent or conflicting branches and refresh them after each merge.
 
 ## Validation and repair
 
-Check the required jobs for the selected head. Read failing steps and artifacts,
-[trace the cause](dependency-analysis.md#method), repair the responsible branch
-and verify the updated head. Distinguish runner outages from failures in
-repository steps. Report local and hosted results separately.
+Check required jobs for the selected head and inspect failure logs and artifacts. [Trace the cause](dependency-analysis.md#method), repair the responsible branch and verify the new head. Separate runner outages, repository failures and local versus hosted evidence.
 
 ## Base integration and merge readiness
 
-Use [integration](integration.md) to incorporate the current base and resolve
-conflicts. Confirm required checks and reviews on the resulting head. For an
-authorized merge, supply the expected head and verify the merged tree and base.
-For a combined PR, check each original head and its intended deletions before
-closing the included PRs with a link to the integration.
+Follow [integration](integration.md) for base updates and conflicts. Check required reviews and checks on the final head. For an authorized merge supply the expected head; verify the merged tree and base. For a combined PR, verify all original heads and intended deletions before closing included PRs with the integration link.
 
 ## Publication boundary
 
-Confirm the repository, target, payload and authority before writing. After
-an ambiguous response, check remote state before retrying. Verify the result
-at the same repository-qualified target. Use [issue-finding-report](issue-finding-report.md)
-for new Issues, [status and progress](../internal-routines/github-status-lifecycle.md)
-for updates, and [AI Assistance](academic-writing.md#ai-assistance) for disclosure.
+Follow [target, authority and remote readback](../internal-routines/github-connected-work.md), [new Issues](issue-finding-report.md), [status updates](../internal-routines/github-status-lifecycle.md), and [AI disclosure](academic-writing.md#ai-assistance). Confirm payload before writing and check remote state before retrying an ambiguous write.

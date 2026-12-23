@@ -16,11 +16,7 @@ downstream implementation ../../.codex/personal/skills/result-visualize/SKILL.md
 
 ## Figure Contract
 
-Start with the question the reader needs answered. Identify the source run,
-population, formula, units and denominator. Account for missing or failed
-cases. Use comparable axes and scales, and show variability when it affects
-interpretation. Check plotted values against the source and inspect the render
-for clipped labels or hidden series.
+読者の問い、出典の実行、対象、式、単位、分母を特定します。欠測・失敗を区別し、比較可能な軸と必要なばらつきを示します。原結果との一致、ラベルの欠けと系列の重なりを確認します。
 
 ## Chart Families
 
