@@ -86,7 +86,6 @@ Commands:
   formal-proof ontology <prepare|verify|preview> [options]
   check-semantic-responsibility-contract [paths...] [--root ROOT] [--template TEMPLATE] [--instance INSTANCE] [--artifact-root ARTIFACT_ROOT] [--format text|json]
   save-experiment-result-annex --raw-dir PATH [--annex-repo PATH] [options]
-  github-status-lifecycle --repo OWNER/REPO --issue NUMBER --facts-json PATH [options]
   check-proof-trace-alignment --trace-module PATH [options]
   repo-structure-contract [--root ROOT] [--contract PATH] [options]
   skill-shim-materializer <materialize|readback> [options]
@@ -220,9 +219,6 @@ fn main() {
         }
     }
 
-    if args.len() >= 2 && args[1] == "github-status-lifecycle" {
-        std::process::exit(agent_canon::github_status_lifecycle::run(&args[2..]));
-    }
     if args.len() >= 2 && args[1] == "check-proof-trace-alignment" {
         std::process::exit(agent_canon::check_proof_trace_alignment::run(&args[2..]));
     }
