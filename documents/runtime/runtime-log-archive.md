@@ -98,7 +98,7 @@ failure status.
 The receipt ToolCall keeps the AgentCanon source root (the owner of
 `bootstrap.sh` and the resident image) separate from the registered product
 target root taken from `checkout_identity.git_root`; the generated command uses
-`<agentcanon_source_root>/bootstrap.sh ... tool run --root <target_root>
+`<agentcanon_source_root>/bootstrap.sh ... tool run
 issue-sync ...`.
 Online Issue reads remain on the host publisher's GitHub route; the resident
 `issue-sync` entry accepts only body-free receipt preflight, stage, and
@@ -211,7 +211,7 @@ failure does not authorize new credentials or discard pending data.
 `eval collect` runs existing producers in the shared tool container and writes
 an `agent_canon.eval_collection.v1` bundle and receipt under the runtime spool.
 The producer definitions, role/config surfaces, and eval manifests are part of
-the image-owned AgentCanon snapshot. The registered repository is a separate
+the image-owned AgentCanon snapshot. The selected repository is a separate
 read-only observation target and does not need AgentCanon source files.
 The bundle records at least:
 
@@ -237,7 +237,7 @@ The supported user route is:
 
 ```bash
 ./bootstrap.sh --control-parent-root <root> \
-  eval collect --root <project-root> --run-id <run-id>
+  eval collect --run-id <run-id>
 ./bootstrap.sh --control-parent-root <root> \
   eval sync --run-id <run-id>
 ```
@@ -339,17 +339,11 @@ branch mismatch fails closed. Resolve the owning lease or branch
 explicitly, then retry the same `eval sync --run-id`; do not silently fall back
 to source-local storage.
 
-If the registered target mount is missing, the sync request and spool remain
-pending. Restore the original source checkout and register it through the
-existing target owner before retrying. If that checkout is unavailable, report
-the target digest and `/targets/<digest>` from the request as required recovery
-identity; keep the pending run intact. Remove a target registration created
-only for this retry after remote readback confirms publication, and preserve
-registrations that predate the retry.
+The host records the source path with each collection. Before publication it checks that the path matches the digest in the request. Restore a missing checkout at its original path before retrying. Keep pending runs intact if the source cannot be verified.
 
 Bootstrap `eval sync` supplies a repository-qualified source identity.
 `archive-eval` selects that stable branch while holding the archive transaction
-lock, so one shared runtime can publish sequentially for multiple registered
+lock, so one shared runtime can publish sequentially for multiple
 repositories. Branch selection still fetches first and reuses the clean/
 managed-dirty reconciliation owner; foreign dirty state, an active lease,
 conflicts, or failed remote readback remain fail-closed and retain the spool.

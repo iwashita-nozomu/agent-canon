@@ -83,7 +83,7 @@ repository, and run identity:
 
 ```bash
 "$BOOTSTRAP" --control-parent-root "$ROOT" \
-  eval collect --root "$TARGET" --run-id "$RUN_ID"
+  eval collect --run-id "$RUN_ID"
 "$BOOTSTRAP" --control-parent-root "$ROOT" \
   eval sync --run-id "$RUN_ID"
 ```

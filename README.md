@@ -224,12 +224,10 @@ The shared image includes RTK by default. For a personal installation, use
 installs RTK there and registers its hook in the default Codex home.
 Existing user decisions to disable the hook take precedence.
 
-For a new runtime only, install it and register the target. Reuse both on
-later sessions. Runtime state is under the control root's `.runtime/`.
+Install once per control root. Run commands from the working directory. Explicit exec and tool run requests can write files there. Evaluation and hooks use read-only mounts.
 
 ```bash
 "$BOOTSTRAP" "${COMMON[@]}" install
-"$BOOTSTRAP" "${COMMON[@]}" target add --root "$PROJECT_ROOT" --mode read-only
 ```
 
 For a normal Codex session, run only the launch command. It prepares and
@@ -335,7 +333,7 @@ Only catalog entries with schema-v2 parity evidence can use the bootstrap-owned 
 /absolute/path/to/agent-canon/bootstrap.sh \
   --repository-root /absolute/path/to/agent-canon \
   --control-parent-root <authorized-control-root> \
-  tool run --root <project-root> <catalog-id> -- <args...>
+  tool run <catalog-id> -- <args...>
 ```
 
 Parity covers argv, cwd, stdin/stdout/stderr, exit and signal behavior, and

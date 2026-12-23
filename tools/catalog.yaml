@@ -714,7 +714,7 @@ entries:
     status: canonical
     audience: skill
     placement: skill_helper
-    command: bootstrap.sh --control-parent-root <root> tool run --root <registered-project> officecli -- <officecli-args...>
+    command: bootstrap.sh --control-parent-root <root> tool run officecli -- <officecli-args...>
     writes: false
     dispatch:
       runtime: native
@@ -746,7 +746,7 @@ entries:
     status: canonical
     audience: skill
     placement: skill_helper
-    command: bootstrap.sh --control-parent-root <root> tool run --root <registered-project> quarto -- <quarto-args...>
+    command: bootstrap.sh --control-parent-root <root> tool run quarto -- <quarto-args...>
     writes: true
     dispatch:
       runtime: native
@@ -781,7 +781,7 @@ entries:
     status: canonical
     audience: skill
     placement: skill_helper
-    command: bootstrap.sh --control-parent-root <root> tool run --root <registered-project> vl-convert -- <vl-convert-args...>
+    command: bootstrap.sh --control-parent-root <root> tool run vl-convert -- <vl-convert-args...>
     writes: true
     dispatch:
       runtime: native
@@ -977,7 +977,7 @@ entries:
     status: canonical
     audience: skill
     placement: skill_helper
-    command: bootstrap.sh --control-parent-root <root> tool run --root <registered-project> scip -- <scip-cli-args...>
+    command: bootstrap.sh --control-parent-root <root> tool run scip -- <scip-cli-args...>
     writes: false
     dispatch:
       runtime: native
@@ -1126,7 +1126,7 @@ entries:
     family: agent_tools
     role: helper
     status: canonical
-    command: bootstrap.sh --control-parent-root <root> tool run --root <registered-project> skill-document-reader --
+    command: bootstrap.sh --control-parent-root <root> tool run skill-document-reader --
     writes: false
     dispatch:
       runtime: rust
@@ -1158,7 +1158,7 @@ entries:
     family: agent_tools
     role: sync
     status: canonical
-    command: bootstrap.sh --control-parent-root <control-parent-root> tool run --root <registered-target-root> issue-sync -- --receipt-preflight
+    command: bootstrap.sh --control-parent-root <control-parent-root> tool run issue-sync -- --receipt-preflight
     writes: true
     dispatch:
       runtime: rust

@@ -52,11 +52,11 @@ Bootstrap alone manages these fixed paths. `runtime_boundary.rs` rejects source-
 
 ## Top-Level Bootstrap
 
-The native CLI bypasses `bootstrap.sh`; [operator routes](../runtime/bootstrap-runtime.md#one-command-family) use installed absolute bootstrap, explicit install/control root and registered target, not cwd. Host Docker/Git adapters launch the resident controller through `docker exec`; Docker absence is typed `runtime_unavailable`, never a host Python/Cargo fallback.
+The native CLI bypasses `bootstrap.sh`; [operator routes](../runtime/bootstrap-runtime.md#one-command-family) use installed absolute bootstrap, explicit install/control root and a per-command project root. Host Docker/Git adapters launch the resident controller through `docker exec`; Docker absence is typed `runtime_unavailable`, never a host Python/Cargo fallback.
 
 Install/update/status create or read back verified image/resident state. Sync holds `replacement.lock` once, fetches `origin main`, resets installed `main` with `checkout --force -B main FETCH_HEAD`, selects source-sync/env-key state and changes owned resident, links or timer only if needed. GC dry-run does no setup/chmod; real GC under the lock deletes only stale owned exact IDs/references and joins Host and resident GC in the receipt.
 
-The resident emits a strict `mounts.tsv` allowlist; Host validates scope and destination before replacement. Target removal commits the registry first, replaces the owned resident, and succeeds only if both registry and mount set equal `T - {d}`. Report an unregistered digest before requiring a nonexistent mount. Replacement failure remains nonzero and uses the existing recovery path, without altering any foreign resident. [Target regressions](../../tests/bootstrap/test_target_remove.py) exercise the contract, not live Docker acceptance.
+The host binds the selected project to `/targets/<digest>` in a disposable worker for the duration of each command. The controller checks the request against that mount. [Request tests](../../tests/bootstrap/test_request_root.py) cover root validation and shared Git metadata.
 
 ## Bootstrap Manifest
 
@@ -64,7 +64,7 @@ The resident emits a strict `mounts.tsv` allowlist; Host validates scope and des
 
 Host owns Docker CLI/daemon/context/buildx, mode/architecture, UID/GID and failures; the Rust controller neither starts nor validates Docker, creates users or chooses caller identity. The host image key binds Dockerfile and `source=` inputs by [Git tree identity](../../bootstrap/container/image/digest.sh); name/labels prevent a second shared resident for the effective UID. [Container tests](../../tests/tools/test_bootstrap_container_contract.py) exercise these ownership boundaries.
 
-Successful target add/remove rebuilds `agent-canon.rollback-plan.v1` from rollback image + mount snapshot; successful rollback produces the reverse plan, even for target-only changes on the same image. GC at 80% high water deletes only completed unpinned owned LRU task/lease/cache exact IDs, not active/current/rollback/pre-existing/unpublished spool; never `docker system prune`. Keep two image generations and one resident; after manifest idle timeout stop, confirm absence and retain state.
+An image rollback preserves the reverse plan. GC at 80% high water deletes only completed unpinned owned LRU task/lease/cache exact IDs, not active/current/rollback/pre-existing/unpublished spool; never `docker system prune`. Keep two image generations and one resident; after manifest idle timeout stop, confirm absence and retain state.
 
 ## Container Image
 
@@ -74,9 +74,9 @@ Receipts bind manifest, observed Rust source, Cargo.lock and binary digest/versi
 
 Required runtime options: `--read-only --cap-drop=ALL --security-opt=no-new-privileges --network=none --cpus=2 --memory=4g --pids-limit=512` plus tmpfs `/tmp`. Mount source read-only at `/opt/agent-canon/source`, and writable cache at `/var/lib/agent-canon/cache`. Run shipped tools from `/usr/local/bin`.
 
-## Mount Registry And Generation Transaction
+## Project mounts and image replacement
 
-Mount exact registered roots only (permitted default `agent-canondevelop`, never all home/workspace). Under external `lifecycle.lock`, enter `maintenance_pending`, close admission, read back zero active tasks, validate realpath/symlink/mode/collisions, stop old and verify absence, start and check candidate health/exact mounts, atomically switch `current-generation`, then reopen as ready. Task launch reserves generation/task ID/slot and increments active count under the same lock; no admission in `maintenance_pending`, `quiescing` or `runtime_unavailable`. Active tasks wait within limit or return `mount_update_blocked` without container change.
+Changing projects requires no generation change. Under external `lifecycle.lock`, enter `maintenance_pending`, close admission, read back zero active tasks, validate realpath/symlink/mode/collisions, stop old and verify absence, start and check candidate health/exact mounts, atomically switch `current-generation`, then reopen as ready. Task launch reserves generation/task ID/slot and increments active count under the same lock; no admission in `maintenance_pending`, `quiescing` or `runtime_unavailable`. Active tasks wait within limit or return `mount_update_blocked` without container change.
 
 Old-stop failure returns `old_generation_stop_failed` without pointer switch. On candidate failure quarantine it, restart recorded old manifest, read it back before admission, and keep old pointer. If restart fails, return `runtime_unavailable` with absence/quarantine/pointer recorded. Old and candidate never run together. Separate per-task cwd/tmp/locks/reports/logs/receipts; 30-min timeout and 10-s SIGTERM→SIGKILL grace; reclaim stale processes/locks against receipt.
 
@@ -93,7 +93,7 @@ agent-canon structured-analysis ...
 
 Python tool は flat executable を増やさず、次の namespace を使います。
 
-External tools use `agent-canon tool run <catalog-id> -- <args...>`, not independent flat executables. Catalog v2 owns `id, typed argv, runtime, execution_plane, cwd policy, env policy, stdin/stdout/stderr policy, exit/signal policy, side_effect_policy, output_root`. Dispatcher resolves source argv separately from registered-target child paths and validates target, authenticated runtime/image, environment and output root. Execute native argv directly, never shell-evaluate it; return actual streams/status. `tool-container` supports `read-only`, `external-artifact`, `explicit-target-write`; create a declared `external-runtime` root only after validation. No automatic catalog entries for internal Python.
+External tools use `agent-canon tool run <catalog-id> -- <args...>`, not independent flat executables. Catalog v2 owns `id, typed argv, runtime, execution_plane, cwd policy, env policy, stdin/stdout/stderr policy, exit/signal policy, side_effect_policy, output_root`. Dispatcher resolves source argv separately from project child paths and validates target, authenticated runtime/image, environment and output root. Execute native argv directly, never shell-evaluate it; return actual streams/status. `tool-container` supports `read-only`, `external-artifact`, `explicit-target-write`; create a declared `external-runtime` root only after validation. No automatic catalog entries for internal Python.
 
 ## Shell/Container Adapter Registry
 
@@ -143,7 +143,7 @@ stale/replayed/mismatched response は受理しません。
 
 ## Mutation Capability
 
-Analysis runs with source read-only; explicit target writes need their own capability. `RuntimeArtifactBoundary` atomically publishes to authorized external/declared roots and refuses implicit source-local output. Only `runtime_spool_boundary` admits archive transaction locks/spool in approved external runtime or the exact bootstrap-owned `<source>/.runtime/{locks,spool}`. Other source children, other roots, symlinks and `.runtime/archive/` stay denied; archive/report output targets the explicit external archive clone.
+Explicit tool commands can write in their working directory. Evaluation and hook mounts stay read-only. `RuntimeArtifactBoundary` atomically publishes to authorized external/declared roots and refuses implicit source-local output. Only `runtime_spool_boundary` admits archive transaction locks/spool in approved external runtime or the exact bootstrap-owned `<source>/.runtime/{locks,spool}`. Other source children, other roots, symlinks and `.runtime/archive/` stay denied; archive/report output targets the explicit external archive clone.
 
 ## Skill Installation
 
@@ -155,7 +155,7 @@ Host install/update with explicit `$HOME` manages the configured Skill projectio
 
 Use existing producers and `runtime-log-archive-git`, not a second publisher. `eval collect` in the tool container writes external `agent_canon.eval_collection.v1` with run/task IDs, source repo/HEAD, AgentCanon revision/tool digest, family status, metrics, timestamp and `source_tree_unchanged`.
 
-`eval sync` verifies collection and generation in resident and writes body-free external spool TSV. Only Host resolves the mount and runs the credentialed archive owner once; resident has no network, credentials or archive checkout. Preserve spool and failure receipt when offline. After non-force push require remote-ref/tree/blob digest readback. Successful `exec` uses the same Host handoff for private feedback. Use the existing bare-remote test for collect→spool→commit→push→fetch/readback, duplicate no-op and conflict.
+`eval sync` verifies collection and generation in resident and writes body-free external spool TSV. Only Host verifies the collection source and runs the credentialed archive owner once; resident has no network, credentials or archive checkout. Preserve spool and failure receipt when offline. After non-force push require remote-ref/tree/blob digest readback. Successful `exec` uses the same Host handoff for private feedback. Use the existing bare-remote test for collect→spool→commit→push→fetch/readback, duplicate no-op and conflict.
 
 Bootstrap sync adds no candidate checkout, second lock, local build or Git rollback. Image failure leaves the old resident running; failed resident update does not roll Git back, and uses only resident-owner rollback.
 
@@ -169,7 +169,7 @@ The [original plan](https://github.com/iwashita-nozomu/agent-canon/blob/8b81764f
 
 ## Validation
 
-Verify shared generation across projects, task vs target-change contention, zero tasks before changing target, new-generation liveness, preserved stop state, source unchanged, archive readback and only owned cleanup. Existing native runtime, container contract and log archive tests own those checks.
+Verify shared generation across projects, request isolation, zero active tasks before image replacement, new-generation liveness, preserved stop state, source unchanged, archive readback and only owned cleanup. Existing native runtime, container contract and log archive tests own those checks.
 
 ## Reviewer Finding Closure
 

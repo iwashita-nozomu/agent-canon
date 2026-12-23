@@ -48,13 +48,12 @@ jobs:
         id: start_runtime
         run: |
           "${AGENT_CANON_CANDIDATE_SOURCE}/bootstrap.sh" --control-parent-root "${AGENT_CANON_CONTROL_PARENT_ROOT}" install
-          "${AGENT_CANON_CANDIDATE_SOURCE}/bootstrap.sh" --control-parent-root "${AGENT_CANON_CONTROL_PARENT_ROOT}" target add --root "${GITHUB_WORKSPACE}" --mode read-only
 
       - name: Collect main records for the archive
         run: |
           run_id="main-${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           echo "MAIN_EVAL_SPOOL=$(realpath -m "$AGENT_CANON_CONTROL_PARENT_ROOT/.runtime/container-state/spool/$run_id")" >> "$GITHUB_ENV"
-          "${AGENT_CANON_CANDIDATE_SOURCE}/bootstrap.sh" --control-parent-root "${AGENT_CANON_CONTROL_PARENT_ROOT}" eval collect --root "${GITHUB_WORKSPACE}" --run-id "$run_id"
+          "${AGENT_CANON_CANDIDATE_SOURCE}/bootstrap.sh" --control-parent-root "${AGENT_CANON_CONTROL_PARENT_ROOT}" eval collect --run-id "$run_id"
 
       - name: Upload successful main Eval collection
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

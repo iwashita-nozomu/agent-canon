@@ -25,7 +25,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::env;
 use std::fmt;
 use std::fs;
-use std::fs::OpenOptions;
 use std::io::{self, Write};
 use std::path::{Component, Path, PathBuf};
 use std::process::{Command, ExitStatus, Stdio};
@@ -100,7 +99,6 @@ const ENV_ALLOWLIST: &[&str] = &[
     "AGENT_CANON_TASK_ROOT",
     "AGENT_CANON_TARGET_ROOT",
     "AGENT_CANON_EXPLICIT_CWD",
-    "AGENT_CANON_MOUNT_REGISTRY",
     "AGENT_CANON_HOOK_ARCHIVE_DIR",
     "AGENT_CANON_LOG_ROOT",
 ];
@@ -638,101 +636,19 @@ fn nonempty_env(key: &str) -> Option<std::ffi::OsString> {
     env::var_os(key).filter(|value| !value.is_empty())
 }
 
-fn registered_roots(
-    runtime: &Path,
-    target_namespace: Option<&crate::bootstrap_runtime::TargetNamespace>,
+fn request_roots(
+    namespace: Option<&crate::bootstrap_runtime::TargetNamespace>,
 ) -> Result<Vec<PathBuf>, DispatchError> {
-    if let Some(registry_value) = nonempty_env("AGENT_CANON_MOUNT_REGISTRY") {
-        let registry = PathBuf::from(registry_value);
-        let metadata = fs::symlink_metadata(&registry).map_err(|_| {
-            DispatchError::new("invalid-mount-registry", registry.display().to_string())
-        })?;
-        if metadata.file_type().is_symlink()
-            || !metadata.is_file()
-            || write_accessible(&registry, &metadata)
-        {
-            return Err(DispatchError::new(
-                "invalid-mount-registry",
-                registry.display().to_string(),
-            ));
-        }
-        let text = fs::read_to_string(&registry).map_err(|_| {
-            DispatchError::new("invalid-mount-registry", registry.display().to_string())
-        })?;
-        let document = text.parse::<toml_edit::DocumentMut>().map_err(|_| {
-            DispatchError::new("invalid-mount-registry", registry.display().to_string())
-        })?;
-        if document.get("schema").and_then(toml_edit::Item::as_str)
-            != Some("agent-canon.mount-registry.v2")
-        {
-            return Err(DispatchError::new("invalid-mount-registry", "schema"));
-        }
-        let Some(targets) = document.get("targets") else {
-            return Ok(Vec::new());
-        };
-        let targets = targets
-            .as_table()
-            .ok_or_else(|| DispatchError::new("invalid-mount-registry", "targets"))?;
-        let mut roots = Vec::new();
-        for (digest, record) in targets.iter() {
-            let has_root = record
-                .as_table()
-                .and_then(|table| table.get("root"))
-                .and_then(toml_edit::Item::as_str)
-                .is_some();
-            if !has_root {
-                continue;
-            }
-            if !digest
-                .chars()
-                .all(|character| character.is_ascii_digit() || ('a'..='f').contains(&character))
-            {
-                return Err(DispatchError::new(
-                    "invalid-mount-registry",
-                    "target digest",
-                ));
-            }
-            let root = PathBuf::from(format!("/targets/{digest}"));
-            roots.push(target_namespace.map_or(root.clone(), |namespace| {
-                PathBuf::from(namespace.map_process_path(&root.display().to_string()))
-            }));
-        }
-        return Ok(roots);
-    }
-
-    let state_path = runtime.join("state.json");
-    if !state_path.is_file() {
-        return Ok(Vec::new());
-    }
-    let text = fs::read_to_string(&state_path).map_err(|_| {
-        DispatchError::new("invalid-runtime-state", state_path.display().to_string())
-    })?;
-    let state: JsonValue = serde_json::from_str(&text).map_err(|_| {
-        DispatchError::new("invalid-runtime-state", state_path.display().to_string())
-    })?;
-    let Some(state) = state.as_object() else {
+    let Some(value) = nonempty_env("AGENT_CANON_TARGET_ROOT") else {
         return Ok(Vec::new());
     };
-    let Some(targets) = state.get("targets") else {
-        return Ok(Vec::new());
-    };
-    let Some(targets) = targets.as_object() else {
-        return Err(DispatchError::new("invalid-runtime-state", "targets"));
-    };
-    let mut roots = Vec::new();
-    for record in targets.values() {
-        let Some(root) = record.as_object().and_then(|record| record.get("root")) else {
-            continue;
-        };
-        let Some(root) = root.as_str() else {
-            continue;
-        };
-        roots.push(
-            resolve_non_strict(Path::new(root))
-                .map_err(|error| DispatchError::new("invalid-runtime-state", error))?,
-        );
+    let value = value.into_string().map_err(|_| DispatchError::new("invalid-target-root", "expected UTF-8 path"))?;
+    let path = namespace.map_or_else(|| value.clone(), |ns| ns.map_process_path(&value));
+    let root = fs::canonicalize(&path).map_err(|_| DispatchError::new("invalid-target-root", &path))?;
+    if !root.is_dir() {
+        return Err(DispatchError::new("invalid-target-root", path));
     }
-    Ok(roots)
+    Ok(vec![root])
 }
 
 fn is_writable(metadata: &fs::Metadata) -> bool {
@@ -745,13 +661,6 @@ fn is_writable(metadata: &fs::Metadata) -> bool {
     {
         !metadata.permissions().readonly()
     }
-}
-
-fn write_accessible(path: &Path, metadata: &fs::Metadata) -> bool {
-    if !metadata.is_file() {
-        return false;
-    }
-    OpenOptions::new().write(true).open(path).is_ok()
 }
 
 fn cwd_for(
@@ -778,9 +687,9 @@ fn cwd_for(
     };
     let cwd = resolve_non_strict(Path::new(&value))
         .map_err(|error| DispatchError::new("invalid-cwd", error))?;
-    let registered = registered_roots(runtime, target_namespace)?;
+    let roots = request_roots(target_namespace)?;
     let tasks = runtime.join("tasks");
-    if !registered.iter().any(|target| under(&cwd, target)) && !under(&cwd, &tasks) {
+    if !roots.iter().any(|target| under(&cwd, target)) && !under(&cwd, &tasks) {
         return Err(DispatchError::new(
             "unregistered-cwd",
             cwd.display().to_string(),
@@ -796,7 +705,7 @@ fn output_root(
     spec: &ToolSpec,
     source: &Path,
     runtime: &Path,
-    registered: &[PathBuf],
+    roots: &[PathBuf],
 ) -> Result<Option<PathBuf>, DispatchError> {
     if spec.output_root == "none" {
         if nonempty_env("AGENT_CANON_OUTPUT_ROOT").is_some() {
@@ -822,7 +731,7 @@ fn output_root(
             "tool output root",
         )
         .map_err(|_| DispatchError::new("output-root-escape", output.display().to_string()))?;
-    } else if !registered.iter().any(|target| under(&output, target)) {
+    } else if !roots.iter().any(|target| under(&output, target)) {
         return Err(DispatchError::new(
             "output-root-unregistered",
             output.display().to_string(),
@@ -1155,25 +1064,8 @@ fn bootstrap_command(
     })?;
     let control = resolve_non_strict(Path::new(&control_value))
         .map_err(|error| DispatchError::new("runtime-root-missing", error))?;
-    let registered = registered_roots(runtime, target_namespace)?;
-    let target_root = if let Some(target_value) = nonempty_env("AGENT_CANON_TARGET_ROOT") {
-        let target = resolve_non_strict(Path::new(&target_value))
-            .map_err(|error| DispatchError::new("target-root-unregistered", error))?;
-        if !registered.contains(&target) {
-            return Err(DispatchError::new(
-                "target-root-unregistered",
-                target.display().to_string(),
-            ));
-        }
-        target
-    } else if registered.len() == 1 {
-        registered[0].clone()
-    } else {
-        return Err(DispatchError::new(
-            "target-root-required",
-            "set AGENT_CANON_TARGET_ROOT when zero or multiple targets are registered",
-        ));
-    };
+    let target_root = request_roots(target_namespace)?.pop()
+        .ok_or_else(|| DispatchError::new("target-root-required", "set AGENT_CANON_TARGET_ROOT"))?;
     let target_digest = sha256_hex(target_root.to_string_lossy().as_bytes());
     let source_root =
         resolve_non_strict(root).map_err(|error| DispatchError::new("invalid-catalog", error))?;
@@ -1205,8 +1097,6 @@ fn bootstrap_command(
         source_root.display().to_string(),
         "--control-parent-root".to_owned(),
         control.display().to_string(),
-        "--runtime-root".to_owned(),
-        runtime.display().to_string(),
         "exec".to_owned(),
         "--target-digest".to_owned(),
         target_digest,
@@ -1376,9 +1266,9 @@ fn run_container_spec(
         .ok_or_else(|| DispatchError::new("runtime-root-required", "AGENT_CANON_RUNTIME_ROOT"))?;
     let runtime = resolve_non_strict(Path::new(&runtime_value))
         .map_err(|error| DispatchError::new("runtime-root-required", error))?;
-    let registered = registered_roots(&runtime, target_namespace)?;
+    let roots = request_roots(target_namespace)?;
     let cwd = cwd_for(root, spec, &runtime, target_namespace)?;
-    let output = output_root(spec, root, &runtime, &registered)?;
+    let output = output_root(spec, root, &runtime, &roots)?;
     if let Some(output) = output
         .as_ref()
         .filter(|_| spec.output_root == "external-runtime")
@@ -1474,9 +1364,9 @@ fn run_spec(
         .ok_or_else(|| DispatchError::new("runtime-root-required", "AGENT_CANON_RUNTIME_ROOT"))?;
     let runtime = resolve_non_strict(Path::new(&runtime_value))
         .map_err(|error| DispatchError::new("runtime-root-required", error))?;
-    let registered = registered_roots(&runtime, target_namespace)?;
+    let roots = request_roots(target_namespace)?;
     let cwd = cwd_for(root, spec, &runtime, target_namespace)?;
-    let output = output_root(spec, root, &runtime, &registered)?;
+    let output = output_root(spec, root, &runtime, &roots)?;
     let (command, child_environment) = bootstrap_command(
         root,
         &runtime,
@@ -1488,7 +1378,7 @@ fn run_spec(
     )?;
     run_process(
         &command,
-        root,
+        roots.first().ok_or_else(|| DispatchError::new("missing-target-root", "cwd"))?,
         &child_environment,
         ["inherited", "inherited", "inherited"],
         "bootstrap-exec-failed",
@@ -1497,8 +1387,10 @@ fn run_spec(
 }
 
 fn parse_run(args: &[String]) -> Result<(PathBuf, String, Vec<String>), DispatchError> {
-    let mut root =
-        env::current_dir().map_err(|error| DispatchError::new("invalid-cwd", error.to_string()))?;
+    let mut root = match nonempty_env("AGENT_CANON_SOURCE_ROOT") {
+        Some(source) => PathBuf::from(source),
+        None => env::current_dir().map_err(|error| DispatchError::new("invalid-cwd", error.to_string()))?,
+    };
     let mut index = 0;
     while index < args.len() && args[index] != "--" {
         let token = &args[index];

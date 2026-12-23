@@ -124,7 +124,7 @@
     },
     {
       "risk": "concurrency",
-      "examples": "target add, rollback, task admission",
+      "examples": "project execution, rollback, task admission",
       "required_validation": "lock trace, active count, candidate/old generation evidence"
     },
     {

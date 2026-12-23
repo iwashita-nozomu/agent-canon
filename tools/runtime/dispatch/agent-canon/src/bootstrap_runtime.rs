@@ -1,7 +1,7 @@
 //! Native resident controller for the AgentCanon shared tool runtime.
 // @dependency-start
 // contract implementation
-// responsibility Owns resident lifecycle state, registered target control, bounded tool execution, template export, and eval spool operations after the Host performs Docker changes.
+// responsibility Owns resident lifecycle state, mounted target control, bounded tool execution, template export, and eval spool operations after the Host performs Docker changes.
 // upstream design ../../../../../documents/design/agent-canon-bootstrap-tool-runtime.md shared runtime and controller contract
 // upstream implementation ../../../../../bootstrap/host/lifecycle/entrypoint.sh dispatches native controller operations
 // upstream implementation ../../../../../tools/runtime/dispatch/agent-canon/src/runtime_boundary.rs owns no-follow external runtime boundaries
@@ -30,7 +30,6 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const SCHEMA_STATE: &str = "agent-canon.bootstrap-state.v2";
 const SCHEMA_RECEIPT: &str = "agent-canon.bootstrap-receipt.v2";
-const SCHEMA_MOUNTS: &str = "agent-canon.mount-registry.v2";
 const STATE_FILE: &str = "state.json";
 const OWNER_FILE: &str = "owner.json";
 const RECEIPT_DIR: &str = "receipts";
@@ -41,7 +40,6 @@ const CONTAINER_RUNTIME_DESTINATION: &str = "/var/lib/agent-canon/runtime";
 const RUFF_CACHE_DESTINATION: &str = "/var/lib/agent-canon/cache/ruff";
 const NATIVE_CLI_DESTINATION: &str = "/usr/local/bin/agent-canon";
 const PRIVATE_LOG_DESTINATION: &str = "/var/lib/agent-canon/private-log";
-const REGISTRY_DESTINATION: &str = "/var/lib/agent-canon/mount-registry.toml";
 const TOOL_SOURCE_DESTINATION: &str = "/opt/agent-canon/source";
 const CODEX_SESSION_ROOT_ENV: &str = "AGENT_CANON_CODEX_SESSION_ROOT";
 
@@ -70,7 +68,6 @@ const TOOL_ENVIRONMENT_KEYS: &[&str] = &[
     "AGENT_CANON_TARGET_ROOT",
     "AGENT_CANON_EXPLICIT_CWD",
     "AGENT_CANON_OUTPUT_ROOT",
-    "AGENT_CANON_MOUNT_REGISTRY",
     "AGENT_CANON_HOOK_ARCHIVE_DIR",
     "AGENT_CANON_LOG_ROOT",
     CODEX_SESSION_ROOT_ENV,
@@ -90,7 +87,6 @@ const TOOL_PATH_ENVIRONMENT_KEYS: &[&str] = &[
     "AGENT_CANON_TARGET_ROOT",
     "AGENT_CANON_EXPLICIT_CWD",
     "AGENT_CANON_OUTPUT_ROOT",
-    "AGENT_CANON_MOUNT_REGISTRY",
     "AGENT_CANON_HOOK_ARCHIVE_DIR",
     "AGENT_CANON_LOG_ROOT",
     CODEX_SESSION_ROOT_ENV,
@@ -333,10 +329,9 @@ fn parse_operation_args(operation: &str, args: &[String]) -> Result<ParsedOperat
     let mut flags = BTreeSet::new();
     let mut remainder = Vec::new();
     let (suboperation, start, positional_count) = match operation {
-        "target" | "tool" | "template" | "eval" | "task" | "codex" => {
+        "tool" | "template" | "eval" | "task" | "codex" => {
             let value = args.first().map(String::as_str).unwrap_or_default();
             let valid = match operation {
-                "target" => ["add", "remove"].contains(&value),
                 "tool" => value == "run",
                 "template" => value == "export",
                 "eval" => ["collect", "sync"].contains(&value),
@@ -378,7 +373,12 @@ fn parse_operation_args(operation: &str, args: &[String]) -> Result<ParsedOperat
                 flags.insert(token.clone());
                 index += 1;
             }
-            "--root" | "--request-json" | "--target-digest" | "--mode" | "--image-ref"
+            "--root" if operation == "template" => {
+                let value = args.get(index + 1).ok_or_else(|| BootstrapError::new("invalid_arguments", "missing template root"))?;
+                options.insert(token.clone(), value.clone());
+                index += 2;
+            }
+            "--request-json" | "--target-digest" | "--mode" | "--image-ref"
             | "--remote" | "--repository-id" | "--project-root" | "--event" | "--profile"
             | "--output" | "--run-id" | "--task-id" | "--outcome" => {
                 let value = args.get(index + 1).ok_or_else(|| {
@@ -1162,7 +1162,6 @@ impl BootstrapRuntime {
             "current_generation": null,
             "rollback_generation": null,
             "generation_counter": 0,
-            "targets": {},
             "generations": {},
             "tasks": {},
             "resources": {},
@@ -1370,24 +1369,13 @@ impl BootstrapRuntime {
             .get("container")
             .cloned()
             .unwrap_or_else(|| json!({}));
-        let target_digests = state
-            .get("targets")
-            .and_then(Value::as_object)
-            .map(|targets| targets.keys().cloned().collect::<Vec<_>>())
-            .unwrap_or_default();
         let mut generations = Map::new();
         if let Some(values) = state.get("generations").and_then(Value::as_object) {
             for (key, generation) in values {
-                let target_digests = generation
-                    .get("targets")
-                    .and_then(Value::as_object)
-                    .map(|targets| targets.keys().cloned().collect::<Vec<_>>())
-                    .unwrap_or_default();
                 generations.insert(
                     key.clone(),
                     json!({
                         "state": generation.get("state"),
-                        "target_digests": target_digests,
                         "failure": generation.get("failure"),
                     }),
                 );
@@ -1398,7 +1386,6 @@ impl BootstrapRuntime {
             "active_task_count": state.get("active_task_count").unwrap_or(&Value::Null),
             "current_generation": state.get("current_generation"),
             "rollback_generation": state.get("rollback_generation"),
-            "target_digests": target_digests,
             "generations": generations,
             "resources": {
                 "image": {
@@ -1417,80 +1404,11 @@ impl BootstrapRuntime {
         })
     }
 
-    fn write_mounts(&self, state: &Value) -> Result<()> {
-        let mut lines = vec![
-            format!("schema = {}", toml_quote(SCHEMA_MOUNTS)),
-            String::new(),
-        ];
-        if let Some(targets) = state.get("targets").and_then(Value::as_object) {
-            for (digest, record) in targets {
-                let root = record
-                    .get("root")
-                    .and_then(Value::as_str)
-                    .unwrap_or_default();
-                let mode = record
-                    .get("mode")
-                    .and_then(Value::as_str)
-                    .unwrap_or_default();
-                lines.extend([
-                    format!("[targets.{digest}]"),
-                    format!("root = {}", toml_quote(root)),
-                    format!("mode = {}", toml_quote(mode)),
-                    format!("digest = {}", toml_quote(digest)),
-                    String::new(),
-                ]);
-            }
+    fn clear_legacy_mounts(&self) -> Result<()> {
+        for name in ["mounts.toml", "mounts.tsv", "rollback-mounts.tsv"] {
+            self.fs.remove_file(&self.paths.container_runtime.join(name))?;
         }
-        self.fs.atomic_write(
-            &self.paths.container_runtime.join("mounts.toml"),
-            lines.join("\n").as_bytes(),
-            0o444,
-        )
-    }
-
-    fn write_mount_manifest(&self, state: &Value) -> Result<()> {
-        let mut lines = Vec::new();
-        if let Some(targets) = state.get("targets").and_then(Value::as_object) {
-            for (digest, record) in targets {
-                let Some(source) = record.get("host_root").and_then(Value::as_str) else {
-                    continue;
-                };
-                let mode = record
-                    .get("mode")
-                    .and_then(Value::as_str)
-                    .unwrap_or_default();
-                if source
-                    .chars()
-                    .any(|character| matches!(character, '\t' | '\n' | '\r'))
-                    || digest
-                        .chars()
-                        .any(|character| matches!(character, '\t' | '\n' | '\r'))
-                {
-                    return Err(BootstrapError::new(
-                        "mount_manifest_invalid",
-                        "target mount contains a control character",
-                    ));
-                }
-                if mode != "read-only" {
-                    return Err(BootstrapError::new(
-                        "mount_manifest_invalid",
-                        "only read-only targets may be projected into the resident mount manifest",
-                    ));
-                }
-                lines.push(format!(
-                    "target\t{digest}\t{source}\t/targets/{digest}\tread-only"
-                ));
-            }
-        }
-        let mut contents = lines.join("\n");
-        if !contents.is_empty() {
-            contents.push('\n');
-        }
-        self.fs.atomic_write(
-            &self.paths.container_runtime.join("mounts.tsv"),
-            contents.as_bytes(),
-            0o444,
-        )
+        Ok(())
     }
 
     fn run(&mut self, args: CliArgs) -> Result<Value> {
@@ -1501,14 +1419,6 @@ impl BootstrapRuntime {
             "status" => self.status(),
             "rollback" => self.rollback(),
             "restore" => self.restore(),
-            "target" => match args.options.get("--target-operation").map(String::as_str) {
-                Some("add") => self.target_add(&args.options),
-                Some("remove") => self.target_remove(&args.options),
-                _ => Err(BootstrapError::new(
-                    "invalid_arguments",
-                    "target operation is required",
-                )),
-            },
             "exec" => self.exec(&args),
             "tool" => self.tool_run(&args),
             "template" => self.template_export(&args.options),
@@ -1572,7 +1482,9 @@ impl BootstrapRuntime {
                     for directory in [&self.paths.generations, &self.paths.tasks] {
                         clear_directory(&self.fs, directory)?;
                     }
-                    state["targets"] = json!({});
+                    if let Some(record) = state.as_object_mut() {
+                        record.remove("targets");
+                    }
                     state["generations"] = json!({});
                     state["current_generation"] = Value::Null;
                     state["rollback_generation"] = Value::Null;
@@ -1583,8 +1495,6 @@ impl BootstrapRuntime {
                     state["managed_paths"] = json!([
                         STATE_FILE,
                         OWNER_FILE,
-                        "mounts.toml",
-                        "mounts.tsv",
                         RECEIPT_DIR,
                         GENERATION_DIR,
                         TASK_DIR,
@@ -1596,7 +1506,17 @@ impl BootstrapRuntime {
                     ]);
                 }
                 "update" => {
-                    self.prune_stale_targets(&mut state)?;
+                    // Retire project bindings written by pre-request-mount installations.
+                    if let Some(record) = state.as_object_mut() {
+                        record.remove("targets");
+                    }
+                    if let Some(generations) = state["generations"].as_object_mut() {
+                        for generation in generations.values_mut() {
+                            if let Some(record) = generation.as_object_mut() {
+                                record.remove("targets");
+                            }
+                        }
+                    }
                     state["state"] = json!("ready");
                     if let Ok(previous_image_id) = env::var("AGENT_CANON_PREVIOUS_IMAGE_ID") {
                         let image = &current_resources["image"];
@@ -1651,8 +1571,7 @@ impl BootstrapRuntime {
                     ))
                 }
             }
-            self.write_mounts(&state)?;
-            self.write_mount_manifest(&state)?;
+            self.clear_legacy_mounts()?;
             self.write_state(&mut state)?;
             if operation == "install" || operation == "update" {
                 self.materialize_rollback_plan(&state)?;
@@ -1710,8 +1629,6 @@ impl BootstrapRuntime {
                 .ok()
                 .or_else(|| resources.pointer("/image/id").and_then(Value::as_str).map(str::to_string))
                 .unwrap_or_else(|| restored_image_id.clone());
-            let previous_targets = self.previous_target_manifest()?;
-            let current_targets = state.get("targets").cloned().unwrap_or_else(|| json!({}));
             if !state.get("resources").is_some_and(Value::is_object) {
                 state["resources"] = self.container_resource_state();
             }
@@ -1746,22 +1663,18 @@ impl BootstrapRuntime {
             state["generations"][&previous_generation] = json!({
                 "image_id": restored_image_id,
                 "image_ref": env::var("AGENT_CANON_RESTORE_IMAGE_REF").unwrap_or_else(|_| restored_image_id.clone()),
-                "targets": previous_targets,
                 "state": "current",
             });
             state["generations"][&rollback_generation] = json!({
                 "image_id": current_image_id,
                 "image_ref": env::var("AGENT_CANON_CURRENT_IMAGE_REF").unwrap_or_else(|_| current_image_id.clone()),
-                "targets": current_targets,
                 "state": "rollback",
             });
-            state["targets"] = previous_targets;
             state["rollback_generation"] = json!(rollback_generation);
             state["current_generation"] = json!(previous_generation);
             state["previous_image_id"] = Value::Null;
             state["state"] = json!("ready");
-            self.write_mounts(&state)?;
-            self.write_mount_manifest(&state)?;
+            self.clear_legacy_mounts()?;
             self.write_state(&mut state)?;
             self.materialize_rollback_plan(&state)?;
             self.result(self.receipt(
@@ -1798,11 +1711,6 @@ impl BootstrapRuntime {
                 .and_then(Value::as_str)
                 .unwrap_or(&restored_image_id)
                 .to_string();
-            let candidate_targets = state.get("targets").cloned().unwrap_or_else(|| json!({}));
-            let restored_targets = self.restore_target_manifest()?;
-            if let Some(targets) = restored_targets {
-                state["targets"] = targets;
-            }
             if !state.get("resources").is_some_and(Value::is_object) {
                 state["resources"] = self.container_resource_state();
             }
@@ -1821,16 +1729,13 @@ impl BootstrapRuntime {
             if !state.get("generations").is_some_and(Value::is_object) {
                 state["generations"] = json!({});
             }
-            let restored_targets = state.get("targets").cloned().unwrap_or_else(|| json!({}));
             state["generations"][&restored_generation] = json!({
                 "image_id": restored_image_id,
-                "targets": restored_targets,
                 "state": "current",
             });
             if candidate_generation != restored_generation {
                 state["generations"][&candidate_generation] = json!({
                     "image_id": candidate_image_id,
-                    "targets": candidate_targets,
                     "state": "rollback",
                 });
                 state["rollback_generation"] = json!(candidate_generation);
@@ -1838,8 +1743,7 @@ impl BootstrapRuntime {
             state["current_generation"] = json!(restored_generation);
             state["previous_image_id"] = Value::Null;
             state["state"] = json!("ready");
-            self.write_mounts(&state)?;
-            self.write_mount_manifest(&state)?;
+            self.clear_legacy_mounts()?;
             self.write_state(&mut state)?;
             self.materialize_rollback_plan(&state)?;
             self.result(self.receipt(
@@ -1853,102 +1757,8 @@ impl BootstrapRuntime {
         })
     }
 
-    fn previous_target_manifest(&self) -> Result<Value> {
-        let path = env::var_os("AGENT_CANON_ROLLBACK_MOUNTS_FILE")
-            .filter(|value| !value.is_empty())
-            .map(PathBuf::from)
-            .unwrap_or_else(|| self.paths.runtime_root.join("rollback-mounts.tsv"));
-        match read_target_manifest(
-            &self.fs,
-            &path,
-            "rollback_target_manifest_missing",
-            "rollback_target_manifest_invalid",
-        ) {
-            Ok(value) => Ok(value),
-            Err(error) if error.code == "rollback_target_manifest_missing" && !path.exists() => {
-                Ok(json!({}))
-            }
-            Err(error) => Err(error),
-        }
-    }
-
-    fn restore_target_manifest(&self) -> Result<Option<Value>> {
-        let Some(path) = env::var_os("AGENT_CANON_RESTORE_TARGETS_FILE")
-            .filter(|value| !value.is_empty())
-            .map(PathBuf::from)
-        else {
-            return Ok(None);
-        };
-        read_target_manifest(
-            &self.fs,
-            &path,
-            "restore_target_manifest_missing",
-            "restore_target_manifest_invalid",
-        )
-        .map(Some)
-    }
-
-    fn prune_stale_targets(&self, state: &mut Value) -> Result<Vec<String>> {
-        let Some(targets) = state.get("targets").and_then(Value::as_object).cloned() else {
-            return Ok(Vec::new());
-        };
-        let mut stale = Vec::new();
-        let mut retained = Map::new();
-        for (digest, record) in targets {
-            let root = record
-                .get("root")
-                .and_then(Value::as_str)
-                .unwrap_or_default();
-            let physical_root = self.target_namespace.physical_path(Path::new(root));
-            if let Some(mapped) = self.target_namespace.mounts.get(Path::new(root)) {
-                let host_root =
-                    record
-                        .get("host_root")
-                        .and_then(Value::as_str)
-                        .ok_or_else(|| {
-                            BootstrapError::new(
-                                "target_mount_invalid",
-                                "mapped target is missing its host binding",
-                            )
-                        })?;
-                let canonical_host = existing_directory(Path::new(host_root), "target host root")?;
-                if &canonical_host != mapped {
-                    return Err(BootstrapError::new(
-                        "target_mount_invalid",
-                        "target host binding differs from the Docker mount source",
-                    ));
-                }
-            }
-            let metadata = fs::symlink_metadata(&physical_root);
-            if metadata.as_ref().is_err()
-                || metadata
-                    .as_ref()
-                    .is_ok_and(|value| value.file_type().is_symlink() || !value.is_dir())
-            {
-                stale.push(digest);
-            } else {
-                retained.insert(digest, record);
-            }
-        }
-        if stale.is_empty() {
-            return Ok(stale);
-        }
-        state["targets"] = Value::Object(retained);
-        if let Some(generations) = state.get_mut("generations").and_then(Value::as_object_mut) {
-            for generation in generations.values_mut() {
-                if let Some(targets) = generation.get_mut("targets").and_then(Value::as_object_mut)
-                {
-                    for digest in &stale {
-                        targets.remove(digest);
-                    }
-                }
-            }
-        }
-        Ok(stale)
-    }
-
     fn target_record(&self, root: &Path, mode: &str) -> Result<Value> {
-        if mode != "read-only" {
+        if !matches!(mode, "read-only" | "read-write") {
             return Err(BootstrapError::new(
                 "invalid_target_mode",
                 format!("unsupported target mode: {mode}"),
@@ -2004,7 +1814,7 @@ impl BootstrapRuntime {
             if actual != expected {
                 return Err(BootstrapError::new(
                     "target_mount_invalid",
-                    "target request does not name its registered container mount",
+                    "target request does not name its container mount",
                 ));
             }
             let physical = self.target_namespace.physical_path(&actual);
@@ -2030,11 +1840,11 @@ impl BootstrapRuntime {
             return Ok(());
         };
         if target.get("root").and_then(Value::as_str) != actual.to_str()
-            || target.get("mode").and_then(Value::as_str) != Some("read-only")
+            || !matches!(target.get("mode").and_then(Value::as_str), Some("read-only" | "read-write"))
         {
             return Err(BootstrapError::new(
                 "target_mount_invalid",
-                "registered target does not match its mounted logical root",
+                "mounted target does not match its mounted logical root",
             ));
         }
         let host_root = target
@@ -2043,7 +1853,7 @@ impl BootstrapRuntime {
             .ok_or_else(|| {
                 BootstrapError::new(
                     "target_mount_invalid",
-                    "registered mounted target is missing its host binding",
+                    "request mounted target is missing its host binding",
                 )
             })?;
         let canonical_host = existing_directory(Path::new(host_root), "target host root")?;
@@ -2160,6 +1970,7 @@ impl BootstrapRuntime {
         state: &mut Value,
         task_id: &str,
         target_root: Option<&Path>,
+        mode: &str,
         process_owned: bool,
     ) -> Result<(Value, Option<cap_std::fs::File>)> {
         validate_safe_id(task_id, "invalid_identifier")?;
@@ -2201,32 +2012,13 @@ impl BootstrapRuntime {
             ));
         }
         let target = target_root
-            .map(|root| self.target_record(root, "read-only"))
+            .map(|root| self.target_record(root, mode))
             .transpose()?;
-        let target = if let Some(mut target) = target {
-            if let Ok(digest) = env::var("AGENT_CANON_TARGET_DIGEST") {
-                if let Some(existing) = state
-                    .get("targets")
-                    .and_then(Value::as_object)
-                    .and_then(|targets| targets.get(&digest))
-                {
-                    target = existing.clone();
-                }
-            }
+        let target = if let Some(target) = target {
             let digest = target
                 .get("digest")
                 .and_then(Value::as_str)
                 .unwrap_or_default();
-            if state
-                .get("targets")
-                .and_then(Value::as_object)
-                .is_none_or(|targets| !targets.contains_key(digest))
-            {
-                return Err(BootstrapError::new(
-                    "target_not_registered",
-                    "task target is not in the active mount generation",
-                ));
-            }
             if let Some(root) = target_root {
                 self.verify_target_namespace_binding(&target, root)?;
             }
@@ -2321,137 +2113,9 @@ impl BootstrapRuntime {
         Ok(completed)
     }
 
-    fn target_add(&self, options: &BTreeMap<String, String>) -> Result<Value> {
-        let root = match env::var_os("AGENT_CANON_TARGET_CONTAINER_ROOT")
-            .filter(|value| !value.is_empty())
-        {
-            Some(value) => PathBuf::from(value),
-            None => PathBuf::from(required_option(options, "--root")?),
-        };
-        let mode = options
-            .get("--mode")
-            .map(String::as_str)
-            .unwrap_or("read-only");
-        self.locked(|| {
-            let mut state = self.read_state()?;
-            let stale = self.prune_stale_targets(&mut state)?;
-            let target = self.target_record(&root, mode)?;
-            let digest = target
-                .get("digest")
-                .and_then(Value::as_str)
-                .unwrap_or_default()
-                .to_string();
-            let existing = state
-                .get("targets")
-                .and_then(Value::as_object)
-                .and_then(|targets| targets.get(&digest))
-                .cloned();
-            if stale.is_empty()
-                && existing
-                    .as_ref()
-                    .is_some_and(|value| same_target_record(value, &target))
-            {
-                self.write_mounts(&state)?;
-                self.write_mount_manifest(&state)?;
-                self.write_state(&mut state)?;
-                return self.result(self.receipt(
-                    "target_add",
-                    "ok",
-                    "target_unchanged",
-                    (
-                        state.get("state").and_then(Value::as_str),
-                        state.get("state").and_then(Value::as_str),
-                    ),
-                    json!({"target": existing, "changed": false}),
-                    Some(&state),
-                ));
-            }
-            let mut targets = state
-                .get("targets")
-                .and_then(Value::as_object)
-                .cloned()
-                .unwrap_or_default();
-            targets.insert(digest, target.clone());
-            target_generation(&mut state, Value::Object(targets));
-            state["state"] = json!("ready");
-            self.write_mounts(&state)?;
-            self.write_mount_manifest(&state)?;
-            self.write_state(&mut state)?;
-            self.materialize_rollback_plan(&state)?;
-            self.result(self.receipt(
-                "target_add",
-                "ok",
-                "target_registered",
-                (Some("ready"), Some("ready")),
-                json!({"target": target}),
-                Some(&state),
-            ))
-        })
-    }
-
-    fn target_remove(&self, options: &BTreeMap<String, String>) -> Result<Value> {
-        let root = match env::var_os("AGENT_CANON_TARGET_CONTAINER_ROOT")
-            .filter(|value| !value.is_empty())
-        {
-            Some(value) => PathBuf::from(value),
-            None => PathBuf::from(required_option(options, "--root")?),
-        };
-        let mode = options
-            .get("--mode")
-            .map(String::as_str)
-            .unwrap_or("read-only");
-        self.locked(|| {
-            let mut state = self.read_state()?;
-            let mut targets = state
-                .get("targets")
-                .and_then(Value::as_object)
-                .cloned()
-                .unwrap_or_default();
-            let host_digest = env::var("AGENT_CANON_TARGET_DIGEST").ok();
-            if let Some(digest) = host_digest.as_deref() {
-                if !targets.contains_key(digest) {
-                    return Err(BootstrapError::new(
-                        "target_not_registered",
-                        "target root is not registered",
-                    ));
-                }
-            }
-            let target = self.target_record(&root, mode)?;
-            let digest = host_digest.unwrap_or_else(|| {
-                target
-                    .get("digest")
-                    .and_then(Value::as_str)
-                    .unwrap_or_default()
-                    .to_string()
-            });
-            if !targets.contains_key(&digest) {
-                return Err(BootstrapError::new(
-                    "target_not_registered",
-                    "target root is not registered",
-                ));
-            }
-            targets.remove(&digest);
-            target_generation(&mut state, Value::Object(targets));
-            self.write_mounts(&state)?;
-            self.write_mount_manifest(&state)?;
-            self.write_state(&mut state)?;
-            self.materialize_rollback_plan(&state)?;
-            self.result(self.receipt(
-                "target_remove",
-                "ok",
-                "target_removed",
-                (Some("ready"), Some("ready")),
-                json!({"target_digest": digest}),
-                Some(&state),
-            ))
-        })
-    }
-
     fn admit_task(&self, options: &BTreeMap<String, String>) -> Result<Value> {
         let task_id = required_option(options, "--task-id")?;
-        let target_root = options
-            .get("--root")
-            .map(|value| PathBuf::from(value.as_str()));
+        let target_root = env::var_os("AGENT_CANON_TARGET_CONTAINER_ROOT").map(PathBuf::from);
         self.locked(|| {
             let mut state = self.read_state()?;
             let before = state
@@ -2460,7 +2124,7 @@ impl BootstrapRuntime {
                 .unwrap_or("uninstalled")
                 .to_string();
             let (task, lease) =
-                self.admit_task_locked(&mut state, task_id, target_root.as_deref(), false)?;
+                self.admit_task_locked(&mut state, task_id, target_root.as_deref(), "read-only", false)?;
             if lease.is_some() {
                 return Err(BootstrapError::new(
                     "task_lease_scope_invalid",
@@ -2534,16 +2198,7 @@ impl BootstrapRuntime {
         args: &CliArgs,
     ) -> Result<(PathBuf, Vec<String>, BTreeMap<String, String>)> {
         let Some(raw) = args.options.get("--request-json") else {
-            let root = args
-                .options
-                .get("--root")
-                .map(|value| PathBuf::from(value.as_str()))
-                .ok_or_else(|| {
-                    BootstrapError::new(
-                        "invalid_arguments",
-                        "exec requires --root or --request-json",
-                    )
-                })?;
+            let root = request_directory()?;
             let environment = args
                 .options
                 .iter()
@@ -2628,15 +2283,7 @@ impl BootstrapRuntime {
                 "target digest handoff is invalid",
             ));
         }
-        let target = self
-            .read_state()?
-            .get("targets")
-            .and_then(Value::as_object)
-            .and_then(|targets| targets.get(&target_digest))
-            .cloned()
-            .ok_or_else(|| {
-                BootstrapError::new("target_not_registered", "request target is not registered")
-            })?;
+        let target = self.target_record(Path::new(&format!("/targets/{target_digest}")), "read-write")?;
         let host_target = absolute_path(Path::new(request_string(&request, "target_root")?))?;
         let host_root = target
             .get("host_root")
@@ -2645,7 +2292,7 @@ impl BootstrapRuntime {
             .ok_or_else(|| {
                 BootstrapError::new(
                     "invalid_exec_request",
-                    "registered target host root is unavailable",
+                    "mounted target host root is unavailable",
                 )
             })?;
         let container_root = format!("/targets/{target_digest}");
@@ -2654,7 +2301,7 @@ impl BootstrapRuntime {
         {
             return Err(BootstrapError::new(
                 "invalid_exec_request",
-                "request target does not match its registered mount",
+                "request target does not match its request mount",
             ));
         }
         let source_root = absolute_path(Path::new(request_string(&request, "source_root")?))?;
@@ -2718,7 +2365,7 @@ impl BootstrapRuntime {
                     }
                     "AGENT_CANON_RUNTIME_ROOT" => {
                         if absolute_path(Path::new(value))? != runtime_root
-                            || runtime_root != self.paths.runtime_root
+                            || runtime_root != control_root.join(".runtime")
                         {
                             return Err(BootstrapError::new(
                                 "invalid_exec_request",
@@ -2729,7 +2376,7 @@ impl BootstrapRuntime {
                     }
                     "AGENT_CANON_CONTROL_PARENT_ROOT" => {
                         if absolute_path(Path::new(value))? != control_root
-                            || control_root != self.paths.control_parent_root
+                            || sha256_text(&control_root.to_string_lossy()) != self.control_digest
                         {
                             return Err(BootstrapError::new(
                                 "invalid_exec_request",
@@ -2747,7 +2394,6 @@ impl BootstrapRuntime {
                         }
                         container_root.clone()
                     }
-                    "AGENT_CANON_MOUNT_REGISTRY" => REGISTRY_DESTINATION.to_string(),
                     "AGENT_CANON_HOOK_ARCHIVE_DIR" | "AGENT_CANON_LOG_ROOT" => {
                         if private_log.as_ref().is_none_or(|root| {
                             absolute_path(Path::new(value)).ok().as_ref() != Some(root)
@@ -2792,7 +2438,7 @@ impl BootstrapRuntime {
                             return Err(BootstrapError::new(
                                 "invalid_exec_request",
                                 format!(
-                                    "path-valued environment escapes registered mounts: {value}"
+                                    "path-valued environment escapes request mounts: {value}"
                                 ),
                             ));
                         }
@@ -2838,23 +2484,12 @@ impl BootstrapRuntime {
         }
         validate_tool_argv(&argv)?;
         self.locked(|| {
-        let requested = self.target_record(&root, "read-only")?;
+        let requested = self.target_record(&root, "read-write")?;
         let mut state = self.read_state()?;
-        let target_digest = env::var("AGENT_CANON_TARGET_DIGEST").ok();
-        let target = target_digest
-            .as_ref()
-            .and_then(|digest| state.get("targets").and_then(Value::as_object).and_then(|targets| targets.get(digest)))
-            .cloned()
-            .unwrap_or(requested);
-        let digest = target.get("digest").and_then(Value::as_str).ok_or_else(|| {
-            BootstrapError::new("target_not_registered", "exec root is not registered")
-        })?.to_string();
-        let registered = state.get("targets").and_then(Value::as_object).and_then(|targets| targets.get(&digest)).cloned().ok_or_else(|| {
-            BootstrapError::new("target_not_registered", "exec root is not registered")
-        })?;
+        let digest = requested["digest"].as_str().unwrap_or_default().to_owned();
         let task_id = format!("exec-{}", random_hex(6)?);
         let before = state.get("state").and_then(Value::as_str).unwrap_or("ready").to_string();
-        let (_task, lease) = self.admit_task_locked(&mut state, &task_id, Some(&root), true)?;
+        let (_task, lease) = self.admit_task_locked(&mut state, &task_id, Some(&root), "read-write", true)?;
         let lease = lease.ok_or_else(|| BootstrapError::new("task_lease_scope_invalid", "exec admission did not return its process lease"))?;
         let container_id = env::var("AGENT_CANON_CONTAINER_ID").ok().filter(|value| !value.is_empty()).ok_or_else(|| {
             BootstrapError::new("container_control_missing_identity", "resident container identity was not provided")
@@ -2862,7 +2497,6 @@ impl BootstrapRuntime {
         environment.extend(BTreeMap::from([
             ("AGENT_CANON_TARGET_ROOT".to_string(), format!("/targets/{digest}")),
             ("AGENT_CANON_TASK_ROOT".to_string(), format!("/targets/{digest}")),
-            ("AGENT_CANON_MOUNT_REGISTRY".to_string(), REGISTRY_DESTINATION.to_string()),
             ("AGENT_CANON_HOOK_ARCHIVE_DIR".to_string(), PRIVATE_LOG_DESTINATION.to_string()),
             ("AGENT_CANON_LOG_ROOT".to_string(), PRIVATE_LOG_DESTINATION.to_string()),
             ("AGENT_CANON_RUNTIME_ROOT".to_string(), CONTAINER_RUNTIME_DESTINATION.to_string()),
@@ -2873,7 +2507,7 @@ impl BootstrapRuntime {
         environment.insert("GIT_CONFIG_COUNT".to_string(), "1".to_string());
         environment.insert("GIT_CONFIG_KEY_0".to_string(), "safe.directory".to_string());
         environment.insert("GIT_CONFIG_VALUE_0".to_string(), format!("/targets/{digest}"));
-        if let Some(host_root) = registered.get("host_root").and_then(Value::as_str) {
+        if let Some(host_root) = requested.get("host_root").and_then(Value::as_str) {
             environment.insert("AGENT_CANON_TARGET_HOST_ROOT".to_string(), host_root.to_string());
         }
         let timeout = self.manifest.pointer("/container/task_timeout_seconds").and_then(Value::as_u64).unwrap_or(3600);
@@ -2957,41 +2591,7 @@ impl BootstrapRuntime {
     fn tool_run(&self, args: &CliArgs) -> Result<Value> {
         let catalog_id = required_option(&args.options, "--catalog-id")?;
         validate_safe_id(catalog_id, "invalid_identifier")?;
-        let targets = self
-            .read_state()?
-            .get("targets")
-            .and_then(Value::as_object)
-            .cloned()
-            .unwrap_or_default();
-        let target = if let Some(root) = args.options.get("--root") {
-            let container_root = env::var("AGENT_CANON_TARGET_CONTAINER_ROOT")
-                .ok()
-                .filter(|value| !value.is_empty())
-                .unwrap_or_else(|| root.clone());
-            let requested = self.target_record(Path::new(&container_root), "read-only")?;
-            let digest = env::var("AGENT_CANON_TARGET_DIGEST").unwrap_or_else(|_| {
-                requested
-                    .get("digest")
-                    .and_then(Value::as_str)
-                    .unwrap_or_default()
-                    .to_string()
-            });
-            targets.get(&digest).cloned().ok_or_else(|| {
-                BootstrapError::new("target_not_registered", "tool run root is not registered")
-            })?
-        } else if targets.len() == 1 {
-            targets.values().next().cloned().unwrap_or(Value::Null)
-        } else if targets.is_empty() {
-            return Err(BootstrapError::new(
-                "target_not_registered",
-                "tool run requires a registered target",
-            ));
-        } else {
-            return Err(BootstrapError::new(
-                "target_root_required",
-                "tool run requires --root when multiple targets are registered",
-            ));
-        };
+        let target = self.target_record(&request_directory()?, "read-write")?;
         if args.remainder.is_empty() {
             return Err(BootstrapError::new(
                 "argv_required",
@@ -3000,14 +2600,6 @@ impl BootstrapRuntime {
         }
         let mut nested = args.clone();
         nested.operation = "exec".to_string();
-        nested.options.insert(
-            "--root".to_string(),
-            target
-                .get("root")
-                .and_then(Value::as_str)
-                .unwrap_or_default()
-                .to_string(),
-        );
         if !args.options.contains_key("--request-json")
             && !args.options.contains_key("--env-AGENT_CANON_OUTPUT_ROOT")
         {
@@ -3143,7 +2735,6 @@ impl BootstrapRuntime {
     }
 
     fn eval_collect(&self, options: &BTreeMap<String, String>) -> Result<Value> {
-        let root_arg = required_option(options, "--root")?;
         let run_id = required_option(options, "--run-id")?;
         validate_safe_id(run_id, "eval_collection_invalid")?;
         let spool = self.paths.spool.join(run_id);
@@ -3163,38 +2754,25 @@ impl BootstrapRuntime {
         let exchange = exchange_task.join(&exchange_nonce);
         let exchange_runtime =
             format!("{CONTAINER_RUNTIME_DESTINATION}/exchange/tasks/{task_id}/{exchange_nonce}");
-        let target_root = env::var("AGENT_CANON_TARGET_CONTAINER_ROOT")
-            .ok()
-            .filter(|value| !value.is_empty())
-            .unwrap_or_else(|| root_arg.to_string());
-        let target_path = PathBuf::from(target_root);
+        let target_path = request_directory()?;
         self.locked(|| {
             if fs::symlink_metadata(&spool).is_ok() {
                 return Err(BootstrapError::new("eval_spool_exists", format!("eval spool already exists: {run_id}")));
             }
             let mut state = self.read_state()?;
             let before_state = state.get("state").and_then(Value::as_str).unwrap_or("ready").to_string();
-            let mut target = self.target_record(&target_path, "read-only")?;
-            let declared_digest = env::var("AGENT_CANON_TARGET_DIGEST").ok();
-            if let Some(digest) = declared_digest.as_deref() {
-                if let Some(existing) = state.get("targets").and_then(Value::as_object).and_then(|targets| targets.get(digest)) { target = existing.clone(); }
-            }
-            let digest = target.get("digest").and_then(Value::as_str).ok_or_else(|| BootstrapError::new("target_not_registered", "eval root is not registered"))?.to_string();
-            let registered = state.get("targets").and_then(Value::as_object).and_then(|targets| targets.get(&digest)).cloned().ok_or_else(|| BootstrapError::new("target_not_registered", "eval root is not registered"))?;
-            if registered.get("root").and_then(Value::as_str) != Some(target_path.to_string_lossy().as_ref()) || registered.get("mode").and_then(Value::as_str) != Some("read-only") {
-                return Err(BootstrapError::new("eval_target_not_read_only", "eval root is not registered read-only"));
-            }
-            let source = PathBuf::from(registered.get("root").and_then(Value::as_str).unwrap_or_default());
+            let target = self.target_record(&target_path, "read-only")?;
+            let source = target_path.clone();
             let source_filesystem_root = self.target_namespace.physical_path(&source);
             let before_source = source_snapshot(&source_filesystem_root)?;
-            let (_task, lease) = self.admit_task_locked(&mut state, &task_id, Some(&source), true)?;
+            let (_task, lease) = self.admit_task_locked(&mut state, &task_id, Some(&source), "read-only", true)?;
             let lease = lease.ok_or_else(|| BootstrapError::new("task_lease_scope_invalid", "eval admission did not return its process lease"))?;
             self.fs.ensure_directory(&spool, 0o700)?;
             for directory in [&self.paths.runtime_root.join("exchange"), &self.paths.runtime_root.join("exchange/tasks"), &exchange_task, &exchange] {
                 self.fs.ensure_directory(directory, 0o1733)?;
             }
             let canon_root = TOOL_SOURCE_DESTINATION;
-            let target_container = registered.get("root").and_then(Value::as_str).unwrap_or_default();
+            let target_container = target["root"].as_str().unwrap_or_default();
             let log_root = format!("{exchange_runtime}/tasks/{run_id}/logs");
             let argv = vec![
                 env::var("AGENT_CANON_NATIVE_BIN").unwrap_or_else(|_| NATIVE_CLI_DESTINATION.to_string()),
@@ -3289,7 +2867,7 @@ impl BootstrapRuntime {
             } else if !unchanged {
                 collection["status"] = json!("failed");
                 collection["failure"] = json!("source_tree_changed");
-                failure = Some(BootstrapError::new("source_tree_changed", "eval producer changed the registered source tree"));
+                failure = Some(BootstrapError::new("source_tree_changed", "eval producer changed the source tree"));
             } else if let Err(error) = eval_export_complete(&self.fs, &eval_export, &logs_export, &matrix) {
                 collection["status"] = json!("failed");
                 collection["failure"] = json!(error.code);
@@ -3578,43 +3156,11 @@ impl BootstrapRuntime {
                 "rollback image identity is incomplete",
             ));
         }
-        let targets = generation.get("targets").or_else(|| state.get("targets"));
-        let targets = targets.and_then(Value::as_object).ok_or_else(|| {
-            BootstrapError::new(
-                "rollback_plan_invalid",
-                "rollback target snapshot is invalid",
-            )
-        })?;
         let mut lines = vec![
             "schema\tagent-canon.rollback-plan.v1".to_string(),
             format!("image-id\t{image_id}"),
             format!("image-ref\t{image_ref}"),
         ];
-        for (digest, target) in targets {
-            validate_safe_id(digest, "rollback_plan_invalid")?;
-            let source = target
-                .get("host_root")
-                .and_then(Value::as_str)
-                .ok_or_else(|| {
-                    BootstrapError::new(
-                        "rollback_plan_invalid",
-                        "rollback target source is invalid",
-                    )
-                })?;
-            let destination = target.get("root").and_then(Value::as_str).unwrap_or("");
-            let mode = target.get("mode").and_then(Value::as_str).unwrap_or("");
-            if !source.starts_with('/')
-                || source.chars().any(char::is_control)
-                || destination != format!("/targets/{digest}")
-                || mode != "read-only"
-            {
-                return Err(BootstrapError::new(
-                    "rollback_plan_invalid",
-                    "rollback target mount is invalid",
-                ));
-            }
-            lines.push(format!("mount\tmount\t{source}\t{destination}\ttrue"));
-        }
         lines.push(String::new());
         self.fs
             .atomic_write(&path, lines.join("\n").as_bytes(), 0o444)
@@ -3635,6 +3181,13 @@ fn validate_safe_id(value: &str, code: &str) -> Result<()> {
         ));
     }
     Ok(())
+}
+
+fn request_directory() -> Result<PathBuf> {
+    env::var_os("AGENT_CANON_TARGET_CONTAINER_ROOT")
+        .filter(|root| !root.is_empty())
+        .map(PathBuf::from)
+        .ok_or_else(|| BootstrapError::new("target_root_invalid", "missing working directory mount"))
 }
 
 fn validate_tool_argv(argv: &[String]) -> Result<()> {
@@ -3856,66 +3409,6 @@ fn directory_bytes(path: &Path) -> Result<u64> {
         bytes = bytes.saturating_add(directory_bytes(&entry.path())?);
     }
     Ok(bytes)
-}
-
-fn same_target_record(left: &Value, right: &Value) -> bool {
-    [
-        "root",
-        "mode",
-        "digest",
-        "allowed_paths",
-        "purpose",
-        "authority",
-    ]
-    .iter()
-    .all(|key| left.get(*key) == right.get(*key))
-}
-
-fn target_generation(state: &mut Value, targets: Value) {
-    let image = state
-        .get("resources")
-        .and_then(|resources| resources.get("image"))
-        .cloned()
-        .unwrap_or_else(|| json!({}));
-    let image_snapshot = json!({
-        "image_id": image.get("id"),
-        "image_ref": image.get("tag"),
-    });
-    let old_generation = state
-        .get("current_generation")
-        .and_then(Value::as_str)
-        .map(str::to_string);
-    let counter = state
-        .get("generation_counter")
-        .and_then(Value::as_u64)
-        .unwrap_or(0)
-        + 1;
-    state["generation_counter"] = json!(counter);
-    let generation = format!("generation-{counter}");
-    if let Some(old_generation) = &old_generation {
-        let previous_targets = state.get("targets").cloned().unwrap_or_else(|| json!({}));
-        if !state.get("generations").is_some_and(Value::is_object) {
-            state["generations"] = json!({});
-        }
-        state["generations"][old_generation] = json!({
-            "image_id": image_snapshot["image_id"],
-            "image_ref": image_snapshot["image_ref"],
-            "targets": previous_targets,
-            "state": "rollback",
-        });
-    }
-    if !state.get("generations").is_some_and(Value::is_object) {
-        state["generations"] = json!({});
-    }
-    state["generations"][&generation] = json!({
-        "image_id": image_snapshot["image_id"],
-        "image_ref": image_snapshot["image_ref"],
-        "targets": targets.clone(),
-        "state": "current",
-    });
-    state["targets"] = targets;
-    state["current_generation"] = json!(generation);
-    state["rollback_generation"] = old_generation.map_or(Value::Null, Value::String);
 }
 
 fn clear_directory(filesystem: &RuntimeFs, directory: &Path) -> Result<()> {
@@ -4271,61 +3764,6 @@ fn source_snapshot(root: &Path) -> Result<Value> {
 
 fn image_suffix(image_id: &str) -> String {
     image_id.chars().skip(7).take(12).collect()
-}
-
-fn read_target_manifest(
-    filesystem: &RuntimeFs,
-    path: &Path,
-    missing_code: &str,
-    invalid_code: &str,
-) -> Result<Value> {
-    let Some(bytes) = filesystem.read(path, "target mount manifest")? else {
-        return Err(BootstrapError::new(
-            missing_code,
-            "host did not provide the requested target mount manifest",
-        ));
-    };
-    let text = std::str::from_utf8(&bytes)
-        .map_err(|_| BootstrapError::new(invalid_code, "target mount manifest is not UTF-8"))?;
-    let mut targets = Map::new();
-    for (index, line) in text.lines().enumerate() {
-        let fields = line.split('\t').collect::<Vec<_>>();
-        if fields.len() != 5 {
-            return Err(BootstrapError::new(
-                invalid_code,
-                format!("previous target mount row {} is not TSV", index + 1),
-            ));
-        }
-        let (kind, digest, source, destination, mode) =
-            (fields[0], fields[1], fields[2], fields[3], fields[4]);
-        if kind != "target"
-            || validate_safe_id(digest, invalid_code).is_err()
-            || !source.starts_with('/')
-            || source.chars().any(char::is_control)
-            || destination != format!("/targets/{digest}")
-            || mode != "read-only"
-            || targets.contains_key(digest)
-        {
-            return Err(BootstrapError::new(
-                invalid_code,
-                format!("previous target mount row {} is invalid", index + 1),
-            ));
-        }
-        targets.insert(
-            digest.to_string(),
-            json!({
-                "digest": digest,
-                "host_root": source,
-                "root": destination,
-                "mode": mode,
-            }),
-        );
-    }
-    Ok(Value::Object(targets))
-}
-
-fn toml_quote(value: &str) -> String {
-    serde_json::to_string(value).unwrap_or_else(|_| "\"\"".to_string())
 }
 
 fn absolute_path(path: &Path) -> Result<PathBuf> {
@@ -4767,7 +4205,7 @@ mod tests {
             )
             .expect("controller fixture root");
             let control = temporary.path().join("control");
-            let runtime_root = control.join("runtime");
+            let runtime_root = control.join(".runtime");
             let private_log = temporary.path().join("private-log");
             let codex_home = temporary.path().join("codex-home");
             fs::create_dir_all(&control).expect("control root");
@@ -4868,79 +4306,6 @@ mod tests {
     }
 
     #[test]
-    fn target_removal_keeps_the_previous_mount_generation_reversible() {
-        let targets_root = tempfile::tempdir_in(
-            std::env::temp_dir()
-                .canonicalize()
-                .expect("canonical temporary parent"),
-        )
-        .expect("target namespace fixture");
-        let first = targets_root.path().join("first-target");
-        let second = targets_root.path().join("second-target");
-        fs::create_dir_all(&first).expect("first target root");
-        fs::create_dir_all(&second).expect("second target root");
-        let first_digest = sha256_text(&first.canonicalize().unwrap().to_string_lossy());
-        let second_digest = sha256_text(&second.canonicalize().unwrap().to_string_lossy());
-        let first_logical = PathBuf::from("/targets").join(&first_digest);
-        let second_logical = PathBuf::from("/targets").join(&second_digest);
-        let first_options = BTreeMap::from([
-            (
-                "--root".to_string(),
-                first_logical.to_string_lossy().to_string(),
-            ),
-            ("--mode".to_string(), "read-only".to_string()),
-        ]);
-        let fixture = Fixture::new_with_target_mounts([
-            (first_logical, first.clone()),
-            (second_logical, second.clone()),
-        ]);
-        fixture.install();
-        env::set_var("AGENT_CANON_IMAGE_ID", format!("sha256:{}", "a".repeat(64)));
-        let mut targets = Map::new();
-        targets.insert(first_digest.clone(), json!({"digest":first_digest,"host_root":first.to_string_lossy(),"root":format!("/targets/{first_digest}"),"mode":"read-only"}));
-        targets.insert(second_digest.clone(), json!({"digest":second_digest,"host_root":second.to_string_lossy(),"root":format!("/targets/{second_digest}"),"mode":"read-only"}));
-        let mut state = fixture.runtime.read_state().expect("state");
-        state["state"] = json!("ready");
-        state["resources"]["image"]["id"] = json!(format!("sha256:{}", "a".repeat(64)));
-        state["resources"]["image"]["tag"] = json!("agent-canon-tools:fixture");
-        state["current_generation"] = json!("generation-2");
-        state["generation_counter"] = json!(2);
-        state["targets"] = Value::Object(targets.clone());
-        state["generations"]["generation-2"] = json!({
-            "image_id":state["resources"]["image"]["id"],
-            "image_ref":state["resources"]["image"]["tag"],
-            "targets":targets,
-            "state":"current",
-        });
-        fixture
-            .runtime
-            .write_state(&mut state)
-            .expect("registered mount state");
-        env::set_var("AGENT_CANON_TARGET_DIGEST", &first_digest);
-        let removed = fixture
-            .runtime
-            .target_remove(&first_options)
-            .expect("target remove");
-        assert_eq!(removed["code"], "target_removed");
-        let state = fixture.runtime.read_state().expect("updated state");
-        assert!(!state["targets"]
-            .as_object()
-            .unwrap()
-            .contains_key(&first_digest));
-        let rollback = state["rollback_generation"].as_str().unwrap();
-        assert!(state["generations"][rollback]["targets"]
-            .get(&first_digest)
-            .is_some());
-        assert!(fixture
-            .runtime
-            .paths
-            .container_runtime
-            .join("rollback-plan.tsv")
-            .is_file());
-        assert!(second.exists());
-    }
-
-    #[test]
     fn runtime_paths_reject_symlink_state_without_following_it() {
         let fixture = Fixture::new();
         fixture.install();
@@ -4967,7 +4332,7 @@ mod tests {
                 let (task, worker_lease) =
                     fixture
                         .runtime
-                        .admit_task_locked(&mut state, "worker-task", None, true)?;
+                        .admit_task_locked(&mut state, "worker-task", None, "read-only", true)?;
                 assert_eq!(task["state"], "active");
                 assert!(worker_lease.is_some());
                 assert!(fixture
@@ -4989,18 +4354,14 @@ mod tests {
     }
 
     #[test]
-    fn structured_exec_maps_registered_mounts_and_rejects_unallowlisted_environment() {
-        let fixture = Fixture::new();
-        fixture.install();
-        let host_target = fixture._temporary.path().join("host-target");
+    fn structured_exec_maps_request_mounts_and_rejects_unallowlisted_environment() {
+        let temp = tempfile::tempdir().unwrap();
+        let host_target = temp.path().join("host-target");
         fs::create_dir_all(&host_target).expect("host target fixture");
-        let digest = "registered-target";
-        let mut state = fixture.runtime.read_state().expect("state");
-        state["targets"][digest] = json!({"digest":digest,"host_root":host_target,"root":format!("/targets/{digest}"),"mode":"read-only"});
-        fixture
-            .runtime
-            .write_state(&mut state)
-            .expect("registered target");
+        let digest = "request-project";
+        let fixture = Fixture::new_with_target_mounts([(PathBuf::from(format!("/targets/{digest}")), host_target.clone())]);
+        fixture.install();
+        env::set_var("AGENT_CANON_TARGET_HOST_ROOT", &host_target);
         env::set_var("AGENT_CANON_TARGET_DIGEST", digest);
         let source = fixture.runtime.paths.repository_root.clone();
         let output = fixture.runtime.paths.runtime_root.join("eval/output");
@@ -5354,13 +4715,6 @@ mod tests {
             .unwrap();
         env::set_var("AGENT_CANON_TARGET_HOST_ROOT", &target);
         env::set_var("AGENT_CANON_TARGET_DIGEST", &digest);
-        fixture
-            .runtime
-            .target_add(&BTreeMap::from([
-                ("--root".into(), logical.to_string_lossy().into_owned()),
-                ("--mode".into(), "read-only".into()),
-            ]))
-            .unwrap();
         let producer = fixture.runtime.paths.runtime_root.join("collector.sh");
         fs::write(&producer, r#"#!/bin/sh
 set -eu
@@ -5402,8 +4756,8 @@ printf 'ACCUMULATED_AGENT_EVAL_PRODUCERS=1\nACCUMULATED_AGENT_EVAL=pass\n'
             "AGENT_CANON_NATIVE_BIN",
             format!("{CONTAINER_RUNTIME_DESTINATION}/collector.sh"),
         );
+        env::set_var("AGENT_CANON_TARGET_CONTAINER_ROOT", &logical);
         let result = fixture.runtime.eval_collect(&BTreeMap::from([
-            ("--root".into(), logical.to_string_lossy().into_owned()),
             ("--run-id".into(), "native-delivery".into()),
         ]));
         let spool = fixture.runtime.paths.spool.join("native-delivery");

@@ -16,7 +16,7 @@ Default commands:
 
 ```bash
 ./bootstrap.sh --control-parent-root <root> \
-  exec --root <target> -- basedpyright \
+  exec -- basedpyright \
   --project /opt/agent-canon/source/tools/validation/code/config/basedpyright-explicit-any.json \
   <target>
 ```

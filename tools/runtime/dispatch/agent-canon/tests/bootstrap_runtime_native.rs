@@ -128,7 +128,7 @@ fn status_is_native_and_does_not_require_docker() {
 }
 
 #[test]
-fn target_task_and_gc_operations_share_one_native_state_owner() {
+fn task_admission_uses_the_request_root_and_shares_gc_state() {
     let fixture = Fixture::new();
     let target = fixture._temporary.path().join("target");
     fs::create_dir_all(&target).expect("target directory");
@@ -138,35 +138,14 @@ fn target_task_and_gc_operations_share_one_native_state_owner() {
         "{}",
         String::from_utf8_lossy(&installed.stderr)
     );
-
-    let target_output = fixture.run(
-        &[
-            "target",
-            "add",
-            "--root",
-            target.to_str().unwrap(),
-            "--mode",
-            "read-only",
-        ],
-        &[],
-    );
-    assert!(
-        target_output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&target_output.stderr)
-    );
-    assert_eq!(payload(&target_output)["operation"], "target_add");
-
     let admitted = fixture.run(
         &[
             "task",
             "admit",
             "--task-id",
             "fixture-task",
-            "--root",
-            target.to_str().unwrap(),
         ],
-        &[],
+        &[("AGENT_CANON_TARGET_CONTAINER_ROOT", target.to_str().unwrap())],
     );
     assert!(
         admitted.status.success(),
@@ -213,7 +192,7 @@ fn structured_exec_requires_the_authenticated_target_digest() {
 #[test]
 fn exec_rejects_project_commands_before_target_admission() {
     let fixture = Fixture::new();
-    let output = fixture.run(&["exec", "--root", "/tmp", "--", "/bin/false"], &[]);
+    let output = fixture.run(&["exec", "--", "/bin/false"], &[("AGENT_CANON_TARGET_CONTAINER_ROOT", "/tmp")]);
     assert_eq!(output.status.code(), Some(2));
     assert_eq!(payload(&output)["code"], "tool_plane_command_rejected");
     assert!(!fixture.runtime.join("tasks").join("exec-").exists());

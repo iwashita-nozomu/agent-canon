@@ -17,4 +17,4 @@ shift 2
 exec env AGENT_CANON_EXECUTION_PLANE=tool-container \
     AGENT_CANON_SOURCE_ROOT=/opt/agent-canon/source \
     /usr/local/bin/agent-canon \
-    tool run --container-exec --root /opt/agent-canon/source "$@"
+    tool run --container-exec "$@"

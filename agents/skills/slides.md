@@ -84,9 +84,9 @@ renderer.
 Use the [shared OfficeCLI](README.md#officecli) to read legacy comments and modern threads.
 
 ``` bash
-"$BOOTSTRAP" "${COMMON[@]}" tool run --root "$PROJECT_ROOT" officecli -- query deck.pptx comment --json
-"$BOOTSTRAP" "${COMMON[@]}" tool run --root "$PROJECT_ROOT" officecli -- query deck.pptx modernComment --json
-"$BOOTSTRAP" "${COMMON[@]}" tool run --root "$PROJECT_ROOT" officecli -- get deck.pptx '/slide[1]/modernComment[1]' --depth 1 --json
+"$BOOTSTRAP" "${COMMON[@]}" tool run officecli -- query deck.pptx comment --json
+"$BOOTSTRAP" "${COMMON[@]}" tool run officecli -- query deck.pptx modernComment --json
+"$BOOTSTRAP" "${COMMON[@]}" tool run officecli -- get deck.pptx '/slide[1]/modernComment[1]' --depth 1 --json
 ```
 
 Use paths returned by the query for `get`; the last command illustrates a thread

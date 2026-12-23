@@ -103,7 +103,6 @@ ENV AGENT_CANON_CONTROL_PARENT_ROOT=/var/lib/agent-canon \
     AGENT_CANON_RUNTIME_ROOT=/var/lib/agent-canon/runtime \
     AGENT_CANON_IMAGE_ROOT=/usr/local/share/agent-canon \
     AGENT_CANON_RUNTIME_TOOLS_ROOT=/opt/agent-canon/source \
-    AGENT_CANON_MOUNT_REGISTRY=/var/lib/agent-canon/mount-registry.toml \
     AGENT_CANON_IMAGE_MARKER_DIGEST=sha256:fa0a3ed734c6aa712c8446f5ea945470396df6427df761d75b78ed6ea146bcf9 \
     AGENT_CANON_RUNTIME_MARKER_DIGEST=sha256:86eded2c0e3aa36f3fe24e59a54f4eb18b0a152161d889617560a7553947ca13
 

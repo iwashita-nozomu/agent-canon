@@ -62,7 +62,7 @@ CSL_AUTHOR_DATE = """<?xml version="1.0" encoding="utf-8"?>
 
 
 def _configure_native_tool_route(tmp_path: Path, monkeypatch) -> Path:
-    """Provide the authenticated image and registered-target context for dispatch."""
+    """Provide the authenticated image and project-root context for dispatch."""
     image_root = tmp_path.parent / f"{tmp_path.name}-image"
     control_root = tmp_path.parent / f"{tmp_path.name}-control"
     runtime_root = control_root / "runtime"
