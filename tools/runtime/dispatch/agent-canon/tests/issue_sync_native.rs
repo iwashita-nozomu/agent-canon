@@ -404,51 +404,6 @@ fn failed_host_spool_preflight_preserves_packet_before_any_github_operation() {
 
 #[cfg(unix)]
 #[test]
-fn github_read_projects_clauses_and_saves_the_same_summary() {
-    use std::os::unix::fs::PermissionsExt;
-    let root = fixture();
-    let tools = tempfile::tempdir_in(
-        std::env::temp_dir()
-            .canonicalize()
-            .expect("canonical temporary parent"),
-    )
-    .unwrap();
-    let gh = tools.path().join("gh");
-    fs::write(&gh,"#!/bin/sh\nprintf '%s\\n' '{\"number\":882,\"title\":\"Issue authority\",\"body\":\"## Problem\\nEvidence: run-1.\\n\\n## Done\\nAdvisory cleanup.\",\"state\":\"OPEN\",\"url\":\"https://github.com/owner/repo/issues/882\"}'\n").unwrap();
-    fs::set_permissions(&gh, fs::Permissions::from_mode(0o700)).unwrap();
-    let summary = tools.path().join("nested/summary.json");
-    let result = Command::new(env!("CARGO_BIN_EXE_agent-canon"))
-        .args([
-            "issue-sync",
-            "--repo=owner/repo",
-            "--issue-url=882",
-            "--github-check",
-            "--summary-file",
-        ])
-        .arg(&summary)
-        .env("PATH", tools.path())
-        .current_dir(root.path())
-        .output()
-        .unwrap();
-    assert!(
-        result.status.success(),
-        "{}",
-        String::from_utf8_lossy(&result.stderr)
-    );
-    assert_eq!(fs::read(&summary).unwrap(), result.stdout);
-    let report: Value = serde_json::from_slice(&result.stdout).unwrap();
-    assert_eq!(report["github_checked"], 1);
-    assert_eq!(report["issues"][0]["state"], "open");
-    assert_eq!(report["issues"][0]["clauses"][0]["state"], "grounded");
-    assert_eq!(report["issues"][0]["clauses"][2]["state"], "advisory");
-    assert_eq!(
-        report["issues"][0]["clauses"][0]["repository"],
-        "owner/repo"
-    );
-}
-
-#[cfg(unix)]
-#[test]
 fn retry_uses_exact_readback_and_keeps_packet_when_receipt_staging_fails() {
     use sha2::{Digest, Sha256};
     use std::os::unix::fs::PermissionsExt;

@@ -149,13 +149,13 @@ mechanism nor a prerequisite for reading existing evidence.
 
 ## Collection contract
 
-### Main-change Eval collection
+### Selected Main Eval collection
 
-The main push job collects the Codex role report. Each attempt uses the
+Dispatch the existing workflow on main when Codex role evaluation is needed. Ordinary main pushes do not collect another report. Each attempt uses the
 identity `main-<sha>-<run>-<attempt>`. Existing workflow-selection reports
 remain readable in the archive.
 
-For a main push, the standard Actions runner builds and calls the native role evaluator directly. It uploads a dedicated
+For a selected main dispatch, the standard Actions runner builds and calls the native role evaluator directly. It uploads a dedicated
 `agent-canon-main-eval-<run>-<attempt>` artifact only after successful collection.
 Collection succeeds when each registered producer has one successful result,
 a nonempty Markdown report in its family directory, and both stdout/stderr
@@ -167,7 +167,7 @@ They do not enter the accumulated successful family directories.
 
 The host scheduler's existing archive sync selects these Actions artifacts
 through the configured `gh` connection. It checks the source repository,
-completed push run and attempt, workflow identity, main head, artifact digest,
+completed dispatch or historical push run and attempt, workflow identity, main head, artifact digest,
 clean source before/after, and the collection's source and producer revisions.
 It processes all qualifying artifacts rather than only the latest main head.
 The existing `archive-eval` publisher then appends the original bytes and
@@ -183,17 +183,17 @@ accounts for the whole runtime root. Retries reuse the verified stage in place.
 Cleanup is retried after remote acknowledgement, including when the Actions
 artifact is no longer listed.
 
-Collection runs in CI after the push; publication follows on the next existing
+Collection runs only on explicit dispatch; publication follows on the next existing
 host sync. Actions retains these artifacts and diagnostic evidence for seven
 days. Acquired bundles remain in the explicit runtime spool on failure and can
 be replayed from their verified original ZIP even after Actions expiry. An
 undelivered artifact that expires before acquisition remains a delivery failure
-requiring the CI owner to rerun its source revision. A transport or publication
+requiring the CI owner to recover the selected source revision. A transport or publication
 failure does not authorize new credentials or discard pending data.
 
 ### Collection fields and source boundary
 
-Main CI writes `agent_canon.eval_collection.v1` in an external runner spool.
+The selected CI Eval writes `agent_canon.eval_collection.v1` in an external runner spool.
 The producer runs against the clean checked-out revision without a resident.
 Its bundle records run identity, clean source/head/tree before and after,
 AgentCanon revision, producer status, file counts and timestamp.
@@ -211,7 +211,7 @@ and the resulting artifact identity.
 ## Publication sequence
 
 The normal host `runtime-log-archive-git sync --include-main-evals` consumes
-main CI artifacts. To publish an already collected versioned external bundle,
+selected main Eval artifacts. To publish an already collected versioned external bundle,
 use the existing archive owner with the exact source root and run:
 
 ```bash

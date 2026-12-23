@@ -964,7 +964,7 @@ skill_families:
       description: "Audit a repository that consumes AgentCanon."
     routing:
       stage_policy: active
-      reason: parent repository audit capability requires deterministic unit selection and owner-routed finding closure
+      reason: parent repository audit uses owner contracts and actual evidence
       capabilities:
       - id: parent_repository_audit
         owner: parent_repository_audit

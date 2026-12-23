@@ -81,18 +81,16 @@ Commands:
   route [--area AREA] [--prompt TEXT|--prompt-file PATH] [options]
   tool-proof-coverage [--root <repo-root>] [--format text|json|markdown] [--tool-id ID]... [--require-lean-verified]
   historical-skill-usage-read --path <skill_usage.jsonl>
-  issue-sync [--repo OWNER/REPO] [--issue-url URL] [options]
+  issue-sync [--repo OWNER/REPO] [--sync-pending|--receipt-preflight|--stage-publication-receipt] [options]
   eval-accumulation-check [--root ROOT] [--runtime-root ROOT] [--family-registry PATH] [--format text|json] [--compact-out PATH]
   formal-proof ontology <prepare|verify|preview> [options]
   check-semantic-responsibility-contract [paths...] [--root ROOT] [--template TEMPLATE] [--instance INSTANCE] [--artifact-root ARTIFACT_ROOT] [--format text|json]
   save-experiment-result-annex --raw-dir PATH [--annex-repo PATH] [options]
-  github-status-lifecycle --repo OWNER/REPO --issue NUMBER --facts-json PATH [options]
   check-proof-trace-alignment --trace-module PATH [options]
   repo-structure-contract [--root ROOT] [--contract PATH] [options]
   skill-shim-materializer <materialize|readback> [options]
   run-accumulated-agent-evals [options]
   update-latest-result RESULT_ROOT --variant VARIANT [--result-dir PATH]
-  parent-repository-audit <list|check> --root ROOT [options]
   chatgpt-codex-route --input <packet.json|->
   surface-manifest [--root PATH] [--prefix PREFIX] [--manifest PATH] <normalized-snapshot|check-doc|projection-forbidden-roots>
   compose-consumer-entrypoint --base <path> --specific <path> --output <path> [--source-root <path>]
@@ -182,9 +180,6 @@ fn main() {
     if args.len() >= 2 && args[1] == "update-latest-result" {
         std::process::exit(agent_canon::latest_result::run(&args[2..]));
     }
-    if args.len() >= 2 && args[1] == "parent-repository-audit" {
-        std::process::exit(agent_canon::parent_repository_audit::run(&args[2..]));
-    }
     if args.len() >= 2 && args[1] == "skill-dependency-map" {
         std::process::exit(catalog::skill_dependency_graph::run_graph_cli(&args[2..]));
     }
@@ -224,9 +219,6 @@ fn main() {
         }
     }
 
-    if args.len() >= 2 && args[1] == "github-status-lifecycle" {
-        std::process::exit(agent_canon::github_status_lifecycle::run(&args[2..]));
-    }
     if args.len() >= 2 && args[1] == "check-proof-trace-alignment" {
         std::process::exit(agent_canon::check_proof_trace_alignment::run(&args[2..]));
     }

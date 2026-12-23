@@ -55,7 +55,6 @@ pub mod entrypoint_composer;
 pub mod experiment_identity;
 pub mod export_agent_loop_traces;
 pub mod git_read;
-pub mod github_status_lifecycle;
 pub mod historical_skill_usage;
 pub mod skill_document_reader;
 // This shared source module also serves the CLI's AST tools; the reusable LSP
@@ -77,7 +76,6 @@ pub mod learning_scope;
 pub mod log_repository_identity;
 pub mod native_release;
 pub mod open_ontology;
-pub mod parent_repository_audit;
 pub mod path_expansion;
 pub mod path_resolution;
 pub mod private_feedback;

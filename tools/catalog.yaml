@@ -48,18 +48,12 @@ runtime_schema:
   # Native selectors with no separate entry below. The dispatcher registers
   # them here. Only rows with public: true appear in the user inventory.
   rust_public_commands:
-    - id: rust-github-status-lifecycle
-      selector: github-status-lifecycle
-      path: tools/runtime/dispatch/agent-canon/src/github_status_lifecycle.rs
     - id: rust-skill-shim-materializer
       selector: skill-shim-materializer
       path: tools/runtime/dispatch/agent-canon/src/catalog/skill_materialization.rs
     - id: rust-skill-dependency-map
       selector: skill-dependency-map
       path: tools/runtime/dispatch/agent-canon/src/catalog/skill_dependency_graph.rs
-    - id: rust-parent-repository-audit
-      selector: parent-repository-audit
-      path: tools/runtime/dispatch/agent-canon/src/parent_repository_audit.rs
     - id: rust-chatgpt-codex-route
       selector: chatgpt-codex-route
       path: tools/runtime/dispatch/agent-canon/src/chatgpt_codex_routing.rs

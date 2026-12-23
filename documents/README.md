@@ -28,7 +28,7 @@ downstream design ./parent-repository/README.md parent repository structure and 
 | [notes/](./notes/) | cross-run insight、experiment/research summary、branch/worktree/failure の補助記録 |
 | [operations/](./operations/) | branch、checklist、troubleshooting、legacy cleanup |
 | [parent-repository/](./parent-repository/) | parent repository structure と current redirect |
-| [parent-repository-audit/](./parent-repository-audit/) | 親 repository の責務別 audit unit と監査資料 |
+| [parent-repository-audit](../agents/skills/parent-repository-audit.md) | 親 repository の責務別監査 |
 | [prose-reasoning-graph/](./prose-reasoning-graph/) | 文書推論グラフのDSLと分析 |
 | [rule/](./rule/) | 文書配置、命名、依存変更の抽象規約 |
 | [runtime/](./runtime/) | bootstrap runtime、profile、log archive の契約 |

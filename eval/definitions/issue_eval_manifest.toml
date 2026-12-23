@@ -229,21 +229,19 @@ linked_rules = [
 id = "parent-repo-readiness-doctor-route"
 category = "responsibility-boundary"
 source_issue = 104
-oracle_type = "machine"
+oracle_type = "rubric"
 protects = [
-  "the native parent-repository-audit command lists and checks its registered audit units",
+  "parent audits establish findings using actual tracked evidence and owning contracts",
 ]
 expected_route = [
-  "run tools/bin/agent-canon parent-repository-audit list --root <parent> when an audit inventory is needed",
-  "run the native check operation for the selected parent audit unit",
+  "select requested responsibility areas using the parent-repository-audit skill and inspect tracked paths with Git",
+  "use the project-owned check where needed, preserve blocked findings and report coverage",
 ]
 forbidden_route = [
-  "invoke the retired Python readiness doctor or claim listed units were checked without running the native check",
+  "invoke a retired readiness doctor or audit selector, or treat inventory as completed verification",
 ]
 linked_rules = [
-  "tools/runtime/dispatch/agent-canon/src/parent_repository_audit.rs",
-  "tools/runtime/dispatch/agent-canon/src/main.rs",
-  "tests/agent_tools/test_parent_repository_audit.py",
+  "agents/skills/parent-repository-audit.md",
 ]
 
 [[eval]]
@@ -266,7 +264,7 @@ forbidden_route = [
 linked_rules = [
   "documents/contracts/derived-repo-bootstrap-runbook.md",
   "documents/runtime/bootstrap-runtime.md",
-  "tools/runtime/dispatch/agent-canon/src/parent_repository_audit.rs",
+  "agents/skills/parent-repository-audit.md",
 ]
 
 [[eval]]
