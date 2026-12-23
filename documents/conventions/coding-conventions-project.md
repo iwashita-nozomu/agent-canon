@@ -63,7 +63,7 @@ downstream implementation ../../tools/validation/semantic/convention/convention_
 ## 4. 開発環境
 
 - 共通実行環境が必要な場合は、AgentCanon の [documents/runtime/bootstrap-runtime.md](../runtime/bootstrap-runtime.md) と `bootstrap.sh`、親の `docker/` / test entrypoint の責務を分けます。
-- Python 依存を追加する場合は、親 `pyproject.toml` の optional extras と親 image build の image-owned dependency lifecycle / readback を契約の基準にします。Agent/Codex tools は AgentCanon の `bootstrap/` manifest から shared image build 時に導入します。post-create や source checkout は dependency installer ではありません。
+- Python 依存を追加する場合は、親 `pyproject.toml` の optional extras と親 image build の image-owned dependency lifecycle / readback を契約の基準にします。Agent/Codex tools は利用者環境の標準 package manager で導入します。
 - `docker/Dockerfile`、`pyproject.toml`、`bootstrap/`、または親 `.devcontainer/` を更新した変更では、対応する container contract checker と対象 image/runtime validation を実行します。
 - 開発環境の更新では、必要な README と運用文書も同じ変更で更新します。
 - Python を含む場合も共通 entrypoint は language-neutral に保ちます。選択された project profile が

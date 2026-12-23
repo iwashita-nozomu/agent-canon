@@ -3,9 +3,8 @@
 <!--
 @dependency-start
 contract agent-runtime
-responsibility Clarifies the project-owned container and optional developer image boundary.
+responsibility Clarifies the project-owned container and dependency boundary.
 upstream design documents/runtime/bootstrap-runtime.md host distribution contract
-upstream implementation bootstrap/container/image/Dockerfile optional developer tool environment
 @dependency-end
 -->
 
@@ -15,12 +14,6 @@ AgentCanon does not operate containers for projects or itself. The project owns
 Compose/Make, GPU, dependencies and its execution. Use native Codex and selected
 tools directly; bootstrap only distributes instructions, skills, roles and native
 commands.
-
-## Shared image and resident container
-
-The optional [developer image](bootstrap/container/image/Dockerfile) is an
-environment-audit input, not a resident service. It has no required activation,
-healthcheck, publication CI, or project runtime integration.
 
 ## Cleanup and recovery
 

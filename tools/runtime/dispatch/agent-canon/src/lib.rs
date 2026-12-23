@@ -12,7 +12,6 @@
 // upstream implementation artifacts/artifact_identity.rs owns artifact byte identity
 // upstream implementation artifacts/external_artifact_binding.rs owns projection acknowledgements
 // downstream implementation authority/mod.rs owns authenticated parent-root and child-handoff APIs
-// upstream implementation environment_dependencies.rs owns complete environment dependency plans and executable receipts
 // downstream implementation historical_skill_usage.rs reads archived skill-use history without writes
 // upstream implementation docs.rs owns Markdown checks, formatting, and link repair
 // upstream implementation source_mutation.rs owns exact-path source mutation capabilities
@@ -67,7 +66,6 @@ pub mod skill_document_reader;
 pub mod agent_canon_source_root;
 pub mod annex_retention;
 pub mod behavior_event_assembly;
-pub mod environment_dependencies;
 pub mod eval_accumulation;
 pub mod eval_accumulation_check;
 pub mod eval_archive_paths;

@@ -25,15 +25,9 @@ when selected. Project execution uses its own Make/Compose or scheduler.
 ## Bootstrap Manifest
 
 The [host manifest](../../bootstrap/host/manifest.toml) retains archive transport
-size limits only; these protect data ingestion, not execution. The optional
-[image dependency manifest](../../bootstrap/container/image/dependencies.toml)
-belongs to environment audits and native release toolchain selection.
-
-## Container Image
-
-The optional developer Dockerfile may be built explicitly by its owner; native
-distribution and CI evaluation never require it. No health daemon, resident
-CMD, image generation registry or runtime volume controller is maintained.
+size limits only; these protect data ingestion, not execution. Rust builds use
+[the pinned rustup toolchain](../../rust-toolchain.toml) and Cargo.lock. Other
+dependencies are installed by the owning environment using standard managers.
 
 ## Mount Registry And Generation Transaction
 

@@ -57,13 +57,6 @@ docker run --rm --gpus device=<selected-GPU> <image> <argv...>
 This is a project execution route, not a requirement of the AgentCanon tool
 container. Reservation, if required, is owned by the project or its existing scheduler.
 
-The AgentCanon runtime uses one shared image and at most one resident container
-per authorized control root. It does not create project/task-specific images,
-containers, virtualenvs, Cargo toolchains, or volumes. Docker daemon rootful vs
-rootless mode is irrelevant to the route; the container process is always
-non-root. The container has no Docker socket, host HOME, global Codex state,
-GitHub token, SSH agent, or general network.
-
 ## Public commands
 
 Rust first-class commands retain their existing public shape:
@@ -172,12 +165,7 @@ For tool/runtime documentation or code changes:
 git diff --check
 ```
 
-For bootstrap/container changes, add:
-
-```bash
-python3 -m pytest -q tests/bootstrap \
-  tests/tools/test_bootstrap_container_contract.py
-```
+For host distribution changes, use the relevant tests in `tests/bootstrap`.
 
 Select broader checks from
 [Runtime Profiles And Check Matrix](../documents/runtime/runtime-profiles-and-check-matrix.md).

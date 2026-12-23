@@ -7,7 +7,6 @@ upstream design ../../documents/design/agent-canon-bootstrap-tool-runtime.md hos
 upstream implementation ../../bootstrap.sh sole host bootstrap entrypoint
 upstream implementation ../../bootstrap/host/lifecycle/entrypoint.sh host distribution
 downstream design ./agent-eval-accumulation.md eval evidence collection and archive handoff
-downstream implementation ../../tests/tools/test_bootstrap_container_contract.py image and dispatch contract tests
 @dependency-end
 -->
 

@@ -58,64 +58,13 @@ annotation is deliberately authored.
 - すべての generated / binary artifact を同じ manifest で管理しない
 - write-capable subagent の並列数を増やすための設計ではない
 
-## APT Package Version Selection
+## Environment Dependencies
 
-`apt-package` record は `version` を省略すると、declared Ubuntu
-distribution の repository candidate を installer に選択させます。
-Installer は version constraint なしで package を install し、`dpkg-query`
-で観測した version を receipt の `resolved_package_version` に記録します。
-image verification は manifest の未指定値ではなく、この receipt version と
-live dpkg state を照合します。これは build ごとの実際の package 解決を記録する
-契約であり、将来の repository index が同じ version を返す保証ではありません。
-
-`apt-package` に `version` が明示される場合は引き続き exact version constraint
-として install/verify します。`apt-repository`、NPM、PIPX、release asset、Rust
-toolchain など、owner が version pin を要求する method では version は必須です。
-第三者 artifact や compatibility が pin を必要とする dependency は明示 pin を
-保持し、distribution-managed mode を代用しません。
-
-## Mounted Developer Tool Dependencies
-
-The project owns its editor and language-server setup. AgentCanon does not start
-or proxy language-server sessions. Developer tools used directly retain the
-dependency manifest's verification and failure policy.
-
-`apt-repository` には `repository_suite` と
-`repository_components` を明示します。`repository_packages_sha256` がある
-record は source、suite、単一 component、`platform` から uncompressed
-Packages index URL を決定し、取得 bytes の SHA-256 を source-line/apt
-package の受入れ前に照合します。URL の欠落、取得失敗、digest 不一致、
-署名付き source line の drift、または executable/version の drift は
-warning に降格せず typed failure とします。Rust の `rust-src` は component
-verification の対象ですが、独立 executable probe は持ちません。
-
-`platforms` は shared manifest 内の record ごとの対応 OCI target を表し、
-plan は現在の target に対応する record のみを選択します。別 target の
-record を除いた結果、残る record がその provider に依存していれば provider
-解決を失敗させます。単一の exact `platform` は選択条件ではなく strict pin の
-ままです。
-Immutable な apt artifact を固定する record は
-`repository_package_url` と `repository_package_sha256` を必ず対で持ちます。
-URL は HTTPS の `.deb`、SHA-256 は 64 桁 hex とし、installer は signed
-source/key の update 後に exact URL を safe temporary path へ取得し、artifact
-SHA を照合してから local-file `apt-get install` を実行します。receipt は
-rolling Packages index identity と immutable artifact identity を別フィールド
-として保存し、両者を混同した変更を stale receipt として拒否します。
-
-依存 receipt の executable identity は manifest の install method が所有します。
-`VerifiedExecutable(record_id, manifest_version, executable, absolute_path,
-record_fingerprint, plan_fingerprint, verification_output)` と
-`resolve_verified_executable(workspace, vendor_root, receipts, record_id,
-executable)` が公開境界です。解決は exact record、receipt schema/fingerprint/
-requested-provided binding、Installer の live verify、method-specific absolute
-path、receipt の absolute path/output readback の順で行い、どれか一つでも
-不一致なら fail closed とします。npm は `pyright` と
-`pyright-langserver` を同一 package の bindings として保存し、apt は
-`executable_owner_packages` で宣言された所有者群の lexical path と
-resolved path を `/usr/bin/dpkg-query --listfiles` ownership で照合します。いずれかの
-所有者が所有境界に失敗した場合は fail-closed です。Rust は pinned
-toolchain の `rust-analyzer` path を保存します。ambient `PATH` や `shutil.which`
-はこの境界に入りません。
+Projects own their package manifests and installation. Use standard package
+managers and upstream tools; record required version pins and artifact identity
+in the owning build configuration. Verify official release checksums or package
+signatures when required. A dependency annotation is not an installation plan.
+The AgentCanon CLI uses rustup and Cargo.lock.
 
 ## Explicit Dependency Analysis Route
 

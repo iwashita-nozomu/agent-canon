@@ -6,29 +6,28 @@ contract design
 responsibility Defines native C++ debugging tool choice, image provisioning, and evidence boundaries.
 upstream design ../../CONTAINER_OPERATIONS.md shared image and project execution boundary
 upstream design ../conventions/coding-conventions-cpp.md C++ implementation conventions
-downstream implementation ../../bootstrap/container/image/Dockerfile installs native diagnostic utilities
 downstream design ../../agents/skills/cpp-review.md selects debugging evidence when relevant
 @dependency-end
 -->
 
 ## 必要性と配置
 
-共有イメージの既存 apt transaction が標準 `gdb` と `valgrind` を提供します。通常の Ubuntu package 解決を使い、lock/integrity、installer や wrapper を追加・変更しません。導入は bootstrap install/update が担当し、実際の version は image 検証で記録します。
+対象環境の標準 package manager で必要な `gdb` や `valgrind` を導入します。
 
 ## 実行境界と選択
 
 製品 binary の再実行、live debugging、sanitizer build は、その製品の既存 runner / image
-が所有します。共有 resident を製品 test runner に変えず、追加 package の存在を理由に
+が所有します。追加 package の存在を理由に
 独自の実行仲介を追加しません。既存プロジェクトで必要な package
 が欠ける場合も、無断の host install や別 image への切替ではなく、その環境 owner に
-導入箇所を返します。共有イメージの提供と製品環境での利用確認は別の成果です。
+導入箇所を返します。
 
 crash / hang には GDB、再コンパイルできるメモリ破壊には ASan、言語上の未定義動作には
 UBSan、未初期化値の由来や非 sanitizer binary のメモリ診断には Memcheck を使います。
 並行処理の data race が問題なら TSan を別 build で使います。全ツールを一律に起動せず、
 観測された問題または明示された調査に必要なものだけを選びます。
 
-既存の実行許可、resource limit、再実行禁止を守ります。共有 resident の cap-drop、
+既存の実行許可、resource limit、再実行禁止を守ります。対象環境の cap-drop、
 seccomp、read-only root、network 制限は変更しません。ptrace が拒否された場合に
 `--privileged`、`SYS_PTRACE`、`seccomp=unconfined` を自動追加しません。
 対応する core が既にあれば再実行なしの解析を使えますが、core の取得を普遍要件に
