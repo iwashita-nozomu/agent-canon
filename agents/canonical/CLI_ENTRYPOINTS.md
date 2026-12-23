@@ -29,13 +29,9 @@ COMMON=(--repository-root "$INSTALL_ROOT" --control-parent-root "$CONTROL")
 
 ## Evaluation and archive
 
-```bash
-"$BOOTSTRAP" "${COMMON[@]}" eval collect --root "$TARGET" --run-id <run-id>
-```
-
-Collection runs the registered producers inside the tool image. Use the
-[Eval publication route](../skills/agent-eval-accumulation.md) only when archive
-publication is selected. It completes after remote ref/tree/blob readback.
+Run the selected native evaluator with an external runtime root. Main CI
+collects artifacts without a shared runtime. Use the existing [archive
+owner](../../documents/runtime/runtime-log-archive.md) to publish evidence.
 
 ## Closeout
 

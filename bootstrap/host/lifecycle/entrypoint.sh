@@ -68,7 +68,7 @@ usage: bootstrap.sh [--repository-root PATH] --control-parent-root PATH
                     [--manifest PATH] OPERATION [OPTIONS]
 
 OPERATION: install | update | start | status | stop | rollback | uninstall |
-           sync | scheduler | codex | eval | task | gc
+           sync | scheduler | codex | task | gc
 
 Source-backed lifecycle operations use Git; source-free Codex bundles use the
 packaged host adapter and the existing resident container. The resident is retained for AgentCanon installation and archive/eval only.
@@ -89,8 +89,6 @@ USAGE
   elif [[ "$operation" == codex ]]; then
     printf '\n  codex lean-skills [--with-setup]  Install or update official Lean skills in the selected host Codex home.\n'
     printf '  codex external-skills <provider>   Install or update one registered external skill pack.\n'
-  elif [[ "$operation" == eval ]]; then
-    printf '\n  eval sync --run-id ID\n'
   fi
 }
 
@@ -3121,15 +3119,6 @@ _agent_canon_archive_eval_sync() {
   rm -f -- "$receipt"
 }
 
-_agent_canon_eval_sync_locked() {
-  local run_id=$1 container
-  _agent_canon_use_active_image "$(_agent_canon_container_name)" || return $?
-  container=$(_agent_canon_ensure_container) || return $?
-  _agent_canon_init_state_volume || return $?
-  _agent_canon_run_controller "$container" eval sync --run-id "$run_id" || return $?
-  _agent_canon_volume_copy export eval "$AGENT_CANON_STATE_ROOT/spool" "$run_id" || return $?
-  _agent_canon_archive_eval_sync "$run_id"
-}
 
 _agent_canon_remove_global_links() {
   local home_root
@@ -3784,7 +3773,7 @@ bootstrap_host_entrypoint() {
       return 0
     fi
     case "${command_args[0]}" in
-      install|update|start|status|stop|rollback|uninstall|sync|scheduler|codex|eval|task|gc)
+      install|update|start|status|stop|rollback|uninstall|sync|scheduler|codex|task|gc)
         _agent_canon_operation_usage "${command_args[0]}"
         return 0
         ;;
@@ -3843,7 +3832,7 @@ bootstrap_host_entrypoint() {
       _agent_canon_json_error repository_root_invalid "sync install root is not an existing directory"
     fi
   fi
-  if [[ "$operation" == target || "$operation" == exec || "$operation" == template || ( "$operation" == codex && ( "${command_args[1]:-}" == launch || "${command_args[1]:-}" == prepare ) ) ]]; then
+  if [[ "$operation" == eval || "$operation" == target || "$operation" == exec || "$operation" == template || ( "$operation" == codex && ( "${command_args[1]:-}" == launch || "${command_args[1]:-}" == prepare ) ) ]]; then
     _agent_canon_json_error unsupported_operation "use project commands, native template-bundle, or Codex directly"
     return 2
   fi
@@ -3926,15 +3915,6 @@ bootstrap_host_entrypoint() {
   else
     unset AGENT_CANON_LOCAL_BUILD
   fi
-  if [[ "$operation" == eval && "${command_args[1]:-}" == sync ]]; then
-    if [[ ${#command_args[@]} -ne 4 || ${command_args[2]:-} != --run-id ||
-          ! ${command_args[3]:-} =~ ^[A-Za-z0-9_.-]{1,128}$ || ${command_args[3]:-} == --* ]]; then
-      _agent_canon_json_error argument_missing "eval sync requires a valid --run-id"
-      return 2
-    fi
-    _agent_canon_with_replacement_lock _agent_canon_eval_sync_locked "${command_args[3]}"
-    return $?
-  fi
   case "$operation" in
     gc)
       # Docker resource reconciliation is host-owned and serialized with
@@ -4013,13 +3993,12 @@ bootstrap_host_entrypoint() {
       _agent_canon_with_replacement_lock _agent_canon_private_feedback_sync_current_locked "$(_agent_canon_container_name)"
       return $?
       ;;
-    task|eval)
+    task)
       _agent_canon_use_active_image "$(_agent_canon_container_name)"
       local container
       container=$(_agent_canon_ensure_container 0)
       local AGENT_CANON_TARGET_HOST_ROOT= AGENT_CANON_TARGET_CONTAINER_ROOT= AGENT_CANON_TARGET_DIGEST=
-      if [[ "$operation" == eval && "${command_args[1]:-}" == collect ]] ||
-         [[ "$operation" == task && "${command_args[1]:-}" == admit ]]; then
+      if [[ "${command_args[1]:-}" == admit ]]; then
         _agent_canon_request_root "$(pwd -P)" || return $?
       fi
       local output_file error_file rc
@@ -4035,28 +4014,6 @@ bootstrap_host_entrypoint() {
       cat "$output_file"
       cat "$error_file" >&2
       rm -f -- "$output_file" "$error_file"
-      if [[ "$operation" == eval && "${command_args[1]:-}" == collect ]]; then
-        local eval_collect_run_id= eval_collect_index=2
-        while ((eval_collect_index < ${#command_args[@]})); do
-          if [[ "${command_args[eval_collect_index]}" == --run-id &&
-                $((eval_collect_index + 1)) -lt ${#command_args[@]} ]]; then
-            eval_collect_run_id=${command_args[eval_collect_index+1]}
-            break
-          fi
-          eval_collect_index=$((eval_collect_index + 1))
-        done
-        [[ "$eval_collect_run_id" =~ ^[A-Za-z0-9_.-]{1,128}$ ]] ||
-          _agent_canon_json_error argument_missing "eval collect requires a valid --run-id"
-        local eval_collect_export_rc=0
-        _agent_canon_volume_copy export eval "$AGENT_CANON_STATE_ROOT/spool" \
-          "$eval_collect_run_id" || eval_collect_export_rc=$?
-        if ((rc == 0 && eval_collect_export_rc != 0)); then
-          rc=$eval_collect_export_rc
-        fi
-        if ((rc == 0)); then
-          (set -C; printf '%s\n' "$AGENT_CANON_TARGET_HOST_ROOT" > "$AGENT_CANON_STATE_ROOT/eval-$eval_collect_run_id.root") || return 2
-        fi
-      fi
       return "$rc"
       ;;
     *)

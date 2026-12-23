@@ -232,7 +232,7 @@ Install the checked-out distribution. Ordinary project work does not register a 
 Start standard Codex directly (CLI or application). Ordinary project execution does not use AgentCanon.
 
 Choose other operations only for their purpose: `status` for diagnosis, `update` for source and native distribution updates,
-and `eval collect`/`eval sync` for selected evidence collection and delivery. The legacy archive-only evaluation environment is started explicitly with `start` and registered only for that operation.
+Selected evaluation uses the native evaluator directly; main CI delivers standard Actions artifacts.
 `stop`, `gc`, and `uninstall` are separate lifecycle actions. Use `gc --dry-run`
 to inspect cleanup targets before an authorized cleanup; ordinary startup and
 completion do not require cleanup.
@@ -289,14 +289,11 @@ Codex refreshes it as a hooks-only plugin. The source link supplies the skills.
 
 ## Evaluation and archive
 
-`eval collect` writes a versioned collection and receipt to the external runtime
-spool. `eval sync` publishes through the typed host Git adapter to the separate
-[`iwashita-nozomu/agent-canon-log`](https://github.com/iwashita-nozomu/agent-canon-log)
-repository. The log repository owns branch and retention policy; AgentCanon owns
-the local spool and publication receipt. Archive or network failure preserves
-the spool for retry and never dirties this source tree. Publication is complete
-only after remote ref/tree/blob readback. See
-[Runtime Log Archive](documents/runtime/runtime-log-archive.md).
+Main CI runs the native evaluator directly and uploads its versioned evidence.
+The existing archive owner verifies the artifact and publishes it to
+[`agent-canon-log`](https://github.com/iwashita-nozomu/agent-canon-log).
+Report publication only after remote ref/tree/blob readback. Keep failed
+or undelivered evidence for retry. See [Runtime Log Archive](documents/runtime/runtime-log-archive.md).
 
 ## Compatibility and tool routing
 

@@ -57,10 +57,11 @@ _agent_canon_private_feedback_sync resident
 
 
 @pytest.mark.parametrize("fetch_status", [0, 1])
+@pytest.mark.parametrize("resident_running", [False, True])
 def test_source_sync_attempts_pending_delivery_independently(
-    tmp_path: Path, fetch_status: int
+    tmp_path: Path, fetch_status: int, resident_running: bool
 ) -> None:
-    """Unchanged source and failed source fetch both attempt pending delivery."""
+    """Host delivery is independent of source sync; drain legacy records only from an existing running resident."""
     archive_cli = tmp_path / "tools/bin/agent-canon"
     archive_cli.parent.mkdir(parents=True)
     archive_cli.write_text(
@@ -80,6 +81,8 @@ _agent_canon_image_reference() { AGENT_CANON_IMAGE_REF=fixture; }
 _agent_canon_image() { AGENT_CANON_IMAGE_REF=fixture; }
 _agent_canon_replace_resident_locked() { :; }
 _agent_canon_scheduler_locked() { :; }
+_agent_canon_install_global_links() { :; }
+_agent_canon_update_native_cli() { :; }
 _agent_canon_use_active_image() { :; }
 _agent_canon_container_name() { printf 'fixture-container'; }
 _agent_canon_ensure_container() { printf 'fixture-container'; }
@@ -97,7 +100,14 @@ _agent_canon_archive_eval_sync() {
 _agent_canon_private_feedback_sync() {
   printf 'feedback-sync\n' >> "$TEST_CALLS"
 }
-fixture_docker() { printf 'sha256:fixture\n'; }
+if [[ RESIDENT_RUNNING == true ]]; then
+  mkdir -p "$AGENT_CANON_RUNTIME_ROOT/host-state"
+  touch "$AGENT_CANON_RUNTIME_ROOT/host-state/active-image.tsv"
+fi
+fixture_docker() {
+  [[ "$1 $2 $3" == "container inspect --format" ]] || return 99
+  printf '%s\n' RESIDENT_RUNNING
+}
 AGENT_CANON_DOCKER_CMD=fixture_docker
 git() {
   case "$3" in
@@ -108,14 +118,14 @@ git() {
   esac
 }
 _agent_canon_sync_operation
-""".replace("FETCH_STATUS", str(fetch_status)),
+""".replace("FETCH_STATUS", str(fetch_status)).replace(
+            "RESIDENT_RUNNING", "true" if resident_running else "false"
+        ),
     )
     calls = tmp_path / "calls"
-    assert calls.exists(), "source synchronization never attempted archive delivery"
-    assert calls.read_text().splitlines() == [
-        "hook-sync",
-        "eval-export run-1",
-        "eval-sync run-1",
-        "feedback-sync",
-    ]
+    assert calls.exists(), result.stderr
+    expected = ["hook-sync"]
+    if resident_running:
+        expected.extend(["eval-export run-1", "eval-sync run-1", "feedback-sync"])
+    assert calls.read_text().splitlines() == expected
     assert result.returncode == (0 if fetch_status == 0 else 2), result.stderr

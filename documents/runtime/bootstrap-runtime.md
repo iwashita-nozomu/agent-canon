@@ -27,7 +27,7 @@ Use the [installed source entrypoint](../../README.md#quick-install) and explici
 | Reconstruct, reconcile local source, refresh remote source | `install`, `update`, `sync --install-root <install-root>` |
 | Activate or diagnose | `start`, `status` |
 
-| Archive selected eval | `eval collect`, `eval sync` |
+| Evaluate and archive | Native evaluator; existing archive owner |
 | Manage scheduler | `scheduler enable`, `scheduler disable`, `scheduler status` |
 | Retire or recover | `stop`, `rollback`, `gc [--dry-run]`, `uninstall` |
 

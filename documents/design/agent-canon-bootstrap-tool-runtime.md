@@ -150,11 +150,11 @@ Host install/update with explicit `$HOME` manages the configured Skill projectio
 
 ## Eval Collection And agent-canon-log
 
-Use existing producers and `runtime-log-archive-git`, not a second publisher. `eval collect` in the tool container writes external `agent_canon.eval_collection.v1` with run/task IDs, source repo/HEAD, AgentCanon revision/tool digest, family status, metrics, timestamp and `source_tree_unchanged`.
-
-`eval sync` verifies collection and generation in resident and writes body-free external spool TSV. Only Host resolves the mount and runs the credentialed archive owner once; resident has no network, credentials or archive checkout. Preserve spool and failure receipt when offline. After non-force push require remote-ref/tree/blob digest readback. Private Issue receipt staging uses the existing Host handoff for archive publication. Use the existing bare-remote test for collect→spool→commit→push→fetch/readback, duplicate no-op and conflict.
-
-Source sync does not start or replace the legacy archive resident. An already running archive can drain pending records; stopped archive state remains untouched.
+Native main CI collects the existing role evaluator in a standard Actions
+artifact. The existing `runtime-log-archive-git` owner verifies provenance,
+source identity, counts, original bytes and remote ref/tree/blob readback.
+Do not launch evaluations through bootstrap. Preserve legacy pending spools
+for explicit old-version export and normal archive publication.
 
 ## Tracked Reports Migration
 

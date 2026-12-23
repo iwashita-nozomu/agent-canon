@@ -503,7 +503,7 @@ skill_families:
         - ["agent-canon", "pr"]
         - ["agentcanon", "ソース", "更新"]
   - id: agent-canon-bootstrap
-    purpose: Own the explicit host-controlled lifecycle of one shared non-root AgentCanon Python, Rust, and LSP tool runtime, including target admission, typed tool dispatch, eval collection, and task-owned cleanup.
+    purpose: Own the explicit host-controlled lifecycle of one shared non-root AgentCanon Python, Rust, and LSP tool runtime, for legacy archive backlog and installation. Native evaluation does not use that runtime.
     canonical_doc: agents/skills/agent-canon-bootstrap.md
     shim: .codex/personal/skills/agent-canon-bootstrap/SKILL.md
     discovery:
@@ -511,7 +511,7 @@ skill_families:
       description: "Install, run or inspect shared AgentCanon tools and LSPs."
     routing:
       stage_policy: active
-      reason: AgentCanon shared tool-runtime lifecycle, target admission, typed dispatch, eval archive, or cleanup is in scope
+      reason: AgentCanon distribution or legacy archive backlog is in scope
       triggers:
         - ["agent-canon", "bootstrap"]
         - ["agentcanon", "bootstrap"]

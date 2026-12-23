@@ -130,9 +130,8 @@ evals, and temporary files go to task-specific directories below the external
 runtime root. Do not rely on source-local `reports/`, `.agent-canon/`,
 `target/`, `$HOME/.cache`, or `$HOME/.local` defaults.
 
-Existing eval producers remain the producer owner. `eval collect` creates a
-versioned collection in the runtime spool; `eval sync` invokes the native
-runtime-log archive command to publish to the separate
+Existing native evaluators own the results. Standard main CI uploads a
+versioned collection; the native runtime-log archive command is used to publish to the separate
 [`agent-canon-log`](https://github.com/iwashita-nozomu/agent-canon-log)
 repository. Archive branch/retention belong to that repository. Publication is
 successful only after remote ref/tree/blob readback; failure retains spool and

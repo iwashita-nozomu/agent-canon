@@ -29,8 +29,8 @@ reports remain readable when present.
 | --- | --- | --- |
 | [`agent_behavior_eval.toml`](agent_behavior_eval.toml) | Scores recorded behavior and closeout evidence for one selected run. It checks the evidence in the report or run bundle, not unrecorded actions. | `tools/bin/agent-canon run-evaluation` with one of `--run-id` or `--report-dir`; see the native [CLI entrypoint](../../tools/runtime/dispatch/agent-canon/src/main.rs) for options. |
 | [Synthetic behavior fixtures](../fixtures/agent-behavior/scenarios.json) | Fixed behavioral and missing-evidence oracles with temporary reads/writes. No live model run or archive publication. | `cargo test --test agent_behavior_scenarios_native --test learning_scope_native` from the native crate. |
-| [`evaluate-codex-agent-roles`](../../tools/runtime/dispatch/agent-canon/src/codex_agent_role_eval/mod.rs) | Registered role TOMLs, cost buckets, required prohibitions, routing order, and optional bounded runtime metrics. | Included in bootstrap `eval collect`; the direct producer is `tools/bin/agent-canon evaluate-codex-agent-roles`. |
-| [`issue_eval_manifest.toml`](issue_eval_manifest.toml) | Issue-derived expected and forbidden routes, oracle types, and linked rules. This is a regression-case registry, not a runtime producer. | Follow the [issue-feedback route](#protocol-feedback-boundary); `eval collect` does not execute these cases. |
+| [`evaluate-codex-agent-roles`](../../tools/runtime/dispatch/agent-canon/src/codex_agent_role_eval/mod.rs) | Registered role TOMLs, cost buckets, required prohibitions, routing order, and optional bounded runtime metrics. | Main Actions collection calls `tools/bin/agent-canon evaluate-codex-agent-roles`. |
+| [`issue_eval_manifest.toml`](issue_eval_manifest.toml) | Issue-derived expected and forbidden routes, oracle types, and linked rules. This is a regression-case registry, not a runtime producer. | Follow the [issue-feedback route](#protocol-feedback-boundary); the role evaluator does not execute these cases. |
 | [`eval_result_families.toml`](eval_result_families.toml) | Filename, run-ID, and checker contracts for accumulated Markdown reports plus the optional runtime-local OAT JSONL family. | Validated by native `eval-accumulation-check`; the historical OAT family is selected explicitly, remains local, and is not a benchmark report or archive publication. |
 
 ## Evidence limits
@@ -42,7 +42,7 @@ reports remain readable when present.
   `format_violation`, and `output_used`. Without runtime metrics the
   configuration result remains available with
   `ROLE_RUNTIME_METRICS_STATUS=missing`; compact runtime totals are `null`.
-  `eval collect` does not pass `--runtime-log`, so it does not supply those
+  Main CI does not pass `--runtime-log`, so it does not supply those
   optional metrics by itself.
 - **Recorded behavior:** `agent_behavior_eval.toml` scores evidence present in
   the selected run. It cannot establish actions omitted from that evidence.
@@ -69,37 +69,16 @@ reports remain readable when present.
   Keep [`oracle.md`](../fixtures/change-review/oracle.md) out of evaluator context.
   These inputs and the linked Issue-manifest rubrics do not execute a reviewer
   or establish general precision/recall; live review observations remain
-  external to `eval collect`.
+  external to native role evaluation.
 
 ## Behavior Eval Closeout Gate
 
-Use bootstrap collection when accumulated role reports
-are required. The command writes producer logs and `collection.json` to the
-external runtime spool.
-
-Set `BOOTSTRAP` to the installed source's absolute `bootstrap.sh` path, and set
-`ROOT`, `TARGET`, and a unique `RUN_ID` to the authorized control root, target
-repository, and run identity:
-
-```bash
-"$BOOTSTRAP" --control-parent-root "$ROOT" \
-  eval collect --run-id "$RUN_ID"
-"$BOOTSTRAP" --control-parent-root "$ROOT" \
-  eval sync --run-id "$RUN_ID"
-```
-
-Run `eval sync` when the selected work requires archive publication. It hands
-the collection to the host archive adapter; successful publication requires
-remote readback. For the checker, failure handling, and publication status,
-follow the [Eval accumulation Skill](../../agents/skills/agent-eval-accumulation.md).
-`eval-accumulation-check` validates the declared report families and their
-artifact identity; it does not prove that a route was followed in a live task.
-
-The CI route follows the same boundary: [static gates](../../.github/workflows/agent-canon-static-gates.yml)
-collect on `push` to `main`, while pull requests run the selected static `eval`
-unit. CI collection is
-not remote publication; the host archive adapter owns that step. See the
-[main-change collection contract](../../documents/runtime/runtime-log-archive.md#main-change-eval-collection).
+Use the selected native evaluator directly with an external runtime root.
+Main CI runs the role producer, collects its original report and logs in an
+Actions artifact, and records the source identity. Publication is through the
+existing archive owner. Follow the [Eval accumulation Skill](../../agents/skills/agent-eval-accumulation.md).
+`eval-accumulation-check` validates accumulated report families; it does not
+prove a route was followed in a live task.
 
 ## Protocol Feedback Boundary
 

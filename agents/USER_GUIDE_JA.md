@@ -71,25 +71,9 @@ AgentCanon の catalog はコマンドの案内であり、実行仲介ではあ
 
 ## Eval と agent-canon-log
 
-この旧アーカイブ専用経路を選ぶ場合だけ `start` で環境を作り、対象を登録します。通常の作業には不要です。
-
-```bash
-"$BOOTSTRAP" --control-parent-root "$ROOT" \
-  eval collect --root <project-root> --run-id <run-id>
-"$BOOTSTRAP" --control-parent-root "$ROOT" \
-  eval sync --run-id <run-id>
-```
-
-`collect` は tool container 内の producer を実行し、runtime root の spool に run/task、
-source HEAD、AgentCanon/tool digest、family status、metrics、source unchanged を含む
-collection と receipt を作ります。source tree の `reports/`、`.agent-canon/`、`target/`
-には出力しません。
-
-`sync` は typed host Git adapter を通して、別リポジトリ
-[`iwashita-nozomu/agent-canon-log`](https://github.com/iwashita-nozomu/agent-canon-log) へ
-append-only の archive として公開します。branch と retention は log repository が所有
-します。通信や archive が失敗したら spool と failure receipt を残して再試行します。
-push 後の remote ref/tree/blob readback まで成功扱いにしません。
+評価はネイティブ CLI で直接実行します。main の評価は標準 Actions runner と
+artifact に保存し、既存 archive owner が検証・公開します。旧 volume に残る
+未公開結果は消さず、旧版と正規 archive owner で回収します。
 
 ## Target mode とコンテナ
 
@@ -123,8 +107,7 @@ container、links、state を削除しますが、親レポ、foreign な global
 pre-existing Docker resource は削除しません。AgentCanon が所有した exact link だけを
 削除し、personal config は regular file に戻します。legacy の per-skill farm は列挙せず、
 `~/.agents/skills` の AgentCanon-owned directory link だけを削除します。
-uninstall 前に `eval sync`、
-`status`、archive readback、resource absence を確認してください。`docker system prune`
+旧版の未公開 spool があれば保存し、archive readback を確認してから退役します。`docker system prune`
 は使いません。
 
 ## AgentCanon を編集する場合

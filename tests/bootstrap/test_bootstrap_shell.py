@@ -1700,39 +1700,6 @@ def test_volume_copy_runs_embedded_helper_with_real_posix_shell(tmp_path: Path) 
     assert codex_stage.is_dir()
 
 
-def test_failed_eval_collection_still_exports_its_spool(tmp_path: Path) -> None:
-    """Producer failure retains the diagnostic spool through the typed export."""
-    repository = tmp_path / "repository"
-    control = tmp_path / "control"
-    route_log = tmp_path / "volume-copy-route.txt"
-    repository.mkdir()
-    control.mkdir()
-    script = f"""
-source {str(ADAPTER)!r}
-set +e
-AGENT_CANON_DOCKER=/bin/false
-export AGENT_CANON_DOCKER
-_agent_canon_use_active_image() {{ :; }}
-_agent_canon_ensure_container() {{ printf fake-container; }}
-_agent_canon_rewrite_target_args() {{ :; }}
-_agent_canon_volume_copy() {{
-  printf '%s\\t%s\\t%s\\t%s\\n' "$@" >> {str(route_log)!r}
-}}
-bootstrap_host_entrypoint {str(repository)!r} \\
-  --control-parent-root {str(control)!r} \\
-  eval collect --run-id failed-run
-printf 'result=%s\\n' "$?"
-"""
-    result = subprocess.run(
-        ["bash", "-c", script], check=False, capture_output=True, text=True
-    )
-
-    assert result.returncode == 0, result.stderr
-    assert "result=1" in result.stdout
-    assert (
-        f"export\teval\t{control / '.runtime' / 'container-state' / 'spool'}"
-        "\tfailed-run\n"
-    ) in route_log.read_text(encoding="utf-8")
 
 
 def test_volume_export_rejects_fifo_before_publish(tmp_path: Path) -> None:
