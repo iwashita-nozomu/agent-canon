@@ -89,7 +89,6 @@ Commands:
   skill-shim-materializer <materialize|readback> [options]
   run-accumulated-agent-evals [options]
   update-latest-result RESULT_ROOT --variant VARIANT [--result-dir PATH]
-  chatgpt-codex-route --input <packet.json|->
   surface-manifest [--root PATH] [--prefix PREFIX] [--manifest PATH] <normalized-snapshot|check-doc|projection-forbidden-roots>
   compose-consumer-entrypoint --base <path> --specific <path> --output <path> [--source-root <path>]
   template-bundle <export|committed-tree|verify> [options]
@@ -222,9 +221,6 @@ fn main() {
     }
     if args.len() >= 2 && args[1] == agent_canon::codex_agent_role_eval::SELECTOR {
         std::process::exit(agent_canon::codex_agent_role_eval::run(&args[2..]));
-    }
-    if args.len() >= 2 && args[1] == "chatgpt-codex-route" {
-        std::process::exit(agent_canon::chatgpt_codex_routing::run_cli(&args[2..]));
     }
 
     if args.len() >= 2 && args[1] == "check-dependency-headers" {
