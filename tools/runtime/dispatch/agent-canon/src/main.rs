@@ -49,7 +49,7 @@ mod surface_manifest;
 mod token_footprints;
 
 use agent_canon::{
-    catalog, codex_runtime_summary, entrypoint_composer, export_agent_loop_traces, formal_proof,
+    catalog, codex_runtime_summary, entrypoint_composer, export_agent_loop_traces, open_ontology,
     native_release, report_artifact_checks, run_evaluation, template_bundle,
     theorem_graph_circularity_check, tool_proof_coverage,
 };
@@ -86,7 +86,6 @@ Commands:
   historical-skill-usage-read --path <skill_usage.jsonl>
   issue-sync [--repo OWNER/REPO] [--issue-url URL] [options]
   eval-accumulation-check [--root ROOT] [--runtime-root ROOT] [--family-registry PATH] [--format text|json] [--compact-out PATH]
-  formal-proof (--claim CLAIM|--claim-file PATH|--python-symbol PATH::QUALNAME) [options]
   formal-proof ontology <prepare|verify|preview> [options]
   check-semantic-responsibility-contract [paths...] [--root ROOT] [--template TEMPLATE] [--instance INSTANCE] [--artifact-root ARTIFACT_ROOT] [--format text|json]
   save-experiment-result-annex --raw-dir PATH [--annex-repo PATH] [options]
@@ -218,8 +217,18 @@ fn main() {
         std::process::exit(semantic_responsibility::run(&args[2..]));
     }
 
-    if args.len() >= 2 && args[1] == formal_proof::SELECTOR {
-        std::process::exit(formal_proof::run(&args[2..]));
+    if args.get(1).is_some_and(|arg| arg == "formal-proof") {
+        match args.get(2).map(String::as_str) {
+            Some("ontology") => std::process::exit(open_ontology::run(&args[3..])),
+            None => std::process::exit(open_ontology::run(&[])),
+            Some("-h" | "--help" | "help") if args.len() == 3 => {
+                std::process::exit(open_ontology::run(&args[2..]))
+            }
+            _ => {
+                eprintln!("usage: agent-canon formal-proof ontology <prepare|verify|preview> [options]");
+                std::process::exit(2);
+            }
+        }
     }
 
     if args.len() >= 2 && args[1] == "github-status-lifecycle" {

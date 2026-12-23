@@ -293,14 +293,14 @@ entries:
 
   - id: formal-proof
     public: true
-    summary: Builds mathematical or Python AST-sourced proof scaffolds and optionally verifies selected RDF/OWL claims and read-only ontology previews with pinned Open Ontologies and Lean checkers.
-    path: tools/runtime/dispatch/agent-canon/src/formal_proof.rs
+    summary: Verifies selected RDF/OWL claims and read-only ontology previews with pinned Open Ontologies and Lean checkers.
+    path: tools/runtime/dispatch/agent-canon/src/open_ontology.rs
     family: agent_tools
     role: helper
     status: canonical
     audience: skill
     placement: skill_helper
-    command: tools/bin/agent-canon formal-proof
+    command: tools/bin/agent-canon formal-proof ontology
     dispatch:
       runtime: rust
       argv: [tools/bin/agent-canon, formal-proof]
@@ -325,7 +325,6 @@ entries:
       - documents/tools/lean_capability_matrix.md
       - references/agent-canon-technology-bibliography.md
     tests:
-      - tests/agent_tools/test_formal_proof.py
       - tools/runtime/dispatch/agent-canon/tests/open_ontology_acceptance.rs
 
   - id: tool-proof-coverage

@@ -54,7 +54,6 @@ pub mod docs;
 pub mod entrypoint_composer;
 pub mod experiment_identity;
 pub mod export_agent_loop_traces;
-pub mod formal_proof;
 pub mod git_read;
 pub mod github_status_lifecycle;
 pub mod historical_skill_usage;
