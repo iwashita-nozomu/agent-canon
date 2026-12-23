@@ -1,4 +1,4 @@
-"""The host lends exactly one read-only project to a command."""
+"""The host lends exactly one project to a command."""
 
 import subprocess
 from pathlib import Path
@@ -22,23 +22,22 @@ def test_unsafe_root_rejected_before_mount(tmp_path: Path, bad: str) -> None:
     assert "target_root_invalid" in result.stderr
 
 
-def test_child_root_argument_is_opaque(tmp_path: Path) -> None:
+def test_current_directory_with_spaces(tmp_path: Path) -> None:
     project = tmp_path / "project with spaces"
     project.mkdir()
     result = subprocess.run(
         ["bash", "-c", """
 source "$1"
 AGENT_CANON_CONTROL_ROOT=$PWD
-command_args=(exec --root "$2" -- agent-canon --root /)
-_agent_canon_rewrite_target_args || exit $?
-printf '%s\\n' "$AGENT_CANON_TARGET_HOST_ROOT" "${command_args[2]}" "${command_args[6]}"
+cd "$2"
+_agent_canon_request_root "$(pwd -P)" || exit $?
+printf "%s\\n" "$AGENT_CANON_TARGET_HOST_ROOT" "$AGENT_CANON_TARGET_CONTAINER_ROOT"
 """, "test", str(ADAPTER), str(project)],
         cwd=tmp_path, text=True, capture_output=True, check=True,
     )
-    source, destination, child = result.stdout.splitlines()
+    source, destination = result.stdout.splitlines()
     assert source == str(project.resolve())
     assert destination.startswith("/targets/")
-    assert child == "/"
 
 
 def test_git_metadata_failure_is_not_a_successful_empty_plan(tmp_path: Path) -> None:
@@ -134,3 +133,22 @@ def test_rollback_metadata_allows_retired_checkout(tmp_path: Path) -> None:
     assert result.returncode == 0, result.stderr
     assert not missing.exists()
     assert not (tmp_path / "projection.tsv").exists()
+
+
+@pytest.mark.parametrize("security,expected", [
+    ("name=seccomp,name=rootless", "0:0"),
+    ("name=seccomp", "1234:4321"),
+])
+def test_bind_identity_uses_daemon_namespace(security: str, expected: str) -> None:
+    result = subprocess.run(
+        ["bash", "-c", """
+source "$1"
+docker_info() { echo "$fixture_security"; }
+id() { if [[ "$1" == -u ]]; then echo 1234; else echo 4321; fi; }
+fixture_security=$2
+AGENT_CANON_DOCKER_CMD=docker_info
+_agent_canon_caller_user
+""", "test", str(ADAPTER), security],
+        check=True, text=True, capture_output=True,
+    )
+    assert result.stdout == expected

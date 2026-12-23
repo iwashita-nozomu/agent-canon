@@ -37,7 +37,7 @@ parent workspace.
 Use a catalog ID for a typed public tool command:
 
 ```bash
-"$BOOTSTRAP" "${COMMON[@]}" tool run --root "$TARGET" route -- --list
+"$BOOTSTRAP" "${COMMON[@]}" tool run route -- --list
 ```
 
 Use the explicit argv-only route for a caller-selected command. The command
@@ -45,13 +45,13 @@ runs inside the resident tool container with the target as its working
 directory:
 
 ```bash
-"$BOOTSTRAP" "${COMMON[@]}" exec --root "$TARGET" -- \
+"$BOOTSTRAP" "${COMMON[@]}" exec -- \
   agent-canon graph build --root . --profile default --format json
-"$BOOTSTRAP" "${COMMON[@]}" exec --root "$TARGET" -- \
+"$BOOTSTRAP" "${COMMON[@]}" exec -- \
   agent-canon graph status --root . --profile default --format json
-"$BOOTSTRAP" "${COMMON[@]}" exec --root "$TARGET" -- \
+"$BOOTSTRAP" "${COMMON[@]}" exec -- \
   agent-canon graph query --root . --profile default --all --format json
-"$BOOTSTRAP" "${COMMON[@]}" exec --root "$TARGET" -- \
+"$BOOTSTRAP" "${COMMON[@]}" exec -- \
   agent-canon graph context --root . --profile default --path README.md --format json
 ```
 
@@ -76,7 +76,7 @@ starting Codex.
 ## Evaluation and archive
 
 ```bash
-"$BOOTSTRAP" "${COMMON[@]}" eval collect --root "$TARGET" --run-id <run-id>
+"$BOOTSTRAP" "${COMMON[@]}" eval collect --run-id <run-id>
 ```
 
 Collection runs the registered producers inside the tool image. Use the

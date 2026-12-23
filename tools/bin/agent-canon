@@ -70,10 +70,11 @@ for native_bin in "${native_candidates[@]}"; do
   if [ "$tool_run" -eq 1 ]; then
     exec env \
       AGENT_CANON_CONTROL_PARENT_ROOT="$control_root" \
+      AGENT_CANON_TARGET_ROOT="$(pwd -P)" \
       AGENT_CANON_RUNTIME_ROOT="$runtime_root" \
       AGENT_CANON_SOURCE_ROOT="$canon_root" \
       PYTHONDONTWRITEBYTECODE=1 \
-      "$native_bin" tool run --root "$canon_root" "$@"
+      "$native_bin" tool run "$@"
   fi
   exec env \
     AGENT_CANON_SOURCE_ROOT="$canon_root" \

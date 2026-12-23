@@ -373,7 +373,12 @@ fn parse_operation_args(operation: &str, args: &[String]) -> Result<ParsedOperat
                 flags.insert(token.clone());
                 index += 1;
             }
-            "--root" | "--request-json" | "--target-digest" | "--mode" | "--image-ref"
+            "--root" if operation == "template" => {
+                let value = args.get(index + 1).ok_or_else(|| BootstrapError::new("invalid_arguments", "missing template root"))?;
+                options.insert(token.clone(), value.clone());
+                index += 2;
+            }
+            "--request-json" | "--target-digest" | "--mode" | "--image-ref"
             | "--remote" | "--repository-id" | "--project-root" | "--event" | "--profile"
             | "--output" | "--run-id" | "--task-id" | "--outcome" => {
                 let value = args.get(index + 1).ok_or_else(|| {
@@ -1753,7 +1758,7 @@ impl BootstrapRuntime {
     }
 
     fn target_record(&self, root: &Path, mode: &str) -> Result<Value> {
-        if mode != "read-only" {
+        if !matches!(mode, "read-only" | "read-write") {
             return Err(BootstrapError::new(
                 "invalid_target_mode",
                 format!("unsupported target mode: {mode}"),
@@ -1835,7 +1840,7 @@ impl BootstrapRuntime {
             return Ok(());
         };
         if target.get("root").and_then(Value::as_str) != actual.to_str()
-            || target.get("mode").and_then(Value::as_str) != Some("read-only")
+            || !matches!(target.get("mode").and_then(Value::as_str), Some("read-only" | "read-write"))
         {
             return Err(BootstrapError::new(
                 "target_mount_invalid",
@@ -1965,6 +1970,7 @@ impl BootstrapRuntime {
         state: &mut Value,
         task_id: &str,
         target_root: Option<&Path>,
+        mode: &str,
         process_owned: bool,
     ) -> Result<(Value, Option<cap_std::fs::File>)> {
         validate_safe_id(task_id, "invalid_identifier")?;
@@ -2006,7 +2012,7 @@ impl BootstrapRuntime {
             ));
         }
         let target = target_root
-            .map(|root| self.target_record(root, "read-only"))
+            .map(|root| self.target_record(root, mode))
             .transpose()?;
         let target = if let Some(target) = target {
             let digest = target
@@ -2109,9 +2115,7 @@ impl BootstrapRuntime {
 
     fn admit_task(&self, options: &BTreeMap<String, String>) -> Result<Value> {
         let task_id = required_option(options, "--task-id")?;
-        let target_root = options
-            .get("--root")
-            .map(|value| PathBuf::from(value.as_str()));
+        let target_root = env::var_os("AGENT_CANON_TARGET_CONTAINER_ROOT").map(PathBuf::from);
         self.locked(|| {
             let mut state = self.read_state()?;
             let before = state
@@ -2120,7 +2124,7 @@ impl BootstrapRuntime {
                 .unwrap_or("uninstalled")
                 .to_string();
             let (task, lease) =
-                self.admit_task_locked(&mut state, task_id, target_root.as_deref(), false)?;
+                self.admit_task_locked(&mut state, task_id, target_root.as_deref(), "read-only", false)?;
             if lease.is_some() {
                 return Err(BootstrapError::new(
                     "task_lease_scope_invalid",
@@ -2194,16 +2198,7 @@ impl BootstrapRuntime {
         args: &CliArgs,
     ) -> Result<(PathBuf, Vec<String>, BTreeMap<String, String>)> {
         let Some(raw) = args.options.get("--request-json") else {
-            let root = args
-                .options
-                .get("--root")
-                .map(|value| PathBuf::from(value.as_str()))
-                .ok_or_else(|| {
-                    BootstrapError::new(
-                        "invalid_arguments",
-                        "exec requires --root or --request-json",
-                    )
-                })?;
+            let root = request_directory()?;
             let environment = args
                 .options
                 .iter()
@@ -2288,7 +2283,7 @@ impl BootstrapRuntime {
                 "target digest handoff is invalid",
             ));
         }
-        let target = self.target_record(Path::new(&format!("/targets/{target_digest}")), "read-only")?;
+        let target = self.target_record(Path::new(&format!("/targets/{target_digest}")), "read-write")?;
         let host_target = absolute_path(Path::new(request_string(&request, "target_root")?))?;
         let host_root = target
             .get("host_root")
@@ -2489,12 +2484,12 @@ impl BootstrapRuntime {
         }
         validate_tool_argv(&argv)?;
         self.locked(|| {
-        let requested = self.target_record(&root, "read-only")?;
+        let requested = self.target_record(&root, "read-write")?;
         let mut state = self.read_state()?;
         let digest = requested["digest"].as_str().unwrap_or_default().to_owned();
         let task_id = format!("exec-{}", random_hex(6)?);
         let before = state.get("state").and_then(Value::as_str).unwrap_or("ready").to_string();
-        let (_task, lease) = self.admit_task_locked(&mut state, &task_id, Some(&root), true)?;
+        let (_task, lease) = self.admit_task_locked(&mut state, &task_id, Some(&root), "read-write", true)?;
         let lease = lease.ok_or_else(|| BootstrapError::new("task_lease_scope_invalid", "exec admission did not return its process lease"))?;
         let container_id = env::var("AGENT_CANON_CONTAINER_ID").ok().filter(|value| !value.is_empty()).ok_or_else(|| {
             BootstrapError::new("container_control_missing_identity", "resident container identity was not provided")
@@ -2596,7 +2591,7 @@ impl BootstrapRuntime {
     fn tool_run(&self, args: &CliArgs) -> Result<Value> {
         let catalog_id = required_option(&args.options, "--catalog-id")?;
         validate_safe_id(catalog_id, "invalid_identifier")?;
-        let target = self.target_record(Path::new(required_option(&args.options, "--root")?), "read-only")?;
+        let target = self.target_record(&request_directory()?, "read-write")?;
         if args.remainder.is_empty() {
             return Err(BootstrapError::new(
                 "argv_required",
@@ -2605,14 +2600,6 @@ impl BootstrapRuntime {
         }
         let mut nested = args.clone();
         nested.operation = "exec".to_string();
-        nested.options.insert(
-            "--root".to_string(),
-            target
-                .get("root")
-                .and_then(Value::as_str)
-                .unwrap_or_default()
-                .to_string(),
-        );
         if !args.options.contains_key("--request-json")
             && !args.options.contains_key("--env-AGENT_CANON_OUTPUT_ROOT")
         {
@@ -2748,7 +2735,6 @@ impl BootstrapRuntime {
     }
 
     fn eval_collect(&self, options: &BTreeMap<String, String>) -> Result<Value> {
-        let root_arg = required_option(options, "--root")?;
         let run_id = required_option(options, "--run-id")?;
         validate_safe_id(run_id, "eval_collection_invalid")?;
         let spool = self.paths.spool.join(run_id);
@@ -2768,11 +2754,7 @@ impl BootstrapRuntime {
         let exchange = exchange_task.join(&exchange_nonce);
         let exchange_runtime =
             format!("{CONTAINER_RUNTIME_DESTINATION}/exchange/tasks/{task_id}/{exchange_nonce}");
-        let target_root = env::var("AGENT_CANON_TARGET_CONTAINER_ROOT")
-            .ok()
-            .filter(|value| !value.is_empty())
-            .unwrap_or_else(|| root_arg.to_string());
-        let target_path = PathBuf::from(target_root);
+        let target_path = request_directory()?;
         self.locked(|| {
             if fs::symlink_metadata(&spool).is_ok() {
                 return Err(BootstrapError::new("eval_spool_exists", format!("eval spool already exists: {run_id}")));
@@ -2783,7 +2765,7 @@ impl BootstrapRuntime {
             let source = target_path.clone();
             let source_filesystem_root = self.target_namespace.physical_path(&source);
             let before_source = source_snapshot(&source_filesystem_root)?;
-            let (_task, lease) = self.admit_task_locked(&mut state, &task_id, Some(&source), true)?;
+            let (_task, lease) = self.admit_task_locked(&mut state, &task_id, Some(&source), "read-only", true)?;
             let lease = lease.ok_or_else(|| BootstrapError::new("task_lease_scope_invalid", "eval admission did not return its process lease"))?;
             self.fs.ensure_directory(&spool, 0o700)?;
             for directory in [&self.paths.runtime_root.join("exchange"), &self.paths.runtime_root.join("exchange/tasks"), &exchange_task, &exchange] {
@@ -3199,6 +3181,13 @@ fn validate_safe_id(value: &str, code: &str) -> Result<()> {
         ));
     }
     Ok(())
+}
+
+fn request_directory() -> Result<PathBuf> {
+    env::var_os("AGENT_CANON_TARGET_CONTAINER_ROOT")
+        .filter(|root| !root.is_empty())
+        .map(PathBuf::from)
+        .ok_or_else(|| BootstrapError::new("target_root_invalid", "missing working directory mount"))
 }
 
 fn validate_tool_argv(argv: &[String]) -> Result<()> {
@@ -4343,7 +4332,7 @@ mod tests {
                 let (task, worker_lease) =
                     fixture
                         .runtime
-                        .admit_task_locked(&mut state, "worker-task", None, true)?;
+                        .admit_task_locked(&mut state, "worker-task", None, "read-only", true)?;
                 assert_eq!(task["state"], "active");
                 assert!(worker_lease.is_some());
                 assert!(fixture
@@ -4767,8 +4756,8 @@ printf 'ACCUMULATED_AGENT_EVAL_PRODUCERS=1\nACCUMULATED_AGENT_EVAL=pass\n'
             "AGENT_CANON_NATIVE_BIN",
             format!("{CONTAINER_RUNTIME_DESTINATION}/collector.sh"),
         );
+        env::set_var("AGENT_CANON_TARGET_CONTAINER_ROOT", &logical);
         let result = fixture.runtime.eval_collect(&BTreeMap::from([
-            ("--root".into(), logical.to_string_lossy().into_owned()),
             ("--run-id".into(), "native-delivery".into()),
         ]));
         let spool = fixture.runtime.paths.spool.join("native-delivery");

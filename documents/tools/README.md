@@ -27,9 +27,9 @@ project commands.
 ## Public command routes
 
 - Compare committed source with `git diff --stat BASE HEAD -- src`. For a compressed snapshot size, use `git archive --format=tar REV -- src | gzip -n -6 | wc -c` with identical paths and tools for both revisions. This is archive size, not a code-quality score or the historical v2 measurement.
-- `bootstrap.sh ... tool run --root <target> <catalog-id> -- <args...>` runs a
+- `bootstrap.sh ... tool run <catalog-id> -- <args...>` runs a
   typed catalog entry through the authenticated runtime.
-- `bootstrap.sh ... exec --root <target> -- <argv...>` runs an explicit argv
+- `bootstrap.sh ... exec -- <argv...>` runs an explicit argv
   command selected by the caller.
 - `bootstrap.sh ... eval collect` and `eval sync` own evaluation collection and
   publication to `agent-canon-log`.
@@ -48,7 +48,7 @@ global Python executable, or Host Cargo fallback.
 | runtime artifact and bootstrap boundaries | Rust `runtime_paths.rs`, `runtime_boundary.rs`, `bootstrap_runtime.rs` |
 | eval and archive | [Eval commands and evidence](../../eval/definitions/README.md), native `runtime-log-archive-git` and `codex-runtime-summary` |
 | docs and structure | Rust `agent-canon docs`, `repo-structure-contract` |
-| Skill loading | `bootstrap.sh ... tool run --root <project> skill-document-reader -- ...` via the persistent AgentCanon tool container (bounded UTF-8 chunks) |
+| Skill loading | `bootstrap.sh ... tool run skill-document-reader -- ...` via the persistent AgentCanon tool container (bounded UTF-8 chunks) |
 | review and completion | native Codex collaboration, selected review Skills, Git and delivery readback |
 
 Each tool that writes requires an external runtime/output root or an explicit

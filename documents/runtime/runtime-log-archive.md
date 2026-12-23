@@ -98,7 +98,7 @@ failure status.
 The receipt ToolCall keeps the AgentCanon source root (the owner of
 `bootstrap.sh` and the resident image) separate from the registered product
 target root taken from `checkout_identity.git_root`; the generated command uses
-`<agentcanon_source_root>/bootstrap.sh ... tool run --root <target_root>
+`<agentcanon_source_root>/bootstrap.sh ... tool run
 issue-sync ...`.
 Online Issue reads remain on the host publisher's GitHub route; the resident
 `issue-sync` entry accepts only body-free receipt preflight, stage, and
@@ -237,7 +237,7 @@ The supported user route is:
 
 ```bash
 ./bootstrap.sh --control-parent-root <root> \
-  eval collect --root <project-root> --run-id <run-id>
+  eval collect --run-id <run-id>
 ./bootstrap.sh --control-parent-root <root> \
   eval sync --run-id <run-id>
 ```

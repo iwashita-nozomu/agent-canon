@@ -82,7 +82,7 @@ is callable through the namespaced route using its typed descriptor:
 /absolute/path/to/agent-canon/bootstrap.sh \
   --repository-root /absolute/path/to/agent-canon \
   --control-parent-root <authorized-control-root> \
-  tool run --root <project-root> <catalog-id> -- <args...>
+  tool run <catalog-id> -- <args...>
 ```
 
 Catalog-declared native CLI commands use the same route and execute their fixed
@@ -117,7 +117,7 @@ caller-selected direct command, use the argv-only route:
 
 ```bash
 ./bootstrap.sh --control-parent-root <root> \
-  exec --root <project> -- <existing-command> <args...>
+  exec -- <existing-command> <args...>
 ```
 
 ## Source maintenance guides
@@ -150,7 +150,7 @@ catalog/checker owners rather than adding a second README registry.
 | eval archive structure | `tools/bin/agent-canon eval-accumulation-check` |
 | path-risk/profile selection | `tools/bin/agent-canon classify-path-risk` |
 | Markdown/links/Mermaid | `tools/bin/agent-canon docs check` |
-| bounded Skill reading | `bootstrap.sh ... tool run --root <project> skill-document-reader -- ...` (shared tool container) |
+| bounded Skill reading | `bootstrap.sh ... tool run skill-document-reader -- ...` (shared tool container) |
 
 ## Artifact and archive route
 

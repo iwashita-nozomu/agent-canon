@@ -16,7 +16,7 @@ The source checkout supplies host Bash/Git/Docker bootstrap; the shared image ru
 
 ## Host/container activation boundary
 
-Host shell owns Docker, source Git, systemd and credentials. Lifecycle commands use the resident. Commands with a project root use a temporary container from the active image with the same limits and state volume. Only that request sees the project and its linked Git metadata, mounted read-only. The resident holds no project mounts. See [the source transition](#install-source-transition).
+Host shell owns Docker, source Git, systemd and credentials. Lifecycle commands use the resident. Commands with a project root use a temporary container from the active image with the same limits and state volume. The request mounts the current working directory. Git metadata stays read-only. The resident holds no project mounts. See [the source transition](#install-source-transition).
 
 ## One command family
 
@@ -27,14 +27,14 @@ Use the [installed source entrypoint](../../README.md#quick-install) and explici
 | Reconstruct, reconcile local source, refresh remote source | `install`, `update`, `sync --install-root <install-root>` |
 | Activate or diagnose | `start`, `status` |
 | Prepare or launch isolated Codex | `codex prepare`, `codex launch --project-root <project-root>` |
-| Run catalog tool | `tool run --root <project-root> <catalog-id> -- <args...>` |
+| Run catalog tool | `tool run <catalog-id> -- <args...>` |
 | Archive selected eval | `eval collect`, `eval sync` |
 | Manage scheduler | `scheduler enable`, `scheduler disable`, `scheduler status` |
 | Retire or recover | `stop`, `rollback`, `gc [--dry-run]`, `uninstall` |
 
-Only explicit read-only targets are supported; use native diff/output and host Git publication for authoring. Linked worktrees bind their common Git directory read-only at its original path. Outputs/build directories stay checkout-local or in an explicitly named run-specific external mount; shared data/cache writes require parent-owned scope and concurrency coordination. Pass the project with `--root`. project `--skip-build` changes only build reuse.
+Run `exec` and `tool run` from the working directory. Both can write there. The host maps the calling user to UID and GID 0 inside rootless Docker and uses the caller IDs on rootful Docker. Eval collection and trusted hooks use read-only project mounts.
 
-Installation prepares the image before replacing the owned resident. The named volume retains receipts, spool, archive and cache. Run `exec --root /path/to/project -- agent-canon --version` directly. Switching projects leaves the resident unchanged.
+Installation prepares the image before replacing the owned resident. The named volume retains receipts, spool, archive and cache. Run `exec -- agent-canon --version` directly. Switching projects leaves the resident unchanged.
 
 Before create, the host exclusively publishes `.runtime/source-sync/source-sync.json`; its directory is read-only at `/var/lib/agent-canon/source-sync`, not in `container-state`. Schema `agent-canon.source-sync.v1` requires `status`, `code`, `updated_at`, `source_root`, `remote`, `remote_url`, `branch`, `source_head`, `source_tree`; `failure` is present only for failure. Invalid/legacy values are unavailable until the next atomic host transition.
 

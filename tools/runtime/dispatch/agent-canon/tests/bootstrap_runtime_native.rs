@@ -144,10 +144,8 @@ fn task_admission_uses_the_request_root_and_shares_gc_state() {
             "admit",
             "--task-id",
             "fixture-task",
-            "--root",
-            target.to_str().unwrap(),
         ],
-        &[],
+        &[("AGENT_CANON_TARGET_CONTAINER_ROOT", target.to_str().unwrap())],
     );
     assert!(
         admitted.status.success(),
@@ -194,7 +192,7 @@ fn structured_exec_requires_the_authenticated_target_digest() {
 #[test]
 fn exec_rejects_project_commands_before_target_admission() {
     let fixture = Fixture::new();
-    let output = fixture.run(&["exec", "--root", "/tmp", "--", "/bin/false"], &[]);
+    let output = fixture.run(&["exec", "--", "/bin/false"], &[("AGENT_CANON_TARGET_CONTAINER_ROOT", "/tmp")]);
     assert_eq!(output.status.code(), Some(2));
     assert_eq!(payload(&output)["code"], "tool_plane_command_rejected");
     assert!(!fixture.runtime.join("tasks").join("exec-").exists());

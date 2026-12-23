@@ -38,7 +38,7 @@ Run Quarto's Pandoc in the [shared runtime](agent-canon-bootstrap.md).
 ``` bash
 # Choose a new output filename for each render.
 OUTPUT=/var/lib/agent-canon/runtime/tool-output/paper.html
-"$BOOTSTRAP" "${COMMON[@]}" tool run --root "$PROJECT_ROOT" quarto -- \
+"$BOOTSTRAP" "${COMMON[@]}" tool run quarto -- \
   pandoc "$MANUSCRIPT" \
   --citeproc \
   --bibliography "$BIBLIOGRAPHY" \

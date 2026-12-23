@@ -19,7 +19,7 @@ moved here.
 
 ## Skill document reader
 
-`bootstrap.sh ... tool run --root <project> skill-document-reader -- ...`
+`bootstrap.sh ... tool run skill-document-reader -- ...`
 is the runtime entrypoint. Branch selection follows
 [Owner-First Read Trace](../../../agents/skills/agent-orchestration.md#owner-first-read-trace).
 

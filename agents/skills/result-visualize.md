@@ -43,6 +43,6 @@ retain converter diagnostics on failure.
 
 ```bash
 OUTPUT=/var/lib/agent-canon/runtime/tool-output/<figure-id>.svg
-"$BOOTSTRAP" "${COMMON[@]}" tool run --root "$PROJECT_ROOT" vl-convert -- \
+"$BOOTSTRAP" "${COMMON[@]}" tool run vl-convert -- \
   vl2svg --input "$SPEC" --output "$OUTPUT" --vl-version 6.1
 ```

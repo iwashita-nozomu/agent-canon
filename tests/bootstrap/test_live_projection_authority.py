@@ -25,9 +25,9 @@ pytestmark = pytest.mark.skipif(
 PROJECTIONS = ("mounts.toml", "mounts.tsv", "rollback-plan.tsv", "rollback-mounts.tsv")
 
 
-def run(*arguments: str, env: dict[str, str] | None = None) -> str:
+def run(*arguments: str, cwd: Path | None = None, env: dict[str, str] | None = None) -> str:
     result = subprocess.run(
-        arguments, capture_output=True, text=True, check=False, timeout=900, env=env
+        arguments, capture_output=True, text=True, check=False, timeout=900, cwd=cwd, env=env
     )
     assert result.returncode == 0, (
         f"{arguments!r}\nexit={result.returncode}\n{result.stdout}\n{result.stderr}"
@@ -35,7 +35,7 @@ def run(*arguments: str, env: dict[str, str] | None = None) -> str:
     return result.stdout
 
 
-def bootstrap(source: Path, control: Path, *arguments: str) -> str:
+def bootstrap(source: Path, control: Path, *arguments: str, cwd: Path | None = None) -> str:
     return run(
         "bash",
         str(source / "bootstrap.sh"),
@@ -44,6 +44,7 @@ def bootstrap(source: Path, control: Path, *arguments: str) -> str:
         "--control-parent-root",
         str(control),
         *arguments,
+        cwd=cwd,
         env={**os.environ, "AGENT_CANON_DOCKER": DOCKER},
     )
 
@@ -200,9 +201,17 @@ def test_requests_do_not_change_the_anchor_projection(
                     path.write_bytes(contents)
 
         for path in targets.values():
-            result = bootstrap(anchor, control, "exec", "--root", str(path),
-                               "--", "agent-canon", "--version")
+            result = bootstrap(anchor, control, "exec",
+                               "--", "agent-canon", "--version", cwd=path)
             assert json.loads(result)["details"]["exit"] == 0
+            (path / "chart.json").write_text(
+                json.dumps({"data": {"values": [{"x": 1}]}, "mark": "point",
+                            "encoding": {"x": {"field": "x", "type": "quantitative"}}}),
+                encoding="utf-8",
+            )
+            bootstrap(anchor, control, "tool", "run", "vl-convert", "--",
+                      "vl2svg", "--input", "chart.json", "--output", "chart.svg", cwd=path)
+            assert "<svg" in (path / "chart.svg").read_text(encoding="utf-8")
             assert readback(anchor, control, {})["id"] == initial["id"]
             assert readback(topic, control, {})["id"] == initial["id"]
         for source in (anchor, topic):

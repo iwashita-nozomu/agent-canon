@@ -1098,8 +1098,6 @@ fn bootstrap_command(
         "--control-parent-root".to_owned(),
         control.display().to_string(),
         "exec".to_owned(),
-        "--root".to_owned(),
-        target_root.display().to_string(),
         "--target-digest".to_owned(),
         target_digest,
         "--request-json".to_owned(),
@@ -1380,7 +1378,7 @@ fn run_spec(
     )?;
     run_process(
         &command,
-        root,
+        roots.first().ok_or_else(|| DispatchError::new("missing-target-root", "cwd"))?,
         &child_environment,
         ["inherited", "inherited", "inherited"],
         "bootstrap-exec-failed",
@@ -1389,8 +1387,10 @@ fn run_spec(
 }
 
 fn parse_run(args: &[String]) -> Result<(PathBuf, String, Vec<String>), DispatchError> {
-    let mut root =
-        env::current_dir().map_err(|error| DispatchError::new("invalid-cwd", error.to_string()))?;
+    let mut root = match nonempty_env("AGENT_CANON_SOURCE_ROOT") {
+        Some(source) => PathBuf::from(source),
+        None => env::current_dir().map_err(|error| DispatchError::new("invalid-cwd", error.to_string()))?,
+    };
     let mut index = 0;
     while index < args.len() && args[index] != "--" {
         let token = &args[index];

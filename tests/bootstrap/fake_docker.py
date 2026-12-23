@@ -419,7 +419,7 @@ def _run_source_free_resident_native(
             destination = mount.get("Destination", "")
             if (
                 mount.get("Type") == "bind"
-                and mount.get("RW") is False
+                and (mount.get("RW") is False or any(op in command for op in ("exec", "tool")))
                 and destination.startswith("/targets/")
             ):
                 process_arguments.extend(

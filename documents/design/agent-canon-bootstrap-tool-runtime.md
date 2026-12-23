@@ -56,7 +56,7 @@ The native CLI bypasses `bootstrap.sh`; [operator routes](../runtime/bootstrap-r
 
 Install/update/status create or read back verified image/resident state. Sync holds `replacement.lock` once, fetches `origin main`, resets installed `main` with `checkout --force -B main FETCH_HEAD`, selects source-sync/env-key state and changes owned resident, links or timer only if needed. GC dry-run does no setup/chmod; real GC under the lock deletes only stale owned exact IDs/references and joins Host and resident GC in the receipt.
 
-The host binds the selected project to `/targets/<digest>` only in a disposable worker. The controller checks the request against that mount. [Request tests](../../tests/bootstrap/test_request_root.py) cover root validation and shared Git metadata.
+The host binds the selected project to `/targets/<digest>` in a disposable worker for the duration of each command. The controller checks the request against that mount. [Request tests](../../tests/bootstrap/test_request_root.py) cover root validation and shared Git metadata.
 
 ## Bootstrap Manifest
 
@@ -143,7 +143,7 @@ stale/replayed/mismatched response は受理しません。
 
 ## Mutation Capability
 
-Analysis runs with source read-only; explicit target writes need their own capability. `RuntimeArtifactBoundary` atomically publishes to authorized external/declared roots and refuses implicit source-local output. Only `runtime_spool_boundary` admits archive transaction locks/spool in approved external runtime or the exact bootstrap-owned `<source>/.runtime/{locks,spool}`. Other source children, other roots, symlinks and `.runtime/archive/` stay denied; archive/report output targets the explicit external archive clone.
+Explicit tool commands can write in their working directory. Evaluation and hook mounts stay read-only. `RuntimeArtifactBoundary` atomically publishes to authorized external/declared roots and refuses implicit source-local output. Only `runtime_spool_boundary` admits archive transaction locks/spool in approved external runtime or the exact bootstrap-owned `<source>/.runtime/{locks,spool}`. Other source children, other roots, symlinks and `.runtime/archive/` stay denied; archive/report output targets the explicit external archive clone.
 
 ## Skill Installation
 

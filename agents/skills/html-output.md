@@ -31,7 +31,7 @@ PROJECT_ROOT=/path/to/project
 SOURCE=reports/example.qmd
 OUTPUT_DIR=/var/lib/agent-canon/runtime/tool-output
 OUTPUT_NAME=report-unique
-"$BOOTSTRAP" "${COMMON[@]}" tool run --root "$PROJECT_ROOT" quarto -- \
+"$BOOTSTRAP" "${COMMON[@]}" tool run quarto -- \
   render "$SOURCE" --to html --no-execute \
   --output-dir "$OUTPUT_DIR" --output "${OUTPUT_NAME}.html"
 ```

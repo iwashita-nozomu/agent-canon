@@ -33,7 +33,7 @@ if ! command -v flock >/dev/null; then
   grep -q replacement_lock_unavailable "$sandbox/error"
   exit 0
 fi
-args=(exec --root "$sandbox/control" -- agent-canon --local-build --image-ref a --help "" "a b")
+args=(exec -- agent-canon --local-build --image-ref a --help "" "a b")
 host "${args[@]}"
 printf '%s\0' exec "${args[@]}" | cmp - "$sandbox/argv"
 for invalid in '--unknown run' '--run-id one --run-id two' '--run-id' '--run-id --run-id' ''; do

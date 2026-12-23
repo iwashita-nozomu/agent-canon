@@ -31,10 +31,17 @@ AGENT_CANON_CODEX_HOME_DESTINATION=/var/lib/agent-canon/codex-home
 AGENT_CANON_PRIVATE_LOG_DESTINATION=/var/lib/agent-canon/private-log
 AGENT_CANON_SOURCE_SYNC_DESTINATION=/var/lib/agent-canon/source-sync
 AGENT_CANON_PRIVATE_LOG_ROOT=
-unset AGENT_CANON_TARGET_HOST_ROOT AGENT_CANON_TARGET_CONTAINER_ROOT AGENT_CANON_TARGET_DIGEST
+unset project_write AGENT_CANON_TARGET_HOST_ROOT AGENT_CANON_TARGET_CONTAINER_ROOT AGENT_CANON_TARGET_DIGEST
 AGENT_CANON_STATE_VOLUME_NAME=
 
 _agent_canon_caller_user() {
+  # Rootless Docker maps container 0:0 to the unprivileged daemon owner.
+  local security
+  security=$("$AGENT_CANON_DOCKER_CMD" info --format "{{join .SecurityOptions \",\"}}" 2>/dev/null || true)
+  if [[ ",$security," == *,name=rootless,* ]]; then
+    printf "0:0"
+    return
+  fi
   local caller_uid caller_gid
   caller_uid=$(id -u)
   caller_gid=$(id -g)
@@ -78,7 +85,7 @@ USAGE
   if [[ "$operation" == install || "$operation" == update ]]; then
     printf '\n  --local-build  Build a missing environment image directly from source.\n'
   elif [[ "$operation" == exec ]]; then
-    printf '\n  exec --root PATH -- COMMAND [ARGS...]  Pass all arguments after -- to the tool.\n'
+    printf '\n  exec -- COMMAND [ARGS...]  Pass all arguments after -- to the tool.\n'
   elif [[ "$operation" == codex ]]; then
     printf '\n  codex lean-skills [--with-setup]  Install or update official Lean skills in the selected host Codex home.\n'
     printf '  codex external-skills <provider>   Install or update one registered external skill pack.\n'
@@ -583,23 +590,6 @@ _agent_canon_request_root() {
   AGENT_CANON_TARGET_CONTAINER_ROOT="/targets/$AGENT_CANON_TARGET_DIGEST"
 }
 
-_agent_canon_rewrite_target_args() {
-  local index=1 found=0
-  while ((index < ${#command_args[@]})); do
-    case "${command_args[index]}" in
-      --) break ;;
-      --root)
-        ((found == 0)) || { _agent_canon_json_error argument_duplicate "duplicate --root"; return 2; }
-        index=$((index+1))
-        _agent_canon_request_root "${command_args[index]:-}" || return $?
-        command_args[index]=$AGENT_CANON_TARGET_CONTAINER_ROOT
-        found=1 ;;
-      --request-json|--target-digest|--env-*|--run-id|--catalog-id|--task-id) index=$((index+1)) ;;
-    esac
-    index=$((index+1))
-  done
-}
-
 _agent_canon_exec_is_structured_request() {
   local index=1 token
   while ((index < ${#command_args[@]})); do
@@ -739,8 +729,7 @@ _agent_canon_init_state_volume() {
      "$label_control" == "$(_agent_canon_control_digest)" &&
      "$label_state" == controller-v1 ]] || return 2
 
-  caller_uid=$(id -u)
-  caller_gid=$(id -g)
+  IFS=: read -r caller_uid caller_gid <<< "$(_agent_canon_caller_user)"
   init_name="agent-canon-volume-init-$(_agent_canon_control_digest | cut -c1-16)-$$"
   init_readback=$("$AGENT_CANON_DOCKER_CMD" run --rm \
     --name "$init_name" \
@@ -1170,6 +1159,8 @@ _agent_canon_volume_copy() {
   if [[ "$kind" == codex-home && "$direction" == import ]]; then
     mounts+=(--mount "type=bind,src=$AGENT_CANON_REPOSITORY_ROOT,dst=$AGENT_CANON_REPOSITORY_ROOT,readonly")
   fi
+  local copy_user
+  copy_user=$(_agent_canon_caller_user)
   local -a copy_command=( "$AGENT_CANON_DOCKER_CMD" run --rm \
     --name "$copy_name" \
     --user 0:0 \
@@ -1180,8 +1171,8 @@ _agent_canon_volume_copy() {
     --env "AGENT_CANON_COPY_DIRECTION=$direction" \
     --env "AGENT_CANON_COPY_KIND=$kind" \
     --env "AGENT_CANON_COPY_RELATIVE=$relative" \
-    --env "AGENT_CANON_COPY_UID=$(id -u)" \
-    --env "AGENT_CANON_COPY_GID=$(id -g)" \
+    --env "AGENT_CANON_COPY_UID=${copy_user%:*}" \
+    --env "AGENT_CANON_COPY_GID=${copy_user#*:}" \
     --env "AGENT_CANON_COPY_INSTALL_ROOT=${AGENT_CANON_REPOSITORY_ROOT:-}" \
     --entrypoint /bin/sh \
     "$AGENT_CANON_IMAGE_REF" \
@@ -1542,7 +1533,12 @@ _agent_canon_container_exec() {
       --mount "type=bind,src=$AGENT_CANON_RUNTIME_ROOT/source-sync,dst=$AGENT_CANON_SOURCE_SYNC_DESTINATION,readonly"
       --entrypoint "$1")
     if [[ -n "${AGENT_CANON_TARGET_HOST_ROOT:-}" ]]; then
-      launch+=(--mount "type=bind,src=$AGENT_CANON_TARGET_HOST_ROOT,dst=$AGENT_CANON_TARGET_CONTAINER_ROOT,readonly")
+      local access=,readonly
+      if [[ "${project_write:-0}" == 1 ]]; then access=; fi
+      launch+=(--mount "type=bind,src=$AGENT_CANON_TARGET_HOST_ROOT,dst=$AGENT_CANON_TARGET_CONTAINER_ROOT$access")
+      if [[ -z "$access" && -e "$AGENT_CANON_TARGET_HOST_ROOT/.git" && ! -L "$AGENT_CANON_TARGET_HOST_ROOT/.git" ]]; then
+        launch+=(--mount "type=bind,src=$AGENT_CANON_TARGET_HOST_ROOT/.git,dst=$AGENT_CANON_TARGET_CONTAINER_ROOT/.git,readonly")
+      fi
     fi
     git_mounts=$(_agent_canon_git_mounts "${AGENT_CANON_TARGET_HOST_ROOT:-}") || return $?
     while IFS=$'\t' read -r git_source git_destination git_rw; do
@@ -3852,7 +3848,8 @@ _agent_canon_exec_tool_route_locked() {
   local container
   container=$(_agent_canon_ensure_container 0)
   local AGENT_CANON_TARGET_HOST_ROOT= AGENT_CANON_TARGET_CONTAINER_ROOT= AGENT_CANON_TARGET_DIGEST=
-  _agent_canon_rewrite_target_args || return $?
+  local project_write=1
+  _agent_canon_request_root "$(pwd -P)" || return $?
   if [[ "$operation" == exec ]] && _agent_canon_exec_is_structured_request; then
     _agent_canon_validate_private_log_mount "$container" || return $?
   fi
@@ -4258,8 +4255,9 @@ bootstrap_host_entrypoint() {
       else
         container=$(_agent_canon_ensure_container 0)
       fi
-      if [[ "$operation" == eval || "$operation" == task ]]; then
-        _agent_canon_rewrite_target_args || return $?
+      if [[ "$operation" == eval && "${command_args[1]:-}" == collect ]] ||
+         [[ "$operation" == task && "${command_args[1]:-}" == admit ]]; then
+        _agent_canon_request_root "$(pwd -P)" || return $?
       fi
       local output_file error_file rc
       output_file=$(mktemp "$AGENT_CANON_RUNTIME_ROOT/.bootstrap.stdout.XXXXXX")

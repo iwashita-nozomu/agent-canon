@@ -23,14 +23,13 @@ Run AgentCanon tools in the shared runtime and project tests with the project ru
 INSTALL_ROOT=<absolute-installed-agent-canon-root>
 BOOTSTRAP="$INSTALL_ROOT/bootstrap.sh"
 ROOT=<installed-control-root>
-PROJECT_ROOT="$PWD"
+cd <project-directory>
 COMMON=(--repository-root "$INSTALL_ROOT" --control-parent-root "$ROOT")
-"$BOOTSTRAP" "${COMMON[@]}" tool run --root "$PROJECT_ROOT" <catalog-id> -- <args...>
+"$BOOTSTRAP" "${COMMON[@]}" tool run <catalog-id> -- <args...>
 ```
 
-Use `exec --root "$PROJECT_ROOT" -- agent-canon <args>` for native AgentCanon commands.
-Targets are read-only. Return tool output to the authorized writer on the
-host. Keep runtime output in the control root's `.runtime`.
+Use `exec -- agent-canon <args>` for native AgentCanon commands.
+Run from the working directory. Explicit commands can write there. Keep internal runtime data in the control root’s `.runtime`.
 
 ## Boundary
 

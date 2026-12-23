@@ -2097,7 +2097,7 @@ _agent_canon_volume_copy() {{
 }}
 bootstrap_host_entrypoint {str(repository)!r} \\
   --control-parent-root {str(control)!r} \\
-  eval collect --root {str(repository)!r} --run-id failed-run
+  eval collect --run-id failed-run
 printf 'result=%s\\n' "$?"
 """
     result = subprocess.run(
@@ -3289,7 +3289,7 @@ def test_exec_child_request_json_does_not_switch_to_structured_mode(
     """A child argv token after ``--`` remains a generic exec command."""
     script = (
         f'source "{ADAPTER}"\n'
-        "command_args=(exec --root /tmp/target -- tool --request-json value)\n"
+        "command_args=(exec -- tool --request-json value)\n"
         "_agent_canon_exec_is_structured_request\n"
     )
     result = subprocess.run(
@@ -4354,7 +4354,7 @@ def test_ordinary_exec_readers_share_lock_and_block_replacement(
             control,
             environment,
             "reader-one",
-            ("exec", "--root", str(target), "--", "/bin/true"),
+            ("exec", "--", "/bin/true"),
         )
         readers.append(first)
         _wait_for_generation_marker(
@@ -4370,7 +4370,7 @@ def test_ordinary_exec_readers_share_lock_and_block_replacement(
             control,
             environment,
             "reader-two",
-            ("tool", "run", "--root", str(target), "rust-version", "--"),
+            ("tool", "run", "rust-version", "--"),
         )
         readers.append(second)
         _wait_for_generation_marker(
@@ -4459,7 +4459,7 @@ def test_ordinary_exec_waits_for_writer_and_failure_releases_lock(
             control,
             environment,
             "reader-fails",
-            ("exec", "--root", str(target), "--", "/bin/true"),
+            ("exec", "--", "/bin/true"),
             status=42,
         )
         processes.append(reader)
@@ -6277,7 +6277,8 @@ def test_real_resident_codex_projection_is_host_readable(tmp_path: Path) -> None
         active_before = active_image.read_bytes()
         for target in (target_a, target_b):
             execution = subprocess.run(
-                [*common, "exec", "--root", str(target), "--", "agent-canon", "--version"],
+                [*common, "exec", "--", "agent-canon", "--version"],
+                cwd=target,
                 check=True, capture_output=True, text=True, env=environment,
             )
             assert json.loads(execution.stdout)["details"]["exit"] == 0
@@ -6330,8 +6331,6 @@ def test_real_resident_codex_projection_is_host_readable(tmp_path: Path) -> None
                 *common,
                 "tool",
                 "run",
-                "--root",
-                str(target_a),
                 "route",
                 "--",
                 "--list",

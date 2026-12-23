@@ -19,7 +19,7 @@ Use the [installed bootstrap](agent-canon-bootstrap.md#command-shape),
 the intended source and target revisions, and a unique run ID.
 
 ```bash
-"$BOOTSTRAP" "${COMMON[@]}" eval collect --root "$TARGET" --run-id "$RUN_ID"
+"$BOOTSTRAP" "${COMMON[@]}" eval collect --run-id "$RUN_ID"
 ```
 
 Check family results, required reports and source identity against the
