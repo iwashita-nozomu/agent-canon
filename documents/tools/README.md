@@ -85,7 +85,6 @@ Validate the selected owner rather than every tool family:
 
 ```bash
 tools/bin/agent-canon tool-catalog
-agent-canon check-convention-compliance
 tools/bin/agent-canon docs check-bootstrap --root .
 ```
 

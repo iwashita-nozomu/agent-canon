@@ -4,8 +4,6 @@ contract policy
 responsibility Documents プロジェクト全体の運用規約 for this repository.
 upstream design ../contracts/github-first-module-and-devcontainer-policy.md GitHub-first module and devcontainer boundary policy
 upstream design ../../CONTAINER_OPERATIONS.md canonical container and devcontainer ownership boundary
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/convention_compliance.rs validates legacy forwarder warning policy
-downstream implementation ../../tools/validation/semantic/convention/convention_compliance_contracts.toml declares convention marker contracts
 @dependency-end
 -->
 
@@ -132,7 +130,6 @@ configure/build/test/install command は、選択した profile の project CMak
   その consumer だけを configure します。production source tree に test fallback は作りません。
 - 検証は [変更契約の検証経路](../../agents/canonical/CODEX_COMPLETION.md#6-validation) と project の必須 CI から選びます。
 - 文書変更ではリンク切れと記述の入口整合を確認します。
-- legacy forwarder / migration wrapper の warning policy は `agent-canon check-convention-compliance` で確認します。
 
 ## 6. 実験運用
 
@@ -160,10 +157,6 @@ configure/build/test/install command は、選択した profile の project CMak
 
 ## 9. Checker Contract Surface
 
-- checker が文書、skill、workflow の marker contract を検査する場合、marker
-  一覧は `tools/validation/semantic/convention/convention_compliance_contracts.toml` に置きます。
-- Python checker 本体は contract manifest の読み込み、path 解決、finding
-  出力を担当します。
 - tool、hook、checker の warning は、free-form note ではなく
   `tool_warning_ledger`、`warning_id`、`source_tool`、`severity`、
   `repair_command`、`tool_warning_exit_status` を持つ closeout obligation として

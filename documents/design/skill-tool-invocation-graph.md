@@ -9,7 +9,6 @@ upstream design ../../agents/canonical/skills.md reader-facing catalog projectio
 upstream design ../../agents/internal-routines/design-implementation-correspondence.md universal design-to-implementation correspondence
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/catalog/skill_routes.rs capability and phase route materialization
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/catalog/skill_dependency_graph.rs native graph construction, writing, and readback
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/convention_compliance.rs canonical route convention gate
 @dependency-end
 -->
 

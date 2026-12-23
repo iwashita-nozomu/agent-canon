@@ -48,7 +48,6 @@ pub mod chatgpt_codex_routing;
 pub mod check_proof_trace_alignment;
 pub mod codex_agent_role_eval;
 pub mod codex_runtime_summary;
-pub mod convention_compliance;
 pub mod docs;
 pub mod entrypoint_composer;
 pub mod experiment_identity;

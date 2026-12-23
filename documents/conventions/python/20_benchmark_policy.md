@@ -40,7 +40,3 @@ JSON は topic 結果に残し、入口へ巨大出力を置きません。notes
 ## 更新手順
 
 変更時は [配置](30_experiment_directory_structure.md) と [実験運用](../coding-conventions-experiments.md) の該当境界を合わせます。
-
-## 検証
-
-- この文書の規範表現は `agent-canon check-convention-compliance` の convention assertions inventory で確認します。

@@ -593,23 +593,6 @@ entries:
       - documents/design/tool-skill-routing-refactor.md
     tests: []
 
-  - id: check-convention-compliance
-    summary: Checks convention sources and their tool references.
-    path: tools/runtime/dispatch/agent-canon/src/convention_compliance.rs
-    family: agent_tools
-    role: checker
-    status: canonical
-    command: tools/bin/agent-canon check-convention-compliance
-    dispatch: {argv: ["tools/bin/agent-canon", "check-convention-compliance"]}
-    writes: false
-    default_wiring:
-      ci: true
-      pr_check: false
-    docs:
-      - tools/README.md
-      - documents/tools/README.md
-    tests: []
-
   - id: run-repo-dependency-review
     summary: Runs full dependency-manifest scan, format, and graph review.
     path: tools/analysis/dependencies/run_repo_dependency_review.sh
