@@ -68,7 +68,7 @@ promote an internal tool, require a check, or revalidate a historical record.
 | Plan dependency or repository changes | [SCIP code impact](scip_index.md), [Dependency changes](../rule/dependency-module-changes.md), [Standard Git checkouts](../rule/repository-topic-clone.md) |
 | Inspect repository structure and design evidence | [Repository structure](repo_structure_contract.md), [Path-risk classification](classify_path_risk.md), [Semantic responsibility contracts](semantic_responsibility.md) |
 | Review object contracts | [Python readability](oop/python/readability.md), [C++ readability](oop/cpp/readability.md) |
-| Extract, analyze, or visualize documents | [DOCX extraction](extract_docx.md), [Dependency graph rendering](render_dependency_manifest_graph.md) |
+| Read or visualize documents | [Local DOCX reading](#read-docx-locally), [Dependency graph rendering](render_dependency_manifest_graph.md) |
 | Plan and check formal proofs | [Formal proof](formal_proof.md), [Lean capabilities](lean_capability_matrix.md), [Tool proof coverage](tool_proof_coverage.md) |
 | Verify alignment of source and proof traces | [Proof trace alignment](check_proof_trace_alignment.md) |
 | Publish changes and share artifacts | [GitHub publication](../../agents/internal-routines/github-connected-work.md), [Wiki publication](../../agents/skills/wiki-publication.md), [HTML artifact access](html_artifact_access.md) |
@@ -97,3 +97,17 @@ tools/bin/agent-canon docs check-bootstrap --root .
 Container behavior is validated with `bootstrap.sh install -> target
 add -> tool/eval -> stop -> uninstall` and exact resource absence readback.
 Do not use `docker system prune`.
+
+## Read DOCX locally
+
+Open the authorized local original in Word or LibreOffice to inspect layout and
+editable equations. For a text-only reading copy, use installed Pandoc locally;
+write to stdout or an explicitly selected private destination:
+
+```bash
+pandoc --from=docx --to=gfm --wrap=none ./document.docx
+```
+
+Markdown is a text projection, not a verified bundle. Refer to the original for
+layout, figures and math. This route does not unpack ZIP members, create a
+checksum manifest or upload the original.

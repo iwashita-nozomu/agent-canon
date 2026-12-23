@@ -34,7 +34,6 @@
 // downstream implementation export_agent_loop_traces.rs projects selected task-scoped hook events into upstream trace JSONL
 // downstream implementation catalog/skill_routes.rs routes explicit skill capabilities
 // downstream implementation skill_document_reader.rs serves the bounded Skill document reader CLI
-// downstream implementation extract_docx.rs routes the native DOCX extraction command
 // @dependency-end
 
 pub mod classify_path_risk;
@@ -59,7 +58,7 @@ mod token_footprints;
 #[cfg(not(test))]
 use agent_canon::runtime_boundary;
 use agent_canon::{
-    catalog, codex_runtime_summary, entrypoint_composer, export_agent_loop_traces, extract_docx,
+    catalog, codex_runtime_summary, entrypoint_composer, export_agent_loop_traces,
     formal_proof, native_release, report_artifact_checks, run_evaluation, skill_document_reader,
     template_bundle, theorem_graph_circularity_check, tool_proof_coverage,
 };
@@ -115,7 +114,6 @@ Commands:
   environment-dependencies <validate|dry-run|install|boundary|project-install|image-install|image-verify> [options]
   chatgpt-codex-route --input <packet.json|->
   surface-manifest [--root PATH] [--prefix PREFIX] [--manifest PATH] <normalized-snapshot|check-doc|projection-forbidden-roots>
-  extract-docx <input.docx> --output-dir <directory>
   compose-consumer-entrypoint --base <path> --specific <path> --output <path> [--source-root <path>]
   template-bundle <export|committed-tree|verify> [options]
   runtime-log-archive-git <archive command> [options]
@@ -275,10 +273,6 @@ fn main() {
 
     if args.len() >= 2 && args[1] == responsibility_scope::SELECTOR {
         std::process::exit(responsibility_scope::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == "extract-docx" {
-        std::process::exit(extract_docx::run(&args[2..]));
     }
 
     if args.len() >= 2 && args[1] == "docs" {
