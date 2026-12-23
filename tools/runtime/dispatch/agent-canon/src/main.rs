@@ -72,7 +72,7 @@ Commands:
   codex-hook [EVENT|--group EVENT] [--contract|--list]
   generated-artifact-guard [--root <repo-root>]
   responsibility-scope [--root <repo-root>] [--manifest <path>] [--format text|json] [--path <path>]...
-  theorem-graph-circularity-check --graph <path> [--out <path>] [--format text|json|markdown] [--fail-on-finding]
+  theorem-graph-circularity-check --graph <path> [--out <path>] [--format text|json] [--fail-on-finding]
   compare-codex-token-footprints [--baseline-session <path> --candidate-session <path>] | [--session-glob <pattern>...]
   export-codex-runtime-summary [options]
   export-agent-loop-traces --events-dir PATH --trace-id ID --codex-trace-key KEY [--root PATH] [--runtime-root PATH]

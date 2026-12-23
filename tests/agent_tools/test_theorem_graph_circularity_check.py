@@ -130,11 +130,11 @@ def test_native_report_preserves_proof_frontier_checks_and_exit_contract(tmp_pat
     ]
 
 
-def test_native_markdown_and_text_modes_keep_documentation_and_summary_markers(tmp_path: Path) -> None:
+def test_native_text_can_write_summary_to_file(tmp_path: Path) -> None:
     graph_path = tmp_path / "theorem-graph.json"
-    output_path = tmp_path / "report.md"
+    output_path = tmp_path / "report.txt"
     graph_path.write_text(json.dumps(_graph()), encoding="utf-8")
-    markdown = subprocess.run(
+    text_report = subprocess.run(
         [
             str(_native_cli()),
             "theorem-graph-circularity-check",
@@ -142,25 +142,13 @@ def test_native_markdown_and_text_modes_keep_documentation_and_summary_markers(t
             str(graph_path),
             "--out",
             str(output_path),
-            "--format",
-            "markdown",
         ],
         check=True,
         capture_output=True,
         text=True,
     )
-    assert markdown.stdout == ""
+    assert text_report.stdout == ""
     rendered = output_path.read_text(encoding="utf-8")
-    assert "# Theorem Graph Circularity Check" in rendered
-    assert "theorem_graph_circularity_check.rs" in rendered
-    assert "## Directed Cycles" in rendered
-
-    text_report = subprocess.run(
-        [str(_native_cli()), "theorem-graph-circularity-check", "--graph", str(graph_path)],
-        check=True,
-        capture_output=True,
-        text=True,
-    )
-    assert "THEOREM_GRAPH_CIRCULARITY=found\n" in text_report.stdout
-    assert "THEOREM_GRAPH_LEAF_ORIGIN_FINDINGS=1\n" in text_report.stdout
-    assert "THEOREM_GRAPH_FORBIDDEN_REACHABILITY_FINDINGS=1\n" in text_report.stdout
+    assert "THEOREM_GRAPH_CIRCULARITY=found\n" in rendered
+    assert "THEOREM_GRAPH_LEAF_ORIGIN_FINDINGS=1\n" in rendered
+    assert "THEOREM_GRAPH_FORBIDDEN_REACHABILITY_FINDINGS=1\n" in rendered
