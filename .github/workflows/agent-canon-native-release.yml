@@ -212,12 +212,8 @@ jobs:
           "$CARGO_TARGET_DIR/release/$EXECUTABLE" template-bundle native-verify \
             --source-root "$GITHUB_WORKSPACE" --source-ref HEAD \
             --root "$REBUILD_PACKAGE_DIR" --target "$TARGET"
-          "$CARGO_TARGET_DIR/release/$EXECUTABLE" native-release compare-reproducible \
-            --binary "$CARGO_TARGET_DIR/release/$EXECUTABLE" \
-            --rebuilt-binary "$REBUILD_TARGET_DIR/release/$EXECUTABLE" \
-            --packages "$PACKAGE_DIR" \
-            --rebuilt-packages "$REBUILD_PACKAGE_DIR" \
-            2>&1 | tee -a "$RUNNER_TEMP/native-checks.log"
+          cmp -- "$CARGO_TARGET_DIR/release/$EXECUTABLE" "$REBUILD_TARGET_DIR/release/$EXECUTABLE" 2>&1 | tee -a "$RUNNER_TEMP/native-checks.log"
+          diff -qr -- "$PACKAGE_DIR" "$REBUILD_PACKAGE_DIR" 2>&1 | tee -a "$RUNNER_TEMP/native-checks.log"
 
       - name: Upload check output
         if: always()

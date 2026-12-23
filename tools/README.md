@@ -78,10 +78,10 @@ cargo run --locked \
 ```
 
 `native-release prepare` assigns the version and validates the mainline source,
-`select-artifacts` selects retained CI attempts, `compare-reproducible` checks
-the independent Windows rebuild, and `publish` verifies, resumes, and reads
-back a GitHub draft release. Build jobs invoke package creation and verification
-from the same checkout's native executable.
+`select-artifacts` selects retained CI attempts, and `publish` verifies, resumes,
+and reads back a GitHub draft release. Build jobs invoke package creation and
+verification from the same checkout's native executable. Windows rebuild
+compares the verified packages and executable with standard `cmp` and `diff`.
 
 ## Source maintenance guides
 
