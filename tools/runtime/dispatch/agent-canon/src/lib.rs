@@ -92,7 +92,6 @@ pub(crate) mod private_feedback_records;
 pub mod prompt_capture;
 pub mod prompt_classifier;
 #[allow(dead_code)]
-pub(crate) mod python_ast;
 pub mod python_cli_integer;
 pub(crate) mod python_cli_options;
 pub mod python_json;

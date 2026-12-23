@@ -1,7 +1,6 @@
 // @dependency-start
 // contract implementation
 // responsibility Builds formal-proof scaffold plans and provides the optional structured RDF/OWL verification route.
-// upstream implementation python_ast.rs owns native source parsing utilities
 // upstream implementation ../../../python-provider/src/proof_trace_alignment.rs owns safe CPython AST-unparse access
 // upstream implementation runtime_boundary.rs owns external artifact writes
 // downstream implementation open_ontology.rs owns the pinned optional RDF/OWL provider route
@@ -510,8 +509,8 @@ fn target_info(target: &str) -> (&'static str, &'static str) {
 fn verification_commands(stub_path: &str, target: &str) -> Vec<String> {
     match target {
         "lean" => vec![format!(
-            "lake env lean {}",
-            crate::container_runtime::shell_quote(stub_path)
+            "lake env lean '{}'",
+            stub_path.replace('\'', "'\"'\"'")
         )],
         "isabelle" => vec![format!("isabelle process -T GeneratedClaim {stub_path}")],
         "coq" => vec![format!("coqc {stub_path}")],

@@ -22,7 +22,6 @@
 // downstream implementation classify_path_risk.rs owns native path-risk and static-gate selection
 // downstream implementation semantic_responsibility.rs validates contract schemas, identities, and references
 // downstream implementation responsibility_scope.rs validates tracked-path owner coverage and planned path owners
-// downstream implementation python_ast.rs shares native Python AST helper behavior
 // downstream implementation python_cli_integer.rs shares Python-compatible CLI integer parsing
 // downstream implementation python_text.rs shares Python-compatible Unicode string trimming
 // downstream implementation surface_manifest.rs provides native source classification snapshots
@@ -41,7 +40,6 @@ mod dependency_headers;
 mod dependency_manifest;
 mod graph;
 pub mod graph_client;
-mod python_ast;
 use agent_canon::python_cli_integer;
 mod python_cli_options;
 use agent_canon::python_text;
@@ -326,7 +324,7 @@ mod runtime_boundary {
     use std::path::{Path, PathBuf};
 
     pub(crate) use agent_canon::runtime_boundary::{
-        runtime_root_is_explicit, stable_source_key, test_runtime_root_path,
+        stable_source_key, test_runtime_root_path,
         validate_external_target,
     };
 
