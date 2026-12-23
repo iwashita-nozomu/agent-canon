@@ -1,12 +1,9 @@
 //! Native host owner for the AgentCanon runtime-log archive.
-mod context_discovery;
 mod github_eval_delivery;
 mod hook_spool;
-mod runtime_event;
-mod publication_validation;
 // @dependency-start
 // contract implementation
-// responsibility Owns archive path/identity resolution, bounded Git branch lifecycle, immutable runtime-event publication, and source-bound archive readback.
+// responsibility Owns archive path/identity resolution, bounded Git branch lifecycle, immutable archive publication, and source-bound archive readback.
 // upstream design ../../../../../documents/runtime/runtime-log-archive.md archive branch, spool, publication, and privacy contract
 // upstream design ../../../../../documents/runtime/runtime-log-archive-migration.md explicit legacy source migration contract
 // upstream implementation ../../../../../tools/runtime/dispatch/agent-canon/src/runtime_boundary.rs owns external runtime and spool capabilities
@@ -57,7 +54,6 @@ const GIT_INDEX_LOCK_RETRY_MILLIS: u64 = 1_000;
 const REPO_KEYED_ARCHIVE_FAMILIES: &[&str] = &["agent-reports", "codex-runtime", "hook-runs"];
 const MANAGED_GLOBAL_ARCHIVE_FAMILIES: &[&str] = &["eval-results", "legacy-import", "feedback"];
 const DEFAULT_AGENT_REPORT_DESTINATION: &str = "agent-reports";
-const DEFAULT_AGENT_REPORT_MAX_FILE_BYTES: i64 = 10 * 1024 * 1024;
 const AGENT_REPORT_ARCHIVE_SCHEMA: &str = "agent-report-snapshot.v1";
 const AGENT_REPORT_PROVENANCE_ARCHIVE_SCHEMA: &str = AGENT_REPORT_ARCHIVE_SCHEMA;
 const AGENT_REPORT_PROVENANCE_SCHEMA: &str = "agent-canon-log-report-provenance.v1";
@@ -65,20 +61,17 @@ const REPORT_SNAPSHOT_DIGEST_CHARS: usize = 64;
 const ARCHIVE_TRANSACTION_LOCK_RELATIVE: &str = "locks/archive-transaction.lock";
 
 const COMMANDS: &[&str] = &[
-    "append-context-discovery",
-    "materialize-runtime-event",
     "repo-key",
     "ensure",
     "status",
     "check-clean",
-    "archive-agent-reports",
     "archive-eval",
     "archive-agent-report",
     "push",
     "sync",
 ];
 
-const USAGE: &str = "usage: runtime_log_archive_git.py [-h] [--source-root SOURCE_ROOT] [--canon-root CANON_ROOT] [--remote REMOTE] [--archive-root ARCHIVE_ROOT] [--runtime-root RUNTIME_ROOT] {append-context-discovery,materialize-runtime-event,repo-key,ensure,status,check-clean,archive-agent-reports,archive-eval,archive-agent-report,push,sync} ...";
+const USAGE: &str = "usage: runtime_log_archive_git.py [-h] [--source-root SOURCE_ROOT] [--canon-root CANON_ROOT] [--remote REMOTE] [--archive-root ARCHIVE_ROOT] [--runtime-root RUNTIME_ROOT] {repo-key,ensure,status,check-clean,archive-eval,archive-agent-report,push,sync} ...";
 
 #[derive(Debug)]
 struct ArchiveError {
@@ -149,16 +142,6 @@ struct ArchivePublicationReceipt {
     dedup_index_sha256: String,
     cursor_sha256: String,
     push_status: String,
-}
-
-struct AgentReportArchiveSummary {
-    report_root: PathBuf,
-    destination: PathBuf,
-    files: usize,
-    copied: usize,
-    updated: usize,
-    existing: usize,
-    skipped: usize,
 }
 
 #[derive(Default)]
@@ -302,34 +285,8 @@ fn command_option_specs(
     &'static [&'static str],
 ) {
     match command {
-        "append-context-discovery" => (
-            &[
-                ("--run-id", "run-id"),
-                ("--agent-context-id", "agent-context-id"),
-                ("--turn-id", "turn-id"),
-            ],
-            &[],
-        ),
-        "materialize-runtime-event" => (
-            &[
-                ("--result-family", "result-family"),
-                ("--run-id", "run-id"),
-                ("--gate-id", "gate-id"),
-                ("--base-ref", "base-ref"),
-                ("--unit-id", "unit-id"),
-            ],
-            &[],
-        ),
         "ensure" => (&[], &["--no-fetch"]),
         "status" | "check-clean" => (&[], &["--porcelain"]),
-        "archive-agent-reports" => (
-            &[
-                ("--report-root", "report-root"),
-                ("--destination-prefix", "destination-prefix"),
-                ("--max-file-bytes", "max-file-bytes"),
-            ],
-            &[],
-        ),
         "archive-eval" => (
             &[("--spool-root", "spool-root"), ("--run-id", "run-id")],
             &[],
@@ -346,13 +303,10 @@ fn command_option_specs(
         "sync" => (
             &[
                 ("--message", "message"),
-                ("--report-root", "report-root"),
-                ("--max-file-bytes", "max-file-bytes"),
             ],
             &[
                 "--no-pull",
                 "--no-push",
-                "--no-agent-reports",
                 "--include-main-evals",
             ],
         ),
@@ -428,8 +382,6 @@ fn parse_subcommand_options(
 
 fn required_subcommand_options(command: &str) -> &'static [&'static str] {
     match command {
-        "append-context-discovery" => &["run-id", "agent-context-id", "turn-id"],
-        "materialize-runtime-event" => &["result-family", "run-id", "gate-id", "base-ref"],
         "archive-eval" => &["spool-root", "run-id"],
         "archive-agent-report" => &["report-dir"],
         _ => &[],
@@ -469,23 +421,6 @@ pub(crate) fn run(args: &[String]) -> i32 {
         Err(error) => return print_archive_error(error),
     };
     match parsed.command.as_str() {
-        "append-context-discovery" => match context_discovery::append(&context, &command_options) {
-            Ok(code) => code,
-            Err(error) => {
-                println!("CONTEXT_DISCOVERY_ERROR_CODE={}", error.code);
-                println!("CONTEXT_DISCOVERY_APPEND=fail");
-                1
-            }
-        },
-        "materialize-runtime-event" => match runtime_event::materialize(&context, &command_options)
-        {
-            Ok(code) => code,
-            Err(error) => {
-                println!("RUNTIME_EVENT_ERROR_CODE={}", error.code);
-                println!("RUNTIME_EVENT_MATERIALIZE=fail");
-                1
-            }
-        },
         "repo-key" => command_repo_key(&context),
         "ensure" => command_ensure(&context, command_options.flag("--no-fetch"))
             .unwrap_or_else(print_archive_error),
@@ -496,8 +431,6 @@ pub(crate) fn run(args: &[String]) -> i32 {
         "archive-eval" => command_archive_eval(&context, &command_options, false)
             .unwrap_or_else(print_archive_error),
         "archive-agent-report" => command_archive_agent_report(&context, &command_options)
-            .unwrap_or_else(print_archive_error),
-        "archive-agent-reports" => command_archive_agent_reports(&context, &command_options)
             .unwrap_or_else(print_archive_error),
         "push" => command_push(
             &context,
@@ -2067,17 +2000,6 @@ fn command_sync(context: &ArchiveContext, options: &CommandOptions) -> Result<i3
     if include_main_evals && no_push {
         return Err(ArchiveError::new("main_evals_require_publication", ""));
     }
-    let max_file_bytes = match options.value("max-file-bytes") {
-        Some(value) => value
-            .parse::<i64>()
-            .map_err(|_| ArchiveError::usage("argument --max-file-bytes: invalid int value"))?,
-        None => DEFAULT_AGENT_REPORT_MAX_FILE_BYTES,
-    };
-    let destination_prefix = safe_archive_relative_path(
-        options
-            .value("destination-prefix")
-            .unwrap_or(DEFAULT_AGENT_REPORT_DESTINATION),
-    )?;
     let transaction = prepare_archive_transaction(context, true, false)?;
     let snapshot = hook_spool::snapshot(context)?;
     let ingest = hook_spool::ingest(&transaction, snapshot)?;
@@ -2094,37 +2016,6 @@ fn command_sync(context: &ArchiveContext, options: &CommandOptions) -> Result<i3
         "RUNTIME_LOG_ARCHIVE_SPOOL_DUPLICATES={}",
         ingest.duplicates.len()
     );
-    if !options.flag("--no-agent-reports") {
-        let report_root = options.value("report-root").map(PathBuf::from);
-        let summary = copy_agent_reports_prepared(
-            &transaction,
-            report_root.as_deref(),
-            &destination_prefix,
-            max_file_bytes,
-        )?;
-        println!(
-            "RUNTIME_LOG_ARCHIVE_AGENT_REPORT_ROOT={}",
-            summary.report_root.display()
-        );
-        println!(
-            "RUNTIME_LOG_ARCHIVE_AGENT_REPORT_DESTINATION={}",
-            summary.destination.display()
-        );
-        println!("RUNTIME_LOG_ARCHIVE_AGENT_REPORT_FILES={}", summary.files);
-        println!("RUNTIME_LOG_ARCHIVE_AGENT_REPORT_COPIED={}", summary.copied);
-        println!(
-            "RUNTIME_LOG_ARCHIVE_AGENT_REPORT_UPDATED={}",
-            summary.updated
-        );
-        println!(
-            "RUNTIME_LOG_ARCHIVE_AGENT_REPORT_EXISTING={}",
-            summary.existing
-        );
-        println!(
-            "RUNTIME_LOG_ARCHIVE_AGENT_REPORT_SKIPPED={}",
-            summary.skipped
-        );
-    }
     let issue_receipts = prepare_host_issue_receipts(&transaction)?;
     let mut receipt =
         publish_prepared_archive(&transaction, options.value("message"), no_pull, no_push);
@@ -2331,26 +2222,6 @@ fn report_snapshot_digest(report_dir: &Path, files: &[PathBuf]) -> Result<String
         .collect())
 }
 
-fn should_skip_agent_report(relative: &Path, source: &Path, max_file_bytes: i64) -> bool {
-    if relative.components().any(|component| {
-        component.as_os_str() == OsStr::new(".cache")
-            || component.as_os_str() == OsStr::new("__pycache__")
-            || component.as_os_str() == OsStr::new(".pytest_cache")
-            || component.as_os_str() == OsStr::new(".ruff_cache")
-            || component.as_os_str() == OsStr::new(".mypy_cache")
-    }) {
-        return true;
-    }
-    if relative.file_name().is_some_and(|name| {
-        name == OsStr::new(".active_run") || name == OsStr::new(".mcp_inventory_cache.json")
-    }) {
-        return true;
-    }
-    fs::metadata(source)
-        .map(|metadata| metadata.len() > max_file_bytes.max(0) as u64)
-        .unwrap_or(true)
-}
-
 fn current_timestamp() -> String {
     let now = time::OffsetDateTime::now_utc();
     format!(
@@ -2368,7 +2239,6 @@ fn current_timestamp() -> String {
 fn archive_agent_report_prepared(
     transaction: &PreparedArchiveTransaction,
     report_dir: &Path,
-    max_file_bytes: Option<i64>,
 ) -> Result<(Value, usize, usize, PathBuf, Vec<PathBuf>), ArchiveError> {
     let context = &transaction.context;
     let report_dir = agent_canon::path_resolution::resolve_non_strict(report_dir)
@@ -2388,14 +2258,7 @@ fn archive_agent_report_prepared(
         .and_then(OsStr::to_str)
         .ok_or_else(|| ArchiveError::new("run_id_invalid", report_dir.display().to_string()))?;
     safe_run_id(run_id)?;
-    let mut files = iter_report_files(&report_dir)?;
-    if let Some(max_file_bytes) = max_file_bytes {
-        files.retain(|path| {
-            path.strip_prefix(&report_dir)
-                .map(|relative| !should_skip_agent_report(relative, path, max_file_bytes))
-                .unwrap_or(false)
-        });
-    }
+    let files = iter_report_files(&report_dir)?;
     if files.is_empty() {
         return Err(ArchiveError::new(
             "report_files_missing",
@@ -2555,7 +2418,7 @@ fn command_archive_agent_report(
         ));
     }
     let (manifest, copied, existing, _index_path, _required) =
-        archive_agent_report_prepared(&transaction, &report_dir, None)?;
+        archive_agent_report_prepared(&transaction, &report_dir)?;
     let archive_id = manifest["archive_id"].as_str().unwrap_or_default();
     let run_id = manifest["run_id"].as_str().unwrap_or_default();
     let snapshot_id = manifest["snapshot_id"].as_str().unwrap_or_default();
@@ -3373,159 +3236,6 @@ fn archive_agent_report_provenance(
         serde_json::to_string(&blobs).unwrap_or_else(|_| "{}".to_owned())
     );
     println!("RUNTIME_LOG_ARCHIVE_AGENT_REPORT=pass");
-    Ok(0)
-}
-
-fn copy_agent_reports_prepared(
-    transaction: &PreparedArchiveTransaction,
-    report_root: Option<&Path>,
-    destination_prefix: &Path,
-    max_file_bytes: i64,
-) -> Result<AgentReportArchiveSummary, ArchiveError> {
-    let context = &transaction.context;
-    if destination_prefix != Path::new(DEFAULT_AGENT_REPORT_DESTINATION) {
-        return Err(ArchiveError::new(
-            "agent_report_destination_policy_owned",
-            format!("expected {DEFAULT_AGENT_REPORT_DESTINATION}"),
-        ));
-    }
-    let root = report_root
-        .map(agent_canon::path_resolution::resolve_non_strict)
-        .transpose()
-        .map_err(|error| ArchiveError::new("report_root_invalid", error))?
-        .unwrap_or_else(|| context.source_root.join("reports/agents"));
-    let destination = report_archive_root(context);
-    if context.archive_root == root
-        || context.archive_root.starts_with(&root)
-        || root.starts_with(&context.archive_root)
-    {
-        return Err(ArchiveError::new(
-            "report_root_inside_archive",
-            "agent report root cannot be inside the archive clone",
-        ));
-    }
-    match fs::symlink_metadata(&root) {
-        Err(error) if error.kind() == io::ErrorKind::NotFound => {
-            return Ok(AgentReportArchiveSummary {
-                report_root: root,
-                destination,
-                files: 0,
-                copied: 0,
-                updated: 0,
-                existing: 0,
-                skipped: 0,
-            });
-        }
-        Err(error) => return Err(ArchiveError::new("report_root_invalid", error.to_string())),
-        Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_dir() => {
-            return Err(ArchiveError::new(
-                "report_root_invalid",
-                root.display().to_string(),
-            ));
-        }
-        _ => {}
-    }
-    let mut entries = fs::read_dir(&root)
-        .map_err(|error| ArchiveError::new("report_root_invalid", error.to_string()))?
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(|error| ArchiveError::new("report_root_invalid", error.to_string()))?;
-    entries.sort_by_key(|entry| entry.file_name());
-    let mut summary = AgentReportArchiveSummary {
-        report_root: root,
-        destination,
-        files: 0,
-        copied: 0,
-        updated: 0,
-        existing: 0,
-        skipped: 0,
-    };
-    for entry in entries {
-        let run_dir = entry.path();
-        let metadata = fs::symlink_metadata(&run_dir)
-            .map_err(|error| ArchiveError::new("report_directory_invalid", error.to_string()))?;
-        if metadata.file_type().is_symlink() {
-            return Err(ArchiveError::new(
-                "report_directory_symlink",
-                run_dir.display().to_string(),
-            ));
-        }
-        if !metadata.is_dir() {
-            continue;
-        }
-        let run_files = iter_report_files(&run_dir)?;
-        let eligible = run_files
-            .iter()
-            .filter(|path| {
-                path.strip_prefix(&run_dir)
-                    .map(|relative| !should_skip_agent_report(relative, path, max_file_bytes))
-                    .unwrap_or(false)
-            })
-            .cloned()
-            .collect::<Vec<_>>();
-        summary.skipped += run_files.len().saturating_sub(eligible.len());
-        if eligible.is_empty() {
-            continue;
-        }
-        let (manifest, copied, existing, _, _) =
-            archive_agent_report_prepared(transaction, &run_dir, Some(max_file_bytes))?;
-        summary.files += manifest
-            .get("file_count")
-            .and_then(Value::as_u64)
-            .unwrap_or(0) as usize;
-        summary.copied += copied;
-        summary.existing += existing;
-    }
-    Ok(summary)
-}
-
-fn command_archive_agent_reports(
-    context: &ArchiveContext,
-    options: &CommandOptions,
-) -> Result<i32, ArchiveError> {
-    let report_root = options.value("report-root").map(PathBuf::from);
-    let destination_prefix = safe_archive_relative_path(
-        options
-            .value("destination-prefix")
-            .unwrap_or(DEFAULT_AGENT_REPORT_DESTINATION),
-    )?;
-    let max_file_bytes = match options.value("max-file-bytes") {
-        Some(value) => value
-            .parse::<i64>()
-            .map_err(|_| ArchiveError::usage("argument --max-file-bytes: invalid int value"))?,
-        None => DEFAULT_AGENT_REPORT_MAX_FILE_BYTES,
-    };
-    let transaction = prepare_archive_transaction(context, true, false)?;
-    let summary = copy_agent_reports_prepared(
-        &transaction,
-        report_root.as_deref(),
-        &destination_prefix,
-        max_file_bytes,
-    )?;
-    stage_archive_paths(context)?;
-    print_context(context);
-    println!(
-        "RUNTIME_LOG_ARCHIVE_AGENT_REPORT_ROOT={}",
-        summary.report_root.display()
-    );
-    println!(
-        "RUNTIME_LOG_ARCHIVE_AGENT_REPORT_DESTINATION={}",
-        summary.destination.display()
-    );
-    println!("RUNTIME_LOG_ARCHIVE_AGENT_REPORT_FILES={}", summary.files);
-    println!("RUNTIME_LOG_ARCHIVE_AGENT_REPORT_COPIED={}", summary.copied);
-    println!(
-        "RUNTIME_LOG_ARCHIVE_AGENT_REPORT_UPDATED={}",
-        summary.updated
-    );
-    println!(
-        "RUNTIME_LOG_ARCHIVE_AGENT_REPORT_EXISTING={}",
-        summary.existing
-    );
-    println!(
-        "RUNTIME_LOG_ARCHIVE_AGENT_REPORT_SKIPPED={}",
-        summary.skipped
-    );
-    println!("RUNTIME_LOG_ARCHIVE_AGENT_REPORTS=pass");
     Ok(0)
 }
 

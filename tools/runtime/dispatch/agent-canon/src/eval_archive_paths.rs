@@ -193,15 +193,6 @@ pub fn hook_event_spool_root(
     boundary.resolve(&relative)
 }
 
-/// Return the source-local publication outcome spool root.
-pub fn runtime_event_publication_outcome_spool_root(
-    active_root: &Path,
-    runtime_root: Option<&Path>,
-) -> Result<PathBuf, String> {
-    RuntimeSpoolBoundary::for_source(active_root, runtime_root, false)?
-        .resolve(Path::new("spool/publication-outcome"))
-}
-
 /// Return the default PostToolUse spool path.
 pub fn post_tooluse_spool_path(
     root: &Path,
@@ -747,10 +738,6 @@ mod source_root_tests {
         assert_eq!(
             hook_event_spool_root(&source, Some(&runtime)).unwrap(),
             runtime.join("spool/hook-events").join(&key)
-        );
-        assert_eq!(
-            runtime_event_publication_outcome_spool_root(&source, Some(&runtime)).unwrap(),
-            runtime.join("spool/publication-outcome")
         );
         assert_eq!(
             agent_report_archive_dir(&source, &canon, Some(&runtime)).unwrap(),
