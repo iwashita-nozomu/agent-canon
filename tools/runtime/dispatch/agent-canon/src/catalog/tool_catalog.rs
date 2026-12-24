@@ -13,7 +13,6 @@
 
 use std::collections::{BTreeSet, HashSet};
 use std::fs;
-use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
@@ -154,15 +153,6 @@ pub struct PublicSurfaceReport {
     pub producer_version: String,
     pub rows: Vec<PublicSurfaceRow>,
     pub findings: Vec<Finding>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub struct RustToken {
-    pub value: String,
-    pub start_line: usize,
-    pub start_column: usize,
-    pub end_line: usize,
-    pub end_column: usize,
 }
 
 fn map_entries(value: &Yaml) -> Option<Vec<(&str, &Yaml)>> {
@@ -964,129 +954,6 @@ pub fn check_catalog(root: &Path) -> Vec<Finding> {
     validate_catalog(root).findings
 }
 
-/// Lexes the bounded Rust token subset used by the public dispatch extractor.
-pub fn rust_tokens(text: &str) -> Result<Vec<RustToken>, String> {
-    let characters: Vec<char> = text.chars().collect();
-    let mut tokens = Vec::new();
-    let mut index = 0;
-    let mut line = 1;
-    let mut column = 1;
-    while index < characters.len() {
-        let character = characters[index];
-        if character.is_whitespace() {
-            advance_position(character, &mut line, &mut column);
-            index += 1;
-            continue;
-        }
-        if starts_with(&characters, index, "//") {
-            let mut end = index;
-            while end < characters.len() && characters[end] != '\n' {
-                end += 1;
-            }
-            for current in &characters[index..end] {
-                advance_position(*current, &mut line, &mut column);
-            }
-            index = end;
-            continue;
-        }
-        if starts_with(&characters, index, "/*") {
-            let mut depth = 1usize;
-            let mut end = index + 2;
-            while end < characters.len() && depth > 0 {
-                if starts_with(&characters, end, "/*") {
-                    depth += 1;
-                    end += 2;
-                } else if starts_with(&characters, end, "*/") {
-                    depth -= 1;
-                    end += 2;
-                } else {
-                    end += 1;
-                }
-            }
-            if depth > 0 {
-                return Err("unterminated block comment".to_owned());
-            }
-            for current in &characters[index..end] {
-                advance_position(*current, &mut line, &mut column);
-            }
-            index = end;
-            continue;
-        }
-
-        let start_line = line;
-        let start_column = column;
-        let end;
-        let mut value;
-        if character == '"' {
-            let mut cursor = index + 1;
-            let mut escaped = false;
-            let mut closed = false;
-            while cursor < characters.len() {
-                let current = characters[cursor];
-                if current == '"' && !escaped {
-                    cursor += 1;
-                    closed = true;
-                    break;
-                }
-                escaped = current == '\\' && !escaped;
-                if current != '\\' {
-                    escaped = false;
-                }
-                cursor += 1;
-            }
-            if !closed {
-                return Err("unterminated string literal".to_owned());
-            }
-            end = cursor;
-            value = characters[index..end].iter().collect::<String>();
-        } else if character.is_alphabetic() || character == '_' {
-            let mut cursor = index + 1;
-            while cursor < characters.len()
-                && (characters[cursor].is_alphanumeric() || characters[cursor] == '_')
-            {
-                cursor += 1;
-            }
-            end = cursor;
-            value = characters[index..end].iter().collect::<String>();
-        } else if character.is_numeric() {
-            let mut cursor = index + 1;
-            while cursor < characters.len() && characters[cursor].is_numeric() {
-                cursor += 1;
-            }
-            end = cursor;
-            value = characters[index..end].iter().collect::<String>();
-        } else {
-            let compound = ["::", "..", ">=", "&&", "||", "==", "=>"]
-                .into_iter()
-                .find(|operator| starts_with(&characters, index, operator));
-            value = compound.unwrap_or("").to_owned();
-            if value.is_empty() {
-                end = index + 1;
-                value.push(character);
-            } else {
-                end = index + value.chars().count();
-            }
-        }
-        for current in &characters[index..end] {
-            advance_position(*current, &mut line, &mut column);
-        }
-        tokens.push(RustToken {
-            value,
-            start_line,
-            start_column,
-            end_line: line,
-            end_column: column,
-        });
-        index = end;
-    }
-    Ok(tokens)
-}
-
-fn starts_with(characters: &[char], start: usize, needle: &str) -> bool {
-    let needle: Vec<char> = needle.chars().collect();
-    characters.get(start..start + needle.len()) == Some(needle.as_slice())
-}
-
 fn advance_position(character: char, line: &mut usize, column: &mut usize) {
     if character == '\n' {
         *line += 1;
@@ -1097,41 +964,6 @@ fn advance_position(character: char, line: &mut usize, column: &mut usize) {
 }
 
 /// Returns all starts of one exact token sequence.
-pub fn token_sequence_matches(tokens: &[RustToken], values: &[&str]) -> Vec<usize> {
-    if values.is_empty() {
-        return (0..=tokens.len()).collect();
-    }
-    if values.len() > tokens.len() {
-        return Vec::new();
-    }
-    (0..=tokens.len() - values.len())
-        .filter(|start| {
-            tokens[*start..*start + values.len()]
-                .iter()
-                .map(|token| token.value.as_str())
-                .eq(values.iter().copied())
-        })
-        .collect()
-}
-
-/// Returns the one-based source span covering one token sequence.
-pub fn token_span(
-    path: &str,
-    tokens: &[RustToken],
-    start: usize,
-    length: usize,
-) -> PublicSourceSpan {
-    let first = &tokens[start];
-    let last = &tokens[start + length - 1];
-    PublicSourceSpan {
-        path: path.to_owned(),
-        start_line: first.start_line,
-        start_column: first.start_column,
-        end_line: last.end_line,
-        end_column: last.end_column,
-    }
-}
-
 /// Returns a phrase span only when it occurs on exactly one source line.
 pub fn text_phrase_span(path: &str, text: &str, phrase: &str) -> Option<PublicSourceSpan> {
     let mut matches = Vec::new();
@@ -1384,399 +1216,12 @@ fn sort_findings(findings: &mut [Finding]) {
     });
 }
 
-fn token_block_body(tokens: &[RustToken], open: usize) -> Option<Range<usize>> {
-    if tokens.get(open).map(|token| token.value.as_str()) != Some("{") {
-        return None;
-    }
-    let mut depth = 0usize;
-    for (index, token) in tokens.iter().enumerate().skip(open) {
-        match token.value.as_str() {
-            "{" => depth += 1,
-            "}" => {
-                depth = depth.checked_sub(1)?;
-                if depth == 0 {
-                    return Some(open + 1..index);
-                }
-            }
-            _ => {}
-        }
-    }
-    None
-}
-
-fn function_body(tokens: &[RustToken], start: usize) -> Option<Range<usize>> {
-    let open = (start..tokens.len()).find(|index| tokens[*index].value == "{")?;
-    token_block_body(tokens, open)
-}
-
-fn function_definitions(tokens: &[RustToken], name: &str) -> Vec<usize> {
-    token_sequence_matches(tokens, &["fn", name, "("])
-}
-
-fn token_sequence_matches_in(
-    tokens: &[RustToken],
-    scope: &Range<usize>,
-    values: &[&str],
-) -> Vec<usize> {
-    token_sequence_matches(&tokens[scope.clone()], values)
-        .into_iter()
-        .map(|start| scope.start + start)
-        .collect()
-}
-
-fn graph_dispatch_finding(graph_path: &str, detail: impl Into<String>) -> Finding {
-    Finding::new("public_surface", graph_path, detail)
-}
-
-fn legacy_graph_dispatch_rows(
-    graph_path: &str,
-    cli_path: &str,
-    cli_text: &str,
-    main_span: &PublicSourceSpan,
-    graph_tokens: &[RustToken],
-) -> (Vec<PublicSurfaceRow>, Vec<Finding>) {
-    let mut rows = Vec::new();
-    let mut findings = Vec::new();
-    for (operation, handler) in [
-        ("build", "build_graph_with_failure"),
-        ("status", "read_graph_status"),
-        ("query", "query_graph"),
-        ("context", "context_graph"),
-    ] {
-        let literal = format!("\"{operation}\"");
-        let selector = [literal.as_str(), "=>"];
-        let selectors = token_sequence_matches(graph_tokens, &selector);
-        let sequence = [
-            literal,
-            "=>".to_owned(),
-            handler.to_owned(),
-            "(".to_owned(),
-            "&".to_owned(),
-            "parsed".to_owned(),
-            ")".to_owned(),
-        ];
-        let sequence_refs: Vec<&str> = sequence.iter().map(String::as_str).collect();
-        let matches = token_sequence_matches(graph_tokens, &sequence_refs);
-        if selectors.len() != 1 || matches.len() != 1 {
-            let detail = if selectors.len() > 1 || matches.len() > 1 {
-                "rust_dispatch_ambiguous"
-            } else {
-                "rust_dispatch_invalid"
-            };
-            findings.push(graph_dispatch_finding(
-                graph_path,
-                format!("{detail}:{operation}"),
-            ));
-            continue;
-        }
-        let Some(doc_span) = text_phrase_span(cli_path, cli_text, &format!("graph {operation}"))
-        else {
-            findings.push(graph_dispatch_finding(
-                graph_path,
-                format!("rust_dispatch_invalid:{operation}"),
-            ));
-            continue;
-        };
-        let mut secondary = vec![main_span.clone(), doc_span];
-        secondary.sort_by(|left, right| {
-            (&left.path, left.start_line, left.start_column).cmp(&(
-                &right.path,
-                right.start_line,
-                right.start_column,
-            ))
-        });
-        rows.push(PublicSurfaceRow::new(
-            format!("cli:graph {operation}"),
-            "cli",
-            graph_path,
-            format!("graph {operation}"),
-            token_span(graph_path, graph_tokens, matches[0], sequence.len()),
-            secondary,
-        ));
-    }
-    (rows, findings)
-}
-
-fn shared_caller_span(
-    graph_path: &str,
-    graph_tokens: &[RustToken],
-    caller: &str,
-    findings: &mut Vec<Finding>,
-) -> Option<PublicSourceSpan> {
-    let definitions = function_definitions(graph_tokens, caller);
-    if definitions.len() != 1 {
-        let detail = if definitions.len() > 1 {
-            "rust_dispatch_ambiguous"
-        } else {
-            "rust_dispatch_invalid"
-        };
-        findings.push(graph_dispatch_finding(
-            graph_path,
-            format!("{detail}:{caller}-caller"),
-        ));
-        return None;
-    }
-    let Some(body) = function_body(graph_tokens, definitions[0]) else {
-        findings.push(graph_dispatch_finding(
-            graph_path,
-            format!("rust_dispatch_invalid:{caller}-caller"),
-        ));
-        return None;
-    };
-    let parse_calls = token_sequence_matches_in(graph_tokens, &body, &["parse_args", "("]);
-    if parse_calls.len() != 1 {
-        let detail = if parse_calls.len() > 1 {
-            "rust_dispatch_ambiguous"
-        } else {
-            "rust_dispatch_invalid"
-        };
-        findings.push(graph_dispatch_finding(
-            graph_path,
-            format!("{detail}:{caller}-parser"),
-        ));
-        return None;
-    }
-    let dispatch_call = ["dispatch_command", "(", "command", ",", "&", "parsed", ")"];
-    let dispatch_calls = token_sequence_matches_in(graph_tokens, &body, &dispatch_call);
-    if dispatch_calls.len() != 1 || parse_calls[0] >= dispatch_calls[0] {
-        let detail = if dispatch_calls.len() > 1 {
-            "rust_dispatch_ambiguous"
-        } else {
-            "rust_dispatch_invalid"
-        };
-        findings.push(graph_dispatch_finding(
-            graph_path,
-            format!("{detail}:{caller}-dispatch"),
-        ));
-        return None;
-    }
-    Some(token_span(
-        graph_path,
-        graph_tokens,
-        dispatch_calls[0],
-        dispatch_call.len(),
-    ))
-}
-
-fn shared_graph_dispatch_rows(
-    graph_path: &str,
-    cli_path: &str,
-    cli_text: &str,
-    main_span: &PublicSourceSpan,
-    graph_tokens: &[RustToken],
-    helper_definition: usize,
-) -> (Vec<PublicSurfaceRow>, Vec<Finding>) {
-    let mut rows = Vec::new();
-    let mut findings = Vec::new();
-    let helper_signature = [
-        "fn",
-        "dispatch_command",
-        "(",
-        "command",
-        ":",
-        "&",
-        "str",
-        ",",
-        "args",
-        ":",
-        "&",
-        "GraphArgs",
-        ")",
-        "-",
-        ">",
-        "Result",
-        "<",
-        "Value",
-        ",",
-        "GraphError",
-        ">",
-        "{",
-    ];
-    if token_sequence_matches(graph_tokens, &helper_signature).len() != 1 {
-        findings.push(graph_dispatch_finding(
-            graph_path,
-            "rust_dispatch_invalid:dispatch_command-signature",
-        ));
-        return (rows, findings);
-    }
-    let Some(helper_body) = function_body(graph_tokens, helper_definition) else {
-        findings.push(graph_dispatch_finding(
-            graph_path,
-            "rust_dispatch_invalid:dispatch_command-body",
-        ));
-        return (rows, findings);
-    };
-    let match_sequences =
-        token_sequence_matches_in(graph_tokens, &helper_body, &["match", "command", "{"]);
-    if match_sequences.len() != 1 {
-        let detail = if match_sequences.len() > 1 {
-            "rust_dispatch_ambiguous:dispatch_command-match"
-        } else {
-            "rust_dispatch_invalid:dispatch_command-match"
-        };
-        findings.push(graph_dispatch_finding(graph_path, detail));
-        return (rows, findings);
-    }
-    let match_body = token_block_body(graph_tokens, match_sequences[0] + 2);
-    let Some(match_body) = match_body else {
-        findings.push(graph_dispatch_finding(
-            graph_path,
-            "rust_dispatch_invalid:dispatch_command-match-body",
-        ));
-        return (rows, findings);
-    };
-
-    let invoke_span = shared_caller_span(graph_path, graph_tokens, "invoke", &mut findings);
-    let run_span = shared_caller_span(graph_path, graph_tokens, "run", &mut findings);
-    let call_sequence = ["dispatch_command", "(", "command", ",", "&", "parsed", ")"];
-    let all_calls = token_sequence_matches(graph_tokens, &call_sequence);
-    if all_calls.len() != 2 {
-        let detail = if all_calls.len() > 2 {
-            "rust_dispatch_ambiguous:dispatch-caller"
-        } else {
-            "rust_dispatch_invalid:dispatch-caller"
-        };
-        findings.push(graph_dispatch_finding(graph_path, detail));
-    }
-    let (Some(invoke_span), Some(run_span)) = (invoke_span, run_span) else {
-        return (rows, findings);
-    };
-    if all_calls.len() != 2 {
-        return (rows, findings);
-    }
-
-    let mut unknown_operations = BTreeSet::new();
-    let known_operations = ["build", "status", "query", "context"];
-    for index in match_body.start..match_body.end.saturating_sub(1) {
-        let token = graph_tokens[index].value.as_str();
-        if token.starts_with('"') && token.ends_with('"') && graph_tokens[index + 1].value == "=>" {
-            let operation = token.trim_matches('"');
-            if !known_operations.contains(&operation) {
-                unknown_operations.insert(operation.to_owned());
-            }
-        }
-    }
-    for operation in unknown_operations {
-        findings.push(graph_dispatch_finding(
-            graph_path,
-            format!("rust_dispatch_invalid:unknown-operation:{operation}"),
-        ));
-    }
-
-    for (operation, handler) in [
-        ("build", "build_graph_with_failure"),
-        ("status", "read_graph_status"),
-        ("query", "query_graph"),
-        ("context", "context_graph"),
-    ] {
-        let literal = format!("\"{operation}\"");
-        let selector = [literal.as_str(), "=>"];
-        let selectors = token_sequence_matches_in(graph_tokens, &match_body, &selector);
-        let sequence = [
-            literal,
-            "=>".to_owned(),
-            handler.to_owned(),
-            "(".to_owned(),
-            "args".to_owned(),
-            ")".to_owned(),
-        ];
-        let sequence_refs: Vec<&str> = sequence.iter().map(String::as_str).collect();
-        let matches = token_sequence_matches_in(graph_tokens, &match_body, &sequence_refs);
-        let legacy_sequence = [
-            format!("\"{operation}\""),
-            "=>".to_owned(),
-            handler.to_owned(),
-            "(".to_owned(),
-            "&".to_owned(),
-            "parsed".to_owned(),
-            ")".to_owned(),
-        ];
-        let legacy_refs: Vec<&str> = legacy_sequence.iter().map(String::as_str).collect();
-        let legacy_matches = token_sequence_matches(graph_tokens, &legacy_refs);
-        if selectors.len() != 1 || matches.len() != 1 || !legacy_matches.is_empty() {
-            let detail = if selectors.len() > 1 || matches.len() > 1 || !legacy_matches.is_empty() {
-                "rust_dispatch_ambiguous"
-            } else {
-                "rust_dispatch_invalid"
-            };
-            findings.push(graph_dispatch_finding(
-                graph_path,
-                format!("{detail}:{operation}"),
-            ));
-            continue;
-        }
-        let Some(doc_span) = text_phrase_span(cli_path, cli_text, &format!("graph {operation}"))
-        else {
-            findings.push(graph_dispatch_finding(
-                graph_path,
-                format!("rust_dispatch_invalid:{operation}"),
-            ));
-            continue;
-        };
-        let mut secondary = vec![
-            main_span.clone(),
-            invoke_span.clone(),
-            run_span.clone(),
-            doc_span,
-        ];
-        secondary.sort_by(|left, right| {
-            (&left.path, left.start_line, left.start_column).cmp(&(
-                &right.path,
-                right.start_line,
-                right.start_column,
-            ))
-        });
-        rows.push(PublicSurfaceRow::new(
-            format!("cli:graph {operation}"),
-            "cli",
-            graph_path,
-            format!("graph {operation}"),
-            token_span(graph_path, graph_tokens, matches[0], sequence.len()),
-            secondary,
-        ));
-    }
-    (rows, findings)
-}
-
-fn graph_dispatch_rows(
-    graph_path: &str,
-    cli_path: &str,
-    cli_text: &str,
-    main_span: &PublicSourceSpan,
-    graph_tokens: &[RustToken],
-) -> (Vec<PublicSurfaceRow>, Vec<Finding>) {
-    let helper_definitions = function_definitions(graph_tokens, "dispatch_command");
-    if helper_definitions.is_empty() {
-        return legacy_graph_dispatch_rows(graph_path, cli_path, cli_text, main_span, graph_tokens);
-    }
-    if helper_definitions.len() > 1 {
-        return (
-            Vec::new(),
-            vec![graph_dispatch_finding(
-                graph_path,
-                "rust_dispatch_ambiguous:dispatch_command",
-            )],
-        );
-    }
-    shared_graph_dispatch_rows(
-        graph_path,
-        cli_path,
-        cli_text,
-        main_span,
-        graph_tokens,
-        helper_definitions[0],
-    )
-}
-
 /// Extracts canonical public CLI, tool, and skill surfaces with source spans.
 pub fn extract_public_surface(root: &Path) -> PublicSurfaceReport {
     let root = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
-    let main_path = "tools/runtime/dispatch/agent-canon/src/main.rs";
-    let graph_path = "tools/runtime/dispatch/agent-canon/src/graph.rs";
-    let cli_path = "agents/canonical/CLI_ENTRYPOINTS.md";
     let tool_path = CATALOG_PATH;
     let skill_path = "agents/skills/catalog.yaml";
-    let required_paths = [main_path, graph_path, cli_path, tool_path, skill_path];
+    let required_paths = [tool_path, skill_path];
     let mut findings = Vec::new();
     let mut texts = Vec::new();
     for relative_path in required_paths {
@@ -1800,110 +1245,7 @@ pub fn extract_public_surface(root: &Path) -> PublicSurfaceReport {
             .find(|(candidate, _)| *candidate == path)
             .map(|(_, text)| text.as_str())
     };
-    let (Some(main_text), Some(graph_text), Some(cli_text)) = (
-        text_for(main_path),
-        text_for(graph_path),
-        text_for(cli_path),
-    ) else {
-        return PublicSurfaceReport {
-            producer_version: PUBLIC_SURFACE_PRODUCER_VERSION.to_owned(),
-            rows: Vec::new(),
-            findings,
-        };
-    };
-    let main_tokens = match rust_tokens(main_text) {
-        Ok(tokens) => tokens,
-        Err(error) => {
-            findings.push(Finding::new(
-                "public_surface",
-                "rust-dispatch",
-                format!("rust_dispatch_invalid:{error}"),
-            ));
-            return PublicSurfaceReport {
-                producer_version: PUBLIC_SURFACE_PRODUCER_VERSION.to_owned(),
-                rows: Vec::new(),
-                findings,
-            };
-        }
-    };
-    let graph_tokens = match rust_tokens(graph_text) {
-        Ok(tokens) => tokens,
-        Err(error) => {
-            findings.push(Finding::new(
-                "public_surface",
-                "rust-dispatch",
-                format!("rust_dispatch_invalid:{error}"),
-            ));
-            return PublicSurfaceReport {
-                producer_version: PUBLIC_SURFACE_PRODUCER_VERSION.to_owned(),
-                rows: Vec::new(),
-                findings,
-            };
-        }
-    };
-    let mod_matches = token_sequence_matches(&main_tokens, &["mod", "graph", ";"]);
-    let main_sequence = [
-        "if",
-        "args",
-        ".",
-        "len",
-        "(",
-        ")",
-        ">=",
-        "2",
-        "&&",
-        "args",
-        "[",
-        "1",
-        "]",
-        "==",
-        "\"graph\"",
-        "{",
-        "std",
-        "::",
-        "process",
-        "::",
-        "exit",
-        "(",
-        "graph",
-        "::",
-        "run",
-        "(",
-        "&",
-        "args",
-        "[",
-        "2",
-        "..",
-        "]",
-        ")",
-        ")",
-        ";",
-        "}",
-    ];
-    let main_matches = token_sequence_matches(&main_tokens, &main_sequence);
-    if mod_matches.len() != 1 || main_matches.len() != 1 {
-        let detail = if mod_matches.len() > 1 || main_matches.len() > 1 {
-            "rust_dispatch_ambiguous"
-        } else {
-            "rust_dispatch_invalid"
-        };
-        findings.push(Finding::new("public_surface", main_path, detail));
-        return PublicSurfaceReport {
-            producer_version: PUBLIC_SURFACE_PRODUCER_VERSION.to_owned(),
-            rows: Vec::new(),
-            findings,
-        };
-    }
-    let main_span = token_span(
-        main_path,
-        &main_tokens,
-        main_matches[0],
-        main_sequence.len(),
-    );
-    let (mut rows, graph_findings) =
-        graph_dispatch_rows(graph_path, cli_path, cli_text, &main_span, &graph_tokens);
-    findings.extend(graph_findings);
-
+    let mut rows = Vec::new();
     if let Some(text) = text_for(tool_path) {
         match yaml_document(text) {
             Ok(document) => {
@@ -2067,71 +1409,6 @@ pub fn render_json(report: &CatalogReport, public: Option<&PublicSurfaceReport>)
     serde_json::to_string_pretty(&JsonValue::Object(payload)).expect("catalog JSON serialization")
 }
 
-/// Escapes the only Markdown table delimiter used by the report projection.
-pub fn markdown_cell(value: &str) -> String {
-    value.replace('|', "\\|")
-}
-
-/// Renders the catalog validation report and tool crosswalk.
-pub fn render_markdown(report: &CatalogReport) -> String {
-    let status = if report.findings.is_empty() {
-        "pass"
-    } else {
-        "fail"
-    };
-    let mut lines = vec![
-        "# AgentCanon Tool Catalog".to_owned(),
-        String::new(),
-        format!("- Status: `{status}`"),
-        format!("- Findings: `{}`", report.findings.len()),
-        format!("- Entries: `{}`", report.entries.len()),
-        String::new(),
-    ];
-    if !report.findings.is_empty() {
-        lines.extend([
-            "## Findings".to_owned(),
-            String::new(),
-            "| Check | Path | Detail |".to_owned(),
-            "| ----- | ---- | ------ |".to_owned(),
-        ]);
-        for finding in &report.findings {
-            lines.push(format!(
-                "| {} | `{}` | {} |",
-                markdown_cell(&finding.check),
-                markdown_cell(&finding.path),
-                markdown_cell(&finding.detail)
-            ));
-        }
-        lines.push(String::new());
-    }
-    lines.extend([
-        "## Tool Crosswalk".to_owned(),
-        String::new(),
-        "| ID | Family | Audience | Placement | Status | Default | Path | Summary |".to_owned(),
-        "| -- | ------ | -------- | --------- | ------ | ------- | ---- | ------- |".to_owned(),
-    ]);
-    for entry in &report.entries {
-        let default = [entry.ci.then_some("ci"), entry.pr_check.then_some("pr")]
-            .into_iter()
-            .flatten()
-            .collect::<Vec<_>>()
-            .join(",");
-        let default = if default.is_empty() { "-" } else { &default };
-        lines.push(format!(
-            "| `{}` | {} | {} | {} | {} | {} | `{}` | {} |",
-            markdown_cell(&entry.tool_id),
-            markdown_cell(&entry.family),
-            markdown_cell(&entry.audience),
-            markdown_cell(&entry.placement),
-            markdown_cell(&entry.status),
-            markdown_cell(default),
-            markdown_cell(&entry.path),
-            markdown_cell(&entry.summary)
-        ));
-    }
-    lines.join("\n")
-}
-
 enum CatalogCliArgs {
     Help,
     Run {
@@ -2145,10 +1422,9 @@ enum CatalogCliArgs {
 enum CatalogOutputFormat {
     Text,
     Json,
-    Markdown,
 }
 
-const CLI_USAGE: &str = "usage: tool_catalog.py [-h] [--root ROOT] [--format {text,json,markdown}]";
+const CLI_USAGE: &str = "usage: tool_catalog.py [-h] [--root ROOT] [--format {text,json}]";
 
 fn parse_cli_args(args: &[String]) -> CatalogCliArgs {
     let mut root = PathBuf::from(".");
@@ -2223,13 +1499,12 @@ fn parse_output_format(value: &str) -> Option<CatalogOutputFormat> {
     match value {
         "text" => Some(CatalogOutputFormat::Text),
         "json" => Some(CatalogOutputFormat::Json),
-        "markdown" => Some(CatalogOutputFormat::Markdown),
         _ => None,
     }
 }
 
 fn invalid_format_error(value: &str) -> String {
-    format!("argument --format: invalid choice: '{value}' (choose from 'text', 'json', 'markdown')")
+    format!("argument --format: invalid choice: '{value}' (choose from 'text', 'json')")
 }
 
 fn write_cli_help<W: std::io::Write>(output: &mut W) -> std::io::Result<()> {
@@ -2246,7 +1521,7 @@ fn write_cli_help<W: std::io::Write>(output: &mut W) -> std::io::Result<()> {
         output,
         "  --root ROOT           Repository root. Defaults to cwd."
     )?;
-    writeln!(output, "  --format {{text,json,markdown}}")
+    writeln!(output, "  --format {{text,json}}")
 }
 
 fn run_with_io<W: std::io::Write, E: std::io::Write>(
@@ -2271,12 +1546,6 @@ fn run_with_io<W: std::io::Write, E: std::io::Write>(
             if writeln!(stdout, "{}", render_json(&report, Some(&public))).is_err() {
                 return 1;
             }
-        }
-        CatalogOutputFormat::Markdown => {
-            if writeln!(stdout, "{}", render_markdown(&report)).is_err() {
-                return 1;
-            }
-            return if report.findings.is_empty() { 0 } else { 1 };
         }
         CatalogOutputFormat::Text => {
             for finding in report.findings.iter().chain(&public.findings) {

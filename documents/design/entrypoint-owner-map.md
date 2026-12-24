@@ -8,7 +8,6 @@ downstream design ../../ROOT_AGENTS.md portable common base
 downstream design ../../agents/canonical/SOURCE_ROUTING.md source owner selection
 downstream design ../../.github/AGENTS.md GitHub subtree overlay
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/entrypoint_composer.rs consumer root composition
-downstream implementation ../../tools/validation/semantic/convention/convention_compliance_contracts.toml canonical marker ownership
 downstream implementation ../../tools/runtime/dispatch/agent-canon/tests/catalog_native.rs conditional candidate regression
 downstream design ../../agents/canonical/ROOT_DELIVERY.md source delivery detail
 downstream design ../../agents/canonical/ROOT_EXECUTION.md source execution detail
@@ -26,31 +25,11 @@ downstream design ../../agents/canonical/CODEX_ROUTING.md unresolved routing dec
 
 ## Purpose
 
-[AGENTS.md](../../AGENTS.md) is the source entrypoint;
-[ROOT_AGENTS.md](../../ROOT_AGENTS.md) is the portable common base. Keep shared
-constraints self-contained and task-specific procedures with their owners. A short
-entrypoint is not sufficient if its links require all details to be read at startup.
-The governing goal is a usable route at the point of the dependent decision/action.
+[AGENTS.md](../../AGENTS.md) is the source entrypoint; [ROOT_AGENTS.md](../../ROOT_AGENTS.md) owns portable common constraints. Route a needed decision at its point of use, not every link on startup.
 
 ## Model
 
-Let `E` be the entrypoints, `H(e)` their ordered level-2 headings, `A(e)` the permitted
-headings, `P(e)` procedural syntax, and `owner(r)` the canonical owner of a responsibility.
-The entrypoint invariants are `H(e) = A(e)` and `P(e) = empty`: no fenced commands,
-numbered recipes, nested procedure headings, or duplicated owner policy. An entry
-routes a task-specific responsibility to its owner instead of reimplementing it.
-Operational marker contracts are owned outside `E`.
-
-A reader route connects a source section, a condition decidable before the dependent
-action, and an existing destination section. Reachability, activation, and timing are
-distinct obligations. An index establishes discovery; the actual consumer's conditional
-link establishes where to apply the rule. A link or dependency header alone activates
-neither the entire document nor all its descendants. Reuse unchanged owner context.
-
-These are design invariants over existing Markdown links, catalog entries, and
-workflow conditions, not a new routing registry, include language, or reading ledger.
-Code/LSP dependency traversal still follows the changed contract through affected
-consumers; document reading stops at the facts needed for the current decision.
+An entrypoint has exactly its ordered level-2 headings and no fenced commands, recipe, nested procedures or duplicated owner policy. An actionable route has a source section, a condition resolvable before the dependent action and a reachable existing owner section. A link or dependency header alone activates nothing; reuse unchanged context. Task reading stops at sufficient facts; code dependency analysis still follows affected consumers. No new include, registry or reading ledger.
 
 ## Allowed information architecture
 
@@ -61,54 +40,19 @@ The ordered headings follow each surface's responsibility:
 | source `AGENTS.md` | `Repository Role`, `Runtime Owner Map` |
 | common `ROOT_AGENTS.md` and optional `SOURCE_ROUTING.md` | `Repository Role`, `Reader Map`, `Always-On Boundary`, `Runtime Owner Map`, `Task Entry`, `Validation Routing` |
 
-AgentCanon installs the marked common section of `ROOT_AGENTS.md` in
-`~/.codex/AGENTS.md`. The source repository adds its own routing through
-`AGENTS.md`. Codex reads both layers in a source checkout.
+AgentCanon supplies the common section of `ROOT_AGENTS.md` as the user-level
+`developer_instructions` default. Codex reads personal and repository
+`AGENTS.md` files independently.
 
-`CODEX_WORKFLOW.md` owns phase selection and active auxiliary routes, not a second
-common policy or repository-entry description. The phase map owns the `Reader Map`;
-[Completion Readiness](../../agents/canonical/CODEX_COMPLETION.md#completion-readiness) belongs to the closeout owner. A changed
-context or observed failure selects its existing owner without copying that
-owner's procedure or ROOT's shared constraints into the phase map.
-
-The source map contains short conditional starting points. Known owners bypass it.
-Its required document rows use ordinary inline Markdown links to their canonical
-repository paths; displayed path text or a code span is not a usable replacement.
-Relative destinations are resolved from the containing document, not the product cwd.
+The source map links each conditional decision directly to its owner using ordinary inline Markdown relative to the containing file. Known owners bypass it. [Completion Readiness](../../agents/canonical/CODEX_COMPLETION.md#completion-readiness) belongs to the closeout owner, not the phase map.
 
 ## Ownership and distribution boundary
 
-| Surface | Owns | Reading / distribution boundary |
-| --- | --- | --- |
-| source `AGENTS.md` | AgentCanon-specific owner links | automatically read from the source repo; not an input to consumer composition |
-| optional `SOURCE_ROUTING.md` | source-specific owner and starting section | only the matching unresolved decision |
-| `CODEX_WORKFLOW.md` | Codex phase selection and active auxiliary routes | selected task phase; shared constraints remain in ROOT |
-| `ROOT_AGENTS.md` | portable common behavior and consumer owner roles | self-contained without an AgentCanon checkout |
-| consumer-specific fragment | product, build/test, placement and local instructions | maintained by the consumer |
-| referencing consumer `AGENTS.md` | product-specific instructions | optional when the environment supplies common guidance |
-| generated consumer `AGENTS.md` | exact ROOT plus consumer-specific text | one regular tracked file, no live source dependency |
-
-Common constraints cannot be replaced by links to source-only Skills: a source-free
-consumer would lose the rule. Compact repetition and place source-specific procedures
-behind conditional routes, while retaining valid inputs, safety/authority, root fixes,
-verification, reporting, formatting and cleanup guarantees in the portable base.
+[AGENTS.md](../../AGENTS.md) is source-specific and automatically discovered; [ROOT_AGENTS.md](../../ROOT_AGENTS.md) is self-contained portable common rules. Optional `SOURCE_ROUTING.md` handles unresolved local ownership; `CODEX_WORKFLOW.md` selects a phase. Consumer fragments own product/build/test/placement. A referencing consumer's file can rely on the installed common guidance; a generated consumer file is one exact base+specific tracked regular file without live dependency. Never replace common input/authority/safety/root-fix/verification/reporting/formatting/cleanup constraints with source-only Skill links.
 
 ## Responsibility migration
 
-| Decision or operation | Existing procedure owner |
-| --- | --- |
-| Implementation basis and complete affected unit | ROOT_IMPLEMENTATION and engineering principles |
-| Design correspondence when selected | design-implementation-correspondence routine |
-| Execution failure, checkout, branch/storage, team | matching ROOT_EXECUTION section |
-| Reader-facing writing and delivery evidence | matching ROOT_DELIVERY section |
-| Current task phase | CODEX_WORKFLOW Reader Map |
-| Unresolved family, Skill, profile, or placement | the matching CODEX_ROUTING section |
-| Design/implementation and dependency context | CODEX_IMPLEMENTATION Reader Map |
-| Validation and delivery | CODEX_COMPLETION Reader Map |
-
-The transport Skill `codex-task-workflow` carries these selections and results. It
-must not reproduce full implementation or closeout checklists in both prose and
-Runtime Contract Clauses. Its existing named anchors remain routing surfaces.
+The ROOT detail documents route implementation, execution and delivery; the Codex phase owners handle context selection, ambiguity, and closeout. DIC owns design correspondence. `codex-task-workflow` transports decisions and retains named anchors without duplicating their clauses.
 
 ## Consumer root composition
 
@@ -121,57 +65,18 @@ live projection, or alternate singular `AGENT.md` alias is added.
 
 ## Template boundary
 
-[`project_template`](https://github.com/iwashita-nozomu/project_template/blob/main/AGENTS.md)
-has used an installed ROOT pointer and owns its local instructions. That pointer
-is optional navigation, not an automatically delivered rule. Migrate downstream
-entrypoints explicitly via their owners; this source change does not edit them.
-The source-free composer remains independent of the template.
+The [consumer template](https://github.com/iwashita-nozomu/project_template/blob/main/AGENTS.md) owns its local file. An optional ROOT pointer is navigation, not a delivered rule. Consumer migration is explicit; the source-free composer does not depend on the template.
 
 ## Responsibility-based document split
 
-Source details remain in ROOT_IMPLEMENTATION, ROOT_EXECUTION and ROOT_DELIVERY.
-The five Codex phase owners keep their established section anchors, including
-`4. Run Bootstrap` and `5. Implementation`, for existing readers and packet producers.
-Operational markers stay in their actual canonical owner rather than being copied
-to root entrypoints to satisfy a test.
-
-Task execution uses the agreed scope, selected design and validation owners,
-and actual results. Native Codex tools provide collaboration; Git and the
-conversation carry scope and handoff. Family selection comes from task_catalog.
-
-Source execution failures route directly to Notes Lifecycle. Artifact creation routes
-to document placement/naming and consumer-reference updates at the moment a document
-is created, split, moved or retired. Skill dictionary entries expose conditional
-candidates without changing prerequisite order; public failure notes stay with their
-owning Notes Lifecycle rather than widening private-learning discovery metadata.
+Keep the five phase anchors (including `4. Run Bootstrap` and `5. Implementation`) and markers with their owners. Git and the conversation hold native Codex handoffs; use Notes Lifecycle for failures and artifact placement/consumer-reference rules for document moves or retirements.
 
 ## Codex automatic loading and on-demand reading
 
-The discovery distinction is documented by the existing
-[AGENTS guidance](https://developers.openai.com/codex/guides/agents-md/) and
-[Skill progressive disclosure](https://developers.openai.com/codex/skills/).
-This design puts the shared boundary in content that Codex discovers directly.
-It does not reinterpret ROOT's name or `@` as a native include. Codex discovers
-project instructions from the repository root to its working directory, not
-automatically for each target path. Root-launched work under `.github/` uses the
-local overlay only for that subtree.
+[Codex AGENTS discovery](https://developers.openai.com/codex/guides/agents-md/) reads root through the working directory, not a target file's ancestors automatically. `@` is not a native include. Root-launched work under `.github/` uses only that local overlay for its subtree. [Skill disclosure](https://developers.openai.com/codex/skills/) and [Skill Paths](../../agents/canonical/skills.md#skill-paths) keep adapter pointers thin, selected reads bounded and paths relative to real files. Reading volume is initial bytes plus selected un-read sections; this is not measured token/performance evidence.
 
-For entry `A` and needed, not-yet-read sections `S(task)`, the design reading amount
-is `bytes(A) + sum(bytes(s) for s in S(task))`. This counts selected document bytes,
-not actual model tokens or measured performance. Keep automatic/subtree instructions
-thin and do not move the same full-reading obligation to fallback names, comments,
-Skill descriptions, or linked files.
+Commands use the existing CLI owner. Materializer validates catalog provenance and rewrites only changed adapter bytes; verify affected projections/contracts with their owners. No hidden replacement of full-reading obligations, setup probes, generation schema, all-profile/empirical gates, template deployment or unrelated Issue close work.
 
-[Skill Paths](../../agents/canonical/skills.md#skill-paths) already defines partial
-canonical reading and real-file-relative links. Root/common instructions now expose
-that meaning for thin generated adapters. Advertised commands are logical packets
-executed through the existing CLI owner; adapters remain pointers and need no new
-copy of procedure or generator schema. The materializer checks provenance for the
-whole catalog and writes only adapters whose generated bytes change. Review the
-changed projections and exercise the affected contracts. The graph owner checks
-the dependency graph.
-Reuse resolved roots and routes without setup or preflight probes.
+## Agent coordination boundary
 
-The scope is this entry/owner/consumer reading contract and its direct tests. Runtime
-reconstruction, all-profile validation, unrelated Issue closure, template deployment,
-and all-agent empirical evaluation are not added as completion requirements.
+Codex owns collaboration; Git and the conversation carry scope, handoff and evidence. Native role checks read `agents/agents_config.json` and `agents/task_catalog.yaml`; math uses the task catalog and optimization Skill, and design uses the [existing brief](../../templates/agents/design_brief.md). IssueSync owns resident staging through Bootstrap, Host owns publication/closure, and archive owners hold hook/Eval evidence. Historical readers do not create task files or active-run pointers. Do not restore AgentTeam lifecycle, progress files, gates or close commands; retire superseded tools, exclusive support and old callers together through the [native tool migration contract](rust-agent-tool-migration.md).

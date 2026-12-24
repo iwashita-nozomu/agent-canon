@@ -11,7 +11,6 @@ downstream implementation ./code/README.md materializable code and Docstring tem
 downstream implementation ./experiments/_template/run.py runnable experiment scaffold source
 downstream design ./experiments/_cpp_template/README.md describes the C++ experiment package
 downstream implementation ../tools/runtime/dispatch/agent-canon/src/template_bundle.rs produces the exact default-consumer seed
-downstream implementation ../tools/runtime/dispatch/agent-canon/src/code_template_rendering.rs renders AgentCanon-internal code templates through the native CLI
 @dependency-end
 -->
 
@@ -40,7 +39,7 @@ to a fresh external directory and records the source commit and bundle digest.
 | --- | --- | --- |
 | [templates/agents/](agents/README.md) | task-start、run bundle、review、closeout の artifact template | AgentCanon source 内で agent team が render する |
 | [templates/documents/](documents/README.md) | README、design、experiment、host、remote execution、GitHub source | standalone AgentCanon target と source を同時に更新する |
-| [templates/code/](code/README.md) | parse-valid module/class/function と Docstring の materializable source | source-owned renderer が destination owner へ materialize する |
+| [templates/code/](code/README.md) | parse-valid module/class/function と Docstring の materializable source | 確定した Git コミットから取得する |
 | [templates/experiments/_template/](experiments/_template/README.md) | 既存Python experiment scaffold の frozen source | selected Python topic が新規 topic へ copy する |
 | [templates/experiments/_cpp_template/](experiments/_cpp_template/README.md) | profile-selected C++-first experiment package | selected C++ topic がCMake profileに応じたfilesをcopyする |
 | `templates/agents/_partials/` | reader map、review contract、finding/decision の再利用部品 | top-level agent artifact の render 時だけ展開する |
@@ -70,7 +69,7 @@ background task は再生成や上流探索を行いません。
 topic 準備は[既存 template の利用手順](../documents/design/experiment-topic-template.md#materialization)を参照してください。
 
 生成後のtopic filesはAgentCanon source/runtime/networkをimport・参照しません。consumer run ownerがraw
-directoryとbuilt executableを渡します。Python profileの`run.py`、`cases.py`、`visualization.py`は既存managed lifecycle contractを使います。C++
+directoryとbuilt executableを渡します。Python profileの`run.py`、`cases.py`、`visualization.py`はprojectの実行入口を使います。C++
 profileのnative targetが数値処理を所有し、`run.py`はbounded launch、`visualization.py`はraw output
 rendererを所有します。固定一件caseは`cases.py`を作らず、explicit multi-case selectionだけが既存`CaseSpec`
 field shapeのoptional adapterをmaterializeします。run identity、process lifecycle、summary/failure
@@ -120,6 +119,6 @@ template source へ戻しません。
 - Markdown/math/Mermaid formatter、post-format readback、targeted validation
 - artifact retention、再構築、lifecycle cleanup owner
 
-Markdown の整形・数式・Mermaid は source repository の canonical docs checker を使い、formatter/fixer
+Markdown の整形・リンク・数式・Mermaid は [既存の標準ツール](../documents/design/formatting.md#markdown-execution) を使い、formatter
 後は同じ source path を read back します。examples は適応可能な placeholder にし、単一 repository の
 path、GPU 番号、serial throttle、固有 API を template の意味として固定しません。

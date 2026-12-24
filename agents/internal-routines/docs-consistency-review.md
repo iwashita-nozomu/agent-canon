@@ -10,13 +10,11 @@ upstream design ../canonical/skills.md skill canon registry
 
 ## Purpose
 
-文書間の矛盾、古い導線、canon drift を洗います。
+入口、正本、生成物の矛盾・古い参照・重複定義を確認します。
 
 ## Use When
 
-- 複数文書を同時に更新した
-- workflow や agent 文書を整理した
-- README と詳細文書の整合を確認したい
+複数文書、手順、README と詳細文書の変更を照合するとき。
 
 ## Core References
 
@@ -26,16 +24,12 @@ upstream design ../canonical/skills.md skill canon registry
 
 ## Expected Outcome
 
-- entrypoint と詳細正本の食い違いが見える
-- stale path、古い command、duplicated truth が分かる
-- どの文書を正本に寄せるべきか判断できる
+矛盾や古いパス・コマンドごとに差異と修正する正本を示します。
 
 ## Review criteria
 
-変更や報告されたずれから、関係する入口、正本、生成ビュー、実際のコマンドを選びます。
-矛盾や古い参照があれば、相違点と修正する正本を示します。
+変更や報告されたずれに関係する入口・正本・生成ビュー・実際のコマンドだけを照合します。
 
 ## Boundary
 
-- 1 文書だけの中身不足は `docs-completeness-review` を使います。
-- Markdown 体裁だけの問題は `md-style-check` を使います。
+単一文書の不足は [docs-completeness-review](docs-completeness-review.md)、体裁は [md-style-check](../skills/md-style-check.md)。

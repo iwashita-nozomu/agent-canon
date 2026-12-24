@@ -17,7 +17,7 @@ project / host workflow の責務であり、AgentCanon の tool container に�
 ## 最初の一回
 
 `<authorized-parent-root>` は明示的に許可された親レポの root、`<project-root>` は
-解析対象の project root とします。既定 runtime は install root の
+解析対象の project root とします。通常の配布・更新はホスト上で完了し、コンテナを起動しません。既定 runtime は control root の
 `.runtime/` です。これは bootstrap だけが所有する ignored directory で、一般の
 eval/report/log output を source tree に置く許可ではありません。
 
@@ -26,11 +26,6 @@ ROOT=<authorized-parent-root>
 BOOTSTRAP=/path/to/agent-canon/bootstrap.sh
 
 "$BOOTSTRAP" --control-parent-root "$ROOT" install
-"$BOOTSTRAP" --control-parent-root "$ROOT" update
-"$BOOTSTRAP" --control-parent-root "$ROOT" start
-"$BOOTSTRAP" --control-parent-root "$ROOT" \
-  target add --root <project-root> --mode read-only
-"$BOOTSTRAP" --control-parent-root "$ROOT" status
 ```
 
 control root は必須です。runtime root を指定した場合も control root の下でなければ
@@ -39,15 +34,7 @@ control root は必須です。runtime root を指定した場合も control roo
 
 ## Codex を起動する
 
-```bash
-"$BOOTSTRAP" --control-parent-root "$ROOT" codex prepare
-"$BOOTSTRAP" --control-parent-root "$ROOT" \
-  codex launch --project-root <project-root>
-```
-
-`prepare` は runtime root 内の isolated `codex-home/` に manifest 管理の skill、agent、
-hook、設定リンクを作ります。これは global link とは別の実行用経路です。衝突する既存
-パスは fail closed で、uninstall が削除できるのはこの installation が作成したリンクだけです。
+標準の Codex CLI またはアプリを直接起動します。AgentCanon はスキル・共通指示・ロールを配布するだけで、セッションの起動を仲介しません。
 
 control root に `$HOME` を明示した場合、install / update は次のリンクを管理します。
 
@@ -61,9 +48,9 @@ install / update は Git 追跡された `~/agent-canon/.codex/personal/skills/`
 保守者は正本と catalog の変更に対応する adapter を同じ commit に含めます。利用時の生成・転送・全削除は行いません。uninstall が削除するのは
 AgentCanon所有のディレクトリリンクだけです。
 
-共通指示は `~/.codex/AGENTS.md` に置きます。更新時はAgentCanonの管理部分だけを入れ替えます。
-スキル選択の設定は `~/.codex/config.toml` に保存します。
-旧リンクを通常ファイルへ移行し、既存の `developer_instructions` を優先します。
+共通指示は `~/.codex/config.toml` の `developer_instructions` から渡します。
+既存の個人設定を優先し、AgentCanonの既定値には `# AgentCanon` が付きます。
+`~/.codex/AGENTS.md` はシンボリックリンクを含め、利用者が管理します。
 Codexは各階層で `AGENTS.override.md`、`AGENTS.md`、`ROOT_AGENTS.md` の順に1件を選びます。
 個人が設定した代替ファイル一覧を優先します。役割ごとのスキルは `~/.codex/agents/*.toml` が案内します。
 標準のローカルプラグインを併用している環境では、プラグインがフックを、
@@ -72,81 +59,27 @@ Codexの `/hooks` で更新されたフックの内容を確認し、実行を�
 
 ## Tool を呼ぶ
 
-Rust の既存 first-class command は公開形を保ちます。
+標準ツールは直接実行します。
 
 ```bash
-agent-canon docs check ...
-agent-canon structured-analysis ...
+markdownlint-cli2 <edited-paths>
 ```
 
-Python tool は flat な global executable にしません。schema-v2 parity fixture が確認済み
-の catalog entry だけを使います。
-
-```bash
-"$BOOTSTRAP" --control-parent-root "$ROOT" \
-  tool run --root <project-root> <verified-catalog-id> -- <args...>
-```
-
-parity は argv、cwd、stdin/stdout/stderr、exit/signal、written paths を比較します。
-未確認の内部Python entryはpublic bootstrap commandとして公開されません。
-
-shell string、未知の catalog id、internal Python file の自動公開は許可しません。
+外部ツールとプロジェクトのプログラムは、各実行環境で直接呼び出します。
+AgentCanon の catalog はコマンドの案内であり、実行仲介ではありません。
 
 ## Eval と agent-canon-log
 
-```bash
-"$BOOTSTRAP" --control-parent-root "$ROOT" \
-  eval collect --root <project-root> --run-id <run-id>
-"$BOOTSTRAP" --control-parent-root "$ROOT" \
-  eval sync --run-id <run-id>
-```
+評価はネイティブ CLI で直接実行します。main の評価は標準 Actions runner と
+artifact に保存し、既存 archive owner が検証・公開します。旧 volume に残る
+未公開結果は消さず、旧版と正規 archive owner で回収します。
 
-`collect` は tool container 内の producer を実行し、runtime root の spool に run/task、
-source HEAD、AgentCanon/tool digest、family status、metrics、source unchanged を含む
-collection と receipt を作ります。source tree の `reports/`、`.agent-canon/`、`target/`
-には出力しません。
+## 更新と削除
 
-`sync` は typed host Git adapter を通して、別リポジトリ
-[`iwashita-nozomu/agent-canon-log`](https://github.com/iwashita-nozomu/agent-canon-log) へ
-append-only の archive として公開します。branch と retention は log repository が所有
-します。通信や archive が失敗したら spool と failure receipt を残して再試行します。
-push 後の remote ref/tree/blob readback まで成功扱いにしません。
-
-## Target mode とコンテナ
-
-通常は `read-only` target を使います。意図的な source mutation は
-`explicit-target-write` を持つ operation だけが、target、allowed paths、purpose、
-before/after、receipt を要求して行います。
-
-tool container は全プロジェクトで共有する一個だけです。CPU 2、memory 4 GiB、PIDs 512、
-network 無効、read-only rootfs、capability 全 drop、`no-new-privileges`、task timeout
-30分、termination grace 10秒が既定です。daemon が rootful でも rootless でも分岐せず、
-container process は常に non-root UID です。project image、project test、GPU、Docker
-socket、host HOME、GitHub token は渡しません。
-
-## 失敗、rollback、終了
-
-target 変更は active task が0になるまで admission を閉じて generation を切り替えます。
-active task 中は `mount_update_blocked`、candidate の health/readback 失敗は candidate
-quarantine と旧 generation 維持、旧 generation も復旧できなければ
-`runtime_unavailable` です。`status` で generation、container、mount、limit、receipt
-を確認し、必要なら active task がない状態で `rollback` します。
-
-```bash
-"$BOOTSTRAP" --control-parent-root "$ROOT" stop
-"$BOOTSTRAP" --control-parent-root "$ROOT" gc
-"$BOOTSTRAP" --control-parent-root "$ROOT" uninstall
-```
-
-`stop` は container を消して state と未同期 spool を残します。`gc` は完了かつ pin の
-ない、この installation の所有物だけを削除します。`uninstall` は managed image、
-container、links、state を削除しますが、親レポ、foreign な global Codex entry、
-pre-existing Docker resource は削除しません。AgentCanon が所有した exact link だけを
-削除し、personal config は regular file に戻します。legacy の per-skill farm は列挙せず、
-`~/.agents/skills` の AgentCanon-owned directory link だけを削除します。
-uninstall 前に `eval sync`、
-`status`、archive readback、resource absence を確認してください。`docker system prune`
-は使いません。
+`bootstrap.sh ... update` と `sync` はホスト上で配布を更新します。
+`uninstall` は所有するリンクとscheduler設定のみを外します。
+旧常駐環境・volume・未公開spoolは自動で読取・移行・削除しません。
+必要な旧データは別途、旧版と正規archive ownerで明示的に回収します。
 
 ## AgentCanon を編集する場合
 

@@ -9,7 +9,6 @@
 // upstream implementation docs.rs shared semantic TOML traversal and producer-prefix policy
 // downstream implementation lib.rs shared native Template library
 // downstream implementation main.rs template-bundle CLI route
-// downstream implementation dependency_manifest_graph.rs consumes the committed-tree CLI
 // downstream implementation native_release.rs source-bound release package verifier
 // downstream implementation template_tests.rs profile, Codex and native package oracles
 // downstream implementation ../tests/native_release_native.rs source-bound native release oracles
@@ -1370,9 +1369,7 @@ fn codex_hook_configuration(source: &[u8]) -> BundleResult<Vec<u8>> {
                         "canonical hook command is invalid: {event}"
                     )));
                 }
-                let command = format!(
-                    "bash \"${{PLUGIN_ROOT}}/bootstrap.sh\" --control-parent-root \"${{AGENT_CANON_CONTROL_PARENT_ROOT:-${{HOME}}}}\" codex hook {event}"
-                );
+                let command = format!("agent-canon codex-hook {event}");
                 hook.as_object_mut()
                     .ok_or_else(|| {
                         bundle_error(format!("canonical hook command is invalid: {event}"))
@@ -2712,7 +2709,7 @@ pub(crate) fn verify_native_packages(
     let source = GitSource::open(source_root)?;
     let commit = source.commit(source_ref)?;
     let tree = source.tree(&commit)?;
-    let (manifest, _) = source.resolve_profile(&commit)?;
+    let (manifest, manifest_digest) = source.resolve_profile(&commit)?;
     let version = native_release_version(&source.root, &commit)?;
     if targets.is_empty()
         || targets.iter().collect::<BTreeSet<_>>().len() != targets.len()
@@ -2800,6 +2797,7 @@ pub(crate) fn verify_native_packages(
                 ("target", Value::String(target.clone())),
                 ("source_commit", Value::String(commit.clone())),
                 ("source_tree", Value::String(tree.clone())),
+                ("manifest_digest", Value::String(manifest_digest.clone())),
             ];
             if source_identity
                 .iter()

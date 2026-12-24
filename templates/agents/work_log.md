@@ -7,7 +7,6 @@ upstream design ../../agents/canonical/ARTIFACT_PLACEMENT.md artifact placement 
 @dependency-end
 -->
 
-
 - Run ID: {{RUN_ID}}
 - Task: {{TASK}}
 - Owner: {{OWNER}}
@@ -26,5 +25,3 @@ upstream design ../../agents/canonical/ARTIFACT_PLACEMENT.md artifact placement 
 - failure-cause classification for unexpected actions:
 
 ## Entries（記録）
-
-<!-- 依頼された範囲の操作・結果・未解決事項を記載します。 -->

@@ -222,7 +222,7 @@ class CodexHooksTest(unittest.TestCase):
             active_handlers,
             {
                 "UserPromptSubmit.secret_safety",
-                "PostToolUse.execution_resource_projection",
+                "PostToolUse.observation",
             },
         )
         self.assertEqual(inactive_events, ["PreToolUse", "Stop"])
@@ -259,43 +259,7 @@ class CodexHooksTest(unittest.TestCase):
         self.assertTrue(payload["remediation"])
         self.assertNotIn(secret, result.stdout)
 
-    def test_dispatcher_forwards_only_valid_execution_projection(self) -> None:
-        """PostToolUse forwards one exact, validator-approved execution projection."""
-        run_id = "r5-dispatch"
-        projection = {
-            "admission": None,
-            "completion_coverage_path": f"reports/agents/{run_id}/runtime/completion_coverage.json",
-            "error": None,
-            "exit_code": 0,
-            "plan_fingerprint": "b" * 64,
-            "plan_path": f"reports/agents/{run_id}/runtime/execution_resource_plan.json",
-            "projection": "post_tool_use",
-            "run_id": run_id,
-            "schema_version": "execution-resource-plan-projection/v2",
-        }
-        projection_stdout = (
-            json.dumps(projection, sort_keys=True, separators=(",", ":")) + "\n"
-        )
-        raw = {
-            "hook_event_name": "PostToolUse",
-            "session_id": "fixture-session",
-            "cwd": "/tmp/project",
-            "permission_mode": "default",
-            "tool_name": "Bash",
-            "tool_input": {
-                "command": "tools/bin/agent-canon run-managed-experiment --topic demo && cat reports/agents/r5-dispatch/runtime/post_tool_use_projection.json"
-            },
-            "tool_response": projection_stdout,
-        }
-        result = self._run_hook("PostToolUse", raw)
-        payload = cast("dict[str, object]", json.loads(result.stdout))
-        hook_output = cast("dict[str, object]", payload["hookSpecificOutput"])
-        self.assertEqual(payload["schema"], "agent-canon.posttooluse-stop.v1")
-        self.assertEqual(hook_output["hookEventName"], "PostToolUse")
-        self.assertEqual(hook_output["additionalContext"], projection_stdout)
-        self.assertNotIn("decision", payload)
-
-    def test_post_tool_projection_failure_keeps_one_redacted_behavior_event(
+    def test_post_tool_keeps_one_redacted_behavior_event(
         self,
     ) -> None:
         """Ordinary results and foreign response shapes still record safe behavior."""
@@ -401,103 +365,6 @@ class CodexHooksTest(unittest.TestCase):
             event = self._spooled_event(root)
             receipt = cast("dict[str, object]", event["coordination_receipt"])
             self.assertEqual(receipt["status"], "invalid_tool_result")
-
-    def test_post_tool_official_schema_classifies_invalid_and_out_of_scope_inputs(
-        self,
-    ) -> None:
-        """Official PostToolUse inputs distinguish ordinary responses from invalid projections."""
-        valid_projection = {
-            "admission": None,
-            "completion_coverage_path": "reports/agents/r5/runtime/completion_coverage.json",
-            "error": None,
-            "exit_code": 0,
-            "plan_fingerprint": "c" * 64,
-            "plan_path": "reports/agents/r5/runtime/execution_resource_plan.json",
-            "projection": "post_tool_use",
-            "run_id": "r5",
-            "schema_version": "execution-resource-plan-projection/v2",
-        }
-        projection_stdout = (
-            json.dumps(valid_projection, sort_keys=True, separators=(",", ":")) + "\n"
-        )
-        base = {
-            "hook_event_name": "PostToolUse",
-            "session_id": "session",
-            "cwd": "/tmp/project",
-            "tool_name": "Bash",
-            "tool_input": {
-                "command": "tools/bin/agent-canon run-managed-experiment --topic fixture"
-            },
-            "tool_response": projection_stdout,
-        }
-        invalid_projection_schema = dict(valid_projection)
-        invalid_projection_schema["schema_version"] = "wrong/v1"
-        invalid_projection_stdout = (
-            json.dumps(invalid_projection_schema, sort_keys=True, separators=(",", ":"))
-            + "\n"
-        )
-        cases: tuple[tuple[str, object, str], ...] = (
-            ("malformed-json", '{"hook_event_name":', "malformed_payload"),
-            ("json-array", [], "malformed_payload"),
-            (
-                "missing-event",
-                {key: value for key, value in base.items() if key != "hook_event_name"},
-                "invalid_input",
-            ),
-            (
-                "extra-common-metadata",
-                {**base, "transcript_path": "/tmp/session.jsonl"},
-                "projection_forwarded",
-            ),
-            ("wrong-event", {**base, "hook_event_name": "PreToolUse"}, "invalid_input"),
-            ("tool-name-type", {**base, "tool_name": 1}, "invalid_input"),
-            ("tool-input-type", {**base, "tool_input": []}, "invalid_input"),
-            (
-                "tool-response-type",
-                {**base, "tool_response": {"stdout": projection_stdout}},
-                "invalid_input",
-            ),
-            (
-                "projection-schema",
-                {**base, "tool_response": invalid_projection_stdout},
-                "invalid_projection",
-            ),
-            (
-                "projection-json",
-                {**base, "tool_response": "not-json\n"},
-                "invalid_projection",
-            ),
-            (
-                "ordinary-response",
-                {
-                    **base,
-                    "tool_input": {"command": "printf ordinary"},
-                    "tool_response": "ordinary output",
-                },
-                "not_applicable",
-            ),
-        )
-        for name, payload, expected_status in cases:
-            with self.subTest(case=name):
-                with tempfile.TemporaryDirectory() as tmp:
-                    root = Path(tmp) / "source"
-                    root.mkdir()
-                    result = self._run_hook_in_root(root, "PostToolUse", payload)
-                    if expected_status == "projection_forwarded":
-                        hook_payload = cast(
-                            "dict[str, object]", json.loads(result.stdout)
-                        )
-                        hook_specific = cast(
-                            "dict[str, object]", hook_payload["hookSpecificOutput"]
-                        )
-                        self.assertEqual(
-                            hook_specific["additionalContext"], projection_stdout
-                        )
-                    else:
-                        self.assertEqual(result.stdout, "")
-                    self.assertEqual(result.stderr, "")
-                    event = self._spooled_event(root)
-                    self.assertEqual(event["status"], expected_status)
 
     def test_retired_pretooluse_is_quiet_for_git_commands(self) -> None:
         for command in [

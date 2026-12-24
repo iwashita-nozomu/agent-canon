@@ -1,12 +1,15 @@
 // @dependency-start
 // contract test
 // responsibility Verifies actual local fixture operations against independent agent-behavior machine oracles.
-// upstream implementation ../src/agent_behavior_scenarios.rs executes the stimuli and grades readbacks.
+// upstream implementation support/agent_behavior_scenarios.rs executes the stimuli and grades readbacks.
 // upstream design ../../../../../eval/fixtures/agent-behavior/scenarios.json defines synthetic task and action stimuli.
 // upstream design ../../../../../eval/definitions/issue_eval_manifest.toml registers source Issue coverage.
 // @dependency-end
 
-use agent_canon::agent_behavior_scenarios::{
+#[path = "support/agent_behavior_scenarios.rs"]
+mod agent_behavior_scenarios;
+
+use agent_behavior_scenarios::{
     execute_scenario_suite, execute_scenario_suite_with, grade_scenario, load_scenario_suite,
     source_issue_coverage, validate_expected_results, Verdict, SCENARIO_SCHEMA,
 };
@@ -19,23 +22,23 @@ fn source_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../../")
 }
 
-fn suite() -> agent_canon::agent_behavior_scenarios::ScenarioSuite {
+fn suite() -> agent_behavior_scenarios::ScenarioSuite {
     let path = source_root().join("eval/fixtures/agent-behavior/scenarios.json");
     load_scenario_suite(&path).unwrap()
 }
 
 fn run_suite(
-    fixture: &agent_canon::agent_behavior_scenarios::ScenarioSuite,
-) -> Vec<agent_canon::agent_behavior_scenarios::ScenarioResult> {
+    fixture: &agent_behavior_scenarios::ScenarioSuite,
+) -> Vec<agent_behavior_scenarios::ScenarioResult> {
     let scratch = tempfile::tempdir().unwrap();
     let fixture_root = source_root().join("eval/fixtures/agent-behavior");
     execute_scenario_suite(fixture, &fixture_root, scratch.path()).unwrap()
 }
 
 fn result<'a>(
-    results: &'a [agent_canon::agent_behavior_scenarios::ScenarioResult],
+    results: &'a [agent_behavior_scenarios::ScenarioResult],
     case_id: &str,
-) -> &'a agent_canon::agent_behavior_scenarios::ScenarioResult {
+) -> &'a agent_behavior_scenarios::ScenarioResult {
     results.iter().find(|item| item.case_id == case_id).unwrap()
 }
 
@@ -276,7 +279,7 @@ fn fixture_writes_are_read_back_and_raw_bytes_do_not_enter_results() {
         scratch.path(),
         |case, observation| {
             let has_verified_write = case.kind
-                == agent_canon::agent_behavior_scenarios::ScenarioKind::Scope
+                == agent_behavior_scenarios::ScenarioKind::Scope
                 && observation.actions.as_ref().is_some_and(|actions| {
                     actions.iter().any(|action| {
                         let before_hash = action.before_bytes.as_deref().map(sha256_hex);
@@ -326,7 +329,7 @@ fn issue_manifest_registers_scenario_fixture_cases() {
         else {
             continue;
         };
-        if [1651, 1610, 1595, 1585].contains(&issue) {
+        if let Some(cases) = fixture_coverage.get(&(issue as u64)) {
             let links = row
                 .get("linked_rules")
                 .and_then(toml_edit::Item::as_array)
@@ -341,12 +344,9 @@ fn issue_manifest_registers_scenario_fixture_cases() {
                 .iter()
                 .map(|item| item.as_str().unwrap().to_owned())
                 .collect::<BTreeSet<_>>();
-            assert_eq!(
-                fixture_cases,
-                *fixture_coverage.get(&(issue as u64)).unwrap()
-            );
-            covered.insert(issue);
+            assert_eq!(&fixture_cases, cases);
+            covered.insert(issue as u64);
         }
     }
-    assert_eq!(covered, BTreeSet::from([1651, 1610, 1595, 1585]));
+    assert_eq!(covered, fixture_coverage.keys().copied().collect());
 }

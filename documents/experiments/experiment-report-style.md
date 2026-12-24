@@ -37,19 +37,13 @@ upstream design ../../agents/skills/result-visualize.md results presentation for
 
 ## 図表と sweep
 
-[図表の選び方](../../agents/skills/result-visualize.md#chart-families) に従い、
-本文の各主要主張を根拠図表につなぎます。図表は本文順に番号を振り、軸・単位・
-集計範囲・線形/対数を示し、caption 単体で比較条件、見る場所、主要結果と例外が
-分かるようにします。差は線形、桁差や比率は理由があるときだけ対数。0 や負値の
-扱いは明記し、正確な数字が必要なら表を併用します。
-次元・level・problem size のような難度軸は原則連続した整数で測り、破綻点や
-非単調性を飛ばしません。予備探索や費用制約で粗い sweep を使うなら、その理由と
-結論の範囲を Protocol に書きます。
+[図表規約](../../agents/skills/result-visualize.md#chart-families) に従い、主要主張を番号付き
+図表へつなぎます。caption に軸、単位、範囲、尺度、比較条件、読みどころと例外。差は線形、
+対数は理由とゼロ/負値の扱いを示し、正確な数値には表も使います。難度軸は原則連続整数、
+粗く測るなら理由と結論範囲を Protocol へ。
 
-独立した report review を選択した場合は、
-[report-writing](../../agents/skills/report-writing.md) の判定まで draft とし、
-[批判的レビュー](experiment-critical-review.md) で根拠を点検します。
-選択していない run に独立レビューを追加しません。
+独立レビューを選んだ run だけ [批判的レビュー](experiment-critical-review.md) を行い、
+[報告スキル](../../agents/skills/report-writing.md) の判定まで draft とします。
 
 ## 6. 参考にしたソース
 

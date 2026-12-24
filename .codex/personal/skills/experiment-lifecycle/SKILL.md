@@ -11,10 +11,4 @@ upstream design ../../../../agents/skills/experiment-lifecycle.md owner
 @dependency-end
 -->
 
-# experiment-lifecycle
-
-## Canonical Skill
-
-Canonical workflow and policy: [experiment-lifecycle](../../../../agents/skills/experiment-lifecycle.md).
-
-1. Read the canonical owner before applying this skill.
+Read the [canonical skill](../../../../agents/skills/experiment-lifecycle.md) before applying it.

@@ -11,10 +11,4 @@ upstream design ../../../../agents/skills/retention.md owner
 @dependency-end
 -->
 
-# retention
-
-## Canonical Skill
-
-Canonical workflow and policy: [retention](../../../../agents/skills/retention.md).
-
-1. Read the canonical owner before applying this skill.
+Read the [canonical skill](../../../../agents/skills/retention.md) before applying it.

@@ -135,11 +135,18 @@ class RepoStructureContractTest(unittest.TestCase):
         """The checker should accept JSON emitted by tree -J."""
         with tempfile.TemporaryDirectory() as tmp_dir:
             root = Path(tmp_dir)
+            fixture = root / "fixture"
+            self.write_standalone_fixture(fixture)
             tree_json = root / "tree.json"
-            tree_json.write_text(json.dumps([self.tree_fixture()]), encoding="utf-8")
+            with tree_json.open("wb") as output:
+                subprocess.run(
+                    ["tree", "-a", "-J", "--noreport", str(fixture)],
+                    stdout=output,
+                    check=True,
+                )
 
             result = self.run_checker(
-                PROJECT_ROOT,
+                root,
                 "--profile",
                 "agent_canon_standalone",
                 "--tree-json",
@@ -261,120 +268,6 @@ class RepoStructureContractTest(unittest.TestCase):
         path = root / relative
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
-
-    def tree_fixture(self) -> dict[str, object]:
-        """Return a minimal tree -J style fixture."""
-        return {
-            "type": "directory",
-            "name": ".",
-            "contents": [
-                {"type": "file", "name": "README.md"},
-                {"type": "file", "name": "ROOT_AGENTS.md"},
-                {"type": "file", "name": "AGENTS.md"},
-                {
-                    "type": "directory",
-                    "name": "agents",
-                    "contents": [
-                        {"type": "file", "name": "TASK_WORKFLOWS.md"},
-                        {"type": "directory", "name": "skills"},
-                        {"type": "directory", "name": "internal-routines"},
-                        {"type": "directory", "name": "workflows"},
-                        {"type": "directory", "name": "canonical"},
-                    ],
-                },
-                {
-                    "type": "directory",
-                    "name": "templates",
-                    "contents": [{"type": "file", "name": "README.md"}],
-                },
-                {
-                    "type": "directory",
-                    "name": "documents",
-                    "contents": [
-                        {
-                            "type": "directory",
-                            "name": "rule",
-                            "contents": [
-                                {"type": "file", "name": "README.md"},
-                                {"type": "file", "name": "naming.md"},
-                                {"type": "file", "name": "directory-structure.md"},
-                            ],
-                        },
-                        {"type": "directory", "name": "tools"},
-                        {
-                            "type": "directory",
-                            "name": "runtime",
-                            "contents": [
-                                {"type": "file", "name": "shared-runtime-surfaces.toml"}
-                            ],
-                        },
-                        {
-                            "type": "directory",
-                            "name": "structure",
-                            "contents": [
-                                {"type": "file", "name": "repo-structure-contract.toml"}
-                            ],
-                        },
-                        {"type": "directory", "name": "notes"},
-                    ],
-                },
-                {
-                    "type": "directory",
-                    "name": "tools",
-                    "contents": [
-                        {"type": "file", "name": "catalog.yaml"},
-                        {
-                            "type": "directory",
-                            "name": "agent",
-                        },
-                        {"type": "directory", "name": "analysis"},
-                        {"type": "directory", "name": "repository"},
-                        {
-                            "type": "directory",
-                            "name": "runtime",
-                            "contents": [
-                                {
-                                    "type": "directory",
-                                    "name": "dispatch",
-                                    "contents": [
-                                        {
-                                            "type": "directory",
-                                            "name": "agent-canon",
-                                            "contents": [
-                                                {
-                                                    "type": "file",
-                                                    "name": "Cargo.toml",
-                                                },
-                                            ],
-                                        }
-                                    ],
-                                },
-                            ],
-                        },
-                        {"type": "directory", "name": "validation"},
-                        {"type": "directory", "name": "internal"},
-                        {"type": "directory", "name": "ci"},
-                    ],
-                },
-                {
-                    "type": "directory",
-                    "name": "eval",
-                    "contents": [
-                        {
-                            "type": "directory",
-                            "name": "definitions",
-                            "contents": [{"type": "file", "name": "README.md"}],
-                        }
-                    ],
-                },
-                {
-                    "type": "directory",
-                    "name": "tests",
-                    "contents": [{"type": "directory", "name": "agent_tools"}],
-                },
-                {"type": "directory", "name": "issues"},
-            ],
-        }
 
 
 if __name__ == "__main__":

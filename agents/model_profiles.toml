@@ -33,7 +33,6 @@ long_form_writer = "luna_reasoning_high"
 manager_reviewer = "luna_reasoning_high"
 ml_science_reviewer = "luna_reasoning_high"
 notation_definition_reviewer = "luna_reasoning_high"
-oop_readability_reviewer = "luna_reasoning_high"
 plan_reviewer = "luna_reasoning_high"
 project_reviewer = "luna_reasoning_high"
 prompt_config_reviewer = "luna_reasoning_high"
@@ -110,10 +109,6 @@ role_contract_ref = "agents/model_profiles.toml#standalone_role_metadata.astra_p
 [standalone_role_metadata.long_form_writer]
 logical_role_id = "long_form_writer"
 role_contract_ref = "agents/model_profiles.toml#standalone_role_metadata.long_form_writer"
-
-[standalone_role_metadata.oop_readability_reviewer]
-logical_role_id = "oop_readability_reviewer"
-role_contract_ref = "agents/model_profiles.toml#standalone_role_metadata.oop_readability_reviewer"
 
 [[model_profiles]]
 id = "sol_parent_high"

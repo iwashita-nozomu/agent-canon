@@ -5,19 +5,12 @@
 # upstream implementation ../../../runtime/dispatch/agent-canon/src/runtime_paths.rs validates explicit control/runtime paths
 # upstream implementation ../../../runtime/dispatch/agent-canon/src/runtime_boundary.rs owns external CI state and exact cleanup
 # upstream implementation ../checks/run_python_quality_checks.sh owns Python static quality checks
-# upstream implementation ../../../runtime/dispatch/agent-canon/src/notebook_quality.rs validates notebooks as readable runnable demos
-# upstream implementation ../../../bin/agent-canon invokes the canonical Rust algorithm contract checker
-# upstream implementation ../../../runtime/dispatch/agent-canon/src/python_algorithm_contract.rs owns the algorithm contract checker
-# upstream implementation ../../../runtime/dispatch/agent-canon/src/convention_compliance.rs validates convention/workflow gate wiring
+# upstream implementation ../../../bin/agent-canon invokes the native validation commands
 # upstream implementation ../../../runtime/dispatch/agent-canon/src/catalog/tool_catalog.rs validates structured tool catalog
-# upstream implementation ../../../runtime/dispatch/agent-canon/src/tool_proof_coverage.rs reports catalog proof obligations
 # upstream implementation ../../../runtime/dispatch/agent-canon/src/responsibility_scope.rs validates responsibility-scope coverage
-# upstream implementation ../../../runtime/dispatch/agent-canon/src/eval_accumulation.rs writes required eval family reports before accumulation validation
+# upstream implementation ../../../runtime/dispatch/agent-canon/src/codex_agent_role_eval/mod.rs writes the selected role Eval report
 # upstream implementation ../../../runtime/dispatch/agent-canon/src/eval_accumulation_check.rs validates eval result accumulation
 # upstream implementation ../../../runtime/dispatch/agent-canon/src/runtime_log_archive.rs manages mounted hook/eval log archive branches
-# upstream implementation ../../../runtime/dispatch/agent-canon/src/github_workflow_check.rs runs GitHub workflow analyzers
-# upstream implementation ../../../../bootstrap/container/image/Dockerfile defines the shared tool image
-# upstream implementation ../../../runtime/dispatch/agent-canon/src/bootstrap_runtime.rs owns lifecycle readback
 # @dependency-end
 set -euo pipefail
 
@@ -35,7 +28,6 @@ set -euo pipefail
 #   bash tools/validation/ci/runners/run_all_checks.sh --quick   # broad checks with ruff skipped
 #   bash tools/validation/ci/runners/run_all_checks.sh --quick --skip-docs --skip-github-workflows
 #                                               # targeted CI reuse after those checks already ran
-#   bash tools/validation/ci/runners/run_all_checks.sh --skip-experiments
 #                                               # skip the optional experiment registry gate
 #
 # 前提条件:
@@ -154,23 +146,12 @@ else
 fi
 AGENT_CANON_CI_SETUP_COMPLETE=1
 
-PYTHON_BIN="${PYTHON_BIN:-}"
-if [ -z "$PYTHON_BIN" ]; then
-  if command -v python3 >/dev/null 2>&1; then
-    PYTHON_BIN="python3"
-  elif command -v python >/dev/null 2>&1; then
-    PYTHON_BIN="python"
-  else
-    echo "python3 or python is required to run CI checks" >&2
-    exit 127
-  fi
-fi
+PYTHON_BIN="${PYTHON_BIN:-python3}"
 
 # オプション解析
 QUICK_MODE=0
 SKIP_DOCS=0
 SKIP_GITHUB_WORKFLOWS=0
-SKIP_EXPERIMENTS=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --quick)
@@ -183,10 +164,6 @@ while [[ $# -gt 0 ]]; do
       ;;
     --skip-github-workflows)
       SKIP_GITHUB_WORKFLOWS=1
-      shift
-      ;;
-    --skip-experiments)
-      SKIP_EXPERIMENTS=1
       shift
       ;;
     *)
@@ -300,49 +277,10 @@ EXIT_CODE=0
 
 # 0. agent/runtime sync checks
 echo "0️⃣  agent/runtime sync checks を実行中..."
-CANON_GRAPH_READY=0
-if run_agent_canon graph build --root "$WORKSPACE_ROOT" --profile default --format json; then
-  CANON_GRAPH_READY=1
-else
-  echo "❌ canonical graph build 失敗"
-  EXIT_CODE=1
-fi
-if run_agent_canon notebook-quality --all 2>&1; then
-  echo "✅ notebook quality checks 成功"
-else
-  echo "❌ notebook quality checks 失敗"
-  EXIT_CODE=1
-fi
-if [ -d python ]; then
-  if run_agent_canon python-algorithm-contract-check --root "$WORKSPACE_ROOT" python 2>&1; then
-    echo "✅ Python algorithm contract checks 成功"
-  else
-    echo "❌ Python algorithm contract checks 失敗"
-    EXIT_CODE=1
-  fi
-  if run_agent_canon check-algorithm-config-partition --root "$WORKSPACE_ROOT" python 2>&1; then
-    echo "✅ Algorithm config partition checks 成功"
-  else
-    echo "❌ Algorithm config partition checks 失敗"
-    EXIT_CODE=1
-  fi
-fi
-if "${AGENT_CANON_CLI_CMD:-${WORKSPACE_ROOT}/tools/bin/agent-canon}" check-convention-compliance 2>&1; then
-  echo "✅ convention compliance wiring checks 成功"
-else
-  echo "❌ convention compliance wiring checks 失敗"
-  EXIT_CODE=1
-fi
 if run_agent_canon tool-catalog 2>&1; then
   echo "✅ tool catalog checks 成功"
 else
   echo "❌ tool catalog checks 失敗"
-  EXIT_CODE=1
-fi
-if run_agent_canon tool-proof-coverage 2>&1; then
-  echo "✅ tool proof coverage checks 成功"
-else
-  echo "❌ tool proof coverage checks 失敗"
   EXIT_CODE=1
 fi
 if run_agent_canon responsibility-scope --root "$WORKSPACE_ROOT" 2>&1; then
@@ -351,19 +289,22 @@ else
   echo "❌ responsibility scope checks 失敗"
   EXIT_CODE=1
 fi
-accumulated_eval_args=(
-  --root "${WORKSPACE_ROOT}"
-  --runtime-root "${AGENT_CANON_CI_RUNTIME_ROOT}"
-  --run-id run-all-checks
-  --log-dir "${AGENT_CANON_CI_EVAL_LOG_DIR_VALUE}"
-)
-if AGENT_CANON_HOOK_ARCHIVE_DIR="${AGENT_CANON_CI_HOOK_ARCHIVE_DIR}" \
-  run_agent_canon run-accumulated-agent-evals "${accumulated_eval_args[@]}" 2>&1; then
-  echo "✅ accumulated agent eval producers 成功"
+role_eval_log_dir="$(mktemp -d "${AGENT_CANON_CI_EVAL_LOG_DIR_VALUE}/role-eval.XXXXXX")"
+if (
+  umask 077
+  AGENT_CANON_HOOK_ARCHIVE_DIR="${AGENT_CANON_CI_HOOK_ARCHIVE_DIR}" \
+    run_agent_canon evaluate-codex-agent-roles \
+      --root "${WORKSPACE_ROOT}" --runtime-root "${AGENT_CANON_CI_RUNTIME_ROOT}" \
+      --run-id run-all-checks --accumulate \
+      >"${role_eval_log_dir}/01-codex-agent-role.stdout.txt" \
+      2>"${role_eval_log_dir}/01-codex-agent-role.stderr.txt"
+); then
+  echo "✅ Codex role Eval 成功"
 else
-  echo "❌ accumulated agent eval producers 失敗"
+  echo "❌ Codex role Eval 失敗"
   EXIT_CODE=1
 fi
+printf 'Codex role Eval logs: %s\n' "${role_eval_log_dir}"
 if AGENT_CANON_HOOK_ARCHIVE_DIR="${AGENT_CANON_CI_HOOK_ARCHIVE_DIR}" \
   run_agent_canon eval-accumulation-check \
     --root "${WORKSPACE_ROOT}" --runtime-root "${AGENT_CANON_CI_RUNTIME_ROOT}" 2>&1; then
@@ -372,29 +313,27 @@ else
   echo "❌ eval accumulation checks 失敗"
   EXIT_CODE=1
 fi
-echo "RUST_CHECKS=owned_by_bootstrap_container_static_gate"
+echo "RUST_CHECKS=owned_by_native_release"
 if [ "$SKIP_GITHUB_WORKFLOWS" -eq 1 ]; then
   echo "GITHUB_WORKFLOW_CHECKS=skip reason=already_checked_by_parent_gate"
-elif run_agent_canon check-github-workflows --root "${WORKSPACE_ROOT}" 2>&1; then
-  echo "✅ GitHub workflow checks 成功"
 else
-  echo "❌ GitHub workflow checks 失敗"
-  EXIT_CODE=1
+  workflow_status=0
+  if compgen -G '.github/workflows/*.y*ml' >/dev/null; then
+    workflow_files=(.github/workflows/*.y*ml)
+    shellcheck_bin="$(command -v shellcheck)" || exit 127
+    actionlint -no-color \
+      -config-file tools/validation/ci/config/actionlint.yaml \
+      -shellcheck "$shellcheck_bin" "${workflow_files[@]}" || workflow_status=$?
+    zizmor --strict-collection --format=plain --color=never --no-progress \
+      "${workflow_files[@]}" || { lint_status=$?; if [[ "$workflow_status" -eq 0 ]]; then workflow_status=$lint_status; fi; }
+  fi
+  if [[ "$workflow_status" -ne 0 ]]; then EXIT_CODE=1; fi
 fi
-if "$PYTHON_BIN" -m pytest -q \
-  tests/tools/test_bootstrap_container_contract.py 2>&1; then
-  echo "✅ bootstrap container / lifecycle contract checks 成功"
-else
-  echo "❌ bootstrap container / lifecycle contract checks 失敗"
-  EXIT_CODE=1
-fi
-echo ""
-
 # 1. Markdown / link checks
 echo "1️⃣  documentation checks を実行中..."
 if [ "$SKIP_DOCS" -eq 1 ]; then
   echo "DOCS_CHECKS=skip reason=already_checked_by_parent_gate"
-elif run_agent_canon docs check 2>&1; then
+elif git ls-files -z -- '*.md' | xargs -0 -r markdownlint-cli2; then
   echo "✅ documentation checks 成功"
 else
   echo "❌ documentation checks 失敗"
@@ -402,23 +341,7 @@ else
 fi
 echo ""
 
-# 2. experiment registry checks
-echo "2️⃣  experiment registry checks を実行中..."
-if [ "$SKIP_EXPERIMENTS" -eq 1 ]; then
-  echo "EXPERIMENT_REGISTRY=skip reason=skip_experiments_option"
-  echo "experiment registry validation skipped by --skip-experiments"
-elif [ ! -e experiments/registry.toml ]; then
-  echo "EXPERIMENT_REGISTRY=skip"
-  echo "experiment registry absent in this checkout; skipping registry validation"
-elif run_agent_canon experiment-registry 2>&1; then
-  echo "✅ experiment registry checks 成功"
-else
-  echo "❌ experiment registry checks 失敗"
-  EXIT_CODE=1
-fi
-echo ""
-
-# 3. Python quality checks
+# 2. Python quality checks
 python_quality_args=()
 if [ "$QUICK_MODE" -eq 1 ]; then
   python_quality_args+=(--quick)

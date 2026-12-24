@@ -24,9 +24,8 @@ reports and runtime logs do not belong here.
 ## Source and results boundary
 
 Measurements, reports, packets, logs, dashboards, and other generated results
-are written under an explicit bootstrap runtime spool, such as
-`<install-root>/.runtime/spool/<run-id>/`. `eval sync` sends retained evidence
-through the host archive adapter to the separate
+are written under an explicit external runtime spool, such as
+`<install-root>/.runtime/spool/<run-id>/`. The existing archive owner sends retained evidence to the separate
 [`iwashita-nozomu/agent-canon-log`](https://github.com/iwashita-nozomu/agent-canon-log)
 repository at `<install-root-parent>/agent-canon-log/`, outside the AgentCanon
 source tree. The adapter appends evidence and verifies the remote ref, tree,

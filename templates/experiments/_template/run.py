@@ -1,13 +1,12 @@
 # @dependency-start
 # contract template
-# responsibility Owns the managed experiment entrypoint, run/raw/summary layout, schemas, atomic publication, and aggregation.
+# responsibility Owns the project-owned experiment entrypoint, run/raw/summary layout, schemas, atomic publication, and aggregation.
 # upstream design ../../../documents/design/experiment-topic-template.md defines the single run owner and artifact layout.
-# upstream implementation ../../../tools/runtime/dispatch/agent-canon/src/managed_experiment.rs owns admission and invokes this entrypoint.
 # upstream implementation cases.py owns case models and execution.
 # downstream implementation visualization.py owns visualization status and renderer extension.
 # @dependency-end
 
-"""Managed experiment entrypoint and the complete topic-local artifact boundary."""
+"""Project-owned experiment entrypoint and the complete topic-local artifact boundary."""
 
 from __future__ import annotations
 
@@ -39,7 +38,7 @@ def resolve_run_dir() -> Path:
     """
     Resolve the canonical result directory supplied by the producer.
 
-    `EXPERIMENT_RUN_DIR` を producer が必ず供給します。resource admission と GPU
+    `EXPERIMENT_RUN_DIR` を producer が必ず供給します。資源選択とGPU
     visibility はここで決めません。
 
     Returns:
@@ -47,7 +46,7 @@ def resolve_run_dir() -> Path:
     """
     raw_run_dir = os.environ.get("EXPERIMENT_RUN_DIR", "")
     if not raw_run_dir:
-        raise RuntimeError("managed_runner_required=explicit EXPERIMENT_RUN_DIR")
+        raise RuntimeError("EXPERIMENT_RUN_DIR is required")
     return Path(raw_run_dir).resolve()
 
 
@@ -123,14 +122,14 @@ def _derive_run_state(
         return (
             RunState.FAILED,
             failed_records[0].failure_class,
-            "failed case を修復して managed command を再実行してください",
+            "failed case を修復して project command を再実行してください",
         )
     blocked_records = [record for record in records if record.state == "blocked"]
     if blocked_records:
         return (
             RunState.BLOCKED,
             blocked_records[0].failure_class,
-            "blocked case の owner を解決して managed command を再実行してください",
+            "blocked case の owner を解決して project command を再実行してください",
         )
     return (
         RunState.SUCCESS,
@@ -195,13 +194,13 @@ def run_experiment(run_dir: Path) -> RunSummary:
     visualization_status = "not_requested"
     if completion.is_complete:
         try:
-            visualization_status = execute_visualization(summary_dir, template_dir)
+            visualization_status = execute_visualization(summary_dir, template_dir, atomic_write_json)
         except Exception as error:
             visualization_status = "blocked"
             if status is RunState.SUCCESS:
                 status = RunState.FAILED
                 failure_class = "infrastructure_environment"
-                close_condition = "visualization runtime を用意して managed command を再実行してください"
+                close_condition = "visualization runtime を用意して project command を再実行してください"
             failure_evidence = f"{SUMMARY_ARTIFACT_PREFIX}{FAILURE_EVIDENCE_NAME}"
             write_failure_evidence(
                 summary_dir,
@@ -256,27 +255,9 @@ def run_experiment(run_dir: Path) -> RunSummary:
     return summary
 
 
-def require_managed_runner_route() -> None:
-    """
-    直接の topic execution 前に managed runner manifest を要求します.
-
-    Raises:
-        RuntimeError: managed runner が manifest を提供しない場合。
-
-    Side effects:
-        caller environment だけを読み、experiment は開始しません。
-    """
-    if not os.environ.get("EXPERIMENT_RUN_MANIFEST", ""):
-        raise RuntimeError(
-            "managed_runner_required=tools/bin/agent-canon run-managed-experiment"
-        )
-    if not os.environ.get("EXPERIMENT_VARIANT", ""):
-        raise RuntimeError("managed_runner_required=explicit EXPERIMENT_VARIANT")
-
-
 def main() -> int:
     """
-    選択した module を通して一つの managed experiment run を調整します.
+    選択した module を通して一つの project-owned experiment run を調整します.
 
     `main()` は引数なしの execution entrypoint です。algorithm、case、schema、serialization、
     visualization と観測方法の選択は各 owning contract と replaceable module に残します。
@@ -287,7 +268,6 @@ def main() -> int:
     Side effects:
         `run_experiment` が選択した complete run artifact set を公開します。
     """
-    require_managed_runner_route()
     run_dir = resolve_run_dir()
     summary = run_experiment(run_dir)
     print(f"run_dir={run_dir}")
@@ -1074,7 +1054,8 @@ def write_provenance_snapshots(
             "python_executable": sys.executable,
             "cwd": str(Path.cwd()),
             "run_dir": str(run_dir.resolve()),
-            "managed_runner_manifest": os.environ.get("EXPERIMENT_RUN_MANIFEST", ""),
+            "variant": os.environ.get("EXPERIMENT_VARIANT", ""),
+            "argv": sys.argv,
             "resource_visibility": os.environ.get(
                 "CUDA_VISIBLE_DEVICES", "caller-managed"
             ),

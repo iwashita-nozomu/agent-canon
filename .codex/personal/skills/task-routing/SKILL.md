@@ -11,10 +11,4 @@ upstream design ../../../../agents/skills/task-routing.md owner
 @dependency-end
 -->
 
-# task-routing
-
-## Canonical Skill
-
-Canonical workflow and policy: [task-routing](../../../../agents/skills/task-routing.md).
-
-1. Read the canonical owner before applying this skill.
+Read the [canonical skill](../../../../agents/skills/task-routing.md) before applying it.

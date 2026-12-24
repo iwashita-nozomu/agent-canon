@@ -9,16 +9,9 @@ downstream implementation ../../.codex/config.toml Codex runtime 設定。
 
 # Codex 運用
 
-この directory は Codex の設定、エージェント運用、skill 実装、prompt 評価、GitHub
-Copilot 境界を説明します。実際の runtime 設定や skill の正本は `.codex/`、`.agents/`
-および `agents/` にあり、ここは読者向けの設計・運用文書です。
+For AgentCanon runtime settings, use `.codex/`, `.agents/` and `agents/` as source; these pages explain their operation.
 
 ## 構成
 
-- [codex-configuration-reference.md](codex-configuration-reference.md): 設定 surface の読者向け説明。
-- [AGENTS_COORDINATION.md](AGENTS_COORDINATION.md): エージェント運用の入口。
-- [SKILL_IMPLEMENTATION_GUIDE.md](SKILL_IMPLEMENTATION_GUIDE.md): skill 実装の方針。
-- [prompt-skill-evaluation-checklist.md](prompt-skill-evaluation-checklist.md): prompt と skill の評価契約。
-- [github-copilot-configuration.md](github-copilot-configuration.md): GitHub automation の設定境界。
-
-runtime の詳細は workflow と canonical agent 文書から参照します。
+- [設定とフック](codex-configuration-reference.md)・[エージェント運用](AGENTS_COORDINATION.md)
+- [スキル実装](SKILL_IMPLEMENTATION_GUIDE.md)・[prompt/skill 評価](prompt-skill-evaluation-checklist.md)・[GitHub automation](github-copilot-configuration.md)

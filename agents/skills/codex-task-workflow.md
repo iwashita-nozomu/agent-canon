@@ -15,22 +15,12 @@ downstream design ../../.codex/personal/skills/codex-task-workflow/SKILL.md runt
 
 ## Execution route
 
-Use [Decision Order](agent-orchestration.md#decision-order) to establish
-the full task. Trace the current behavior and [its cause](dependency-analysis.md#method)
-through affected callers. Locate relevant [conventions](../../documents/conventions/README.md).
+[要求全体の確定](agent-orchestration.md#decision-order)、[利用側までの原因調査](dependency-analysis.md#method)、関連[規約](../../documents/conventions/README.md)から始めます。
 
 ## Implementation and deletion
 
-Before adding code, explain its role and placement using
-[code-decomposition](code-decomposition.md). Apply the
-[implementation sequence](../canonical/CODEX_IMPLEMENTATION.md#5-implementation)
-to the owner, consumers and obsolete paths together.
-[Review the diff](change-review.md#procedure) for redundant branches, unused
-variables and unsupported stabilization.
+[実装の正本](../canonical/CODEX_IMPLEMENTATION.md#5-implementation)で所有側・利用側・旧経路を揃えます。[役割と配置](code-decomposition.md)を説明し、[差分](change-review.md#procedure)で余分な分岐・変数・安定化を確認します。
 
 ## Validation and delivery
 
-Verify the requested behavior at its normal entry point or check the derivation.
-If evidence conflicts or falls short, revisit the assumptions, repair the
-cause and repeat the affected checks. Apply [completion readiness](../canonical/CODEX_COMPLETION.md#completion-readiness)
-to every requested outcome.
+[検証と完了](../canonical/CODEX_COMPLETION.md#6-validation)を依頼の全成果に適用します。根拠が足りない場合は原因と前提を見直し、影響する確認をやり直します。

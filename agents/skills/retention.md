@@ -17,30 +17,18 @@ details stay with their owners.
 
 ## Procedure
 
-For each source unit, identify its role and future-use, reproducibility, or
-interpretation value. Recommend keeping, archiving, external storage, deletion
-after use, or deferral under the caller's policy. Choose a representation or
-destination only when it affects preservation; role and representation are
-separate decisions.
+For each source unit, assess role and future-use, reproducibility or interpretation value. Under caller policy choose keep, archive, external storage, deletion after use or defer. Choose representation and destination independently and only as needed for preservation.
 
 ## Topic code and result closeout
 
-Use the [result removal policy](../../documents/experiments/result-log-retention-and-visualization.md#withdraw-experiment-code-and-results)
-for experiment code removal or confirmed mathematical errors, and the
-[archive and summary policy](../../documents/experiments/result-log-retention-and-visualization.md#experiment-archive-and-summary-retention)
-for retained results and their execution source.
+Use [removal policy](../../documents/experiments/result-log-retention-and-visualization.md#withdraw-experiment-code-and-results) for withdrawn code or confirmed errors; [archive policy](../../documents/experiments/result-log-retention-and-visualization.md#experiment-archive-and-summary-retention) governs retained results and execution source.
 
 ## Failure-closed rules
 
-- Unknown value, destination, or preservation condition means defer, not delete.
-- Give each source unit one disposition; split only when its parts need different treatment.
-- Reuse a verified retained copy when it meets the preservation need.
-- After verifying the archive, recommend whether working copies can be removed.
-  This planning Skill does not archive or delete; an authorized owner executes.
+- Defer if value, destination or preservation is unknown.
+- One disposition per unit unless parts need different treatment. Reuse a sufficient verified copy.
+- Recommend removing working copies only after archive verification; only an authorized owner archives/deletes.
 
 ## Handoff
 
-Return recommendations and unresolved decisions in the requested form. Use
-[experiment-lifecycle](experiment-lifecycle.md) or
-[result-artifact-writeout](result-artifact-writeout.md) only when relevant;
-archive serialization stays with its owner.
+Return recommendations and unresolved decisions. Refer relevant run-state/artifact questions to [experiment-lifecycle](experiment-lifecycle.md) or [result-artifact-writeout](result-artifact-writeout.md); serialization stays with its owner.

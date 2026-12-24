@@ -11,10 +11,4 @@ upstream design ../../../../agents/skills/integration.md owner
 @dependency-end
 -->
 
-# integration
-
-## Canonical Skill
-
-Canonical workflow and policy: [integration](../../../../agents/skills/integration.md).
-
-1. Read the canonical owner before applying this skill.
+Read the [canonical skill](../../../../agents/skills/integration.md) before applying it.

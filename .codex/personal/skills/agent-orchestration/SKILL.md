@@ -11,10 +11,4 @@ upstream design ../../../../agents/skills/agent-orchestration.md owner
 @dependency-end
 -->
 
-# agent-orchestration
-
-## Canonical Skill
-
-Canonical workflow and policy: [agent-orchestration](../../../../agents/skills/agent-orchestration.md).
-
-1. Read the canonical owner before applying this skill.
+Read the [canonical skill](../../../../agents/skills/agent-orchestration.md) before applying it.

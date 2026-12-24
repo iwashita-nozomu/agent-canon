@@ -43,7 +43,6 @@ pub const SKIPPED_PREFIXES: &[&str] = &[
     ".ruff_cache/",
     "reports/",
 ];
-pub const RAW_NVIDIA_FIXTURE_PREFIX: &str = "tests/fixtures/nvidia/";
 const GENERATED_SKILL_PREFIX: &str = ".codex/personal/skills/";
 const GENERATED_SKILL_SUFFIX: &str = "/SKILL.md";
 const SOURCE_DEPENDENCY_USAGE: &str = "usage: agent-canon source-dependency-graph --root ROOT --edges-out EDGES_OUT --manifests-out MANIFESTS_OUT";
@@ -286,14 +285,6 @@ pub fn is_text_source(path: &str) -> bool {
     if SKIPPED_PREFIXES
         .iter()
         .any(|prefix| normalized.starts_with(prefix))
-    {
-        return false;
-    }
-    if normalized.starts_with(RAW_NVIDIA_FIXTURE_PREFIX)
-        && Path::new(normalized)
-            .extension()
-            .and_then(|suffix| suffix.to_str())
-            == Some("txt")
     {
         return false;
     }

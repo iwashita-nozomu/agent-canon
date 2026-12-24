@@ -4,7 +4,6 @@
 # contract test
 # responsibility Verifies stable wrapper requests and bootstrap-owned runtime boundaries.
 # upstream implementation ../../tools/bin/agent-canon stable wrapper
-# upstream implementation ../../tools/runtime/dispatch/agent-canon/src/tool_dispatch.rs typed dispatcher
 # downstream design ../../documents/design/agent-canon-bootstrap-tool-runtime.md shared runtime design
 # @dependency-end
 
@@ -81,43 +80,6 @@ def test_wrapper_uses_the_configured_native_cli(tmp_path: Path) -> None:
     assert not (source / ".agent-canon").exists()
 
 
-def test_wrapper_forwards_typed_tool_arguments_to_native_dispatch(
-    tmp_path: Path,
-) -> None:
-    source, control, runtime, native, captured = _fixture(tmp_path)
-    result = subprocess.run(
-        [
-            str(source / "tools/bin/agent-canon"),
-            "tool",
-            "run",
-            "quarto",
-            "--",
-            "pandoc",
-            "two words",
-        ],
-        cwd=source,
-        env=_environment(control, runtime, native),
-        check=False,
-        capture_output=True,
-        text=True,
-    )
-    assert result.returncode == 0, result.stderr
-    call = json.loads(captured.read_text(encoding="utf-8"))
-    assert call["argv"] == [
-        "tool",
-        "run",
-        "--root",
-        str(source.resolve()),
-        "quarto",
-        "--",
-        "pandoc",
-        "two words",
-    ]
-    assert call["environment"] == {
-        "AGENT_CANON_SOURCE_ROOT": str(source.resolve()),
-        "AGENT_CANON_CONTROL_PARENT_ROOT": str(control),
-        "AGENT_CANON_RUNTIME_ROOT": str(runtime),
-    }
 
 
 def test_symlinked_dotfiles_wrapper_uses_the_source_root(
@@ -186,7 +148,7 @@ def test_wrapper_keeps_explicit_selection_when_path_also_has_a_cli(
     environment["PATH"] = str(installed_bin) + os.pathsep + environment["PATH"]
     for arguments, expected_status in (
         (["--version"], 127),
-        (["tool", "run", "quarto", "--", "--version"], 2),
+
     ):
         result = subprocess.run(
             [str(source / "tools/bin/agent-canon"), *arguments],

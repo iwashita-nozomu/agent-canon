@@ -12,20 +12,9 @@ downstream design ./agent-canon-parent-repo-latest-checklist.md parent repositor
 
 # Template / AgentCanon Audit Resolution
 
-This ledger resolves `template_agent_canon_audit_500_issues.md` by common cause.
-The audit is treated as a triage input, not as a command to remove every surface.
-Resolution means one of:
-
-- `profiled`: the surface remains available but is no longer described as always
-  active.
-- `risk_based`: the gate remains available but is selected by changed path and
-  risk class.
-- `compatibility_only`: legacy wording remains only in compatibility docs or
-  tool output.
-- `canon_source`: edits must be made in the managed topic-workspace source clone
-  (or standalone AgentCanon source mode), not in root views or a vendored pin.
-- `higher_priority_override`: the audit recommendation conflicts with current
-  repository runtime requirements and is intentionally not applied.
+This historical ledger treats the 500-item audit as triage, not instructions.
+`profiled` and `risk_based` select by profile and risk; `compatibility_only` limits legacy text;
+`canon_source` retains the standalone source owner; `higher_priority_override` preserves current requirements.
 
 ## Coverage
 

@@ -23,38 +23,20 @@ AgentCanon の正本は `agents/skills/` と catalog、project 固有 skill の�
 
 ## 方針
 
-- skill は少数の workflow-oriented unit に保ちます。
-- numbered skill catalog は増やしません。
-- AgentCanon の instructions は `agents/skills/<skill>.md`、project 固有 skill は `.agents/skills/<skill>/SKILL.md` に集約します。
-- 再利用可能な workflow は skill にし、repo 全体の恒久ルールは `documents/` または `agents/` に置きます。
-- `.codex/personal/skills/` は Git 追跡された配布 adapter です。既存の [保守者用 materializer](../../README.md#source-and-artifact-boundary) で更新して正本と一緒に commit します。利用時の生成や別の同期スクリプトは追加しません。
+公開スキルは [Skill source maintenance](../../agents/skills/README.md#updating-skills)、
+用途別の配置は [Skill Paths](../../agents/canonical/skills.md#skill-paths) に従います。
+恒久ルールを skill にコピーせず、判断に必要な正本へリンクします。
 
 ## 推奨 skill directory
 
-project 固有 skill は repository または対象 subtree に置きます。
-
-```text
-.agents/skills/<skill-name>/
-└── SKILL.md
-```
-
-必要な場合だけ次を追加します。
-
-```text
-<skill-name>/
-├── SKILL.md
-├── scripts/
-├── references/
-└── assets/
-```
+project 固有 skill は対象 repository / subtree の `.agents/skills/<skill-name>/SKILL.md`。
+必要に応じて同じ directory の `scripts/`、`references/`、`assets/` に補助資料を置きます。
 
 ## 書き方
 
-- `name` と `description` を frontmatter に入れます。
-- `description` には、いつ使うかと使わないかを明確に書きます。
-- `SKILL.md` では、実行手順より判断手順を優先します。
-- skill 内で repo 正本を再定義しません。必要な文書へリンクします。
+frontmatter は `name` と適用条件の分かる `description`。本文には判断手順を置きます。
 
 ## 整理ルール
 
-- AgentCanon public skill の追加は `agents/skills/<skill>.md` と `catalog.yaml`、project 固有 skill の追加はその repository の `.agents/skills/` で行います。
+[AgentCanon の保守手順](../../agents/skills/README.md#updating-skills) が catalog と
+配布 adapter を管理します。利用時生成や別の同期処理は追加しません。

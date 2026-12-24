@@ -1,26 +1,12 @@
 // @dependency-start
 // contract test
-// responsibility Exercises project-owned CMake registrations and Git source independence through the native CLI.
-// upstream implementation ../src/experiment_registry/cmake.rs CMake registry validation
+// responsibility Exercises Git source independence through the native CLI.
 // upstream implementation ../src/docs/source_independence.rs index policy validation
 // @dependency-end
 
 use std::fs;
 use std::path::Path;
 use std::process::{Command, Output};
-
-const CMAKE_REGISTRY: &str = r#"
-schema_version = 1
-[defaults]
-integration_branch = "main"
-result_layout = "result/<run-id>/{raw,summary}"
-[[topic]]
-topic = "one"
-branch = "experiment/1-one"
-topic_dir = "experiments/one"
-result_root = "experiments/one/result"
-report_root = "experiments/one/report"
-"#;
 
 fn cli(root: &Path, args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_agent-canon"))
@@ -48,67 +34,6 @@ fn write(root: &Path, relative: &str, content: &str) {
     let path = root.join(relative);
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::write(path, content).unwrap();
-}
-
-#[test]
-fn cmake_registry_reads_project_entry_and_rejects_bad_registrations() {
-    let work = tempfile::tempdir().unwrap();
-    let root = work.path();
-    fs::create_dir_all(root.join("experiments/one")).unwrap();
-    write(
-        root,
-        "project/CMakeLists.txt",
-        "project(consumer LANGUAGES CXX)\n",
-    );
-    let registry = "experiments/registry.toml";
-    write(root, registry, CMAKE_REGISTRY);
-    let args = [
-        "experiment-registry",
-        "--repo-root",
-        ".",
-        "--profile",
-        "cmake",
-        "--cmake-entry",
-        "project/CMakeLists.txt",
-    ];
-    let output = cli(root, &args);
-    assert!(output.status.success(), "{output:?}");
-    assert!(!cli(root, &["experiment-registry", "--repo-root", "."])
-        .status
-        .success());
-    for (input, fragment) in [
-        (
-            CMAKE_REGISTRY.replace("schema_version = 1", "schema_version = 2"),
-            "schema_version",
-        ),
-        (
-            CMAKE_REGISTRY.replace("topic_dir = \"experiments/one\"", "topic_dir = false"),
-            "topic_dir",
-        ),
-        (
-            CMAKE_REGISTRY.replace("topic_dir = \"experiments/one\"", "topic_dir = \"../\""),
-            "within the repository",
-        ),
-        (
-            CMAKE_REGISTRY.replace(
-                "topic_dir = \"experiments/one\"",
-                "topic_dir = \"experiments/missing\"",
-            ),
-            "experiments/missing",
-        ),
-    ] {
-        write(root, registry, &input);
-        let output = cli(root, &args);
-        assert!(!output.status.success(), "{output:?}");
-        assert!([output.stdout, output.stderr]
-            .iter()
-            .any(|part| String::from_utf8_lossy(part).contains(fragment)));
-    }
-    write(root, registry, CMAKE_REGISTRY);
-    fs::remove_file(root.join("project/CMakeLists.txt")).unwrap();
-    let output = cli(root, &args);
-    assert_eq!(output.status.code(), Some(1));
-    assert!(String::from_utf8_lossy(&output.stdout).contains("CMake entry"));
 }
 
 #[test]

@@ -32,15 +32,10 @@ downstream design ./object-oriented-design.md OOP and SOLID specialization
 
 ## 補足規約
 
-- [オブジェクト指向設計方針](object-oriented-design.md)
-  - class、state、inheritance、composition、`Protocol`、SOLID が実際に変更される場合の専門規約
-- [DOCSTRING_GUIDE.md](DOCSTRING_GUIDE.md)
-  - **最初に読む正本**: semantic contract、canonical template skeleton、sparse trace、
-    projection route、review decision matrix
-- [coding-conventions-house-style.md](coding-conventions-house-style.md)
-- [coding-conventions-python.md](coding-conventions-python.md)
-- [coding-conventions-cpp.md](coding-conventions-cpp.md)
-- [coding-conventions-logging.md](coding-conventions-logging.md)
+- [オブジェクト指向設計](object-oriented-design.md): class・状態・継承・composition・Protocol・SOLID の変更時。
+- [DOCSTRING_GUIDE.md](DOCSTRING_GUIDE.md): 意味・template・trace・projection・レビューの正本。
+- [共通スタイル](coding-conventions-house-style.md)・[Python](coding-conventions-python.md)・[C++](coding-conventions-cpp.md)・
+  [ログ](coding-conventions-logging.md)
 
 ## 参考補助
 
@@ -49,7 +44,5 @@ downstream design ./object-oriented-design.md OOP and SOLID specialization
 
 ## 運用
 
-- 新しい規約を追加する場合はこの索引へリンクを追加します。
-- repo 全体の入口では、言語固有規約や OOP / SOLID を既定にしません。
-- framework 固有の補足は、実際にその framework を使う repo だけで参照します。
-- 一般原則を skill、workflow、language convention へ全文複製せず、正本の clause を参照します。
+追加した規約だけ索引へ。言語・framework・OOP 固有項目は該当変更時に限り、
+一般原則は複製せず正本の条項を参照します。

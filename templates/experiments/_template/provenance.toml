@@ -2,7 +2,7 @@
 # contract template
 # responsibility Defines machine-readable experiment plan, resource, run, result, and reproducibility fields.
 # upstream design ./README.md reader-facing experiment contract.
-# upstream design ../../../documents/design/experiment_runner.md managed experiment execution contract.
+# upstream design ../../../documents/design/experiment_runner.md project-owned experiment execution contract.
 # downstream implementation ../../../templates/experiments/_template/run.py produces the referenced run artifact.
 # @dependency-end
 

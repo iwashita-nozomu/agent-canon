@@ -35,7 +35,7 @@ downstream design ./object-oriented-design.md expands OOP policy for class and P
 ### 2. 名前と責務
 
 - 公開APIには先頭 `_` を付けず、内部補助・内部状態・暫定実装には付けます。公開名に `util`、`helper`、`misc`、`tmp`、`data` は使いません。
-- 読者順序は公開契約・公開入口が先です。共有の内部補助関数は公開入口群の後、単一公開入口に従う補助はその直後です。
+- 読者順序は公開契約・公開入口が先です。共有の内部補助関数は公開入口群の直後、単一公開入口に従う補助はその直後です。
 - [コメント規約](./common/03_comments.md) に従い、名前・型・配置で責務が分からない関数等の直前に `# 責務:` を1行置きます。コードから復元できない判断・不変条件は、その所有者の最も狭い箇所に記録します。
 - 一つの関数に判定・変換・保存・通知の複数段を持たせません。
 
@@ -48,7 +48,6 @@ downstream design ./object-oriented-design.md expands OOP policy for class and P
 - contract-complete implementation は、request clause、acceptance contract、Implementation Source Packet、validation route が同じ implementation slice で対応している状態です。
 - 要求を縮める implementation shortcut を見つけた場合は、局所実装で埋めず `design_issue_blocker` と evidence を記録して design review へ戻します。
 - two-stage refactor は、forced migration で正本 surface と旧 route を移動または削除し、usage-surface repair で全利用面を新 surface へ合わせ、return-gate validation で検証をまとめる手順です。
-- この GuardRail は `check-convention-compliance` の `implementation_guardrails` check で marker coverage を検証します。
 
 ### 3. 型境界
 
@@ -72,7 +71,7 @@ downstream design ./object-oriented-design.md expands OOP policy for class and P
 
 ### 4. 入力検証と正規化
 
-- [共通の実装境界](../../ROOT_AGENTS.md#always-on-boundary) に従い、未信頼入力は境界の所有者が検査します。関数やconstructorの形式だけでは再検査せず、必要な認可・安全性・外部境界の検査と失敗は保持します。
+- [共通の実装境界](../../ROOT_AGENTS.md#always-on-boundary) に従い、未信頼入力は境界の所有者が検査します。公開関数・constructor・factory という形式だけで検査を要求せず、同一信頼境界の保証済み条件は再検査しません。必要な認可・安全性・外部境界の検査と失敗は保持します。
 - 契約違反には引数名と期待条件付きの `ValueError`。shape・dtype・device変換は境界で一度に行い、明示されない丸め、clipping、型のすり替えはしません。
 - 環境変数の解釈はhelperに集め、アルゴリズムに `os.getenv` を散らしません。
 
@@ -95,7 +94,7 @@ downstream design ./object-oriented-design.md expands OOP policy for class and P
 
 ### 7. テスト
 
-- 数値アルゴリズムは既知解または独立した参照実装と比較し、関係するshape・dtype・単調性・不変量・例外を確認します。参照用のNumPy/Pythonループは許可しますが、本実装の複写は禁止です。
+- 数値アルゴリズムは既知解または独立した参照実装と比較し、関係するshape・dtype・単調改善・不変量・例外を確認します。参照用のNumPy/Pythonループは許可しますが、本実装の複写は禁止です。
 - refine・prepare・cache・別経路には互換性または改善方向のテストを用意し、乱数のseedは固定します。
 
 ### 8. 文書

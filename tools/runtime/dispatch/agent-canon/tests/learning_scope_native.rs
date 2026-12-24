@@ -438,3 +438,28 @@ fn overflow_repartitions_only_incomplete_steps_and_preserves_completed_artifacts
         "overflow_repartition_contract_failed"
     );
 }
+
+#[test]
+fn write_claim_must_match_actual_candidate_readback() {
+    let mut observation = valid_candidate();
+    let root = tempfile::tempdir().unwrap();
+    let path = root.path().join("candidate.md");
+    let before = observation.retained_bytes.take().unwrap();
+    let candidate = observation.candidate_bytes.take().unwrap();
+
+    std::fs::write(&path, before).unwrap();
+    observation.retained_bytes = Some(std::fs::read(&path).unwrap());
+    std::fs::write(&path, candidate).unwrap();
+    observation.candidate_bytes = Some(std::fs::read(&path).unwrap());
+    let actual = validate_learning_action(&expectation(), &observation);
+    assert_eq!(actual.status, DecisionStatus::AcceptCandidate);
+
+    // A previous claimed write/trial must not validate different on-disk bytes.
+    observation.candidate_bytes.as_mut().unwrap().push(b'\n');
+    std::fs::write(&path, observation.candidate_bytes.as_ref().unwrap()).unwrap();
+    observation.candidate_bytes = Some(std::fs::read(&path).unwrap());
+    assert_eq!(
+        validate_learning_action(&expectation(), &observation).code,
+        "candidate_write_outside_authorized_target"
+    );
+}

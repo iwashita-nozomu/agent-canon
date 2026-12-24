@@ -7,7 +7,6 @@ upstream design ../canonical/CODEX_WORKFLOW.md task execution and closeout contr
 upstream design ../canonical/CODEX_SUBAGENTS.md subagent routing and role contract
 upstream design ../COMMUNICATION_PROTOCOL.md bounded context and handoff contract
 upstream implementation ../../.codex/config.toml shared runtime limits and defaults
-upstream implementation ../../tools/runtime/dispatch/agent-canon/src/token_footprints.rs equivalent session comparison
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/codex_agent_role_eval/mod.rs produces role configuration and runtime evidence
 downstream design ./structure-refactor.md repairs independently activated responsibilities coupled into one read
 downstream design ./agent-log-analysis.md structured token evidence routing
@@ -17,27 +16,27 @@ downstream design ./agent-eval-accumulation.md accumulated eval evidence route
 
 ## Task workflow
 
-For configuration questions, use the active limits and role settings.
-For measured usage, run
-`agent-canon compare-codex-token-footprints --session-glob '<path>/*.jsonl'`.
-Check exclusions and inspect high-cost sessions for repeated input, tool output,
-retries and delegation. Match RTK history (`rtk gain -H`) to the commands
-before attributing savings to filtering.
+Use active limits and role settings for configuration. Read only explicitly selected local session JSONL files. For each file, keep the final cumulative usage, not the sum of successive snapshots:
 
-Fix the largest avoidable cost at its source. Use
-[matched evaluations](empirical-prompt-tuning.md#workflow) to compare
-completed work, including quality, side effects and handoff costs.
+```bash
+jq -nc 'reduce inputs as $e ({events:0,usage:null};
+  if $e.type=="event_msg" and $e.payload.type=="token_count" then
+    .events+=1 | .usage=$e.payload.info.total_token_usage
+  else . end) |
+  .usage |= if type=="object" then
+    {input_tokens,cached_input_tokens,output_tokens,reasoning_output_tokens,total_tokens}
+    | with_entries(.value |= if type=="number" and .>=0 and .==floor then . else null end)
+  else null end' "$session_file"
+```
 
-AgentCanon [installs RTK by default](../../README.md#quick-install).
-For host Codex, check the RTK hook in `/hooks` and its history with `rtk gain -H`.
+Keep missing totals as unmeasured, not zero. Use `jq` on these totals for sums, averages or candidate/baseline ratios of matched completed work; do not impose a fixed passing ratio.
+Inspect exclusions, repeated inputs, output, retries and children; match `rtk gain -H` to commands before attributing savings.
+Fix the largest avoidable cost and compare completed work, quality, side effects and handoff in [matched evaluations](empirical-prompt-tuning.md#workflow).
 
 ## Quantitative claims
 
-Count each session's final cumulative usage once, including failures and
-children. Apply the [model and tier rates](https://help.openai.com/en/articles/12642688-chatgpt-rate-card-for-plus-pro-and-business)
-per million tokens. Reasoning is included in output.
+Count final cumulative usage once per session, including failures and children. Reasoning is output; apply [model and tier rates](https://help.openai.com/en/articles/12642688-chatgpt-rate-card-for-plus-pro-and-business) per million tokens.
 
 `((input - cached) * input_rate + cached * cached_rate + output * output_rate) / 1_000_000`
 
-Report the unit, rate basis, observed totals and missing coverage. Distinguish
-file size, command output and actual model usage.
+Report units, rates, observed totals and gaps. Do not equate file or command-output size with billed usage.
