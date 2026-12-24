@@ -2,7 +2,7 @@
 # Exercise the public parser and the real generation lock without a Docker daemon.
 set -euo pipefail
 source "$(dirname "$0")/../../bootstrap/host/lifecycle/entrypoint.sh"
-bash "$(dirname "$0")/lean_skills.sh"
+bash "$(dirname "$0")/external_skills.sh"
 sandbox=$(mktemp -d)
 trap 'rm -rf -- "$sandbox"' EXIT
 mkdir "$sandbox/control" "$sandbox/control/.runtime" "$sandbox/control/.runtime/host-state"

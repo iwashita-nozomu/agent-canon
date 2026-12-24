@@ -91,43 +91,15 @@ PR では対象変更のビルド・配布物を検証するだけで公開し�
 
 ## External Skills
 
-外部スキルは[配布元ごとの導入・更新](agents/skills/README.md#external-skill-installation-and-updates)を参照してください。
-本文をこのリポジトリに複製しません。
-
-### Lean 4の公式スキル（任意）
-
-ホストのCodexでLean 4の証明を書く場合、対象Codexの `CODEX_HOME`
-（未設定時は `$HOME/.codex`）を選び、ソース版Bootstrapから導入します。
-Leanの開発環境を準備するスキルも必要なら `--with-setup` を加えます。
+通常のBootstrapで登録済みの外部スキルをすべて導入・更新します。
 
 ```bash
-bash bootstrap.sh --control-parent-root "$HOME" codex lean-skills
+bash bootstrap.sh --control-parent-root "$HOME" install
+bash bootstrap.sh --control-parent-root "$HOME" update
 ```
 
-明示的に実行したときだけ、[Lean公式の配布元](https://github.com/leanprover/skills)
-（[Apache-2.0](https://github.com/leanprover/skills/blob/main/LICENSE)）の最新 `main` を
-`CODEX_HOME/.agent-canon-lean-skills/` に取得し、`lean-proof` と必要な
-`lean-setup` をリンクします。再実行で更新します。別経路で導入した同名スキルや
-ローカルで修正した取得内容は上書きしません。出力のリビジョンを確認し、新しい
-Codexセッションで公式スキルを選択します（確認時の登録名は `$lean:lean-proof` と
-`$lean:lean4-setup`）。
-
-この操作はホストのCodex向けで、分離コンテナのCodex、標準の起動・同期、成果物の
-バンドルには加えません。LeanとMathlibのバージョン・依存はプロジェクト側で管理します。
-
-## Research Scholar Agent Skills（任意）
-
-[上流のスキル集](https://github.com/Yash-Kavaiya/research-scholar-agent-skills)を明示的に導入・更新します。
-文献検索・引用確認・研究設計・論文執筆などのスキルを、取得した最新の上流からリンクします。
-
-```bash
-bash bootstrap.sh --control-parent-root "$HOME" codex external-skills research-scholar
-```
-
-本体は AgentCanon に転載せず、通常の起動・同期にも追加しません。
-上流のスクリプトや追加依存は導入時に実行・インストールしません。
-論文検索に外部APIを使う場合は公開可能な検索語だけを送ります。
-AgentCanon の研究・Notion 運用規約は維持します。
+[配布元一覧](agents/skills/README.md#external-skill-installation-and-updates)。
+上流の本文は転載せず、対象Codexにリンクします。
 
 ## Notionまとめプラグイン（任意）
 
