@@ -58,28 +58,26 @@ OpenAI製品の案内は `$openai-docs`、画像は `$imagegen` が担当しま�
 
 ## External Skill Installation And Updates
 
-AgentCanonが管理する外部スキルは、対象のホストCodexの `CODEX_HOME` を選び、
-ソース版Bootstrapで取得・リンクします。明示実行時のみ配布元の既定ブランチの最新を取り、
-再実行で更新します。通常の起動では通信しません。別経路の同名スキルや編集済みの取得元は上書きしません。
+通常のBootstrapの `install` / `update` で、登録済みの外部スキルを
+対象のホストCodex（`CODEX_HOME`、未設定時は `$HOME/.codex`）にすべて導入・更新します。
+個別指定は不要です。別経路の同名スキルや編集済みの取得元を上書きせず、
+上流のスクリプトや追加依存は実行・インストールしません。
 
-```bash
-bash bootstrap.sh --control-parent-root "$HOME" codex external-skills <provider>
-```
-
-| `<provider>` | 配布元・登録対象 |
+| 配布元 | 登録対象 |
 | --- | --- |
-| `lean`（既存の `codex lean-skills` でも可） | [Lean公式](https://github.com/leanprover/skills)。証明。セットアップも必要なら `--with-setup` |
-| `imozuru` | [MaryCache/imozuru](https://github.com/MaryCache/imozuru)。`imozuru` と `imogui` |
-| `yomiyasu` | [nanaism/yomiyasu](https://github.com/nanaism/yomiyasu)。明示された日本語推敲 |
-| `nature-figure` | [Nature Skills](https://github.com/Yuan1z0825/nature-skills/tree/main/skills/nature-figure)。論文向けの図・組図・投稿前確認。必要な共有参照 `nature-shared` もリンクする |
-| `officecli` | [iOfficeAI/OfficeCLI](https://github.com/iOfficeAI/OfficeCLI/tree/main/skills/officecli)。Skillのみ。CLI本体は下記の既存経路 |
-| `mcp-builder`、`frontend-design`、`webapp-testing`、`theme-factory` | [Anthropic公式の例示スキル](https://github.com/anthropics/skills/tree/main/skills)から指定した一つ |
+| [Lean公式](https://github.com/leanprover/skills) | `lean-proof`、`lean-setup` |
+| [MaryCache/imozuru](https://github.com/MaryCache/imozuru) | `imozuru`、`imogui` |
+| [nanaism/yomiyasu](https://github.com/nanaism/yomiyasu) | `yomiyasu` |
+| [Nature Skills](https://github.com/Yuan1z0825/nature-skills) | `nature-figure`、`nature-shared` |
+| [Research Scholar Agent Skills](https://github.com/Yash-Kavaiya/research-scholar-agent-skills) | 上流の全スキル |
+| [iOfficeAI/OfficeCLI](https://github.com/iOfficeAI/OfficeCLI) | `officecli`（CLI本体は下記） |
+| [Anthropic Skills](https://github.com/anthropics/skills) | `mcp-builder`、`frontend-design`、`webapp-testing`、`theme-factory` |
 
 導入処理がリンクを確認し、登録名と取得したリビジョンを出力します。
 内蔵スキルは再導入せず、Google Drive、Sites、Visualize、Notionなどのプラグインは
 各ホストの導入・認可経路を使います。Nessaは登録済みの場合だけ利用します。
 Spec Kitはユーザーが選んだプロジェクトで[上流のCodex統合](https://github.github.com/spec-kit/integrations/codex.html)
-を使用します。ここにない任意の外部候補は、配布元の手順を確認し、導入は別途明示された場合だけ行います。
+を使用します。登録外の候補は配布元の手順に従います。
 
 ### OfficeCLI
 

@@ -405,6 +405,13 @@ def test_distribution_install_uninstall_without_docker(tmp_path: Path, native_cl
         "AGENT_CANON_NATIVE_BIN": str(native_cli_input),
         "AGENT_CANON_DOCKER": str(docker),
     }
+    upstream = tmp_path / "upstream"
+    subprocess.run(
+        ["bash", "-c", 'source "$1"; prepare_external_skill_fixtures "$2"',
+         "bash", str(ROOT / "tests/bootstrap/external_skills.sh"), str(upstream)],
+        check=True,
+    )
+    env["GIT_CONFIG_GLOBAL"] = str(upstream / "gitconfig")
     common = [str(BOOTSTRAP), "--control-parent-root", str(home)]
     for operation in ["install", "status"]:
         result = subprocess.run([*common, operation], env=env, capture_output=True, text=True)

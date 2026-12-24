@@ -43,7 +43,8 @@ Source synchronization failure does not discard pending archive records.
 ## What is installed and where
 
 Host installation manages exact skill/role/config links, the installed
-native command, and opt-in external skill installation. Preserve personal
+native command, and all registered external skills on install/update. Source
+sync refreshes external skills when the installed source advances. Preserve personal
 configuration, unrelated links, login and session state. The legacy filename
 `container-state/global-links.tsv` remains the distribution link record;
 nothing under it is a managed execution service.

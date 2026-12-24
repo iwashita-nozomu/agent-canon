@@ -43,10 +43,6 @@ usage: bootstrap.sh $operation [OPTIONS]
 AgentCanon $operation operation. Use bootstrap.sh --help for the complete
 host adapter command list.
 USAGE
-  if [[ "$operation" == codex ]]; then
-    printf '\n  codex lean-skills [--with-setup]  Install or update official Lean skills in the selected host Codex home.\n'
-    printf '  codex external-skills <provider>   Install or update one registered external skill pack.\n'
-  fi
 }
 
 
@@ -352,6 +348,7 @@ _agent_canon_sync_operation() (
   set +e
   local install_root=${AGENT_CANON_REPOSITORY_ROOT:-}
   local source_rc=0 native_rc=0 hook_rc=0 archive_rc=0
+  local previous_head current_head
   local sync_index=1 sync_token
   while ((sync_index < ${#command_args[@]})); do
     sync_token=${command_args[sync_index]}
@@ -384,7 +381,9 @@ _agent_canon_sync_operation() (
   done
   AGENT_CANON_REPOSITORY_ROOT=$install_root
   if [[ -d "$install_root" && ! -L "$install_root" ]]; then
+    previous_head=$(git -C "$install_root" rev-parse HEAD 2>/dev/null)
     _agent_canon_advance_source "$install_root" || source_rc=$?
+    current_head=$(git -C "$install_root" rev-parse HEAD 2>/dev/null)
   else
     _agent_canon_source_sync_failure install_root_invalid \
       "source-sync install root is not a directory"
@@ -395,6 +394,9 @@ _agent_canon_sync_operation() (
   if ((source_rc == 0)); then
     if [[ "${AGENT_CANON_SUPPRESS_GLOBAL_LINKS:-0}" != 1 ]]; then
       _agent_canon_install_global_links "" || source_rc=$?
+      if [[ "$previous_head" != "$current_head" ]]; then
+        _agent_canon_distribute_external_skills || source_rc=$?
+      fi
     fi
     if ! _agent_canon_scheduler_locked enable; then
       _agent_canon_json_warning systemd_user_unavailable "automatic sync remains manual"
@@ -484,6 +486,13 @@ _agent_canon_prepare_distribution_state() {
   _agent_canon_ensure_source_sync_state
 }
 
+_agent_canon_distribute_external_skills() {
+  [[ "$AGENT_CANON_CONTROL_ROOT" == "$(realpath -e -- "$HOME")" || -n "${CODEX_HOME:-}" ]] || return 0
+  # shellcheck source=bootstrap/host/lifecycle/external-skills.sh
+  source "$AGENT_CANON_REPOSITORY_ROOT/bootstrap/host/lifecycle/external-skills.sh"
+  _agent_canon_install_external_skills
+}
+
 _agent_canon_distribution_install() {
   local operation=$1
   if [[ "$operation" == update ]]; then
@@ -493,6 +502,7 @@ _agent_canon_distribution_install() {
   local -x PATH="$PATH:$HOME/.local/bin"
   if [[ "${AGENT_CANON_SUPPRESS_GLOBAL_LINKS:-0}" != 1 ]]; then
     _agent_canon_install_global_links "" || return $?
+    _agent_canon_distribute_external_skills || return $?
     _agent_canon_install_rtk "" ||
       _agent_canon_json_warning rtk_install_deferred "optional host RTK setup did not complete"
   fi
@@ -1081,17 +1091,6 @@ bootstrap_host_entrypoint() {
     return 2
   fi
   _agent_canon_validate_roots
-  if [[ "$operation" == codex && ( "${command_args[1]:-}" == lean-skills || "${command_args[1]:-}" == external-skills ) ]]; then
-    # Host skills are opt-in. Do not contact their provider during runtime startup.
-    # shellcheck source=bootstrap/host/lifecycle/external-skills.sh
-    source "$AGENT_CANON_REPOSITORY_ROOT/bootstrap/host/lifecycle/external-skills.sh"
-    if [[ "${command_args[1]}" == lean-skills ]]; then
-      _agent_canon_external_skills lean "${command_args[@]:2}"
-    else
-      _agent_canon_external_skills "${command_args[@]:2}"
-    fi
-    return $?
-  fi
   if [[ "$operation" == status ]]; then
     local legacy_state=false
     [[ ! -e "$AGENT_CANON_RUNTIME_ROOT/host-state/active-image.tsv" ]] || legacy_state=true
