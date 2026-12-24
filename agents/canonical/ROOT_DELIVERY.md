@@ -13,26 +13,16 @@ upstream design ../internal-routines/verification-result-structuring.md verifica
 
 ## Observed runtime failures
 
-Use [issue reporting](../skills/issue-finding-report.md) to distinguish
-observations, confirmed causes and responsibility. Keep private details at
-the authorized source and publish only the evidence needed for the decision.
+[Issue報告](../skills/issue-finding-report.md)で観測、確定原因、責務を分け、非公開情報は許可された元の保管先に留めます。
 
 ## Continuation and blockers
 
-Use [completion readiness](CODEX_COMPLETION.md#completion-readiness) for the
-whole request. Ask the user only about decisions still open after investigating
-the evidence. Continue independent work.
+[完了条件](CODEX_COMPLETION.md#completion-readiness)まで進め、調査後も残る判断だけを尋ね、独立作業は続けます。
 
 ## Result reporting
 
-Use [the common writing guidance](../internal-routines/verification-result-structuring.md#structure-before-writeout).
-Explain the observed facts, their implications and the resulting decision.
-Include material rejected attempts, verification limits and links to delivered
-artifacts. Keep each explanation in one place.
+[検証結果と報告](../internal-routines/verification-result-structuring.md#structure-before-writeout)を正本とし、観測、判断に関係する失敗・未検証、成果物を結びます。
 
 ## Commit and push decisions
 
-Commit coherent changes on the [authorized branch](../../documents/operations/BRANCH_SCOPE.md).
-Check the actual diff, including deletions, against the agreed scope.
-Push to the designated destination for authorized delivery. Preserve user work
-and remote history. For GitHub operations follow [PR processing](../skills/pr-processing.md).
+削除を含む実際の差分を合意範囲と照合し、[認められたブランチと宛先](../../documents/operations/BRANCH_SCOPE.md)だけへ反映します。利用者の変更と履歴を保持し、GitHub操作は [PR処理](../skills/pr-processing.md)。

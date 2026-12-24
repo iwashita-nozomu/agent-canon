@@ -14,7 +14,7 @@ upstream design ../../agents/canonical/ARTIFACT_PLACEMENT.md artifact placement 
 
 ## Reader Map（読者 map）
 
-一つの実験の観測結果を記録します。恒久的な方針・手順変更・根拠のない結論はここで確定しません。
+一つの実験の観測結果を記録し、abstract は最後に書きます。恒久的な方針・手順変更・根拠のない結論はここで確定しません。
 
 ## Contract Readback（契約 readback）
 
@@ -98,7 +98,7 @@ upstream design ../../agents/canonical/ARTIFACT_PLACEMENT.md artifact placement 
 
 ## AI Assistance
 
-<!-- AIを使った場合だけ記録します。 -->
+<!-- AIを使った場合に、実際の利用、確認結果、人が決めたことを記入します。 -->
 
 - **Tools**
 - **Purpose**

@@ -13,89 +13,51 @@ upstream design README.md durable document index
 
 ## この文書の読み方
 
-- 失敗分析メモを作成する依頼では「Failed Verification Record」を使います。
-- 同じ候補や問題を調べる前は「Retrieve Before Deciding」を使います。
-- review / closeout では保存先と参照の整合を確認し、恒久規約を正本へ昇格します。
+失敗分析は [記録欄](#failed-verification-record)、再発防止の参照は [再利用](#retrieve-before-deciding)、保存先は [昇格先](#promotion-rules)。
 
 ## Purpose
 
-- 確認した失敗と原因をトピック単位で蓄積し、同じ失敗の繰り返しを減らす。
-- 観測結果と根拠を対応づけ、既存の検証記録へ案内する。
+根拠と結論を一つの topic に置いて再利用するための手順。
 
 ## Default Flow
 
+通常作業には、選択した成果物以外の記録を追加しません。
+
 ### 1. During Execution
 
-実際の source、差分、tool 出力を使って判断します。実行中の作業台帳、branch/worktree
-の action log、失敗ごとの topic 更新と読み戻しは要求しません。
-必要な知見は会話に保持し、文書化が成果物に含まれる場合だけ保存します。
+判断は実 source・diff・tool 出力で行い、必要な方針と未完了事項はまず会話に保持します。
 
 ### Failed Verification Record
 
-失敗分析メモの作成が依頼された場合、公開可能な repository 固有の結果は
-`documents/notes/failures/<topic>.md` にまとめます。
-この repository では既存の failures area をトピック別メモとして使います。consumer が
-`documents/memo/` 等を既に所有する場合は、その配置規約に従います。
-private な再利用知識は [private log owner](../runtime/private-feedback-knowledge.md) の
-`agent-canon-log` に保存します。公開範囲に応じて一つの保存先を選びます。
+依頼された公開可能な失敗メモは既存 `documents/notes/failures/<topic>.md`（consumer ではその owner の配置）、private 知識は [private log](../runtime/private-feedback-knowledge.md) へ。保存先を二重化せず既存 topic を探し、目的/候補、判定基準と観測値/反例・証拠、確定原因と採否を残します。仮説と確認済み結果を分け、訂正は元メモから辿れるようにし、Issue/PR/設計/handoff に同じ locator を使います。
 
-既存 topic を検索してから追記し、各失敗について次を簡潔に残します。
-
-| 項目 | 内容 |
-| --- | --- |
-| 目的・候補 | 満たす要求と、試した実装・利用案・設定・合成 |
-| 期待と実際 | 判定基準、観測値、exit status / error / 反例、および根拠の参照 |
-| 結論 | 検証が確定した事実、原因が立証された範囲、候補の採用・修正・却下理由 |
-
-依頼されたメモは、必要な調査と検証を終えてからまとめます。仮説と確定結果は見分けられる形にし、検証した条件の範囲で結論を述べます。
-成功した修正や反証が得られた場合は、元の失敗から新しい結果へ参照を接続します。
-Issue / PR、設計、handoff には同じ topic の locator を載せます。
-
-失敗実験のコード・設定・生成物の破棄は実験 owner の既存規約で進めます。その owner が
-要求する保存済み run、結果、summary、または再現参照は維持します。失敗 topic は依頼された
-成果物、または明示された owner 契約が必要とする場合に作成し、破棄のたびに別 topic を追加
-しません。秘密情報や private 本文は各保存先の公開範囲を守り、読み戻しは選択した記録だけを
-対象にします。
+失敗 run の破棄は実験 owner に従い、必要な run/結果/summary/再現参照は保持します。破棄のたびに新規 topic は不要。保存先の公開範囲を守り、必要な記録だけ読み戻します。
 
 ### Retrieve Before Deciding
 
-判断に影響する既知の先例や再発の根拠がある場合だけ、関連する topic を検索します。
-private 知識が必要なら [agent-learning](../../agents/skills/agent-learning.md) の正規経路を使います。
-
-見つかった記録の入力、source revision、設定、保証を現在の条件と照合します。
-同じ前提が維持される結論と再現 evidence は参照して再利用し、結果を変え得る前提が
-変わった場合はその点を正規経路で再検証します。再利用した記録と今回の結論を既存の
-設計・task 記録へ接続します。未解決の判断は必要な調査・検証を実行して確定します。
+現在の判断に関係する先例だけ検索します。private 検索は [agent-learning](../../agents/skills/agent-learning.md)。記録の入力・source revision・設定・保証を現在と比較し、変わった前提だけ正規経路で再検証。再利用した根拠と結論を既存設計/task へ接続します。
 
 ### 2. At Review / Closeout
 
-依頼された記録や今回変更した記録だけを確認し、必要な参照と昇格を扱います。
-
-- `documents/notes/knowledge/`: 繰り返し使う短い横断知識。
-- `documents/notes/themes/`: 複数 run の topic-level synthesis。
-- private `agent-canon-log/knowledge/` と `feedback/`: source tree 外の private 知識。
-- `documents/notes/failures/`: 検証結果と根拠を持つ failure knowledge。
-- `documents/`: repository の恒久規約を所有する正本。
+依頼・変更した記録だけ、根拠やリンク、昇格の必要性を確認します。
 
 ### 3. Optional Knowledge Outputs
 
-長く使う知見を文書化する場合は選んだ保存先へまとめます。通常の作業を進めるための
-action log や並行した台帳は作りません。
+長期利用する成果物だけ、下表の owner を選びます。
 
 ## Promotion Rules
 
-| 保存先 | 昇格する内容 |
+| 保存先 | 内容 |
 | --- | --- |
-| `documents/notes/knowledge/` | command、path、環境規約、tool behavior の実務知識 |
-| `documents/notes/themes/` | 複数 run、実験、文献を結ぶ topic-level synthesis |
-| `documents/notes/failures/` | 失敗した検証の結果、結論、根拠への参照 |
-| canonical `documents/` owner | repository 全体に適用する rule、workflow、contract |
+| `documents/notes/knowledge/` | 短い横断知識（command・path・環境・tool） |
+| `documents/notes/themes/` | 複数 run・実験・文献の統合 |
+| `documents/notes/failures/` | 失敗した検証と根拠 |
+| private `agent-canon-log/{knowledge,feedback}/` | 非公開知識 |
+| 正本 `documents/` | 恒久的な規約・workflow・契約 |
 
 ## Closeout Readback
 
-依頼された知見メモの結論と根拠を確認します。
-採用・却下の理由は実際の検証結果に基づいて説明します。既存記録の更新、反証、昇格がある場合は
-参照も同期します。private log の保存・同期は各操作の実際の結果を示します。
+実際の根拠で採否を確認し、訂正・昇格で参照を更新します。private 保存と同期は各操作の結果を区別します。
 
 ## Templates
 

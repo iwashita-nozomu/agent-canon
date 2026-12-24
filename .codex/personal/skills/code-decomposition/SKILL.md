@@ -11,10 +11,4 @@ upstream design ../../../../agents/skills/code-decomposition.md owner
 @dependency-end
 -->
 
-# code-decomposition
-
-## Canonical Skill
-
-Canonical workflow and policy: [code-decomposition](../../../../agents/skills/code-decomposition.md).
-
-1. Read the canonical owner before applying this skill.
+Read the [canonical skill](../../../../agents/skills/code-decomposition.md) before applying it.

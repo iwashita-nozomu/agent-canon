@@ -63,7 +63,7 @@ behavior. Add specialists for distinct questions requiring their expertise.
 
 For a selected Spec Kit project, use its [Codex integration](https://github.github.io/spec-kit/integrations/codex.html)
 and [adoption guide](https://github.github.io/spec-kit/how-to/existing-projects.html).
-Protect existing files before initialization. Before writing, verify the
+Before writing, verify the
 target from `SPECIFY_FEATURE_DIRECTORY` or `.specify/feature.json`. The override
 takes precedence and can persist across branch switches. For parallel work,
 `SPECIFY_FEATURE_NO_PERSIST=1` keeps the shared pointer intact.

@@ -15,53 +15,16 @@ downstream implementation ../../tests/tools/test_check_bootstrap_docs.py exercis
 
 ## Export
 
-一つの AgentCanon commit から default template consumer 向け static seed を生成します。出力先は
-存在していない directory を指定します。
+Prepare the consumer-static role projection with the existing materializer, then commit it before export; the mode changes no schema or `projection_digest` fields.
 
 ```bash
-tools/bin/agent-canon template-bundle export \
-  --source-root . \
-  --source-ref "$(git rev-parse HEAD)" \
-  --profile static-seed \
-  --output /tmp/agent-canon-static-seed
+tools/bin/agent-canon evaluate-codex-agent-roles --root . --generate-role-views --projection consumer-static
+tools/bin/agent-canon template-bundle export --source-root . --source-ref HEAD \
+  --profile static-seed --output /tmp/agent-canon-static-seed
 ```
 
-command は local Git object database だけを読み、fetch、clone、HTTP、SSH、secret を使用しません。
-allowlist と payload は同じ commit から読みます。worktree file を直接 copy しないため、未 commit の
-変更は出力へ混入しません。
-
-role view は export 前に canonical materializer の static mode で生成します。
-
-```bash
-tools/bin/agent-canon evaluate-codex-agent-roles \
-  --root . --generate-role-views --projection consumer-static
-```
-
-この mode は invocation 時だけ存在し、生成 schema や `projection_digest` の field set を変更しません。
-native exporter は committed tree の exact bytes を検証してコピーするだけです。
-
-成功時は `AGENT_CANON_STATIC_SEED=exported`、失敗時は
-`AGENT_CANON_STATIC_SEED=fail` を出力します。allowlist 外の file、symlink、gitlink、実行可能 file、
-runtime/updater surface、network/secret marker、未解決 Codex role reference は、出力を作る前に
-失敗します。
+The output must not exist; allowlist and payload are exact bytes from one local commit, not worktree/network. Reject nonallowed, nonregular, executable, runtime/updater, network/secret content and unresolved role references before writes. Output `AGENT_CANON_STATIC_SEED=exported` or `fail`.
 
 ## Validate a Source-free Consumer
 
-export 結果または consumer migration fixture から AgentCanon source を隠した状態で実行します。
-
-```bash
-tools/bin/agent-canon docs check-bootstrap \
-  --root /tmp/agent-canon-static-seed \
-  --static-seed-consumer
-```
-
-この経路は source module を import せず、provenance、regular file、role reference closure、禁止 runtime
-surface の不在だけを consumer tree から検証します。成功時は
-`Static seed consumer check passed` を出力します。
-
-focused validation:
-
-```bash
-AGENT_CANON_CLI="$PWD/tools/bin/agent-canon" python3 -m unittest tests.agent_tools.test_export_static_seed -v
-python3 -m unittest tests.tools.test_check_bootstrap_docs -v
-```
+Follow the [source-free check](../contracts/static-seed-export.md#source-free-consumer-validation). The focused qualification fixtures are `tests.agent_tools.test_export_static_seed` and `tests.tools.test_check_bootstrap_docs`.

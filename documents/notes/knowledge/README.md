@@ -13,17 +13,12 @@ upstream design ../README.md notes lifecycle index
 
 ## 形式
 
-- 1 topic 1 file
-- 短い箇条書き中心でよい
-- できるだけ複数 topic にまたがる知識を書く
-- 詳細な背景は `documents/notes/themes/` や `documents/notes/experiments/` に分ける
-- `path resolution`、`environment setup`、`experiment operations` のような広い主語を使う
-- 実務メモであっても、文献で支えられる部分はできるだけ出典を付ける
-- worktree action log から昇格させるときは、時系列ではなく再利用単位にまとめ直す
+1 topic 1 file。時系列を再利用できる単位にまとめ、出典を添えます。
+個別実験や背景は experiments・themes の note へ。
 
 ## Template
 
-- [KNOWLEDGE_NOTE_TEMPLATE.md](KNOWLEDGE_NOTE_TEMPLATE.md)
+[KNOWLEDGE_NOTE_TEMPLATE.md](KNOWLEDGE_NOTE_TEMPLATE.md)
 
 ## 典型トピック
 

@@ -3,8 +3,6 @@
 # responsibility Selects the existing native executable for docs-command tests without creating a Cargo target.
 # upstream implementation ../../tools/runtime/dispatch/agent-canon/src/main.rs owns the standalone formatter CLI
 # upstream design ../../documents/design/agent-canon-bootstrap-tool-runtime.md assigns bootstrap routing to user tools
-# downstream implementation ../tools/test_check_markdown_math.py uses the fixture for math checks
-# downstream implementation ../tools/test_fix_mermaid.py uses the fixture for Mermaid fixes
 # @dependency-end
 """Return the selected native AgentCanon executable for CLI tests."""
 

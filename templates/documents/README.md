@@ -11,7 +11,7 @@ downstream implementation ../experiments/_template/provenance.toml machine-reada
 
 # Templates
 
-ファイル名は英語、本文は日本語です。実値は利用先が所有します。
+様式の正本です。ファイル名は英語、本文は日本語。実値は利用先が所有します。
 
 ## 含む内容
 
@@ -24,17 +24,21 @@ downstream implementation ../experiments/_template/provenance.toml machine-reada
 | GitHub Issue | `github/issue/*.yml` | GitHub Issue Form YAML | observed facts、reproduction、owner、impact、options、acceptance、non-goal |
 | GitHub PR | [github/pull-request/agent_canon.md](github/pull-request/agent_canon.md) | GitHub Markdown template | essence、dependency closure、head/review/validation/artifact/cleanup evidence |
 
-[GitHub 様式](github/README.md)に従い、standalone の対応ファイルと同時更新します。
-派生先の GitHub 設定は派生先が所有します。
+[GitHub 様式](github/README.md) に従い、standalone の対応ファイルと同時更新します。
+派生先の `.github` は派生先が所有します。workflow の検証は `actionlint` と `zizmor` を使います。
 
 ## Remote Execution
 
-SSH 接続先には `remote_execution_target.template.toml`、clone URL と実行 profile には `remote_execution_repo.template.toml` を使います。
+SSH 接続先は `remote_execution_target.template.toml`、clone URL と実行 profile は `remote_execution_repo.template.toml` を使います。
 
 ## Server Host
 
-[インベントリ](server_host_inventory.template.md)に準備状況、`server_runtime_layout.template.toml` にパス・mount・builder を記録します。
+[インベントリ](server_host_inventory.template.md) に準備状況、`server_runtime_layout.template.toml` に path・mount・builder を記録します。
 
 ## Rule
 
-キーの意味変更は関連設計と同時に行います。実値や実行記録はここに置かず、説明用の例は匿名化します。
+- host 固有の実値は repo に置きません
+- template の key 追加や意味変更は、関連設計文書と同じ変更で行います
+- 実値の例は匿名化し、必要なら `documents/notes/` に補助説明を書きます
+- checked-in standalone targets、run-local report、raw log、Issue/PR mirror は canonical
+  template source と別の責務として扱います。

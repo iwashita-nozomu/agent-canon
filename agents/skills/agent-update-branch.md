@@ -11,13 +11,4 @@ upstream design ./agent-canon-update.md owns standalone AgentCanon source PRs
 
 ## Branch Reuse
 
-Resume compatible work using [standard Git checkouts](repository-topic-clone.md).
-Select the destination by the material being updated.
-
-- Keep private prompt feedback and knowledge in the private archive. Send
-  generated results through [eval accumulation](agent-eval-accumulation.md).
-- Change shared skills, tools and evaluation definitions in the
-  [AgentCanon source checkout](agent-canon-update.md). Adopt published changes
-  through the consumer's [dependency workflow](dependency-module-change.md).
-- Use [integration](integration.md) for local merges and
-  [pr-processing](pr-processing.md) for authorized publication.
+[標準Git](repository-topic-clone.md)で互換な作業を再開します。非公開の feedback/knowledge は非公開記録、生成結果は [Eval](agent-eval-accumulation.md)、共有スキル・ツール・評価定義は [AgentCanonソース](agent-canon-update.md)へ。公開版の採用は [依存更新](dependency-module-change.md)、local merge は [統合](integration.md)、許可された公開は [PR処理](pr-processing.md)。

@@ -14,44 +14,15 @@ upstream design ../../AGENTS.md standalone AgentCanon Codex runtime instruction 
 
 ## この文書の読み方
 
-- この文書は、repo 運用から現在の agent 正本 surface へ誘導する入口です。
-- 主な順路は、正本、Runtime Entry Points、Skills、実行入口、repo 側の運用ルールです。
-- 古い [documents/codex/AGENTS_COORDINATION.md](AGENTS_COORDINATION.md) 参照を見つけたときや、
-  runtime entrypoint の正本を確認するときに読みます。
-- 境界: 新しい stage rule や skill policy はここではなく、リンク先の
-  runtime instruction surface、`agents/`、skill owner surface が所有します。
+旧参照の入口です。実装手順や runtime policy はリンク先が所有します。
 
 ## Codex Loading Priority
 
-Codex loading-priority policy is owned by [ROOT_AGENTS.md](../../ROOT_AGENTS.md) and [AGENTS.md](../../AGENTS.md);
-this file only maps legacy references to the current owner surfaces. Codex の
-自動 instruction 読み込みは Codex home の global guidance から始まり、その後
-project root から current working directory へ進む runtime chain で決まります。
-各 directory では `AGENTS.override.md`、[AGENTS.md](../../AGENTS.md)、
-`project_doc_fallback_filenames` の順に最大 1 file だけが入ります。current working
-directory に近い file ほど後に結合され、広い guidance を局所的に上書きします。
-この文書は legacy adapter であり、Codex が常に自動で読む runtime instruction
-surface ではありません。
-
-Parent root から Codex を開始した場合、parent の self-contained
-[AGENTS.md](../../AGENTS.md) が instruction entrypoint です。AgentCanon source checkout 内を
-current working directory として開始した場合、この tree の [AGENTS.md](../../AGENTS.md) が
-standalone source-tree entrypoint になります。必要な AgentCanon tool runtime は
-qualified source clone の `bootstrap.sh` と明示 runtime root から起動し、親へ
-instruction view を投影しません。[.github/AGENTS.md](../../.github/AGENTS.md) は `.github/` subtree に
-入ったときの parent overlay です。
-
-Consumer root の [AGENTS.md](../../AGENTS.md) は、AgentCanon の [ROOT_AGENTS.md](../../ROOT_AGENTS.md) common base と
-consumer-owned specific text を明示的に合成した通常の tracked file です。base の
-source checkout、runtime、symlink、vendor、submodule は consumer の instruction
-chain に必要ありません。AgentCanon source の [AGENTS.md](../../AGENTS.md) は standalone source-tree
-編集用であり、consumer root へ直接コピーしたり、`AGENT.md` という singular alias
-を追加したりしません。
-
-Skills は repository instruction chain とは別 surface です。Codex は skill
-metadata で候補を選び、選択後に該当 `SKILL.md` を読みます。hook、rules、MCP、
-plugin、`.codex/config.toml` も runtime behavior の owner surface であり、この
-legacy adapter に重複 policy を置きません。
+[Codex の指示読込順](https://developers.openai.com/codex/guides/agents-md/) に従います。
+親は共通の [ROOT_AGENTS.md](../../ROOT_AGENTS.md) を明示的に取り込んだ通常の tracked
+`AGENTS.md` を所有します。AgentCanon source の [AGENTS.md](../../AGENTS.md) は別の
+入口であり、親へ直接コピーしたり runtime 投影を追加したりしません。
+Skill、hook、rules、MCP、plugin は指示ファイルの読込順とは別です。
 
 ## Runtime Instruction Surfaces
 
@@ -82,21 +53,13 @@ adapter only links to those surfaces; it does not duplicate their policy.
 
 ## 実行入口
 
-Planning and collaboration use the current Codex session. The official Codex
-CLI provides `/plan` for planning and `/agent` when subagent collaboration is
-available. Role definitions remain in `agents/agents_config.json`; selected
-skills and operation owners determine which roles apply. Native AgentCanon tools
-are invoked through their existing `tools/bin/agent-canon` entrypoint when that
-runtime is selected.
+作業・委譲は現在の Codex session で行います。ネイティブツールと各 role の順路は
+[CLI entrypoints](../../agents/canonical/CLI_ENTRYPOINTS.md) と
+[workflow](../../agents/TASK_WORKFLOWS.md) が所有します。
 
 ## repo 側の運用ルール
 
-- role 定義と write policy は `agents/agents_config.json` を正本にします。
-- handoff、review、response、escalation の書式は [agents/COMMUNICATION_PROTOCOL.md](../../agents/COMMUNICATION_PROTOCOL.md) を正本にします。
-- 共通 workflow と skill routing は `agents/` 側で保守し、runtime entrypoint へ role 一覧を重複記載しません。
-- 会話だけを根拠に実装へ進めず、`documents/`、`documents/notes/`、`references/` と local library の sweep を先に行います。
-- review feedback は、直前の execution role が反映してから次段へ handoff します。
-- 学術文章では `document_flow_reviewer`、`notation_definition_reviewer`、`logic_gap_reviewer`、completeness reviewer を兼務させません。
-- 論文 draft では `citation_evidence_reviewer` も兼務させません。
-- repo ファイルを直接編集する role は parent-assigned write policy を持つ write-capable role に限ります。
-- role-specific write capability は `agents/agents_config.json` と current Codex assignment が所有します。
+write authority は role 定義と現在の担当割当、handoff と review は
+[Communication protocol](../../agents/COMMUNICATION_PROTOCOL.md) に従います。
+実装判断は関連する設計・既存資料に基づき、review feedback は直前の execution role が反映してから引き継ぎます。
+学術レビューでは文書構成・記号定義・論理・完全性を別 role とし、論文 draft では引用根拠も分けます。

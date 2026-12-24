@@ -15,3 +15,5 @@ Use the selected artifact's fields for the evidence and decision it needs.
 Reuse `_partials` where useful; the former automatic run-bundle renderer is retired.
 No manifest, receipt, schedule, or report for every role is required.
 Keep archives, proofs, and experiment evidence with their existing owners.
+
+[専門レビューの共通様式](specialist_review.md) は、成果物・ベンチマーク・データ再利用・機械学習・再現性・科学計算を扱います。

@@ -32,7 +32,7 @@ const RUNTIME_ROOT: &str = ".codex/personal/skills";
 const CATALOG_REF: &str = "agents/skills/catalog.yaml";
 const DEPENDENCY_REF: &str = "agents/skills/skill-dependencies.yaml";
 pub const MATERIALIZER_ID: &str = "skill_shim_materializer.v3";
-const TEMPLATE_ID: &str = "skill-runtime-shim-md-v4";
+const TEMPLATE_ID: &str = "skill-runtime-shim-md-v5";
 const SCHEMA_ID: &str = "agent_canon.skill_runtime_shim";
 const LEGACY_RECORD_SCHEMA_ID: &str = "agent_canon.skill_runtime_shim.materialization_record";
 pub const SELECTOR: &str = "skill-shim-materializer";
@@ -1268,16 +1268,7 @@ fn render_shim(
         "@dependency-end".to_owned(),
         "-->".to_owned(),
         String::new(),
-        format!("# {}", entry.skill),
-        String::new(),
-        "## Canonical Skill".to_owned(),
-        String::new(),
-        format!(
-            "Canonical workflow and policy: [{}]({canonical_link}).",
-            entry.skill
-        ),
-        String::new(),
-        "1. Read the canonical owner before applying this skill.".to_owned(),
+        format!("Read the [canonical skill]({canonical_link}) before applying it."),
         String::new(),
     ];
     let rendered = lines.join("\n");

@@ -11,38 +11,11 @@ downstream implementation ../../templates/documents/github/pull-request/agent_ca
 
 # AgentCanon Issue Label Taxonomy
 
-The machine-readable status lifecycle mapping is owned by
-[`issue-label-taxonomy.toml`](issue-label-taxonomy.toml). Tools load that TOML
-record and verify the canonical labels against the remote repository catalog;
-this Markdown page remains explanatory documentation.
-
-Use labels to make runtime profile, affected surface, and evaluation need visible
-before implementation starts.
-
-Core labels:
+[The taxonomy TOML](issue-label-taxonomy.toml) owns lifecycle labels and remote catalog verification. Forms expose runtime profile, affected path/surface, validation/eval decision, rollback and closeout. A maintenance snapshot names the observation, reason, completed/ongoing/remaining work and any blocked operation plus evidence/unblock condition. Use `none` with reason for no blocker. This is evidence, not another status machine. Backfill existing issues when otherwise editing them; no history rewrite.
 
 | Label | Meaning |
 | --- | --- |
-| `agent-canon` | Shared AgentCanon source or runtime policy is affected. |
-| `maintenance` | Operational maintenance, cleanup, route repair, or runbook work. |
-| `agent-quality` | Agent behavior, routing, role, prompt, or guardrail quality. |
-| `eval` | Requires an eval case or explicit not-evaluable rationale. |
-| `workflow` | Workflow family, task routing, or closeout path. |
-| `tooling` | Tool, hook, checker, CLI, CI, or catalog surface. |
-| `docs` | Reader-facing documentation or runbook surface. |
-| `github` | GitHub Actions, PR template, issue template, or GitHub automation surface. |
-| `mcp` | MCP preflight, server, inventory, or alternate route behavior. |
-| `submodule` | AgentCanon pin/update/root-view propagation behavior. |
-
-Issue templates require runtime profile, affected path, validation, eval
-decision, rollback consideration, and closeout evidence. The maintenance form
-also requires an operational current snapshot: what happened, why the change is
-needed, completed/in-progress work, remaining work, and the blocked update
-operation with evidence and an unblock condition. A missing blocker is recorded
-as `none` with a reason so that "not observed" and "not blocked" remain distinct.
-Status labels describe lifecycle state; the form snapshot supplies the evidence
-behind that state and does not define a second status state machine.
-
-Existing issues should be backfilled opportunistically when they are edited or
-resolved; do not rewrite issue history just to add labels or the new snapshot
-fields.
+| `agent-canon` / `maintenance` | Shared source/runtime policy or operational maintenance |
+| `agent-quality` / `eval` | Agent/role/route quality or eval case (or explicit rationale not evaluable) |
+| `workflow` / `tooling` | Task/closeout workflow or tool/hook/checker/CLI/CI/catalog |
+| `docs` / `github` / `mcp` / `submodule` | Documentation, GitHub automation, MCP, or pin/update/view propagation |

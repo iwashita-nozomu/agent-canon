@@ -10,12 +10,4 @@ downstream implementation ../runtime/dispatch/agent-canon/src/catalog/tool_catal
 
 # Internal Tool Areas
 
-This directory documents skill helper ownership. Runtime orchestration and template rendering now live in the native CLI.
-For the implementation being maintained, use its existing owner:
-
-- [Skill helpers](skills/README.md): skill routing, document reading, and materialization.
-
-Public command identity, audience, and placement remain owned by
-[the tool catalog](../catalog.yaml); a directory name does not make an internal
-helper a public command. Runtime lifecycle and compatibility implementations
-remain at their actual catalog paths, not empty migration-target directories.
+Internal Skill support belongs in [Skill helpers](skills/README.md); orchestration and template rendering are native. [The catalog](../catalog.yaml) owns public identity, audience, placement and actual runtime/compatibility paths. A helper directory or migration placeholder is not a public entrypoint.

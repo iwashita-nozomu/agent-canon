@@ -275,12 +275,6 @@ fn source_selection_and_header_failures_match_the_review_contract() {
     assert!(!source_dependency_graph::is_text_source(
         "reports/review.md"
     ));
-    assert!(!source_dependency_graph::is_text_source(
-        "tests/fixtures/nvidia/raw.txt"
-    ));
-    assert!(source_dependency_graph::is_text_source(
-        "tests/fixtures/nvidia/raw.TXT"
-    ));
     assert!(source_dependency_graph::source_paths(root)
         .unwrap()
         .contains(&"documents/consumer.md".to_string()));
@@ -348,8 +342,7 @@ fn source_selection_and_header_failures_match_the_review_contract() {
 #[test]
 fn graph_client_dependency_query_and_context_use_source_without_runtime_state() {
     let fixture = graph_client_fixture();
-    let missing_provider = fixture.0.join("missing-agent-canon");
-    let client = GraphClient::with_executable(&fixture.0, &missing_provider).unwrap();
+    let client = GraphClient::new(&fixture.0).unwrap();
 
     let response = client.query(None, "dependency", "both", 0, true).unwrap();
     assert_eq!(response.status, "fresh");
@@ -358,7 +351,7 @@ fn graph_client_dependency_query_and_context_use_source_without_runtime_state() 
     assert!(facts.len() >= 4);
     assert!(!fixture.0.join(".agent-canon").exists());
 
-    let context = client.context("documents/design/feature.md", None).unwrap();
+    let context = client.context("documents/design/feature.md").unwrap();
     let identity = context.source_identity().unwrap().unwrap();
     assert_eq!(identity.source_path, "documents/design/feature.md");
     assert_eq!(identity.content_sha256.len(), 64);
@@ -376,45 +369,6 @@ fn graph_client_dependency_query_and_context_use_source_without_runtime_state() 
         ])
     );
     assert!(!fixture.0.join(".agent-canon").exists());
-}
-
-#[test]
-fn graph_client_persisted_operations_keep_the_explicit_executable_provider() {
-    let fixture = graph_client_fixture();
-    let missing_provider = fixture.0.join("missing-agent-canon");
-    let client = GraphClient::with_executable(&fixture.0, &missing_provider).unwrap();
-
-    assert!(client
-        .build()
-        .unwrap_err()
-        .to_string()
-        .contains("process launch failed"));
-    assert!(client
-        .status()
-        .unwrap_err()
-        .to_string()
-        .contains("process launch failed"));
-    assert!(client
-        .query(None, "owner", "both", 0, true)
-        .unwrap_err()
-        .to_string()
-        .contains("process launch failed"));
-    assert!(client
-        .query(
-            Some("documents/design/feature.md"),
-            "dependency",
-            "outgoing",
-            1,
-            false
-        )
-        .unwrap_err()
-        .to_string()
-        .contains("process launch failed"));
-    assert!(client
-        .context("documents/design/feature.md", Some("claim-token"))
-        .unwrap_err()
-        .to_string()
-        .contains("process launch failed"));
 }
 
 #[test]
@@ -467,7 +421,7 @@ fn graph_client_generated_skill_views_resolve_to_catalog_owners() {
         std::collections::BTreeSet::from(["agents/skills/alpha.md", "agents/skills/beta.md"])
     );
     let context = client
-        .context(".codex/personal/skills/alpha/SKILL.md", None)
+        .context(".codex/personal/skills/alpha/SKILL.md")
         .unwrap();
     assert_eq!(
         context.source_identity().unwrap().unwrap().source_path,

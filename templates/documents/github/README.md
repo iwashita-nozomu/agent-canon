@@ -10,25 +10,24 @@ downstream implementation ./issue/config.yml GitHub Issue configuration source.
 downstream implementation ./issue/agentcanon-maintenance.yml maintenance Issue Form source.
 downstream implementation ./issue/eval-capture.yml eval Issue Form source.
 downstream implementation ./pull-request/agent_canon.md AgentCanon PR template source.
-downstream implementation ../../../tools/runtime/dispatch/agent-canon/src/github_workflow_check.rs validates GitHub workflow and PR template conventions.
 @dependency-end
 -->
 
 # GitHub template source（GitHub template の正本）
 
-standalone AgentCanon の Issue/PR 様式の正本です。派生先の `.github` には投影しません。
+standalone AgentCanon の Issue/PR 様式の正本です。対応先は下表のファイルで、派生先の .github は派生先が所有します。
 
 ## Reader Map
 
-作成者は下表の該当様式を使い、レビュー担当者は[更新と検証](#更新と検証)で source と standalone target の一致を確認します。
+作成者は下表の様式を用い、保守担当は [更新と検証](#更新と検証) で source と standalone target の一致を確認します。
 
 ## 責務
 
-Issue/PR の必須欄と配置を管理し、分類・検証・PR 手順は各正本へ委ねます。
+必須欄、GitHub の認識 path、現在の状態と証拠の記録を定義します。分類と PR 手順は各正本に従います。
 
 ## 読者 map
 
-Issue/PR 作成者は該当様式、保守者は source と checked-in target、派生先の保守者は自身の `.github` を確認します。
+作成者は該当様式、保守者は正本と対応先、派生先保守者は自身の .github を確認します。
 
 ## 含む内容
 
@@ -39,21 +38,43 @@ Issue/PR 作成者は該当様式、保守者は source と checked-in target、
 | `issue/eval-capture.yml` | `.github/ISSUE_TEMPLATE/eval-capture.yml` | GitHub Issue Form YAML |
 | [pull-request/agent_canon.md](pull-request/agent_canon.md) | [.github/PULL_REQUEST_TEMPLATE/agent_canon.md](../../../.github/PULL_REQUEST_TEMPLATE/agent_canon.md) | GitHub Markdown template |
 
-[standalone の PR checklist](../../../.github/PULL_REQUEST_TEMPLATE.md) は別用途です。派生先へ投影しません。
+[standalone の PR checklist](../../../.github/PULL_REQUEST_TEMPLATE.md) は別用途です。
+canonical source と standalone target は同時更新し、派生先に投影しません。
 
 ## 更新と検証
 
-source と対応先を同時更新します。Issue Form は両者の `name:` 以下を比較し、欄ID・必須指定・順序を確認します。
-GitHub YAML・Markdown・workflow は担当の検証を使います。派生先に checker を列挙せず、
-導入済みなら `make agent-canon-pr-check` から変更面を検査します。
+- source の依存header、Issue taxonomy、eval reference、PR workflow referenceを更新する。
+- template / derived repo の検証は project 自身の CI（定義済みなら `make ci`）に従う。
+- 変更した GitHub workflow は `actionlint` と `zizmor`、Markdown は既存の formatter/linter を直接使う。
+- Maintenance Issue Form は canonical source と checked-in standalone target の
+  `name:` 以下を read back し、operational field ID、required flag、表示順の一致を確認する。
 
 ## Operational current snapshot
 
-[保守 Issue Form](issue/agentcanon-maintenance.yml) の欄には履歴ではなく現在の状態を記録し、
-branch・commit・PR・検証・阻害要因の変化を反映します。阻害要因なしは `none` と理由を記録します。
-現在の残作業と最終受入条件、現在止まっている操作と原因、途中証拠と最終証拠を区別し、全文は複写しません。
+保守 Issue は履歴全文ではなく現在の状態を記録します。
+
+| field ID | owner |
+| --- | --- |
+| `current_behavior` | 具体的に何が起きたかと観測証拠 |
+| `change_purpose` | 誰のどの判断・操作を可能にし、どの状態へ到達させるか |
+| `work_progress` | 完了済み、作業中、branch / commit / PR / validation evidence |
+| `remaining_work` | 現在未達の作業、次の owner、完了証拠 |
+| `update_blocker` | blocked operation、blocker、分類、証拠、解除条件 |
+
+この snapshot は起票時の固定 plan ではありません。branch、commit、PR、validation、
+blocker が変わるたびに Issue 本文を更新します。blocker がない場合も `none` と理由を
+記録し、未観測と block なしを区別します。
+
+`remaining_work` は現在未達の差分を所有し、最終契約は `acceptance` が所有します。
+`update_blocker` は現在止まっている操作と再開条件を所有し、原因の詳細分類と最終 close
+condition は `failure_cause` が所有します。`work_progress` は current snapshot、
+`closeout_evidence` は完了時の固定証拠です。この境界により同じ事実を複数欄へ全文複製
+しません。
 
 ## Required evidence vocabulary（必要な evidence 用語）
 
-source・配布先・PR head の対応と検証、変更権限、リスクは [PR 様式](pull-request/agent_canon.md)に記録します。
-代案・独立レビューは実際の選択やリスクがあるときだけ。固定の全件検査や事前停止を追加しません。
+source の変更では、`source_commit`、`template_pin`、`pr_head` を一つの identity relation
+として記録し、canonical route、changed-surface validation、mutation authority、risk /
+follow-up を入力します。不要な alternatives / independent review は
+`not_applicable` と理由を記録します。固定の全チェック一覧、事前の Plan / route pause、
+issue・memory・failure の全件 sweep、毎回の mirror、Copilot 設定レビューは必須にしません。

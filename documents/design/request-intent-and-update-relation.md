@@ -16,25 +16,11 @@ upstream design ../runtime/runtime-log-archive.md durable evidence publication
 
 ## Scope
 
-The current conversation holds the agreed outcome, scope, acceptance and next
-work. Inspect the relevant source, prior agreement and actual Git state before
-asking for facts they already establish. Ask before changing scope, expected
-results or a major approach; continue independent authorized work while waiting.
-
-A question during ongoing work usually steers that work. Answer it and continue
-the original outcome unless the user cancels it or selects an incompatible task.
-Diagnosis, a child handback, or a saved checkpoint does not complete unfinished
-implementation or authorized delivery.
+The conversation holds outcome, scope, acceptance and continuation. Check source, prior agreement and actual Git state before asking. Ask before changing scope, expected result or major approach, continuing independent authorized work. A question steers current work unless it cancels or replaces it; an answer, checkpoint or handoff is not completion of outstanding work.
 
 ## Existing owners
 
-- `agent-orchestration` selects the applicable workflow and roles.
-- `codex-task-workflow` owns implementation units, retirement review and validation.
-- Native Codex tools provide collaboration and carry bounded handoffs. Git and
-  the conversation preserve the selected scope and actual results.
-- `dependency-module-change` and the existing checkout lifecycle own removal of
-  task-owned checkouts. Preserve unknown changes and read back selected publication.
-- Runtime log and Eval owners preserve selected evidence outside source.
+Native Codex coordinates; the conversation and Git hold scope and evidence. [Orchestration](../../agents/skills/agent-orchestration.md) and [task workflow](../../agents/skills/codex-task-workflow.md) select roles and validation. Checkout/storage owners manage task resources while preserving unknown work; runtime/Eval owners keep selected evidence outside source.
 
 ## Related Document Closure
 
@@ -45,9 +31,4 @@ their domain contracts.
 
 ## Completion
 
-Complete the agreed implementation, remove replaced code and stale callers,
-then validate the final responsibility unit. Finish authorized publication and
-read back its result. Remove task-owned temporary resources when their use ends.
-Report what changed, the evidence, relevant rejected approaches and remaining
-limits. Custom run bundles, task manifests, progress ledgers and terminal gates
-are retired.
+Finish the agreed change and retire obsolete code/callers, validate the final unit, read back authorized publication and remove only task-owned temporary resources after use. Report evidence, pertinent rejected alternatives and limits; no separate task manifest, ledger or terminal gate.

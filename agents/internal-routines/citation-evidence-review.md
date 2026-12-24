@@ -11,14 +11,11 @@ upstream design ../skills/prose-reasoning-graph.md prose graph citation/evidence
 
 ## Purpose
 
-論文、thesis chapter、claim-heavy な academic text で、各主張が citation、figure、table、derivation、result に本当に結び付いているかを独立に見る skill です。
+学術的な主張と引用・図表・導出・結果の対応を確認します。
 
 ## Use When
 
-- 論文本文で citation と主張の対応が reader の信頼性を左右する
-- source を挙げているが、本文の言い方が source の強さを超えている可能性がある
-- figure/table/appendix/result 参照が claim の支えとして十分かを点検したい
-- literature survey より、既に集めた citation が本文の主張を正しく支えているかを見たい
+出典の強さや証拠との対応を独立に点検するとき。新たな調査は [literature-survey](../skills/literature-survey.md)。
 
 ## Core References
 
@@ -29,15 +26,8 @@ upstream design ../skills/prose-reasoning-graph.md prose graph citation/evidence
 
 ## Checklist
 
-- major claim ごとに citation / figure / table / derivation / appendix / result の支え先を辿る
-- cited source が本文の wording を本当に支持しているかを見る
-- `shows`, `proves`, `suggests`, `is consistent with` の強さが source と合っているかを見る
-- no-citation claim と under-cited synthesis を拾う
-- source mismatch と support mismatch を notation/style issue と混ぜない
-- prose graph diagnostics がある場合は unsupported claim と evidence edge を citation/evidence matrix の seed として扱う
+各主要主張から証拠をたどり、引用不足や原文が支持しない断定を指摘します。`proves`、`suggests` など表現の強さを証拠に合わせます。診断の unsupported claim と evidence edge は本文と照合する候補に留め、出典不一致・証拠不足・表記を分けます。
 
 ## Boundary
 
-- 用語導入順と section order は `document_flow_reviewer` を使います
-- 記号、略語、technical term、unit、index は `notation-definition-review` を使います
-- hidden assumption と inferential jump は `logic-gap-review` を使います
+構成は `document_flow_reviewer`、用語・単位・添字は [notation-definition-review](notation-definition-review.md)、暗黙の仮定と飛躍は [logic-gap-review](logic-gap-review.md)。

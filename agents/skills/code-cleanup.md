@@ -16,12 +16,4 @@ downstream implementation ./skill-dependencies.yaml public skill dependency DAG
 
 ## Route
 
-Trace the requested behavior through callers, public entry points, generated
-views and tests. Compare existing implementations before choosing what to
-keep. Preserve abstractions that own behavior, domain meaning or shared work.
-
-Use [implementation and deletion](../canonical/CODEX_IMPLEMENTATION.md#5-implementation)
-to migrate callers and remove obsolete code, forwarding wrappers and related
-artifacts. For numerical corrections, apply the
-[governing invariants](computational-optimization.md#remove-unsupported-stabilization).
-For structural changes, use [refactor-loop](refactor-loop.md).
+Compare existing paths, tracing actual entry points, callers, tests and generated views. Preserve abstractions that own behavior, meaning or shared work. For migration and retirement use [implementation](../canonical/CODEX_IMPLEMENTATION.md#5-implementation); for structure use [refactoring](refactor-loop.md); for numerical terms use [governing invariants](computational-optimization.md#remove-unsupported-stabilization).

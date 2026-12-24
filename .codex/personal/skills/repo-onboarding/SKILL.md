@@ -11,10 +11,4 @@ upstream design ../../../../agents/skills/repo-onboarding.md owner
 @dependency-end
 -->
 
-# repo-onboarding
-
-## Canonical Skill
-
-Canonical workflow and policy: [repo-onboarding](../../../../agents/skills/repo-onboarding.md).
-
-1. Read the canonical owner before applying this skill.
+Read the [canonical skill](../../../../agents/skills/repo-onboarding.md) before applying it.

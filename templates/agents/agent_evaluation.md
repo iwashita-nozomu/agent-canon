@@ -5,7 +5,6 @@
 contract template
 responsibility Documents Agent Evaluation for this repository.
 upstream design ../../eval/definitions/README.md defines evaluation coverage and archive routing
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/run_evaluation.rs generates concrete evaluations
 @dependency-end
 -->
 
@@ -31,7 +30,7 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/run_evalu
 
 ## Scope（対象）
 
-<!-- 証拠の所在と contract observation 表の各欄を記録します。生のプロンプトや非公開の推論は転記しません。 -->
+<!-- 評価した run bundle と、証拠が workflow_monitoring.md、trace、run artifact、review artifact、validation log、user feedback のどこから来たかを記録します。task contract observation は contract_id、source、phase、final outcome、evidence_ref、response、agent-canon-log archive route を確認し、raw prompt や hidden reasoning を転記しません。 -->
 
 ## Rubric（評価基準）
 

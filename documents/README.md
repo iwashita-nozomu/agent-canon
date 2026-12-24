@@ -6,7 +6,6 @@ upstream design ./rule/README.md filename、配置、分割規約。
 upstream design ./design/README.md target state と実装境界。
 upstream design ./runtime/bootstrap-runtime.md shared bootstrap runtime policy。
 downstream design ./parent-repository/README.md parent repository structure and projection boundary。
-downstream implementation ../tools/runtime/dispatch/agent-canon/src/structured_analysis.rs document inventory。
 @dependency-end
 -->
 
@@ -25,16 +24,16 @@ downstream implementation ../tools/runtime/dispatch/agent-canon/src/structured_a
 | [contracts/](./contracts/) | 親レポの bootstrap、host、remote、devcontainer、license 契約 |
 | [conventions/](./conventions/) | 言語、レビュー、logging、OOP、docstring の共通規約 |
 | [design/](./design/) | 数理・API・依存・build・tooling の設計境界 |
-| [experiments/](./experiments/) | 実験、GPU admission、ExperimentRunner、結果保持 |
+| [experiments/](./experiments/) | 実験テンプレート、実行入口、結果保持 |
 | [notes/](./notes/) | cross-run insight、experiment/research summary、branch/worktree/failure の補助記録 |
 | [operations/](./operations/) | branch、checklist、troubleshooting、legacy cleanup |
 | [parent-repository/](./parent-repository/) | parent repository structure と current redirect |
-| [parent-repository-audit/](./parent-repository-audit/) | 親 repository の責務別 audit unit と監査資料 |
+| [parent-repository-audit](../agents/skills/parent-repository-audit.md) | 親 repository の責務別監査 |
 | [prose-reasoning-graph/](./prose-reasoning-graph/) | 文書推論グラフのDSLと分析 |
 | [rule/](./rule/) | 文書配置、命名、依存変更の抽象規約 |
 | [runtime/](./runtime/) | bootstrap runtime、profile、log archive の契約 |
 | [structure/](./structure/) | repository structure の機械可読契約 |
-| [structured-analysis/](./structured-analysis/) | 構造化文書・依存・DB分析 |
+| [Graph DSL Core](./structured-analysis/graph-dsl.md) | 共有グラフの概念表現 |
 | [tools/](./tools/) | 文書・依存・証明・可視化toolの読者向け説明 |
 
 各 directory の詳細は、その directory の README を読みます。root index は内容を

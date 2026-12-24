@@ -8,7 +8,6 @@ upstream design ../../documents/design/responsibility-rationale.md HTML artifact
 upstream design structure-planning.md optional structural-decision owner
 upstream design report-writing.md reader-facing report content owner
 upstream design code-visualization.md sole public visualization owner and typed projection contract
-upstream environment ../../bootstrap/container/image/dependencies.toml supplies the standard Quarto renderer and offline link checker
 downstream implementation ../../.codex/personal/skills/html-output/SKILL.md exposes this workflow as a runtime skill
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/dependency_headers.rs validates this adapter dependency header
 @dependency-end
@@ -16,25 +15,17 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/dependenc
 
 ## Activation
 
-Use this route for requested HTML output or a browser preview. Organize
-the page around the reader's task. Make key evidence and primary actions
-visible. Check navigation, text wrapping, contrast and controls at the
-relevant widths.
+For requested HTML or browser preview, foreground the reader's task, evidence and actions; check navigation, wrapping, contrast and controls at relevant widths.
 
 ## Standard document rendering
 
-Use the [shared bootstrap](agent-canon-bootstrap.md#command-shape) with
-the registered project, a relative source path and a unique output name.
+Run Quarto directly in the project environment with a unique output name.
 
 ```bash
-PROJECT_ROOT=/path/to/registered-project
 SOURCE=reports/example.qmd
-OUTPUT_DIR=/var/lib/agent-canon/runtime/tool-output
+OUTPUT_DIR=/path/to/authorized-output
 OUTPUT_NAME=report-unique
-"$BOOTSTRAP" "${COMMON[@]}" tool run --root "$PROJECT_ROOT" quarto -- \
-  inspect "$SOURCE"
-"$BOOTSTRAP" "${COMMON[@]}" tool run --root "$PROJECT_ROOT" quarto -- \
-  render "$SOURCE" --to html --no-execute \
+quarto render "$SOURCE" --to html --no-execute \
   --output-dir "$OUTPUT_DIR" --output "${OUTPUT_NAME}.html"
 ```
 

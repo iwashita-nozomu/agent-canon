@@ -17,37 +17,15 @@ layout と build tree の正本は [cpp-build-layout.md](../design/cpp-build-lay
 
 ## 1. 基本方針
 
-- 明確で簡潔な実装を優先します。
-- 例外や分岐が多くなる設計は避けます。
-- 数値計算の安定性を意識し、前提条件をコメントで明示します。
-- template 既定の C++ 実装形態は header-only にします。
-- C++ source path と configure graph は consumer が選択した profile に従います。
-  profile の正本は [cpp-build-layout.md](../design/cpp-build-layout.md) です。
-- `root-aggregate` profile は project root の既存 `CMakeLists.txt` を entrypoint とし、
-  public headers と production source は project-owned `include/`、`src/` に置きます。
-- `consumer-local` profile は選択された test/experiment manifest を個別に configure し、
-  sibling consumer の graph を要求しません。
-- `cpp/` prefix、root CMake の追加・削除、target 名を全 consumer 共通の規約にしません。
+明確・簡潔な実装と、数値安定性・仮定の明示を優先します。template の基本は header-only。production path、consumer profile、target は [C++ build layout](../design/cpp-build-layout.md) の正本に従います。
 
 ## 1.1 Native project boundary
 
-| profile | graph owner | evidence command |
-| --- | --- | --- |
-| `root-aggregate` | project root CMake が production target と存在する consumers を登録する。target 名と test path は project-owned | consumer の root configure/build command |
-| `consumer-local` | 選択された test/experiment manifest が一つの consumer graph を所有する | 当該 manifest の configure/build/test command |
-
-Production target は consumer が選ぶ名前と interface を持ちます。Test と experiment
-target も project-owned 名で production provider を consume し、target graph の configure
-ownerだけが `add_subdirectory` または個別 configure route を決めます。AgentCanon runtime/template
-test と cppdev の numerical/mathematical/NN oracle test は、それぞれの owning repository に
-保持し、derived project の C++ test path へ複製しません。
+build/test は選択した [CMake graph](../design/cpp-build-layout.md#cmake-graph-profiles) の既存コマンドを使います。target や `add_subdirectory` は project owner が管理し、AgentCanon と cppdev の試験を derived project へ複製しません。
 
 ## 禁止事項
 
-- `root-aggregate` profile では `src/` が production translation unit、`include/` が public
-  header の所有先です。Header-only/library artifact の選択は project の source/artifact
-  contract へ残します。別 profile の source path はその project の layout owner が決めます。
-- in-source build を禁止します。Binary directory は選択した CMake profile と project owner が決めます。
+in-source build を禁止します。binary directory、production source/header と artifact 種別は selected profile と project owner の契約に従います。
 
 ## 2. 命名規則
 
@@ -70,43 +48,17 @@ test と cppdev の numerical/mathematical/NN oracle test は、それぞれの 
 
 ## 4. コメント
 
-- 数式・アルゴリズムの前提を丁寧に書きます。
-- 近似や数値安定性の注意点を必ず記述します。
-- 実装 boundary が担う式、state、guard、alternate route を Boundary Map と一致させます。
+実装が担う式、前提、state、近似、数値安定性、guard と alternate route を [Boundary Map](../design/algorithm-implementation-boundary.md#boundary-map) に対応させます。
 
 ### Docstring / native documentation projection
 
-意味契約と canonical skeleton は [DOCSTRING_GUIDE.md](./DOCSTRING_GUIDE.md) が所有し、この
-文書は C++ adapter として Doxygen-compatible comment、宣言 / header placement、native
-ownership boundary の syntax と format を選びます。責務の一文に、reviewer matrix が選んだ
-algorithm、failure、side effect、ownership の semantic delta だけを加えます。
-
-signature、namespace、access modifier、field、型事実の列挙は comment に複製しません。
-`@param`、`@return`、`@throws` などの tag は読者の判断に必要な relation がある場合だけ
-使い、全宣言に固定しません。target identity と header/source anchor は
-[cpp-build-layout.md](../design/cpp-build-layout.md) へ戻し、Docstring projection はその
-design fact を再定義しません。
+[Docstring の意味契約](DOCSTRING_GUIDE.md)を Doxygen 互換の宣言/header 形式に投影し、責務と型・署名から読めない意味だけ記載します。`@param`、`@return`、`@throws` は必要時のみ。target と header/source anchor は [build layout](../design/cpp-build-layout.md) を参照します。
 
 ## 4.5 数値リテラル
 
-- 裸の数値リテラルは、[documents/conventions/common/01_principles.md](common/01_principles.md) のマジックナンバー規約に従います。
-- `constexpr` / `inline constexpr` の名前付き定数、typed configuration、または public API 引数へ分離できる値は、式の途中に直接書きません。
-- `-1`、`0`、`1`、`2`、`0.5` のような普遍的な符号・倍数以外を実装に置く場合は、`// NOLINT(readability-magic-numbers)` で数式や標準上の根拠を書きます。
-- C++ project の source / header を変更した場合は、次を実行します。
+[マジックナンバー規約](common/01_principles.md)に従い、分離できる値は `constexpr`/typed config/API 引数へ。普遍的な符号・倍数以外を直接置く必要があれば `// NOLINT(readability-magic-numbers)` と根拠を示します。
 
-```bash
-run-clang-tidy.py -p <module-build-dir> <source>
-```
-
-`<module-build-dir>` は、project CMake preset または明示 configure command が選択した
-実際の binary directory です。この引数は compile database の場所だけを指定し、runtime
-backend を選びません。compile database の生成・更新は project build owner が行い、
-この repository は active symlink や既定 compile database を作りません。native tool は
-project の `.clang-tidy` を自動検出します。独自の config file を置く場合は native
-`run-clang-tidy.py -config-file=<path>` 引数で明示してください。
-
-AgentCanon 自体には C++ CMake project や compile database がないため、この repository
-の編集だけを理由にそれらを生成しません。
+C++ source/header 変更は `run-clang-tidy.py -p <module-build-dir> <source>` を、選択した構成の実 binary dir で実行します。-p は compile database の位置だけを指定し、database は project owner が更新します。project `.clang-tidy` を検出し、独自設定は `-config-file=<path>` を使います。AgentCanon 自体の変更で CMake/database/symlink を作りません。
 
 ## 5. テスト
 

@@ -6,7 +6,6 @@ This schema is for archived reports. New tasks do not create a closeout gate.
 @dependency-start
 contract template
 responsibility Documents Closeout Gate for this repository.
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/report_artifact_checks.rs rejects generated report roots before closeout
 downstream design workflow_monitoring.md records in-workflow monitoring and self-improvement decisions
 @dependency-end
 -->
@@ -61,9 +60,8 @@ downstream design workflow_monitoring.md records in-workflow monitoring and self
 
 - verifier_status: pass
 - auditor_status: resolved
-
+<!-- selected owning gate の判定が完了したら required_reviews_complete を yes にし、review が無効なら not_applicable にします。 -->
 - validation_complete: yes
-<!-- required_reviews_complete: 選択したレビュー完了で yes、未選択なら not_applicable。 -->
 - request_contract_complete: yes
 - overall_delivery_complete: yes
 - `repo_wide_static_analysis_complete`: `yes` for full static analysis, or `profile_selected` when the runtime profile selected targeted validation
@@ -71,10 +69,10 @@ downstream design workflow_monitoring.md records in-workflow monitoring and self
 - canonical_format_check_status: pass
 - canonical_dispatcher_schema_status: pass
 - review_findings_integrated: yes
-<!-- focused_recheck_complete: 修正後の再確認で yes、初回に阻害要因がなければ not_applicable。 -->
+<!-- repair 後の focused recheck が完了したら focused_recheck_complete を yes にし、initial review で blocker が無ければ not_applicable にします。 -->
 - tool_warnings_resolved: yes
 - subagents_closed: yes
-<!-- diff_check_agent_complete: 選択した diff-check が完了したら yes、未選択なら not_applicable。 -->
+<!-- diff-check gate が有効で完了したら diff_check_agent_complete を yes にし、それ以外は not_applicable にします。 -->
 - canonical_tree_head_complete: yes
 - agent_evaluation_complete: yes
 - runtime_log_archive_synced: yes
@@ -92,7 +90,7 @@ downstream design workflow_monitoring.md records in-workflow monitoring and self
 
 <!-- canonical な Markdown/math/Mermaid formatter/check route 1 つと selected non-Python static evidence を記録します。重複する CI、formatter、checker、coverage、mutation、private-helper、checker-retest route は追加の W2 gate ではありません。 -->
 
-- canonical_format_check_route: tools/bin/agent-canon docs check <changed-markdown-paths>
+- canonical_format_check_route: markdownlint-cli2 <changed-markdown-paths>
 - canonical_format_check_status:
 - selected_non_python_static_evidence:
 - typed_owner_boundary_status:
@@ -145,7 +143,7 @@ downstream design workflow_monitoring.md records in-workflow monitoring and self
 
 ## Tool Warning Evidence（tool warning evidence）
 
-<!-- 警告のない作業には追加記録を要求しません。 -->
+<!-- 実際に観測された warning と対応結果を、要求された成果物に必要な範囲で説明します。warning がない作業へ追加の管理記録は要求しません。 -->
 
 - tool_warning_monitoring_status:
 - tool_warning_open_items:
@@ -187,8 +185,6 @@ downstream design workflow_monitoring.md records in-workflow monitoring and self
 
 - report_artifact_placement_status:
 - report_artifact_outside_current_run_bundle:
-- generated_artifact_guard_status:
-- generated_artifact_guard_blockers:
 - report_artifact_recovery_evidence:
 
 ## Agent Evaluation Evidence（agent evaluation evidence）

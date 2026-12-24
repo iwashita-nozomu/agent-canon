@@ -8,38 +8,43 @@ upstream design ../README.md centralized template index and canonical source bou
 downstream implementation ./python/docstring_template.py parse-valid module/class/function example.
 downstream implementation ./cpp/include/agent_canon_template/status.hpp minimal C++ interface template.
 downstream implementation ./cpp/src/status.cpp matching C++ implementation template.
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/code_template_rendering.rs native code-template renderer/readback route.
 @dependency-end
 -->
 
 # Code Templates
 
-コードとコマンドは英語、人が読む説明は日本語です。
+この directory は、派生 repo が materialize して利用する code template の唯一の source owner です。
+field name、command、code identifier は機械的な安定性のため英語を保ちますが、人が読む説明と
+Docstring の意味契約は日本語で記述します。
 
 ## Reader Map
 
-下表から source を選びます。展開後の実装・依存・資源・保持は派生先の責務です。
+下表から正本を選び、確定した Git コミットから取得します。型・Docstring・局所 invariant の例を利用先に合わせ、
+domain logic、依存・資源・保持は利用先が所有します。
 
 ## Source Index
 
-| source | responsibility | materialization / renderer route |
-| --- | --- | --- |
-| `python/docstring_template.py` | module/class/function Docstring と具体的な state/type boundary の例 | `tools/bin/agent-canon render-code-template --root <agent-canon-source> python/docstring_template.py` または source copy |
-| `cpp/include/agent_canon_template/status.hpp` + `cpp/src/status.cpp` | one interface/implementation pair for a consumer-selected production path | `tools/bin/agent-canon render-code-template --root <agent-canon-source> cpp/include/agent_canon_template/status.hpp` and `tools/bin/agent-canon render-code-template --root <agent-canon-source> cpp/src/status.cpp`; consumer chooses `include/` and `src/` destinations |
+| 追跡ファイル | 用途 |
+| --- | --- |
+| `python/docstring_template.py` | Docstring・状態・型境界の例 |
+| `cpp/include/agent_canon_template/status.hpp` と `cpp/src/status.cpp` | C++ インターフェースと実装の例 |
 
 ## Materialization Contract
 
-1. source を変更せず、派生 repo の責務に合わせた新しい destination へ copy する。
-1. Python templates は `python -m py_compile` と D213 checker を copy 前後で実行する。C++ source は選択 consumer graph から configure/build/test し、この template は CMake entrypoint や target を追加しない。
-1. owner、invariant/state、Args の units/shapes、Returns、Raises、side effects、ownership を
-   domain-specific な値へ置換し、例示のまま成功扱いにしない。
-1. renderer を使った場合は rendered source と destination の path/sha256 を read back する。
+承認済みソースの確定したコミットの固定パスから内容を取得します。
 
 ```bash
-tools/bin/agent-canon render-code-template --root <agent-canon-source> python/docstring_template.py \
-  > python/docstring_template.py
+git -C "$SOURCE" show "$SOURCE_COMMIT:templates/code/python/docstring_template.py"
 ```
+
+取得内容を確認し、派生先の許可済みパスへコピーします。状態、型、単位・形状、
+例外、副作用は派生先の契約に合わせ、Python は `py_compile` と D213、C++ は
+派生先の configure/build/test で確認します。CMake の入口やターゲットは含めません。
 
 ## Adaptation Boundary
 
-`ExampleState`・`build_example_state()` の条件は説明用です。所有者・読者・検証・更新周期が異なる場合だけ様式を分けます。
+- `ExampleState` は immutable state と非空値 invariant の具体例です。
+- `build_example_state()` は units/shapes を受け取り、型境界を越えた値を検証します。
+- C++ status pair は consumer が root `include/` / `src/` 等の production paths と CMake graph profile を選ぶ際の minimal compile/link surface です。
+- domain algorithm、network/file/device side effect、並列 resource、test oracle は利用 repo が所有します。
+- 新しい責務、reader、validation route、update cadence が発生した場合だけ別 template owner を設計します。

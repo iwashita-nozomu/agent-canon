@@ -17,36 +17,13 @@ upstream implementation ../../bootstrap.sh standalone runtime entrypoint
 この文書は、アルゴリズムの数理上の分解と実装上の module / function / class / API 境界を一致させるための共通方針です。
 対象は、数式、擬似コード、仕様記述、method contract、数値法、最適化、シミュレーション、推論、変換 pipeline を伴うすべての実装です。
 
-## この文書の読み方
-
-- この文書は、数理境界、仕様境界、state boundary と実装境界を対応させる
-  方針を定めます。
-- 主な順路は、基本原則、実装前に固定する境界、Boundary Map、
-  境界設計ルール、変更種別、テストとレビュー、Closeout 条件です。
-- 数式やアルゴリズムを module/function/class/API へ写す前に読みます。
-- 境界: runtime success や性能改善の説明ではなく、数理と実装の対応契約です。
-
 ## 基本原則
 
-- 実装境界は、先に固定した数理境界、仕様境界、state boundary の写像として設計します。
-- runtime success、smoke pass、性能改善だけをもって、数理と実装が一致したとは扱いません。
-- 数式や仕様が変わったのか、数値近似が変わったのか、実装構造だけが変わったのかを同じ iteration に混ぜません。
-- class や helper を作る前に、どの式、変数、constraint、assumption、state transition を担うかを明示します。
-- 近似、省略、guard、alternate route、cache、vectorization、parallelization は、数理境界からの逸脱として記録します。
+module/function/class/API は確定した数理・仕様・状態の写像とします。class/helper の前に式、変数、制約、仮定、遷移を割り当て、近似、省略、guard、代替、cache、vectorization、並列化を記録します。動作や性能だけでは対応を示せず、数理・近似・構造の差は区別します。
 
 ## 実装前に固定する境界
 
-アルゴリズム実装へ入る前に、設計 artifact へ次を書きます。
-
-- `Mathematical Object:` 対象の集合、空間、変数、状態、目的関数、制約、単位。
-- `Inputs / Outputs:` 入力、出力、shape、dtype、unit、valid range、error condition。
-- `State Boundary:` mutable state、derived state、cache、randomness、seed、lifecycle、ownership。
-- `Update / Transform:` 更新式、変換式、停止条件、収束判定、初期条件、境界条件。
-- `Assumptions:` 成り立つ条件、近似の条件、数値安定性、conditioning、dtype 依存性。
-- `Non-Mathematical Boundary:` IO、serialization、logging、CLI、parallel runtime、adapter。
-
-数理境界が未固定なら実装へ進みません。
-仕様が自然言語だけの場合も、仕様項目を数式の代わりに境界項目として扱います。
+対象の集合・空間・変数・状態・目的・制約・単位、入出力の shape/dtype/range/error、状態の変異・導出・cache・乱数・ownership、更新/変換/停止/収束/初期・境界条件、近似・安定性・conditioning・dtype の仮定、非数理側の I/O・serialization・logging・CLI・並列/adapter を固定します。仕様が自然言語ならその項目を式の代わりに使います。境界が未決なら実装しません。
 
 ## Boundary Map
 
@@ -61,12 +38,7 @@ upstream implementation ../../bootstrap.sh standalone runtime entrypoint
 
 ## 境界設計ルール
 
-- 1 つの実装 boundary が複数の数理 boundary を跨ぐ場合は、合成 boundary である理由を書きます。
-- 1 つの数理 boundary が複数の実装 boundary へ分割される場合は、分割軸と中間表現を明示します。
-- adapter、serializer、CLI、runtime integration は数理 boundary とは別の non-mathematical boundary として扱います。
-- optimization、vectorization、batching、memoization は数理を変えない構造変更か、近似を伴う変更かを分けます。
-- public API は数理 object と state lifecycle を隠し過ぎないようにし、必要な invariant を型、docstring、test で露出します。
-- object-oriented design を使う場合、class は数理 entity、protocol、state owner、adapter のどれかとして分類します。
+多対一は合成理由、一対多は分割軸と中間表現を示します。I/O・runtime 等は非数理境界に分離し、最適化/batching/memoization が構造だけか近似を変えるかを明示します。API は数理 object と lifecycle を隠し過ぎず、型・docstring・test に必要な invariant を出します。class は数理 entity、protocol、state owner、adapter のいずれかを担います。
 
 ## 変更種別
 
@@ -95,12 +67,4 @@ reviewer は、run が通っていても Boundary Map と implementation がズ�
 
 ## Closeout 条件
 
-数式、擬似コード、仕様、method contract を伴う task は、closeout 前に次を満たします。
-
-- 設計 artifact に Boundary Map がある。
-- 変更後の実装 boundary が Boundary Map の path / function / class と一致している。
-- 近似、省略、guard、alternate route が文書化されている。
-- test または review evidence が、数理境界と実装境界の対応を直接確認している。
-- README、workflow、docstring、report が古い数理境界や旧実装 boundary を案内していない。
-
-これらが欠ける場合、task は未完了です。
+変更後の境界を [Boundary Map](#boundary-map) と両方向に照合し、近似・省略・guard・alternate route を記録します。対象検証またはレビューで対応を直接確認し、README、workflow、docstring、report の旧境界参照を除去して完了です。

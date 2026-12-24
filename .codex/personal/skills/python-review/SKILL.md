@@ -11,10 +11,4 @@ upstream design ../../../../agents/skills/python-review.md owner
 @dependency-end
 -->
 
-# python-review
-
-## Canonical Skill
-
-Canonical workflow and policy: [python-review](../../../../agents/skills/python-review.md).
-
-1. Read the canonical owner before applying this skill.
+Read the [canonical skill](../../../../agents/skills/python-review.md) before applying it.

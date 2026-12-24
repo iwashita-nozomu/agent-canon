@@ -244,37 +244,6 @@ skill_families:
         - ["cpp/tests"]
         - ["cpp/experiments"]
         - ["C++", "review"]
-  - id: oop-readability-check
-    purpose: Run the OOP readability checker, produce mechanical SOLID/OOP report tables, and optionally add separate agent analysis.
-    canonical_doc: agents/skills/oop-readability-check.md
-    shim: .codex/personal/skills/oop-readability-check/SKILL.md
-    discovery:
-      name: oop-readability-check
-      description: "Measure Python or C++ OOP readability and SOLID."
-    routing:
-      stage_policy: active
-      reason: OOP readability or readability guard evidence is in scope
-      triggers:
-        - ["oop", "readability"]
-        - ["oop", "可読"]
-        - ["オブジェクト指向", "可読"]
-        - ["readability", "guard"]
-        - ["readability", "check"]
-        - ["可読性", "class"]
-        - ["可読性", "method"]
-        - ["SOLID"]
-        - ["SRP"]
-        - ["OCP"]
-        - ["LSP"]
-        - ["ISP"]
-        - ["DIP"]
-        - ["Single responsibility"]
-        - ["Open/closed"]
-        - ["Liskov"]
-        - ["Interface segregation"]
-        - ["Dependency inversion"]
-        - ["責務", "class"]
-        - ["Protocol", "境界"]
   - id: oop-type-design
     purpose: Write pre-implementation OOP designs with explicit types, invariants, state transitions, ownership, composition, and API/external boundaries.
     canonical_doc: agents/skills/oop-type-design.md
@@ -503,28 +472,20 @@ skill_families:
         - ["agent-canon", "pr"]
         - ["agentcanon", "ソース", "更新"]
   - id: agent-canon-bootstrap
-    purpose: Own the explicit host-controlled lifecycle of one shared non-root AgentCanon Python, Rust, and LSP tool runtime, including target admission, typed tool dispatch, eval collection, and task-owned cleanup.
+    purpose: Distribute AgentCanon instructions, skills, roles and the native CLI on the host.
     canonical_doc: agents/skills/agent-canon-bootstrap.md
     shim: .codex/personal/skills/agent-canon-bootstrap/SKILL.md
     discovery:
       name: agent-canon-bootstrap
-      description: "Install, run or inspect shared AgentCanon tools and LSPs."
+      description: "Install, update or remove AgentCanon host distribution."
     routing:
       stage_policy: active
-      reason: AgentCanon shared tool-runtime lifecycle, target admission, typed dispatch, eval archive, or cleanup is in scope
+      reason: AgentCanon host distribution is in scope
       triggers:
         - ["agent-canon", "bootstrap"]
         - ["agentcanon", "bootstrap"]
         - ["bootstrap.sh", "agent-canon"]
-        - ["shared", "tool", "runtime"]
-        - ["resident", "tool", "container"]
-        - ["agent-canon", "tool", "run"]
-        - ["target", "registry", "agent-canon"]
-        - ["agent-canon", "LSP", "container"]
-        - ["agent-canon-log", "eval"]
         - ["AgentCanon", "副作用", "分離"]
-        - ["AgentCanon", "ツール", "コンテナ"]
-        - ["AgentCanon", "評価", "収集"]
   - id: repository-topic-clone
     purpose: Create, reuse, merge, publish, and clean task checkouts with standard Git.
     canonical_doc: agents/skills/repository-topic-clone.md
@@ -695,12 +656,6 @@ skill_families:
       - [可視化]
       - [図示]
       reason: Codex skill metadata selection or an explicit public skill id owns route activation; prose remains context evidence
-      capabilities:
-        - id: dependency_manifest_graph
-          owner: code_visualization
-          phase: repo_changing
-          activation: explicit_capability
-          exclusive: true
   - id: html-output
     purpose: Produce polished browser-readable HTML artifacts only when HTML is explicit, including layout gates, optional ImageGen assets, and local/external browser server publication.
     canonical_doc: agents/skills/html-output.md
@@ -944,8 +899,8 @@ skill_families:
         - ["md-style"]
         - ["docs-check"]
         - ["docs", "check", "失敗"]
-        - ["docs check", "失敗"]
-        - ["docs check", "failed"]
+        - ["markdownlint", "失敗"]
+        - ["markdownlint", "failed"]
         - ["agent-canon", "docs"]
         - ["docs", "format"]
         - ["docs", "check"]
@@ -1009,7 +964,7 @@ skill_families:
       description: "Audit a repository that consumes AgentCanon."
     routing:
       stage_policy: active
-      reason: parent repository audit capability requires deterministic unit selection and owner-routed finding closure
+      reason: parent repository audit uses owner contracts and actual evidence
       capabilities:
       - id: parent_repository_audit
         owner: parent_repository_audit
@@ -1065,7 +1020,7 @@ skill_families:
         - ["実験結果"]
         - ["実験", "結果"]
   - id: experiment-review
-    purpose: Review experiment topics for the managed runner route and run.py inner entrypoint, GPU/JAX environment ownership, artifact schemas, visualization.py renderer, and README run contracts.
+    purpose: Review experiment topics for the project-owned execution entrypoint, GPU/JAX environment ownership, artifact schemas, visualization.py renderer, and README run contracts.
     canonical_doc: agents/skills/experiment-review.md
     shim: .codex/personal/skills/experiment-review/SKILL.md
     discovery:
@@ -1073,7 +1028,7 @@ skill_families:
       description: "Review experiment code, registries, figures and reports."
     routing:
       stage_policy: active
-      reason: experiment topic review, managed runner route, environment ownership, artifact schema, or visualization.py readiness is in scope
+      reason: experiment topic review, project execution, environment ownership, artifact schema, or visualization.py readiness is in scope
       triggers:
         - ["実験", "レビュー"]
         - ["実験", "review"]
@@ -1085,7 +1040,7 @@ skill_families:
         - ["preallocation", "experiment"]
         - ["visualization.py", "artifact", "experiment"]
   - id: gpu-execution
-    purpose: Route ordinary GPU/CUDA/JAX/XLA/IREE workloads through native project Docker device selection, with strict full-UUID admission or managed ExperimentRunner lifecycle only when those contracts are required.
+    purpose: Use the project-owned GPU/CUDA/JAX/XLA/IREE execution entrypoint.
     canonical_doc: agents/skills/gpu-execution.md
     shim: .codex/personal/skills/gpu-execution/SKILL.md
     discovery:
@@ -1093,7 +1048,7 @@ skill_families:
       description: "Select GPUs and run CUDA, JAX or XLA workloads."
     routing:
       stage_policy: active
-      reason: GPU/CUDA/JAX/XLA/IREE execution, native Docker device selection, optional strict admission, managed experiment execution, or preallocation-disabled validation is in scope
+      reason: GPU/CUDA/JAX/XLA/IREE project execution and device selection is in scope
       triggers:
         - ["gpu", "実行"]
         - ["gpu", "利用"]

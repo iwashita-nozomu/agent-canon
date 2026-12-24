@@ -15,70 +15,28 @@ downstream design skills/codex-task-workflow.md implementation stage and closeou
 
 ## Reader Map
 
-Use the tables below to find the owner for a workflow family, role, Skill, or
-validation decision.
+Workflow・役割・スキルの選択は [Codex Routing](canonical/CODEX_ROUTING.md)、進行中の段階は [Codex Workflow](canonical/CODEX_WORKFLOW.md)。
 
 ## Workflow Contract Owners
 
-| Contract | Owner Surface |
-| -------- | ------------- |
-| workflow family and role guidance | `agents/task_catalog.yaml` `workflow_families[].id`, `workflow_families[].roles` |
-| default specialists and review packs | `agents/task_catalog.yaml`; `agents/agents_config.json` |
-| role behavior and write authority | `.codex/agents/*.toml` |
-| skill selection | `agents/skills/catalog.yaml`; `.codex/personal/skills/*/SKILL.md`; `tools/bin/agent-canon route --prompt` |
-| implementation guidance and closeout | [agents/skills/codex-task-workflow.md](skills/codex-task-workflow.md); selected family row in `agents/task_catalog.yaml` |
-| closeout authority | `agents/canonical/CODEX_COMPLETION.md`; `tools/runtime/dispatch/agent-canon/src/report_artifact_checks.rs` |
-| Validation failure or retired check | [Current guarantees and failure policy](../documents/runtime/runtime-profiles-and-check-matrix.md#validation-failure-response) |
+[task catalog](task_catalog.yaml) が family、役割、標準の専門家と適用順を定義し、`agents_config.json` が review pack、`.codex/agents/*.toml` が実効の役割・書込権限を持ちます。スキルは [登録表](skills/catalog.yaml) と[配布経路](canonical/skills.md#skill-paths)を参照します。
+
+実装・終結は [task workflow](skills/codex-task-workflow.md) と [completion](canonical/CODEX_COMPLETION.md) が正本。失敗時は [validation-failure-response](../documents/runtime/runtime-profiles-and-check-matrix.md#validation-failure-response) を参照します。
 
 ## Native Coordination
 
-Use [native collaboration](COMMUNICATION_PROTOCOL.md#native-collaboration) and
-the [handoff packet](COMMUNICATION_PROTOCOL.md#handoff-packet).
+[Native collaboration と手渡しの要件](COMMUNICATION_PROTOCOL.md#native-collaboration)を使います。
 
 ## Design Artifact Shape
 
-Keep selected design and review artifacts at the project owner paths. Share their
-actual paths and relevant clauses in the handoff; no team manifest is required.
+設計成果物はプロジェクトの所有先に置きます。Abstract Design Frame、Implementation Source Packet、Design Side-Effect Map、Design-To-Implementation Trace のうち選んだ資料に、前提・責務・入出力・検証根拠を記載し、パスと該当箇所を handoff で渡します。チーム台帳は不要です。
 
-- `Abstract Design Frame`
-- `Implementation Source Packet`
-- `Design Side-Effect Map`
-- `Design-To-Implementation Trace`
-
-Each selected artifact states the relevant assumptions, owner, inputs, outputs,
-and review evidence. Preserve those references through native handoff.
-
-When a design contains semantic deltas, the implementation source packet also
-references `artifact:semantic_responsibility_contract.toml`. The populated
-instance is created from the existing project template,
-allocates obligations before implementation, and is not copied into the
-repository-wide template or policy.
+semantic delta がある場合、Implementation Source Packet に `artifact:semantic_responsibility_contract.toml` を指定します。既存テンプレートからプロジェクト側で具体化して実装前に義務を割り当て、汎用テンプレート・規約へコピーしません。
 
 ## Workflow Family Reader Paths
 
-| Family | Owner Row |
-| ------ | --------- |
-| Owner-Bounded Change | `agents/task_catalog.yaml` `workflow_families[].id=owner_bounded_change` |
-| Scoped Change | `agents/task_catalog.yaml` `workflow_families[].id=scoped_change` |
-| Research-Driven Change | `agents/task_catalog.yaml` `workflow_families[].id=research_driven_change` |
-| Large Delivery | `agents/task_catalog.yaml` `workflow_families[].id=large_delivery` |
-| Platform And Environment | `agents/task_catalog.yaml` `workflow_families[].id=platform_and_environment` |
-| Comprehensive Development | `agents/task_catalog.yaml` `workflow_families[].id=comprehensive_development` |
-| Adaptive Improvement Loop | `agents/task_catalog.yaml` `workflow_families[].id=adaptive_improvement_loop` |
-| IssueWorker Publication | `agents/task_catalog.yaml` `workflow_families[].id=issue_worker_publication`; logical route executes the `publisher` role for explicit candidates |
+[task catalog](task_catalog.yaml) の `workflow_families[].id` から選択済み family の行を読みます。IssueWorker Publication の実行役は、明示された候補に対する `publisher` です。
 
 ## Actual Route Evidence
 
-Expected paths are read from linked workflow and Skill instructions. Actual
-route events and outcomes use the existing evidence surfaces:
-
-- hook logs record behavior events
-- native ToolCall results distinguish spawn, completion, and failure
-- existing Eval owners compare expected and actual routes and evaluate validity
-
-Do not infer a required route or successful completion from a manifest or
-monitor row alone. A route difference alone is not an Eval failure.
-
-## Validation
-
-- `agent-canon check-convention-compliance`
+期待経路は選択済みの workflow と Skill、実際の spawn・完了・失敗は hook log と native ToolCall、照合は Eval の所有側で扱います。manifest や監視行だけから要件・完了を推定せず、経路差だけを Eval 失敗としません。

@@ -21,7 +21,6 @@ const CHECKABLE_SUFFIXES: &[&str] = &[
     ".yml", ".zsh",
 ];
 const SKIP_PREFIXES: &[&str] = &[".git/", ".pytest_cache/", ".ruff_cache/", "reports/"];
-const RAW_NVIDIA_FIXTURE_PREFIX: &str = "tests/fixtures/nvidia/";
 const NON_OWNING_PACKAGE_MARKER: &str = "\"\"\"Repository-local package namespace.\"\"\"";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -493,14 +492,6 @@ fn should_check(root: &Path, path: &Path) -> bool {
     if SKIP_PREFIXES
         .iter()
         .any(|prefix| relative.starts_with(prefix))
-    {
-        return false;
-    }
-    if relative.starts_with(RAW_NVIDIA_FIXTURE_PREFIX)
-        && path
-            .extension()
-            .and_then(|extension| extension.to_str())
-            .is_some_and(|extension| extension.eq_ignore_ascii_case("txt"))
     {
         return false;
     }

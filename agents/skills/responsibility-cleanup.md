@@ -18,19 +18,8 @@ downstream implementation ../../.codex/config.toml host skill configuration
 
 ## Route
 
-Map each requested capability to its source, consumers and generated files.
-For a repository-wide request, include all tracked paths (`git ls-files`)
-and the requested local state. Use [project review](../internal-routines/project-review.md)
-to resolve ownership gaps.
+Identify source, consumers and generated paths for each capability. A repository-wide request includes tracked paths (`git ls-files`) and the requested local state; use [project review](../internal-routines/project-review.md) for ownership gaps.
 
 ## Duplicate implementation retirement
 
-Choose the implementation that covers the required behavior and has a clear
-owner. Migrate consumers, regenerate derived files and retire obsolete paths
-together. Use [code cleanup](code-cleanup.md) for reachability,
-[document cleanup](document-canon-cleanup.md) for competing sources and
-[environment cleanup](environment-cleanup.md) for dependencies.
-
-Verify the preserved behavior across the affected entry points.
-[Updating Skills](README.md#updating-skills) covers changes to registration
-and distribution.
+Keep the owner that covers required behavior. [Migrate consumers and retire obsolete paths](../canonical/CODEX_IMPLEMENTATION.md#5-implementation) together, then verify the preserved behavior at the actual entry points. Use [code cleanup](code-cleanup.md), [document cleanup](document-canon-cleanup.md), [environment cleanup](environment-cleanup.md), or [skill distribution](README.md#updating-skills) for domain-specific rules.

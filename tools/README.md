@@ -6,8 +6,7 @@ contract tool
 responsibility Documents the standalone AgentCanon tool surface and execution-plane boundary.
 upstream design ../documents/runtime/bootstrap-runtime.md shared bootstrap user contract
 upstream design ../documents/runtime/runtime-log-archive.md external archive publication contract
-upstream implementation runtime/dispatch/agent-canon/src/bootstrap_runtime.rs lifecycle implementation
-upstream implementation runtime/dispatch/agent-canon/src/tool_dispatch.rs typed dispatch implementation
+upstream implementation ../bootstrap/host/lifecycle/entrypoint.sh host distribution
 upstream implementation runtime/dispatch/agent-canon/src/runtime_boundary.rs external artifact boundary
 upstream design catalog.yaml public tool registry
 downstream implementation runtime/dispatch/agent-canon/src/catalog/tool_catalog.rs validates catalog documentation
@@ -56,38 +55,17 @@ docker run --rm --gpus device=<selected-GPU> <image> <argv...>
 ```
 
 This is a project execution route, not a requirement of the AgentCanon tool
-container. The [admission adapter](../documents/experiments/gpu-direct-command.md)
-is optional and applies only when reservation is explicitly required.
-
-The AgentCanon runtime uses one shared image and at most one resident container
-per authorized control root. It does not create project/task-specific images,
-containers, virtualenvs, Cargo toolchains, or volumes. Docker daemon rootful vs
-rootless mode is irrelevant to the route; the container process is always
-non-root. The container has no Docker socket, host HOME, global Codex state,
-GitHub token, SSH agent, or general network.
+container. Reservation, if required, is owned by the project or its existing scheduler.
 
 ## Public commands
 
-Rust first-class commands retain their existing public shape:
+Use native providers directly for standard operations:
 
 ```bash
-agent-canon docs check ...
-agent-canon structured-analysis ...
+markdownlint-cli2 <edited-paths>
 ```
 
-Python tools are not made into flat global executables. A public catalog entry
-is callable through the namespaced route using its typed descriptor:
-
-```bash
-/absolute/path/to/agent-canon/bootstrap.sh \
-  --repository-root /absolute/path/to/agent-canon \
-  --control-parent-root <authorized-control-root> \
-  tool run --root <project-root> <catalog-id> -- <args...>
-```
-
-Catalog-declared native CLI commands use the same route and execute their fixed
-argv prefix directly inside the authenticated tool container; they do not add
-host executables or shell-command dispatch.
+Run native and external tools in the environment that owns them. Use `agent-canon <command>` for AgentCanon's own native commands.
 
 ### Native CLI release workflow
 
@@ -100,26 +78,10 @@ cargo run --locked \
 ```
 
 `native-release prepare` assigns the version and validates the mainline source,
-`select-artifacts` selects retained CI attempts, `compare-reproducible` checks
-the independent Windows rebuild, and `publish` verifies, resumes, and reads
-back a GitHub draft release. Build jobs invoke package creation and verification
-from the same checkout's native executable.
-
-Invoke the prescribed command first; the dispatcher retains its admission checks.
-Only after a relevant failure, follow [bootstrap](../agents/skills/agent-canon-bootstrap.md)
-for route diagnosis and authorized target/lifecycle repair. Do not prepend `status`
-or `target add` to every tool invocation.
-
-The descriptor owns argv, cwd, stream, exit/signal, runtime, and effect policy;
-the dispatcher validates the registered target and authenticated runtime when
-the command is invoked. It rejects unknown IDs and shell command strings, and
-does not infer that every internal Python file is a public command. For a
-caller-selected direct command, use the argv-only route:
-
-```bash
-./bootstrap.sh --control-parent-root <root> \
-  exec --root <registered-project> -- <existing-command> <args...>
-```
+`select-artifacts` selects retained CI attempts, and `publish` verifies, resumes,
+and reads back a GitHub draft release. Build jobs invoke package creation and
+verification from the same checkout's native executable. Windows rebuild
+compares the verified packages and executable with standard `cmp` and `diff`.
 
 ## Source maintenance guides
 
@@ -134,7 +96,7 @@ reading list or a second command catalog.
 ## Catalog and ownership
 
 `tools/catalog.yaml` is the machine-readable catalog. The
-`agent-canon tool inventory` command lists entries marked `public: true`.
+`agent-canon tool-catalog` command lists entries marked `public: true`.
 Bootstrap, CI, and skills can invoke internal entries by their registered ID.
 The catalog owns command identity,
 audience, placement, and typed dispatch metadata. Use the existing
@@ -144,15 +106,10 @@ catalog/checker owners rather than adding a second README registry.
 | --- | --- |
 | catalog shape and docs wiring | `tools/bin/agent-canon tool-catalog` |
 | responsibility scope | `tools/bin/agent-canon responsibility-scope --root .` |
-| theorem graph proof-frontier checks | `tools/bin/agent-canon theorem-graph-circularity-check` |
-| generated artifact guard | `tools/bin/agent-canon generated-artifact-guard` |
 | archive state | `tools/bin/agent-canon runtime-log-archive-git status` |
 | Codex runtime summary export | `tools/bin/agent-canon export-codex-runtime-summary` |
 | eval archive structure | `tools/bin/agent-canon eval-accumulation-check` |
-| path-risk/profile selection | `tools/bin/agent-canon classify-path-risk` |
-| Markdown/links/Mermaid | `tools/bin/agent-canon docs check` |
-| notebook quality | `tools/bin/agent-canon notebook-quality [--changed|--all] [paths...]` |
-| bounded Skill reading | `bootstrap.sh ... tool run --root <registered-project> skill-document-reader -- ...` (shared tool container) |
+| Markdown/links/Mermaid | [native Markdown checks](../documents/design/formatting.md#markdown-execution) |
 
 ## Artifact and archive route
 
@@ -161,9 +118,8 @@ evals, and temporary files go to task-specific directories below the external
 runtime root. Do not rely on source-local `reports/`, `.agent-canon/`,
 `target/`, `$HOME/.cache`, or `$HOME/.local` defaults.
 
-Existing eval producers remain the producer owner. `eval collect` creates a
-versioned collection in the runtime spool; `eval sync` invokes the native
-runtime-log archive command to publish to the separate
+Existing native evaluators own the results. Standard main CI uploads a
+versioned collection; the native runtime-log archive command is used to publish to the separate
 [`agent-canon-log`](https://github.com/iwashita-nozomu/agent-canon-log)
 repository. Archive branch/retention belong to that repository. Publication is
 successful only after remote ref/tree/blob readback; failure retains spool and
@@ -203,15 +159,9 @@ For tool/runtime documentation or code changes:
 
 ```bash
 git diff --check
-python3 -m pytest -q tests/agent_tools/test_tool_dispatch.py
 ```
 
-For bootstrap/container changes, add:
-
-```bash
-python3 -m pytest -q tests/bootstrap \
-  tests/tools/test_bootstrap_container_contract.py
-```
+For host distribution changes, use the relevant tests in `tests/bootstrap`.
 
 Select broader checks from
 [Runtime Profiles And Check Matrix](../documents/runtime/runtime-profiles-and-check-matrix.md).

@@ -25,23 +25,12 @@ justify a new boundary before choosing the implementation shape.
 
 ## Type, state, and responsibility rules
 
-Keep one invariant or atomic transition together. Group state with the owner
-of its lifetime, synchronization, legal transitions and failure behavior.
-Use immutable values for identifiers, validated inputs and results.
-Define units, normalization, equality and serialization where they matter.
-
-Use a class for an invariant, lifecycle or substitutable behavior. Derive an
-interface from actual caller operations and the guarantees each replacement
-must satisfy. Prefer existing functions and types for simple transformations.
-Keep dependency wiring at the composition root.
+Apply the [existing type and ownership policy](../../documents/conventions/object-oriented-design.md).
+Keep invariant, transition, lifetime and failure ownership together. Derive an interface
+from actual caller needs and substitution guarantees; use values or functions if they suffice. Define units, normalization, equality and serialization when relevant.
 
 ## Boundary and composition contract
 
-Parse untrusted input at the adapter. Establish the typed value's guarantees
-once and rely on them internally. Preserve validation at each independent
-trust boundary. Keep external effects with their responsible component.
-
-Use the design or existing `oop_type_design_packet` to communicate changed
-contracts, ownership, substitution and evidence. Use the project compiler,
-[Python](python-review.md) or [C++](cpp-review.md) review and existing
-[tests](test-design.md) for properties they establish.
+Parse untrusted input at the adapter, establish its typed guarantees, and validate independently at each trust boundary. Keep effects with their owner and dependency wiring at the composition root.
+Record the changed contract and evidence in the design or existing `oop_type_design_packet`.
+Use the compiler, [Python](python-review.md) or [C++](cpp-review.md) review, and [tests](test-design.md).

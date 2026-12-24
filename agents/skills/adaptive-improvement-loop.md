@@ -5,28 +5,32 @@ contract skill
 responsibility Documents adaptive-improvement-loop for this repository.
 upstream design ../canonical/skills.md skill canon registry
 upstream design ../../documents/design/responsibility-rationale.md existing-evidence reuse and validation-selection boundaries
-upstream implementation ../../tools/runtime/dispatch/agent-canon/src/token_footprints.rs current Codex token comparison
-upstream implementation ../../tools/runtime/dispatch/agent-canon/src/export_agent_loop_traces.rs read-only selected-run hook trace projection
 @dependency-end
 -->
 
 ## Procedure
 
-Keep the full requested outcome and acceptance criteria in view. Compare
-current behavior with the governing assumptions and prior results.
-Investigate competing explanations and reuse the evidence that still applies.
-For numerical changes, use [method choice](computational-optimization.md#method-choice)
-before proposing adjustments.
-
-Make each change independently interpretable. Use
-[experiment selection](experiment-lifecycle.md#method) for new measurements.
-Reassess the explanation when a result contradicts it or leaves the decision
-open. Remove superseded changes as the solution evolves. Finish when the
-requested outcome is established.
+全成果と採否条件を保ち、既存結果・前提と現在挙動から競合する説明を調べます。[数値手法](computational-optimization.md#method-choice)を確認し、[判断に必要な測定](experiment-lifecycle.md#method)だけ一変更ずつ追加します。説明と合わない結果が出たら再検討し、不要になった変更を除き、依頼した成果を確立したら終えます。
 
 ## Agent-path comparisons
 
-Compare source revisions and actual execution records. Use
-[matched evaluations](empirical-prompt-tuning.md#workflow) for behavioral
-changes and [tokens](tokens.md) for whole-task cost. Record the decision
-and supporting evidence with the existing results.
+版と実際の記録を照合し、挙動は[同条件の評価](empirical-prompt-tuning.md#workflow)、費用は[トークン計測](tokens.md)で比較します。判断と根拠は既存記録へ。
+
+For a selected trace comparison, read only explicitly selected regular local hook event files from that task's authorized runtime, never a global session glob. Project completed invocations only (canonical UTC timestamps); repeated identical event IDs contribute once. Keep conflicts or absent trace data unmeasured. Output only the three analysis fields:
+
+```bash
+jq -c -s --arg key "$trace_key" --arg trace "$trace_id" '
+  [.[] | select(.schema=="agent-canon.behavior-event.v1" and
+    .record_kind=="behavior_event" and .hook_event_name=="PostToolUse" and
+    .subagent_invoked==true and .codex_trace_key==$key and ($key|length)>0) |
+    {id:.event_id, ts:.timestamp, agents:(if (.subagent_targets // [] | length)>0
+      then .subagent_targets else [.subagent_target // .subagent_agent_type] end | unique)} |
+    if (.id|type=="string" and length>0) and (.ts|type=="string" and endswith("Z"))
+      and (.agents|length>0 and all(.[];type=="string" and length>0))
+    then . else error("incomplete selected event") end] |
+  group_by(.id) | map(unique | if length==1 then .[0] else error("conflicting event identity") end) |
+  sort_by((.ts | sub("Z$";"")), .id)[] | . as $e | .agents[] |
+  {trace_id:$trace, agent:., ts:$e.ts}' "$event_file" # add selected files explicitly
+```
+
+Do not count rows missing an event ID, timestamp or agent as evidence; these fields must come from the selected records. An empty projection does not establish coverage.

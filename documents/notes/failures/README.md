@@ -12,22 +12,16 @@ upstream design ../README.md notes lifecycle index
 
 ## 使う場面
 
-- 同じ topic で過去に失敗した試行を繰り返したくないとき
-- worktree を閉じる前に、失敗の学びを `main` へ残したいとき
-- benchmark、experiment、CI、Docker、workflow の失敗パターンを次回 kickoff で検索したいとき
+次回も参照する失敗の教訓を、worktree を閉じる前に残します。
 
 ## 記録する内容
 
-観測結果、確認した原因、判断の根拠を記録します。再現情報は既存の検証結果や
-実行記録を参照します。
+観測、確認した原因、判断・再現の根拠。仮説は確認済みの事実と区別します。
 
 ## ルール
 
-- raw log や巨大 artifact はここへ直接置かず、result や report へ置いてここからリンクします。
-- 「確認済みの failure」と「まだ仮説段階」を混ぜません。
-- worktree を閉じる前に、次回も読む価値がある failure はここへ要約します。
-- topic keyword で検索しやすい file 名を使います。
+topic で検索できる名前にし、raw log や巨大成果物は複製せず参照します。
 
 ## Template
 
-- [FAILURE_NOTE_TEMPLATE.md](FAILURE_NOTE_TEMPLATE.md)
+[FAILURE_NOTE_TEMPLATE.md](FAILURE_NOTE_TEMPLATE.md)

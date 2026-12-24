@@ -14,21 +14,9 @@ downstream implementation ../../.codex/personal/skills/tool-finding-report/SKILL
 
 ## Procedure
 
-Identify all requested decisions and the evidence needed for each. Reuse
-current findings and run the appropriate tool on the affected scope.
-Check the actual inputs, environment, exit status and output coverage.
-Trace reported symptoms through [dependency analysis](dependency-analysis.md#method)
-before assigning a cause.
+Use existing findings or run the selected tool on the affected scope. Read back inputs, environment, exit status and coverage; trace symptoms via [dependency analysis](dependency-analysis.md#method).
 
 ## Finding Packet
 
-Connect each actionable finding to its source location, reachable effect and
-violated requirement. Combine symptoms with the same cause. Distinguish
-confirmed findings, limited coverage and tool failures. Preserve independent
-exit codes for a batch.
-
-Use [result writeout](result-artifact-writeout.md) for retained evidence,
-[report writing](report-writing.md) for reader-facing reports and
-[issue reporting](issue-finding-report.md) for authorized GitHub updates.
-For implementation changes use [code cleanup](code-cleanup.md) and verify
-the resulting behavior through the same entry point.
+For each distinct cause record location, reachable consequence, requirement and confirmation status. Distinguish coverage limits from tool failures; preserve exit codes.
+Use [result writeout](result-artifact-writeout.md), [reader-facing reports](report-writing.md), or [authorized Issues](issue-finding-report.md) as appropriate. For a fix use [code cleanup](code-cleanup.md) and verify the original entrypoint.

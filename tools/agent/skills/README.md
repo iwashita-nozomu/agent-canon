@@ -6,7 +6,6 @@ upstream design ../../catalog.yaml structured tool audience and placement catalo
 upstream design ../README.md internal tool placement policy
 upstream design ../../../agents/skills/agent-orchestration.md point-of-use Skill reading policy
 downstream implementation ../../runtime/dispatch/agent-canon/src/catalog/tool_catalog.rs validates skill-helper placement
-downstream implementation ../../runtime/dispatch/agent-canon/src/skill_document_reader.rs bounded direct-section reader
 @dependency-end
 -->
 
@@ -17,17 +16,4 @@ than a repository user. A helper may be listed in `tools/catalog.yaml` with
 `audience: skill` and `placement: skill_helper` before its file is physically
 moved here.
 
-## Skill document reader
-
-`bootstrap.sh ... tool run --root <registered-project> skill-document-reader -- ...`
-is the runtime entrypoint. Branch selection follows
-[Owner-First Read Trace](../../../agents/skills/agent-orchestration.md#owner-first-read-trace).
-
-Use `index --path <skill>` to list headings without branch bodies, then
-`chunk --path <skill> --heading <selected-heading>` for common constraints or a
-currently needed branch. Continue that heading from `next_offset` until
-`section_eof=true`. A section ends before the next heading, including a child;
-children and nested branches must be selected separately when needed.
-`file_eof=false` is normal and does not require opening the remaining branches.
-A `chunk` without `--heading` is an explicit raw file slice, not the default
-Skill-reading route.
+Use native Skill discovery and [Owner-First Read Trace](../../../agents/skills/agent-orchestration.md#owner-first-read-trace).

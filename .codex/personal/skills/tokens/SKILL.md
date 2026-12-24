@@ -11,10 +11,4 @@ upstream design ../../../../agents/skills/tokens.md owner
 @dependency-end
 -->
 
-# tokens
-
-## Canonical Skill
-
-Canonical workflow and policy: [tokens](../../../../agents/skills/tokens.md).
-
-1. Read the canonical owner before applying this skill.
+Read the [canonical skill](../../../../agents/skills/tokens.md) before applying it.

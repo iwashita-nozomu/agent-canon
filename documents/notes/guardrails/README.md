@@ -12,17 +12,12 @@ upstream design ../README.md notes lifecycle index
 
 ## Must Read
 
-- [engineering_avoidances.md](engineering_avoidances.md)
+[避けるべき実装・運用](engineering_avoidances.md)
 
 ## 使う場面
 
-- 新しい worktree を切った直後
-- 既存 worktree を引き継ぐ直前
-- 新しい実装を足す前
-- 設計拡張や workflow 改造を始める前
+worktree の開始・引き継ぎ、実装・設計・workflow の変更前。
 
 ## ルール
 
-- `documents/` の正本規約を置き換えるものではなく、繰り返し参照する禁止事項の補助 note として使います。
-- 具体的な再発防止は `documents/notes/failures/` へ、repo-wide な避けることはここへ置きます。
-- 実装上の avoid と運用上の avoid は混ぜすぎず、検索しやすい単位で分けます。
+repo 規約の補足に限ります。具体的な再発防止は `documents/notes/failures/` へ。

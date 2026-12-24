@@ -615,8 +615,7 @@ impl Store {
             })?;
             if request.get("schema").and_then(Value::as_str) != Some(REQUEST_SCHEMA)
                 || request.get("operation").and_then(Value::as_str) != Some("sync")
-                || request.get("execution_plane").and_then(Value::as_str)
-                    != Some("agentcanon_tool_container")
+                || !matches!(request.get("execution_plane").and_then(Value::as_str), Some("agentcanon_tool_container" | "host_spool"))
             {
                 return Err(fail(
                     "sync_request_invalid",
@@ -627,7 +626,7 @@ impl Store {
         }
         let request = json!({
             "schema": REQUEST_SCHEMA, "operation": "sync",
-            "execution_plane": "agentcanon_tool_container",
+            "execution_plane": "host_spool",
             "requested_at": now()?, "source_commit": source_commit()
         });
         let mut bytes = serde_json::to_vec(&request).map_err(|_| {
@@ -1586,7 +1585,7 @@ fn execute(args: &Args) -> Result<()> {
             let store = Store::open(args)?;
             let reused = store.locked(|| store.sync_request())?;
             emit(
-                &json!({"schema": SCHEMA, "status": "requested", "execution_plane": "agentcanon_tool_container", "request": "private-feedback-sync", "request_reused": if reused { "yes" } else { "no" }}),
+                &json!({"schema": SCHEMA, "status": "requested", "execution_plane": "host_spool", "request": "private-feedback-sync", "request_reused": if reused { "yes" } else { "no" }}),
             )
         }
         _ => Err(fail(

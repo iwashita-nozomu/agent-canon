@@ -10,14 +10,11 @@ upstream design ../canonical/skills.md skill canon registry
 
 ## Purpose
 
-記号、略語、専門用語、仮定、単位、添字を使う前に意味が説明され、本文で一貫しているかを確認します。
+記号、略語、専門語、仮定、単位、添字の定義と一貫性を確認します。
 
 ## Use When
 
-- 数式や記号が多い文書
-- 略語や専門用語の密度が高い文書
-- 一般の説明・進捗・完了報告で、用語の意味や表記が読み取りにくい場合
-- appendix、method note、theory note、supplementary material
+数理文書や報告で意味・表記が追いづらいとき。
 
 ## Core References
 
@@ -28,15 +25,8 @@ upstream design ../canonical/skills.md skill canon registry
 
 ## 確認事項
 
-- 読者に必要な新しい量、記号、略語、専門用語を初出で説明している
-- 同じ概念に複数の語や複数の記号を当てていない
-- 似た記号、添字、集合の区別が明示されている
-- 単位、対象の範囲、データの形や型を読者が追える
-- 仮定や表記の約束が後出しになっていない
-- 用語の意味がセクションを跨いでぶれていない
-- 慣用的な専門用語と原典の名称を保ち、不自然な訳語や新しい意味を作っていない
+[用語の正本](verification-result-structuring.md#terms-and-translation)に沿い、初出で定義し、似た記号・集合・添字を区別します。単位、範囲、型、形状、仮定を必要な箇所より前に示し、章をまたいで同じ意味を保ちます。
 
 ## Boundary
 
-- 推論の飛躍は `logic-gap-review` を使います。
-- 文書全体の reader path は `document_flow_reviewer` を使います。
+推論の飛躍は [logic-gap-review](logic-gap-review.md)、構成は `document_flow_reviewer`。

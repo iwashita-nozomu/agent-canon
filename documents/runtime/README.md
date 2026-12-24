@@ -16,7 +16,7 @@ runtime surface ではありません。hooks、tools の実装は各 source dir
 ## 構成
 
 - [bootstrap-runtime.md](bootstrap-runtime.md): shared tool runtime の人間向け規約。
-- `runtime-profiles-and-check-matrix.json`、`.md`: profile と validation route。選択した検査の実行境界は [static-check](../../agents/internal-routines/static-check.md) を参照します。
+- [runtime-profiles-and-check-matrix.md](runtime-profiles-and-check-matrix.md): profile と validation route。選択した検査の実行境界は [static-check](../../agents/internal-routines/static-check.md) を参照します。
 - [runtime-log-archive.md](runtime-log-archive.md)、[runtime-log-archive-migration.md](runtime-log-archive-migration.md): log archive の契約。
 - ログ項目を調べるときは、送出元の source に対象を絞って `rg -n --fixed-strings -- FIELD PATH` で項目を検索し、必要に応じて `git diff BASE HEAD -- PATH` で変更を確認します。別の一覧や基準ファイルは保存しません。
 

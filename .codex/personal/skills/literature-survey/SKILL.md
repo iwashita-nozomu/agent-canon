@@ -11,10 +11,4 @@ upstream design ../../../../agents/skills/literature-survey.md owner
 @dependency-end
 -->
 
-# literature-survey
-
-## Canonical Skill
-
-Canonical workflow and policy: [literature-survey](../../../../agents/skills/literature-survey.md).
-
-1. Read the canonical owner before applying this skill.
+Read the [canonical skill](../../../../agents/skills/literature-survey.md) before applying it.

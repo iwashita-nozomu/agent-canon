@@ -67,13 +67,6 @@ The planner does not exhaustively detect arbitrary Python execution. An absent
 known marker does not establish completion. The plan always leaves overall
 completion unverified; a port needs the evidence below.
 
-The `python-algorithm-contract-check` extractor is ported to the registry
-`rustpython-parser` and `rustpython-ast` 0.4.0 crates. The existing Rust file
-selection, analyzer, CLI, and report schema remain the owner contract. Selected
-AST features provide source locations, arbitrary-size integer literals,
-expression unparse, and visitor traversal. Old/new fixture comparison remains
-the acceptance oracle for CPython AST behavior.
-
 Private feedback/knowledge storage now belongs to `private_feedback.rs`; its
 packaged Python adapter and custom task monitoring writer are retired. The planner
 retains its adapter-marker observation so a future reintroduced delegation is
@@ -103,23 +96,16 @@ not actual container admission or runtime identity.
 
 Retain consumer Python functions, JAX execution, and explicitly contracted
 external Python producer interfaces. Keep basic CLI paths independent of Python.
-External runtime connections do not exempt AgentCanon-owned logic from migration;
-the default surface-manifest producer is native, with explicit external
-producer identity, root/foreign restrictions, and stale guards preserved.
+External runtime connections do not exempt AgentCanon-owned logic from migration.
 No substantial Python implementation belongs in Rust or bootstrap strings.
 
 Preserve these existing provider capabilities:
 
-- Managed experiment orchestration already exchanges typed request/result
-  files with the pinned `experiment-runner-admitted` provider declared in
-  `agent-canon-environment.toml`. Port admission, fingerprints, receipts,
-  lifecycle checks, and artifacts while preserving that provider and consumer
-  `experiments/<topic>/run.py` execution. The native `managed_experiment.rs`
-  owner implements this orchestration.
+- Experiment execution and resource selection belong to the consumer project.
 - Preserve configured LSP servers while migrating `pylsp_jsonrpc` transport
-  responsibilities. PDF extraction currently supports both `pypdf` and
-  `pdftotext`; removing the pypdf-only case needs an explicit replacement
-  dependency decision.
+  responsibilities. Optional PDF extraction uses Poppler
+  `pdftotext` per the [reference workflow](../../references/README.md#optional-pdf--html-extraction),
+  not the CPython provider. It is not a default runtime dependency.
 
 Native parser, Python runtime binding, and filesystem capability dependencies
 require their own investigated design and validation. Do not weaken
@@ -183,68 +169,13 @@ a selected native parser/provider/capability design produces `contract-first`.
 Other candidates are `port-now`, subject to their existing authority and
 behavior contracts. No `keep-python` class remains.
 
-Document-canon inventory is already implemented by native
-`structured-analysis document-inventory`. Its generic responsibility findings
-remain derived from dependency declarations and upstream coverage rules.
-Preserve this owner rather than restoring a Python compatibility implementation.
+## Source dependency graph
 
-## Native Surface Manifest and Producer Identity
-
-`agent-canon surface-manifest` owns the normalized snapshot, document check, and
-forbidden-root listing. The `runtime-surface-inventory` catalog ID and graph's
-default snapshot route select the Rust parser and native generated-projection
-helper. The former owned Python surface-manifest entrypoint is retired.
-
-The snapshot keeps schema `agent-canon.surface-manifest.v2`. Default producer
-identity v3 hashes the actual executing native binary and binds the selected
-source root and manifest. Only that current executable may use the native
-outside-source-root exception. Explicit external Python producer identity v2
-retains its original source-root containment, paired-path, hash, foreign-reader,
-and stale-evidence checks. The existing
-[runtime-surface owner](../runtime/SHARED_RUNTIME_SURFACES.md) defines this
-version transition and the retained external interface.
-
-The native skill-projection registry serves both
-`source_dependency_graph.rs` and `surface_manifest.rs`; the source graph CLI and
-its active consumers now use the native owner. The frozen Python source-query,
-context, and export corpus remains an independent compatibility oracle.
-External Python execution selected by an explicit v2 identity is a retained
-provider capability; it does not mean the native default delegates to an owned
-Python tool.
+The native skill-projection registry serves the source dependency graph. Read the standalone [surface inventory](../runtime/SHARED_RUNTIME_SURFACES.md) directly rather than generating a duplicate snapshot.
 
 ## Native DOCX Extraction and Caller Closure
 
-`tools/bin/agent-canon extract-docx` owns the public `extract-docx` catalog
-route and selects `tools/runtime/dispatch/agent-canon/src/extract_docx.rs`.
-The Python implementation is retired; the Python CLI test remains as an
-independent input/oracle harness and invokes the native product command.
-The `tool-docs.toml` entry and public DOCX guide name the same native owner.
-
-The migration preserves the schema-v1 bundle, member order and hashes,
-paragraph/table/Office Math Markdown, CLI status split, source snapshot checks,
-absent-or-empty output reservation, and stage/readback/publish/rollback flow.
-Archive names come from raw ZIP name bytes and flags: bit 11 selects UTF-8,
-otherwise CP437 is decoded, and names are truncated at NUL as CPython
-`ZipInfo` does. Unicode 15 NFC and full case folding retain portable member
-identity; Stored, Deflate, BZIP2, and LZMA methods remain available. The safe
-Expat 2.9 port matches the frozen 20-case ElementTree acceptance and event
-corpus, including encoding, namespaces, default attributes, entities, and depth;
-this is not a universal XML-equivalence claim. External entity references fail
-without external I/O. The DOCX owner opens the
-caller-selected input and canonical output parent as capabilities and does not
-apply the separate external-runtime artifact boundary to the user's bundle.
-Heading suffixes reuse the shared Unicode 15 decimal parser while preserving
-Python's `isdigit` selection and `int(character)` failure for nondecimal Digit
-characters. Multiple paragraph-property blocks retain the original search order.
-XML elements live in a flat indexed arena; parsing, lookup, text extraction,
-table traversal, and destruction do not recurse or add a nesting limit.
-
-The previous Python helper-mock readback test is replaced by a native
-transaction-boundary check over real staged bytes; it asserts no publication,
-stage cleanup, and preservation of an admitted empty output. The preserved CLI
-tests keep the late-failure and output transaction oracles. The XML corpus
-continues to freeze the old ElementTree events and Markdown projection. This
-closes the known DOCX caller set.
+The optional DOCX bundle producer has been retired. [Local DOCX reading](../tools/README.md#read-docx-locally) is a separate, read-only use of standard document tools. Verified bundles already written are unaffected. GitHub Eval archive delivery retains the same untruncated UTF-8/CP437 header decoder and the existing validation before consuming archive entries.
 
 ## Remaining migration work
 
