@@ -9,15 +9,12 @@ downstream implementation ../../tools/README.md 実験 tool 群の canonical own
 
 # 実験運用
 
-この directory は実験の設計、レビュー、実行入口、
-ExperimentRunner lifecycle、結果と可視化の保持を扱います。実験の実行結果そのものは
-`experiments/` または `reports/` に保存し、ここへ混ぜません。
+実験の生結果はここに混ぜず、[保持規約](result-log-retention-and-visualization.md)に従います。
 
 ## 構成
 
-- [experiment-registry.md](experiment-registry.md): 実験の識別と実行入口。
-- [../design/experiment-topic-template.md](../design/experiment-topic-template.md): topic scaffold、module owner、raw/summary result layout の設計正本。
-- [../design/experiment_runner.md](../design/experiment_runner.md):
-  ExperimentRunner の lifecycle と設計。
-- [experiment-critical-review.md](experiment-critical-review.md)、[experiment-report-style.md](experiment-report-style.md): 実験レビューと報告。
-- [result-log-retention-and-visualization.md](result-log-retention-and-visualization.md): 結果・ログ・可視化の保持規約。
+| 目的 | 正本 |
+| --- | --- |
+| Topic と記録 | [識別・実行入口](experiment-registry.md)、[scaffold・配置](../design/experiment-topic-template.md) |
+| 実行 | [ExperimentRunner の設計](../design/experiment_runner.md) |
+| 結果 | [批判的レビュー](experiment-critical-review.md)、[報告](experiment-report-style.md)、[保持規約](result-log-retention-and-visualization.md) |

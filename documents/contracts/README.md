@@ -26,4 +26,3 @@ bootstrap・実行契約を置きます。AgentCanon の一般的な構造規約
 - [template-bootstrap.md](template-bootstrap.md): template bootstrap の契約。
 - [template-github-remote.md](template-github-remote.md): template の canonical remote。
 - [licensing-policy.md](licensing-policy.md): 親レポの licensing surface。
-- [project-template-overview-slides.md](project-template-overview-slides.md): template 全体の概要。

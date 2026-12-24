@@ -23,15 +23,9 @@ reports and runtime logs do not belong here.
 
 ## Source and results boundary
 
-Measurements, reports, packets, logs, dashboards, and other generated results
-are written under an explicit external runtime spool, such as
-`<install-root>/.runtime/spool/<run-id>/`. The existing archive owner sends retained evidence to the separate
-[`iwashita-nozomu/agent-canon-log`](https://github.com/iwashita-nozomu/agent-canon-log)
-repository at `<install-root-parent>/agent-canon-log/`, outside the AgentCanon
-source tree. The adapter appends evidence and verifies the remote ref, tree,
-and blob before recording publication. Pending or failed publication stays in
-the runtime spool; it does not fall back to this source directory.
-
-Runtime-spool copies are transient producer output, not an alternate oracle.
-See [the archive contract](../documents/runtime/runtime-log-archive.md) for
-retention, retry, and readback behavior.
+Generated results go to an explicit external spool, such as
+`<install-root>/.runtime/spool/<run-id>/`, not the source tree or alternate fixtures.
+The [archive owner](../documents/runtime/runtime-log-archive.md) appends retained evidence to
+[agent-canon-log](https://github.com/iwashita-nozomu/agent-canon-log) at
+`<install-root-parent>/agent-canon-log/` and verifies the remote ref, tree, and blob.
+Pending or failed publication stays in the spool.
