@@ -19,18 +19,13 @@ downstream design agents/canonical/SOURCE_ROUTING.md optional source owner index
 
 ## Repository Role
 
-These routes apply to AgentCanon itself. For changes under `.github/`, consult
-[its local instructions](.github/AGENTS.md) if they were not already loaded.
+AgentCanon source only. For `.github/`, apply [local instructions](.github/AGENTS.md) if not loaded.
 
 ## Runtime Owner Map
 
-| Operation | Canonical owner | Required action / reader route |
-| --- | --- | --- |
-| Branch lifecycle | [branch contract](documents/operations/BRANCH_SCOPE.md) | Apply before changing, resuming, publishing, integrating or deleting a work branch. Use an Issue-qualified branch for AgentCanon edits. |
-| Skill improvement | [empirical revision](agents/skills/empirical-prompt-tuning.md), [source delivery](agents/skills/agent-canon-update.md) | Use the selected operation. |
-| Report writing | [report-writing](agents/skills/report-writing.md) | Read for a report, not a routine reply. |
-| Mathematical claim | [Mathematical fidelity](agents/skills/computational-optimization.md#mathematical-fidelity) | Check the governing assumptions and implication. |
-| Failure diagnosis | [Cause localization](agents/skills/dependency-analysis.md#method) | Trace the observed failure to its owner. |
-| Test change | [test-role contract](documents/conventions/coding-conventions-testing.md#3-unit-test-contract) | Preserve the independent oracle. |
-| AgentCanon tool change | [tool migration](documents/design/rust-agent-tool-migration.md) | Use shell or Rust for AgentCanon-owned tools; preserve existing command contracts. |
-| unresolved source owner | [source map](agents/canonical/SOURCE_ROUTING.md) | selected row only |
+- Git changes: apply [branch scope](documents/operations/BRANCH_SCOPE.md) before start/resume/publication/integration/deletion. Use an Issue-qualified branch.
+- Skills: select [empirical revision](agents/skills/empirical-prompt-tuning.md) or [delivery](agents/skills/agent-canon-update.md).
+- Reports only: [report-writing](agents/skills/report-writing.md). Math claims: [assumptions and implication](agents/skills/computational-optimization.md#mathematical-fidelity).
+- Failure: [locate the responsible operation](agents/skills/dependency-analysis.md#method). Tests: keep [the independent oracle](documents/conventions/coding-conventions-testing.md#3-unit-test-contract).
+- AgentCanon tools: [shell or Rust; preserve command contracts](documents/design/rust-agent-tool-migration.md).
+- Unresolved owner: read only the matching [source map](agents/canonical/SOURCE_ROUTING.md) row.

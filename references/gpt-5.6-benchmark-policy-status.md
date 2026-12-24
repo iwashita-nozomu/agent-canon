@@ -9,30 +9,28 @@ upstream design ../documents/design/responsibility-rationale.md canonical curren
 
 ## Status
 
-[2026-07-11 のベンチマーク調査の原文](https://github.com/iwashita-nozomu/agent-canon/blob/90647c509eb020c9ab6765cf40473664f15f9281/references/gpt-5.6-benchmark-report-ja.md) is preserved in Git history, including the original sources and limitations. It is **not** the canonical owner of current AgentCanon execution topology, agent count, or write protocol. Current policy is owned by [documents/design/responsibility-rationale.md](../documents/design/responsibility-rationale.md); a later benchmark may update evidence without silently changing that policy.
-
-This separation resolves two places where the historical report over-generalized benchmark observations into defaults that the same report did not experimentally establish at task/system level.
+[2026-07-11 の調査原文](https://github.com/iwashita-nozomu/agent-canon/blob/90647c509eb020c9ab6765cf40473664f15f9281/references/gpt-5.6-benchmark-report-ja.md)
+は Git 履歴に保存。AgentCanon の現行方針は [責務設計](../documents/design/responsibility-rationale.md)。
+原文は証拠・制約であって、現行の実行構成、人数、書込み手順を決めません。
 
 ## Multi-agent interpretation
 
-The historical `3..N scouts + 1..2 verifiers + arbiter` topology is an example of a high-coverage decomposition, not a default. AgentCanon starts with one owner and expands only when independent search surfaces, competing hypotheses, verification value, failure cost, or parallel gain justify another agent. Repeating the same context across agents is not evidence diversity. Stopping depends on marginal information gain, latency/budget, and write contention rather than a fixed agent count.
-
-The benchmark report's own Use/Avoid and proposed A/B evaluation sections therefore remain evidence/limitations, while the fixed topology language must not be consumed as current policy until comparative task-level evidence establishes a benefit for the relevant workload class.
+原文の `3..N scouts + 1..2 verifiers + arbiter` は一例。通常は一人から始め、独立した探索、
+競合仮説、検証価値、失敗コスト、並列化の利益に応じて増やします。同一文脈の複製は独立証拠ではなく、
+打切りは情報の増分、時間・予算、書込み競合で決めます。
 
 ## Write-control interpretation
 
-The historical statement that every production write should use dry-run, plan validation, two-phase commit, and single-writer control is not a universal AgentCanon requirement. Those controls protect particular failure modes and are selected from operation semantics:
-
-- local/reversible writes may execute directly with normal precondition/readback appropriate to the owner;
-- bounded remote/reconcilable writes require fresh identity/authority/preconditions and API readback, but not a fictional prepare/commit phase when the API has none;
-- irreversible, destructive, high-impact, or shared-mutable writes require stronger approval, conflict prevention, or single-writer controls when those controls actually mitigate the reachable failure.
-
-Automation benchmark evidence supports caution around unattended high-impact writes. It does not establish two-phase commit as a meaningful protocol for every filesystem edit or remote API mutation.
+一律の dry-run や二相 commit は採用しません。局所・可逆な書込みは通常の前提確認と readback、
+限定的な remote 更新は新しい identity/権限/条件と API readback。不可逆・高影響・共用状態は、
+実際の失敗を防ぐ強い承認、競合防止や single-writer を選びます。ベンチマークは無人の高影響更新への
+注意を支持するだけで、全操作に同じ手順が有効とは示していません。
 
 ## Consumer rule
 
-No runtime skill, workflow, gate, or reviewer may treat a fixed agent topology or a universal two-phase write protocol from the historical report as normative merely by citation. Consumers must route through the canonical responsibility rationale and explain the concrete activation evidence for any stronger topology or write control they select.
+固定人数・一律二相 commit を引用だけで規範にしません。強い制御を選ぶなら現行正本を参照し、
+具体的に防ぐ失敗と採用根拠を示します。
 
 ## Revalidation
 
-A future policy change may promote a stronger default only with workload-relevant comparative evidence and an explicit update to the canonical design owner. Updating the benchmark report alone is insufficient.
+既定を変えるには対象 workload の比較証拠と正本の明示更新が必要。調査追記だけでは変わりません。

@@ -17,7 +17,6 @@ ROOT_DIR="$(git -C "$PWD" rev-parse --show-toplevel 2>/dev/null || pwd)"
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 CANON_SOURCE_ROOT="$(realpath -e "$script_dir/../../..")"
 export PYTHONPATH="${CANON_SOURCE_ROOT}${PYTHONPATH:+:${PYTHONPATH}}"
-REVIEW_TEMP_BASE=""
 RUNTIME_ROOT="${AGENT_CANON_RUNTIME_ROOT:-}"
 CONTROL_ROOT="${AGENT_CANON_CONTROL_PARENT_ROOT:-}"
 
@@ -45,13 +44,6 @@ require_runtime_boundary() {
   runtime_path .runtime-boundary-probe >/dev/null || return 2
 }
 
-parent_temp_base() {
-  REVIEW_TEMP_BASE="$(runtime_path tmp/dependency-review)" || {
-    echo "REPO_DEPENDENCY_REVIEW=fail reason=runtime_root_missing" >&2
-    return 2
-  }
-  mkdir -p "$REVIEW_TEMP_BASE"
-}
 CHECK_BIDIRECTIONAL=0
 CYCLE_REPORT_ONLY=0
 FAIL_MISSING=0
@@ -61,12 +53,11 @@ LIST_CHANGED_DEPENDENCIES=0
 REPORT_DIR="${AGENT_RUN_REPORT_DIR:-}"
 GRAPH_TSV_OUTPUT=""
 SEARCH_HITS_FILE=""
-ENSURE_GRAPH_ONLY=0
 
 usage() {
   cat <<'EOF'
 Usage:
-  run_repo_dependency_review.sh [--root DIR] [--check-bidirectional] [--cycle-report-only] [--fail-missing] [--allow-frontmatter] [--explain-missing] [--ensure-graph] [--list-changed-dependencies] [--report-dir DIR] [--graph-tsv PATH] [--search-hits-file PATH]
+  run_repo_dependency_review.sh [--root DIR] [--check-bidirectional] [--cycle-report-only] [--fail-missing] [--allow-frontmatter] [--explain-missing] [--list-changed-dependencies] [--report-dir DIR] [--graph-tsv PATH] [--search-hits-file PATH]
 
 Runs dependency manifest review against all tracked, checkable text files in the repo.
 This is intended for checkpoint and final review, not just changed-file closeout.
@@ -81,8 +72,6 @@ expanded into dependency edit-scope candidates and saved beside the graph when
 receives changed-file dependency edit-scope evidence.
 With --cycle-report-only, dependency cycles stay visible but do not block the
 wrapper. Use this only with a durable source-derived graph report artifact.
-With --ensure-graph, the opt-in persisted graph status/build operation runs once
-and exits before source-owned dependency-header review.
 EOF
 }
 
@@ -110,10 +99,6 @@ while [[ $# -gt 0 ]]; do
       ;;
     --explain-missing)
       EXPLAIN_MISSING=1
-      shift
-      ;;
-    --ensure-graph)
-      ENSURE_GRAPH_ONLY=1
       shift
       ;;
     --list-changed-dependencies)
@@ -161,107 +146,6 @@ CANON_TOOLS_ROOT="$script_dir"
 SCAN_DEPENDENCY_HEADERS="${CANON_TOOLS_ROOT}/scan_dependency_headers.sh"
 CHECK_DEPENDENCY_HEADER_FORMAT="${CANON_TOOLS_ROOT}/../../validation/semantic/dependencies/check_dependency_header_format.sh"
 CHECK_DEPENDENCY_GRAPH="${CANON_TOOLS_ROOT}/check_dependency_graph.sh"
-# Persisted graph operations are repository-scoped; source review tools remain script-owned.
-if [[ -n "${AGENT_CANON_GRAPH_CLI:-}" ]]; then
-  GRAPH_CLI="$(realpath -e "$AGENT_CANON_GRAPH_CLI")" || {
-    echo "REPO_DEPENDENCY_REVIEW=fail reason=graph_executable_missing" >&2
-    exit 1
-  }
-else
-  GRAPH_CLI="$(command -v agent-canon || true)"
-fi
-
-if [[ "$ENSURE_GRAPH_ONLY" -eq 1 ]]; then
-  GRAPH_CLI="$(realpath -e "$GRAPH_CLI")" || {
-    echo "REPO_DEPENDENCY_REVIEW=fail reason=graph_executable_missing" >&2
-    exit 1
-  }
-  if [[ ! -x "$GRAPH_CLI" ]]; then
-    echo "canonical graph executable is missing for root: $ROOT_DIR" >&2
-    exit 1
-  fi
-
-  parent_temp_base
-  tmp_base="$REVIEW_TEMP_BASE"
-  status_file="$(mktemp "$tmp_base/status.XXXXXX")"
-  cleanup_review_tmp() {
-    local primary_status=$?
-    local cleanup_status=0
-    trap - EXIT
-    if [[ -d "$tmp_base" ]]; then
-      rm -rf -- "$tmp_base" || cleanup_status=$?
-    fi
-    if [[ "$primary_status" -ne 0 ]]; then
-      exit "$primary_status"
-    fi
-    exit "$cleanup_status"
-  }
-  trap cleanup_review_tmp EXIT
-
-  run_graph_status() {
-    local status_rc=0
-    if "$GRAPH_CLI" graph status --root "$ROOT_DIR" --profile default --format json >"$status_file"; then
-      status_rc=0
-    else
-      status_rc=$?
-    fi
-    status_schema="$(jq -r 'if (.schema | type) == "string" then .schema else "invalid" end' "$status_file" 2>/dev/null || true)"
-    status_command="$(jq -r 'if (.command | type) == "string" then .command else "invalid" end' "$status_file" 2>/dev/null || true)"
-    status_name="$(jq -r 'if (.status | type) == "string" then .status else "invalid" end' "$status_file" 2>/dev/null || true)"
-    status_record_exit="$(jq -r 'if ((.exit_code | type) == "number" and .exit_code == (.exit_code | floor)) then (.exit_code | tostring) else "invalid" end' "$status_file" 2>/dev/null || true)"
-    status_reason="$(jq -r 'if .reason == null then "null" elif (.reason | type) == "string" then .reason else "invalid" end' "$status_file" 2>/dev/null || true)"
-    status_probe_reason="$(jq -r 'if .probe_reason == null then "null" elif (.probe_reason | type) == "string" then .probe_reason else "invalid" end' "$status_file" 2>/dev/null || true)"
-    status_schema="${status_schema:-invalid}"
-    status_command="${status_command:-invalid}"
-    status_name="${status_name:-invalid}"
-    status_record_exit="${status_record_exit:-invalid}"
-    status_reason="${status_reason:-invalid}"
-    status_probe_reason="${status_probe_reason:-invalid}"
-    printf '%s\n' "GRAPH_STATUS_RC=${status_rc}"
-    cat "$status_file"
-    return "$status_rc"
-  }
-
-  if run_graph_status; then
-    status_exit=0
-  else
-    status_exit=$?
-  fi
-  status_binding="${status_exit}:${status_schema}:${status_command}:${status_name}:${status_record_exit}:${status_reason}:${status_probe_reason}"
-  fresh_binding="0:agent-canon.graph.status.v1:status:fresh:0:null:null"
-  source_changed_binding="2:agent-canon.graph.status.v1:status:stale:2:source_changed:source_changed"
-  if [[ "$status_binding" == "$fresh_binding" ]]; then
-    echo "GRAPH_REBUILD=not_needed"
-  elif [[ "$status_binding" == "$source_changed_binding" ]]; then
-    echo "GRAPH_REBUILD=required status=stale reason=source_changed probe_reason=source_changed"
-    set +e
-    "$GRAPH_CLI" graph build --root "$ROOT_DIR" --profile default --format json
-    build_exit=$?
-    set -e
-    if [[ "$build_exit" -ne 0 && "$build_exit" -ne 1 ]]; then
-      echo "REPO_DEPENDENCY_REVIEW=fail"
-      echo "GRAPH_REBUILD=failed rc=${build_exit}"
-      exit "$build_exit"
-    fi
-    echo "GRAPH_REBUILD=performed"
-    if run_graph_status; then
-      status_exit=0
-    else
-      status_exit=$?
-    fi
-    status_binding="${status_exit}:${status_schema}:${status_command}:${status_name}:${status_record_exit}:${status_reason}:${status_probe_reason}"
-  else
-    echo "GRAPH_REBUILD=not_admitted status=${status_name} reason=${status_reason} probe_reason=${status_probe_reason}"
-  fi
-  if [[ "$status_binding" != "$fresh_binding" ]]; then
-    echo "REPO_DEPENDENCY_REVIEW=fail"
-    cat "$status_file"
-    exit 1
-  fi
-  echo "GRAPH_ENSURE=pass status=fresh"
-  exit 0
-fi
-
 mapfile -t checkable_paths < <(
   git ls-files | awk '
     /^reports\/agents\// { next }

@@ -1,11 +1,10 @@
 // @dependency-start
 // contract implementation
-// responsibility Provides typed source-derived dependency query/context and explicit persisted graph runtime commands.
+// responsibility Provides typed source-derived dependency query/context.
 // upstream design ../../../../../documents/design/dependency-manifest-design.md tracked-source dependency semantics
 // upstream implementation source_dependency_graph.rs derives dependency query and context without runtime state
-// upstream implementation graph.rs owns opt-in persisted graph build/status and non-dependency relations
 // downstream implementation main.rs exposes the native GraphClient API to in-process callers
-// downstream implementation source_dependency_tests.rs verifies source and persisted client behavior
+// downstream implementation source_dependency_tests.rs verifies source client behavior
 // @dependency-end
 
 use crate::source_dependency_graph::{
@@ -17,30 +16,9 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::{Command, ExitStatus};
 
-const GRAPH_COMMANDS: &[&str] = &["build", "status", "query", "context"];
-const GRAPH_CLIENT_COMMANDS: &[&str] = &["status", "query", "context"];
-const GRAPH_RELATIONS: &[&str] = &[
-    "all",
-    "dependency",
-    "owner",
-    "scope",
-    "import",
-    "include",
-    "symbol",
-    "call",
-    "containment",
-    "document",
-    "catalog",
-    "pin",
-    "view",
-    "generated",
-    "submodule",
-    "public",
-];
+const GRAPH_CLIENT_COMMANDS: &[&str] = &["query", "context"];
 const GRAPH_DIRECTIONS: &[&str] = &["outgoing", "incoming", "both"];
-const GRAPH_STATUSES: &[&str] = &["fresh", "incomplete", "stale", "unavailable"];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GraphClientError {
@@ -110,56 +88,6 @@ impl GraphResponse {
             status: "fresh".to_string(),
             payload,
             exit_code: 0,
-        })
-    }
-
-    fn from_payload(
-        command: &str,
-        payload: Value,
-        process_exit_code: Option<i32>,
-    ) -> Result<Self, GraphClientError> {
-        let object = payload
-            .as_object()
-            .ok_or_else(|| GraphClientError::new("graph response must be an object"))?;
-        let schema = object
-            .get("schema")
-            .and_then(Value::as_str)
-            .filter(|value| !value.is_empty())
-            .ok_or_else(|| GraphClientError::new("graph response identity is incomplete"))?;
-        let response_command = object
-            .get("command")
-            .and_then(Value::as_str)
-            .filter(|value| !value.is_empty())
-            .ok_or_else(|| GraphClientError::new("graph response identity is incomplete"))?;
-        let status = object
-            .get("status")
-            .and_then(Value::as_str)
-            .filter(|value| !value.is_empty())
-            .ok_or_else(|| GraphClientError::new("graph response identity is incomplete"))?;
-        if response_command != command {
-            return Err(GraphClientError::new("graph response command mismatch"));
-        }
-        let expected_schema = format!("agent-canon.graph.{command}.v1");
-        if schema != expected_schema {
-            return Err(GraphClientError::new("graph response schema mismatch"));
-        }
-        let exit_code = object
-            .get("exit_code")
-            .and_then(Value::as_i64)
-            .and_then(|value| i32::try_from(value).ok())
-            .ok_or_else(|| GraphClientError::new("graph response exit status mismatch"))?;
-        if process_exit_code.is_some_and(|actual| actual != exit_code) {
-            return Err(GraphClientError::new("graph response exit status mismatch"));
-        }
-        if !GRAPH_STATUSES.contains(&status) {
-            return Err(GraphClientError::new("graph response status is invalid"));
-        }
-        Ok(Self {
-            schema: schema.to_string(),
-            command: command.to_string(),
-            status: status.to_string(),
-            payload,
-            exit_code,
         })
     }
 
@@ -356,11 +284,10 @@ impl GraphResponse {
     }
 }
 
-/// A bound repository client that reads source dependencies directly and calls the graph owner only for explicit persisted operations.
+/// A bound repository client that reads dependency facts directly from source.
 #[derive(Debug, Clone)]
 pub struct GraphClient {
     root: PathBuf,
-    executable: Option<PathBuf>,
 }
 
 impl GraphClient {
@@ -368,49 +295,10 @@ impl GraphClient {
     pub fn new(root: &Path) -> Result<Self, GraphClientError> {
         Ok(Self {
             root: resolve_path(root)?,
-            executable: None,
         })
     }
 
-    /// Bind an explicit external graph executable provider.
-    pub fn with_executable(root: &Path, executable: &Path) -> Result<Self, GraphClientError> {
-        Ok(Self {
-            root: resolve_path(root)?,
-            executable: Some(resolve_path(executable)?),
-        })
-    }
-
-    /// Invoke one explicit persisted graph command and validate its JSON response.
-    pub fn invoke(
-        &self,
-        command: &str,
-        options: &[String],
-    ) -> Result<GraphResponse, GraphClientError> {
-        if !GRAPH_COMMANDS.contains(&command) {
-            return Err(GraphClientError::new(format!(
-                "unsupported graph command: {command}"
-            )));
-        }
-        if let Some(executable) = &self.executable {
-            return self.invoke_external(executable, command, options);
-        }
-        let payload = crate::graph::invoke(&self.root, command, options).map_err(|error| {
-            GraphClientError::new(format!("graph response is not JSON: {error}"))
-        })?;
-        GraphResponse::from_payload(command, payload, None)
-    }
-
-    /// Build one opt-in persisted graph transaction.
-    pub fn build(&self) -> Result<GraphResponse, GraphClientError> {
-        self.invoke("build", &[])
-    }
-
-    /// Read persisted graph status without rebuilding producers.
-    pub fn status(&self) -> Result<GraphResponse, GraphClientError> {
-        self.invoke("status", &[])
-    }
-
-    /// Read a source projection or query persisted graph records.
+    /// Read the complete source dependency projection.
     pub fn query(
         &self,
         path: Option<&str>,
@@ -419,7 +307,7 @@ impl GraphClient {
         depth: i64,
         all_nodes: bool,
     ) -> Result<GraphResponse, GraphClientError> {
-        if !GRAPH_RELATIONS.contains(&relation) {
+        if relation != "dependency" {
             return Err(GraphClientError::new(format!(
                 "unsupported graph relation: {relation}"
             )));
@@ -452,38 +340,13 @@ impl GraphClient {
                 .insert("exit_code".to_string(), json!(0));
             return GraphResponse::from_source_projection("query", payload);
         }
-        let mut options = vec![
-            "--relation".to_string(),
-            relation.to_string(),
-            "--direction".to_string(),
-            direction.to_string(),
-            "--depth".to_string(),
-            depth.to_string(),
-        ];
-        if let Some(path) = path {
-            options.extend(["--path".to_string(), path.to_string()]);
-        }
-        if all_nodes {
-            options.push("--all".to_string());
-        }
-        self.invoke("query", &options)
+        Err(GraphClientError::new(
+            "only complete dependency queries are supported; select context for a path",
+        ))
     }
 
-    /// Read dependency context from source; token context remains an explicit persisted operation.
-    pub fn context(
-        &self,
-        path: &str,
-        token: Option<&str>,
-    ) -> Result<GraphResponse, GraphClientError> {
-        if let Some(token) = token {
-            let options = [
-                "--path".to_string(),
-                path.to_string(),
-                "--token".to_string(),
-                token.to_string(),
-            ];
-            return self.invoke("context", &options);
-        }
+    /// Read dependency context from source.
+    pub fn context(&self, path: &str) -> Result<GraphResponse, GraphClientError> {
         let projection = build_context_projection_default(&self.root, path).map_err(|error| {
             GraphClientError::new(format!("source dependency context failed: {error}"))
         })?;
@@ -493,29 +356,6 @@ impl GraphClient {
             .ok_or_else(|| GraphClientError::new("source context payload must be an object"))?
             .insert("exit_code".to_string(), json!(0));
         GraphResponse::from_source_projection("context", payload)
-    }
-
-    fn invoke_external(
-        &self,
-        executable: &Path,
-        command: &str,
-        options: &[String],
-    ) -> Result<GraphResponse, GraphClientError> {
-        let output = Command::new(executable)
-            .arg("graph")
-            .arg(command)
-            .arg("--root")
-            .arg(&self.root)
-            .arg("--format")
-            .arg("json")
-            .args(options)
-            .output()
-            .map_err(|error| GraphClientError::new(format!("process launch failed: {error}")))?;
-        let payload: Value = serde_json::from_slice(&output.stdout).map_err(|error| {
-            GraphClientError::new(format!("graph response is not JSON: {error}"))
-        })?;
-        let exit_code = process_exit_code(&output.status);
-        GraphResponse::from_payload(command, payload, Some(exit_code))
     }
 }
 
@@ -535,28 +375,24 @@ pub fn run(args: &[String]) -> i32 {
             return 2;
         }
     };
-    let client = match options.executable.as_deref() {
-        Some(executable) => GraphClient::with_executable(&options.root, executable),
-        None => GraphClient::new(&options.root),
-    };
-    let result = client.and_then(|client| match options.command.as_str() {
-        "status" => client.status(),
-        "query" => client.query(
-            options.path.as_deref(),
-            &options.relation,
-            &options.direction,
-            options.depth,
-            options.all_nodes,
-        ),
-        "context" => {
-            let path = options
-                .path
-                .as_deref()
-                .ok_or_else(|| GraphClientError::new("graph context requires --path"))?;
-            client.context(path, options.token.as_deref())
-        }
-        _ => unreachable!("GraphClientCli validates the command"),
-    });
+    let result =
+        GraphClient::new(&options.root).and_then(|client| match options.command.as_str() {
+            "query" => client.query(
+                options.path.as_deref(),
+                &options.relation,
+                &options.direction,
+                options.depth,
+                options.all_nodes,
+            ),
+            "context" => {
+                let path = options
+                    .path
+                    .as_deref()
+                    .ok_or_else(|| GraphClientError::new("graph context requires --path"))?;
+                client.context(path)
+            }
+            _ => unreachable!("GraphClientCli validates the command"),
+        });
     match result.and_then(|response| {
         let exit_code = response.exit_code;
         let payload = response.consumer_payload()?;
@@ -583,12 +419,10 @@ struct GraphClientCli {
     command: String,
     root: PathBuf,
     path: Option<String>,
-    token: Option<String>,
     relation: String,
     direction: String,
     depth: i64,
     all_nodes: bool,
-    executable: Option<PathBuf>,
 }
 
 impl GraphClientCli {
@@ -601,12 +435,10 @@ impl GraphClientCli {
         }
         let mut root = None;
         let mut path = None;
-        let mut token = None;
         let mut relation = "dependency".to_owned();
         let mut direction = "both".to_owned();
         let mut depth = 0_i64;
         let mut all_nodes = false;
-        let mut executable = None;
         let mut format = "json".to_owned();
         let mut index = 1;
         while index < args.len() {
@@ -624,7 +456,6 @@ impl GraphClientCli {
             match option.as_str() {
                 "--root" => root = Some(PathBuf::from(value(&mut index)?)),
                 "--path" => path = Some(value(&mut index)?),
-                "--token" => token = Some(value(&mut index)?),
                 "--relation" => relation = value(&mut index)?,
                 "--direction" => direction = value(&mut index)?,
                 "--depth" => {
@@ -632,7 +463,6 @@ impl GraphClientCli {
                         .parse()
                         .map_err(|_| "graph query depth must be an integer".to_owned())?;
                 }
-                "--executable" => executable = Some(PathBuf::from(value(&mut index)?)),
                 "--format" => format = value(&mut index)?,
                 "--all" => all_nodes = true,
                 "-h" | "--help" => return Err(graph_client_usage()),
@@ -651,35 +481,16 @@ impl GraphClientCli {
             command: command.clone(),
             root,
             path,
-            token,
             relation,
             direction,
             depth,
             all_nodes,
-            executable,
         })
     }
 }
 
 fn graph_client_usage() -> String {
-    "usage: agent-canon graph-client <status|query|context> --root ROOT [--path PATH] [--token TOKEN] [--relation RELATION] [--direction DIRECTION] [--depth N] [--all] [--executable PATH] [--format json]".to_owned()
-}
-
-fn process_exit_code(status: &ExitStatus) -> i32 {
-    match status.code() {
-        Some(code) => code,
-        None => {
-            #[cfg(unix)]
-            {
-                use std::os::unix::process::ExitStatusExt;
-                status.signal().map_or(1, |signal| -signal)
-            }
-            #[cfg(not(unix))]
-            {
-                1
-            }
-        }
-    }
+    "usage: agent-canon graph-client <query|context> --root ROOT [--path PATH] [--relation RELATION] [--direction DIRECTION] [--depth N] [--all] [--format json]".to_owned()
 }
 
 fn resolve_path(path: &Path) -> Result<PathBuf, GraphClientError> {

@@ -13,15 +13,8 @@ SSH key、remote URL、hook path は環境依存なので、repo の正本では
 
 ## 共通手順
 
-bare repo / `post-receive` の共通モデル、push と remote freshness の確認、認証の切り分けは
-[Git Mirroring](knowledge/git_mirroring.md) を参照してください。この note には、次の host 固有値と
-環境別の確認コマンドだけを記録します。
+共通の bare repo、hook、同期・認証確認は [Git Mirroring](knowledge/git_mirroring.md) を参照。
 
 ## 記録する項目
 
-- bare repo path
-- mirror remote 名と URL
-- hook file の場所
-- 前提 credential
-- 手動同期コマンド
-- 失敗時の確認コマンド
+bare repo・remote 名/URL・hook の場所、認証の前提（秘密は記録しない）、手動同期と失敗時の確認コマンド。

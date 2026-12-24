@@ -27,75 +27,80 @@ or cite the existing note when one exists.
 
 ## Indexes
 
-- [Technology bibliography](agent-canon-technology-bibliography.md)
-- [GPT-5.6 ベンチマークと適用範囲](gpt-5.6-benchmark-policy-status.md)
-- [Workflow references](../agents/workflows/workflow-references.md)
+- [AgentCanon Technology Bibliography](agent-canon-technology-bibliography.md)
+  maps implementation and runtime surfaces to consulted technical sources.
+- [GPT-5.6 ベンチマークの適用範囲](gpt-5.6-benchmark-policy-status.md)
+  から、過去の調査と現行規約を区別して参照できます。
+- [Workflow references](../agents/workflows/workflow-references.md) indexes
+  workflow, review, research, and reporting sources.
 
-Record each used source once: URL/DOI, date, supported claim, limits,
-adoption/exclusion and artifact retention decision. Reuse existing notes.
+When a task uses an external source in an answer, report, design, benchmark, or
+workflow rule, record it once in an existing durable source note. At minimum record URL or DOI,
+access date, the claim used, known limitations, adoption or exclusion decision,
+and whether a downloaded artifact was retained or intentionally left outside the
+tracked tree.
 
 ## Source Passages
 
-Material claims need a retrievable version/date and page, section, paragraph,
-line range or timestamp. For OCR locators, identify the artifact and extraction.
-Abstract-only access does not verify full-text support. Use brief original
-excerpts only as permitted; label translations, summaries and interpretations.
-Text matches are not support by themselves. Follow source rights and destination
-visibility for any retained text.
+For each material claim used, record a retrievable passage in the existing source
+note: source version/access date and page, section, paragraph, line range, or
+timestamp as applicable. For extracted PDF/OCR line numbers, identify the retained
+artifact and extraction method so a reader can relate them to the original.
+For example, a claim may point to a paper's version 2, section 3, page 7, with
+the relevant assumption beside it. If only an abstract is accessible, keep
+full-text support unverified.
+
+Keep a short original excerpt when permitted and useful for finding or checking
+the passage. Preserve its wording; label translations, summaries, and
+interpretations. Record enough context to assess support and limitations.
+Text matching alone establishes neither context nor support for a claim.
+Full-text retention and sharing follow the source's permissions and the
+destination's visibility; a locator and a permitted short excerpt may suffice.
 
 ## DOI Metadata Lookup
 
-For a known DOI, use the host's existing route:
+For a known, bare public DOI (begins with `10.`, has a suffix, no whitespace),
+use the host's curl and jq. DOI content negotiation selects the registration agency.
 
 ```bash
-bash tools/analysis/documents/literature_metadata.sh "10.1234/example.doi" \
-  > /tmp/example.csl.json 2> /tmp/example.provenance.md
+doi='10.1234/example.doi'
+encoded=$(jq -ner --arg doi "$doi" '$doi | split("/") | map(@uri) | join("/")')
+url="https://doi.org/$encoded"
+curl --fail --location --silent --show-error --path-as-is \
+  --connect-timeout 10 --max-time 60 --proto '=https' --proto-redir '=https' \
+  --header 'Accept: application/vnd.citationstyles.csl+json' "$url"
 ```
 
-Default DOI content negotiation chooses the agency. Use `--provider crossref`
-only for known Crossref DOI and intended REST lookup; DataCite is not returned.
-The host sends the CSL JSON Accept header with curl, returns unmodified stdout
-and route/DOI/URL/time stderr, and does not fetch full text, discover, cache or
-change runtime networking. Discard stdout on nonzero exit.
+Only for a DOI known to be registered with Crossref and an intended REST
+lookup, set `url="https://api.crossref.org/v1/works/$encoded/transform"` instead.
+Discard response bytes on a nonzero exit; failure does not establish that a
+publication is absent. Record the verified identity, request URL and UTC
+retrieval time in the existing source note when used. Raw JSON is optional and
+metadata is not evidence of a publication's claims. See [Crossref's DOI
+negotiation guide](https://www.crossref.org/documentation/retrieve-metadata/content-negotiation/).
 
-Record checked identity and retrieval in the source note; raw JSON is optional
-and metadata is not claim evidence. See [Crossref negotiation](https://www.crossref.org/documentation/retrieve-metadata/content-negotiation/)
-and [REST API](https://www.crossref.org/documentation/retrieve-metadata/rest-api/)
-(accessed 2026-12-17).
+## Optional PDF / HTML extraction
 
-## Optional PDF / HTML Materialization
-
-For a material claim, a retrievable source URL and passage locator in the
-existing note are usually enough. Materialize PDF or HTML only when retaining
-extracted source text is requested or materially helps later work, and the
-source and destination permissions allow it. Do not capture every page or
-download every consulted source by default.
-
-When materialization is useful, use the existing tool:
+Use the existing note and a passage locator by default. If authorized
+extraction helps locate the passage, use a previously obtained local file.
+Keep source and generated text in an approved external, task-owned directory;
+select a new output path rather than overwriting an existing record.
 
 ```bash
-AGENT_CANON_PARENT_ROOT=/abs/path/to/parent-repository \
-agent-canon reference-materializer --root /abs/path/to/parent-repository \
-  --url "https://example.com/source.pdf" \
-  --input /path/to/downloaded-source.pdf
+# From the approved external work directory:
+pdftotext -layout source.pdf source.pdf.txt
+pandoc --sandbox --from=html --to=plain source.html --output=source.html.txt
+sha256sum source.pdf    # or source.html, when recording a reproducible extract
 ```
 
-AgentCanon extracts HTML titles and text with the Rust
-[html5gum tokenizer](https://docs.rs/html5gum/0.9.2/html5gum/).
-PDF extraction uses `pypdf` through the
-[provider](../tools/runtime/python-provider/README.md) and supports
-`pdftotext`.
+Use the command that matches the actual input. PDF text extraction needs
+Poppler's `pdftotext`; for scanned pages or failed extraction record the
+limitation and check the original passage rather than citing empty output.
+Pandoc reads the local HTML without rendering it as an interactive web page.
 
-`AGENT_CANON_PARENT_ROOT` must name the authenticated Git repository that owns
-the reference output. The materializer has no source-checkout or `$HOME`
-fallback: without this explicit parent capability it fails before creating a
-file. Runtime logs, temporary downloads, and extracted intermediates remain in
-the external runtime root; only the requested Markdown source record is
-published into the parent-owned `references/` tree.
-
-The output is a Markdown file under `references/external/` with source URL,
-kind, retrieval time, content hash, extraction method, and extracted text. HTML
-sources are acceptable when they carry the same source material as the PDF.
-Source recording uses the existing Markdown source note; a URL-capture hook is
-not required. Keep only the passage and artifact detail needed to support the
-claim and reproduce the selected extraction.
+Review the result against the original. If retention is authorized, record
+the URL, retrieval time, format, source SHA-256, extraction method/version and
+passage locator in the existing parent-owned note. Keep only permitted excerpts,
+not whole extracted documents or raw research outputs. No command automatically
+fetches a URL, publishes to GitHub, or writes into the source tree. Existing
+reference records retain their original provenance.

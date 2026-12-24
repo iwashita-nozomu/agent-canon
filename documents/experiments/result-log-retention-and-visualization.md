@@ -4,8 +4,6 @@ contract reference
 responsibility Defines retention and visualization rules for result logs and reports.
 upstream design ../conventions/coding-conventions-logging.md defines JSONL logging conventions
 downstream design experiment-report-style.md defines human-readable experiment reports
-upstream implementation ../../tools/runtime/dispatch/agent-canon/src/result_logs/mod.rs converts JSONL to Markdown and summarizes HLO JSONL
-downstream implementation ../../tools/validation/dependencies/docker_dependency_validator.sh validates runtime support
 @dependency-end
 -->
 
@@ -21,39 +19,74 @@ JSONL and accumulated eval archive branch policy belong to
 
 ## Reader Map
 
-Use this page for result storage and retention; [runtime archive](../runtime/runtime-log-archive.md) owns hook JSONL and accumulated eval branches.
+- Owns storage classes, bundle shape, visualization rules, retention rules, and
+  closeout evidence for result logs and reports.
+- Main path: Storage Classes, Required Bundle Shape, Visualization Rules,
+  Retention Rules, and Closeout Evidence.
+- Read this before deciding where run artifacts, summaries, and images,
+  or report evidence should live.
+- Boundary: external runtime hook JSONL and accumulated eval archive branch
+  policy are owned by [documents/runtime/runtime-log-archive.md](../runtime/runtime-log-archive.md).
 
 ## Storage Classes
 
-`reports/agents/<run-id>/` holds agent workflow evidence and is archived under
-`agent-reports/<repo-key>/<run-id>/`; `reports/` holds project-level checks.
-External hooks/evals/runtime summaries follow [runtime archive](../runtime/runtime-log-archive.md);
-`tests/logs/[YYYYMMDD]-[HHMMSS]/` holds raw test logs, JSONL extracts and exits.
+- `reports/agents/<run-id>/` stores source-repo-local agent workflow evidence,
+  reviews, validation, monitoring, and closeout material. `runtime-log-archive-git
+  sync` copies those run bundles into the external log archive under
+  `agent-reports/<repo-key>/<run-id>/` for accumulated retention.
+- `reports/` stores repo-wide automation reports, dependency reviews, lint
+  reports, merge audits, and other project-level checks.
+- external runtime hook JSONL, accumulated eval reports, Codex runtime summaries,
+  and archived agent run reports live under
+  `.agent-canon/log-archive/...` as defined by
+  [documents/runtime/runtime-log-archive.md](../runtime/runtime-log-archive.md).
+- `experiments/<topic>/result/<run-id>/raw/` is ignored scratch for active raw
+  experiment outputs, JSONL, HLO dumps, and other producer-owned evidence.
+- `experiments/<topic>/result/<run-id>/summary/` stores compact summaries,
+  case records, manifests, snapshots, visualization status, and failure evidence.
+- `experiments/<topic>/result/<run-id>/logs/` stores per-run stdout/stderr,
+  tool, checker, and diagnostic logs that are not the managed wrapper `run.log`.
+- The configured annex worktree stores a selected raw-only archive at
+  `experiments/<topic>/raw/<variant>/<run-id>.tar.gz`. Its embedded manifest
+  records the raw files and checksums of the tracked `summary/summary.json` and
+  `run_manifest.json`. A reader-facing report remains a separate artifact and
+  is not saved into the raw archive by default. Git tracks the archive's annex
+  reference; transfer the payload to and read it back from the configured
+  annex destination.
+- `experiments/<topic>/visualization.py` is the sole topic visualization entry. Its renderer may
+  produce deterministic HTML/SVG/PNG beside the summary artifacts; the default template has no notebook.
+- `experiments/<topic>/report/<run-id>.md` stores the human-readable experiment report.
+- `topic`, `variant`, and `run_name` form the immutable
+  `agentcanon.experiment-run-identity/v2` nested identity in every manifest.
+- `experiments/<topic>/result/LATEST.<variant>.json` and
+  `LATEST.<variant>.md` are the variant-scoped latest-result pointers. The
+  flat result root contains no global `LATEST.json` fallback.
+- Latest selection and the JSON/Markdown pair publication execute under one
+  result-root lock with a variant-specific generation check. An explicit older
+  run cannot overwrite a newer pointer, and a failed second replacement restores
+  the first file so the pair is never left with mixed identities or temporary
+  files. Different variants keep independent pointer pairs.
+- `tests/logs/[YYYYMMDD]-[HHMMSS]/` stores test-run raw logs, JSONL extracts,
+  and exit-code records.
 
-For each `experiments/<topic>/result/<run-id>/`, use ignored `raw/` for producer
-outputs, compact `summary/` for summaries/cases/manifests/snapshots/visualization
-status/failures, and `logs/` for detailed stdout/stderr/tool/diagnostic logs
-besides managed `run.log`. The only visualization entry is topic
-`visualization.py`, not a notebook; the report is `experiments/<topic>/report/<run-id>.md`.
-
-Annex raw-only archive: `experiments/<topic>/raw/<variant>/<run-id>.tar.gz`
-with manifest of raw plus tracked summary/manifest checksums; keep report
-separate. Every manifest has immutable `agentcanon.experiment-run-identity/v2`:
-`topic`, `variant`, `run_name`.
-
-Result pointer pair `LATEST.<variant>.json` and `LATEST.<variant>.md` is
-variant-scoped without global fallback. One result-root lock enforces a
-generation check, prevents an older run overwriting a newer one and restores
-the first rename if the second fails. Variants are independent. Packaging raw
-in a report archive does not change its retention class.
+The location of a file does not change its retention class: wrapping raw
+results in a report archive does not make them reader-facing evidence.
 
 ## Required Bundle Shape
 
-Keep `manifest.json` (identity, command, commit/branch, host/runtime, times,
-versions, raw paths), `summary/summary.json` (pass/fail, metrics and paths),
-`summary/cases.jsonl` (terminal records with typed failures), and when useful
-`events.jsonl` and a short reader entry. Long `*.raw.txt` may be retained under
-the policy below; closeout points to the summary/case report, not raw alone.
+Every retained run directory should contain the smallest useful set below.
+
+- `manifest.json`: run identity, command, commit, branch, host/runtime,
+  start/end time, tool versions, and paths to raw outputs.
+- `summary/summary.json`: compact pass/fail, metrics, counts, and primary artifact paths.
+- `summary/cases.jsonl`: terminal case records and typed failure fields.
+- `events.jsonl`: one JSON object per event or measurement when event-level
+  data is useful.
+- `README.md` or `report.md`: short reader-facing entrypoint when the directory
+  is not obvious from the parent report.
+
+Long raw logs may be retained as `*.raw.txt`, but the closeout evidence must
+point to `summary/summary.json`, `summary/cases.jsonl`, or reader-facing Markdown summary.
 
 ## Visualization Rules
 
@@ -68,22 +101,35 @@ the policy below; closeout points to the summary/case report, not raw alone.
   the rendered artifact.
 - For HLO or compiler dumps, keep a compact JSON summary beside the raw dump.
 
-Canonical helper commands:
+For ad hoc local inspection, select the needed fields with jq. When a Markdown
+table is useful, use Pandoc's CSV reader, not a custom formatter:
 
 ```bash
-tools/bin/agent-canon jsonl-to-md <input.jsonl> <output.md>
-tools/bin/agent-canon summarize-hlo-jsonl <hlo.jsonl> > summary.json
-agent-canon html-artifact-access <report.html>
+set -o pipefail
+jq -nr '(["case","status"], (inputs | [.case,.status])) | @csv' "$selected_jsonl" |
+  pandoc -f csv -t gfm
+```
+
+For HLO metadata counts, query the existing JSONL (bounded input for `-s`):
+
+```bash
+jq -s 'map(select(type == "object" and (.dialect | type == "string"))) |
+  group_by(.dialect) | map({dialect: .[0].dialect, records: length})' "$selected_hlo_jsonl"
+```
+
+These examples are views, not a fixed summary schema or run acceptance. For
+operation counts use the producer's parser and prescribed tally. Do not use failed
+pipeline output, publish raw logs, or pass irrelevant/private columns into a report.
+
+Other helper commands:
+
+```bash
 git annex add <archive-path>
 agent-canon update-latest-result experiments/<topic>/result --variant <variant>
 dot -V
 ```
 
-When an HTML report is produced on an SSH-reached HPC host or inside a container
-on that host, use `tools/runtime/dispatch/agent-canon/src/html_artifact_access.rs` to record the
-`python3 -m http.server` command, SSH tunnel command, and local browser URL. The
-default bind address is `127.0.0.1`; use `--use-container-ip` when serving
-directly from inside a container and tunneling to the container IP.
+For remote HTML reports, follow the [standard SSH viewing procedure](../tools/html_artifact_access.md).
 
 ## Retention Rules
 
@@ -107,27 +153,53 @@ directly from inside a container and tunneling to the container IP.
 
 ### Withdraw experiment code and results
 
-Trace code or a confirmed mathematical/protocol error to execution commit,
-source, config and affected runs/cases. Withdraw their outputs, archive
-copies and dependent summaries, figures and claims in the same change.
-Rebuild mixed outputs from valid runs; repoint both latest files together or
-remove the withdrawn pair. Record cause and run scope in the existing note,
-retaining valid results including measured negative outcomes.
+When removing experiment code, use the recorded execution commit, source path,
+and run configuration to identify results produced by that code. Remove those
+results in the same change as the code. When review confirms a mathematical
+error in the experiment scope, comparison conditions, or implementation,
+trace the error from the agreed definitions and actual execution to the
+affected runs or cases and remove their results at discovery.
+
+Remove the affected run outputs and archive copies, along with dependent
+summaries, aggregates, figures, and claims from reports. Rebuild mixed outputs
+from valid retained runs. Point both latest-result files to verified retained
+results or remove the pair when they still reference a withdrawn run.
+
+Record the cause and affected runs briefly in the existing experiment note.
+Use the archive preservation rules below for valid retained results, including
+correctly measured unfavorable outcomes.
 
 ## Experiment Archive And Summary Retention
 
-Keep active raw in ignored scratch. Retained results need executable commit,
-topic/config/inputs, run command/environment and sufficient logs. Add the
-raw-only archive with `git annex add <archive-path>`; commit metadata/reference,
-transfer via the configured annex destination and verify retrieval independently
-of Git push. Keep `summary.md` in main with retrieval, commit, results and limits.
+Keep active raw logs in ignored scratch. For a result selected for retention,
+preserve the executable source at its recorded commit with the topic/config and
+input identity, command/environment, and logs needed to reproduce or interpret
+the run.
 
-Before closing a branch, verify source/archive retrieval and name any missing
-summary paths in the Issue. Keep shared models, infrastructure and regression
-tests. Closed verification/diagnosis remains distinct from active experiment.
+Compress the selected materials at the topic's archive path, then add the
+archive with `git annex add <archive-path>`. Git commits the annex reference and
+summary metadata, not a bulky raw payload. Transfer the payload through the
+configured annex destination and confirm that it is retrievable; a Git push
+alone does not establish payload transfer.
+
+For retained results, keep the completed `summary.md` in `main` with the
+archive retrieval method, execution commit, results, and limits. Before closing
+the branch, confirm that its retained execution source and archive are
+retrievable and record any missing expected summary paths in the target Issue.
+Keep shared models, helpers, execution infrastructure, and regression tests.
+Closed verification or diagnosis has its own scope and is distinct from an
+active experiment.
 
 ## Closeout Evidence
 
-Record producer command, raw and summary/report locations, visualization if any,
-retention state (`tracked`, `ignored`, `external`, `deleted-after-use`) and the
-consuming reviewer/gate. If raw is deleted, preserve sufficient summary evidence.
+Before user-facing completion, record:
+
+- command used to create the run/log artifact;
+- raw output path;
+- summary/report path;
+- visualization path if one exists;
+- retention decision: `tracked`, `ignored`, `external`, or `deleted-after-use`;
+- reviewer or mechanical gate that consumed the artifact.
+
+If the artifact is deleted after use, the closeout artifact must retain enough
+summary evidence to support the final claim.

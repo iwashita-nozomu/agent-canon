@@ -10,15 +10,11 @@ upstream design ../canonical/skills.md skill canon registry
 
 ## Purpose
 
-`experiments/<topic>/report/<run-id>.md` の reader-facing quality と evidence traceability を確認します。
-report path は `agentcanon.experiment-run-identity/v2` の topic/run_name と一致させ、variant は
-manifest metadataで確認します。別 variant の同名 run や旧 topic-only path を参照しません。
+`experiments/<topic>/report/<run-id>.md` の読みやすさと証拠を確認します。`agentcanon.experiment-run-identity/v2` の topic/run_name と manifest の variant を照合し、同名 run や旧 topic-only path を混ぜません。
 
 ## Use When
 
-- 実験 report を新規作成した
-- 結果の要約や結論を書いた
-- report を close する前
+実験報告を新規作成したとき、要約・結論を更新したとき、終了判断の前。
 
 ## Core References
 
@@ -28,22 +24,12 @@ manifest metadataで確認します。別 variant の同名 run や旧 topic-onl
 
 ## Review criteria
 
-問いに対する結論と判断理由を、対応する実験結果に照らします。比較に必要な対象、指標、
-仮定、検証の範囲を確認し、手順や実行条件は既存の記録を参照します。
-同名のrunやvariantを取り違えると判断が変わる場合は、実行記録から照合します。
+結論を対応する実験に照らし、比較対象・指標・仮定・検証範囲と、参照した実行条件を確認します。
 
 ## Decision States
 
-- `report_rewrite_required`
-  - evidence は足りているが reader-facing 構成や表現が弱い
-- `extra_validation_required`
-  - report を閉じる前に追加の解析や比較が必要
-- `rerun_required`
-  - protocol や run 自体に問題がある
-- `approved`
-  - reader-facing report として閉じてよい
+[既存の判断状態](experiment-change-loop.md#decision-states)を再利用します。構成・表現だけなら文章を修正し、解析・比較が不足なら追加検証、protocol や実行が不適切なら再実行します。
 
 ## Boundary
 
-- 実験の比較妥当性そのものは `critical-review` を併用します。
-- run 設計や rerun loop の進行は [`experiment-lifecycle`](../skills/experiment-lifecycle.md) または [単一変更の反復](experiment-change-loop.md) を使います。
+比較の妥当性は [critical-review](critical-review.md)。実行は [experiment-lifecycle](../skills/experiment-lifecycle.md)、反復は [experiment-change-loop](experiment-change-loop.md)。

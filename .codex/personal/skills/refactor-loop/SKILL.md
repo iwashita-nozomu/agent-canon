@@ -11,10 +11,4 @@ upstream design ../../../../agents/skills/refactor-loop.md owner
 @dependency-end
 -->
 
-# refactor-loop
-
-## Canonical Skill
-
-Canonical workflow and policy: [refactor-loop](../../../../agents/skills/refactor-loop.md).
-
-1. Read the canonical owner before applying this skill.
+Read the [canonical skill](../../../../agents/skills/refactor-loop.md) before applying it.

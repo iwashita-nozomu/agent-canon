@@ -10,7 +10,6 @@ downstream implementation ./issue/config.yml GitHub Issue configuration source.
 downstream implementation ./issue/agentcanon-maintenance.yml maintenance Issue Form source.
 downstream implementation ./issue/eval-capture.yml eval Issue Form source.
 downstream implementation ./pull-request/agent_canon.md AgentCanon PR template source.
-downstream implementation ../../../tools/runtime/dispatch/agent-canon/src/github_workflow_check.rs validates GitHub workflow and PR template conventions.
 @dependency-end
 -->
 
@@ -35,7 +34,7 @@ risk/follow-up の順で記録します。Alternatives / independent review は�
 - intended reader and decision: issue author、PR author/reviewer、maintainer、親repo integrator。
 - what this directory contains: Issue Form YAML、config、AgentCanon PR Markdown source。
 - checked-in surface: standalone AgentCanon の `.github/ISSUE_TEMPLATE/` と `.github/PULL_REQUEST_TEMPLATE/`。
-- validation: YAML parse、`agent-canon docs check`、`tools/bin/agent-canon check-github-workflows --root .`。
+- validation: YAML parse、native Markdown checks、`actionlint` と `zizmor`。
 - lifecycle: checked-in targets、temporary clone、run-local evidence の retention/cleanup owner。
 
 ## 責務
@@ -54,7 +53,7 @@ risk/follow-up の順で記録します。Alternatives / independent review は�
 - **Issue/PR作成者**: source の必須欄と evidence の粒度を確認する。
 - **reviewer / maintainer**: owner、scope、options、acceptance、失敗・cleanup証跡を判断する。
 - **親repo maintainer**: parent-owned regular `.github` content を管理し、AgentCanon source を親rootへ copy/render しない。
-- **GitHub automation owner**: YAML form schema、認識 path、native `check-github-workflows` の結果を確認する。
+- **GitHub automation owner**: YAML form schema、認識 path、既存リンター の結果を確認する。
 
 ## 含む内容
 
@@ -77,13 +76,8 @@ duplicate owner を作らず、source と checked-in standalone targets を同�
 ## 更新と検証
 
 - source の依存header、Issue taxonomy、eval reference、PR workflow referenceを更新する。
-- template / derived repo の AgentCanon PR checklist は parent gate command
-  `make agent-canon-pr-check` を一つだけ公開する。この gate が changed-surface
-  checker route として、対象 surface に対応する検証結果を束ねる。dependency graph
-  などの internal subcommand は `check_agent_canon_pr.sh` の実行責務であり、checklist
-  authority として重複掲載しない。
-- GitHub YAML parse、PandocでのMarkdown整形、`agent-canon docs check`、および gate が呼び出す
-  `tools/bin/agent-canon check-github-workflows --root .` を実行する。
+- template / derived repo の検証は project 自身の CI（定義済みなら `make ci`）に従う。
+- 変更した GitHub workflow は `actionlint` と `zizmor`、Markdown は既存の formatter/linter を直接使う。
 - Maintenance Issue Form は canonical source と checked-in standalone target の
   `name:` 以下を read back し、operational field ID、required flag、表示順の一致を確認する。
 

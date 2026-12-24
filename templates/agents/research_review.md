@@ -7,7 +7,6 @@ upstream design ../../agents/canonical/ARTIFACT_PLACEMENT.md artifact placement 
 @dependency-end
 -->
 
-
 - Run ID: {\{RUN_ID}}
 - Task: {\{TASK}}
 - Owner: {\{OWNER}}
@@ -17,10 +16,6 @@ upstream design ../../agents/canonical/ARTIFACT_PLACEMENT.md artifact placement 
 
 ## Source Quality（source の品質）
 
-<!-- source の品質、関連性、最新性を確認します。 -->
-
 ## Gaps（不足）
-
-<!-- 根拠のない主張、弱い証拠、比較不足を記録します。 -->
 
 {{>decision_approve_revise_escalate}}

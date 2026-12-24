@@ -266,7 +266,6 @@ def _run_topic(
     environment = {
         **os.environ,
         "EXPERIMENT_RUN_DIR": str(run_dir),
-        "EXPERIMENT_RUN_MANIFEST": str(run_dir / "run-manifest.json"),
         "EXPERIMENT_VARIANT": "default",
     }
     if visualization:

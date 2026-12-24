@@ -15,21 +15,12 @@ downstream design adaptive-improvement-loop.md backlog-driven iteration owner
 
 ## Procedure
 
-研究上の問いと対象全体を明らかにし、既存の結果と仮定からどこまで論証できるかを確認します。
-[文献調査](literature-survey.md)で原典と適用範囲を確かめ、数値手法は
-[手法の選択](computational-optimization.md#method-choice)に従って選びます。
-
-判断に必要な観測が残る場合は、[実験](experiment-lifecycle.md#method)で
-どの仮定を確かめるかを示します。既存結果は[実験レビュー](experiment-review.md)
-で条件と主張を照合します。一緒に変えた要素の効果は、実験設計で区別できる範囲で述べます。
+問い・対象・仮定を定め、[文献調査](literature-survey.md)と[手法の選択](computational-optimization.md#method-choice)で既知の範囲を確認します。判断を変える観測に限り[実験](experiment-lifecycle.md#method)を選びます。既存結果と比較条件は[実験レビュー](experiment-review.md)で照合し、同時変更の効果は識別できた範囲だけ述べます。
 
 ## Evidence Reading
 
-再現に必要なソース、条件、実行結果と判断を既存の記録でつなぎます。
-[報告書](report-writing.md)では結果、解釈、結論の適用範囲を区別します。
+ソース、条件、結果、判断を既存の記録でつなぎ、[報告書](report-writing.md)で結果・解釈・適用範囲を分けます。
 
 ### Selection and Final Evaluation
 
-未見条件への一般化を主張するときは、候補選択と停止判断に使ったデータを明示し、
-選択した版を固定して未使用のデータで評価します。結果を見て再調整した場合は
-そのデータも選択に含めます。同一ケースの再検証は既知条件の結果として扱います。
+汎化を主張するなら選択・停止に使ったデータを明示し、版を固定して未使用データで評価します。再調整に使ったデータも選択に含め、同じケースの再検証は既知条件とします。

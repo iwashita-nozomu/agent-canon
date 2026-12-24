@@ -14,10 +14,7 @@ downstream implementation ../../.codex/personal/skills/result-artifact-writeout/
 
 ## Ownership Contract
 
-Use the producing tool's result and the selected storage policy. Keep the raw
-output, status and source revision together. Derive summaries and alternate
-formats from that output. Use unique paths or append-only records. Read back
-saved files and confirm the requested content before reporting their paths.
+採用した保存方針に従い、原出力・状態・版を一緒に保存し、要約や別形式はそこから作ります。一意なパスか追記のみを使い、報告前に要求内容を読み戻します。
 
 ## Destination Rules
 

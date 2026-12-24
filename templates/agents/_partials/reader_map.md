@@ -8,9 +8,7 @@ upstream design ../README.md partial expansion and generated artifact boundary.
 
 ## Reader Map（読者 map）
 
-この artifact は、指定された責務の判断と完了証跡を一つの読者経路で確認するための
-run-local template です。本文を書く前に、次の欄を埋めて reader path と証拠の境界を
-固定します。
+本文の前に、読者・責務・証拠の境界を決めます。
 
 - purpose:
 - intended reader and decision:
@@ -19,7 +17,7 @@ run-local template です。本文を書く前に、次の欄を埋めて reader
 - owner and responsibility boundary:
 - required readback and targeted validation:
 - formatter: Quarto Pandoc GFM writer
-- checker command: `tools/bin/agent-canon docs check <paths...>`
+- checker command: `markdownlint-cli2 <paths...>`
 - post-format source readback:
 - rendered/projection readback identity:
 - lifecycle retention and cleanup owner:

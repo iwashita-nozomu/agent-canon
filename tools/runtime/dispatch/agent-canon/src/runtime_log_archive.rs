@@ -1,18 +1,14 @@
 //! Native host owner for the AgentCanon runtime-log archive.
-mod context_discovery;
 mod github_eval_delivery;
 mod hook_spool;
-mod runtime_event;
 // @dependency-start
 // contract implementation
-// responsibility Owns archive path/identity resolution, bounded Git branch lifecycle, immutable runtime-event publication, and source-bound archive readback.
+// responsibility Owns archive path/identity resolution, bounded Git branch lifecycle, immutable archive publication, and source-bound archive readback.
 // upstream design ../../../../../documents/runtime/runtime-log-archive.md archive branch, spool, publication, and privacy contract
 // upstream design ../../../../../documents/runtime/runtime-log-archive-migration.md explicit legacy source migration contract
 // upstream implementation ../../../../../tools/runtime/dispatch/agent-canon/src/runtime_boundary.rs owns external runtime and spool capabilities
-// upstream implementation ../../../../../tools/runtime/dispatch/agent-canon/src/source_mutation.rs owns exact source deletion capabilities
 // upstream implementation ../../../../../tools/runtime/dispatch/agent-canon/src/log_repository_identity.rs owns stable source identity
 // upstream implementation ../../../../../tools/runtime/dispatch/agent-canon/src/eval_archive_paths.rs owns mounted archive and spool path projection
-// upstream implementation ../../../../../tools/runtime/dispatch/agent-canon/src/report_artifact_checks.rs owns generated report and review checks
 // downstream implementation main.rs exposes the native runtime-log-archive-git CLI
 // downstream implementation ../../../../../bootstrap/host/lifecycle/entrypoint.sh invokes archive-eval on the host adapter
 // downstream implementation ../tests/runtime_log_archive_native.rs validates archive command/output behavior
@@ -29,7 +25,6 @@ use agent_canon::runtime_boundary::{
     resolve_external_artifact_path, RuntimeArtifactBoundary, RuntimeFileLock, RuntimeSpoolBoundary,
     RUNTIME_ROOT_ENV,
 };
-use agent_canon::source_mutation::SourceMutationCapability;
 use cap_fs_ext::{DirExt, FollowSymlinks, OpenOptionsFollowExt};
 use cap_std::ambient_authority;
 use cap_std::fs::{Dir, OpenOptions};
@@ -58,7 +53,6 @@ const GIT_INDEX_LOCK_RETRY_MILLIS: u64 = 1_000;
 const REPO_KEYED_ARCHIVE_FAMILIES: &[&str] = &["agent-reports", "codex-runtime", "hook-runs"];
 const MANAGED_GLOBAL_ARCHIVE_FAMILIES: &[&str] = &["eval-results", "legacy-import", "feedback"];
 const DEFAULT_AGENT_REPORT_DESTINATION: &str = "agent-reports";
-const DEFAULT_AGENT_REPORT_MAX_FILE_BYTES: i64 = 10 * 1024 * 1024;
 const AGENT_REPORT_ARCHIVE_SCHEMA: &str = "agent-report-snapshot.v1";
 const AGENT_REPORT_PROVENANCE_ARCHIVE_SCHEMA: &str = AGENT_REPORT_ARCHIVE_SCHEMA;
 const AGENT_REPORT_PROVENANCE_SCHEMA: &str = "agent-canon-log-report-provenance.v1";
@@ -66,22 +60,17 @@ const REPORT_SNAPSHOT_DIGEST_CHARS: usize = 64;
 const ARCHIVE_TRANSACTION_LOCK_RELATIVE: &str = "locks/archive-transaction.lock";
 
 const COMMANDS: &[&str] = &[
-    "append-context-discovery",
-    "materialize-runtime-event",
     "repo-key",
     "ensure",
     "status",
     "check-clean",
-    "archive-agent-reports",
-    "import-legacy",
-    "import-eval-results",
     "archive-eval",
     "archive-agent-report",
     "push",
     "sync",
 ];
 
-const USAGE: &str = "usage: runtime_log_archive_git.py [-h] [--source-root SOURCE_ROOT] [--canon-root CANON_ROOT] [--remote REMOTE] [--archive-root ARCHIVE_ROOT] [--runtime-root RUNTIME_ROOT] {append-context-discovery,materialize-runtime-event,repo-key,ensure,status,check-clean,archive-agent-reports,import-legacy,import-eval-results,archive-eval,archive-agent-report,push,sync} ...";
+const USAGE: &str = "usage: runtime_log_archive_git.py [-h] [--source-root SOURCE_ROOT] [--canon-root CANON_ROOT] [--remote REMOTE] [--archive-root ARCHIVE_ROOT] [--runtime-root RUNTIME_ROOT] {repo-key,ensure,status,check-clean,archive-eval,archive-agent-report,push,sync} ...";
 
 #[derive(Debug)]
 struct ArchiveError {
@@ -152,33 +141,6 @@ struct ArchivePublicationReceipt {
     dedup_index_sha256: String,
     cursor_sha256: String,
     push_status: String,
-}
-
-#[derive(Clone)]
-struct LegacyImportRecord {
-    source: PathBuf,
-    source_relative: String,
-    destination: Option<String>,
-    byte_count: usize,
-    sha256: String,
-}
-
-struct LegacyImportPlan {
-    family: String,
-    index_path: PathBuf,
-    inventory_sha256: String,
-    records: Vec<LegacyImportRecord>,
-    delete_source: bool,
-}
-
-struct AgentReportArchiveSummary {
-    report_root: PathBuf,
-    destination: PathBuf,
-    files: usize,
-    copied: usize,
-    updated: usize,
-    existing: usize,
-    skipped: usize,
 }
 
 #[derive(Default)]
@@ -322,41 +284,8 @@ fn command_option_specs(
     &'static [&'static str],
 ) {
     match command {
-        "append-context-discovery" => (
-            &[
-                ("--run-id", "run-id"),
-                ("--agent-context-id", "agent-context-id"),
-                ("--turn-id", "turn-id"),
-            ],
-            &[],
-        ),
-        "materialize-runtime-event" => (
-            &[
-                ("--result-family", "result-family"),
-                ("--run-id", "run-id"),
-                ("--gate-id", "gate-id"),
-                ("--base-ref", "base-ref"),
-                ("--unit-id", "unit-id"),
-            ],
-            &[],
-        ),
         "ensure" => (&[], &["--no-fetch"]),
         "status" | "check-clean" => (&[], &["--porcelain"]),
-        "archive-agent-reports" => (
-            &[
-                ("--report-root", "report-root"),
-                ("--destination-prefix", "destination-prefix"),
-                ("--max-file-bytes", "max-file-bytes"),
-            ],
-            &[],
-        ),
-        "import-legacy" | "import-eval-results" => (
-            &[
-                ("--legacy-root", "legacy-root"),
-                ("--destination-prefix", "destination-prefix"),
-            ],
-            &["--delete-source"],
-        ),
         "archive-eval" => (
             &[("--spool-root", "spool-root"), ("--run-id", "run-id")],
             &[],
@@ -373,13 +302,10 @@ fn command_option_specs(
         "sync" => (
             &[
                 ("--message", "message"),
-                ("--report-root", "report-root"),
-                ("--max-file-bytes", "max-file-bytes"),
             ],
             &[
                 "--no-pull",
                 "--no-push",
-                "--no-agent-reports",
                 "--include-main-evals",
             ],
         ),
@@ -455,8 +381,6 @@ fn parse_subcommand_options(
 
 fn required_subcommand_options(command: &str) -> &'static [&'static str] {
     match command {
-        "append-context-discovery" => &["run-id", "agent-context-id", "turn-id"],
-        "materialize-runtime-event" => &["result-family", "run-id", "gate-id", "base-ref"],
         "archive-eval" => &["spool-root", "run-id"],
         "archive-agent-report" => &["report-dir"],
         _ => &[],
@@ -496,23 +420,6 @@ pub(crate) fn run(args: &[String]) -> i32 {
         Err(error) => return print_archive_error(error),
     };
     match parsed.command.as_str() {
-        "append-context-discovery" => match context_discovery::append(&context, &command_options) {
-            Ok(code) => code,
-            Err(error) => {
-                println!("CONTEXT_DISCOVERY_ERROR_CODE={}", error.code);
-                println!("CONTEXT_DISCOVERY_APPEND=fail");
-                1
-            }
-        },
-        "materialize-runtime-event" => match runtime_event::materialize(&context, &command_options)
-        {
-            Ok(code) => code,
-            Err(error) => {
-                println!("RUNTIME_EVENT_ERROR_CODE={}", error.code);
-                println!("RUNTIME_EVENT_MATERIALIZE=fail");
-                1
-            }
-        },
         "repo-key" => command_repo_key(&context),
         "ensure" => command_ensure(&context, command_options.flag("--no-fetch"))
             .unwrap_or_else(print_archive_error),
@@ -522,14 +429,7 @@ pub(crate) fn run(args: &[String]) -> i32 {
             .unwrap_or_else(print_archive_error),
         "archive-eval" => command_archive_eval(&context, &command_options, false)
             .unwrap_or_else(print_archive_error),
-        "import-legacy" => {
-            command_import_legacy(&context, &command_options).unwrap_or_else(print_archive_error)
-        }
-        "import-eval-results" => command_import_eval_results(&context, &command_options)
-            .unwrap_or_else(print_archive_error),
         "archive-agent-report" => command_archive_agent_report(&context, &command_options)
-            .unwrap_or_else(print_archive_error),
-        "archive-agent-reports" => command_archive_agent_reports(&context, &command_options)
             .unwrap_or_else(print_archive_error),
         "push" => command_push(
             &context,
@@ -1896,6 +1796,16 @@ fn prepare_eval_bundle(
         RuntimeArtifactBoundary::for_source(&context.source_root, Some(&runtime_root), false)
             .map_err(|error| ArchiveError::new("eval_spool_invalid", error))?;
     let pairs = eval_bundle_files(spool_root, run_id, &spool_boundary)?;
+    prepare_immutable_archive_pairs(transaction, pairs)
+}
+
+type ArchiveFile = (PathBuf, PathBuf, Vec<u8>);
+
+fn prepare_immutable_archive_pairs(
+    transaction: &PreparedArchiveTransaction,
+    pairs: Vec<ArchiveFile>,
+) -> Result<(Vec<PathBuf>, usize), ArchiveError> {
+    let context = &transaction.context;
     let archive_boundary =
         RuntimeArtifactBoundary::for_source(&context.canon_root, Some(&context.archive_root), true)
             .map_err(|error| ArchiveError::new("archive_root_invalid", error))?;
@@ -1938,6 +1848,48 @@ fn prepare_eval_bundle(
         .map(|(_, path, _)| context.archive_root.join(path))
         .collect::<Vec<_>>();
     Ok((required, new_pairs.len()))
+}
+
+// Issue publication receipts are already staged by the native writer. Only
+// the source repository's own metadata-only receipts enter this transaction.
+// Raw feedback, knowledge, legacy volumes and foreign repository spools are
+// not traversed, copied or removed by this path.
+fn prepare_host_issue_receipts(
+    transaction: &PreparedArchiveTransaction,
+) -> Result<Vec<PathBuf>, ArchiveError> {
+    let context = &transaction.context;
+    let remote = source_remote(&context.source_root)
+        .map_err(|error| ArchiveError::new("source_identity_preflight_failed", error.to_string()))?;
+    let identity = normalize_remote(&remote)
+        .map_err(|error| ArchiveError::new("source_identity_preflight_failed", error.to_string()))?;
+    let Some(repository) = identity.strip_prefix("github.com/") else {
+        return Ok(Vec::new());
+    };
+    let destination = safe_archive_relative_path(&format!("feedback/issue-packets/published/{repository}"))?;
+    let runtime = archive_runtime_root(context)?;
+    let boundary = RuntimeArtifactBoundary::for_source(&context.source_root, Some(&runtime), false)
+        .map_err(|error| ArchiveError::new("private_feedback_spool_invalid", error))?;
+    let source = boundary.resolve(&Path::new("spool/private-feedback").join(&destination))
+        .map_err(|error| ArchiveError::new("private_feedback_spool_invalid", error))?;
+    match fs::symlink_metadata(&source) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) => return Err(ArchiveError::new("private_feedback_spool_invalid", error.to_string())),
+        Ok(metadata) if metadata.is_dir() && !metadata.file_type().is_symlink() => {},
+        Ok(_) => return Err(ArchiveError::new("private_feedback_spool_invalid", "receipt directory")),
+    }
+    let pairs = collect_eval_files(&boundary, &source, &destination)?;
+    for (_, relative, bytes) in &pairs {
+        let value: Value = serde_json::from_slice(bytes)
+            .map_err(|_| ArchiveError::new("private_feedback_receipt_invalid", "receipt JSON"))?;
+        let number = value.get("number").and_then(Value::as_str).unwrap_or_default();
+        if !agent_canon::issue_sync::valid_publication_receipt(&value)
+            || value.get("repository").and_then(Value::as_str) != Some(repository)
+            || *relative != destination.join(format!("{number}.json")) {
+            return Err(ArchiveError::new("private_feedback_receipt_invalid", "receipt identity"));
+        }
+    }
+    let (required, _) = prepare_immutable_archive_pairs(transaction, pairs)?;
+    Ok(required)
 }
 
 fn command_archive_eval(
@@ -2015,604 +1967,6 @@ fn command_archive_eval(
     Ok(if receipt.status == "committed" { 0 } else { 1 })
 }
 
-fn legacy_source_files(
-    root: &Path,
-    eval_results: bool,
-) -> Result<Vec<(PathBuf, String, bool)>, ArchiveError> {
-    let metadata = match fs::symlink_metadata(root) {
-        Ok(metadata) => metadata,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(error) => return Err(ArchiveError::new("legacy_root_invalid", error.to_string())),
-    };
-    if metadata.file_type().is_symlink() || !metadata.is_dir() {
-        return Err(ArchiveError::new(
-            "legacy_root_invalid",
-            format!("legacy root is not a regular directory: {}", root.display()),
-        ));
-    }
-    let mut directories = vec![root.to_path_buf()];
-    let mut files = Vec::new();
-    while let Some(directory) = directories.pop() {
-        let mut entries = fs::read_dir(&directory)
-            .map_err(|error| ArchiveError::new("legacy_root_invalid", error.to_string()))?
-            .collect::<Result<Vec<_>, _>>()
-            .map_err(|error| ArchiveError::new("legacy_root_invalid", error.to_string()))?;
-        entries.sort_by_key(|entry| entry.file_name());
-        for entry in entries.into_iter().rev() {
-            let path = entry.path();
-            let metadata = fs::symlink_metadata(&path)
-                .map_err(|error| ArchiveError::new("legacy_source_invalid", error.to_string()))?;
-            if metadata.file_type().is_symlink() {
-                return Err(ArchiveError::new(
-                    "legacy_source_symlink",
-                    path.display().to_string(),
-                ));
-            }
-            if metadata.is_dir() {
-                directories.push(path);
-                continue;
-            }
-            if !metadata.is_file() {
-                continue;
-            }
-            let relative = path.strip_prefix(root).map_err(|_| {
-                ArchiveError::new("legacy_source_invalid", path.display().to_string())
-            })?;
-            if eval_results {
-                if relative
-                    .components()
-                    .next()
-                    .is_some_and(|component| component.as_os_str() == OsStr::new("hook-runs"))
-                {
-                    continue;
-                }
-            } else if path.extension() != Some(OsStr::new("jsonl")) {
-                continue;
-            }
-            let relative = relative
-                .to_str()
-                .ok_or_else(|| ArchiveError::new("legacy_source_invalid", "path is not UTF-8"))?
-                .replace('\\', "/");
-            files.push((path, relative, true));
-        }
-    }
-    files.sort_by(|left, right| left.1.as_bytes().cmp(right.1.as_bytes()));
-    if eval_results {
-        let hook_notice = root.join("hook-runs/README.md");
-        match fs::symlink_metadata(&hook_notice) {
-            Ok(metadata) if metadata.file_type().is_symlink() => {
-                return Err(ArchiveError::new(
-                    "legacy_source_symlink",
-                    hook_notice.display().to_string(),
-                ));
-            }
-            Ok(metadata) if metadata.is_file() => {
-                files.push((hook_notice, "hook-runs/README.md".to_owned(), false));
-            }
-            Ok(_) => {}
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-            Err(error) => {
-                return Err(ArchiveError::new(
-                    "legacy_source_invalid",
-                    error.to_string(),
-                ));
-            }
-        }
-    }
-    Ok(files)
-}
-
-fn legacy_import_index_path(context: &ArchiveContext) -> PathBuf {
-    context
-        .archive_root
-        .join("legacy-import/import-index.jsonl")
-}
-
-fn legacy_index_contains_inventory(
-    boundary: &RuntimeArtifactBoundary,
-    relative: &Path,
-    inventory_sha256: &str,
-) -> Result<bool, ArchiveError> {
-    let Some(bytes) = boundary
-        .read_bytes(relative)
-        .map_err(|error| ArchiveError::new("legacy_import_index_invalid", error))?
-    else {
-        return Ok(false);
-    };
-    std::str::from_utf8(&bytes)
-        .map_err(|_| ArchiveError::new("legacy_import_index_invalid", "index is not UTF-8"))?;
-    for line in bytes.split(|byte| *byte == b'\n') {
-        if line.iter().all(u8::is_ascii_whitespace) {
-            continue;
-        }
-        let Ok(value) = serde_json::from_slice::<Value>(line) else {
-            continue;
-        };
-        if value.get("inventory_sha256").and_then(Value::as_str) == Some(inventory_sha256) {
-            return Ok(true);
-        }
-    }
-    Ok(false)
-}
-
-fn legacy_record_json(record: &LegacyImportRecord) -> Value {
-    json!({
-        "bytes": record.byte_count,
-        "destination": record.destination,
-        "sha256": record.sha256,
-        "source": record.source_relative,
-    })
-}
-
-fn legacy_import_plan(
-    transaction: &PreparedArchiveTransaction,
-    family: &str,
-    legacy_root: &Path,
-    destination_prefix: &Path,
-    sources: Vec<(PathBuf, String, bool)>,
-    delete_source: bool,
-) -> Result<LegacyImportPlan, ArchiveError> {
-    let context = &transaction.context;
-    let archive_boundary =
-        RuntimeArtifactBoundary::for_source(&context.canon_root, Some(&context.archive_root), true)
-            .map_err(|error| ArchiveError::new("archive_root_invalid", error))?;
-    let mut records = Vec::new();
-    let mut imported = 0;
-    let mut existing = 0;
-    for (source, relative, should_copy) in sources {
-        let payload = read_file_nofollow(&source)?;
-        let destination = should_copy.then(|| {
-            destination_prefix
-                .join(&relative)
-                .to_string_lossy()
-                .replace('\\', "/")
-        });
-        let mut record = LegacyImportRecord {
-            source,
-            source_relative: relative,
-            destination,
-            byte_count: payload.len(),
-            sha256: sha256_hex(&payload),
-        };
-        if let Some(destination) = record.destination.as_deref() {
-            let destination = safe_archive_relative_path(destination)?;
-            let parent = destination.parent().unwrap_or_else(|| Path::new("."));
-            archive_boundary
-                .ensure_directory(parent)
-                .map_err(|error| ArchiveError::new("legacy_archive_write_failed", error))?;
-            if let Some(prior) = archive_boundary
-                .read_bytes(&destination)
-                .map_err(|error| ArchiveError::new("legacy_archive_conflict", error))?
-            {
-                if prior != payload {
-                    return Err(ArchiveError::new(
-                        "legacy_archive_conflict",
-                        format!(
-                            "archive destination already exists with different content: {}",
-                            destination.display()
-                        ),
-                    ));
-                }
-                existing += 1;
-            } else {
-                archive_boundary
-                    .write_once_bytes(&destination, &payload)
-                    .map_err(|error| ArchiveError::new("legacy_archive_write_failed", error))?;
-                imported += 1;
-            }
-            record.destination = Some(destination.to_string_lossy().replace('\\', "/"));
-        }
-        records.push(record);
-    }
-
-    for record in &records {
-        let observed = read_file_nofollow(&record.source)
-            .map_err(|_| ArchiveError::new("legacy_source_changed_before_inventory", ""))?;
-        if observed.len() != record.byte_count || sha256_hex(&observed) != record.sha256 {
-            return Err(ArchiveError::new(
-                "legacy_source_changed_before_inventory",
-                "",
-            ));
-        }
-    }
-    let inventory_records = records.iter().map(legacy_record_json).collect::<Vec<_>>();
-    let inventory = json!({
-        "family": family,
-        "files": inventory_records,
-        "schema": "agent_canon.legacy_import.v1",
-    });
-    let inventory_sha256 = sha256_hex(&canonical_compact_json(&inventory)?);
-    let index_entry = json!({
-        "family": family,
-        "file_count": records.len(),
-        "files": inventory_records,
-        "inventory_sha256": inventory_sha256,
-        "schema": "agent_canon.legacy_import.v1",
-    });
-    let index_path = legacy_import_index_path(context);
-    let index_relative = index_path
-        .strip_prefix(&context.archive_root)
-        .map_err(|_| ArchiveError::new("legacy_import_index_invalid", ""))?;
-    let index_appended = if !records.is_empty()
-        && !legacy_index_contains_inventory(&archive_boundary, index_relative, &inventory_sha256)?
-    {
-        archive_boundary
-            .ensure_directory(index_relative.parent().unwrap_or_else(|| Path::new(".")))
-            .map_err(|error| ArchiveError::new("legacy_import_index_invalid", error))?;
-        let mut line = python_json_bytes(&index_entry)?;
-        line.push(b'\n');
-        let mut updated = archive_boundary
-            .read_bytes(index_relative)
-            .map_err(|error| ArchiveError::new("legacy_import_index_invalid", error))?
-            .unwrap_or_default();
-        updated.extend_from_slice(&line);
-        archive_boundary
-            .atomic_write_bytes(index_relative, &updated, 0o600)
-            .map_err(|error| ArchiveError::new("legacy_import_index_invalid", error))?;
-        true
-    } else {
-        false
-    };
-    if index_appended {
-        git(
-            &context.archive_root,
-            &[
-                "add".to_owned(),
-                "--".to_owned(),
-                "legacy-import".to_owned(),
-            ],
-            true,
-        )?;
-    }
-    print_context(context);
-    println!("RUNTIME_LOG_ARCHIVE_IMPORT_FAMILY={family}");
-    println!("RUNTIME_LOG_ARCHIVE_IMPORT_ROOT={}", legacy_root.display());
-    let copied = records
-        .iter()
-        .filter(|record| record.destination.is_some())
-        .count();
-    let preserved = records.len() - copied;
-    println!("RUNTIME_LOG_ARCHIVE_IMPORT_FILES={copied}");
-    println!("RUNTIME_LOG_ARCHIVE_IMPORT_NEW_FILES={imported}");
-    println!("RUNTIME_LOG_ARCHIVE_IMPORT_EXISTING_FILES={existing}");
-    println!("RUNTIME_LOG_ARCHIVE_IMPORT_SOURCE_DELETIONS={copied}");
-    println!("RUNTIME_LOG_ARCHIVE_IMPORT_SOURCE_PRESERVED={preserved}");
-    println!("RUNTIME_LOG_ARCHIVE_IMPORT_SOURCE_NOT_IMPORTED={preserved}");
-    println!("RUNTIME_LOG_ARCHIVE_IMPORT_INVENTORY_SHA256={inventory_sha256}");
-    if family == "hook-runs" {
-        println!(
-            "RUNTIME_LOG_ARCHIVE_IMPORT_LEGACY_ROOT={}",
-            legacy_root.display()
-        );
-        println!(
-            "RUNTIME_LOG_ARCHIVE_IMPORT_DESTINATION={}",
-            destination_prefix.display()
-        );
-        println!("RUNTIME_LOG_ARCHIVE_IMPORT_FILES={copied}");
-        println!("RUNTIME_LOG_ARCHIVE_IMPORT_NEW_FILES={imported}");
-        println!("RUNTIME_LOG_ARCHIVE_IMPORT_EXISTING_FILES={existing}");
-    } else {
-        println!(
-            "RUNTIME_LOG_ARCHIVE_IMPORT_EVAL_RESULTS_ROOT={}",
-            legacy_root.display()
-        );
-        println!(
-            "RUNTIME_LOG_ARCHIVE_IMPORT_EVAL_RESULTS_DESTINATION={}",
-            destination_prefix.display()
-        );
-        println!("RUNTIME_LOG_ARCHIVE_IMPORT_EVAL_RESULTS_FILES={copied}");
-        println!("RUNTIME_LOG_ARCHIVE_IMPORT_EVAL_RESULTS_NEW_FILES={imported}");
-        println!("RUNTIME_LOG_ARCHIVE_IMPORT_EVAL_RESULTS_EXISTING_FILES={existing}");
-        println!("RUNTIME_LOG_ARCHIVE_IMPORT_EVAL_RESULTS_SOURCE_DELETIONS={copied}");
-        println!("RUNTIME_LOG_ARCHIVE_IMPORT_EVAL_RESULTS_SOURCE_PRESERVED={preserved}");
-        println!("RUNTIME_LOG_ARCHIVE_IMPORT_EVAL_RESULTS_SOURCE_NOT_IMPORTED={preserved}");
-    }
-    let _ = index_appended;
-    Ok(LegacyImportPlan {
-        family: family.to_owned(),
-        index_path,
-        inventory_sha256,
-        records,
-        delete_source,
-    })
-}
-
-fn command_import_legacy(
-    context: &ArchiveContext,
-    options: &CommandOptions,
-) -> Result<i32, ArchiveError> {
-    let legacy_root = options
-        .value("legacy-root")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| context.canon_root.join("agents/evals/results/hook-runs"));
-    let legacy_root = agent_canon::path_resolution::resolve_non_strict(&legacy_root)
-        .map_err(|error| ArchiveError::new("legacy_root_invalid", error))?;
-    let destination_prefix = safe_archive_relative_path(
-        options
-            .value("destination-prefix")
-            .unwrap_or("legacy-import/hook-runs"),
-    )?;
-    if context.archive_root == legacy_root || context.archive_root.starts_with(&legacy_root) {
-        return Err(ArchiveError::new(
-            "legacy_root_invalid",
-            "legacy root cannot be inside the archive clone",
-        ));
-    }
-    let sources = legacy_source_files(&legacy_root, false)?;
-    let transaction = prepare_archive_transaction(context, true, false)?;
-    let plan = legacy_import_plan(
-        &transaction,
-        "hook-runs",
-        &legacy_root,
-        &destination_prefix,
-        sources,
-        options.flag("--delete-source"),
-    )?;
-    finalize_legacy_import(&transaction, &plan, None, false)
-}
-
-fn command_import_eval_results(
-    context: &ArchiveContext,
-    options: &CommandOptions,
-) -> Result<i32, ArchiveError> {
-    let legacy_root = options
-        .value("legacy-root")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| context.canon_root.join("agents/evals/results"));
-    let legacy_root = agent_canon::path_resolution::resolve_non_strict(&legacy_root)
-        .map_err(|error| ArchiveError::new("legacy_root_invalid", error))?;
-    let destination_prefix = safe_archive_relative_path(
-        options
-            .value("destination-prefix")
-            .unwrap_or("legacy-import/eval-results"),
-    )?;
-    if context.archive_root == legacy_root || context.archive_root.starts_with(&legacy_root) {
-        return Err(ArchiveError::new(
-            "legacy_root_invalid",
-            "legacy root cannot be inside the archive clone",
-        ));
-    }
-    let sources = legacy_source_files(&legacy_root, true)?;
-    let transaction = prepare_archive_transaction(context, true, false)?;
-    let plan = legacy_import_plan(
-        &transaction,
-        "eval-results",
-        &legacy_root,
-        &destination_prefix,
-        sources,
-        options.flag("--delete-source"),
-    )?;
-    finalize_legacy_import(&transaction, &plan, None, false)
-}
-
-fn verify_legacy_import_readback(
-    context: &ArchiveContext,
-    commit_oid: &str,
-    plan: &LegacyImportPlan,
-    concrete_records: &[LegacyImportRecord],
-) -> Result<(), ArchiveError> {
-    let index_relative = plan
-        .index_path
-        .strip_prefix(&context.archive_root)
-        .map_err(|_| ArchiveError::new("legacy_readback_mismatch", "index_path"))?;
-    let index_bytes = archive_blob_at(context, commit_oid, index_relative)?;
-    let text = std::str::from_utf8(&index_bytes)
-        .map_err(|_| ArchiveError::new("legacy_readback_mismatch", "index_json"))?;
-    let mut matches = Vec::new();
-    for line in text.lines().filter(|line| !line.trim().is_empty()) {
-        let entry: Value = serde_json::from_str(line)
-            .map_err(|_| ArchiveError::new("legacy_readback_mismatch", "index_json"))?;
-        if entry.get("inventory_sha256").and_then(Value::as_str)
-            == Some(plan.inventory_sha256.as_str())
-        {
-            matches.push(entry);
-        }
-    }
-    if matches.len() != 1 {
-        return Err(ArchiveError::new("legacy_readback_mismatch", "index_entry"));
-    }
-    let expected_records = plan
-        .records
-        .iter()
-        .map(legacy_record_json)
-        .collect::<Vec<_>>();
-    let entry = &matches[0];
-    if entry.get("family").and_then(Value::as_str) != Some(plan.family.as_str())
-        || entry.get("schema").and_then(Value::as_str) != Some("agent_canon.legacy_import.v1")
-        || entry.get("file_count").and_then(Value::as_u64) != Some(expected_records.len() as u64)
-        || entry.get("files").and_then(Value::as_array) != Some(&expected_records)
-    {
-        return Err(ArchiveError::new(
-            "legacy_readback_mismatch",
-            "index_records",
-        ));
-    }
-    let inventory = json!({
-        "family": plan.family,
-        "files": expected_records,
-        "schema": "agent_canon.legacy_import.v1",
-    });
-    if sha256_hex(&canonical_compact_json(&inventory)?) != plan.inventory_sha256 {
-        return Err(ArchiveError::new(
-            "legacy_readback_mismatch",
-            "inventory_digest",
-        ));
-    }
-    for record in concrete_records {
-        let destination = PathBuf::from(record.destination.as_deref().unwrap_or_default());
-        let spec = blob_spec(commit_oid, &destination);
-        let kind = git(
-            &context.archive_root,
-            &["cat-file".to_owned(), "-t".to_owned(), spec],
-            false,
-        )?;
-        if !kind.status.success() || output_text(&kind).trim() != "blob" {
-            return Err(ArchiveError::new(
-                "legacy_readback_mismatch",
-                format!("tree_membership:{}", destination.display()),
-            ));
-        }
-        let remote = archive_blob_at(context, commit_oid, &destination)?;
-        if remote.len() != record.byte_count || sha256_hex(&remote) != record.sha256 {
-            return Err(ArchiveError::new(
-                "legacy_readback_mismatch",
-                format!("blob_digest:{}", destination.display()),
-            ));
-        }
-    }
-    Ok(())
-}
-
-fn source_is_tracked(
-    context: &ArchiveContext,
-    source: &Path,
-) -> Result<Option<PathBuf>, ArchiveError> {
-    let source_root = agent_canon::path_resolution::resolve_non_strict(&context.canon_root)
-        .map_err(|error| ArchiveError::new("source_root_invalid", error))?;
-    let source = agent_canon::path_resolution::resolve_non_strict(source)
-        .map_err(|error| ArchiveError::new("legacy_source_invalid", error))?;
-    let Ok(relative) = source.strip_prefix(&source_root) else {
-        return Ok(None);
-    };
-    let relative = relative.to_path_buf();
-    let output = Command::new("git")
-        .arg("-C")
-        .arg(&source_root)
-        .args(["ls-files", "--error-unmatch", "--"])
-        .arg(&relative)
-        .current_dir(source_root.parent().unwrap_or_else(|| Path::new("/")))
-        .output()
-        .map_err(|error| ArchiveError::new("source_git_unavailable", error.to_string()))?;
-    Ok(output.status.success().then_some(relative))
-}
-
-fn source_delete_capability(source: &Path) -> Result<SourceMutationCapability, ArchiveError> {
-    let parent = source
-        .parent()
-        .ok_or_else(|| ArchiveError::new("legacy_source_delete_failed", "source has no parent"))?;
-    let name = source.file_name().and_then(OsStr::to_str).ok_or_else(|| {
-        ArchiveError::new("legacy_source_delete_failed", "source name is not UTF-8")
-    })?;
-    let capability = json!({
-        "allowed_paths": [name],
-        "purpose": "runtime-legacy-import-source-delete",
-        "authority": "explicit-delete-source",
-    });
-    let capability = serde_json::to_string(&capability)
-        .map_err(|error| ArchiveError::new("legacy_source_delete_failed", error.to_string()))?;
-    SourceMutationCapability::from_json(parent, Some(&capability))
-        .map_err(|error| ArchiveError::new("legacy_source_delete_failed", error.to_string()))
-}
-
-fn delete_source_file(context: &ArchiveContext, source: &Path) -> Result<(), ArchiveError> {
-    let capability = source_delete_capability(source)?;
-    let source = capability
-        .assert_allowed(source)
-        .map_err(|error| ArchiveError::new("legacy_source_delete_failed", error.to_string()))?;
-    if let Some(relative) = source_is_tracked(context, &source)? {
-        let source_root = agent_canon::path_resolution::resolve_non_strict(&context.canon_root)
-            .map_err(|error| ArchiveError::new("source_root_invalid", error))?;
-        let result = Command::new("git")
-            .arg("-C")
-            .arg(&source_root)
-            .args(["rm", "--"])
-            .arg(relative)
-            .current_dir(source_root.parent().unwrap_or_else(|| Path::new("/")))
-            .output()
-            .map_err(|error| ArchiveError::new("legacy_source_delete_failed", error.to_string()))?;
-        if !result.status.success() {
-            return Err(ArchiveError::new(
-                "legacy_source_delete_failed",
-                output_bytes_text(&result.stderr),
-            ));
-        }
-        Ok(())
-    } else {
-        capability
-            .remove_file(&source)
-            .map_err(|error| ArchiveError::new("legacy_source_delete_failed", error.to_string()))
-    }
-}
-
-fn finalize_legacy_import(
-    transaction: &PreparedArchiveTransaction,
-    plan: &LegacyImportPlan,
-    message: Option<&str>,
-    no_pull: bool,
-) -> Result<i32, ArchiveError> {
-    let context = &transaction.context;
-    let concrete = plan
-        .records
-        .iter()
-        .filter(|record| record.destination.is_some())
-        .cloned()
-        .collect::<Vec<_>>();
-    let preserved = plan.records.len() - concrete.len();
-    if !plan.delete_source || plan.records.is_empty() {
-        println!("RUNTIME_LOG_ARCHIVE_IMPORT_DELETED_SOURCE=no");
-        if plan.family == "eval-results" {
-            println!("RUNTIME_LOG_ARCHIVE_IMPORT_EVAL_RESULTS_DELETED_SOURCE=no");
-        }
-        println!("RUNTIME_LOG_ARCHIVE_IMPORT=pass");
-        return Ok(0);
-    }
-    let receipt = publish_prepared_archive(transaction, message, no_pull, false);
-    if receipt.status != "committed" || !receipt.pushed {
-        println!("RUNTIME_LOG_ARCHIVE_IMPORT_DELETED_SOURCE=no");
-        if plan.family == "eval-results" {
-            println!("RUNTIME_LOG_ARCHIVE_IMPORT_EVAL_RESULTS_DELETED_SOURCE=no");
-        }
-        println!("RUNTIME_LOG_ARCHIVE_IMPORT=publication_{}", receipt.status);
-        return Ok(1);
-    }
-    let mut required_paths = vec![plan.index_path.clone()];
-    required_paths.extend(concrete.iter().filter_map(|record| {
-        record
-            .destination
-            .as_ref()
-            .map(|path| context.archive_root.join(path))
-    }));
-    verify_remote_archive_readback(context, &receipt, &required_paths)?;
-    verify_legacy_import_readback(context, &receipt.archive_commit_oid, plan, &concrete)?;
-    for record in &concrete {
-        let payload = read_file_nofollow(&record.source)
-            .map_err(|_| ArchiveError::new("legacy_source_changed_before_finalize", ""))?;
-        if payload.len() != record.byte_count || sha256_hex(&payload) != record.sha256 {
-            return Err(ArchiveError::new(
-                "legacy_source_changed_before_finalize",
-                "",
-            ));
-        }
-    }
-    for record in &concrete {
-        delete_source_file(context, &record.source)?;
-    }
-    println!(
-        "RUNTIME_LOG_ARCHIVE_IMPORT_SOURCE_DELETIONS={}",
-        concrete.len()
-    );
-    println!("RUNTIME_LOG_ARCHIVE_IMPORT_SOURCE_PRESERVED={preserved}");
-    println!("RUNTIME_LOG_ARCHIVE_IMPORT_SOURCE_NOT_IMPORTED={preserved}");
-    println!(
-        "RUNTIME_LOG_ARCHIVE_IMPORT_DELETED_SOURCE={}",
-        if concrete.is_empty() { "no" } else { "yes" }
-    );
-    if plan.family == "eval-results" {
-        println!(
-            "RUNTIME_LOG_ARCHIVE_IMPORT_EVAL_RESULTS_SOURCE_DELETIONS={}",
-            concrete.len()
-        );
-        println!("RUNTIME_LOG_ARCHIVE_IMPORT_EVAL_RESULTS_SOURCE_PRESERVED={preserved}");
-        println!("RUNTIME_LOG_ARCHIVE_IMPORT_EVAL_RESULTS_SOURCE_NOT_IMPORTED={preserved}");
-        println!(
-            "RUNTIME_LOG_ARCHIVE_IMPORT_EVAL_RESULTS_DELETED_SOURCE={}",
-            if concrete.is_empty() { "no" } else { "yes" }
-        );
-    }
-    println!("RUNTIME_LOG_ARCHIVE_IMPORT=pass");
-    Ok(0)
-}
-
 fn command_push(
     context: &ArchiveContext,
     message: Option<&str>,
@@ -2645,17 +1999,6 @@ fn command_sync(context: &ArchiveContext, options: &CommandOptions) -> Result<i3
     if include_main_evals && no_push {
         return Err(ArchiveError::new("main_evals_require_publication", ""));
     }
-    let max_file_bytes = match options.value("max-file-bytes") {
-        Some(value) => value
-            .parse::<i64>()
-            .map_err(|_| ArchiveError::usage("argument --max-file-bytes: invalid int value"))?,
-        None => DEFAULT_AGENT_REPORT_MAX_FILE_BYTES,
-    };
-    let destination_prefix = safe_archive_relative_path(
-        options
-            .value("destination-prefix")
-            .unwrap_or(DEFAULT_AGENT_REPORT_DESTINATION),
-    )?;
     let transaction = prepare_archive_transaction(context, true, false)?;
     let snapshot = hook_spool::snapshot(context)?;
     let ingest = hook_spool::ingest(&transaction, snapshot)?;
@@ -2672,37 +2015,7 @@ fn command_sync(context: &ArchiveContext, options: &CommandOptions) -> Result<i3
         "RUNTIME_LOG_ARCHIVE_SPOOL_DUPLICATES={}",
         ingest.duplicates.len()
     );
-    if !options.flag("--no-agent-reports") {
-        let report_root = options.value("report-root").map(PathBuf::from);
-        let summary = copy_agent_reports_prepared(
-            &transaction,
-            report_root.as_deref(),
-            &destination_prefix,
-            max_file_bytes,
-        )?;
-        println!(
-            "RUNTIME_LOG_ARCHIVE_AGENT_REPORT_ROOT={}",
-            summary.report_root.display()
-        );
-        println!(
-            "RUNTIME_LOG_ARCHIVE_AGENT_REPORT_DESTINATION={}",
-            summary.destination.display()
-        );
-        println!("RUNTIME_LOG_ARCHIVE_AGENT_REPORT_FILES={}", summary.files);
-        println!("RUNTIME_LOG_ARCHIVE_AGENT_REPORT_COPIED={}", summary.copied);
-        println!(
-            "RUNTIME_LOG_ARCHIVE_AGENT_REPORT_UPDATED={}",
-            summary.updated
-        );
-        println!(
-            "RUNTIME_LOG_ARCHIVE_AGENT_REPORT_EXISTING={}",
-            summary.existing
-        );
-        println!(
-            "RUNTIME_LOG_ARCHIVE_AGENT_REPORT_SKIPPED={}",
-            summary.skipped
-        );
-    }
+    let issue_receipts = prepare_host_issue_receipts(&transaction)?;
     let mut receipt =
         publish_prepared_archive(&transaction, options.value("message"), no_pull, no_push);
     receipt.dedup_index_sha256 = ingest.index_sha256.clone();
@@ -2730,6 +2043,10 @@ fn command_sync(context: &ArchiveContext, options: &CommandOptions) -> Result<i3
             return Ok(1);
         }
         _ => {}
+    }
+    if !issue_receipts.is_empty() {
+        verify_remote_archive_readback(context, &receipt, &issue_receipts)?;
+        println!("RUNTIME_LOG_ARCHIVE_HOST_ISSUE_RECEIPTS={}", issue_receipts.len());
     }
     drop(transaction);
     if include_main_evals {
@@ -2904,26 +2221,6 @@ fn report_snapshot_digest(report_dir: &Path, files: &[PathBuf]) -> Result<String
         .collect())
 }
 
-fn should_skip_agent_report(relative: &Path, source: &Path, max_file_bytes: i64) -> bool {
-    if relative.components().any(|component| {
-        component.as_os_str() == OsStr::new(".cache")
-            || component.as_os_str() == OsStr::new("__pycache__")
-            || component.as_os_str() == OsStr::new(".pytest_cache")
-            || component.as_os_str() == OsStr::new(".ruff_cache")
-            || component.as_os_str() == OsStr::new(".mypy_cache")
-    }) {
-        return true;
-    }
-    if relative.file_name().is_some_and(|name| {
-        name == OsStr::new(".active_run") || name == OsStr::new(".mcp_inventory_cache.json")
-    }) {
-        return true;
-    }
-    fs::metadata(source)
-        .map(|metadata| metadata.len() > max_file_bytes.max(0) as u64)
-        .unwrap_or(true)
-}
-
 fn current_timestamp() -> String {
     let now = time::OffsetDateTime::now_utc();
     format!(
@@ -2941,7 +2238,6 @@ fn current_timestamp() -> String {
 fn archive_agent_report_prepared(
     transaction: &PreparedArchiveTransaction,
     report_dir: &Path,
-    max_file_bytes: Option<i64>,
 ) -> Result<(Value, usize, usize, PathBuf, Vec<PathBuf>), ArchiveError> {
     let context = &transaction.context;
     let report_dir = agent_canon::path_resolution::resolve_non_strict(report_dir)
@@ -2961,14 +2257,7 @@ fn archive_agent_report_prepared(
         .and_then(OsStr::to_str)
         .ok_or_else(|| ArchiveError::new("run_id_invalid", report_dir.display().to_string()))?;
     safe_run_id(run_id)?;
-    let mut files = iter_report_files(&report_dir)?;
-    if let Some(max_file_bytes) = max_file_bytes {
-        files.retain(|path| {
-            path.strip_prefix(&report_dir)
-                .map(|relative| !should_skip_agent_report(relative, path, max_file_bytes))
-                .unwrap_or(false)
-        });
-    }
+    let files = iter_report_files(&report_dir)?;
     if files.is_empty() {
         return Err(ArchiveError::new(
             "report_files_missing",
@@ -3128,7 +2417,7 @@ fn command_archive_agent_report(
         ));
     }
     let (manifest, copied, existing, _index_path, _required) =
-        archive_agent_report_prepared(&transaction, &report_dir, None)?;
+        archive_agent_report_prepared(&transaction, &report_dir)?;
     let archive_id = manifest["archive_id"].as_str().unwrap_or_default();
     let run_id = manifest["run_id"].as_str().unwrap_or_default();
     let snapshot_id = manifest["snapshot_id"].as_str().unwrap_or_default();
@@ -3946,159 +3235,6 @@ fn archive_agent_report_provenance(
         serde_json::to_string(&blobs).unwrap_or_else(|_| "{}".to_owned())
     );
     println!("RUNTIME_LOG_ARCHIVE_AGENT_REPORT=pass");
-    Ok(0)
-}
-
-fn copy_agent_reports_prepared(
-    transaction: &PreparedArchiveTransaction,
-    report_root: Option<&Path>,
-    destination_prefix: &Path,
-    max_file_bytes: i64,
-) -> Result<AgentReportArchiveSummary, ArchiveError> {
-    let context = &transaction.context;
-    if destination_prefix != Path::new(DEFAULT_AGENT_REPORT_DESTINATION) {
-        return Err(ArchiveError::new(
-            "agent_report_destination_policy_owned",
-            format!("expected {DEFAULT_AGENT_REPORT_DESTINATION}"),
-        ));
-    }
-    let root = report_root
-        .map(agent_canon::path_resolution::resolve_non_strict)
-        .transpose()
-        .map_err(|error| ArchiveError::new("report_root_invalid", error))?
-        .unwrap_or_else(|| context.source_root.join("reports/agents"));
-    let destination = report_archive_root(context);
-    if context.archive_root == root
-        || context.archive_root.starts_with(&root)
-        || root.starts_with(&context.archive_root)
-    {
-        return Err(ArchiveError::new(
-            "report_root_inside_archive",
-            "agent report root cannot be inside the archive clone",
-        ));
-    }
-    match fs::symlink_metadata(&root) {
-        Err(error) if error.kind() == io::ErrorKind::NotFound => {
-            return Ok(AgentReportArchiveSummary {
-                report_root: root,
-                destination,
-                files: 0,
-                copied: 0,
-                updated: 0,
-                existing: 0,
-                skipped: 0,
-            });
-        }
-        Err(error) => return Err(ArchiveError::new("report_root_invalid", error.to_string())),
-        Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_dir() => {
-            return Err(ArchiveError::new(
-                "report_root_invalid",
-                root.display().to_string(),
-            ));
-        }
-        _ => {}
-    }
-    let mut entries = fs::read_dir(&root)
-        .map_err(|error| ArchiveError::new("report_root_invalid", error.to_string()))?
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(|error| ArchiveError::new("report_root_invalid", error.to_string()))?;
-    entries.sort_by_key(|entry| entry.file_name());
-    let mut summary = AgentReportArchiveSummary {
-        report_root: root,
-        destination,
-        files: 0,
-        copied: 0,
-        updated: 0,
-        existing: 0,
-        skipped: 0,
-    };
-    for entry in entries {
-        let run_dir = entry.path();
-        let metadata = fs::symlink_metadata(&run_dir)
-            .map_err(|error| ArchiveError::new("report_directory_invalid", error.to_string()))?;
-        if metadata.file_type().is_symlink() {
-            return Err(ArchiveError::new(
-                "report_directory_symlink",
-                run_dir.display().to_string(),
-            ));
-        }
-        if !metadata.is_dir() {
-            continue;
-        }
-        let run_files = iter_report_files(&run_dir)?;
-        let eligible = run_files
-            .iter()
-            .filter(|path| {
-                path.strip_prefix(&run_dir)
-                    .map(|relative| !should_skip_agent_report(relative, path, max_file_bytes))
-                    .unwrap_or(false)
-            })
-            .cloned()
-            .collect::<Vec<_>>();
-        summary.skipped += run_files.len().saturating_sub(eligible.len());
-        if eligible.is_empty() {
-            continue;
-        }
-        let (manifest, copied, existing, _, _) =
-            archive_agent_report_prepared(transaction, &run_dir, Some(max_file_bytes))?;
-        summary.files += manifest
-            .get("file_count")
-            .and_then(Value::as_u64)
-            .unwrap_or(0) as usize;
-        summary.copied += copied;
-        summary.existing += existing;
-    }
-    Ok(summary)
-}
-
-fn command_archive_agent_reports(
-    context: &ArchiveContext,
-    options: &CommandOptions,
-) -> Result<i32, ArchiveError> {
-    let report_root = options.value("report-root").map(PathBuf::from);
-    let destination_prefix = safe_archive_relative_path(
-        options
-            .value("destination-prefix")
-            .unwrap_or(DEFAULT_AGENT_REPORT_DESTINATION),
-    )?;
-    let max_file_bytes = match options.value("max-file-bytes") {
-        Some(value) => value
-            .parse::<i64>()
-            .map_err(|_| ArchiveError::usage("argument --max-file-bytes: invalid int value"))?,
-        None => DEFAULT_AGENT_REPORT_MAX_FILE_BYTES,
-    };
-    let transaction = prepare_archive_transaction(context, true, false)?;
-    let summary = copy_agent_reports_prepared(
-        &transaction,
-        report_root.as_deref(),
-        &destination_prefix,
-        max_file_bytes,
-    )?;
-    stage_archive_paths(context)?;
-    print_context(context);
-    println!(
-        "RUNTIME_LOG_ARCHIVE_AGENT_REPORT_ROOT={}",
-        summary.report_root.display()
-    );
-    println!(
-        "RUNTIME_LOG_ARCHIVE_AGENT_REPORT_DESTINATION={}",
-        summary.destination.display()
-    );
-    println!("RUNTIME_LOG_ARCHIVE_AGENT_REPORT_FILES={}", summary.files);
-    println!("RUNTIME_LOG_ARCHIVE_AGENT_REPORT_COPIED={}", summary.copied);
-    println!(
-        "RUNTIME_LOG_ARCHIVE_AGENT_REPORT_UPDATED={}",
-        summary.updated
-    );
-    println!(
-        "RUNTIME_LOG_ARCHIVE_AGENT_REPORT_EXISTING={}",
-        summary.existing
-    );
-    println!(
-        "RUNTIME_LOG_ARCHIVE_AGENT_REPORT_SKIPPED={}",
-        summary.skipped
-    );
-    println!("RUNTIME_LOG_ARCHIVE_AGENT_REPORTS=pass");
     Ok(0)
 }
 

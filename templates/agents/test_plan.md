@@ -7,7 +7,6 @@ upstream design ../../agents/canonical/ARTIFACT_PLACEMENT.md artifact placement 
 @dependency-end
 -->
 
-
 - Run ID: {\{RUN_ID}}
 - Task: {\{TASK}}
 - Owner: {\{OWNER}}
@@ -26,9 +25,7 @@ upstream design ../../agents/canonical/ARTIFACT_PLACEMENT.md artifact placement 
 
 ## Algorithm Contract Before Tests（tests より前の algorithm contract）
 
-テストの expected value や private call sequence を先に固定せず、production design の
-public entrypoint、input domain、state transition/recurrence、invariant、stopping/acceptance、
-typed failure を記録します。
+期待値や private call sequence を先に固定せず、実装契約を下の欄に記録します。
 
 - algorithm contract source:
 - public behavior / observable state:
@@ -67,8 +64,6 @@ typed failure を記録します。
 | --------------- | ----------------- | ---- | --------------- | ------------------ | ------ | ------ |
 
 ## Regression Cases To Keep（保持する regression case）
-
-<!-- 以前壊れた、または再発しやすく durable test にすべき scenario を記録します。 -->
 
 ## Placement Notes（配置メモ）
 

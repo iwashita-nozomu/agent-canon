@@ -1,5 +1,4 @@
 # Issue #910: actionlint owns GitHub Actions language and embedded shell validation.
-# Repository-specific contracts remain in the AgentCanon checker and focused tests.
-# The checker supplies the image-pinned ShellCheck executable explicitly.
+# The CI callers pass ShellCheck explicitly.
 self-hosted-runner:
   labels: []

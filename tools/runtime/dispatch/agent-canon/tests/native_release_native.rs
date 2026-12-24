@@ -424,60 +424,6 @@ fn prepare_cli_uses_the_checked_out_source_and_writes_workflow_outputs() {
     assert!(outputs.contains(&format!("targets=[\"{TARGET}\"]\n")));
 }
 
-#[test]
-fn reproducibility_cli_compares_binary_and_complete_package_file_set() {
-    let fixture = fixture("reproducible-cli");
-    let original_binary = fixture.runtime.join("original-agent-canon");
-    let rebuilt_binary = fixture.runtime.join("rebuilt-agent-canon");
-    fs::write(&original_binary, b"executable bytes\n").unwrap();
-    fs::write(&rebuilt_binary, b"executable bytes\n").unwrap();
-    let rebuilt_packages = fixture.runtime.join("rebuilt-packages");
-    fs::create_dir_all(&rebuilt_packages).unwrap();
-    for entry in fs::read_dir(&fixture.packages).unwrap() {
-        let entry = entry.unwrap();
-        fs::copy(entry.path(), rebuilt_packages.join(entry.file_name())).unwrap();
-    }
-    let compare = || {
-        Command::new(NATIVE)
-            .args([
-                "native-release",
-                "compare-reproducible",
-                "--binary",
-                original_binary.to_str().unwrap(),
-                "--rebuilt-binary",
-                rebuilt_binary.to_str().unwrap(),
-                "--packages",
-                fixture.packages.to_str().unwrap(),
-                "--rebuilt-packages",
-                rebuilt_packages.to_str().unwrap(),
-            ])
-            .output()
-            .unwrap()
-    };
-    let output = compare();
-    assert_cli_success(&output, "compare reproducible package");
-    assert!(String::from_utf8_lossy(&output.stdout).contains("reproduced"));
-    fs::write(&rebuilt_binary, b"different executable bytes\n").unwrap();
-    let output = compare();
-    assert!(!output.status.success());
-    assert!(String::from_utf8_lossy(&output.stderr).contains("independent rebuild differs"));
-    fs::copy(&original_binary, &rebuilt_binary).unwrap();
-    for entry in fs::read_dir(&fixture.packages).unwrap() {
-        let entry = entry.unwrap();
-        let file_name = entry.file_name();
-        let rebuilt = rebuilt_packages.join(&file_name);
-        fs::write(&rebuilt, b"changed archive or checksum bytes\n").unwrap();
-        let output = compare();
-        assert!(!output.status.success());
-        assert!(String::from_utf8_lossy(&output.stderr).contains(&*file_name.to_string_lossy()));
-        fs::remove_file(&rebuilt).unwrap();
-        let output = compare();
-        assert!(!output.status.success());
-        assert!(String::from_utf8_lossy(&output.stderr).contains("package file set differs"));
-        fs::copy(entry.path(), &rebuilt).unwrap();
-    }
-}
-
 #[derive(Default)]
 struct FakeGitHub {
     commands: Vec<Vec<String>>,

@@ -11,10 +11,4 @@ upstream design ../../../../agents/skills/devcontainer-exec.md owner
 @dependency-end
 -->
 
-# devcontainer-exec
-
-## Canonical Skill
-
-Canonical workflow and policy: [devcontainer-exec](../../../../agents/skills/devcontainer-exec.md).
-
-1. Read the canonical owner before applying this skill.
+Read the [canonical skill](../../../../agents/skills/devcontainer-exec.md) before applying it.

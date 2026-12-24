@@ -27,25 +27,22 @@ cd <your-project>
 git status --short --branch
 ```
 
-Use the clone's README, instructions and setup files. Change slug, display
-name, remote, build and execution only as documented; do not invent an
-initializer for an editable clone.
+clone 先の README、指示、setup files に従います。slug、表示名、remote、build、
+実行は文書化された場合だけ設定し、そのまま編集可能なら初期化を追加しません。
 
 ## 2. Run project-owned validation
 
-Run clone-owned validation; read back Git state to record changed paths.
-If no command is documented, say it is unverified; do not substitute another
-template or AgentCanon lifecycle. Local bootstrap is offline; create/push
-a destination only when selected.
+clone 先の validation を使い、Git state から変更理由を確認します。手順がなければ
+未確認として報告し、別 template や AgentCanon lifecycle を代用しません。既定は local/offline、
+destination の作成・push は明示選択時のみ。
 
 ## 3. Optional static seed
 
-When the maintainer chooses [static seed](static-seed-export.md), use one-way export
-against the allowlist, review regular files and `agent-canon-static-seed.json` and run the
-[consumer check](static-seed-export.md#source-free-consumer-validation).
-The consumer owns the resulting files; clone, bootstrap, CI and runtime do
-not regenerate them. The check does not replace build/test or justify adding
-seed files to non-adopters.
+[static seed](static-seed-export.md) を選んだ maintainer は allowlist を一方向 export し、
+regular files と `agent-canon-static-seed.json` をレビューして
+[consumer check](static-seed-export.md#source-free-consumer-validation) を実行します。
+取り込み後は consumer が所有し、clone、bootstrap、CI、runtime で再生成しません。
+この検査は build/test の代替でも、非採用 project に seed を追加する理由でもありません。
 
 ## 4. Live integration is separate
 

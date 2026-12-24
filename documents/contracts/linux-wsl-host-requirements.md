@@ -15,11 +15,13 @@ upstream design ../runtime/bootstrap-runtime.md shared runtime and project depen
 
 ## この文書の読み方
 
-新規 host は対象と必須条件から確認し、使う profile の章だけ参照します。
+この文書は、Linux / WSL2 host の対象、必須条件、推奨設定、WSL2 rule、Docker / container、VS Code、GPU、Codex / agent、置き場の原則を説明します。新しい host を準備するときは対象と必須から読み、devcontainer や GPU を使う場合は該当章へ進みます。macOS と純 Windows native の手順はこの文書の正本対象外です。
 
 ## 1. 対象
 
-Ubuntu などの Linux または WSL2 の開発 host。macOS・Windows native は対象外です。
+- Ubuntu などの Linux host
+- WSL2 上の Linux distro
+- workspace、Docker build、VS Code dev container を扱う開発 host
 
 ## 2. 必須
 
@@ -39,15 +41,24 @@ Ubuntu などの Linux または WSL2 の開発 host。macOS・Windows native �
 
 ## 3. 推奨
 
-workspace、Docker state と build cache は Linux filesystem、Codex/SSH/GitHub CLI の
-設定は Linux home に置きます。Git の利用者情報を設定し、SSH agent を選んだ場合だけ
-現在の `SSH_AUTH_SOCK` を使います。機密素材の配置は下記の原則、VS Code の拡張は
-`.vscode/extensions.json` に従います。
+- WSL2 では repo workspace を ext4 側に置く
+- Docker state と build cache を Linux filesystem 側に置く
+- `~/.codex/` と `~/.ssh/` を Linux 側 home に持つ
+- GitHub CLI を host 側で認証し、`~/.config/gh/` を Linux 側 home に持つ
+- confidential な local Git repo や operator-local material は repository
+  tree ではなく host 側 directory に置き、必要な session だけ
+  `AGENT_CANON_SECRET_DIR` で dev container へ渡す
+- SSH agent を使う場合は `SSH_AUTH_SOCK` が現在の shell で有効な socket を指す
+- `git config user.name` と `git config user.email` を設定する
+- repository 検索には Git 標準の path / `git grep` を使える状態にする
+- VS Code を使う場合は AgentCanon-managed `.vscode/extensions.json` の推奨拡張を入れる
 
 ## 4. WSL2 Rule
 
-WSL2 を主環境にできます。Docker Desktop 連携でも workspace は Linux 側に置き、
-I/O・権限・symlink・大小文字の扱いが異なる Windows drive mount は正本運用に使いません。
+- WSL2 を main 開発環境として使って構いません
+- repo は `/home/...` か `/mnt/wsl/...` のような Linux filesystem 側へ置くことを推奨します
+- `/mnt/c/...` のような Windows drive mount は、I/O、permission、symlink、case sensitivity の点で正本運用にしません
+- Docker Desktop 連携を使う場合でも、workspace は Linux 側 path を既定にします
 
 ## 5. Docker / Container Requirement
 
@@ -69,17 +80,60 @@ I/O・権限・symlink・大小文字の扱いが異なる Windows drive mount �
 
 ## 6. Dev Container / VS Code Requirement
 
-VS Code の推奨拡張は `.vscode/extensions.json`。生成 Compose の既定は workspace
-source-only です。[親 devcontainer の正本](../design/devcontainer/parent-devcontainer-policy.md)
-が任意 profile、mount/forward、credentials、socket、secret、Git および欠落時の扱いを
-定めます。既定起動はそれらの host state に依存せず、network は Compose 自動割当に任せます。
+VS Code を使う場合の既定は次です。
+
+- Dev Containers extension
+- Python extension
+- Jupyter extension
+- Docker extension
+- C/C++ extension
+- CMake Tools extension
+
+正本は AgentCanon-managed root view の `.vscode/extensions.json` です。
+
+dev container は `.devcontainer/` を使います。起動時に generated compose を作り、
+既定 profile は workspace-source-only です。parent environment、host file、host
+credentials、SSH、Docker socket、secret、host runtime state のどれも既定起動の
+前提にしません。これらが host に無い fresh clone / CI runner でも同じ既定 runtime
+を生成します。
+
+- default profile は host GPU/NVIDIA runtime を probe せず、
+  `DEVCONTAINER_GPU_MODE=disabled` を設定し、`DEVCONTAINER_GPU_REQUEST` と
+  `gpus: all` を生成しない
+- GPU が必要な場合の device / driver runtime passthrough は明示的に選択した
+  `gpu-admission` profile の責務とし、profile が選択されない場合は CPU-only の既定起動を
+  継続する。profile が選択されて host capability が無い場合は default へ降格せず
+  fail-closed とする。profile の実装と validation の正本は
+  [`CONTAINER_OPERATIONS.md`](../../CONTAINER_OPERATIONS.md) と
+  [`parent-devcontainer-policy.md`](../design/devcontainer/parent-devcontainer-policy.md)、
+  selector は `.devcontainer/gpu-admission/devcontainer.json`、orchestrator は
+  `.devcontainer/gpu-admission.sh` とする
+- credentials、SSH agent、Docker socket、secret、host git は、それぞれ明示選択した
+  optional profile の対象が存在するときだけ追加する。欠落した host path、socket、
+  directory は mount/forward を行わず、既定 runtime を failure にしない
+- optional profile の名前、target、read-only、fixed secret target の表は
+  [`CONTAINER_OPERATIONS.md`](../../CONTAINER_OPERATIONS.md) と
+  [`parent-devcontainer-policy.md`](../design/devcontainer/parent-devcontainer-policy.md)
+  が所有する。この host contract は同じ表を複製しない
+- subnet / gateway は固定せず、Docker Compose の default network 自動割当に任せる
+
+で動きます。
 
 ## 7. GPU Requirement
 
-既定は CPU-only、GPU probe なし、`DEVCONTAINER_GPU_MODE=disabled`。GPU 実験で
-`gpu-admission` を明示選択したときだけ
-[GPU profile contract](../experiments/gpu-admission-r5-source-packet.md#devcontainer-gpu-admission-profile-composition)
-を適用します。選択済みの GPU capability がなければ既定 profile へ降格しません。
+GPU は必須ではありません。
+
+- CPU-only host:
+  - 既定でサポートします
+- NVIDIA GPU host:
+  - `nvidia-smi` は GPU 実験を明示的に選択する場合だけ確認します。default generator は probe しません
+  - default dev container は GPU を検出しても `gpus: all` を追加せず、`DEVCONTAINER_GPU_MODE=disabled` を出力します
+  - device、driver runtime、shared lock、runtime receipt、GPU scheduler は default の
+    host requirement ではありません。これらを使う場合は明示 `gpu-admission` profile
+    が `nvidia-smi -L`、repository-local user-owned source、primary UID/GID bind、
+    receipt lifecycle、absence/failure semantics を所有します。
+
+GPU が無いこと自体を failure 条件にしません。
 
 ## 8. Codex / Agent Requirement
 

@@ -7,7 +7,6 @@ upstream design ../../agents/canonical/ARTIFACT_PLACEMENT.md artifact placement 
 @dependency-end
 -->
 
-
 - Run ID: {\{RUN_ID}}
 - Task: {\{TASK}}
 - Owner: {\{OWNER}}
@@ -23,8 +22,6 @@ upstream design ../../agents/canonical/ARTIFACT_PLACEMENT.md artifact placement 
 - Why Existing Environment Is Insufficient（既存環境で足りない理由）:
 
 ## Motivation（動機）
-
-<!-- なぜこの tool/environment change が必要で、なければどの workflow が block されるかを記録します。 -->
 
 ## Scope（対象）
 

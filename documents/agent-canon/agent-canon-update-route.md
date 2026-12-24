@@ -29,13 +29,14 @@ For parent migration, use the [source-free runbook](../contracts/derived-repo-bo
 
 ## Runtime and publication boundaries
 
-[Bootstrap](../runtime/bootstrap-runtime.md) owns the external tool runtime.
+[Bootstrap](../runtime/bootstrap-runtime.md) distributes host tools and guidance;
+projects own execution and resource cleanup.
 Git and the standalone PR own source publication; the parent does not import
 a pin or run a source synchronization wrapper.
 
 ## Evidence and closeout
 
 Use the [source publication handoff](source-publication-parent-handoff.md) for
-branch, review and adoption evidence. Read-only inspection must leave source
-unchanged. Lifecycle cleanup uses exact managed identities and must not remove
-unrelated Docker or Codex resources.
+branch, review and adoption evidence. Keep generated evidence and build outputs
+outside source. Read-only inspection leaves source unchanged; cleanup preserves
+unrelated Docker or Codex resources and uses exact task-owned identities.

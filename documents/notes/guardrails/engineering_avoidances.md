@@ -17,11 +17,11 @@ upstream design README.md notes lifecycle index
 ## Avoid
 
 - **根拠なしの実装:** 会話や古いログ・別 worktree の scope を今回の要求に置き換えない。
-  Approved design、実装 packet、trace、test plan と既存資料・コードを確認。衝突を
+  必要な設計、既存資料・コードと検証の根拠を確認。衝突を
   fallback、wrapper、分岐、test 緩和で隠さず担当へ返す。調べて解ける曖昧さは先に調べる。
 - **二重化・越権:** 既存ライブラリ・責務・実入口を見ずに helper、DSL、互換経路を増やさない。
   旧 caller の移行を先送りしない。設計や局所 precedent にない API・設定・識別子、範囲外の
-  fusion や runner 変更を追加しない。欠落 path は parent/source/runtime root を確認して判断。
+  fusion や runner 変更を追加しない。欠落 path は担当プロジェクトや source の実在を確認して判断。
 - **公開先・完了の誤認:** Git の branch・実 remote を確認せず push しない。途中 slice、
   未反映の review、未検証の実装を完了扱いしない。正本と runtime 入口を揃え、必要な
   review、検証、認可済み公開を終える。
@@ -34,8 +34,9 @@ upstream design README.md notes lifecycle index
   断定せず、failure-onset dimension を記録。baseline なし、玩具入力、dense Jacobian で
   trainer 代替・性能優越・スケーラビリティ・一般定理を主張しない。
 - **実験境界の破壊:** コード・protocol・runtime flag を混ぜて効果を測らない。runner、
-  scheduler、GPU slot/env、cleanup、monitoring を topic で再実装せず CPU fallback にも
-  しない。ad hoc path、rename、resume を足さず、raw だけで note/report を省略しない。
+  scheduler、GPU slot/env、cleanup、monitoring はプロジェクトの既存入口や標準ツールに任せ、
+  意図しない CPU fallback は比較結果としない。ad hoc path、rename、resume を足さず、
+  raw だけで note/report を省略しない。
 - **異なる数値経路の混同:** 任意 JAX callable を native で直接動くと見なさない。
   generic、specialized coefficient、export generic を分け、specialized evidence で
   generic 要求を閉じない。Process 間は serializable manifest と reconstruction recipe。

@@ -11,10 +11,4 @@ upstream design ../../../../agents/skills/wiki-publication.md owner
 @dependency-end
 -->
 
-# wiki-publication
-
-## Canonical Skill
-
-Canonical workflow and policy: [wiki-publication](../../../../agents/skills/wiki-publication.md).
-
-1. Read the canonical owner before applying this skill.
+Read the [canonical skill](../../../../agents/skills/wiki-publication.md) before applying it.

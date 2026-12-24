@@ -7,7 +7,6 @@ upstream design ../../agents/canonical/ARTIFACT_PLACEMENT.md artifact placement 
 @dependency-end
 -->
 
-
 - Run ID: {\{RUN_ID}}
 - Task: {\{TASK}}
 - Owner: {\{OWNER}}
@@ -17,10 +16,9 @@ upstream design ../../agents/canonical/ARTIFACT_PLACEMENT.md artifact placement 
 
 ## Scope Review（scope レビュー）
 
-<!-- user intent、acceptance criteria、scope が十分に具体的か確認します。 -->
+<!-- 利用者の意図と受入条件が具体的か確認します。 -->
 
 ## User Request Coverage Review（user request coverage レビュー）
-
 
 ## Source Bucket Review（source bucket レビュー）
 
@@ -45,8 +43,7 @@ upstream design ../../agents/canonical/ARTIFACT_PLACEMENT.md artifact placement 
 | `blocking` | `changes-required` while unresolved |
 | `non-blocking`, `question`, `not-applicable`, `accepted-risk` | visible evidence only; does not force changes |
 
-<!-- management review is one owner gate; specialist checks remain bounded
-validators and do not create duplicate full-review artifacts. -->
+<!-- 管理レビューは一つ。専門検証を別の全面レビューにしません。 -->
 
 ## Context And Library Sweep Review（context と library sweep レビュー）
 

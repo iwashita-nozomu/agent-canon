@@ -11,10 +11,9 @@
 
 use crate::template_bundle::{self, TemplateBundleError};
 use serde_json::{json, Value};
-use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
-use std::fs::{self, OpenOptions};
+use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -848,77 +847,6 @@ where
     Ok(json!({"selected": selected}))
 }
 
-fn directory_files(root: &Path) -> ReleaseResult<BTreeMap<String, PathBuf>> {
-    let mut files = BTreeMap::new();
-    for entry in fs::read_dir(root).map_err(|error| {
-        release_error(format!(
-            "read package directory {}: {error}",
-            root.display()
-        ))
-    })? {
-        let entry =
-            entry.map_err(|error| release_error(format!("read package directory: {error}")))?;
-        let kind = entry
-            .file_type()
-            .map_err(|error| release_error(format!("inspect package file: {error}")))?;
-        if !kind.is_file() {
-            return Err(release_error(
-                "independent rebuild package file set differs",
-            ));
-        }
-        let name = entry
-            .file_name()
-            .into_string()
-            .map_err(|_| release_error("independent rebuild package file set differs"))?;
-        files.insert(name, entry.path());
-    }
-    Ok(files)
-}
-
-fn compare_file(first: &Path, second: &Path, name: &str) -> ReleaseResult<String> {
-    let left = fs::read(first).map_err(|error| release_error(format!("read {name}: {error}")))?;
-    let right = fs::read(second).map_err(|error| release_error(format!("read {name}: {error}")))?;
-    if left != right {
-        return Err(release_error(format!(
-            "independent rebuild differs: {name}"
-        )));
-    }
-    Ok(Sha256::digest(&left)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect())
-}
-
-fn compare_reproducible(options: &BTreeMap<String, Vec<String>>) -> ReleaseResult<Value> {
-    let first_binary = Path::new(required(options, "--binary")?);
-    let second_binary = Path::new(required(options, "--rebuilt-binary")?);
-    let first_packages = Path::new(required(options, "--packages")?);
-    let second_packages = Path::new(required(options, "--rebuilt-packages")?);
-    let first_files = directory_files(first_packages)?;
-    let second_files = directory_files(second_packages)?;
-    if first_files.keys().collect::<Vec<_>>() != second_files.keys().collect::<Vec<_>>() {
-        return Err(release_error("rebuilt package file set differs"));
-    }
-    let binary_name = first_binary
-        .file_name()
-        .and_then(|name| name.to_str())
-        .ok_or_else(|| release_error("native executable path is invalid"))?;
-    let mut records = vec![json!({
-        "path": binary_name,
-        "sha256": compare_file(first_binary, second_binary, binary_name)?,
-    })];
-    for (name, first) in &first_files {
-        let second = second_files
-            .get(name)
-            .ok_or_else(|| release_error("rebuilt package file set differs"))?;
-        records.push(json!({
-            "path": name,
-            "sha256": compare_file(first, second, name)?,
-        }));
-    }
-    Ok(json!({"status": "reproduced", "files": records}))
-}
-
 fn print_json(value: &Value) -> ReleaseResult<()> {
     let output = serde_json::to_string(value)
         .map_err(|_| release_error("native release result could not be serialized"))?;
@@ -926,9 +854,9 @@ fn print_json(value: &Value) -> ReleaseResult<()> {
     Ok(())
 }
 
-/// Native CLI for release planning, artifact selection, reproducibility and publication.
+/// Native CLI for release planning, artifact selection and publication.
 pub fn run(args: &[String]) -> i32 {
-    let result = (|| -> ReleaseResult<(Value, bool)> {
+    let result = (|| -> ReleaseResult<Value> {
         let operation = args
             .first()
             .ok_or_else(|| release_error("native-release operation is required"))?;
@@ -963,19 +891,9 @@ pub fn run(args: &[String]) -> i32 {
                 &["--target"],
                 &["--check-only"],
             ),
-            "compare-reproducible" => (
-                &[
-                    "--binary",
-                    "--rebuilt-binary",
-                    "--packages",
-                    "--rebuilt-packages",
-                ],
-                &[],
-                &[],
-            ),
             "-h" | "--help" | "help" => {
-                println!("Usage: agent-canon native-release <prepare|select-artifacts|publish|compare-reproducible> [options]");
-                return Ok((Value::Null, false));
+                println!("Usage: agent-canon native-release <prepare|select-artifacts|publish> [options]");
+                return Ok(Value::Null);
             }
             _ => return Err(release_error("native-release operation is invalid")),
         };
@@ -1014,28 +932,13 @@ pub fn run(args: &[String]) -> i32 {
                 let mut runner = gh_runner;
                 publish_native_release(&request, &mut runner)?
             }
-            "compare-reproducible" => compare_reproducible(&options)?,
             _ => Value::Null,
         };
-        Ok((value, operation == "compare-reproducible"))
+        Ok(value)
     })();
     match result {
-        Ok((value, true)) => {
-            if let Some(files) = value.get("files").and_then(Value::as_array) {
-                for file in files {
-                    println!(
-                        "reproduced {}  {}",
-                        file.get("sha256")
-                            .and_then(Value::as_str)
-                            .unwrap_or_default(),
-                        file.get("path").and_then(Value::as_str).unwrap_or_default()
-                    );
-                }
-            }
-            0
-        }
-        Ok((value, false)) if value.is_null() => 0,
-        Ok((value, false)) => match print_json(&value) {
+        Ok(value) if value.is_null() => 0,
+        Ok(value) => match print_json(&value) {
             Ok(()) => 0,
             Err(error) => {
                 print_error(&error.to_string());

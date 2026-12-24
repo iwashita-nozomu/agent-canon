@@ -29,12 +29,7 @@ geometry, orientation and assembly order against the source.
 
 ## Source Evidence Routes
 
-For dependency diagrams, use [render-dependency-manifest-graph](../../documents/tools/render_dependency_manifest_graph.md)
-with `--graph-tsv` for existing checker TSV or the default checker input.
-Preserve `--fail-on-broken` when required. Prefer Mermaid for compact
-Markdown diagrams. Render in the
-delivery format and verify relationships, labels, legibility and agreement
-with the surrounding text.
+For dependency diagrams, use [checker evidence and Graphviz](../../documents/tools/render_dependency_manifest_graph.md). Keep checker findings and exit status separate from the picture. Verify relationships, labels and legibility in the delivery format.
 
 ## Optional providers
 

@@ -9,9 +9,7 @@ upstream design ../../../agents/skills/change-review.md conditional security-aud
 
 ## Review Contract（レビュー契約）
 
-レビューは現在の source snapshot、到達可能な input/control path、契約、witness または
-static proof がそろい、owner・実装・validation・publication の判断が変わる finding だけを
-受け付けます。
+採用する指摘は、責務・実装・検証・公開の判断を変え、現行 source・到達経路・契約・witness または static proof に裏付けられるものだけです。
 
 - owner / responsibility と OOP または type boundary:
 - design-to-implementation trace:
@@ -23,5 +21,4 @@ static proof がそろい、owner・実装・validation・publication の判断�
 - independent reviewer と証跡 readback:
 - rejected finding の reason code と evidence reference:
 
-明示的なセキュリティ監査では、`change-review` の Explicit security audit 手順に従い、
-既存の証跡に防御経路・候補の判定・調査範囲を残します。
+明示的なセキュリティ監査は `change-review` に従い、防御経路・判定・調査範囲を記録します。

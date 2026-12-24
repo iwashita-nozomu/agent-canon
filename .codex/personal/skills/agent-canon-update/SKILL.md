@@ -11,10 +11,4 @@ upstream design ../../../../agents/skills/agent-canon-update.md owner
 @dependency-end
 -->
 
-# agent-canon-update
-
-## Canonical Skill
-
-Canonical workflow and policy: [agent-canon-update](../../../../agents/skills/agent-canon-update.md).
-
-1. Read the canonical owner before applying this skill.
+Read the [canonical skill](../../../../agents/skills/agent-canon-update.md) before applying it.

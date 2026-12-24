@@ -20,15 +20,4 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/dependenc
 
 ## Review scope
 
-Identify the source, generated views and consumers for each affected path.
-Compare the intended layout with actual imports, generation commands and
-public entry points. Regenerate deterministic views from the responsible
-source. Resolve conflicting ownership before moving files.
-
-Use [refactor-loop](refactor-loop.md) for implementation changes and
-[document cleanup](document-canon-cleanup.md) for competing descriptions.
-Split documents by reader and responsibility following the
-[document structure rule](../../documents/conventions/common/05_docs.md#文書構造の判断).
-
-Update affected links, registrations and generation inputs. Verify the
-resulting paths, consumer behavior and absence of retired references.
+Resolve owner, generated views and consumers from imports, generation commands and public entry points. [Regenerate and verify](../canonical/CODEX_IMPLEMENTATION.md#5-implementation) from that owner; check links, registrations, inputs and retired references. For implementation use [refactor-loop](refactor-loop.md); for competing descriptions use [document cleanup](document-canon-cleanup.md) and the [document structure rule](../../documents/conventions/common/05_docs.md#文書構造の判断).

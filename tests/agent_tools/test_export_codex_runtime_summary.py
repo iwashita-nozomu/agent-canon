@@ -66,7 +66,12 @@ class ExportCodexRuntimeSummaryTest(unittest.TestCase):
     def setUp(self) -> None:
         self._runtime_temp = tempfile.TemporaryDirectory()
         self._previous_runtime = os.environ.get("AGENT_CANON_RUNTIME_ROOT")
-        runtime = Path(self._runtime_temp.name) / "runtime"
+        root = Path(self._runtime_temp.name)
+        self.source = root / "project"
+        self.canon = root / "agent-canon"
+        self.source.mkdir()
+        self.canon.mkdir()
+        runtime = root / "runtime"
         runtime.mkdir()
         os.environ["AGENT_CANON_RUNTIME_ROOT"] = str(runtime)
 
@@ -77,57 +82,42 @@ class ExportCodexRuntimeSummaryTest(unittest.TestCase):
             os.environ["AGENT_CANON_RUNTIME_ROOT"] = self._previous_runtime
         self._runtime_temp.cleanup()
 
+    def export(self, *args: str) -> subprocess.CompletedProcess[str]:
+        result = subprocess.run(
+            [NATIVE_CLI, "export-codex-runtime-summary", "--source-root",
+             str(self.source), "--canon-root", str(self.canon), *args],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        return result
+
+    def logs(self, history_thread: str, sqlite_thread: str) -> tuple[str, ...]:
+        mounted_log_archive_root(self.canon).mkdir(parents=True)
+        history = self.source.parent / "history.jsonl"
+        sqlite_log = self.source.parent / "logs_2.sqlite"
+        write_history(history, history_thread)
+        write_sqlite(sqlite_log, sqlite_thread)
+        return ("--history-jsonl", str(history), "--sqlite-log", str(sqlite_log),
+                "--recent-days", "5")
+
     def test_exports_idempotent_summary_without_prompt_text(self) -> None:
         """Exporter should write one bounded JSONL summary per unique observation."""
-        with tempfile.TemporaryDirectory() as temp_dir:
-            root = Path(temp_dir)
-            source = root / "project"
-            canon = root / "agent-canon"
-            source.mkdir()
-            canon.mkdir()
-            mounted_log_archive_root(canon).mkdir(parents=True)
-            thread_id = "019e64a8-041d-7080-a5d6-09fa11cc0435"
-            history = root / "history.jsonl"
-            sqlite_log = root / "logs_2.sqlite"
-            write_history(history, thread_id)
-            write_sqlite(sqlite_log, thread_id)
+        subprocess.run(["git", "init", "-q", str(self.source)], check=True)
+        subprocess.run(
+            ["git", "-C", str(self.source), "remote", "add", "origin",
+             "https://github.com/example/runtime-summary-fixture.git"], check=True
+        )
+        thread_id = "019e64a8-041d-7080-a5d6-09fa11cc0435"
+        args = (*self.logs(thread_id, thread_id), "--thread-id", thread_id)
+        first = self.export(*args)
+        second = self.export(*args)
+        records = read_jsonl(reported_path(first, "CODEX_RUNTIME_SUMMARY_OUTPUT"))
+        index = read_jsonl(reported_path(first, "CODEX_RUNTIME_SUMMARY_INDEX"))
 
-            first = run_exporter(
-                source=source,
-                canon=canon,
-                history=history,
-                sqlite_log=sqlite_log,
-                thread_id=thread_id,
-            )
-            second = run_exporter(
-                source=source,
-                canon=canon,
-                history=history,
-                sqlite_log=sqlite_log,
-                thread_id=thread_id,
-            )
-            self.assertEqual(first.returncode, 0, first.stdout + first.stderr)
-            self.assertEqual(second.returncode, 0, second.stdout + second.stderr)
-
-            output = reported_path(first, "CODEX_RUNTIME_SUMMARY_OUTPUT")
-            index_path = reported_path(first, "CODEX_RUNTIME_SUMMARY_INDEX")
-            records = [
-                json.loads(line)
-                for line in output.read_text(encoding="utf-8").splitlines()
-                if line.strip()
-            ]
-            index = [
-                json.loads(line)
-                for line in index_path
-                .read_text(encoding="utf-8")
-                .splitlines()
-                if line.strip()
-            ]
-
-        self.assertEqual(first.returncode, 0, first.stdout + first.stderr)
         self.assertIn("CODEX_RUNTIME_SUMMARY_STATUS=appended", first.stdout)
         self.assertIn("CODEX_RUNTIME_SUMMARY_INDEX_STATUS=appended", first.stdout)
-        self.assertEqual(second.returncode, 0, second.stdout + second.stderr)
         self.assertIn("CODEX_RUNTIME_SUMMARY_STATUS=already-present", second.stdout)
         self.assertIn(
             "CODEX_RUNTIME_SUMMARY_INDEX_STATUS=already-present", second.stdout
@@ -139,7 +129,7 @@ class ExportCodexRuntimeSummaryTest(unittest.TestCase):
         self.assertEqual(record["conversation_id"], thread_id)
         self.assertEqual(record["session_id"], thread_id)
         self.assertEqual(record["thread_id"], thread_id)
-        self.assertEqual(record["source_repo_key"], repo_log_key(source))
+        self.assertEqual(record["source_repo_key"], repo_log_key(self.source))
         self.assertEqual(record["agent_canon_git_head"], "")
         self.assertEqual(record["history"]["entry_count"], 1)
         self.assertEqual(record["sqlite"]["row_count"], 3)
@@ -157,118 +147,27 @@ class ExportCodexRuntimeSummaryTest(unittest.TestCase):
 
     def test_all_threads_exports_discovered_history_and_sqlite_threads(self) -> None:
         """Bulk rescue should export every bounded thread discovered in runtime logs."""
-        with tempfile.TemporaryDirectory() as temp_dir:
-            root = Path(temp_dir)
-            source = root / "project"
-            canon = root / "agent-canon"
-            source.mkdir()
-            canon.mkdir()
-            mounted_log_archive_root(canon).mkdir(parents=True)
-            history_thread = "019e64a8-041d-7080-a5d6-09fa11cc0001"
-            sqlite_thread = "019e64a8-041d-7080-a5d6-09fa11cc0002"
-            history = root / "history.jsonl"
-            sqlite_log = root / "logs_2.sqlite"
-            write_history(history, history_thread)
-            write_sqlite(sqlite_log, sqlite_thread)
+        history_thread = "019e64a8-041d-7080-a5d6-09fa11cc0001"
+        sqlite_thread = "019e64a8-041d-7080-a5d6-09fa11cc0002"
+        result = self.export(*self.logs(history_thread, sqlite_thread), "--all-threads")
+        index_path = reported_path(result, "CODEX_RUNTIME_SUMMARY_INDEX")
+        exported = sorted(path.name for path in (index_path.parent / "chats").iterdir()
+                          if path.is_dir())
+        index_records = read_jsonl(index_path)
 
-            result = subprocess.run(
-                [
-                    NATIVE_CLI,
-                    "export-codex-runtime-summary",
-                    "--source-root",
-                    str(source),
-                    "--canon-root",
-                    str(canon),
-                    "--all-threads",
-                    "--history-jsonl",
-                    str(history),
-                    "--sqlite-log",
-                    str(sqlite_log),
-                    "--recent-days",
-                    "5",
-                ],
-                check=False,
-                capture_output=True,
-                text=True,
-            )
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            index_path = reported_path(result, "CODEX_RUNTIME_SUMMARY_INDEX")
-            output_dir = index_path.parent / "chats"
-            exported = sorted(
-                path.name for path in output_dir.iterdir() if path.is_dir()
-            )
-            index_records = [
-                json.loads(line)
-                for line in index_path
-                .read_text(encoding="utf-8")
-                .splitlines()
-                if line.strip()
-            ]
-
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("CODEX_RUNTIME_SUMMARY_THREADS=2", result.stdout)
         self.assertEqual(exported, [history_thread, sqlite_thread])
         self.assertEqual(len(index_records), 2)
 
     def test_missing_thread_id_skips_without_writing(self) -> None:
         """Hook callers can run exporter safely before CODEX_THREAD_ID exists."""
-        with tempfile.TemporaryDirectory() as temp_dir:
-            root = Path(temp_dir)
-            source = root / "project"
-            canon = root / "agent-canon"
-            source.mkdir()
-            canon.mkdir()
-
-            result = subprocess.run(
-                [
-                    NATIVE_CLI,
-                    "export-codex-runtime-summary",
-                    "--source-root",
-                    str(source),
-                    "--canon-root",
-                    str(canon),
-                    "--thread-id",
-                    "",
-                ],
-                check=False,
-                capture_output=True,
-                text=True,
-            )
-
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        result = self.export("--thread-id", "")
         self.assertIn("CODEX_RUNTIME_SUMMARY=skip", result.stdout)
 
 
-def run_exporter(
-    *,
-    source: Path,
-    canon: Path,
-    history: Path,
-    sqlite_log: Path,
-    thread_id: str,
-) -> subprocess.CompletedProcess[str]:
-    """Run the exporter against test fixtures."""
-    return subprocess.run(
-        [
-            NATIVE_CLI,
-            "export-codex-runtime-summary",
-            "--source-root",
-            str(source),
-            "--canon-root",
-            str(canon),
-            "--thread-id",
-            thread_id,
-            "--history-jsonl",
-            str(history),
-            "--sqlite-log",
-            str(sqlite_log),
-            "--recent-days",
-            "5",
-        ],
-        check=False,
-        capture_output=True,
-        text=True,
-    )
+def read_jsonl(path: Path) -> list[dict]:
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()
+            if line.strip()]
 
 
 def write_history(path: Path, thread_id: str) -> None:

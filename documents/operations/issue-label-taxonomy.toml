@@ -2,12 +2,11 @@
 # contract configuration
 # responsibility Owns canonical GitHub status lifecycle labels for this repository.
 # upstream design ../../agents/internal-routines/github-status-lifecycle.md consumes this mapping.
-# downstream implementation ../../tools/runtime/dispatch/agent-canon/src/github_status_lifecycle.rs validates and uses it.
 # downstream design ./issue-label-taxonomy.md explains this machine-readable owner.
 # @dependency-end
 
-# Canonical AgentCanon status labels. This file is the machine-readable owner;
-# issue-label-taxonomy.md is a reader projection and is never parsed by tools.
+# Canonical AgentCanon status labels. This file is the label owner;
+# issue-label-taxonomy.md is a reader projection.
 
 [status_lifecycle]
 active = "in progress"

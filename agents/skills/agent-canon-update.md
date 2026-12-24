@@ -7,7 +7,7 @@ responsibility Owns editing, publishing, and consuming AgentCanon as a standalon
 upstream design ../../documents/design/agent-canon-bootstrap-tool-runtime.md shared runtime design
 upstream design ../../documents/runtime/bootstrap-runtime.md user lifecycle contract
 upstream implementation ../../bootstrap.sh Host lifecycle entrypoint
-upstream design ../../README.md native CLI CI and release procedure
+upstream design ../../tools/README.md native CLI release procedure
 downstream design ../../documents/runtime/runtime-log-archive.md eval archive owner
 @dependency-end
 -->
@@ -30,8 +30,7 @@ and review the final diff for remaining dependencies.
 
 ## Runtime bootstrap
 
-Use the [installed bootstrap](agent-canon-bootstrap.md#command-shape) for
-shared commands and lifecycle operations. Keep analysis read-only and place
+Use native commands directly; the [installed bootstrap](agent-canon-bootstrap.md#command-shape) distributes the setup and maintains its own archive. Keep analysis read-only and place
 runtime artifacts outside source. For writes, honor the tool's authorized
 root and paths and confirm the resulting changes.
 

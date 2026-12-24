@@ -8,7 +8,6 @@ upstream design ../../documents/design/dependency-manifest-design.md dependency 
 @dependency-end
 -->
 
-
 - Run ID: {\{RUN_ID}}
 - Task: {\{TASK}}
 - Owner: {\{OWNER}}
@@ -55,15 +54,11 @@ upstream design ../../documents/design/dependency-manifest-design.md dependency 
 
 ## User Request Trace Review（user request trace レビュー）
 
-<!-- diff が宣言された clause ID を満たすか、user が要求していない作業へ drift していないか記録します。 -->
-
 ## Dependency Analysis（dependency analysis）
 
 <!-- 依存分析を選択した場合だけ、その既存 route の結果を参照します。通常の review に repo-wide header gate を追加しません。 -->
 
 ## Revision Loop（改訂ループ）
-
-<!-- behavior、owner/design boundary、correctness、validation、publication state を変える accepted finding だけを記録します。rejected hypothesis は reason_code/evidence_ref を保持します。 -->
 
 ## Review Rejection Response Review（reject 応答レビュー）
 
@@ -75,10 +70,6 @@ upstream design ../../documents/design/dependency-manifest-design.md dependency 
 
 ## Follow-Up（後続対応）
 
-<!-- 次の chunk に進む前に implementer が改訂する内容を記録します。 -->
-
 ## Decision（判定）
 
-<!-- Record the selected reviewer decision and finding dispositions. A selected owning gate performs a focused rerun after
-     an accepted behavior, owner-boundary, correctness, validation, or
-     publication change. -->
+<!-- 採否と採用した指摘への対応を記録します。 -->

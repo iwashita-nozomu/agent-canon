@@ -17,11 +17,4 @@ upstream design ../../documents/design/entrypoint-owner-map.md root entrypoint r
 
 ## Cross-surface work
 
-Trace the whole request from public behavior through shared mechanisms,
-consumers, failures and validation. Identify dependencies before dividing work.
-Use [task execution](codex-task-workflow.md) for each complete responsibility,
-including migration and retirement.
-
-Sequence dependent changes. Use [delegation](subagent-bootstrap.md) for
-independent work whose result can be integrated and checked. Review both the
-individual guarantees and their interaction through the public entry points.
+Apply [task execution](codex-task-workflow.md) to each responsibility, with migration and retirement. Divide by actual dependencies: sequence dependent changes, [delegate](subagent-bootstrap.md) independent work, and verify both individual guarantees and their interaction through public entry points.

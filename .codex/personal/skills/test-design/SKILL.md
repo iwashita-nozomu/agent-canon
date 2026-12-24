@@ -11,10 +11,4 @@ upstream design ../../../../agents/skills/test-design.md owner
 @dependency-end
 -->
 
-# test-design
-
-## Canonical Skill
-
-Canonical workflow and policy: [test-design](../../../../agents/skills/test-design.md).
-
-1. Read the canonical owner before applying this skill.
+Read the [canonical skill](../../../../agents/skills/test-design.md) before applying it.

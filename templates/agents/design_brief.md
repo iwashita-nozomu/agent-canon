@@ -8,21 +8,14 @@ upstream design ../../documents/design/dependency-manifest-design.md dependency 
 @dependency-end
 -->
 
-
 - Run ID: {\{RUN_ID}}
 - Task: {\{TASK}}
 - Owner: {\{OWNER}}
 
 ## Reader Map（読者 map）
 
-この template は implementation-facing な detailed design packet を所有します。handoff 前に
-goal、abstract design frame、Failure Cause And Conflict Intent の evidence/owner と escalation/rejection
-evidence、Alternatives And Independent Review の evidence、reuse survey、requirement packet、implementation
-source packet、side-effect map、reader path、clause mapping、file-by-file design、trace、naming
-plan、validation、rollback、risk を埋めます。unresolved responsibility、naming、validation、
-API-shape claim を owning review gate が判定できない場合だけ detailed design review を選択します。
-selected gate の判定後、implementation worker はこれを source packet として使い、unresolved gap
-は local implementation judgment ではなく owning design route に戻します。
+実装へ渡す詳細設計です。担当レビューだけで決められない責務・命名・検証・API の主張が
+残る場合に詳細設計レビューを選びます。未解決の設計判断は実装者に委ねず、設計担当へ戻します。
 
 ## Design Review Handoff（design review handoff）
 
@@ -40,11 +33,9 @@ selected gate の判定後、implementation worker はこれを source packet �
 
 ## Goals（目標）
 
-<!-- implementation-facing な言葉で design goal を記述します。implementation が従う design document を作ることが目標です。 -->
-
 ## Abstract Design Frame（抽象 design frame）
 
-<!-- file や patch を選ぶ前に、abstract responsibility model、concept graph、non-goal、future extension layer、evaluation axis、既存 canonical surface との関係を記述します。implementation slice は最寄りの file、helper、finding だけから選ばず、この frame から導出します。 -->
+<!-- 下の責務モデルから実装範囲を導きます。 -->
 
 <!-- Packet entry: entry_id=abstract-design-frame。active packet の responsibility_id と exact clause_refs、owner_refs、source_refs、dependency_refs、output_refs、reviewer_refs を記録し、prose から推論しません。 -->
 
@@ -96,10 +87,9 @@ selected gate の判定後、implementation worker はこれを source packet �
 
 ## Existing Code And Docs To Reuse（再利用する既存 code/docs）
 
-<!-- 再利用または mirror すべき local module、helper、test、doc、naming pattern を列挙します。標準の Markdown link と短い説明で、各 source が設計判断をどう支えるかを示します。 -->
+<!-- 再利用するソースと設計判断の関係をリンクで示します。 -->
 
 ## Upstream Requirement Packet（upstream 要件 packet）
-
 
 ## Installed Libraries And Existing Implementation Survey（library と既存実装の調査）
 
@@ -107,14 +97,13 @@ selected gate の判定後、implementation worker はこれを source packet �
 
 ## Implementation Source Packet（implementation source packet）
 
-
 <!-- semantic delta がある場合は run-local semantic_responsibility_contract.toml instance を含めます。reusable template から生成し、implementation 前に読みます。 -->
 
 <!-- Packet entry: entry_id=implementation-source-packet。exact active-packet reference、selected graph-packet identity、materialization reader、entry:abstract-design-frame への dependency を保持します。 -->
 
 ## Design Side-Effect Map（design side-effect map）
 
-<!-- 各 major design decision が影響する downstream implementation、document、workflow、prompt/config、validation、dependency-manifest、user-facing surface を列挙します。各 item を Abstract Design Frame responsibility、request clause ID、reuse precedent、owner stage、review gate、validation または test-plan item に接続します。 -->
+<!-- 各判断の波及先を列挙し、責務・要求・根拠・担当・レビュー・検証に対応付けます。 -->
 
 <!-- Packet entry: entry_id=design-side-effect-map。exact active-packet reference と entry:abstract-design-frame への dependency を保持します。 -->
 
@@ -123,8 +112,6 @@ selected gate の判定後、implementation worker はこれを source packet �
 <!-- task 後も tracked に残せる唯一の canonical design-document path と implementation path を記載します。削除または作成禁止の non-canonical draft、snapshot、backup file、copied implementation、mirrored directory、parallel design doc をすべて列挙します。durable product state は current tree head だけだと明記します。 -->
 
 ## Patterns And Writing Style To Mirror（mirror する pattern と文体）
-
-<!-- implementation が従う既存の coding/documentation style を記録します。 -->
 
 ## Reader Path And Term Introduction（読者経路と用語導入）
 
@@ -150,8 +137,4 @@ selected gate の判定後、implementation worker はこれを source packet �
 
 ## Validation And Rollback Plan（validation と rollback 計画）
 
-<!-- design の validation 方法と rollback または alternate route path を記述します。 -->
-
 ## Risks（リスク）
-
-<!-- tradeoff、既知の risk、alternate route option を記録します。 -->

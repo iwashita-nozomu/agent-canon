@@ -30,7 +30,6 @@ files = [
   ".codex/agents/manager_reviewer.toml",
   ".codex/agents/ml_science_reviewer.toml",
   ".codex/agents/notation_definition_reviewer.toml",
-  ".codex/agents/oop_readability_reviewer.toml",
   ".codex/agents/plan_reviewer.toml",
   ".codex/agents/project_reviewer.toml",
   ".codex/agents/prompt_config_reviewer.toml",
