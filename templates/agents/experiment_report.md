@@ -7,7 +7,6 @@ upstream design ../../agents/canonical/ARTIFACT_PLACEMENT.md artifact placement 
 @dependency-end
 -->
 
-
 - Run ID: {\{RUN_ID}}
 - Task: {\{TASK}}
 - Owner: {\{OWNER}}
@@ -15,11 +14,7 @@ upstream design ../../agents/canonical/ARTIFACT_PLACEMENT.md artifact placement 
 
 ## Reader Map（読者 map）
 
-この template は 1 つの experiment report の構造を所有します。question、protocol、results、
-interpretation、limitations、reproducibility record、AI Assistance（該当時）、artifacts、
-critical review の順に埋め、
-abstract は最後に書きます。run-scoped empirical evidence に使い、durable policy、workflow
-change、根拠のない conclusion を昇格させる場所にはしません。
+一つの実験の観測結果を記録し、abstract は最後に書きます。恒久的な方針・手順変更・根拠のない結論はここで確定しません。
 
 ## Contract Readback（契約 readback）
 

@@ -11,9 +11,7 @@ downstream implementation ../experiments/_template/provenance.toml machine-reada
 
 # Templates
 
-このディレクトリは、reader-facing な canonical template の owner です。filename は英語、
-本文は日本語とし、実値は各利用 repo、topic、host、GitHub event へ投影します。実値を
-この階層へ戻して別の正本にしません。
+様式の正本です。ファイル名は英語、本文は日本語。実値は利用先が所有します。
 
 ## 含む内容
 
@@ -26,26 +24,16 @@ downstream implementation ../experiments/_template/provenance.toml machine-reada
 | GitHub Issue | `github/issue/*.yml` | GitHub Issue Form YAML | observed facts、reproduction、owner、impact、options、acceptance、non-goal |
 | GitHub PR | [github/pull-request/agent_canon.md](github/pull-request/agent_canon.md) | GitHub Markdown template | essence、dependency closure、head/review/validation/artifact/cleanup evidence |
 
-GitHub template の canonical source と更新対象は [GitHub templates](github/README.md) を参照します。GitHub が実際に認識する
-standalone AgentCanon の `.github/ISSUE_TEMPLATE/` と `.github/PULL_REQUEST_TEMPLATE/`
-は source と同時更新する checked-in targets であり、手作業の第二正本ではありません。
-Template / derived parent の `.github` target は parent-owned regular content として
-保持し、AgentCanon source から反映しません。GitHub semantic validation は
-`actionlint` と `zizmor` を使用します。
+[GitHub 様式](github/README.md) に従い、standalone の対応ファイルと同時更新します。
+派生先の `.github` は派生先が所有します。workflow の検証は `actionlint` と `zizmor` を使います。
 
 ## Remote Execution
 
-- `remote_execution_target.template.toml`
-  - 手動登録する SSH target の template
-- `remote_execution_repo.template.toml`
-  - repo ごとの clone URL と runtime profile の template
+SSH 接続先は `remote_execution_target.template.toml`、clone URL と実行 profile は `remote_execution_repo.template.toml` を使います。
 
 ## Server Host
 
-- [server_host_inventory.template.md](server_host_inventory.template.md)
-  - main server host の inventory と readiness gap を記録する template
-- `server_runtime_layout.template.toml`
-  - main server host の path、mount、builder 前提を記録する template
+[インベントリ](server_host_inventory.template.md) に準備状況、`server_runtime_layout.template.toml` に path・mount・builder を記録します。
 
 ## Rule
 

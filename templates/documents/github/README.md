@@ -15,45 +15,19 @@ downstream implementation ./pull-request/agent_canon.md AgentCanon PR template s
 
 # GitHub template source（GitHub template の正本）
 
-このディレクトリが standalone AgentCanon の GitHub template の唯一の canonical owner
-です。GitHub が認識する path と format は、checked-in AgentCanon 自身の
-`.github/ISSUE_TEMPLATE/` と `.github/PULL_REQUEST_TEMPLATE/` へ投影した結果であり、
-そこを直接編集しません。Template / derived parent の `.github` は parent-owned regular
-content であり、ここから投影しません。
+standalone AgentCanon の Issue/PR 様式の正本です。対応先は下表のファイルで、派生先の .github は派生先が所有します。
 
 ## Reader Map
 
-この README は、Issue/PR source、standalone の checked-in target、owner、cleanup の境界を
-最初に説明します。Maintenance Issue は発生事象、変更目的、作業進捗、残作業、更新
-blocker を current snapshot として先に示し、詳細 evidence 欄へ接続します。PR の本文は
-concise な PR Essence、canonical route、changed-surface validation、mutation authority、
-risk/follow-up の順で記録します。Alternatives / independent review は実際の選択肢または
-リスクがある場合だけ記録します。
-
-- purpose: GitHub Issue/PR source を一つの canonical path で提供する。
-- intended reader and decision: issue author、PR author/reviewer、maintainer、親repo integrator。
-- what this directory contains: Issue Form YAML、config、AgentCanon PR Markdown source。
-- checked-in surface: standalone AgentCanon の `.github/ISSUE_TEMPLATE/` と `.github/PULL_REQUEST_TEMPLATE/`。
-- validation: YAML parse、native Markdown checks、`actionlint` と `zizmor`。
-- lifecycle: checked-in targets、temporary clone、run-local evidence の retention/cleanup owner。
+作成者は下表の様式を用い、保守担当は [更新と検証](#更新と検証) で source と standalone target の一致を確認します。
 
 ## 責務
 
-- Issue Form YAML と PR Markdown の必須 evidence 欄を正本として定義する。
-- Maintenance Issue の operational current snapshot を、発生事象、変更目的、進捗、残作業、
-  blocked operation と解除条件の一つの reader route として定義する。
-- AgentCanon 自身の `.github` checked-in targets の対応を明示する。親rootへの projection は定義しない。
-- Issue taxonomy、eval capture、PR workflow、GitHub subtree instructions を同じ reader
-  pathへ接続する。
-- GitHub schema と認識 path を保ち、canonical source と checked-in standalone target を
-  同じ変更で更新する。
+必須欄、GitHub の認識 path、現在の状態と証拠の記録を定義します。分類と PR 手順は各正本に従います。
 
 ## 読者 map
 
-- **Issue/PR作成者**: source の必須欄と evidence の粒度を確認する。
-- **reviewer / maintainer**: owner、scope、options、acceptance、失敗・cleanup証跡を判断する。
-- **親repo maintainer**: parent-owned regular `.github` content を管理し、AgentCanon source を親rootへ copy/render しない。
-- **GitHub automation owner**: YAML form schema、認識 path、既存リンター の結果を確認する。
+作成者は該当様式、保守者は正本と対応先、派生先保守者は自身の .github を確認します。
 
 ## 含む内容
 
@@ -64,14 +38,8 @@ risk/follow-up の順で記録します。Alternatives / independent review は�
 | `issue/eval-capture.yml` | `.github/ISSUE_TEMPLATE/eval-capture.yml` | GitHub Issue Form YAML |
 | [pull-request/agent_canon.md](pull-request/agent_canon.md) | [.github/PULL_REQUEST_TEMPLATE/agent_canon.md](../../../.github/PULL_REQUEST_TEMPLATE/agent_canon.md) | GitHub Markdown template |
 
-[.github/PULL_REQUEST_TEMPLATE.md](../../../.github/PULL_REQUEST_TEMPLATE.md) は standalone AgentCanon のPR checklistであり、
-AgentCanon内だけに残します。これは
-template/derived repo向け `agent_canon.md` の第二正本ではなく、異なる読者・責務の
-standalone routeです。親rootへは投影しません。
-
-Template / derived parent の `.github` target は parent-owned regular content です。
-`templates/documents/github/` と standalone AgentCanon `.github/` の間に手作業の
-duplicate owner を作らず、source と checked-in standalone targets を同時に更新します。
+[standalone の PR checklist](../../../.github/PULL_REQUEST_TEMPLATE.md) は別用途です。
+canonical source と standalone target は同時更新し、派生先に投影しません。
 
 ## 更新と検証
 
@@ -83,8 +51,7 @@ duplicate owner を作らず、source と checked-in standalone targets を同�
 
 ## Operational current snapshot
 
-Maintenance Issue Form の先頭では、Issue の履歴全文ではなく、現在の handoff と更新可否を
-判断するための最小状態を必須にします。
+保守 Issue は履歴全文ではなく現在の状態を記録します。
 
 | field ID | owner |
 | --- | --- |

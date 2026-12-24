@@ -19,15 +19,8 @@ Docstring の意味契約は日本語で記述します。
 
 ## Reader Map
 
-- purpose: 責務境界、状態 invariant、型、Docstring、side effect、所有権を実装へ移す。
-- intended reader and decision: 実装者と reviewer が、どの template をどこへ materialize するか決める。
-- what this directory contains: Python Docstring と C++ interface/implementation の code templates、その取得契約。
-- canonical source: `templates/code/`。
-- generated or local surface: 派生 repo の `python/`、または consumer owner が選ぶ `include/` / `src/`。
-- owner and responsibility boundary: code template は例示の型・Docstring・局所 invariant を所有し、
-  project-specific domain logic、依存、resource allocation、artifact retention は所有しない。
-- validation/readback: 確定した Git source、生成先の byte/path readback、Python parse/D213、必要な consumer-native build/test。
-- lifecycle: materialize 後は派生 repo owner が domain adaptation、review、cleanup を管理する。
+下表から正本を選び、確定した Git コミットから取得します。型・Docstring・局所 invariant の例を利用先に合わせ、
+domain logic、依存・資源・保持は利用先が所有します。
 
 ## Source Index
 

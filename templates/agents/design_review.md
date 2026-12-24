@@ -90,7 +90,7 @@ semantic delta ごとに action 1件、obligation ごとに一次検証担当1�
 
 ## Implementation Readiness Review（implementation readiness レビュー）
 
-<!-- design が実際に implementation-ready で、最重要の pre-implementation gate を通るか確認します。top-down document readability は document_flow_review.md が別に扱います。 -->
+<!-- 未記載の仮定を補う必要があれば revise。用語・標準形・正規化規則は使用前に定義します。 -->
 
 ## Revision Loop（改訂ループ）
 

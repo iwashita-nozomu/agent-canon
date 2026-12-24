@@ -16,18 +16,14 @@ downstream implementation ../tools/runtime/dispatch/agent-canon/src/template_bun
 
 # Centralized Templates
 
-この directory は、AgentCanon source repository 内で保守する template の唯一の owner です。
-ただし、default template/derived consumer がこの source tree を runtime に参照することはありません。
-consumer へ渡す default surface は
-[Static Seed Export Contract](../documents/contracts/static-seed-export.md) の exact allowlist から生成した
-regular file と最小 provenance だけです。
+ここは AgentCanon の template 正本です。配布先は
+[Static Seed Export Contract](../documents/contracts/static-seed-export.md) に従う regular file を直接所有し、
+AgentCanon の source や runtime を参照しません。
 
 ## Reader Map
 
-- AgentCanon maintainer: source template をこの directory で編集し、source-owned checker を実行する。
-- Default consumer maintainer: committed source commit から static seed を one-way export し、通常 file として review する。
-- Default consumer/runtime: 取り込まれた file を直接所有し、AgentCanon source、resolver、updater、同期状態を参照しない。
-- Live integration adopter: default とは別に explicit opt-in runtime contract を選ぶ。
+保守担当は下表から正本を選び、配布先の担当は確定した source commit の one-way export をレビューします。
+live integration は別の opt-in 契約です。
 
 ## Source-view index
 
@@ -37,62 +33,33 @@ to a fresh external directory and records the source commit and bundle digest.
 
 | Source view | Responsibility | Materialization rule |
 | --- | --- | --- |
-| [templates/agents/](agents/README.md) | task-start、run bundle、review、closeout の artifact template | AgentCanon source 内で agent team が render する |
+| [templates/agents/](agents/README.md) | 選択した調査・報告・レビューの様式 | 必要な欄だけ再利用する |
 | [templates/documents/](documents/README.md) | README、design、experiment、host、remote execution、GitHub source | standalone AgentCanon target と source を同時に更新する |
 | [templates/code/](code/README.md) | parse-valid module/class/function と Docstring の materializable source | 確定した Git コミットから取得する |
 | [templates/experiments/_template/](experiments/_template/README.md) | 既存Python experiment scaffold の frozen source | selected Python topic が新規 topic へ copy する |
 | [templates/experiments/_cpp_template/](experiments/_cpp_template/README.md) | profile-selected C++-first experiment package | selected C++ topic がCMake profileに応じたfilesをcopyする |
-| `templates/agents/_partials/` | reader map、review contract、finding/decision の再利用部品 | top-level agent artifact の render 時だけ展開する |
+| `templates/agents/_partials/` | reader map、review contract、finding/decision の再利用部品 | 必要なときだけ展開する |
 
 ## Default Consumer Export Boundary
 
-Default consumer に供給する file set は
-`documents/contracts/static-seed-allowlist.toml` の exact path 列だけです。現在の seed は
-`.codex/config.toml` と `.codex/agents/<role>.toml` を含み、出力時に
-`agent-canon-static-seed.json` を加えます。
-
-次は default consumer へ配布しません。
-
-- AgentCanon の template source directory
-- source resolver、dispatcher、updater、latest checker
-- runtime projection、transaction state、sync state
-- tests、notes、memory、evidence、reports、issues
-- source checkout secret、URL、network command
-- symlink、gitlink、source mirror、代替 package
-
-export は一つの committed source snapshot から実行する maintainer-owned one-way operation です。
-取り込み後の regular file は consumer repository が所有します。consumer CI、bootstrap、product image、
-background task は再生成や上流探索を行いません。
+[静的 seed の allowlist と禁止事項](../documents/contracts/static-seed-export.md) が配布範囲の正本です。
+現在の seed は `.codex/config.toml` と `.codex/agents/<role>.toml`、最小 provenance の
+`agent-canon-static-seed.json` のみです。配布先の bootstrap・CI・runtime は取り込んだ regular file を読み、
+再生成や上流探索はしません。
 
 ## Experiment Copy Boundary
 
-topic 準備は[既存 template の利用手順](../documents/design/experiment-topic-template.md#materialization)を参照してください。
-
-生成後のtopic filesはAgentCanon source/runtime/networkをimport・参照しません。consumer run ownerがraw
-directoryとbuilt executableを渡します。Python profileの`run.py`、`cases.py`、`visualization.py`はprojectの実行入口を使います。C++
-profileのnative targetが数値処理を所有し、`run.py`はbounded launch、`visualization.py`はraw output
-rendererを所有します。固定一件caseは`cases.py`を作らず、explicit multi-case selectionだけが既存`CaseSpec`
-field shapeのoptional adapterをmaterializeします。run identity、process lifecycle、summary/failure
-publicationはshared experiment lifecycle ownerに残ります。
+[新規 topic の作成](../documents/design/experiment-topic-template.md#materialization) に従い、選択した言語の
+固定 package をコピーします。生成後は AgentCanon の source・runtime・network に依存しません。
+数値処理、起動、描画、複数 case の責務は [module responsibility](../documents/design/experiment-topic-template.md#module-responsibility) に従います。
 
 ## Consumer Migration Packet
 
-Default consumer を static seed と composed root instruction へ切り替える変更は、次を同じ
-migration packet に記録します。
-
-- producer commit と allowlist から seed を一度 export する。
-- provenance と全 output が regular file であることを確認する。
-- consumer が必要とする seed file だけを tracked content として取り込む。
-- 旧 source checkout、runtime projection、update/sync state、runtime-only workflow を削除する。
-- consumer-owned project config、実 topic、product tests、Docker/CI surface を保持する。
-- source checkout を不可視化した fixture で bootstrap と canonical project checks を実行する。
-- static seed の再生成を consumer setup、CI、runtime へ追加しない。
-- [ROOT_AGENTS.md](../ROOT_AGENTS.md) を共通 base、`documents/agent-canon/consumer-root-instructions.md` を
-  consumer-specific source とし、consumer root [AGENTS.md](../AGENTS.md) は明示 composer の regular output とする。
-- composition output に source checkout、symlink、vendor、submodule、singular `AGENT.md` を追加しない。
-
-Migration order は AgentCanon static consumer contract、consumer tree ownership、canonical command、
-fresh-clone bootstrap の順です。互換 wrapper や dangling link を中間状態として残しません。
+[静的 seed の取り込み境界](../documents/contracts/static-seed-export.md#consumer-取り込み境界) と
+[source-free 検証](../documents/contracts/static-seed-export.md#source-free-consumer-validation) に従い、
+既存 project の設定、topic、テスト、Docker/CI を保持し、旧 source checkout・runtime projection・同期状態を撤去します。
+親の AGENTS.md は [ROOT_AGENTS.md](../ROOT_AGENTS.md) と固有文書を合成した regular file とし、
+checkout、symlink、vendor、submodule、単数形 AGENT.md を追加しません。
 
 ## Docstring Projection
 
