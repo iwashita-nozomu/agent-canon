@@ -23,7 +23,6 @@ if sys.version_info >= (3, 11):
 else:
     import tomli as tomllib
 
-import yaml
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = PROJECT_ROOT / "tools" / "bin" / "agent-canon"
@@ -151,31 +150,10 @@ class CodexAgentRoleEvalTest(unittest.TestCase):
 
             self.assertEqual(result.returncode, 1)
             self.assertIn(
-                "CODEX_AGENT_ROLE_FINDING=registration:skill_evaluator:missing-toml",
+                "CODEX_AGENT_ROLE_FINDING=generated-view:agents_config:role-view-binding-set-mismatch",
                 result.stdout,
             )
             self.assertNotIn("Traceback", result.stderr)
-
-    def test_role_candidate_order_comes_from_target_team_config(self) -> None:
-        """The native role evaluator rejects a changed canonical candidate order."""
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            root = Path(tmp_dir)
-            copy_eval_root(root)
-            baseline = run_eval("--root", str(root), "--format", "json")
-            self.assertEqual(baseline.returncode, 0, baseline.stdout + baseline.stderr)
-            team_path = root / "agents" / "agents_config.json"
-            team = json.loads(team_path.read_text(encoding="utf-8"))
-            implementer = next(
-                role
-                for role in team["always_on_roles"] + team["specialist_roles"]
-                if role["id"] == "implementer"
-            )
-            implementer["codex_agents"] = ["spark_worker", "worker"]
-            team_path.write_text(json.dumps(team, indent=2) + "\n", encoding="utf-8")
-
-            changed = run_eval("--root", str(root), "--format", "json")
-            self.assertEqual(changed.returncode, 1)
-            self.assertIn("role-candidate-order-expected-", changed.stdout)
 
     def test_role_eval_rejects_tier_and_service_tier_profile_keys(self) -> None:
         """Repository agent TOMLs must not introduce tier selectors."""
@@ -196,106 +174,6 @@ class CodexAgentRoleEvalTest(unittest.TestCase):
                     f"CODEX_AGENT_ROLE_FINDING=schema:worker:unsupported-profile-key-{key}",
                     result.stdout,
                 )
-
-    def test_role_eval_rejects_non_explicit_evaluator_registration(self) -> None:
-        """The evaluator must be registered only on the explicit evaluation task."""
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            root = Path(tmp_dir)
-            copy_eval_root(root)
-            catalog_path = root / "agents" / "task_catalog.yaml"
-            catalog = yaml.safe_load(catalog_path.read_text(encoding="utf-8"))
-            comprehensive = next(
-                family
-                for family in catalog["workflow_families"]
-                if family["id"] == "comprehensive_development"
-            )
-            comprehensive["roles"]["specialists"].append("skill_evaluator")
-            t12 = next(task for task in catalog["tasks"] if task["id"] == "T12")
-            t12["specialists"].append("skill_evaluator")
-            catalog_path.write_text(yaml.safe_dump(catalog), encoding="utf-8")
-
-            result = run_eval("--root", str(root))
-
-            self.assertEqual(result.returncode, 1)
-            self.assertIn(
-                "CODEX_AGENT_ROLE_FINDING=registration:skill_evaluator:must-be-only-in-explicit-evaluation-task",
-                result.stdout,
-            )
-
-    def test_role_eval_rejects_evaluator_in_non_evaluation_family(self) -> None:
-        """The role evaluator must enforce the shared family-membership policy."""
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            root = Path(tmp_dir)
-            copy_eval_root(root)
-            catalog_path = root / "agents" / "task_catalog.yaml"
-            catalog = yaml.safe_load(catalog_path.read_text(encoding="utf-8"))
-            comprehensive = next(
-                family
-                for family in catalog["workflow_families"]
-                if family["id"] == "comprehensive_development"
-            )
-            comprehensive["roles"]["specialists"].append("skill_evaluator")
-            catalog_path.write_text(yaml.safe_dump(catalog), encoding="utf-8")
-
-            result = run_eval("--root", str(root))
-
-            self.assertEqual(result.returncode, 1)
-            self.assertIn(
-                "CODEX_AGENT_ROLE_FINDING=routing:comprehensive_development:"
-                "skill-evaluator-only-in-skill-evaluation",
-                result.stdout,
-            )
-
-    def test_routing_rejects_unknown_task_and_default_pack_roles(self) -> None:
-        """Unknown roles remain invalid instead of being removed from the evaluation."""
-        for source in ("task", "default_pack"):
-            with self.subTest(source=source), tempfile.TemporaryDirectory() as tmp_dir:
-                root = Path(tmp_dir)
-                copy_eval_root(root)
-                path = root / "agents" / "task_catalog.yaml"
-                catalog = yaml.safe_load(path.read_text(encoding="utf-8"))
-                if source == "task":
-                    task = next(task for task in catalog["tasks"] if task["id"] == "T1")
-                    task["specialists"].append("ghost_role")
-                    expected = "not declared in family"
-                else:
-                    pack = next(
-                        pack
-                        for pack in catalog["review_packs"]
-                        if pack["id"] == "research_perspective_triage"
-                    )
-                    pack["default_for_tasks"] = ["T1"]
-                    pack["specialists"].append("ghost_role")
-                    expected = "unknown role: ghost_role"
-                path.write_text(yaml.safe_dump(catalog), encoding="utf-8")
-                result = run_eval("--root", str(root))
-                self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
-                self.assertIn(expected, result.stderr)
-
-    def test_routing_rejects_non_string_specialist_entries(self) -> None:
-        """Malformed role list items are rejected before role lookup."""
-        for source in ("task", "default_pack"):
-            with self.subTest(source=source), tempfile.TemporaryDirectory() as tmp_dir:
-                root = Path(tmp_dir)
-                copy_eval_root(root)
-                path = root / "agents" / "task_catalog.yaml"
-                catalog = yaml.safe_load(path.read_text(encoding="utf-8"))
-                if source == "task":
-                    next(task for task in catalog["tasks"] if task["id"] == "T1")[
-                        "specialists"
-                    ].append(7)
-                else:
-                    pack = next(
-                        pack
-                        for pack in catalog["review_packs"]
-                        if pack["id"] == "research_perspective_triage"
-                    )
-                    pack["default_for_tasks"] = ["T1"]
-                    pack["specialists"].append(7)
-                path.write_text(yaml.safe_dump(catalog), encoding="utf-8")
-                result = run_eval("--root", str(root))
-                self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
-                self.assertIn("entries must be strings", result.stderr)
 
     def test_runtime_metrics_are_aggregated(self) -> None:
         """Optional JSONL runtime metrics should be summarized by agent."""
@@ -434,135 +312,6 @@ class CodexAgentRoleEvalTest(unittest.TestCase):
             self.assertIn("CODEX_AGENT_ROLE_FINDING=runtime-log:", result.stdout)
             self.assertIn("invalid-int-metric", result.stdout)
             self.assertNotIn("Traceback", result.stderr)
-
-    def test_root_argument_uses_target_task_catalog(self) -> None:
-        """--root should validate the target checkout's routing, not the script checkout."""
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            root = Path(tmp_dir)
-            copy_eval_root(root)
-            task_catalog = (PROJECT_ROOT / "agents" / "task_catalog.yaml").read_text(
-                encoding="utf-8"
-            )
-            (root / "agents" / "task_catalog.yaml").write_text(
-                task_catalog.replace(
-                    "family: owner_bounded_change", "family: scoped_change", 1
-                ),
-                encoding="utf-8",
-            )
-
-            result = run_eval("--root", str(root))
-
-            self.assertEqual(result.returncode, 1)
-            self.assertIn(
-                "CODEX_AGENT_ROLE_FINDING=routing:T1:must-use-owner-bounded-change",
-                result.stdout,
-            )
-
-    def test_routing_reports_t14_normal_delivery_route(self) -> None:
-        """T14 must not use the comprehensive worker/reviewer route."""
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            root = Path(tmp_dir)
-            copy_eval_root(root)
-            catalog_path = root / "agents" / "task_catalog.yaml"
-            catalog = yaml.safe_load(catalog_path.read_text(encoding="utf-8"))
-            comprehensive = next(
-                family
-                for family in catalog["workflow_families"]
-                if family["id"] == "comprehensive_development"
-            )
-            comprehensive["roles"]["specialists"].append("skill_evaluator")
-            t14 = next(task for task in catalog["tasks"] if task["id"] == "T14")
-            t14["family"] = "comprehensive_development"
-            catalog_path.write_text(yaml.safe_dump(catalog), encoding="utf-8")
-
-            result = run_eval("--root", str(root))
-
-            self.assertEqual(result.returncode, 1)
-            self.assertIn(
-                "CODEX_AGENT_ROLE_FINDING=routing:T14:must-use-skill-evaluation-family",
-                result.stdout,
-            )
-
-    def test_routing_reports_stale_implementation_role_family(self) -> None:
-        """The catalog implementation family must prefer worker."""
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            root = Path(tmp_dir)
-            copy_eval_root(root)
-            catalog_path = root / "agents" / "task_catalog.yaml"
-            catalog = yaml.safe_load(catalog_path.read_text(encoding="utf-8"))
-            catalog["role_topology_defaults"]["role_families"]["implementation"] = [
-                "spark_worker",
-                "worker",
-            ]
-            catalog_path.write_text(yaml.safe_dump(catalog), encoding="utf-8")
-
-            result = run_eval("--root", str(root))
-
-            self.assertEqual(result.returncode, 1)
-            self.assertIn(
-                "implementation-role-family-order",
-                result.stdout,
-            )
-
-    def test_routing_reports_t12_overdefault_specialist(self) -> None:
-        """T12 should not default evidence-gated specialist roles."""
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            root = Path(tmp_dir)
-            copy_eval_root(root)
-            catalog_path = root / "agents" / "task_catalog.yaml"
-            catalog = yaml.safe_load(catalog_path.read_text(encoding="utf-8"))
-            t12 = next(task for task in catalog["tasks"] if task["id"] == "T12")
-            t12["specialists"].append("python_reviewer")
-            catalog_path.write_text(yaml.safe_dump(catalog), encoding="utf-8")
-
-            result = run_eval("--root", str(root))
-
-            self.assertEqual(result.returncode, 1)
-            self.assertIn("t12-overdefault-specialist", result.stdout)
-
-    def test_routing_reports_bad_candidate_order(self) -> None:
-        """Ordered codex_agents lists should preserve default candidate semantics."""
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            root = Path(tmp_dir)
-            copy_eval_root(root)
-            config_path = root / "agents" / "agents_config.json"
-            config = json.loads(config_path.read_text(encoding="utf-8"))
-            implementer = next(
-                role
-                for role in config["always_on_roles"]
-                if role["id"] == "implementer"
-            )
-            implementer["codex_agents"] = ["spark_worker", "worker"]
-            config_path.write_text(json.dumps(config), encoding="utf-8")
-
-            result = run_eval("--root", str(root))
-
-            self.assertEqual(result.returncode, 1)
-            self.assertIn("role-candidate-order", result.stdout)
-
-    def test_routing_rejects_skill_evaluator_candidate_on_ordinary_role(self) -> None:
-        """The static evaluator rejects a trailing evaluator fallback."""
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            root = Path(tmp_dir)
-            copy_eval_root(root)
-            config_path = root / "agents" / "agents_config.json"
-            config = json.loads(config_path.read_text(encoding="utf-8"))
-            experimenter = next(
-                role
-                for role in config["specialist_roles"]
-                if role["id"] == "experimenter"
-            )
-            experimenter["codex_agents"].append("skill_evaluator")
-            config_path.write_text(json.dumps(config), encoding="utf-8")
-
-            result = run_eval("--root", str(root))
-
-            self.assertEqual(result.returncode, 1)
-            self.assertIn(
-                "CODEX_AGENT_ROLE_FINDING=registration:experimenter:"
-                "skill-evaluator-candidate-reserved-for-skill-evaluator-role",
-                result.stdout,
-            )
 
     def test_deprecated_codex_models_are_reported(self) -> None:
         """Deprecated Codex model slugs should stay out of role TOML."""

@@ -10,7 +10,7 @@ upstream design ./pr-processing.md Issue and PR write authorization and readback
 
 ## Read Order
 
-指定先の AGENTS.md と README から入口、依存、コマンド、影響する利用側を確認します。全体の調査は [repository-reading](repository-reading.md)。
+指定先の AGENTS.md と README から依頼全体の入口、依存、コマンド、ディレクトリをまたぐ利用側を確認します。全体の調査は [repository-reading](repository-reading.md)。
 
 ## Issue First
 

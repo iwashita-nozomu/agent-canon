@@ -5,7 +5,6 @@
 contract template
 responsibility Documents Agent Evaluation for this repository.
 upstream design ../../eval/definitions/README.md defines evaluation coverage and archive routing
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/run_evaluation.rs generates concrete evaluations
 @dependency-end
 -->
 
@@ -42,7 +41,6 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/run_evalu
 
 | Observation ID | Contract ID | Source | Phase | Final Outcome | Evidence | Response |
 | -------------- | ----------- | ------ | ----- | ------------- | -------- | -------- |
-
 
 ## Feedback Actions（feedback 対応）
 

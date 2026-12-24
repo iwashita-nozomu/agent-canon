@@ -2,15 +2,9 @@
 @dependency-start
 contract design
 responsibility Defines the Graph DSL Core storage contract for structured analysis.
-upstream design README.md structured analysis package index
 upstream design ../design/dependency-manifest-design.md dependency manifest graph semantics
-downstream design database-design.md SQLite materialization
 downstream design ../prose-reasoning-graph/README.md documents prose adapter ownership
 downstream design ../prose-reasoning-graph/dsl-spec.md prose adapter/profile over the core
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/structured_analysis.rs graph contract implementation
-downstream design ../../tools/runtime/dispatch/agent-canon/src/dependency_manifest_graph.rs documents dependency graph projection rendering
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/graph.rs materializes canonical repository graph facts into this schema
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/graph_client.rs supplies typed read-only graph projections
 @dependency-end
 -->
 
@@ -23,8 +17,7 @@ surfaces.
 
 The core boundary is storage, joins, projections, and representation checks.
 Domain tools keep their own semantics and pass/fail authority as documented in [../prose-reasoning-graph/dsl-spec.md](../prose-reasoning-graph/dsl-spec.md),
-[../design/dependency-manifest-design.md](../design/dependency-manifest-design.md), and
-`../../tools/runtime/dispatch/agent-canon/src/structured_analysis.rs`.
+[../design/dependency-manifest-design.md](../design/dependency-manifest-design.md).
 
 ## Reader Map
 
@@ -32,19 +25,11 @@ Use this core contract to answer which graph storage objects are shared across
 structured-analysis adapters and which semantics remain adapter-owned. Start
 with the evidence ledger and mathematical contract, then read Core Object
 Contract, Layer Registry, and Adapter Map for implementation details. The final
-sections define validation, SQLite materialization, and extension rules.
+sections define representation validation and extension rules.
 
 ## Evidence And Assumption Ledger
 
-- Evidence paths:
-  `README.md`, [database-design.md](database-design.md),
-  [../prose-reasoning-graph/dsl-spec.md](../prose-reasoning-graph/dsl-spec.md),
-  [../design/dependency-manifest-design.md](../design/dependency-manifest-design.md), and
-  `../../tools/runtime/dispatch/agent-canon/src/structured_analysis.rs`.
-- DSL term:
-  Graph DSL Core means this storage contract plus the
-  `structured-analysis graph-contract` validator path in
-  `../../tools/runtime/dispatch/agent-canon/src/structured_analysis.rs`.
+- This is a conceptual representation contract for requested analysis, not an installed storage or validation service.
 - Assumption:
   SQLite files are regenerated artifacts. Source documents, adapter contracts,
   command outputs, and checker findings are durable authority.
@@ -75,8 +60,7 @@ where adapter profiles can demand non-empty families, and:
   validation profile, and source artifact paths.
 
 Each node and edge is qualified by `layer` and `kind`. The pair
-`(layer, kind)` carries the local meaning recorded by
-`../../tools/runtime/dispatch/agent-canon/src/structured_analysis.rs`; adapter documents define
+`(layer, kind)` carries local meaning; adapter documents define
 each layer's native semantics.
 
 ### Necessary
@@ -258,21 +242,12 @@ layer is promoted here.
 | --- | --- |
 | Prose Reasoning Graph | Source spans correspond to `source`/`form`; claims, evidence, discourse, presentation features, diagnostics, edit operations, and projections correspond to their matching layers in [../prose-reasoning-graph/dsl-spec.md](../prose-reasoning-graph/dsl-spec.md). |
 | Dependency manifest graph | Manifest records correspond to `deps` nodes and edges; dependency validation findings correspond to diagnostics/check records in [../design/dependency-manifest-design.md](../design/dependency-manifest-design.md). |
-| Canonical repository graph | `graph.rs` maps the parser-owned source snapshot and authoritative producer artifacts into validated nodes, edges, diagnostics, projections, and metadata. `GraphClient` reads command JSON only; no Python transport decoder or alternate SQLite writer exists. |
 | Code dependency graph | Source files and symbols correspond to `code` nodes or payload locators; imports/includes/source references correspond to `code` edges. |
-| Artifact and directory responsibility | Files/directories correspond to `artifact` nodes; containment and responsibility support correspond to `artifact` edges in `../../tools/runtime/dispatch/agent-canon/src/structured_analysis.rs`. |
-| Document canon | Inventory rows and findings correspond to document-canon layer nodes, edges, and diagnostics in `../../tools/runtime/dispatch/agent-canon/src/structured_analysis.rs`. |
-| Report contract | Reports, sections, claims, evidence refs, findings, actions, and check runs correspond to `report` layer objects in `../../tools/runtime/dispatch/agent-canon/src/structured_analysis.rs`. |
 | Algorithm/proof graphs | Algorithm steps, recurrence facts, theorem nodes, proof dependencies, and proof status correspond to `algorithm` and `proof` layers while retaining checker/proof authority outside the storage core. |
 
 ## Validation Contract
 
-The deterministic validator in
-`../../tools/runtime/dispatch/agent-canon/src/structured_analysis.rs` checks representation
-shape. The current SQLite materialization covers the materialized tables
-`documents`, `nodes`, `edges`, `diagnostics`, and `metadata`; projection and
-operation families are checked when a DB materializes them as projection/edit-
-operation tables or as projection/edit-operation layer nodes.
+When materializing an explicitly requested graph, validate:
 
 - required tables or exported object families are present;
 - required fields exist;
@@ -285,43 +260,13 @@ operation tables or as projection/edit-operation layer nodes.
 - projections retain member ids and inference basis when projection tables or
   projection nodes are present.
 
-Graph-contract diagnostics are emitted by
-`../../tools/runtime/dispatch/agent-canon/src/structured_analysis.rs`. Semantic checks stay with
-the owning adapter:
-
-- the canonical repository adapter stores its exact `P(S)`, `X(S)`, `U(S)`,
-  `D`, `R`, `G`, and `Vp` witness in `metadata.mathematical_contract` and
-  directly validates partition, totality, reverse-closure, projection,
-  completeness, and fingerprint obligations before publication;
+Semantic checks stay with each owner:
 
 - dependency graph validity remains with dependency manifest tools;
 - code correctness remains with language checkers/build/tests;
 - prose quality remains with prose graph diagnostics and reviewers;
 - citation and proof status remain with citation/proof workflows;
 - PR readiness remains with the workflow closeout gates.
-
-## SQLite Materialization
-
-The current Rust structured-analysis implementation materializes the core with:
-
-- `documents`
-- `nodes`
-- `edges`
-- `diagnostics`
-- `metadata`
-
-Dedicated attached databases or projection-specific tables may add richer
-storage. They remain faithful to this object contract by keeping stable ids,
-layer-qualified semantics, source/provenance payloads, and authority records.
-
-The canonical repository adapter receives `ManifestSnapshot` directly from the
-one Rust `ManifestParser`; there is no JSONL decoder, binder, byte schema, or
-Python transport authority between extraction and this SQLite boundary.
-`surface_relations` and `source_universe` are materialized only after the
-snapshot's injective locator preflight and finite-set equations pass. Review
-scope manifests and closeouts remain evidence artifacts, not graph facts. An
-absent declaration target is represented in `Unresolved(S,p)` and never gains
-a fabricated endpoint node.
 
 ## Extension Rule
 

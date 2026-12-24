@@ -28,27 +28,22 @@ reviewer、選択された読者向け表現の確認は report reviewer が担�
 
 ## 数値性能
 
-性能は観測後に診断し、実験前に仮定から合否を設定しません。
-問題・初期状態・停止条件・dtype・workload・cold/warm・compile cache・backend・
-device・compiler をそろえて比較します。総時間だけで原因を決めず、compile/JIT、
-反復数、評価・線形求解・matvec の回数とコスト、転送・同期を分離し、残差・
-目的値・KKT の軌跡、受理・ステップ幅、終了状態、条件数、非有限値の記録と照合します。
-同じ数値活動でないなら `computational-optimization` が原因を判断し、先に
-backend を変えません。軌跡許容差は軌跡だけに適用し、条件や作業回数には流用しません。
-数値活動が一致し、特定のシステム成分に正の回帰を測定したときだけ
-`systems_cost_isolated` として担当に渡します。
-内訳不足は `evidence_missing`、総時間だけの差は `unattributed_total`。
-非数値 C++ 性能は通常の `cpp-review` で扱います。
+観測後に原因を判定。同じ問題、初期・停止、dtype、workload、cold/warm/cache、
+backend/device/compiler で比較します。総時間を compile/JIT、反復、評価/求解/matvec、
+転送/同期に分け、残差・目的/KKT、受理/step、終了、条件数、非有限値の軌跡と照合。
+軌跡許容差で条件や作業回数をそろえた扱いにしません。
+
+数値活動が違えば `computational-optimization` が先に診断し、backend 変更は後。
+一致時に成分の正の回帰を測った場合だけ `systems_cost_isolated`。内訳不足は
+`evidence_missing`、総時間だけは `unattributed_total`、非数値 C++ は `cpp-review`。
 
 ## レビュー結果
 
-重大度順に、箇所・根拠・影響を添えて指摘します。未確定事項と不足証拠を分け、
-代替説明と次に確認することを一つ示します。根拠は十分で説明だけ弱い場合は
-`report_rewrite_required`、条件を変えず証拠を補う場合は
-`extra_validation_required`、case 不一致や partial 混入などで比較が成立しない場合は
-`rerun_required`、閉じてよいときは `approved`。レビューの選択と分岐の正本は
-[report-writing](../../agents/skills/report-writing.md)、本文の構成は
-[実験レポートの書き方](experiment-report-style.md) を参照してください。
+重大度順に箇所、証拠、影響、未確定と不足、代替説明と次確認を示します。
+説明だけなら `report_rewrite_required`、同条件の証拠補足は
+`extra_validation_required`、条件不一致・partial 混入は `rerun_required`、
+要件を満たせば `approved`。分岐は [report-writing](../../agents/skills/report-writing.md)、
+本文は [実験レポート](experiment-report-style.md) が正本。
 
 ## 9. 参考文献
 

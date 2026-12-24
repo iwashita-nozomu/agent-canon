@@ -3,7 +3,6 @@
 contract reference
 responsibility Documents the Prose Reasoning Graph canon document set.
 upstream design ../README.md AgentCanon document index
-upstream design ../structured-analysis/README.md structured analysis package boundary
 upstream design ../structured-analysis/graph-dsl.md shared Graph DSL Core storage contract
 downstream design dsl-spec.md normative DSL and graph contract
 downstream design ../../agents/skills/prose-reasoning-graph.md skill handoff contract
@@ -28,8 +27,6 @@ projection rules, validation rules, and extension contract live here.
 - This directory owns prose graph vocabulary and validation contract.
 - Generic graph storage object families, layer registry, and contract
   validation belong to [Graph DSL Core](../structured-analysis/graph-dsl.md).
-- The broader extraction-oriented package boundary lives in
-  [Structured Analysis](../structured-analysis/).
 - The DSL treats prose as one text-anchored semantic graph; macro prose
   structure is a derived projection view, not a second source graph.
 - Derived projection views may recommend prose, list, table, figure, or

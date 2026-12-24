@@ -2,10 +2,10 @@
 
 This is a C++-first experiment topic. The native executable owns the numerical
 and data-processing implementation. `run.py` only launches that executable and
-copies its standard output into the managed run's raw directory. It does not
+copies its standard output into the project run's raw directory. It does not
 build the executable or provide a Python calculation fallback.
 
-The generated registry entry remains `draft`. `topic.cpp` defines the process
+The project owns its build and launch entries. `topic.cpp` defines the process
 boundary and request/result types. The consumer supplies the definition of
 `experiment::run(const experiment::Request&)` in that file; the selected CMake
 target already includes it. That function owns native data decoding and experiment logic. The
@@ -32,6 +32,6 @@ passes each case identity and the config path to the same native executable,
 which owns case decoding and computation. It does not
 provide a Python calculation worker or an example case.
 
-`visualization.py` reads the raw native output files and can render them as a
-static HTML file after a run. It does not launch the executable or select
-configuration.
+Read native raw stdout locally with `less`. The fixed `visualization.py` is the
+topic-owned entry for scientific figures; implement it as needed from the run
+results. Do not convert or copy raw stdout into a report.

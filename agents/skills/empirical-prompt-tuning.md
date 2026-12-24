@@ -23,7 +23,7 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/catalog/s
 Give the evaluator the task, source and allowed dependencies. Keep the expected
 answer separate. The [role contract](../canonical/CODEX_SUBAGENTS.md) governs
 `skill_evaluator`. Distinguish artifact inspection, observed execution and
-synthetic `run-evaluation --scenario-fixtures` results.
+synthetic [native fixture tests](../../eval/definitions/README.md#reader-map).
 
 ## Candidate instruction iteration
 

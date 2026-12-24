@@ -11,10 +11,4 @@ upstream design ../../../../agents/skills/lean-algorithm-design.md owner
 @dependency-end
 -->
 
-# lean-algorithm-design
-
-## Canonical Skill
-
-Canonical workflow and policy: [lean-algorithm-design](../../../../agents/skills/lean-algorithm-design.md).
-
-1. Read the canonical owner before applying this skill.
+Read the [canonical skill](../../../../agents/skills/lean-algorithm-design.md) before applying it.

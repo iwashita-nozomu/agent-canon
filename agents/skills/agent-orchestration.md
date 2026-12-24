@@ -20,15 +20,27 @@ downstream design ./pr-processing.md dependent PR queues
 
 ## Decision Order
 
-Fix outcome, limits and entrypoint. [Test competing causes](dependency-analysis.md#method); reopen decisions on conflicting or incomplete evidence. Before changing agreed scope, outcome, guarantees or method, explain why and ask; continue unaffected work.
+Identify all requested outcomes, constraints and affected entry points.
+Treat the first explanation as a hypothesis. Check it against other affected
+paths and the governing sources before choosing a repair. Reopen the choice
+when results disagree or leave part of the request unverified.
+
+Ask before changing agreed scope, results, guarantees or approach. Explain
+the evidence and effect of the decision. Continue independent work.
 
 ## Owner-First Read Trace
 
-Resolve relative to the installed Skill. Use [skill sets](README.md#task-skill-sets) only if unclear; [numerical methods](computational-optimization.md) own assumptions, losses and parameters.
+Choose the installed skill whose name matches the task. Resolve links from
+its directory. For ambiguous names, match the [task skill sets](README.md#task-skill-sets)
+to the requested outcomes. Use [computational-optimization](computational-optimization.md)
+for model assumptions, losses and parameter choices.
 
 ## Skill and tool cooperation
 
-Complete the operation via [bounded diagnosis](../canonical/ROOT_EXECUTION.md#configured-execution-and-bounded-diagnosis). Reuse evidence only for matching inputs, revision, permissions and effect.
+Run the tool on the requested target and follow pending operations through
+completion. On failure, [trace the cause](dependency-analysis.md#method)
+and resume the original operation. Reuse successful evidence while the inputs,
+revision, permissions and required effect still match.
 
 ## Local Capability Priority
 
@@ -36,15 +48,24 @@ Use existing tools and running jobs. Run consumers after their prerequisites.
 
 ## Delegation selection
 
-Delegate for explicit requests, independent judgment or separable work. Use [subagent startup](subagent-bootstrap.md) and [handoffs](../COMMUNICATION_PROTOCOL.md). Return evidence and decisions affecting scope or delivery.
+Delegate for an explicit request, independent judgment or separable work
+that justifies the handoff. Use [subagent-bootstrap](subagent-bootstrap.md)
+for execution and [communication](../COMMUNICATION_PROTOCOL.md) for handoffs.
 
+Return evidence and decisions that affect scope or delivery to the parent.
 
 ## Review Activation And Adjudication
 
-Use [change-review](change-review.md) for reachable effects; add specialists only for distinct questions.
+Use [change-review](change-review.md) to verify findings against reachable
+behavior. Add specialists for distinct questions requiring their expertise.
 
 ## Optional Spec Kit feature route
 
 For a selected Spec Kit project, use its [Codex integration](https://github.github.io/spec-kit/integrations/codex.html)
 and [adoption guide](https://github.github.io/spec-kit/how-to/existing-projects.html).
-Before writing, verify `SPECIFY_FEATURE_DIRECTORY` (takes priority across branches) or `.specify/feature.json`; parallel work uses `SPECIFY_FEATURE_NO_PERSIST=1`. Use its spec, plan and tasks directly; correct source contradictions and verify requested behavior.
+Before writing, verify the
+target from `SPECIFY_FEATURE_DIRECTORY` or `.specify/feature.json`. The override
+takes precedence and can persist across branch switches. For parallel work,
+`SPECIFY_FEATURE_NO_PERSIST=1` keeps the shared pointer intact.
+Use the feature's spec, plan and tasks directly. Resolve contradictions in
+the source and verify implementation against the requested behavior.

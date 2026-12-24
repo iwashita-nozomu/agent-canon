@@ -12,35 +12,11 @@ downstream implementation ../../tests/agent_tools/test_export_codex_runtime_summ
 
 # Codex Runtime Summary Export
 
-`tools/bin/agent-canon export-codex-runtime-summary` exports bounded Codex
-runtime summaries to the external log archive. It reads prompt history,
-`logs_2.sqlite`, and optional legacy session JSONL files. Prompt contents are
-never copied into summary records.
-
-By default, the command uses `CODEX_HOME` or `~/.codex`, selects the current
-`CODEX_THREAD_ID`, reads the last five days, and appends an idempotent per-chat
-summary plus the cross-chat index through `RuntimeArtifactBoundary`. The
-summary id ignores `recorded_at`, so repeating the same observation does not
-append another record.
+Writes a bounded per-chat summary and cross-chat index to the [external archive](../runtime/runtime-log-archive.md), not source. Selected history JSONL, SQLite logs and optional legacy sessions are inputs; prompt contents are never copied. Default scope is `CODEX_HOME` or `~/.codex`, current `CODEX_THREAD_ID`, last five days. Summary ID ignores `recorded_at` for idempotent replay.
 
 ```bash
-tools/bin/agent-canon export-codex-runtime-summary \
-  --source-root <source-root> \
-  --canon-root <agent-canon-root> \
-  --thread-id <thread-id> \
-  --history-jsonl <history.jsonl> \
-  --sqlite-log <logs_2.sqlite> \
-  --recent-days 5
+tools/bin/agent-canon export-codex-runtime-summary --source-root <source> --canon-root <canon> \
+  --thread-id <id> --history-jsonl <history.jsonl> --sqlite-log <logs_2.sqlite> --recent-days 5
 ```
 
-Use `--all-threads` to discover threads from the selected history, SQLite, and
-session inputs. Use `--session-glob <pattern>` one or more times to include
-legacy session files; recursive patterns follow Python glob behavior. Use
-`--all-time` to disable the recent-day filter. `--output` overrides the
-per-chat path and suppresses index writes, and accepts one selected thread.
-`--dry-run` reports whether the summary and index would append without writing.
-`--print-json` prints the summary payload before the status lines.
-
-The runtime root must be supplied through `AGENT_CANON_RUNTIME_ROOT` or the
-existing archive mount configuration. The command uses the existing archive
-layout and writer boundary; it does not write summaries into the source tree.
+Use `--all-threads` for discovery, repeat `--session-glob` for Python-style legacy matching, `--all-time` to remove age filter. Single-thread `--output` overrides chat path and skips index; `--dry-run` writes nothing; `--print-json` emits payload before status lines. Supply `AGENT_CANON_RUNTIME_ROOT` or the existing archive mount; the same runtime write boundary applies.

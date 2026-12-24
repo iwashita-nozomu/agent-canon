@@ -16,11 +16,7 @@ downstream implementation ../../.codex/personal/skills/result-visualize/SKILL.md
 
 ## Figure Contract
 
-Start with the question the reader needs answered. Identify the source run,
-population, formula, units and denominator. Account for missing or failed
-cases. Use comparable axes and scales, and show variability when it affects
-interpretation. Check plotted values against the source and inspect the render
-for clipped labels or hidden series.
+読者の問い、出典の実行、対象、式、単位、分母を特定します。欠測・失敗を区別し、比較可能な軸と必要なばらつきを示します。原結果との一致、ラベルの欠けと系列の重なりを確認します。
 
 ## Chart Families
 
@@ -36,13 +32,11 @@ Use [code visualization](code-visualization.md) for structure and flow.
 
 ## Native Vega-Lite Rendering
 
-Pass the project-relative specification and local data to the
-[shared runtime](agent-canon-bootstrap.md#command-shape). Supply the values
+Pass the project-relative specification and local data to the native Vega-Lite CLI. Supply the values
 used in the claim from the owning computation. Use a fresh output path and
 retain converter diagnostics on failure.
 
 ```bash
-OUTPUT=/var/lib/agent-canon/runtime/tool-output/<figure-id>.svg
-"$BOOTSTRAP" "${COMMON[@]}" tool run --root "$PROJECT_ROOT" vl-convert -- \
-  vl2svg --input "$SPEC" --output "$OUTPUT" --vl-version 6.1
+OUTPUT=/path/to/authorized-output/<figure-id>.svg
+vl-convert vl2svg --input "$SPEC" --output "$OUTPUT" --vl-version 6.1
 ```

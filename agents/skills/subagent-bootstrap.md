@@ -17,12 +17,21 @@ downstream design ../../.codex/personal/skills/subagent-bootstrap/SKILL.md runti
 
 ## Launch and Handoff
 
-[委譲の選択](agent-orchestration.md#delegation-selection)、[役割](../canonical/CODEX_SUBAGENTS.md)、native [handoff](../COMMUNICATION_PROTOCOL.md#handoff-packet)を使います。書込先と範囲は handoff の条件に従い、Luna は [固有設定](direct-luna-communication.md)。
+Use [delegation selection](agent-orchestration.md#delegation-selection)
+and the [configured roles](../canonical/CODEX_SUBAGENTS.md).
+Pass the [assignment](../COMMUNICATION_PROTOCOL.md#handoff-packet) through
+native collaboration. Include the checkout and allowed paths for writers.
+For Luna, use [profile guidance](direct-luna-communication.md).
 
 ## Reuse and Parallel Work
 
-担当・文脈・権限・検証が合えば再利用し、独立レビューや不適合なら別の子へ。並行書込は checkout とパスを分離、共有 checkout は逐次。
+Continue with the same agent while its responsibility, context, authority
+and validation still fit. Use a fresh agent for independent review or
+incompatible assignments. Give concurrent writers separate checkouts and
+disjoint paths. Serialize edits in a shared checkout.
 
 ## Subagent Return Investigation
 
-結果を割当と照合。タイムアウトでも状態・差分を保ち、引き取り前に担当・権限・根拠を確認します。
+Read the actual result and verify the assigned outcome. On timeout, inspect
+the child's status and preserve its work until ownership is settled. Confirm
+authority and recover existing evidence before taking over.

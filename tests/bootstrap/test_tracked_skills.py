@@ -5,7 +5,6 @@
 # responsibility Verifies Git-only skill updates and fixed discovery links.
 # upstream design ../../documents/design/skill-runtime-shim-materialization.md Git delivery contract
 # upstream implementation ../../bootstrap/host/lifecycle/entrypoint.sh global link installation
-# upstream implementation ../../tools/runtime/dispatch/agent-canon/src/bootstrap_runtime.rs isolated directory registration
 # @dependency-end
 
 from __future__ import annotations

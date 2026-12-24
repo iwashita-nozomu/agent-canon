@@ -12,80 +12,49 @@
 // upstream implementation artifacts/artifact_identity.rs owns artifact byte identity
 // upstream implementation artifacts/external_artifact_binding.rs owns projection acknowledgements
 // downstream implementation authority/mod.rs owns authenticated parent-root and child-handoff APIs
-// upstream implementation environment_dependencies.rs owns complete environment dependency plans and executable receipts
 // downstream implementation historical_skill_usage.rs reads archived skill-use history without writes
 // upstream implementation docs.rs owns Markdown checks, formatting, and link repair
 // upstream implementation source_mutation.rs owns exact-path source mutation capabilities
-// downstream implementation code_template_rendering.rs owns code template rendering
 // downstream implementation entrypoint_composer.rs owns consumer entrypoint composition
 // downstream implementation native_release.rs owns source-bound native releases
 // downstream implementation open_ontology.rs owns optional Open Ontologies provider integration
 // downstream implementation codex_runtime_summary.rs owns bounded Codex runtime summary export
-// downstream implementation export_agent_loop_traces.rs projects selected completed subagent events into the single-agent-loop trace format
 // downstream implementation template_bundle.rs owns native template package operations
 // downstream implementation python_text.rs shares Python-compatible Unicode whitespace semantics
 // downstream implementation python_cli_integer.rs parses Python-compatible integer options
 // downstream implementation python_cli_options.rs resolves Python-compatible long-option prefixes
 // upstream implementation path_resolution.rs owns non-strict physical path resolution shared by source and validation tools
-// downstream implementation lean_proof_env.rs owns native Lean proof environment planning and execution
-// downstream implementation eval_manifest_paths.rs resolves canonical/legacy Eval manifests
+// downstream implementation eval_manifest_paths.rs resolves Eval manifest inputs
 // downstream implementation eval_archive_paths.rs resolves native read-only eval archive paths
 // downstream implementation eval_accumulation_check.rs validates native eval and hook result accumulation
-// downstream implementation report_artifact_checks.rs owns pure report artifact checks
-// downstream implementation run_evaluation.rs evaluates one selected run bundle
 // downstream implementation python_json.rs owns shared Python-compatible JSON values and canonical bytes
 // downstream implementation tool_selection.rs owns pure tool-selection evidence
 // downstream implementation catalog/mod.rs owns catalog, route, path, and source-span behavior
-// downstream implementation tool_proof_coverage.rs owns catalog-backed proof coverage reports
-// downstream implementation extract_docx.rs owns native DOCX bundle extraction
 // downstream implementation path_expansion.rs owns shared user-home path expansion
 // downstream implementation skill_document_reader.rs owns reusable bounded Skill document reads
 // downstream implementation main.rs consumes the shared runtime and CLI library APIs
 // downstream implementation ../tests/artifacts_native.rs validates the shared artifact API
 // downstream implementation ../tests/catalog_native.rs validates the shared catalog API
 // downstream implementation template_tests.rs validates native Template APIs
-// downstream implementation ../tests/lean_proof_env_native.rs validates native Lean proof environment planning
 // @dependency-end
 
 pub mod artifacts;
 pub mod authority;
 pub mod catalog;
-pub mod chatgpt_codex_routing;
 pub mod check_proof_trace_alignment;
-pub mod code_template_rendering;
 pub mod codex_agent_role_eval;
 pub mod codex_runtime_summary;
-pub mod container_runtime;
-pub mod convention_compliance;
-pub mod cpp_source_canonical_ir;
-pub mod cpp_template_to_lean;
-pub mod dependency_manifest_graph;
 pub mod docs;
 pub mod entrypoint_composer;
-pub mod execution_resource_plan;
-pub mod execution_resource_projection;
-pub mod execution_source_freeze;
 pub mod experiment_identity;
-pub mod experiment_registry;
-pub mod export_agent_loop_traces;
-pub mod extract_docx;
-pub mod formal_proof;
 pub mod git_read;
-pub mod github_status_lifecycle;
-pub mod gpu_command_admission;
 pub mod historical_skill_usage;
-pub mod managed_experiment;
-pub mod server_readiness;
 pub mod skill_document_reader;
 // This shared source module also serves the CLI's AST tools; the reusable LSP
 // API uses only the newline and source-offset helpers from this owner.
-pub mod agent_behavior_scenarios;
 pub mod agent_canon_source_root;
 pub mod annex_retention;
 pub mod behavior_event_assembly;
-pub mod bootstrap_runtime;
-pub mod environment_dependencies;
-pub mod eval_accumulation;
 pub mod eval_accumulation_check;
 pub mod eval_archive_paths;
 pub mod eval_manifest_paths;
@@ -93,23 +62,12 @@ pub mod hook_dispatcher;
 mod hook_event_input;
 pub mod hook_event_log;
 pub mod hook_safety;
-pub mod html_artifact_access;
 pub mod issue_sync;
 pub mod latest_result;
-pub mod lean_proof_env;
 pub mod learning_scope;
-pub mod log_policy;
 pub mod log_repository_identity;
 pub mod native_release;
-#[path = "oop/cpp/readability.rs"]
-mod oop_cpp;
-#[path = "oop/python/readability.rs"]
-mod oop_python;
-#[path = "oop/readability.rs"]
-pub mod oop_readability;
 pub mod open_ontology;
-pub mod operational_ir_to_lean;
-pub mod parent_repository_audit;
 pub mod path_expansion;
 pub mod path_resolution;
 pub mod private_feedback;
@@ -119,25 +77,17 @@ pub(crate) mod private_feedback_records;
 pub mod prompt_capture;
 pub mod prompt_classifier;
 #[allow(dead_code)]
-pub(crate) mod python_ast;
 pub mod python_cli_integer;
 pub(crate) mod python_cli_options;
 pub mod python_json;
 pub mod python_text;
-pub mod reference_materializer;
 pub mod repo_structure_contract;
-pub mod report_artifact_checks;
-pub mod run_evaluation;
 pub mod runtime_boundary;
 pub mod runtime_paths;
 pub mod skill_invocation;
-pub mod skill_lane_detector;
 pub mod source_mutation;
 pub mod subagent_selection;
 pub mod template_bundle;
-pub mod theorem_graph_circularity_check;
-pub mod tool_dispatch;
-pub mod tool_proof_coverage;
 pub mod tool_selection;
 pub mod workflow_context;
 

@@ -249,9 +249,6 @@ class DependencyHeaderCheckTest(unittest.TestCase):
             package.write_text('"""Repository-local package namespace."""\n', encoding="utf-8")
             binary = root / "binary.md"
             binary.write_bytes(b"header\x00bytes\n")
-            fixture = root / "tests" / "fixtures" / "nvidia" / "raw.txt"
-            fixture.parent.mkdir(parents=True)
-            fixture.write_text("exact parser fixture bytes\n", encoding="utf-8")
             source = root / "source.md"
             source.write_text(manifest(), encoding="utf-8")
             link = root / "alias.md"
@@ -261,7 +258,6 @@ class DependencyHeaderCheckTest(unittest.TestCase):
                 root,
                 "__init__.py",
                 "binary.md",
-                "tests/fixtures/nvidia/raw.txt",
                 "alias.md",
             )
 

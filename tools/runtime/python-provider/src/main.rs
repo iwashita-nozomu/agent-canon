@@ -6,7 +6,6 @@
 // PyO3 object lifetime reference: https://github.com/PyO3/pyo3/blob/main/guide/src/python-from-rust.md
 
 use pyo3::prelude::*;
-use pyo3::types::PyBytes;
 use serde_json::{json, Value};
 use std::io::{self, Read};
 
@@ -91,29 +90,11 @@ fn module_location(py: Python<'_>, name: &str) -> PyResult<Value> {
     Ok(json!({"origin":origin,"submodule_search_locations":locations}))
 }
 
-fn pdf(py: Python<'_>, bytes: &[u8]) -> PyResult<Value> {
-    let input = py
-        .import("io")?
-        .getattr("BytesIO")?
-        .call1((PyBytes::new(py, bytes),))?;
-    let reader = py.import("pypdf")?.getattr("PdfReader")?.call1((input,))?;
-    let mut pages = Vec::new();
-    for page in reader.getattr("pages")?.try_iter()? {
-        let text = page?.call_method0("extract_text")?;
-        pages.push(if text.is_none() {
-            String::new()
-        } else {
-            text.extract::<String>()?
-        });
-    }
-    Ok(json!({"status":"pass","method":"pypdf","text":pages.join("\n"),"runtime":runtime(py)?}))
-}
-
 fn main() {
     let args: Vec<_> = std::env::args().skip(1).collect();
     let Some(command) = args.first().map(String::as_str) else {
         eprintln!(
-            "usage: agent-canon-python-provider <pdf-extract|proof-source|module-location|runtime> [arguments]"
+            "usage: agent-canon-python-provider <proof-source|module-location|runtime> [arguments]"
         );
         std::process::exit(2);
     };
@@ -161,14 +142,6 @@ fn main() {
             }
         }
         "module-location" if args.len() == 2 => Python::attach(|py| module_location(py, &args[1])),
-        "pdf-extract" if args.len() == 1 => {
-            let mut bytes = Vec::new();
-            if let Err(error) = io::stdin().read_to_end(&mut bytes) {
-                eprintln!("{error}");
-                std::process::exit(2);
-            }
-            Python::attach(|py| pdf(py, &bytes))
-        }
         _ => {
             eprintln!("unsupported provider command or arguments");
             std::process::exit(2);
@@ -232,42 +205,5 @@ mod tests {
             temporary.path().to_str().unwrap()
         )
         .is_err());
-    }
-
-    #[test]
-    fn invalid_pdf_keeps_provider_failure() {
-        assert!(Python::attach(|py| pdf(py, b"invalid PDF")).is_err());
-    }
-
-    #[test]
-    fn pdf_extracts_text_through_the_real_pypdf_api() {
-        let text = "BT /F1 12 Tf 10 100 Td (Native provider PDF) Tj ET";
-        let objects = [
-            "<< /Type /Catalog /Pages 2 0 R >>".to_owned(),
-            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_owned(),
-            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>".to_owned(),
-            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_owned(),
-            format!("<< /Length {} >>\nstream\n{text}\nendstream", text.len()),
-        ];
-        let mut bytes = b"%PDF-1.4\n".to_vec();
-        let mut offsets = vec![0];
-        for (index, object) in objects.iter().enumerate() {
-            offsets.push(bytes.len());
-            bytes.extend_from_slice(format!("{} 0 obj\n{object}\nendobj\n", index + 1).as_bytes());
-        }
-        let xref = bytes.len();
-        bytes.extend_from_slice(b"xref\n0 6\n0000000000 65535 f \n");
-        for offset in &offsets[1..] {
-            bytes.extend_from_slice(format!("{offset:010} 00000 n \n").as_bytes());
-        }
-        bytes.extend_from_slice(
-            format!("trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n").as_bytes(),
-        );
-        let result = Python::attach(|py| pdf(py, &bytes)).unwrap();
-        assert_eq!(result["method"], "pypdf");
-        assert!(result["text"]
-            .as_str()
-            .unwrap()
-            .contains("Native provider PDF"));
     }
 }

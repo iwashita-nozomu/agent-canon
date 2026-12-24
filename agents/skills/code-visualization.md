@@ -15,21 +15,37 @@ downstream implementation ../../.codex/personal/skills/code-visualization/SKILL.
 
 ## Choose a view
 
-Start with the reader's question and source revision. Trace the relevant calls, changes, data or dependencies. Select sequence diagram for interactions, state machine for transitions, graph for dependencies, cutaway for assemblies or [result figure](result-visualize.md) for measurements.
-For transitions, show trigger, condition, effect and relevant failure/recovery; distinguish observed from proposed. Use source names, directions, units and lifecycle. For assemblies verify geometry, orientation and order.
+Identify the reader's question and the source revision. Trace the relevant
+calls, state changes, data or dependencies. Match the view to the relationship:
+a sequence diagram for interactions, a state machine for transitions, a graph
+for dependencies, or a cutaway for physical assembly. Use [result figures](result-visualize.md)
+for measurements.
+
+For state transitions, label the triggering event, condition and effect.
+Show failure and recovery paths that affect the conclusion. Distinguish
+observed behavior from proposed design. Use the existing definitions for
+names, direction, units and lifecycle. For physical views, verify part
+geometry, orientation and assembly order against the source.
 
 ## Source Evidence Routes
 
-Use [render-dependency-manifest-graph](../../documents/tools/render_dependency_manifest_graph.md) with existing `--graph-tsv` or default checker input; keep `--fail-on-broken` where required. Prefer Mermaid for short Markdown diagrams. Render in the delivery format and check relationships, labels, legibility and agreement with text.
+For dependency diagrams, use [checker evidence and Graphviz](../../documents/tools/render_dependency_manifest_graph.md). Keep checker findings and exit status separate from the picture. Verify relationships, labels and legibility in the delivery format.
 
 ## Optional providers
 
-Use the installed provider without changing handwritten material, credentials or publication settings.
+Use the installed provider for the requested view. Keep handwritten material,
+credentials and user-controlled publication settings intact.
 
 ### Oh My Mermaid
 
-Use `/omm-scan` on the affected subtree and check IDs against child directories and nested nodes against Markdown. Viewer may render active content: evaluate only isolated trusted loopback fixtures ([provider evidence](../../tests/fixtures/visualization-provider-acceptance/README.md)).
+For a perspective tree, use `/omm-scan` on the affected subtree. Align node
+IDs with child directories. Check nested nodes against the Markdown source.
+Keep viewer evaluation on trusted, isolated loopback fixtures because the
+viewer can render active content. See [provider evidence](../../tests/fixtures/visualization-provider-acceptance/README.md).
 
 ### UIGraph
 
-Bind existing OpenAPI, SQL and diagrams in `.uigraph.yaml` and check relationships against source. Before/after flows require [Lens review](change-review.md#optional-uigraph-lens-evidence) and explicit transfer authority.
+For a service catalog, connect existing OpenAPI, SQL and diagram sources via
+`.uigraph.yaml`. Check generated relationships against the implementation.
+For before/after flows, use [Lens review](change-review.md#optional-uigraph-lens-evidence)
+with explicit transfer authority.

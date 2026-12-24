@@ -13,20 +13,11 @@ downstream implementation ../../.codex/personal/skills/academic-writing/SKILL.md
 
 ## Procedure
 
-Start with the scholarly question. Decide the [argument and figure order](structure-planning.md#before-prose)
-and verify sources for the claims. Define terms, units and symbols at first use.
-State a shared derivation once and refer to it where its assumptions apply.
+Use [structure planning](structure-planning.md#before-prose) for the scholarly question, argument and figures. Define terms, units and symbols at first use; state each shared derivation once.
 
 ### Mathematical preliminary preparation
 
-State the objective, the minimal assumptions needed for the conclusion and
-what will establish it. Link the governing model for background. Derive the
-claim from those assumptions and check whether counterexamples are admissible
-under the full model. Distinguish proof, numerical observations and open gaps.
-
-Use [long-form writing](long-form-writing.md) for prose and
-[paper-writing](paper-writing.md) for manuscript structure and citations.
-Review notation, inference and reader flow. Recheck claims affected by revisions.
+Link the governing model; state the objective, minimal assumptions and proof obligations. Derive the claim, test whether counterexamples satisfy the full model, and separate proof, numerical observation and open gaps. Use [long-form writing](long-form-writing.md) for prose and [paper-writing](paper-writing.md) for manuscript structure and citations.
 
 ## AI Assistance
 

@@ -18,29 +18,18 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/dependenc
 
 ## Procedure
 
-依頼全体に対する答えと[判断の根拠](../internal-routines/verification-result-structuring.md#structure-before-writeout)
-を整理します。[構成](structure-planning.md#before-prose)を決め、必要な
-[結果の図](result-visualize.md#chart-families)や[構造図](code-visualization.md)
-を選んで作成し、[本文](long-form-writing.md)を書きます。
+依頼への答えと[根拠](../internal-routines/verification-result-structuring.md#structure-before-writeout)を整理し、[構成](structure-planning.md#before-prose)を決めます。必要な[結果の図](result-visualize.md#chart-families)または[構造図](code-visualization.md)を用意し、[本文](long-form-writing.md)を書きます。
 
-実験報告はブランチの起点・目的・差分を明示します。数理の仮定は
-[予備検討](academic-writing.md#mathematical-preliminary-preparation)、
-AIの利用実績は[AI Assistance](academic-writing.md#ai-assistance)を参照します。
+実験ではブランチの起点・目的・差分を明示します。仮定は[予備検討](academic-writing.md#mathematical-preliminary-preparation)、AI利用は[AI Assistance](academic-writing.md#ai-assistance)を参照します。
 
 ## Numerical and runtime results
 
-対象全体の数値結果を先にまとめ、次に同じ実行に対応する処理時間と
-アーキテクチャの結果を示します。測定に問題があれば該当箇所で理由を述べます。
-[取り下げた実験](../../documents/experiments/result-log-retention-and-visualization.md#withdraw-experiment-code-and-results)
-に依存する図表と主張も削除します。
+数値結果を先に出し、同じ実行の処理時間・アーキテクチャと測定上の制約を続けます。[取り下げた実験](../../documents/experiments/result-log-retention-and-visualization.md#withdraw-experiment-code-and-results)に依存する図表・主張も削除します。
 
 ## Draft review
 
-結果に観測、考察に理由、結論に依頼への答えを置きます。
-[レビュー](change-review.md#review-and-recheck)の指摘を直し、影響する節と要約を再読します。
+結果に観測、考察に理由、結論に答えを置きます。[レビュー](change-review.md#review-and-recheck)で指摘を直し、影響した節と要約を再読します。
 
 ## Output
 
-既定はMarkdownです。指定に応じて[Google Docs](README.md#installed-external-skill-handoffs)
-または[Notion](../../plugins/notion-summary/skills/notion-summary/SKILL.md)に保存します。
-[生データの保存](result-artifact-writeout.md)は実験側で扱います。
+既定はMarkdown。指定時は[Google Docs](README.md#installed-external-skill-handoffs)または[Notion](../../plugins/notion-summary/skills/notion-summary/SKILL.md)を使い、[生データ](result-artifact-writeout.md)は実験側で扱います。

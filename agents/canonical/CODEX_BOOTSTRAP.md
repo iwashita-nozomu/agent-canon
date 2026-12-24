@@ -13,15 +13,29 @@ Use [Codex Workflow](CODEX_WORKFLOW.md) to select the current phase.
 
 ## Codex Goal Session State
 
-goal 機能の明示依頼時だけ、合意した目的・完了条件をセッションに設定します。差分と会話で範囲・次の操作を継承し、権限・完了は [共通指示](../../ROOT_AGENTS.md#always-on-boundary) に従います。
+利用者が goal 機能を明示的に求めたときに、合意した目的と完了条件を Codex のセッションに
+設定します。作業範囲と次に行う操作は Git の差分と会話で引き継ぎます。
+権限や完了の判断は [共通指示](../../ROOT_AGENTS.md#always-on-boundary) に従います。
 
 ## Token Observation And Adaptive Materialization
 
-削減依頼、重複読込・判断、大きな出力、再試行には [トークン計測の正本](../skills/tokens.md) を使います。設定から始め、再分類・役割変更は実測に基づけます。重複や判断に不要な文脈だけを除き、要求・責務・追跡に必要な情報は残します。
+When the user asks to reduce token usage, or current session evidence shows
+repeated context loading, duplicate agent decisions, oversized tool output, or
+retry loops, apply `$tokens`.
 
-担当の子は一人から始め、異なる入力・レビュー論点・出力判断がある場合に専門家を追加します。実装は `worker` が既定、`spark_worker` は typed parent packet でのみ選択。担当・パス・確認範囲が明示され、typed route が求める書込可能な子で完了してよい場合があります。
-
-既存のセッション比較・役割 Eval・実行ダッシュボードで効果を照合します。変更後の実測がなければ `missing` とし、役割数の減少で代用しません。
+- Start from the project model and topology config. Runtime evidence owns any
+  later task/profile classification or profile change.
+- Materialize one accountable child for the current decision. Add a specialist
+  only when a distinct input artifact, review focus, and output decision exist.
+- Context may be large. Remove duplicated or decision-irrelevant copies, not
+  context required by request clauses, owner boundaries, or traceability.
+- Keep `worker` as the implementation default. Select `spark_worker` only from
+  the typed parent packet. Explicit bounded owner/path/validation requests may
+  close through the selected write-capable child route when the typed route
+  requires one.
+- Attribute change with the existing session comparison, role evaluator, and
+  runtime dashboard tools. Missing post-change runtime evidence remains
+  `missing`; it is not inferred from fewer configured roles.
 
 ## 4. Run Context
 

@@ -6,7 +6,6 @@ upstream design ../../tools/formal_proof.md mathematical claim grounding policy
 downstream design ../../../agents/skills/structure-planning.md applies responsibility and reading-activation split decisions
 downstream design ../../../agents/skills/structure-refactor.md repairs overloaded document boundaries
 downstream implementation ../../../tools/runtime/dispatch/agent-canon/src/docs.rs enforces Markdown math notation and fence rules
-downstream implementation ../../../tools/runtime/dispatch/agent-canon/src/convention_compliance.rs validates document claim grounding
 @dependency-end
 -->
 
@@ -14,57 +13,13 @@ downstream implementation ../../../tools/runtime/dispatch/agent-canon/src/conven
 
 この章は、`documents/` の運用と Markdown の体裁に関する共通方針をまとめます。
 
-## この文書の読み方
-
-- この文書は、文書更新、依存関係、Markdown の体裁と根拠の示し方を扱います。
-- `documents/` 配下の正本文書を作成または更新する際、該当する節だけを読みます。
-- 境界: 個別文書の責務や正本リンクは、その文書の dependency header と
-  documents index が所有します。
-
-## 要約
-
-- 説明文書には、確定した仕様・設計・挙動を、その根拠とともに完成形として示します。
-- TODO、未決事項、途中経過は、状況の説明や今後の予定も含め、既存の Issue、PR、作業中の会話で管理します。
-- 役割と依存関係を明示します。
-- 文書は単体で読める入口と、必要な参照先を持ちます。
-- 操作手順と実行条件は、それらを管理する既存の手順書や実行記録を参照します。
-
 ## 規約
 
-- 確定した変更と同時に、該当する `documents/` 内の説明を更新します。
-  変更後の状態が、本文で一続きの完成形として読めるように整えます。
-- モジュールの役割と依存関係は、文書に明示します。
-- 文書は **そのファイル単体で概要と主要判断が読める**ように書きます。
-- 長めの reader-facing Markdown、または分割読みされる可能性が高い Markdown は、
-  先頭付近に reader map を置きます。reader map は、その文書が扱う内容、
-  主な章のまとまり、読むべき場面、誤用を避ける境界を短く示します。
-- `documents/` 内の編成は、参照先の一覧ではなく、責務ごとの分割を優先します。
-- 実装への参照は、実装ファイル名や実装上の制約を明示する必要がある場合に限ります。
-- 読者が移動する意味を持つ文書または skill の参照は、標準 Markdown リンクで記述します。
-  リンク先は、リンクを含む Markdown ファイルを基準にした相対 path とし、存在する
-  `.md` ファイルと必要な fragment（`#section-anchor`）だけを指定します。path に空白がある場合は
-  `%20` にエスケープし、リンク label は読者に対象が分かる名前にします。path を label に
-  含めるかどうかは可読性で選べます。例えば、この規約の関連 skill は
-  [`Markdown style check`](../../../agents/skills/md-style-check.md) として参照します。
-- 文書ナビゲーションではない command、実行例、glob、placeholder、machine-readable header
-  / directive（`@ROOT_AGENTS.md` を含む）、および literal output は code span または
-  code block のままにします。skill の invocation syntax（`$skill-name`）も literal のままにし、
-  reader-facing な skill の正本参照だけを canonical `agents/skills/<skill>.md` へリンクします。
-- `[[wikilink]]` は採用せず、存在しない file や section への fake link も作りません。
-  生成 consumer template のリンクは、展開後の containing file を基準に解決するため、
-  source checkout 内だけで成立する相対 path に合わせて書き換えません。
-- 各 `.md` ファイルは、タイトル、短い導入、`##` 見出しごとの本文という流れを基本にします。
-- workflow、依存関係、責務境界、状態遷移、routing、review gate、multi-step 手順を説明する reader-facing Markdown では、Mermaid 図を既定の visual 候補にします。
-- Mermaid 図は Markdown 内の fenced `mermaid` code block として保持し、本文の責務説明と併記して正本化します。
-- Mermaid 図には、図が示す関係を本文で短く説明します。
-- Markdown の整形は [Pandocの実行手順](../../design/formatting.md#markdown-execution) に従います。
-  GitHub向けの文書は [Markdown style check の手順](../../../agents/skills/md-style-check.md#procedure)
-  で検査します。
-- 体裁チェックの設定はリポジトリ root の [`.markdownlint-cli2.jsonc`](../../../.markdownlint-cli2.jsonc) を使います。
-  例外が必要な場合は設定ファイルと規約文書を同時に更新します。
-- 空行は 1 行に保ち、見出しには本文または箇条書きを続けます。
-- 箇条書きは `-` を基本にし、literal な path・識別子・command はバッククォートで示します。
-  reader-facing な文書・skill の navigation は、上記の標準 Markdown link を使います。
+- 確定仕様・設計・挙動と根拠を同じ変更で正本に反映します。途中経過、未決事項、TODO は Issue、PR、会話の既存作業記録へ残します。
+- 文書単体で責務、依存、概要、主要判断を読めるようにします。長い/分割読みされる文書には、読む条件と必要な節・誤用境界を短く示します。実行手順・具体条件を所有者から複製しません。
+- reader-facing navigation は containing file から解決する標準 Markdown link と有効な anchor を使い、空白を `%20` にします。生成 template のリンクは展開先で解決します。コマンド・識別子・literal marker・例は code span/fence。wiki link や無効なリンクは使いません。
+- タイトル、短い導入、本文付き見出し、空行一行、`-` のリストを基本とします。責務や依存、状態遷移、複数段の流れでは Mermaid を候補にし、使うなら fenced `mermaid` と本文の短い説明を残します。
+- [Pandoc](../../design/formatting.md#markdown-execution)で整え、GitHub 向けは [Markdown style check](../../../agents/skills/md-style-check.md#procedure) に従います。[markdownlint 設定](../../../.markdownlint-cli2.jsonc)の例外は規約と同時に更新します。
 
 ## 数式の表記
 
@@ -74,19 +29,7 @@ downstream implementation ../../../tools/runtime/dispatch/agent-canon/src/conven
 
 ## 文書構造の判断
 
-文書を分割、統合、移動、または現状維持する場合は、本文量ではなく、責務、読者、読む
-契機、source map、validation route、更新頻度、正本 owner の組み合わせで判断します。
-読む契機は、その内容が必要になる判断・操作です。同じ owner や読者でも、通常実行と
-環境再構築のように独立して必要になる手順は別の読取責務です。
-
-- 同じ責務の読者順序を見出し、reader map、Mermaid 図、section contract で直せる場合は、
-  正本に残して構成を整えます。
-- 新しい owner、別読者、独立した読む契機、別 validation route、別 source map、または
-  独立した update cadence を持つ内容は別の正本を検討します。
-- 同じ owner と読む契機を持ち、差し替え可能な境界がない文書は正本側へまとめます。
-- 責務を変えず path 名だけが reader map や documents index とずれた文書は、正本の path
-  を整理します。
-- typo、link、format-only の変更は、文書構造変更として扱いません。
+責務・読者・読む契機・source map・検証経路・更新頻度・owner で配置を決め、量だけで分割しません。同じ責務はまず順序や見出しを直し、独立した契機や owner があれば別の正本、同じ契機で境界がなければ統合を選びます。path と本文の責務がずれた場合は正本 path を整理します。typo/link/format-only は構造変更ではありません。
 
 ## Claim Grounding
 
@@ -96,4 +39,4 @@ downstream implementation ../../../tools/runtime/dispatch/agent-canon/src/conven
 
 ## 検証
 
-体裁とリンクは既存の `agent-canon docs check` で確認します。
+体裁とリンクは[既存の Markdown 検査](../../design/formatting.md#markdown-execution) で確認します。

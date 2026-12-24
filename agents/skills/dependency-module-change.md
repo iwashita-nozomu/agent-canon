@@ -12,8 +12,20 @@ downstream implementation ./catalog.yaml public skill discovery
 
 ## 手順
 
-採用する commit と実際の入力の管理は [依存モジュール変更規約](../../documents/rule/dependency-module-changes.md) が正本です。
+1. 既存のmanifest・lock・`.gitmodules` と、consumerが実際に読むcheckoutを確認します。
+   `.gitmodules` は `git config -f .gitmodules --get-regexp '^submodule\..*\.(path|url)$'`
+   で読みます。submoduleの初期化と相対URLの解決は `git submodule update --init -- <path>`
+   に任せ、必要なsource URLはそのcheckoutの `git remote get-url origin` で確認します。
+2. 既存の公開済みrevisionを採用する場合は、そのcommitを確認します。依存側のbranch作成・
+   baseの取込み・PR公開は不要です。依存側の変更が必要な場合だけ
+   [標準Gitのcheckout手順](../../documents/rule/repository-topic-clone.md) で作業branchを
+   作成・再利用し、実際のPR baseを取り込み、変更を検証してPRへ公開します。
+   既存の差分とpin用detached checkoutは保持します。
+3. consumerがexact pinを使う場合は、採用commitを既存manifest・lock・gitlinkへ反映し、
+   実際の入力を照合します。consumerの必要な検証を行います。
+4. 既存のIssue/PRに採用commit、変更path、実入力、検証結果と、依存PRがある場合は
+   そのリンクを残し、利用を終えた作業cloneを片付けます。
 
-1. manifest・lock・gitlink と実 checkout を照合します。`.gitmodules` は `git config -f .gitmodules --get-regexp '^submodule\..*\.(path|url)$'`、初期化や相対 URL 解決は `git submodule update --init -- <path>`、実 URL は checkout の `git remote get-url origin`。
-2. 公開済み revision の採用は commit 確認のみで、依存側の branch・base 取込み・PR は不要。依存側を直す場合だけ [標準Git](../../documents/rule/repository-topic-clone.md)で作業し、正しい PR base を取り込んで検証・公開します。利用者差分と pin 用 detached checkout を保持します。
-3. 採用 commit を既存 pin に反映し、consumer の実入力・検証を照合。既存 Issue/PR に commit、path、実入力、結果、該当する依存 PR を記録し、不要になった作業 clone を片付けます。専用 URL parser・marker・cleanup proof は不要です。
+pinとconsumer検証の責務は
+[依存モジュール変更規約](../../documents/rule/dependency-module-changes.md) に従います。
+GitがcheckoutとURLを扱うため、専用のURL parser・形式marker・cleanup proofを省けます。

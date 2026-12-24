@@ -11,10 +11,4 @@ upstream design ../../../../agents/skills/agent-eval-accumulation.md owner
 @dependency-end
 -->
 
-# agent-eval-accumulation
-
-## Canonical Skill
-
-Canonical workflow and policy: [agent-eval-accumulation](../../../../agents/skills/agent-eval-accumulation.md).
-
-1. Read the canonical owner before applying this skill.
+Read the [canonical skill](../../../../agents/skills/agent-eval-accumulation.md) before applying it.

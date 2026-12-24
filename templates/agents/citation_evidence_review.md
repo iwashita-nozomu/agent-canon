@@ -7,7 +7,6 @@ upstream design ../../agents/canonical/ARTIFACT_PLACEMENT.md artifact placement 
 @dependency-end
 -->
 
-
 - Run ID: {\{RUN_ID}}
 - Task: {\{TASK}}
 - Owner: {\{OWNER}}
@@ -23,14 +22,10 @@ upstream design ../../agents/canonical/ARTIFACT_PLACEMENT.md artifact placement 
 
 ## Citation To Support Match（引用と根拠の一致）
 
-<!-- 引用した source/result が、文の主張より弱い・近いだけ・別の内容ではなく、主張そのものを支えるか確認します。 -->
+<!-- 記載の主張そのものを支えるか、近いだけの根拠と区別します。 -->
 
 ## Missing Or Weak Support（不足または弱い根拠）
 
-<!-- citation、より強い証拠、または精密な wording が必要な箇所を記録します。 -->
-
 ## Rewrite Targets（書き直し対象）
-
-<!-- source から claim への trace を明確にする具体的な書き直し箇所を記録します。 -->
 
 {{>decision_approve_revise_escalate}}

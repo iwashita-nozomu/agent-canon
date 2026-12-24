@@ -7,7 +7,6 @@ upstream design ../../agents/canonical/ARTIFACT_PLACEMENT.md artifact placement 
 @dependency-end
 -->
 
-
 - Run ID: {\{RUN_ID}}
 - Task: {\{TASK}}
 - Owner: {\{OWNER}}
@@ -17,11 +16,7 @@ upstream design ../../agents/canonical/ARTIFACT_PLACEMENT.md artifact placement 
 
 ## Question（問い）
 
-<!-- この run が答える empirical question は何か。 -->
-
 ## Comparison Target（比較対象）
-
-<!-- baseline、main implementation、外部 reference を記録します。 -->
 
 ## Protocol（protocol）
 
@@ -29,7 +24,7 @@ upstream design ../../agents/canonical/ARTIFACT_PLACEMENT.md artifact placement 
 
 ## Result Summary（結果要約）
 
-<!-- 主要な測定値、failure、run が完了したかを記録します。 -->
+<!-- 実行が終端したかを含めます。 -->
 
 ## Quantitative Summary（定量要約）
 
@@ -41,11 +36,9 @@ upstream design ../../agents/canonical/ARTIFACT_PLACEMENT.md artifact placement 
 
 ## Interpretation（解釈）
 
-<!-- 過大主張を避け、現在の証拠が示す内容を記録します。 -->
-
 ## Critical Review Notes（批判的レビューのメモ）
 
-<!-- この run だけでは正当化できないこと、不足証拠、過大主張リスクを記録します。 -->
+<!-- 不明点と主張の限界を残します。 -->
 
 ## Run Reflection（run の振り返り）
 

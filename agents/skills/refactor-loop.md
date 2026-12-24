@@ -17,16 +17,28 @@ upstream design change-review.md evidence-driven review and recheck
 
 ## Purpose
 
-公開API、失敗時の挙動、状態遷移、利用側が依存する保証を保ち、変更の原因となる責務・依存を簡単にします。機能追加・公開API変更は合意の範囲内。
+全体構造と実際の利用側から、不要・重複する機能単位を選ぶ。規模は優先度の目安。
+残す API・失敗時の挙動・状態遷移と利用側の保証を特定し、責務を簡単にする。機能や公開 API の変更は合意範囲に限る。
 
 ## 既存機能で置き換える
 
-- 改名・移動・一括変換は既存の言語・ビルドツールを使います。意味を区別できる rename を選び、対象・差分・呼び出し元を確認します。非対応の言語・設定は個別に編集します。
-- 同じ保証を標準ツールや既存機能が満たすなら、[RC-09](../../documents/design/responsibility-cleanup.md#duplicate-implementation-retirement) に従い、利用側を移行して専用経路を削除します。置換だけのための独自解析器・ラッパー・検査は増やしません。
-- [責務と配置](code-decomposition.md)を確認します。C++ は[ビルド構成](../../documents/design/cpp-build-layout.md)と実際の CMake target で依存を確認し、ディレクトリ配置から推定しません。
+- 改名は、既存の言語サーバーやエディタの意味を区別できる rename を選ぶ。
+  移動や大量変換も、既存の言語・ビルドツールが処理できる範囲はそれに委ねる。
+  適用前に対象を絞り、差分と呼び出し元を確認する。対応しない言語や設定ファイルは個別に編集する。
+- 既存ライブラリや標準ツールが同じ挙動を満たすなら、専用実装を残さず置換する。
+  [RC-09](../../documents/design/responsibility-cleanup.md#duplicate-implementation-retirement)
+  に従い、実際の利用側を移してから旧経路を消す。新しい解析器、ラッパー、検査を
+  機械的な置換だけのために追加しない。
+- 責務・配置は [code-decomposition](code-decomposition.md) に従う。
+  C++では[選択中のビルド構成](../../documents/design/cpp-build-layout.md)と実際の
+  CMakeターゲットを確認し、ディレクトリ配置から依存方向を推定しない。
 
 ## 移行と確認
 
-[依存順](dependency-analysis.md#conditional-cross-module-resolution)を見て、公開ソースを必要とする利用側は source の検証・公開後に更新します。同時でなければ互換でない同じリポジトリの変更は検証可能な一単位にします。
-
-[共通実装手順](../canonical/CODEX_IMPLEMENTATION.md#5-implementation)で生成物と利用側を更新し、通常入口と [既存レビュー](change-review.md#review-and-recheck)で保証を確認します。追加工程・専門家・全体検査は変更した保証または未解決のリスクが要求するときだけ。
+- 共有ソースと利用側を変える場合は、既存の[依存順](dependency-analysis.md#conditional-cross-module-resolution)に従う。
+  公開済みのソースを必要とする利用側は、ソース検証・公開後に更新する。
+  同時でないと互換性を保てない同一リポジトリ内の変更は、一つの検証可能な単位にする。
+- [共通の実装手順](../canonical/CODEX_IMPLEMENTATION.md#5-implementation)を使い、
+  生成物は正本から更新する。変更した経路を通常の入口で実行し、残す保証と利用側を
+  [既存のレビュー](change-review.md#review-and-recheck)で確認する。
+  追加の工程、専門家、全体検査は、変更した保証や未解決のリスクが必要とするときだけ選ぶ。

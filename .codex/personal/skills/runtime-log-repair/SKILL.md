@@ -11,10 +11,4 @@ upstream design ../../../../agents/skills/runtime-log-repair.md owner
 @dependency-end
 -->
 
-# runtime-log-repair
-
-## Canonical Skill
-
-Canonical workflow and policy: [runtime-log-repair](../../../../agents/skills/runtime-log-repair.md).
-
-1. Read the canonical owner before applying this skill.
+Read the [canonical skill](../../../../agents/skills/runtime-log-repair.md) before applying it.

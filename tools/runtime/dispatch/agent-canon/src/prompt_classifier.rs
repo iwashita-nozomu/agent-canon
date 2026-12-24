@@ -1,7 +1,6 @@
 // @dependency-start
 // contract implementation
 // responsibility Classifies immutable prompt evidence into workflow, skill, tool, and feedback signals.
-// upstream implementation ./skill_lane_detector.rs owns structural and validation-repair lane evidence.
 // upstream implementation ./skill_invocation.rs owns explicit Skill request and mention recognition.
 // upstream implementation ./python_json.rs owns Python-compatible JSON strings and values.
 // upstream implementation ./python_text.rs owns Python-compatible Unicode whitespace.
@@ -11,11 +10,9 @@
 use crate::python_json::{JsonString, JsonValue};
 use crate::python_text::is_python_whitespace;
 use crate::skill_invocation::{classify_skill_references, strip_catalog_skill_names};
-use crate::skill_lane_detector::SkillLaneEvidence;
 use icu_casemap::CaseMapper;
 use regex::Regex;
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
 use std::sync::LazyLock;
 
 type SkillKeywordGroup = &'static [&'static str];
@@ -210,19 +207,6 @@ const SKILL_KEYWORDS: &[SkillKeywordRule] = &[
             &["which workflow"],
             &["どのスキル"],
             &["ルーティング"],
-        ],
-    ),
-    (
-        "oop-readability-check",
-        &[
-            &["oop", "readability"],
-            &["oop", "可読"],
-            &["オブジェクト指向", "可読"],
-            &["readability", "guard"],
-            &["readability", "mechanical verdict"],
-            &["readability", "check"],
-            &["可読性", "class"],
-            &["可読性", "method"],
         ],
     ),
     (
@@ -547,13 +531,10 @@ const WORKFLOW_KEYWORDS: &[SimpleKeywordRule] = &[
             "bounded behavior",
             "regression case",
             "agent-canon docs",
-            "docs check",
-            "docs format",
             "generate-agent-runtime-dashboard",
             "run_repo_dependency_review.sh",
             "runtime_log_archive_git.py",
             "runtime-log-archive-git",
-            "oop-readability-check",
             "mechanical verdict",
             "failed validation",
             "validation failure",
@@ -691,10 +672,7 @@ const TOOL_KEYWORDS: &[SimpleKeywordRule] = &[
         "agent-canon-cli",
         &[
             "agent-canon docs",
-            "docs check",
-            "docs format",
             "docs links",
-            "docs-check",
             "broken link",
             "link repair",
             "リンク切れ",
@@ -741,14 +719,10 @@ const TOOL_KEYWORDS: &[SimpleKeywordRule] = &[
     ),
 ];
 
-/// Caller-frozen inputs. The classifier never reads repo_root or routing_rules.
+/// Prompt and selected catalog provided by the caller.
 pub struct PromptClassifierInputs<'a> {
     pub prompt: &'a JsonString,
-    pub repo_root: &'a Path,
     pub catalog: &'a JsonValue,
-    pub routing_rules: &'a JsonValue,
-    pub structural_lane_evidence: &'a [SkillLaneEvidence],
-    pub validation_repair_evidence: &'a [JsonString],
 }
 
 /// One pure classification result.
@@ -1028,12 +1002,6 @@ fn unique(values: Vec<JsonString>) -> Vec<JsonString> {
     output
 }
 
-fn prefix_text(prefix: &str, value: &JsonString) -> JsonString {
-    let mut output = JsonString::from_text(prefix);
-    output.0.extend(value.0.iter().copied());
-    output
-}
-
 fn string_text(value: &JsonString) -> String {
     value.to_text().unwrap_or_default()
 }
@@ -1105,18 +1073,6 @@ pub fn prompt_intake_signals(inputs: &PromptClassifierInputs<'_>) -> PromptIntak
                 string_text(&skill)
             )));
             candidate_skills.push(skill);
-        }
-    }
-    for lane in inputs.structural_lane_evidence {
-        if !lane.status.equals_text("observed") && !lane.status.equals_text("candidate") {
-            continue;
-        }
-        candidate_skill_reasons.push(prefix_text("structural_concept=", &lane.lane));
-        candidate_skills.extend(lane.route_skills.iter().cloned());
-    }
-    for evidence in inputs.validation_repair_evidence {
-        if !evidence.is_empty() {
-            candidate_skill_reasons.push(prefix_text("validation_repair=", evidence));
         }
     }
     candidate_skills.extend(values_for(

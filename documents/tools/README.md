@@ -27,14 +27,9 @@ project commands.
 ## Public command routes
 
 - Compare committed source with `git diff --stat BASE HEAD -- src`. For a compressed snapshot size, use `git archive --format=tar REV -- src | gzip -n -6 | wc -c` with identical paths and tools for both revisions. This is archive size, not a code-quality score or the historical v2 measurement.
-- `bootstrap.sh ... tool run --root <target> <catalog-id> -- <args...>` runs a
-  typed catalog entry through the authenticated runtime.
-- `bootstrap.sh ... exec --root <target> -- <argv...>` runs an explicit argv
-  command selected by the caller.
-- `bootstrap.sh ... eval collect` and `eval sync` own evaluation collection and
-  publication to `agent-canon-log`.
-- `bootstrap.sh ... codex prepare|launch` owns the isolated runtime-local Codex
-  home.
+- Run native AgentCanon commands and external programs directly.
+- Run the selected native evaluator directly; publish through the existing archive owner.
+- The host distribution installs skills and role definitions; start Codex directly.
 
 There is no `tools/agent-canon` alias, vendor checkout, source projection,
 global Python executable, or Host Cargo fallback.
@@ -43,12 +38,12 @@ global Python executable, or Host Cargo fallback.
 
 | Family | Canonical owner |
 | --- | --- |
-| typed dispatch and route selection | `tools/runtime/dispatch/agent-canon/src/tool_dispatch.rs`, `tools/catalog.yaml` |
+| tool discovery and route selection | `tools/catalog.yaml` and native command references |
 | search and source/dependency analysis | Git, source graph, GraphClient, and semantic index |
-| runtime artifact and bootstrap boundaries | Rust `runtime_paths.rs`, `runtime_boundary.rs`, `bootstrap_runtime.rs` |
+| runtime artifact and bootstrap boundaries | Rust `runtime_paths.rs`, `runtime_boundary.rs` |
 | eval and archive | [Eval commands and evidence](../../eval/definitions/README.md), native `runtime-log-archive-git` and `codex-runtime-summary` |
 | docs and structure | Rust `agent-canon docs`, `repo-structure-contract` |
-| Skill loading | `bootstrap.sh ... tool run --root <registered-project> skill-document-reader -- ...` via the persistent AgentCanon tool container (bounded UTF-8 chunks) |
+| Skill loading | [Codex Skill discovery](../../agents/canonical/skills.md#skill-paths) |
 | review and completion | native Codex collaboration, selected review Skills, Git and delivery readback |
 
 Each tool that writes requires an external runtime/output root or an explicit
@@ -71,11 +66,11 @@ promote an internal tool, require a check, or revalidate a historical record.
 | Diagnose selected agent trace steps | [Runtime Log Archive](../runtime/runtime-log-archive.md) |
 | Search and inspect source | [Repository search](search-coordination.md) |
 | Plan dependency or repository changes | [SCIP code impact](scip_index.md), [Dependency changes](../rule/dependency-module-changes.md), [Standard Git checkouts](../rule/repository-topic-clone.md) |
-| Inspect repository structure and design evidence | [Repository structure](repo_structure_contract.md), [Path-risk classification](classify_path_risk.md), [Semantic responsibility contracts](semantic_responsibility.md) |
-| Review object contracts | [Python readability](oop/python/readability.md), [C++ readability](oop/cpp/readability.md) |
-| Extract, analyze, or visualize documents | [DOCX extraction](extract_docx.md), [Dependency graph rendering](render_dependency_manifest_graph.md) |
-| Plan and check formal proofs | [Formal proof](formal_proof.md), [Lean capabilities](lean_capability_matrix.md), [Lean proof environment](lean_proof_env.md), [Tool proof coverage](tool_proof_coverage.md) |
-| Trace source and intermediate representations into proofs | [C++ source IR](cpp_source_canonical_ir.md), [C++ templates to Lean](cpp_template_to_lean.md), [Operational IR to Lean](operational_ir_to_lean.md), [Proof trace alignment](check_proof_trace_alignment.md) |
+| Inspect repository structure and design evidence | [Repository structure](repo_structure_contract.md), [Semantic responsibility contracts](semantic_responsibility.md) |
+| Review object contracts | [OOP design](../../agents/skills/oop-type-design.md), [Object-oriented design policy](../conventions/object-oriented-design.md) |
+| Read or visualize documents | [Local DOCX reading](#read-docx-locally), [Dependency graph rendering](render_dependency_manifest_graph.md) |
+| Plan and check formal proofs | [Formal proof](formal_proof.md), [Lean capabilities](lean_capability_matrix.md) |
+| Verify alignment of source and proof traces | [Proof trace alignment](check_proof_trace_alignment.md) |
 | Publish changes and share artifacts | [GitHub publication](../../agents/internal-routines/github-connected-work.md), [Wiki publication](../../agents/skills/wiki-publication.md), [HTML artifact access](html_artifact_access.md) |
 | Maintain the native CLI release workflow | [Native CLI release workflow](../../tools/README.md#native-cli-release-workflow) |
 | Compose or export consumer instructions | [Entrypoint composition](entrypoint_composer.md), [Static seed export](export_static_seed.md) |
@@ -84,21 +79,29 @@ promote an internal tool, require a check, or revalidate a historical record.
 Keep guide additions, moves, and removals connected through the existing
 [reference maintenance rule](../rule/directory-structure.md#参照と到達性).
 
-## Skill reader output
-
-`skill-document-reader` の本文取得は `chunk`、見出し一覧は `index` を使います。
-長い本文は `chunk` の `next_offset` から続きを取得します。
-
 ## Validation
 
 Validate the selected owner rather than every tool family:
 
 ```bash
 tools/bin/agent-canon tool-catalog
-agent-canon check-convention-compliance
 tools/bin/agent-canon docs check-bootstrap --root .
 ```
 
 Container behavior is validated with `bootstrap.sh install -> target
 add -> tool/eval -> stop -> uninstall` and exact resource absence readback.
 Do not use `docker system prune`.
+
+## Read DOCX locally
+
+Open the authorized local original in Word or LibreOffice to inspect layout and
+editable equations. For a text-only reading copy, use installed Pandoc locally;
+write to stdout or an explicitly selected private destination:
+
+```bash
+pandoc --from=docx --to=gfm --wrap=none ./document.docx
+```
+
+Markdown is a text projection, not a verified bundle. Refer to the original for
+layout, figures and math. This route does not unpack ZIP members, create a
+checksum manifest or upload the original.

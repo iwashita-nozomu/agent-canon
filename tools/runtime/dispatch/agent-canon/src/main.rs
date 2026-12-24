@@ -4,156 +4,75 @@
 // contract implementation
 // responsibility Provides the AgentCanon Rust CLI entrypoint.
 // upstream design ../../../../../documents/design/rust-agent-tool-migration.md Rust tool migration policy
-// upstream implementation lib.rs exposes report_artifact_checks.rs and shares runtime-boundary and artifact APIs with the CLI
+// upstream implementation lib.rs shares runtime-boundary and artifact APIs with the CLI
 // downstream implementation lib.rs owns the existing private-feedback command route
 // downstream implementation native_release.rs routes native release planning and publication
 // downstream implementation lib.rs exposes the shared native docs command API
 // downstream implementation artifacts/artifact_identity.rs exposes artifact identity materialize/verify CLI
-// downstream implementation check_algorithm_config_partition.rs checks algorithm config ownership and default policy
 // downstream implementation config.rs applies managed Codex context defaults while preserving TOML values
 // downstream implementation dependency_headers.rs checks selected dependency manifests and typed edge syntax
-// downstream implementation run_evaluation.rs scores and reports one agent run bundle
-// downstream implementation graph.rs routes one-build dependency and runtime-evidence graph commands
 // downstream implementation graph_client.rs exposes the in-process typed graph client API and native consumer CLI
 // downstream implementation source_dependency_graph.rs exports tracked-source facts and source target resolution
 // upstream implementation lib.rs exposes shared user-home path expansion
-// downstream implementation github_workflow_check.rs validates standalone workflows and PR templates
 // downstream implementation python_cli_options.rs resolves unique argparse-compatible option prefixes
-// downstream implementation ../../../../../tests/tools/test_fix_mermaid.py exercises document checks through this CLI
-// downstream implementation theorem_graph_circularity_check.rs validates theorem graph proof frontiers
-// downstream implementation classify_path_risk.rs owns native path-risk and static-gate selection
 // downstream implementation semantic_responsibility.rs validates contract schemas, identities, and references
-// downstream implementation check_solid_evidence.rs validates SOLID evidence coverage for Python changes
 // downstream implementation responsibility_scope.rs validates tracked-path owner coverage and planned path owners
-// downstream implementation python_ast.rs shares native Python AST helper behavior
 // downstream implementation python_cli_integer.rs shares Python-compatible CLI integer parsing
 // downstream implementation python_text.rs shares Python-compatible Unicode string trimming
-// downstream implementation surface_manifest.rs provides native source classification snapshots
-// downstream implementation structured_analysis.rs routes structured prose/document analysis commands
-// downstream implementation notebook_quality.rs validates notebook quality as readable runnable demos
-// downstream implementation result_logs/mod.rs converts and summarizes JSONL result records
 // downstream implementation historical_skill_usage.rs reads archived skill-usage history
 // downstream implementation eval_accumulation_check.rs validates accumulated hook and eval results
-// downstream implementation token_footprints.rs routes token comparison and summary evidence
 // downstream implementation codex_runtime_summary.rs routes bounded Codex runtime summary export
-// downstream implementation export_agent_loop_traces.rs projects selected task-scoped hook events into upstream trace JSONL
-// downstream implementation lib.rs exposes the selected native Lean proof environment API
-// downstream implementation tool_dispatch.rs routes typed catalog commands through the native CLI
 // downstream implementation catalog/skill_routes.rs routes explicit skill capabilities
-// downstream implementation skill_document_reader.rs serves the bounded Skill document reader CLI
-// downstream implementation extract_docx.rs routes the native DOCX extraction command
 // @dependency-end
 
-mod check_algorithm_config_partition;
-mod check_solid_evidence;
-pub mod classify_path_risk;
 mod config;
 mod dependency_headers;
 mod dependency_manifest;
-mod github_workflow_check;
-mod graph;
 pub mod graph_client;
-mod notebook_quality;
-mod python_algorithm_contract;
-mod python_ast;
-use agent_canon::python_cli_integer;
 mod python_cli_options;
-mod python_module_groups;
-use agent_canon::python_text;
 mod responsibility_scope;
-mod result_logs;
-mod run_log_contract;
 mod runtime_log_archive;
 mod semantic_responsibility;
 mod skill_projection_registry;
 pub mod source_dependency_graph;
-mod structured_analysis;
-mod surface_manifest;
-mod token_footprints;
 
-#[cfg(not(test))]
-use agent_canon::runtime_boundary;
 use agent_canon::{
-    catalog, codex_runtime_summary, cpp_source_canonical_ir, cpp_template_to_lean,
-    entrypoint_composer, export_agent_loop_traces, extract_docx, formal_proof, native_release,
-    operational_ir_to_lean, report_artifact_checks, run_evaluation, skill_document_reader,
-    template_bundle, theorem_graph_circularity_check, tool_dispatch, tool_proof_coverage,
+    catalog, codex_runtime_summary, entrypoint_composer, open_ontology,
+    native_release, template_bundle,
 };
 use std::env;
 
 const HELP: &str = "AgentCanon's native command line interface.
 
 Usage: agent-canon <command> [arguments]
-  run-gpu-command [options] -- COMMAND ...
-  render-dependency-manifest-graph [--root ROOT] [--scope full|changed] [--bundle-dir DIR | --ir-out PATH] [--markdown-out PATH] [--dot-out PATH] [--html-out PATH]
-  run-managed-experiment [options] -- COMMAND ...
-  experiment-registry [--repo-root ROOT] [--registry PATH] [--profile python|cmake] [--cmake-entry PATH]
 
 Commands:
   evaluate-codex-agent-roles [--root ROOT] [--runtime-root PATH] [--accumulate] [--format text|json]
   skill-dependency-map graph [options]
   knowledge|k <search|read|add|status|sync|capture>
   feedback|f <add|status|sync|capture>
-  graph <build|status|query|context> [options]
-  graph-client <status|query|context> --root <repo-root> [options] [--format json]
+  graph-client <query|context> --root <repo-root> [options] [--format json]
   source-dependency-graph [--root <repo-root> --edges-out PATH --manifests-out PATH] | resolve-targets --root ROOT --source FILE --target PATH | cycles --edges PATH --selected PATH [--scoped]
-  check-github-workflows [--root <repo-root>]\n  check-dependency-headers [--root <repo-root>] [--changed] [--surface <glob>]... [paths...]
+  check-dependency-headers [--root <repo-root>] [--changed] [--surface <glob>]... [paths...]
   artifact-identity [--root ROOT] <materialize ARTIFACT|verify RECORD>
-  classify-path-risk [--path PATH]... [--paths-file PATH] [--format text|json|github-output] [--full-confidence]
-  docs <check|links|render-runtime-profile|check-bootstrap> [options] [paths...]
+  docs <links --consumer|check-bootstrap> [options]
   codex-config --source-config <path> [hook-marketplace] | --remove-guidance | --rtk-home <home>
-  run-evaluation (--run-id ID|--report-dir PATH) [options]
   codex-hook [EVENT|--group EVENT] [--contract|--list]
-  notebook-quality [paths...] [--root <repo-root>] [--changed|--all] [--format text|json]
-  generated-artifact-guard [--root <repo-root>]
-  check-algorithm-config-partition [--root <repo-root>] [--exclude <pattern>]... [--format text|json] [--fail-on-finding] [--fail-on-default] [paths...]
   responsibility-scope [--root <repo-root>] [--manifest <path>] [--format text|json] [--path <path>]...
-  operational-ir-to-lean --ir <path> --namespace <Lean.Namespace> [options]
-  cpp-source-canonical-ir --root ROOT --cpp-symbol PATH::QUALNAME [--format json|markdown|text] [--out PATH]
-  cpp-template-to-lean --root ROOT --cpp-symbol PATH::QUALNAME --namespace NAMESPACE [options]
-  theorem-graph-circularity-check --graph <path> [--out <path>] [--format text|json|markdown] [--fail-on-finding]
-  compare-codex-token-footprints [--baseline-session <path> --candidate-session <path>] | [--session-glob <pattern>...]
   export-codex-runtime-summary [options]
-  export-agent-loop-traces --events-dir PATH --trace-id ID --codex-trace-key KEY [--root PATH] [--runtime-root PATH]
-  tool-catalog [--root <repo-root>] [--format text|json|markdown]
-  tool <run|inventory> [options]
+  tool-catalog [--root <repo-root>] [--format text|json]
   capability-route [--capability ID] [--mode routing-only|repo-changing] [--format text|json|markdown] [--root PATH]
   route [--area AREA] [--prompt TEXT|--prompt-file PATH] [options]
-  tool-proof-coverage [--root <repo-root>] [--format text|json|markdown] [--tool-id ID]... [--require-lean-verified]
-  check-run-log-contract [paths...] [--root <repo-root>] [--exclude PATTERN]... [--format text|json] [--fail-on-finding]
-  skill-document-reader <index|chunk> [options]
-  jsonl-to-md <input> <output>
-  summarize-hlo-jsonl [--top N] [--only-case CASE] <jsonl>
   historical-skill-usage-read --path <skill_usage.jsonl>
-  issue-sync [--repo OWNER/REPO] [--issue-url URL] [options]
+  issue-sync [--repo OWNER/REPO] [--sync-pending|--receipt-preflight|--stage-publication-receipt] [options]
   eval-accumulation-check [--root ROOT] [--runtime-root ROOT] [--family-registry PATH] [--format text|json] [--compact-out PATH]
-  oop-python-readability|oop-cpp-readability [paths...] [--root ROOT] [options]
-  lean-proof-env <init|smoke|agent-smoke|counterexample-smoke|all-smoke|check-file> [options]
-  formal-proof (--claim CLAIM|--claim-file PATH|--python-symbol PATH::QUALNAME) [options]
   formal-proof ontology <prepare|verify|preview> [options]
   check-semantic-responsibility-contract [paths...] [--root ROOT] [--template TEMPLATE] [--instance INSTANCE] [--artifact-root ARTIFACT_ROOT] [--format text|json]
-  check-solid-evidence [paths...] [--root ROOT] [--changed] [--base-ref BASE_REF] [--evidence EVIDENCE] [--exclude EXCLUDE] [--verbose] [--format text|json]
   save-experiment-result-annex --raw-dir PATH [--annex-repo PATH] [options]
-  github-status-lifecycle --repo OWNER/REPO --issue NUMBER --facts-json PATH [options]
   check-proof-trace-alignment --trace-module PATH [options]
-  reference-materializer --url URL [--input PATH|--fetch] [options]
   repo-structure-contract [--root ROOT] [--contract PATH] [options]
-  check-agent-canon-log-policy [--input PATH|--remote URL] [--commit SHA]
-  render-code-template [--root SOURCE_ROOT] TEMPLATE
   skill-shim-materializer <materialize|readback> [options]
-  run-accumulated-agent-evals [options]
   update-latest-result RESULT_ROOT --variant VARIANT [--result-dir PATH]
-  parent-repository-audit <list|check> --root ROOT [options]
-  html-artifact-access REPORT_PATH [options]
-  sync-experiment-registry-context --topic TOPIC [options]
-  server-readiness [--layout <layout.toml>]
-  environment-dependencies <validate|dry-run|install|boundary|project-install|image-install|image-verify> [options]
-  chatgpt-codex-route --input <packet.json|->
-  surface-manifest [--root PATH] [--prefix PREFIX] [--manifest PATH] <normalized-snapshot|check-doc|projection-forbidden-roots>
-  extract-docx <input.docx> --output-dir <directory>
-  structured-analysis <operation>
-  python-algorithm-contract-check --root <repo-root> [paths...]
-  python-module-groups-check --root <repo-root> [--contract path]
   compose-consumer-entrypoint --base <path> --specific <path> --output <path> [--source-root <path>]
   template-bundle <export|committed-tree|verify> [options]
   runtime-log-archive-git <archive command> [options]
@@ -191,9 +110,6 @@ fn main() {
         std::process::exit(native_release::run(&args[2..]));
     }
 
-    if args.len() >= 2 && args[1] == "run-evaluation" {
-        std::process::exit(run_evaluation::run_cli(&args[2..]));
-    }
 
     if args.len() >= 2 && args[1] == "runtime-log-archive-git" {
         std::process::exit(runtime_log_archive::run(&args[2..]));
@@ -207,45 +123,12 @@ fn main() {
         std::process::exit(agent_canon::hook_dispatcher::run(&args[2..]));
     }
 
-    if args.len() >= 2 && args[1] == "compare-codex-token-footprints" {
-        std::process::exit(token_footprints::run(&args[2..]));
-    }
 
     if args.len() >= 2 && args[1] == "export-codex-runtime-summary" {
         std::process::exit(codex_runtime_summary::run(&args[2..]));
     }
 
-    if args.len() >= 2 && args[1] == export_agent_loop_traces::SELECTOR {
-        std::process::exit(export_agent_loop_traces::run(&args[2..]));
-    }
 
-    if args.len() >= 2 && args[1] == cpp_source_canonical_ir::SELECTOR {
-        std::process::exit(cpp_source_canonical_ir::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == cpp_template_to_lean::SELECTOR {
-        std::process::exit(cpp_template_to_lean::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == theorem_graph_circularity_check::SELECTOR {
-        std::process::exit(theorem_graph_circularity_check::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == "bootstrap-runtime" {
-        std::process::exit(agent_canon::bootstrap_runtime::run(&args[2..]));
-    }
-    if args.len() >= 2
-        && ["oop-python-readability", "oop-cpp-readability"].contains(&args[1].as_str())
-    {
-        std::process::exit(agent_canon::oop_readability::run(
-            &args[2..],
-            if args[1] == "oop-python-readability" {
-                "python"
-            } else {
-                "cpp"
-            },
-        ));
-    }
     if args.len() >= 2 && args[1] == "issue-sync" {
         std::process::exit(agent_canon::issue_sync::run(&args[2..]));
     }
@@ -255,33 +138,14 @@ fn main() {
     if args.len() >= 2 && args[1] == "save-experiment-result-annex" {
         std::process::exit(agent_canon::annex_retention::run(&args[2..]));
     }
-    if args.len() >= 2 && args[1] == "render-code-template" {
-        std::process::exit(agent_canon::code_template_rendering::run(&args[2..]));
-    }
     if args.len() >= 2 && args[1] == "skill-shim-materializer" {
         std::process::exit(catalog::skill_materialization::run(&args[2..]));
-    }
-    if args.len() >= 2 && args[1] == "run-accumulated-agent-evals" {
-        std::process::exit(agent_canon::eval_accumulation::run(&args[2..]));
     }
     if args.len() >= 2 && args[1] == "update-latest-result" {
         std::process::exit(agent_canon::latest_result::run(&args[2..]));
     }
-    if args.len() >= 2 && args[1] == "parent-repository-audit" {
-        std::process::exit(agent_canon::parent_repository_audit::run(&args[2..]));
-    }
-    if args.len() >= 2 && args[1] == "html-artifact-access" {
-        std::process::exit(agent_canon::html_artifact_access::run(&args[2..]));
-    }
-    if args.len() >= 2 && args[1] == "environment-dependencies" {
-        std::process::exit(agent_canon::environment_dependencies::run_cli(&args[2..]));
-    }
     if args.len() >= 2 && args[1] == "skill-dependency-map" {
         std::process::exit(catalog::skill_dependency_graph::run_graph_cli(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == "tool" {
-        std::process::exit(tool_dispatch::run_cli(&args[2..]));
     }
 
     if args.len() >= 2 && args[1] == "capability-route" {
@@ -291,106 +155,44 @@ fn main() {
         std::process::exit(catalog::skill_routes::run_task_route(&args[2..]));
     }
 
-    if args.len() >= 2 && args[1] == "check-github-workflows" {
-        std::process::exit(github_workflow_check::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == "tool-proof-coverage" {
-        std::process::exit(tool_proof_coverage::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == "check-run-log-contract" {
-        std::process::exit(run_log_contract::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == "skill-document-reader" {
-        std::process::exit(skill_document_reader::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == "classify-path-risk" {
-        std::process::exit(classify_path_risk::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == report_artifact_checks::GENERATED_ARTIFACT_GUARD_SELECTOR {
-        std::process::exit(report_artifact_checks::run_generated_artifact_guard(
-            &args[2..],
-        ));
-    }
 
     if args.len() >= 2 && args[1] == semantic_responsibility::SELECTOR {
         std::process::exit(semantic_responsibility::run(&args[2..]));
     }
 
-    if args.len() >= 2 && args[1] == agent_canon::lean_proof_env::SELECTOR {
-        std::process::exit(agent_canon::lean_proof_env::run(&args[2..]));
-    }
-    if args.len() >= 2 && args[1] == formal_proof::SELECTOR {
-        std::process::exit(formal_proof::run(&args[2..]));
+    if args.get(1).is_some_and(|arg| arg == "formal-proof") {
+        match args.get(2).map(String::as_str) {
+            Some("ontology") => std::process::exit(open_ontology::run(&args[3..])),
+            None => std::process::exit(open_ontology::run(&[])),
+            Some("-h" | "--help" | "help") if args.len() == 3 => {
+                std::process::exit(open_ontology::run(&args[2..]))
+            }
+            _ => {
+                eprintln!("usage: agent-canon formal-proof ontology <prepare|verify|preview> [options]");
+                std::process::exit(2);
+            }
+        }
     }
 
-    if args.len() >= 2 && args[1] == check_solid_evidence::SELECTOR {
-        std::process::exit(check_solid_evidence::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == agent_canon::experiment_registry::SELECTOR {
-        std::process::exit(agent_canon::experiment_registry::run(&args[2..]));
-    }
-    if args.len() >= 2 && args[1] == "run-gpu-command" {
-        std::process::exit(agent_canon::gpu_command_admission::run(&args[2..]));
-    }
-    if args.len() >= 2 && args[1] == agent_canon::dependency_manifest_graph::SELECTOR {
-        std::process::exit(agent_canon::dependency_manifest_graph::run(&args[2..]));
-    }
-    if args.len() >= 2 && args[1] == agent_canon::managed_experiment::SELECTOR {
-        std::process::exit(agent_canon::managed_experiment::run(&args[2..]));
-    }
-    if args.len() >= 2 && args[1] == "sync-experiment-registry-context" {
-        std::process::exit(agent_canon::experiment_registry::context::run(&args[2..]));
-    }
-    if args.len() >= 2 && args[1] == "github-status-lifecycle" {
-        std::process::exit(agent_canon::github_status_lifecycle::run(&args[2..]));
-    }
     if args.len() >= 2 && args[1] == "check-proof-trace-alignment" {
         std::process::exit(agent_canon::check_proof_trace_alignment::run(&args[2..]));
-    }
-    if args.len() >= 2 && args[1] == "reference-materializer" {
-        std::process::exit(agent_canon::reference_materializer::run(&args[2..]));
     }
     if args.len() >= 2 && args[1] == "repo-structure-contract" {
         std::process::exit(agent_canon::repo_structure_contract::run(&args[2..]));
     }
-    if args.len() >= 2 && args[1] == "check-agent-canon-log-policy" {
-        std::process::exit(agent_canon::log_policy::run(&args[2..]));
-    }
     if args.len() >= 2 && args[1] == agent_canon::codex_agent_role_eval::SELECTOR {
         std::process::exit(agent_canon::codex_agent_role_eval::run(&args[2..]));
-    }
-    if args.len() >= 2 && args[1] == agent_canon::server_readiness::SELECTOR {
-        std::process::exit(agent_canon::server_readiness::run(&args[2..]));
-    }
-    if args.len() >= 2 && args[1] == "chatgpt-codex-route" {
-        std::process::exit(agent_canon::chatgpt_codex_routing::run_cli(&args[2..]));
     }
 
     if args.len() >= 2 && args[1] == "check-dependency-headers" {
         std::process::exit(dependency_headers::run(&args[2..]));
     }
 
-    if args.len() >= 2 && args[1] == "surface-manifest" {
-        std::process::exit(surface_manifest::run(&args[2..]));
-    }
-
     if args.len() >= 2 && args[1] == responsibility_scope::SELECTOR {
         std::process::exit(responsibility_scope::run(&args[2..]));
     }
 
-    if args.len() >= 2 && args[1] == "extract-docx" {
-        std::process::exit(extract_docx::run(&args[2..]));
-    }
-
     if args.len() >= 2 && args[1] == "docs" {
-        // Existing docs commands also run docs.rs post-format visualization
-        // identity readback when a projection coverage marker is present.
         std::process::exit(agent_canon::docs::run(&args[2..]));
     }
 
@@ -402,10 +204,6 @@ fn main() {
         std::process::exit(agent_canon::private_feedback::run(&args[1..]));
     }
 
-    if args.len() >= 2 && args[1] == "graph" {
-        std::process::exit(graph::run(&args[2..]));
-    }
-
     if args.len() >= 2 && args[1] == "graph-client" {
         std::process::exit(graph_client::run(&args[2..]));
     }
@@ -414,64 +212,17 @@ fn main() {
         std::process::exit(source_dependency_graph::run(&args[2..]));
     }
 
-    if args.len() >= 2 && args[1] == operational_ir_to_lean::SELECTOR {
-        std::process::exit(operational_ir_to_lean::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == "jsonl-to-md" {
-        std::process::exit(result_logs::run_jsonl_to_md(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == "summarize-hlo-jsonl" {
-        std::process::exit(result_logs::run_summary(&args[2..]));
-    }
-
     if args.len() >= 2 && args[1] == agent_canon::historical_skill_usage::SELECTOR {
         std::process::exit(agent_canon::historical_skill_usage::run(&args[2..]));
     }
 
-    if args.len() >= 2 && args[1] == "structured-analysis" {
-        std::process::exit(structured_analysis::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == "check-convention-compliance" {
-        std::process::exit(agent_canon::convention_compliance::run(&args[2..]));
-    }
 
     if args.len() >= 2 && args[1] == "runtime-paths" {
         std::process::exit(agent_canon::runtime_paths::run(&args[2..]));
     }
 
-    if args.len() >= 2
-        && matches!(
-            args[1].as_str(),
-            "run-container-pack"
-                | "run-in-repo-container"
-                | "run-python-in-dockerfile"
-                | "run-repo-program"
-        )
-    {
-        std::process::exit(agent_canon::container_runtime::run(&args[1], &args[2..]));
-    }
-
     if args.len() >= 2 && args[1] == "artifact-identity" {
         std::process::exit(agent_canon::artifacts::artifact_identity::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == "notebook-quality" {
-        std::process::exit(notebook_quality::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == "python-algorithm-contract-check" {
-        std::process::exit(python_algorithm_contract::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == "check-algorithm-config-partition" {
-        std::process::exit(check_algorithm_config_partition::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == "python-module-groups-check" {
-        std::process::exit(python_module_groups::run_check(&args[2..]));
     }
 
     eprintln!("agent-canon: unknown or missing command");
@@ -481,37 +232,3 @@ fn main() {
 
 #[cfg(test)]
 mod source_dependency_tests;
-
-#[cfg(test)]
-mod runtime_boundary {
-    use std::path::{Path, PathBuf};
-
-    pub(crate) use agent_canon::runtime_boundary::{
-        runtime_root_is_explicit, stable_source_key, test_runtime_root_path,
-        validate_external_target,
-    };
-
-    // Cargo builds the library as a normal dependency of the binary test target, without `cfg(test)`.
-    // Preserve only the binary test fixture selection and delegate all resolution to the library.
-    pub(crate) fn resolve_runtime_root(source_root: &Path) -> Result<PathBuf, String> {
-        resolve_runtime_root_at(source_root, None)
-    }
-
-    pub(crate) fn resolve_runtime_root_at(
-        source_root: &Path,
-        requested: Option<&Path>,
-    ) -> Result<PathBuf, String> {
-        match requested {
-            Some(requested) => {
-                agent_canon::runtime_boundary::resolve_runtime_root_at(source_root, Some(requested))
-            }
-            None => {
-                let test_root = test_runtime_root_path(source_root)?;
-                agent_canon::runtime_boundary::resolve_runtime_root_at(
-                    source_root,
-                    Some(&test_root),
-                )
-            }
-        }
-    }
-}

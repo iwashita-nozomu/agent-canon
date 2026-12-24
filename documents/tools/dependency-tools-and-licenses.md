@@ -9,7 +9,6 @@ upstream design ../../tools/catalog.yaml structured AgentCanon tool catalog
 upstream environment ../../agent-canon-environment.toml machine-readable environment and compiled tool contract
 upstream implementation ../../tools/runtime/dispatch/agent-canon/Cargo.toml AgentCanon Rust CLI crate license and dependency manifest
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/catalog/tool_catalog.rs validates catalog and docs consistency
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/convention_compliance.rs validates shared convention wiring
 @dependency-end
 -->
 
@@ -19,7 +18,8 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/conventio
 tool を人間向けにまとめます。機械可読の正本は次のままです。
 
 - AgentCanon 内部 tool の正本: `tools/catalog.yaml`
-- 外部 toolchain / compiled tool の正本: `agent-canon-environment.toml`
+- Rust toolchain: `rust-toolchain.toml`、crate dependencies: `Cargo.lock`
+- optional Open Ontologies provider: `agent-canon-environment.toml`
 - Docker / devcontainer への配置責務: [CONTAINER_OPERATIONS.md](../../CONTAINER_OPERATIONS.md)
 
 この文書は license advice ではありません。配布、再配布、商用利用、
@@ -81,8 +81,7 @@ table as stale and rerun the verification policy when any of these events occur:
   container base changes;
 - AgentCanon starts distributing a compiled binary, container image, packaged
   archive, or bundled model artifact;
-- a PR changes `bootstrap/container/image/Dockerfile`,
-  `bootstrap/container/image/dependencies.toml`, or `tools/runtime/dispatch/agent-canon/Cargo.toml`;
+- a PR changes `rust-toolchain.toml`, `agent-canon-environment.toml`, or a package manifest;
 - an upstream license, model card, distro package copyright file, or package
   metadata source is unavailable, inconsistent, or moved.
 
@@ -104,35 +103,31 @@ license の `LICENSE` と、Rust crate については `tools/runtime/dispatch/a
 | `check-dependency-header-format` | `bash tools/validation/semantic/dependencies/check_dependency_header_format.sh` | selected path の manifest context projection を検証します。 | no | local: Apache-2.0 |
 | `check-dependency-headers` | `tools/bin/agent-canon check-dependency-headers` | explicitly selected files の dependency manifest declaration と typed edge/path grammar を検証します。 | no | local: Apache-2.0 |
 | `check-dependency-graph` | `bash tools/analysis/dependencies/check_dependency_graph.sh` | dependency manifest graph、self reference、cycle、edit-scope expansion を検証します。 | no | local: Apache-2.0 |
-| `render-dependency-manifest-graph` | `tools/bin/agent-canon render-dependency-manifest-graph` | canonical dependency query から TSV / Graph IR / Markdown / DOT / HTML projection を生成します。 | yes | local: Apache-2.0 |
 
 ## AgentCanon Runtime And Environment Tools
 
-この表は shared devcontainer や AgentCanon local tooling が利用する外部 tool を
-まとめます。`agent-canon-environment.toml`、image-owned fixed capabilities、
-`.devcontainer/dependencies.toml` に現れる tool を中心にしています。
+この表は利用者環境で選択する外部 tool のライセンス参考情報です。旧 image の version は snapshot で、現行の導入指定ではありません。
 
 | Tool | Purpose | AgentCanon Surface | License Status |
 | --- | --- | --- | --- |
-| `agent-canon` Rust CLI | docs check、semantic index、structured analysis などの統一 CLI。 | `tools/runtime/dispatch/agent-canon/Cargo.toml`, `tools/bin/agent-canon` | local: Apache-2.0 |
-| `markdownlint-cli2` 0.17.2 | Markdown style rules called by the AgentCanon docs check. | `bootstrap/container/image/dependencies.toml`, `.markdownlint-cli2.jsonc` | upstream: MIT |
-| Rust toolchain: `rustup`, `cargo`, `rustc`, `rust-src`, `rust-analyzer` | AgentCanon Rust CLI の build と language-server support。 | `bootstrap/container/image/dependencies.toml` | upstream: Apache-2.0 OR MIT for official Rust projects; verify component repository |
-| `clangd-18` (Ubuntu 24.04 Noble package) | C/C++ language-server analysis in the shared runtime。 | `bootstrap/container/image/dependencies.toml` (`clangd-language-server`) | upstream: Apache-2.0 WITH LLVM-exception; package metadata: <https://packages.ubuntu.com/noble/clangd-18> |
-| `scip` 0.10.0 | Official SCIP stats, lint, and print/readback CLI for standard index.scip artifacts. | `bootstrap/container/image/dependencies.toml` (`scip-cli`) | upstream: [Apache-2.0](https://github.com/scip-code/scip/blob/v0.10.0/LICENSE) |
-| `@sourcegraph/scip-python` 0.6.6 | Native Python SCIP indexer; requires a project-owned Python environment input. | `bootstrap/container/image/dependencies.toml` (`scip-python`) | upstream: [MIT](https://github.com/sourcegraph/scip-python/blob/scip/LICENSE.txt) |
-| `scip-clang` 0.4.0 | Native C/C++ SCIP indexer for explicit JSON compile databases on Linux x86_64. | `bootstrap/container/image/dependencies.toml` (`scip-clang`) | upstream: [Apache-2.0](https://github.com/sourcegraph/scip-clang/blob/v0.4.0/LICENSE) |
+| `agent-canon` Rust CLI | 固有の source-free bootstrap 検査など。 | `tools/runtime/dispatch/agent-canon/Cargo.toml`, `tools/bin/agent-canon` | local: Apache-2.0 |
+| `markdownlint-cli2` 0.17.2 | Markdown style rules used directly. | GitHub Actions, `.markdownlint-cli2.jsonc` | upstream: MIT |
+| Rust toolchain: `rustup`, `cargo`, `rustc`, `rust-src`, `rust-analyzer` | AgentCanon Rust CLI の build と language-server support。 | `rust-toolchain.toml` | upstream: Apache-2.0 OR MIT for official Rust projects; verify component repository |
+| `clangd-18` (Ubuntu 24.04 Noble package) | C/C++ language-server analysis in the project environment。 | upstream package manager / official release | upstream: Apache-2.0 WITH LLVM-exception; package metadata: <https://packages.ubuntu.com/noble/clangd-18> |
+| `scip` 0.10.0 | Official SCIP stats, lint, and print/readback CLI for standard index.scip artifacts. | upstream package manager / official release | upstream: [Apache-2.0](https://github.com/scip-code/scip/blob/v0.10.0/LICENSE) |
+| `@sourcegraph/scip-python` 0.6.6 | Native Python SCIP indexer; requires a project-owned Python environment input. | upstream package manager / official release | upstream: [MIT](https://github.com/sourcegraph/scip-python/blob/scip/LICENSE.txt) |
+| `scip-clang` 0.4.0 | Native C/C++ SCIP indexer for explicit JSON compile databases on Linux x86_64. | upstream package manager / official release | upstream: [Apache-2.0](https://github.com/sourcegraph/scip-clang/blob/v0.4.0/LICENSE) |
 | `jq` | JSON / JSONL の compact extraction と CI evidence 整形。 | `agent-canon-environment.toml`, `.devcontainer/dependencies.toml` | upstream: MIT for `jq`; docs are CC BY 3.0 |
-| `experiment-runner-admitted` | ExperimentRunnerのmerged provider。admitted request/result、UUID visibility、child lifecycleを提供します。 | `agent-canon-environment.toml`, `documents/experiments/gpu-admission-r5-ordered-integration-interface.json` | consumer-provided runtime; AgentCanon does not install or import it |
 | Open Ontologies 2.1.0 | Explicitly selected RDF/OWL claim preservation and read-only ontology preview; source revision and Cargo lock are fixed, with Lean 4.33.1 checkers built separately. | `agent-canon-environment.toml` (`external_provider.open_ontologies`), `documents/tools/formal_proof.md` | upstream: [MIT at pinned source revision](https://github.com/fabio-rovai/open-ontologies/blob/2ecb50c2ca7e99778d767251ec8ca64146c1669f/LICENSE); engine and checker binary digests are recorded per run |
-| Node.js 22.23.3 + npm | manifest-selected npm tools, Quarto-associated Mermaid validation, and Puppeteer runtime. | NodeSource `node` record in `bootstrap/container/image/dependencies.toml`; `/usr/local` remains the typed npm-global prefix | upstream: MIT for Node.js core; Artistic-2.0 for bundled npm; review package notices |
-| GnuPG 2.4.4 | Verifies the signed NodeSource apt-repository key during image dependency installation. | `bootstrap/container/image/dependencies.toml` (`gnupg`, dependency of `node`) | upstream: GPL-3.0-or-later |
-| Quarto 1.10.19 | Standard document HTML renderer and embedded Pandoc provider. | `bootstrap/container/image/dependencies.toml` (`quarto`) | upstream: MIT for Quarto; review bundled component notices |
-| vl-convert 1.9.0 | Official Vega-Lite CLI for static SVG/PNG conversion in the shared tool runtime. | `bootstrap/container/image/dependencies.toml` (`vl-convert`) | upstream: BSD-3-Clause |
-| Lychee 0.24.2 | Offline local-link and fragment validation. | `bootstrap/container/image/dependencies.toml` (`lychee`), `tools/validation/documentation/config/lychee.toml` | upstream: Apache-2.0 OR MIT |
-| `@mermaid-js/mermaid-cli` 12.0.0 | Mermaid diagram validation in the shared docs route. | `bootstrap/container/image/dependencies.toml` (`mermaid-cli`) | upstream: MIT |
-| Puppeteer 25.13.0 + Chrome Headless Shell | Image-owned multiarch headless browser launched by Mermaid CLI; regular Chrome download is skipped. | `bootstrap/container/image/dependencies.toml` (`puppeteer`), `PUPPETEER_CACHE_DIR` and `PUPPETEER_CHROME_SKIP_DOWNLOAD` in `bootstrap/container/image/Dockerfile` | upstream: Apache-2.0 for Puppeteer; verify Chrome for Testing notices |
-| Puppeteer archive extraction | `unzip` extracts the image-owned Chrome Headless Shell archive during Puppeteer's standard postinstall. | `bootstrap/container/image/dependencies.toml` (`puppeteer-unzip`) | Ubuntu archive package notices |
-| Chrome for Testing runtime libraries | Shared amd64/arm64 system libraries required by Puppeteer's image-owned browser. | `bootstrap/container/image/dependencies.toml` (`puppeteer-*` Ubuntu 24.04 package records) | Ubuntu archive package notices |
+| Node.js 22.23.3 + npm | npm tools, Quarto-associated Mermaid validation, and Puppeteer runtime. | upstream package manager / official release | upstream: MIT for Node.js core; Artistic-2.0 for bundled npm; review package notices |
+| GnuPG 2.4.4 | Verifies the signed NodeSource apt-repository key when using signed apt repositories. | upstream package manager / official release | upstream: GPL-3.0-or-later |
+| Quarto 1.10.19 | Standard document HTML renderer and embedded Pandoc provider. | upstream package manager / official release | upstream: MIT for Quarto; review bundled component notices |
+| vl-convert 1.9.0 | Official Vega-Lite CLI for static SVG/PNG conversion in the shared tool runtime. | upstream package manager / official release | upstream: BSD-3-Clause |
+| Lychee 0.24.2 | Offline local-link and fragment validation. | upstream package manager / official release | upstream: Apache-2.0 OR MIT |
+| `@mermaid-js/mermaid-cli` 12.0.0 | Mermaid diagram validation in the shared docs route. | upstream package manager / official release | upstream: MIT |
+| Puppeteer 25.13.0 + Chrome Headless Shell | Optional headless browser launched by Mermaid CLI; regular Chrome download is skipped. | upstream package manager / official release | upstream: Apache-2.0 for Puppeteer; verify Chrome for Testing notices |
+| Puppeteer archive extraction | `unzip` extracts the Chrome Headless Shell archive during Puppeteer's standard postinstall. | upstream package manager / official release | Ubuntu archive package notices |
+| Chrome for Testing runtime libraries | Platform system libraries for the selected browser. | upstream package manager / official release | Ubuntu archive package notices |
 | `npm` CLI | `@openai/codex` の install に使う JavaScript package manager。 | `.devcontainer/dependencies.toml` | upstream: Artistic-2.0 |
 | Codex CLI: `@openai/codex` | local Codex runtime entrypoint。 | `.devcontainer/dependencies.toml` | upstream: Apache-2.0 |
 | GitHub CLI: `gh` | GitHub のリポジトリ、Issue、PR の操作。 | `.devcontainer/dependencies.toml` | upstream: MIT |
@@ -142,7 +137,7 @@ license の `LICENSE` と、Rust crate については `tools/runtime/dispatch/a
 | `git` | source checkout、submodule、branch / PR workflow。 | `.devcontainer/post-create.sh`, update tools | upstream: GPL-2.0 |
 | `cmake` | native tool build。 | `.devcontainer/post-create.sh` | upstream: BSD-3-Clause |
 | `curl` | installer、release asset、license source fetch。 | `.devcontainer/post-create.sh` | upstream: curl license |
-| `python3.12`, `pipx`, `python3-packaging`, `python3-yaml` | Runtime Python helper execution and manifest-defined isolated tool installs。`pipx` command/package is a build-only provider and is purged; generated `check-jsonschema` / `yamllint` launchers and their venvs remain runtime assets。 | `bootstrap/container/image/Dockerfile`, `bootstrap/container/image/dependencies.toml` | Python: Python Software Foundation License; pipx: MIT; Packaging: Apache-2.0 OR BSD-2-Clause; distro package licenses vary |
+| `python3.12`, `pipx`, `python3-packaging`, `python3-yaml` | Runtime Python helper execution and isolated tool installs through pipx。 | upstream package manager / official release | Python: Python Software Foundation License; pipx: MIT; Packaging: Apache-2.0 OR BSD-2-Clause; distro package licenses vary |
 | `tar`, `xz-utils`, `ca-certificates`, `build-essential`, `pkg-config` | archive extraction, fixed image capability, native build support。 | `.devcontainer/Dockerfile`, `.devcontainer/dependencies.toml` | distro: verify package copyright files |
 | `texlive-latex-base` (pdfLaTeX) | pdfLaTeX document rendering。 | `.devcontainer/dependencies.toml` (`pdflatex`) | TeX Live: mixed free software; verify distro copyright files |
 | `latexmk` | Academic-writing PDF build orchestration。 | `.devcontainer/dependencies.toml` | upstream: GPL-2.0 |
@@ -183,8 +178,8 @@ a binary distribution or container image.
   upstream license files or distro package metadata.
 - `tools/catalog.yaml` remains the structured catalog for AgentCanon-owned
   tools. Do not copy every catalog entry into this page.
-- `agent-canon-environment.toml` remains the machine-readable source for shared
-  toolchain and compiled-tool expectations.
+- `agent-canon-environment.toml` retains the optional provider pin. Rust uses
+  the root toolchain and Cargo.lock; other tools use their owning environment.
 - Project-specific dependencies belong in the derived repository's own
   `docker/README.md`, package manifest, or environment documentation.
 

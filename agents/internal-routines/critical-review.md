@@ -26,7 +26,7 @@ upstream design ../canonical/skills.md skill canon registry
 
 ## Mandatory Checklist
 
-[実験のレビュー基準](../../documents/experiments/experiment-critical-review.md)を適用します。同じケース、timeout、ハードウェア、dtypeで比較し、基準手法、標本数、ばらつき、失敗・不安定域・否定的結果を隠しません。
+[実験のレビュー基準](../../documents/experiments/experiment-critical-review.md)を適用します。同じケース・条件（timeout、ハードウェア、dtype）で比較し、基準・先行手法、標本数、ばらつきを確認します。集計値だけでなく失敗・例外・不安定域・否定的結果も示します。
 
 ## Decision Hints
 

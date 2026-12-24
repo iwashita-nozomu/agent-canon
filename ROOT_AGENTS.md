@@ -11,51 +11,31 @@ downstream implementation tools/runtime/dispatch/agent-canon/src/entrypoint_comp
 
 ## Repository Role
 
-Each repository owns its product, environment, tests and local instructions.
-The user installation supplies the [shared boundary](#always-on-boundary) through
-the Codex `developer_instructions` default.
-This file is the portable source; the consumer composer writes a self-contained copy.
+Repositories own product, environment, tests and local instructions. The managed Codex `developer_instructions` default loads the [common block](#always-on-boundary); consumer composition copies this portable source.
 
 ## Reader Map
 
-Use the relevant local instructions and reuse established facts.
+Use local instructions and reuse verified facts.
 
 ## Always-On Boundary
 
 <!-- common-start -->
-- Start at the named target. Map the full request, affected paths and assumptions
-  before narrowing the investigation. Revisit the scope when evidence leaves
-  part of the request unexplained. Respect explicit limits and preserve user work.
-- Before changing repository state, identify the checkout and apply its branch
-  rules, including when resuming. Read-only and Issue-only work needs no branch.
-- Use configured tools and transports. Protect credentials; do not invent permissions
-  or set up credentials as a workaround for authorization failures.
-- Preserve input contracts, memory safety and valid behavior. Do not change the agreed
-  mathematical model, guarantees or acceptance criteria without agreement.
-- Prefer existing owners and the simplest complete change. Keep instructions,
-  logic and evidence in one owning location; remove superseded copies.
-- Verify the requested result through its normal entry point or the appropriate
-  derivation. Report only what the evidence establishes and identify any gap.
+- Start at the named target; map the full request, affected paths and assumptions before narrowing. Revisit unexplained scope, honor explicit limits and preserve user work.
+- Before a repository change or resumption, identify the checkout and apply its branch rules. Read-only and Issue-only work needs no branch.
+- Use configured tools and transports. Protect credentials; never invent permission or add credentials to bypass authorization.
+- Preserve input contracts, memory safety and valid behavior. Change the agreed model, guarantees or acceptance criteria only with agreement.
+- Prefer existing owners and the simplest complete change. Keep instructions, logic and evidence with one owner; remove superseded copies.
+- Verify through the normal entry point or appropriate derivation. Report only evidenced results and remaining gaps.
 <!-- common-end -->
 
 ## Runtime Owner Map
 
-| Responsibility | Consumer owner |
-| --- | --- |
-| product implementation and behavior | consumer source and design owners |
-| build, tests, and runtime environment | consumer build and test owners |
-| repository structure and file placement | consumer structure owner |
-| root instruction extension | consumer-specific section in this file |
-| AgentCanon source maintenance | selected AgentCanon development checkout |
+Consumers own product/design, build/tests, environment, structure and the local extension here. AgentCanon source maintenance uses the selected AgentCanon development checkout.
 
 ## Task Entry
 
-Select the procedure for the operation at hand. Delegate only when explicitly
-requested or justified by separable work or independent judgment. Keep scope
-and handoff in the conversation or existing work record.
+Use the relevant procedure. Delegate on request or when separable work/independent judgment warrants it. Keep scope and handoff in the conversation or existing record.
 
 ## Validation Routing
 
-Use the smallest check that can establish the changed contract, then report the
-result, the evidence and any unresolved condition. Use the repository's
-configured formatter and execution environment when applicable.
+Use the smallest decisive check in the configured environment/formatter. Report the result, evidence and unresolved conditions.

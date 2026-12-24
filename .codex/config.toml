@@ -8,7 +8,7 @@
 # responsibility Documents Project-scoped Codex settings. for this repository.
 # upstream design ../agents/task_catalog.yaml workflow family runtime budgets
 # upstream design ../agents/canonical/CODEX_SUBAGENTS.md Codex subagent routing
-# upstream design ../documents/runtime/runtime-profiles-and-check-matrix.json canonical validation trust boundary owner
+# upstream design ../documents/runtime/runtime-profiles-and-check-matrix.md canonical validation trust boundary owner
 # downstream implementation ./hooks.json injects lifecycle hook context
 # downstream design ../agents/skills/tokens.md token-aware runtime modes
 # @dependency-end
@@ -121,10 +121,6 @@ config_file = "agents/ml_science_reviewer.toml"
 [agents.notation_definition_reviewer]
 description = "Read-only reviewer for symbol, abbreviation, terminology, unit, and definition-before-use discipline in academic documents."
 config_file = "agents/notation_definition_reviewer.toml"
-
-[agents.oop_readability_reviewer]
-description = "Read-only reviewer that documents mechanical OOP readability reports without changing their verdicts."
-config_file = "agents/oop_readability_reviewer.toml"
 
 [agents.plan_reviewer]
 description = "Read-only reviewer for execution plans, stage order, reviewer separation, validation sequencing, and rollback readiness."

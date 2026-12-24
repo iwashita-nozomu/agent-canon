@@ -36,19 +36,6 @@ def _parent_fixture(tmp_path: Path) -> tuple[Path, Path]:
         "fixture",
         cwd=parent,
     )
-    graph_cli = parent / "tools" / "bin" / "agent-canon"
-    graph_cli.parent.mkdir(parents=True)
-    graph_cli.write_text(
-        "#!/bin/sh\n"
-        "case \" $* \" in\n"
-        "  *\" graph status \"*) printf '%s\\n' '{\"status\":\"fresh\"}' ;;\n"
-        "  *\" graph query \"*) printf '%s\\n' "
-        "'{\"status\":\"fresh\",\"nodes\":[],\"facts\":[]}' ;;\n"
-        "  *) exit 2 ;;\n"
-        "esac\n",
-        encoding="utf-8",
-    )
-    graph_cli.chmod(0o755)
     source = tmp_path / "read-only-source"
     source.mkdir()
     return parent, source
