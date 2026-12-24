@@ -11,10 +11,4 @@ upstream design ../../../../agents/skills/result-visualize.md owner
 @dependency-end
 -->
 
-# result-visualize
-
-## Canonical Skill
-
-Canonical workflow and policy: [result-visualize](../../../../agents/skills/result-visualize.md).
-
-1. Read the canonical owner before applying this skill.
+Read the [canonical skill](../../../../agents/skills/result-visualize.md) before applying it.

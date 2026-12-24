@@ -168,7 +168,7 @@ is_non_owning_package_marker() {
 
 is_skip_path() {
   case "$1" in
-    .git/*|.pytest_cache/*|.ruff_cache/*|reports/*|tests/fixtures/nvidia/*.txt|LICENSE|LICENSE.*|NOTICE|NOTICE.*|COPYING|COPYING.*)
+    .git/*|.pytest_cache/*|.ruff_cache/*|reports/*|LICENSE|LICENSE.*|NOTICE|NOTICE.*|COPYING|COPYING.*)
       return 0
       ;;
     *)

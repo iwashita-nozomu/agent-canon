@@ -11,10 +11,4 @@ upstream design ../../../../agents/skills/direct-luna-communication.md owner
 @dependency-end
 -->
 
-# direct-luna-communication
-
-## Canonical Skill
-
-Canonical workflow and policy: [direct-luna-communication](../../../../agents/skills/direct-luna-communication.md).
-
-1. Read the canonical owner before applying this skill.
+Read the [canonical skill](../../../../agents/skills/direct-luna-communication.md) before applying it.

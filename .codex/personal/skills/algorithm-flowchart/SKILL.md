@@ -11,10 +11,4 @@ upstream design ../../../../agents/skills/algorithm-flowchart.md owner
 @dependency-end
 -->
 
-# algorithm-flowchart
-
-## Canonical Skill
-
-Canonical workflow and policy: [algorithm-flowchart](../../../../agents/skills/algorithm-flowchart.md).
-
-1. Read the canonical owner before applying this skill.
+Read the [canonical skill](../../../../agents/skills/algorithm-flowchart.md) before applying it.

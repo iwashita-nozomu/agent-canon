@@ -8,7 +8,6 @@ upstream design workflow_monitoring.md records monitoring observations and impro
 @dependency-end
 -->
 
-
 - Run ID: {\{RUN_ID}}
 - Task: {\{TASK}}
 - Owner: {\{OWNER}}
@@ -17,11 +16,7 @@ upstream design workflow_monitoring.md records monitoring observations and impro
 
 ## What Worked（うまくいったこと）
 
-<!-- 有効だった technique、tool、sequencing、monitoring signal、workflow intervention を記録します。 -->
-
 ## What Hurt（困ったこと）
-
-<!-- friction、surprise、process gap、不足した skill/config/workflow guidance、monitoring gap を記録します。 -->
 
 ## Follow-ups（後続対応）
 

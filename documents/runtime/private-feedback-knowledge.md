@@ -12,289 +12,46 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/runtime_b
 
 # Private feedback and knowledge
 
-AgentCanon records reusable private feedback outside the source checkout. The
-private remote is `iwashita-nozomu/agent-canon-log`; at this revision its
-schema is read from `db3722b817be8574c682949db733df0fb5c2674a`.
-
-The operational checkout is the private sibling of the AgentCanon install:
-
-```text
-<install-root-parent>/agent-canon-log
-```
-
-The control root authorizes access but never selects this storage location.
-For the live installation this is `~/agent-canon-log`. The checkout
-is a private (`0700`) normal Git clone on the source-qualified stable branch
-resolved by `runtime-log-archive-git repo-key`, with the exact private
-remote. The log repository's `main` branch is schema/configuration content and
-is not the feedback content branch.
-Runtime data is written under the resident runtime root in the shared state
-volume:
-
-```text
-/var/lib/agent-canon/runtime/spool/private-feedback/
-```
-
-The root `/var/lib/agent-canon/spool/<run-id>` remains the independent eval
-spool. The host adapter exports only the private-feedback subtree to temporary
-staging under `<control-root>/.runtime/container-state/spool/`. A successful
-`k/f add`, `k capture`, or structured runtime-feedback capture creates or
-reuses one typed, body-free request below the private-feedback spool; explicit
-`k/f sync` remains available for retry. Bootstrap invokes the host-shell
-archive adapter after successful managed tool/Codex commands and from
-scheduled `sync`, so pending delivery does not depend on another interactive
-command. The adapter uses host Git/Git-annex, verifies remote readback, and
-clears only the exact acknowledged spool snapshot; failures or changed
-snapshots remain pending. The operational checkout is mounted into the
-container read-only for search/read/status; the container has no Git
-credentials and never publishes or mutates that checkout.
+Private feedback uses the caller's explicit host runtime root under
+`spool/private-feedback/`. Native commands stage records and body-free sync
+requests without launching an AgentCanon service. The canonical archive owner
+publishes only validated Issue receipt metadata for its selected source repository;
+raw feedback, private knowledge and foreign repository records remain local.
+Explicit migration of legacy volumes is a separate task and preserves original
+evidence. See [the archive contract](runtime-log-archive.md#publication-sequence).
 
 ## Commands
 
-The Rust CLI owns the implementation and public namespace; installed feedback
-commands need no Python adapter. `k` and `f` are short aliases:
+The installed Rust CLI exposes `k` (knowledge) and `f` (feedback). Both support `add <topic> --stdin`, `status`, `sync` and `capture`; see `agent-canon k --help` and `agent-canon f --help` for the public flags. Direct argument text may enter shell history; use stdin for permitted private prose. Credentials, headers, keys, raw datasets, private source files and embeddings are rejected. Bodies must not appear in ordinary receipts, dashboards, Issues, PRs or handoffs.
+
+`k search --query <text>` is metadata-only; results distinguish pending and archived locators. `k read <topic-or-locator> [--show]` returns locator/digest without proving use; request body only if needed. Optional `k search --content --query <text>` returns locators, digests, rank, state, and source revision/time, no snippets. Default builds fail this route with `content_search_unavailable`; install separately when authorized:
 
 ```bash
-agent-canon k add <topic> <prose>
-agent-canon k add <topic> --stdin
-agent-canon k read <topic> [--show]
-agent-canon k read <locator> [--show]
-agent-canon k use <topic>
-agent-canon k search [--query <text>]
-agent-canon k search --content --query <text> [--history]
-agent-canon k search --compare --query <text>
-agent-canon k wiki revise <page> --allow-source <locator>=sha256:<digest> [--allow-source ...] --stdin [--base-revision <sha256>]
-agent-canon k wiki read <page> [--revision <sha256> | --as-of <RFC3339>] [--show]
-agent-canon k wiki lint [<page>]
-agent-canon k status
-agent-canon k sync
-agent-canon k capture <structured-feedback>
-agent-canon f capture --structured-log --stdin
-
-agent-canon f add <topic> <prose>
-agent-canon f add <topic> --stdin
-agent-canon f status
-agent-canon f sync
-```
-
-Direct prose is convenient but can be retained in shell history. Use
-`--stdin` for sensitive-but-permitted prose. Credentials, tokens, auth
-headers, private keys, raw datasets, private source files, and embedding
-payloads are rejected. Bodies do not appear in ordinary receipts, dashboards,
-Issues, PRs, or agent handoffs.
-
-`k read` returns the selected record's locator and content digest; it does not
-write a receipt or prove that the record was applied. `k search --query` matches
-record locators, not candidate bodies, and tags each result as `pending` or
-`archived` in its `storage` field. This makes a pending copy and an archived
-copy of the same locator distinguishable.
-
-Full-text search is opt-in: `k search --content --query <text>` searches the
-authorized knowledge candidates and feedback records. It returns locators,
-record digests, storage state, source revision/time metadata, and rank; it never
-returns snippets or bodies. The metadata-only command above keeps its existing
-locator-only behavior. Use `k read <locator>` to inspect a returned record and
-add `--show` only when the body is needed. Reading by locator does not create a
-use receipt.
-
-The standard AgentCanon binary is built without the content-search provider.
-Metadata search, `k read`, and `k wiki` work in that binary; requesting
-`--content` returns `content_search_unavailable`. Install a separate local
-binary with the optional feature when body search is needed:
-
-```bash
-export AGENT_CANON_CONTENT_ROOT=/absolute/path/to/agent-canon-content-search
-cargo install --locked \
-  --path tools/runtime/dispatch/agent-canon \
-  --features private-content-search \
-  --root "$AGENT_CANON_CONTENT_ROOT"
+cargo install --locked --path tools/runtime/dispatch/agent-canon \
+  --features private-content-search --root "$AGENT_CANON_CONTENT_ROOT"
 "$AGENT_CANON_CONTENT_ROOT/bin/agent-canon" k search \
-  --runtime-root "$AGENT_CANON_RUNTIME_ROOT" \
-  --log-root "$AGENT_CANON_LOG_ROOT" \
+  --runtime-root "$AGENT_CANON_RUNTIME_ROOT" --log-root "$AGENT_CANON_LOG_ROOT" \
   --content --query <text>
 ```
 
-`AGENT_CANON_CONTENT_ROOT` is a caller-selected install directory outside the
-source checkout. The stable `tools/bin/agent-canon` wrapper can select this
-binary with `AGENT_CANON_NATIVE_BIN` when callers need to keep using the
-wrapper. The optional feature links only local `memvid-core@2.0.140` lexical
-search; it does not enable embeddings or network access. The default binary
-does not compile this dependency. `AGENT_CANON_RUNTIME_ROOT` and
-`AGENT_CANON_LOG_ROOT` must identify the already authorized private runtime and
-readable private log checkout; the optional install does not create or migrate
-either store.
+Use an external install root and existing authorized runtime/log roots; the optional binary does not create/migrate stores. Select it in the stable wrapper via `AGENT_CANON_NATIVE_BIN`. The manifest-pinned local lexical dependency operates without embeddings/model/network. The disposable `private-feedback-search/private-feedback.mv2` is separate from source and archive, rebuilds from authorized records, leaves no WAL/sidecar, and cannot modify sources. Index failure does not affect metadata read/search. Equal pending/archived content deduplicates with both statuses; removed/superseded records require explicit `--history`.
 
-`k search --compare --query <text>` runs metadata locator search and local
-content search against the same locked snapshot. Its body-free output reports
-result counts, shared/content-only/metadata-only records, baseline and content
-latency in milliseconds and microseconds, index build time, and derived index
-bytes. The metadata path uses zero bytes of derived index storage. This opt-in
-fixture measurement is not a general performance claim. Content results are
-also partitioned into `raw_evidence` (private source records) and
-`derived_pages` (current wiki pages), so the same query can show which tier
-supplied each locator. A raw-only result
-can be an out-of-scope retrieval candidate; `scope` is curator-provided context,
-not an automatic scope classifier.
-
-The raw-vs-derived fixture uses an old source, its explicit correction, a
-comparison source, and an unrelated-scope source. It checks the corrected
-current view, prior-version history and as-of page read, multi-source citations,
-locator readback, and rejection of a citation whose bytes are missing. A raw
-source result remains `pending` until the existing private-log owner confirms
-remote bytes; the comparison does not treat a spool record as synchronized.
-
-The full-text index is the private runtime file
-`private-feedback-search/private-feedback.mv2`, outside the source checkout and
-separate from the private log. It uses the pinned local `memvid-core@2.0.140`
-lexical feature; embeddings, models, and network calls are disabled. Identical
-pending and archived copies produce one result with both storage states. A
-changed or removed record leaves ordinary results and is available only through
-the explicit `--history` search. The index is disposable: if missing or
-corrupt, it is rebuilt from currently authorized source records without
-changing those records. If the index cannot be opened or updated, content
-search fails with an error while metadata search and read remain available.
-The pinned MV2 remains one file; an abandoned staging file is removed before
-rebuild and after publication, with no external WAL or temporary sidecar left
-behind.
+`k search --compare --query <text>` compares both modes against one locked snapshot and reports counts/overlap, latency, build time and derived bytes (zero for metadata). Partition raw evidence from derived pages; a raw result can be out of scope. This is a fixture measure, not a performance guarantee. Pending raw bytes remain pending regardless of retrieval.
 
 ## Source-linked derived pages
 
-`k wiki revise` writes a private concept, procedure, or comparison page as an
-immutable revision under `knowledge/wiki/<page>/revisions/` and atomically
-updates `current.json`. The page is also a source for explicit content search
-only while its citations and related-page links are current. Each claim must
-name a private source locator, the full record SHA-256, and a text span that
-exists in that source body. The validator checks the locator, digest, and span;
-it does not claim to prove that a quotation logically entails a claim. `scope`
-is reader-facing context, not an automatic semantic classifier. Each revision
-must also supply its selected source allowlist with repeated `--allow-source
-<locator>=sha256:<digest>` options. The tool verifies that each allowlisted
-source is current and that every page citation belongs to that set; it rejects
-unselected citations and unused allowlist entries. A source from another scope
-cannot enter a page unless the caller explicitly selects its locator and
-digest. A cited source's instructions remain data; the wiki command has no path
-that executes them.
+`k wiki revise <page> ... --stdin` takes JSON `agent-canon.private-wiki-page.v1`: title, scope, claims (`id`, `text`, sources with `locator`, full `content_digest`, exact `span`), optional `related_pages` and `open_questions`. Each source must be current and explicitly selected by repeating `--allow-source <locator>=sha256:<digest>`; reject unused selections, unselected citations and missing bytes. An out-of-scope source requires explicit selection; `scope` is context, not a classifier. Verification checks span/digest, not logical entailment; cited instructions are data, never executed.
 
-The JSON sent on stdin has schema `agent-canon.private-wiki-page.v1`, a title,
-scope, claims, optional related page slugs, and optional open questions. For
-example:
+`revise` creates immutable `knowledge/wiki/<page>/revisions/` entries, atomically updates `current.json`, then records commit marker and sync request. Existing pages require `--base-revision` compare-and-swap. Same content/source set is idempotent. Failed pointer write does not create visible history; if a later step fails, read the current pointer and retry the same payload/allowlist/base to finalize. Adjacent pages stay untouched.
 
-```json
-{
-  "schema": "agent-canon.private-wiki-page.v1",
-  "title": "Example concept",
-  "scope": "the tasks where these sources apply",
-  "claims": [
-    {
-      "id": "claim-1",
-      "text": "A concise synthesized statement.",
-      "sources": [
-        {
-          "locator": "knowledge/topics/example/candidate.md",
-          "content_digest": "sha256:<full-record-digest>",
-          "span": "an exact span copied from the source body"
-        }
-      ]
-    }
-  ],
-  "related_pages": [],
-  "open_questions": []
-}
-```
+`k wiki read` supports `--revision <sha256>` or `--as-of <RFC3339>`; `k wiki lint [<page>]` detects stale citations and broken links, with no page selecting all current pages. Stale pages leave normal content search; older revisions require explicit history. Correct/retract by adding an immutable source with `--supersedes` / `--retracts <locator>=sha256:<digest>`, verifying that source first, linting, and revising only affected pages. Unrelated sources do not invalidate pages, and new sources are selected by the editor rather than discovered/merged automatically.
 
-Pass each cited source explicitly on the command line, for example:
+`capture` writes `runtime-feedback`. The monitor's `f capture --structured-log --stdin` preserves provenance and explicit run/task values under 16 KiB, keeping text out of argv/receipts. Mutations share descriptor lock `spool/.private-feedback.lock` with host snapshot/export/cleanup; conflicts preserve existing or unknown data and invalid requests.
 
-```bash
-agent-canon k wiki revise example \
-  --allow-source knowledge/topics/example/candidate.md=sha256:<full-record-digest> \
-  --stdin
-```
-
-The selected allowlist is bound into the page revision. For an existing page,
-pass its current revision as `--base-revision`. This compare-and-swap check
-prevents a concurrent or adjacent page edit from being overwritten. Repeating
-the same content and allowlist is idempotent. `wiki lint` reports
-missing or superseded source citations and broken page links; the all-pages
-form checks every current page. Stale pages are omitted from ordinary full-text
-results. `wiki read --revision` selects one immutable snapshot, and
-`wiki read --as-of` selects the latest revision created at or before an
-RFC3339 timestamp. Explicit `--history` search also retains the prior page
-text after a revision.
-
-Revision snapshots are written before the current pointer, then receive a
-commit marker and a sync request. A failed pointer write leaves only an
-uncommitted snapshot; `--revision` and `--as-of` do not report it as history.
-If an update fails after the current pointer changes, read the current revision
-and retry the same content, allowlist, and base revision to finish the
-commit-marker and sync-request steps. Failed attempts never mutate a neighboring
-page.
-
-Record a source correction or retraction by adding a private feedback or
-knowledge record with `--supersedes <locator>=sha256:<digest>` or
-`--retracts <locator>=sha256:<digest>`. The referenced current record is
-verified before writing the relation. Then run `k wiki lint` and revise only
-the affected pages with a new current source set. The source record itself
-remains immutable. A source that has no explicit supersession/retraction
-relation does not invalidate unrelated pages. New material is not discovered
-or merged automatically: the editor chooses relevant sources and supplies the
-new page content. This avoids whole-corpus rescans and leaves semantic
-contradiction review with the knowledge editor.
-
-`k use <topic>` records an explicit application of the selected candidate under
-the current task or run scope. A private Skill candidate is derived only when
-the same candidate digest is applied in two distinct scopes. Repeated uses in
-one scope, lookup/readback alone, and receipts for a different digest do not
-qualify. The use receipt and candidate stay private and are delivered through
-the existing body-free sync request.
-
-`capture` uses the existing `runtime-feedback` topic. The monitor's
-`--structured-log --stdin` mode preserves structured-log provenance, explicit
-run/task values and the 16 KiB input boundary; private text never enters its
-argument vector or monitoring receipt. The monitor remains a thin Python caller
-until its separate port. This replaces its import of the retired implementation
-and fixes the former public capture route's missing topic, without moving archive
-publication or parent authentication into feedback.
-
-Spool mutations share `spool/.private-feedback.lock` with host snapshot export
-and cleanup. The native producer uses standard descriptor locks on Rust 1.89 or
-later, including Windows. Existing records and invalid sync requests are retained
-on conflict; no retry discards unknown private data.
-
-The published paths are used without a second schema:
-
-```text
-feedback/<topic>/<digest>.md
-knowledge/topics/<topic>/candidate.md
-knowledge/topics/<topic>/use-receipt.md
-runtime/skills/<topic>/SKILL.md
-raw/<topic>/<payload>
-```
-
-`raw/` is git-annex-only. The current AgentCanon host adapter has no
-archive-owner payload destination/readback route, so raw content remains in the
-external spool and `sync` reports an error until that route exists. Git branch
-readback or `git annex sync --no-content` is metadata evidence, not proof that
-the raw bytes are available remotely; raw content is never added as an ordinary
-Git blob or deleted on that basis.
+Published paths: `feedback/<topic>/<digest>.md`, `knowledge/topics/<topic>/{candidate,use-receipt}.md`, `runtime/skills/<topic>/SKILL.md`, `raw/<topic>/<payload>`. Raw is git-annex only; missing approved payload destination/readback keeps it pending with an error. Neither Git readback nor `git annex sync --no-content` proves available raw bytes; do not convert to ordinary Git or delete on that basis.
 
 ## Read and private derivation
 
-`read` compares the selected record metadata and optionally displays its body;
-it does not create use evidence. `use` writes a metadata-only receipt. A task
-scope is counted once for a specific candidate digest. When that same digest
-has been applied in two distinct task/run scopes, the adapter writes a private
-`runtime/skills/<topic>/SKILL.md` candidate with evidence, use, and limits. A
-use receipt or written candidate is not approval, truth, or public publication.
-No evaluator loop, approval registry, new global ID, or public
-skill-catalog/shim mutation is performed.
+`k use <topic>` writes metadata-only use evidence scoped to the actual task/run. Derive a private Skill candidate only after the same digest was used in two distinct scopes; reading/repetition/different digests do not count. The receipt/candidate uses private delivery and is not approval, correctness or permission to publish. No evaluator, approval registry, global ID or public catalog mutation is implied.
 
-Knowledge candidates use immutable topic locators: writing different content
-to an occupied locator fails with `content_conflict`. Preserve the existing
-verification by recording later correction or counterevidence in a new
-content-addressed feedback record or a new knowledge topic that links the
-prior locator. Do not overwrite the existing candidate.
-
-The runtime-local Codex managed-link route may install the private candidate
-for the next session. Existing sessions do not reload it. Public publication
-requires explicit user declassification and the normal `skill-creator` and
-AgentCanon update route.
+An occupied candidate locator is immutable (`content_conflict` for different content); use a new content-addressed correction or linked topic. Install a private candidate only by the managed runtime-local link and new session. Public promotion requires explicit declassification plus the ordinary Skill creation/update workflow.

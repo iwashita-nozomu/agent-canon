@@ -10,14 +10,11 @@ upstream design ../canonical/skills.md skill canon registry
 
 ## Purpose
 
-repo 全体を横断して、構成、文書、skills、ツール、静的健全性、運用 drift をまとめてレビューします。
+構成・文書・スキル・ツール・運用の責務とずれを横断確認します。
 
 ## Use When
 
-- repo-wide な棚卸し
-- workflow、agent system、tools、docs をまたぐ全体レビュー
-- 大きな整理や統合変更の完了判定
-- stale 文書、重複定義、未参照資産、運用 drift の検出
+全体の棚卸し、大きな統合、重複・未参照資産・運用のずれを調べるとき。
 
 ## Core References
 
@@ -29,19 +26,12 @@ repo 全体を横断して、構成、文書、skills、ツール、静的健全
 
 ## Expected Outcome
 
-- repo 全体の `fix now`、`follow-up`、`delete-ok` が分かる
-- docs、skills、workflow、tooling のどこが正本でどこが drift しているか分かる
-- 局所修正で済むか、repo-wide 改造へ進むか判断できる
+正本とずれ、範囲、根拠を示し、`fix now`、`follow-up`、`delete-ok` に分けます。
 
 ## Review scope
 
-依頼された範囲で、入口と正本の関係、文書やツールの古い参照、運用上のずれを確認します。
-状態の確認に必要なコマンドや個別の検証は、見つかった兆候と変更箇所から選びます。
-作業ツリーの状態が論点なら Git の実状態を確認します。修正する箇所と根拠を findings に残します。
+依頼範囲で入口と正本、古い参照、運用上のずれを調べます。兆候と変更箇所から確認方法を選び、作業ツリーが論点なら Git の実状態を見ます。全体チェックは [comprehensive-review](comprehensive-review.md) に委ねます。
 
 ## Boundary
 
-- 局所 diff のレビューだけなら [`change-review`](../skills/change-review.md) を使います。
-- Python 差分の静的解析中心レビューなら `python-review` を使います。
-- native 差分の build / header / ownership 中心レビューなら `cpp-review` を使います。
-- 実験 result や report の妥当性は `critical-review` と `report-review` を使います。
+局所差分は [change-review](../skills/change-review.md)。Python 静的解析は `python-review`、native build・所有権は `cpp-review`、実験結果・報告は [critical-review](critical-review.md) と [report-review](report-review.md)。

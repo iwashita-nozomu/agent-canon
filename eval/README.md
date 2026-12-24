@@ -23,8 +23,9 @@ reports and runtime logs do not belong here.
 
 ## Source and results boundary
 
-評価結果は明示された runtime spool へ。Source tree に保存しません。
-`eval sync` は [archive contract](../documents/runtime/runtime-log-archive.md) に従い
-[agent-canon-log](https://github.com/iwashita-nozomu/agent-canon-log) に追記し、
-remote ref/tree/blob を照合。未公開・失敗分は spool に残します。Spool や report は
-fixture の代わりではありません。
+Generated results go to an explicit external spool, such as
+`<install-root>/.runtime/spool/<run-id>/`, not the source tree or alternate fixtures.
+The [archive owner](../documents/runtime/runtime-log-archive.md) appends retained evidence to
+[agent-canon-log](https://github.com/iwashita-nozomu/agent-canon-log) at
+`<install-root-parent>/agent-canon-log/` and verifies the remote ref, tree, and blob.
+Pending or failed publication stays in the spool.

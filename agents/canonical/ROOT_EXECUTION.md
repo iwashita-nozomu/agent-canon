@@ -12,31 +12,20 @@ upstream design ../../documents/design/entrypoint-owner-map.md source and consum
 
 ## Configured execution and bounded diagnosis
 
-Use the project's normal execution path and the
-[shared runtime](../skills/agent-canon-bootstrap.md) for AgentCanon tools.
-Trace failures from the requested input to the operation responsible.
-Change strategy when a method fails or leaves the result unverified.
+Use the project route or [AgentCanon runtime](../skills/agent-canon-bootstrap.md). Locate the failing operation from inputs/evidence; switch methods when stuck or unverified.
 
 ## Checkout and dependency identity
 
-Reuse the [checkout identity](../COMMUNICATION_PROTOCOL.md#checkout-identity-readback)
-until the worktree or revision changes. Follow declared dependencies to the
-actual source in use. For a consumer pin, adopt the published change through
-[the dependency owner](../skills/dependency-module-change.md).
+Reuse [checkout facts](../COMMUNICATION_PROTOCOL.md#checkout-identity-readback) until checkout/revision changes. Confirm actual dependencies and adopt published pins through [their owner](../skills/dependency-module-change.md).
 
 ## Temporary checkout cleanup
 
-Release task-owned checkouts through [worktree health](../skills/worktree-health.md)
-after preserving changes and confirming that active work has moved on.
+Use [worktree health](../skills/worktree-health.md) after preserving work and confirming the checkout is idle.
 
 ## Branch and storage owners
 
-Follow [branch scope](../../documents/operations/BRANCH_SCOPE.md) and the
-[artifact owner](ARTIFACT_PLACEMENT.md). Keep credentials and private evidence
-in their authorized storage.
+Use [branch scope](../../documents/operations/BRANCH_SCOPE.md) and [artifact storage](ARTIFACT_PLACEMENT.md); keep credentials/private evidence within authorized storage.
 
 ## Team ownership
 
-Use [native collaboration](../COMMUNICATION_PROTOCOL.md#native-collaboration)
-for delegated work. Preserve explicit authority, reader boundaries and
-unrelated user changes.
+Use [native collaboration](../COMMUNICATION_PROTOCOL.md#native-collaboration); preserve authority, read boundaries and unrelated user changes.

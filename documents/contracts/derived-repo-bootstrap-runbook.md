@@ -19,7 +19,7 @@ source, runtime, or lifecycle state. Project code and project tests remain owned
 ## Optional AgentCanon tool runtime
 
 [Install the shared runtime](../../README.md#quick-install) once per control root.
-Use [the registered target](../../agents/canonical/CLI_ENTRYPOINTS.md#tool-commands)
+Use [the requested project](../../agents/canonical/CLI_ENTRYPOINTS.md#tool-commands)
 for AgentCanon tools.
 
 ## Source and project boundaries

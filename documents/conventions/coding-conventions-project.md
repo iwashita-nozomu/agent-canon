@@ -4,8 +4,6 @@ contract policy
 responsibility Documents プロジェクト全体の運用規約 for this repository.
 upstream design ../contracts/github-first-module-and-devcontainer-policy.md GitHub-first module and devcontainer boundary policy
 upstream design ../../CONTAINER_OPERATIONS.md canonical container and devcontainer ownership boundary
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/convention_compliance.rs validates legacy forwarder warning policy
-downstream implementation ../../tools/validation/semantic/convention/convention_compliance_contracts.toml declares convention marker contracts
 @dependency-end
 -->
 
@@ -31,7 +29,7 @@ downstream implementation ../../tools/validation/semantic/convention/convention_
 - `scripts/` は repo-local bootstrap の入口です。template 固有の初期化、slug 置換、bare remote 初期化だけをここに置きます。
 - `docker/` は template / project の runtime image、build library、dependency pack の定義です。
 - `bootstrap.sh` / `bootstrap/` は AgentCanon-owned shared Python/Rust/LSP tool runtime の正本です。親の `.devcontainer/` は存在する場合も project-owned で、AgentCanon runtime の installer/fallback ではありません。
-- `experiments/` は Python managed experiment の registry、run、result、report の正本です。
+- `experiments/` は 実験の run、result、report の正本です。
 - C++ の production source path と target graph は [cpp-build-layout.md](../design/cpp-build-layout.md)
   の consumer-selected profile が所有します。`root-aggregate` は project root の既存 CMake
   entrypoint を使い、`consumer-local` は選択 consumer の manifest を個別に構成します。
@@ -55,7 +53,7 @@ downstream implementation ../../tools/validation/semantic/convention/convention_
 - 長めの reader-facing Markdown は、先頭付近に文書内容、主な章のまとまり、
   読むべき場面、誤用を避ける境界を示す reader map を置きます。詳細は
   [documents/conventions/common/05_docs.md](common/05_docs.md) を正本にします。
-- Markdown を編集したら、対象の `.md` に formatter を適用し、その後で `tools/bin/agent-canon docs check` を通します。
+- Markdown を編集したら、対象の `.md` に formatter を適用し、その後で [native Markdown checks](../design/formatting.md#markdown-execution) を通します。
 - 上の Markdown 運用は `documents/`、`tools/`、`scripts/`、`.github/`、root `README.md`、`QUICK_START.md` を含む正本文書に適用します。
 - 日付付きの途中報告、個別メモ、比較の試行錯誤は `documents/notes/` に置きます。
 - 役割・ワークフローの正本は [Workflow Contract Owners](../../agents/TASK_WORKFLOWS.md#workflow-contract-owners) から辿ります。
@@ -63,7 +61,7 @@ downstream implementation ../../tools/validation/semantic/convention/convention_
 ## 4. 開発環境
 
 - 共通実行環境が必要な場合は、AgentCanon の [documents/runtime/bootstrap-runtime.md](../runtime/bootstrap-runtime.md) と `bootstrap.sh`、親の `docker/` / test entrypoint の責務を分けます。
-- Python 依存を追加する場合は、親 `pyproject.toml` の optional extras と親 image build の image-owned dependency lifecycle / readback を契約の基準にします。Agent/Codex tools は AgentCanon の `bootstrap/` manifest から shared image build 時に導入します。post-create や source checkout は dependency installer ではありません。
+- Python 依存を追加する場合は、親 `pyproject.toml` の optional extras と親 image build の image-owned dependency lifecycle / readback を契約の基準にします。Agent/Codex tools は利用者環境の標準 package manager で導入します。
 - `docker/Dockerfile`、`pyproject.toml`、`bootstrap/`、または親 `.devcontainer/` を更新した変更では、対応する container contract checker と対象 image/runtime validation を実行します。
 - 開発環境の更新では、必要な README と運用文書も同じ変更で更新します。
 - Python を含む場合も共通 entrypoint は language-neutral に保ちます。選択された project profile が
@@ -132,11 +130,10 @@ configure/build/test/install command は、選択した profile の project CMak
   その consumer だけを configure します。production source tree に test fallback は作りません。
 - 検証は [変更契約の検証経路](../../agents/canonical/CODEX_COMPLETION.md#6-validation) と project の必須 CI から選びます。
 - 文書変更ではリンク切れと記述の入口整合を確認します。
-- legacy forwarder / migration wrapper の warning policy は `agent-canon check-convention-compliance` で確認します。
 
 ## 6. 実験運用
 
-- Python managed experiment の registry、run、result、report は `experiments/` 配下に集約します。
+- 実験の run、result、report は `experiments/` 配下に集約します。
 - Native C++ experiment source と target の path/name は selected CMake profile と project
   owner が決め、build と run を分離します。run/config/result/report/retention は existing
   experiment lifecycle owners に残します。
@@ -160,10 +157,6 @@ configure/build/test/install command は、選択した profile の project CMak
 
 ## 9. Checker Contract Surface
 
-- checker が文書、skill、workflow の marker contract を検査する場合、marker
-  一覧は `tools/validation/semantic/convention/convention_compliance_contracts.toml` に置きます。
-- Python checker 本体は contract manifest の読み込み、path 解決、finding
-  出力を担当します。
 - tool、hook、checker の warning は、free-form note ではなく
   `tool_warning_ledger`、`warning_id`、`source_tool`、`severity`、
   `repair_command`、`tool_warning_exit_status` を持つ closeout obligation として

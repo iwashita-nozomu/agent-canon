@@ -11,10 +11,4 @@ upstream design ../../../../agents/skills/slides.md owner
 @dependency-end
 -->
 
-# slides
-
-## Canonical Skill
-
-Canonical workflow and policy: [slides](../../../../agents/skills/slides.md).
-
-1. Read the canonical owner before applying this skill.
+Read the [canonical skill](../../../../agents/skills/slides.md) before applying it.

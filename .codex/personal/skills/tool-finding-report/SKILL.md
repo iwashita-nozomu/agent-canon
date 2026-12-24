@@ -11,10 +11,4 @@ upstream design ../../../../agents/skills/tool-finding-report.md owner
 @dependency-end
 -->
 
-# tool-finding-report
-
-## Canonical Skill
-
-Canonical workflow and policy: [tool-finding-report](../../../../agents/skills/tool-finding-report.md).
-
-1. Read the canonical owner before applying this skill.
+Read the [canonical skill](../../../../agents/skills/tool-finding-report.md) before applying it.

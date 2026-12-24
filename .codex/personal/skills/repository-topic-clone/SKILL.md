@@ -11,10 +11,4 @@ upstream design ../../../../agents/skills/repository-topic-clone.md owner
 @dependency-end
 -->
 
-# repository-topic-clone
-
-## Canonical Skill
-
-Canonical workflow and policy: [repository-topic-clone](../../../../agents/skills/repository-topic-clone.md).
-
-1. Read the canonical owner before applying this skill.
+Read the [canonical skill](../../../../agents/skills/repository-topic-clone.md) before applying it.

@@ -21,13 +21,13 @@ topic record に整理します。評価指標、比較方法、研究上の成�
 
 ## Reader Map
 
-実験開始前に question → hypothesis → cases/observables → resource/env → managed run → result/failure
+実験開始前に question → hypothesis → cases/observables → resource/env → project run → result/failure
 の順で確認します。実験毎の計画と machine-readable な値は `provenance.toml` に記録します。
 
 - `.gitignore`: topic-local raw input、raw output、中間物を通常 Git blob から除外する境界。
 - `README.md`: 研究の目的、判断、実行記録への参照。
 - `provenance.toml`: 実験計画・resource・run・result の機械可読な provenance。
-- `run.py`: managed runner の入口、case 集約、schema、atomic publication、manifest readback。
+- `run.py`: project の実行入口、case 集約、schema、atomic publication、manifest readback。
 - `cases.py`: `CaseSpec`、`CaseResult`、case registry、worker、failure classification。
 - `visualization.py`: 可視化 status と topic 固有 renderer の唯一の拡張点。既定では notebook を生成しない。
 - `config.yaml`: topic 固有の実験設定。
@@ -58,9 +58,9 @@ experiments/<topic>/
 
 ## 実行契約
 
-topic は `tools/bin/agent-canon run-managed-experiment` から呼び出します。topic の `run.py` を
-直接起動せず、caller が `EXPERIMENT_RUN_DIR`、`EXPERIMENT_RUN_MANIFEST`、
-`EXPERIMENT_VARIANT` を設定した managed route を使います。
+プロジェクトの Make/Compose または既存ジョブスケジューラから topic の `run.py` を直接実行します。
+caller が今回の `EXPERIMENT_RUN_DIR` を設定し、必要に応じて `EXPERIMENT_VARIANT` を記録します。
+AgentCanon の登録・実行許可・manifest は不要です。
 
 一回の結果は `result/<run-id>/` に作成し、生結果と要約を必ず次の二つへ分けます。
 
@@ -101,7 +101,7 @@ fallback を作成しません。case worker へ渡す出力先は `EXPERIMENT_R
   研究上の成功を判定しない。
 - 実行後の support / reject / inconclusive、threshold interpretation、review は topic / research
   owner の任意の結果解釈として report 等へ記録し、run の開始・完了をブロックしない。
-- 共通 lifecycle は run identity、`result/<run-id>/raw/` / `summary/` の path、
+- topic lifecycle は run identity、`result/<run-id>/raw/` / `summary/` の path、
   source/config/environment provenance、実在する artifact の role/checksum/readback、
   failure evidence を記録する。
 - artifact は選択した producer / protocol が生成すると宣言したものだけを要求し、producer が

@@ -11,10 +11,4 @@ upstream design ../../../../agents/skills/html-output.md owner
 @dependency-end
 -->
 
-# html-output
-
-## Canonical Skill
-
-Canonical workflow and policy: [html-output](../../../../agents/skills/html-output.md).
-
-1. Read the canonical owner before applying this skill.
+Read the [canonical skill](../../../../agents/skills/html-output.md) before applying it.

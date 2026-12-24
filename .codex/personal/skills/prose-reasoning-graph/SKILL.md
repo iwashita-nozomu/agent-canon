@@ -11,10 +11,4 @@ upstream design ../../../../agents/skills/prose-reasoning-graph.md owner
 @dependency-end
 -->
 
-# prose-reasoning-graph
-
-## Canonical Skill
-
-Canonical workflow and policy: [prose-reasoning-graph](../../../../agents/skills/prose-reasoning-graph.md).
-
-1. Read the canonical owner before applying this skill.
+Read the [canonical skill](../../../../agents/skills/prose-reasoning-graph.md) before applying it.

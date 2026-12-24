@@ -16,66 +16,32 @@ downstream implementation ../../.codex/personal/skills/computational-optimizatio
 
 ## Mathematical fidelity
 
-State the property and check the governing equations, admissible inputs,
-constraints and assumptions across the full model. Cite the result used and
-derive the implication. Distinguish sufficiency from necessity. Give shared
-derivations once.
-
-Substitute a proposed counterexample into every premise. For an input required
-to be in a map's range, construct it from an admissible reference and hold it
-fixed. Check whether a natural condition justified by the wider problem
-excludes the example. Trace that justification independently and repeat the
-argument. State any additional premise and obtain agreement before changing
-the model. Use [formal proof](../../documents/tools/formal_proof.md#proof-evidence-contract) for checker-backed claims.
+Derive the requested property under the full model's equations, admissible inputs and constraints; cite the result and distinguish necessity from sufficiency. Check each counterexample premise, building and fixing the input from an admissible reference if it must lie in a map's range. Independently justify any natural exclusion and repeat the argument; agree on new premises before changing the model. Give shared derivations once. Use [formal proof](../../documents/tools/formal_proof.md#proof-evidence-contract) for checker-backed claims.
 
 ## Loss changes
 
-Explain what the current loss penalizes, why this matters for the requested
-property, and which terms to change or remove. Give the resulting formula with
-indices, weights and normalization. Derive its effect under the actual model.
-Implement it through the existing model and training path when requested.
+Explain the current penalty, why it matters, and which terms change. Give the resulting indexed, weighted and normalized formula and derive its effect in the actual model. Use the existing model/training path when implementation is requested.
 
 ## Method choice
 
-Derive the required guarantee from the problem. Evaluate plausible methods
-under those assumptions and identify the evidence that favors the selected
-method before coding. Match [literature results](literature-survey.md) to
-the actual domain and cite the source. State conditional conclusions where
-applicability depends on an open premise.
+Derive the guarantee and weigh plausible methods under actual assumptions before coding. Cite and match [literature](literature-survey.md) to the domain; qualify conclusions that depend on open premises.
 
 ## Core Method
 
-Trace the mismatch from inputs through derivatives, updates, stopping rules
-and failure handling. Apply the [implementation sequence](../canonical/CODEX_IMPLEMENTATION.md#5-implementation)
-to the responsible API and callers. Preserve ownership and memory safety.
-Use derivation or the existing independent oracle for verification.
-Numerical checker programs, including temporary scripts, are prohibited.
+Trace inputs, derivatives, updates, stopping and failure. Apply the [implementation sequence](../canonical/CODEX_IMPLEMENTATION.md#5-implementation) to the owning API and callers; preserve ownership and memory safety. Verify through derivation or the existing independent oracle, not numerical checker programs (including temporary scripts).
 
 ## Before optional changes
 
-Tie optional mechanisms to a measured deficiency in the agreed method, a
-supported cause and a quantity that can distinguish the proposed effect.
-Correct proven specification errors directly. Confirm changes to the agreed
-mathematics, domain or acceptance criteria with the user.
+Require a measured deficiency, supported cause and discriminating quantity. Correct proven specification errors directly; confirm changes to agreed mathematics, domain or acceptance criteria.
 
 ## Hyperparameter selection
 
-Ground the initial setting in the equations, bounds, observed scale or a
-documented setting under matching conditions. Derive missing quantities or
-measure them through the [existing execution path](experiment-lifecycle.md#method).
-Diagnose failure before adjustment. Propose and run comparisons only at the
-user's explicit request, preserving the specified conditions and duration.
+Ground the start in equations, bounds, observed scale or a matched reference. Derive missing quantities or measure through [existing execution](experiment-lifecycle.md#method). Diagnose failure first; compare only on explicit request under specified conditions and duration.
 
 ## Remove unsupported stabilization
 
-Review each added correction, variable and parameter against the equations.
-Check how clipping, epsilon, damping or fallback behavior affects the domain,
-values, derivatives and failure semantics. Keep required regularization,
-safety checks and equivalent evaluation. Remove unsupported terms and their
-exclusive helpers. Verify affected valid inputs with the original oracle.
+Trace clipping, epsilon, damping, fallbacks and added state to their effects on domain, values, derivatives and failures. Keep necessary regularization, safety checks and equivalent evaluations. Remove unsupported terms and exclusive helpers; verify valid inputs against the original oracle.
 
 ## Performance claims
 
-Match workloads, precision, initialization, stopping and success criteria.
-Report failures and variability alongside timing. Apply
-[experiment review](experiment-review.md) to judge practical significance.
+Match workload, precision, initialization, stopping and success criteria. Report failures and variability with timing; use [experiment review](experiment-review.md) for practical significance.

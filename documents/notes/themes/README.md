@@ -8,30 +8,20 @@ upstream design ../README.md notes lifecycle index
 -->
 
 
-`documents/notes/themes/` には、複数の実験や調査から得た知見を話題ごとにまとめます。
-
-`documents/notes/experiments/` が個別実験の report と解釈を扱い、`documents/notes/knowledge/` が短い人間向け実務メモを扱うのに対し、このディレクトリでは「その話題について今何が言えるか」を topic 単位で整理します。self-learning と対話由来の private knowledge / feedback は `agent-canon-log` を正本にし、この directory は topic synthesis を主に扱います。
+複数の調査・実験をまたぐ topic 知見の置き場です。対話由来の private knowledge と
+feedback の正本は `agent-canon-log` とします。
 
 ## 役割
 
-- 個別実験の結果を一般化して残す
-- うまくいった工夫と失敗した工夫を分けて残す
-- 再利用しやすい設計上の注意点をまとめる
+再利用できる知見、うまくいった工夫、失敗とその理由をテーマ単位でまとめます。
 
 ## 形式
 
-- 1 theme 1 file を基本とします
-- 歴史の全記録ではなく、現時点の知識として再利用したい項目を優先します
-- `Known`, `Likely`, `Open` に加えて `Worked`, `Did Not Work`, `Coding Pattern`, `Pitfall` のようなラベルを使えます
-- うまくいかなかった案も、なぜやめたかとどこで詰まったかが分かる形で残します
-- 観測ベースの知見と文献ベースの知見が混ざるときは区別できるようにします
-- 本文では branch 名や一時的な運用名をできるだけ主語にしません
-- 方法そのものを主語にし、内部履歴は `References` や `diary/` に回します
-- worktree action log や experiment note から昇格させるときは、個別 run の順序ではなく theme ごとにまとめ直します
+原則 1 theme 1 file。確度（`Known` / `Likely` / `Open`）と
+観測・文献の別を示し、worktree の時系列や branch 名は本文の主題にしません。
+内部履歴を参照するなら `References` や `diary/` へ。
 
 ## Template
 
-- [THEME_NOTE_TEMPLATE.md](./THEME_NOTE_TEMPLATE.md)
-- shared canon の recurrence knowledge は private `agent-canon-log` を `agent-canon k search`
-  / `k read` で on-demand に検索します。stable preference や permanent rule は private logを
-  第二正本にせず、対象 ownerへ直接昇格します。
+[THEME_NOTE_TEMPLATE.md](./THEME_NOTE_TEMPLATE.md)。再発知見は private log を
+`agent-canon k search` / `k read` で確認し、恒久ルール・好みは担当正本へ反映します。

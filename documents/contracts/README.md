@@ -17,7 +17,7 @@ bootstrap・実行契約を置きます。AgentCanon の一般的な構造規約
 
 - [derived-repo-bootstrap-runbook.md](derived-repo-bootstrap-runbook.md): 派生レポの導入手順。
 - [github-first-module-and-devcontainer-policy.md](github-first-module-and-devcontainer-policy.md): module と devcontainer の所有境界。
-- `ordered_integration_interface.json`: ordered integration の canonical interface contract。
+- 統合は [branch の所有境界](../operations/BRANCH_SCOPE.md) と [PR 処理](../../agents/skills/pr-processing.md) に従います。
 - [linux-wsl-host-requirements.md](linux-wsl-host-requirements.md): host 環境の前提。
 - [remote-execution-repo-contract.md](remote-execution-repo-contract.md): remote 実行レポの契約。
 - [server-host-contract.md](server-host-contract.md): server host の契約。

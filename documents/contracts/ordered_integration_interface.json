@@ -61,7 +61,6 @@
     ]
   },
   "changed_paths": [
-    ".codex/hooks/oop_readability_guard.py",
     ".codex/hooks/skill_usage_logger.py",
     "documents/conventions/REVIEW_PROCESS.md",
     "notes/knowledge/coding_decision_methods.md",
@@ -74,8 +73,6 @@
     "reports/agents/convergence-w2-gates-completion-20260716/ordered_integration_interface.json",
     "responsibility-scope.toml",
     "rust/agent-canon/src/docs.rs",
-    "tests/agent_tools/test_analyze_oop_readability.py",
-    "tests/agent_tools/test_check_solid_evidence.py",
     "tests/agent_tools/test_codex_hooks.py",
     "tests/agent_tools/test_smoke_test_research_perspective_pack.py",
     "tests/agent_tools/test_task_start_and_close.py",
@@ -108,7 +105,7 @@
       "owner": "W2 writer-owned",
       "operation": "delete-entry",
       "selector": "id: run-docs-checks",
-      "desired_result": "remove the compatibility_wrapper catalog record for tools/ci/run_docs_checks.sh; keep tools/bin/agent-canon docs check as the sole docs checker command"
+      "desired_result": "remove the compatibility_wrapper catalog record for tools/ci/run_docs_checks.sh; use markdownlint-cli2, offline lychee, Pandoc, and Mermaid CLI directly; retain AgentCanon-specific bootstrap and consumer containment checks only"
     },
     {
       "path": "responsibility-scope.toml",
@@ -122,7 +119,7 @@
       "owner": "W2 writer-owned",
       "operation": "delete-reference",
       "selector": "dependency header downstream implementation tools/ci/run_docs_checks.sh and Legacy Entrypoints run_docs_checks.sh paragraph",
-      "desired_result": "remove the forwarder reference and compatibility-forwarder instructions; retain the canonical tools/bin/agent-canon docs commands"
+      "desired_result": "remove the forwarder reference and compatibility-forwarder instructions; retain only AgentCanon-specific bootstrap and consumer containment commands"
     },
     {
       "path": "rust/agent-canon/src/docs.rs",
@@ -136,21 +133,21 @@
       "owner": "W2 writer-owned",
       "operation": "delete-reference",
       "selector": "run_docs_checks.sh keyword entries in workflow/tool routing projections",
-      "desired_result": "remove routing recognition for the deleted forwarder; retain agent-canon docs check/format recognition"
+      "desired_result": "remove routing recognition for the deleted forwarder; recognize standard Markdown tools and specific consumer checks"
     },
     {
       "path": "evidence/agent-evals/workflow_selection_eval.toml",
       "owner": "W2 writer-owned",
       "operation": "delete-reference",
       "selector": "run_docs_checks.sh prompt variants",
-      "desired_result": "remove stale forwarder prompt variants while retaining canonical docs command coverage"
+      "desired_result": "remove stale forwarder prompt variants while retaining native Markdown-tool guidance"
     }
   ],
   "consumer_closure": {
-    "canonical_owner": "tools/bin/agent-canon docs check",
+    "canonical_owner": "documents/design/formatting.md and each standard provider",
     "forbidden": [
       "reintroduce a shell forwarder",
-      "add a second Markdown/math/Mermaid checker",
+      "add a Markdown/math/Mermaid checker wrapper",
       "retain a catalog record for the deleted forwarder",
       "turn a generated inventory into a hand-edited source"
     ]

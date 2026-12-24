@@ -6,7 +6,6 @@ responsibility Documents Python static analysis entrypoints.
 upstream design ../README.md language-organized static analysis index
 upstream design ../../../../../documents/conventions/coding-conventions-python.md Python coding conventions
 upstream implementation ../../config/basedpyright-explicit-any.json configures explicit Any diagnostics
-upstream implementation ../../../../runtime/dispatch/agent-canon/src/oop/readability.rs scores Python OOP readability
 @dependency-end
 -->
 
@@ -15,10 +14,7 @@ Python review uses existing canonical tools rather than parallel wrappers.
 Default commands:
 
 ```bash
-./bootstrap.sh --control-parent-root <root> \
-  exec --root <target> -- basedpyright \
-  --project /opt/agent-canon/source/tools/validation/code/config/basedpyright-explicit-any.json \
-  <target>
+basedpyright --project <agent-canon-source>/tools/validation/code/config/basedpyright-explicit-any.json <target>
 ```
 
 Select either the standalone AgentCanon source or one project target before

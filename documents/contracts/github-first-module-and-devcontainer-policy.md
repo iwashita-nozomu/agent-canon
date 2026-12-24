@@ -10,5 +10,7 @@ upstream implementation ../../bootstrap.sh current host lifecycle entrypoint
 # Retired: parent module and Dev Container policy
 
 旧 submodule・root projection・親の `.devcontainer` への組込みは廃止。
-[親レポ導入](derived-repo-bootstrap-runbook.md) と [共用 runtime](../runtime/bootstrap-runtime.md) を参照。
-親で AgentCanon module を初期化したり tests を mount したり、親の `.devcontainer` を runtime fallback にしたりしません。
+現行は [親レポ導入](derived-repo-bootstrap-runbook.md)、
+[AgentCanon の導入](../runtime/bootstrap-runtime.md)、[正本の更新](../../agents/skills/agent-canon-update.md)。
+親の Docker・テストは親が所有し、AgentCanon module の初期化、テストの mount、
+親の `.devcontainer` を AgentCanon の runtime fallback にする運用は行いません。

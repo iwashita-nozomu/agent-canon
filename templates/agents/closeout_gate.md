@@ -1,13 +1,11 @@
 # Historical closeout evidence
 
-Existing archived reports may contain these fields. New tasks report actual
-results through their selected workflow and do not create a closeout gate.
+This schema is for archived reports. New tasks do not create a closeout gate.
 
 <!--
 @dependency-start
 contract template
 responsibility Documents Closeout Gate for this repository.
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/report_artifact_checks.rs rejects generated report roots before closeout
 downstream design workflow_monitoring.md records in-workflow monitoring and self-improvement decisions
 @dependency-end
 -->
@@ -18,9 +16,7 @@ downstream design workflow_monitoring.md records in-workflow monitoring and self
 
 ## Reader Map（読者 map）
 
-- この artifact 自体が明示的な成果物として要求された場合だけ使います。
-- 通常の移行・修正の完了に、closeout 台帳やこのファイルの作成は要求しません。
-- 指定された形式で、最終状態と実際の検証結果を伝えます。
+明示された場合だけ使い、最終状態と実際の検証結果を記録します。
 
 ## Gate Status（gate status）
 
@@ -94,7 +90,7 @@ downstream design workflow_monitoring.md records in-workflow monitoring and self
 
 <!-- canonical な Markdown/math/Mermaid formatter/check route 1 つと selected non-Python static evidence を記録します。重複する CI、formatter、checker、coverage、mutation、private-helper、checker-retest route は追加の W2 gate ではありません。 -->
 
-- canonical_format_check_route: tools/bin/agent-canon docs check <changed-markdown-paths>
+- canonical_format_check_route: markdownlint-cli2 <changed-markdown-paths>
 - canonical_format_check_status:
 - selected_non_python_static_evidence:
 - typed_owner_boundary_status:
@@ -122,8 +118,6 @@ downstream design workflow_monitoring.md records in-workflow monitoring and self
 <!-- required review artifact と、finding を fixed、escalated、follow-up として明示的に accepted したかを記録します。fix-now finding が未適用または未 review の間は completion を unlock しません。 -->
 
 ## Focused Recheck Evidence（focused recheck evidence）
-
-<!-- focused recheck が必要な場合だけ、修復した finding と影響を受けた evidence、および実際の再確認結果を記録します。 -->
 
 - focused_recheck_finding_ids:
 - focused_recheck_invalidated_evidence_ids:
@@ -176,13 +170,12 @@ downstream design workflow_monitoring.md records in-workflow monitoring and self
 
 ## Diff-Check Agent Evidence（diff-check agent evidence）
 
-<!-- selected owning review gate（有効時だけ read-only diff-check instance）、input packet path、latest diff range/commit、decision、finding disposition、accepted same-owner fix 後の rerun evidence を記録します。reviewer output は仮説入力で decision-owning reviewer が判定します。accepted finding は current snapshot、reachable path、contract、witness/static proof を引用し、rejected finding は reason_code/evidence_ref を持ちます。 -->
+<!-- 選択時だけ read-only で現行差分を確認します。採否は change review の証拠条件に従い、採用した修正の再確認を記録します。 -->
 
 - diff_check_agent_role:
 - diff_check_agent_decision:
 - diff_check_latest_diff_ref:
 - diff_check_artifact:
-
 
 ## Canonical Tree-Head Evidence（canonical tree-head evidence）
 
@@ -190,20 +183,15 @@ downstream design workflow_monitoring.md records in-workflow monitoring and self
 
 ## Report Artifact Placement Evidence（report artifact placement evidence）
 
-
 - report_artifact_placement_status:
 - report_artifact_outside_current_run_bundle:
-- generated_artifact_guard_status:
-- generated_artifact_guard_blockers:
 - report_artifact_recovery_evidence:
 
 ## Agent Evaluation Evidence（agent evaluation evidence）
 
-<!-- evaluation reviewer が `tools/bin/agent-canon run-evaluation --report-dir <this-run> --behavior-manifest eval/definitions/agent_behavior_eval.toml --write` を実行し、生成した agent_evaluation.md の status、score、feedback action、learning capture decision を記録します。evaluation_status が pass でない、または feedback_actions_resolved が yes でない間は completion を unlock しません。evaluation は active signal、Behavior Events、intervention、skill/config/workflow/memory improvement decision の workflow_monitoring.md evidence を含めます。 -->
-
 ## Runtime Log Archive Evidence（runtime log archive evidence）
 
-<!-- active run を `tools/bin/agent-canon runtime-log-archive-git archive-agent-report --report-dir reports/agents/<run-id>` で archive し、`tools/bin/agent-canon runtime-log-archive-git push`、`tools/bin/agent-canon runtime-log-archive-git check-clean --porcelain` を user-facing completion 前に実行します。蓄積 runtime family を意図的に集める場合だけ broad `sync` を使います。archive が dirty、誤った `logs/<environment-key>-<chat-key>` branch、foreign repo-key の dirty path/commit tree を含む場合は closeout を unlock しません。archive/push が commit したか no-op か、archive branch と repo key を記録します。 -->
+<!-- 旧記録のアーカイブ・ブランチ・公開状態。現行の運用は Runtime Log Archive を参照し、この様式のために実行しません。 -->
 
 - runtime_log_archive_sync_command:
 - runtime_log_archive_sync_status:
@@ -221,5 +209,3 @@ downstream design workflow_monitoring.md records in-workflow monitoring and self
 - runtime_log_archive_push:
 
 ## Evidence（証拠）
-
-<!-- run を閉じるために使った exact verification artifact、review artifact、commit、branch、push evidence を記録します。 -->

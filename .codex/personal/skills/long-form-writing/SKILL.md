@@ -11,10 +11,4 @@ upstream design ../../../../agents/skills/long-form-writing.md owner
 @dependency-end
 -->
 
-# long-form-writing
-
-## Canonical Skill
-
-Canonical workflow and policy: [long-form-writing](../../../../agents/skills/long-form-writing.md).
-
-1. Read the canonical owner before applying this skill.
+Read the [canonical skill](../../../../agents/skills/long-form-writing.md) before applying it.

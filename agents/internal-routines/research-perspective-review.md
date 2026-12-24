@@ -10,19 +10,15 @@ upstream design ../canonical/skills.md skill canon registry
 
 ## Purpose
 
-研究系の変更や実験証拠を、複数の独立視点で並列レビューします。
+研究変更や実験証拠を独立した観点から確認します。
 
 ## Use When
 
-- benchmark protocol、artifact policy、reporting policy の大きな変更
-- `experiments/`、`experiments/report/`、`documents/notes/experiments/` を含む repo-wide review
-- 研究 workflow、研究文書、比較設計の大きな整理
-- method 採否や報告方針を `main` に持ち帰る前の独立レビュー
+比較設計、ベンチマーク、成果物、報告方針を大きく変えるときや、採否判断の前。
 
 ## Review perspectives
 
-依頼と観測結果から、独立に確認する価値がある観点を選びます。対象の研究・実験・報告の
-正本を参照します。同じ根拠を確認する観点はまとめて扱います。
+依頼と結果から判断を変えうる独立観点だけを選び、同じ根拠を確認する観点はまとめます。
 
 ## Perspective To Subagent Mapping
 
@@ -35,6 +31,4 @@ upstream design ../canonical/skills.md skill canon registry
 
 ## Outputs
 
-- findings-first の perspective review
-- perspective ごとの findings と follow-up
-- `fix now`、`follow-up`、`delete-ok` の切り分け
+観点ごとに findings と follow-up を先に示し、`fix now`、`follow-up`、`delete-ok` に分けます。

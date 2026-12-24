@@ -5,7 +5,6 @@ responsibility Guides source-bound Mermaid views of implemented algorithms and a
 upstream design algorithm-proof-exploration.md implementation and theorem-obligation workflow.
 upstream design ../../documents/tools/formal_proof.md checker-backed proof status.
 upstream design code-visualization.md visualization selection and Mermaid renderer route.
-downstream implementation ../../tests/tools/test_fix_mermaid.py checks Mermaid through the docs command.
 downstream implementation ../../.codex/personal/skills/algorithm-flowchart/SKILL.md exposes the skill to Codex.
 @dependency-end
 -->
@@ -27,12 +26,10 @@ downstream implementation ../../.codex/personal/skills/algorithm-flowchart/SKILL
 証明状態の表示には、同じ実装を参照する定理グラフの辺、記録された状態、根拠を使います。
 証明との対応が得られた範囲を示すと、読者は実行経路と個々の保証をたどれます。
 
-Markdown 内の図は `agent-canon docs check` で描画検査できます。SVG を成果物にする場合は、
-共有コンテナ内で Mermaid CLI に入力と出力を渡します。以下の `puppeteer.json` は
-同コンテナの Chromium 用の設定 `{"args":["--no-sandbox"]}` です。
+Mermaid は対象 diagram を既存の Mermaid CLI で直接描画します。
 
 ```sh
-mmdc -p puppeteer.json -i algorithm.mmd -o algorithm.svg
+mmdc -i algorithm.mmd -o algorithm.svg
 ```
 
 描画した図のノード名、辺、公開出力を実装や参照した IR と照合します。図を引用する文書には、

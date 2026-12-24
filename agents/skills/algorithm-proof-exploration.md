@@ -14,18 +14,6 @@ downstream implementation ../../.codex/personal/skills/algorithm-proof-explorati
 
 ## Core Method
 
-Derive the required property and assumptions for the full algorithm.
-Trace the update, invariants, stopping condition and observable result.
-Identify which step prevents the guarantee and what evidence could settle it.
-Distinguish an algorithmic defect from an incomplete proof or implementation
-mismatch.
+必要な保証と仮定を定め、更新・不変条件・終了条件・観測結果をたどって、未証明の箇所と必要な根拠を示します。機構の欠陥・証明不足・実装不一致を分け、[手法比較](computational-optimization.md#method-choice)で領域・失敗契約・公開APIを保ちます。採用前提に依存しなくなった項や状態は許可された変更として退役させます。
 
-Use [method choice](computational-optimization.md#method-choice) to compare
-the guarantees of plausible alternatives. Preserve the required domain,
-failure behavior and public interface. Retire terms and state made redundant
-by an authorized change.
-
-Use [Lean design](lean-algorithm-design.md) for a model developed before
-implementation. For existing code, connect the proof to the source revision
-and public inputs. Verify the resulting claim through
-[formal proof](../../documents/tools/formal_proof.md#proof-evidence-contract).
+設計先行は [Lean設計](lean-algorithm-design.md)、既存コードは出典の revision と公開入力を証明へ結び、[証明の検証](../../documents/tools/formal_proof.md#proof-evidence-contract)へ進みます。

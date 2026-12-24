@@ -14,15 +14,11 @@ upstream design ../skills/long-form-writing.md source specification classificati
 
 ## 目的
 
-この routine は、必要なときに選択済み design と実装差分を読み合わせるための案内です。
-独立した実行 owner、validation gate、handoff schema、または task record ではありません。
+選択済み設計と実装差分の照合。新規 owner、検証 gate、引継ぎスキーマ、作業記録は設けません。
 
 ## 選択
 
-user request、既存 workflow、または変更する product contract が design artifact を選んだ場合に
-参照します。design へのリンク、設計文書の存在、複数 file の変更だけでは追加の review、
-clause packet、fingerprint、closure receipt を要求しません。通常の owner-bounded change は
-その owner と選択済み validation route に従います。
+依頼・既存ワークフロー・変更対象の仕様が設計を選んだときだけ使用します。設計リンクや変更ファイル数では追加レビュー・証跡は不要です。
 
 ## Owner boundary
 
@@ -37,29 +33,10 @@ clause packet、fingerprint、closure receipt を要求しません。通常の 
 
 ## 使用方法
 
-1. current request と選択済み design の該当箇所を読む。
-2. 実装の変更を product owner に置き、必要な test oracle と selected validation を使う。
-3. design assumption または public contract が変わった場合は、その design owner と current user authority に従って変更する。
-4. closeout では必要な source path、diff、validation result を conversation または既存の Issue/PR に報告する。
-
-選択済み design が外部仕様を参照する場合は、元仕様にある要件IDまたは節・ページ等の
-locatorを使い、既存のdesign clauseと独立oracleへつなぎます。仕様の意味を別の要件台帳へ
-複製せず、IDのない局所要求へ採番を強制しません。例・推奨・未決事項は規範的な要求と
-区別し、解決されていない値を実装側で創作しません。fingerprintや参照先の存在は、意味の
-保持や実装適合そのものを証明しません。これは選択時の読み合わせ方針であり、全変更に
-追加packetやgateを要求しません。
-
-関連文書を読む量は、decision を変え得る owner boundary と unresolved claim で決めます。
-repository 全体を traverse したり、設計節、変更 path、command、result を重複した task-local
-record に保存したりしません。要求された mathematical intent、proof, experiment, hook log,
-Eval artifacts はそれぞれの既存 domain owner に残します。
+1. 依頼と設計を読み、仕様・設計・実装・独立 oracle を対応づけます。外部仕様は要件IDか節・ページで示し、新たな台帳・採番は不要です。例・推奨・未決値を要件として実装しません。
+2. 担当 owner で実装し、選択済み検証を行います。設計前提や公開仕様の変更は設計 owner とユーザーの権限に従います。参照や fingerprint だけでは適合を示せません。
+3. 判断に必要な参照だけを開きます。差分・検証は会話か既存 Issue/PR に報告し、数学・証明・実験・hook・Eval の成果物は各正本に残します。重複する記録は作りません。
 
 ## Related Document Closure
 
-選択した design から通常のリンクと実装 owner をたどり、現在の変更判断に必要な参照だけを
-確認します。この読み合わせは handoff/readiness gate を生成せず、成功や authorization の証拠を
-代替しません。
-
-Implementation は [Codex Implementation](../canonical/CODEX_IMPLEMENTATION.md) と
-[Change Review](../skills/change-review.md) に従います。数学・証明・実験の追加条件は
-それぞれの domain skill と contract が所有します。
+[Codex Implementation](../canonical/CODEX_IMPLEMENTATION.md) と [Change Review](../skills/change-review.md) に従います。領域固有の条件は各担当を参照し、照合自体を成功や権限の証拠にしません。

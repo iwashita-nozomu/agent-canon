@@ -13,22 +13,18 @@ downstream implementation ../../tools/catalog.yaml structured tool catalog
 
 # Runtime Profiles And Check Matrix
 
-Source of truth: [runtime-profiles-and-check-matrix.json](runtime-profiles-and-check-matrix.json).
-
 AgentCanon ships broad shared surfaces, but not every surface is mandatory for
 every repository task. Treat root views and tools as installed capability, then
 activate only the profile required by the current change.
-Each profile ID is a canonical inventory key.
 
 ## Profile Classes
 
 | Profile ID | Profile | Activates | Required when |
 | --- | --- | --- | --- |
-| bootstrap | Bootstrap | `bootstrap.sh`, `bootstrap/`, lifecycle parser and state | AgentCanon installation, start/stop, target, or lifecycle state changes |
-| tool-runtime | Tool runtime | Python/Rust tool dispatch, catalog, LSP | Shared AgentCanon analysis tools or language servers change |
-| container | Container | Dockerfile, entrypoint, manifest limits | The shared AgentCanon tool image or container contract changes |
-| mount-generation | Mount generation | target registry, generations, rollback | Target admission, mount generation, rollback, or concurrent lifecycle changes |
-| codex-surfaces | Codex surfaces | isolated skills, agents, hooks, runtime-local `CODEX_HOME` | Codex preparation, isolated runtime configuration, or owned-link cleanup changes |
+| bootstrap | Bootstrap | `bootstrap.sh`, host distribution, source sync | Host installation or native distribution changes |
+| tool-runtime | Tool runtime | native CLI, catalog | AgentCanon tools change |
+| container | Container | project-owned configuration | Project environment changes |
+| codex-surfaces | Codex surfaces | skills, agents, hooks, owned host links | Codex distribution or owned links change |
 | eval-archive | Eval archive | eval producer, external spool, archive Git adapter | Eval collection, source-unchanged evidence, or agent-canon-log publication changes |
 | docs | Docs | README, guides, runtime contracts | User-facing AgentCanon command, owner, migration, or runtime documentation changes |
 | source | Source | policy, workflow, skills, canonical tools | AgentCanon source policy, workflow, skill, hook, or canonical tool changes |
@@ -41,20 +37,19 @@ against a project target.
 
 ## Risk Classes
 
-| Risk | Examples | Required validation |
-| --- | --- | --- |
-| boundary | new mount, path default, write location, credential route | source before/after fingerprint, resolved paths, negative escape test |
-| compatibility | CLI rename, catalog entry, execution-plane change | schema-v2 parity fixture for argv/cwd/streams/exit/signal/writes |
-| lifecycle | install/start/stop/gc/uninstall, image/container ownership | exact IDs, labels, limits, health and absence readback |
-| concurrency | target add, rollback, task admission | lock trace, active count, candidate/old generation evidence |
-| archive | collect/sync, branch, push, readback | local spool, remote ref/tree/blob digest, duplicate/conflict result |
-| docs | user route, owner, migration, issue reference | link/header check and clean command examples |
+Choose the smallest independent check of the affected guarantee through its
+normal entry. These examples do not prescribe a fixed fixture or check count.
 
-If a focused command is unavailable in a fresh checkout, report the missing
-owner/route; do not create a fallback that writes into source. Use one task
-temporary directory outside the source checkout and one shared tool image at
-most. Track any image/container created for validation and remove that exact
-resource after evidence is captured. Preserve unknown and user-owned resources.
+| Risk | What to verify when affected |
+| --- | --- |
+| Boundary | The authorized scope and user-owned data are preserved. |
+| Compatibility | The supported caller obtains its promised result. |
+| Lifecycle | The requested host state is reached, preserving unrelated resources. |
+| Archive | The existing archive owner verifies byte-level remote readback and no unintended duplication. |
+| Docs | The changed instructions lead to the intended destination. |
+
+Use external task-owned paths and the owning project or native CLI.
+Keep old data intact; no routine runtime cleanup or additional preflight.
 
 ## Validation Failure Response
 

@@ -11,10 +11,4 @@ upstream design ../../../../agents/skills/computational-optimization.md owner
 @dependency-end
 -->
 
-# computational-optimization
-
-## Canonical Skill
-
-Canonical workflow and policy: [computational-optimization](../../../../agents/skills/computational-optimization.md).
-
-1. Read the canonical owner before applying this skill.
+Read the [canonical skill](../../../../agents/skills/computational-optimization.md) before applying it.

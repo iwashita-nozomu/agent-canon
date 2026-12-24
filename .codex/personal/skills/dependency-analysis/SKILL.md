@@ -11,10 +11,4 @@ upstream design ../../../../agents/skills/dependency-analysis.md owner
 @dependency-end
 -->
 
-# dependency-analysis
-
-## Canonical Skill
-
-Canonical workflow and policy: [dependency-analysis](../../../../agents/skills/dependency-analysis.md).
-
-1. Read the canonical owner before applying this skill.
+Read the [canonical skill](../../../../agents/skills/dependency-analysis.md) before applying it.

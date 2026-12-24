@@ -11,10 +11,4 @@ upstream design ../../../../agents/skills/gpu-execution.md owner
 @dependency-end
 -->
 
-# gpu-execution
-
-## Canonical Skill
-
-Canonical workflow and policy: [gpu-execution](../../../../agents/skills/gpu-execution.md).
-
-1. Read the canonical owner before applying this skill.
+Read the [canonical skill](../../../../agents/skills/gpu-execution.md) before applying it.

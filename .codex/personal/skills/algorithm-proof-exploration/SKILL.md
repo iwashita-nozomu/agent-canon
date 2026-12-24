@@ -11,10 +11,4 @@ upstream design ../../../../agents/skills/algorithm-proof-exploration.md owner
 @dependency-end
 -->
 
-# algorithm-proof-exploration
-
-## Canonical Skill
-
-Canonical workflow and policy: [algorithm-proof-exploration](../../../../agents/skills/algorithm-proof-exploration.md).
-
-1. Read the canonical owner before applying this skill.
+Read the [canonical skill](../../../../agents/skills/algorithm-proof-exploration.md) before applying it.

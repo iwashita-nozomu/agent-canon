@@ -1,10 +1,9 @@
 // @dependency-start
 // contract implementation
 // responsibility Validates the safe experiment topic and variant segment grammar needed by registry consumers.
-// upstream design ../../../../../documents/experiments/experiment-registry.md defines topic and variant identities
+// upstream design ../../../../../documents/experiments/experiment-registry.md describes project-owned experiment identities
 // upstream implementation python_text.rs provides Python-compatible whitespace classification
 // upstream environment ../Cargo.toml declares the ICU normalization dependency
-// downstream implementation experiment_registry.rs validates registry topic and default-variant segments
 // @dependency-end
 
 use crate::python_json::{JsonString, JsonValue};

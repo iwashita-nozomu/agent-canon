@@ -8,7 +8,6 @@
 mod configuration;
 mod model_profiles;
 mod reporting;
-mod routing;
 mod runtime_metrics;
 
 use crate::python_cli_options::{resolve_long_option_prefix, LongOptionError};
@@ -364,7 +363,6 @@ fn execute(options: Options) -> Result<i32, String> {
         .transpose()?;
     let configs = load_configs(&options.root)?;
     let mut findings = configuration::evaluate(&options.root, &configs)?;
-    findings.extend(routing::evaluate(&options.root)?);
     let (runtime_metrics_status, runtime_metrics, metric_findings) = runtime_metrics::aggregate(
         &options.root,
         &options.runtime_logs,

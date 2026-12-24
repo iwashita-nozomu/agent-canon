@@ -4,7 +4,6 @@
 # responsibility Provides the stable AgentCanon CLI through its native executable.
 # upstream design ../../documents/design/agent-canon-bootstrap-tool-runtime.md native CLI distribution
 # downstream implementation ../../tools/runtime/dispatch/agent-canon/src/main.rs native CLI entrypoint
-# downstream implementation ../runtime/dispatch/agent-canon/src/tool_dispatch.rs native generic catalog route
 # @dependency-end
 
 set -euo pipefail
@@ -29,22 +28,6 @@ else
   canon_root="$(cd "$script_dir/../.." && pwd -P)"
 fi
 
-tool_run=0
-if [ "${1:-}" = "tool" ] && [ "${2:-}" = "run" ]; then
-  runtime_root="${AGENT_CANON_RUNTIME_ROOT:-${canon_root}/.runtime}"
-  control_root="${AGENT_CANON_CONTROL_PARENT_ROOT:-}"
-  if [ -z "$control_root" ]; then
-    echo "agent-canon tool run requires AGENT_CANON_CONTROL_PARENT_ROOT" >&2
-    exit 2
-  fi
-  if [ ! -d "$runtime_root" ] || [ ! -d "$control_root" ]; then
-    echo "agent-canon control/runtime roots must already exist" >&2
-    exit 2
-  fi
-  tool_run=1
-  shift 2
-fi
-
 native_candidates=()
 if [ -n "${AGENT_CANON_NATIVE_BIN:-}" ]; then
   native_candidates+=("$AGENT_CANON_NATIVE_BIN")
@@ -67,24 +50,11 @@ for native_bin in "${native_candidates[@]}"; do
     echo "agent-canon native executable resolves to its source wrapper" >&2
     exit 2
   fi
-  if [ "$tool_run" -eq 1 ]; then
-    exec env \
-      AGENT_CANON_CONTROL_PARENT_ROOT="$control_root" \
-      AGENT_CANON_RUNTIME_ROOT="$runtime_root" \
-      AGENT_CANON_SOURCE_ROOT="$canon_root" \
-      PYTHONDONTWRITEBYTECODE=1 \
-      "$native_bin" tool run --root "$canon_root" "$@"
-  fi
   exec env \
     AGENT_CANON_SOURCE_ROOT="$canon_root" \
     PYTHONDONTWRITEBYTECODE=1 \
     "$native_bin" "$@"
 done
-
-if [ "$tool_run" -eq 1 ]; then
-  echo "agent-canon dispatcher is unavailable" >&2
-  exit 2
-fi
 
 echo "agent-canon native executable is unavailable; install agent-canon on PATH or set AGENT_CANON_NATIVE_BIN" >&2
 exit 127

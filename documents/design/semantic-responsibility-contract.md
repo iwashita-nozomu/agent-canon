@@ -14,25 +14,11 @@ downstream design ../../agents/COMMUNICATION_PROTOCOL.md active design packet re
 
 ## 目的
 
-この文書は、実装で変わる意味を semantic delta として記録し、各 delta の
-obligation と一次検証 owner を実装前に割り当てるための設計正本です。実装者、
-設計 reviewer、検証 owner は同じ task-local instance を参照し、設計の主張、
-変更する mechanism、観測可能な assertion、判定可能な oracle の対応を読み返します。
-
-この契約は責務の意味と検証の責任を扱います。repository path の所有は
-`responsibility-scope.toml` が扱い、semantic grouping から class、module、file
-などの構造を決めません。
+実装前、意味の差分ごとに obligation と一次検証 owner を決めます。同じ task-local instance で設計、変更 mechanism、観測可能な assertion と oracle を照合します。tracked path は `responsibility-scope.toml` の責務で、semantic grouping は class/module/file を要求しません。
 
 ## 正本と instance
 
-- 正本はこの文書です。
-- `templates/documents/semantic-responsibility-contract.template.toml` は値を持たない
-  再利用可能な task instance の形です。
-- 値を埋めた instance は active design packet が参照する run-local artifact として
-  `reports/agents/<run-id>/` にだけ置きます。template や `documents/` に実値を戻しません。
-- `check-semantic-responsibility-contract` は Rust-native な schema、identity、reference の
-  fail-closed validator です。設計の妥当性、実装の正しさ、レビューの合否はこの checker
-  の責務ではありません。
+[空の template](../../templates/documents/semantic-responsibility-contract.template.toml)から作る実値 instance は、active design packet が参照する `reports/agents/<run-id>/` のみに置きます。`check-semantic-responsibility-contract` は schema・identity・reference を fail-closed で判定し、意味・実装の妥当性・レビューの合否は保証しません。
 
 ## Semantic delta
 
@@ -54,44 +40,15 @@ obligation ごとに一つだけです。supporting evidence は一次 owner の
 
 ## Owner-local guarantee correspondence
 
-obligation は、外部に根ざした authority または再現された witness から、因果的に
-その property を成立させる mechanism transition へ対応付けます。owner は残余の
-`not_guaranteed` 境界、failure semantics、execution plane、tool input、primary
-observation、local receipt も同じ対応の一部として保持します。設計文書、reviewer、
-Issue、approval、merge、label、PR 参照、handoff、または一度書かれた agent claim は
-authority ではありません。
+外部から根拠付けられる authority または再現 witness を、property を成立させる mechanism transition に結びます。owner は `not_guaranteed`・failure・execution plane・tool input・一次観測・local receipt も照合します。設計文書、review/Issue/PR/approval/merge/label/handoff や既出 claim 自体は authority ではありません。
 
-owner receipt の再利用キーは次の既存値の組です。
+`(candidate_digest, property_ref, owner_ref, execution_plane, tool_input_locator)` は lookup tuple であり専用 registry/counter/時刻ではありません。tuple と mechanism/effect closure が一致する receipt を再利用し、mechanism/effect/dependency/input/snapshot を変えた owner と既存 DAG の到達先だけ失効を検討します。影響なしは再実行せず reuse/not-applicable。integration owner は receipt の存在、candidate/property/owner の適合と DAG の閉包だけを確かめ、同じ command を実行しません。
 
-`(candidate_digest, property_ref, owner_ref, execution_plane, tool_input_locator)`
-
-これは lookup tuple であり、global registry、生成 ID、counter、timestamp では
-ありません。同じ tuple と mechanism/effect closure が変わらなければ同じ receipt
-を再利用します。mechanism、effect/dependency closure、tool input、source snapshot
-の変更は、その owner の receipt を無効化し、既存 dependency edge で到達する下流
-owner にだけ invalidation packet を渡します。下流 owner は自分の mechanism が影響
-されたかを判断し、影響がなければ再実行せず reuse/not-applicable を記録します。
-
-`verified` は owner-local な因果対応の観測結果であって承認ではありません。
-`advisory`、`unproven`、`refuted` は要求、blocker、close 条件を生成しません。
-integration owner は receipt の存在、candidate/property/owner の互換性、既存 DAG
-の閉包だけを確認し、owner command や同一 property の check を再実行しません。
-
-許可される owner kind は次のとおりです。
-
-`compiler`、`static_checker`、`design_review`、`existing_test`、`test_extension`、
-`new_test`、`experiment`、`formal_proof`
+`verified` は owner-local 観測で承認ではなく、`advisory`、`unproven`、`refuted` は要求や終了条件を生みません。owner enum: `compiler`、`static_checker`、`design_review`、`existing_test`、`test_extension`、`new_test`、`experiment`、`formal_proof`。
 
 ## 既存 test の証跡
 
-`existing_test` を一次 owner にした obligation は、次の順序を一つの証跡として
-記録します。
-
-`contract_ref → changed_mechanism_ref → observable_assertion → decidable_oracle`
-
-さらに、変更前の mechanism が不要になったことを示す `removal_witness` を記録します。
-この witness は単なる test の存在ではなく、旧経路の削除、未到達化、または旧契約が
-新しい mechanism によって置き換わったことを読み取れる reference です。
+既存 test が一次 owner なら `contract_ref → changed_mechanism_ref → observable_assertion → decidable_oracle` を一体で記録し、旧経路の削除・非到達化・契約置換を示す `removal_witness` を結びます。単なる test の存在は witness ではありません。
 
 ## 割り当ての時点と test_designer
 
@@ -105,15 +62,7 @@ failure-mode を明示し、契約 instance の obligation と結び付けます
 
 ## Hard-edge closure
 
-semantic grouping を決める前に、次の hard edge を同じ意味の境界として閉じます。
-
-`invariant`、`atomic_transition`、`transaction`、`lifecycle`、`effect`、
-`consistency`、`substitutability`
-
-hard-edge closure の結果は意味上の grouping です。これは責務の説明と検証の関連を
-保つためのものであり、class、module、file、directory、function などの実装単位を
-要求しません。実装単位は別の design boundary、既存の owner surface、依存方向、
-validation route から決めます。
+grouping の前に `invariant`、`atomic_transition`、`transaction`、`lifecycle`、`effect`、`consistency`、`substitutability` の関連を閉じます。実装構造は別の設計境界、既存 owner、依存方向・検証手順で選びます。
 
 ## 完了条件
 
