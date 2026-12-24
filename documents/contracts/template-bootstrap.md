@@ -17,10 +17,7 @@ clone 後の project は source-free です。初期化と validation は clone 
 
 ## Reader Map
 
-- Clone 直後: 選択した project の `README.md`、`AGENTS.md`、setup files を読みます。
-- 初期化と validation: project が文書化した操作だけを実行します。
-- Static seed: 選択した template が配布する場合だけ、regular file として所有します。
-- Live AgentCanon integration: default path とは独立した architecture choice です。
+初期化・検証は clone 先が所有します。Static seed と live integration は選択時だけ扱います。
 
 ## 1. Clone and read the project instructions
 
@@ -30,38 +27,22 @@ cd <your-project>
 git status --short --branch
 ```
 
-その checkout の README、agent instructions、setup files が clone 後の操作を決めます。README が
-clone をそのまま編集できる状態と定義していれば、別の初期化コマンドを追加しません。`project slug`、
-表示名、destination remote、build、execution、validation の設定は、その project が手順を文書化した場合に
-だけ行います。該当する手順がなければ、既定 script を推測せず未指定として扱います。
+clone 先の README、指示、setup files に従います。slug、表示名、remote、build、
+実行は文書化された場合だけ設定し、そのまま編集可能なら初期化を追加しません。
 
 ## 2. Run project-owned validation
 
-clone 先の README、CI、Makefile などに書かれた validation を使います。実行前後の Git state を読み返し、
-初期化で変更したファイルとその理由を確認します。validation command が文書化されていなければ、その点を
-未確認として報告します。AgentCanon source、runtime lifecycle、または別 template の script を代用しません。
-
-Clone 後の default bootstrap は local/offline で実行できます。destination repository の作成や push は、
-その操作を明示的に選んだ場合に限ります。
+clone 先の validation を使い、Git state から変更理由を確認します。手順がなければ
+未確認として報告し、別 template や AgentCanon lifecycle を代用しません。既定は local/offline、
+destination の作成・push は明示選択時のみ。
 
 ## 3. Optional static seed
 
-Template maintainer が [Static Seed Export Contract](static-seed-export.md) を選択した場合、allowlist にある
-configuration を regular file として export し、`agent-canon-static-seed.json` に最小 provenance を記録します。
-この operation は maintainer-owned one-way export です。取り込まれた static seed は template/consumer が所有し、
-clone、bootstrap、通常 CI、product runtime は再生成しません。
-
-Static seed を採用した consumer だけに次の structural validation を行います。
-
-``` bash
-tools/bin/agent-canon docs check-bootstrap \
-  --root <static-seed-consumer-root> \
-  --static-seed-consumer
-```
-
-これは seed の provenance、regular-file surface、role reference closure、および禁止 runtime surface を検査します。
-この consumer validation は project の build/test validation を置き換えません。seed を採用していない project に
-`.codex` files や provenance を追加する理由にはなりません。
+[static seed](static-seed-export.md) を選んだ maintainer は allowlist を一方向 export し、
+regular files と `agent-canon-static-seed.json` をレビューして
+[consumer check](static-seed-export.md#source-free-consumer-validation) を実行します。
+取り込み後は consumer が所有し、clone、bootstrap、CI、runtime で再生成しません。
+この検査は build/test の代替でも、非採用 project に seed を追加する理由でもありません。
 
 ## 4. Live integration is separate
 
