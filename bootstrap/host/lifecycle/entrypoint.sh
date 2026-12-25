@@ -668,9 +668,9 @@ _agent_canon_apply_context_defaults() {
     (umask 077; touch "$config") || return $?
   fi
 
-  # Source installs own skill discovery. Keep the enabled local bundle's hooks.
-  if [[ "$HOME/.agents/skills" -ef "$AGENT_CANON_REPOSITORY_ROOT/.codex/personal/skills" ]] &&
-     grep -Fq agent-canon-user-bundle "$config" && command -v codex >/dev/null &&
+  # Refresh the recognized AgentCanon bundle independently of skill installation.
+  # A personal skills directory must not leave retired bootstrap hook commands active.
+  if grep -Fq agent-canon-user-bundle "$config" && command -v codex >/dev/null &&
      CODEX_HOME="$HOME/.codex" codex plugin list --marketplace agent-canon-user-bundle --json |
        jq -e --arg id "$plugin" --arg old "$HOME/.runtime/agent-canon-plugin" --arg new "$market" '
          any(.installed[]; .pluginId == $id and .enabled and .source.source == "local"
@@ -890,6 +890,22 @@ _agent_canon_init_rtk_hooks() (
   mkdir "$scratch/.codex" || return $?
   if [[ -f "$codex_home/hooks.json" ]]; then
     cp -p -- "$codex_home/hooks.json" "$scratch/.codex/hooks.json" || return $?
+    # Replace only the obsolete AgentCanon bootstrap command, preserving the
+    # event, matcher, timeout, and native secret/observation behavior.
+    jq '
+      def old_agent_canon($event):
+        (.command // "") as $c |
+        $c == ("bash \"$(git rev-parse --show-toplevel)/bootstrap.sh\" --control-parent-root \"${AGENT_CANON_CONTROL_PARENT_ROOT:-$HOME}\" codex hook " + $event) or
+        $c == ("bash \"${PLUGIN_ROOT}/bootstrap.sh\" --control-parent-root \"${AGENT_CANON_CONTROL_PARENT_ROOT:-${HOME}}\" codex hook " + $event);
+      if (.hooks | type) == "object" then
+        .hooks |= with_entries(.key as $event |
+          if ($event == "UserPromptSubmit" or $event == "PostToolUse") and (.value | type == "array") then
+            .value |= map(if (.hooks | type) == "array" then
+              .hooks |= map(if old_agent_canon($event) then .command = ("agent-canon codex-hook " + $event) else . end)
+            else . end)
+          else . end)
+      else . end
+    ' "$codex_home/hooks.json" > "$scratch/.codex/hooks.json" || return $?
   fi
   HOME="$scratch" CODEX_HOME="$scratch/.codex" "$target" init -g --codex >/dev/null || return $?
   mv -f -- "$scratch/.codex/hooks.json" "$codex_home/hooks.json"

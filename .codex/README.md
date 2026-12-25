@@ -49,6 +49,12 @@ downstream design ../tools/runtime/dispatch/agent-canon/src/hook_dispatcher.rs R
 廃止経路の引継ぎ先は同ファイルの `RETIRED_HOOK_ROUTES` を確認します。
 操作前後の実効定義は [Native Readback](#native-readback) で確認できます。
 
+旧配布の `bootstrap.sh ... codex hook` は廃止済みの実行経路です。
+入力が `unsupported_operation` で遮断される場合は、Codex CLI の `/hooks` で
+該当する旧AgentCanon定義の配布元を確認してください。AgentCanonの更新では既知の
+旧定義をネイティブコマンドに更新します。別のHook、Codexの権限、サンドボックスは変更しません。
+変更されたHookはCodexの信頼確認に従い、再起動後の定義を確認します。
+
 ## Model Settings
 
 モデル・推論・ロール能力の正本は `agents/model_profiles.toml` です。`config.toml` が登録し、`agents/agents_config.json` は起動条件・引き継ぎなどの運用データを保持します。
