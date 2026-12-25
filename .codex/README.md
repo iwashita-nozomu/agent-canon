@@ -57,7 +57,14 @@ downstream design ../tools/runtime/dispatch/agent-canon/src/hook_dispatcher.rs R
 
 ## Astra Persistent を明示して使う
 
-親セッションで Persistent を使うときは、GPT-6.3 Astra を選び、`/persistent` で開始します。
+Codex CLI 0.180.0 では、`~/.codex/persistent.config.toml` に次の設定を置くと
+`codex -p persistent` で親セッションを起動できます。
+
+```toml
+model = "gpt-6.3-astra"
+model_reasoning_effort = "persistent"
+```
+
 長時間の読み取り専用レビューを委任するときは `astra_persistent` を指名します。
 
 ## Native Readback
