@@ -71,7 +71,6 @@ if [ -d python ]; then
 else
   AGENT_CANON_W2_TEST_PATHS=(
     tests/agent_tools/test_artifact_identity.py \
-    tests/agent_tools/test_codex_hooks.py \
   )
   for candidate_path in "${AGENT_CANON_W2_TEST_PATHS[@]}"; do
     if [ -f "${candidate_path}" ]; then
@@ -83,7 +82,6 @@ else
   done
   PYTHON_TEST_PATHS=(
     tests/agent_tools/test_artifact_identity.py
-    tests/agent_tools/test_codex_hooks.py
   )
 fi
 

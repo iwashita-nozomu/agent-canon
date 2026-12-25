@@ -21,8 +21,7 @@ consumer/test Python and explicitly selected external Python providers retain
 their existing execution contracts.
 
 Migrate every AgentCanon-owned Python tool implementation to Rust, including
-workflow orchestration, runtime lifecycle, Eval producers and checkers, and
-active hooks. This replaces the earlier policy that kept frequently changing
+workflow orchestration, runtime lifecycle, Eval producers and checkers. This replaces the earlier policy that kept frequently changing
 workflow tools in Python. Stability and usage may inform implementation work;
 they do not exempt an owned tool from migration.
 
@@ -41,7 +40,7 @@ are migration foundations; delivering them does not complete the actual ports.
 
 ## Inventory Boundaries
 
-Discover source under `tools`, `eval`, and `.codex/hooks`. Inventory `tests` and
+Discover source under `tools` and `eval`. Inventory `tests` and
 `templates` separately so file-extension totals cannot be mistaken for remaining
 tool implementations. Ignore build/cache directories and do not follow source
 symlinks. The plan inventories the current filesystem, including new source
@@ -49,7 +48,7 @@ files; it does not claim a Git snapshot or a complete Python import graph.
 
 | Classification | Migration treatment |
 | --- | --- |
-| Owned Python implementation | Migrate, including uncatalogued helpers and active hooks |
+| Owned Python implementation | Migrate, including uncatalogued helpers |
 | Package marker | Empty/comment/docstring-only `__init__.py`; an executable initializer remains an implementation |
 | Test | Preserve behavior oracles; tests are not production tool ports |
 | Template or fixture | Preserve consumer/example semantics; do not count as an AgentCanon implementation |
@@ -74,13 +73,7 @@ still visible. Host archive Git/annex publication remains at its existing owner.
 
 ## Runtime and External Providers
 
-The active host Hook route calls native `codex-hook` after the existing resident
-trust admission and target-mount transaction. Its dispatcher composes the native
-safety, event-assembly, spool, and report owners. Frozen old
-CLI cases check both the library and real command; integration tests retain
-report selection and containment, privacy, append/report failures, and ordinary
-editing without runtime role or receipt gates. The Python dispatcher and shared
-Python helpers are retired; their active consumers use the native owners.
+AgentCanon no longer registers its own lifecycle hooks. Existing archive records remain readable; native Codex and project tools own execution.
 
 The stable entrypoint is `tools/bin/agent-canon`; native source belongs under
 `tools/runtime/dispatch/agent-canon/src`. Use the selected shared build and
@@ -161,7 +154,7 @@ disjoint write sets.
 | 60 | Agent workflow, packets, teams, manifest rendering, skills and templates | Catalog and authority foundations, archive/lifecycle |
 | 60 | Repository checkout, Git and publication operations | Authority foundation and archive/lifecycle |
 | 60 | Experiments, HLO, numerical and proof tooling | Authority foundation and runtime execution |
-| 70 | Remaining validation, Eval and hook dispatch | Agent workflow, source analysis, AST analysis, archive/lifecycle |
+| 70 | Remaining validation and Eval | Agent workflow, source analysis, AST analysis, archive/lifecycle |
 
 The family order does not authorize mutation, publication, a new dependency, or
 execution of consumer code. A remaining prerequisite produces `dependency-first`;

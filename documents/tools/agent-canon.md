@@ -37,7 +37,7 @@ Templates print canonical bytes to stdout; role/workflow evals capture only to t
 
 ### Agent loop trace export
 
-Read regular JSON records from a selected runtime-relative hook spool directory (`--runtime-root` or `AGENT_CANON_RUNTIME_ROOT`). Supply unique task/repetition `--trace-id` and exact `codex_trace_key`. Only matching `PostToolUse` completed subagent invocations emit `trace_id`, `agent`, `ts` JSONL; no tool payload inspection or artifact writes. Missing identity, target/type, timestamp or matching invocation fails instead of returning a misleading empty trace. Resolve agent as `subagent_targets`, `subagent_target`, then `subagent_agent_type`; match baseline `by_agent` labels before chain comparison. Redirect stdout only to the external runtime if a trace file is needed.
+For historical traces only, read regular JSON records from a selected runtime-relative hook spool directory (`--runtime-root` or `AGENT_CANON_RUNTIME_ROOT`). Supply unique task/repetition `--trace-id` and exact `codex_trace_key`. Only matching `PostToolUse` completed subagent invocations emit `trace_id`, `agent`, `ts` JSONL; no tool payload inspection or artifact writes. Missing identity, target/type, timestamp or matching invocation fails instead of returning a misleading empty trace. Resolve agent as `subagent_targets`, `subagent_target`, then `subagent_agent_type`; match baseline `by_agent` labels before chain comparison. Redirect stdout only to the external runtime if a trace file is needed.
 
 Ordinary Markdown checks, formatting and link repairs use [native tools](../design/formatting.md#markdown-execution) directly.
 

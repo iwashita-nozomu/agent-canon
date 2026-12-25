@@ -397,7 +397,6 @@ entries:
       - documents/runtime/runtime-log-archive-migration.md
       - agents/canonical/ARTIFACT_PLACEMENT.md
     tests:
-      - tests/agent_tools/test_hook_event_log.py
       - tools/runtime/dispatch/agent-canon/tests/runtime_log_archive_native.rs
 
   - id: export-codex-runtime-summary

@@ -86,7 +86,7 @@ roots = ["templates/agents"]
 roots = ["templates/documents"]
 
 [profiles.codex-user]
-roots = ["ROOT_AGENTS.md", ".codex/hooks.json", ".codex/personal/skills", "agents/skills", "bootstrap.sh", "bootstrap/host/lifecycle/entrypoint.sh", "LICENSE", "tools/agent/templates", "documents/runtime/runtime-profiles-and-check-matrix.md"]
+roots = ["ROOT_AGENTS.md", ".codex/personal/skills", "agents/skills", "bootstrap.sh", "bootstrap/host/lifecycle/entrypoint.sh", "LICENSE", "tools/agent/templates", "documents/runtime/runtime-profiles-and-check-matrix.md"]
 
 [profiles.native-cli]
 roots = ["LICENSE"]
@@ -136,11 +136,6 @@ roots = ["templates/experiments"]
         &source,
         "bootstrap/host/lifecycle/entrypoint.sh",
         b"#!/bin/sh\nexit 0\n",
-    );
-    write(
-        &source,
-        ".codex/hooks.json",
-        br#"{"hooks":{"UserPromptSubmit":[{"hooks":[{"type":"command","command":"old"}]}],"PostToolUse":[{"hooks":[{"type":"command","command":"old"}]}]}}"#,
     );
     write(
         &source,
@@ -528,17 +523,10 @@ fn profile_and_codex_exports_are_commit_bound_source_free_and_verifiable() {
         "https://github.com/iwashita-nozomu/agent-canon/blob/{}/tests/unrelated.py#example",
         source_commit(&source)
     )));
-    let hook: serde_json::Value =
-        serde_json::from_slice(&fs::read(first.join("hooks/hooks.json")).unwrap()).unwrap();
-    for event in ["UserPromptSubmit", "PostToolUse"] {
-        assert!(hook["hooks"][event][0]["hooks"][0]["command"]
-            .as_str()
-            .unwrap()
-            .contains(&format!("codex-hook {event}")));
-    }
     let verified = template_bundle::verify_codex_user_bundle(&first).unwrap();
     assert_eq!(verified["bundle_digest"], one["bundle_digest"]);
-    fs::remove_file(first.join("hooks/hooks.json")).unwrap();
+    assert!(!first.join("hooks/hooks.json").exists());
+    fs::remove_file(first.join("guidance/AGENTS.md")).unwrap();
     assert!(template_bundle::verify_codex_user_bundle(&first)
         .unwrap_err()
         .to_string()
@@ -776,7 +764,6 @@ fn codex_export_rejects_resources_at_each_generated_path() {
     for relative in [
         "skills/demo/SKILL.md",
         "guidance/AGENTS.md",
-        "hooks/hooks.json",
         "plugin.json",
         ".agents/plugins/marketplace.json",
         "codex-user-bundle.json",

@@ -41,7 +41,6 @@ roots = [
   "bootstrap/host/lifecycle/entrypoint.sh",
   "bootstrap/host/manifest.toml",
   ".codex/agents",
-  ".codex/hooks.json",
   ".codex/personal/skills",
   "agents/skills",
   "tools/catalog.yaml",

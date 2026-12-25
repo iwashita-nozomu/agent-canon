@@ -9,7 +9,6 @@ upstream design ../../agents/skills/agent-orchestration.md owns workflow and cap
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/codex_agent_role_eval/model_profiles.rs materializes role profile views
 downstream design ../../agents/skills/computational-optimization.md owns mathematical-intent review
 downstream design ../tools/formal_proof.md owns formal proof work
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/hook_dispatcher.rs owns the native hook route
 @dependency-end
 -->
 
@@ -29,7 +28,7 @@ Select configured roles by responsibility: Sol coordinates; Luna covers reasonin
 
 ## Independent domain owners
 
-[Optimization](../../agents/skills/computational-optimization.md), [proof exploration](../../agents/skills/algorithm-proof-exploration.md) and [Lean evidence](../tools/formal_proof.md#proof-evidence-contract) own mathematical contracts. Native [hook](../../tools/runtime/dispatch/agent-canon/src/hook_dispatcher.rs), [event](../../tools/runtime/dispatch/agent-canon/src/hook_event_log.rs), [archive](../../tools/runtime/dispatch/agent-canon/src/runtime_log_archive.rs), [Eval](../../tools/runtime/dispatch/agent-canon/src/codex_agent_role_eval/mod.rs) and [manifest](../../tools/runtime/dispatch/agent-canon/src/eval_manifest_paths.rs) keep their artifacts; no general run bundle.
+[Optimization](../../agents/skills/computational-optimization.md), [proof exploration](../../agents/skills/algorithm-proof-exploration.md) and [Lean evidence](../tools/formal_proof.md#proof-evidence-contract) own mathematical contracts. Historical [event](../../tools/runtime/dispatch/agent-canon/src/hook_event_log.rs), [archive](../../tools/runtime/dispatch/agent-canon/src/runtime_log_archive.rs), [Eval](../../tools/runtime/dispatch/agent-canon/src/codex_agent_role_eval/mod.rs) and [manifest](../../tools/runtime/dispatch/agent-canon/src/eval_manifest_paths.rs) keep their artifacts; no general run bundle.
 
 ## Execution boundary
 

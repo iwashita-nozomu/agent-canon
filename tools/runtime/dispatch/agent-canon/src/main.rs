@@ -57,7 +57,6 @@ Commands:
   artifact-identity [--root ROOT] <materialize ARTIFACT|verify RECORD>
   docs <links --consumer|check-bootstrap> [options]
   codex-config --source-config <path> [hook-marketplace] | --remove-guidance | --rtk-home <home>
-  codex-hook [EVENT|--group EVENT] [--contract|--list]
   responsibility-scope [--root <repo-root>] [--manifest <path>] [--format text|json] [--path <path>]...
   export-codex-runtime-summary [options]
   tool-catalog [--root <repo-root>] [--format text|json]
@@ -118,11 +117,6 @@ fn main() {
     if args.len() >= 2 && args[1] == agent_canon::eval_accumulation_check::SELECTOR {
         std::process::exit(agent_canon::eval_accumulation_check::run_cli(&args[2..]));
     }
-
-    if args.len() >= 2 && args[1] == "codex-hook" {
-        std::process::exit(agent_canon::hook_dispatcher::run(&args[2..]));
-    }
-
 
     if args.len() >= 2 && args[1] == "export-codex-runtime-summary" {
         std::process::exit(codex_runtime_summary::run(&args[2..]));

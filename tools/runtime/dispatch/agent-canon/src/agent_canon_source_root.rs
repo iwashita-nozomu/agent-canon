@@ -2,7 +2,6 @@
 // contract implementation
 // responsibility Resolves the current repository root and existing AgentCanon source-root overrides for the hook.
 // upstream implementation ../../../../../tools/runtime/dispatch/agent-canon/src/agent_canon_source_root.rs owns the shared root-resolution contract.
-// downstream implementation ./hook_dispatcher.rs uses the current repository root for hook state.
 // @dependency-end
 //! Read-only source-root selection used by the native hook dispatcher.
 
