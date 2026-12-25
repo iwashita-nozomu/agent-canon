@@ -26,7 +26,7 @@ const STATIC_FORBIDDEN_PREFIXES: &[&str] = &[
 ];
 
 const NATIVE_DELEGATION_PROMPT: &str = "When the parent selects delegation, use the configured native Codex collaboration route. This role instruction does not grant additional delegation authority.";
-const NATIVE_DELEGATION_ROLE_IDS: &[&str] = &["sol_parent", "manager", "manager_reviewer"];
+const NATIVE_DELEGATION_ROLE_IDS: &[&str] = &["manager", "manager_reviewer"];
 
 const STATIC_OBLIGATIONS: &[(&str, &str)] = &[
     (

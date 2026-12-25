@@ -132,31 +132,19 @@ fn parent_settings(root: &Path) -> Result<Vec<Finding>, String> {
             )])
         }
     };
-    let (parent, review) = match (
-        registry.by_profile("sol_parent_high"),
-        registry.by_profile("luna_reasoning_high"),
-    ) {
-        (Ok(parent), Ok(review)) => (parent, review),
-        _ => {
-            return Ok(vec![Finding::new(
-                "model-settings",
-                "agents/model_profiles.toml",
-                "registry-unreadable",
-            )])
-        }
+    let Ok(review) = registry.by_profile("luna_reasoning_high") else {
+        return Ok(vec![Finding::new(
+            "model-settings",
+            "agents/model_profiles.toml",
+            "registry-unreadable",
+        )]);
     };
-    for (key, expected) in [
-        ("model", parent.model.as_str()),
-        ("model_reasoning_effort", parent.reasoning_effort.as_str()),
-        ("review_model", review.model.as_str()),
-    ] {
-        if config.get(key).and_then(Value::as_str) != Some(expected) {
-            findings.push(Finding::new(
-                "model-settings",
-                ".codex/config.toml",
-                format!("expected-{key}-{expected}"),
-            ));
-        }
+    if config.get("review_model").and_then(Value::as_str) != Some(review.model.as_str()) {
+        findings.push(Finding::new(
+            "model-settings",
+            ".codex/config.toml",
+            format!("expected-review_model-{}", review.model),
+        ));
     }
     for key in ["service_tier", "flex", "tier"] {
         if config.get(key).is_some() {
