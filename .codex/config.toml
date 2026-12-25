@@ -15,8 +15,6 @@
 approval_policy = "on-request"
 sandbox_mode = "workspace-write"
 
-model = "gpt-6.1-sol"
-model_reasoning_effort = "high"
 review_model = "gpt-6-luna"
 # Active models allow 1,050,000 context tokens and up to 922,000 input tokens.
 # Compact at 900,000 to leave a 22,000-token margin below that input limit.

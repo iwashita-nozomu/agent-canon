@@ -43,14 +43,21 @@ AgentCanon独自Hookは配布・登録しません。Codex標準の権限・サ�
 
 ## Model Settings
 
-モデル・推論・ロール能力の正本は `agents/model_profiles.toml` です。`config.toml` が登録し、`agents/agents_config.json` は起動条件・引き継ぎなどの運用データを保持します。
+親セッションはユーザーのモデルと推論強度の設定を引き継ぎます。サブエージェントのモデルと役割は `agents/model_profiles.toml` で定義し、`.codex/config.toml` で登録します。
 `tools/bin/agent-canon evaluate-codex-agent-roles --generate-role-views` で生成し、手編集せず [Native Readback](#native-readback) で確認します。設定と実行中セッションが異なる場合は再起動します。
 利用可否は実行中のCodexが判断し、別名は実モデルや制限を保証しません。モード・モデル・権限の切り替えは `/plan`、`/model`、`/permissions` です。
 
 ## Astra Persistent を明示して使う
 
-長時間の読み取り専用レビューは、新規Codexセッションで `astra_persistent` を指名します。モデルと推論設定は `agents/model_profiles.toml` と生成済み定義を確認します。
-実行環境が未対応なら利用できないと報告し、自動代替や親・他ロールの割当変更はしません。
+Codex CLI 0.180.0 では、`~/.codex/persistent.config.toml` に次の設定を置くと
+`codex -p persistent` で親セッションを起動できます。
+
+```toml
+model = "gpt-6.3-astra"
+model_reasoning_effort = "persistent"
+```
+
+長時間の読み取り専用レビューを委任するときは `astra_persistent` を指名します。
 
 ## Native Readback
 
