@@ -25,7 +25,7 @@ Check required jobs for the selected head and inspect failure logs and artifacts
 
 ## Base integration and merge readiness
 
-Follow [integration](integration.md) for base updates and conflicts. Check required reviews and checks on the final head. For an authorized merge supply the expected head; verify the merged tree and base. For a combined PR, verify all original heads and intended deletions before closing included PRs with the integration link.
+Follow [Git integration](git-workflow.md#統合) for base updates and conflicts. Check required reviews and checks on the final head. For an authorized merge supply the expected head; verify the merged tree and base. For a combined PR, verify all original heads and intended deletions before closing included PRs with the integration link.
 
 ## Publication boundary
 

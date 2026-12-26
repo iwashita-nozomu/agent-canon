@@ -1,6 +1,6 @@
 ---
 name: repository-reading
-description: "Read a whole repo and retain its contracts across handoffs."
+description: "Explore a new repo, trace its contracts or read the whole tree."
 ---
 
 <!--

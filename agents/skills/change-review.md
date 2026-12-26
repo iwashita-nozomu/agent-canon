@@ -13,10 +13,24 @@ upstream design ../internal-routines/verification-result-structuring.md common w
 
 ## Procedure
 
-Read the requested files and diff, including in read-only sessions. Trace the affected callers and generated views back to their source. Compare it with the request and [applicable conventions](../../documents/conventions/README.md). For a new requirement, identify the failure it prevents and check where it applies. Report duplicate decisions and unintended restrictions with a concrete example and their impact.
+Read the requested files and diff, including in read-only sessions. Trace the
+result through callers, shared code and generated views. Compare their combined
+behavior with the full request and [applicable conventions](../../documents/conventions/README.md).
+Prioritize consequences for users. For a new requirement, identify the failure
+it prevents and where it applies. Show the impact of duplicate decisions or
+unintended restrictions with a concrete example.
 
 For numerical changes, check the governing equations. The implementer removes [unsupported stabilization](computational-optimization.md#remove-unsupported-stabilization) during implementation.
 
+## Tool findings
+
+Use existing findings or run the selected tool on the requested inputs.
+Keep each exit status with its scope and distinguish gaps in coverage from
+execution failures. Trace [shared causes](dependency-analysis.md#method)
+and report each once with its location, affected requirement, consequence
+and supporting evidence. Use [raw results](result-artifact-writeout.md),
+[reports](report-writing.md) or [authorized Issues](issue-finding-report.md)
+for the requested deliverable.
 
 ## Naming review
 

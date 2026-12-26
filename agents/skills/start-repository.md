@@ -12,7 +12,7 @@ upstream design ../../documents/contracts/static-seed-export.md optional static-
 
 ## Read the selected project's instructions
 
-Clone the selected template and use [repo onboarding](repo-onboarding.md)
+Clone the selected template and use [repository reading](repository-reading.md)
 to identify the project commands and initial branch. Create or push a remote
 repository only with authorization.
 

@@ -12,7 +12,8 @@ downstream design ./catalog.yaml public skill catalog entry
 -->
 
 ## Workflow
-For Lean authoring, use the [official Lean skill](../../README.md#lean-4の公式スキル任意).
+For Lean authoring, use the [official Lean skills](README.md#external-skill-installation-and-updates)
+`lean-proof` and, for project setup, `lean-setup`.
 
 Specify the domain, assumptions, target property and admissible failures.
 Model the algorithm in Lean using the project's definitions and Mathlib.

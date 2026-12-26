@@ -7,7 +7,7 @@ responsibility Turns AgentCanon-owned defect evidence into investigative Issues 
 upstream design ../canonical/skills.md public Skill registry
 upstream design ./agent-log-analysis.md structured runtime evidence
 upstream design ./dependency-analysis.md cause and mechanism investigation
-upstream design ./responsibility-cleanup.md responsibility and boundary units
+upstream design ./refactor-loop.md responsibility and boundary units
 upstream design ./pr-processing.md repository-qualified Issue identity and publication
 upstream design ../../documents/runtime/private-feedback-knowledge.md private pending-Issue route
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/runtime_log_archive.rs runtime archive state

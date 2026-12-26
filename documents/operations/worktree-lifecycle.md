@@ -6,7 +6,7 @@ contract workflow
 responsibility Removes unused Git checkouts while preserving work, results, and user data.
 upstream design BRANCH_SCOPE.md branch scope and Git state preservation
 upstream design ../rule/repository-topic-clone.md standard Git checkout operations
-downstream design ../../agents/skills/worktree-health.md state and cleanup reader
+downstream design ../../agents/skills/git-workflow.md state and cleanup reader
 @dependency-end
 -->
 

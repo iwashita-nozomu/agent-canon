@@ -15,7 +15,7 @@ The source assessment used AgentCanon main
 [task-routing](../agents/skills/task-routing.md) selects owners,
 [codex-task-workflow](../agents/skills/codex-task-workflow.md) composes existing
 capabilities, and [agent-canon-bootstrap](../agents/skills/agent-canon-bootstrap.md)
-owns the shared execution plane. [tool-finding-report](../agents/skills/tool-finding-report.md)
+owns the shared execution plane. [change-review](../agents/skills/change-review.md#tool-findings)
 returns findings to their repair or reporting owner.
 [Reuse feasibility support](../documents/conventions/software-engineering-principles.md#reuse-feasibility-support)
 already owns composition from provider preconditions to the requested property.

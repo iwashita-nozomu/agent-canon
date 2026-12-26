@@ -80,10 +80,10 @@ def test_git_pull_updates_adds_and_removes_skills_without_relinking(
     publisher.mkdir()
     git(publisher, "init", "-b", "main")
     shutil.copyfile(ROOT / ".gitignore", publisher / ".gitignore")
-    for skill in ("devcontainer-exec", "integration"):
+    for skill in ("removed", "updated"):
         source = publisher / SKILLS / skill / "SKILL.md"
         source.parent.mkdir(parents=True)
-        source.write_bytes((ROOT / SKILLS / skill / "SKILL.md").read_bytes())
+        source.write_text(f"# {skill}\n")
     git(publisher, "add", ".")
     git(publisher, "commit", "-m", "Initial distribution")
     home = tmp_path / "home"
@@ -98,9 +98,9 @@ def test_git_pull_updates_adds_and_removes_skills_without_relinking(
     # The user config is not part of the distribution and survives source pulls.
     personal = checkout / ".codex/personal/config.toml"
     personal.write_text("# personal configuration\n")
-    (publisher / SKILLS / "devcontainer-exec/SKILL.md").unlink()
-    integration = publisher / SKILLS / "integration/SKILL.md"
-    integration.write_text(integration.read_text() + "\nUpdated instructions.\n")
+    (publisher / SKILLS / "removed/SKILL.md").unlink()
+    updated = publisher / SKILLS / "updated/SKILL.md"
+    updated.write_text(updated.read_text() + "\nUpdated instructions.\n")
     added = publisher / SKILLS / "new-skill/SKILL.md"
     added.parent.mkdir()
     added.write_text(
@@ -110,9 +110,9 @@ def test_git_pull_updates_adds_and_removes_skills_without_relinking(
     git(publisher, "commit", "-m", "Change, add and remove skills")
     git(checkout, "pull", "--ff-only")
     # No bootstrap command or generator runs between pull and these readbacks.
-    assert (global_link / "integration/SKILL.md").read_bytes() == integration.read_bytes()
+    assert (global_link / "updated/SKILL.md").read_bytes() == updated.read_bytes()
     assert (global_link / "new-skill/SKILL.md").read_bytes() == added.read_bytes()
-    assert not (global_link / "devcontainer-exec/SKILL.md").exists()
+    assert not (global_link / "removed/SKILL.md").exists()
     assert personal.read_text() == "# personal configuration\n"
     repeated = install_links(home, checkout)
     assert repeated.returncode == 0, repeated.stderr
@@ -177,7 +177,7 @@ def test_pull_migrates_ignored_adapters_without_removing_personal_config(
     home.mkdir()
     git(home, "clone", str(publisher), "agent-canon")
     checkout = home / "agent-canon"
-    old = checkout / SKILLS / "integration/SKILL.md"
+    old = checkout / SKILLS / "updated/SKILL.md"
     old.parent.mkdir(parents=True)
     old.write_text("old generated adapter\n")
     config = checkout / ".codex/personal/config.toml"
@@ -187,13 +187,13 @@ def test_pull_migrates_ignored_adapters_without_removing_personal_config(
     link.symlink_to(checkout / SKILLS, target_is_directory=True)
     before = link.lstat()
     shutil.copyfile(ROOT / ".gitignore", publisher / ".gitignore")
-    new = publisher / SKILLS / "integration/SKILL.md"
+    new = publisher / SKILLS / "updated/SKILL.md"
     new.parent.mkdir(parents=True)
-    new.write_bytes((ROOT / SKILLS / "integration/SKILL.md").read_bytes())
+    new.write_text("# Tracked skill\n")
     git(publisher, "add", ".")
     git(publisher, "commit", "-m", "Track distribution")
     git(checkout, "pull", "--ff-only")
-    assert (link / "integration/SKILL.md").read_bytes() == new.read_bytes()
+    assert (link / "updated/SKILL.md").read_bytes() == new.read_bytes()
     assert config.read_text() == "# private settings\n"
     assert (link.lstat().st_ino, link.lstat().st_mtime_ns) == (
         before.st_ino,

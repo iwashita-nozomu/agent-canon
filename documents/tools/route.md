@@ -6,7 +6,7 @@ upstream implementation ../../tools/runtime/dispatch/agent-canon/src/catalog/ski
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/catalog/skill_routes.rs owns explicit capability selection
 upstream design ../../agents/skills/code-visualization.md owns visualization selection and native renderer delegation
 upstream design ../design/tool-skill-routing-refactor.md defines short naming policy
-upstream design ../../agents/skills/structure-refactor.md defines repo-refactor and personal runtime routing boundary
+upstream design ../../agents/skills/refactor-loop.md defines repo-refactor and personal runtime routing boundary
 @dependency-end
 -->
 
@@ -64,4 +64,4 @@ Select one exact catalog ID, never prose inference. Reject competing inputs: pro
 
 `agent_canon.route.capability_route.v1` field order: `schema`, `route`, `mode`, `status`, `error_code`, `capability_ids`, `matches`, `skills`, `active_skills`, `deferred_skills`, `related_skill_candidates`, `related_skills`, `reasons`, `evidence`. All formats preserve fields/order. Pass is exit 0; failure reports stable error and empty inapplicable fields. Candidates are evidence only; selected renderer owns input/output checks.
 
-Only an explicit Skill/capability activates `$test-design`; its owner confirms an unresolved oracle/specification/regression/failure-mode risk and known implementation owner. Refactor/structure aliases and personal Codex boundary questions use `$structure-refactor`; add no duplicate public Skill unless that route was considered and exact name lookup is unknown. Route ToolCall/SkillCall/routing-miss or coverage investigation to `$agent-log-analysis` before prompt/hook/Skill/workflow edits.
+Only an explicit Skill/capability activates `$test-design`; its owner confirms an unresolved oracle/specification/regression/failure-mode risk and known implementation owner. Refactor/structure aliases and personal Codex boundary questions use `$refactor-loop`; add no duplicate public Skill unless that route was considered and exact name lookup is unknown. Route ToolCall/SkillCall/routing-miss or coverage investigation to `$agent-log-analysis` before prompt/hook/Skill/workflow edits.

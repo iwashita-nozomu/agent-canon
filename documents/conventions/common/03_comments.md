@@ -3,7 +3,7 @@
 contract policy
 responsibility Documents コメント for this repository.
 downstream design ../coding-conventions-house-style.md projects Python responsibility-comment syntax
-downstream design ../../../agents/skills/comprehensive-development.md applies material decision comments during implementation
+downstream design ../../../agents/skills/codex-task-workflow.md applies material decision comments during implementation
 downstream design ../../../agents/skills/change-review.md reviews decision-comment lifecycle
 @dependency-end
 -->

@@ -9,8 +9,6 @@ upstream design ../design/responsibility-rationale.md mechanism rationale and ac
 upstream design ../operations/notes-lifecycle.md failed verification topic recording and reuse
 downstream design ../design/responsibility-cleanup.md replacement retirement and necessary consumer migration
 downstream design ./object-oriented-design.md OOP and SOLID specialization
-downstream design ../../agents/skills/comprehensive-development.md cross-surface design and delivery consumer
-downstream design ../../agents/skills/code-cleanup.md existing capability comparison and replacement consumer
 downstream design ../../agents/skills/refactor-loop.md behavior-preserving refactor consumer
 downstream design ../../agents/skills/change-review.md findings-first review consumer
 downstream design ../../agents/skills/codex-task-workflow.md implementation and review-remedy decision consumer

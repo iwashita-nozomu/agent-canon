@@ -575,9 +575,6 @@ pub fn build_graph(root: &Path) -> Result<Value, String> {
             }
         }
     }
-    if !skill_ids.iter().any(|skill| skill == "dependency-design") {
-        return Err("skill_tool_invocation_graph_dependency-design_omission".to_owned());
-    }
     if edges.iter().any(|edge| {
         edge.get("display_label")
             .and_then(Value::as_str)

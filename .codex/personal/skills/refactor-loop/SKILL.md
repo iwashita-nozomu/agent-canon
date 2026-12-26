@@ -1,6 +1,6 @@
 ---
 name: refactor-loop
-description: "Refactor large changes while preserving behavior."
+description: "Refactor repository structure, merge duplicate logic and remove obsolete code."
 ---
 
 <!--

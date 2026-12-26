@@ -27,7 +27,7 @@ downstream design skills/codex-task-workflow.md consumes the active design packe
 Give the recipient the desired result, relevant source and assumptions,
 allowed actions, protected paths, expected evidence and any explicit limits.
 For writers, include the checkout and assigned paths. Preserve read-only roles.
-Use [Luna settings](skills/direct-luna-communication.md) for Luna-specific fields.
+For Luna, use the [handoff guidance](skills/subagent-bootstrap.md#luna).
 Keep private data in its authorized environment.
 
 ### Checkout Identity Readback

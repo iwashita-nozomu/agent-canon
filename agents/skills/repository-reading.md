@@ -3,9 +3,9 @@
 <!--
 @dependency-start
 contract skill
-responsibility Defines dependency-aware whole-repository reading and accounts for unread content.
+responsibility Traces repository entry points, contracts and consumers for local and whole-repository requests.
 upstream design ./README.md public skill maintenance
-upstream design repo-onboarding.md repository entry and continuation evidence
+upstream design ../../documents/operations/BRANCH_SCOPE.md compatible work and branch selection
 upstream design ../../ROOT_AGENTS.md task scope and authority
 downstream implementation ../../.codex/personal/skills/repository-reading/SKILL.md generated discovery adapter
 @dependency-end
@@ -13,12 +13,12 @@ downstream implementation ../../.codex/personal/skills/repository-reading/SKILL.
 
 ## 読む順序
 
-1. 確認するルート、適用指示、依頼、関連Issueを特定します。
-2. README、索引、ビルド・ファイル一覧から入口を見つけます。全体調査では隠し設定や索引外も含めます。
-3. 公開仕様、利用例、テスト、利用側から期待挙動と型・用語・有効域・状態・失敗時の保証を確認します。
-4. 入出力をたどり共通実装と経路差を照合し、依存先の保証が利用側の仮定を満たすか、CI・テスト・環境が契約の何を確認するかを見ます。
-5. 残る本文を読み、食い違いは [原因調査](dependency-analysis.md)で確かめます。
+指定先の指示と README から目的と入口をつかみます。関連 Issue の最新の判断から PR と作業中の差分をたどり、[同じ目的の作業](../../documents/operations/BRANCH_SCOPE.md)を引き継ぎます。
+
+公開仕様と利用例から期待する結果を読み、入力、共通実装、出力、利用側をつなぎます。経路が分かれる箇所では、依存先の保証と利用側の仮定を実装やテストで照合します。食い違いは[原因調査](dependency-analysis.md#method)で追います。
+
+全体調査では、索引と追跡ファイルを照合し、隠し設定や索引外の本文まで読みます。ビルドや CI から、各入口が共有する依存と検証範囲を確かめます。
 
 ## 再開と引き継ぎ
 
-会話に必要な契約、根拠の版・場所、依存と読了範囲を残します。圧縮・引継ぎ後は必要な正本を復元し、追加・変更・未読ファイルから続けます。ファイル一覧と本文の読了範囲を照合し、主要経路・根拠・制約を報告します。
+引き継ぐのは判断に必要な契約、根拠の版と場所、依存、読了範囲です。圧縮後は必要な正本を復元し、変更箇所と残りから続けます。Issue への進捗共有は [PR 処理](pr-processing.md)に従います。

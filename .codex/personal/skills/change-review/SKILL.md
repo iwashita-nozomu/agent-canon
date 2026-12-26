@@ -1,6 +1,6 @@
 ---
 name: change-review
-description: "Review code, docs, generated diffs or complexity changes."
+description: "Review changes and report tool findings by cause, impact and evidence."
 ---
 
 <!--

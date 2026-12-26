@@ -129,11 +129,11 @@ workflow_families:
   - id: comprehensive_development
     name: Comprehensive Development
     focus: Resolve shared causes across code, tools, documentation and distribution.
-    skill: comprehensive-development
+    skill: codex-task-workflow
   - id: adaptive_improvement_loop
     name: Adaptive Improvement Loop
     focus: Select the next experiment by the decision its result can change.
-    skill: adaptive-improvement-loop
+    skill: research-workflow
   - id: skill_evaluation
     name: Skill Evaluation
     focus: Evaluate requested behavior independently on the selected scenario.

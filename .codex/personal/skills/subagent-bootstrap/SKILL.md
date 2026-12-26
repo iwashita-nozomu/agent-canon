@@ -1,6 +1,6 @@
 ---
 name: subagent-bootstrap
-description: "Delegate work and resume coordinated tasks."
+description: "Launch or resume subagents, including requested Luna handoffs."
 ---
 
 <!--

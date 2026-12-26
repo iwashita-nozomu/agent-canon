@@ -645,7 +645,7 @@ mod tests {
         let private = DistributionAllowlist {
             version: 1,
             skills: vec![super::AllowedSkill {
-                id: "repo-onboarding".to_owned(),
+                id: "example".to_owned(),
                 resources: vec![".codex/personal/config.toml".to_owned()],
             }],
         };
@@ -655,11 +655,11 @@ mod tests {
             version: 1,
             skills: vec![
                 super::AllowedSkill {
-                    id: "repo-onboarding".to_owned(),
+                    id: "example".to_owned(),
                     resources: vec![],
                 },
                 super::AllowedSkill {
-                    id: "repo-onboarding".to_owned(),
+                    id: "example".to_owned(),
                     resources: vec![],
                 },
             ],
@@ -669,7 +669,7 @@ mod tests {
 
     #[test]
     fn source_paths_reject_traversal_and_private_roots() {
-        assert!(validate_source_path("agents/skills/repo-onboarding.md").is_ok());
+        assert!(validate_source_path("agents/skills/example.md").is_ok());
         assert!(validate_source_path("documents/guide.md").is_ok());
         assert!(validate_source_path("../../.aws/credentials").is_err());
         assert!(validate_source_path("eval/results/private.json").is_err());

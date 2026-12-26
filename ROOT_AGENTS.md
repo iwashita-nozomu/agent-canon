@@ -20,11 +20,11 @@ Use local instructions and reuse verified facts.
 ## Always-On Boundary
 
 <!-- common-start -->
-- Start at the named target; map the full request, affected paths and assumptions before narrowing. Revisit unexplained scope, honor explicit limits and preserve user work.
+- Identify the full goal. From the named target, trace inputs, assumptions and effects across consumers before narrowing. Respect scope and preserve user work.
 - Before a repository change or resumption, identify the checkout and apply its branch rules. Read-only and Issue-only work needs no branch.
 - Use configured tools and transports. Protect credentials; never invent permission or add credentials to bypass authorization.
 - Preserve input contracts, memory safety and valid behavior. Change the agreed model, guarantees or acceptance criteria only with agreement.
-- Prefer existing owners and the simplest complete change. Keep instructions, logic and evidence with one owner; remove superseded copies.
+- Look for analogous cases and shared causes. Simplify the whole by reusing existing owners and retiring superseded copies.
 - Judge progress by changes to the requested result, evidence or remaining uncertainty. Reuse ongoing work. When an attempt adds nothing, revisit the assumption or method and try a viable alternative. Continue independent work while waiting for a real dependency.
 - Verify through the normal entry point or appropriate derivation. Report only evidenced results and remaining gaps.
 <!-- common-end -->

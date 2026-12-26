@@ -17,16 +17,7 @@ skill_dependencies:
     - task-routing
     - codex-task-workflow
     - subagent-bootstrap
-    - direct-luna-communication
     - dependency-analysis
-    successors: []
-    order_constraints: []
-    parallel_independent:
-    - comprehensive-development
-  repo-onboarding:
-    responsibility_group: intake
-    required_prerequisites: []
-    routing_candidates:
     - repository-reading
     successors: []
     order_constraints: []
@@ -35,7 +26,6 @@ skill_dependencies:
     responsibility_group: intake
     required_prerequisites: []
     routing_candidates:
-    - repo-onboarding
     - dependency-analysis
     - agent-orchestration
     successors: []
@@ -46,21 +36,19 @@ skill_dependencies:
     required_prerequisites: []
     routing_candidates:
     - agent-orchestration
-    - structure-refactor
+    - refactor-loop
     - agent-log-analysis
     - issue-finding-report
-    - tool-finding-report
+    - change-review
     - result-artifact-writeout
     - agent-learning
     successors: []
     order_constraints: []
     parallel_independent:
     - codex-task-workflow
-    - tool-finding-report
     - issue-finding-report
     - agent-log-analysis
-    - runtime-log-repair
-    - repository-topic-clone
+    - git-workflow
     - dependency-module-change
     - agent-learning
   start-repository:
@@ -78,15 +66,16 @@ skill_dependencies:
     - task-routing
     - result-artifact-writeout
     - change-review
-    - integration
+    - git-workflow
     - code-decomposition
+    - refactor-loop
+    - dependency-analysis
     successors: []
     order_constraints: []
     parallel_independent:
     - task-routing
     - change-review
     - result-artifact-writeout
-    - comprehensive-development
   subagent-bootstrap:
     responsibility_group: orchestration
     required_prerequisites:
@@ -98,29 +87,20 @@ skill_dependencies:
     order_constraints: []
     parallel_independent:
     - result-artifact-writeout
-    - runtime-log-repair
-  direct-luna-communication:
-    responsibility_group: orchestration
-    required_prerequisites:
-    - agent-orchestration
-    - subagent-bootstrap
-    routing_candidates: []
-    successors: []
-    order_constraints: []
-    parallel_independent: []
   change-review:
     responsibility_group: review
     required_prerequisites: []
-    routing_candidates: []
+    routing_candidates:
+    - dependency-analysis
+    - result-artifact-writeout
+    - issue-finding-report
     successors: []
     order_constraints: []
     parallel_independent:
     - codex-task-workflow
-    - tool-finding-report
     - pr-processing
     - report-writing
     - test-design
-    - comprehensive-development
     - empirical-prompt-tuning
   python-review:
     responsibility_group: review
@@ -155,7 +135,7 @@ skill_dependencies:
     responsibility_group: evidence
     required_prerequisites: []
     routing_candidates:
-    - tool-finding-report
+    - change-review
     - report-writing
     successors: []
     order_constraints: []
@@ -163,14 +143,10 @@ skill_dependencies:
     - codex-task-workflow
     - subagent-bootstrap
     - result-visualize
-    - tool-finding-report
     - issue-finding-report
     - agent-log-analysis
-    - runtime-log-repair
     - pr-processing
     - experiment-lifecycle
-    - gpu-execution
-    - adaptive-improvement-loop
     - research-workflow
     - wiki-publication
     - empirical-prompt-tuning
@@ -193,28 +169,13 @@ skill_dependencies:
     - html-output
     - experiment-lifecycle
     - experiment-review
-  tool-finding-report:
-    responsibility_group: evidence
-    required_prerequisites: []
-    routing_candidates:
-    - result-artifact-writeout
-    - change-review
-    - dependency-analysis
-    successors: []
-    order_constraints: []
-    parallel_independent:
-    - task-routing
-    - change-review
-    - result-artifact-writeout
-    - agent-log-analysis
-    - dependency-analysis
   issue-finding-report:
     responsibility_group: evidence
     required_prerequisites: []
     routing_candidates:
     - agent-log-analysis
     - dependency-analysis
-    - responsibility-cleanup
+    - refactor-loop
     - subagent-bootstrap
     - pr-processing
     - result-artifact-writeout
@@ -225,7 +186,6 @@ skill_dependencies:
     - task-routing
     - result-artifact-writeout
     - agent-log-analysis
-    - runtime-log-repair
     - report-writing
   agent-log-analysis:
     responsibility_group: evidence
@@ -233,40 +193,18 @@ skill_dependencies:
     routing_candidates:
     - issue-finding-report
     - result-artifact-writeout
-    - tool-finding-report
+    - change-review
     - agent-learning
     - report-writing
-    - runtime-log-repair
+    - agent-eval-accumulation
+    - task-routing
     successors: []
     order_constraints: []
     parallel_independent:
     - task-routing
     - result-artifact-writeout
-    - tool-finding-report
     - issue-finding-report
-    - runtime-log-repair
     - report-writing
-    - agent-learning
-  runtime-log-repair:
-    responsibility_group: evidence
-    required_prerequisites: []
-    routing_candidates:
-    - agent-log-analysis
-    - agent-eval-accumulation
-    - result-artifact-writeout
-    - issue-finding-report
-    - subagent-bootstrap
-    - task-routing
-    - agent-learning
-    successors: []
-    order_constraints: []
-    parallel_independent:
-    - task-routing
-    - subagent-bootstrap
-    - result-artifact-writeout
-    - issue-finding-report
-    - agent-log-analysis
-    - agent-eval-accumulation
     - agent-learning
   agent-eval-accumulation:
     responsibility_group: evidence
@@ -274,24 +212,20 @@ skill_dependencies:
     routing_candidates: []
     successors: []
     order_constraints: []
-    parallel_independent:
-    - runtime-log-repair
+    parallel_independent: []
   agent-canon-update:
     responsibility_group: lifecycle
     required_prerequisites: []
     routing_candidates:
-    - repository-topic-clone
+    - git-workflow
     - dependency-module-change
     - pr-processing
-    - agent-update-branch
-    - structure-refactor
+    - refactor-loop
     successors: []
     order_constraints: []
     parallel_independent:
     - dependency-module-change
     - pr-processing
-    - agent-update-branch
-    - structure-refactor
     - agent-canon-bootstrap
   agent-canon-bootstrap:
     responsibility_group: runtime
@@ -300,20 +234,19 @@ skill_dependencies:
     routing_candidates:
     - agent-eval-accumulation
     - environment-maintenance
-    - dependency-design
-    - devcontainer-exec
     successors: []
     order_constraints: []
     parallel_independent:
     - agent-canon-update
     - pr-processing
-  repository-topic-clone:
+  git-workflow:
     responsibility_group: lifecycle
     required_prerequisites: []
     routing_candidates:
     - dependency-module-change
     - agent-canon-update
     - pr-processing
+    - change-review
     - task-routing
     successors: []
     order_constraints: []
@@ -324,44 +257,33 @@ skill_dependencies:
     responsibility_group: lifecycle
     required_prerequisites: []
     routing_candidates:
-    - repository-topic-clone
+    - git-workflow
     - agent-canon-update
     - dependency-analysis
-    - structure-refactor
+    - refactor-loop
     - task-routing
     successors: []
     order_constraints: []
     parallel_independent:
     - task-routing
     - agent-canon-update
-    - structure-refactor
     - dependency-analysis
   pr-processing:
     responsibility_group: lifecycle
     required_prerequisites: []
     routing_candidates:
     - agent-canon-update
-    - agent-update-branch
+    - git-workflow
     - result-artifact-writeout
     - change-review
     successors: []
     order_constraints: []
     parallel_independent:
-    - repository-topic-clone
+    - git-workflow
     - change-review
     - result-artifact-writeout
     - agent-canon-update
-    - agent-update-branch
     - agent-canon-bootstrap
-  agent-update-branch:
-    responsibility_group: lifecycle
-    required_prerequisites: []
-    routing_candidates: []
-    successors: []
-    order_constraints: []
-    parallel_independent:
-    - agent-canon-update
-    - pr-processing
   report-writing:
     responsibility_group: documents
     required_prerequisites: []
@@ -399,7 +321,6 @@ skill_dependencies:
     - prose-reasoning-graph
     - report-writing
     - refactor-loop
-    - structure-refactor
     successors: []
     order_constraints: []
     parallel_independent:
@@ -415,8 +336,7 @@ skill_dependencies:
     - dependency-analysis
     - change-review
     - structure-planning
-    - structure-refactor
-    - algorithm-flowchart
+    - refactor-loop
     - prose-reasoning-graph
     - html-output
     - md-style-check
@@ -428,7 +348,6 @@ skill_dependencies:
     - structure-planning
     - html-output
     - test-design
-    - algorithm-flowchart
   html-output:
     responsibility_group: documents
     required_prerequisites: []
@@ -450,7 +369,6 @@ skill_dependencies:
     - change-review
     - code-visualization
     - experiment-lifecycle
-    - gpu-execution
     - computational-optimization
     - algorithm-proof-exploration
   code-decomposition:
@@ -466,40 +384,14 @@ skill_dependencies:
     - agent-orchestration
     routing_candidates:
     - dependency-analysis
-    - structure-refactor
     - code-decomposition
     - change-review
+    - document-canon-cleanup
+    - environment-maintenance
     successors: []
     order_constraints: []
     parallel_independent:
     - structure-planning
-    - structure-refactor
-    - comprehensive-development
-  structure-refactor:
-    responsibility_group: analysis
-    required_prerequisites: []
-    routing_candidates:
-    - dependency-analysis
-    - document-canon-cleanup
-    - refactor-loop
-    - md-style-check
-    - task-routing
-    successors: []
-    order_constraints: []
-    parallel_independent:
-    - agent-canon-update
-    - dependency-module-change
-    - refactor-loop
-    - document-canon-cleanup
-    - dependency-analysis
-    - comprehensive-development
-  user-guided-debugging:
-    responsibility_group: delivery
-    required_prerequisites: []
-    routing_candidates: []
-    successors: []
-    order_constraints: []
-    parallel_independent: []
   grilling:
     responsibility_group: workflow
     required_prerequisites: []
@@ -542,25 +434,17 @@ skill_dependencies:
     parallel_independent:
     - prose-reasoning-graph
     - document-canon-cleanup
-  mvp-skeleton:
-    responsibility_group: delivery
-    required_prerequisites: []
-    routing_candidates: []
-    successors: []
-    order_constraints: []
-    parallel_independent: []
   parent-repository-audit:
     responsibility_group: delivery
     required_prerequisites: []
     routing_candidates:
     - agent-orchestration
     - codex-task-workflow
-    - structure-refactor
+    - refactor-loop
     - dependency-analysis
     - subagent-bootstrap
     - change-review
     - document-canon-cleanup
-    - tool-finding-report
     successors: []
     order_constraints: []
     parallel_independent: []
@@ -577,7 +461,6 @@ skill_dependencies:
     parallel_independent:
     - prose-reasoning-graph
     - structure-planning
-    - structure-refactor
     - long-form-writing
     - md-style-check
   dependency-analysis:
@@ -589,17 +472,7 @@ skill_dependencies:
     successors: []
     order_constraints: []
     parallel_independent:
-    - tool-finding-report
     - dependency-module-change
-    - structure-refactor
-    - comprehensive-development
-  worktree-health:
-    responsibility_group: lifecycle
-    required_prerequisites: []
-    routing_candidates: []
-    successors: []
-    order_constraints: []
-    parallel_independent: []
   retention:
     responsibility_group: experiments
     required_prerequisites: []
@@ -616,6 +489,7 @@ skill_dependencies:
     - result-artifact-writeout
     - structure-planning
     - experiment-review
+    - environment-maintenance
     - test-design
     successors: []
     order_constraints: []
@@ -625,35 +499,17 @@ skill_dependencies:
     - structure-planning
     - test-design
     - experiment-review
-    - gpu-execution
-    - adaptive-improvement-loop
     - research-workflow
   experiment-review:
     responsibility_group: experiments
     required_prerequisites: []
-    routing_candidates: []
+    routing_candidates:
+    - environment-maintenance
     successors: []
     order_constraints: []
     parallel_independent:
     - result-visualize
     - experiment-lifecycle
-  gpu-execution:
-    responsibility_group: experiments
-    required_prerequisites: []
-    routing_candidates:
-    - experiment-lifecycle
-    - computational-optimization
-    - result-artifact-writeout
-    - environment-maintenance
-    - test-design
-    successors: []
-    order_constraints: []
-    parallel_independent:
-    - result-artifact-writeout
-    - test-design
-    - experiment-lifecycle
-    - computational-optimization
-    - environment-maintenance
   computational-optimization:
     responsibility_group: experiments
     required_prerequisites: []
@@ -664,21 +520,7 @@ skill_dependencies:
     order_constraints: []
     parallel_independent:
     - test-design
-    - gpu-execution
     - algorithm-proof-exploration
-  adaptive-improvement-loop:
-    responsibility_group: experiments
-    required_prerequisites: []
-    routing_candidates:
-    - experiment-lifecycle
-    - research-workflow
-    - result-artifact-writeout
-    successors: []
-    order_constraints: []
-    parallel_independent:
-    - result-artifact-writeout
-    - experiment-lifecycle
-    - research-workflow
   literature-survey:
     responsibility_group: research
     required_prerequisites: []
@@ -704,14 +546,6 @@ skill_dependencies:
     parallel_independent:
     - test-design
     - computational-optimization
-  algorithm-flowchart:
-    responsibility_group: research
-    required_prerequisites: []
-    routing_candidates: []
-    successors: []
-    order_constraints: []
-    parallel_independent:
-    - code-visualization
   research-workflow:
     responsibility_group: research
     required_prerequisites: []
@@ -719,104 +553,27 @@ skill_dependencies:
     - literature-survey
     - experiment-lifecycle
     - result-artifact-writeout
+    - computational-optimization
+    - experiment-review
     successors: []
     order_constraints: []
     parallel_independent:
     - result-artifact-writeout
     - experiment-lifecycle
-    - adaptive-improvement-loop
-  comprehensive-development:
-    responsibility_group: delivery
-    required_prerequisites: []
-    routing_candidates:
-    - agent-orchestration
-    - codex-task-workflow
-    - structure-refactor
-    - refactor-loop
-    - dependency-analysis
-    - change-review
-    successors: []
-    order_constraints: []
-    parallel_independent:
-    - agent-orchestration
-    - codex-task-workflow
-    - change-review
-    - refactor-loop
-    - structure-refactor
-    - dependency-analysis
-  dependency-design:
-    responsibility_group: delivery
-    required_prerequisites: []
-    routing_candidates:
-    - environment-maintenance
-    successors: []
-    order_constraints: []
-    parallel_independent: []
-  devcontainer-exec:
-    responsibility_group: runtime
-    required_prerequisites: []
-    routing_candidates:
-    - environment-maintenance
-    - gpu-execution
-    successors: []
-    order_constraints: []
-    parallel_independent: []
   environment-maintenance:
     responsibility_group: delivery
     required_prerequisites: []
     routing_candidates:
-    - dependency-design
-    successors: []
-    order_constraints: []
-    parallel_independent:
-    - gpu-execution
-  responsibility-cleanup:
-    responsibility_group: cleanup
-    required_prerequisites: []
-    routing_candidates:
-    - agent-orchestration
-    - task-routing
-    - structure-refactor
-    - environment-cleanup
-    - code-cleanup
-    - document-canon-cleanup
-    - worktree-health
-    - agent-log-analysis
-    - runtime-log-repair
-    - result-artifact-writeout
+    - experiment-lifecycle
     successors: []
     order_constraints: []
     parallel_independent: []
-  environment-cleanup:
-    responsibility_group: cleanup
-    required_prerequisites: []
-    routing_candidates:
-    - responsibility-cleanup
-    - dependency-design
-    - environment-maintenance
-    successors: []
-    order_constraints: []
-    parallel_independent:
-    - code-cleanup
-  code-cleanup:
-    responsibility_group: cleanup
-    required_prerequisites: []
-    routing_candidates:
-    - responsibility-cleanup
-    - dependency-analysis
-    - structure-refactor
-    - refactor-loop
-    - change-review
-    successors: []
-    order_constraints: []
-    parallel_independent:
-    - environment-cleanup
   empirical-prompt-tuning:
     responsibility_group: workflow
     required_prerequisites: []
     routing_candidates:
     - agent-orchestration
-    - adaptive-improvement-loop
+    - research-workflow
     successors: []
     order_constraints: []
     parallel_independent:
@@ -831,7 +588,6 @@ skill_dependencies:
     parallel_independent:
     - task-routing
     - agent-log-analysis
-    - runtime-log-repair
   wiki-publication:
     responsibility_group: lifecycle
     required_prerequisites: []
@@ -860,17 +616,7 @@ skill_dependencies:
     - subagent-bootstrap
     - agent-log-analysis
     - agent-eval-accumulation
-    - adaptive-improvement-loop
-    successors: []
-    order_constraints: []
-    parallel_independent: []
-  integration:
-    responsibility_group: lifecycle
-    required_prerequisites: []
-    routing_candidates:
-    - worktree-health
-    - pr-processing
-    - change-review
+    - research-workflow
     successors: []
     order_constraints: []
     parallel_independent: []

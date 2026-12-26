@@ -5,7 +5,7 @@ responsibility Documents Codex Subagents for this repository.
 upstream design ../task_catalog.yaml task routing catalog
 upstream design ../agents_config.json permanent team role ownership and artifact policy
 upstream design ../skills/agent-orchestration.md canonical validation trust boundary owner
-upstream design ../skills/direct-luna-communication.md bounded direct Luna communication and runtime acknowledgement
+upstream design ../skills/subagent-bootstrap.md selected model and assignment continuation
 upstream design ../../documents/codex/prompt-skill-evaluation-checklist.md empirical evaluation packet and report contract
 upstream design ../../documents/design/request-intent-and-update-relation.md compact reuse, parallel handoff, and cleanup projection
 downstream design CODEX_WORKFLOW.md workflow consumes subagent routing contract

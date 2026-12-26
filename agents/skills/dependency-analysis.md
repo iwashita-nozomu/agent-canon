@@ -25,6 +25,10 @@ upstream design ./catalog.yaml registers this public skill
   and `tools/analysis/dependencies/run_repo_dependency_review.sh` when expanding
   the graph. Use `--fail-missing` where manifests are required.
 
+## Guided debugging
+
+利用者が一件ずつ進めるよう指定した場合は、[診断結果](../../documents/design/runtime-debugging.md#tool-selection)からその問題の原因と修正方針を編集前に伝えます。合意した挙動を確認し、指定された区切りを守って残りへ進みます。
+
 ## Conditional cross-module resolution
 
 Follow API and build dependencies to affected consumers. Distinguish their

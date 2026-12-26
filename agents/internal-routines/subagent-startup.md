@@ -6,7 +6,7 @@ contract agent-runtime
 responsibility Documents the canonical private subagent startup route and internal startup handoff routing.
 upstream design README.md internal routine registry
 upstream design ../COMMUNICATION_PROTOCOL.md owns Fresh Subagent Context Capsule fields
-upstream design ../skills/user-guided-debugging.md owns guided cadence activation and execution ownership
+upstream design ../skills/dependency-analysis.md owns guided cadence activation and execution ownership
 downstream design ../skills/subagent-bootstrap.md consumes the canonical private subagent startup route
 downstream implementation ../../tools/runtime/dispatch/agent-canon/src/catalog/skill_routes.rs strips private startup labels from prompt skill activation
 @dependency-end
@@ -59,7 +59,7 @@ delegation that the parent task did not select.
 
 ## Guided Debugging Reader
 
-The parent applies [user-guided debugging](../skills/user-guided-debugging.md#use-when)
+The parent applies [user-guided debugging](../skills/dependency-analysis.md#guided-debugging)
 when the user requests that cadence. It owns the work directly and does not
 launch or reuse a child for that work. Normal delegation needs no read of this
 Skill. If the cadence changes while a child is active, contact only the affected

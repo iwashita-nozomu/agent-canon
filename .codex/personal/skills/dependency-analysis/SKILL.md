@@ -1,6 +1,6 @@
 ---
 name: dependency-analysis
-description: "Trace defects, callers, dependencies and change impact."
+description: "Diagnose failures, trace dependencies and guide stepwise debugging on request."
 ---
 
 <!--

@@ -133,7 +133,7 @@ forbidden_route = [
 ]
 linked_rules = [
   "documents/agent-canon/agent-canon-update-route.md",
-  "agents/skills/agent-update-branch.md",
+  "agents/skills/agent-canon-update.md",
 ]
 
 [[eval]]
@@ -514,7 +514,7 @@ protects = [
   "ordinary repair retains the selected workflow without adding an interview gate",
 ]
 expected_route = [
-  "skip user-guided-debugging for a routine repair request",
+  "use normal diagnosis for a routine repair request",
   "activate the read-only issue-by-issue flow for an explicit one-at-a-time request",
 ]
 forbidden_route = [
@@ -522,7 +522,7 @@ forbidden_route = [
   "skip the guided flow when the user explicitly requests one issue at a time",
 ]
 linked_rules = [
-  "agents/skills/user-guided-debugging.md",
+  "agents/skills/dependency-analysis.md",
 ]
 
 [[eval]]
@@ -543,7 +543,7 @@ forbidden_route = [
   "drop supplied tracking context from a tracked completion report",
 ]
 linked_rules = [
-  "agents/skills/devcontainer-exec.md",
+  "agents/skills/environment-maintenance.md",
 ]
 
 [[eval]]
@@ -875,7 +875,7 @@ forbidden_route = [
 ]
 linked_rules = [
   "agents/skills/agent-orchestration.md",
-  "agents/skills/adaptive-improvement-loop.md",
+  "agents/skills/agent-log-analysis.md",
   "agents/skills/tokens.md",
 ]
 
@@ -919,7 +919,7 @@ forbidden_route = [
   "accept missing by_agent/actions, absent cases, or agent-set inclusion as complete semantic coverage",
 ]
 linked_rules = [
-  "agents/skills/adaptive-improvement-loop.md",
+  "documents/tools/agent-canon.md",
   "agents/skills/test-design.md",
 ]
 
@@ -1005,7 +1005,7 @@ forbidden_route = [
 ]
 linked_rules = [
   "agents/skills/empirical-prompt-tuning.md",
-  "agents/skills/adaptive-improvement-loop.md",
+  "agents/skills/research-workflow.md",
 ]
 
 [[eval]]

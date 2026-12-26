@@ -25,7 +25,7 @@ vendor するものではなく、必要な作業時に明示的な development 
 | 設計判断の原則 | [PHILOSOPHY.md](PHILOSOPHY.md) |
 | Codex に適用される指示 | [AGENTS.md](AGENTS.md) |
 | 担当が分かっている作業 | 担当文書、または指名されたスキル（例: [実験レビュー](agents/skills/experiment-review.md)） |
-| 担当が分からない作業 | [Agent orchestration](agents/skills/agent-orchestration.md#decision-order) で候補を絞る |
+| 担当が分からない作業 | [依頼全体の目的と影響](agents/skills/agent-orchestration.md#decision-order)から[担当スキル](agents/skills/README.md#task-skill-sets)を選ぶ |
 | ワークフローの構成を調べる | [Workflow contract owners](agents/TASK_WORKFLOWS.md#workflow-contract-owners) |
 | スキルの一覧・保守 | [Skill catalog](agents/skills/catalog.yaml)・[Skill source maintenance](agents/skills/README.md#updating-skills) |
 | 引き継ぎ・役割・成果物の契約 | [Communication](agents/COMMUNICATION_PROTOCOL.md)、[Subagents](agents/canonical/CODEX_SUBAGENTS.md)、[Artifact placement](agents/canonical/ARTIFACT_PLACEMENT.md) |
