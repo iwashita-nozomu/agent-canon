@@ -28,7 +28,7 @@ Select configured roles by responsibility: Sol coordinates; Luna covers reasonin
 
 ## Independent domain owners
 
-[Optimization](../../agents/skills/computational-optimization.md), [proof exploration](../../agents/skills/algorithm-proof-exploration.md) and [Lean evidence](../tools/formal_proof.md#proof-evidence-contract) own mathematical contracts. Historical [event](../../tools/runtime/dispatch/agent-canon/src/hook_event_log.rs), [archive](../../tools/runtime/dispatch/agent-canon/src/runtime_log_archive.rs), [Eval](../../tools/runtime/dispatch/agent-canon/src/codex_agent_role_eval/mod.rs) and [manifest](../../tools/runtime/dispatch/agent-canon/src/eval_manifest_paths.rs) keep their artifacts; no general run bundle.
+[Optimization](../../agents/skills/computational-optimization.md), [proof exploration](../../agents/skills/algorithm-proof-exploration.md) and [Lean evidence](../tools/formal_proof.md#proof-evidence-contract) own mathematical contracts. Historical [event delivery](../../tools/runtime/dispatch/agent-canon/src/runtime_log_archive/hook_spool.rs), [archive](../../tools/runtime/dispatch/agent-canon/src/runtime_log_archive.rs), [Eval](../../tools/runtime/dispatch/agent-canon/src/codex_agent_role_eval/mod.rs) and [manifest](../../tools/runtime/dispatch/agent-canon/src/eval_manifest_paths.rs) keep their artifacts; no general run bundle.
 
 ## Execution boundary
 

@@ -339,42 +339,6 @@ pub(crate) struct RuntimeDirectory {
 }
 
 impl RuntimeDirectory {
-    #[cfg(target_os = "linux")]
-    pub(crate) fn publish_anonymous_once(
-        &self,
-        relative: &Path,
-        bytes: &[u8],
-        mode: u32,
-    ) -> std::io::Result<std::fs::File> {
-        use cap_fs_ext::{FollowSymlinks, OpenOptionsFollowExt};
-        use std::os::fd::AsRawFd;
-        let (parent, name) = self.parent(relative, false)?;
-        let descriptor = rustix::fs::openat(
-            &parent.directory,
-            ".",
-            rustix::fs::OFlags::WRONLY | rustix::fs::OFlags::TMPFILE | rustix::fs::OFlags::CLOEXEC,
-            rustix::fs::Mode::from_bits_truncate(mode),
-        )?;
-        let mut file = std::fs::File::from(descriptor);
-        file.write_all(bytes)?;
-        file.sync_all()?;
-        // open(2)'s O_TMPFILE publication route for callers without
-        // CAP_DAC_READ_SEARCH: https://man7.org/linux/man-pages/man2/open.2.html
-        // The live descriptor pins the source inode; the destination stays
-        // descriptor-relative and linkat keeps its no-replace semantics.
-        let source = format!("/proc/self/fd/{}", file.as_raw_fd());
-        rustix::fs::linkat(
-            rustix::fs::CWD,
-            source,
-            &parent.directory,
-            &name,
-            rustix::fs::AtFlags::SYMLINK_FOLLOW,
-        )?;
-        parent.sync_directory()?;
-        let mut options = cap_std::fs::OpenOptions::new();
-        options.read(true).follow(FollowSymlinks::No);
-        Ok(parent.directory.open_with(name, &options)?.into_std())
-    }
     pub(crate) fn open(path: &Path, create: bool) -> std::io::Result<Self> {
         if !path.is_absolute() {
             return Err(std::io::Error::new(
@@ -557,21 +521,6 @@ impl RuntimeDirectory {
     pub(crate) fn read(&self, relative: &Path) -> std::io::Result<Option<Vec<u8>>> {
         self.read_stable(relative)
             .map(|result| result.map(|(bytes, _)| bytes))
-    }
-
-    /// Observe an existing entry through its parent handle without reading user bytes.
-    #[cfg(target_os = "linux")]
-    pub(crate) fn entry_exists(&self, relative: &Path) -> std::io::Result<bool> {
-        let (parent, name) = match self.parent(relative, false) {
-            Ok(value) => value,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
-            Err(error) => return Err(error),
-        };
-        match parent.directory.symlink_metadata(name) {
-            Ok(_) => Ok(true),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(false),
-            Err(error) => Err(error),
-        }
     }
 
     pub(crate) fn remove_file(&self, relative: &Path) -> std::io::Result<()> {
@@ -1938,33 +1887,6 @@ pub fn root_capability_environment(
 mod tests {
     use super::*;
     use std::fs;
-
-    #[cfg(target_os = "linux")]
-    #[test]
-    fn anonymous_publication_keeps_complete_bytes_and_existing_destination() {
-        use std::os::unix::fs::PermissionsExt;
-        let temporary = tempfile::tempdir().unwrap();
-        let root = temporary.path().canonicalize().unwrap();
-        let directory = RuntimeDirectory::open_nofollow(&root, false).unwrap();
-        directory
-            .publish_anonymous_once(Path::new("result"), b"complete", 0o600)
-            .unwrap();
-        assert_eq!(fs::read(root.join("result")).unwrap(), b"complete");
-        assert_eq!(
-            fs::metadata(root.join("result"))
-                .unwrap()
-                .permissions()
-                .mode()
-                & 0o777,
-            0o600
-        );
-        let error = directory
-            .publish_anonymous_once(Path::new("result"), b"replacement", 0o600)
-            .unwrap_err();
-        assert_eq!(error.kind(), std::io::ErrorKind::AlreadyExists);
-        assert_eq!(fs::read(root.join("result")).unwrap(), b"complete");
-        assert_eq!(fs::read_dir(root).unwrap().count(), 1);
-    }
 
     #[test]
     fn expands_only_explicit_current_home_paths() {

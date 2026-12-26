@@ -634,13 +634,9 @@ class EvalAccumulationCheckTest(unittest.TestCase):
                 mounted_log_archive_root(root, self.runtime_root(root))
                 / "eval-results"
                 / "legacy-import"
-                / "workflow-selection"
+                / "codex-agent-role"
             )
             legacy_dir.mkdir(parents=True)
-            (
-                legacy_dir
-                / "workflow-selection-eval-20260511T071608729709Z-1a2183faf0-pass.md"
-            ).write_text("# Legacy report without run id\n", encoding="utf-8")
 
             hook_root = self.hook_path(root).parents[2]
             historical = hook_root / "legacy-import"
@@ -661,11 +657,11 @@ class EvalAccumulationCheckTest(unittest.TestCase):
             self.assertEqual(payload["hook_files"], 2)
             self.assertEqual(payload["hook_entries"], 2)
             self.assertEqual(payload["warning_count"], 0)
-            for report in self.eval_family_dir(root, "workflow-selection").glob("*.md"):
-                report.unlink()
+            for report in self.eval_family_dir(root, "codex-agent-role").glob("*.md"):
+                report.rename(legacy_dir / report.name)
             missing = self.run_checker(root)
             self.assertNotEqual(missing.returncode, 0, missing.stdout + missing.stderr)
-            self.assertIn("no-workflow-selection-eval-reports", missing.stdout)
+            self.assertIn("no-codex-agent-role-eval-reports", missing.stdout)
 
     def test_unmounted_archive_is_environment_error(self) -> None:
         """Fresh CI checkouts must mount the external archive before validation."""

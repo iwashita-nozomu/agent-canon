@@ -28,7 +28,6 @@
 // downstream implementation eval_archive_paths.rs resolves native read-only eval archive paths
 // downstream implementation eval_accumulation_check.rs validates native eval and hook result accumulation
 // downstream implementation python_json.rs owns shared Python-compatible JSON values and canonical bytes
-// downstream implementation tool_selection.rs owns pure tool-selection evidence
 // downstream implementation catalog/mod.rs owns catalog, route, path, and source-span behavior
 // downstream implementation path_expansion.rs owns shared user-home path expansion
 // downstream implementation skill_document_reader.rs owns reusable bounded Skill document reads
@@ -54,12 +53,9 @@ pub mod skill_document_reader;
 // API uses only the newline and source-offset helpers from this owner.
 pub mod agent_canon_source_root;
 pub mod annex_retention;
-pub mod behavior_event_assembly;
 pub mod eval_accumulation_check;
 pub mod eval_archive_paths;
 pub mod eval_manifest_paths;
-mod hook_event_input;
-pub mod hook_event_log;
 pub mod issue_sync;
 pub mod latest_result;
 pub mod learning_scope;
@@ -73,7 +69,6 @@ pub mod private_feedback;
 pub(crate) mod private_feedback_index;
 pub(crate) mod private_feedback_records;
 pub mod prompt_capture;
-pub mod prompt_classifier;
 #[allow(dead_code)]
 pub mod python_cli_integer;
 pub(crate) mod python_cli_options;
@@ -84,10 +79,7 @@ pub mod runtime_boundary;
 pub mod runtime_paths;
 pub mod skill_invocation;
 pub mod source_mutation;
-pub mod subagent_selection;
 pub mod template_bundle;
-pub mod tool_selection;
-pub mod workflow_context;
 
 #[cfg(test)]
 mod template_tests;

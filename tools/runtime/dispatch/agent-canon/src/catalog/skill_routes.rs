@@ -4,7 +4,6 @@
 // upstream design ../../../../../../agents/skills/catalog.yaml canonical public skill-route inputs
 // upstream design ../../../../../../agents/skills/skill-dependencies.yaml ordered dependency inputs
 // upstream implementation ../path_expansion.rs shared user-home expansion
-// upstream implementation ../prompt_classifier.rs suggests a read-only diagnosis candidate
 // upstream implementation ../skill_invocation.rs shares explicit Skill invocation recognition
 // upstream implementation ../path_resolution.rs shared non-strict filesystem resolution
 // upstream implementation ../python_text.rs Python-compatible route text normalization
@@ -21,7 +20,6 @@ use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
 use crate::agent_canon_source_root::{has_catalog, resolve_source_roots};
-use crate::prompt_classifier::prompt_suggests_skill;
 use crate::python_cli_options::{resolve_long_option_prefix, LongOptionError};
 use crate::skill_invocation::classify_skill_references;
 use regex::Regex;
@@ -1277,6 +1275,29 @@ pub fn decide_task_route_skills(
     serde_json::to_value(decision).map_err(|error| format!("route_json_invalid:{error}"))
 }
 
+fn suggests_diagnosis(prompt: &str) -> bool {
+    let text = icu_casemap::CaseMapper::new().fold_string(prompt);
+    [
+        "dependency-analysis",
+        "dependency review",
+        "dependency graph",
+        "run_repo_dependency_review.sh",
+    ]
+    .iter()
+    .any(|term| text.contains(term))
+        || [
+            ("依存", "graph"),
+            ("依存", "レビュー"),
+            ("再現", "原因"),
+            ("原因", "調べ"),
+            ("切り分け", "原因"),
+            ("reproduce", "cause"),
+            ("diagnose", "failure"),
+        ]
+        .iter()
+        .any(|(a, b)| text.contains(a) && text.contains(b))
+}
+
 fn decide_task_route_skills_projection(
     prompt: &str,
     mode: &str,
@@ -1364,7 +1385,7 @@ fn decide_task_route_skills_projection(
         && !related_skill_candidates
             .iter()
             .any(|skill| skill == diagnosis)
-        && prompt_suggests_skill(&public_prompt, diagnosis)
+        && suggests_diagnosis(&public_prompt)
     {
         related_skill_candidates.push(diagnosis.to_owned());
         reasons.push(format!("{diagnosis}:prompt suggests repository diagnosis"));

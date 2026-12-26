@@ -7,7 +7,6 @@ responsibility Routes private knowledge and feedback to the external log owner a
 upstream design ../../documents/runtime/private-feedback-knowledge.md private log command and storage contract
 upstream design ../../documents/operations/notes-lifecycle.md public failed verification and topic reuse
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/private_feedback.rs native private knowledge and feedback commands
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/behavior_event_assembly.rs runtime behavior evidence
 @dependency-end
 -->
 
