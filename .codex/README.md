@@ -39,25 +39,20 @@ upstream design ../agents/canonical/CODEX_SUBAGENTS.md subagent routing
 ## Hook
 
 AgentCanon独自Hookは配布・登録しません。Codex標準の権限・サンドボックスとRTKは維持します。
-旧版から更新後も入力が遮断される場合は、Codexの `/hooks` で旧AgentCanon定義の配布元を確認し、該当する旧定義だけを取り除いて新しいセッションを開始してください。
+旧版の配布フックは更新処理が取り除きます。
 
 ## Model Settings
 
 親セッションはユーザーのモデルと推論強度の設定を引き継ぎます。サブエージェントのモデルと役割は `agents/model_profiles.toml` で定義し、`.codex/config.toml` で登録します。
-`tools/bin/agent-canon evaluate-codex-agent-roles --generate-role-views` で生成し、手編集せず [Native Readback](#native-readback) で確認します。設定と実行中セッションが異なる場合は再起動します。
+`tools/bin/agent-canon evaluate-codex-agent-roles --generate-role-views` で生成し、手編集せず [Native Readback](#native-readback) で確認します。
 利用可否は実行中のCodexが判断し、別名は実モデルや制限を保証しません。モード・モデル・権限の切り替えは `/plan`、`/model`、`/permissions` です。
 
-## Astra Persistent を明示して使う
+## Astra Persistent
 
-Codex CLI 0.180.0 では、`~/.codex/persistent.config.toml` に次の設定を置くと
-`codex -p persistent` で親セッションを起動できます。
-
-```toml
-model = "gpt-6.3-astra"
-model_reasoning_effort = "persistent"
-```
-
-長時間の読み取り専用レビューを委任するときは `astra_persistent` を指名します。
+親セッションの既定値は `~/.codex/config.toml` の `model` と `model_reasoning_effort` で管理します。
+GPT-6.3 Astra の Persistent は `model_reasoning_effort = "persistent"` です。
+実行中のスレッドは `thread/settings/update` で次のターンから設定を変更できます。
+読み取り専用レビューを委任する場合は `astra_persistent` を指名します。
 
 ## Native Readback
 

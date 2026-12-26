@@ -24,9 +24,8 @@ use crate::runtime_boundary::{
 use std::collections::BTreeMap;
 use std::env;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 use std::sync::OnceLock;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use icu_casemap::CaseMapper;
 use sha2::{Digest, Sha256};
@@ -311,58 +310,23 @@ pub fn log_branch_key(source_root: &Path) -> Result<String, String> {
 
 /// Return Git HEAD only when the requested directory is the Git toplevel.
 pub fn source_git_head(source_root: &Path) -> String {
-    let mut child = match Command::new("git")
-        .arg("-C")
-        .arg(source_root)
-        .args(["rev-parse", "--show-toplevel", "--verify", "HEAD"])
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-    {
-        Ok(child) => child,
-        Err(_) => return String::new(),
+    let Ok(Some(text)) = crate::git_read::output(
+        source_root,
+        &["rev-parse", "--show-toplevel", "--verify", "HEAD"],
+        GIT_HEAD_TIMEOUT,
+    ) else {
+        return String::new();
     };
-    let started = Instant::now();
-    loop {
-        match child.try_wait() {
-            Ok(Some(status)) => {
-                if !status.success() {
-                    return String::new();
-                }
-                let output = match child.wait_with_output() {
-                    Ok(output) => output,
-                    Err(_) => return String::new(),
-                };
-                let text = String::from_utf8_lossy(&output.stdout);
-                let mut lines = text.lines();
-                let Some(discovered) = lines.next() else {
-                    return String::new();
-                };
-                let Some(head) = lines.next() else {
-                    return String::new();
-                };
-                if lines.next().is_some() {
-                    return String::new();
-                }
-                let requested = crate::path_resolution::resolve_non_strict(source_root)
-                    .unwrap_or_else(|_| source_root.to_path_buf());
-                let discovered = crate::path_resolution::resolve_non_strict(Path::new(discovered))
-                    .unwrap_or_else(|_| PathBuf::from(discovered));
-                return if discovered == requested {
-                    head.trim().to_owned()
-                } else {
-                    String::new()
-                };
-            }
-            Ok(None) if started.elapsed() < GIT_HEAD_TIMEOUT => {
-                std::thread::sleep(Duration::from_millis(10))
-            }
-            Ok(None) | Err(_) => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return String::new();
-            }
-        }
+    let mut lines = text.lines();
+    let (Some(discovered), Some(head), None) = (lines.next(), lines.next(), lines.next()) else {
+        return String::new();
+    };
+    match (
+        std::fs::canonicalize(source_root),
+        std::fs::canonicalize(discovered),
+    ) {
+        (Ok(requested), Ok(actual)) if requested == actual => head.trim().to_owned(),
+        _ => String::new(),
     }
 }
 

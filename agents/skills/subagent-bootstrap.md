@@ -32,6 +32,7 @@ disjoint paths. Serialize edits in a shared checkout.
 
 ## Subagent Return Investigation
 
-Read the actual result and verify the assigned outcome. On timeout, inspect
-the child's status and preserve its work until ownership is settled. Confirm
-authority and recover existing evidence before taking over.
+Verify the returned work against the assignment. When a child is still active,
+continue independent work and wait for completion. If it repeats an unchanged
+attempt, pass the missing evidence or change the approach. Preserve its work
+and settle write ownership before taking over.

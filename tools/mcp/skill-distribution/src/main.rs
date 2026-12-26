@@ -124,7 +124,10 @@ where
 
 fn spawn_refresh_loop(state: Arc<SharedState>, interval: Duration) {
     tokio::spawn(async move {
+        // The initial snapshot is already loaded. Never queue catch-up refreshes.
         let mut ticker = tokio::time::interval(interval);
+        ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        ticker.tick().await;
         loop {
             ticker.tick().await;
             let refresh_state = state.clone();

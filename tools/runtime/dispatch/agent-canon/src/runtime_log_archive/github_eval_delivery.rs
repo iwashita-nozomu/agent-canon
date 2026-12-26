@@ -76,6 +76,7 @@ fn github_error(code: &str) -> ArchiveError {
 
 fn github_json(endpoint: &str, source_root: &Path) -> Result<Value, ArchiveError> {
     let output = Command::new("gh")
+        .env("GH_PROMPT_DISABLED", "1")
         .args(["api", "--hostname", "github.com", endpoint])
         .current_dir(source_root)
         .output()
@@ -139,6 +140,7 @@ fn download(
         .open_with(filename, &options)
         .map_err(|_| github_error("github_eval_download_unavailable"))?;
     let mut child = Command::new("gh")
+        .env("GH_PROMPT_DISABLED", "1")
         .args(["api", "--hostname", "github.com", endpoint])
         .current_dir(source_root)
         .stdout(Stdio::piped())
@@ -736,7 +738,7 @@ pub(super) fn deliver_main_evals(
         .ensure_directory(stage_root)
         .map_err(|error| ArchiveError::new("github_eval_stage_invalid", error))?;
     let _lock = boundary
-        .lock_with_empty_marker(Path::new("locks/github-main-evals.lock"))
+        .try_lock_with_empty_marker(Path::new("locks/github-main-evals.lock"))
         .map_err(|_| github_error("github_eval_delivery_busy"))?;
     let stage_root_absolute = boundary.root().join(stage_root);
     for previous in fs::read_dir(&stage_root_absolute)
@@ -773,6 +775,7 @@ pub(super) fn deliver_main_evals(
         return Err(github_error("github_eval_workflow_mismatch"));
     }
     let mut page = 1_u64;
+    let mut seen = BTreeSet::new();
     let mut delivered = 0_usize;
     let mut failures = Vec::new();
     loop {
@@ -784,6 +787,9 @@ pub(super) fn deliver_main_evals(
             .get("artifacts")
             .and_then(Value::as_array)
             .ok_or_else(|| github_error("github_eval_artifact_listing_invalid"))?;
+        if artifacts.len() == 100 && !seen.insert(artifacts.iter().map(|row| row["id"].as_u64()).collect::<Vec<_>>()) {
+            return Err(github_error("github_eval_repeated_page"));
+        }
         for artifact in artifacts {
             let Some(object) = artifact.as_object() else {
                 continue;

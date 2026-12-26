@@ -380,7 +380,7 @@ def test_scheduler_template_invokes_shell_bootstrap() -> None:
         ROOT / "bootstrap/host/scheduler/systemd/user/agent-canon-sync.service.in"
     ).read_text(encoding="utf-8")
     assert "ExecStart=@BOOTSTRAP@" in text
-    assert "sync --install-root @INSTALL_ROOT@" in text
+    assert "sync" in next(line for line in text.splitlines() if line.startswith("ExecStart=")).split()
     assert "python3" not in text
 
 

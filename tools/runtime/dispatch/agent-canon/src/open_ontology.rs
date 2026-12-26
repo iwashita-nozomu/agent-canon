@@ -540,8 +540,15 @@ fn run_batch(
         .map_err(|error| format!("cannot create isolated provider store: {error}"))?;
     fs::create_dir_all(tmp_dir)
         .map_err(|error| format!("cannot create provider temporary directory: {error}"))?;
-    let body = serde_json::to_vec(commands)
-        .map_err(|error| format!("cannot serialize provider command: {error}"))?;
+    // A batch provider can emit output before consuming the complete request.
+    use std::io::Seek;
+    let mut input =
+        tempfile::tempfile_in(tmp_dir).map_err(|e| format!("cannot stage provider input: {e}"))?;
+    serde_json::to_writer(&mut input, commands)
+        .map_err(|e| format!("cannot serialize provider command: {e}"))?;
+    input
+        .rewind()
+        .map_err(|e| format!("cannot rewind provider input: {e}"))?;
     let mut command = Command::new(&provider.engine);
     command
         .args(["--no-connect", "--data-dir"])
@@ -559,20 +566,13 @@ fn run_batch(
         .env_remove("OPEN_ONTOLOGIES_EMBEDDINGS_API_KEY")
         .env_remove("OPENAI_API_KEY")
         .env_remove("GOVERNANCE_WEBHOOK")
-        .stdin(Stdio::piped())
+        .stdin(input)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    let mut child = command
+    let child = command
         .spawn()
         .map_err(|error| format!("cannot start pinned Open Ontologies engine: {error}"))?;
     let child_pid = child.id();
-    use std::io::Write;
-    child
-        .stdin
-        .as_mut()
-        .ok_or_else(|| "provider stdin was not available".to_owned())?
-        .write_all(&body)
-        .map_err(|error| format!("cannot send provider command: {error}"))?;
     let output = child
         .wait_with_output()
         .map_err(|error| format!("cannot read provider result: {error}"))?;

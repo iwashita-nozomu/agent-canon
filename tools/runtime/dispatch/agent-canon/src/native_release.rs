@@ -81,7 +81,11 @@ fn gh_runner(args: &[String]) -> CommandResult {
             stderr: "empty gh command".to_owned(),
         };
     };
-    match Command::new(program).args(&args[1..]).output() {
+    match Command::new(program)
+        .env("GH_PROMPT_DISABLED", "1")
+        .args(&args[1..])
+        .output()
+    {
         Ok(output) => CommandResult {
             returncode: output.status.code().unwrap_or(-1),
             stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
@@ -280,6 +284,7 @@ where
         return Ok(Some(release));
     }
     let mut page = 1usize;
+    let mut seen = BTreeSet::new();
     loop {
         let endpoint = format!("repos/{repo}/releases?per_page=100&page={page}");
         let releases = api_json(runner, &endpoint, false)?
@@ -287,6 +292,15 @@ where
         let rows = releases
             .as_array()
             .ok_or_else(|| release_error("GitHub returned invalid draft metadata"))?;
+        if rows.len() == 100
+            && !seen.insert(
+                rows.iter()
+                    .map(|row| row["id"].as_u64())
+                    .collect::<Vec<_>>(),
+            )
+        {
+            return Err(release_error("GitHub repeated a release page"));
+        }
         for row in rows {
             if !row.is_object() {
                 return Err(release_error("GitHub returned invalid draft metadata"));
@@ -316,6 +330,7 @@ where
         .as_object_mut()
         .and_then(|reference| reference.remove("object"))
         .ok_or_else(|| release_error("release tag metadata is invalid"))?;
+    let mut visited = BTreeSet::new();
     loop {
         match object.get("type").and_then(Value::as_str) {
             Some("tag") => {
@@ -323,6 +338,9 @@ where
                     .get("sha")
                     .and_then(Value::as_str)
                     .ok_or_else(|| release_error("annotated tag metadata is invalid"))?;
+                if !visited.insert(sha.to_owned()) {
+                    return Err(release_error("GitHub repeated an annotated tag"));
+                }
                 let annotated = api(runner, &format!("repos/{repo}/git/tags/{sha}"), false)?
                     .ok_or_else(|| release_error("annotated tag metadata is missing"))?;
                 object = annotated

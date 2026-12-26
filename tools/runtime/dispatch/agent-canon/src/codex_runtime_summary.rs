@@ -26,7 +26,7 @@ use crate::python_json::{
     canonical_json_ascii_bytes, parse_json, to_serde_json_value, JsonArray, JsonNumber, JsonObject,
     JsonString, JsonValue,
 };
-use crate::python_text::{python_splitlines, python_strip};
+use crate::python_text::python_strip;
 use crate::runtime_boundary::{
     resolve_external_artifact_path, RuntimeArtifactBoundary, RUNTIME_ROOT_ENV,
 };
@@ -40,11 +40,9 @@ use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::env;
 use std::fs;
-use std::io::{self, BufRead, BufReader, Read, Write};
+use std::io::{self, BufRead, BufReader, Write};
 use std::path::{Component, Path, PathBuf};
-use std::process::{Command, Stdio};
-use std::thread;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 
@@ -66,7 +64,6 @@ const CODEX_RUNTIME_DIRECTORY: &str = "codex-runtime";
 const CODEX_CHAT_DIRECTORY: &str = "chats";
 const CODEX_INDEX_FILE: &str = "index.jsonl";
 const GIT_COMMIT_KEY_LENGTH: usize = 12;
-const GIT_HEAD_TIMEOUT: Duration = Duration::from_secs(5);
 const HELP: &str = "usage: export_codex_runtime_summary.py [-h] [--source-root SOURCE_ROOT]\n                                       [--canon-root CANON_ROOT]\n                                       [--thread-id THREAD_ID] [--all-threads]\n                                       [--history-jsonl HISTORY_JSONL]\n                                       [--sqlite-log SQLITE_LOG]\n                                       [--session-glob SESSION_GLOB]\n                                       [--recent-days RECENT_DAYS]\n                                       [--all-time] [--output OUTPUT]\n                                       [--dry-run] [--print-json]\n\nExport bounded Codex runtime summaries into the AgentCanon log archive.\n\noptions:\n  -h, --help            show this help message and exit\n  --source-root SOURCE_ROOT\n  --canon-root CANON_ROOT\n  --thread-id THREAD_ID\n  --all-threads\n  --history-jsonl HISTORY_JSONL\n  --sqlite-log SQLITE_LOG\n  --session-glob SESSION_GLOB\n  --recent-days RECENT_DAYS\n  --all-time\n  --output OUTPUT\n  --dry-run\n  --print-json\n";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -727,7 +724,7 @@ fn runtime_relative_path(canon_root: &Path, relative: &Path) -> Result<PathBuf, 
 }
 
 fn agent_canon_git_commit_key(canon_root: &Path) -> String {
-    let head = source_git_head(canon_root).unwrap_or_default();
+    let head = crate::eval_archive_paths::source_git_head(canon_root);
     if head.is_empty() {
         "no-git-head".to_owned()
     } else {
@@ -740,64 +737,6 @@ fn runtime_path_slug(value: &str) -> String {
         return "unknown".to_owned();
     }
     safe_slug(value)
-}
-
-fn source_git_head(source_root: &Path) -> Result<String, String> {
-    let mut child = match Command::new("git")
-        .arg("-C")
-        .arg(source_root)
-        .args(["rev-parse", "--show-toplevel", "--verify", "HEAD"])
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-    {
-        Ok(child) => child,
-        Err(_) => return Ok(String::new()),
-    };
-    let mut stdout = child
-        .stdout
-        .take()
-        .ok_or_else(|| "cannot capture Git source identity output".to_owned())?;
-    let started = Instant::now();
-    let status = loop {
-        match child.try_wait() {
-            Ok(Some(status)) => break Some(status),
-            Ok(None) if started.elapsed() < GIT_HEAD_TIMEOUT => {
-                thread::sleep(Duration::from_millis(10));
-            }
-            Ok(None) | Err(_) => {
-                let _ = child.kill();
-                let _ = child.wait();
-                break None;
-            }
-        }
-    };
-    let mut output = Vec::new();
-    stdout
-        .read_to_end(&mut output)
-        .map_err(|error| format!("cannot read Git source identity output: {error}"))?;
-    if !status.is_some_and(|status| status.success()) {
-        return Ok(String::new());
-    }
-    let output = String::from_utf8(output)
-        .map_err(|error| format!("Git source identity output is not UTF-8: {error}"))?;
-    let lines = python_splitlines(&output);
-    if lines.len() != 2 {
-        return Ok(String::new());
-    }
-    let discovered_root = match fs::canonicalize(lines[0]) {
-        Ok(path) => path,
-        Err(_) => return Ok(String::new()),
-    };
-    let requested_root = match fs::canonicalize(source_root) {
-        Ok(path) => path,
-        Err(_) => return Ok(String::new()),
-    };
-    if discovered_root == requested_root {
-        Ok(python_strip(lines[1]).to_owned())
-    } else {
-        Ok(String::new())
-    }
 }
 
 fn repo_key(source_root: &Path) -> Result<String, String> {
@@ -1548,7 +1487,7 @@ fn summary_payload(
     let source_repo_key = repo_key(source_root)?;
     let source_root_text = path_posix(source_root);
     let canon_root_text = path_posix(canon_root);
-    let agent_canon_git_head = source_git_head(canon_root)?;
+    let agent_canon_git_head = crate::eval_archive_paths::source_git_head(canon_root);
     let live_turn_count = sqlite_summary.token_turns.len();
     let latest_turn_id = latest_turn.map_or_else(String::new, |turn| turn.turn_id.clone());
     let recent_days_value = match recent_days {

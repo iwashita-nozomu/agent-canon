@@ -42,10 +42,10 @@ pub const CAPABILITY_RISK_VALUES: [&str; 5] = ["routine", "focused", "profile", 
 pub const TASK_ROUTE_SELECTOR: &str = "route";
 const TASK_ROUTE_TOOL: &str = "tools/bin/agent-canon route";
 const TASK_ROUTE_NAME: &str = "task-routing";
-const TASK_ROUTE_MODES: [&str; 2] = ["routing-only", "repo-changing"];
-const TASK_ROUTE_FORMATS: [&str; 3] = ["text", "json", "markdown"];
-const TASK_ROUTE_RISKS: [&str; 5] = ["routine", "focused", "profile", "shared", "large"];
-const TASK_ROUTE_USAGE: &str = "usage: agent-canon route [-h] [--root ROOT] [--area AREA] [--execution-context EXECUTION_CONTEXT] [--name NAME] [--prompt PROMPT] [--prompt-file PROMPT_FILE] [--prompt-stdin] [--mode {routing-only,repo-changing}] [--list] [--format {text,json,markdown}] [--risk {routine,focused,profile,shared,large}] [--changed [CHANGED ...]] [prompt_parts ...]";
+const TASK_ROUTE_MODES: [&str; 2] = CAPABILITY_MODE_VALUES;
+const TASK_ROUTE_FORMATS: [&str; 3] = CAPABILITY_FORMAT_VALUES;
+const TASK_ROUTE_RISKS: [&str; 5] = CAPABILITY_RISK_VALUES;
+const TASK_ROUTE_USAGE: &str = "usage: agent-canon route [PROMPT ... | --name NAME | --area AREA | --capability ID | --list] [--root ROOT] [--format text|json|markdown]\nRead a prompt with --prompt-file PATH or --prompt-stdin. Use --mode repo-changing for authorized edits. Closeout accepts --execution-context JSON.";
 const PRIVATE_ROUTE_ALIASES: [&str; 4] = [
     "subagent-beginning",
     "_subagent-beginning",
@@ -59,20 +59,20 @@ const TASK_ROUTE_AREAS_JSON: &str = r##"[
   {"key":"structure","label":"repository structure","purpose":"Classify repo-root, shared-canon, project runtime view, and personal runtime surfaces before refactors.","next_action":"classify_structure_refactor_surface","commands":["tools/bin/agent-canon repo-structure-contract --root <root> --format json","tools/bin/agent-canon responsibility-scope --root <root> --format json"],"aliases":["structure-refactor","repo-refactor","repo_refactor_skill","refactor","repository-refactor","repo-structure","repository-structure","structure-review","structure-review-skill","structural-review","responsibility-scope","personal-runtime-surface","codex-personal-runtime","codex-config-surface","dot-codex-surface","~/.codex"]},
   {"key":"profile","label":"optional profiles","purpose":"Select optional Docker, C++, experiment, GitHub, or memory profiles.","next_action":"select_active_profiles","commands":[],"aliases":["optional_profile_matrix.py","profile-selection","language_surface_detector.py","language-profile"]},
   {"key":"checks","label":"check plan","purpose":"Choose the validation set that covers the changed paths and risk.","next_action":"select_checks_for_changed_behavior","commands":[],"aliases":["workflow_step_router.py","workflow-lite-routing","validation_min_set.py","validation-profile","static_check_matrix.py","static-check-lite","github_check_matrix.py","github-check-lite"]},
-  {"key":"env","label":"environment","purpose":"Use the project's own Docker/test runner and optional native tools.","next_action":"classify_environment_profile","commands":["./bootstrap.sh --control-parent-root <parent> status"],"aliases":["agent-canon-bootstrap","environment_profile_detect.py","environment-profile","project-docker-test-runner"]},
+  {"key":"env","label":"environment","purpose":"Use the project's own Docker/test runner and optional native tools.","next_action":"classify_environment_profile","commands":[],"aliases":["agent-canon-bootstrap","environment_profile_detect.py","environment-profile","project-docker-test-runner"]},
   {"key":"read","label":"read order","purpose":"Return the shortest required document packet for the task.","next_action":"read_minimal_packet","commands":[],"aliases":["read_order_compactor.py","onboarding-lite"]},
   {"key":"remote","label":"remote policy","purpose":"Keep standalone AgentCanon source PR/archive publication separate from project Docker execution.","next_action":"route_remote_policy","commands":["git status --short --branch","gh pr view <pr-number-or-branch> --repo <owner>/<repo>","gh issue view <issue-number> --repo <owner>/<repo>"],"aliases":["remote_policy_router.py","remote-policy-cleanup","pr_update_route.py","pr-route-minimize"]},
-  {"key":"canon","label":"AgentCanon update","purpose":"Route standalone AgentCanon source, bootstrap runtime, and source PR readback.","next_action":"route_agentcanon_update","commands":["./bootstrap.sh --control-parent-root <parent> status","git status --short --branch","gh pr view <pr-number-or-branch> --repo <owner>/<repo>"],"aliases":["agent-canon-bootstrap","agent-canon-update"]},
-  {"key":"runtime","label":"runtime capability","purpose":"Hide Codex or CLI examples when unavailable.","next_action":"probe_runtime_capability","commands":[],"aliases":["runtime_capability_probe.py","runtime-capability-routing"]},
-  {"key":"tokens","label":"token budget","purpose":"Pick light or full workflow gates from token budget and task risk.","next_action":"select_token_budget_gates","commands":[],"aliases":["token_budget_gate.py","token-lite"]},
-  {"key":"skills","label":"skill map","purpose":"Collapse duplicate workflow and skill entrypoints into one selection.","next_action":"select_public_skills","commands":["tools/bin/agent-canon route --prompt <task> --mode routing-only --format json"],"aliases":["skill_workflow_mapper.py","routing-single-source","skill_dedupe.py","skill-minimizer"]},
+  {"key":"canon","label":"AgentCanon update","purpose":"Route standalone AgentCanon source, bootstrap runtime, and source PR readback.","next_action":"route_agentcanon_update","commands":["git status --short --branch","gh pr view <pr-number-or-branch> --repo <owner>/<repo>"],"aliases":["agent-canon-bootstrap","agent-canon-update"]},
+  {"key":"runtime","label":"runtime capability","purpose":"Use the configured native tool and diagnose an observed error.","next_action":"run_requested_operation","commands":[],"aliases":["runtime_capability_probe.py","runtime-capability-routing"]},
+  {"key":"tokens","label":"token budget","purpose":"Reuse relevant evidence and focus on the requested outcome.","next_action":"reuse_relevant_evidence","commands":[],"aliases":["token_budget_gate.py","token-lite"]},
+  {"key":"skills","label":"skill map","purpose":"Collapse duplicate workflow and skill entrypoints into one selection.","next_action":"select_public_skills","commands":[],"aliases":["skill_workflow_mapper.py","routing-single-source","skill_dedupe.py","skill-minimizer"]},
   {"key":"agents","label":"agent mode","purpose":"Choose write-capable child, read-only scout, or staged agents by risk.","next_action":"select_agent_mode","commands":[],"aliases":["multi_agent_mode_selector.py","agent-mode","subagent_role_budget.py","subagent-budget"]},
-  {"key":"closeout","label":"closeout","purpose":"Select artifact-free or coordinated closeout from explicit execution context.","next_action":"supply_execution_context_to_select_closeout","commands":[],"aliases":["closeout_profile_gate.py","closeout-lite","artifact_bundle_generator.py","artifact-lite"]},
+  {"key":"closeout","label":"closeout","purpose":"Select artifact-free or coordinated closeout from explicit execution context.","next_action":"verify_requested_outcomes","commands":[],"aliases":["closeout_profile_gate.py","closeout-lite","artifact_bundle_generator.py","artifact-lite"]},
   {"key":"deps","label":"dependency review","purpose":"Select changed-file or full dependency manifest checks.","next_action":"select_dependency_review","commands":["tools/bin/agent-canon check-dependency-headers --changed","bash tools/analysis/dependencies/scan_dependency_headers.sh --changed --fail-missing"],"aliases":["dependency_manifest_scope.py","dependency-manifest-lite","dependency_tool_aggregator.py","dependency-review-one-shot"]},
   {"key":"conventions","label":"conventions","purpose":"Read applicable conventions and validate the changed contract through its owner.","next_action":"select_owner_validation","commands":[],"aliases":["convention_subcheck_router.py","convention-gate-lite","policy_risk_classifier.py","policy-exception-routing"]},
   {"key":"docs","label":"document canon","purpose":"Find canonical docs and route mirror/generated/stale docs away from edits.","next_action":"route_document_canon","commands":[],"aliases":["canon_doc_router.py","doc-canon-flex","docs_check_router.py","docs-lite"]},
   {"key":"search","label":"repository search","purpose":"Use Git for exact search and the owning tool directly for declared dependency context.","next_action":"select_search_provider","commands":["git grep -n -E -e \"<git-pattern>\" -- <paths>"],"aliases":["tool-search","search-to-edit-scope","dependency-expanded-search"]},
-  {"key":"logs","label":"logs and evals","purpose":"Route hook, skill, eval, and result evidence without overwriting logs.","next_action":"route_result_evidence","commands":["tools/bin/agent-canon export-codex-runtime-summary --help"],"aliases":["log_retention_decider.py","log-retention-lite","eval_trigger_router.py","eval-on-demand","evidence_compactor.py","runtime-evidence-lite"]},
+  {"key":"logs","label":"logs and evals","purpose":"Route hook, skill, eval, and result evidence without overwriting logs.","next_action":"route_result_evidence","commands":[],"aliases":["log_retention_decider.py","log-retention-lite","eval_trigger_router.py","eval-on-demand","evidence_compactor.py","runtime-evidence-lite"]},
   {"key":"tools","label":"tool catalog","purpose":"Keep tool lists short while preserving catalog and docs checks.","next_action":"check_tool_catalog","commands":["tools/bin/agent-canon tool-catalog"],"aliases":["tool_catalog_summarizer.py","tool-selection","retired_tool_guard.py","legacy-tool-cleanup"]}
 ]"##;
 
@@ -2171,19 +2171,16 @@ pub fn run_task_route(args: &[String]) -> i32 {
         print_execution_route(&decision, &options.format);
         return 0;
     }
-    let roots = match resolve_source_roots(&raw_root, &environment) {
-        Ok(roots) => roots,
-        Err(error) => {
-            eprintln!("ROUTE_SOURCE_ROOT_FAILURE={}:{}", error.code, error.detail);
-            return 2;
-        }
-    };
-    let area_without_context = options.area.as_deref() == Some("closeout")
-        && prompt.is_empty()
-        && options.names.is_empty();
-    let rules = if area_without_context {
+    let rules = if prompt.is_empty() && options.names.is_empty() {
         Vec::new()
     } else {
+        let roots = match resolve_source_roots(&raw_root, &environment) {
+            Ok(roots) => roots,
+            Err(error) => {
+                eprintln!("ROUTE_SOURCE_ROOT_FAILURE={}:{}", error.code, error.detail);
+                return 2;
+            }
+        };
         match load_skill_route_rules(&roots.source_root) {
             Ok(rules) => rules,
             Err(error) => {
@@ -2225,11 +2222,6 @@ pub fn run_task_route(args: &[String]) -> i32 {
             eprintln!("ROUTE=task-routing\nSTATUS=unknown-area\nAREA={area}");
             return 2;
         };
-        if area.key == "closeout" {
-            let decision = task_route_decision(area, &options.risk, &options.changed);
-            println!("{}", task_route_render_decision(&decision, &options.format));
-            return 0;
-        }
         let decision = task_route_decision(area, &options.risk, &options.changed);
         println!("{}", task_route_render_decision(&decision, &options.format));
         return 0;
@@ -2241,89 +2233,41 @@ pub fn run_task_route(args: &[String]) -> i32 {
     0
 }
 
-fn capability_value_option(option: &str) -> Option<&str> {
-    match option {
-        "--capability" | "--format" | "--mode" | "--risk" | "--root" | "--name" | "--area" => {
-            Some(option)
-        }
-        "--prompt" | "--request" | "--purpose" | "--task" => Some("--prompt"),
-        "--prompt-file" | "--request-file" | "--query-file" => Some("--prompt-file"),
-        _ => None,
-    }
-}
-
-fn capability_boolean_option(option: &str) -> Option<&'static str> {
-    match option {
-        "--prompt-stdin" | "--request-stdin" | "--query-stdin" => Some("--prompt-stdin"),
-        "--list" => Some("--list"),
-        _ => None,
-    }
-}
-
-/// Returns the first raw-argument conflict for explicit capability mode.
+/// Capability selection accepts only the shared display and execution options.
 pub fn capability_flag_conflict(argv: &[String]) -> Option<String> {
-    let capability_present = argv
+    if !argv
         .iter()
-        .any(|token| token == "--capability" || token.starts_with("--capability="));
-    if !capability_present {
+        .any(|s| s == "--capability" || s.starts_with("--capability="))
+    {
         return None;
     }
-    let mut index = 0;
-    while index < argv.len() {
-        let token = &argv[index];
-        if token == "--capability" || token.starts_with("--capability=") {
-            index += 1;
-            if token == "--capability" && index < argv.len() && !argv[index].starts_with("--") {
-                index += 1;
+    let mut args = argv.iter().peekable();
+    while let Some(token) = args.next() {
+        let (key, inline) = token
+            .split_once('=')
+            .map_or((token.as_str(), false), |(k, _)| (k, true));
+        if matches!(
+            key,
+            "--capability" | "--format" | "--mode" | "--risk" | "--root"
+        ) {
+            if !inline && args.peek().is_some_and(|next| !next.starts_with("--")) {
+                args.next();
             }
             continue;
         }
-        if token.starts_with("--") && token.contains('=') {
-            let option = token
-                .split_once('=')
-                .map_or(token.as_str(), |(option, _)| option);
-            if let Some(canonical) = capability_value_option(option) {
-                if !matches!(canonical, "--format" | "--mode" | "--risk" | "--root") {
-                    return Some(format!("capability-input-conflict:{canonical}"));
-                }
-                index += 1;
-                continue;
-            }
-            if let Some(canonical) = capability_boolean_option(option) {
-                return Some(format!("capability-input-conflict:{canonical}"));
-            }
-            if option == "--changed" {
-                return Some("capability-input-conflict:--changed".to_owned());
-            }
-            return Some(format!("capability-unsupported-option:{token}"));
+        if !key.starts_with("--") {
+            return Some("capability-input-conflict:--prompt".to_owned());
         }
-        if let Some(canonical) = capability_value_option(token) {
+        if let Some((_, kind)) = TASK_ROUTE_CLI_OPTIONS.iter().find(|(name, _)| *name == key) {
             if !matches!(
-                canonical,
-                "--capability" | "--format" | "--mode" | "--risk" | "--root"
+                kind,
+                TaskRouteOption::Help | TaskRouteOption::ExecutionContext
             ) {
+                let canonical = TASK_ROUTE_CLI_OPTIONS.iter().find(|(_, k)| k == kind)?.0;
                 return Some(format!("capability-input-conflict:{canonical}"));
             }
-            index += 1;
-            if index >= argv.len() || argv[index].starts_with("--") {
-                if !matches!(canonical, "--format" | "--mode" | "--risk" | "--root") {
-                    return Some(format!("capability-input-conflict:{canonical}"));
-                }
-            } else {
-                index += 1;
-            }
-            continue;
         }
-        if let Some(canonical) = capability_boolean_option(token) {
-            return Some(format!("capability-input-conflict:{canonical}"));
-        }
-        if token == "--changed" || token.starts_with("--changed=") {
-            return Some("capability-input-conflict:--changed".to_owned());
-        }
-        if token.starts_with("--") {
-            return Some(format!("capability-unsupported-option:{token}"));
-        }
-        return Some("capability-input-conflict:--prompt".to_owned());
+        return Some(format!("capability-unsupported-option:{token}"));
     }
     None
 }

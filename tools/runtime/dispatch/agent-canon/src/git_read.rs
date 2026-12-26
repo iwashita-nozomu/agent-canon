@@ -3,7 +3,7 @@
 // responsibility Reads bounded Git command output for native repository diagnostics.
 // @dependency-end
 
-use std::io::Read;
+use std::io::{Read, Seek};
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::thread;
@@ -72,22 +72,16 @@ pub fn repository_bytes(root: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
 }
 
 pub fn output(root: &Path, args: &[&str], timeout: Duration) -> Result<Option<String>, String> {
+    // A descendant retaining stdout must not keep the reader blocked after Git exits.
+    let mut output = tempfile::tempfile().map_err(|e| e.to_string())?;
     let mut child = Command::new("git")
         .arg("-C")
         .arg(root)
         .args(args)
-        .stdout(Stdio::piped())
+        .stdout(output.try_clone().map_err(|e| e.to_string())?)
         .stderr(Stdio::null())
         .spawn()
         .map_err(|error| format!("could not start git: {error}"))?;
-    let mut stdout = child
-        .stdout
-        .take()
-        .ok_or_else(|| "could not capture git output".to_owned())?;
-    let reader = thread::spawn(move || {
-        let mut bytes = Vec::new();
-        stdout.read_to_end(&mut bytes).map(|_| bytes)
-    });
     let started = Instant::now();
     let status = loop {
         match child.try_wait() {
@@ -100,16 +94,15 @@ pub fn output(root: &Path, args: &[&str], timeout: Duration) -> Result<Option<St
             }
         }
     };
-    let bytes = reader
-        .join()
-        .map_err(|_| "could not read git output".to_owned())?
-        .map_err(|error| format!("could not read git output: {error}"))?;
     if status.is_none() {
         return Err("git command timed out or failed while waiting".to_owned());
     }
     if !status.is_some_and(|status| status.success()) {
         return Ok(None);
     }
+    output.rewind().map_err(|e| e.to_string())?;
+    let mut bytes = Vec::new();
+    output.read_to_end(&mut bytes).map_err(|e| e.to_string())?;
     String::from_utf8(bytes)
         .map(Some)
         .map_err(|error| format!("git output is not UTF-8: {error}"))

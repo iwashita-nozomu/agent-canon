@@ -861,7 +861,7 @@ impl RuntimeDirectory {
                 .map_err(std::io::Error::from)?;
         }
         #[cfg(not(unix))]
-        file.lock()?;
+        file.try_lock()?;
         Ok(RuntimeFileLock { file })
     }
 

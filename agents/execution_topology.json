@@ -6,23 +6,8 @@
   "profile_binding_owner": "agents/model_profiles.toml#role_profile_bindings",
   "authority_owner": "logical role work-scope contract and current parent handoff packet; effective permissions are inherited from the parent session and enforced by the selected runtime",
   "communication_skill": "direct-luna-communication",
-  "default_subagent": {
-    "model": "gpt-6-luna",
-    "dispatch_mode": "direct_model_override",
-    "fork_turns": "none",
-    "effective_runtime_readback": "unverified",
-    "unavailable_policy": "no_profile_fallback",
-    "continuation_policy": "active_child_update_or_fresh_bounded_spawn",
-    "resume_policy": "unverified_native_resume_forbidden"
-  },
-  "physical_execution_profiles": [
-    {"id": "luna_reasoning_high", "model": "gpt-6-luna", "reasoning_effort": "high", "work_scope_class": "read-only"},
-    {"id": "luna_implementation_xhigh", "model": "gpt-6-luna", "reasoning_effort": "xhigh", "work_scope_class": "parent-assigned-workspace-write"},
-    {"id": "luna_ship_xhigh", "model": "gpt-6-luna", "reasoning_effort": "xhigh", "work_scope_class": "read-only-terminal-gate"},
-    {"id": "terra_cross_cutting_read_only", "model": "gpt-6-astra", "reasoning_effort": "high", "work_scope_class": "read-only-specialist"},
-    {"id": "spark_implementation_low", "model": "gpt-6-luna", "reasoning_effort": "low", "work_scope_class": "fixed-packet-workspace-write"},
-    {"id": "mini_skill_evaluator_medium", "model": "gpt-6-luna", "reasoning_effort": "medium", "work_scope_class": "read-only-evaluation"}
-  ],
+  "execution_profiles": "agents/model_profiles.toml#model_profiles",
+  "delegation": "agents/skills/subagent-bootstrap.md",
   "projection_policy": {
     "role_specific_custom_agent_aliases": "compatibility views only; never physical team inventory",
     "new_logical_role_may_add_physical_profile": false,
