@@ -71,6 +71,7 @@ skill_dependencies:
     responsibility_group: review
     routing_candidates:
     - dependency-analysis
+    - refactor-loop
     - result-artifact-writeout
     - issue-finding-report
     parallel_independent:
@@ -291,6 +292,8 @@ skill_dependencies:
     - algorithm-proof-exploration
   code-decomposition:
     responsibility_group: design
+    routing_candidates:
+    - refactor-loop
   refactor-loop:
     responsibility_group: design
     required_prerequisites:

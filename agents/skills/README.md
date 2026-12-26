@@ -47,7 +47,7 @@ OpenAI製品の案内は `$openai-docs`、画像は `$imagegen` が担当しま�
 | --- | --- |
 | 初見の調査・全体把握 | [入口から利用側をたどる](repository-reading.md)。原因の切り分けは[依存と挙動](dependency-analysis.md#method) |
 | 実装と修正 | [実装](codex-task-workflow.md)、[レビュー](change-review.md)。委譲時は[引き継ぎ](subagent-bootstrap.md) |
-| 構造整理・削除 | [残す役割と削減対象の判断](refactor-loop.md)。配置は[責務と依存](code-decomposition.md)、文書は[正本の整理](document-canon-cleanup.md)、環境は[実行環境の保守](environment-maintenance.md) |
+| 構造整理・削除 | [削除・統合・維持の判断](refactor-loop.md)。配置は[責務と依存](code-decomposition.md)、文書は[正本の整理](document-canon-cleanup.md)、環境は[実行環境の保守](environment-maintenance.md) |
 | 作業場所と公開 | [Git 操作と競合解消](git-workflow.md)、[Issue と PR](pr-processing.md) |
 | プロジェクトの実行環境 | [依存の配置と保守](environment-maintenance.md)、[Dev Container](environment-maintenance.md#dev-container)、[GPU](environment-maintenance.md#gpu) |
 | 数理・研究 | [仮定・損失・手法の選択](computational-optimization.md)、[研究の進め方](research-workflow.md)、[実験](experiment-lifecycle.md) |

@@ -2,7 +2,7 @@
 <!--
 @dependency-start
 contract skill
-responsibility Finds dispensable work by tracing requirements to outcomes and removing superseded dependencies.
+responsibility Chooses what to remove, consolidate or keep separate from the outcomes and guarantees each part supports.
 upstream design ../canonical/skills.md skill canon registry
 upstream design dependency-analysis.md unified change-impact and repair-planning packet
 upstream design ../../documents/design/responsibility-cleanup.md replacement retirement and necessary consumer migration
@@ -11,25 +11,21 @@ upstream design change-review.md evidence-driven review and recheck
 @dependency-end
 -->
 
-## Purpose
-
-求める結果を既存の情報と機能から得る最も単純な方法を考え、現状と照らします。
-判断の軸は **「これを省くと、誰が、どの条件で、何を失うか」** です。
-[入口から利用側](repository-reading.md)までの流れと、各要素が支える成果を双方向にたどります。
-公開 API、設定経由の呼び出し、例外時の保護も利用の根拠です。
-
 ## 削減の判断
 
-- 補正や例外分岐を必要にした原因まで戻ります。原因を取り除けるなら、そこを直して専用の処理も除きます。
-- 同じ入力から決まる値は元の情報から導き、同じ計算結果を複数の出力に使います。同じ理由で変わる規則は[一か所](code-decomposition.md)で決めます。
-- 既存の機能で保証を満たせる部分は任せ、固有の差だけを残します。例えば、既定値の決定元は一つにし、仕様から独立に得たテストの期待値は保ちます。
+**必要な役割と、それを独立して持つ理由を分けて考えます。**
+[入口から利用側](repository-reading.md)までをたどり、公開 API、設定経由の利用、失敗時の保護を確かめます。
+同じ保証を満たす案から、利用側を含めて変更箇所や分岐が減る構成を選びます。
 
-[文書](document-canon-cleanup.md)なら読者の判断が変わる説明、[数式](computational-optimization.md#remove-unsupported-stabilization)なら結論の導出や保証に必要な仮定・項を残します。
+- 用途を終えた処理は除きます。補正や例外分岐は、それを必要にした原因から見直します。
+- 必要な役割は、同じ情報や規則を扱う[既存の実装](code-decomposition.md)にまとめられるか検討します。そこに利用側を直接つなげば、元の層を除けます。
+- 固有の差があれば共通部分だけをまとめます。例えば、一覧と図で同じ集計結果を使い、表示だけを分けます。
+- 独立して変わる規則や権限の境界は分けて保ちます。仕様から得たテストの期待値も、実装の誤りを検出するために独立させます。
+
+同じ入力から決まる設定は元の情報から導きます。[文書](document-canon-cleanup.md)では共通の説明を一か所に置き、[数式](computational-optimization.md#remove-unsupported-stabilization)では同じ仮定で成立する導出を共有します。
 
 ## 移行と確認
 
 [依存順](dependency-analysis.md#conditional-cross-module-resolution)に利用側を移して[旧経路](../../documents/design/responsibility-cleanup.md#duplicate-implementation-retirement)を除きます。
 最後の用途が消えた設定・補助・検査から、さらに役目を終えた依存をたどります。
-統合先に増えた条件や、利用側へ移った手間も判断に含めます。
-
-元の入口や導出で、必要な結果と失敗時の保証を確かめます。[レビュー](change-review.md#review-and-recheck)では、同じ変更をもう一度行うときの修正箇所と必要な判断を比較します。
+元の入口や導出で結果と保証を確かめます。[レビュー](change-review.md#review-and-recheck)では統合先や利用側に移った手間も含めて見直します。
