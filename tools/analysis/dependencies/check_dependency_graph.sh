@@ -6,16 +6,15 @@
 # upstream design ../../../documents/design/dependency-manifest-design.md dependency graph semantics
 # upstream implementation ../../runtime/dispatch/agent-canon/src/source_dependency_graph.rs owns source parsing, canonical binding, and review export
 # upstream implementation ../../runtime/dispatch/agent-canon/src/runtime_boundary.rs owns external graph scratch and TSV publication
+# upstream implementation ./review_runtime.sh shares the external path boundary
 # downstream implementation ../../../tests/agent_tools/test_dependency_manifest_tools.py verifies source-derived graph review
 # downstream implementation ../../../tests/agent_tools/test_dependency_graph_cycles.py verifies normalized full-topology SCC scope
 # @dependency-end
 set -euo pipefail
 
 ROOT_DIR="$(git -C "$PWD" rev-parse --show-toplevel 2>/dev/null || pwd)"
-script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
-CANON_SOURCE_ROOT="$(cd "$script_dir/../../.." && pwd -P)"
-RUNTIME_ROOT="${AGENT_CANON_RUNTIME_ROOT:-}"
-CONTROL_ROOT="${AGENT_CANON_CONTROL_PARENT_ROOT:-}"
+# shellcheck source=review_runtime.sh
+source "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/review_runtime.sh"
 PRINT_EDGES=0
 CHANGED=0
 CHECK_BIDIRECTIONAL=0
@@ -29,42 +28,6 @@ EDIT_SCOPE_HITS_FILE=""
 declare -a INPUT_PATHS=()
 declare -a FOCUS_PATHS=()
 declare -a EDIT_SCOPE_PATHS=()
-
-fail_runtime_boundary() {
-  echo "DEPENDENCY_GRAPH=fail reason=$1" >&2
-  return 2
-}
-
-runtime_path() {
-  local candidate="$1"
-  local resolved
-  if ! resolved="$("${AGENT_CANON_NATIVE_BIN:-${AGENT_CANON_CLI:-${CANON_SOURCE_ROOT}/tools/bin/agent-canon}}" \
-    runtime-paths path --source-root "$CANON_SOURCE_ROOT" --target-root "$ROOT_DIR" \
-    --control-parent-root "$CONTROL_ROOT" --runtime-root "$RUNTIME_ROOT" --candidate "$candidate" 2>&1)"; then
-    printf 'runtime boundary invalid: %s\n' "$resolved" >&2
-    return 2
-  fi
-  printf '%s\n' "$resolved"
-}
-
-write_runtime_file() {
-  local candidate="$1"
-  local source_file="$2"
-  local diagnostic
-  if ! diagnostic="$("${AGENT_CANON_NATIVE_BIN:-${AGENT_CANON_CLI:-${CANON_SOURCE_ROOT}/tools/bin/agent-canon}}" \
-    runtime-paths write-file --source-root "$CANON_SOURCE_ROOT" --runtime-root "$RUNTIME_ROOT" \
-    --candidate "$candidate" --input "$source_file" 2>&1)"; then
-    printf 'runtime boundary invalid: %s\n' "$diagnostic" >&2
-    return 2
-  fi
-}
-
-require_runtime_boundary() {
-  [[ -n "$RUNTIME_ROOT" ]] || { fail_runtime_boundary "runtime_root_required"; return 2; }
-  [[ -n "$CONTROL_ROOT" ]] || { fail_runtime_boundary "control_root_required"; return 2; }
-  [[ -d "$CONTROL_ROOT" ]] || { fail_runtime_boundary "control_root_missing"; return 2; }
-  runtime_path .runtime-boundary-probe >/dev/null || return 2
-}
 
 usage() {
   cat <<'EOF'
@@ -100,7 +63,7 @@ ROOT_DIR="$(realpath -e "$ROOT_DIR")" || {
   echo "DEPENDENCY_GRAPH=fail reason=root-missing" >&2
   exit 1
 }
-require_runtime_boundary || exit $?
+require_runtime_boundary DEPENDENCY_GRAPH || exit $?
 export AGENT_CANON_RUNTIME_ROOT="$RUNTIME_ROOT"
 export AGENT_CANON_CONTROL_PARENT_ROOT="$CONTROL_ROOT"
 
@@ -139,9 +102,6 @@ normalize_path_array INPUT_PATHS
 normalize_path_array FOCUS_PATHS
 normalize_path_array EDIT_SCOPE_PATHS
 
-CANON_SCRIPT_PATH="$(realpath -m "${BASH_SOURCE[0]}")"
-TOOL_DIR="$(dirname "$CANON_SCRIPT_PATH")"
-NATIVE_CLI="${AGENT_CANON_CLI:-${ROOT_DIR}/tools/bin/agent-canon}"
 TEMP_BASE="$(runtime_path tmp/dependency-graph)" || exit $?
 mkdir -p "$TEMP_BASE"
 TEMP_ROOT="$(mktemp -d "$TEMP_BASE/run.XXXXXX")"
@@ -277,27 +237,33 @@ if [[ "$EDIT_SCOPE" -eq 1 ]]; then
   echo "DEPENDENCY_EDIT_SCOPE_PATHS=$(wc -l <"$scope_file" | tr -d ' ')"
 fi
 
-while IFS= read -r manifest_file; do
-  [[ -n "$manifest_file" ]] || continue
-  if ! awk -F '\t' -v file="$manifest_file" '$3 == file || $4 == file { found = 1 } END { exit(found ? 0 : 1) }' "$all_edges"; then
-    echo "$manifest_file: isolated dependency manifest has no graph edges"
-    failures=$((failures + 1))
-  fi
-done <"$manifest_files"
-
-while IFS=$'\t' read -r direction kind source target; do
-  if [[ "$source" == "$target" ]]; then
-    echo "$source: self reference in $direction $kind edge"
-    failures=$((failures + 1))
-  fi
-  if [[ "$CHECK_BIDIRECTIONAL" -eq 1 ]]; then
-    if [[ "$direction" == "upstream" ]]; then reverse="downstream"; else reverse="upstream"; fi
-    if ! awk -F '\t' -v d="$reverse" -v k="$kind" -v s="$target" -v t="$source" '$1 == d && $2 == k && $3 == s && $4 == t { found = 1 } END { exit(found ? 0 : 1) }' "$all_edges"; then
-      echo "$source: missing reverse $reverse $kind edge from $target"
-      failures=$((failures + 1))
-    fi
-  fi
-done < <(awk -F '\t' '$1 != "" && $2 != "" && $3 != "" && $4 != ""' "$edges_file")
+# Index the full graph once. The selected manifests and edges define the reporting scope.
+awk -F '\t' -v both="$CHECK_BIDIRECTIONAL" '
+  FILENAME == ARGV[1] {
+    connected[$3] = connected[$4] = 1
+    if (both) edges[$0] = 1
+    next
+  }
+  FILENAME == ARGV[2] {
+    if (length($0) && !($0 in connected)) {
+      print $0 ": isolated dependency manifest has no graph edges"
+      failed = 1
+    }
+    next
+  }
+  $1 != "" && $2 != "" && $3 != "" && $4 != "" {
+    if ($3 == $4) {
+      print $3 ": self reference in " $1 " " $2 " edge"
+      failed = 1
+    }
+    reverse = ($1 == "upstream" ? "downstream" : "upstream")
+    if (both && !((reverse FS $2 FS $4 FS $3) in edges)) {
+      print $3 ": missing reverse " reverse " " $2 " edge from " $4
+      failed = 1
+    }
+  }
+  END { if (failed) exit 1 }
+' "$all_edges" "$manifest_files" "$edges_file" || failures=1
 
 check_cycles() {
   local -a cycle_args=(source-dependency-graph cycles --edges "$all_edges" --selected "$selected_file")

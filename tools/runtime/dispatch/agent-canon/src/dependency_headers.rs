@@ -4,12 +4,12 @@
 // upstream design ../../../../../documents/design/dependency-manifest-design.md manifest grammar and selected analysis route
 // upstream implementation dependency_manifest.rs owns per-file dependency edge parsing and path diagnostics
 // downstream implementation main.rs exposes the check-dependency-headers command
-// downstream implementation responsibility_scope.rs reuses Python-compatible path glob matching
+// upstream implementation path_resolution.rs owns case-sensitive surface matching
 // downstream implementation ../../../../../tests/agent_tools/test_check_dependency_headers.py verifies native CLI behavior
 // @dependency-end
 
 use crate::dependency_manifest::{has_dependency_markers, parse_dependency_header};
-use std::collections::HashMap;
+use agent_canon::path_resolution::python_fnmatch_case as fnmatch_case;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -27,7 +27,6 @@ const NON_OWNING_PACKAGE_MARKER: &str = "\"\"\"Repository-local package namespac
 struct Args {
     root: PathBuf,
     changed: bool,
-    allow_frontmatter: bool,
     help: bool,
     surfaces: Vec<String>,
     paths: Vec<PathBuf>,
@@ -53,7 +52,6 @@ pub fn run(args: &[String]) -> i32 {
         println!("usage: agent-canon check-dependency-headers [--root DIR] [--changed] [--allow-frontmatter] [--surface GLOB]... [paths...]");
         return 0;
     }
-    let _frontmatter_allowed_by_default = args.allow_frontmatter;
 
     let root = resolve_root(&args.root);
     let registry = match load_registry(&root) {
@@ -120,7 +118,6 @@ impl Args {
     fn parse(args: &[String]) -> Result<Self, String> {
         let mut root = PathBuf::from(".");
         let mut changed = false;
-        let mut allow_frontmatter = false;
         let mut surfaces = Vec::new();
         let mut paths = Vec::new();
         let mut index = 0;
@@ -141,7 +138,6 @@ impl Args {
                 return Ok(Self {
                     root,
                     changed,
-                    allow_frontmatter,
                     help: true,
                     surfaces,
                     paths: Vec::new(),
@@ -153,7 +149,6 @@ impl Args {
                 continue;
             }
             if argument == "--allow-frontmatter" {
-                allow_frontmatter = true;
                 index += 1;
                 continue;
             }
@@ -191,7 +186,6 @@ impl Args {
         Ok(Self {
             root,
             changed,
-            allow_frontmatter,
             help: false,
             surfaces,
             paths,
@@ -399,85 +393,6 @@ fn matches_declared_surface(relative: &str, patterns: &[String]) -> bool {
     })
 }
 
-pub(crate) fn fnmatch_case(value: &str, pattern: &str) -> bool {
-    let value = value.chars().collect::<Vec<_>>();
-    let pattern = pattern.chars().collect::<Vec<_>>();
-    let mut cache = HashMap::new();
-    fn matches(
-        value: &[char],
-        pattern: &[char],
-        value_index: usize,
-        pattern_index: usize,
-        cache: &mut HashMap<(usize, usize), bool>,
-    ) -> bool {
-        if let Some(result) = cache.get(&(value_index, pattern_index)) {
-            return *result;
-        }
-        let result = if pattern_index == pattern.len() {
-            value_index == value.len()
-        } else {
-            match pattern[pattern_index] {
-                '*' => {
-                    let mut next = pattern_index + 1;
-                    while next < pattern.len() && pattern[next] == '*' {
-                        next += 1;
-                    }
-                    matches(value, pattern, value_index, next, cache)
-                        || (value_index < value.len()
-                            && matches(value, pattern, value_index + 1, pattern_index, cache))
-                }
-                '?' => {
-                    value_index < value.len()
-                        && matches(value, pattern, value_index + 1, pattern_index + 1, cache)
-                }
-                '[' => match class_match(pattern, pattern_index, value.get(value_index).copied()) {
-                    Some((end, matched)) => {
-                        matched && matches(value, pattern, value_index + 1, end + 1, cache)
-                    }
-                    None => {
-                        value.get(value_index) == Some(&'[')
-                            && matches(value, pattern, value_index + 1, pattern_index + 1, cache)
-                    }
-                },
-                literal => {
-                    value.get(value_index) == Some(&literal)
-                        && matches(value, pattern, value_index + 1, pattern_index + 1, cache)
-                }
-            }
-        };
-        cache.insert((value_index, pattern_index), result);
-        result
-    }
-    matches(&value, &pattern, 0, 0, &mut cache)
-}
-
-fn class_match(pattern: &[char], start: usize, value: Option<char>) -> Option<(usize, bool)> {
-    let closing = (start + 1..pattern.len()).find(|index| pattern[*index] == ']')?;
-    let Some(value) = value else {
-        return Some((closing, false));
-    };
-    let mut index = start + 1;
-    let negated = pattern
-        .get(index)
-        .is_some_and(|character| *character == '!');
-    if negated {
-        index += 1;
-    }
-    let mut matched = false;
-    while index < closing {
-        let low = pattern[index];
-        if index + 2 < closing && pattern[index + 1] == '-' {
-            let high = pattern[index + 2];
-            matched |= low <= value && value <= high;
-            index += 3;
-        } else {
-            matched |= value == low;
-            index += 1;
-        }
-    }
-    Some((closing, if negated { !matched } else { matched }))
-}
-
 fn should_check(root: &Path, path: &Path) -> bool {
     let Ok(metadata) = fs::symlink_metadata(path) else {
         return false;
@@ -593,6 +508,14 @@ mod tests {
 
     #[test]
     fn surface_globs_match_case_sensitively_and_preserve_recursive_surfaces() {
+        assert!(matches_declared_surface(
+            "file].md",
+            &["file[]].md".to_owned()]
+        ));
+        assert!(matches_declared_surface(
+            "filea.md",
+            &["file[!]].md".to_owned()]
+        ));
         assert!(fnmatch_case(
             "agents/canonical/example.md",
             "agents/canonical/*.md"

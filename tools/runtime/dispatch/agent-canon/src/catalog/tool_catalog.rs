@@ -229,17 +229,6 @@ pub fn resolve_repo_path(root: &Path, relative_path: &str, source_root: Option<&
     }
 }
 
-/// Read one YAML document using the catalog owner's parser without imposing
-/// the legacy catalog checker's shape or runtime-dispatch validation.
-pub fn load_yaml_document(path: &Path) -> Result<Yaml, String> {
-    let text = fs::read_to_string(path).map_err(|error| format!("{}: {error}", path.display()))?;
-    let mut documents = YamlLoader::load_from_str(&text).map_err(|error| error.to_string())?;
-    if documents.len() > 1 {
-        return Err("multiple YAML documents".to_owned());
-    }
-    Ok(documents.pop().unwrap_or(Yaml::Null))
-}
-
 fn load_catalog(path: &Path) -> (Option<Yaml>, Vec<Finding>) {
     if !path.is_file() {
         return (
@@ -942,10 +931,6 @@ pub fn validate_catalog(root: &Path) -> CatalogReport {
     }
 }
 
-pub fn check_catalog(root: &Path) -> Vec<Finding> {
-    validate_catalog(root).findings
-}
-
 fn advance_position(character: char, line: &mut usize, column: &mut usize) {
     if character == '\n' {
         *line += 1;
@@ -953,26 +938,6 @@ fn advance_position(character: char, line: &mut usize, column: &mut usize) {
     } else {
         *column += 1;
     }
-}
-
-/// Returns all starts of one exact token sequence.
-/// Returns a phrase span only when it occurs on exactly one source line.
-pub fn text_phrase_span(path: &str, text: &str, phrase: &str) -> Option<PublicSourceSpan> {
-    let mut matches = Vec::new();
-    for (line_index, source_line) in text.lines().enumerate() {
-        if let Some(start) = source_line.find(phrase) {
-            let start_column = source_line[..start].chars().count() + 1;
-            let end_column = start_column + phrase.chars().count();
-            matches.push(PublicSourceSpan {
-                path: path.to_owned(),
-                start_line: line_index + 1,
-                start_column,
-                end_line: line_index + 1,
-                end_column,
-            });
-        }
-    }
-    (matches.len() == 1).then(|| matches.remove(0))
 }
 
 #[derive(Default)]

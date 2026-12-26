@@ -17,8 +17,8 @@ Read the requested files and diff, including in read-only sessions. Trace the
 result through callers, shared code and generated views. Compare their combined
 behavior with the full request and [applicable conventions](../../documents/conventions/README.md).
 Prioritize consequences for users. For a new requirement, identify the failure
-it prevents and where it applies. Show the impact of duplicate decisions or
-unintended restrictions with a concrete example.
+it prevents and where it applies. Check [what the change made redundant](refactor-loop.md#移行と確認)
+and whether it moved complexity to callers. Use a concrete example to show the impact.
 
 For numerical changes, check the governing equations. The implementer removes [unsupported stabilization](computational-optimization.md#remove-unsupported-stabilization) during implementation.
 

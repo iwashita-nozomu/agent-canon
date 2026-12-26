@@ -31,7 +31,7 @@
     "discovery": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["name", "description"],
+      "required": ["description"],
       "properties": {
         "name": { "$ref": "#/$defs/identifier" },
         "description": { "$ref": "#/$defs/nonEmptyString" }
@@ -81,8 +81,6 @@
       "required": [
         "id",
         "purpose",
-        "canonical_doc",
-        "shim",
         "discovery"
       ],
       "properties": {

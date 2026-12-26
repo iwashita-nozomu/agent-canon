@@ -1,9 +1,8 @@
 // @dependency-start
 // contract implementation
-// responsibility Resolves the current repository root and existing AgentCanon source-root overrides for the hook.
-// upstream implementation ../../../../../tools/runtime/dispatch/agent-canon/src/agent_canon_source_root.rs owns the shared root-resolution contract.
+// responsibility Resolves the active catalog and its explicit source-root overrides.
+// downstream implementation catalog/skill_routes.rs selects a catalog for the current checkout
 // @dependency-end
-//! Read-only source-root selection used by the native hook dispatcher.
 
 use crate::path_expansion::expand_user_path;
 use crate::path_resolution::resolve_non_strict;
@@ -15,12 +14,6 @@ pub const LAYOUT_STANDALONE: &str = "standalone";
 pub const LAYOUT_EXTERNAL: &str = "external";
 pub const SOURCE_ROOT_OVERRIDE_ENV: &str = "AGENT_CANON_SOURCE_ROOT";
 pub const CANON_ROOT_OVERRIDE_ENV: &str = "AGENT_CANON_ROOT";
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct HookSourceRootResolution {
-    pub current_repository_root: PathBuf,
-    pub layout: String,
-}
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SourceRoots {
@@ -93,57 +86,6 @@ pub fn resolve_source_roots(
         source_root: resolve(if source.is_empty() { &canon } else { &source }, "source")?,
         canon_root: resolve(if canon.is_empty() { &source } else { &canon }, "canon")?,
         layout: LAYOUT_EXTERNAL.into(),
-    })
-}
-
-/// Preserve the shared resolver's repository-root and standalone/external result.
-/// The hook caller supplies its known environment and entry directory.
-pub fn resolve_agent_canon_source_root(
-    raw_root: &Path,
-    environment: &BTreeMap<String, String>,
-) -> Result<HookSourceRootResolution, String> {
-    let current_repository_root = find_current_repository_root(raw_root)?;
-    let source_override = env_value(environment, SOURCE_ROOT_OVERRIDE_ENV);
-    let canon_override = env_value(environment, CANON_ROOT_OVERRIDE_ENV);
-    if !source_override.is_empty() || !canon_override.is_empty() {
-        let source = if source_override.is_empty() {
-            &canon_override
-        } else {
-            &source_override
-        };
-        let canon = if canon_override.is_empty() {
-            &source_override
-        } else {
-            &canon_override
-        };
-        let source = resolve_override(source)?;
-        let canon = resolve_override(canon)?;
-        if !has_catalog(&source) {
-            return Err(format!(
-                "source root override has no AgentCanon catalog: {}",
-                source.display()
-            ));
-        }
-        if !has_catalog(&canon) {
-            return Err(format!(
-                "canon root override has no AgentCanon catalog: {}",
-                canon.display()
-            ));
-        }
-        return Ok(HookSourceRootResolution {
-            current_repository_root,
-            layout: LAYOUT_EXTERNAL.to_owned(),
-        });
-    }
-    if !has_catalog(&current_repository_root) {
-        return Err(format!(
-            "no AgentCanon catalog at current repository root {}",
-            current_repository_root.display()
-        ));
-    }
-    Ok(HookSourceRootResolution {
-        current_repository_root,
-        layout: LAYOUT_STANDALONE.to_owned(),
     })
 }
 
@@ -280,23 +222,5 @@ mod tests {
         let failure = resolve_source_roots(temporary.path(), &BTreeMap::new()).unwrap_err();
 
         assert_eq!(failure.code, "agent_canon_source_root_missing");
-    }
-
-    #[test]
-    fn hook_resolution_returns_only_the_current_root_and_layout() {
-        let temporary = tempfile::tempdir().expect("temporary root");
-        let source = temporary.path().join("source");
-        let nested = source.join("tools/hooks");
-        std::fs::create_dir_all(&nested).expect("create nested source path");
-        catalog(&source);
-
-        let resolution =
-            resolve_agent_canon_source_root(&nested, &BTreeMap::new()).expect("hook source root");
-
-        assert_eq!(
-            resolution.current_repository_root,
-            source.canonicalize().unwrap()
-        );
-        assert_eq!(resolution.layout, LAYOUT_STANDALONE);
     }
 }

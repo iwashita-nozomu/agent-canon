@@ -19,7 +19,8 @@ mod parent;
 
 use agent_canon::eval_archive_paths;
 use agent_canon::log_repository_identity::{
-    normalize_remote, source_remote, stable_source_id_from_runtime_env, UNIDENTIFIED_SOURCE,
+    normalize_remote, source_identity_environment, source_remote,
+    stable_source_id_from_runtime_env, UNIDENTIFIED_SOURCE,
 };
 use agent_canon::runtime_boundary::{
     resolve_external_artifact_path, RuntimeArtifactBoundary, RuntimeFileLock, RuntimeSpoolBoundary,
@@ -181,17 +182,6 @@ fn source_root_fallback() -> PathBuf {
         .filter(|value| !value.is_empty())
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../../"))
-}
-
-fn source_identity_environment() -> BTreeMap<String, String> {
-    [
-        agent_canon::log_repository_identity::SOURCE_REMOTE_ENV,
-        agent_canon::log_repository_identity::SOURCE_REMOTE_NAME_ENV,
-        agent_canon::log_repository_identity::STABLE_ID_ENV,
-    ]
-    .into_iter()
-    .filter_map(|name| env::var(name).ok().map(|value| (name.to_owned(), value)))
-    .collect()
 }
 
 fn parse_option_value(value: &str) -> (&str, Option<&str>) {

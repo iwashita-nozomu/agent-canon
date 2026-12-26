@@ -1,6 +1,6 @@
 ---
 name: prose-reasoning-graph
-description: "Analyze prose structure, claims and evidence with SQLite."
+description: "Review claims, evidence and logical structure in the source text. Diagram links when useful."
 ---
 
 <!--

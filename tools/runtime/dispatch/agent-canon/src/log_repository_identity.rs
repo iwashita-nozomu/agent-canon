@@ -202,9 +202,21 @@ pub fn source_remote_from_runtime_env(
     )
 }
 
+/// Only these settings participate in archive identity.
+pub fn source_identity_environment() -> std::collections::BTreeMap<String, String> {
+    [SOURCE_REMOTE_ENV, SOURCE_REMOTE_NAME_ENV, STABLE_ID_ENV]
+        .into_iter()
+        .filter_map(|name| {
+            std::env::var(name)
+                .ok()
+                .map(|value| (name.to_owned(), value))
+        })
+        .collect()
+}
+
 /// Resolve the raw source remote from process environment and local Git config.
 pub fn source_remote(root: &Path) -> Result<String, SourceRepositoryIdentityError> {
-    let environment = std::env::vars().collect::<std::collections::BTreeMap<_, _>>();
+    let environment = source_identity_environment();
     source_remote_from_runtime_env(Some(root), &environment)
 }
 

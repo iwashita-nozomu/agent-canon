@@ -8,7 +8,6 @@ upstream design ../skills/catalog.yaml enumerates public skill families
 upstream design ../skills/README.md defines the public skill surface contract
 downstream design ../canonical/CODEX_WORKFLOW.md routes internal review routines through workflow stages
 downstream design chatgpt-codex-routing.md owns request modality before Codex workflow admission
-downstream design incremental-code-change.md connects dependency-ordered migration and final validation
 downstream design verification-result-structuring.md structures verification findings and completion reports
 @dependency-end
 -->
@@ -24,7 +23,6 @@ downstream design verification-result-structuring.md structures verification fin
 | Verification and completion reports | [verification-result-structuring.md](verification-result-structuring.md) | Report observed results and their evidence |
 | Request modality routing | [chatgpt-codex-routing.md](chatgpt-codex-routing.md) | root entrypoints before `$agent-orchestration` |
 | GitHub-connected work | [github-connected-work.md](github-connected-work.md) | `$pr-processing` when current-session GitHub transport is available |
-| Incremental code change | [incremental-code-change.md](incremental-code-change.md) | `$refactor-loop` for dependency-ordered changes, retirement review, and final validation |
 | Review routines | [critical-review.md](critical-review.md), [project-review.md](project-review.md), [report-review.md](report-review.md), [comprehensive-review.md](comprehensive-review.md) | [refactor-loop](../skills/refactor-loop.md), research workflow validation, and the selected project review |
 | Academic review routines | [citation-evidence-review.md](citation-evidence-review.md), [logic-gap-review.md](logic-gap-review.md), [notation-definition-review.md](notation-definition-review.md) | `$academic-writing`, `$paper-writing`, `$prose-reasoning-graph` |
 | Docs review routines | [docs-completeness-review.md](docs-completeness-review.md), [docs-consistency-review.md](docs-consistency-review.md) | [long-form-writing](../skills/long-form-writing.md) and the selected document review |

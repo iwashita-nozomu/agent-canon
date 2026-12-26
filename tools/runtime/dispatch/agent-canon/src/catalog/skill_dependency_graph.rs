@@ -8,8 +8,7 @@
 // @dependency-end
 
 use super::skill_routes::{
-    derive_skill_invocation_order, load_skill_catalog, load_skill_dependency_map,
-    load_skill_route_rules, SkillRoutingRule,
+    derive_skill_invocation_order, load_skill_route_rules, SkillRoutingRule,
 };
 use crate::python_cli_integer::is_argparse_negative_number;
 use crate::python_cli_options::{resolve_long_option_prefix, LongOptionError};
@@ -22,7 +21,6 @@ use std::collections::BTreeMap;
 use std::env;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
-use yaml_rust2::Yaml;
 
 pub const GRAPH_SCHEMA: &str = "agent_canon.skill_tool_invocation_graph.v2";
 pub const GRAPH_ARTIFACT_ID: &str = "skill-tool-invocation-graph";
@@ -384,33 +382,13 @@ impl IdentityStore {
 
 pub fn build_graph(root: &Path) -> Result<Value, String> {
     let root = resolve_root(root);
-    let catalog = load_skill_catalog(&root)?;
-    let skill_ids = skill_ids_from_catalog(&catalog)?;
+    let route_rules = load_skill_route_rules(&root)?;
+    let skill_ids = route_rules
+        .iter()
+        .map(|rule| rule.skill.clone())
+        .collect::<Vec<_>>();
     if skill_ids.is_empty() {
         return Err("skill_tool_invocation_graph_skill_count:0".to_owned());
-    }
-    let rules = load_skill_dependency_map(&root, Some(&skill_ids))?;
-    let route_rules = load_skill_route_rules(&root)?;
-    let route_by_skill = route_rules
-        .iter()
-        .map(|rule| (rule.skill.clone(), rule))
-        .collect::<BTreeMap<_, _>>();
-    let rule_by_skill = skill_ids
-        .iter()
-        .map(|skill| {
-            rules
-                .get(skill)
-                .map(|rule| (skill.clone(), rule))
-                .ok_or_else(|| "skill_tool_invocation_graph_skill_identity_mismatch".to_owned())
-        })
-        .collect::<Result<BTreeMap<_, _>, _>>()?;
-    if skill_ids
-        .iter()
-        .any(|skill| !route_by_skill.contains_key(skill))
-        || route_by_skill.len() != skill_ids.len()
-        || rule_by_skill.len() != skill_ids.len()
-    {
-        return Err("skill_tool_invocation_graph_skill_identity_mismatch".to_owned());
     }
     let invocation_order = derive_skill_invocation_order(&skill_ids, &route_rules)?;
     let invocation_ordinals = invocation_order
@@ -423,10 +401,9 @@ pub fn build_graph(root: &Path) -> Result<Value, String> {
     let mut skill_refs = BTreeMap::new();
     let mut capability_refs = Vec::new();
 
-    for (skill_ordinal, skill) in skill_ids.iter().enumerate() {
-        let rule = rule_by_skill[skill];
-        let route = route_by_skill[skill];
-        let capability_ids = route
+    for (skill_ordinal, rule) in route_rules.iter().enumerate() {
+        let skill = &rule.skill;
+        let capability_ids = rule
             .capabilities
             .iter()
             .map(|capability| format!("capability:{skill}:{}", capability.capability_id))
@@ -437,8 +414,8 @@ pub fn build_graph(root: &Path) -> Result<Value, String> {
             &json!({
                 "id": skill,
                 "catalog_locator": format!("agents/skills/catalog.yaml#skill:{skill}"),
-                "canonical_doc": format!("agents/skills/{skill}.md"),
-                "shim": format!(".codex/personal/skills/{skill}/SKILL.md"),
+                "canonical_doc": rule.canonical_doc,
+                "shim": rule.shim_path,
                 "command_ids": [],
                 "capability_ids": capability_ids,
                 "phase_ids": [],
@@ -463,7 +440,7 @@ pub fn build_graph(root: &Path) -> Result<Value, String> {
             Some(&skill_ref),
             json!({"invocation_ordinal": invocation_ordinals[skill]}),
         )?;
-        for capability in &route.capabilities {
+        for capability in &rule.capabilities {
             let capability_id = format!("capability:{skill}:{}", capability.capability_id);
             let capability_ref = identities.add(
                 "capability",
@@ -515,8 +492,8 @@ pub fn build_graph(root: &Path) -> Result<Value, String> {
 
     let mut edges = Vec::new();
     let mut edge_order = 0usize;
-    for skill in &skill_ids {
-        let rule = rule_by_skill[skill];
+    for rule in &route_rules {
+        let skill = &rule.skill;
         for prerequisite in &rule.required_prerequisites {
             add_edge(
                 (&mut identities, &mut edges, &mut source_inventory),
@@ -550,7 +527,7 @@ pub fn build_graph(root: &Path) -> Result<Value, String> {
             )?;
             edge_order += 1;
         }
-        for candidate in &rule.routing_candidates {
+        for candidate in &rule.related_skills {
             add_edge(
                 (&mut identities, &mut edges, &mut source_inventory),
                 "routing",
@@ -602,9 +579,9 @@ pub fn build_graph(root: &Path) -> Result<Value, String> {
         .iter()
         .map(|skill| json!({"ref": skill_refs[skill], "order": invocation_ordinals[skill]}))
         .collect::<Vec<_>>();
-    let responsibility_groups = rule_by_skill
+    let responsibility_groups = route_rules
         .iter()
-        .map(|(skill, rule)| (skill.clone(), json!(rule.responsibility_group)))
+        .map(|rule| (rule.skill.clone(), json!(rule.responsibility_group)))
         .collect::<Map<_, _>>();
     let graph_source_counts = source_counts(&source_inventory);
     let mut graph = json!({
@@ -711,28 +688,6 @@ pub fn build_graph(root: &Path) -> Result<Value, String> {
     graph["readback"]["json_digest"] = graph["json_digest"].clone();
     validate_projection_refs(&graph, &identities)?;
     Ok(graph)
-}
-
-fn yaml_field<'a>(value: &'a Yaml, key: &str) -> Option<&'a Yaml> {
-    value
-        .as_hash()?
-        .iter()
-        .find_map(|(candidate, value)| (candidate.as_str() == Some(key)).then_some(value))
-}
-
-fn skill_ids_from_catalog(catalog: &Yaml) -> Result<Vec<String>, String> {
-    let families = yaml_field(catalog, "skill_families")
-        .and_then(Yaml::as_vec)
-        .ok_or_else(|| "skill_families must be a list".to_owned())?;
-    let mut ids = Vec::with_capacity(families.len());
-    for (index, family) in families.iter().enumerate() {
-        let field = format!("skill_families[{index}]");
-        let id = yaml_field(family, "id")
-            .and_then(Yaml::as_str)
-            .ok_or_else(|| format!("{field}.id is required"))?;
-        ids.push(id.to_owned());
-    }
-    Ok(ids)
 }
 
 fn source_snapshot(root: &Path, rules: &[SkillRoutingRule]) -> Result<Value, String> {

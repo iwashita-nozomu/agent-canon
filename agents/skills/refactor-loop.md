@@ -2,14 +2,10 @@
 <!--
 @dependency-start
 contract skill
-responsibility Consolidates implementations and migrates consumers while preserving required behavior.
+responsibility Finds dispensable work by tracing requirements to outcomes and removing superseded dependencies.
 upstream design ../canonical/skills.md skill canon registry
 upstream design dependency-analysis.md unified change-impact and repair-planning packet
-upstream design ../../documents/design/semantic-responsibility-contract.md semantic delta and verification-owner contract
 upstream design ../../documents/design/responsibility-cleanup.md replacement retirement and necessary consumer migration
-upstream design ../../documents/conventions/software-engineering-principles.md contract-first refactor precedence and abstraction admission
-upstream design ./agent-orchestration.md write-capable handoff validation trust boundary and work-conservation owner
-upstream design ../../documents/design/cpp-build-layout.md C++ owner and active CMake target
 upstream design code-decomposition.md placement of implementation responsibilities
 upstream design change-review.md evidence-driven review and recheck
 @dependency-end
@@ -17,27 +13,23 @@ upstream design change-review.md evidence-driven review and recheck
 
 ## Purpose
 
-依頼の成果を起点に、公開入口から実際の利用側までをたどります。全体整理では
-`git ls-files` と指定されたローカル状態から、正本、生成物、設定、利用側を照合します。
-同じ判断が複数箇所にあるときは、変更後に全体の依存と保守箇所がどう変わるかで統合先を決めます。
+求める結果を既存の情報と機能から得る最も単純な方法を考え、現状と照らします。
+判断の軸は **「これを省くと、誰が、どの条件で、何を失うか」** です。
+[入口から利用側](repository-reading.md)までの流れと、各要素が支える成果を双方向にたどります。
+公開 API、設定経由の呼び出し、例外時の保護も利用の根拠です。
 
-## 既存機能で置き換える
+## 削減の判断
 
-残す API、状態遷移、副作用、失敗時の挙動を既存の実装や標準ツールが満たすか確かめます。
-[責務と依存](code-decomposition.md)で統合と分割を選び、独立に変わる判断や共通の意味を持つ抽象は保ちます。
-公開機能の変更は合意した範囲に限ります。
+- 補正や例外分岐を必要にした原因まで戻ります。原因を取り除けるなら、そこを直して専用の処理も除きます。
+- 同じ入力から決まる値は元の情報から導き、同じ計算結果を複数の出力に使います。同じ理由で変わる規則は[一か所](code-decomposition.md)で決めます。
+- 既存の機能で保証を満たせる部分は任せ、固有の差だけを残します。例えば、既定値の決定元は一つにし、仕様から独立に得たテストの期待値は保ちます。
 
-改名や移動には言語サーバーやビルドツールを使い、設定と呼び出し元まで追います。
-C++ の依存は[有効な CMake ターゲット](../../documents/design/cpp-build-layout.md)、
-数値補正は[元の式と保証](computational-optimization.md#remove-unsupported-stabilization)が根拠です。
+[文書](document-canon-cleanup.md)なら読者の判断が変わる説明、[数式](computational-optimization.md#remove-unsupported-stabilization)なら結論の導出や保証に必要な仮定・項を残します。
 
 ## 移行と確認
 
-[依存順](dependency-analysis.md#conditional-cross-module-resolution)に利用側を移し、
-[旧実装と専用の補助を一緒に除きます](../../documents/design/responsibility-cleanup.md#duplicate-implementation-retirement)。
-同時に変える必要がある箇所は一つの変更にまとめ、生成物を正本から更新します。
-関連する移行には[文書の整理](document-canon-cleanup.md)、[環境の片付け](environment-maintenance.md#retiring-resources)、
-[スキルの更新](README.md#updating-skills)を使います。
+[依存順](dependency-analysis.md#conditional-cross-module-resolution)に利用側を移して[旧経路](../../documents/design/responsibility-cleanup.md#duplicate-implementation-retirement)を除きます。
+最後の用途が消えた設定・補助・検査から、さらに役目を終えた依存をたどります。
+統合先に増えた条件や、利用側へ移った手間も判断に含めます。
 
-元の入口から組み合わせた結果を確かめ、[利用側から見直します](change-review.md#review-and-recheck)。
-移行漏れや同じ判断の重複が残れば、統合先と依存関係を再検討します。
+元の入口や導出で、必要な結果と失敗時の保証を確かめます。[レビュー](change-review.md#review-and-recheck)では、同じ変更をもう一度行うときの修正箇所と必要な判断を比較します。
