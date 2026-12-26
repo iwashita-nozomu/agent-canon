@@ -4,8 +4,8 @@
 // upstream design ../../../../../documents/design/rust-agent-tool-migration.md native CLI compatibility
 // @dependency-end
 
+use num_bigint::BigInt;
 use regex::Regex;
-use rustpython_ast::bigint::BigInt;
 use std::sync::OnceLock;
 
 const PYTHON_DECIMAL_DIGIT_PATTERN: &str = r"^[\p{Nd}&&\p{Age:15.0}]$";

@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use rustpython_ast::bigint::BigInt;
+use num_bigint::BigInt;
 use serde::ser::{SerializeStruct, Serializer};
 use serde::Serialize;
 

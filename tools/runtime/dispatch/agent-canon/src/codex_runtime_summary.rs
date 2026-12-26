@@ -30,10 +30,10 @@ use crate::runtime_boundary::{
     resolve_external_artifact_path, RuntimeArtifactBoundary, RUNTIME_ROOT_ENV,
 };
 use icu_casemap::CaseMapper;
+use num_bigint::BigInt;
 use regex::Regex;
 use rusqlite::types::ValueRef;
 use rusqlite::{Connection, OpenFlags};
-use rustpython_ast::bigint::BigInt;
 use serde_json::{json, Map, Value as SerdeValue};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -362,7 +362,7 @@ fn parse_arguments(args: &[String]) -> Result<Option<CliOptions>, String> {
                 options.recent_days = python_cli_integer::parse(&value).ok_or_else(|| {
                     format!(
                         "argument {option}: invalid int value: {}",
-                        rustpython_ast::Constant::Str(value.clone())
+                        rustpython_literal::escape::UnicodeEscape::new_repr(&value).str_repr()
                     )
                 })?;
             }
