@@ -1,25 +1,17 @@
 //! Native artifact boundary and identity oracles over the production modules.
 // @dependency-start
 // contract test
-// responsibility Checks runtime artifact authority, source replay identity, and external projection binding.
+// responsibility Checks runtime artifact authority and source replay identity.
 // upstream implementation ../src/lib.rs exports the shared production modules
 // upstream implementation ../src/runtime_boundary.rs owns runtime root and spool capabilities
 // upstream implementation ../src/artifacts/artifact_identity.rs owns canonical artifact identity
-// upstream implementation ../src/artifacts/external_artifact_binding.rs owns external projection acknowledgements
 // @dependency-end
 
 use agent_canon::artifacts::artifact_identity::{
-    canonical_json_bytes, git_blob_oid, materialize_artifact_identity, verify_identity_record,
+    git_blob_oid, materialize_artifact_identity, verify_identity_record,
 };
-use agent_canon::artifacts::external_artifact_binding::{
-    materialize_external_projection_acknowledgement, verify_external_projection_acknowledgement,
-    LOCAL_EVENT_SCHEMA,
-};
-use agent_canon::runtime_boundary::{
-    root_capability_environment, RuntimeArtifactBoundary, RuntimeSpoolBoundary, RUNTIME_ROOT_ENV,
-};
-use serde_json::{json, Value};
-use std::collections::BTreeMap;
+use agent_canon::runtime_boundary::{RuntimeArtifactBoundary, RuntimeSpoolBoundary};
+use serde_json::json;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -74,39 +66,6 @@ fn init_repository(root: &Path) {
     fs::write(root.join("tracked.md"), b"committed bytes\n").expect("write tracked fixture");
     assert!(git(root, &["add", "."]).status.success());
     assert!(git(root, &["commit", "-qm", "fixture"]).status.success());
-}
-
-fn local_event() -> Value {
-    json!({
-        "schema": LOCAL_EVENT_SCHEMA,
-        "aggregate_identity": "aggregate-1",
-        "event_kind": "terminal_resume_dispatch_observed",
-        "resume_event_id": "resume-event-1",
-        "resume_event_body_sha256": "event-hash-1",
-        "event_order_index": 1,
-        "review_lineage_id": "lineage-1",
-        "review_request_id": "request-1",
-        "review_context_id": "context-1",
-        "review_frame_id": null,
-        "candidate_id": "candidate-1",
-        "candidate_revision": 1,
-        "candidate_body_sha256": "candidate-hash-1",
-        "candidate_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-        "candidate_tree": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-    })
-}
-
-fn codex_readback() -> Value {
-    json!({
-        "provider_kind": "codex_runtime",
-        "provider_status": "running",
-        "provider_instance_id": "reviewer-instance-1",
-        "provider_object_id": "runtime-object-1",
-        "provider_object_version": "1",
-        "provider_object_kind": "review_dispatch",
-        "provider_parent_object_id": "runtime-parent-1",
-        "acknowledgement_order_index": 1
-    })
 }
 
 #[test]
@@ -297,55 +256,6 @@ fn source_runtime_alias_and_external_spool_paths_are_rejected_or_restricted() {
 }
 
 #[test]
-fn child_environment_filters_secrets_and_carries_only_root_identity_metadata() {
-    let temp = TempTree::new("environment");
-    let runtime = temp.0.join("runtime");
-    fs::create_dir_all(&runtime).expect("create environment root");
-    let base = BTreeMap::from([
-        ("PATH".to_string(), "/usr/bin".to_string()),
-        ("LANG".to_string(), "C.UTF-8".to_string()),
-        ("LC_NUMERIC".to_string(), "C".to_string()),
-        (
-            "CARGO_TARGET_DIR".to_string(),
-            "/tmp/agent-canon-target".to_string(),
-        ),
-        ("OPENAI_API_KEY".to_string(), "fixture-secret".to_string()),
-        (
-            "HTTPS_PROXY".to_string(),
-            "https://user:pass@example.invalid".to_string(),
-        ),
-        ("GITHUB_TOKEN".to_string(), "fixture-token".to_string()),
-    ]);
-    let child =
-        root_capability_environment(Path::new("~"), &runtime, Some(&base), Some(Path::new("~/")))
-            .expect("build filtered child environment from current-home paths");
-
-    assert_eq!(child.get("PATH").map(String::as_str), Some("/usr/bin"));
-    assert_eq!(child.get("LANG").map(String::as_str), Some("C.UTF-8"));
-    assert_eq!(child.get("LC_NUMERIC").map(String::as_str), Some("C"));
-    assert_eq!(
-        child.get("CARGO_TARGET_DIR").map(String::as_str),
-        Some("/tmp/agent-canon-target")
-    );
-    assert_eq!(
-        child.get(RUNTIME_ROOT_ENV).map(String::as_str),
-        Some(runtime.to_str().unwrap())
-    );
-    assert!(!child.contains_key("OPENAI_API_KEY"));
-    assert!(!child.contains_key("HTTPS_PROXY"));
-    assert!(!child.contains_key("GITHUB_TOKEN"));
-    let parent: Value = serde_json::from_str(&child["AGENT_CANON_PARENT_ROOT_CAPABILITY"])
-        .expect("parse parent root identity metadata");
-    assert_eq!(parent["kind"], "parent-root");
-    let root = parent["root"].as_str().expect("canonical home root string");
-    assert_eq!(child["AGENT_CANON_PARENT_ROOT"].as_str(), root);
-    assert_eq!(child["AGENT_CANON_TARGET_ROOT"].as_str(), root);
-    assert!(Path::new(root).is_absolute());
-    assert!(parent["dev"].as_str().is_some());
-    assert!(parent["ino"].as_str().is_some());
-}
-
-#[test]
 fn artifact_identity_replays_head_bytes_and_reads_untracked_files_safely() {
     let temp = TempTree::new("identity");
     let repo = temp.0.join("repo");
@@ -413,74 +323,6 @@ fn artifact_identity_replays_head_bytes_and_reads_untracked_files_safely() {
     assert_eq!(
         String::from_utf8(git_output.stdout).unwrap().trim(),
         git_blob_oid(original)
-    );
-}
-
-#[test]
-fn canonical_json_rejects_floats_and_external_ack_binds_local_event() {
-    assert_eq!(
-        canonical_json_bytes(&json!({ "value": 1.5 }))
-            .unwrap_err()
-            .code,
-        "artifact_identity:float_forbidden"
-    );
-    let event = local_event();
-    let acknowledgement =
-        materialize_external_projection_acknowledgement(&event, &codex_readback())
-            .expect("materialize Codex acknowledgement");
-    let verified = verify_external_projection_acknowledgement(&event, &acknowledgement)
-        .expect("verify Codex acknowledgement");
-    assert_eq!(verified["provider_status"], "running");
-    assert!(acknowledgement
-        .get("provider_receipt_bytes_sha256")
-        .is_none());
-
-    let mut forbidden = codex_readback();
-    forbidden["nested"] = json!({ "dispatch_receipt_sha256": "forbidden" });
-    let error = materialize_external_projection_acknowledgement(&event, &forbidden)
-        .expect_err("reject receipt byte identity");
-    assert_eq!(
-        error.code,
-        "external_projection:receipt_byte_identity_forbidden"
-    );
-}
-
-#[test]
-fn github_head_projection_replays_candidate_and_status_rules() {
-    let mut event = local_event();
-    event["event_kind"] = json!("candidate_materialized");
-    let provider = json!({
-        "provider_kind": "github",
-        "provider_status": "pending",
-        "provider_repository_id": "repository-1",
-        "provider_object_id": "pull-1",
-        "provider_object_version": "etag-1",
-        "provider_object_kind": "pull_request",
-        "head_ref": "feat/candidate",
-        "head_oid": event["candidate_commit"],
-        "head_tree": event["candidate_tree"],
-        "acknowledgement_order_index": 2
-    });
-    let acknowledgement = materialize_external_projection_acknowledgement(&event, &provider)
-        .expect("materialize GitHub head projection");
-    assert_eq!(acknowledgement["projection_kind"], "github_pr_head");
-    assert!(verify_external_projection_acknowledgement(&event, &acknowledgement).is_ok());
-
-    let mut bad_head = provider.clone();
-    bad_head["head_oid"] = json!("c".repeat(40));
-    assert_eq!(
-        materialize_external_projection_acknowledgement(&event, &bad_head)
-            .unwrap_err()
-            .code,
-        "external_projection:head_mismatch"
-    );
-    let mut bad_status = provider;
-    bad_status["provider_status"] = json!("unknown");
-    assert_eq!(
-        materialize_external_projection_acknowledgement(&event, &bad_status)
-            .unwrap_err()
-            .code,
-        "external_projection:provider_status_invalid"
     );
 }
 

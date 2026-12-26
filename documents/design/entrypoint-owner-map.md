@@ -79,4 +79,4 @@ Commands use the existing CLI owner. Materializer validates catalog provenance a
 
 ## Agent coordination boundary
 
-Codex owns collaboration; Git and the conversation carry scope, handoff and evidence. Native role checks read `agents/agents_config.json` and `agents/task_catalog.yaml`; math uses the task catalog and optimization Skill, and design uses the [existing brief](../../templates/agents/design_brief.md). IssueSync owns resident staging through Bootstrap, Host owns publication/closure, and archive owners hold hook/Eval evidence. Historical readers do not create task files or active-run pointers. Do not restore AgentTeam lifecycle, progress files, gates or close commands; retire superseded tools, exclusive support and old callers together through the [native tool migration contract](rust-agent-tool-migration.md).
+Codex owns collaboration. [Registered roles](../../.codex/config.toml) and [model profiles](../../agents/model_profiles.toml) define the installed roles. Git and the conversation carry scope, handoffs and results. Archive owners retain the evidence for historical logs and Eval.

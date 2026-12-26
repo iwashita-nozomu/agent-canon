@@ -8,7 +8,6 @@
 
 from __future__ import annotations
 
-import json
 import os
 import subprocess
 from pathlib import Path
@@ -19,14 +18,10 @@ PATH_ENV_KEYS = {
     "AGENT_CANON_ACTIVE_REPOSITORY_ROOT",
     "AGENT_CANON_ROOT",
     "AGENT_CANON_SOURCE_ROOT",
-    "AGENT_CANON_CHILD_HANDOFF",
-    "AGENT_CANON_CHILD_PURPOSE",
     "AGENT_CANON_CLI_TARGET_DIR",
     "AGENT_CANON_PARENT_ROOT",
     "AGENT_CANON_CONTROL_PARENT_ROOT",
     "AGENT_CANON_RUNTIME_ROOT",
-    "AGENT_CANON_PARENT_ROOT_DEV",
-    "AGENT_CANON_PARENT_ROOT_INO",
     "AGENT_CANON_TOOLS_HOME",
     "CARGO_HOME",
     "CARGO_TARGET_DIR",
@@ -45,15 +40,6 @@ def _write_executable(path: Path, body: str) -> None:
 
 def _git(*args: str, cwd: Path) -> None:
     subprocess.run(("git", *args), cwd=cwd, check=True, capture_output=True)
-
-
-def _pending_handoff_nonces(root: Path) -> dict[str, object]:
-    state = root / ".agent-canon" / "handoff" / "nonces.json"
-    if not state.exists():
-        return {}
-    value = json.loads(state.read_text(encoding="utf-8"))
-    assert isinstance(value, dict)
-    return value
 
 
 def test_scan_uses_runtime_local_temp_and_preserves_existing_entries(tmp_path: Path) -> None:
@@ -129,7 +115,7 @@ def test_scan_uses_runtime_local_temp_and_preserves_existing_entries(tmp_path: P
     temp_entries = list((runtime_root / "tmp").iterdir())
     assert temp_entries == [preexisting]
     assert not (scan_source / ".agent-canon").exists()
-    assert _pending_handoff_nonces(parent) == {}
+    assert not (parent / ".agent-canon").exists()
     for line in scan_log.read_text(encoding="utf-8").splitlines():
         assert f"tmp={runtime_root / 'tmp'}" in line
         assert f"cargo={runtime_root / 'cache' / 'cargo-home'}" in line

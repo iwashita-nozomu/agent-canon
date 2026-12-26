@@ -26,7 +26,7 @@ pub(super) fn evaluate(root: &Path, configs: &Configs) -> Result<Vec<Finding>, S
     if let Err(error) = check_role_views(&registry, root, "consumer-static") {
         findings.push(Finding::new(
             "generated-view",
-            "agents/agents_config.json",
+            "agents/model_profiles.toml",
             error,
         ));
     }
@@ -172,9 +172,8 @@ mod reasoning_effort_tests {
         let root = fixture.path();
         fs::create_dir_all(root.join(".codex/agents")).unwrap();
         fs::create_dir_all(root.join("agents")).unwrap();
-        for file in [".codex/config.toml", "agents/agents_config.json"] {
-            fs::copy(source.join(file), root.join(file)).unwrap();
-        }
+        let file = ".codex/config.toml";
+        fs::copy(source.join(file), root.join(file)).unwrap();
         let registry = "agents/model_profiles.toml";
         let mut registry_doc = fs::read_to_string(source.join(registry))
             .unwrap()

@@ -102,23 +102,11 @@ priority = 1
 consumer_static_text = "When the selected route is IssueWorker, use the existing Issue finding and publication responsibilities. Consume only explicit IssueWorker candidate records. Use the checkout identity readback for repository routing: the same user-owned repository routes here, while another repository is a qualified no-mutation handoff. Filter related Issues against the current checkout and candidate repository, read open and closed Issues, narrow mixed responsibility, transfer clauses and backlinks, and mutate only when required; read back URL, number, body, and state. A noop requires the same responsibility tuple and the candidate mechanism/fix clause in the structured required-fix section; old or missing clauses require update/reorganization. Counts, status observations, selection misses, current-scope-resolved records, and explicit non-durable records do not publish. Investigate missing owner or mechanism evidence and record need verification when appropriate. Do not request extra approval or create a second Issue database. Dashboard and resident runtime remain read-only; publisher owns authorized Issue/PR publication. Do not merge branches or make the final ship decision."
 static_obligations = []
 
-[standalone_role_metadata.astra_persistent]
-logical_role_id = "astra_persistent"
-role_contract_ref = "agents/model_profiles.toml#standalone_role_metadata.astra_persistent"
-
-[standalone_role_metadata.long_form_writer]
-logical_role_id = "long_form_writer"
-role_contract_ref = "agents/model_profiles.toml#standalone_role_metadata.long_form_writer"
-
 [[model_profiles]]
 id = "luna_reasoning_high"
 model_alias = "luna_reasoning"
 model = "gpt-6-luna"
 reasoning_effort = "high"
-owner = "luna"
-capabilities = ["reasoning", "review"]
-allowed_context = ["objective", "context", "request_clause_ids", "owner_gate", "evidence"]
-forbidden_context = ["unrelated_paths"]
 role_template = "You are acting as {role_id}. {base_prompt}"
 
 [[model_profiles.role_instructions]]
@@ -131,10 +119,6 @@ id = "luna_implementation_xhigh"
 model_alias = "luna_implementation"
 model = "gpt-6-luna"
 reasoning_effort = "xhigh"
-owner = "luna"
-capabilities = ["implementation", "causal_repair", "cross_owner_integration"]
-allowed_context = ["objective", "context", "request_clause_ids", "owner_gate", "evidence"]
-forbidden_context = ["unrelated_paths"]
 role_template = "You are acting as {role_id}. {base_prompt}"
 
 [[model_profiles.role_instructions]]
@@ -147,10 +131,6 @@ id = "terra_cross_cutting_read_only"
 model_alias = "terra_cross_cutting"
 model = "gpt-6-astra"
 reasoning_effort = "high"
-owner = "terra"
-capabilities = ["cross_owner_integration", "context_reconstruction", "adversarial_contradiction_validation"]
-allowed_context = ["objective", "context", "request_clause_ids", "owner_gate", "evidence"]
-forbidden_context = ["unrelated_paths", "write_scope"]
 role_template = "You are acting as {role_id} with {model_alias} cross-cutting review capacity. {base_prompt}"
 
 [[model_profiles.role_instructions]]
@@ -163,10 +143,6 @@ id = "luna_ship_xhigh"
 model_alias = "luna_ship"
 model = "gpt-6-luna"
 reasoning_effort = "xhigh"
-owner = "luna"
-capabilities = ["final_review", "release_readiness"]
-allowed_context = ["objective", "context", "request_clause_ids", "owner_gate", "evidence"]
-forbidden_context = ["unrelated_paths"]
 role_template = "You are acting as {role_id} for ship readiness under {model_alias}. {base_prompt}"
 
 [[model_profiles.role_instructions]]
@@ -179,10 +155,6 @@ id = "spark_implementation_low"
 model_alias = "spark_implementation"
 model = "gpt-6-luna"
 reasoning_effort = "low"
-owner = "spark"
-capabilities = ["implementation", "fixed_packet"]
-allowed_context = ["objective", "context", "fixed_implementation_packet", "implementation_route_result", "owner_gate", "checkout_identity"]
-forbidden_context = ["broad_history", "unrelated_paths", "alternate_architecture"]
 role_template = "You are acting as {role_id} for implementation execution with {model_alias}. {base_prompt}"
 
 [[model_profiles.role_instructions]]
@@ -195,10 +167,6 @@ id = "mini_skill_evaluator_medium"
 model_alias = "skill_evaluator"
 model = "gpt-6-luna"
 reasoning_effort = "medium"
-owner = "skill_evaluator"
-capabilities = ["skill_evaluation"]
-allowed_context = ["objective", "context", "scenario_packet", "expected_output_schema"]
-forbidden_context = ["common_run_context", "prior_scenario_context"]
 role_template = "You are acting as {role_id} with {model_alias} policy. {base_prompt}"
 
 [[model_profiles.role_instructions]]
@@ -211,10 +179,6 @@ id = "astra_persistent_read_only"
 model_alias = "astra_persistent"
 model = "gpt-6.3-astra"
 reasoning_effort = "persistent"
-owner = "astra_persistent"
-capabilities = ["reasoning", "review"]
-allowed_context = ["objective", "context", "request_clause_ids", "owner_gate", "evidence"]
-forbidden_context = ["unrelated_paths", "write_scope"]
 role_template = "You are acting as {role_id} under the {model_alias} profile. {base_prompt}"
 
 [[model_profiles.role_instructions]]

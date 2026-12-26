@@ -37,7 +37,7 @@ adapter only links to those surfaces; it does not duplicate their policy.
 
 ## Workflow And Skill Canon
 
-- [agents/agents_config.json](../../agents/agents_config.json)
+- [.codex/config.toml](../../.codex/config.toml)
 - [agents/TASK_WORKFLOWS.md](../../agents/TASK_WORKFLOWS.md)
 - [agents/COMMUNICATION_PROTOCOL.md](../../agents/COMMUNICATION_PROTOCOL.md)
 - [agents/canonical/ARTIFACT_PLACEMENT.md](../../agents/canonical/ARTIFACT_PLACEMENT.md)

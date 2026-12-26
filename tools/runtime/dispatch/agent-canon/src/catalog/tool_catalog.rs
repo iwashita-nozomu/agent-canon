@@ -428,15 +428,7 @@ fn check_entry(context: &EntryValidationContext<'_>, entry: &Yaml) -> Vec<Findin
             findings.push(Finding::new("entry", &path, format!("missing-doc:{doc}")));
         }
     }
-    let tests = string_list(mapping_value(entry, "tests"));
-    let exempt_reason = mapping_value(entry, "test_exempt_reason").and_then(Yaml::as_str);
-    if matches!(status, Some("canonical" | "compatibility_wrapper"))
-        && tests.is_empty()
-        && exempt_reason.is_none_or(|reason| reason.trim().is_empty())
-    {
-        findings.push(Finding::new("entry", &path, "missing-tests-or-exemption"));
-    }
-    for test in tests {
+    for test in string_list(mapping_value(entry, "tests")) {
         if !resolve_repo_path(context.root, &test, None).is_file() {
             findings.push(Finding::new("entry", &path, format!("missing-test:{test}")));
         }

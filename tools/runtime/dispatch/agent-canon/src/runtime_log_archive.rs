@@ -1,11 +1,14 @@
 //! Native host owner for the AgentCanon runtime-log archive.
 mod github_eval_delivery;
 mod hook_spool;
+#[cfg(target_os = "linux")]
+mod parent;
 // @dependency-start
 // contract implementation
 // responsibility Owns archive path/identity resolution, bounded Git branch lifecycle, immutable archive publication, and source-bound archive readback.
 // upstream design ../../../../../documents/runtime/runtime-log-archive.md archive branch, spool, publication, and privacy contract
 // upstream design ../../../../../documents/runtime/runtime-log-archive-migration.md explicit legacy source migration contract
+// upstream implementation runtime_log_archive/parent.rs validates the optional Git parent boundary
 // upstream implementation ../../../../../tools/runtime/dispatch/agent-canon/src/runtime_boundary.rs owns external runtime and spool capabilities
 // upstream implementation ../../../../../tools/runtime/dispatch/agent-canon/src/log_repository_identity.rs owns stable source identity
 // upstream implementation ../../../../../tools/runtime/dispatch/agent-canon/src/eval_archive_paths.rs owns mounted archive and spool path projection
@@ -14,9 +17,6 @@ mod hook_spool;
 // downstream implementation ../tests/runtime_log_archive_native.rs validates archive command/output behavior
 // @dependency-end
 
-use agent_canon::authority::{
-    AttestationRequest, AttestedParent, NonEmptyTrimmedString, Nonce128, ParentRootAttestor,
-};
 use agent_canon::eval_archive_paths;
 use agent_canon::log_repository_identity::{
     normalize_remote, source_remote, stable_source_id_from_runtime_env, UNIDENTIFIED_SOURCE,
@@ -66,7 +66,7 @@ const COMMANDS: &[&str] = &[
     "sync",
 ];
 
-const USAGE: &str = "usage: runtime_log_archive_git.py [-h] [--source-root SOURCE_ROOT] [--canon-root CANON_ROOT] [--remote REMOTE] [--archive-root ARCHIVE_ROOT] [--runtime-root RUNTIME_ROOT] {repo-key,ensure,status,check-clean,archive-eval,archive-agent-report,push,sync} ...";
+const USAGE: &str = "usage: agent-canon runtime-log-archive-git [-h] [--source-root SOURCE_ROOT] [--canon-root CANON_ROOT] [--remote REMOTE] [--archive-root ARCHIVE_ROOT] [--runtime-root RUNTIME_ROOT] {repo-key,ensure,status,check-clean,archive-eval,archive-agent-report,push,sync} ...";
 
 #[derive(Debug)]
 struct ArchiveError {
@@ -296,14 +296,8 @@ fn command_option_specs(
         ),
         "push" => (&[("--message", "message")], &["--no-pull"]),
         "sync" => (
-            &[
-                ("--message", "message"),
-            ],
-            &[
-                "--no-pull",
-                "--no-push",
-                "--include-main-evals",
-            ],
+            &[("--message", "message")],
+            &["--no-pull", "--no-push", "--include-main-evals"],
         ),
         _ => (&[], &[]),
     }
@@ -535,18 +529,7 @@ fn build_context(options: &GlobalOptions) -> Result<ArchiveContext, ArchiveError
         .map(|path| agent_canon::path_resolution::resolve_non_strict(&path))
         .transpose()
         .map_err(|error| ArchiveError::new("parent_root_invalid", error))?;
-    if let Some(parent_root) = &parent_root {
-        if archive_root != *parent_root && !archive_root.starts_with(parent_root) {
-            return Err(ArchiveError::new(
-                "parent_root_path_rejected",
-                format!(
-                    "archive root is outside the attested parent: {}",
-                    archive_root.display()
-                ),
-            ));
-        }
-    }
-    let mut context = ArchiveContext {
+    let context = ArchiveContext {
         source_root,
         canon_root,
         archive_root,
@@ -558,8 +541,7 @@ fn build_context(options: &GlobalOptions) -> Result<ArchiveContext, ArchiveError
         runtime_root,
         parent_root,
     };
-    context.archive_root =
-        parent_owned_path(&context, &context.archive_root, "runtime-log-archive")?;
+    check_parent(&context, &context.archive_root)?;
     Ok(context)
 }
 
@@ -576,8 +558,19 @@ fn run_process(cwd: &Path, program: &str, args: &[String]) -> Result<Output, Arc
 fn git(archive_root: &Path, args: &[String], check: bool) -> Result<Output, ArchiveError> {
     let result = run_process(archive_root, "git", args)?;
     if check && !result.status.success() {
-        let message = if result.stderr.is_empty() { &result.stdout } else { &result.stderr };
-        return Err(ArchiveError::new("git_command_failed", format!("git {} failed: {}", args.join(" "), output_bytes_text(message).trim())));
+        let message = if result.stderr.is_empty() {
+            &result.stdout
+        } else {
+            &result.stderr
+        };
+        return Err(ArchiveError::new(
+            "git_command_failed",
+            format!(
+                "git {} failed: {}",
+                args.join(" "),
+                output_bytes_text(message).trim()
+            ),
+        ));
     }
     Ok(result)
 }
@@ -590,76 +583,41 @@ fn output_bytes_text(bytes: &[u8]) -> String {
     String::from_utf8_lossy(bytes).into_owned()
 }
 
-fn attest_parent(context: &ArchiveContext) -> Result<Option<AttestedParent>, ArchiveError> {
-    let Some(parent_root) = &context.parent_root else {
-        return Ok(None);
+fn check_parent(context: &ArchiveContext, path: &Path) -> Result<(), ArchiveError> {
+    let Some(parent) = &context.parent_root else {
+        return Ok(());
     };
-    let purpose = NonEmptyTrimmedString::new("runtime-log-archive")
-        .map_err(|error| ArchiveError::new("parent_root_invalid", error.to_string()))?;
-    let nonce = Nonce128::generate()
-        .map_err(|error| ArchiveError::new("parent_root_invalid", error.to_string()))?;
-    let request = AttestationRequest {
-        cwd: parent_root.clone(),
-        explicit_root: Some(parent_root.clone()),
-        source_root: Some(context.canon_root.clone()),
-        clone_root: None,
-        topic_marker: None,
-        gitmodules: None,
-        owner_evidence: None,
-        expected_remote: None,
-        expected_module_digest: None,
-        child_handoff_token: None,
-        purpose,
-        nonce,
-    };
-    ParentRootAttestor::new()
-        .attest(&request)
-        .map(Some)
-        .map_err(|error| {
-            ArchiveError::new(
-                "parent_root_invalid",
-                format!("{}:{}", error.reject, error.detail()),
-            )
-        })
-}
-
-fn parent_owned_path(
-    context: &ArchiveContext,
-    path: &Path,
-    purpose: &str,
-) -> Result<PathBuf, ArchiveError> {
-    let Some(attested) = attest_parent(context)? else {
-        return Ok(path.to_path_buf());
-    };
-    let purpose = NonEmptyTrimmedString::new(purpose)
-        .map_err(|error| ArchiveError::new("parent_root_path_rejected", error.to_string()))?;
-    attested
-        .resolve_parent_owned_path(path, purpose)
-        .map(|receipt| receipt.physical_path().to_path_buf())
-        .map_err(|error| {
-            ArchiveError::new(
-                "parent_root_path_rejected",
-                format!("{}:{}", error.reject, error.detail()),
-            )
-        })
+    if !path.starts_with(parent) {
+        return Err(ArchiveError::new(
+            "parent_root_path_rejected",
+            format!(
+                "archive root is outside the attested parent: {}",
+                path.display()
+            ),
+        ));
+    }
+    #[cfg(target_os = "linux")]
+    return parent::check(parent, &context.canon_root, path);
+    #[cfg(not(target_os = "linux"))]
+    Err(ArchiveError::new(
+        "parent_root_invalid",
+        "unsupported_platform:native parent-root authority currently requires Linux",
+    ))
 }
 
 fn ensure_external_directory(
     context: &ArchiveContext,
     directory: &Path,
-    purpose: &str,
 ) -> Result<PathBuf, ArchiveError> {
-    let directory = parent_owned_path(context, directory, purpose)?;
+    check_parent(context, directory)?;
     let (boundary_root, relative) = if let Some(parent_root) = &context.parent_root {
-        let parent_root = agent_canon::path_resolution::resolve_non_strict(parent_root)
-            .map_err(|error| ArchiveError::new("parent_root_invalid", error))?;
-        let relative = directory.strip_prefix(&parent_root).map_err(|_| {
+        let relative = directory.strip_prefix(parent_root).map_err(|_| {
             ArchiveError::new(
                 "parent_root_path_rejected",
                 format!("path escapes attested parent: {}", directory.display()),
             )
         })?;
-        (parent_root, relative.to_path_buf())
+        (parent_root.clone(), relative.to_path_buf())
     } else {
         let parent = directory
             .parent()
@@ -927,7 +885,7 @@ fn ensure_archive(
         let parent = context.archive_root.parent().ok_or_else(|| {
             ArchiveError::new("archive_root_invalid", "archive path has no parent")
         })?;
-        ensure_external_directory(context, parent, "runtime-archive-clone")?;
+        ensure_external_directory(context, parent)?;
         let clone = Command::new("git")
             .args(["clone", "--", context.remote.as_str()])
             .arg(context.archive_root.file_name().ok_or_else(|| {
@@ -1833,34 +1791,55 @@ fn prepare_host_issue_receipts(
     transaction: &PreparedArchiveTransaction,
 ) -> Result<Vec<PathBuf>, ArchiveError> {
     let context = &transaction.context;
-    let remote = source_remote(&context.source_root)
-        .map_err(|error| ArchiveError::new("source_identity_preflight_failed", error.to_string()))?;
-    let identity = normalize_remote(&remote)
-        .map_err(|error| ArchiveError::new("source_identity_preflight_failed", error.to_string()))?;
+    let remote = source_remote(&context.source_root).map_err(|error| {
+        ArchiveError::new("source_identity_preflight_failed", error.to_string())
+    })?;
+    let identity = normalize_remote(&remote).map_err(|error| {
+        ArchiveError::new("source_identity_preflight_failed", error.to_string())
+    })?;
     let Some(repository) = identity.strip_prefix("github.com/") else {
         return Ok(Vec::new());
     };
-    let destination = safe_archive_relative_path(&format!("feedback/issue-packets/published/{repository}"))?;
+    let destination =
+        safe_archive_relative_path(&format!("feedback/issue-packets/published/{repository}"))?;
     let runtime = archive_runtime_root(context)?;
     let boundary = RuntimeArtifactBoundary::for_source(&context.source_root, Some(&runtime), false)
         .map_err(|error| ArchiveError::new("private_feedback_spool_invalid", error))?;
-    let source = boundary.resolve(&Path::new("spool/private-feedback").join(&destination))
+    let source = boundary
+        .resolve(&Path::new("spool/private-feedback").join(&destination))
         .map_err(|error| ArchiveError::new("private_feedback_spool_invalid", error))?;
     match fs::symlink_metadata(&source) {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(error) => return Err(ArchiveError::new("private_feedback_spool_invalid", error.to_string())),
-        Ok(metadata) if metadata.is_dir() && !metadata.file_type().is_symlink() => {},
-        Ok(_) => return Err(ArchiveError::new("private_feedback_spool_invalid", "receipt directory")),
+        Err(error) => {
+            return Err(ArchiveError::new(
+                "private_feedback_spool_invalid",
+                error.to_string(),
+            ))
+        }
+        Ok(metadata) if metadata.is_dir() && !metadata.file_type().is_symlink() => {}
+        Ok(_) => {
+            return Err(ArchiveError::new(
+                "private_feedback_spool_invalid",
+                "receipt directory",
+            ))
+        }
     }
     let pairs = collect_eval_files(&boundary, &source, &destination)?;
     for (_, relative, bytes) in &pairs {
         let value: Value = serde_json::from_slice(bytes)
             .map_err(|_| ArchiveError::new("private_feedback_receipt_invalid", "receipt JSON"))?;
-        let number = value.get("number").and_then(Value::as_str).unwrap_or_default();
+        let number = value
+            .get("number")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
         if !agent_canon::issue_sync::valid_publication_receipt(&value)
             || value.get("repository").and_then(Value::as_str) != Some(repository)
-            || *relative != destination.join(format!("{number}.json")) {
-            return Err(ArchiveError::new("private_feedback_receipt_invalid", "receipt identity"));
+            || *relative != destination.join(format!("{number}.json"))
+        {
+            return Err(ArchiveError::new(
+                "private_feedback_receipt_invalid",
+                "receipt identity",
+            ));
         }
     }
     let (required, _) = prepare_immutable_archive_pairs(transaction, pairs)?;
@@ -2021,7 +2000,10 @@ fn command_sync(context: &ArchiveContext, options: &CommandOptions) -> Result<i3
     }
     if !issue_receipts.is_empty() {
         verify_remote_archive_readback(context, &receipt, &issue_receipts)?;
-        println!("RUNTIME_LOG_ARCHIVE_HOST_ISSUE_RECEIPTS={}", issue_receipts.len());
+        println!(
+            "RUNTIME_LOG_ARCHIVE_HOST_ISSUE_RECEIPTS={}",
+            issue_receipts.len()
+        );
     }
     drop(transaction);
     if include_main_evals {

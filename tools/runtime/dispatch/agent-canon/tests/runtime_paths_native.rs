@@ -24,12 +24,6 @@ fn run(source: &Path, runtime: &Path, action: &str, args: &[&str]) -> Output {
         "AGENT_CANON_PARENT_ROOT",
         "AGENT_CANON_CONTROL_PARENT_ROOT",
         "AGENT_CANON_TARGET_ROOT",
-        "AGENT_CANON_PARENT_ROOT_CAPABILITY",
-        "AGENT_CANON_TARGET_ROOT_CAPABILITY",
-        "AGENT_CANON_PARENT_ROOT_DEV",
-        "AGENT_CANON_PARENT_ROOT_INO",
-        "AGENT_CANON_TARGET_ROOT_DEV",
-        "AGENT_CANON_TARGET_ROOT_INO",
     ] {
         command.env_remove(key);
     }
@@ -205,7 +199,7 @@ fn symlinks_cannot_redirect_copy_write_or_cleanup() {
 }
 
 #[test]
-fn report_and_identity_readers_preserve_success_failure_and_counts() {
+fn report_reader_preserves_success_failure_and_counts() {
     let temp = temp();
     let source = temp.path().join("source");
     let runtime = temp.path().join("runtime");
@@ -229,34 +223,6 @@ fn report_and_identity_readers_preserve_success_failure_and_counts() {
             &["--input", input.to_str().unwrap()]
         )),
         "SECRET_SCAN_DETECT_SECRETS_FINDINGS=0"
-    );
-    fs::write(&input, r#"{"source_identity":"abc"}"#).unwrap();
-    okay(run(
-        &source,
-        &runtime,
-        "receipt-identity",
-        &[
-            "--input",
-            input.to_str().unwrap(),
-            "--expected-identity",
-            "abc",
-        ],
-    ));
-    assert_eq!(
-        run(
-            &source,
-            &runtime,
-            "receipt-identity",
-            &[
-                "--input",
-                input.to_str().unwrap(),
-                "--expected-identity",
-                "different"
-            ]
-        )
-        .status
-        .code(),
-        Some(2)
     );
     assert!(!runtime.exists());
 }

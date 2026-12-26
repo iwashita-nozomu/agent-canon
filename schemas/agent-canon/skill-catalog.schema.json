@@ -28,13 +28,6 @@
       "items": { "$ref": "#/$defs/nonEmptyString" },
       "uniqueItems": true
     },
-    "triggerGroups": {
-      "type": "array",
-      "items": {
-        "type": "array",
-        "items": { "$ref": "#/$defs/nonEmptyString" }
-      }
-    },
     "discovery": {
       "type": "object",
       "additionalProperties": false,
@@ -75,7 +68,6 @@
       "properties": {
         "stage_policy": { "enum": ["active", "deferred"] },
         "reason": { "$ref": "#/$defs/nonEmptyString" },
-        "triggers": { "$ref": "#/$defs/triggerGroups" },
         "capabilities": {
           "type": "array",
           "items": { "$ref": "#/$defs/capability" },

@@ -1,11 +1,9 @@
-//! Native runtime artifact identities and external projection bindings.
+//! Native runtime artifact identities.
 // @dependency-start
 // contract implementation
-// responsibility Groups native artifact identity and external binding implementations.
+// responsibility Exposes the native artifact identity implementation.
 // upstream design ../../../../../../agents/COMMUNICATION_PROTOCOL.md artifact identity schemas
 // downstream implementation artifact_identity.rs canonical bytes and Git source identity
-// downstream implementation external_artifact_binding.rs local-event projection acknowledgements
 // @dependency-end
 
 pub mod artifact_identity;
-pub mod external_artifact_binding;

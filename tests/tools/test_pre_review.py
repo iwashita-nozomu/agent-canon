@@ -17,11 +17,8 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = PROJECT_ROOT / "tools" / "validation" / "ci" / "runners" / "pre_review.sh"
 PATH_ENV_KEYS = {
     "AGENT_CANON_ACTIVE_REPOSITORY_ROOT",
-    "AGENT_CANON_CHILD_HANDOFF",
     "AGENT_CANON_CLI_TARGET_DIR",
     "AGENT_CANON_PARENT_ROOT",
-    "AGENT_CANON_PARENT_ROOT_DEV",
-    "AGENT_CANON_PARENT_ROOT_INO",
     "AGENT_CANON_TOOLS_HOME",
     "CARGO_HOME",
     "CARGO_TARGET_DIR",

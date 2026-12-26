@@ -9,31 +9,6 @@
 # @dependency-end
 version: 2
 
-# Workflow and role selections are guidance for the chosen route. Authority
-# and safety prohibitions remain with their canonical workflow/authority owners.
-review_activation_policy:
-  mode: candidate_only
-  owner_gate_cardinality: one_gate_per_replaceable_responsibility
-  review_dispatch_owner: change_reviewer
-  domain_validators:
-    - python_reviewer
-    - cpp_reviewer
-  domain_validator_mode: bounded_claims_only
-  specialist_activation: distinct_unresolved_claim_or_risk_only
-  task_default_specialists: candidate_only
-  default_review_packs: candidate_only
-  test_design:
-    activation: post_implementation_unresolved_oracle_or_failure_risk_only
-    test_plan_required: only_when_activation_required
-    existing_tests: evidence_not_first_edit_surface
-    checker_owned_properties: route_to_static_or_deterministic_checker
-    private_helpers_and_incidental_apis: do_not_freeze
-  validation:
-    owner_ref: "agents/canonical/CODEX_COMPLETION.md#6-validation"
-  artifacts:
-    empty_reviewer_or_template_files: do_not_materialize
-    selected_outputs_only: true
-
 # These are facts from the selected owner route, not prompt/size heuristics.
 execution_route_policy:
   singletons: [roots, owners, writers]
@@ -47,62 +22,13 @@ execution_route_policy:
       next_action: integrate_and_verify_requested_work
       commands: []
 
-role_topology_defaults:
-  role_families:
-    intake:
-      - requirements_organizer
-      - explorer
-      - execution_planner
-    planning:
-      - execution_planner
-      - plan_reviewer
-    design:
-      - detailed_designer
-      - detailed_design_reviewer
-      - document_flow_reviewer
-    implementation:
-      - worker
-      - spark_worker
-    integration:
-      - integration_executor
-    publication:
-      - publisher
-    test_design:
-      - test_designer
-    review:
-      - python_reviewer
-      - cpp_reviewer
-      - diff_triage_reviewer
-      - mathematical_correctness_reviewer
-      - reviewer
-      - ship_reviewer
-    perspective_review:
-      - reproducibility_reviewer
-      - artifact_reviewer
-      - benchmark_reviewer
-      - fair_data_reviewer
-      - ml_science_reviewer
-      - scientific_computing_reviewer
-    cross_cutting:
-      - terra
-    skill_evaluation:
-      - skill_evaluator
-  same_role_parallel_instances:
-    status: allowed_with_distinct_packets
-    identity_key: role_id+instance_id+agent_type
-    read_only: allowed_when_input_packets_or_review_focus_are_distinct
-    write_capable: allowed_only_for_worker_spark_worker_integration_executor
-    same_checkout_writers: sequential_reuse_after_owner_release_only
-    collision_policy: serialize_same_checkout_writers
-    parallel_writer_checkout_policy: lifecycle_selected_distinct_checkout_root
-    runtime_threads_are_cardinality_source: false
 math_intent_routes:
   mathematical_correction:
     id: mathematical_correction
     requires_math_intent: true
     activation: mathematical_or_numerical_correction_evidence
     owner_skill: computational-optimization
-    reviewer: mathematical_correctness_reviewer
+    reviewer: reviewer
 
 # Tasks select a family. Only the relevant skill supplies the procedure.
 workflow_families:
@@ -150,196 +76,49 @@ tasks:
   - id: T1
     name: local bug fix
     family: owner_bounded_change
-    specialists:
-      - python_reviewer
   - id: T2
     name: CI or flaky test fix
     family: owner_bounded_change
-    specialists:
-      - python_reviewer
   - id: T3
     name: docs and test sync
     family: scoped_change
-    specialists:
-      - scheduler
-      - schedule_reviewer
-      - docs_workflow_steward
-      - python_reviewer
   - id: T4
     name: research-backed implementation change
     family: research_driven_change
     math_intent_route: mathematical_correction
-    specialists:
-      - researcher
-      - research_reviewer
-      - scheduler
-      - schedule_reviewer
-      - experimenter
-      - experiment_reviewer
-      - report_reviewer
-      - python_reviewer
   - id: T5
     name: benchmark or experiment-driven optimization
     family: research_driven_change
     math_intent_route: mathematical_correction
-    specialists:
-      - researcher
-      - research_reviewer
-      - scheduler
-      - schedule_reviewer
-      - experimenter
-      - experiment_reviewer
-      - report_reviewer
-      - python_reviewer
   - id: T6
     name: large refactor
     skill: refactor-loop
     family: large_delivery
-    specialists:
-      - scheduler
-      - schedule_reviewer
-      - project_reviewer
-      - docs_workflow_steward
-      - python_reviewer
   - id: T7
     name: new feature or API delivery
     family: large_delivery
-    specialists:
-      - scheduler
-      - schedule_reviewer
-      - python_reviewer
   - id: T8
     name: environment, CI, Docker, or dependency update
     family: platform_and_environment
-    specialists:
-      - infra_steward
-      - infra_reviewer
-      - scheduler
-      - schedule_reviewer
-      - docs_workflow_steward
-      - python_reviewer
   - id: T9
     name: research workflow, artifact policy, or reporting policy change
     family: research_driven_change
-    specialists:
-      - scheduler
-      - schedule_reviewer
-      - researcher
-      - research_reviewer
-      - experimenter
-      - experiment_reviewer
-      - report_reviewer
-      - reproducibility_reviewer
-      - artifact_reviewer
   - id: T10
     name: academic paper, thesis chapter, or scholarly note
     skill: academic-writing
     family: research_driven_change
-    specialists:
-      - scheduler
-      - schedule_reviewer
-      - researcher
-      - research_reviewer
-      - report_reviewer
-      - citation_evidence_reviewer
-      - notation_definition_reviewer
-      - logic_gap_reviewer
   - id: T11
     name: repo-wide integrated delivery across code docs tools and runtime
     family: comprehensive_development
-    specialists:
-      - scheduler
-      - schedule_reviewer
-      - project_reviewer
-      - docs_workflow_steward
-      - prompt_config_reviewer
-      - python_reviewer
-      - infra_steward
-      - infra_reviewer
   - id: T12
-    name: agent workflow tooling, AgentCanon submodule flow, or canon rearchitecture
+    name: agent workflows, tools, or distribution changes
     family: comprehensive_development
-    specialists:
-      - scheduler
-      - schedule_reviewer
-      - project_reviewer
-      - docs_workflow_steward
-      - prompt_config_reviewer
   - id: T13
     name: adaptive tuning exploration and experiment-driven improvement loop
     family: adaptive_improvement_loop
-    specialists:
-      - researcher
-      - research_reviewer
-      - scheduler
-      - schedule_reviewer
-      - experimenter
-      - experiment_reviewer
-      - report_reviewer
-      - python_reviewer
-      - reproducibility_reviewer
-      - artifact_reviewer
   - id: T14
     name: explicit empirical skill evaluation
     family: skill_evaluation
-    specialists:
-      - skill_evaluator
   - id: T15
     name: explicit IssueWorker feedback publication and Issue reorganization (publisher)
     family: issue_worker_publication
-    specialists:
-      - publisher
-
-review_packs:
-  - id: research_perspective_review
-    name: Research Perspective Review
-    specialists:
-      - reproducibility_reviewer
-      - scientific_computing_reviewer
-      - benchmark_reviewer
-      - artifact_reviewer
-      - fair_data_reviewer
-      - ml_science_reviewer
-    optional_for_tasks:
-      - T4
-      - T5
-      - T9
-      - T13
-    when: full research perspective review is explicitly requested, or triage shows methodology, benchmark, FAIR-data, ML-science, or scientific-computing risk
-  - id: research_perspective_triage
-    name: Research Perspective Triage
-    specialists:
-      - reproducibility_reviewer
-      - artifact_reviewer
-    optional_for_tasks:
-      - T4
-      - T5
-      - T9
-      - T13
-    when: experiment logs, runtime artifacts, or reporting evidence need a minimum reproducibility and artifact-readiness check before selecting extra perspective reviewers
-  - id: academic_writing_review
-    name: Academic Writing Review
-    specialists:
-      - citation_evidence_reviewer
-      - notation_definition_reviewer
-      - logic_gap_reviewer
-    optional_for_tasks:
-      - T10
-      - T4
-      - T5
-      - T9
-    when: paper-like writing, thesis prose, symbol-dense text, or claim-heavy academic exposition needs separate citation/evidence, notation, and logic review
-  - id: repo_integration_review
-    name: Repo Integration Review
-    specialists:
-      - project_reviewer
-      - docs_workflow_steward
-      - python_reviewer
-    optional_for_tasks:
-      - T11
-      - T3
-      - T6
-      - T7
-      - T8
-      - T12
-    when: repo-wide delivery needs integration review across code, docs, workflow, and runtime surfaces

@@ -28,11 +28,10 @@ sessions. Invoke native analysis tools directly in their owner environment.
 ./bootstrap.sh --control-parent-root <authorized-root> uninstall
 ```
 
-Use `sync` for source/native updates and archive
-delivery. The Linux/WSL systemd user timer invokes that host operation; no
-resident is created. Without systemd, sync is explicit. Use the selected
-native evaluator and [archive owner](runtime-log-archive.md), instead of
-bootstrap, for evaluation and publication.
+`sync` updates the managed checkout from `origin/main`, installs the latest
+native release and delivers pending logs. The Linux/WSL user timer runs this
+same command. For a chosen source checkout, use `--repository-root PATH`.
+[Eval collection and publication](runtime-log-archive.md) use their native owners.
 
 ## Install source transition
 

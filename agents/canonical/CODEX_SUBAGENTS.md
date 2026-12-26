@@ -3,7 +3,6 @@
 contract agent-runtime
 responsibility Documents Codex Subagents for this repository.
 upstream design ../task_catalog.yaml task routing catalog
-upstream design ../agents_config.json permanent team role ownership and artifact policy
 upstream design ../skills/agent-orchestration.md canonical validation trust boundary owner
 upstream design ../skills/subagent-bootstrap.md selected model and assignment continuation
 upstream design ../../documents/codex/prompt-skill-evaluation-checklist.md empirical evaluation packet and report contract
@@ -16,10 +15,10 @@ downstream implementation ../../.codex/config.toml Codex runtime config consumes
 # Codex Subagents
 
 [委譲の判断](../skills/agent-orchestration.md#delegation-selection)は依頼全体と
-必要な専門性に基づきます。担当範囲と書き込み権限は
-[役割の定義](../agents_config.json)、モデルと推論強度は
-[モデル設定](../../.codex/README.md#model-settings)、実行環境の登録と上限は
-[Codex設定](../../.codex/config.toml)を参照します。
+必要な専門性に基づきます。[Codex の登録](../../.codex/config.toml)には各役割の説明と同時実行の上限、
+[モデル設定](../model_profiles.toml)にはモデル、推論強度と役割ごとの指示があります。
+権限は現在の実行環境と利用者の許可に従います。レビュー担当は読み取りに徹し、
+実装、統合、公開はそれぞれ委ねられた範囲で行います。
 
 ## Role selection by need
 

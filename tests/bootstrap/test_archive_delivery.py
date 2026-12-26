@@ -21,6 +21,7 @@ def run_adapter(tmp_path: Path, script: str) -> subprocess.CompletedProcess[str]
         ["bash", "-c", f"source {shlex.quote(str(ADAPTER))}\n{script}"],
         env={
             **os.environ,
+            "HOME": str(tmp_path),
             "AGENT_CANON_NATIVE_BIN": "",
             "AGENT_CANON_CLI": "",
             "AGENT_CANON_STATE_ROOT": str(state),
@@ -36,58 +37,26 @@ def run_adapter(tmp_path: Path, script: str) -> subprocess.CompletedProcess[str]
 
 
 @pytest.mark.parametrize("fetch_status", [0, 1])
-@pytest.mark.parametrize("resident_running", [False, True])
 def test_source_sync_attempts_pending_delivery_independently(
-    tmp_path: Path, fetch_status: int, resident_running: bool
+    tmp_path: Path, fetch_status: int
 ) -> None:
-    """Host delivery is independent of source sync; do not open a legacy resident."""
+    """Pending logs are delivered even when fetching the source fails."""
     archive_cli = tmp_path / "tools/bin/agent-canon"
     archive_cli.parent.mkdir(parents=True)
     archive_cli.write_text(
         "#!/usr/bin/env bash\n"
         "if [[ ${1:-} == --version ]]; then exit 0; fi\n"
         "[[ ${1:-} == runtime-log-archive-git ]] || exit 98\n"
-        "printf 'hook-sync\\n' >> \"$TEST_CALLS\"\n",
+        "printf 'archive-sync\\n' >> \"$TEST_CALLS\"\n",
         encoding="utf-8",
     )
     archive_cli.chmod(0o755)
     result = run_adapter(
         tmp_path,
         r"""
-command_args=(sync --install-root "$AGENT_CANON_REPOSITORY_ROOT")
 _agent_canon_source_sync_write() { :; }
-_agent_canon_image_reference() { AGENT_CANON_IMAGE_REF=fixture; }
-_agent_canon_image() { AGENT_CANON_IMAGE_REF=fixture; }
-_agent_canon_replace_resident_locked() { :; }
-_agent_canon_scheduler_locked() { :; }
 _agent_canon_install_global_links() { :; }
 _agent_canon_update_native_cli() { :; }
-_agent_canon_use_active_image() { :; }
-_agent_canon_container_name() { printf 'fixture-container'; }
-_agent_canon_ensure_container() { printf 'fixture-container'; }
-_agent_canon_init_state_volume() { :; }
-_agent_canon_volume_copy() {
-  case "$1:$2" in
-    list:eval) printf 'run-1\n' ;;
-    export:eval) printf 'eval-export %s\n' "$4" >> "$TEST_CALLS" ;;
-    *) return 99 ;;
-  esac
-}
-_agent_canon_archive_eval_sync() {
-  printf 'eval-sync %s\n' "$1" >> "$TEST_CALLS"
-}
-_agent_canon_private_feedback_sync() {
-  printf 'feedback-sync\n' >> "$TEST_CALLS"
-}
-if [[ RESIDENT_RUNNING == true ]]; then
-  mkdir -p "$AGENT_CANON_RUNTIME_ROOT/host-state"
-  touch "$AGENT_CANON_RUNTIME_ROOT/host-state/active-image.tsv"
-fi
-fixture_docker() {
-  [[ "$1 $2 $3" == "container inspect --format" ]] || return 99
-  printf '%s\n' RESIDENT_RUNNING
-}
-AGENT_CANON_DOCKER_CMD=fixture_docker
 git() {
   case "$3" in
     fetch) return FETCH_STATUS ;;
@@ -97,12 +66,10 @@ git() {
   esac
 }
 _agent_canon_sync_operation
-""".replace("FETCH_STATUS", str(fetch_status)).replace(
-            "RESIDENT_RUNNING", "true" if resident_running else "false"
-        ),
+""".replace("FETCH_STATUS", str(fetch_status)),
     )
     calls = tmp_path / "calls"
     assert calls.exists(), result.stderr
-    expected = ["hook-sync"]
+    expected = ["archive-sync"]
     assert calls.read_text().splitlines() == expected
     assert result.returncode == (0 if fetch_status == 0 else 2), result.stderr

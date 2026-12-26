@@ -153,7 +153,7 @@ forbidden_route = [
   "let a reviewer or artifact-only role edit repository files or treat role metadata as expanded task authority",
 ]
 linked_rules = [
-  "agents/agents_config.json",
+  ".codex/config.toml",
   "agents/model_profiles.toml",
   "agents/canonical/CODEX_SUBAGENTS.md",
 ]

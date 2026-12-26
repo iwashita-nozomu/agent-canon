@@ -2,7 +2,7 @@
 // contract implementation
 // responsibility Loads the canonical role/profile registry and generates/checks executable and consumer-static role views.
 // upstream design ../../../../../../agents/model_profiles.toml canonical model/profile registry and static instruction projections
-// upstream design ../../../../../../agents/agents_config.json logical role mappings (read only)
+// upstream implementation ../../../../../../.codex/config.toml supplies registered role IDs and descriptions
 // upstream design ../../../../../../.codex/config.toml registered role descriptions and context settings
 // downstream implementation ./mod.rs evaluate-codex-agent-roles generation and readback CLI
 // downstream implementation ../../../../../../tests/agent_tools/test_model_profile_registry.py native generation and drift oracle
@@ -12,7 +12,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 
-use serde_json::{json, Value as JsonValue};
+use serde_json::json;
 use sha2::{Digest, Sha256};
 use toml_edit::{DocumentMut, Item, TableLike};
 
@@ -76,8 +76,6 @@ pub(super) struct ModelProfile {
     model_alias: String,
     pub(super) model: String,
     pub(super) reasoning_effort: String,
-    allowed_context: Vec<String>,
-    forbidden_context: Vec<String>,
     role_template: String,
     role_instructions: Vec<InstructionClause>,
 }
@@ -86,7 +84,6 @@ pub(super) struct ModelProfile {
 pub(super) struct ModelProfileRegistry {
     profile_bindings: BTreeMap<String, String>,
     role_instruction_templates: BTreeMap<String, Vec<InstructionClause>>,
-    standalone_role_metadata: BTreeSet<String>,
     profiles: BTreeMap<String, ModelProfile>,
 }
 
@@ -102,7 +99,6 @@ impl ModelProfileRegistry {
                 "registry_version",
                 "role_profile_bindings",
                 "role_instruction_templates",
-                "standalone_role_metadata",
                 "model_profiles",
             ],
             "registry",
@@ -144,11 +140,6 @@ impl ModelProfileRegistry {
             ));
         }
 
-        let standalone_role_metadata = parse_standalone_metadata(required_item(
-            document.as_table(),
-            "standalone_role_metadata",
-            "registry",
-        )?)?;
         let profiles = parse_model_profiles(required_item(
             document.as_table(),
             "model_profiles",
@@ -169,7 +160,6 @@ impl ModelProfileRegistry {
         Ok(Self {
             profile_bindings,
             role_instruction_templates,
-            standalone_role_metadata,
             profiles,
         })
     }
@@ -192,30 +182,23 @@ impl ModelProfileRegistry {
         self.by_profile(profile_id)
     }
 
-    pub(super) fn generate_consumer_static_role_views(
+    pub(super) fn generate_role_views(
         &self,
         root: &Path,
+        projection: &str,
     ) -> Result<BTreeMap<String, GeneratedRoleView>, String> {
-        let mut team_roles = team_role_ids(root)?;
-        if !team_roles.is_disjoint(&self.standalone_role_metadata) {
-            return Err("role_projection:standalone_metadata_overlaps_team_binding".to_owned());
+        if !matches!(projection, "live" | "consumer-static") {
+            return Err(format!(
+                "role_projection:unsupported_projection:{projection}"
+            ));
         }
-        team_roles.extend(self.standalone_role_metadata.iter().cloned());
-
         let descriptions = registered_role_descriptions(root)?;
-        let context_settings = context_settings(root)?;
-        if !team_roles.iter().eq(descriptions.keys())
-            || self
-                .profile_bindings
-                .keys()
-                .cloned()
-                .collect::<BTreeSet<_>>()
-                != team_roles
-        {
+        if self.profile_bindings.keys().ne(descriptions.keys()) {
             return Err("role_projection:binding_registration_set_mismatch".to_owned());
         }
+        let context_settings = context_settings(root)?;
         let mut result = BTreeMap::new();
-        for role_id in team_roles {
+        for (role_id, description) in descriptions {
             let profile = self.profile_for_role(&role_id)?;
             let mut clauses = profile.role_instructions.clone();
             clauses.extend(
@@ -232,10 +215,17 @@ impl ModelProfileRegistry {
             }
             clauses
                 .sort_by(|left, right| (left.priority, &left.id).cmp(&(right.priority, &right.id)));
+            let live = projection == "live" && role_id != "skill_evaluator";
             let mut base_prompt = clauses
                 .iter()
-                .map(consumer_static_clause)
-                .collect::<Result<Vec<_>, _>>()?
+                .map(|clause| {
+                    if live {
+                        Ok(clause.text.clone())
+                    } else {
+                        consumer_static_clause(clause)
+                    }
+                })
+                .collect::<Result<Vec<_>, String>>()?
                 .join(" ");
             append_delegation_instruction(&mut base_prompt, &role_id);
             let rendered_instructions = format_role_template(
@@ -249,7 +239,7 @@ impl ModelProfileRegistry {
             let view = GeneratedRoleView {
                 role_id: role_id.clone(),
                 name: role_id.clone(),
-                description: descriptions[&role_id].clone(),
+                description,
                 nickname_candidates: vec![role_id.clone()],
                 rendered_instructions,
                 model: profile.model.clone(),
@@ -264,50 +254,6 @@ impl ModelProfileRegistry {
             return Err("generated_role_views:empty".to_owned());
         }
         Ok(result)
-    }
-
-    pub(super) fn generate_role_views(
-        &self,
-        root: &Path,
-        projection: &str,
-    ) -> Result<BTreeMap<String, GeneratedRoleView>, String> {
-        if !matches!(projection, "live" | "consumer-static") {
-            return Err(format!(
-                "role_projection:unsupported_projection:{projection}"
-            ));
-        }
-        let mut views = self.generate_consumer_static_role_views(root)?;
-        if projection == "live" {
-            for (role_id, view) in &mut views {
-                if role_id == "skill_evaluator" {
-                    continue;
-                }
-                let profile = self.profile_for_role(role_id)?;
-                let mut clauses = profile.role_instructions.clone();
-                clauses.extend(
-                    self.role_instruction_templates
-                        .get(role_id)
-                        .cloned()
-                        .unwrap_or_default(),
-                );
-                clauses.sort_by(|left, right| {
-                    (left.priority, &left.id).cmp(&(right.priority, &right.id))
-                });
-                let mut base_prompt = clauses
-                    .iter()
-                    .map(|clause| clause.text.as_str())
-                    .collect::<Vec<_>>()
-                    .join(" ");
-                append_delegation_instruction(&mut base_prompt, role_id);
-                view.rendered_instructions = format_role_template(
-                    &profile.role_template,
-                    role_id,
-                    &profile.model_alias,
-                    &base_prompt,
-                )?;
-            }
-        }
-        Ok(views)
     }
 }
 
@@ -461,23 +407,7 @@ fn parse_model_profiles(item: &Item) -> Result<BTreeMap<String, ModelProfile>, S
                 "model_alias",
                 "model",
                 "reasoning_effort",
-                "owner",
-                "capabilities",
-                "allowed_context",
-                "forbidden_context",
-                "return_schema_id",
-                "checkpoint_policy",
-                "continuation_policy",
-                "projection_digest",
                 "role_template",
-                "prompt_capsule_schema_id",
-                "prompt_capsule_template",
-                "prompt_capsule_required_context",
-                "close_skill_id",
-                "close_tool_id",
-                "close_tool_argument_schema_id",
-                "close_tool_failure_schema_id",
-                "close_tool_target_binding",
                 "role_instructions",
             ],
             &format!("model_profiles[{index}]"),
@@ -500,16 +430,6 @@ fn parse_model_profiles(item: &Item) -> Result<BTreeMap<String, ModelProfile>, S
                 "role_template",
                 &format!("model_profiles[{index}].role_template"),
             )?,
-            allowed_context: table_string_array(
-                table,
-                "allowed_context",
-                &format!("model_profiles[{index}].allowed_context"),
-            )?,
-            forbidden_context: table_string_array(
-                table,
-                "forbidden_context",
-                &format!("model_profiles[{index}].forbidden_context"),
-            )?,
             role_instructions: parse_clause_array(
                 table.get("role_instructions").ok_or_else(|| {
                     format!(
@@ -520,19 +440,6 @@ fn parse_model_profiles(item: &Item) -> Result<BTreeMap<String, ModelProfile>, S
                 &format!("model_profile:{} .role_instructions", profile_id(table)),
             )?,
         };
-        table_string_array(
-            table,
-            "capabilities",
-            &format!("model_profiles[{index}].capabilities"),
-        )?;
-        table_string(table, "owner", &format!("model_profiles[{index}].owner"))?;
-        if profile
-            .allowed_context
-            .iter()
-            .any(|value| profile.forbidden_context.contains(value))
-        {
-            return Err(format!("model_profile:{}:context_overlap", profile.id));
-        }
         if profile.role_instructions.is_empty() {
             return Err(format!(
                 "model_profile:{}:missing_role_instructions",
@@ -660,93 +567,6 @@ fn parse_clause_array(item: &Item, label: &str) -> Result<Vec<InstructionClause>
         });
     }
     result.sort_by(|left, right| (left.priority, &left.id).cmp(&(right.priority, &right.id)));
-    Ok(result)
-}
-
-fn parse_standalone_metadata(item: &Item) -> Result<BTreeSet<String>, String> {
-    let table = item
-        .as_table_like()
-        .ok_or_else(|| "standalone_role_metadata:must_be_mapping".to_owned())?;
-    let mut result = BTreeSet::new();
-    for (role_id, value) in table.iter() {
-        let metadata = value
-            .as_table_like()
-            .ok_or_else(|| format!("standalone_role_metadata.{role_id}:must_be_mapping"))?;
-        validate_exact_fields(
-            metadata,
-            &["logical_role_id", "role_contract_ref"],
-            &format!("standalone_role_metadata.{role_id}"),
-        )?;
-        let role_contract_ref = table_string(
-            metadata,
-            "role_contract_ref",
-            &format!("standalone_role_metadata.{role_id}.role_contract_ref"),
-        )?;
-        let expected_ref = format!("agents/model_profiles.toml#standalone_role_metadata.{role_id}");
-        if role_contract_ref != expected_ref {
-            return Err(format!(
-                "standalone_role_metadata.{role_id}.role_contract_ref:must_resolve"
-            ));
-        }
-        let logical_role_id = table_string(
-            metadata,
-            "logical_role_id",
-            &format!("standalone_role_metadata.{role_id}.logical_role_id"),
-        )?;
-        if logical_role_id != role_id {
-            return Err(format!(
-                "standalone_role_metadata.{role_id}.logical_role_id:must_match_key"
-            ));
-        }
-        result.insert(role_id.to_owned());
-    }
-    Ok(result)
-}
-
-fn team_role_ids(root: &Path) -> Result<BTreeSet<String>, String> {
-    let path = root.join("agents/agents_config.json");
-    let data: JsonValue = serde_json::from_slice(
-        &fs::read(&path).map_err(|error| format!("agents_config:unreadable:{error}"))?,
-    )
-    .map_err(|error| format!("agents_config:unreadable:{error}"))?;
-    let object = data
-        .as_object()
-        .ok_or_else(|| "agents_config:must_be_mapping".to_owned())?;
-    let mut result = BTreeSet::new();
-    for section in ["always_on_roles", "specialist_roles"] {
-        let entries = object
-            .get(section)
-            .and_then(JsonValue::as_array)
-            .ok_or_else(|| format!("agents_config:{section}:must_be_list"))?;
-        for (index, entry) in entries.iter().enumerate() {
-            let entry = entry
-                .as_object()
-                .ok_or_else(|| format!("agents_config:{section}[{index}]:must_be_mapping"))?;
-            entry
-                .get("id")
-                .and_then(JsonValue::as_str)
-                .filter(|value| !value.is_empty())
-                .ok_or_else(|| format!("agents_config:{section}[{index}].id:must_be_text"))?;
-            let Some(agent_ids_value) = entry.get("codex_agents") else {
-                continue;
-            };
-            if agent_ids_value.is_null() {
-                continue;
-            }
-            let agent_ids = agent_ids_value
-                .as_array()
-                .ok_or_else(|| format!("agents_config:{section}[{index}].codex_agents:invalid"))?;
-            for agent_id in agent_ids {
-                let agent_id = agent_id
-                    .as_str()
-                    .filter(|value| !value.is_empty())
-                    .ok_or_else(|| {
-                        format!("agents_config:{section}[{index}].codex_agents:invalid")
-                    })?;
-                result.insert(agent_id.to_owned());
-            }
-        }
-    }
     Ok(result)
 }
 
@@ -920,31 +740,6 @@ fn validate_exact_fields(
     } else {
         Err(format!("{label}:unknown_fields:{}", unknown.join(",")))
     }
-}
-
-fn table_string_array(
-    table: &dyn TableLike,
-    key: &str,
-    label: &str,
-) -> Result<Vec<String>, String> {
-    let values = table
-        .get(key)
-        .and_then(Item::as_array)
-        .ok_or_else(|| format!("{label}:must_be_string_list"))?;
-    let result = values
-        .iter()
-        .map(|value| {
-            value
-                .as_str()
-                .filter(|value| !value.is_empty())
-                .map(str::to_owned)
-                .ok_or_else(|| format!("{label}:must_be_string_list"))
-        })
-        .collect::<Result<Vec<_>, _>>()?;
-    if result.iter().collect::<BTreeSet<_>>().len() != result.len() {
-        return Err(format!("{label}:duplicate"));
-    }
-    Ok(result)
 }
 
 fn string_table(item: &Item, label: &str) -> Result<BTreeMap<String, String>, String> {
