@@ -2,7 +2,6 @@
 // contract implementation
 // responsibility Exports bounded Codex history, SQLite, and session summaries to the external runtime archive.
 // upstream design ../../../../../documents/runtime/runtime-log-archive.md owns the archive path and privacy contract
-// upstream implementation hook_event_log.rs owns the UTC timestamp and shared archive path slug
 // upstream implementation eval_archive_paths.rs owns external archive paths and source marker resolution
 // upstream implementation log_repository_identity.rs owns source-repository archive keys
 // upstream implementation runtime_boundary.rs owns safe external-runtime path resolution and append locking
@@ -16,7 +15,7 @@
 // downstream implementation ../../../../../tests/agent_tools/test_export_codex_runtime_summary.py preserves independent raw-input scenarios
 // @dependency-end
 
-use crate::hook_event_log::{safe_slug, utc_now};
+use crate::eval_archive_paths::safe_slug;
 use crate::log_repository_identity::{repo_log_key, UNIDENTIFIED_SOURCE};
 use crate::path_expansion::expand_user_path;
 use crate::path_resolution::{python_glob_paths, resolve_non_strict};
@@ -642,7 +641,7 @@ fn codex_runtime_summary_path(
 ) -> Result<PathBuf, String> {
     Ok(codex_runtime_summary_dir(active_root, canon_root)?
         .join(CODEX_CHAT_DIRECTORY)
-        .join(runtime_path_slug(thread_id))
+        .join(safe_slug(thread_id))
         .join(format!(
             "summary-{}.jsonl",
             agent_canon_git_commit_key(canon_root)
@@ -728,15 +727,27 @@ fn agent_canon_git_commit_key(canon_root: &Path) -> String {
     if head.is_empty() {
         "no-git-head".to_owned()
     } else {
-        runtime_path_slug(&head[..head.len().min(GIT_COMMIT_KEY_LENGTH)])
+        safe_slug(&head[..head.len().min(GIT_COMMIT_KEY_LENGTH)])
     }
 }
 
-fn runtime_path_slug(value: &str) -> String {
-    if !value.bytes().any(|byte| byte.is_ascii_alphanumeric()) {
-        return "unknown".to_owned();
+fn utc_now() -> String {
+    let now = OffsetDateTime::now_utc();
+    let mut timestamp = format!(
+        "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}",
+        now.year(),
+        now.month() as u8,
+        now.day(),
+        now.hour(),
+        now.minute(),
+        now.second()
+    );
+    let microseconds = now.nanosecond() / 1_000;
+    if microseconds > 0 {
+        timestamp.push_str(&format!(".{microseconds:06}"));
     }
-    safe_slug(value)
+    timestamp.push('Z');
+    timestamp
 }
 
 fn repo_key(source_root: &Path) -> Result<String, String> {

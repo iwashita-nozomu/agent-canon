@@ -4,7 +4,6 @@
 // upstream design ../../../../../agents/skills/README.md defines the `$skill-name` invocation syntax.
 // upstream implementation ./python_json.rs owns Python-compatible prompt strings.
 // downstream implementation ./catalog/skill_routes.rs selects explicitly requested Skills.
-// downstream implementation ./prompt_classifier.rs separates requested Skills from inferred candidates.
 // @dependency-end
 //! Shared recognition of explicit public Skill requests and plain references.
 
@@ -55,32 +54,6 @@ pub fn classify_skill_references(prompt: &JsonString, catalog_ids: &[String]) ->
         }
     }
     references
-}
-
-/// Remove catalog IDs before phrase inference so a name-only mention is not a candidate.
-pub fn strip_catalog_skill_names(prompt: &JsonString, catalog_ids: &[String]) -> JsonString {
-    let mut text = prompt_text(prompt).to_ascii_lowercase();
-    for skill in catalog_ids {
-        if !valid_skill_id(skill) {
-            continue;
-        }
-        let folded_skill = skill.to_ascii_lowercase();
-        let mut cursor = 0;
-        while let Some(relative_start) = text[cursor..].find(&folded_skill) {
-            let start = cursor + relative_start;
-            let end = start + folded_skill.len();
-            cursor = end;
-            let before = text[..start].chars().next_back();
-            let after = text[end..].chars().next();
-            if before.is_some_and(is_skill_word_character)
-                || after.is_some_and(is_skill_word_character)
-            {
-                continue;
-            }
-            text.replace_range(start..end, &" ".repeat(folded_skill.len()));
-        }
-    }
-    JsonString::from_text(&text)
 }
 
 fn prompt_text(prompt: &JsonString) -> String {

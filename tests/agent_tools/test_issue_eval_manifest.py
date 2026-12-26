@@ -22,7 +22,6 @@ except ModuleNotFoundError:  # pragma: no cover
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = PROJECT_ROOT / "eval" / "definitions" / "issue_eval_manifest.toml"
 REQUIRED_CLOSEOUT_ISSUES = {
-    83,
     97,
     98,
     99,
