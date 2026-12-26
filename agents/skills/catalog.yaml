@@ -188,9 +188,9 @@ skill_families:
     discovery:
       description: "Choose code placement, module boundaries and consolidation."
   - id: refactor-loop
-    purpose: Simplify a system by tracing what each part contributes to the required outcome.
+    purpose: Simplify a system by removing obsolete work and consolidating required behavior where its guarantees hold.
     discovery:
-      description: "Simplify code, configuration, workflows and docs. Trace what can be removed or shared."
+      description: "Simplify code, settings, workflows and docs. Decide what to remove, merge in whole or in part, or keep separate."
     routing:
       stage_policy: active
       reason: the task simplifies a system, removes unused work or merges shared decisions

@@ -1,6 +1,6 @@
 ---
 name: refactor-loop
-description: "Simplify code, configuration, workflows and docs. Trace what can be removed or shared."
+description: "Simplify code, settings, workflows and docs. Decide what to remove, merge in whole or in part, or keep separate."
 ---
 
 <!--

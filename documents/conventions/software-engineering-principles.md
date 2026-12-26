@@ -76,7 +76,7 @@ downstream design ../../documents/notes/knowledge/coding_decision_methods.md ext
 
 ### SEP-06 KISS
 
-標準・既存API・採用済み依存を優先し、改修では根本原因から削除・置換を先に比べます。比較するのは差分行数ではなく、移行後に維持する公開面・状態・依存・不変条件・検証です。導出できる重複状態や不正状態を減らし、浮動小数点・副作用・順序が関わる同値変形の成立条件を示します。失敗対処・移行・検証は省きません。[RC-09](../design/responsibility-cleanup.md#duplicate-implementation-retirement)参照。
+標準・既存 API・採用済み依存を優先し、根本原因から削除・統合・置換を検討します。移行後に維持する公開面・状態・依存・不変条件・検証で全体の単純さを判断します。導出できる重複状態や不正状態を減らし、浮動小数点・副作用・順序が関わる同値変形の成立条件を示します。失敗対処・移行・検証を含めます。[RC-09](../design/responsibility-cleanup.md#duplicate-implementation-retirement)参照。
 
 #### Workload and scale before mechanism
 
@@ -92,11 +92,11 @@ downstream design ../../documents/notes/knowledge/coding_decision_methods.md ext
 
 ### SEP-08 DRY and abstraction admission
 
-同じ意味・契約・不変条件・失敗処理を複製しません。似た文言・処理・式だけでは統合せず、現に複数の利用側または安定した外部境界があり、責務と検証を明確にできるときに抽象化します。フラグで利用側の意味の差を戻さず、別実装を残すなら単位・停止条件・状態責務などの差を示します。既存責務で満たせない場合だけ新設し、単なる専用ラッパーは追加しません。[命名規約](../rule/naming.md)参照。
+既存の処理への統合は利用側が一つでも検討します。同じ理由で変わる規則は一か所に置き、単位・停止条件・状態の管理など固有の差は該当箇所に残します。新しい共通層を設けるのは、複数の利用側か安定した外部境界があり、責務と検証方法が明確な場合です。[命名規約](../rule/naming.md)参照。
 
 #### Reuse feasibility support
 
-設計・引継ぎ前の `reuse_survey` では、解決済みの依存版で公開APIと設定を確認し、引数・戻り値・呼出順に要求を割り当てます。型・意味・単位・順序・寿命・失敗・権限の前提が合う既存保証は再利用します。直接利用、設定、最小変換、既存所有者の拡張を先に試し、仕様・実装・失敗から不足を示せた場合だけ独立実装を選びます。観測例と全入力の保証を分け、接続と変わる契約だけを検証し、採否と証拠を同じ設計節に残します。主要契約の変更は [Decision Order](../../agents/skills/agent-orchestration.md#decision-order) に従います。
+採用版の公開 API と利用側を照らし、型・意味・単位・順序・寿命・失敗時の挙動・権限を確かめます。直接利用、設定、最小限の変換、既存実装の拡張で担える範囲と、独立実装が必要な差を見極めます。観測例と全入力への保証を区別し、接続と変わる契約を検証します。主要契約の変更は [Decision Order](../../agents/skills/agent-orchestration.md#decision-order) に従います。
 
 ## 4. 変更単位と完全性
 

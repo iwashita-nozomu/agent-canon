@@ -19,7 +19,7 @@ downstream design ../../.codex/personal/skills/codex-task-workflow/SKILL.md runt
 
 ## Implementation and deletion
 
-[実装の正本](../canonical/CODEX_IMPLEMENTATION.md#design-integrity-gate)で変更先を決め、[既存の仕組みで省ける処理](refactor-loop.md#削減の判断)を見極めます。[差分](change-review.md#procedure)を利用側から見直します。
+[削除・統合の余地](refactor-loop.md#削減の判断)を含めて[変更先と理由](../canonical/CODEX_IMPLEMENTATION.md#design-integrity-gate)を決め、[差分](change-review.md#procedure)を利用側から見直します。
 
 ### MVP
 
