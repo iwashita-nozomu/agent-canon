@@ -1,6 +1,6 @@
 use super::EvalReport;
 use crate::runtime_boundary::RuntimeArtifactBoundary;
-use rustpython_ast::bigint::BigInt;
+use num_bigint::BigInt;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};

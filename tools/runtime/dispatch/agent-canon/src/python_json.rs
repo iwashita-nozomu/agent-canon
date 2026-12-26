@@ -896,7 +896,7 @@ fn discard_json_values(values: impl IntoIterator<Item = JsonValue>) {
 }
 
 pub fn python_float(value: f64) -> String {
-    rustpython_ast::Constant::Float(value).to_string()
+    rustpython_literal::float::to_string(value)
 }
 
 pub fn json_float(value: f64) -> String {

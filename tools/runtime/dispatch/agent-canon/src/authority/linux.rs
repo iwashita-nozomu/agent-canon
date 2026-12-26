@@ -2910,11 +2910,7 @@ fn write_canonical_value(value: &Value, output: &mut Vec<u8>) {
             let number = value
                 .as_f64()
                 .expect("serde_json guarantees f64 for an f64 Number");
-            output.extend_from_slice(
-                rustpython_ast::Constant::Float(number)
-                    .to_string()
-                    .as_bytes(),
-            );
+            output.extend_from_slice(crate::python_json::python_float(number).as_bytes());
         }
         Value::Number(value) => output.extend_from_slice(value.to_string().as_bytes()),
         Value::String(value) => write_json_string(value, output),
