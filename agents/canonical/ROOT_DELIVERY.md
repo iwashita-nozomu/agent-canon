@@ -17,7 +17,7 @@ upstream design ../internal-routines/verification-result-structuring.md verifica
 
 ## Continuation and blockers
 
-[完了条件](CODEX_COMPLETION.md#completion-readiness)まで進め、調査後も残る判断だけを尋ね、独立作業は続けます。
+[完了条件](CODEX_COMPLETION.md#completion-readiness)まで進めます。行き詰まったら、最後に得た事実から前提と方法を見直し、別の手段を実行します。依存先の完了待ちには通知を使い、独立した作業を続けます。調査後も利用者の判断や権限が必要な点は、根拠と影響を添えて尋ねます。
 
 ## Result reporting
 

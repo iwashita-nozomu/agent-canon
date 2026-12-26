@@ -22,6 +22,7 @@ AGENT_CANON_CLI = Path(
     os.environ.get("AGENT_CANON_CLI", str(ROOT / "tools/bin/agent-canon"))
 )
 ROUTER = AGENT_CANON_CLI
+ROUTES = yaml.safe_load((ROOT / "agents/task_catalog.yaml").read_text())["execution_route_policy"]["routes"]
 RISK_VALUES = ("routine", "focused", "profile", "shared", "large")
 
 
@@ -70,7 +71,7 @@ def test_document_and_code_tasks_use_the_bounded_route(context, oracle):
     result = decide_execution(ROOT, {**context, "validation": oracle})
     assert result == {
         "execution_route": "bounded_fast_path",
-        "next_action": "report_selected_results_and_publication_readback",
+        "next_action": ROUTES["bounded_fast_path"]["next_action"],
         "commands": [],
         "selected_validation": oracle,
         "verification_status": "pending",
@@ -84,7 +85,7 @@ def test_real_edge_or_resumption_selects_existing_coordination(context, reason):
     result = decide_execution(ROOT, {**context, "coordination": [reason]})
     assert result == {
         "execution_route": "coordination",
-        "next_action": "coordinate_with_native_codex_and_report_results",
+        "next_action": ROUTES["coordination"]["next_action"],
         "commands": [],
         "selected_validation": context["validation"],
         "verification_status": "pending",

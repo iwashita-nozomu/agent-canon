@@ -525,20 +525,7 @@ fn parse_model_profiles(item: &Item) -> Result<BTreeMap<String, ModelProfile>, S
             "capabilities",
             &format!("model_profiles[{index}].capabilities"),
         )?;
-        for field in [
-            "return_schema_id",
-            "checkpoint_policy",
-            "continuation_policy",
-            "prompt_capsule_schema_id",
-            "owner",
-            "prompt_capsule_template",
-            "close_skill_id",
-            "close_tool_id",
-            "close_tool_argument_schema_id",
-            "close_tool_failure_schema_id",
-        ] {
-            let _ = table_string(table, field, &format!("model_profiles[{index}].{field}"))?;
-        }
+        table_string(table, "owner", &format!("model_profiles[{index}].owner"))?;
         if profile
             .allowed_context
             .iter()
@@ -549,42 +536,6 @@ fn parse_model_profiles(item: &Item) -> Result<BTreeMap<String, ModelProfile>, S
         if profile.role_instructions.is_empty() {
             return Err(format!(
                 "model_profile:{}:missing_role_instructions",
-                profile.id
-            ));
-        }
-        let prompt_required = table_string_array(
-            table,
-            "prompt_capsule_required_context",
-            &format!("model_profiles[{index}].prompt_capsule_required_context"),
-        )?;
-        if !prompt_required
-            .iter()
-            .all(|value| profile.allowed_context.contains(value))
-        {
-            return Err(format!(
-                "model_profile:{}:required_context_not_allowed",
-                profile.id
-            ));
-        }
-        if table_string(
-            table,
-            "projection_digest",
-            &format!("model_profiles[{index}].projection_digest"),
-        )? != "computed_sha256_v1"
-        {
-            return Err(format!(
-                "model_profile:{}:projection_digest_policy_invalid",
-                profile.id
-            ));
-        }
-        if table_string(
-            table,
-            "close_tool_target_binding",
-            &format!("model_profiles[{index}].close_tool_target_binding"),
-        )? != "terminal_agent_id"
-        {
-            return Err(format!(
-                "model_profile:{}:close_target_mismatch",
                 profile.id
             ));
         }

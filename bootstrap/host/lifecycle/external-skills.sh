@@ -41,10 +41,14 @@ _agent_canon_external_skills() (
     return 2
   fi
   mkdir -p -- "$source_root" "$skills_root" || return 2
-  lock=$source_root/.update-lock
-  if ! mkdir -- "$lock"; then
-    _agent_canon_json_error external_skills_busy "another update is active or previous update lock needs review"
-    return 2
+  # Kernel locks are released on process exit, including interrupted upgrades.
+  if command -v flock >/dev/null 2>&1; then
+    exec 9<"$source_root" || return 2
+    flock -n 9 || { _agent_canon_json_error external_skills_busy "another update is active"; return 2; }
+    lock=$(mktemp -d "$source_root/.stage.XXXXXX") || return 2
+  else
+    lock=$source_root/.update-lock
+    mkdir -- "$lock" || { _agent_canon_json_error external_skills_busy "skill update locked"; return 2; }
   fi
   trap 'rm -rf -- "$lock"' EXIT
   stage=$lock/source

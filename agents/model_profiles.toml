@@ -119,19 +119,7 @@ owner = "luna"
 capabilities = ["reasoning", "review"]
 allowed_context = ["objective", "context", "request_clause_ids", "owner_gate", "evidence"]
 forbidden_context = ["unrelated_paths"]
-return_schema_id = "claim_evidence_v1"
-checkpoint_policy = "parent_owned_review_gate"
-continuation_policy = "same_packet_when_suitable"
-projection_digest = "computed_sha256_v1"
 role_template = "You are acting as {role_id}. {base_prompt}"
-prompt_capsule_schema_id = "prompt_capsule_v1"
-prompt_capsule_template = "LUNA_REASONING::[{model_alias}]\nRole: {role_id}\nContext:\n{context_block}\nObjective:\n{objective}\n"
-prompt_capsule_required_context = ["objective", "context"]
-close_skill_id = "subagent-bootstrap"
-close_tool_id = "close_agent"
-close_tool_argument_schema_id = "close_agent_args_v1"
-close_tool_failure_schema_id = "close_agent_failure_v1"
-close_tool_target_binding = "terminal_agent_id"
 
 [[model_profiles.role_instructions]]
 id = "luna_reasoning"
@@ -147,19 +135,7 @@ owner = "luna"
 capabilities = ["implementation", "causal_repair", "cross_owner_integration"]
 allowed_context = ["objective", "context", "request_clause_ids", "owner_gate", "evidence"]
 forbidden_context = ["unrelated_paths"]
-return_schema_id = "claim_evidence_v1"
-checkpoint_policy = "nonblocking_observation"
-continuation_policy = "same_packet_until_handoff"
-projection_digest = "computed_sha256_v1"
 role_template = "You are acting as {role_id}. {base_prompt}"
-prompt_capsule_schema_id = "prompt_capsule_v1"
-prompt_capsule_template = "LUNA_IMPLEMENTATION::[{model_alias}]\nRole: {role_id}\nContext:\n{context_block}\nObjective:\n{objective}\n"
-prompt_capsule_required_context = ["objective", "context"]
-close_skill_id = "subagent-bootstrap"
-close_tool_id = "close_agent"
-close_tool_argument_schema_id = "close_agent_args_v1"
-close_tool_failure_schema_id = "close_agent_failure_v1"
-close_tool_target_binding = "terminal_agent_id"
 
 [[model_profiles.role_instructions]]
 id = "luna_impl"
@@ -175,19 +151,7 @@ owner = "terra"
 capabilities = ["cross_owner_integration", "context_reconstruction", "adversarial_contradiction_validation"]
 allowed_context = ["objective", "context", "request_clause_ids", "owner_gate", "evidence"]
 forbidden_context = ["unrelated_paths", "write_scope"]
-return_schema_id = "claim_evidence_v1"
-checkpoint_policy = "parent_owned_review_gate"
-continuation_policy = "same_packet_when_suitable"
-projection_digest = "computed_sha256_v1"
 role_template = "You are acting as {role_id} with {model_alias} cross-cutting review capacity. {base_prompt}"
-prompt_capsule_schema_id = "prompt_capsule_v1"
-prompt_capsule_template = "TERRA_CROSS_OWNER::[{model_alias}]\nRole: {role_id}\nContext:\n{context_block}\nObjective:\n{objective}\n"
-prompt_capsule_required_context = ["objective", "context"]
-close_skill_id = "subagent-bootstrap"
-close_tool_id = "close_agent"
-close_tool_argument_schema_id = "close_agent_args_v1"
-close_tool_failure_schema_id = "close_agent_failure_v1"
-close_tool_target_binding = "terminal_agent_id"
 
 [[model_profiles.role_instructions]]
 id = "terra_cross_owner"
@@ -203,19 +167,7 @@ owner = "luna"
 capabilities = ["final_review", "release_readiness"]
 allowed_context = ["objective", "context", "request_clause_ids", "owner_gate", "evidence"]
 forbidden_context = ["unrelated_paths"]
-return_schema_id = "claim_evidence_v1"
-checkpoint_policy = "single_owner_gate"
-continuation_policy = "terminal_after_gate"
-projection_digest = "computed_sha256_v1"
 role_template = "You are acting as {role_id} for ship readiness under {model_alias}. {base_prompt}"
-prompt_capsule_schema_id = "prompt_capsule_v1"
-prompt_capsule_template = "LUNA_SHIP::[{model_alias}]\nRole: {role_id}\nContext:\n{context_block}\nObjective:\n{objective}\n"
-prompt_capsule_required_context = ["objective", "context"]
-close_skill_id = "subagent-bootstrap"
-close_tool_id = "close_agent"
-close_tool_argument_schema_id = "close_agent_args_v1"
-close_tool_failure_schema_id = "close_agent_failure_v1"
-close_tool_target_binding = "terminal_agent_id"
 
 [[model_profiles.role_instructions]]
 id = "luna_ship"
@@ -231,19 +183,7 @@ owner = "spark"
 capabilities = ["implementation", "fixed_packet"]
 allowed_context = ["objective", "context", "fixed_implementation_packet", "implementation_route_result", "owner_gate", "checkout_identity"]
 forbidden_context = ["broad_history", "unrelated_paths", "alternate_architecture"]
-return_schema_id = "claim_evidence_v1"
-checkpoint_policy = "nonblocking_observation_only"
-continuation_policy = "same_spark_after_one_repaired_structural_gap"
-projection_digest = "computed_sha256_v1"
 role_template = "You are acting as {role_id} for implementation execution with {model_alias}. {base_prompt}"
-prompt_capsule_schema_id = "prompt_capsule_v1"
-prompt_capsule_template = "SPARK::[{model_alias}]\nRole: {role_id}\nContext:\n{context_block}\nObjective:\n{objective}\n"
-prompt_capsule_required_context = ["objective", "context", "fixed_implementation_packet", "implementation_route_result", "owner_gate"]
-close_skill_id = "subagent-bootstrap"
-close_tool_id = "close_agent"
-close_tool_argument_schema_id = "close_agent_args_v1"
-close_tool_failure_schema_id = "close_agent_failure_v1"
-close_tool_target_binding = "terminal_agent_id"
 
 [[model_profiles.role_instructions]]
 id = "spark_impl"
@@ -259,19 +199,7 @@ owner = "skill_evaluator"
 capabilities = ["skill_evaluation"]
 allowed_context = ["objective", "context", "scenario_packet", "expected_output_schema"]
 forbidden_context = ["common_run_context", "prior_scenario_context"]
-return_schema_id = "claim_evidence_v1"
-checkpoint_policy = "terminal_evaluation"
-continuation_policy = "fresh_only_no_continuation"
-projection_digest = "computed_sha256_v1"
 role_template = "You are acting as {role_id} with {model_alias} policy. {base_prompt}"
-prompt_capsule_schema_id = "prompt_capsule_v1"
-prompt_capsule_template = "SKILL_EVALUATOR::[{model_alias}]\nRole: {role_id}\nContext:\n{context_block}\nObjective:\n{objective}\n"
-prompt_capsule_required_context = ["objective", "context"]
-close_skill_id = "subagent-bootstrap"
-close_tool_id = "close_agent"
-close_tool_argument_schema_id = "close_agent_args_v1"
-close_tool_failure_schema_id = "close_agent_failure_v1"
-close_tool_target_binding = "terminal_agent_id"
 
 [[model_profiles.role_instructions]]
 id = "skill_eval"
@@ -287,19 +215,7 @@ owner = "astra_persistent"
 capabilities = ["reasoning", "review"]
 allowed_context = ["objective", "context", "request_clause_ids", "owner_gate", "evidence"]
 forbidden_context = ["unrelated_paths", "write_scope"]
-return_schema_id = "claim_evidence_v1"
-checkpoint_policy = "parent_owned_review_gate"
-continuation_policy = "same_packet_when_suitable"
-projection_digest = "computed_sha256_v1"
 role_template = "You are acting as {role_id} under the {model_alias} profile. {base_prompt}"
-prompt_capsule_schema_id = "prompt_capsule_v1"
-prompt_capsule_template = "ASTRA_PERSISTENT::[{model_alias}]\nRole: {role_id}\nContext:\n{context_block}\nObjective:\n{objective}\n"
-prompt_capsule_required_context = ["objective", "context"]
-close_skill_id = "subagent-bootstrap"
-close_tool_id = "close_agent"
-close_tool_argument_schema_id = "close_agent_args_v1"
-close_tool_failure_schema_id = "close_agent_failure_v1"
-close_tool_target_binding = "terminal_agent_id"
 
 [[model_profiles.role_instructions]]
 id = "astra_persistent_read_only"

@@ -28,7 +28,7 @@ sessions. Invoke native analysis tools directly in their owner environment.
 ./bootstrap.sh --control-parent-root <authorized-root> uninstall
 ```
 
-Use `sync --install-root <install-root>` for source/native updates and archive
+Use `sync` for source/native updates and archive
 delivery. The Linux/WSL systemd user timer invokes that host operation; no
 resident is created. Without systemd, sync is explicit. Use the selected
 native evaluator and [archive owner](runtime-log-archive.md), instead of

@@ -56,7 +56,7 @@ Commands:
   check-dependency-headers [--root <repo-root>] [--changed] [--surface <glob>]... [paths...]
   artifact-identity [--root ROOT] <materialize ARTIFACT|verify RECORD>
   docs <links --consumer|check-bootstrap> [options]
-  codex-config --source-config <path> [hook-marketplace] | --remove-guidance | --rtk-home <home>
+  codex-config --source-config <path> | --remove-guidance | --rtk-home <home>
   responsibility-scope [--root <repo-root>] [--manifest <path>] [--format text|json] [--path <path>]...
   export-codex-runtime-summary [options]
   tool-catalog [--root <repo-root>] [--format text|json]

@@ -163,7 +163,7 @@ INSTALL_ROOT=/absolute/path/to/agent-canon
 CONTROL_ROOT=/absolute/path/to/authorized-control-root
 PROJECT_ROOT=/absolute/path/to/project
 BOOTSTRAP="$INSTALL_ROOT/bootstrap.sh"
-COMMON=(--repository-root "$INSTALL_ROOT" --control-parent-root "$CONTROL_ROOT")
+COMMON=(--control-parent-root "$CONTROL_ROOT")
 ```
 
 For a personal installation, use

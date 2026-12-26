@@ -128,7 +128,7 @@
         "escalation",
         "cross_role_handoffs"
       ],
-      "required_outputs": [
+      "optional_outputs": [
         "intent_brief.md",
         "decision_log.md"
       ],
@@ -154,7 +154,7 @@
         "unknown_handling_review",
         "routing_review"
       ],
-      "required_outputs": [
+      "optional_outputs": [
         "management_review.md"
       ],
       "write_policy": {
@@ -180,7 +180,7 @@
         "design_side_effect_map",
         "identifier_naming_plan"
       ],
-      "required_outputs": [
+      "optional_outputs": [
         "design_brief.md"
       ],
       "write_policy": {
@@ -205,7 +205,7 @@
         "design_side_effect_review",
         "identifier_naming_review"
       ],
-      "required_outputs": [
+      "optional_outputs": [
         "design_review.md"
       ],
       "write_policy": {
@@ -229,7 +229,7 @@
         "reader_path_review",
         "document_coherence_review"
       ],
-      "required_outputs": [
+      "optional_outputs": [
         "document_flow_review.md"
       ],
       "write_policy": {
@@ -253,7 +253,7 @@
         "failure_mode_inventory",
         "regression_test_plan"
       ],
-      "required_outputs": [
+      "optional_outputs": [
         "test_plan.md"
       ],
       "write_policy": {
@@ -276,7 +276,7 @@
         "reuse_first_implementation",
         "approved_naming_followthrough"
       ],
-      "required_outputs": [
+      "optional_outputs": [
         "decision_log.md"
       ],
       "write_policy": {
@@ -305,7 +305,7 @@
         "design_side_effect_trace_review",
         "design_guardrails"
       ],
-      "required_outputs": [
+      "optional_outputs": [
         "change_review.md"
       ],
       "write_policy": {
@@ -329,7 +329,7 @@
         "ship_blockers",
         "risk_summary"
       ],
-      "required_outputs": [
+      "optional_outputs": [
         "final_review.md"
       ],
       "write_policy": {
@@ -346,7 +346,7 @@
         "ci_execution",
         "quality_gates"
       ],
-      "required_outputs": [
+      "optional_outputs": [
         "verification.txt"
       ],
       "write_policy": {
@@ -366,7 +366,7 @@
         "self_improvement_decisions",
         "retrospective"
       ],
-      "required_outputs": [
+      "optional_outputs": [
         "agent_evaluation.md",
         "retrospective.md"
       ],
@@ -1137,11 +1137,7 @@
       "to": "project_reviewer"
     }
   ],
-  "quality_gates": [
-    "make agent-checks",
-    "tools/validation/ci/runners/pre_review.sh",
-    "make ci"
-  ],
+  "validation_owner": "agents/canonical/CODEX_COMPLETION.md#6-validation",
   "specialist_roles": [
     {
       "activation": "candidate_branch_merge_or_conflict_resolution_required",
@@ -1155,7 +1151,7 @@
         "origin_main_readback",
         "integration_receipt"
       ],
-      "required_outputs": [
+      "optional_outputs": [
         "decision_log.md"
       ],
       "write_policy": {
@@ -1180,7 +1176,7 @@
         "pull_request_publication",
         "publication_readback"
       ],
-      "required_outputs": [
+      "optional_outputs": [
         "decision_log.md"
       ],
       "write_policy": {
@@ -1203,7 +1199,7 @@
         "algorithm_survey",
         "source_collection"
       ],
-      "required_outputs": [
+      "optional_outputs": [
         "research_notes.md"
       ],
       "write_policy": {
@@ -1225,7 +1221,7 @@
         "research_gap_review",
         "citation_review"
       ],
-      "required_outputs": [
+      "optional_outputs": [
         "research_review.md"
       ],
       "write_policy": {
@@ -1249,7 +1245,7 @@
         "result_capture",
         "comparison_tracking"
       ],
-      "required_outputs": [
+      "optional_outputs": [
         "experiment_log.md",
         "experiment_change_loop.md"
       ],
@@ -1278,7 +1274,7 @@
         "comparison_validity_review",
         "overclaim_review"
       ],
-      "required_outputs": [
+      "optional_outputs": [
         "experiment_review.md"
       ],
       "write_policy": {
@@ -1302,7 +1298,7 @@
         "subagent_stage_plan",
         "validation_sequence_plan"
       ],
-      "required_outputs": [],
+      "optional_outputs": [],
       "write_policy": {
         "allowed_artifacts": [],
         "mode": "artifacts_only",
@@ -1321,7 +1317,7 @@
         "delivery_risk_review",
         "reviewer_separation_review"
       ],
-      "required_outputs": [
+      "optional_outputs": [
         "schedule_review.md"
       ],
       "write_policy": {
@@ -1344,7 +1340,7 @@
         "evidence_location_review",
         "source_match_review"
       ],
-      "required_outputs": [
+      "optional_outputs": [
         "citation_evidence_review.md"
       ],
       "write_policy": {
@@ -1367,7 +1363,7 @@
         "abbreviation_review",
         "symbol_consistency_review"
       ],
-      "required_outputs": [
+      "optional_outputs": [
         "notation_definition_review.md"
       ],
       "write_policy": {
@@ -1390,7 +1386,7 @@
         "hidden_assumption_review",
         "result_interpretation_boundary_review"
       ],
-      "required_outputs": [
+      "optional_outputs": [
         "logic_gap_review.md"
       ],
       "write_policy": {
@@ -1413,7 +1409,7 @@
         "experiment_runner_design",
         "automation_change_plan"
       ],
-      "required_outputs": [
+      "optional_outputs": [
         "infra_notes.md",
         "environment_change_proposal.md"
       ],
@@ -1437,7 +1433,7 @@
         "operational_risk_review",
         "rollback_review"
       ],
-      "required_outputs": [
+      "optional_outputs": [
         "infra_review.md"
       ],
       "write_policy": {
@@ -1460,7 +1456,7 @@
         "environment_capture_review",
         "rerunability_review"
       ],
-      "required_outputs": [
+      "optional_outputs": [
         "reproducibility_review.md"
       ],
       "write_policy": {
@@ -1482,7 +1478,7 @@
         "testing_and_automation_review",
         "prototype_discipline_review"
       ],
-      "required_outputs": [
+      "optional_outputs": [
         "scientific_computing_review.md"
       ],
       "write_policy": {
@@ -1505,7 +1501,7 @@
         "case_mix_review",
         "benchmark_antipattern_review"
       ],
-      "required_outputs": [
+      "optional_outputs": [
         "benchmark_review.md"
       ],
       "write_policy": {
@@ -1528,7 +1524,7 @@
         "environment_bundle_review",
         "rerun_package_review"
       ],
-      "required_outputs": [
+      "optional_outputs": [
         "artifact_review.md"
       ],
       "write_policy": {
@@ -1551,7 +1547,7 @@
         "result_path_review",
         "reuse_review"
       ],
-      "required_outputs": [
+      "optional_outputs": [
         "fair_data_review.md"
       ],
       "write_policy": {
@@ -1574,7 +1570,7 @@
         "uncertainty_review",
         "reader_facing_reporting_review"
       ],
-      "required_outputs": [
+      "optional_outputs": [
         "ml_science_review.md"
       ],
       "write_policy": {
@@ -1597,7 +1593,7 @@
         "settings_vs_docs_review",
         "stale_surface_review"
       ],
-      "required_outputs": [
+      "optional_outputs": [
         "project_review.md"
       ],
       "write_policy": {
@@ -1621,7 +1617,7 @@
         "owner_closure_handback",
         "unresolved_escalation_to_sol"
       ],
-      "required_outputs": [
+      "optional_outputs": [
         "change_review.md"
       ],
       "write_policy": {
@@ -1644,7 +1640,7 @@
         "docs_duplication_review",
         "runtime_entrypoint_cleanup_plan"
       ],
-      "required_outputs": [
+      "optional_outputs": [
         "docs_workflow_review.md"
       ],
       "write_policy": {
@@ -1667,7 +1663,7 @@
         "routing_prompt_review",
         "subagent_contract_review"
       ],
-      "required_outputs": [
+      "optional_outputs": [
         "prompt_config_review.md"
       ],
       "write_policy": {
@@ -1690,7 +1686,7 @@
         "ruff_review",
         "python_behavior_review"
       ],
-      "required_outputs": [
+      "optional_outputs": [
         "python_review.md"
       ],
       "write_policy": {
@@ -1713,7 +1709,7 @@
         "ownership_and_lifetime_review",
         "cpp_behavior_review"
       ],
-      "required_outputs": [
+      "optional_outputs": [
         "cpp_review.md"
       ],
       "write_policy": {
@@ -1736,7 +1732,7 @@
         "claim_strength_review",
         "reader_facing_report_review"
       ],
-      "required_outputs": [
+      "optional_outputs": [
         "report_review.md"
       ],
       "write_policy": {
@@ -1758,7 +1754,7 @@
         "scenario_packet_conformance",
         "observed_report_conformance"
       ],
-      "required_outputs": [
+      "optional_outputs": [
         "agent_evaluation.md"
       ],
       "write_policy": {
@@ -1780,7 +1776,7 @@
         "derivation_and_implementation_correspondence",
         "verification_basis"
       ],
-      "required_outputs": [
+      "optional_outputs": [
         "change_review.md"
       ],
       "write_policy": {

@@ -37,10 +37,8 @@ for model assumptions, losses and parameter choices.
 
 ## Skill and tool cooperation
 
-Run the tool on the requested target and follow pending operations through
-completion. On failure, [trace the cause](dependency-analysis.md#method)
-and resume the original operation. Reuse successful evidence while the inputs,
-revision, permissions and required effect still match.
+Use the requested operation directly. If its result leaves the task open,
+[trace the cause](dependency-analysis.md#method) and resume from the last useful result.
 
 ## Local Capability Priority
 

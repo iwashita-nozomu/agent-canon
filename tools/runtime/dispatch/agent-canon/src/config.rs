@@ -32,11 +32,7 @@ fn set_root_integer(document: &mut DocumentMut, key: &str, number: i64) {
     }
 }
 
-fn apply_context_defaults(
-    personal: &str,
-    canonical: &str,
-    marketplace: Option<&String>,
-) -> Result<String, &'static str> {
+fn apply_context_defaults(personal: &str, canonical: &str) -> Result<String, &'static str> {
     let defaults = canonical
         .parse::<DocumentMut>()
         .map_err(|_| "canonical Codex config is invalid")?;
@@ -67,13 +63,6 @@ fn apply_context_defaults(
         if let Some(vars) = vars.as_table_like_mut() {
             vars.entry("OCR_NO_UPDATE").or_insert(toml_value("1"));
         }
-    }
-    if let Some(source) = marketplace {
-        let market = personal
-            .get_mut("marketplaces")
-            .and_then(|m| m.get_mut("agent-canon-user-bundle"))
-            .ok_or("missing AgentCanon marketplace")?;
-        market["source"] = toml_value(source);
     }
     Ok(personal.to_string())
 }
@@ -183,15 +172,15 @@ pub fn run(args: &[String]) -> i32 {
         return 2;
     }
     let result = match args {
-        [flag,path,rest @ ..] if flag == "--source-config" && rest.len() <= 1 => fs::read_to_string(path)
+        [flag, path] if flag == "--source-config" => fs::read_to_string(path)
             .map_err(|_| "canonical config could not be read")
-            .and_then(|canonical| apply_context_defaults(&personal, &canonical, rest.first()))
+            .and_then(|canonical| apply_context_defaults(&personal, &canonical))
             .and_then(|updated| guidance(&updated, Some(path))),
         [flag] if flag == "--remove-guidance" => guidance(&personal, None),
-        [flag,path] if flag == "--rtk-home" && Path::new(path).is_absolute() => {
+        [flag, path] if flag == "--rtk-home" && Path::new(path).is_absolute() => {
             apply_rtk(&personal, path)
         }
-        _ => Err("expected --source-config PATH [HOOK_MARKETPLACE], --remove-guidance or --rtk-home HOME"),
+        _ => Err("expected --source-config PATH, --remove-guidance or --rtk-home HOME"),
     };
     let updated = match result {
         Ok(updated) => updated,
@@ -228,7 +217,7 @@ model_context_window = 17
 model_auto_compact_token_limit = 123
 provider = "private-provider"
 "#;
-        let updated = apply_context_defaults(personal, CANONICAL, None).expect("valid TOML");
+        let updated = apply_context_defaults(personal, CANONICAL).expect("valid TOML");
         let original = personal.parse::<DocumentMut>().expect("valid TOML");
         let result = updated.parse::<DocumentMut>().expect("valid TOML output");
 
@@ -251,15 +240,15 @@ provider = "private-provider"
     #[test]
     fn applying_context_defaults_is_idempotent() {
         let personal = "approval_policy = 'on-request'\n";
-        let once = apply_context_defaults(personal, CANONICAL, None).expect("valid TOML");
-        let twice = apply_context_defaults(&once, CANONICAL, None).expect("valid TOML");
+        let once = apply_context_defaults(personal, CANONICAL).expect("valid TOML");
+        let twice = apply_context_defaults(&once, CANONICAL).expect("valid TOML");
         assert_eq!(once, twice);
     }
 
     #[test]
     fn replaces_wrong_typed_root_settings_and_keeps_their_comments() {
         let personal = "model_context_window = 'old' # context comment\nmodel_auto_compact_token_limit = false # compact comment\n";
-        let updated = apply_context_defaults(personal, CANONICAL, None).expect("valid TOML");
+        let updated = apply_context_defaults(personal, CANONICAL).expect("valid TOML");
         let result = updated.parse::<DocumentMut>().expect("valid TOML output");
 
         assert_eq!(root_integer(&result, CONTEXT_WINDOW_KEY), Some(1_050_000));
@@ -271,12 +260,12 @@ provider = "private-provider"
     #[test]
     fn malformed_inputs_fail_without_returning_config_contents() {
         let personal = "private = 'do not echo'\n[broken\n";
-        let error = apply_context_defaults(personal, CANONICAL, None).unwrap_err();
+        let error = apply_context_defaults(personal, CANONICAL).unwrap_err();
         assert_eq!(error, "personal Codex config is invalid");
         assert!(!error.contains("do not echo"));
 
         let missing_default =
-            apply_context_defaults(personal, "model_context_window = 1\n", None).unwrap_err();
+            apply_context_defaults(personal, "model_context_window = 1\n").unwrap_err();
         assert_eq!(
             missing_default,
             "canonical Codex context defaults are missing or invalid"

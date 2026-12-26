@@ -26,7 +26,7 @@ with their owner. Activate `DEFERRED_SKILLS` when their conditions hold.
 
 ## Operation
 
-Use `tools/bin/agent-canon route --prompt ... --mode routing-only` for
+Use `agent-canon route "task"` for
 inspection or `--mode repo-changing` for authorized changes.
 
 ## In-flight skill reads

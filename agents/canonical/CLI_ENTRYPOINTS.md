@@ -24,7 +24,7 @@ INSTALL_ROOT=/absolute/path/to/agent-canon
 BOOTSTRAP="$INSTALL_ROOT/bootstrap.sh"
 CONTROL=<authorized-control-root>
 TARGET=<selected-source-or-project-root>
-COMMON=(--repository-root "$INSTALL_ROOT" --control-parent-root "$CONTROL")
+COMMON=(--control-parent-root "$CONTROL")
 ```
 
 ## Evaluation and archive

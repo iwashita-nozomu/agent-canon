@@ -27,6 +27,5 @@ AgentCanon bootstrap only maintains installation and its own evidence archive. I
 [Install and update](../../documents/runtime/bootstrap-runtime.md) prepare the tools.
 For a failed operation, use its error to locate the cause and retry after repair.
 
-Native Codex invokes the prompt checker and passive observation directly.
 [Eval collection and publication](agent-eval-accumulation.md#required-flow)
 use native producers and the existing authenticated archive owner.

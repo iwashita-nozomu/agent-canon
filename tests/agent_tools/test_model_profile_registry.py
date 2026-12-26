@@ -135,8 +135,6 @@ def test_native_role_view_generation_and_readback(workspace: Path) -> None:
     assert "model_context_window = 1050000" in role_text
     assert "model_auto_compact_token_limit = 900000" in role_text
     assert "Use the role-specific contract." in role_text
-    assert "Use the assignment's checkout_identity" in role_text
-    assert "new checkout, commit, or check facts" in role_text
     assert [path.read_bytes() for path in sources] == before
 
     check = run_role_views(workspace, "--check-role-views")

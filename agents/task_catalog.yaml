@@ -29,9 +29,7 @@ review_activation_policy:
     checker_owned_properties: route_to_static_or_deterministic_checker
     private_helpers_and_incidental_apis: do_not_freeze
   validation:
-    owner_ref: "agents/skills/agent-orchestration.md#Write-Capable Handoff Validation Trust Boundary"
-    route_source: parent_packet.validation_route
-    full_suite_or_remote_ci: see_owner_ref
+    owner_ref: "agents/canonical/CODEX_COMPLETION.md#6-validation"
   artifacts:
     empty_reviewer_or_template_files: do_not_materialize
     selected_outputs_only: true
@@ -43,10 +41,10 @@ execution_route_policy:
   coordination_reasons: [dependency, collision, publication, resumption]
   routes:
     bounded_fast_path:
-      next_action: report_selected_results_and_publication_readback
+      next_action: complete_requested_work_and_verify_outcome
       commands: []
     coordination:
-      next_action: coordinate_with_native_codex_and_report_results
+      next_action: integrate_and_verify_requested_work
       commands: []
 
 role_topology_defaults:

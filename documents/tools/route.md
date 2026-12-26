@@ -16,7 +16,7 @@ This command returns owner routes, never executes them. `--name` resolves an exa
 
 ```bash
 tools/bin/agent-canon route --name profile_surface_resolver.py
-tools/bin/agent-canon route --prompt '$change-review' --mode routing-only --format json
+tools/bin/agent-canon route '$change-review' --format json
 ```
 
 Text output is machine-readable and compact:
@@ -57,7 +57,7 @@ Positive root/owner/writer counts, resolved scope/contract and named validation 
 ## Explicit capability routing
 
 ```bash
-tools/bin/agent-canon route --capability oop_type_design --mode routing-only --format json
+tools/bin/agent-canon route --capability oop_type_design --format json
 ```
 
 Select one exact catalog ID, never prose inference. Reject competing inputs: prompt/request/purpose/task, prompt/request/query file or stdin, name/area/list/changed. `--root` defaults to current catalog; modes are `routing-only` and `repo-changing`, formats text/JSON/Markdown, risk only `focused`. Unknown ID fails closed with exit 2.

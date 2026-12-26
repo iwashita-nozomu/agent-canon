@@ -25,6 +25,7 @@ Use local instructions and reuse verified facts.
 - Use configured tools and transports. Protect credentials; never invent permission or add credentials to bypass authorization.
 - Preserve input contracts, memory safety and valid behavior. Change the agreed model, guarantees or acceptance criteria only with agreement.
 - Prefer existing owners and the simplest complete change. Keep instructions, logic and evidence with one owner; remove superseded copies.
+- Judge progress by changes to the requested result, evidence or remaining uncertainty. Reuse ongoing work. When an attempt adds nothing, revisit the assumption or method and try a viable alternative. Continue independent work while waiting for a real dependency.
 - Verify through the normal entry point or appropriate derivation. Report only evidenced results and remaining gaps.
 <!-- common-end -->
 

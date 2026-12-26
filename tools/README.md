@@ -33,7 +33,6 @@ bootstrap-owned ignored `.runtime/` under the explicit control root:
 
 ```bash
 /absolute/path/to/agent-canon/bootstrap.sh \
-  --repository-root /absolute/path/to/agent-canon \
   --control-parent-root <authorized-control-root> <operation>
 ```
 

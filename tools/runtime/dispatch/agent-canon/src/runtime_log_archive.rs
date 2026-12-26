@@ -40,16 +40,12 @@ use std::io::Read;
 use std::path::{Component, Path, PathBuf};
 use std::process::{Command, Output};
 use std::sync::OnceLock;
-use std::thread;
-use std::time::Duration;
 
 const TOOL_NAME: &str = "runtime_log_archive_git.py";
 const LOG_ARCHIVE_REMOTE: &str = "git@github.com:iwashita-nozomu/agent-canon-log.git";
 const DEFAULT_COMMIT_NAME: &str = "AgentCanon Log Archive";
 const DEFAULT_COMMIT_EMAIL: &str = "agent-canon-log@example.invalid";
 const BRANCH_SWITCH_COMMIT_MESSAGE: &str = "Preserve managed runtime logs before branch switch";
-const GIT_INDEX_LOCK_RETRIES: usize = 5;
-const GIT_INDEX_LOCK_RETRY_MILLIS: u64 = 1_000;
 const REPO_KEYED_ARCHIVE_FAMILIES: &[&str] = &["agent-reports", "codex-runtime", "hook-runs"];
 const MANAGED_GLOBAL_ARCHIVE_FAMILIES: &[&str] = &["eval-results", "legacy-import", "feedback"];
 const DEFAULT_AGENT_REPORT_DESTINATION: &str = "agent-reports";
@@ -569,6 +565,8 @@ fn build_context(options: &GlobalOptions) -> Result<ArchiveContext, ArchiveError
 
 fn run_process(cwd: &Path, program: &str, args: &[String]) -> Result<Output, ArchiveError> {
     Command::new(program)
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .env("GH_PROMPT_DISABLED", "1")
         .args(args)
         .current_dir(cwd)
         .output()
@@ -576,36 +574,12 @@ fn run_process(cwd: &Path, program: &str, args: &[String]) -> Result<Output, Arc
 }
 
 fn git(archive_root: &Path, args: &[String], check: bool) -> Result<Output, ArchiveError> {
-    for attempt in 0..=GIT_INDEX_LOCK_RETRIES {
-        let result = run_process(archive_root, "git", args)?;
-        if result.status.success()
-            || !git_index_locked(&result)
-            || attempt == GIT_INDEX_LOCK_RETRIES
-        {
-            if check && !result.status.success() {
-                let detail = output_bytes_text(&result.stderr);
-                let detail = if detail.trim().is_empty() {
-                    output_bytes_text(&result.stdout)
-                } else {
-                    detail
-                };
-                return Err(ArchiveError::new(
-                    "git_command_failed",
-                    format!("git {} failed: {}", args.join(" "), detail.trim()),
-                ));
-            }
-            return Ok(result);
-        }
-        thread::sleep(Duration::from_millis(GIT_INDEX_LOCK_RETRY_MILLIS));
+    let result = run_process(archive_root, "git", args)?;
+    if check && !result.status.success() {
+        let message = if result.stderr.is_empty() { &result.stdout } else { &result.stderr };
+        return Err(ArchiveError::new("git_command_failed", format!("git {} failed: {}", args.join(" "), output_bytes_text(message).trim())));
     }
-    Err(ArchiveError::new("git_command_failed", args.join(" ")))
-}
-
-fn git_index_locked(result: &Output) -> bool {
-    let detail = [result.stderr.as_slice(), result.stdout.as_slice()].concat();
-    detail
-        .windows(b"index.lock".len())
-        .any(|window| window == b"index.lock")
+    Ok(result)
 }
 
 fn output_text(output: &Output) -> String {
@@ -1395,13 +1369,14 @@ fn compare_and_push(
             ],
             false,
         );
+        let observed = remote_ref_oid(context);
+        if observed == local {
+            return (true, true, "committed".to_owned());
+        }
         if pushed.is_ok_and(|output| output.status.success()) {
-            if remote_ref_oid(context) == local {
-                return (true, true, "committed".to_owned());
-            }
             return (false, false, "remote_readback_mismatch".to_owned());
         }
-        if attempt + 1 < 3 && !no_pull {
+        if attempt + 1 < 3 && !no_pull && !observed.is_empty() && observed != expected {
             continue;
         }
         return (false, false, "compare_and_push_conflict".to_owned());
@@ -1419,7 +1394,7 @@ fn rebase_to_remote(context: &ArchiveContext) -> (bool, String) {
         ],
         false,
     );
-    if fetched.is_err() && !remote_ref_oid(context).is_empty() {
+    if !fetched.is_ok_and(|output| output.status.success()) && !remote_ref_oid(context).is_empty() {
         return (false, "fetch_failed".to_owned());
     }
     let remote = archive_oid(context, &format!("origin/{}", context.branch));
