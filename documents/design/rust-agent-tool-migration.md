@@ -14,181 +14,42 @@ downstream implementation ../../tools/bin/agent-canon stable native entrypoint
 
 ## Scope and Intent
 
-The [agent tool-authoring rule](../../ROOT_AGENTS.md#always-on-boundary) requires
-shell scripts or Rust for tools and task automation, including temporary
-and inline code. AgentCanon-owned tool implementations now use Rust or shell;
-consumer/test Python and explicitly selected external Python providers retain
-their existing execution contracts.
+AgentCanon tools use Rust or shell, including temporary scripts and inline
+automation. The [catalog](../../tools/catalog.yaml) identifies public commands.
+The Rust CLI owns application logic. Shell entry points pass native arguments,
+streams, filesystem boundaries and exit status through to the command owner.
 
-Migrate every AgentCanon-owned Python tool implementation to Rust, including
-workflow orchestration, runtime lifecycle, Eval producers and checkers. This replaces the earlier policy that kept frequently changing
-workflow tools in Python. Stability and usage may inform implementation work;
-they do not exempt an owned tool from migration.
-
-Delete tools without a required use, together with their exclusive support and
-callers. Implement retained tool behavior in Rust. Shell entrypoints invoke the
-existing Rust executable and preserve its arguments, streams, and exit status.
-
-Preserve the tool's external CLI/API, schema, exit behavior, filesystem effects,
-mount and credential boundaries, and consumer functionality. Prioritize memory
-safety and reuse existing native owners. Moving Python logic into Rust string
-payloads, calling the old Python implementation from a Rust wrapper, or moving
-that implementation into a consumer repository does not complete a port.
-
-This document owns scope, ordering, and completion evidence. The plan and audit
-are migration foundations; delivering them does not complete the actual ports.
-
-## Inventory Boundaries
-
-Discover source under `tools` and `eval`. Inventory `tests` and
-`templates` separately so file-extension totals cannot be mistaken for remaining
-tool implementations. Ignore build/cache directories and do not follow source
-symlinks. The plan inventories the current filesystem, including new source
-files; it does not claim a Git snapshot or a complete Python import graph.
-
-| Classification | Migration treatment |
-| --- | --- |
-| Owned Python implementation | Migrate, including uncatalogued helpers |
-| Package marker | Empty/comment/docstring-only `__init__.py`; an executable initializer remains an implementation |
-| Test | Preserve behavior oracles; tests are not production tool ports |
-| Template or fixture | Preserve consumer/example semantics; do not count as an AgentCanon implementation |
-| Third-party source | Keep provider ownership distinct from AgentCanon orchestration |
-| Source view | Record separately; do not count a symlink as another implementation |
-| Native source, unverified | Native source presence alone establishes neither behavior preservation nor Python independence |
-| External runtime | Preserve provider contracts; the AgentCanon adapter remains in migration scope |
-
-Join discovered paths with `tools/catalog.yaml` IDs, including Rust command
-selectors. Report owned implementations without a catalog row. Multiple command
-IDs may refer to one source module; catalog rows are not module counts. Paths,
-not basenames, distinguish owners such as the several `readability.py` files.
-
-The planner does not exhaustively detect arbitrary Python execution. An absent
-known marker does not establish completion. The plan always leaves overall
-completion unverified; a port needs the evidence below.
-
-Private feedback/knowledge storage now belongs to `private_feedback.rs`; its
-packaged Python adapter and custom task monitoring writer are retired. The planner
-retains its adapter-marker observation so a future reintroduced delegation is
-still visible. Host archive Git/annex publication remains at its existing owner.
+Tests supply inputs and independent oracles. Project templates, existing user
+Python functions and explicitly selected third-party providers stay with their
+respective owners. Retire obsolete dispatch, configuration, dependencies and
+dedicated helpers together when moving a caller to an existing implementation.
 
 ## Runtime and External Providers
 
-AgentCanon no longer registers its own lifecycle hooks. Existing archive records remain readable; native Codex and project tools own execution.
+[Bootstrap](../../bootstrap.sh) distributes the native CLI and Codex files.
+[Project runners](../../agents/skills/environment-maintenance.md) own experiments,
+JAX execution, devices and model inputs. The optional
+[CPython provider](../../tools/runtime/python-provider/README.md) uses PyO3 to
+load existing proof traces and inspect their source. Its Python runtime belongs
+to the selected environment. The standalone CLI uses a separate executable.
+PDF reading uses [Poppler](../../references/README.md#optional-pdf--html-extraction).
 
-The stable entrypoint is `tools/bin/agent-canon`; native source belongs under
-`tools/runtime/dispatch/agent-canon/src`. Use the selected shared build and
-release route. Consumer project images, runtime dependencies, and credentials
-remain consumer-owned.
+## File boundaries
 
-Host bootstrap starts in `bootstrap.sh` and delegates to
-`bootstrap/host/lifecycle/entrypoint.sh`. The resident container receives its
-numeric caller identity through the host adapter's `--user` argument. A
-Dockerfile `USER agentcanon` declaration or host Python bootstrap entrypoint is
-not the current ownership contract. The audit checks source foundation markers,
-not actual container admission or runtime identity.
-
-Retain consumer Python functions, JAX execution, and explicitly contracted
-external Python producer interfaces. Keep basic CLI paths independent of Python.
-External runtime connections do not exempt AgentCanon-owned logic from migration.
-No substantial Python implementation belongs in Rust or bootstrap strings.
-
-Preserve these existing provider capabilities:
-
-- Experiment execution and resource selection belong to the consumer project.
-- Preserve configured LSP servers while migrating `pylsp_jsonrpc` transport
-  responsibilities. Optional PDF extraction uses Poppler
-  `pdftotext` per the [reference workflow](../../references/README.md#optional-pdf--html-extraction),
-  not the CPython provider. It is not a default runtime dependency.
-
-Native parser, Python runtime binding, and filesystem capability dependencies
-require their own investigated design and validation. Do not weaken
-Python-AST semantics or descriptor-relative writes, inode/device identity,
-no-follow handling, locks, and authenticated handoffs to avoid that work.
-The native `authority` and `artifacts` modules own the root and artifact
-boundaries formerly implemented in Python. `runtime_boundary.rs` continues to
-provide external-artifact checks.
-
-The optional native CPython connection lives at
-`tools/runtime/python-provider`. It uses PyO3's safe, interpreter-bound object
-APIs to call the selected external modules and existing consumer code. Build
-this provider for the Python runtime selected with `PYO3_PYTHON`; its shared
-library remains owned by that environment. Keep the standalone AgentCanon CLI
-independent of this link so ordinary commands retain their Python-free startup.
-Provider selection and module/function calls belong in Rust. Existing consumer
-Python remains an input; no AgentCanon Python source or inline program is added.
-The consumers include PDF extraction and retained proof-trace loading.
-
-This split follows PyO3's documented
-[dynamic embedding and interpreter selection](https://github.com/PyO3/pyo3/blob/main/guide/src/building-and-distribution.md#embedding-python-in-rust)
-and its [Python object lifetime contract](https://github.com/PyO3/pyo3/blob/main/guide/src/python-from-rust.md#the-py-lifetime).
-Verify the provider against controlled external modules and the consuming
-public CLI, including unavailable runtime/module failures, before retiring each
-owning Python implementation.
-
-The native parent-root authority accepts an explicit `AttestationRequest`.
-`ParentRootAttestor::attest` validates only that request; it does not construct
-child identity bindings or consume an environment token. A caller that chooses
-the child path must populate the token, purpose, and source/clone and marker
-bindings, then call `reattest_child`. `AGENT_CANON_SOURCE_ROOT` identifies the
-runtime source checkout and is not a substitute for the request's authenticated
-`source_root`. Parent-only writers retain their explicit parent-root request.
-
-## Dependency Order
-
-The planner applies these responsibility prerequisites to the discovered
-remaining owners. This is an explicit family policy, not a claim that source
-imports have been fully analyzed. Resolve the selected module's actual imports,
-callers, and test contracts before implementation. Keep shared CLI/catalog
-registration under one integration owner while implementation modules have
-disjoint write sets.
-
-| Order | Family | Required earlier families |
-| --- | --- | --- |
-| 0 | Independent file-surface inventory | None |
-| 10 | Catalog, surface manifests, projection identities, tool-path policy | None |
-| 20 | Artifact/root capabilities, authority, source identity, shared values and support | None |
-| 30 | Source/dependency/search/document analysis | Catalog foundation |
-| 30 | AST inventory, readability, embedded AST extractors | Authority foundation; native parser contract |
-| 40 | Container and tool dispatch, execution runners | Catalog and authority foundations |
-| 50 | Archive, audit logging, private feedback, lifecycle | Authority foundation and runtime execution |
-| 60 | Agent workflow, packets, teams, manifest rendering, skills and templates | Catalog and authority foundations, archive/lifecycle |
-| 60 | Repository checkout, Git and publication operations | Authority foundation and archive/lifecycle |
-| 60 | Experiments, HLO, numerical and proof tooling | Authority foundation and runtime execution |
-| 70 | Remaining validation and Eval | Agent workflow, source analysis, AST analysis, archive/lifecycle |
-
-The family order does not authorize mutation, publication, a new dependency, or
-execution of consumer code. A remaining prerequisite produces `dependency-first`;
-a selected native parser/provider/capability design produces `contract-first`.
-Other candidates are `port-now`, subject to their existing authority and
-behavior contracts. No `keep-python` class remains.
-
-## Source dependency graph
-
-The native skill-projection registry serves the source dependency graph. Read the standalone [surface inventory](../runtime/SHARED_RUNTIME_SURFACES.md) directly rather than generating a duplicate snapshot.
-
-## Native DOCX Extraction and Caller Closure
-
-The optional DOCX bundle producer has been retired. [Local DOCX reading](../tools/README.md#read-docx-locally) is a separate, read-only use of standard document tools. Verified bundles already written are unaffected. GitHub Eval archive delivery retains the same untruncated UTF-8/CP437 header decoder and the existing validation before consuming archive entries.
-
-## Remaining migration work
-
-Use the live tool catalog and Git references to identify owned implementations
-and their callers when a remaining port is requested. Validate the affected
-CLI and runtime using the existing release and environment checks; a dedicated
-migration inventory or source-layout audit is not part of runtime admission.
+- The [runtime boundary](../../tools/runtime/dispatch/agent-canon/src/runtime_boundary.rs)
+  owns external artifacts, locks and the restricted log spool.
+- The [archive owner](../../tools/runtime/dispatch/agent-canon/src/runtime_log_archive.rs)
+  resolves the destination. With `AGENT_CANON_PARENT_ROOT`, the Linux adapter
+  checks the parent and source Git roots, the Git common directory and the
+  destination's existing components against open directory identities.
+- [Source mutation](../../tools/runtime/dispatch/agent-canon/src/source_mutation.rs)
+  confines atomic writes, publication without replacement and removals to
+  explicitly granted paths. The caller selects the operation and the output.
 
 ## Port Acceptance and Validation
 
-A port is ready only after the native implementation preserves the selected
-CLI/API, schemas, output and exit semantics, side effects, root capabilities,
-and consumer/provider contracts. Retire the old own-Python implementation and
-update the complete known caller closure. A native wrapper, catalog row,
-successful compile, or smaller Python-file count is insufficient evidence.
-
-Preserve existing behavior oracles. Compare old/new behavior on the same
-fixtures, including failure and authority-boundary cases, before retiring the
-old implementation. Add focused cases for changed guarantees without weakening
-assertions. Use the shared runtime for selected Rust formatting, clippy,
-tests/build, catalog and caller checks, and the existing five-host release
-matrix where native distribution guarantees change. The integration owner
-selects and records those runs; source-only planning is not validation.
+Exercise the affected command with equivalent inputs. Check its output and
+exit status, safety on failure, and the files its consumers actually use.
+Retain independent oracles for memory safety, source isolation and
+descriptor-relative access. [Native releases](../../tools/README.md#native-cli-release-workflow)
+verify the distributed platforms.

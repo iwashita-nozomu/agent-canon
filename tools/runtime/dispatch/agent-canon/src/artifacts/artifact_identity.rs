@@ -4,7 +4,6 @@
 // responsibility Materializes and verifies canonical artifact byte identities.
 // upstream design ../../../../../../agents/COMMUNICATION_PROTOCOL.md owns artifact identity schemas and import rules
 // upstream implementation ../runtime_boundary.rs owns no-follow filesystem reads
-// downstream implementation external_artifact_binding.rs uses canonical body hashes
 // @dependency-end
 
 use crate::runtime_boundary::{RuntimeDirectory, RuntimeFileSnapshot};

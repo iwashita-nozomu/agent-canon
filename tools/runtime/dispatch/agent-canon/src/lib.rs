@@ -1,17 +1,15 @@
 #![recursion_limit = "256"]
 
-//! Shared AgentCanon runtime, LSP, Template, release, docs, source mutation, artifact, catalog, parent-root authority, proof, and evaluation APIs.
+//! Shared AgentCanon runtime, LSP, Template, release, docs, source mutation, artifact, catalog, proof, and evaluation APIs.
 
 // @dependency-start
 // contract implementation
-// responsibility Exposes shared runtime, LSP, native evaluation, private feedback, artifact identity, parent-root authority, Template/release, docs/link repair, source mutation, catalog, and proof APIs.
+// responsibility Exposes shared runtime, LSP, native evaluation, private feedback, artifact identity, Template/release, docs/link repair, source mutation, catalog, and proof APIs.
 // upstream design ../../../../../documents/design/rust-agent-tool-migration.md Rust implementation ownership
 // upstream implementation runtime_boundary.rs owns external runtime and restricted spool capabilities
 // upstream implementation runtime_boundary.rs owns external artifact I/O capabilities
 // upstream implementation private_feedback.rs owns private feedback storage using the shared boundary
 // upstream implementation artifacts/artifact_identity.rs owns artifact byte identity
-// upstream implementation artifacts/external_artifact_binding.rs owns projection acknowledgements
-// downstream implementation authority/mod.rs owns authenticated parent-root and child-handoff APIs
 // downstream implementation historical_skill_usage.rs reads archived skill-use history without writes
 // upstream implementation docs.rs owns Markdown checks, formatting, and link repair
 // upstream implementation source_mutation.rs owns exact-path source mutation capabilities
@@ -24,7 +22,6 @@
 // downstream implementation python_cli_integer.rs parses Python-compatible integer options
 // downstream implementation python_cli_options.rs resolves Python-compatible long-option prefixes
 // upstream implementation path_resolution.rs owns non-strict physical path resolution shared by source and validation tools
-// downstream implementation eval_manifest_paths.rs resolves Eval manifest inputs
 // downstream implementation eval_archive_paths.rs resolves native read-only eval archive paths
 // downstream implementation eval_accumulation_check.rs validates native eval and hook result accumulation
 // downstream implementation python_json.rs owns shared Python-compatible JSON values and canonical bytes
@@ -38,7 +35,6 @@
 // @dependency-end
 
 pub mod artifacts;
-pub mod authority;
 pub mod catalog;
 pub mod check_proof_trace_alignment;
 pub mod codex_agent_role_eval;
@@ -55,7 +51,6 @@ pub mod agent_canon_source_root;
 pub mod annex_retention;
 pub mod eval_accumulation_check;
 pub mod eval_archive_paths;
-pub mod eval_manifest_paths;
 pub mod issue_sync;
 pub mod latest_result;
 pub mod learning_scope;

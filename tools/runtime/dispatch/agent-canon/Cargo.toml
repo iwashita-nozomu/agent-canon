@@ -39,8 +39,6 @@ rustpython-literal = "=0.4.0"
 
 flate2 = { version = "=1.1.10", default-features = false, features = ["rust_backend"] }
 rawzip = { version = "=0.5.2", default-features = false, features = ["std"] }
-hmac = "=0.12.1"
-base64 = "=0.22.1"
 getrandom = "=0.2.17"
 tempfile = "3.27"
 rustix = { version = "=1.1.6", features = ["fs", "time", "process"] }

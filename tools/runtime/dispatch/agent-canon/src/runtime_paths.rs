@@ -23,7 +23,7 @@ fn run_inner(args: &[String]) -> Result<i32, String> {
         .iter()
         .any(|value| matches!(value.as_str(), "--help" | "-h"))
     {
-        println!("usage: agent-canon runtime-paths <root|path|ensure-dir|check-control|temp-dir|remove-tree|copy-read-only|capture-subprocess|detect-secrets-report|write-file|receipt-identity> [options]");
+        println!("usage: agent-canon runtime-paths <root|path|ensure-dir|check-control|temp-dir|remove-tree|copy-read-only|capture-subprocess|detect-secrets-report|write-file> [options]");
         return Ok(0);
     }
     let action = args.first().ok_or("runtime-paths action is required")?;
@@ -38,7 +38,6 @@ fn run_inner(args: &[String]) -> Result<i32, String> {
         "capture-subprocess",
         "detect-secrets-report",
         "write-file",
-        "receipt-identity",
     ]
     .contains(&action.as_str())
     {
@@ -79,23 +78,6 @@ fn run_inner(args: &[String]) -> Result<i32, String> {
             )?))?;
             if source == control {
                 return Err("control parent root must differ from source root".into());
-            }
-            Ok(0)
-        }
-        "receipt-identity" => {
-            let path = required(&values, "input")?;
-            let payload: Value = serde_json::from_slice(&std::fs::read(path).map_err(|error| {
-                format!("AgentCanon source identity receipt is unavailable: {path}: {error}")
-            })?)
-            .map_err(|error| {
-                format!("AgentCanon source identity receipt is unavailable: {path}: {error}")
-            })?;
-            let expected = required(&values, "expected-identity")?;
-            if payload.get("source_identity").and_then(Value::as_str) != Some(expected) {
-                return Err(format!(
-                    "AgentCanon receipt source identity mismatch: {}!={expected}",
-                    payload.get("source_identity").unwrap_or(&Value::Null)
-                ));
             }
             Ok(0)
         }

@@ -74,13 +74,7 @@ fn bare_archive_remote(root: &Path) -> PathBuf {
     remote
 }
 
-fn fixture() -> (
-    tempfile::TempDir,
-    PathBuf,
-    PathBuf,
-    PathBuf,
-    PathBuf,
-) {
+fn fixture() -> (tempfile::TempDir, PathBuf, PathBuf, PathBuf, PathBuf) {
     let temp = std::env::temp_dir();
     #[cfg(unix)]
     let temp = temp.canonicalize().unwrap();
@@ -255,7 +249,14 @@ fn archive_retention_reports_and_eval_publication_preserve_contracts() {
     assert_eq!(marker(&retry, "RUNTIME_LOG_ARCHIVE_EVAL_NEW_FILES="), "0");
     assert_eq!(head(), committed);
     assert_eq!(fs::read(&unselected).unwrap(), b"unselected report");
-    assert!(!snapshots[0].path().parent().unwrap().parent().unwrap().join("unselected").exists());
+    assert!(!snapshots[0]
+        .path()
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap()
+        .join("unselected")
+        .exists());
 }
 
 #[test]
@@ -265,14 +266,35 @@ fn host_issue_receipts_use_the_existing_repository_archive_without_a_resident() 
     let stage = |repository: &str| {
         let url = format!("https://github.com/{repository}/issues/45");
         let output = Command::new(NATIVE)
-            .args(["issue-sync", "--repo", repository, "--stage-publication-receipt",
-                   "--receipt-number", "45", "--receipt-url", &url,
-                   "--receipt-state", "open", "--receipt-action", "create"])
-            .arg("--runtime-root").arg(&runtime)
-            .current_dir(&source).output().unwrap();
-        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
-        PathBuf::from(serde_json::from_slice::<serde_json::Value>(&output.stdout).unwrap()["receipt"]
-            .as_str().unwrap())
+            .args([
+                "issue-sync",
+                "--repo",
+                repository,
+                "--stage-publication-receipt",
+                "--receipt-number",
+                "45",
+                "--receipt-url",
+                &url,
+                "--receipt-state",
+                "open",
+                "--receipt-action",
+                "create",
+            ])
+            .arg("--runtime-root")
+            .arg(&runtime)
+            .current_dir(&source)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        PathBuf::from(
+            serde_json::from_slice::<serde_json::Value>(&output.stdout).unwrap()["receipt"]
+                .as_str()
+                .unwrap(),
+        )
     };
     let current = stage("example/source");
     let other = stage("example/other");
@@ -280,23 +302,50 @@ fn host_issue_receipts_use_the_existing_repository_archive_without_a_resident() 
     fs::create_dir_all(raw.parent().unwrap()).unwrap();
     fs::write(&raw, b"synthetic raw feedback, must stay local").unwrap();
     let bytes = fs::read(&current).unwrap();
-    let run = || archive_command(&source, &canon, &archive, &runtime,
-                                   remote.to_str().unwrap(), &["sync"]);
+    let run = || {
+        archive_command(
+            &source,
+            &canon,
+            &archive,
+            &runtime,
+            remote.to_str().unwrap(),
+            &["sync"],
+        )
+    };
     let first = run();
-    assert!(first.status.success(), "{}", String::from_utf8_lossy(&first.stderr));
+    assert!(
+        first.status.success(),
+        "{}",
+        String::from_utf8_lossy(&first.stderr)
+    );
     let output = String::from_utf8_lossy(&first.stdout);
-    let branch = output.lines().find_map(|line| line.strip_prefix("RUNTIME_LOG_ARCHIVE_BRANCH=")).unwrap();
+    let branch = output
+        .lines()
+        .find_map(|line| line.strip_prefix("RUNTIME_LOG_ARCHIVE_BRANCH="))
+        .unwrap();
     let relative = "feedback/issue-packets/published/example/source/45.json";
-    let published = git(&remote, &["show", &format!("refs/heads/{branch}:{relative}")]);
+    let published = git(
+        &remote,
+        &["show", &format!("refs/heads/{branch}:{relative}")],
+    );
     assert_eq!(published.as_bytes(), &bytes);
-    assert!(!archive.join("feedback/issue-packets/published/example/other/45.json").exists());
+    assert!(!archive
+        .join("feedback/issue-packets/published/example/other/45.json")
+        .exists());
     assert!(!archive.join("raw/preserved.txt").exists());
     assert_eq!(fs::read(&current).unwrap(), bytes);
     assert!(other.is_file() && raw.is_file());
     let head = git(&remote, &["rev-parse", &format!("refs/heads/{branch}")]);
     let retry = run();
-    assert!(retry.status.success(), "{}", String::from_utf8_lossy(&retry.stderr));
-    assert_eq!(git(&remote, &["rev-parse", &format!("refs/heads/{branch}")]), head);
+    assert!(
+        retry.status.success(),
+        "{}",
+        String::from_utf8_lossy(&retry.stderr)
+    );
+    assert_eq!(
+        git(&remote, &["rev-parse", &format!("refs/heads/{branch}")]),
+        head
+    );
 }
 
 #[test]
@@ -439,4 +488,44 @@ esac
     assert!(
         String::from_utf8_lossy(&status.stdout).contains("RUNTIME_LOG_ARCHIVE_CHECK_CLEAN=pass")
     );
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn explicit_parent_binds_the_archive_and_source_to_the_selected_checkout() {
+    use std::os::unix::fs::symlink;
+    let (tmp, source, canon, archive, runtime) = fixture();
+    let parent = tmp.path();
+    init_repo(parent);
+    let outside = tempfile::tempdir().unwrap();
+    let read = |canon: &Path, target: &Path| {
+        Command::new(NATIVE)
+            .env_remove("AGENT_CANON_ACTIVE_REPOSITORY_ROOT")
+            .env("AGENT_CANON_PARENT_ROOT", parent)
+            .arg("runtime-log-archive-git")
+            .arg("--source-root")
+            .arg(&source)
+            .arg("--canon-root")
+            .arg(canon)
+            .arg("--runtime-root")
+            .arg(&runtime)
+            .arg("--archive-root")
+            .arg(target)
+            .arg("repo-key")
+            .output()
+            .unwrap()
+    };
+    let link = parent.join("log-link");
+    symlink(&archive, &link).unwrap();
+    assert!(read(&canon, &link).status.success());
+    fs::remove_file(&link).unwrap();
+    symlink(outside.path(), &link).unwrap();
+    let rejected = read(&canon, &link.join("logs"));
+    assert!(!rejected.status.success());
+    assert!(String::from_utf8_lossy(&rejected.stdout).contains("parent_root_path_rejected"));
+    assert!(!outside.path().join("logs").exists());
+
+    init_repo(outside.path());
+    assert!(!read(outside.path(), &archive).status.success());
+    assert!(!read(&canon, parent).status.success());
 }

@@ -5,7 +5,7 @@ responsibility Documents the retired Eval path and points to canonical owners.
 upstream design ../../eval/README.md source and result boundary
 upstream design ../../eval/definitions/README.md manifest and producer routes
 upstream design ../../documents/operations/issue-label-taxonomy.md defines eval labels and routing.
-downstream implementation ../../tools/runtime/dispatch/agent-canon/src/eval_manifest_paths.rs resolves explicit manifest inputs
+downstream implementation ../../tools/runtime/dispatch/agent-canon/src/eval_accumulation_check.rs resolves explicit manifest inputs
 downstream implementation ../../templates/documents/github/issue/eval-capture.yml captures eval issues.
 @dependency-end
 -->

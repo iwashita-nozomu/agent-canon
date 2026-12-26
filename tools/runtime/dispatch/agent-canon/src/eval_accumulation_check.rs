@@ -5,7 +5,7 @@
 // upstream design ../../../../../eval/definitions/eval_result_families.toml eval family artifact registry
 // upstream design ../../../../../documents/runtime/runtime-log-archive.md eval archive contract
 // upstream implementation eval_archive_paths.rs resolves archive and optional runtime-local family paths
-// upstream implementation eval_manifest_paths.rs resolves Eval registry inputs
+// upstream design ../../../../../eval/definitions/README.md defines the family registry
 // upstream implementation runtime_boundary.rs owns external artifact reads and compact summary writes
 // upstream implementation prompt_capture.rs owns prompt secret redaction patterns
 // upstream implementation python_json.rs owns Python-compatible JSON values, parsing, and equality
@@ -20,7 +20,6 @@ use crate::eval_archive_paths::{
     eval_result_search_dirs, hook_result_search_dirs, mounted_log_archive_root,
     HOOK_SPOOL_INDEX_NAME,
 };
-use crate::eval_manifest_paths::{eval_manifest_path, resolve_eval_manifest};
 use crate::prompt_capture::redact_sensitive_text;
 use crate::python_cli_options::{resolve_long_option_prefix, LongOptionError};
 use crate::python_json::{
@@ -180,9 +179,7 @@ fn print_help() {
 fn parse_arguments(args: &[String]) -> Result<Option<CliOptions>, String> {
     let mut root = env::current_dir().map_err(|error| format!("current directory: {error}"))?;
     let mut runtime_root = None;
-    let mut family_registry = eval_manifest_path("eval_result_families.toml")
-        .to_string_lossy()
-        .into_owned();
+    let mut family_registry = "eval/definitions/eval_result_families.toml".to_owned();
     let mut format = "text".to_owned();
     let mut compact_out = None;
     let mut index = 0;
@@ -1254,10 +1251,10 @@ fn validate(
     let requested_root = crate::path_resolution::resolve_non_strict(requested_root)
         .map_err(ValidationError::Other)?;
     let canon_root = requested_root.clone();
-    let registry_path = resolve_eval_manifest(&canon_root, family_registry);
+    let registry_path = canon_root.join(family_registry);
     let contracts = load_family_contracts(&registry_path).map_err(ValidationError::Other)?;
-    let hook_dirs = hook_result_search_dirs(&canon_root, runtime_root)
-        .map_err(ValidationError::Archive)?;
+    let hook_dirs =
+        hook_result_search_dirs(&canon_root, runtime_root).map_err(ValidationError::Archive)?;
     let (hook_files, hook_entries, hook_legacy_missing_namespace, hook_findings) =
         hook_result_findings(&canon_root, &hook_dirs).map_err(ValidationError::Other)?;
     let archive_mounted = mounted_log_archive_root(&canon_root, runtime_root)
