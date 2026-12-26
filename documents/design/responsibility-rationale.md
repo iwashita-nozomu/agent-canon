@@ -15,7 +15,7 @@ downstream design ../../agents/skills/change-review.md consumes durable-finding 
 downstream design ../../agents/skills/python-review.md consumes Python readability and OOP-review activation rationale
 downstream design ../../agents/skills/pr-processing.md consumes queue-planning activation rationale
 downstream design ../../agents/skills/html-output.md consumes HTML artifact-versus-serving boundary
-downstream design ../../agents/skills/structure-refactor.md consumes drift-repair and review-scope rationale
+downstream design ../../agents/skills/refactor-loop.md consumes drift-repair and review-scope rationale
 downstream design ../../agents/skills/task-routing.md consumes routing-state rationale
 downstream design ../../agents/skills/md-style-check.md demonstrates operative steps and their reasons
 downstream design ../../agents/skills/empirical-prompt-tuning.md evidence-based candidate revision and retention

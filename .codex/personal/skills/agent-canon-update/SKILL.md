@@ -1,6 +1,6 @@
 ---
 name: agent-canon-update
-description: "Update or publish AgentCanon source and runtime changes."
+description: "Update AgentCanon source, skills and distribution through a source PR."
 ---
 
 <!--

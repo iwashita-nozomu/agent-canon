@@ -5,7 +5,7 @@
 contract policy
 responsibility Owns standard Git checkout creation, reuse, main integration, and cleanup.
 upstream design ../operations/BRANCH_SCOPE.md branch scope and preservation
-downstream design ../../agents/skills/repository-topic-clone.md checkout procedure
+downstream design ../../agents/skills/git-workflow.md checkout procedure
 downstream design ../../agents/skills/dependency-module-change.md dependency checkout procedure
 @dependency-end
 -->

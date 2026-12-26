@@ -8,7 +8,7 @@ upstream design ../../ROOT_AGENTS.md fixed execution and evidence boundaries
 upstream design ../../CONTAINER_OPERATIONS.md shared image and product environment boundary
 downstream design cpp-debugging.md selected native stack and memory diagnostics
 downstream design ../../agents/skills/python-review.md conditional Python diagnostic reader
-downstream design ../../agents/skills/user-guided-debugging.md conditional parent-executed diagnostic reader
+downstream design ../../agents/skills/dependency-analysis.md conditional parent-executed diagnostic reader
 @dependency-end
 -->
 

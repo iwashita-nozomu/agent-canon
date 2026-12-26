@@ -1,6 +1,6 @@
 ---
 name: code-visualization
-description: "Visualize code, dependencies, data flow or service maps."
+description: "Draw architecture, dependencies, algorithm flowcharts and proof overlays."
 ---
 
 <!--

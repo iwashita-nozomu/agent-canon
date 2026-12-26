@@ -87,7 +87,7 @@ branch の目的・範囲は会話/Issue、作業場所は [標準 checkout](../
 
 `git fetch origin main` と `git merge origin/main` で必要な統合を行い、文脈・状態保全を重視するときは merge を選びます。意図した削除との modify/delete は旧ファイルを復活させず、必要な修正を移行先へ反映。他 branch と同一ファイルなら現会話で衝突を確認します。
 
-構成変更（追加・削除・移動・type・symlink）には [integration](../../agents/skills/integration.md) を適用。main 側でファイルを拾い直して閉じず、`git diff --name-status`、対象の `git diff` / `git ls-tree` で構成と旧呼出元の不復活を確認します。
+構成変更（追加・削除・移動・type・symlink）には [統合](../../agents/skills/git-workflow.md#統合) を適用。main 側でファイルを拾い直して閉じず、`git diff --name-status`、対象の `git diff` / `git ls-tree` で構成と旧呼出元の不復活を確認します。
 
 ## 6. 削除前チェック
 

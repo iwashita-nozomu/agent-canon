@@ -8,9 +8,8 @@ upstream design ../task_catalog.yaml workflow and role guidance
 upstream design ../canonical/CODEX_SUBAGENTS.md role, authority, and lifecycle policy
 upstream design ./agent-orchestration.md current-agent default and delegation selection
 upstream design ../COMMUNICATION_PROTOCOL.md handoff and context boundary
-upstream design ./direct-luna-communication.md selected Luna runtime exchange
 upstream design ../internal-routines/subagent-startup.md selected private startup route
-upstream design ./repository-topic-clone.md prepared writer checkout
+upstream design ./git-workflow.md prepared writer checkout
 downstream design ../../.codex/personal/skills/subagent-bootstrap/SKILL.md runtime discovery adapter
 @dependency-end
 -->
@@ -20,13 +19,20 @@ downstream design ../../.codex/personal/skills/subagent-bootstrap/SKILL.md runti
 Use [delegation selection](agent-orchestration.md#delegation-selection)
 and the [configured roles](../canonical/CODEX_SUBAGENTS.md).
 Pass the [assignment](../COMMUNICATION_PROTOCOL.md#handoff-packet) through
-native collaboration. Include the checkout and allowed paths for writers.
-For Luna, use [profile guidance](direct-luna-communication.md).
+native collaboration. Identify the role, source, existing work and remaining
+question. Keep publication, merge and release decisions with the parent.
+
+### Luna
+
+Honor the requested model and effort. Surface any availability problem before
+switching models. Distinguish the request from the settings confirmed by the
+child's runtime metadata.
 
 ## Reuse and Parallel Work
 
 Continue with the same agent while its responsibility, context, authority
-and validation still fit. Use a fresh agent for independent review or
+and validation still fit. Send the change since the last handoff.
+Use a fresh agent for independent review or
 incompatible assignments. Give concurrent writers separate checkouts and
 disjoint paths. Serialize edits in a shared checkout.
 

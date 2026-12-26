@@ -16,11 +16,11 @@ upstream design ../task_catalog.yaml typed family and execution-route selection
 
 ## Task Classification
 
-概念的助言・調査・許可された変更を区別し、依頼全体を [task family](../task_catalog.yaml) に照らします。対象が広がる、説明できない成果が残る場合は経路を見直します。
+[目的と影響](../skills/agent-orchestration.md#decision-order)から、助言・調査・許可された変更のどれが必要かを判断します。複数の成果に共通する作業は一度にまとめます。
 
 ## Contract-Required Skill Set
 
-担当が明らかな場合はそのまま進めます。候補が重なる場合は [task routing](../skills/task-routing.md) と [既存の正本](skills.md#skill-paths) を使い、必要になった専門家だけを追加します。
+担当が明らかなら[そのスキル](skills.md#skill-paths)へ進みます。担当の選択には[目的別の一覧](../skills/README.md#task-skill-sets)、登録名や依存関係の調査には[経路の確認](../skills/task-routing.md)を使います。
 
 ## 2. Workflow Selection
 

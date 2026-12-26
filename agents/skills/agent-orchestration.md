@@ -20,26 +20,26 @@ downstream design ./pr-processing.md dependent PR queues
 
 ## Decision Order
 
-Identify all requested outcomes, constraints and affected entry points.
-Treat the first explanation as a hypothesis. Check it against other affected
-paths and the governing sources before choosing a repair. Reopen the choice
-when results disagree or leave part of the request unverified.
+Start with what the user needs to decide or achieve across the request.
+Trace how the named target contributes to that outcome. Check the first
+explanation against the governing sources, similar cases and paths that
+behave differently. Prioritize what changes the answer.
+
+When several symptoms share a cause, address it once. Recheck the combined
+result against the full request. Revisit assumptions when gaps remain.
 
 Ask before changing agreed scope, results, guarantees or approach. Explain
 the evidence and effect of the decision. Continue independent work.
 
 ## Owner-First Read Trace
 
-Use the existing skill that owns the requested outcome. When the choice is unclear, consult the [task skill sets](README.md#task-skill-sets). Use [computational-optimization](computational-optimization.md) for model assumptions, losses and parameter choices.
-
-## Skill and tool cooperation
-
-Use the requested operation directly. If its result leaves the task open,
-[trace the cause](dependency-analysis.md#method) and resume from the last useful result.
+Use the skill that owns the outcome. Consult the [task skill sets](README.md#task-skill-sets)
+when ownership is unclear. Follow a specialist link for the question it resolves.
 
 ## Local Capability Priority
 
-Use existing tools and running jobs. Run consumers after their prerequisites.
+Use existing tools and running jobs in dependency order. On failure,
+[trace the cause](dependency-analysis.md#method) and resume from the last useful result.
 
 ## Delegation selection
 
@@ -53,14 +53,3 @@ Return evidence and decisions that affect scope or delivery to the parent.
 
 Use [change-review](change-review.md) to verify findings against reachable
 behavior. Add specialists for distinct questions requiring their expertise.
-
-## Optional Spec Kit feature route
-
-For a selected Spec Kit project, use its [Codex integration](https://github.github.io/spec-kit/integrations/codex.html)
-and [adoption guide](https://github.github.io/spec-kit/how-to/existing-projects.html).
-Before writing, verify the
-target from `SPECIFY_FEATURE_DIRECTORY` or `.specify/feature.json`. The override
-takes precedence and can persist across branch switches. For parallel work,
-`SPECIFY_FEATURE_NO_PERSIST=1` keeps the shared pointer intact.
-Use the feature's spec, plan and tasks directly. Resolve contradictions in
-the source and verify implementation against the requested behavior.

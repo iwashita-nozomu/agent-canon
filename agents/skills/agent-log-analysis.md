@@ -2,11 +2,10 @@
 <!--
 @dependency-start
 contract skill
-responsibility Documents agent-log-analysis for this repository.
+responsibility Diagnoses agent behavior and traces requested repairs to the responsible operation.
 upstream design ../canonical/skills.md skill canon registry
 upstream design ../../documents/runtime/runtime-log-archive.md accumulated eval and hook result storage
 upstream design ../../documents/tools/search-coordination.md coordinated search policy
-upstream design ../../documents/runtime/runtime-log-archive.md defines the external log archive mount
 downstream design issue-finding-report.md converts compact log findings into durable issues
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/runtime_log_archive.rs resolves the mounted log archive
 downstream implementation ../../.codex/personal/skills/agent-log-analysis/SKILL.md exposes this workflow as a runtime skill
@@ -28,19 +27,25 @@ explicit requests. `candidate_skills` records inferred candidates and `skills`
 records observed use. With `skill_observation_status=unknown`, execution
 remains unobserved. A mention alone establishes none of these.
 
-Use [session counters](tokens.md) for cost. State any material coverage gaps.
-For requested repairs, route the evidence to [runtime-log-repair](runtime-log-repair.md)
-or [eval collection](agent-eval-accumulation.md).
+Compare [behavior under the same conditions](empirical-prompt-tuning.md#workflow)
+and use [session counters](tokens.md) for cost. For archived invocations,
+use the [selected event trace](../../documents/tools/agent-canon.md#agent-loop-trace-export).
+State material coverage gaps.
+
+## Requested repairs
+
+Trace the original event to [selection](task-routing.md),
+[collection](agent-eval-accumulation.md) or
+[delivery](../../documents/runtime/runtime-log-archive.md). Fix the shared
+cause once and recheck the result, event and attribution at the original entry point.
 
 ## Optional learned step diagnosis
 
-For a new learned analysis, use the [upstream OAT project](https://github.com/deeplearning-wisc/OAT) in its own environment with explicitly authorized, visible trace evidence. Do not recover hidden reasoning or access private session storage. Historical results remain at `eval-results/oat-step-diagnosis/diagnoses.jsonl`.
+Use [OAT](https://github.com/deeplearning-wisc/OAT) in its own environment
+with authorized, visible traces. Protect private sessions and hidden reasoning.
+Historical results live in `eval-results/oat-step-diagnosis/diagnoses.jsonl`.
 
-Preserve the model, calibration, and upstream revisions with each selected
-step. A selected step is an investigation candidate, not an established cause;
-trace its evidence locator and compare it with the underlying run evidence
-before routing a repair. Detection mode may return no selected steps. Missing,
-unobservable, or truncated steps stay `unknown` and do not count as normal.
-The calibrated step scores are dependent within a trajectory, so the artifact
-does not claim a formal false-positive guarantee. A diagnostic record alone
-does not trigger code changes, Issue closure, or permission changes.
+Keep model, calibration and upstream revisions. Check selected steps against
+the underlying run before attributing a cause. Missing or truncated evidence
+stays `unknown`. Scores within a trajectory are dependent, which limits
+false-positive claims. Any action follows the original authorization.

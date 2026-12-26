@@ -33,7 +33,7 @@ inspection or `--mode repo-changing` for authorized changes.
 
 Revisit the route when new evidence changes a decision or reveals a missing
 responsibility. Use the [registered source](agent-orchestration.md#owner-first-read-trace).
-Pass tool findings to [reporting](tool-finding-report.md), log evidence to
+Pass tool findings to [review](change-review.md#tool-findings), log evidence to
 [analysis](agent-log-analysis.md) and authorized Issues to
 [issue reporting](issue-finding-report.md). Resume the original operation
 with the resulting evidence.

@@ -24,7 +24,7 @@ downstream design ROOT_DELIVERY.md writing and delivery decisions
 | 役割とスキル／検出・実行の入口 | [選択手順](../skills/agent-orchestration.md#decision-order)、[スキルの配置](skills.md#skill-paths) |
 | 契約と設計／証明・数値検証 | [実装判断](ROOT_IMPLEMENTATION.md#simplest-complete-implementation)、[意味上の義務](../../documents/design/semantic-responsibility-contract.md)、[設計との照合](../internal-routines/design-implementation-correspondence.md) |
 | コマンド失敗／checkout・依存・保管・委譲 | [実行境界](ROOT_EXECUTION.md) |
-| 構造変更／文書の配置 | [構造整理](../skills/structure-refactor.md)、[置き場所](ARTIFACT_PLACEMENT.md#この文書の読み方) |
+| 構造変更／文書の配置 | [構造整理](../skills/refactor-loop.md)、[置き場所](ARTIFACT_PLACEMENT.md#この文書の読み方) |
 | 証拠・完了／以前の実施結果 | [完了](CODEX_COMPLETION.md#reader-map)、[結果報告](ROOT_DELIVERY.md#result-reporting)、[既存記録](../../documents/operations/notes-lifecycle.md#retrieve-before-deciding) |
 | AgentCanonの公開／GitHub書込 | [AgentCanon更新](../skills/agent-canon-update.md)、[PR処理](../skills/pr-processing.md#work-from-the-current-connected-session) |
 
@@ -34,7 +34,7 @@ downstream design ROOT_DELIVERY.md writing and delivery decisions
 
 ## Runtime Owner Map
 
-[実行コマンド](CLI_ENTRYPOINTS.md#tool-commands)、[担当別の登録表](../TASK_WORKFLOWS.md#workflow-contract-owners)、[工学原則](../../documents/conventions/software-engineering-principles.md)。公開時の Git 読み戻しは上記の公開手順、ほかの検証は変更対象の正本に従います。
+[実行コマンド](CLI_ENTRYPOINTS.md#direct-execution)、[担当別の登録表](../TASK_WORKFLOWS.md#workflow-contract-owners)、[工学原則](../../documents/conventions/software-engineering-principles.md)。公開時の Git 読み戻しは上記の公開手順、ほかの検証は変更対象の正本に従います。
 
 ## Task Entry
 

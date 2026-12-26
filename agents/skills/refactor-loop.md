@@ -2,7 +2,7 @@
 <!--
 @dependency-start
 contract skill
-responsibility Documents refactor-loop for this repository.
+responsibility Consolidates implementations and migrates consumers while preserving required behavior.
 upstream design ../canonical/skills.md skill canon registry
 upstream design dependency-analysis.md unified change-impact and repair-planning packet
 upstream design ../../documents/design/semantic-responsibility-contract.md semantic delta and verification-owner contract
@@ -17,28 +17,27 @@ upstream design change-review.md evidence-driven review and recheck
 
 ## Purpose
 
-全体構造と実際の利用側から、不要・重複する機能単位を選ぶ。規模は優先度の目安。
-残す API・失敗時の挙動・状態遷移と利用側の保証を特定し、責務を簡単にする。機能や公開 API の変更は合意範囲に限る。
+依頼の成果を起点に、公開入口から実際の利用側までをたどります。全体整理では
+`git ls-files` と指定されたローカル状態から、正本、生成物、設定、利用側を照合します。
+同じ判断が複数箇所にあるときは、変更後に全体の依存と保守箇所がどう変わるかで統合先を決めます。
 
 ## 既存機能で置き換える
 
-- 改名は、既存の言語サーバーやエディタの意味を区別できる rename を選ぶ。
-  移動や大量変換も、既存の言語・ビルドツールが処理できる範囲はそれに委ねる。
-  適用前に対象を絞り、差分と呼び出し元を確認する。対応しない言語や設定ファイルは個別に編集する。
-- 既存ライブラリや標準ツールが同じ挙動を満たすなら、専用実装を残さず置換する。
-  [RC-09](../../documents/design/responsibility-cleanup.md#duplicate-implementation-retirement)
-  に従い、実際の利用側を移してから旧経路を消す。新しい解析器、ラッパー、検査を
-  機械的な置換だけのために追加しない。
-- 責務・配置は [code-decomposition](code-decomposition.md) に従う。
-  C++では[選択中のビルド構成](../../documents/design/cpp-build-layout.md)と実際の
-  CMakeターゲットを確認し、ディレクトリ配置から依存方向を推定しない。
+残す API、状態遷移、副作用、失敗時の挙動を既存の実装や標準ツールが満たすか確かめます。
+[責務と依存](code-decomposition.md)で統合と分割を選び、独立に変わる判断や共通の意味を持つ抽象は保ちます。
+公開機能の変更は合意した範囲に限ります。
+
+改名や移動には言語サーバーやビルドツールを使い、設定と呼び出し元まで追います。
+C++ の依存は[有効な CMake ターゲット](../../documents/design/cpp-build-layout.md)、
+数値補正は[元の式と保証](computational-optimization.md#remove-unsupported-stabilization)が根拠です。
 
 ## 移行と確認
 
-- 共有ソースと利用側を変える場合は、既存の[依存順](dependency-analysis.md#conditional-cross-module-resolution)に従う。
-  公開済みのソースを必要とする利用側は、ソース検証・公開後に更新する。
-  同時でないと互換性を保てない同一リポジトリ内の変更は、一つの検証可能な単位にする。
-- [共通の実装手順](../canonical/CODEX_IMPLEMENTATION.md#5-implementation)を使い、
-  生成物は正本から更新する。変更した経路を通常の入口で実行し、残す保証と利用側を
-  [既存のレビュー](change-review.md#review-and-recheck)で確認する。
-  追加の工程、専門家、全体検査は、変更した保証や未解決のリスクが必要とするときだけ選ぶ。
+[依存順](dependency-analysis.md#conditional-cross-module-resolution)に利用側を移し、
+[旧実装と専用の補助を一緒に除きます](../../documents/design/responsibility-cleanup.md#duplicate-implementation-retirement)。
+同時に変える必要がある箇所は一つの変更にまとめ、生成物を正本から更新します。
+関連する移行には[文書の整理](document-canon-cleanup.md)、[環境の片付け](environment-maintenance.md#retiring-resources)、
+[スキルの更新](README.md#updating-skills)を使います。
+
+元の入口から組み合わせた結果を確かめ、[利用側から見直します](change-review.md#review-and-recheck)。
+移行漏れや同じ判断の重複が残れば、統合先と依存関係を再検討します。

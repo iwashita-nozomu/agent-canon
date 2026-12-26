@@ -1,6 +1,6 @@
 ---
 name: agent-orchestration
-description: "Use at repository-task intake to select the workflow, Skills, roles, and execution route."
+description: "Select the workflow and skills from the whole request and its effects."
 ---
 
 <!--

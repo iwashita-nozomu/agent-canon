@@ -1,6 +1,6 @@
 ---
 name: codex-task-workflow
-description: "Execute repository changes after selecting the workflow."
+description: "Implement features, fixes and prototypes across code, configuration and docs."
 ---
 
 <!--

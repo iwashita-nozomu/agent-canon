@@ -4,7 +4,7 @@
 @dependency-start
 contract workflow
 responsibility Connects bounded coverage traversal, incremental repair, evidence invalidation, and dependency-complete commit boundaries without a second workflow engine.
-downstream design ../skills/code-cleanup.md consumes the shared asset universe and streaming semantic cleanup
+downstream design ../skills/refactor-loop.md coordinates changes across owners and consumers
 upstream design ../skills/dependency-analysis.md owns dependency discovery and the Change Impact Packet
 upstream design ../skills/refactor-loop.md owns behavior-preserving repair batches and selected validation
 upstream design ../../documents/operations/BRANCH_SCOPE.md owns dependency-complete commit planning and exact-tree validation
@@ -28,7 +28,7 @@ downstream design README.md indexes this internal workflow
 
 ## 実装と旧コードの整理
 
-同じ契約を変える利用側・設定は一緒に移します。予定した差分が揃ったら、旧コード・専用補助・ラッパー・重複設定・生成物・参照を退役させます。[統合](../skills/integration.md)で意図した削除を復活させません。
+同じ契約を変える利用側・設定は一緒に移します。予定した差分が揃ったら、旧コード・専用補助・ラッパー・重複設定・生成物・参照を退役させます。[統合](../skills/git-workflow.md#統合)で意図した削除を復活させません。
 
 ## 最終検証と公開
 

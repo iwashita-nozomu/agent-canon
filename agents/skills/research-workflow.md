@@ -9,13 +9,15 @@ upstream design ../../documents/experiments/experiment-critical-review.md critic
 upstream design ../../documents/design/responsibility-rationale.md evidence-based instruction revision and evaluation reuse
 downstream design literature-survey.md source search and source packet owner
 downstream design experiment-lifecycle.md single-run and rerun owner
-downstream design adaptive-improvement-loop.md backlog-driven iteration owner
+downstream design ../internal-routines/experiment-change-loop.md experiment decisions
 @dependency-end
 -->
 
 ## Procedure
 
-問い・対象・仮定を定め、[文献調査](literature-survey.md)と[手法の選択](computational-optimization.md#method-choice)で既知の範囲を確認します。判断を変える観測に限り[実験](experiment-lifecycle.md#method)を選びます。既存結果と比較条件は[実験レビュー](experiment-review.md)で照合し、同時変更の効果は識別できた範囲だけ述べます。
+研究の問いと採否条件から、前提を[文献](literature-survey.md)・[数理](computational-optimization.md#method-choice)・[既存結果](experiment-review.md)に照らします。競合する説明を区別でき、判断が変わるときに[実験](experiment-lifecycle.md#method)を選びます。
+
+結果が説明と食い違うときは前提に戻り、[既存結果の再解釈と手法の修正](../internal-routines/experiment-change-loop.md)を検討します。効果を切り分ける変更は分け、役目を終えた補正を除きます。結論の範囲は観測から識別できた効果に合わせます。
 
 ## Evidence Reading
 

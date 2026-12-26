@@ -20,7 +20,7 @@ Reuse [checkout facts](../COMMUNICATION_PROTOCOL.md#checkout-identity-readback) 
 
 ## Temporary checkout cleanup
 
-Use [worktree health](../skills/worktree-health.md) after preserving work and confirming the checkout is idle.
+Use [checkout cleanup](../skills/git-workflow.md#片付け) after preserving work and confirming the checkout is idle.
 
 ## Branch and storage owners
 

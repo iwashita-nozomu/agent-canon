@@ -24,11 +24,11 @@ downstream design verification-result-structuring.md structures verification fin
 | Verification and completion reports | [verification-result-structuring.md](verification-result-structuring.md) | Report observed results and their evidence |
 | Request modality routing | [chatgpt-codex-routing.md](chatgpt-codex-routing.md) | root entrypoints before `$agent-orchestration` |
 | GitHub-connected work | [github-connected-work.md](github-connected-work.md) | `$pr-processing` when current-session GitHub transport is available |
-| Incremental code change | [incremental-code-change.md](incremental-code-change.md) | `$code-cleanup` for dependency-ordered changes, retirement review, and final validation |
-| Review routines | [critical-review.md](critical-review.md), [project-review.md](project-review.md), [report-review.md](report-review.md), [comprehensive-review.md](comprehensive-review.md) | [responsibility-cleanup](../skills/responsibility-cleanup.md), research workflow validation, and the selected project review |
+| Incremental code change | [incremental-code-change.md](incremental-code-change.md) | `$refactor-loop` for dependency-ordered changes, retirement review, and final validation |
+| Review routines | [critical-review.md](critical-review.md), [project-review.md](project-review.md), [report-review.md](report-review.md), [comprehensive-review.md](comprehensive-review.md) | [refactor-loop](../skills/refactor-loop.md), research workflow validation, and the selected project review |
 | Academic review routines | [citation-evidence-review.md](citation-evidence-review.md), [logic-gap-review.md](logic-gap-review.md), [notation-definition-review.md](notation-definition-review.md) | `$academic-writing`, `$paper-writing`, `$prose-reasoning-graph` |
 | Docs review routines | [docs-completeness-review.md](docs-completeness-review.md), [docs-consistency-review.md](docs-consistency-review.md) | [long-form-writing](../skills/long-form-writing.md) and the selected document review |
-| Research routines | [experiment-change-loop.md](experiment-change-loop.md), [research-perspective-review.md](research-perspective-review.md) | `$experiment-lifecycle`, `$adaptive-improvement-loop`, `$research-workflow` |
+| Research routines | [experiment-change-loop.md](experiment-change-loop.md), [research-perspective-review.md](research-perspective-review.md) | `$experiment-lifecycle`, `$research-workflow` |
 | Validation and project health | [static-check.md](static-check.md), [project-health.md](project-health.md) | selected validation profiles and [project-review](project-review.md) |
 | GitHub status | [github-status-lifecycle.md](github-status-lifecycle.md) | [pr-processing](../skills/pr-processing.md) when Issue status reconciliation is requested |
 | Subagent startup routines | [subagent-startup.md](subagent-startup.md) | `$subagent-bootstrap`, `agent-canon route --area agents` |

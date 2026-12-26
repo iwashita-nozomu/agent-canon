@@ -64,7 +64,7 @@ upstream design ../../documents/design/dependency-manifest-design.md dependency 
 
 ## Refactor Tool Alignment Review（refactor tool 整合レビュー）
 
-<!-- structure または responsibility shift が dependency-expanded evidence とともに dependency-analysis と structure-refactor に handoff されるか確認します。 -->
+<!-- structure または responsibility shift が dependency-expanded evidence とともに dependency-analysis と refactor-loop に handoff されるか確認します。 -->
 
 ## Implementation Source Packet Review（implementation source packet レビュー）
 

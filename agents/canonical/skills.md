@@ -30,41 +30,18 @@ Keep the canonical source, generated adapter, and Codex discovery entry distinct
 | Repository-owned skill | `.agents/skills/<skill>/SKILL.md` in the owning repository or subtree |
 | External user skill | Known source-backed external skills: host bootstrap links into the selected `CODEX_HOME`. Plugin and built-in skills follow their host. |
 
-External installation, newer-version questions, and discovery readback follow
-[External Skill Installation And Updates](../skills/README.md#external-skill-installation-and-updates).
+[Codex discovery](https://developers.openai.com/codex/skills/) reads project
+and user skill directories. [Bootstrap](../../README.md#source-and-artifact-boundary)
+connects the user directory to the installed checkout.
 
-[Codex skill discovery](https://developers.openai.com/codex/skills/) scans
-`.agents/skills` from the working directory to the repository root and the user
-`~/.agents/skills` directory; it supports symlinked skill folders. AgentCanon's
-[bootstrap lifecycle](../../README.md#source-and-artifact-boundary) owns the
-user directory link when the explicit control root is `$HOME`. The user selects their Codex home.
-
-Read the selected session's registered `SKILL.md` under the active instruction
-hierarchy. Use [Owner-First Read Trace](../skills/agent-orchestration.md#owner-first-read-trace)
-to locate the canonical owner and the sections relevant to the current
-decision. Resolve links from the adapter's real directory. If a read fails,
-inspect that entry's target and generated state through the bootstrap owner,
-using the same source binding.
-Source maintenance edits the canonical owner in the selected development checkout.
-
-Start with the owner's reader map or common conditions and read the selected
-section. Reuse guidance from the same source while it remains in context.
-After truncation or compaction, retrieve the relevant text that is missing.
-When an owner invokes a tool, use the existing CLI, API, script, or Make entrypoint
-through [the Host entrypoint](CLI_ENTRYPOINTS.md#host-entrypoint), passing its
-native argv and retaining the requested project and source-root resolution.
-The existing entrypoint remains responsible for its own arguments and
-semantics.
-
-Visibility and naming rules are owned by
-[Skill Visibility Naming](../skills/README.md#skill-visibility-naming).
-AgentCanon skill maintenance is governed by
-[Updating Skills](../skills/README.md#updating-skills).
+Open the selected `SKILL.md` and resolve its links from its real directory.
+Read the [owner's section](../skills/agent-orchestration.md#owner-first-read-trace)
+for the current decision. When resuming, recover missing context from that source.
+Use [direct execution](CLI_ENTRYPOINTS.md#direct-execution) for tools and
+[Updating Skills](../skills/README.md#updating-skills) for source changes.
 
 ## Official System Skill Delegation
 
-Host-provided Codex skills remain outside the AgentCanon public catalog. The
-local routing table is maintained in
-[Official System Skill Delegation](../skills/README.md#official-system-skill-delegation).
-General authoring uses the host-provided `$skill-creator`; AgentCanon registration
-and distribution use [Updating Skills](../skills/README.md#updating-skills).
+[Built-in capabilities](../skills/README.md#official-system-skill-delegation)
+and [external installation](../skills/README.md#external-skill-installation-and-updates)
+use their respective providers.

@@ -36,7 +36,24 @@ Templates print canonical bytes to stdout; role/workflow evals capture only to t
 
 ### Agent loop trace export
 
-For historical traces only, read regular JSON records from a selected runtime-relative hook spool directory (`--runtime-root` or `AGENT_CANON_RUNTIME_ROOT`). Supply unique task/repetition `--trace-id` and exact `codex_trace_key`. Only matching `PostToolUse` completed subagent invocations emit `trace_id`, `agent`, `ts` JSONL; no tool payload inspection or artifact writes. Missing identity, target/type, timestamp or matching invocation fails instead of returning a misleading empty trace. Resolve agent as `subagent_targets`, `subagent_target`, then `subagent_agent_type`; match baseline `by_agent` labels before chain comparison. Redirect stdout only to the external runtime if a trace file is needed.
+For a selected historical trace comparison, read only explicitly selected regular local archived hook event files from that task's authorized runtime, never a global session glob. Project completed invocations only (canonical UTC timestamps); repeated identical event IDs contribute once. Keep conflicts or absent trace data unmeasured. Output only the three analysis fields:
+
+```bash
+jq -c -s --arg key "$trace_key" --arg trace "$trace_id" '
+  [.[] | select(.schema=="agent-canon.behavior-event.v1" and
+    .record_kind=="behavior_event" and .hook_event_name=="PostToolUse" and
+    .subagent_invoked==true and .codex_trace_key==$key and ($key|length)>0) |
+    {id:.event_id, ts:.timestamp, agents:(if (.subagent_targets // [] | length)>0
+      then .subagent_targets else [.subagent_target // .subagent_agent_type] end | unique)} |
+    if (.id|type=="string" and length>0) and (.ts|type=="string" and endswith("Z"))
+      and (.agents|length>0 and all(.[];type=="string" and length>0))
+    then . else error("incomplete selected event") end] |
+  group_by(.id) | map(unique | if length==1 then .[0] else error("conflicting event identity") end) |
+  sort_by((.ts | sub("Z$";"")), .id)[] | . as $e | .agents[] |
+  {trace_id:$trace, agent:., ts:$e.ts}' "$event_file" # add selected files explicitly
+```
+
+Compare the recorded agent names with the baseline `by_agent` labels. An empty projection leaves coverage unknown.
 
 Ordinary Markdown checks, formatting and link repairs use [native tools](../design/formatting.md#markdown-execution) directly.
 

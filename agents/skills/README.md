@@ -17,9 +17,8 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/catalog/s
 
 ## Reader Map
 
-依頼全体に必要な能力を[判断手順](agent-orchestration.md#decision-order)で選び、
-該当するスキルと実際の対象を読みます。手順と根拠は担当スキルにまとめ、
-他のスキルからは必要な節にリンクします。
+[依頼全体の目的](agent-orchestration.md#decision-order)から[担当](#task-skill-sets)を選びます。
+専門的な判断が生じた箇所で、該当する節を参照します。
 
 ## Skill Visibility Naming
 
@@ -46,14 +45,20 @@ OpenAI製品の案内は `$openai-docs`、画像は `$imagegen` が担当しま�
 
 | 依頼 | 主な担当と連携先 |
 | --- | --- |
+| 初見の調査・全体把握 | [入口から利用側をたどる](repository-reading.md)。原因の切り分けは[依存と挙動](dependency-analysis.md#method) |
 | 実装と修正 | [実装](codex-task-workflow.md)、[レビュー](change-review.md)。委譲時は[引き継ぎ](subagent-bootstrap.md) |
+| 構造整理・削除 | [重複の統合と移行](refactor-loop.md)。配置は[責務と依存](code-decomposition.md)、文書は[正本の整理](document-canon-cleanup.md)、環境は[実行環境の保守](environment-maintenance.md) |
+| 作業場所と公開 | [Git 操作と競合解消](git-workflow.md)、[Issue と PR](pr-processing.md) |
+| プロジェクトの実行環境 | [依存の配置と保守](environment-maintenance.md)、[Dev Container](environment-maintenance.md#dev-container)、[GPU](environment-maintenance.md#gpu) |
+| 数理・研究 | [仮定・損失・手法の選択](computational-optimization.md)、[研究の進め方](research-workflow.md)、[実験](experiment-lifecycle.md) |
+| エージェントの改善 | [ログと原因](agent-log-analysis.md)、[指示の改善](empirical-prompt-tuning.md)、[ソース更新](agent-canon-update.md)、[導入](agent-canon-bootstrap.md) |
 | MCP・プラグイン | 利用可能な `$mcp-builder`、`$plugin-creator` |
 | UI・Web | `$frontend-design`、`$webapp-testing`、ホスティングは `$sites:sites` |
 | 文書 | [構成](structure-planning.md)、[説明文](long-form-writing.md)、[報告](report-writing.md)、[論文](paper-writing.md)。明示された日本語推敲は `$yomiyasu:yomiyasu` |
 | Google 文書 | `$google-drive:google-drive` から `$google-drive:google-docs` または既存資料の `$google-drive:google-slides` へ |
 | プレゼン | [slides](slides.md)、テーマ指定は `$theme-factory` |
 | 文献 | [原典と主張の確認](literature-survey.md)、引用をたどる探索は `$imozuru` |
-| 仕様から実装 | [Spec Kit](agent-orchestration.md#optional-spec-kit-feature-route) を選択した場合は既存の仕様・計画・タスクを参照 |
+| 仕様から実装 | [Spec Kit](#spec-kit) を選択した場合は既存の仕様・計画・タスクを参照 |
 | 可視化 | [構造とフロー](code-visualization.md)、[測定結果](result-visualize.md)、Nessa は `$nessa-docs`、会話内の探索は `$visualize:visualize` |
 
 ## External Skill Installation And Updates
@@ -76,8 +81,14 @@ OpenAI製品の案内は `$openai-docs`、画像は `$imagegen` が担当しま�
 導入処理がリンクを確認し、登録名と取得したリビジョンを出力します。
 内蔵スキルは再導入せず、Google Drive、Sites、Visualize、Notionなどのプラグインは
 各ホストの導入・認可経路を使います。Nessaは登録済みの場合だけ利用します。
-Spec Kitはユーザーが選んだプロジェクトで[上流のCodex統合](https://github.github.com/spec-kit/integrations/codex.html)
-を使用します。登録外の候補は配布元の手順に従います。
+登録外の候補は配布元の手順に従います。
+
+### Spec Kit
+
+[Spec Kit の導入済みプロジェクト](https://github.github.io/spec-kit/how-to/existing-projects.html)では、
+[Codex 統合](https://github.github.io/spec-kit/integrations/codex.html)の仕様、計画、タスクを使います。
+`SPECIFY_FEATURE_DIRECTORY` は `.specify/feature.json` に優先し、ブランチを切り替えても有効です。
+編集前に対象を確かめ、並行作業では `SPECIFY_FEATURE_NO_PERSIST=1` で共有の参照先を保ちます。
 
 ### OfficeCLI
 
@@ -88,7 +99,8 @@ Spec Kitはユーザーが選んだプロジェクトで[上流のCodex統合](h
 
 ### Improvement cycle
 
-[指示の改善](empirical-prompt-tuning.md#workflow)で、変更する判断と担当箇所を特定します。
+[指示の改善](empirical-prompt-tuning.md#workflow)で対象の判断を特定します。
+同じ成果に向かう手順は既存の担当にまとめ、独立して使う目的があるものを公開スキルにします。
 
 変更した正本と参照元を照合し、登録情報を変更したときは
 [配布用ファイル](../../README.md#source-and-artifact-boundary)を再生成します。

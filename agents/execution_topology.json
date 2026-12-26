@@ -5,7 +5,7 @@
   "skill_owner": "agents/skills",
   "profile_binding_owner": "agents/model_profiles.toml#role_profile_bindings",
   "authority_owner": "logical role work-scope contract and current parent handoff packet; effective permissions are inherited from the parent session and enforced by the selected runtime",
-  "communication_skill": "direct-luna-communication",
+  "communication_skill": "subagent-bootstrap",
   "execution_profiles": "agents/model_profiles.toml#model_profiles",
   "delegation": "agents/skills/subagent-bootstrap.md",
   "projection_policy": {

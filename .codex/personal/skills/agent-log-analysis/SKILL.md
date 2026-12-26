@@ -1,6 +1,6 @@
 ---
 name: agent-log-analysis
-description: "Analyze hook, skill, workflow and eval logs for routing gaps."
+description: "Analyze logs and diagnose or repair agent workflows, collection and delivery."
 ---
 
 <!--

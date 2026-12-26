@@ -18,7 +18,9 @@ Work in the AgentCanon development checkout. Use the
 [branch rules](../../documents/operations/BRANCH_SCOPE.md) and
 [implementation workflow](codex-task-workflow.md). Trace the requested
 behavior across source, generated views, installed tools and consumers.
-Keep the affected declarations, callers, documentation and tests aligned.
+Keep shared skills, tools and evaluation definitions here. Route personal
+feedback to [private records](../../documents/runtime/private-feedback-knowledge.md)
+and generated results to [eval accumulation](agent-eval-accumulation.md).
 
 ## Source-Free Parent Migration
 
@@ -38,7 +40,7 @@ root and paths and confirm the resulting changes.
 
 Verify the changed guarantees in the environment that consumes them.
 For skill changes, use [Updating Skills](README.md#updating-skills).
-For producer or archive changes, use [eval accumulation](agent-eval-accumulation.md).
+For projects tracking a release, follow their [dependency update](dependency-module-change.md).
 Use [PR processing](pr-processing.md) for authorized publication and
 integration. Distinguish source integration, release publication and installed
 runtime adoption in the reported evidence.

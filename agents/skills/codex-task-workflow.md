@@ -15,12 +15,16 @@ downstream design ../../.codex/personal/skills/codex-task-workflow/SKILL.md runt
 
 ## Execution route
 
-[依頼全体](agent-orchestration.md#decision-order)を把握し、対象の[規約](../../documents/conventions/README.md)に従います。原因が不明な不具合は[原因調査](dependency-analysis.md#method)から始めます。
+[依頼全体](agent-orchestration.md#decision-order)に関わる実装、設定、文書、配布先を共通の原因と依存関係でまとめます。対象の[規約](../../documents/conventions/README.md)に従い、原因が曖昧な箇所は[実際の挙動](dependency-analysis.md#method)をたどります。
 
 ## Implementation and deletion
 
-[実装の正本](../canonical/CODEX_IMPLEMENTATION.md#design-integrity-gate)で既存の責務と変更先を照合し、[差分](change-review.md#procedure)を利用側から見直します。
+[実装の正本](../canonical/CODEX_IMPLEMENTATION.md#design-integrity-gate)で変更先を決め、同じ判断が複数に散らばる場合は[既存の担当に統合](refactor-loop.md)します。[差分](change-review.md#procedure)を利用側から見直します。
+
+### MVP
+
+試作では、既存の部品で依頼された操作を入口から結果までつなぎます。フロントエンドは指定された初期画面、または操作できる画面から始め、[ブラウザー](html-output.md)で確認します。利用者が試せるコマンド、URL、ファイルを示します。
 
 ## Validation and delivery
 
-[検証と完了](../canonical/CODEX_COMPLETION.md#6-validation)で依頼の全成果を確認します。
+[検証と完了](../canonical/CODEX_COMPLETION.md#6-validation)では、変更した部分を組み合わせた結果を依頼の全成果と照合します。

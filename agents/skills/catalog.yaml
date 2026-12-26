@@ -12,34 +12,15 @@ skill_families:
   # Public user-facing skill ids use plain hyphen-case. Runtime-internal skill
   # shims use .codex/personal/skills/_<name>/SKILL.md and stay owner-routed.
   - id: agent-orchestration
-    purpose: Resolve workflow family, active Skills, roles, and execution route for repository tasks.
+    purpose: Choose the owner of the whole request from the outcomes, shared causes and affected consumers.
     canonical_doc: agents/skills/agent-orchestration.md
     shim: .codex/personal/skills/agent-orchestration/SKILL.md
     discovery:
       name: agent-orchestration
-      description: "Use at repository-task intake to select the workflow, Skills, roles, and execution route."
+      description: "Select the workflow and skills from the whole request and its effects."
     routing:
       stage_policy: active
-      reason: workflow, skill, subagent, or stage routing is part of the request
-      triggers:
-        - ["どのスキル"]
-        - ["どのskill"]
-        - ["スキル選択"]
-        - ["skill selection"]
-        - ["routing", "skill"]
-        - ["ルーティング", "スキル"]
-        - ["マルチエージェント"]
-        - ["サブエージェント", "起動"]
-        - ["subagent", "routing"]
-        - ["workflow=", "skills="]
-        - ["根本", "設計", "見直"]
-  - id: repo-onboarding
-    purpose: Fast safe entry path for an unfamiliar repository or subdirectory.
-    canonical_doc: agents/skills/repo-onboarding.md
-    shim: .codex/personal/skills/repo-onboarding/SKILL.md
-    discovery:
-      name: repo-onboarding
-      description: "Learn an unfamiliar repo’s layout, commands and conventions."
+      reason: select owners for the requested outcomes
   - id: task-routing
     purpose: Resolve long proposed tool or skill names into short routing areas and compact commands.
     canonical_doc: agents/skills/task-routing.md
@@ -50,80 +31,6 @@ skill_families:
     routing:
       stage_policy: active
       reason: skill/tool routing architecture or route contract design is in scope
-      triggers:
-        - ["ルーティング", "改善"]
-        - ["ルーティング", "リファクタ"]
-        - ["routing", "redesign"]
-        - ["routing", "architecture"]
-        - ["route", "contract"]
-        - ["skill", "tool", "routing"]
-        - ["skill", "走査"]
-        - ["skill", "scan"]
-        - ["スキル", "走査"]
-        - ["スキル", "動線"]
-        - ["スキル", "ツール", "欠落"]
-        - ["自作ツール"]
-        - ["repo", "tool", "routing"]
-        - ["repository", "tool", "routing"]
-        - ["tool", "automatic", "routing"]
-        - ["ツール", "自動", "ルーティング"]
-        - ["自動ルーティング"]
-        - ["ツール", "逐次"]
-        - ["逐次", "呼ぶ"]
-        - ["動的", "ルーティング"]
-        - ["動的", "スキル"]
-        - ["スキル内", "起動コマンド"]
-        - ["スキル", "起動コマンド"]
-        - ["tool", "command", "skill"]
-        - ["スキル", "一つずつ"]
-        - ["スキル選択", "ルーティング"]
-        - ["スキル", "ツール", "ルーティング"]
-        - ["スキル", "命名"]
-        - ["skill", "naming"]
-        - ["スキル", "細分化"]
-        - ["スキル", "分割"]
-        - ["スキル", "重い"]
-        - ["スキル", "二重管理"]
-        - ["設定", "スキル", "二重管理"]
-        - ["skill", "duplicate", "management"]
-        - ["settings", "skills", "duplicate"]
-        - ["skill", "catalog", "ownership"]
-        - [".agents", "skills"]
-        - ["関連スキル"]
-        - ["関連スキル", "狭"]
-        - ["スキル", "呼ばれ"]
-        - ["スキル", "呼ばれない"]
-        - ["スキル", "call"]
-        - ["skill", "called"]
-        - ["skill", "invoke"]
-        - ["skill", "invoked"]
-        - ["skill", "split"]
-        - ["skill", "granular"]
-        - ["related", "skill"]
-        - ["ハードコード", "スキル"]
-        - ["hardcode", "skill"]
-        - ["userfacing", "skill"]
-        - ["private", "skill"]
-        - ["公式", "スキル"]
-        - ["system", "skill"]
-        - ["official", "skill"]
-        - ["host-provided"]
-        - ["openai-docs"]
-        - ["skill-creator"]
-        - ["skill-installer"]
-        - ["imagegen"]
-        - ["plugin-creator"]
-        - ["公式", "委譲"]
-        - ["スキル", "委譲"]
-        - ["スキル", "移譲"]
-        - ["根本", "設計", "見直"]
-        - ["validation", "route"]
-        - ["check", "profile"]
-        - ["profile", "route"]
-        - ["closeout", "route"]
-        - ["evidence", "route"]
-        - ["長い", "候補名"]
-        - ["long", "candidate", "names"]
   - id: start-repository
     purpose: Start a template clone using the selected project’s README and setup entrypoints.
     canonical_doc: agents/skills/start-repository.md
@@ -132,79 +39,32 @@ skill_families:
       name: start-repository
       description: "Set up a project from a template clone."
   - id: codex-task-workflow
-    purpose: Carry a selected repository change through its current owners and closeout.
+    purpose: Deliver repository changes across the affected surfaces, including requested prototypes.
     canonical_doc: agents/skills/codex-task-workflow.md
     shim: .codex/personal/skills/codex-task-workflow/SKILL.md
     discovery:
       name: codex-task-workflow
-      description: "Execute repository changes after selecting the workflow."
+      description: "Implement features, fixes and prototypes across code, configuration and docs."
   - id: subagent-bootstrap
-    purpose: Launch selected child handoffs and durable coordination without duplicating role policy.
+    purpose: Hand off and resume work with selected subagents using native collaboration.
     canonical_doc: agents/skills/subagent-bootstrap.md
     shim: .codex/personal/skills/subagent-bootstrap/SKILL.md
     discovery:
       name: subagent-bootstrap
-      description: "Delegate work and resume coordinated tasks."
+      description: "Launch or resume subagents, including requested Luna handoffs."
     routing:
       stage_policy: deferred
       reason: repo-changing implementation, patch, doc-edit, or explicit subagent execution requires write-capable handoff routing
-      triggers:
-        - ["implementation"]
-        - ["implement"]
-        - ["実装"]
-        - ["patch"]
-        - ["パッチ"]
-        - ["doc-edit"]
-        - ["doc", "edit"]
-        - ["docs", "edit"]
-        - ["document", "edit"]
-        - ["ドキュメント", "編集"]
-        - ["文書", "編集"]
-        - ["文書", "修正"]
-        - ["マルチエージェント"]
-        - ["サブエージェント"]
-        - ["subagent"]
-        - ["multi-agent"]
-  - id: direct-luna-communication
-    purpose: Exchange a bounded typed packet with a directly selected Luna subagent and state when its effective runtime is unverified.
-    canonical_doc: agents/skills/direct-luna-communication.md
-    shim: .codex/personal/skills/direct-luna-communication/SKILL.md
-    discovery:
-      name: direct-luna-communication
-      description: "Brief Luna on scope, authority and handoff."
-    routing:
-      stage_policy: deferred
-      reason: logical role, Skill set, Luna profile, and authority must be selected before direct communication
-      triggers:
-        - ["direct luna"]
-        - ["gpt-6-luna", "subagent"]
-        - ["luna", "fork_turns"]
-        - ["luna", "effective model"]
-        - ["luna", "model override"]
   - id: change-review
-    purpose: Review diffs for regressions, missing validation, and stale docs.
+    purpose: Review reachable behavior, tool findings and migration gaps against the request.
     canonical_doc: agents/skills/change-review.md
     shim: .codex/personal/skills/change-review/SKILL.md
     discovery:
       name: change-review
-      description: "Review code, docs, generated diffs or complexity changes."
+      description: "Review changes and report tool findings by cause, impact and evidence."
     routing:
       stage_policy: active
       reason: review findings or implementation changes need findings-first review
-      triggers:
-        - ["レビューしてください"]
-        - ["変更レビュー"]
-        - ["全体", "レビュー"]
-        - ["review", "findings"]
-        - ["findings-first"]
-        - ["review-only"]
-        - ["do-not-edit-review"]
-        - ["change-review"]
-        - ["doc-review"]
-        - ["generated-diff-review"]
-        - ["diff", "review"]
-        - ["コード", "レビュー"]
-        - ["根本", "設計", "レビュー"]
   - id: python-review
     purpose: Review Python diffs with pyright, pytest, ruff, type-boundary awareness, API behavior, and OOP readability evidence when a Python diff already owns it.
     canonical_doc: agents/skills/python-review.md
@@ -215,17 +75,6 @@ skill_families:
     routing:
       stage_policy: deferred
       reason: Python implementation review is in scope
-      triggers:
-        - ["Python", "review"]
-        - ["Python", "コードレビュー"]
-        - ["Python", "レビュー"]
-        - ["pyright"]
-        - ["ruff"]
-        - ["pytest", "Python"]
-        - ["コードファイル", "順序"]
-        - ["定義順"]
-        - ["関数", "順序"]
-        - ["class", "順序"]
   - id: cpp-review
     purpose: Review C and C++ diffs with build evidence, header-boundary awareness, and ownership checks.
     canonical_doc: agents/skills/cpp-review.md
@@ -236,14 +85,6 @@ skill_families:
     routing:
       stage_policy: deferred
       reason: C or C++ changed-path evidence selects the native review route.
-      triggers:
-        - ["cpp-review"]
-        - ["cpp/CMakeLists.txt"]
-        - ["cpp/src"]
-        - ["cpp/include"]
-        - ["cpp/tests"]
-        - ["cpp/experiments"]
-        - ["C++", "review"]
   - id: oop-type-design
     purpose: Write pre-implementation OOP designs with explicit types, invariants, state transitions, ownership, composition, and API/external boundaries.
     canonical_doc: agents/skills/oop-type-design.md
@@ -270,21 +111,6 @@ skill_families:
     routing:
       stage_policy: active
       reason: raw results, reports, manifests, or accumulated evidence must be written out
-      triggers:
-        - ["save", "result"]
-        - ["export", "result"]
-        - ["durable", "artifact"]
-        - ["checker", "result"]
-        - ["raw", "summary"]
-        - ["結果保存"]
-        - ["結果書き出し"]
-        - ["結果を書き出"]
-        - ["result writeout"]
-        - ["artifact", "evidence"]
-        - ["artifact", "report"]
-        - ["run bundle", "evidence"]
-        - ["蓄積分析", "レポート"]
-        - ["ログ", "レポート", "残"]
   - id: result-visualize
     purpose: Design reusable result visualizations by binding each figure to explicit calculations, coverage rules, denominators, and chart geometry.
     canonical_doc: agents/skills/result-visualize.md
@@ -295,47 +121,6 @@ skill_families:
     routing:
       stage_policy: active
       reason: result figure design, metric calculation, coverage denominator handling, or reusable visualization planning is in scope
-      triggers:
-        - ["result", "visualization"]
-        - ["result", "visualise"]
-        - ["result", "aggregation"]
-        - ["result", "figure", "calculation"]
-        - ["計算方法", "可視化"]
-        - ["図", "可視化"]
-        - ["図", "集約"]
-        - ["結果", "可視化"]
-        - ["可視化", "集計"]
-        - ["figure", "pooling"]
-        - ["visualize", "results"]
-        - ["figure", "inventory"]
-        - ["result", "figure", "inventory"]
-  - id: tool-finding-report
-    purpose: Run selected tools and checkers, preserve evidence for the requested scope, and conditionally prioritize findings when triage needs it; compare impact only when requested.
-    canonical_doc: agents/skills/tool-finding-report.md
-    shim: .codex/personal/skills/tool-finding-report/SKILL.md
-    discovery:
-      name: tool-finding-report
-      description: "Run checks and report findings for the requested scope."
-    routing:
-      stage_policy: active
-      reason: tool warning, checker finding, hardcoded guard, or static-analysis finding must become a typed finding packet
-      triggers:
-        - ["警告", "tool"]
-        - ["警告", "checker"]
-        - ["ad hoc", "warning"]
-        - ["adhoc", "warning"]
-        - ["ad hoc", "警告"]
-        - ["adhoc", "警告"]
-        - ["ハードコード", "警告"]
-        - ["hardcode", "warning"]
-        - ["checker", "finding"]
-        - ["tool", "finding"]
-        - ["static analysis", "finding"]
-        - ["finding", "packet"]
-        - ["complete", "report"]
-        - ["検出結果"]
-        - ["run_repo_dependency_review.sh", "dependency", "graph"]
-        - ["run_repo_dependency_review.sh", "修正先"]
   - id: issue-finding-report
     purpose: Turn AgentCanon-owned defects or structured evidence into investigative Issues and cohesive responsibility boundaries.
     canonical_doc: agents/skills/issue-finding-report.md
@@ -346,105 +131,16 @@ skill_families:
     routing:
       stage_policy: active
       reason: a finding or related Issue set needs cause-qualified publication or responsibility reorganization
-      triggers:
-        - ["issue", "切り分け"]
-        - ["issue", "責務", "切り直"]
-        - ["issue", "再編"]
-        - ["issue", "分割"]
-        - ["issue", "reorganize"]
-        - ["issue", "re-parent"]
-        - ["原因", "調査", "issue"]
-        - ["スキル", "issue"]
-        - ["skill", "issue"]
-        - ["ログ", "issue"]
-        - ["runbundle", "issue"]
-        - ["run bundle", "issue"]
-        - ["過去", "やり取り", "issue"]
-        - ["抽象原因"]
-        - ["原因", "抽象"]
-        - ["durable", "issue"]
-        - ["issue", "finding"]
   - id: agent-log-analysis
-    purpose: Analyze accumulated skill, tool, workflow, hook, and eval logs from existing structured evidence or bounded snapshot-qualified drilldown without requiring repair.
+    purpose: Trace agent behavior to recorded evidence and locate the owner of a requested repair.
     canonical_doc: agents/skills/agent-log-analysis.md
     shim: .codex/personal/skills/agent-log-analysis/SKILL.md
     discovery:
       name: agent-log-analysis
-      description: "Analyze hook, skill, workflow and eval logs for routing gaps."
+      description: "Analyze logs and diagnose or repair agent workflows, collection and delivery."
     routing:
       stage_policy: active
       reason: skill/tool/workflow routing misses or selection coverage require runtime log analysis
-      triggers:
-        - ["ログ", "すべて", "解析"]
-        - ["頻発", "作業", "スキル"]
-        - ["routing miss"]
-        - ["selection gap"]
-        - ["routing", "coverage"]
-        - ["toolcall", "skillcall", "coverage"]
-        - ["toolcall", "skillcall", "routing"]
-        - ["toolcall", "skillcall", "miss"]
-        - ["toolcall", "skillcall", "50"]
-        - ["toolcall", "skillcall", "されない"]
-        - ["ルーティング", "ログ"]
-        - ["ログ", "確認"]
-        - ["ログ", "スキル", "修正"]
-        - ["ログ", "弱い", "スキル"]
-        - ["ログ", "skill"]
-        - ["ログ", "tool"]
-        - ["log", "skill", "repair"]
-        - ["logs", "skill", "fix"]
-        - ["toolcall", "skillcall", "ルーティング"]
-        - ["スキル", "呼ばれ"]
-        - ["スキル", "呼ばれない"]
-        - ["適切", "スキル", "呼"]
-        - ["skill", "not", "called"]
-        - ["skill", "not", "invoked"]
-        - ["skill", "missed"]
-        - ["runbundle", "agent", "レポート"]
-        - ["run bundle", "agent", "report"]
-        - ["codex", "report"]
-        - ["codex", "レポとか"]
-        - ["runtime", "dashboard"]
-        - ["compact", "dashboard"]
-        - ["agent-runtime-dashboard"]
-        - ["runbundle", "ログ"]
-        - ["runbundle", "レポート"]
-        - ["過去", "agent", "レポート"]
-        - ["過去", "runbundle"]
-        - ["過去", "run bundle"]
-        - ["欠落", "スキル"]
-        - ["弱い", "動線"]
-        - ["エージェント", "成長"]
-  - id: runtime-log-repair
-    purpose: Turn AgentCanon runtime dashboard priority repair evidence into owner-routed Runtime Log Repair Packets and closeout verification.
-    canonical_doc: agents/skills/runtime-log-repair.md
-    shim: .codex/personal/skills/runtime-log-repair/SKILL.md
-    discovery:
-      name: runtime-log-repair
-      description: "Repair runtime dashboard findings and hook failures."
-    routing:
-      stage_policy: active
-      reason: structured runtime dashboard evidence needs owner-routed repair work
-      triggers:
-        - ["runtime", "log", "repair"]
-        - ["runtime-log", "repair"]
-        - ["runtime", "dashboard", "next", "actions"]
-        - ["agent-runtime-dashboard"]
-        - ["dashboard", "repair", "failing", "hook", "evidence"]
-        - ["runtime", "log", "repair", "failing", "hook"]
-        - ["runtime", "dashboard", "hook", "entries", "status=fail"]
-        - ["runtime", "dashboard", "workflow", "attribution"]
-        - ["runtime", "dashboard", "consulted", "source", "urls"]
-        - ["runtime", "dashboard", "reference", "missing", "urls"]
-        - ["ログ", "解析", "スキルミス"]
-        - ["ログ", "解析", "原因", "修正"]
-        - ["スキルミス", "原因", "修正"]
-        - ["頻発", "作業", "スキル"]
-        - ["skill", "miss", "repair"]
-        - ["skill", "misses", "repair"]
-        - ["selection", "miss", "repair"]
-        - ["AGENT_RUNTIME_DASHBOARD_HOOK_WORKFLOW_MISSING"]
-        - ["AGENT_RUNTIME_DASHBOARD_REFERENCE_MISSING_URLS"]
   - id: agent-eval-accumulation
     purpose: Collect or repair accumulated AgentCanon eval evidence only when selected, using registered producers, family validation, and append-only archive reports.
     canonical_doc: agents/skills/agent-eval-accumulation.md
@@ -453,24 +149,15 @@ skill_families:
       name: agent-eval-accumulation
       description: "Collect, repair and archive registered AgentCanon evals."
   - id: agent-canon-update
-    purpose: Update and publish standalone AgentCanon source and its shared bootstrap runtime through a qualified source PR.
+    purpose: Maintain and publish shared AgentCanon sources separately from local records.
     canonical_doc: agents/skills/agent-canon-update.md
     shim: .codex/personal/skills/agent-canon-update/SKILL.md
     discovery:
       name: agent-canon-update
-      description: "Update or publish AgentCanon source and runtime changes."
+      description: "Update AgentCanon source, skills and distribution through a source PR."
     routing:
       stage_policy: active
       reason: Standalone AgentCanon source, bootstrap, runtime, eval, or source PR workflow is in scope
-      triggers:
-        - ["standalone", "agent-canon"]
-        - ["agent-canon", "source", "update"]
-        - ["agent-canon", "bootstrap"]
-        - ["agent-canon", "runtime", "container"]
-        - ["agent-canon", "eval"]
-        - ["agentcanon", "standalone", "最新"]
-        - ["agent-canon", "pr"]
-        - ["agentcanon", "ソース", "更新"]
   - id: agent-canon-bootstrap
     purpose: Distribute AgentCanon instructions, skills, roles and the native CLI on the host.
     canonical_doc: agents/skills/agent-canon-bootstrap.md
@@ -481,32 +168,16 @@ skill_families:
     routing:
       stage_policy: active
       reason: AgentCanon host distribution is in scope
-      triggers:
-        - ["agent-canon", "bootstrap"]
-        - ["agentcanon", "bootstrap"]
-        - ["bootstrap.sh", "agent-canon"]
-        - ["AgentCanon", "副作用", "分離"]
-  - id: repository-topic-clone
-    purpose: Create, reuse, merge, publish, and clean task checkouts with standard Git.
-    canonical_doc: agents/skills/repository-topic-clone.md
-    shim: .codex/personal/skills/repository-topic-clone/SKILL.md
+  - id: git-workflow
+    purpose: Use Git to manage checkouts, integrate branches and preserve user changes.
+    canonical_doc: agents/skills/git-workflow.md
+    shim: .codex/personal/skills/git-workflow/SKILL.md
     discovery:
-      name: repository-topic-clone
-      description: "Prepare or clean up Git task checkouts with current main."
+      name: git-workflow
+      description: "Manage Git checkouts, merge branches, resolve conflicts and clean worktrees."
     routing:
       stage_policy: active
       reason: a requested repository clone, branch reuse, origin/main merge, or reconstructibility cleanup operation is in scope
-      triggers:
-        - ["repository", "topic", "clone"]
-        - ["workspace", "topic", "repo", "clone"]
-        - ["existing", "branch", "reuse"]
-        - ["origin/main", "merge", "topic"]
-        - ["reconstructibility", "clone", "cleanup"]
-        - ["repository", "clone", "lifecycle"]
-        - ["repository", "clone", "cleanup"]
-        - ["topic", "clone", "cleanup"]
-        - ["repository", "クローン"]
-        - ["topic", "clone"]
   - id: dependency-module-change
     purpose: Change dependencies through standard Git and the consumer's existing dependency and pin declarations.
     canonical_doc: agents/skills/dependency-module-change.md
@@ -517,15 +188,6 @@ skill_families:
     routing:
       stage_policy: active
       reason: dependency source, gitlink, or consumer pin changes are in scope
-      triggers:
-        - ["dependency", "module", "change"]
-        - ["dependency", "source", "clone"]
-        - ["source", "clone", "cleanup"]
-        - [".gitmodules", "topic", "workspace"]
-        - ["依存", "モジュール", "変更"]
-        - ["依存", "source", "clone"]
-        - ["独立", "source", "clone"]
-        - ["モジュール", "cleanup"]
   - id: pr-processing
     purpose: Process authorized GitHub Issue and PR operations; queue planning is conditional on candidate dependencies.
     canonical_doc: agents/skills/pr-processing.md
@@ -536,43 +198,6 @@ skill_families:
     routing:
       stage_policy: active
       reason: pull request, merge queue, conflict repair, or issue triage processing is in scope
-      triggers:
-        - ["open", "prs"]
-        - ["open", "pr"]
-        - ["pr", "checks"]
-        - ["gh", "pr"]
-        - ["pr", "review", "comments"]
-        - ["requested", "changes"]
-        - ["queue", "cleanup"]
-        - ["ready", "pr"]
-        - ["stale", "pr"]
-        - ["PRを片付け"]
-        - ["PR", "片付け"]
-        - ["Local", "Main", "追従"]
-        - ["pr", "処理"]
-        - ["pr", "merge"]
-        - ["pr", "マージ"]
-        - ["pr", "取り込"]
-        - ["pr", "片づ"]
-        - ["pull request"]
-        - ["pull request", "merge"]
-        - ["PR Essence"]
-        - ["PR", "本質"]
-        - ["PR", "本文", "本質"]
-        - ["merge queue"]
-        - ["conflict", "解消"]
-        - ["コンフリクト", "解消"]
-        - ["issue", "triage"]
-        - ["issue", "処理"]
-        - ["branch protection"]
-        - ["required checks"]
-  - id: agent-update-branch
-    purpose: Route private knowledge and eval records separately from selected shared-source improvements, and isolate only updates that need their own checkout before local integration.
-    canonical_doc: agents/skills/agent-update-branch.md
-    shim: .codex/personal/skills/agent-update-branch/SKILL.md
-    discovery:
-      name: agent-update-branch
-      description: "Isolate and integrate private agent updates on branches."
   - id: report-writing
     purpose: Draft reader-facing reports and evidence summaries while preserving claim grounding, limitations, and next actions.
     canonical_doc: agents/skills/report-writing.md
@@ -583,26 +208,6 @@ skill_families:
     routing:
       stage_policy: active
       reason: reader-facing report, decision brief, or evidence summary is in scope
-      triggers:
-        - ["reader-facing", "synthesis"]
-        - ["audit", "findings"]
-        - ["finding", "route", "packet"]
-        - ["implementation", "plan"]
-        - ["改善提案"]
-        - ["レポート"]
-        - ["報告書"]
-        - ["評価", "報告"]
-        - ["報告", "作"]
-        - ["レポート", "作"]
-        - ["report", "write"]
-        - ["report", "draft"]
-        - ["report", "quality"]
-        - ["decision", "brief"]
-        - ["audit", "report"]
-        - ["status", "report"]
-        - ["experiment", "report"]
-        - ["evaluation", "report"]
-        - ["reader-facing", "report"]
   - id: prose-reasoning-graph
     purpose: Convert prose into a SQLite-backed structure graph under an explicit external runtime, diagnose discourse/argument/evidence/experiment gaps, explain findings, and emit writing-skill handoff packets without source-tree or HOME cache fallback.
     canonical_doc: agents/skills/prose-reasoning-graph.md
@@ -613,16 +218,6 @@ skill_families:
     routing:
       stage_policy: deferred
       reason: prose structure graphing, diagnostics, or rewrite handoff is in scope
-      triggers:
-        - ["文章構造", "graph"]
-        - ["文章構造", "グラフ"]
-        - ["段落", "接続"]
-        - ["段落", "統合"]
-        - ["dsl", "文章"]
-        - ["prose", "graph"]
-        - ["prose", "reasoning"]
-        - ["rewrite", "packet"]
-        - ["claim", "evidence", "graph"]
   - id: structure-planning
     purpose: Resolve missing or unsettled structure for a requested document or artifact; reuse an adequate outline for bounded edits.
     canonical_doc: agents/skills/structure-planning.md
@@ -633,28 +228,15 @@ skill_families:
     routing:
       stage_policy: active
       reason: a usable outline is missing or a structural choice must be resolved before work
-      triggers:
-        - ["構造解析"]
-        - ["文書", "構造", "解析"]
-        - ["設計", "構造"]
-        - ["structure", "contract"]
-        - ["根本", "設計", "構造"]
   - id: code-visualization
-    purpose: Infer the context question and embedding context, then select the appropriate diagram type, source evidence, owner skill or tool, and native renderer or conditional external provider for code, repository, or document-embedded visualization.
+    purpose: Choose a diagram from its source and the relationship the reader needs to see.
     canonical_doc: agents/skills/code-visualization.md
     shim: .codex/personal/skills/code-visualization/SKILL.md
     discovery:
       name: code-visualization
-      description: "Visualize code, dependencies, data flow or service maps."
+      description: "Draw architecture, dependencies, algorithm flowcharts and proof overlays."
     routing:
       stage_policy: active
-      triggers:
-      - [visualization]
-      - [visualize]
-      - [diagram]
-      - [dependency, graph]
-      - [可視化]
-      - [図示]
       reason: Codex skill metadata selection or an explicit public skill id owns route activation; prose remains context evidence
   - id: html-output
     purpose: Produce polished browser-readable HTML artifacts only when HTML is explicit, including layout gates, optional ImageGen assets, and local/external browser server publication.
@@ -666,13 +248,6 @@ skill_families:
     routing:
       stage_policy: active
       reason: explicit HTML or browser-readable output is in scope
-      triggers:
-        - ["html", "output"]
-        - ["html", "report"]
-        - ["html", "eval", "report"]
-        - ["browser-readable"]
-        - ["browser", "readable"]
-        - ["ブラウザ"]
   - id: test-design
     purpose: After the owning implementation mechanism exists, classify explicit unresolved oracle, specification, regression, or failure-mode risk beyond static analysis, existing checkers, and targeted validation.
     canonical_doc: agents/skills/test-design.md
@@ -683,16 +258,6 @@ skill_families:
     routing:
       stage_policy: active
       reason: explicit unresolved oracle, specification, regression, or failure-mode risk remains after the owning implementation mechanism exists
-      triggers:
-        - ["unresolved", "oracle"]
-        - ["unresolved", "spec"]
-        - ["oracle", "risk"]
-        - ["spec", "risk"]
-        - ["regression", "risk"]
-        - ["failure-mode", "risk"]
-        - ["test oracle"]
-        - ["oracle", "mismatch"]
-        - ["spec mismatch", "test"]
   - id: code-decomposition
     purpose: Choose coherent boundaries for functions, types, files, and modules.
     canonical_doc: agents/skills/code-decomposition.md
@@ -701,138 +266,15 @@ skill_families:
       name: code-decomposition
       description: "Choose code placement, module boundaries and consolidation."
   - id: refactor-loop
-    purpose: Plan a large behavior-preserving refactor around changed guarantees and independently verifiable repair slices.
+    purpose: Simplify responsibilities across implementations and consumers while preserving required behavior.
     canonical_doc: agents/skills/refactor-loop.md
     shim: .codex/personal/skills/refactor-loop/SKILL.md
     discovery:
       name: refactor-loop
-      description: "Refactor large changes while preserving behavior."
+      description: "Refactor repository structure, merge duplicate logic and remove obsolete code."
     routing:
       stage_policy: active
-      reason: large behavior-preserving refactoring needs bounded repair slices
-      triggers:
-        - ["large", "refactor"]
-        - ["large", "refactoring"]
-        - ["large-delivery", "refactor"]
-        - ["looped", "refactor"]
-        - ["refactor", "loop"]
-        - ["refactor-loop"]
-        - ["staged", "refactor"]
-        - ["milestone", "refactor"]
-        - ["multi-surface", "refactor"]
-        - ["multiple", "chunk", "refactor"]
-        - ["all", "skills", "refactor"]
-        - ["skill", "scan", "refactor"]
-        - ["large", "リファクタ"]
-        - ["大規模", "リファクタ"]
-        - ["大規模", "構造変更"]
-        - ["複数", "chunk", "refactor"]
-        - ["一つずつ", "リファクタ"]
-        - ["すべて", "リファクタ"]
-        - ["behavior-preserving"]
-        - ["repair slice"]
-        - ["抽象化", "リファクタ"]
-  - id: structure-refactor
-    purpose: Repair repository structure using the changed owner and direct consumers; broaden the investigation when evidence calls for it.
-    canonical_doc: agents/skills/structure-refactor.md
-    shim: .codex/personal/skills/structure-refactor/SKILL.md
-    discovery:
-      name: structure-refactor
-      description: "Reorganize repository layout, ownership and generated views."
-    routing:
-      stage_policy: active
-      reason: repository structure, source ownership, path responsibility, or Codex runtime surface boundaries are in scope
-      triggers:
-        - ["レポ", "リファクタ"]
-        - ["レポ", "ルール", "読み込み"]
-        - ["レポ", "ルール", "構造"]
-        - ["repo", "refactor"]
-        - ["repository", "refactor"]
-        - ["repo", "structure"]
-        - ["repository", "structure"]
-        - ["repo", "optimization"]
-        - ["repository", "optimization"]
-        - ["レポの", "最適化"]
-        - ["codex", "読み込み", "優先"]
-        - ["codex", "読み込み", "プライオリティ"]
-        - ["codex", "loading", "priority"]
-        - ["agents.md", "読み込み"]
-        - ["agents.md", "priority"]
-        - ["responsibility-scope"]
-        - ["ディレクトリ", "構成"]
-        - ["directory", "structure"]
-        - ["directory", "layout"]
-        - ["directory", "readme"]
-        - ["path", "layout"]
-        - ["path", "responsibility"]
-        - ["source", "ownership"]
-        - ["structure", "drift"]
-        - ["構造", "レビュー"]
-        - ["構造", "review"]
-        - ["structure", "review"]
-        - ["structural", "review"]
-        - ["構造", "スキル", "弱"]
-        - ["構成", "考え直"]
-        - ["~/.codex"]
-        - [".codex", "config"]
-        - ["codex", "personal", "runtime"]
-        - ["personal", "runtime", "surface"]
-        - ["agents.md", "重複"]
-        - ["skill", "重複"]
-        - ["スキル", "二重管理"]
-        - ["設定", "スキル", "二重管理"]
-        - ["skill", "duplicate", "management"]
-        - ["settings", "skills", "duplicate"]
-        - ["skill", "catalog", "ownership"]
-        - [".codex", ".agents"]
-        - [".agents", "skills"]
-        - ["責務", "重複"]
-        - ["責務重複"]
-        - ["過剰", "分割"]
-        - ["過剰分割"]
-        - ["レポ全体", "責務"]
-        - ["repo-wide", "responsibility"]
-        - ["責務", "移行"]
-        - ["すべてのスキル", "修正"]
-        - ["全", "skill", "command"]
-  - id: user-guided-debugging
-    purpose: Carry user-guided one-issue edits and agreed validation forward while honoring explicit stop boundaries.
-    canonical_doc: agents/skills/user-guided-debugging.md
-    shim: .codex/personal/skills/user-guided-debugging/SKILL.md
-    discovery:
-      name: user-guided-debugging
-      description: "Debug one issue at a time on explicit request."
-    routing:
-      stage_policy: active
-      reason: user explicitly asks for one-issue-at-a-time debugging or visible problem statements before each edit
-      triggers:
-        - ["repo-changing", "debugging"]
-        - ["one issue at a time"]
-        - ["user-guided debugging"]
-        - ["user-guided", "cadence"]
-        - ["refactor", "cadence", "one concrete issue"]
-        - ["問題ごと"]
-        - ["一件ずつ"]
-        - ["一つずつ"]
-        - ["原因説明"]
-        - ["visible problem statements"]
-        - ["problem statement", "before", "edit"]
-        - ["problem statement", "before", "patch"]
-        - ["next issue", "after", "fix"]
-        - ["scoped fix"]
-        - ["1", "issue", "1", "fix"]
-        - ["1", "problem", "1", "patch"]
-        - ["1件", "ずつ"]
-        - ["1 件", "ずつ"]
-        - ["1個", "ずつ"]
-        - ["1 個", "ずつ"]
-        - ["一つずつ", "デバッグ"]
-        - ["一件", "ずつ", "修正"]
-        - ["問題", "提示", "修正"]
-        - ["問題点", "提示", "patch"]
-        - ["問題点", "出して", "直"]
-        - ["ユーザー主導", "デバッグ"]
-        - ["ユーザー主導", "リファクタ"]
+      reason: the task changes responsibility boundaries or retires duplicate implementations
   - id: grilling
     purpose: Route an explicit, read-only design-tree interview that stress-tests a plan, decision, or idea before implementation.
     canonical_doc: agents/skills/grilling.md
@@ -843,13 +285,6 @@ skill_families:
     routing:
       stage_policy: active
       reason: user explicitly requests a read-only design-tree grilling interview
-      triggers:
-        - ["grilling"]
-        - ["grill", "me"]
-        - ["grill", "this"]
-        - ["grill", "plan"]
-        - ["grill", "idea"]
-        - ["グリル", "して"]
   - id: long-form-writing
     purpose: Write general explanatory repository prose for README, workflow, guide, migration, and specification responsibilities from existing sources, text, and brief structure notes.
     canonical_doc: agents/skills/long-form-writing.md
@@ -867,17 +302,6 @@ skill_families:
     routing:
       stage_policy: active
       reason: academic or scholarly writing raises a notation, logic, evidence, or reader-flow risk owned by this skill
-      triggers:
-        - ["academic", "writing"]
-        - ["notation", "logic"]
-        - ["記法", "論理"]
-        - ["citation", "evidence"]
-        - ["logic", "gap"]
-        - ["scholarly", "note"]
-        - ["学術文章"]
-        - ["投稿論文"]
-        - ["thesis", "chapter"]
-        - ["paper", "draft"]
   - id: paper-writing
     purpose: Draft or revise paper-style manuscripts with paper-specific section roles and citation/evidence trace; select independent review for material manuscript risks.
     canonical_doc: agents/skills/paper-writing.md
@@ -895,33 +319,6 @@ skill_families:
     routing:
       stage_policy: active
       reason: Markdown style, links, headings, or docs lint are in scope
-      triggers:
-        - ["md-style"]
-        - ["docs-check"]
-        - ["docs", "check", "失敗"]
-        - ["markdownlint", "失敗"]
-        - ["markdownlint", "failed"]
-        - ["agent-canon", "docs"]
-        - ["docs", "format"]
-        - ["docs", "check"]
-        - ["markdownlint"]
-        - ["markdown", "lint"]
-        - ["markdown", "heading"]
-        - ["markdown", "link"]
-        - ["markdown", "formatter"]
-        - ["formatter", "adjacent"]
-        - ["フォーマッタ"]
-        - ["フォーマット", "周辺"]
-        - ["通してすらない"]
-        - ["マークダウン", "体裁"]
-        - ["マークダウン", "リンク"]
-  - id: mvp-skeleton
-    purpose: Deliver an explicitly requested MVP or prototype with runnable paths, required failure and cleanup behavior, and acceptance evidence.
-    canonical_doc: agents/skills/mvp-skeleton.md
-    shim: .codex/personal/skills/mvp-skeleton/SKILL.md
-    discovery:
-      name: mvp-skeleton
-      description: "Deliver a requested MVP, prototype or runnable skeleton."
   - id: document-canon-cleanup
     purpose: Find non-canonical documents and route edits to source canon instead of mirrors, generated evidence, or stale copies.
     canonical_doc: agents/skills/document-canon-cleanup.md
@@ -932,29 +329,6 @@ skill_families:
     routing:
       stage_policy: active
       reason: Document-canon cleanup, stale docs, old docs, or generated-report/document inventory cleanup is in scope
-      triggers:
-        - ["document-canon"]
-        - ["document", "cleanup"]
-        - ["docs", "cleanup"]
-        - ["stale", "docs"]
-        - ["old", "docs"]
-        - ["non-canonical", "document"]
-        - ["noncanonical", "document"]
-        - ["document", "inventory"]
-        - ["怪文書"]
-        - ["上位文書", "怪文書"]
-        - ["文書", "正本", "優先"]
-        - ["document", "canon", "priority"]
-        - ["文書", "掃除"]
-        - ["文書", "整理"]
-        - ["文書", "最適化"]
-        - ["文書", "棚卸"]
-        - ["docs", "inventory"]
-        - ["documents", "optimize"]
-        - ["古い", "文書"]
-        - ["古い", "ツール"]
-        - ["旧", "文書"]
-        - ["生成", "文書"]
   - id: parent-repository-audit
     purpose: Audit a complete parent tracked tree by canonical responsibility units and close findings through owner repair and readback.
     canonical_doc: agents/skills/parent-repository-audit.md
@@ -972,19 +346,12 @@ skill_families:
         activation: explicit_capability
         exclusive: true
   - id: dependency-analysis
-    purpose: Run dependency manifest and code-dependency tools, then package change impact and repair-planning context for editing, review, or subagent handoff.
+    purpose: Trace a symptom or change through dependencies to its cause and effect.
     canonical_doc: agents/skills/dependency-analysis.md
     shim: .codex/personal/skills/dependency-analysis/SKILL.md
     discovery:
       name: dependency-analysis
-      description: "Trace defects, callers, dependencies and change impact."
-  - id: worktree-health
-    purpose: Use standard Git to inspect checkout state and safely remove unused worktrees or clones.
-    canonical_doc: agents/skills/worktree-health.md
-    shim: .codex/personal/skills/worktree-health/SKILL.md
-    discovery:
-      name: worktree-health
-      description: "Inspect or repair Git checkout state and protect local edits."
+      description: "Diagnose failures, trace dependencies and guide stepwise debugging on request."
   - id: retention
     purpose: Plan retention, archive, externalization, or deletion of existing experiment results without owning execution or serialization.
     canonical_doc: agents/skills/retention.md
@@ -1005,20 +372,6 @@ skill_families:
     routing:
       stage_policy: active
       reason: experiment run, lifecycle, artifacts, results, or rerun workflow is in scope
-      triggers:
-        - ["experiment run"]
-        - ["experiment lifecycle"]
-        - ["experiment artifacts"]
-        - ["experiment rerun"]
-        - ["experiment results"]
-        - ["experiment", "result"]
-        - ["experiment", "report"]
-        - ["experiment", "evidence"]
-        - ["比較実験"]
-        - ["実験実行"]
-        - ["実験", "実行"]
-        - ["実験結果"]
-        - ["実験", "結果"]
   - id: experiment-review
     purpose: Review experiment topics for the project-owned execution entrypoint, GPU/JAX environment ownership, artifact schemas, visualization.py renderer, and README run contracts.
     canonical_doc: agents/skills/experiment-review.md
@@ -1029,53 +382,6 @@ skill_families:
     routing:
       stage_policy: active
       reason: experiment topic review, project execution, environment ownership, artifact schema, or visualization.py readiness is in scope
-      triggers:
-        - ["実験", "レビュー"]
-        - ["実験", "review"]
-        - ["experiment", "review"]
-        - ["topic", "review"]
-        - ["ExperimentRunner"]
-        - ["run.py", "experiment"]
-        - ["先取無効"]
-        - ["preallocation", "experiment"]
-        - ["visualization.py", "artifact", "experiment"]
-  - id: gpu-execution
-    purpose: Use the project-owned GPU/CUDA/JAX/XLA/IREE execution entrypoint.
-    canonical_doc: agents/skills/gpu-execution.md
-    shim: .codex/personal/skills/gpu-execution/SKILL.md
-    discovery:
-      name: gpu-execution
-      description: "Select GPUs and run CUDA, JAX or XLA workloads."
-    routing:
-      stage_policy: active
-      reason: GPU/CUDA/JAX/XLA/IREE project execution and device selection is in scope
-      triggers:
-        - ["gpu", "実行"]
-        - ["gpu", "利用"]
-        - ["gpu", "検証"]
-        - ["gpu", "空き"]
-        - ["free gpu"]
-        - ["gpu", "command"]
-        - ["run_gpu_command"]
-        - ["cuda", "実行"]
-        - ["cuda", "backend"]
-        - ["jax", "gpu"]
-        - ["xla", "gpu"]
-        - ["iree", "gpu"]
-        - ["nvidia-smi"]
-        - ["cuda_visible_devices"]
-        - ["gpu_validation_blocker"]
-        - ["experimentrunner"]
-        - ["experiment_runner"]
-        - ["python", "experimentrunner"]
-        - ["python", "実行", "experimentrunner"]
-        - ["pytest", "gpu"]
-        - ["benchmark", "gpu"]
-        - ["preallocation", "disable"]
-        - ["preallocate", "false"]
-        - ["xla_python_client_preallocate"]
-        - ["先取", "無効"]
-        - ["先取り", "無効"]
   - id: computational-optimization
     purpose: Fix mathematical and validation contracts for numerical optimization, solvers, preconditioners, convergence, derivatives, KKT conditions, tolerances, and optimization benchmarks.
     canonical_doc: agents/skills/computational-optimization.md
@@ -1086,55 +392,6 @@ skill_families:
     routing:
       stage_policy: active
       reason: numerical optimization, solver, convergence, derivative, or KKT validation contract is in scope
-      triggers:
-        - ["computational optimization"]
-        - ["計算最適化"]
-        - ["数値最適化"]
-        - ["optimizer"]
-        - ["optimization", "solver"]
-        - ["preconditioner"]
-        - ["kkt"]
-        - ["gradient", "hessian"]
-        - ["jacobian"]
-        - ["convergence", "tolerance"]
-        - ["収束", "tolerance"]
-        - ["solver", "residual"]
-        - ["residual", "convergence"]
-        - ["residual", "numerical"]
-        - ["residual", "収束"]
-        - ["solver", "performance"]
-        - ["solver", "速度"]
-        - ["iterative", "algorithm", "performance"]
-        - ["反復", "アルゴリズム", "性能"]
-  - id: adaptive-improvement-loop
-    purpose: Manage experiments, research, tuning, and iterative code changes as one backlog-driven outer loop.
-    canonical_doc: agents/skills/adaptive-improvement-loop.md
-    shim: .codex/personal/skills/adaptive-improvement-loop/SKILL.md
-    discovery:
-      name: adaptive-improvement-loop
-      description: "Coordinate iterative research, experiments and tuning."
-    routing:
-      stage_policy: active
-      reason: backlog-driven iterative experiment, tuning, or code improvement loop is in scope
-      triggers:
-        - ["adaptive-improvement-loop"]
-        - ["next_action"]
-        - ["backlog"]
-        - ["iteration"]
-        - ["反復実行"]
-        - ["継続反復"]
-        - ["改善ループ"]
-        - ["改善", "backlog"]
-        - ["実験", "改善", "反復"]
-        - ["実験", "チューニング", "継続"]
-        - ["調査", "チューニング", "反復"]
-        - ["code change", "run", "継続反復"]
-        - ["iterative", "code improvement"]
-        - ["iterative", "tuning"]
-        - ["backlog-driven", "outer loop"]
-        - ["adaptive", "improvement", "loop"]
-        - ["experiment", "tuning", "loop"]
-        - ["research", "tuning", "improvement"]
   - id: literature-survey
     purpose: Search for primary sources, prior art, contradictory evidence, and reusable bibliography structure.
     canonical_doc: agents/skills/literature-survey.md
@@ -1159,126 +416,26 @@ skill_families:
     routing:
       stage_policy: active
       reason: algorithm choices or repair under proof obligations are in scope
-      triggers:
-        - ["algorithm", "proof"]
-        - ["algorithm", "repair"]
-        - ["algorithm", "change"]
-        - ["アルゴリズム", "修正"]
-        - ["アルゴリズム", "証明"]
-        - ["アルゴリズム", "テストから"]
-  - id: algorithm-flowchart
-    purpose: Render source-bound execution paths and checked proof status into Mermaid block charts for algorithm/proof-state review.
-    canonical_doc: agents/skills/algorithm-flowchart.md
-    shim: .codex/personal/skills/algorithm-flowchart/SKILL.md
-    discovery:
-      name: algorithm-flowchart
-      description: "Render JIT algorithms and proof graphs in Mermaid."
   - id: research-workflow
-    purpose: Manage the outer loop of question framing, external research, iterative changes, runs, and explicit review decisions.
+    purpose: Choose evidence and revisions for a research question and assess the resulting claims.
     canonical_doc: agents/skills/research-workflow.md
     shim: .codex/personal/skills/research-workflow/SKILL.md
     discovery:
       name: research-workflow
-      description: "Research methods and evaluate implementation evidence."
+      description: "Plan research, interpret results and iterate on methods using evidence."
     routing:
       stage_policy: active
       reason: research-backed, prior-art, benchmark, or external research workflow is in scope
-      triggers:
-        - ["external", "research"]
-        - ["research-backed"]
-        - ["research", "workflow"]
-        - ["research-driven-change"]
-        - ["benchmark", "compare"]
-        - ["benchmark", "result"]
-        - ["prior", "art"]
-        - ["先行研究"]
-        - ["比較実験"]
-        - ["外部調査"]
-  - id: comprehensive-development
-    purpose: Coordinate integrated repo-wide delivery across multiple owners, with delegation only as needed.
-    canonical_doc: agents/skills/comprehensive-development.md
-    shim: .codex/personal/skills/comprehensive-development/SKILL.md
-    discovery:
-      name: comprehensive-development
-      description: "Coordinate cross-cutting repository development."
-    routing:
-      stage_policy: deferred
-      reason: repo-wide architecture redesign spans workflow, tools, docs, runtime, or validation
-      triggers:
-        - ["根本", "設計", "ルーティング"]
-        - ["根本", "設計", "routing"]
-        - ["全体", "レビュー", "修正"]
-        - ["レポ全体", "レビュー"]
-        - ["repo-wide", "review"]
-        - ["architecture", "redesign"]
-        - ["workflow", "tools", "docs"]
-        - ["repo-wide", "routing"]
-        - ["スキル", "動線", "ツール"]
-        - ["エージェント", "成長"]
-        - ["agent", "growth"]
-        - ["すべてのスキル", "修正"]
-        - ["all", "skills", "command"]
-  - id: dependency-design
-    purpose: Define dependency placement, ownership, and verification using the existing environment contract.
-    canonical_doc: agents/skills/dependency-design.md
-    shim: .codex/personal/skills/dependency-design/SKILL.md
-    discovery:
-      name: dependency-design
-      description: "Design devcontainer dependencies and installation order."
-    routing:
-      stage_policy: active
-      reason: dependency placement, ownership, or installation order needs a design decision
-      triggers:
-        - ["dependency", "design"]
-        - ["dependency", "manifest"]
-        - ["dependencies.toml"]
-        - ["devcontainer", "dependency"]
-        - ["developer", "tools", "manifest"]
-        - ["agent", "tools", "manifest"]
-        - ["依存", "設計"]
-        - ["依存", "manifest"]
-  - id: devcontainer-exec
-    purpose: Preserve a narrow compatibility route for targeted commands inside an explicitly selected existing project Dev Container; AgentCanon tools route to agent-canon-bootstrap.
-    canonical_doc: agents/skills/devcontainer-exec.md
-    shim: .codex/personal/skills/devcontainer-exec/SKILL.md
-    discovery:
-      name: devcontainer-exec
-      description: "Run commands in an explicitly chosen project Dev Container."
-    routing:
-      stage_policy: active
-      reason: explicit compatibility execution belongs in an already-running project Dev Container; AgentCanon runtime work belongs in agent-canon-bootstrap
-      triggers:
-        - ["devcontainer", "exec"]
-        - ["project", "devcontainer", "exec"]
-        - ["existing", "project", "container"]
-        - ["project", "container", "zsh"]
-        - ["project", "container", "testing"]
-        - ["プロジェクト", "コンテナ", "テスト"]
-        - ["既存", "プロジェクト", "コンテナ"]
   - id: environment-maintenance
-    purpose: Update Docker, CI, dependencies, and runtime guidance coherently.
+    purpose: Maintain build, CI and runtime dependencies and retire unused resources safely.
     canonical_doc: agents/skills/environment-maintenance.md
     shim: .codex/personal/skills/environment-maintenance/SKILL.md
     discovery:
       name: environment-maintenance
-      description: "Maintain Docker, CI, dependencies and runtime compatibility."
+      description: "Manage dependencies, CI, Dev Container and GPU execution, and runtime cleanup."
     routing:
       stage_policy: active
       reason: Docker, CI, dependency, or runtime environment maintenance is in scope
-      triggers:
-        - ["docker"]
-        - ["devcontainer", "config"]
-        - ["devcontainer", "configuration"]
-        - ["devcontainer", "build"]
-        - ["devcontainer", "update"]
-        - ["devcontainer", "dependency"]
-        - ["github", "actions"]
-        - ["ci"]
-        - ["lockfile"]
-        - ["dependency", "upgrade"]
-        - ["container", "runtime"]
-        - ["environment-maintenance"]
-        - ["環境メンテ"]
   - id: agent-learning
     purpose: Route searchable problem-solving knowledge and feedback to private agent-canon-log while learning from runtime agent behavior, interaction lessons, routing misses, and task retrospectives with evidence.
     canonical_doc: agents/skills/agent-learning.md
@@ -1289,26 +446,6 @@ skill_families:
     routing:
       stage_policy: deferred
       reason: user feedback or recurrence prevention should become durable agent learning
-      triggers:
-        - ["人間からのフィードバック"]
-        - ["runtime feedback"]
-        - ["再発防止"]
-        - ["こういう止まり方"]
-        - ["フィードバック", "修正"]
-        - ["feedback", "repair"]
-        - ["アルゴリズム", "テストから"]
-        - ["アルゴリズム", "テスト", "やめ"]
-        - ["algorithm", "test", "first"]
-        - ["algorithm", "repair", "feedback"]
-        - ["knowledge", "feedback"]
-        - ["エージェント", "成長"]
-        - ["agent", "growth"]
-        - ["スキル", "呼ばれ"]
-        - ["スキル", "呼ばれない"]
-        - ["skill", "not", "called"]
-        - ["skill", "not", "invoked"]
-        - ["起動コマンド", "ミス"]
-        - ["ミス", "多発"]
 
   - id: wiki-publication
     purpose: Publishes AgentCanon wiki pages only through the dedicated wiki sidecar using default-branch-only pushes and source commit binding.
@@ -1317,36 +454,6 @@ skill_families:
     discovery:
       name: wiki-publication
       description: "Publish repository wiki pages to the wiki sidecar."
-  - id: responsibility-cleanup
-    purpose: Route responsibility-unit cleanup from tree observation through owner dispatch, integration, and re-review.
-    canonical_doc: agents/skills/responsibility-cleanup.md
-    shim: .codex/personal/skills/responsibility-cleanup/SKILL.md
-    discovery:
-      name: responsibility-cleanup
-      description: "Separate source, generated views and personal state."
-    routing:
-      stage_policy: active
-      reason: responsibility-unit cleanup, ownership boundary, dependency closure, or specialist dispatch is in scope
-  - id: environment-cleanup
-    purpose: Route environment dependency and runtime-capability cleanup through dependency design and environment maintenance.
-    canonical_doc: agents/skills/environment-cleanup.md
-    shim: .codex/personal/skills/environment-cleanup/SKILL.md
-    discovery:
-      name: environment-cleanup
-      description: "Remove obsolete environment dependencies and tools."
-    routing:
-      stage_policy: active
-      reason: environment dependency or runtime-capability cleanup is in scope
-  - id: code-cleanup
-    purpose: Clean up public or module code based on ownership, reachability, and affected guarantees.
-    canonical_doc: agents/skills/code-cleanup.md
-    shim: .codex/personal/skills/code-cleanup/SKILL.md
-    discovery:
-      name: code-cleanup
-      description: "Remove redundant code using callers and reachability."
-    routing:
-      stage_policy: active
-      reason: public/module responsibility, reachability, or behavior-preserving code cleanup is in scope
   - id: empirical-prompt-tuning
     purpose: Improve reusable instructions from observed outcomes; use fresh evaluation when a decision needs evidence about changed behavior.
     canonical_doc: agents/skills/empirical-prompt-tuning.md
@@ -1357,16 +464,6 @@ skill_families:
     routing:
       stage_policy: active
       reason: reusable prompt or skill evaluation with frozen scenarios and iterative convergence is in scope
-      triggers:
-        - ["empirical-prompt-tuning"]
-        - ["empirical", "prompt", "tuning"]
-        - ["prompt", "evaluation"]
-        - ["skill", "evaluation"]
-        - ["fresh", "evaluator"]
-        - ["baseline", "hold-out"]
-        - ["プロンプト", "評価"]
-        - ["スキル", "評価"]
-        - ["反復", "収束"]
   - id: slides
     purpose: Create editable presentation decks using suitable assets and readable layouts, with rendered review.
     canonical_doc: agents/skills/slides.md
@@ -1377,16 +474,6 @@ skill_families:
     routing:
       stage_policy: active
       reason: an explicitly requested presentation artifact needs a canonical deck owner
-      triggers:
-        - ["slide"]
-        - ["slides"]
-        - ["slide", "deck"]
-        - ["presentation"]
-        - ["presentation", "deck"]
-        - ["PPT"]
-        - ["PPTX"]
-        - ["スライド"]
-        - ["プレゼン"]
   - id: tokens
     purpose: Make token budgets, role footprints, and efficiency decisions from equivalent runtime evidence.
     canonical_doc: agents/skills/tokens.md
@@ -1397,37 +484,10 @@ skill_families:
     routing:
       stage_policy: active
       reason: token budget or efficiency is an explicit runtime decision or evidence-backed claim
-      triggers:
-        - ["token"]
-        - ["tokens"]
-        - ["token", "budget"]
-        - ["token", "efficiency"]
-        - ["context", "reuse", "tokens"]
-        - ["トークン"]
-        - ["トークン", "削減"]
-        - ["トークン", "効率"]
-  - id: integration
-    purpose: Integrate a completed local branch into its base while preserving conflict evidence and branch readback.
-    canonical_doc: agents/skills/integration.md
-    shim: .codex/personal/skills/integration/SKILL.md
-    discovery:
-      name: integration
-      description: "Merge branches and resolve conflicts."
-    routing:
-      stage_policy: active
-      reason: a completed branch integration or conflict-resolution operation is explicitly in scope
-      triggers:
-        - ["branch", "integrate"]
-        - ["branch", "merge"]
-        - ["merge", "conflict"]
-        - ["conflict", "resolve"]
-        - ["integrate", "branch"]
-        - ["ブランチ", "統合"]
-        - ["コンフリクト", "解消"]
   - id: repository-reading
-    purpose: Read a whole repository in dependency-aware order and preserve content coverage and source-backed contract maps across context compaction.
+    purpose: Understand a target or whole repository through entry points, assumptions and consumers.
     canonical_doc: agents/skills/repository-reading.md
     shim: .codex/personal/skills/repository-reading/SKILL.md
     discovery:
       name: repository-reading
-      description: "Read a whole repo and retain its contracts across handoffs."
+      description: "Explore a new repo, trace its contracts or read the whole tree."

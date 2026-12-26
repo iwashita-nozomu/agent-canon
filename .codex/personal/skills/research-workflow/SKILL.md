@@ -1,6 +1,6 @@
 ---
 name: research-workflow
-description: "Research methods and evaluate implementation evidence."
+description: "Plan research, interpret results and iterate on methods using evidence."
 ---
 
 <!--

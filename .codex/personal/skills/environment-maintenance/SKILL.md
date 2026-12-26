@@ -1,6 +1,6 @@
 ---
 name: environment-maintenance
-description: "Maintain Docker, CI, dependencies and runtime compatibility."
+description: "Manage dependencies, CI, Dev Container and GPU execution, and runtime cleanup."
 ---
 
 <!--

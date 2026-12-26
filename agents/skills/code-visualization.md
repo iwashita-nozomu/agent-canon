@@ -4,8 +4,8 @@ contract skill
 responsibility Selects the source evidence and renderer for code and document visualizations.
 upstream design ../canonical/skills.md skill canon registry
 upstream design dependency-analysis.md dependency graph and function-call evidence
-upstream design algorithm-flowchart.md JIT-canonical algorithm and proof-state charts
-upstream design structure-refactor.md architecture and responsibility-map evidence
+upstream design ../../documents/tools/formal_proof.md proof evidence for algorithm charts
+upstream design refactor-loop.md architecture and responsibility-map evidence
 upstream design prose-reasoning-graph.md shared graph projection contract
 upstream design html-output.md browser-readable rendering route
 upstream design README.md external Skill selection and installation boundary
@@ -30,6 +30,16 @@ geometry, orientation and assembly order against the source.
 ## Source Evidence Routes
 
 For dependency diagrams, use [checker evidence and Graphviz](../../documents/tools/render_dependency_manifest_graph.md). Keep checker findings and exit status separate from the picture. Verify relationships, labels and legibility in the delivery format.
+
+### Algorithm flowcharts
+
+Trace the selected function and input factory at one revision. Map operations,
+branches, loops and public outputs to code locations or operation IDs. For JAX
+IR, use `jax.jit(fn).lower(*args).compiler_ir(dialect="stablehlo")` in the project.
+Render Mermaid with `mmdc -i algorithm.mmd -o algorithm.svg` and check the
+nodes and edges against that source. For proof overlays, cite the matching
+[theorem graph or checker evidence](../../documents/tools/formal_proof.md#proof-evidence-contract)
+and identify which operations it covers.
 
 ## Optional providers
 

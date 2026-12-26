@@ -12,7 +12,7 @@ upstream design ../skills/long-form-writing.md specification input classificatio
 
 ## 1. Intake
 
-依頼と追加指示から成果・条件を揃え、指定先から実装・利用側・既存結果をたどります。[判断の順序](../skills/agent-orchestration.md#decision-order)で分担を決め、見つかった依存と変更権限を区別します。
+依頼と追加指示を合わせ、[依頼全体から担当を選びます](../skills/agent-orchestration.md#decision-order)。影響を調べる範囲と、変更を許可された範囲を区別します。
 
 ## Optional Context
 
@@ -20,9 +20,9 @@ upstream design ../skills/long-form-writing.md specification input classificatio
 
 | 条件 | 正本 |
 | --- | --- |
-| 初見／外部仕様 | [入口と保留中の作業](../skills/repo-onboarding.md)、[要求と例](../skills/long-form-writing.md#specification-input) |
+| 初見／外部仕様 | [入口と利用側](../skills/repository-reading.md)、[要求と例](../skills/long-form-writing.md#specification-input) |
 | 原因、作業段階、実行入口 | [原因調査](../skills/dependency-analysis.md#method)、[作業段階](CODEX_WORKFLOW.md)、[実行経路](../skills/agent-orchestration.md#local-capability-priority) |
-| Spec Kit／過去の知見 | [作業先](../skills/agent-orchestration.md#optional-spec-kit-feature-route)、[既存記録](../skills/agent-learning.md#reader-map) |
+| Spec Kit／過去の知見 | [作業先](../skills/README.md#spec-kit)、[既存記録](../skills/agent-learning.md#reader-map) |
 
 ## Branch Reuse Default
 
