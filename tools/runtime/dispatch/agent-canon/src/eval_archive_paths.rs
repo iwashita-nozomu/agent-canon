@@ -13,21 +13,17 @@
 
 //! Read-only archive and runtime-local Eval family paths used by native readers.
 
-use crate::log_repository_identity::{
-    repo_log_key, SOURCE_REMOTE_ENV, SOURCE_REMOTE_NAME_ENV, STABLE_ID_ENV,
-};
+use crate::log_repository_identity::{repo_log_key, source_identity_environment};
 use crate::python_text::python_strip;
 use crate::runtime_boundary::RuntimeSpoolBoundary;
 use crate::runtime_boundary::{
     resolve_external_artifact_path, RuntimeArtifactBoundary, RUNTIME_ROOT_ENV,
 };
-use std::collections::BTreeMap;
 use std::env;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::Duration;
 
-use icu_casemap::CaseMapper;
 use sha2::{Digest, Sha256};
 
 pub const HOOK_SPOOL_INDEX_NAME: &str = ".spool-index.jsonl";
@@ -42,13 +38,6 @@ pub const NAMESPACE_HASH_LENGTH: usize = 8;
 pub const MAX_KEY_LENGTH: usize = 80;
 pub const GIT_COMMIT_KEY_LENGTH: usize = 12;
 const GIT_HEAD_TIMEOUT: Duration = Duration::from_secs(5);
-
-fn source_identity_environment() -> BTreeMap<String, String> {
-    [SOURCE_REMOTE_ENV, SOURCE_REMOTE_NAME_ENV, STABLE_ID_ENV]
-        .into_iter()
-        .filter_map(|name| env::var(name).ok().map(|value| (name.to_owned(), value)))
-        .collect()
-}
 
 pub fn log_archive_root(canon_root: &Path, runtime_root: Option<&Path>) -> Result<PathBuf, String> {
     if let Some(override_value) = env::var_os(HOOK_ARCHIVE_DIR_ENV) {
@@ -119,63 +108,6 @@ pub fn mounted_log_archive_root(
     )
 }
 
-/// Resolve the writable archive root under the selected external runtime.
-///
-/// The absolute legacy override remains valid only when it is the declared
-/// private-log mount. Runtime creation and no-follow path checks stay owned by
-/// `RuntimeArtifactBoundary`.
-pub fn writable_log_archive_root(
-    canon_root: &Path,
-    runtime_root: Option<&Path>,
-) -> Result<PathBuf, String> {
-    let override_value = env::var_os(HOOK_ARCHIVE_DIR_ENV)
-        .map(|value| value.to_string_lossy().into_owned())
-        .map(|value| python_strip(&value).to_owned())
-        .filter(|value| !value.is_empty());
-    if let Some(override_value) = override_value {
-        let candidate = crate::path_expansion::expand_user_path(Path::new(&override_value))
-            .map_err(|error| error.to_string())?;
-        if candidate.is_absolute() {
-            let resolved = resolve_external_artifact_path(canon_root, &candidate)?;
-            let declared = env::var_os(PRIVATE_LOG_ROOT_ENV)
-                .map(|value| value.to_string_lossy().into_owned())
-                .map(|value| python_strip(&value).to_owned())
-                .filter(|value| !value.is_empty())
-                .ok_or_else(|| {
-                    "absolute archive override must equal the declared private-log mount root"
-                        .to_owned()
-                })?;
-            let declared = crate::path_expansion::expand_user_path(Path::new(&declared))
-                .map_err(|error| error.to_string())?;
-            let declared = crate::path_resolution::resolve_non_strict(&declared)?;
-            if declared != resolved {
-                return Err(
-                    "absolute archive override must equal the declared private-log mount root"
-                        .to_owned(),
-                );
-            }
-            return Ok(resolved);
-        }
-        let boundary = RuntimeArtifactBoundary::for_source(canon_root, runtime_root, true)?;
-        let resolved = boundary.resolve(Path::new(&override_value))?;
-        boundary.ensure_directory(Path::new(&override_value))?;
-        return Ok(resolved);
-    }
-    let boundary = RuntimeArtifactBoundary::for_source(canon_root, runtime_root, true)?;
-    let resolved = boundary.resolve(Path::new(LOG_ARCHIVE_PARENT))?;
-    boundary.ensure_directory(Path::new(LOG_ARCHIVE_PARENT))?;
-    Ok(resolved)
-}
-
-/// Return the external runtime boundary used by native archive callers.
-pub fn archive_runtime_boundary(
-    source_root: &Path,
-    runtime_root: Option<&Path>,
-    create: bool,
-) -> Result<RuntimeArtifactBoundary, String> {
-    RuntimeArtifactBoundary::for_source(source_root, runtime_root, create)
-}
-
 /// Return the restricted host hook-event spool root for one source repository.
 pub fn hook_event_spool_root(
     active_root: &Path,
@@ -190,27 +122,6 @@ pub fn hook_event_spool_root(
         .map(|value| value.join(&repository_key))
         .unwrap_or_else(|| PathBuf::from("spool/hook-events").join(&repository_key));
     boundary.resolve(&relative)
-}
-
-/// Return the default PostToolUse spool path.
-pub fn post_tooluse_spool_path(
-    root: &Path,
-    hook_run_id: &str,
-    runtime_root: Option<&Path>,
-) -> Result<PathBuf, String> {
-    let boundary = RuntimeSpoolBoundary::for_source(root, runtime_root, false)?;
-    let repository_key = repo_log_key(root, &source_identity_environment())
-        .map_err(|error| format!("source repository key is unavailable: {error}"))?;
-    let spool_root = env::var_os(HOOK_EVENT_SPOOL_DIR_ENV)
-        .map(|value| PathBuf::from(value.to_string_lossy().into_owned()))
-        .filter(|value| !value.as_os_str().is_empty())
-        .map(|value| value.join(&repository_key))
-        .unwrap_or_else(|| PathBuf::from("spool/hook-events").join(&repository_key));
-    boundary.resolve(
-        &spool_root
-            .join("post-tool-use/hook")
-            .join(format!("{hook_run_id}.json")),
-    )
 }
 
 /// Return the deterministic local environment key used by legacy archive paths.
@@ -246,7 +157,7 @@ pub fn safe_slug(value: &str) -> String {
     static INVALID: OnceLock<regex::Regex> = OnceLock::new();
     let invalid = INVALID
         .get_or_init(|| regex::Regex::new(r"[^A-Za-z0-9_.-]+").expect("static slug pattern"));
-    let folded = CaseMapper::new().fold_string(&invalid.replace_all(value, "-"));
+    let folded = invalid.replace_all(value, "-").to_ascii_lowercase();
     let slug = folded.trim_matches(['.', '_', '-']);
     let slug = slug.chars().take(MAX_KEY_LENGTH).collect::<String>();
     let slug = slug.trim_matches(['.', '_', '-']);
@@ -281,33 +192,6 @@ pub fn codex_trace_key() -> String {
     .unwrap_or_default()
 }
 
-/// Return the privacy-preserving local chat metadata key.
-pub fn log_chat_key(source_root: &Path) -> String {
-    let trace = codex_trace_key();
-    if !trace.is_empty() {
-        safe_slug(&trace)
-    } else {
-        format!(
-            "no-chat-{}",
-            repo_log_key(source_root, &source_identity_environment())
-                .unwrap_or_else(|_| "unidentified-source".to_owned())
-        )
-    }
-}
-
-/// Return the stable source repository ID used as the archive branch key.
-pub fn log_branch_key(source_root: &Path) -> Result<String, String> {
-    let identity = crate::log_repository_identity::stable_source_id_from_runtime_env(
-        Some(source_root),
-        &source_identity_environment(),
-    )
-    .map_err(|error| error.to_string())?;
-    if identity == crate::log_repository_identity::UNIDENTIFIED_SOURCE {
-        return Err("source remote identity is unavailable".to_owned());
-    }
-    Ok(identity)
-}
-
 /// Return Git HEAD only when the requested directory is the Git toplevel.
 pub fn source_git_head(source_root: &Path) -> String {
     let Ok(Some(text)) = crate::git_read::output(
@@ -332,7 +216,10 @@ pub fn source_git_head(source_root: &Path) -> String {
 
 /// Return the AgentCanon source commit key used in hook and runtime filenames.
 pub fn agent_canon_git_commit_key(canon_root: &Path) -> String {
-    let head = source_git_head(canon_root);
+    git_commit_key(&source_git_head(canon_root))
+}
+
+fn git_commit_key(head: &str) -> String {
     if head.is_empty() {
         "no-git-head".to_owned()
     } else {
@@ -348,10 +235,6 @@ pub fn hook_log_file_name(hook_name: &str, canon_root: &Path) -> String {
     )
 }
 
-pub fn codex_runtime_summary_file(canon_root: &Path) -> String {
-    format!("summary-{}.jsonl", agent_canon_git_commit_key(canon_root))
-}
-
 pub fn agent_report_archive_dir(
     active_root: &Path,
     canon_root: &Path,
@@ -364,52 +247,19 @@ pub fn agent_report_archive_dir(
         .join(source_key))
 }
 
-pub fn codex_runtime_summary_dir(
-    active_root: &Path,
-    canon_root: &Path,
-    runtime_root: Option<&Path>,
-) -> Result<PathBuf, String> {
-    let source_key = repo_log_key(active_root, &source_identity_environment())
-        .map_err(|error| format!("source repository key is unavailable: {error}"))?;
-    Ok(log_archive_root(canon_root, runtime_root)?
-        .join("codex-runtime")
-        .join(source_key))
-}
-
-pub fn codex_runtime_chat_dir(
-    active_root: &Path,
-    canon_root: &Path,
-    conversation_id: &str,
-    runtime_root: Option<&Path>,
-) -> Result<PathBuf, String> {
-    Ok(
-        codex_runtime_summary_dir(active_root, canon_root, runtime_root)?
-            .join(CODEX_RUNTIME_CHAT_DIR_NAME)
-            .join(safe_slug(conversation_id)),
-    )
-}
-
-pub fn codex_runtime_summary_path(
-    active_root: &Path,
-    canon_root: &Path,
-    conversation_id: &str,
-    runtime_root: Option<&Path>,
-) -> Result<PathBuf, String> {
-    Ok(
-        codex_runtime_chat_dir(active_root, canon_root, conversation_id, runtime_root)?
-            .join(codex_runtime_summary_file(canon_root)),
-    )
-}
-
-pub fn codex_runtime_index_path(
-    active_root: &Path,
-    canon_root: &Path,
-    runtime_root: Option<&Path>,
-) -> Result<PathBuf, String> {
-    Ok(
-        codex_runtime_summary_dir(active_root, canon_root, runtime_root)?
-            .join(CODEX_RUNTIME_INDEX_FILE),
-    )
+/// Derive the body and index from the same revision and repository as the record.
+pub(crate) fn summary_paths(
+    archive: &Path,
+    repository: &str,
+    thread: &str,
+    head: &str,
+) -> (PathBuf, PathBuf) {
+    let root = archive.join("codex-runtime").join(repository);
+    let body = root
+        .join(CODEX_RUNTIME_CHAT_DIR_NAME)
+        .join(safe_slug(thread))
+        .join(format!("summary-{}.jsonl", git_commit_key(head)));
+    (body, root.join(CODEX_RUNTIME_INDEX_FILE))
 }
 
 /// Resolve the existing active report family for a native Eval producer.
@@ -418,27 +268,14 @@ pub fn eval_results_dir(
     family: &str,
     runtime_root: Option<&Path>,
 ) -> Result<PathBuf, String> {
-    let canon_root = agent_canon_root(canon_root)?;
+    let canon_root = canonical_source_root(canon_root)?;
     Ok(log_archive_root(&canon_root, runtime_root)?
         .join("eval-results")
-        .join(archive_safe_slug(family)))
-}
-
-/// Return the hook JSONL directory for one source repository.
-pub fn hook_results_dir(
-    active_root: &Path,
-    canon_root: &Path,
-    runtime_root: Option<&Path>,
-) -> Result<PathBuf, String> {
-    let source_key = repo_log_key(active_root, &source_identity_environment())
-        .map_err(|error| format!("source repository key is unavailable: {error}"))?;
-    Ok(log_archive_root(canon_root, runtime_root)?
-        .join("hook-runs")
-        .join(source_key))
+        .join(safe_slug(family)))
 }
 
 /// Preserve the archive owner's declared marker-to-checkout mapping.
-pub fn agent_canon_root(root: &Path) -> Result<PathBuf, String> {
+pub fn canonical_source_root(root: &Path) -> Result<PathBuf, String> {
     let resolved = crate::path_resolution::resolve_non_strict(root)?;
     for (marker, depth) in [
         (
@@ -461,55 +298,13 @@ pub fn agent_canon_root(root: &Path) -> Result<PathBuf, String> {
     Ok(resolved)
 }
 
-/// Return whether one path contains a declared AgentCanon source marker.
-pub fn is_agent_canon_root(root: &Path) -> bool {
-    [
-        "tools/runtime/dispatch/agent-canon/src/log_repository_identity.rs",
-        "eval/definitions/README.md",
-        "documents/runtime-log-archive.md",
-    ]
-    .iter()
-    .any(|marker| root.join(marker).is_file())
-}
-
-/// Resolve a declared source marker back to its owning checkout.
-pub fn marker_resolved_root(root: &Path) -> Result<Option<PathBuf>, String> {
-    let resolved = crate::path_resolution::resolve_non_strict(root)?;
-    for (marker, depth) in [
-        (
-            "tools/runtime/dispatch/agent-canon/src/log_repository_identity.rs",
-            5,
-        ),
-        ("eval/definitions/README.md", 2),
-        ("documents/runtime/runtime-log-archive.md", 2),
-    ] {
-        let marker = resolved.join(marker);
-        if marker.is_file() {
-            let marker = crate::path_resolution::resolve_non_strict(&marker)?;
-            return marker
-                .ancestors()
-                .nth(depth + 1)
-                .map(Path::to_path_buf)
-                .map(Some)
-                .ok_or_else(|| "archive source marker has insufficient parents".to_owned());
-        }
-    }
-    Ok(None)
-}
-
-/// Return the marker-owned checkout, or the resolved unmarked root.
-pub fn canonical_source_root(root: &Path) -> Result<PathBuf, String> {
-    let resolved = crate::path_resolution::resolve_non_strict(root)?;
-    Ok(marker_resolved_root(&resolved)?.unwrap_or(resolved))
-}
-
 /// Return the canonical eval directory for one family.
 pub fn eval_result_search_dirs(
     canon_root: &Path,
     family: &str,
     runtime_root: Option<&Path>,
 ) -> Result<Vec<PathBuf>, String> {
-    let family_slug = archive_safe_slug(family);
+    let family_slug = safe_slug(family);
     let archive_root = log_archive_root(canon_root, runtime_root)?;
     Ok(vec![archive_root.join("eval-results").join(family_slug)])
 }
@@ -526,7 +321,7 @@ pub fn runtime_eval_result_search_dir(
     {
         return Ok(None);
     }
-    let path = Path::new("eval-results").join(archive_safe_slug(family));
+    let path = Path::new("eval-results").join(safe_slug(family));
     RuntimeArtifactBoundary::resolve_read_path(canon_root, runtime_root, &path).map(Some)
 }
 
@@ -552,30 +347,12 @@ pub fn hook_result_search_dirs(
     Ok(dirs)
 }
 
-fn archive_safe_slug(value: &str) -> String {
-    let mut slug = String::with_capacity(value.len().min(80));
-    let mut replacing = false;
-    for character in value.chars() {
-        if character.is_ascii_alphanumeric() || matches!(character, '_' | '.' | '-') {
-            slug.push(character.to_ascii_lowercase());
-            replacing = false;
-        } else if !replacing {
-            slug.push('-');
-            replacing = true;
-        }
-    }
-    let slug = slug.trim_matches(['.', '_', '-']);
-    let slug = slug.chars().take(80).collect::<String>();
-    let slug = slug.trim_matches(['.', '_', '-']);
-    if slug.is_empty() {
-        "unknown".to_owned()
-    } else {
-        slug.to_owned()
-    }
-}
 #[cfg(test)]
 mod source_root_tests {
     use super::*;
+    use crate::log_repository_identity::{
+        SOURCE_REMOTE_ENV, SOURCE_REMOTE_NAME_ENV, STABLE_ID_ENV,
+    };
     use std::fs;
 
     #[test]
@@ -590,7 +367,7 @@ mod source_root_tests {
             let path = source.join(marker);
             fs::create_dir_all(path.parent().unwrap()).unwrap();
             fs::write(path, "marker\n").unwrap();
-            assert_eq!(agent_canon_root(&source).unwrap(), source);
+            assert_eq!(canonical_source_root(&source).unwrap(), source);
         }
     }
 
@@ -601,7 +378,7 @@ mod source_root_tests {
         let nested = source.join("vendor/agent-canon/eval/definitions");
         fs::create_dir_all(&nested).unwrap();
         fs::write(nested.join("README.md"), "marker\n").unwrap();
-        assert_eq!(agent_canon_root(&source).unwrap(), source);
+        assert_eq!(canonical_source_root(&source).unwrap(), source);
     }
 
     #[test]
@@ -631,7 +408,7 @@ mod source_root_tests {
         fs::create_dir_all(alias.join("eval/definitions")).unwrap();
         fs::write(source.join(relative), "marker\n").unwrap();
         std::os::unix::fs::symlink(source.join(relative), alias.join(relative)).unwrap();
-        assert_eq!(agent_canon_root(&alias).unwrap(), source);
+        assert_eq!(canonical_source_root(&alias).unwrap(), source);
     }
 
     #[test]
@@ -707,12 +484,13 @@ mod source_root_tests {
             agent_report_archive_dir(&source, &canon, Some(&runtime)).unwrap(),
             archive.join("agent-reports").join(&key)
         );
+        let (body, index) = summary_paths(&archive, &key, "conversation-1", "");
         assert_eq!(
-            codex_runtime_index_path(&source, &canon, Some(&runtime)).unwrap(),
+            index,
             archive.join("codex-runtime").join(&key).join("index.jsonl")
         );
         assert_eq!(
-            codex_runtime_summary_path(&source, &canon, "conversation-1", Some(&runtime),).unwrap(),
+            body,
             archive
                 .join("codex-runtime")
                 .join(&key)

@@ -55,22 +55,7 @@ fn expand_user_path(path: &Path) -> Result<PathBuf, String> {
     }
 }
 
-pub fn runtime_root_is_explicit() -> bool {
-    env::var_os(RUNTIME_ROOT_ENV).is_some_and(|value| !value.is_empty())
-}
-
-#[doc(hidden)]
-pub fn test_runtime_root_path(source_root: &Path) -> Result<PathBuf, String> {
-    let source_root = expand_user_path(source_root)?;
-    let source = fs::canonicalize(&source_root).map_err(|error| {
-        format!(
-            "canonicalize source root {}: {error}",
-            source_root.display()
-        )
-    })?;
-    test_runtime_root_for_source(&source)
-}
-
+#[cfg(test)]
 fn test_runtime_root_for_source(source: &Path) -> Result<PathBuf, String> {
     let digest = Sha256::digest(source.to_string_lossy().as_bytes());
     let key = digest[..8]
@@ -321,14 +306,6 @@ pub fn validate_external_target(
         }
     }
     Ok(target)
-}
-
-pub fn stable_source_key(source_root: &Path) -> String {
-    let digest = Sha256::digest(source_root.to_string_lossy().as_bytes());
-    digest[..12]
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
 }
 
 /// An explicitly selected runtime directory, used by the private feedback producer.
@@ -1010,44 +987,14 @@ impl RuntimeArtifactBoundary {
         requested: Option<&Path>,
         create: bool,
     ) -> Result<Self, String> {
-        let source_root = expand_user_path(source_root)?;
-        let source = fs::canonicalize(&source_root).map_err(|error| {
-            format!(
-                "source root is unavailable: {}: {error}",
-                source_root.display()
-            )
-        })?;
-        let requested = requested
-            .map(Path::to_path_buf)
-            .or_else(|| {
-                env::var_os(RUNTIME_ROOT_ENV)
-                    .filter(|value| !value.is_empty())
-                    .and_then(|value| value.into_string().ok())
-                    .map(|value| value.trim().to_string())
-                    .filter(|value| !value.is_empty())
-                    .map(PathBuf::from)
-            })
-            .ok_or_else(|| {
-                format!(
-                    "explicit runtime root required; pass --runtime-root or set {RUNTIME_ROOT_ENV}"
-                )
-            })?;
-        let root = resolve_explicit_root(&source, &requested, create)?;
-        let directory = RuntimeDirectory::open_nofollow(&root, false)
-            .map_err(|error| format!("runtime root is unavailable: {}: {error}", root.display()))?;
-        Ok(Self {
-            source_root: source,
-            root,
-            directory,
-            spool_only: false,
-            source_runtime_spool: false,
-        })
+        Self::open(source_root, requested, create, false)
     }
 
-    fn for_spool(
+    fn open(
         source_root: &Path,
         requested: Option<&Path>,
         create: bool,
+        spool_only: bool,
     ) -> Result<Self, String> {
         let source_root = expand_user_path(source_root)?;
         let source = fs::canonicalize(&source_root).map_err(|error| {
@@ -1078,8 +1025,7 @@ impl RuntimeArtifactBoundary {
                 requested.display()
             ));
         }
-        let source_runtime = source.join(SOURCE_RUNTIME_DIRECTORY);
-        let source_runtime_spool = requested == source_runtime;
+        let source_runtime_spool = spool_only && requested == source.join(SOURCE_RUNTIME_DIRECTORY);
         let root = if source_runtime_spool {
             reject_symlink_components(&requested, Path::new("/"))?;
             if create {
@@ -1105,7 +1051,7 @@ impl RuntimeArtifactBoundary {
             source_root: source,
             root,
             directory,
-            spool_only: true,
+            spool_only,
             source_runtime_spool,
         })
     }
@@ -1251,20 +1197,6 @@ impl RuntimeArtifactBoundary {
             .map_err(|error| error.to_string())?
             .ok_or("copy source is missing")?;
         self.atomic_write_bytes(target, &bytes, 0o600)
-    }
-
-    /// Acquire a no-follow runtime lock without seeding the empty marker byte.
-    ///
-    /// Archive transactions historically use an empty lock file; other spool
-    /// protocols retain their existing seeded-marker behavior.
-    pub fn lock_with_empty_marker(&self, path: &Path) -> Result<RuntimeFileLock, String> {
-        let target = self.resolve(path)?;
-        let relative = target
-            .strip_prefix(&self.root)
-            .map_err(|_| format!("path escapes runtime root: {}", target.display()))?;
-        self.directory
-            .lock_with_marker(relative, false)
-            .map_err(|error| format!("runtime lock failed: {}: {error}", target.display()))
     }
 
     /// Acquire a nonblocking no-follow runtime lock without seeding its marker.
@@ -1496,7 +1428,7 @@ impl RuntimeSpoolBoundary {
         requested: Option<&Path>,
         create: bool,
     ) -> Result<Self, String> {
-        RuntimeArtifactBoundary::for_spool(source_root, requested, create).map(Self)
+        RuntimeArtifactBoundary::open(source_root, requested, create, true).map(Self)
     }
 
     pub fn boundary(&self) -> &RuntimeArtifactBoundary {
@@ -1579,16 +1511,9 @@ fn resolve_readonly_runtime_path(
 }
 
 fn resolve_explicit_root(source: &Path, requested: &Path, create: bool) -> Result<PathBuf, String> {
-    let requested = expand_user_path(requested)?;
-    if !requested.is_absolute() {
-        return Err(format!(
-            "runtime root must be absolute: {}",
-            requested.display()
-        ));
-    }
-    reject_symlink_components(&requested, Path::new("/"))?;
-    let normalized = normalize_absolute_path(&requested);
-    let existing_parent = canonical_existing_parent(&requested).map_err(|error| {
+    reject_symlink_components(requested, Path::new("/"))?;
+    let normalized = normalize_absolute_path(requested);
+    let existing_parent = canonical_existing_parent(requested).map_err(|error| {
         format!(
             "runtime root is unavailable: {}: {error}",
             requested.display()

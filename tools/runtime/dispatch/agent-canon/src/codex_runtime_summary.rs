@@ -15,8 +15,13 @@
 // downstream implementation ../../../../../tests/agent_tools/test_export_codex_runtime_summary.py preserves independent raw-input scenarios
 // @dependency-end
 
-use crate::eval_archive_paths::safe_slug;
-use crate::log_repository_identity::{repo_log_key, UNIDENTIFIED_SOURCE};
+use crate::eval_archive_paths::{
+    canonical_source_root, summary_paths, HOOK_ARCHIVE_DIR_ENV, LOG_ARCHIVE_PARENT,
+    PRIVATE_LOG_ROOT_ENV,
+};
+use crate::log_repository_identity::{
+    repo_log_key, source_identity_environment, UNIDENTIFIED_SOURCE,
+};
 use crate::path_expansion::expand_user_path;
 use crate::path_resolution::{python_glob_paths, resolve_non_strict};
 use crate::python_cli_integer;
@@ -56,13 +61,6 @@ const CODEX_HOME_ENV: &str = "CODEX_HOME";
 const THREAD_ID_ENV: &str = "CODEX_THREAD_ID";
 const HISTORY_FILE: &str = "history.jsonl";
 const SQLITE_FILE: &str = "logs_2.sqlite";
-const ARCHIVE_ROOT_ENV: &str = "AGENT_CANON_HOOK_ARCHIVE_DIR";
-const PRIVATE_LOG_ROOT_ENV: &str = "AGENT_CANON_LOG_ROOT";
-const ARCHIVE_RELATIVE_ROOT: &str = "archive/agent-canon-log";
-const CODEX_RUNTIME_DIRECTORY: &str = "codex-runtime";
-const CODEX_CHAT_DIRECTORY: &str = "chats";
-const CODEX_INDEX_FILE: &str = "index.jsonl";
-const GIT_COMMIT_KEY_LENGTH: usize = 12;
 const HELP: &str = "usage: export_codex_runtime_summary.py [-h] [--source-root SOURCE_ROOT]\n                                       [--canon-root CANON_ROOT]\n                                       [--thread-id THREAD_ID] [--all-threads]\n                                       [--history-jsonl HISTORY_JSONL]\n                                       [--sqlite-log SQLITE_LOG]\n                                       [--session-glob SESSION_GLOB]\n                                       [--recent-days RECENT_DAYS]\n                                       [--all-time] [--output OUTPUT]\n                                       [--dry-run] [--print-json]\n\nExport bounded Codex runtime summaries into the AgentCanon log archive.\n\noptions:\n  -h, --help            show this help message and exit\n  --source-root SOURCE_ROOT\n  --canon-root CANON_ROOT\n  --thread-id THREAD_ID\n  --all-threads\n  --history-jsonl HISTORY_JSONL\n  --sqlite-log SQLITE_LOG\n  --session-glob SESSION_GLOB\n  --recent-days RECENT_DAYS\n  --all-time\n  --output OUTPUT\n  --dry-run\n  --print-json\n";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -392,7 +390,7 @@ fn run_export(options: CliOptions) -> Result<i32, String> {
     let source_root = resolve_non_strict(&options.source_root)?;
     let canon_root = match options.canon_root {
         Some(root) => resolve_non_strict(&root)?,
-        None => agent_canon_root(&source_root)?,
+        None => canonical_source_root(&source_root)?,
     };
     let recent_days = if options.all_time {
         None
@@ -601,7 +599,6 @@ fn export_summary(
     output: Option<&Path>,
     dry_run: bool,
 ) -> Result<ExportResult, String> {
-    let source_root = paths.source_root;
     let canon_root = paths.canon_root;
     let history_path = paths.history_path;
     let sqlite_path = paths.sqlite_path;
@@ -609,19 +606,34 @@ fn export_summary(
     let history = read_history(history_path, thread_id, cutoff.as_ref())?;
     let sqlite = read_sqlite(sqlite_path, thread_id, cutoff.as_ref())?;
     let sessions = read_sessions(session_paths)?;
-    let summary = summary_payload(paths, thread_id, &history, &sqlite, &sessions, recent_days)?;
-    let output_path = match output {
-        Some(path) => path.to_path_buf(),
-        None => codex_runtime_summary_path(source_root, canon_root, thread_id)?,
+    let head = crate::eval_archive_paths::source_git_head(canon_root);
+    let summary = summary_payload(
+        paths,
+        thread_id,
+        &history,
+        &sqlite,
+        &sessions,
+        recent_days,
+        &head,
+    )?;
+    let (output_path, index_path) = match output {
+        Some(path) => (path.to_path_buf(), None),
+        None => {
+            let (body, index) = summary_paths(
+                &archive_root(canon_root)?,
+                &summary.source_repo_key,
+                thread_id,
+                &head,
+            );
+            (body, Some(index))
+        }
     };
     let status = write_summary(&output_path, &summary, dry_run)?;
-    let (index_status, index_path) = if output.is_none() {
-        let index_path = codex_runtime_index_path(source_root, canon_root)?;
-        let record = summary_index_payload(&summary, &output_path, &index_path)?;
-        let status = write_summary_index(&index_path, &record, &summary.summary_id, dry_run)?;
-        (status, Some(index_path))
+    let index_status = if let Some(index_path) = index_path.as_deref() {
+        let record = summary_index_payload(&summary, &output_path, index_path)?;
+        write_summary_index(index_path, &record, &summary.summary_id, dry_run)?
     } else {
-        ("skipped-output-override".to_owned(), None)
+        "skipped-output-override".to_owned()
     };
     Ok(ExportResult {
         status,
@@ -634,32 +646,8 @@ fn export_summary(
     })
 }
 
-fn codex_runtime_summary_path(
-    active_root: &Path,
-    canon_root: &Path,
-    thread_id: &str,
-) -> Result<PathBuf, String> {
-    Ok(codex_runtime_summary_dir(active_root, canon_root)?
-        .join(CODEX_CHAT_DIRECTORY)
-        .join(safe_slug(thread_id))
-        .join(format!(
-            "summary-{}.jsonl",
-            agent_canon_git_commit_key(canon_root)
-        )))
-}
-
-fn codex_runtime_index_path(active_root: &Path, canon_root: &Path) -> Result<PathBuf, String> {
-    Ok(codex_runtime_summary_dir(active_root, canon_root)?.join(CODEX_INDEX_FILE))
-}
-
-fn codex_runtime_summary_dir(active_root: &Path, canon_root: &Path) -> Result<PathBuf, String> {
-    Ok(archive_root(canon_root)?
-        .join(CODEX_RUNTIME_DIRECTORY)
-        .join(repo_key(active_root)?))
-}
-
 fn archive_root(canon_root: &Path) -> Result<PathBuf, String> {
-    let override_value = env::var_os(ARCHIVE_ROOT_ENV).unwrap_or_default();
+    let override_value = env::var_os(HOOK_ARCHIVE_DIR_ENV).unwrap_or_default();
     let override_value = override_value.to_string_lossy();
     let override_value = python_strip(&override_value);
     if !override_value.is_empty() {
@@ -689,7 +677,7 @@ fn archive_root(canon_root: &Path) -> Result<PathBuf, String> {
         }
         return runtime_relative_path(canon_root, &expanded);
     }
-    runtime_relative_path(canon_root, Path::new(ARCHIVE_RELATIVE_ROOT))
+    runtime_relative_path(canon_root, Path::new(LOG_ARCHIVE_PARENT))
 }
 
 fn runtime_relative_path(canon_root: &Path, relative: &Path) -> Result<PathBuf, String> {
@@ -722,15 +710,6 @@ fn runtime_relative_path(canon_root: &Path, relative: &Path) -> Result<PathBuf, 
     resolve_external_artifact_path(canon_root, &runtime_root.join(relative))
 }
 
-fn agent_canon_git_commit_key(canon_root: &Path) -> String {
-    let head = crate::eval_archive_paths::source_git_head(canon_root);
-    if head.is_empty() {
-        "no-git-head".to_owned()
-    } else {
-        safe_slug(&head[..head.len().min(GIT_COMMIT_KEY_LENGTH)])
-    }
-}
-
 fn utc_now() -> String {
     let now = OffsetDateTime::now_utc();
     let mut timestamp = format!(
@@ -748,13 +727,6 @@ fn utc_now() -> String {
     }
     timestamp.push('Z');
     timestamp
-}
-
-fn repo_key(source_root: &Path) -> Result<String, String> {
-    let environment = env::vars_os()
-        .filter_map(|(name, value)| Some((name.into_string().ok()?, value.into_string().ok()?)))
-        .collect::<BTreeMap<_, _>>();
-    Ok(repo_log_key(source_root, &environment).unwrap_or_else(|_| UNIDENTIFIED_SOURCE.to_owned()))
 }
 
 fn source_artifact_root() -> Result<PathBuf, String> {
@@ -811,10 +783,6 @@ fn recent_cutoff(recent_days: Option<&BigInt>) -> Option<BigInt> {
         BigInt::from(OffsetDateTime::now_utc().unix_timestamp())
             - days * BigInt::from(SECONDS_PER_DAY)
     })
-}
-
-fn agent_canon_root(root: &Path) -> Result<PathBuf, String> {
-    crate::eval_archive_paths::canonical_source_root(root)
 }
 
 fn object_member<'a>(value: &'a JsonValue, key: &str) -> Option<&'a JsonValue> {
@@ -1482,6 +1450,7 @@ fn summary_payload(
     sqlite_summary: &SqliteSummary,
     sessions: &SessionSummary,
     recent_days: Option<&BigInt>,
+    agent_canon_git_head: &str,
 ) -> Result<SummaryOutput, String> {
     let source_root = paths.source_root;
     let canon_root = paths.canon_root;
@@ -1495,10 +1464,10 @@ fn summary_payload(
         });
     let latest_turn = sqlite_summary.token_turns.last();
     let recorded_at = utc_now();
-    let source_repo_key = repo_key(source_root)?;
+    let source_repo_key = repo_log_key(source_root, &source_identity_environment())
+        .unwrap_or_else(|_| UNIDENTIFIED_SOURCE.to_owned());
     let source_root_text = path_posix(source_root);
     let canon_root_text = path_posix(canon_root);
-    let agent_canon_git_head = crate::eval_archive_paths::source_git_head(canon_root);
     let live_turn_count = sqlite_summary.token_turns.len();
     let latest_turn_id = latest_turn.map_or_else(String::new, |turn| turn.turn_id.clone());
     let recent_days_value = match recent_days {

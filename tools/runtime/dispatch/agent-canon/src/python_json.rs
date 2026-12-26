@@ -68,22 +68,12 @@ impl JsonString {
             .collect::<Option<String>>()
     }
 
-    pub fn contains_surrogate(&self) -> bool {
-        self.0
-            .iter()
-            .any(|codepoint| (0xd800..=0xdfff).contains(codepoint))
-    }
-
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
 
     pub fn equals_text(&self, value: &str) -> bool {
         self.0.iter().copied().eq(value.chars().map(u32::from))
-    }
-
-    pub fn push_text(&mut self, value: &str) {
-        self.0.extend(value.chars().map(u32::from));
     }
 }
 
@@ -177,13 +167,6 @@ impl JsonNumber {
         match self {
             Self::Integer(value) => value.clone(),
             Self::Float(value) => python_float(*value),
-        }
-    }
-
-    pub fn json_string(&self) -> String {
-        match self {
-            Self::Integer(value) => value.clone(),
-            Self::Float(value) => json_float(*value),
         }
     }
 }
