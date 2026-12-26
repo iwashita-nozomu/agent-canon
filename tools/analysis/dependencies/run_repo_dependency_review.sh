@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # @dependency-start
 # contract tool
-# responsibility Runs source-owned repo dependency review and optional persisted graph preparation.
+# responsibility Runs header checks and derives the requested reports from one source graph.
 # upstream design ../../../documents/design/source-owned-dependency-validation.md source-owned review authority and explicit graph boundary
 # upstream design ../../../documents/design/dependency-manifest-design.md dependency manifest DSL and review projections
 # upstream design ../../../agents/canonical/CODEX_WORKFLOW.md closeout requires dependency evidence
-# upstream design ../../../templates/agents/closeout_gate.md closeout dependency evidence gate
+# upstream implementation ./review_runtime.sh shares the external path boundary
 # upstream implementation ./scan_dependency_headers.sh scans repo-wide manifest coverage
 # upstream implementation ../../validation/semantic/dependencies/check_dependency_header_format.sh validates repo-wide manifest syntax
 # upstream implementation ./check_dependency_graph.sh validates source-derived dependency relations
@@ -14,40 +14,13 @@
 set -euo pipefail
 
 ROOT_DIR="$(git -C "$PWD" rev-parse --show-toplevel 2>/dev/null || pwd)"
-script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
-CANON_SOURCE_ROOT="$(realpath -e "$script_dir/../../..")"
-export PYTHONPATH="${CANON_SOURCE_ROOT}${PYTHONPATH:+:${PYTHONPATH}}"
-RUNTIME_ROOT="${AGENT_CANON_RUNTIME_ROOT:-}"
-CONTROL_ROOT="${AGENT_CANON_CONTROL_PARENT_ROOT:-}"
-
-fail_runtime_boundary() {
-  echo "REPO_DEPENDENCY_REVIEW=fail reason=$1" >&2
-  return 2
-}
-
-runtime_path() {
-  local candidate="$1"
-  local resolved
-  if ! resolved="$("${AGENT_CANON_NATIVE_BIN:-${AGENT_CANON_CLI:-${CANON_SOURCE_ROOT}/tools/bin/agent-canon}}" \
-    runtime-paths path --source-root "$CANON_SOURCE_ROOT" --target-root "$ROOT_DIR" \
-    --control-parent-root "$CONTROL_ROOT" --runtime-root "$RUNTIME_ROOT" --candidate "$candidate" 2>&1)"; then
-    printf 'runtime boundary invalid: %s\n' "$resolved" >&2
-    return 2
-  fi
-  printf '%s\n' "$resolved"
-}
-
-require_runtime_boundary() {
-  [[ -n "$RUNTIME_ROOT" ]] || { fail_runtime_boundary "runtime_root_required"; return 2; }
-  [[ -n "$CONTROL_ROOT" ]] || { fail_runtime_boundary "control_root_required"; return 2; }
-  [[ -d "$CONTROL_ROOT" ]] || { fail_runtime_boundary "control_root_missing"; return 2; }
-  runtime_path .runtime-boundary-probe >/dev/null || return 2
-}
+script_dir="$(dirname "$(realpath "${BASH_SOURCE[0]}")")"
+# shellcheck source=review_runtime.sh
+source "$script_dir/review_runtime.sh"
 
 CHECK_BIDIRECTIONAL=0
 CYCLE_REPORT_ONLY=0
 FAIL_MISSING=0
-ALLOW_FRONTMATTER=0
 EXPLAIN_MISSING=0
 LIST_CHANGED_DEPENDENCIES=0
 REPORT_DIR="${AGENT_RUN_REPORT_DIR:-}"
@@ -94,7 +67,6 @@ while [[ $# -gt 0 ]]; do
       shift
       ;;
     --allow-frontmatter)
-      ALLOW_FRONTMATTER=1
       shift
       ;;
     --explain-missing)
@@ -133,7 +105,7 @@ ROOT_DIR="$(realpath -e "$ROOT_DIR")" || {
   echo "REPO_DEPENDENCY_REVIEW=fail reason=root_missing"
   exit 2
 }
-require_runtime_boundary || exit $?
+require_runtime_boundary REPO_DEPENDENCY_REVIEW || exit $?
 export AGENT_CANON_RUNTIME_ROOT="$RUNTIME_ROOT"
 export AGENT_CANON_CONTROL_PARENT_ROOT="$CONTROL_ROOT"
 if [[ -n "$REPORT_DIR" ]]; then
@@ -142,10 +114,9 @@ if [[ -n "$REPORT_DIR" ]]; then
 fi
 cd "$ROOT_DIR"
 
-CANON_TOOLS_ROOT="$script_dir"
-SCAN_DEPENDENCY_HEADERS="${CANON_TOOLS_ROOT}/scan_dependency_headers.sh"
-CHECK_DEPENDENCY_HEADER_FORMAT="${CANON_TOOLS_ROOT}/../../validation/semantic/dependencies/check_dependency_header_format.sh"
-CHECK_DEPENDENCY_GRAPH="${CANON_TOOLS_ROOT}/check_dependency_graph.sh"
+SCAN_DEPENDENCY_HEADERS="${script_dir}/scan_dependency_headers.sh"
+CHECK_DEPENDENCY_HEADER_FORMAT="${script_dir}/../../validation/semantic/dependencies/check_dependency_header_format.sh"
+CHECK_DEPENDENCY_GRAPH="${script_dir}/check_dependency_graph.sh"
 mapfile -t checkable_paths < <(
   git ls-files | awk '
     /^reports\/agents\// { next }
@@ -162,10 +133,6 @@ if [[ "$FAIL_MISSING" -eq 1 ]]; then
   scan_args+=(--fail-missing)
   format_args+=(--require-header)
 fi
-if [[ "$ALLOW_FRONTMATTER" -eq 1 ]]; then
-  scan_args+=(--allow-frontmatter)
-  format_args+=(--allow-frontmatter)
-fi
 if [[ "$EXPLAIN_MISSING" -eq 1 ]]; then
   scan_args+=(--explain-missing)
 fi
@@ -173,64 +140,31 @@ fi
 bash "${scan_args[@]}" "${checkable_paths[@]}"
 bash "${format_args[@]}" "${checkable_paths[@]}"
 
-if [[ -n "$REPORT_DIR" ]]; then
-  mkdir -p "$REPORT_DIR"
-fi
+# All views must come from the same set of tracked files and edges.
+graph_args=("$CHECK_DEPENDENCY_GRAPH" --root "$ROOT_DIR")
+(( CHECK_BIDIRECTIONAL )) && graph_args+=(--check-bidirectional)
+(( CYCLE_REPORT_ONLY )) && graph_args+=(--cycle-report-only)
+(( LIST_CHANGED_DEPENDENCIES )) && graph_args+=(--list-related --focus-changed)
 if [[ -n "$GRAPH_TSV_OUTPUT" ]]; then
-  GRAPH_TSV_OUTPUT="$(runtime_path "$GRAPH_TSV_OUTPUT")" || exit $?
+  GRAPH_TSV_OUTPUT="$(runtime_path "$GRAPH_TSV_OUTPUT")"
 elif [[ -n "$REPORT_DIR" ]]; then
   GRAPH_TSV_OUTPUT="$REPORT_DIR/dependency_graph.tsv"
 fi
-
-graph_args=("$CHECK_DEPENDENCY_GRAPH" --root "$ROOT_DIR")
-if [[ "$CHECK_BIDIRECTIONAL" -eq 1 ]]; then
-  graph_args+=(--check-bidirectional)
-fi
-if [[ "$CYCLE_REPORT_ONLY" -eq 1 ]]; then
-  graph_args+=(--cycle-report-only)
-fi
-if [[ "$ALLOW_FRONTMATTER" -eq 1 ]]; then
-  graph_args+=(--allow-frontmatter)
-fi
-if [[ -n "$GRAPH_TSV_OUTPUT" ]]; then
-  graph_args+=(--graph-tsv "$GRAPH_TSV_OUTPUT")
-fi
-bash "${graph_args[@]}" "${checkable_paths[@]}"
-
-if [[ "$LIST_CHANGED_DEPENDENCIES" -eq 1 ]]; then
-  related_args=("$CHECK_DEPENDENCY_GRAPH" --root "$ROOT_DIR" --list-related --focus-changed)
-  if [[ "$CYCLE_REPORT_ONLY" -eq 1 ]]; then
-    related_args+=(--cycle-report-only)
-  fi
-  if [[ "$ALLOW_FRONTMATTER" -eq 1 ]]; then
-    related_args+=(--allow-frontmatter)
-  fi
-  bash "${related_args[@]}" "${checkable_paths[@]}"
-fi
-
-
+[[ -z "$GRAPH_TSV_OUTPUT" ]] || graph_args+=(--graph-tsv "$GRAPH_TSV_OUTPUT")
 if [[ -n "$SEARCH_HITS_FILE" ]]; then
-  edit_scope_args=("$CHECK_DEPENDENCY_GRAPH" --root "$ROOT_DIR" --search-hits-file "$SEARCH_HITS_FILE")
-  if [[ "$CYCLE_REPORT_ONLY" -eq 1 ]]; then
-    edit_scope_args+=(--cycle-report-only)
-  fi
-  if [[ "$ALLOW_FRONTMATTER" -eq 1 ]]; then
-    edit_scope_args+=(--allow-frontmatter)
-  fi
-  if [[ -n "$REPORT_DIR" ]]; then
-    bash "${edit_scope_args[@]}" "${checkable_paths[@]}" | tee "$REPORT_DIR/dependency_edit_scope.txt"
-  else
-    bash "${edit_scope_args[@]}" "${checkable_paths[@]}"
-  fi
+  graph_args+=(--search-hits-file "$SEARCH_HITS_FILE")
 elif [[ -n "$REPORT_DIR" ]]; then
-  edit_scope_args=("$CHECK_DEPENDENCY_GRAPH" --root "$ROOT_DIR" --edit-scope-changed)
-  if [[ "$CYCLE_REPORT_ONLY" -eq 1 ]]; then
-    edit_scope_args+=(--cycle-report-only)
-  fi
-  if [[ "$ALLOW_FRONTMATTER" -eq 1 ]]; then
-    edit_scope_args+=(--allow-frontmatter)
-  fi
-  bash "${edit_scope_args[@]}" "${checkable_paths[@]}" | tee "$REPORT_DIR/dependency_edit_scope.txt"
+  graph_args+=(--edit-scope-changed)
+fi
+
+if [[ -n "$REPORT_DIR" ]]; then
+  scope="$(mktemp "$REPORT_DIR/.edit-scope.XXXXXX")"
+  trap 'rm -- "$scope"' EXIT
+  bash "${graph_args[@]}" "${checkable_paths[@]}" |
+    SCOPE_REPORT="$scope" awk '{print} !/^DEPENDENCY_GRAPH_TSV=/ && !/^DEPENDENCY_RELATED_/ {print > ENVIRON["SCOPE_REPORT"]}'
+  write_runtime_file "$REPORT_DIR/dependency_edit_scope.txt" "$scope"
+else
+  bash "${graph_args[@]}" "${checkable_paths[@]}"
 fi
 
 echo "REPO_DEPENDENCY_REVIEW=pass"

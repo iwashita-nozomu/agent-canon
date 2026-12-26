@@ -4,20 +4,19 @@
 # responsibility Validates dependency manifest syntax, contract kind metadata, and responsibility metadata.
 # upstream design ../../../../documents/design/source-owned-dependency-validation.md source parser authority
 # upstream design ../../../../documents/design/dependency-manifest-design.md dependency manifest DSL design
+# upstream implementation ../../../analysis/dependencies/header_paths.sh shared header surface and registry selection
 # upstream design ../../../../documents/design/dependency-contract-kinds.toml registered dependency header contract kinds
 # upstream implementation ../../../analysis/dependencies/scan_dependency_headers.sh finds files with manifests
 # downstream implementation ../../../analysis/dependencies/check_dependency_graph.sh consumes validated manifest lines
 # @dependency-end
 set -euo pipefail
 
+# shellcheck source=../../../analysis/dependencies/header_paths.sh
+source "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/../../../analysis/dependencies/header_paths.sh"
 ROOT_DIR="$(git -C "$PWD" rev-parse --show-toplevel 2>/dev/null || pwd)"
 REQUIRE_HEADER=0
 CHANGED=0
-ALLOW_FRONTMATTER=0
-HEADER_SCAN_LINES="${DEPENDENCY_HEADER_SCAN_LINES:-80}"
-CONTRACT_KIND_REGISTRY="${DEPENDENCY_CONTRACT_KIND_REGISTRY:-}"
 declare -a INPUT_PATHS=()
-declare -a DECLARED_SURFACES=()
 
 usage() {
   cat <<'EOF'
@@ -46,7 +45,6 @@ while [[ $# -gt 0 ]]; do
       shift
       ;;
     --allow-frontmatter)
-      ALLOW_FRONTMATTER=1
       shift
       ;;
     -h|--help)
@@ -60,63 +58,7 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-cd "$ROOT_DIR"
-
-load_declared_surfaces() {
-  local registry="${DEPENDENCY_CONTRACT_KIND_REGISTRY:-}"
-  if [[ -z "$registry" && -f "$ROOT_DIR/documents/design/dependency-contract-kinds.toml" ]]; then
-    registry="$ROOT_DIR/documents/design/dependency-contract-kinds.toml"
-  elif [[ -z "$registry" ]]; then
-    local script_path script_dir
-    script_path="$(readlink -f "${BASH_SOURCE[0]}")"
-    script_dir="$(cd "$(dirname "$script_path")" && pwd)"
-    registry="$(realpath -m "$script_dir/../../../../documents/design/dependency-contract-kinds.toml")"
-  fi
-  [[ -f "$registry" ]] || return 0
-  awk '''
-    /^header_surfaces[[:space:]]*=[[:space:]]*\[/ { in_block = 1; next }
-    in_block && /^[[:space:]]*\]/ { exit }
-    in_block {
-      line = $0
-      while (match(line, /"[^"]+"/)) {
-        print substr(line, RSTART + 1, RLENGTH - 2)
-        line = substr(line, RSTART + RLENGTH)
-      }
-    }
-  ''' "$registry"
-}
-mapfile -t DECLARED_SURFACES < <(load_declared_surfaces)
-
-matches_declared_surface() {
-  local path="$1"
-  local pattern=""
-  for pattern in "${DECLARED_SURFACES[@]}"; do
-    case "$pattern" in
-      "$path") return 0 ;;
-      */**)
-        local prefix="${pattern%/**}"
-        [[ "$path" == "$prefix"/* ]] && return 0
-        ;;
-      *) [[ "$path" == $pattern ]] && return 0 ;;
-    esac
-  done
-  return 1
-}
-
-contract_kind_registry_path() {
-  if [[ -n "$CONTRACT_KIND_REGISTRY" ]]; then
-    printf '%s\n' "$CONTRACT_KIND_REGISTRY"
-    return
-  fi
-  if [[ -f "$ROOT_DIR/documents/design/dependency-contract-kinds.toml" ]]; then
-    printf '%s\n' "$ROOT_DIR/documents/design/dependency-contract-kinds.toml"
-    return
-  fi
-  local script_path script_dir
-  script_path="$(readlink -f "${BASH_SOURCE[0]}")"
-  script_dir="$(cd "$(dirname "$script_path")" && pwd)"
-  printf '%s\n' "$(realpath -m "$script_dir/../../../../documents/design/dependency-contract-kinds.toml")"
-}
+load_header_paths
 
 load_contract_kinds() {
   local registry="$1"
@@ -135,7 +77,6 @@ load_contract_kinds() {
   ' "$registry"
 }
 
-CONTRACT_KIND_REGISTRY_PATH="$(contract_kind_registry_path)"
 mapfile -t ALLOWED_CONTRACT_KINDS < <(load_contract_kinds "$CONTRACT_KIND_REGISTRY_PATH" || true)
 
 contract_kind_allowed() {
@@ -147,49 +88,6 @@ contract_kind_allowed() {
   return 1
 }
 
-is_checkable_suffix() {
-  case "$1" in
-    *.bash|*.cfg|*.css|*.h|*.hpp|*.html|*.c|*.cc|*.cpp|*.md|*.py|*.rst|*.sh|*.toml|*.txt|*.yaml|*.yml|*.zsh)
-      return 0
-      ;;
-    *)
-      return 1
-      ;;
-  esac
-}
-
-is_non_owning_package_marker() {
-  local path="$1"
-  [[ "${path##*/}" == "__init__.py" ]] || return 1
-  local content
-  content="$(sed '/^[[:space:]]*$/d' "$path")"
-  [[ -z "$content" || "$content" == '"""Repository-local package namespace."""' ]]
-}
-
-is_skip_path() {
-  case "$1" in
-    .git/*|.pytest_cache/*|.ruff_cache/*|reports/*|LICENSE|LICENSE.*|NOTICE|NOTICE.*|COPYING|COPYING.*)
-      return 0
-      ;;
-    *)
-      return 1
-      ;;
-  esac
-}
-
-display_path() {
-  local raw="$1"
-  raw="${raw#./}"
-  if [[ "$raw" = /* ]]; then
-    case "$raw" in
-      "$ROOT_DIR"/*) printf '%s\n' "${raw#$ROOT_DIR/}" ;;
-      *) realpath -m --relative-to="$ROOT_DIR" "$raw" ;;
-    esac
-    return
-  fi
-  printf '%s\n' "$raw"
-}
-
 is_historical_issue_path() {
   case "$1" in
     issues/*)
@@ -199,21 +97,6 @@ is_historical_issue_path() {
       return 1
       ;;
   esac
-}
-
-collect_paths() {
-  if [[ ${#INPUT_PATHS[@]} -gt 0 ]]; then
-    printf '%s\n' "${INPUT_PATHS[@]}"
-    return
-  fi
-  if [[ "$CHANGED" -eq 1 ]]; then
-    {
-      git diff --name-only --diff-filter=ACMRT HEAD -- 2>/dev/null || true
-      git ls-files --others --exclude-standard 2>/dev/null || true
-    } | awk 'NF'
-    return
-  fi
-  git ls-files
 }
 
 strip_manifest_line() {
@@ -249,110 +132,68 @@ normalize_path() {
   local rel_path="$2"
   local source_dir
   local direct_target
-  local mapped_targets
-  local mapped_target
   source_dir="$(dirname "$source_file")"
   direct_target="$(realpath -m --relative-to="$ROOT_DIR" "$source_dir/$rel_path")"
   if [[ "$direct_target" == ".." || "$direct_target" == ../* ]]; then
     return 1
   fi
-  case "$direct_target" in
-    .codex/personal/skills/*/SKILL.md)
-      mapped_targets="$(resolve_generated_skill_targets "$source_file" "$rel_path")" || return 1
-      printf '%s\n' "$mapped_targets"
-      return
-      ;;
-  esac
-  if [[ -e "$direct_target" ]]; then
-    printf '%s\n' "$direct_target"
-    return
+  if [[ "$direct_target" == .codex/personal/skills/*/SKILL.md ]]; then
+    "${AGENT_CANON_CLI:-$header_source_root/tools/bin/agent-canon}" source-dependency-graph resolve-targets \
+      --root "$ROOT_DIR" --source "$source_file" --target "$rel_path"
+  else
+    printf "%s\n" "$direct_target"
   fi
-  source_dir="$(dirname "$(source_context_file "$source_file")")"
-  mapped_target="$(realpath -m --relative-to="$ROOT_DIR" "$source_dir/$rel_path")"
-  if [[ "$mapped_target" == ".." || "$mapped_target" == ../* ]]; then
-    return 1
-  fi
-  printf '%s\n' "$mapped_target"
-}
-
-resolve_generated_skill_targets() {
-  local source_file="$1"
-  local rel_path="$2"
-  local native_cli="${AGENT_CANON_CLI:-$ROOT_DIR/tools/bin/agent-canon}"
-  "$native_cli" source-dependency-graph resolve-targets \
-    --root "$ROOT_DIR" --source "$source_file" --target "$rel_path"
-}
-
-source_context_file() {
-  local source_file="$1"
-  printf '%s\n' "$source_file"
 }
 
 check_file() {
   local file="$1"
-  local start_count end_count start_line end_line line_no line stripped
+  local -a header=()
+  local start_line=0 complete=0 line_no=0 line stripped
   local direction kind rel_path reason target normalized_targets
-  local contract_count contract_keyword contract_kind contract_extra
-  local coverage_keyword coverage_id coverage_requires coverage_terms
-  local responsibility_count responsibility_text
+  local contract_count=0 contract_kind contract_extra
+  local coverage_id coverage_requires coverage_terms
+  local responsibility_count=0 responsibility_text
   [[ -f "$file" && ! -L "$file" ]] || return 0
-  local display
-  display="$(display_path "$file")"
-  if [[ ${#INPUT_PATHS[@]} -eq 0 ]] && ! matches_declared_surface "$display"; then
+  if (( ${#INPUT_PATHS[@]} == 0 )) && ! matches_declared_surface "$file"; then
     return 0
   fi
 
-  start_count=0
-  end_count=0
-  start_line=0
-  end_line=0
-  line_no=0
-  while IFS= read -r line && [[ "$line_no" -lt "$HEADER_SCAN_LINES" ]]; do
+  # Keep the bounded header so delimiter errors take precedence over field errors.
+  while (( line_no < DEPENDENCY_HEADER_SCAN_LINES )) && { IFS= read -r line || [[ -n "$line" ]]; }; do
     line_no=$((line_no + 1))
     stripped="$(strip_manifest_line "$line")"
-    if [[ "$stripped" == "@dependency-start" ]]; then
-      if [[ "$start_line" -ne 0 && "$end_line" -eq 0 ]]; then
-        echo "$file: duplicate @dependency-start before @dependency-end"
-        return 1
-      fi
-      [[ "$end_line" -ne 0 ]] && break
-      start_count=$((start_count + 1))
-      start_line="$line_no"
-    elif [[ "$stripped" == "@dependency-end" ]]; then
-      [[ "$start_line" -eq 0 ]] && {
-        echo "$file: @dependency-end appears before @dependency-start"
-        return 1
-      }
-      end_count=$((end_count + 1))
-      end_line="$line_no"
-      break
-    fi
+    case "$stripped" in
+      @dependency-start)
+        if (( start_line )); then
+          echo "$file: duplicate @dependency-start before @dependency-end"
+          return 1
+        fi
+        start_line=$line_no ;;
+      @dependency-end)
+        if (( !start_line )); then
+          echo "$file: @dependency-end appears before @dependency-start"
+          return 1
+        fi
+        complete=1
+        break ;;
+      *) if (( start_line )); then header+=("$stripped"); fi ;;
+    esac
   done < "$file"
-
-  if [[ "$start_count" -eq 0 && "$end_count" -eq 0 ]]; then
-    is_checkable_suffix "$file" || return 0
-    if [[ "$REQUIRE_HEADER" -eq 1 ]]; then
+  if (( !start_line )); then
+    if (( REQUIRE_HEADER )) && is_checkable_suffix "$file"; then
       echo "$file: missing dependency manifest markers"
       return 1
     fi
     return 0
   fi
-  if [[ "$start_count" -ne 1 || "$end_count" -ne 1 ]]; then
+  if (( !complete )); then
     echo "$file: expected one top dependency manifest block"
     return 1
   fi
-  if [[ "$start_line" -ge "$end_line" ]]; then
-    echo "$file: @dependency-start must appear before @dependency-end"
-    return 1
-  fi
 
-  line_no=0
-  responsibility_count=0
-  contract_count=0
-  while IFS= read -r line; do
+  line_no=$start_line
+  for stripped in "${header[@]}"; do
     line_no=$((line_no + 1))
-    [[ "$line_no" -gt "$start_line" && "$line_no" -lt "$end_line" ]] || continue
-    stripped="$(strip_manifest_line "$line")"
     case "$stripped" in
       ""|"/*"|"*/"|"<!--"|"-->"|'"""'|"'''" )
         continue
@@ -369,7 +210,7 @@ check_file() {
       continue
     fi
     if [[ "$stripped" == contract[[:space:]]* ]]; then
-      read -r contract_keyword contract_kind contract_extra <<< "$stripped"
+      read -r _ contract_kind contract_extra <<< "$stripped"
       if [[ -z "${contract_kind:-}" || -n "${contract_extra:-}" ]]; then
         echo "$file:$line_no: contract line must be: contract <registered-kind>; fix: choose one allowed_kinds entry from $CONTRACT_KIND_REGISTRY_PATH"
         return 1
@@ -386,7 +227,7 @@ check_file() {
       continue
     fi
     if [[ "$stripped" == coverage[[:space:]]* ]]; then
-      read -r coverage_keyword coverage_id coverage_requires coverage_terms <<< "$stripped"
+      read -r _ coverage_id coverage_requires coverage_terms <<< "$stripped"
       if [[ -z "${coverage_id:-}" || -z "${coverage_requires:-}" || -z "${coverage_terms:-}" ]]; then
         echo "$file:$line_no: coverage line must be: coverage id requires term group"
         return 1
@@ -432,7 +273,7 @@ check_file() {
         return 1
       fi
     done <<< "$normalized_targets"
-  done < "$file"
+  done
 
   if [[ "$responsibility_count" -ne 1 ]]; then
     echo "$file: dependency manifest must contain exactly one responsibility line"

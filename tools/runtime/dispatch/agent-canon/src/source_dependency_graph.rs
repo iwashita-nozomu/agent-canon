@@ -15,7 +15,7 @@ use crate::dependency_manifest::{
     parse_dependency_header, ParsedDependencyHeader, TargetPathError,
 };
 use crate::skill_projection_registry::{generated_skill_projections, GeneratedProjection};
-use agent_canon::path_resolution::python_fnmatch_case;
+use agent_canon::path_resolution::python_fnmatch_case as fnmatch_case;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -618,10 +618,6 @@ fn has_glob_magic(path: &str) -> bool {
         .any(|character| matches!(character, '*' | '?' | '['))
 }
 
-pub(crate) fn fnmatch_case(value: &str, pattern: &str) -> bool {
-    python_fnmatch_case(value, pattern)
-}
-
 #[cfg(test)]
 mod fnmatch_tests {
     use super::fnmatch_case;
@@ -832,15 +828,6 @@ pub fn dependency_edges(root: &Path) -> Result<Vec<SourceDependencyEdge>, Source
         .flat_map(|document| document.edges)
         .collect();
     Ok(edges.into_iter().collect())
-}
-
-/// Return canonical text source paths containing a complete manifest block.
-pub fn dependency_manifest_paths(root: &Path) -> Result<Vec<String>, SourceDependencyError> {
-    Ok(dependency_documents(root)?
-        .into_iter()
-        .filter(|document| document.manifest_present)
-        .map(|document| document.path)
-        .collect())
 }
 
 fn sha256_hex(bytes: &[u8]) -> String {

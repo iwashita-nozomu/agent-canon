@@ -12,8 +12,8 @@
 // downstream implementation ../../../../../tests/agent_tools/test_responsibility_scope.py tests scope validation and ownership queries
 // @dependency-end
 
-use crate::dependency_headers::fnmatch_case;
 use agent_canon::catalog::tool_catalog::as_sequence as yaml_sequence;
+use agent_canon::path_resolution::python_fnmatch_case as fnmatch_case;
 use serde::Serialize;
 use serde_json::json;
 use std::collections::{BTreeSet, HashSet};
