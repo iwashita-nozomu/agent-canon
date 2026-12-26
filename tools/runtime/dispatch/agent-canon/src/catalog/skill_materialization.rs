@@ -7,8 +7,8 @@
 // @dependency-end
 
 use super::skill_routes::{
-    load_skill_catalog, load_skill_dependency_map, load_skill_route_rules, CapabilityRoute,
-    SkillDependencyRule, SkillOrderConstraint, SkillRoutingRule,
+    load_skill_route_rules, CapabilityRoute, SkillOrderConstraint, SkillRoutingRule,
+    SKILL_CATALOG_PATH, SKILL_DEPENDENCY_MAP_PATH,
 };
 use crate::path_resolution::resolve_non_strict;
 use crate::python_cli_options::{resolve_long_option_prefix, LongOptionError};
@@ -19,18 +19,13 @@ use serde::ser::SerializeMap;
 use serde::{Serialize, Serializer};
 use serde_json::json;
 use sha2::{Digest, Sha256};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fmt;
 use std::fs;
 use std::io::Read;
 use std::path::{Component, Path, PathBuf};
 use yaml_rust2::{Yaml, YamlLoader};
 
-const SKILL_CATALOG_PATH: &str = "agents/skills/catalog.yaml";
-const SKILL_DEPENDENCY_MAP_PATH: &str = "agents/skills/skill-dependencies.yaml";
-const RUNTIME_ROOT: &str = ".codex/personal/skills";
-const CATALOG_REF: &str = "agents/skills/catalog.yaml";
-const DEPENDENCY_REF: &str = "agents/skills/skill-dependencies.yaml";
 pub const MATERIALIZER_ID: &str = "skill_shim_materializer.v3";
 const TEMPLATE_ID: &str = "skill-runtime-shim-md-v5";
 const SCHEMA_ID: &str = "agent_canon.skill_runtime_shim";
@@ -146,16 +141,6 @@ impl Serialize for OrderedDigestMap<'_> {
         }
         map.end()
     }
-}
-
-#[derive(Clone, Debug)]
-struct CatalogEntry {
-    skill: String,
-    purpose: String,
-    canonical_doc: String,
-    shim_path: String,
-    discovery_name: String,
-    discovery_description: String,
 }
 
 #[derive(Serialize)]
@@ -675,42 +660,16 @@ fn build_plan(
         .transpose()
         .map_err(SkillMaterializationError::new)?
         .unwrap_or_else(|| root.clone());
-    let catalog = read_catalog_entries(&root)?;
-    let skill_ids = catalog
-        .iter()
-        .map(|entry| entry.skill.clone())
-        .collect::<Vec<_>>();
-    let routes = load_skill_route_rules(&root)
+    let catalog = load_skill_route_rules(&root)
         .map_err(|error| SkillMaterializationError::new(format!("owner_source_invalid:{error}")))?;
-    let dependencies = load_skill_dependency_map(&root, Some(&skill_ids))
-        .map_err(|error| SkillMaterializationError::new(format!("owner_source_invalid:{error}")))?;
-    let routes = routes
-        .into_iter()
-        .map(|rule| (rule.skill.clone(), rule))
-        .collect::<BTreeMap<_, _>>();
-    let catalog_ids = skill_ids.iter().cloned().collect::<BTreeSet<_>>();
-    let route_ids = routes.keys().cloned().collect::<BTreeSet<_>>();
-    let dependency_ids = dependencies.keys().cloned().collect::<BTreeSet<_>>();
-    if catalog_ids != route_ids || catalog_ids != dependency_ids {
-        return Err(SkillMaterializationError::new("owner_skill_set_mismatch"));
-    }
-
     let catalog_source_digest = file_digest(&root.join(SKILL_CATALOG_PATH))?;
     let dependency_source_digest = file_digest(&root.join(SKILL_DEPENDENCY_MAP_PATH))?;
     let mut skills = Vec::with_capacity(catalog.len());
     let mut canonical_docs = Vec::with_capacity(catalog.len());
     for entry in &catalog {
-        let route = routes
-            .get(&entry.skill)
-            .ok_or_else(|| SkillMaterializationError::new("owner_skill_set_mismatch"))?;
-        let dependency = dependencies
-            .get(&entry.skill)
-            .ok_or_else(|| SkillMaterializationError::new("owner_skill_set_mismatch"))?;
         let rendered = render_shim(
             &root,
             entry,
-            route,
-            dependency,
             &catalog_source_digest,
             &dependency_source_digest,
         )?;
@@ -1007,47 +966,6 @@ fn classify_legacy(
     }))
 }
 
-fn read_catalog_entries(root: &Path) -> Result<Vec<CatalogEntry>, SkillMaterializationError> {
-    let data = load_skill_catalog(root).map_err(SkillMaterializationError::new)?;
-    let families = get(&data, "skill_families")
-        .and_then(Yaml::as_vec)
-        .ok_or_else(|| SkillMaterializationError::new("catalog_skill_families_invalid"))?;
-    let mut entries = Vec::with_capacity(families.len());
-    let mut seen = BTreeSet::new();
-    for (index, family) in families.iter().enumerate() {
-        let field = format!("skill_families[{index}]");
-        let skill = required_string(family, "id", &field)?;
-        if !seen.insert(skill.clone()) {
-            return Err(SkillMaterializationError::new(format!(
-                "catalog_duplicate:{skill}"
-            )));
-        }
-        let purpose = required_string(family, "purpose", &field)?;
-        let canonical_doc = required_string(family, "canonical_doc", &field)?;
-        let shim_path = required_string(family, "shim", &field)?;
-        let discovery = get(family, "discovery").ok_or_else(|| {
-            SkillMaterializationError::new(format!("{field}.discovery is required"))
-        })?;
-        let discovery_name = required_string(discovery, "name", &format!("{field}.discovery"))?;
-        let discovery_description =
-            required_string(discovery, "description", &format!("{field}.discovery"))?;
-        if discovery_name != skill {
-            return Err(SkillMaterializationError::new(format!(
-                "discovery_name_mismatch:{skill}"
-            )));
-        }
-        entries.push(CatalogEntry {
-            skill,
-            purpose,
-            canonical_doc,
-            shim_path,
-            discovery_name,
-            discovery_description,
-        });
-    }
-    Ok(entries)
-}
-
 fn get<'a>(value: &'a Yaml, key: &str) -> Option<&'a Yaml> {
     value
         .as_hash()?
@@ -1055,39 +973,28 @@ fn get<'a>(value: &'a Yaml, key: &str) -> Option<&'a Yaml> {
         .find_map(|(candidate, item)| (candidate.as_str() == Some(key)).then_some(item))
 }
 
-fn required_string(
-    value: &Yaml,
-    key: &str,
-    owner: &str,
-) -> Result<String, SkillMaterializationError> {
-    get(value, key)
-        .and_then(Yaml::as_str)
-        .map(str::to_owned)
-        .ok_or_else(|| SkillMaterializationError::new(format!("{owner}.{key} is required")))
-}
-
 fn render_shim(
     root: &Path,
-    entry: &CatalogEntry,
-    route: &SkillRoutingRule,
-    dependency: &SkillDependencyRule,
+    entry: &SkillRoutingRule,
     catalog_source_digest: &str,
     dependency_source_digest: &str,
 ) -> Result<RenderedShim, SkillMaterializationError> {
-    let expected_doc = format!("agents/skills/{}.md", entry.skill);
-    let expected_shim = format!("{RUNTIME_ROOT}/{}/SKILL.md", entry.skill);
-    if entry.shim_path != expected_shim {
+    if entry.purpose.is_empty() {
         return Err(SkillMaterializationError::new(format!(
-            "shim_path_mismatch:{}",
+            "{}.purpose is required",
             entry.skill
         )));
     }
-    if entry.canonical_doc != expected_doc {
-        return Err(SkillMaterializationError::new(format!(
-            "canonical_doc_mismatch:{}",
-            entry.skill
-        )));
-    }
+    let description = entry
+        .discovery_description
+        .as_deref()
+        .filter(|text| !text.is_empty())
+        .ok_or_else(|| {
+            SkillMaterializationError::new(format!(
+                "{}.discovery.description is required",
+                entry.skill
+            ))
+        })?;
     let canonical_path = root.join(&entry.canonical_doc);
     if !canonical_path.is_file() {
         return Err(SkillMaterializationError::new(format!(
@@ -1098,11 +1005,11 @@ fn render_shim(
 
     let route_identity = domain_digest(
         "agent-canon.skill-runtime-shim.owner.route.v1",
-        &route_identity_payload(route),
+        &route_identity_payload(entry),
     )?;
     let dependency_identity = domain_digest(
         "agent-canon.skill-runtime-shim.owner.dependency.v1",
-        &dependency_identity_payload(dependency),
+        &dependency_identity_payload(entry),
     )?;
     let catalog_identity = domain_digest(
         "agent-canon.skill-runtime-shim.owner.catalog.v1",
@@ -1112,8 +1019,8 @@ fn render_shim(
             canonical_doc: normalize(&entry.canonical_doc),
             shim: normalize(&entry.shim_path),
             discovery: DiscoveryIdentity {
-                name: normalize(&entry.discovery_name),
-                description: normalize(&entry.discovery_description),
+                name: normalize(&entry.skill),
+                description: normalize(description),
             },
         },
     )?;
@@ -1125,20 +1032,26 @@ fn render_shim(
         },
         skill_id: normalize(&entry.skill),
         discovery: RecordDiscovery {
-            name: normalize(&entry.discovery_name),
-            description: normalize(&entry.discovery_description),
+            name: normalize(&entry.skill),
+            description: normalize(description),
             shim_path: normalize(&entry.shim_path),
             method: "managed-global-agents-skills-discovery".to_owned(),
         },
         owner: RecordOwner {
             canonical_doc: normalize(&entry.canonical_doc),
             canonical_ref: normalize(&format!(
-                "{CATALOG_REF}#skill:{}.canonical_doc",
+                "{SKILL_CATALOG_PATH}#skill:{}.canonical_doc",
                 entry.skill
             )),
-            catalog_ref: normalize(&format!("{CATALOG_REF}#skill:{}", entry.skill)),
-            dependency_ref: normalize(&format!("{DEPENDENCY_REF}#invocation:{}", entry.skill)),
-            route_ref: normalize(&format!("{CATALOG_REF}#skill:{}.routing", entry.skill)),
+            catalog_ref: normalize(&format!("{SKILL_CATALOG_PATH}#skill:{}", entry.skill)),
+            dependency_ref: normalize(&format!(
+                "{SKILL_DEPENDENCY_MAP_PATH}#invocation:{}",
+                entry.skill
+            )),
+            route_ref: normalize(&format!(
+                "{SKILL_CATALOG_PATH}#skill:{}.routing",
+                entry.skill
+            )),
             graph_ref: normalize(&format!(
                 "{}#skill:{}",
                 super::skill_dependency_graph::GRAPH_ARTIFACT_ID,
@@ -1163,10 +1076,10 @@ fn render_shim(
     };
     let record_digest = domain_digest("agent-canon.skill-runtime-shim.record.v3", &record)?;
     let canonical_link = format!("../../../../{}", entry.canonical_doc);
-    let description = json_compact(&normalize(&entry.discovery_description))?;
+    let description = json_compact(&normalize(description))?;
     let lines = [
         "---".to_owned(),
-        format!("name: {}", normalize(&entry.discovery_name)),
+        format!("name: {}", normalize(&entry.skill)),
         format!("description: {description}"),
         "---".to_owned(),
         String::new(),
@@ -1224,7 +1137,7 @@ fn capability_identity(route: &CapabilityRoute) -> CapabilityIdentity {
     }
 }
 
-fn dependency_identity_payload(rule: &SkillDependencyRule) -> DependencyIdentity {
+fn dependency_identity_payload(rule: &SkillRoutingRule) -> DependencyIdentity {
     DependencyIdentity {
         skill: normalize(&rule.skill),
         responsibility_group: normalize(&rule.responsibility_group),
@@ -1234,7 +1147,7 @@ fn dependency_identity_payload(rule: &SkillDependencyRule) -> DependencyIdentity
             .map(|value| normalize(value))
             .collect(),
         routing_candidates: rule
-            .routing_candidates
+            .related_skills
             .iter()
             .map(|value| normalize(value))
             .collect(),

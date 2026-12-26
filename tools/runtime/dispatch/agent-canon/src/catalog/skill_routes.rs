@@ -274,6 +274,10 @@ pub struct SkillRoutingRule {
     #[serde(skip)]
     pub purpose: String,
     pub canonical_doc: String,
+    #[serde(skip)]
+    pub(crate) shim_path: String,
+    #[serde(skip)]
+    pub(crate) discovery_description: Option<String>,
     pub reason: String,
     pub stage_policy: String,
     pub capabilities: Vec<CapabilityRoute>,
@@ -415,6 +419,9 @@ fn yaml_sequence<'a>(value: Option<&'a Yaml>, field: &str) -> Result<&'a [Yaml],
 }
 
 fn yaml_string_sequence(value: Option<&Yaml>, field: &str) -> Result<Vec<String>, String> {
+    if value.is_none() {
+        return Ok(Vec::new());
+    }
     yaml_sequence(value, field)?
         .iter()
         .enumerate()
@@ -439,9 +446,24 @@ pub fn load_skill_catalog(root: &Path) -> Result<Yaml, String> {
     Ok(document)
 }
 
-/// Load the complete ordered public Skill ID set without requiring routing dependencies.
-pub fn load_public_skill_ids(root: &Path) -> Result<Vec<String>, String> {
-    skill_ids_from_catalog(&load_skill_catalog(root)?)
+/// One catalog ID names both the source document and the Codex entry point.
+/// An explicitly supplied path must describe that same pair.
+pub fn skill_paths(entry: &Yaml, id: &str) -> Result<(String, String), String> {
+    static PUBLIC_ID: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"\A[a-z0-9]+(?:-[a-z0-9]+)*\z").unwrap());
+    if !PUBLIC_ID.is_match(id) {
+        return Err(format!("invalid public skill id: {id}"));
+    }
+    let source = format!("agents/skills/{id}.md");
+    let shim = format!(".codex/personal/skills/{id}/SKILL.md");
+    for (key, expected) in [("canonical_doc", &source), ("shim", &shim)] {
+        if yaml_get(entry, key).is_some_and(|value| value.as_str() != Some(expected)) {
+            return Err(format!(
+                "skill catalog entry {id} has non-canonical materializer paths"
+            ));
+        }
+    }
+    Ok((source, shim))
 }
 
 fn skill_ids_from_catalog(data: &Yaml) -> Result<Vec<String>, String> {
@@ -469,6 +491,9 @@ fn dependency_order_constraints(
     value: Option<&Yaml>,
     skill: &str,
 ) -> Result<Vec<SkillOrderConstraint>, String> {
+    if value.is_none() {
+        return Ok(Vec::new());
+    }
     let field = format!("{skill}.order_constraints");
     yaml_sequence(value, &field)?
         .iter()
@@ -629,9 +654,9 @@ fn validate_dependency_graph(
 }
 
 /// Loads and validates the complete public skill dependency dictionary.
-pub fn load_skill_dependency_map(
+fn load_skill_dependency_map(
     root: &Path,
-    public_skill_ids: Option<&[String]>,
+    expected_ids: &[String],
 ) -> Result<OrderedMap<String, SkillDependencyRule>, String> {
     let path = root.join(SKILL_DEPENDENCY_MAP_PATH);
     let text =
@@ -645,22 +670,10 @@ pub fn load_skill_dependency_map(
     if raw.as_hash().is_none() {
         return Err("skill-dependency-map-unavailable".to_owned());
     }
-    let data = yaml_mapping(&raw, SKILL_DEPENDENCY_MAP_PATH)?;
+    yaml_mapping(&raw, SKILL_DEPENDENCY_MAP_PATH)?;
     let dependency_data = yaml_get(&raw, "skill_dependencies")
         .ok_or_else(|| "skill_dependencies must be a mapping".to_owned())?;
     let dependency_entries = yaml_mapping(dependency_data, "skill_dependencies")?;
-    let loaded_ids = if public_skill_ids.filter(|ids| !ids.is_empty()).is_none() {
-        Some(skill_ids_from_catalog(&load_skill_catalog(root)?)?)
-    } else {
-        None
-    };
-    let expected_ids = public_skill_ids
-        .filter(|ids| !ids.is_empty())
-        .unwrap_or_else(|| {
-            loaded_ids
-                .as_deref()
-                .expect("fallback skill ids were loaded")
-        });
     let observed_ids: Vec<String> = dependency_entries
         .iter()
         .map(|(key, _)| key.clone())
@@ -766,29 +779,7 @@ pub fn load_skill_dependency_map(
         }
     }
     validate_dependency_graph(&rules)?;
-    let _ = data;
     Ok(rules)
-}
-
-/// Returns catalog-ordered directed prerequisite and ordering edges.
-pub fn build_skill_dependency_edges(
-    rules: &OrderedMap<String, SkillDependencyRule>,
-) -> OrderedMap<String, Vec<String>> {
-    let edges = dependency_edges(rules);
-    let mut ordered = OrderedMap::new();
-    for skill in rules.keys() {
-        let targets = rules
-            .keys()
-            .filter(|target| {
-                edges
-                    .get(skill)
-                    .is_some_and(|values| values.contains(target))
-            })
-            .cloned()
-            .collect();
-        ordered.insert(skill.clone(), targets);
-    }
-    ordered
 }
 
 /// Expands required prerequisites and topologically orders selected skills.
@@ -967,32 +958,6 @@ pub fn capability_routes(
     Ok(routes)
 }
 
-/// Copies related-skill values into an immutable insertion-ordered mapping.
-pub fn freeze_related_skill_mapping(
-    entries: Vec<(String, Vec<String>)>,
-    field: &str,
-) -> Result<OrderedMap<String, Vec<String>>, String> {
-    let mut mapping = OrderedMap::new();
-    for (key, values) in entries {
-        mapping.insert(key, values);
-    }
-    let _ = field;
-    Ok(mapping)
-}
-
-/// Copies capability routes into an immutable insertion-ordered mapping.
-pub fn freeze_capability_route_mapping(
-    entries: Vec<(CapabilityId, CapabilityRoute)>,
-    field: &str,
-) -> Result<OrderedMap<CapabilityId, CapabilityRoute>, String> {
-    let mut mapping = OrderedMap::new();
-    for (key, route) in entries {
-        mapping.insert(key, route);
-    }
-    let _ = field;
-    Ok(mapping)
-}
-
 /// Copies skill rules into an immutable insertion-ordered mapping.
 pub fn freeze_skill_rule_mapping(
     entries: Vec<(String, SkillRoutingRule)>,
@@ -1018,24 +983,9 @@ pub(crate) fn parse_skill_route_rules(
 ) -> Result<Vec<SkillRoutingRule>, String> {
     let families = yaml_sequence(yaml_get(data, "skill_families"), "skill_families")?;
     let public_skill_ids = skill_ids_from_catalog(data)?;
-    let dependency_rules = load_skill_dependency_map(root, Some(&public_skill_ids))?;
-    let mut rules = Vec::new();
-    let mut observed = BTreeSet::new();
-    for (index, entry) in families.iter().enumerate() {
-        yaml_mapping(entry, &format!("skill_families[{index}]"))?;
-        let skill_id = yaml_string(
-            yaml_get(entry, "id")
-                .ok_or_else(|| format!("skill_families[{index}].id is required"))?,
-            &format!("skill_families[{index}].id"),
-        )?;
-        if skill_id.starts_with(PRIVATE_SKILL_PREFIX) {
-            return Err(format!(
-                "skill_families[{index}].id must be public: {skill_id}"
-            ));
-        }
-        if !observed.insert(skill_id.clone()) {
-            return Err(format!("duplicate skill catalog id: {skill_id}"));
-        }
+    let dependency_rules = load_skill_dependency_map(root, &public_skill_ids)?;
+    let mut rules = Vec::with_capacity(public_skill_ids.len());
+    for (entry, skill_id) in families.iter().zip(public_skill_ids) {
         if yaml_get(entry, "related_skills").is_some() {
             return Err(format!(
                 "{skill_id}.related_skills must be declared in {SKILL_DEPENDENCY_MAP_PATH}"
@@ -1045,11 +995,14 @@ pub(crate) fn parse_skill_route_rules(
         if let Some(routing) = routing {
             yaml_mapping(routing, &format!("{skill_id}.routing"))?;
         }
-        let canonical_doc = yaml_string(
-            yaml_get(entry, "canonical_doc")
-                .ok_or_else(|| format!("{skill_id}.canonical_doc is required"))?,
-            &format!("{skill_id}.canonical_doc"),
-        )?;
+        let (canonical_doc, shim_path) = skill_paths(entry, &skill_id)?;
+        let discovery = &entry["discovery"];
+        if yaml_get(discovery, "name")
+            .is_some_and(|value| value.as_str() != Some(skill_id.as_str()))
+        {
+            return Err(format!("discovery_name_mismatch:{skill_id}"));
+        }
+        let discovery_description = discovery["description"].as_str().map(str::to_owned);
         // Keep the routing reader tolerant of pre-schema fixtures; consumers
         // that publish summaries enforce the canonical purpose field at their
         // distribution boundary.
@@ -1072,6 +1025,8 @@ pub(crate) fn parse_skill_route_rules(
             skill: skill_id.clone(),
             purpose,
             canonical_doc,
+            shim_path,
+            discovery_description,
             reason,
             stage_policy,
             capabilities: capability_routes(
@@ -1106,16 +1061,6 @@ pub fn load_skill_route_rules_from_root(
     }
     load_skill_route_rules(root)
         .map_err(|_| CapabilityRootError::new("capability-root-catalog-invalid"))
-}
-
-/// Returns catalog-backed related-skill candidates keyed by public skill id.
-pub fn load_skill_related_map(root: &Path) -> Result<OrderedMap<String, Vec<String>>, String> {
-    let rules = load_skill_route_rules(root)?;
-    let entries = rules
-        .into_iter()
-        .map(|rule| (rule.skill, rule.related_skills))
-        .collect();
-    freeze_related_skill_mapping(entries, "related_skills")
 }
 
 /// Builds the catalog-ordered capability index and duplicate diagnostics.
@@ -1230,16 +1175,6 @@ fn strip_private_route_aliases(text: &str) -> String {
     scrubbed
 }
 
-/// Build the route owner's existing prompt-derived public skill decision.
-pub fn decide_task_route_skills(
-    prompt: &str,
-    mode: &str,
-    rules: &[SkillRoutingRule],
-) -> Result<JsonValue, String> {
-    let decision = decide_task_route_skills_projection(prompt, mode, rules)?;
-    serde_json::to_value(decision).map_err(|error| format!("route_json_invalid:{error}"))
-}
-
 fn suggests_diagnosis(prompt: &str) -> bool {
     let text = icu_casemap::CaseMapper::new().fold_string(prompt);
     [
@@ -1263,7 +1198,7 @@ fn suggests_diagnosis(prompt: &str) -> bool {
         .any(|(a, b)| text.contains(a) && text.contains(b))
 }
 
-fn decide_task_route_skills_projection(
+fn decide_task_route_skills(
     prompt: &str,
     mode: &str,
     rules: &[SkillRoutingRule],
@@ -1386,23 +1321,6 @@ fn decide_task_route_skills_projection(
         related_skills,
         reasons,
         evidence,
-    })
-}
-
-/// Return the fixed route projection used for a failed prompt route.
-pub fn empty_task_route(mode: &str) -> JsonValue {
-    json!({
-        "schema": "agent_canon.route.skill_route.v1",
-        "route": "",
-        "mode": mode,
-        "skills": [],
-        "active_skills": [],
-        "deferred_skills": [],
-        "matched_skills": [],
-        "related_skill_candidates": [],
-        "related_skills": {},
-        "reasons": [],
-        "evidence": "",
     })
 }
 
@@ -2144,7 +2062,7 @@ pub fn run_task_route(args: &[String]) -> i32 {
         }
     };
     if !prompt.is_empty() {
-        let route = match decide_task_route_skills_projection(&prompt, &options.mode, &rules) {
+        let route = match decide_task_route_skills(&prompt, &options.mode, &rules) {
             Ok(route) => route,
             Err(error) => {
                 eprintln!("SKILL_ROUTER_ERROR={error}");

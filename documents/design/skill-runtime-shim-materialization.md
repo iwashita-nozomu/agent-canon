@@ -18,10 +18,11 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/catalog/s
 
 # Skill Runtime Shim Materialization
 
-[カタログ](../../agents/skills/catalog.yaml)がスキル名、説明、本文と配布先の対応を持ち、
+[カタログ](../../agents/skills/catalog.yaml)が ID と説明を持ち、
 [依存辞書](../../agents/skills/skill-dependencies.yaml)が経路を定めます。
-Codex は `.codex/personal/skills/<name>/SKILL.md` からスキルを発見し、
-必要な手順を `agents/skills/<name>.md` から読みます。
+公開名と本文のパス `agents/skills/<id>.md`、配布先 `.codex/personal/skills/<id>/SKILL.md` は
+ID から決まります。名前やパスを明記した既存の登録もこの対応に従います。
+省略した依存の一覧は空として扱います。
 
 ## Adapter-Only / Canonical-Prose Handling
 

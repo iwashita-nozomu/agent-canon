@@ -39,14 +39,7 @@
     "dependencyRule": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "responsibility_group",
-        "required_prerequisites",
-        "routing_candidates",
-        "successors",
-        "order_constraints",
-        "parallel_independent"
-      ],
+      "required": ["responsibility_group"],
       "properties": {
         "responsibility_group": { "$ref": "#/$defs/nonEmptyString" },
         "required_prerequisites": { "$ref": "#/$defs/skillList" },

@@ -6,14 +6,13 @@
 // downstream implementation source_dependency_graph.rs resolves generated skill owners
 // @dependency-end
 
+use agent_canon::catalog::skill_routes::{load_skill_catalog, skill_paths, SKILL_CATALOG_PATH};
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
-use yaml_rust2::YamlLoader;
 
-const SKILL_CATALOG: &str = "agents/skills/catalog.yaml";
 const GENERATED_SKILL_PREFIX: &str = ".codex/personal/skills/";
 const GENERATED_SKILL_SUFFIX: &str = "/SKILL.md";
 
@@ -54,25 +53,13 @@ fn projection(path: String, source: String, kind: &str) -> GeneratedProjection {
 }
 
 fn catalog_projections(root: &Path) -> Result<Vec<GeneratedProjection>, ProjectionError> {
-    let path = root.join(SKILL_CATALOG);
+    let path = root.join(SKILL_CATALOG_PATH);
     if !path.is_file() {
         return Ok(Vec::new());
     }
-    let text = fs::read_to_string(&path)
+    let catalog = load_skill_catalog(root)
         .map_err(|error| ProjectionError::Invalid(format!("skill catalog unavailable: {error}")))?;
-    let documents = YamlLoader::load_from_str(&text)
-        .map_err(|error| ProjectionError::Invalid(format!("skill catalog unavailable: {error}")))?;
-    if documents.is_empty() {
-        return Err(ProjectionError::Invalid(
-            "skill catalog must contain a skill_families list".to_string(),
-        ));
-    }
-    if documents.len() > 1 {
-        return Err(ProjectionError::Invalid(
-            "skill catalog unavailable: expected a single YAML document".to_string(),
-        ));
-    }
-    let families = documents[0]["skill_families"].as_vec().ok_or_else(|| {
+    let families = catalog["skill_families"].as_vec().ok_or_else(|| {
         ProjectionError::Invalid("skill catalog must contain a skill_families list".to_string())
     })?;
     let mut projections = Vec::new();
@@ -83,30 +70,18 @@ fn catalog_projections(root: &Path) -> Result<Vec<GeneratedProjection>, Projecti
                 "skill catalog entry {index} must be a mapping"
             )));
         }
-        let identity = ["id", "canonical_doc", "shim"]
-            .map(|key| item[key].as_str().filter(|value| !value.is_empty()));
-        let [Some(skill), Some(canonical), Some(shim)] = identity else {
+        let Some(skill) = item["id"].as_str().filter(|value| !value.is_empty()) else {
             return Err(ProjectionError::Invalid(format!(
                 "skill catalog entry {index} has incomplete identity"
             )));
         };
-        if canonical != format!("agents/skills/{skill}.md")
-            || shim != format!("{GENERATED_SKILL_PREFIX}{skill}{GENERATED_SKILL_SUFFIX}")
-        {
-            return Err(ProjectionError::Invalid(format!(
-                "skill catalog entry {skill} has non-canonical materializer paths"
-            )));
-        }
-        if !owners.insert(shim.to_string()) {
+        let (canonical, shim) = skill_paths(item, skill).map_err(ProjectionError::Invalid)?;
+        if !owners.insert(shim.clone()) {
             return Err(ProjectionError::Invalid(format!(
                 "duplicate generated skill projection: {shim}"
             )));
         }
-        projections.push(projection(
-            shim.to_string(),
-            canonical.to_string(),
-            "skill_shim",
-        ));
+        projections.push(projection(shim, canonical, "skill_shim"));
     }
     Ok(projections)
 }
@@ -265,7 +240,7 @@ mod tests {
     #[test]
     fn resolves_public_and_private_owners_without_materialized_views() {
         let fixture = Fixture::new();
-        fixture.write(SKILL_CATALOG, "skill_families:\n  - id: example\n    canonical_doc: agents/skills/example.md\n    shim: .codex/personal/skills/example/SKILL.md\n");
+        fixture.write(SKILL_CATALOG_PATH, "skill_families:\n  - id: example\n    canonical_doc: agents/skills/example.md\n    shim: .codex/personal/skills/example/SKILL.md\n");
         fixture.write("agents/internal-routines/private.md", "[view](../../.codex/personal/skills/_private/SKILL.md)\n`../.codex/personal/skills/_private/SKILL.md`\n.codex/personal/skills/public-reference/SKILL.md\n");
         let projections = generated_skill_projections(&fixture.0).unwrap();
         assert_eq!(projections.len(), 2);
@@ -322,7 +297,7 @@ mod tests {
                 "entry 0 must be a mapping",
             ),
             (
-                "skill_families: [{id: example}]\n".to_string(),
+                "skill_families: [{purpose: example}]\n".to_string(),
                 "incomplete identity",
             ),
             (
@@ -337,7 +312,7 @@ mod tests {
                 "duplicate generated skill projection",
             ),
         ] {
-            fixture.write(SKILL_CATALOG, &text);
+            fixture.write(SKILL_CATALOG_PATH, &text);
             assert!(
                 generated_skill_projections(&fixture.0)
                     .unwrap_err()
