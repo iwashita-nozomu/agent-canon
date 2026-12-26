@@ -82,14 +82,6 @@ def copy_eval_root(root: Path) -> None:
     )
     (root / "agents").mkdir()
     shutil.copy2(
-        PROJECT_ROOT / "agents" / "agents_config.json",
-        root / "agents" / "agents_config.json",
-    )
-    shutil.copy2(
-        PROJECT_ROOT / "agents" / "task_catalog.yaml",
-        root / "agents" / "task_catalog.yaml",
-    )
-    shutil.copy2(
         PROJECT_ROOT / "agents" / "model_profiles.toml",
         root / "agents" / "model_profiles.toml",
     )

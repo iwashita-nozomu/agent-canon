@@ -36,7 +36,7 @@ symlink、runtime 参照と共に seed に含めません。
 `agents/model_profiles.toml` を `consumer-static` mode で materialize し、
 `generated_role_view_v2` の TOML だけで producer path を source-neutral な
 `ConsumerStaticClauseProjection` の閉じた obligation へ置換します。Live instructions、
-実行 field、`agents/agents_config.json` は不変。コメントは schema/digest のみ。
+実行 field は保持します。コメントは schema/digest のみ。
 
 Exporter/checker は parsed TOML key/value を case-normalized exact prefix で検査し、
 `agents/skills/`、`agents/model_profiles.toml`、`tools/agent_tools/`、`../../agents/`、

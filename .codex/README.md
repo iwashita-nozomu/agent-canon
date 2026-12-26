@@ -5,7 +5,7 @@
 contract agent-runtime
 responsibility Documents Codex Project Setup for this repository.
 upstream implementation ./config.toml project-scoped Codex settings
-upstream design ../agents/task_catalog.yaml workflow selection and role candidates
+upstream design ../agents/task_catalog.yaml workflow selection
 upstream design ../agents/canonical/CODEX_SUBAGENTS.md subagent routing
 @dependency-end
 -->
@@ -23,9 +23,7 @@ upstream design ../agents/canonical/CODEX_SUBAGENTS.md subagent routing
 
 ## Goal And Plan Mode
 
-`/goal` はセッションの状態です。リポジトリに写さず、継続する実行の記録は
-既存の `schedule.md`、`work_log.md` と検証結果へ残します。
-計画・モデル・許可はセッションで切り替え、stable な機能を feature flag で再宣言しません。
+`/goal` の状態はセッションが保持します。作業範囲と引き継ぎは会話と Git に残します。
 
 ## User-Level Token Profiles
 

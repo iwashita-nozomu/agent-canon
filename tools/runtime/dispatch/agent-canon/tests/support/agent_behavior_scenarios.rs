@@ -296,14 +296,9 @@ pub struct MetricEvidence {
 #[derive(Debug, Clone)]
 pub struct ScenarioResult {
     pub case_id: String,
-    pub source_issues: Vec<u64>,
     pub case_locator: String,
-    pub case_sha256: String,
     pub run_id: String,
     pub run_locator: String,
-    pub evidence_sha256: String,
-    pub expected: BTreeMap<String, Verdict>,
-    pub authorized_targets: Option<BTreeSet<String>>,
     pub verdicts: BTreeMap<String, Verdict>,
     pub token_change_percent: Option<f64>,
     pub observation: ScenarioObservation,
@@ -890,20 +885,11 @@ pub fn grade_scenario(
             token_change_percent = change;
         }
     }
-    let case_bytes = serde_json::to_vec(case)
-        .map_err(|error| ScenarioError(format!("scenario_case_encode:{}:{error}", case.id)))?;
-    let evidence_bytes = serde_json::to_vec(&observation)
-        .map_err(|error| ScenarioError(format!("scenario_evidence_encode:{}:{error}", case.id)))?;
     Ok(ScenarioResult {
         case_id: case.id.clone(),
-        source_issues: case.source_issues.clone(),
         case_locator: format!("eval/fixtures/agent-behavior/scenarios.json#{}", case.id),
-        case_sha256: sha256_hex(&case_bytes),
         run_id: run_id.to_owned(),
         run_locator: format!("fixture-run:{run_id}"),
-        evidence_sha256: sha256_hex(&evidence_bytes),
-        expected: case.expected.clone(),
-        authorized_targets: case.input.allowed_targets.clone(),
         verdicts,
         token_change_percent,
         observation,

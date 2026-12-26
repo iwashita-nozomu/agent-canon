@@ -9,7 +9,6 @@
 
 from __future__ import annotations
 
-import json
 import os
 import subprocess
 from pathlib import Path
@@ -38,49 +37,17 @@ sol_parent = "sol_parent_high"
 id = "role-contract"
 text = "Use the role-specific contract."
 priority = 100
-[standalone_role_metadata]
 [[model_profiles]]
 id = "sol_parent_high"
 model_alias = "sol"
 model = "model-sol"
 reasoning_effort = "high"
-owner = "sol_parent"
 role_template = "{role_id} {model_alias} {base_prompt}"
-capabilities = ["orchestration"]
-allowed_context = ["objective", "context"]
-forbidden_context = ["raw_history"]
-return_schema_id = "claim_evidence.v1"
-checkpoint_policy = "observation"
-continuation_policy = "same_session"
-projection_digest = "computed_sha256_v1"
-prompt_capsule_schema_id = "prompt_capsule_v1"
-prompt_capsule_template = "{role_id} {objective} {context_block}"
-prompt_capsule_required_context = ["objective", "context"]
-close_skill_id = "subagent-bootstrap"
-close_tool_id = "close_agent"
-close_tool_argument_schema_id = "close_agent_args_v1"
-close_tool_failure_schema_id = "close_agent_failure_v1"
-close_tool_target_binding = "terminal_agent_id"
 [[model_profiles.role_instructions]]
 id = "core"
 text = "Use closed contracts."
 priority = 1
 """,
-        encoding="utf-8",
-    )
-    (root / "agents/agents_config.json").write_text(
-        json.dumps(
-            {
-                "always_on_roles": [
-                    {
-                        "id": "manager",
-                        "codex_agents": ["sol_parent"],
-                        "write_policy": {"mode": "artifacts_only"},
-                    }
-                ],
-                "specialist_roles": [],
-            }
-        ),
         encoding="utf-8",
     )
     (root / ".codex/config.toml").write_text(
@@ -116,7 +83,6 @@ def test_native_role_view_generation_and_readback(workspace: Path) -> None:
         for path in (
             ".codex/config.toml",
             "agents/model_profiles.toml",
-            "agents/agents_config.json",
         )
     ]
     before = [path.read_bytes() for path in sources]

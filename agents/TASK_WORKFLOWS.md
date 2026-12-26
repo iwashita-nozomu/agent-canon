@@ -5,7 +5,7 @@ responsibility Documents Agent Task Workflows for this repository.
 upstream design ../README.md purpose-specific repository entrypoints.
 upstream design ../documents/runtime/runtime-profiles-and-check-matrix.md runtime profile and validation routing policy.
 upstream implementation task_catalog.yaml workflow family defaults.
-upstream implementation agents_config.json permanent team and role mapping.
+upstream implementation ../.codex/config.toml registered roles and descriptions.
 upstream design canonical/CODEX_SUBAGENTS.md subagent role contract.
 downstream design skills/codex-task-workflow.md implementation stage and closeout flow.
 @dependency-end
@@ -15,11 +15,11 @@ downstream design skills/codex-task-workflow.md implementation stage and closeou
 
 ## Reader Map
 
-Workflow・役割・スキルの選択は [Codex Routing](canonical/CODEX_ROUTING.md)、進行中の段階は [Codex Workflow](canonical/CODEX_WORKFLOW.md)。
+ワークフロー・役割・スキルの選択は [Codex Routing](canonical/CODEX_ROUTING.md)、進行中の段階は [Codex Workflow](canonical/CODEX_WORKFLOW.md)。
 
 ## Workflow Contract Owners
 
-[task catalog](task_catalog.yaml) は作業の種類と専門家の候補を示します。担当範囲は [役割定義](agents_config.json)、権限は利用者の許可と実行環境に従います。
+[task catalog](task_catalog.yaml) は作業の種類と担当スキルを示します。担当範囲は [Codex での役割定義](../.codex/config.toml)、権限は利用者の許可と実行環境に従います。
 
 実装・終結は [task workflow](skills/codex-task-workflow.md) と [completion](canonical/CODEX_COMPLETION.md) が正本。失敗時は [validation-failure-response](../documents/runtime/runtime-profiles-and-check-matrix.md#validation-failure-response) を参照します。
 
