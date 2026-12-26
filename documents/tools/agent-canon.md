@@ -2,7 +2,6 @@
 @dependency-start
 contract reference
 responsibility Documents the unified Rust CLI surface and selected command contracts.
-upstream implementation ../../tools/runtime/dispatch/agent-canon/src/hook_event_log.rs owns hook-event spool paths and Codex trace keys.
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/docs.rs implements source-free bootstrap and consumer link checks.
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/docs.rs implements the native exact duplicate-design route.
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/config.rs implements the lifecycle-only TOML context projection
