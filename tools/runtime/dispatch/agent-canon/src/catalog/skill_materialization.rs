@@ -64,29 +64,9 @@ impl std::error::Error for SkillMaterializationError {}
 struct RenderedSkill {
     skill: String,
     path: String,
-    canonical_doc: String,
-    discovery_description: String,
     content: String,
     record_digest: String,
     projection_digest: String,
-}
-
-/// One immutable native projection consumed by the retained Skill Eval producer.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct SkillShimProjection {
-    pub skill_id: String,
-    pub canonical_doc: String,
-    pub discovery_description: String,
-    pub content: String,
-    pub record_digest: String,
-    pub projection_digest: String,
-}
-
-/// Catalog-sized deterministic rendering and source identity for one Eval run.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct SkillShimCatalog {
-    pub source_snapshot_digest: String,
-    pub skills: Vec<SkillShimProjection>,
 }
 
 #[derive(Clone, Debug)]
@@ -183,7 +163,6 @@ struct RouteIdentity {
     skill: String,
     reason: String,
     stage_policy: String,
-    triggers: Vec<Vec<String>>,
     capabilities: Vec<CapabilityIdentity>,
     related_skills: Vec<String>,
     responsibility_group: String,
@@ -396,49 +375,6 @@ pub fn materialize_payload(
     }))
 }
 
-/// Run two writes and compare all record, projection, and readback identities.
-pub fn fixed_point_payload(
-    root: &Path,
-    output_root: Option<&Path>,
-    capability_json: &str,
-) -> Result<serde_json::Value, SkillShimMaterializerFailure> {
-    let first = materialize_payload(root, output_root, Some(capability_json))?;
-    let second = materialize_payload(root, output_root, Some(capability_json))?;
-    let equal_records = first["record_digests"] == second["record_digests"];
-    let equal_projections = first["projection_digests"] == second["projection_digests"];
-    let equal_readback = first["readback_digest"] == second["readback_digest"];
-    let second_is_empty =
-        second["content_delta_count"] == 0 && second["content_delta_paths"] == json!([]);
-    let status = if equal_records && equal_projections && equal_readback && second_is_empty {
-        "pass"
-    } else {
-        "fail"
-    };
-    Ok(json!({
-        "schema": "agent_canon.skill_runtime_shim.fixed_point",
-        "version": 3,
-        "source_snapshot_digest": first["source_snapshot_digest"],
-        "first_run": {
-            "record_digests": first["record_digests"],
-            "projection_digests": first["projection_digests"],
-            "readback_digest": first["readback_digest"],
-            "content_delta_count": first["content_delta_count"],
-            "content_delta_paths": first["content_delta_paths"],
-        },
-        "second_run": {
-            "record_digests": second["record_digests"],
-            "projection_digests": second["projection_digests"],
-            "readback_digest": second["readback_digest"],
-            "content_delta_count": second["content_delta_count"],
-            "content_delta_paths": second["content_delta_paths"],
-        },
-        "equal_record_digests": equal_records,
-        "equal_projection_digests": equal_projections,
-        "equal_readback_digest": equal_readback,
-        "status": status,
-    }))
-}
-
 /// Run the Skill materialize or readback command.
 pub fn run(args: &[String]) -> i32 {
     let options = match parse_materializer_args(args) {
@@ -505,7 +441,6 @@ fn parse_materializer_args(args: &[String]) -> Result<Option<MaterializerOptions
         ("--output-root", 3),
         ("--format", 4),
         ("--source-mutation-capability-json", 5),
-        ("--mutation-capability-json", 5),
     ];
     let mut index = 1;
     while index < args.len() {
@@ -790,8 +725,6 @@ fn build_plan(
         skills.push(RenderedSkill {
             skill: entry.skill.clone(),
             path: entry.shim_path.clone(),
-            canonical_doc: entry.canonical_doc.clone(),
-            discovery_description: entry.discovery_description.clone(),
             content: rendered.content,
             record_digest: rendered.record_digest,
             projection_digest,
@@ -813,26 +746,6 @@ fn build_plan(
         output_root,
         source_snapshot_digest,
         skills,
-    })
-}
-
-/// Render the catalog-sized native view without writing targets.
-pub fn render_catalog(root: &Path) -> Result<SkillShimCatalog, SkillMaterializationError> {
-    let plan = build_plan(root, None)?;
-    Ok(SkillShimCatalog {
-        source_snapshot_digest: plan.source_snapshot_digest,
-        skills: plan
-            .skills
-            .into_iter()
-            .map(|skill| SkillShimProjection {
-                skill_id: skill.skill,
-                canonical_doc: skill.canonical_doc,
-                discovery_description: skill.discovery_description,
-                content: skill.content,
-                record_digest: skill.record_digest,
-                projection_digest: skill.projection_digest,
-            })
-            .collect(),
     })
 }
 
@@ -1290,11 +1203,6 @@ fn route_identity_payload(rule: &SkillRoutingRule) -> RouteIdentity {
         skill: normalize(&rule.skill),
         reason: normalize(&rule.reason),
         stage_policy: normalize(&rule.stage_policy),
-        triggers: rule
-            .triggers
-            .iter()
-            .map(|group| group.iter().map(|value| normalize(value)).collect())
-            .collect(),
         capabilities: rule.capabilities.iter().map(capability_identity).collect(),
         related_skills: rule
             .related_skills

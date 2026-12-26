@@ -144,17 +144,8 @@ _agent_canon_install_global_links
     assert not (repository / ".codex" / "personal" / "config.toml").exists()
 
 
-@pytest.mark.parametrize(
-    "compatibility_args",
-    (
-        ("--remote", "origin", "--branch", "main"),
-        ("--remote=legacy-remote", "--branch=feature"),
-    ),
-)
-def test_sync_ignores_legacy_remote_and_branch_values(
-    tmp_path: Path, compatibility_args: tuple[str, ...]
-) -> None:
-    """Legacy caller flags remain accepted while Git uses the fixed source target."""
+def test_sync_uses_managed_source(tmp_path: Path) -> None:
+    """Host sync follows the installed repository and its main branch."""
     repository = tmp_path / "agent-canon"
     repository.mkdir()
     runtime = tmp_path / "runtime"
@@ -181,32 +172,16 @@ fi
         encoding="utf-8",
     )
     fake_git.chmod(0o755)
-    fake_docker = fake_bin / "docker"
-    fake_docker.write_text(
-        """#!/usr/bin/env bash
-set -eu
-if [[ "$1:$2" == image:inspect ]]; then
-  printf '%s\\n' sha256:fake-image
-else
-  printf 'unexpected docker argv: %s\\n' "$*" >&2
-  exit 1
-fi
-""",
-        encoding="utf-8",
-    )
-    fake_docker.chmod(0o755)
     archive_cli = repository / "tools/bin/agent-canon"
     archive_cli.parent.mkdir(parents=True)
     archive_cli.write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
     archive_cli.chmod(0o755)
-    shell_args = " ".join(repr(argument) for argument in compatibility_args)
     script = f"""
 source {str(ADAPTER)!r}
-AGENT_CANON_DOCKER={str(fake_docker)!r}
 PATH={str(fake_bin)!r}:$PATH
 GIT_LOG={str(git_log)!r}
 AGENT_CANON_NATIVE_BIN={str(archive_cli)!r}
-export AGENT_CANON_DOCKER PATH GIT_LOG AGENT_CANON_NATIVE_BIN
+export PATH GIT_LOG AGENT_CANON_NATIVE_BIN
 _agent_canon_validate_roots() {{
   AGENT_CANON_RUNTIME_ROOT={str(runtime)!r}
   AGENT_CANON_PRIVATE_LOG_ROOT={str(tmp_path / "private-log")!r}
@@ -215,7 +190,7 @@ _agent_canon_validate_roots() {{
 }}
 _agent_canon_scheduler_locked() {{ return 0; }}
 bootstrap_host_entrypoint {str(repository)!r} --control-parent-root {str(tmp_path)!r} \
-  sync --install-root {str(repository)!r} {shell_args}
+  sync
 """
     result = subprocess.run(
         ["bash", "-c", script], check=False, capture_output=True, text=True

@@ -13,67 +13,6 @@ version: 1
 catalog_kind: agent_canon_tool_catalog
 scope: shared_canon
 
-# The legacy catalog shape remains version 1 for the existing catalog checker.
-# Runtime dispatch is an additive, independently versioned contract. Entries
-# may provide a ``dispatch`` mapping; entries without one use these typed
-# defaults.
-runtime_schema:
-  version: 2
-  runtimes:
-    - python
-    - rust
-    - native
-  cwd_policies:
-    - source-root
-    - target-root
-    - task-root
-    - explicit
-  env_policies:
-    - allowlisted
-    - clean
-  io_policies:
-    - inherited
-    - captured
-  exit_policies:
-    - propagate
-    - normalize-signal
-  side_effect_policies:
-    - read-only
-    - external-artifact
-    - explicit-target-write
-  output_roots:
-    - none
-    - external-runtime
-    - explicit-target
-  # Native selectors with no separate entry below. The dispatcher registers
-  # them here. Only rows with public: true appear in the user inventory.
-  rust_public_commands:
-    - id: rust-skill-shim-materializer
-      selector: skill-shim-materializer
-      path: tools/runtime/dispatch/agent-canon/src/catalog/skill_materialization.rs
-    - id: rust-skill-dependency-map
-      selector: skill-dependency-map
-      path: tools/runtime/dispatch/agent-canon/src/catalog/skill_dependency_graph.rs
-    - id: rust-version
-      public: true
-      selector: --version
-      path: tools/runtime/dispatch/agent-canon/src/main.rs
-    - id: rust-capability-route
-      public: true
-      selector: capability-route
-      path: tools/runtime/dispatch/agent-canon/src/catalog/skill_routes.rs
-    - id: rust-native-release
-      selector: native-release
-      path: tools/runtime/dispatch/agent-canon/src/native_release.rs
-      writes: true
-    - id: rust-docs
-      public: true
-      selector: docs
-      path: tools/runtime/dispatch/agent-canon/src/docs.rs
-    - id: rust-historical-skill-usage-read
-      selector: historical-skill-usage-read
-      path: tools/runtime/dispatch/agent-canon/src/historical_skill_usage.rs
-
 status_values:
   - canonical
   - compatibility_wrapper
@@ -84,11 +23,7 @@ status_values:
 family_values:
   - agent_tools
   - ci
-  - docs
-  - data
-  - hlo
   - experiments
-  - validation
   - root
 
 role_values:
@@ -132,31 +67,11 @@ families:
     summary: CI, GitHub workflow, container, and repository readiness entrypoints.
     audience: user
     placement: ci_gate
-  docs:
-    root: tools/analysis/documents
-    summary: Markdown, link, design-document, and skill-shim maintenance helpers.
-    audience: skill
-    placement: skill_helper
-  data:
-    root: tools/analysis/documents/formatting
-    summary: Portable result-data transformations.
-    audience: agent
-    placement: support_library
-  hlo:
-    root: tools/analysis/hlo
-    summary: HLO result summarization helpers.
-    audience: agent
-    placement: support_library
   experiments:
-    root: tools/experiments
-    summary: Shared experiment scaffold, registry, and managed-run helpers.
+    root: tools/runtime/dispatch/agent-canon/src
+    summary: Result publication and retention.
     audience: user
     placement: user_entrypoint
-  validation:
-    root: tools/validation
-    summary: Generic validation helpers used by compatibility wrappers.
-    audience: agent
-    placement: validation_checker
   root:
     root: tools
     summary: Top-level shared automation entrypoints and compatibility wrappers.
@@ -194,7 +109,7 @@ entries:
     role: checker
     status: canonical
     command: tools/bin/agent-canon responsibility-scope
-    dispatch: {runtime: rust, argv: ["tools/bin/agent-canon", "responsibility-scope"]}
+    dispatch: {argv: ["tools/bin/agent-canon", "responsibility-scope"]}
     writes: false
     default_wiring:
       ci: true
@@ -219,18 +134,7 @@ entries:
     placement: skill_helper
     command: tools/bin/agent-canon formal-proof ontology
     dispatch:
-      runtime: rust
       argv: [tools/bin/agent-canon, formal-proof]
-      cwd: source-root
-      env: allowlisted
-      stdin: inherited
-      stdout: captured
-      stderr: captured
-      exit: propagate
-      signal: propagate
-      side_effect: external-artifact
-      output_root: external-runtime
-      written_paths: []
     writes: true
     default_wiring:
       ci: false
@@ -254,7 +158,7 @@ entries:
     audience: skill
     placement: skill_helper
     command: tools/bin/agent-canon check-proof-trace-alignment
-    dispatch: {runtime: rust, argv: ["tools/bin/agent-canon", "check-proof-trace-alignment"]}
+    dispatch: {argv: ["tools/bin/agent-canon", "check-proof-trace-alignment"]}
     writes: false
     default_wiring:
       ci: false
@@ -274,7 +178,7 @@ entries:
     role: checker
     status: canonical
     command: tools/bin/agent-canon repo-structure-contract
-    dispatch: {runtime: rust, argv: ["tools/bin/agent-canon", "repo-structure-contract"]}
+    dispatch: {argv: ["tools/bin/agent-canon", "repo-structure-contract"]}
     writes: false
     default_wiring:
       ci: false
@@ -320,18 +224,7 @@ entries:
     command: tools/bin/agent-canon compose-consumer-entrypoint --base <ROOT_AGENTS.md> --specific <consumer-specific-file> --output <consumer-root-AGENTS.md>
     writes: true
     dispatch:
-      runtime: native
       argv: [tools/bin/agent-canon, compose-consumer-entrypoint]
-      cwd: source-root
-      env: allowlisted
-      stdin: inherited
-      stdout: captured
-      stderr: captured
-      exit: propagate
-      signal: propagate
-      side_effect: explicit-target-write
-      output_root: explicit-target
-      written_paths: []
     default_wiring:
       ci: false
       pr_check: false
@@ -351,18 +244,7 @@ entries:
     command: tools/bin/agent-canon template-bundle <export|committed-tree|verify|native-package|native-verify|native-version> [options]
     writes: true
     dispatch:
-      runtime: native
       argv: [tools/bin/agent-canon, template-bundle]
-      cwd: source-root
-      env: allowlisted
-      stdin: inherited
-      stdout: captured
-      stderr: captured
-      exit: propagate
-      signal: propagate
-      side_effect: external-artifact
-      output_root: external-runtime
-      written_paths: []
     default_wiring:
       ci: false
       pr_check: false
@@ -385,7 +267,7 @@ entries:
     role: sync
     status: canonical
     command: tools/bin/agent-canon runtime-log-archive-git <archive-command>
-    dispatch: {runtime: rust, argv: ["tools/bin/agent-canon", "runtime-log-archive-git"]}
+    dispatch: {argv: ["tools/bin/agent-canon", "runtime-log-archive-git"]}
     writes: true
     default_wiring:
       ci: false
@@ -407,7 +289,7 @@ entries:
     role: runner
     status: canonical
     command: tools/bin/agent-canon export-codex-runtime-summary
-    dispatch: {runtime: rust, argv: ["tools/bin/agent-canon", "export-codex-runtime-summary"]}
+    dispatch: {argv: ["tools/bin/agent-canon", "export-codex-runtime-summary"]}
     writes: true
     default_wiring:
       ci: false
@@ -454,18 +336,7 @@ entries:
     command: tools/bin/agent-canon route
     writes: false
     dispatch:
-      runtime: rust
       argv: [tools/bin/agent-canon, route]
-      cwd: target-root
-      env: allowlisted
-      stdin: inherited
-      stdout: inherited
-      stderr: inherited
-      exit: propagate
-      signal: propagate
-      side_effect: read-only
-      output_root: none
-      written_paths: []
     default_wiring:
       ci: false
       pr_check: false
@@ -474,7 +345,6 @@ entries:
       - documents/tools/README.md
       - documents/tools/route.md
       - documents/design/tool-skill-routing-refactor.md
-    tests: []
 
   - id: run-repo-dependency-review
     summary: Runs full dependency-manifest scan, format, and graph review.
@@ -609,8 +479,6 @@ entries:
       - documents/tools/agent-canon.md
       - documents/design/rust-agent-tool-migration.md
       - .codex/README.md
-    tests: []
-    test_exempt_reason: Validated by tools/runtime/dispatch/agent-canon cargo tests and devcontainer smoke.
 
   - id: check-agent-canon-pr
     summary: Runs the standalone AgentCanon PR readiness checklist.
@@ -628,8 +496,6 @@ entries:
       - tools/README.md
       - documents/tools/README.md
       - agents/skills/agent-canon-update.md
-    tests: []
-    test_exempt_reason: Runs existing lint and readiness commands directly.
 
   - id: scan-secrets
     summary: Runs gitleaks, trufflehog, and detect-secrets against current tree and git history.
@@ -647,8 +513,6 @@ entries:
       - tools/README.md
       - documents/tools/README.md
       - CONTAINER_OPERATIONS.md
-    tests: []
-    test_exempt_reason: Thin wrapper over third-party scanners; validated by command help and local security-audit runs.
 
   - id: run-all-checks
     summary: Runs the main shared quick CI and static validation suite.
@@ -665,8 +529,6 @@ entries:
     docs:
       - tools/README.md
       - documents/tools/README.md
-    tests: []
-    test_exempt_reason: Orchestrates other tested tools and repo-wide checks.
 
   - id: run-python-quality-checks
     summary: Runs the shared Python quality gate used by CI and pre-review wrappers.
@@ -684,7 +546,6 @@ entries:
       - tools/README.md
       - documents/tools/README.md
       - tools/validation/ci/guides/PRE_REVIEW_GUIDE.md
-    tests: []
 
   - id: issue-sync
     summary: Stages body-free Issue publication receipts into the caller-owned host spool.
@@ -695,18 +556,7 @@ entries:
     command: agent-canon issue-sync --runtime-root <runtime-root> --checkout-root <project-root> --receipt-preflight
     writes: true
     dispatch:
-      runtime: rust
       argv: [tools/bin/agent-canon, issue-sync]
-      cwd: target-root
-      env: allowlisted
-      stdin: inherited
-      stdout: inherited
-      stderr: inherited
-      exit: propagate
-      signal: propagate
-      side_effect: external-artifact
-      output_root: external-runtime
-      written_paths: []
     default_wiring:
       ci: false
       pr_check: false
@@ -725,7 +575,7 @@ entries:
     role: checker
     status: canonical
     command: tools/bin/agent-canon evaluate-codex-agent-roles
-    dispatch: {runtime: rust, argv: ["tools/bin/agent-canon", "evaluate-codex-agent-roles"], cwd: source-root, env: allowlisted, stdin: inherited, stdout: captured, stderr: captured}
+    dispatch: {argv: ["tools/bin/agent-canon", "evaluate-codex-agent-roles"]}
     writes: true
     default_wiring:
       ci: true
@@ -745,7 +595,7 @@ entries:
     role: experiment
     status: canonical
     command: tools/bin/agent-canon update-latest-result
-    dispatch: {runtime: rust, argv: ["tools/bin/agent-canon", "update-latest-result"]}
+    dispatch: {argv: ["tools/bin/agent-canon", "update-latest-result"]}
     writes: true
     default_wiring:
       ci: false
@@ -764,7 +614,7 @@ entries:
     role: experiment
     status: canonical
     command: tools/bin/agent-canon save-experiment-result-annex
-    dispatch: {runtime: rust, argv: ["tools/bin/agent-canon", "save-experiment-result-annex"]}
+    dispatch: {argv: ["tools/bin/agent-canon", "save-experiment-result-annex"]}
     writes: true
     default_wiring:
       ci: false

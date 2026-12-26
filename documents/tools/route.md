@@ -12,10 +12,13 @@ upstream design ../../agents/skills/refactor-loop.md defines repo-refactor and p
 
 # `agent-canon route`
 
-This command returns owner routes, never executes them. `--name` resolves an exact area/alias/public Skill name (including old proposal names), not task prose or selection. `--prompt` selects Skills; only `$skill-id` requests one explicitly and plain mentions/declines do not. `--capability` delegates to the native capability selector. List routes with `--list --format json`; `--area` returns one area's commands or a decision-only `NEXT_ACTION`. Follow that owner rather than rerunning the same selector. The `skills` area uses `--prompt`. Run commands in their owning repository; name exact remote repository/object identifiers, and use the project owner for build/test.
+Use `--name` to look up a skill, area or alias and `--list` to see the areas.
+`--area` returns the selected action and available commands. The caller owns execution.
+Pass task text directly, through `--prompt`, or with `--prompt-file PATH` or `--prompt-stdin`.
+An explicit `$skill-id` selects that skill.
 
 ```bash
-tools/bin/agent-canon route --name profile_surface_resolver.py
+tools/bin/agent-canon route --name git-workflow
 tools/bin/agent-canon route '$change-review' --format json
 ```
 
@@ -60,7 +63,9 @@ Positive root/owner/writer counts, resolved scope/contract and named validation 
 tools/bin/agent-canon route --capability oop_type_design --format json
 ```
 
-Select one exact catalog ID, never prose inference. Reject competing inputs: prompt/request/purpose/task, prompt/request/query file or stdin, name/area/list/changed. `--root` defaults to current catalog; modes are `routing-only` and `repo-changing`, formats text/JSON/Markdown, risk only `focused`. Unknown ID fails closed with exit 2.
+Use `--capability` with an exact catalog ID. The optional flags select the catalog
+root (`--root`), mode (`routing-only` or `repo-changing`) and format (`text`, `json` or
+`markdown`). An unknown ID or a competing selector returns exit code 2.
 
 `agent_canon.route.capability_route.v1` field order: `schema`, `route`, `mode`, `status`, `error_code`, `capability_ids`, `matches`, `skills`, `active_skills`, `deferred_skills`, `related_skill_candidates`, `related_skills`, `reasons`, `evidence`. All formats preserve fields/order. Pass is exit 0; failure reports stable error and empty inapplicable fields. Candidates are evidence only; selected renderer owns input/output checks.
 

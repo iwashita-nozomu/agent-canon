@@ -23,7 +23,6 @@ AGENT_CANON_CLI = Path(
 )
 ROUTER = AGENT_CANON_CLI
 ROUTES = yaml.safe_load((ROOT / "agents/task_catalog.yaml").read_text())["execution_route_policy"]["routes"]
-RISK_VALUES = ("routine", "focused", "profile", "shared", "large")
 
 
 def decide_execution(root: Path, context: dict[str, object]) -> dict[str, object]:
@@ -140,13 +139,12 @@ def test_missing_owner_fact_is_not_an_implicit_single_owner(context):
         decide_execution(ROOT, context)
 
 
-@pytest.mark.parametrize("risk", RISK_VALUES)
 @pytest.mark.parametrize(
     ("coordination", "expected_route"),
     [([], "bounded_fast_path"), (["dependency"], "coordination")],
 )
-def test_cli_is_artifact_free_and_does_not_route_by_risk(
-    context, tmp_path, risk, coordination, expected_route
+def test_cli_keeps_execution_context_artifact_free(
+    context, tmp_path, coordination, expected_route
 ):
     # Commands in the oracle are data, not executable authority for this router.
     context["validation"] = "touch must-not-exist"
@@ -161,8 +159,6 @@ def test_cli_is_artifact_free_and_does_not_route_by_risk(
             "closeout",
             "--execution-context",
             "-",
-            "--risk",
-            risk,
             "--format",
             "json",
         ],

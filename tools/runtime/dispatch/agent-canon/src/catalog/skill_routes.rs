@@ -36,13 +36,11 @@ pub const PRIVATE_SKILL_PREFIX: &str = "_";
 pub const CAPABILITY_ROUTE_SCHEMA: &str = "agent_canon.route.capability_route.v1";
 pub const CAPABILITY_FORMAT_VALUES: [&str; 3] = ["text", "json", "markdown"];
 pub const CAPABILITY_MODE_VALUES: [&str; 2] = ["routing-only", "repo-changing"];
-pub const CAPABILITY_RISK_VALUES: [&str; 5] = ["routine", "focused", "profile", "shared", "large"];
 pub const TASK_ROUTE_SELECTOR: &str = "route";
 const TASK_ROUTE_TOOL: &str = "tools/bin/agent-canon route";
 const TASK_ROUTE_NAME: &str = "task-routing";
 const TASK_ROUTE_MODES: [&str; 2] = CAPABILITY_MODE_VALUES;
 const TASK_ROUTE_FORMATS: [&str; 3] = CAPABILITY_FORMAT_VALUES;
-const TASK_ROUTE_RISKS: [&str; 5] = CAPABILITY_RISK_VALUES;
 const TASK_ROUTE_USAGE: &str = "usage: agent-canon route [PROMPT ... | --name NAME | --area AREA | --capability ID | --list] [--root ROOT] [--format text|json|markdown]\nRead a prompt with --prompt-file PATH or --prompt-stdin. Use --mode repo-changing for authorized edits. Closeout accepts --execution-context JSON.";
 const PRIVATE_ROUTE_ALIASES: [&str; 4] = [
     "subagent-beginning",
@@ -57,8 +55,8 @@ const TASK_ROUTE_AREAS_JSON: &str = r##"[
   {"key":"structure","label":"repository structure","purpose":"Classify repo-root, shared-canon, project runtime view, and personal runtime surfaces before refactors.","next_action":"classify_structure_refactor_surface","commands":["tools/bin/agent-canon repo-structure-contract --root <root> --format json","tools/bin/agent-canon responsibility-scope --root <root> --format json"],"aliases":["repo-refactor","repo_refactor_skill","refactor","repository-refactor","repo-structure","repository-structure","structure-review","structure-review-skill","structural-review","responsibility-scope","personal-runtime-surface","codex-personal-runtime","codex-config-surface","dot-codex-surface","~/.codex"]},
   {"key":"profile","label":"optional profiles","purpose":"Select optional Docker, C++, experiment, GitHub, or memory profiles.","next_action":"select_active_profiles","commands":[],"aliases":["optional_profile_matrix.py","profile-selection","language_surface_detector.py","language-profile"]},
   {"key":"checks","label":"check plan","purpose":"Choose the validation set that covers the changed paths and risk.","next_action":"select_checks_for_changed_behavior","commands":[],"aliases":["workflow_step_router.py","workflow-lite-routing","validation_min_set.py","validation-profile","static_check_matrix.py","static-check-lite","github_check_matrix.py","github-check-lite"]},
-  {"key":"env","label":"environment","purpose":"Use the project's own Docker/test runner and optional native tools.","next_action":"classify_environment_profile","commands":[],"aliases":["agent-canon-bootstrap","environment_profile_detect.py","environment-profile","project-docker-test-runner"]},
-  {"key":"read","label":"read order","purpose":"Return the shortest required document packet for the task.","next_action":"read_minimal_packet","commands":[],"aliases":["read_order_compactor.py","onboarding-lite"]},
+  {"key":"env","label":"environment","purpose":"Use the project runner and its configured tools.","next_action":"classify_environment_profile","commands":[],"aliases":["agent-canon-bootstrap","environment_profile_detect.py","environment-profile","project-docker-test-runner"]},
+  {"key":"read","label":"read order","purpose":"Trace the named entry point to the responsible sources and consumers.","next_action":"read_minimal_packet","commands":[],"aliases":["read_order_compactor.py","onboarding-lite"]},
   {"key":"remote","label":"remote policy","purpose":"Keep standalone AgentCanon source PR/archive publication separate from project Docker execution.","next_action":"route_remote_policy","commands":["git status --short --branch","gh pr view <pr-number-or-branch> --repo <owner>/<repo>","gh issue view <issue-number> --repo <owner>/<repo>"],"aliases":["remote_policy_router.py","remote-policy-cleanup","pr_update_route.py","pr-route-minimize"]},
   {"key":"canon","label":"AgentCanon update","purpose":"Route standalone AgentCanon source, bootstrap runtime, and source PR readback.","next_action":"route_agentcanon_update","commands":["git status --short --branch","gh pr view <pr-number-or-branch> --repo <owner>/<repo>"],"aliases":["agent-canon-bootstrap","agent-canon-update"]},
   {"key":"runtime","label":"runtime capability","purpose":"Use the configured native tool and diagnose an observed error.","next_action":"run_requested_operation","commands":[],"aliases":["runtime_capability_probe.py","runtime-capability-routing"]},
@@ -134,8 +132,6 @@ enum TaskRouteOption {
     Mode,
     List,
     Format,
-    Risk,
-    Changed,
 }
 
 const TASK_ROUTE_CLI_OPTIONS: &[(&str, TaskRouteOption)] = &[
@@ -145,20 +141,11 @@ const TASK_ROUTE_CLI_OPTIONS: &[(&str, TaskRouteOption)] = &[
     ("--execution-context", TaskRouteOption::ExecutionContext),
     ("--name", TaskRouteOption::Name),
     ("--prompt", TaskRouteOption::Prompt),
-    ("--request", TaskRouteOption::Prompt),
-    ("--purpose", TaskRouteOption::Prompt),
-    ("--task", TaskRouteOption::Prompt),
     ("--prompt-file", TaskRouteOption::PromptFile),
-    ("--request-file", TaskRouteOption::PromptFile),
-    ("--query-file", TaskRouteOption::PromptFile),
     ("--prompt-stdin", TaskRouteOption::PromptStdin),
-    ("--request-stdin", TaskRouteOption::PromptStdin),
-    ("--query-stdin", TaskRouteOption::PromptStdin),
     ("--mode", TaskRouteOption::Mode),
     ("--list", TaskRouteOption::List),
     ("--format", TaskRouteOption::Format),
-    ("--risk", TaskRouteOption::Risk),
-    ("--changed", TaskRouteOption::Changed),
 ];
 
 struct TaskRouteOptions {
@@ -172,8 +159,6 @@ struct TaskRouteOptions {
     mode: String,
     list: bool,
     format: String,
-    risk: String,
-    changed: Vec<String>,
     positional_prompt: Vec<String>,
 }
 
@@ -291,7 +276,6 @@ pub struct SkillRoutingRule {
     pub canonical_doc: String,
     pub reason: String,
     pub stage_policy: String,
-    pub triggers: Vec<Vec<String>>,
     pub capabilities: Vec<CapabilityRoute>,
     pub related_skills: Vec<String>,
     pub required_prerequisites: Vec<String>,
@@ -1081,24 +1065,6 @@ pub(crate) fn parse_skill_route_rules(
             .and_then(Yaml::as_str)
             .unwrap_or("deferred")
             .to_owned();
-        let triggers_value = yaml_get(routing.unwrap_or(&Yaml::Null), "triggers");
-        let mut triggers = Vec::new();
-        if let Some(value) = triggers_value.filter(|value| !matches!(value, Yaml::Null)) {
-            for group in yaml_sequence(Some(value), &format!("{skill_id}.routing.triggers"))? {
-                let values = group
-                    .as_vec()
-                    .ok_or_else(|| format!("{skill_id}.routing.triggers must contain lists"))?;
-                triggers.push(
-                    values
-                        .iter()
-                        .enumerate()
-                        .map(|(index, term)| {
-                            yaml_string(term, &format!("{skill_id}.routing.triggers[{index}]"))
-                        })
-                        .collect::<Result<Vec<_>, _>>()?,
-                );
-            }
-        }
         let dependency = dependency_rules.get(&skill_id).ok_or_else(|| {
             format!("skill-dependency-map-key-mismatch:missing={skill_id}:extra=-")
         })?;
@@ -1108,7 +1074,6 @@ pub(crate) fn parse_skill_route_rules(
             canonical_doc,
             reason,
             stage_policy,
-            triggers,
             capabilities: capability_routes(
                 yaml_get(routing.unwrap_or(&Yaml::Null), "capabilities"),
                 "routing.capabilities",
@@ -1520,7 +1485,7 @@ fn normalize_task_route_name(value: &str) -> String {
     name.replace('_', "-")
 }
 
-fn task_route_decision(area: &TaskRouteArea, risk: &str, changed: &[String]) -> TaskRouteDecision {
+fn task_route_decision(area: &TaskRouteArea) -> TaskRouteDecision {
     TaskRouteDecision {
         route: TASK_ROUTE_NAME.to_owned(),
         area: area.key.clone(),
@@ -1530,15 +1495,7 @@ fn task_route_decision(area: &TaskRouteArea, risk: &str, changed: &[String]) -> 
         next_action: area.next_action.clone(),
         commands: area.commands.clone(),
         skip_reason: String::new(),
-        evidence: format!(
-            "area={};risk={risk};changed={}",
-            area.key,
-            if changed.is_empty() {
-                "none".to_owned()
-            } else {
-                changed.join(",")
-            }
-        ),
+        evidence: format!("area={}", area.key),
     }
 }
 
@@ -1755,8 +1712,6 @@ fn parse_task_route_args(args: &[String]) -> Result<Option<TaskRouteOptions>, St
     let mut mode = "routing-only".to_owned();
     let mut list = false;
     let mut format = "text".to_owned();
-    let mut risk = "focused".to_owned();
-    let mut changed = Vec::new();
     let mut positional_prompt = Vec::new();
     let mut index = 0;
     let mut positional_only = false;
@@ -1817,19 +1772,6 @@ fn parse_task_route_args(args: &[String]) -> Result<Option<TaskRouteOptions>, St
             index += 1;
             continue;
         }
-        if selected == TaskRouteOption::Changed {
-            if let Some(value) = inline_value {
-                changed.push(value.to_owned());
-                index += 1;
-                continue;
-            }
-            index += 1;
-            while index < args.len() && !args[index].starts_with('-') {
-                changed.push(args[index].clone());
-                index += 1;
-            }
-            continue;
-        }
         let value = if let Some(value) = inline_value {
             value
         } else {
@@ -1851,8 +1793,6 @@ fn parse_task_route_args(args: &[String]) -> Result<Option<TaskRouteOptions>, St
                 unreachable!("boolean options handled above")
             }
             TaskRouteOption::Format => format = value.to_owned(),
-            TaskRouteOption::Risk => risk = value.to_owned(),
-            TaskRouteOption::Changed => unreachable!("changed option handled above"),
         }
         index += 1;
     }
@@ -1870,11 +1810,6 @@ fn parse_task_route_args(args: &[String]) -> Result<Option<TaskRouteOptions>, St
     if !TASK_ROUTE_MODES.contains(&mode.as_str()) {
         return Err(format!(
             "argument --mode: invalid choice: '{mode}' (choose from 'routing-only', 'repo-changing')"
-        ));
-    }
-    if !TASK_ROUTE_RISKS.contains(&risk.as_str()) {
-        return Err(format!(
-            "argument --risk: invalid choice: '{risk}' (choose from 'routine', 'focused', 'profile', 'shared', 'large')"
         ));
     }
     if let Some(area) = &area {
@@ -1905,8 +1840,6 @@ fn parse_task_route_args(args: &[String]) -> Result<Option<TaskRouteOptions>, St
         mode,
         list,
         format,
-        risk,
-        changed,
         positional_prompt,
     }))
 }
@@ -2243,7 +2176,7 @@ pub fn run_task_route(args: &[String]) -> i32 {
             eprintln!("ROUTE=task-routing\nSTATUS=unknown-area\nAREA={area}");
             return 2;
         };
-        let decision = task_route_decision(area, &options.risk, &options.changed);
+        let decision = task_route_decision(area);
         println!("{}", task_route_render_decision(&decision, &options.format));
         return 0;
     }
@@ -2267,10 +2200,7 @@ pub fn capability_flag_conflict(argv: &[String]) -> Option<String> {
         let (key, inline) = token
             .split_once('=')
             .map_or((token.as_str(), false), |(k, _)| (k, true));
-        if matches!(
-            key,
-            "--capability" | "--format" | "--mode" | "--risk" | "--root"
-        ) {
+        if matches!(key, "--capability" | "--format" | "--mode" | "--root") {
             if !inline && args.peek().is_some_and(|next| !next.starts_with("--")) {
                 args.next();
             }
@@ -2301,7 +2231,6 @@ pub fn preflight_capability_argv(argv: &[String]) -> CapabilityPreflight {
     let mut root = None;
     let mut format_raw = None;
     let mut mode_raw = None;
-    let mut risk_raw = None;
     let mut capability_present = false;
     let mut index = 0;
     while index < argv.len() {
@@ -2339,7 +2268,7 @@ pub fn preflight_capability_argv(argv: &[String]) -> CapabilityPreflight {
             ""
         };
         let has_equals = token.starts_with("--") && token.contains('=');
-        if matches!(option, "--format" | "--mode" | "--risk" | "--root") {
+        if matches!(option, "--format" | "--mode" | "--root") {
             let value = if has_equals {
                 token
                     .split_once('=')
@@ -2349,7 +2278,6 @@ pub fn preflight_capability_argv(argv: &[String]) -> CapabilityPreflight {
                 let error_code = match option {
                     "--format" => "missing-format-value",
                     "--mode" => "missing-mode-value",
-                    "--risk" => "missing-risk-value",
                     _ => "missing-root-value",
                 };
                 return CapabilityPreflight {
@@ -2380,7 +2308,6 @@ pub fn preflight_capability_argv(argv: &[String]) -> CapabilityPreflight {
                         "routing-only".to_owned()
                     };
                 }
-                "--risk" => risk_raw = Some(value),
                 "--root" => root = Some(PathBuf::from(value)),
                 _ => unreachable!("capability option was matched above"),
             }
@@ -2456,17 +2383,6 @@ pub fn preflight_capability_argv(argv: &[String]) -> CapabilityPreflight {
                 mode: "routing-only".to_owned(),
                 output_format,
                 error_code: format!("invalid-capability-mode:{mode_value}"),
-                root,
-            };
-        }
-    }
-    if let Some(risk) = risk_raw {
-        if !CAPABILITY_RISK_VALUES.contains(&risk.as_str()) || risk != "focused" {
-            return CapabilityPreflight {
-                capability_ids: normalized_ids,
-                mode,
-                output_format,
-                error_code: "capability-risk-conflict".to_owned(),
                 root,
             };
         }

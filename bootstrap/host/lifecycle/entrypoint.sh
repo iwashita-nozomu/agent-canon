@@ -24,11 +24,11 @@ _agent_canon_json_warning() {
 
 _agent_canon_usage() {
   cat <<'USAGE'
-usage: bootstrap.sh --control-parent-root PATH OPERATION [OPTIONS]
+usage: bootstrap.sh --control-parent-root PATH OPERATION [ACTION]
 
 OPERATION: install | update | status | uninstall | sync | scheduler | codex
 
-Source-backed lifecycle operations use Git; source-free Codex bundles use the
+Sync follows origin/main. Source-free Codex bundles use the
 packaged host adapter. Existing legacy volumes are not managed by this distribution.
 Use project commands, native Codex and external tools directly.
 USAGE
@@ -974,13 +974,8 @@ bootstrap_host_entrypoint() {
       break
     fi
     case "$1" in
-      --install-root=*) [[ ${command_args[0]:-} == sync ]] || return 2; repository_request=${1#*=}; shift ;;
-      --install-root) [[ ${command_args[0]:-} == sync && $# -ge 2 ]] || return 2; repository_request=$2; shift 2 ;;
-      --remote=*|--branch=*) [[ ${command_args[0]:-} == sync ]] || return 2; shift ;;
-      --remote|--branch) [[ ${command_args[0]:-} == sync && $# -ge 2 ]] || return 2; shift 2 ;;
       --repository-root) [[ $# -ge 2 ]] || _agent_canon_json_error argument_missing "$1"; repository_request=$2; shift 2 ;;
       --control-parent-root) [[ $# -ge 2 ]] || _agent_canon_json_error argument_missing "$1"; AGENT_CANON_CONTROL_ROOT_REQUEST=$2; shift 2 ;;
-      --manifest) [[ $# -ge 2 ]] || return 2; shift 2 ;; # legacy, no runtime manifest
       --help|-h)
         if ((${#command_args[@]} == 0)); then
           help_scope=top
@@ -990,6 +985,7 @@ bootstrap_host_entrypoint() {
         command_args+=("$1")
         shift
         ;;
+      --*) _agent_canon_json_error argument_invalid "unsupported bootstrap option"; return 2 ;;
       *) command_args+=("$1"); shift ;;
     esac
   done
