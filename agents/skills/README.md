@@ -88,10 +88,7 @@ Spec Kitはユーザーが選んだプロジェクトで[上流のCodex統合](h
 
 ### Improvement cycle
 
-変更前に実際の作業や出力から問題を特定します。各節がどの判断や保証を支えるか、
-他の担当が同じ内容を持つかを確認し、重複する説明と根拠の薄い制約を整理します。
-[手順の根拠](../../documents/design/responsibility-rationale.md#skill-procedure-derivation)
-は判断の分かれる箇所に残します。
+[指示の改善](empirical-prompt-tuning.md#workflow)で、変更する判断と担当箇所を特定します。
 
 変更した正本と参照元を照合し、登録情報を変更したときは
 [配布用ファイル](../../README.md#source-and-artifact-boundary)を再生成します。

@@ -104,393 +104,47 @@ math_intent_routes:
     owner_skill: computational-optimization
     reviewer: mathematical_correctness_reviewer
 
-selected_worker_contract: &selected_worker_contract >-
-  Follow the selected `.codex/agents/*.toml` model/reasoning readback and consume the one physical implementer selected for the evidenced route. Review roles provide hypotheses; owner-local receipts establish correspondence, while the parent owns transport, integration, and remote readback without approval authority.
-
-spark_eligibility_contract: &spark_eligibility_contract >-
-  Treat a bounded implementation slice as Spark-eligible only when it is derived from the Abstract Design Frame and design trace, one file or one abstraction unit, public interface unchanged, no dependency change, no specification interpretation, and locally testable.
-
+# Tasks select a family. Only the relevant skill supplies the procedure.
 workflow_families:
   - id: owner_bounded_change
     name: Owner-Bounded Change
-    subagent_prompt:
-      purpose: Prompt packet for owner-bounded fixes whose replaceable unit, local validation route, and external public API/behavior/schema unchanged readback are already evidenced.
-      prompt_preamble:
-        - Treat this as an owner-bounded fix only while `external public API/behavior/schema unchanged`; route every public-surface addition, contraction, removal, rename, restriction, deprecation, or semantic change to `scoped_change` or a broader route and form `dependency/consumer/migration/docs closure`.
-        - Start from the structured handoff; use user_request_contract.md, schedule.md, and team_manifest.yaml only when the selected coordination or resumption route materializes them.
-        - Use [COMMUNICATION_PROTOCOL](COMMUNICATION_PROTOCOL.md#handoff-packet) for handoff and capsule fields. Carry only task-selected artifacts, validation, and gate status, while preserving the assigned request scope.
-        - For code split or extraction, trace the owning code and tests. Read history when it can resolve a suspected predecessor.
-      workflow_focus:
-        - Treat catalog intake roles, `explorer`, language-specific reviewers, and review packs as candidates. For semantic deltas, reference the run-local semantic_responsibility_contract.toml from the active design packet and allocate one action plus obligation owners before implementation. Activate only the owner-critical implementation route or a distinct unresolved claim/risk. Add `test_designer` only after the owning mechanism is established or repaired and an unresolved oracle/specification/regression/failure-mode risk remains outside static analysis, checkers, and targeted validation; consume the implementer role/profile selected by the typed route and its existing readback.
-        - Keep this route only when the run's abstract responsibility frame derives a bounded implementation slice with public interface unchanged, meaning `external public API/behavior/schema unchanged`, no dependency change, no specification interpretation, and local validation. File count and nearby ownership are not enough to select or keep this route.
-        - Activate design, document-flow, and broad review only when an unresolved owner/design/reader-facing claim requires it. One owning review gate may cover the responsibility.
-        - Escalate to `scoped_change` when any external public API, behavior, or schema delta exists, the owner boundary is non-obvious, validation is cross-module, or the diff-triage reviewer returns escalate; public deltas carry `dependency/consumer/migration/docs closure` into scope.
-        - Begin applicable writer prompts from known selected assets and tests, propagate the same context to every child, and consolidate overlapping responsibility/asset slices before child prompts.
-      reviewer_prompt:
-        - Prefer language-specific and diff-triage findings before broad review.
-        - Review the requested result, public-surface behavior, and evidence selected for the changed guarantees. Route an actual public-surface change through `scoped_change` and resolve any required property left open by the evidence.
-    roles:
-      always_on:
-        - manager
-        - implementer
-        - verifier
-        - auditor
-      specialists:
-        - change_reviewer
-        - test_designer
-        - python_reviewer
-        - cpp_reviewer
-        - docs_workflow_steward
-        - terra
-    tasks:
-      - T1
-      - T2
-
+    focus: Repair the observed defect at its existing owner.
+    skill: dependency-analysis
   - id: scoped_change
     name: Scoped Change
-    subagent_prompt:
-      purpose: Prompt packet for owner-bounded repo changes whose selected owner gate needs more than the local route.
-      prompt_preamble:
-        - Treat this template repository as the default implementation starting point; do not route work to another repository unless the parent explicitly says so.
-        - Start from the structured handoff; use the run bundle, user_request_contract.md, schedule.md, and team_manifest.yaml only when selected coordination or resumption requires them.
-        - Use [COMMUNICATION_PROTOCOL](COMMUNICATION_PROTOCOL.md#handoff-packet) for handoff and capsule fields. Carry only task-selected artifacts, validation, and gate status, while preserving the assigned request scope.
-        - For code split or extraction, trace the owning code and tests. Read history when it can resolve a suspected predecessor.
-      workflow_focus:
-        - *selected_worker_contract
-        - *spark_eligibility_contract
-        - Keep the diff tied to the assigned responsibility boundary. Test design is a conditional post-implementation stage, not a default pre-implementation gate; activate it only when an explicit unresolved oracle, specification, regression, or failure-mode risk remains outside static analysis, checkers, and targeted validation.
-        - When fix-surface selection is non-obvious, use dependency-analysis to investigate competing causes and select the owning surface before implementation.
-        - Prefer existing names, helpers, tests, and docs over new surfaces; record why reuse is insufficient before proposing new files.
-        - Begin the worker prompt from known selected assets and tests, propagate the same context to every child, and merge slices that touch the same asset.
-        - Treat one fix, chunk, or checkpoint as internal progress until every active clause and planned work unit is complete.
-      reviewer_prompt:
-        - Verify behavior, tests, docs, and request-clause coverage rather than only checking style.
-        - Rework findings that change requested behavior, owner/design boundary, correctness, validation, or publication state. Record duplicate, stylistic, already-covered, or evidence-free findings separately; block completion only when an active claim remains unvalidated or unresolved.
-    roles:
-      always_on:
-        - manager
-        - designer
-        - implementer
-        - verifier
-        - auditor
-      specialists:
-        - manager_reviewer
-        - design_reviewer
-        - document_flow_reviewer
-        - change_reviewer
-        - final_reviewer
-        - scheduler
-        - schedule_reviewer
-        - docs_workflow_steward
-        - test_designer
-        - python_reviewer
-        - cpp_reviewer
-        - terra
-    tasks:
-      - T3
-
+    focus: Keep affected consumers aligned with the requested behavior.
+    skill: codex-task-workflow
   - id: research_driven_change
     name: Research-Driven Change
-    subagent_prompt:
-      purpose: Prompt packet for research-backed implementation, experiment, benchmark, report, and academic-writing tasks.
-      prompt_preamble:
-        - Treat this template repository as the default implementation starting point; external sources inform the work but do not replace repo-local artifacts.
-        - Use literature-survey to obtain external evidence when needed. Carry the evidence and decisions it supports into the affected work.
-        - Start from the structured handoff; use the run bundle, user_request_contract.md, schedule.md, research_notes.md, cited sources, and team_manifest.yaml only when the selected research or coordination route requires them.
-        - Separate correctness evidence, performance evidence, and reporting claims in the handoff.
-        - For a mathematical or numerical correction, use the `mathematical_correction` route and computational-optimization to establish the relevant equations, assumptions, intended property, source paths, and verification basis. Pass the facts needed for that task to the writer and reviewer; investigate missing premises in the source.
-      workflow_focus:
-        - *selected_worker_contract
-        - *spark_eligibility_contract
-        - Use primary sources or official docs for external claims, and record search terms, source class, limitations, and contradictory evidence.
-        - Treat literature-survey as the source packet owner and research-workflow as the outer loop owner; do not let implementation, experiment, report, or follow-up branches close source-backed claims without source packet evidence, limitations, and adoption/exclusion decisions.
-        - Use dependency-analysis when analysis must decide the code or document surface to modify before the experiment or implementation slice.
-        - Keep experiment protocol, code change, runtime flag change, and report interpretation separated unless one explicit clause authorizes combining them.
-        - Preserve provenance: commands, seeds, environment, raw result paths, and rerun instructions.
-      reviewer_prompt:
-        - Check claims against the evidence they require. Quantitative comparisons use a relevant baseline when the conclusion depends on that comparison; formal and reproducibility claims use their own supporting artifacts.
-        - For paper-like work, split citation/evidence, notation, logic, and document-flow review only when each is a distinct unresolved claim; otherwise one owning review gate may cover the responsibility.
-    roles:
-      always_on:
-        - manager
-        - designer
-        - implementer
-        - verifier
-        - auditor
-      specialists:
-        - manager_reviewer
-        - design_reviewer
-        - document_flow_reviewer
-        - change_reviewer
-        - final_reviewer
-        - researcher
-        - research_reviewer
-        - scheduler
-        - schedule_reviewer
-        - report_reviewer
-        - mathematical_correctness_reviewer
-        - citation_evidence_reviewer
-        - test_designer
-        - python_reviewer
-        - cpp_reviewer
-        - notation_definition_reviewer
-        - logic_gap_reviewer
-        - experimenter
-        - experiment_reviewer
-        - reproducibility_reviewer
-        - scientific_computing_reviewer
-        - benchmark_reviewer
-        - artifact_reviewer
-        - fair_data_reviewer
-        - ml_science_reviewer
-        - terra
-    tasks:
-      - T4
-      - T5
-      - T9
-      - T10
-
+    focus: Match the claim to the evidence needed to support it.
+    skill: research-workflow
   - id: large_delivery
     name: Large Delivery
-    subagent_prompt:
-      purpose: Prompt packet for multi-surface delivery, new feature work, and large refactors.
-      prompt_preamble:
-        - Treat this template repository as the default implementation starting point and keep durable product state in canonical current-tree paths only.
-        - Start from the structured handoff; use the run bundle, user_request_contract.md, schedule.md, design_brief.md, and team_manifest.yaml only when selected coordination or resumption requires them.
-        - Name the milestone, chunk, request_clause_ids, write scope, rollback point, and next gate in each handoff.
-      workflow_focus:
-        - *selected_worker_contract
-        - *spark_eligibility_contract
-        - Define milestone and chunk boundaries before implementation; chunks are not user-facing completion.
-        - Use dependency-analysis to justify the selected refactor or feature surface before moving code.
-        - For refactors, require behavior contract, allowed structural delta, forbidden semantic delta, files to remove or move, and path mapping before editing.
-        - Sweep stale references after renames or structure changes before closeout.
-      reviewer_prompt:
-        - Block hidden semantic changes, incomplete path mapping, stale docs, and parallel durable truth surfaces.
-        - For cleanup reviews, follow code-cleanup's streaming route; do not demand speculative safety reimplementation or per-line validation.
-        - Verify every chunk maps back to the umbrella completion boundary.
-    roles:
-      always_on:
-        - manager
-        - designer
-        - implementer
-        - verifier
-        - auditor
-      specialists:
-        - manager_reviewer
-        - design_reviewer
-        - document_flow_reviewer
-        - change_reviewer
-        - final_reviewer
-        - scheduler
-        - schedule_reviewer
-        - test_designer
-        - project_reviewer
-        - docs_workflow_steward
-        - python_reviewer
-        - cpp_reviewer
-        - terra
-    tasks:
-      - T6
-      - T7
-
+    focus: Coordinate changes across public interfaces and their consumers.
+    skill: codex-task-workflow
   - id: platform_and_environment
     name: Platform And Environment
-    subagent_prompt:
-      purpose: Prompt packet for Docker, CI, dependency, runtime, and development-environment changes.
-      prompt_preamble:
-        - Treat this template repository as the default implementation starting point; environment changes must support the template workflow first.
-        - Start from the structured handoff; use the run bundle, environment_change_proposal.md, user_request_contract.md, schedule.md, and team_manifest.yaml only when selected coordination or resumption requires them.
-        - State the triggering code requirement, blocked command, source-of-truth surface, rollback path, and the exact parent-assigned validation commands in every handoff; those commands are the closed trust boundary defined by `agents/skills/agent-orchestration.md#Write-Capable Handoff Validation Trust Boundary`.
-      workflow_focus:
-        - *selected_worker_contract
-        - *spark_eligibility_contract
-        - Prefer existing dependency surfaces and canonical environment helpers over ad hoc setup.
-        - Do not create repo-local virtual environments on host runtime; use the canonical environment policy.
-        - Keep Docker, CI, lock/dependency, and runtime-doc changes consistent.
-      reviewer_prompt:
-        - Review environment changes against the stated requirement, affected tool availability, and selected validation. Identify a recovery path when the change persists outside the checkout or affects user data.
-        - Verify docs, CI, Docker packs, and local developer commands remain aligned.
-    roles:
-      always_on:
-        - manager
-        - designer
-        - implementer
-        - verifier
-        - auditor
-      specialists:
-        - manager_reviewer
-        - design_reviewer
-        - document_flow_reviewer
-        - change_reviewer
-        - final_reviewer
-        - infra_steward
-        - infra_reviewer
-        - scheduler
-        - schedule_reviewer
-        - docs_workflow_steward
-        - test_designer
-        - python_reviewer
-        - cpp_reviewer
-        - terra
-    tasks:
-      - T8
-
+    focus: Place dependencies where the affected commands run.
+    skill: environment-maintenance
   - id: comprehensive_development
     name: Comprehensive Development
-    subagent_prompt:
-      purpose: Prompt packet for repo-wide workflow, tooling, runtime, docs, and canon rearchitecture.
-      prompt_preamble:
-        - Treat this template repository as the default implementation starting point and the integration reference for derived repos.
-        - Start from the structured handoff; use the run bundle, user_request_contract.md, schedule.md, project_review.md, docs_workflow_review.md, and team_manifest.yaml only when selected coordination or resumption requires them.
-        - Name all affected surfaces, request_clause_ids, canonical paths, expected validation, and next review gate in every handoff.
-      workflow_focus:
-        - *selected_worker_contract
-        - *spark_eligibility_contract
-        - Review repo-wide integration risk through compact tool output, dependency-expanded path lists, and bounded canon slices; do not hand agents the whole repository as their read scope.
-        - For AgentCanon tasks, classify whether the change is standalone AgentCanon source, template parent gitlink, root shared-surface sync, or derived repo proposal before editing.
-        - For analysis-heavy changes, require separate code dependency and header dependency evidence before implementation selection; design prose remains a proposal until an owner receipt establishes correspondence.
-        - Before decomposition, prototyping, or worker handoff, determine the involved Git-root/module count and whether a dependency-repository consumer exists. After that observation satisfies the cross-module condition, promote/activate deferred or candidate `dependency-analysis` to ACTIVE and run it before decomposition, prototyping, or worker handoff; populate the existing dependency DAG, dependency scope / reuse facts, repair batches, involved-root identities, edge kinds, topological order, and common validation obligations, then relay that same shared context to every child. Derive each child role / module's `allowed_paths`, `do_not_read`, write scope, and exact validation commands from the shared context; do not copy one child's authority to another. A standalone single-module task keeps the existing fast path; this is not a machine gate.
-        - Update docs, tests, runtime helpers, skill shims, mirrors, and validation tools together when the behavior crosses those surfaces.
-        - Use `prompt_config_reviewer` before editing prompt, routing, or subagent-config policy surfaces.
-        - Preserve the request's assigned Git work scope and serialize changes that share files, directory owners, Git index, or public surfaces. Independent streams use the repository-topic lifecycle's `linked-worktree` for a parent/same-repository branch or `independent-clone` for a dependency repository, with the shared workspace/topic/repo placement.
-      reviewer_prompt:
-        - Block changes that work only for the touched diff but leave task catalog, starter tools, mirrors, docs, tests, or runtime validation stale.
-        - Verify all workflow families and task ids still bootstrap with usable prompt, packet, role, and validation metadata.
-    roles:
-      always_on:
-        - manager
-        - designer
-        - implementer
-        - verifier
-        - auditor
-      specialists:
-        - manager_reviewer
-        - design_reviewer
-        - document_flow_reviewer
-        - change_reviewer
-        - final_reviewer
-        - scheduler
-        - schedule_reviewer
-        - researcher
-        - research_reviewer
-        - infra_steward
-        - infra_reviewer
-        - project_reviewer
-        - docs_workflow_steward
-        - prompt_config_reviewer
-        - test_designer
-        - python_reviewer
-        - cpp_reviewer
-        - report_reviewer
-        - terra
-    tasks:
-      - T11
-      - T12
-
+    focus: Resolve shared causes across code, tools, documentation and distribution.
+    skill: comprehensive-development
   - id: adaptive_improvement_loop
     name: Adaptive Improvement Loop
-    subagent_prompt:
-      purpose: Prompt packet for backlog-driven tuning, exploration, and repeated experiment-backed improvement.
-      prompt_preamble:
-        - Treat this template repository as the default implementation starting point; each improvement pass must still be a traceable waterfall slice.
-        - Start from the structured handoff; use the run bundle, backlog or decision-state artifact, user_request_contract.md, schedule.md, and team_manifest.yaml only when selected coordination or resumption requires them.
-        - State backlog item, hypothesis, run protocol, success metric, stopping rule, and next decision gate in every handoff.
-      workflow_focus:
-        - *selected_worker_contract
-        - *spark_eligibility_contract
-        - Keep the adaptive outer loop separate from one implementation slice; one iteration is not whole-loop completion.
-        - Do not mix code change, experiment protocol change, runtime flag change, and claim/report rewrite in one iteration without an explicit clause.
-        - Promote only validated lessons into notes or memory; keep failed attempts traceable.
-      reviewer_prompt:
-        - Block progress claims from spot runs, partial runs, raw failure counts, or unreviewed protocol changes.
-        - Verify the backlog, decision state, reproducibility evidence, and carry-over notes are current.
-    roles:
-      always_on:
-        - manager
-        - designer
-        - implementer
-        - verifier
-        - auditor
-      specialists:
-        - manager_reviewer
-        - design_reviewer
-        - document_flow_reviewer
-        - change_reviewer
-        - final_reviewer
-        - researcher
-        - research_reviewer
-        - scheduler
-        - schedule_reviewer
-        - experimenter
-        - experiment_reviewer
-        - report_reviewer
-        - test_designer
-        - python_reviewer
-        - cpp_reviewer
-        - reproducibility_reviewer
-        - scientific_computing_reviewer
-        - benchmark_reviewer
-        - artifact_reviewer
-        - fair_data_reviewer
-        - ml_science_reviewer
-        - terra
-    tasks:
-      - T13
-
+    focus: Select the next experiment by the decision its result can change.
+    skill: adaptive-improvement-loop
   - id: skill_evaluation
     name: Skill Evaluation
-    subagent_prompt:
-      purpose: Prompt packet for explicit empirical skill evaluation with a fresh, read-only evaluator.
-      prompt_preamble:
-        - Treat this as an evaluation-only route for one explicit frozen Scenario Packet.
-        - The parent derives the frozen Scenario Packet from run-local workflow evidence; keep that run bundle, user_request_contract.md, schedule.md, team_manifest.yaml, prior answers, and prior reports outside evaluator context.
-        - The evaluator starts only from the frozen Scenario Packet and its explicit read allowlist.
-        - Do not materialize implementation or reviewer roles unless the parent packet separately enables them.
-      workflow_focus:
-        - Use the skill_evaluator role only for an explicitly selected skill-evaluation task.
-        - Keep skill_evaluator fresh, read-only, artifact-only, and scoped to the packet-listed scenario.
-        - >-
-          The parent owns run coordination and closeout; the evaluation reviewer
-          scores and applies the two-packet iteration and convergence rules in
-          documents/codex/prompt-skill-evaluation-checklist.md.
-        - >-
-          Do not infer a third-scenario or hold-out pass. Define an independent
-          fixture and acceptance criteria before making an unknown-case
-          generalization claim.
-        - Keep coordination and evaluation artifacts outside evaluator context.
-      reviewer_prompt:
-        - Verify that the evaluation route is not mixed with implementation or review roles.
-        - Verify that the evaluator model and read-only/fresh policy remain unchanged.
-    roles:
-      always_on: []
-      specialists:
-        - skill_evaluator
-    tasks:
-      - T14
-
+    focus: Evaluate requested behavior independently on the selected scenario.
+    skill: empirical-prompt-tuning
+    execution_role: skill_evaluator
   - id: issue_worker_publication
     name: IssueWorker Publication
     logical_route: issue_worker
     execution_role: publisher
-    subagent_prompt:
-      purpose: Prompt packet for explicit repository-owned feedback publication and related Issue reorganization.
-      prompt_preamble:
-        - Consume only an explicit IssueWorker candidate and the #938 checkout identity readback; counts, status rows, and selection misses are not candidates.
-        - Route same-repository candidates to the logical IssueWorker path executed by publisher. Route other repositories as qualified no-mutation handoffs.
-        - Keep same-repository evidence gaps in publisher investigation; they may produce need verification and must not be silently discarded.
-      execution_role: publisher
-      workflow_focus:
-        - Read open and closed related Issues, narrow mixed responsibility, transfer clauses and backlinks, and mutate only when the selected responsibility requires it.
-        - Read back every affected Issue URL, number, body, and state. Do not request an extra approval gate or create a local Issue database.
-      reviewer_prompt:
-        - Verify the candidate boundary, repository routing, no-mutation foreign-repository handoff, and idempotent update/no-op behavior.
-    roles:
-      always_on: []
-      specialists:
-        - publisher
-    tasks:
-      - T15
+    focus: Publish explicitly authorized findings to the owning repository.
+    skill: issue-finding-report
 
 tasks:
   - id: T1
@@ -539,6 +193,7 @@ tasks:
       - python_reviewer
   - id: T6
     name: large refactor
+    skill: refactor-loop
     family: large_delivery
     specialists:
       - scheduler
@@ -578,6 +233,7 @@ tasks:
       - artifact_reviewer
   - id: T10
     name: academic paper, thesis chapter, or scholarly note
+    skill: academic-writing
     family: research_driven_change
     specialists:
       - scheduler
@@ -644,7 +300,6 @@ review_packs:
       - artifact_reviewer
       - fair_data_reviewer
       - ml_science_reviewer
-    default_for_tasks: []
     optional_for_tasks:
       - T4
       - T5
@@ -656,7 +311,7 @@ review_packs:
     specialists:
       - reproducibility_reviewer
       - artifact_reviewer
-    default_for_tasks:
+    optional_for_tasks:
       - T4
       - T5
       - T9
@@ -668,9 +323,8 @@ review_packs:
       - citation_evidence_reviewer
       - notation_definition_reviewer
       - logic_gap_reviewer
-    default_for_tasks:
-      - T10
     optional_for_tasks:
+      - T10
       - T4
       - T5
       - T9
@@ -681,9 +335,8 @@ review_packs:
       - project_reviewer
       - docs_workflow_steward
       - python_reviewer
-    default_for_tasks:
-      - T11
     optional_for_tasks:
+      - T11
       - T3
       - T6
       - T7

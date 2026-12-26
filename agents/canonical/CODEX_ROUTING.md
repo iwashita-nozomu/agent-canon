@@ -20,7 +20,7 @@ upstream design ../task_catalog.yaml typed family and execution-route selection
 
 ## Contract-Required Skill Set
 
-[task routing](../skills/task-routing.md) の選択と [既存の正本](skills.md#skill-paths) を使い、必要になった専門家だけを追加します。
+担当が明らかな場合はそのまま進めます。候補が重なる場合は [task routing](../skills/task-routing.md) と [既存の正本](skills.md#skill-paths) を使い、必要になった専門家だけを追加します。
 
 ## 2. Workflow Selection
 

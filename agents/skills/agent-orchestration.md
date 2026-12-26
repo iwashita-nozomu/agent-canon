@@ -30,10 +30,7 @@ the evidence and effect of the decision. Continue independent work.
 
 ## Owner-First Read Trace
 
-Choose the installed skill whose name matches the task. Resolve links from
-its directory. For ambiguous names, match the [task skill sets](README.md#task-skill-sets)
-to the requested outcomes. Use [computational-optimization](computational-optimization.md)
-for model assumptions, losses and parameter choices.
+Use the existing skill that owns the requested outcome. When the choice is unclear, consult the [task skill sets](README.md#task-skill-sets). Use [computational-optimization](computational-optimization.md) for model assumptions, losses and parameter choices.
 
 ## Skill and tool cooperation
 
