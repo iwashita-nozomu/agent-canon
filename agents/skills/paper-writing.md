@@ -6,7 +6,7 @@ contract skill
 responsibility Documents paper-writing for this repository.
 upstream design ../canonical/skills.md skill canon registry
 upstream design structure-planning.md reusable paper structure contract
-upstream design prose-reasoning-graph.md prose graph diagnostics and rewrite handoff overlay
+upstream design prose-reasoning-graph.md claim support and source-based reasoning review
 upstream design agent-canon-bootstrap.md registered-project shared-container command route
 upstream design ../../documents/contracts/quarto-html-output.toml Quarto/Pandoc provider version
 @dependency-end

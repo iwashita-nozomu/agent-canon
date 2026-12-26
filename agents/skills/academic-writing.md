@@ -5,7 +5,7 @@ contract skill
 responsibility Documents academic-writing for this repository.
 upstream design ../canonical/skills.md skill canon registry
 upstream design structure-planning.md reusable document structure contract
-upstream design prose-reasoning-graph.md prose graph diagnostics and rewrite handoff overlay
+upstream design prose-reasoning-graph.md claim support and source-based reasoning review
 upstream design ../../CONTAINER_OPERATIONS.md TeX devcontainer tooling boundary
 downstream implementation ../../.codex/personal/skills/academic-writing/SKILL.md Codex skill shim
 @dependency-end

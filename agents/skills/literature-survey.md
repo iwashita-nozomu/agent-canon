@@ -4,7 +4,7 @@
 contract skill
 responsibility Documents literature-survey for this repository.
 upstream design ../canonical/skills.md skill canon registry
-upstream design prose-reasoning-graph.md prose graph claim and evidence handoff overlay
+upstream design prose-reasoning-graph.md claim support and source-based reasoning review
 @dependency-end
 -->
 

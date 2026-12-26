@@ -209,15 +209,15 @@ skill_families:
       stage_policy: active
       reason: reader-facing report, decision brief, or evidence summary is in scope
   - id: prose-reasoning-graph
-    purpose: Convert prose into a SQLite-backed structure graph under an explicit external runtime, diagnose discourse/argument/evidence/experiment gaps, explain findings, and emit writing-skill handoff packets without source-tree or HOME cache fallback.
+    purpose: Trace claims to their sources and explain gaps in reasoning or reader flow.
     canonical_doc: agents/skills/prose-reasoning-graph.md
     shim: .codex/personal/skills/prose-reasoning-graph/SKILL.md
     discovery:
       name: prose-reasoning-graph
-      description: "Analyze prose structure, claims and evidence with SQLite."
+      description: "Review claims, evidence and logical structure in the source text. Diagram links when useful."
     routing:
       stage_policy: deferred
-      reason: prose structure graphing, diagnostics, or rewrite handoff is in scope
+      reason: inspect how a claim follows from the cited passages and assumptions
   - id: structure-planning
     purpose: Resolve missing or unsettled structure for a requested document or artifact; reuse an adequate outline for bounded edits.
     canonical_doc: agents/skills/structure-planning.md
@@ -266,15 +266,15 @@ skill_families:
       name: code-decomposition
       description: "Choose code placement, module boundaries and consolidation."
   - id: refactor-loop
-    purpose: Simplify responsibilities across implementations and consumers while preserving required behavior.
+    purpose: Simplify a system by tracing what each part contributes to the required outcome.
     canonical_doc: agents/skills/refactor-loop.md
     shim: .codex/personal/skills/refactor-loop/SKILL.md
     discovery:
       name: refactor-loop
-      description: "Refactor repository structure, merge duplicate logic and remove obsolete code."
+      description: "Simplify code, configuration, workflows and docs. Trace what can be removed or shared."
     routing:
       stage_policy: active
-      reason: the task changes responsibility boundaries or retires duplicate implementations
+      reason: the task simplifies a system, removes unused work or merges shared decisions
   - id: grilling
     purpose: Route an explicit, read-only design-tree interview that stress-tests a plan, decision, or idea before implementation.
     canonical_doc: agents/skills/grilling.md

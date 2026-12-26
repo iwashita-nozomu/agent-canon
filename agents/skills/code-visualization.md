@@ -6,7 +6,7 @@ upstream design ../canonical/skills.md skill canon registry
 upstream design dependency-analysis.md dependency graph and function-call evidence
 upstream design ../../documents/tools/formal_proof.md proof evidence for algorithm charts
 upstream design refactor-loop.md architecture and responsibility-map evidence
-upstream design prose-reasoning-graph.md shared graph projection contract
+upstream design prose-reasoning-graph.md claim support and source-based reasoning review
 upstream design html-output.md browser-readable rendering route
 upstream design README.md external Skill selection and installation boundary
 downstream implementation ../../.codex/personal/skills/code-visualization/SKILL.md exposes the skill to Codex.

@@ -1,6 +1,6 @@
 ---
 name: refactor-loop
-description: "Refactor repository structure, merge duplicate logic and remove obsolete code."
+description: "Simplify code, configuration, workflows and docs. Trace what can be removed or shared."
 ---
 
 <!--

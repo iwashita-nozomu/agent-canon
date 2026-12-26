@@ -22,7 +22,7 @@ and the [task workflow](../skills/codex-task-workflow.md) for delivery.
 
 1. [責務と依存](../skills/code-decomposition.md)から置き場所を決め、既存経路を再利用します。
 2. 利用側を同じ定義に揃え、必要な配布物を正本から再生成します。依存関係が変われば[依存宣言](../../documents/design/dependency-manifest-design.md)を更新します。
-3. 旧実装・不要な引数・専用補助を退役させ、[差分](../skills/change-review.md#procedure)から冗長処理と利用側の退行を確認します。
+3. [不要になった依存まで整理](../skills/refactor-loop.md#移行と確認)し、[利用側から差分](../skills/change-review.md#procedure)を見直します。
 4. [元の成果を確認](CODEX_COMPLETION.md#6-validation)し、テストの失敗は[入力・API・独立 oracle](../skills/test-design.md)を分けます。
 
 ### Return from a repair detour

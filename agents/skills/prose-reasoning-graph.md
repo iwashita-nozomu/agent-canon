@@ -11,14 +11,12 @@ downstream implementation ../../.codex/personal/skills/prose-reasoning-graph/SKI
 @dependency-end
 -->
 
-Read the source text and the cited evidence. Check the selected question
-directly: claim support, missing reasoning links, definitions, or reader flow.
-Use heading navigation or a scoped text search (`rg` or `git grep`) to find
-locations, not to decide whether an argument is sound. Cite section or line
-locations and separate verified gaps from uncertainty.
+Start with the question the text should answer. Follow its conclusion back
+through the reasoning to the assumptions and cited passages. Identify where a
+reader needs a definition, a supporting fact or a missing inference. Give the
+location, the effect on the conclusion and the evidence for the correction.
 
-Only draw a graph when it helps answer the selected question. Write a small
-Mermaid diagram or relationship list from verified passages. Keep the original
-text authoritative; no generated graph, database, or handoff is required.
-If a downstream writing or research skill needs the findings, pass only the
-relevant passages, relationships, and open questions.
+When the connections are easier to see as a diagram, map the verified passages
+and relations in Mermaid. The [optional vocabulary](../../documents/prose-reasoning-graph/dsl-spec.md)
+covers structured graph requests. Pass the relevant passages and findings to
+the selected [writing or review skill](README.md#task-skill-sets).

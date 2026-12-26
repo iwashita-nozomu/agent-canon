@@ -24,7 +24,7 @@ Use local instructions and reuse verified facts.
 - Before a repository change or resumption, identify the checkout and apply its branch rules. Read-only and Issue-only work needs no branch.
 - Use configured tools and transports. Protect credentials; never invent permission or add credentials to bypass authorization.
 - Preserve input contracts, memory safety and valid behavior. Change the agreed model, guarantees or acceptance criteria only with agreement.
-- Look for analogous cases and shared causes. Simplify the whole by reusing existing owners and retiring superseded copies.
+- Look for shared causes. Ask what each part contributes to the outcome. Keep one owner for the same decision and retire its redundant paths.
 - Judge progress by changes to the requested result, evidence or remaining uncertainty. Reuse ongoing work. When an attempt adds nothing, revisit the assumption or method and try a viable alternative. Continue independent work while waiting for a real dependency.
 - Verify through the normal entry point or appropriate derivation. Report only evidenced results and remaining gaps.
 <!-- common-end -->

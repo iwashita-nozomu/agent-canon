@@ -5,7 +5,7 @@ contract skill
 responsibility Owns experiment run identity, lifecycle state, reproducibility core, and explicit rerun/publication decisions without owning artifact files or report prose.
 upstream design ../canonical/skills.md skill canon registry
 upstream design structure-planning.md reusable experiment and report structure contract
-upstream design prose-reasoning-graph.md prose graph experiment-plan diagnostics overlay
+upstream design prose-reasoning-graph.md claim support and source-based reasoning review
 @dependency-end
 -->
 

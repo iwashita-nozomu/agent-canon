@@ -4,7 +4,7 @@
 contract agent-runtime
 responsibility Documents logic-gap-review for this repository.
 upstream design ../canonical/skills.md skill canon registry
-upstream design ../skills/prose-reasoning-graph.md prose graph logic diagnostic overlay
+upstream design ../skills/prose-reasoning-graph.md claim support and source-based reasoning review
 @dependency-end
 -->
 
