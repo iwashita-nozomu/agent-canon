@@ -1,110 +1,5 @@
 {
-  "activation_rules": [
-    {
-      "role": "researcher",
-      "when": "algorithm choice, internet lookup, or external verification is needed"
-    },
-    {
-      "role": "research_reviewer",
-      "when": "researcher is active"
-    },
-    {
-      "role": "experimenter",
-      "when": "task needs baseline measurement, repeated experiment runs, or empirical validation loops"
-    },
-    {
-      "role": "experiment_reviewer",
-      "when": "experimenter is active"
-    },
-    {
-      "role": "mathematical_correctness_reviewer",
-      "when": "a mathematical claim or implementation needs independent correctness review"
-    },
-    {
-      "role": "scheduler",
-      "when": "repo-changing task needs explicit execution planning before detailed design"
-    },
-    {
-      "role": "schedule_reviewer",
-      "when": "scheduler is active"
-    },
-    {
-      "role": "citation_evidence_reviewer",
-      "when": "paper-writing is active or the document is citation-dense, figure-dense, or claim-heavy and must prove source-to-claim traceability"
-    },
-    {
-      "role": "notation_definition_reviewer",
-      "when": "academic-writing is active or the document is symbol-dense, abbreviation-dense, or notation-heavy"
-    },
-    {
-      "role": "logic_gap_reviewer",
-      "when": "academic-writing is active or the document is claim-dense, citation-heavy, or inferentially complex"
-    },
-    {
-      "role": "infra_steward",
-      "when": "task touches CI, Docker, experiment runners, or platform automation"
-    },
-    {
-      "role": "infra_reviewer",
-      "when": "infra_steward is active"
-    },
-    {
-      "role": "project_reviewer",
-      "when": "task is comprehensive, repo-wide, workflow-heavy, has integration risk across code, docs, tools, and runtime, creates a pull request, completes a skill execution, initiates a release, or enters scheduled review"
-    },
-    {
-      "role": "terra",
-      "when": "multi-owner dependency closure, compaction/long-run/incomplete-handoff context reconstruction, or adversarial contradiction validation is evidenced"
-    },
-    {
-      "role": "docs_workflow_steward",
-      "when": "task touches workflow docs, agent canon, adapters, entrypoints, or large reader-facing documentation"
-    },
-    {
-      "role": "python_reviewer",
-      "when": "Python source, tests, or Python-facing behavior changes"
-    },
-    {
-      "role": "cpp_reviewer",
-      "when": "C or C++ source, headers, native tests, CMake files, or native-facing behavior changes"
-    },
-    {
-      "role": "test_designer",
-      "when": "after implementation establishes or repairs the owning mechanism, the parent records a concrete unresolved oracle, specification, regression, or failure-mode risk that static analysis, existing checkers, and targeted validation do not own"
-    },
-    {
-      "role": "report_reviewer",
-      "when": "task produces an experiment report, claim-heavy note, or other evidence-facing narrative output"
-    },
-    {
-      "role": "reproducibility_reviewer",
-      "when": "research perspective review pack is requested for provenance, rerunability, or environment evidence"
-    },
-    {
-      "role": "scientific_computing_reviewer",
-      "when": "research perspective review pack is requested for workflow, automation, or prototype discipline"
-    },
-    {
-      "role": "benchmark_reviewer",
-      "when": "research perspective review pack is requested for benchmark fairness, confounders, or case-mix review"
-    },
-    {
-      "role": "artifact_reviewer",
-      "when": "research perspective review pack is requested for artifact completeness or rerun package review"
-    },
-    {
-      "role": "fair_data_reviewer",
-      "when": "research perspective review pack is requested for metadata, naming, or reuse review"
-    },
-    {
-      "role": "ml_science_reviewer",
-      "when": "research perspective review pack is requested for assumptions, limitations, uncertainty, or reader-facing reporting"
-    },
-    {
-      "role": "skill_evaluator",
-      "when": "explicit empirical skill evaluation is requested with one frozen Scenario Packet"
-    }
-  ],
+  "role_selection": "agents/task_catalog.yaml#review_activation_policy",
   "always_on_roles": [
     {
       "codex_agents": [
@@ -213,7 +108,7 @@
           "design_review"
         ],
         "mode": "artifacts_only",
-        "notes": "The design reviewer independently checks the detailed design document, implementation readiness, Design Side-Effect Map, identifier naming plan, and whether existing code, naming, and writing style are being followed. This is the most important pre-implementation review gate."
+        "notes": "Check whether the design covers the requested behavior and effects on callers. Use the existing design evidence."
       }
     },
     {
@@ -261,7 +156,7 @@
           "test_plan"
         ],
         "mode": "artifacts_only",
-        "notes": "The test designer returns an activation decision first and is activated only after the owning production design or algorithm contract and implementation mechanism are established or repaired, when a concrete unresolved oracle, specification, regression, or failure-mode risk remains outside static analysis, existing checkers, and targeted validation."
+        "notes": "Design cases for the unresolved risks selected by the test design policy."
       }
     },
     {
@@ -313,7 +208,7 @@
           "change_review"
         ],
         "mode": "artifacts_only",
-        "notes": "The implementation reviewer is the single owning review dispatch. It performs one initial review per candidate epoch, emits stable blocking finding IDs separately from advisory notes, and after repair runs only a focused recheck of addressed blockers and invalidated evidence. Python/C++ reviewers validate distinct selected claims and do not create duplicate full-review workflows."
+        "notes": "Report reachable defects separately from advice. Recheck affected evidence after a repair."
       }
     },
     {
@@ -337,7 +232,7 @@
           "final_review"
         ],
         "mode": "artifacts_only",
-        "notes": "The final reviewer is the terminal ship gate for the current candidate epoch. It reads the stable open blocker set and selected validation result, does not restart broad review, and approves or hands back when blockers and unresolved request clauses are zero. Advisory improvements are separate work."
+        "notes": "Assess unresolved requirements and blocking findings against the requested outcome."
       }
     },
     {
@@ -376,7 +271,7 @@
           "retrospective"
         ],
         "mode": "artifacts_only",
-        "notes": "Audit closeout records the requested outcome, actual validation and delivery results, workflow monitoring, agent evaluation, and retrospective evidence. The auditor confirms unresolved request clauses and blocking findings are accounted for, selected validation results are accurate, focused rechecks are complete when selected, required diff-check evidence is present when selected, and workflow-monitoring plus evaluation feedback are resolved."
+        "notes": "Report the requested outcome, its evidence and material gaps. Use existing records."
       }
     }
   ],
@@ -800,343 +695,7 @@
       ]
     }
   ],
-  "handoffs": [
-    {
-      "from": "manager",
-      "gate": "intent, acceptance criteria, and scope package is written",
-      "to": "manager_reviewer"
-    },
-    {
-      "from": "manager_reviewer",
-      "gate": "management review feedback is resolved or escalated",
-      "to": "manager"
-    },
-    {
-      "from": "manager",
-      "gate": "research is required and intake package is approved",
-      "to": "researcher"
-    },
-    {
-      "from": "manager",
-      "gate": "requirements package is approved and execution planning can begin",
-      "to": "scheduler"
-    },
-    {
-      "from": "manager",
-      "gate": "task touches CI, experiments, docker, or platform automation and intake package is approved",
-      "to": "infra_steward"
-    },
-    {
-      "from": "manager",
-      "gate": "repo-wide or comprehensive integration review is required and intake package is approved",
-      "to": "project_reviewer"
-    },
-    {
-      "from": "terra",
-      "gate": "cross-owner evidence is reconstructed, owner closure and context capsule are recorded, and the handback is accepted, rejected, or escalated; unresolved findings return to the Sol parent",
-      "to": "manager"
-    },
-    {
-      "from": "project_reviewer",
-      "gate": "project review findings are recorded or escalated",
-      "to": "manager"
-    },
-    {
-      "from": "manager",
-      "gate": "task touches workflow docs, agent canon, adapters, or runtime entrypoints and intake package is approved",
-      "to": "docs_workflow_steward"
-    },
-    {
-      "from": "docs_workflow_steward",
-      "gate": "docs-workflow findings are recorded or escalated",
-      "to": "manager"
-    },
-    {
-      "from": "manager",
-      "gate": "research perspective review pack is requested and evidence is ready",
-      "to": "reproducibility_reviewer"
-    },
-    {
-      "from": "manager",
-      "gate": "research perspective review pack is requested and evidence is ready",
-      "to": "scientific_computing_reviewer"
-    },
-    {
-      "from": "manager",
-      "gate": "research perspective review pack is requested and evidence is ready",
-      "to": "benchmark_reviewer"
-    },
-    {
-      "from": "manager",
-      "gate": "research perspective review pack is requested and evidence is ready",
-      "to": "artifact_reviewer"
-    },
-    {
-      "from": "manager",
-      "gate": "research perspective review pack is requested and evidence is ready",
-      "to": "fair_data_reviewer"
-    },
-    {
-      "from": "manager",
-      "gate": "research perspective review pack is requested and evidence is ready",
-      "to": "ml_science_reviewer"
-    },
-    {
-      "from": "researcher",
-      "gate": "research notes are ready",
-      "to": "research_reviewer"
-    },
-    {
-      "from": "research_reviewer",
-      "gate": "research review feedback is resolved or escalated",
-      "to": "researcher"
-    },
-    {
-      "from": "researcher",
-      "gate": "research is approved or escalated",
-      "to": "manager"
-    },
-    {
-      "from": "designer",
-      "gate": "detailed design is approved and a baseline or validation protocol is defined",
-      "to": "experimenter"
-    },
-    {
-      "from": "experimenter",
-      "gate": "experiment log is ready",
-      "to": "experiment_reviewer"
-    },
-    {
-      "from": "experimenter",
-      "gate": "report draft, report-facing results, or claim-heavy narrative is ready",
-      "to": "report_reviewer"
-    },
-    {
-      "from": "experiment_reviewer",
-      "gate": "experiment review feedback is resolved or escalated",
-      "to": "experimenter"
-    },
-    {
-      "from": "manager",
-      "gate": "the mathematical claim and its relevant sources are identified for review",
-      "to": "mathematical_correctness_reviewer"
-    },
-    {
-      "from": "mathematical_correctness_reviewer",
-      "gate": "equation/code correspondence and math write scope are accepted or a separate non-math handoff is recorded",
-      "to": "manager"
-    },
-    {
-      "from": "report_reviewer",
-      "gate": "report review feedback is resolved or escalated",
-      "to": "implementer"
-    },
-    {
-      "from": "experimenter",
-      "gate": "baseline findings or validation feedback are approved or escalated",
-      "to": "implementer"
-    },
-    {
-      "from": "reproducibility_reviewer",
-      "gate": "reproducibility perspective findings are recorded or escalated",
-      "to": "manager"
-    },
-    {
-      "from": "scientific_computing_reviewer",
-      "gate": "scientific computing perspective findings are recorded or escalated",
-      "to": "manager"
-    },
-    {
-      "from": "benchmark_reviewer",
-      "gate": "benchmark perspective findings are recorded or escalated",
-      "to": "manager"
-    },
-    {
-      "from": "artifact_reviewer",
-      "gate": "artifact perspective findings are recorded or escalated",
-      "to": "manager"
-    },
-    {
-      "from": "fair_data_reviewer",
-      "gate": "fair data perspective findings are recorded or escalated",
-      "to": "manager"
-    },
-    {
-      "from": "ml_science_reviewer",
-      "gate": "ml science perspective findings are recorded or escalated",
-      "to": "manager"
-    },
-    {
-      "from": "scheduler",
-      "gate": "execution plan is ready",
-      "to": "schedule_reviewer"
-    },
-    {
-      "from": "schedule_reviewer",
-      "gate": "plan review feedback is resolved or escalated",
-      "to": "scheduler"
-    },
-    {
-      "from": "scheduler",
-      "gate": "execution plan is approved or escalated",
-      "to": "manager"
-    },
-    {
-      "from": "infra_steward",
-      "gate": "infra notes are ready",
-      "to": "infra_reviewer"
-    },
-    {
-      "from": "infra_reviewer",
-      "gate": "infra review feedback is resolved or escalated",
-      "to": "infra_steward"
-    },
-    {
-      "from": "infra_steward",
-      "gate": "infra plan is approved or escalated",
-      "to": "manager"
-    },
-    {
-      "from": "manager",
-      "gate": "approved research and execution plan inputs are attached",
-      "to": "designer"
-    },
-    {
-      "from": "designer",
-      "gate": "detailed design brief is ready",
-      "to": "design_reviewer"
-    },
-    {
-      "from": "design_reviewer",
-      "gate": "detailed design review feedback is resolved or escalated",
-      "to": "designer"
-    },
-    {
-      "from": "design_reviewer",
-      "gate": "detailed design review is approved and the document is ready for top-down readthrough",
-      "to": "document_flow_reviewer"
-    },
-    {
-      "from": "document_flow_reviewer",
-      "gate": "document flow review is approved and the paper draft is ready for citation and evidence tracing",
-      "to": "citation_evidence_reviewer"
-    },
-    {
-      "from": "citation_evidence_reviewer",
-      "gate": "citation-evidence review is approved and the document is ready for notation review",
-      "to": "notation_definition_reviewer"
-    },
-    {
-      "from": "citation_evidence_reviewer",
-      "gate": "citation-evidence review feedback is resolved or escalated",
-      "to": "designer"
-    },
-    {
-      "from": "document_flow_reviewer",
-      "gate": "document flow review is approved and the document is ready for notation review",
-      "to": "notation_definition_reviewer"
-    },
-    {
-      "from": "document_flow_reviewer",
-      "gate": "document flow review is approved and the document is ready for direct logic-gap review when notation review is not required",
-      "to": "logic_gap_reviewer"
-    },
-    {
-      "from": "notation_definition_reviewer",
-      "gate": "notation review is approved and the document is ready for logic-gap review",
-      "to": "logic_gap_reviewer"
-    },
-    {
-      "from": "notation_definition_reviewer",
-      "gate": "notation review feedback is resolved or escalated",
-      "to": "designer"
-    },
-    {
-      "from": "logic_gap_reviewer",
-      "gate": "logic-gap review feedback is resolved or escalated",
-      "to": "designer"
-    },
-    {
-      "from": "implementer",
-      "gate": "implementation mechanism is established or repaired and the parent records a concrete unresolved oracle, specification, regression, or failure-mode risk not owned by static analysis, existing checkers, or targeted validation",
-      "to": "test_designer"
-    },
-    {
-      "from": "designer",
-      "gate": "detailed design, document flow, notation, and logic-gap reviews are approved or escalated",
-      "to": "implementer"
-    },
-    {
-      "from": "implementer",
-      "gate": "code change is ready for empirical validation",
-      "to": "experimenter"
-    },
-    {
-      "from": "implementer",
-      "gate": "one implementation chunk is ready for checkpoint review, not user-facing completion",
-      "to": "change_reviewer"
-    },
-    {
-      "from": "implementer",
-      "gate": "python or test changes are ready for code-quality review",
-      "to": "python_reviewer"
-    },
-    {
-      "from": "implementer",
-      "gate": "C, C++, header, native build, or native test changes are ready for code-quality review",
-      "to": "cpp_reviewer"
-    },
-    {
-      "from": "change_reviewer",
-      "gate": "implementation feedback resolved or escalated",
-      "to": "implementer"
-    },
-    {
-      "from": "python_reviewer",
-      "gate": "python review feedback is resolved or escalated",
-      "to": "implementer"
-    },
-    {
-      "from": "cpp_reviewer",
-      "gate": "C++ review feedback is resolved or escalated",
-      "to": "implementer"
-    },
-    {
-      "from": "implementer",
-      "gate": "implementation complete, self-check done, and every active request clause has mapped product evidence or explicit deferral",
-      "to": "final_reviewer"
-    },
-    {
-      "from": "final_reviewer",
-      "gate": "final review feedback is resolved or escalated",
-      "to": "implementer"
-    },
-    {
-      "from": "implementer",
-      "gate": "final review feedback resolved, final self-check done, and review finding incorporation evidence recorded",
-      "to": "verifier"
-    },
-    {
-      "from": "verifier",
-      "gate": "required checks executed and recorded",
-      "to": "auditor"
-    },
-    {
-      "from": "implementer",
-      "gate": "implementation is complete and ready for project review",
-      "to": "project_reviewer"
-    },
-    {
-      "from": "final_reviewer",
-      "gate": "implementation ready for project integration assessment",
-      "to": "project_reviewer"
-    },
-    {
-      "from": "experimenter",
-      "gate": "experimental results ready for project integration assessment",
-      "to": "project_reviewer"
-    }
-  ],
+  "handoff_owner": "agents/COMMUNICATION_PROTOCOL.md#handoff-packet",
   "validation_owner": "agents/canonical/CODEX_COMPLETION.md#6-validation",
   "specialist_roles": [
     {
@@ -1302,7 +861,7 @@
       "write_policy": {
         "allowed_artifacts": [],
         "mode": "artifacts_only",
-        "notes": "Execution planning stays in the report bundle and must assign explicit stage owners, review separation, and subagent activation before detailed design begins."
+        "notes": "When a plan is requested, identify the dependencies that determine the order of work."
       }
     },
     {
@@ -1325,7 +884,7 @@
           "schedule_review"
         ],
         "mode": "artifacts_only",
-        "notes": "The schedule reviewer checks execution order, reviewer separation, milestone realism, explicit stage activation, and sequencing risk. It must remain distinct from the design reviewer."
+        "notes": "Review sequencing risks and dependencies in the selected plan."
       }
     },
     {
@@ -1762,7 +1321,7 @@
           "skill_evaluation"
         ],
         "mode": "artifacts_only",
-        "notes": "The skill evaluator returns only the fixed observed report grammar as an artifact; the parent stores it in agent_evaluation.md, scores it, owns iteration and convergence decisions, and finalizes feedback_actions_resolved and learning_capture_complete outside evaluator context."
+        "notes": "Return observations for the assigned scenario. The parent evaluates them independently."
       }
     },
     {

@@ -13,8 +13,9 @@ upstream design ../internal-routines/verification-result-structuring.md common w
 
 ## Procedure
 
-Read requested files and diff even when read-only. Trace affected behavior, consumers and generated views to source; compare requirements and [conventions](../../documents/conventions/README.md). For each suspected defect, show reachable input, introducing change and caller effect.
-Check redundant guards/wrappers/paths and numerical changes against governing equations; the implementer removes [unsupported stabilization](computational-optimization.md#remove-unsupported-stabilization) and unused state. Establish generated-code equivalence before reviewing control flow, names, ownership and readability. Cite diff and [source evidence](dependency-analysis.md#interpretation).
+Read the requested files and diff, including in read-only sessions. Trace the affected callers and generated views back to their source. Compare it with the request and [applicable conventions](../../documents/conventions/README.md). For a new requirement, identify the failure it prevents and check where it applies. Report duplicate decisions and unintended restrictions with a concrete example and their impact.
+
+For numerical changes, check the governing equations. The implementer removes [unsupported stabilization](computational-optimization.md#remove-unsupported-stabilization) during implementation.
 
 
 ## Naming review

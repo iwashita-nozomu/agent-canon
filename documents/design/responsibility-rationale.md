@@ -29,15 +29,11 @@ A responsibility applies only when the requested or changed behavior can reach t
 
 ## Skill procedure derivation
 
-Keep common constraints in their common owner and reusable procedures in the existing owning Skill. Derive the next action, observation, decision, branch, recovery and completion from the actual conditions; do not introduce a fixed schema or a new Skill per rule. Availability is not activation. A selected host Skill owns its procedure and installation/discovery; AgentCanon owns only its local input, result and acceptance boundary, not a copy or catalog entry.
-
-For a material procedure change, record the premise and why it justifies the affected branch/order/check in the existing design. Before removing a requirement, identify the guarantee and its existing owner or the lack of a reachable failure. Keep a short operational reason next to the decision; link to the derivation. Distinguish static, reasoned and observed evidence, preserve authority and safety, and apply [KISS/YAGNI](../conventions/software-engineering-principles.md#sep-06-kiss). Wording-only edits and ordinary use do not require design-history work.
-
-For a tool in the [shared runtime](../../agents/skills/agent-canon-bootstrap.md#command-shape) needing writes, use a task-specific path in that runtime via the invocation's setting. Source and private-home mounts may be read-only. This does not change native project paths or set a global cache rule.
+[Instruction revision](../../agents/skills/empirical-prompt-tuning.md#workflow) owns changes to shared guidance. A rule belongs where the decision is made. Callers link to that decision and supply any local inputs. For example, the installer sets tool defaults and the task skill describes the operation that uses them.
 
 ## Evidence-based instruction revision
 
-Evaluate a candidate before adoption, retain the incumbent on insufficient evidence or regression, and freeze the selected revision before independent evaluation. Changes in score for identical output are execution variability. Evidence used for revisions is selection data, even when called a holdout or supplied by a different reviewer ([#1586](https://github.com/iwashita-nozomu/agent-canon/issues/1586)). Respect existing evaluation and approval boundaries.
+For an empirical comparison, freeze the candidate before independent evaluation. Changes in score for identical output are execution variability. Evidence used for revisions is selection data, even when called a holdout or supplied by a different reviewer ([#1586](https://github.com/iwashita-nozomu/agent-canon/issues/1586)). Respect existing evaluation and approval boundaries.
 
 [Rethinking Self-Evolving Agent Skills](https://arxiv.org/html/2608.02636v1) motivates incumbent retention and the independent split. [ACE](https://arxiv.org/html/2510.04618v1), [MCE](https://arxiv.org/html/2601.21557v1) and [Write, Execute, Refine](https://arxiv.org/html/2608.17587v1) motivate local edits, reusing task records and contrasting comparable traces when available. They do not establish improved AgentCanon performance or require model training, paired runs, fixed teams or search budgets.
 

@@ -17,4 +17,4 @@ upstream design ../../documents/design/entrypoint-owner-map.md root entrypoint r
 
 ## Cross-surface work
 
-Apply [task execution](codex-task-workflow.md) to each responsibility, with migration and retirement. Divide by actual dependencies: sequence dependent changes, [delegate](subagent-bootstrap.md) independent work, and verify both individual guarantees and their interaction through public entry points.
+Apply [task execution](codex-task-workflow.md) once across the requested outcomes. Group changes by shared cause, follow actual dependencies and verify how the affected parts work together. Use [delegation](agent-orchestration.md#delegation-selection) where it adds independent value.
