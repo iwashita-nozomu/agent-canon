@@ -1,7 +1,6 @@
 // @dependency-start
 // contract implementation
 // responsibility Captures bounded, redacted prompt evidence without side effects.
-// upstream implementation ./hook_safety.rs owns shared Python Unicode 15 word boundaries for secret patterns.
 // upstream implementation ./python_json.rs owns Python-compatible strings and JSON values.
 // downstream implementation ../tests/prompt_capture_native.rs checks frozen CPython 3.12.3 results.
 // downstream implementation eval_accumulation_check.rs validates redacted behavior-event excerpts
@@ -9,7 +8,7 @@
 // @dependency-end
 //! Pure prompt redaction and bounded prompt evidence capture.
 
-use crate::hook_safety::PYTHON_15_WORD_CHAR;
+const PYTHON_15_WORD_CHAR: &str = r"[\p{Age:15.0}&&[\pL\pN_]]";
 use crate::python_json::{JsonObject, JsonString, JsonValue};
 use regex::Regex;
 use sha2::{Digest, Sha256};

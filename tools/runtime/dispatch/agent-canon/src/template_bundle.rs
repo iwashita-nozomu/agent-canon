@@ -1338,50 +1338,6 @@ fn codex_markdown(
     Ok(text.into_bytes())
 }
 
-fn codex_hook_configuration(source: &[u8]) -> BundleResult<Vec<u8>> {
-    const EVENTS: [&str; 2] = ["UserPromptSubmit", "PostToolUse"];
-    let mut value: Value = serde_json::from_slice(source)
-        .map_err(|_| bundle_error("canonical hook configuration is invalid"))?;
-    let hooks = value
-        .as_object_mut()
-        .and_then(|root| root.get_mut("hooks"))
-        .and_then(Value::as_object_mut)
-        .ok_or_else(|| bundle_error("canonical active hook events changed"))?;
-    let keys = hooks.keys().map(String::as_str).collect::<BTreeSet<_>>();
-    if keys != EVENTS.into_iter().collect() {
-        return Err(bundle_error("canonical active hook events changed"));
-    }
-    for event in EVENTS {
-        let groups = hooks
-            .get_mut(event)
-            .and_then(Value::as_array_mut)
-            .filter(|groups| !groups.is_empty())
-            .ok_or_else(|| bundle_error(format!("canonical hook groups are missing: {event}")))?;
-        for group in groups {
-            let hooks = group
-                .as_object_mut()
-                .and_then(|group| group.get_mut("hooks"))
-                .and_then(Value::as_array_mut)
-                .ok_or_else(|| bundle_error(format!("canonical hook group is invalid: {event}")))?;
-            for hook in hooks {
-                if hook.get("type").and_then(Value::as_str) != Some("command") {
-                    return Err(bundle_error(format!(
-                        "canonical hook command is invalid: {event}"
-                    )));
-                }
-                let command = format!("agent-canon codex-hook {event}");
-                hook.as_object_mut()
-                    .ok_or_else(|| {
-                        bundle_error(format!("canonical hook command is invalid: {event}"))
-                    })?
-                    .insert("command".to_owned(), Value::String(command));
-            }
-        }
-    }
-    let projected = json!({"hooks": hooks.clone()});
-    json_bytes(&projected)
-}
-
 fn codex_skill_frontmatter(content: &[u8], skill: &str) -> BundleResult<Vec<u8>> {
     let content = std::str::from_utf8(content).map_err(|_| {
         bundle_error(format!(
@@ -1474,16 +1430,6 @@ fn codex_user_payload(
         }
         if entry.path == "ROOT_AGENTS.md" {
             root_guidance = Some(content);
-            continue;
-        }
-        if entry.path == ".codex/hooks.json" {
-            project(
-                "hooks/hooks.json",
-                codex_hook_configuration(&content)?,
-                "100644",
-                &mut payload,
-                &mut payload_modes,
-            )?;
             continue;
         }
         if entry.path.starts_with(".codex/agents/") {
@@ -1595,7 +1541,7 @@ fn codex_user_payload(
             "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
             "name": "agent-canon",
             "version": "0.1.0",
-            "description": "AgentCanon user-scoped agents, guidance, skills, and trusted-project hooks."
+            "description": "AgentCanon user-scoped agents, guidance, and skills."
         }))?,
         "100644",
         &mut payload,
@@ -2125,10 +2071,9 @@ fn verify_codex_user_bundle_inner(root: &Path) -> BundleResult<Value> {
             "Codex user bundle files differ from its manifest",
         ));
     }
-    const REQUIRED: [&str; 7] = [
+    const REQUIRED: [&str; 6] = [
         "bootstrap.sh",
         "bootstrap/host/lifecycle/entrypoint.sh",
-        "hooks/hooks.json",
         "plugin.json",
         CODEX_MARKETPLACE,
         "skills/agent-canon-bootstrap/SKILL.md",

@@ -7,10 +7,6 @@ responsibility Documents Codex Project Setup for this repository.
 upstream implementation ./config.toml project-scoped Codex settings
 upstream design ../agents/task_catalog.yaml workflow selection and role candidates
 upstream design ../agents/canonical/CODEX_SUBAGENTS.md subagent routing
-downstream implementation ./hooks.json project-local hook declarations
-downstream implementation ../tools/runtime/dispatch/agent-canon/src/hook_dispatcher.rs owns the in-process active lifecycle contract
-downstream implementation ../tools/runtime/dispatch/agent-canon/src/hook_safety.rs owns pure secret and destructive-Git leaves
-downstream design ../tools/runtime/dispatch/agent-canon/src/hook_dispatcher.rs RETIRED_HOOK_ROUTES assigns former child routes to explicit owners
 @dependency-end
 -->
 
@@ -20,7 +16,6 @@ downstream design ../tools/runtime/dispatch/agent-canon/src/hook_dispatcher.rs R
 
 - `config.toml`: プロジェクト設定とロール登録。
 - `agents/*.toml`: Codex が読む生成済みロール定義（generated view）。
-- `hooks.json`: プロジェクトの hook 宣言。
 
 共通入口は [AGENTS.md](../AGENTS.md)、手順の選択は
 [Codex Workflow](../agents/canonical/CODEX_WORKFLOW.md)、担当の選択・権限・引継ぎは
@@ -41,13 +36,10 @@ downstream design ../tools/runtime/dispatch/agent-canon/src/hook_dispatcher.rs R
 
 [Capacity And Lifecycle](../agents/canonical/CODEX_SUBAGENTS.md#capacity-and-lifecycle) に従い、確認時は設定上の上限と実効値を区別します。
 
-## Hook Context
+## Hook
 
-`hooks.json` は有効な `UserPromptSubmit` と受動的な `PostToolUse` を宣言します。実行・GPU割当・実験結果の転送は行いません。
-[`HOOK_EVENT_CONTRACTS`](../tools/runtime/dispatch/agent-canon/src/hook_dispatcher.rs) が
-有効・無効イベント、matcher、失敗時の扱いとログ方針の正本です。
-廃止経路の引継ぎ先は同ファイルの `RETIRED_HOOK_ROUTES` を確認します。
-操作前後の実効定義は [Native Readback](#native-readback) で確認できます。
+AgentCanon独自Hookは配布・登録しません。Codex標準の権限・サンドボックスとRTKは維持します。
+旧版から更新後も入力が遮断される場合は、Codexの `/hooks` で旧AgentCanon定義の配布元を確認し、該当する旧定義だけを取り除いて新しいセッションを開始してください。
 
 ## Model Settings
 
@@ -69,10 +61,8 @@ model_reasoning_effort = "persistent"
 
 ## Native Readback
 
-`.codex/config.toml` owns the project agent registry, and `hooks.json` owns the
-active hook declarations. Read back only the changed surface:
+`.codex/config.toml` owns the project agent registry.
 
 ```bash
 tools/bin/agent-canon evaluate-codex-agent-roles --root . --check-role-views
-tools/bin/agent-canon codex-hook --contract
 ```

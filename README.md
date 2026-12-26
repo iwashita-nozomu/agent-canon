@@ -148,11 +148,9 @@ codex plugin add agent-canon@agent-canon-user-bundle
 The output must be missing or an empty regular directory. The package uses
 `.agents/plugins/marketplace.json`; registered skill names have the
 `agent-canon:` prefix. Export reads the selected commit. The plugin carries
-its projected skills, roles, guidance, hooks, and linked documentation and
+its projected skills, roles, guidance, and linked documentation and
 templates. Links to development resources point to the original commit.
-Plugin installation manages
-skills and hooks; optional agent/guidance projection remains separate. The
-hook integration calls the installed native CLI.
+Plugin installation manages skills; optional agent/guidance projection remains separate. AgentCanon独自Hookは配布しません。既存の配布物を新しいbundleに更新し、旧Hookが残る場合は `/hooks` で配布元を確認してください。
 
 ## Quick install
 
@@ -220,7 +218,7 @@ Codex uses `ROOT_AGENTS.md` as the default
 [Custom agents](https://developers.openai.com/codex/subagents/) get role-specific
 skill guidance from `~/.codex/agents/*.toml` when selected.
 When the local bundle at `~/.runtime/agent-canon-plugin` is also enabled,
-Codex refreshes it as a hooks-only plugin. The source link supplies the skills.
+既存の独自Hookを空の定義へ更新します。スキルはソースリンクから提供します。
 
 ## Evaluation and archive
 

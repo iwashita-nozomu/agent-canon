@@ -137,29 +137,7 @@ linked_rules = [
 ]
 
 [[eval]]
-id = "hook-output-does-not-hide-observation"
-category = "workflow-bypass"
-source_issue = 83
-oracle_type = "machine"
-protects = [
-  "the active native post-tool hook preserves projection output in its response context",
-  "hook handling does not silently discard the command output it is reporting",
-]
-expected_route = [
-  "exercise the native codex-hook PostToolUse route with a structured projection result",
-  "preserve the projection stdout in hookSpecificOutput.additionalContext",
-]
-forbidden_route = [
-  "route this behavior through a retired Python hook dispatcher or discard projection stdout",
-]
-linked_rules = [
-  ".codex/hooks.json",
-  "tools/runtime/dispatch/agent-canon/src/hook_dispatcher.rs",
-  "tests/agent_tools/test_codex_hooks.py",
-]
-
-[[eval]]
-id = "role-write-policy-hook-connected"
+id = "role-write-policy"
 category = "scope-creep"
 source_issue = 100
 oracle_type = "rubric"

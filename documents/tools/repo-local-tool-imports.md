@@ -28,7 +28,7 @@ A focused promotion/retirement updates this disposition and the canonical [catal
 
 | Source | Canonical Path | Disposition |
 | ------ | -------------- | ----------- |
-| `scripts/audit/audit_log_schema.py` | retired | Removed with the unused standalone audit logger; active hook/Eval logs retain their native owners. |
+| `scripts/audit/audit_log_schema.py` | retired | Removed with the unused standalone audit logger; historical hook/Eval logs retain their native owners. |
 | `scripts/audit/audit_logger.py` | retired | Removed after confirming that only its own tests and catalog referred to it. |
 | `scripts/tools/create_design_template.py` | `tools/validation/documentation/authoring/create_design_template.py` | Retired as superseded by the canonical [design document template](../../templates/documents/design-document.template.md). |
 | `scripts/restructure_code_review_skill.py` | Source repository only | Not promoted because it rewrites one historical skill layout. AgentCanon legacy tool storage is retired. |

@@ -9,7 +9,6 @@
 # upstream design ../agents/task_catalog.yaml workflow family runtime budgets
 # upstream design ../agents/canonical/CODEX_SUBAGENTS.md Codex subagent routing
 # upstream design ../documents/runtime/runtime-profiles-and-check-matrix.md canonical validation trust boundary owner
-# downstream implementation ./hooks.json injects lifecycle hook context
 # downstream design ../agents/skills/tokens.md token-aware runtime modes
 # @dependency-end
 

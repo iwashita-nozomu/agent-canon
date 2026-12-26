@@ -1,7 +1,6 @@
 // @dependency-start
 // contract implementation
 // responsibility Validates Codex PostToolUse envelopes for passive observations.
-// downstream implementation ./hook_dispatcher.rs records passive tool observations.
 // downstream implementation ./subagent_selection.rs records collaboration outcomes.
 // @dependency-end
 //! Validates the official Codex PostToolUse envelope for passive telemetry.

@@ -16,7 +16,7 @@ upstream design ../../documents/design/responsibility-rationale.md existing-evid
 
 版と実際の記録を照合し、挙動は[同条件の評価](empirical-prompt-tuning.md#workflow)、費用は[トークン計測](tokens.md)で比較します。判断と根拠は既存記録へ。
 
-For a selected trace comparison, read only explicitly selected regular local hook event files from that task's authorized runtime, never a global session glob. Project completed invocations only (canonical UTC timestamps); repeated identical event IDs contribute once. Keep conflicts or absent trace data unmeasured. Output only the three analysis fields:
+For a selected historical trace comparison, read only explicitly selected regular local archived hook event files from that task's authorized runtime, never a global session glob. Project completed invocations only (canonical UTC timestamps); repeated identical event IDs contribute once. Keep conflicts or absent trace data unmeasured. Output only the three analysis fields:
 
 ```bash
 jq -c -s --arg key "$trace_key" --arg trace "$trace_id" '
