@@ -13,84 +13,57 @@ skill_families:
   # shims use .codex/personal/skills/_<name>/SKILL.md and stay owner-routed.
   - id: agent-orchestration
     purpose: Choose the owner of the whole request from the outcomes, shared causes and affected consumers.
-    canonical_doc: agents/skills/agent-orchestration.md
-    shim: .codex/personal/skills/agent-orchestration/SKILL.md
     discovery:
-      name: agent-orchestration
       description: "Select the workflow and skills from the whole request and its effects."
     routing:
       stage_policy: active
       reason: select owners for the requested outcomes
   - id: task-routing
     purpose: Resolve long proposed tool or skill names into short routing areas and compact commands.
-    canonical_doc: agents/skills/task-routing.md
-    shim: .codex/personal/skills/task-routing/SKILL.md
     discovery:
-      name: task-routing
       description: "Find skill, workflow or tool routes and fix routing gaps."
     routing:
       stage_policy: active
       reason: skill/tool routing architecture or route contract design is in scope
   - id: start-repository
     purpose: Start a template clone using the selected project’s README and setup entrypoints.
-    canonical_doc: agents/skills/start-repository.md
-    shim: .codex/personal/skills/start-repository/SKILL.md
     discovery:
-      name: start-repository
       description: "Set up a project from a template clone."
   - id: codex-task-workflow
     purpose: Deliver repository changes across the affected surfaces, including requested prototypes.
-    canonical_doc: agents/skills/codex-task-workflow.md
-    shim: .codex/personal/skills/codex-task-workflow/SKILL.md
     discovery:
-      name: codex-task-workflow
       description: "Implement features, fixes and prototypes across code, configuration and docs."
   - id: subagent-bootstrap
     purpose: Hand off and resume work with selected subagents using native collaboration.
-    canonical_doc: agents/skills/subagent-bootstrap.md
-    shim: .codex/personal/skills/subagent-bootstrap/SKILL.md
     discovery:
-      name: subagent-bootstrap
       description: "Launch or resume subagents, including requested Luna handoffs."
     routing:
       stage_policy: deferred
       reason: repo-changing implementation, patch, doc-edit, or explicit subagent execution requires write-capable handoff routing
   - id: change-review
     purpose: Review reachable behavior, tool findings and migration gaps against the request.
-    canonical_doc: agents/skills/change-review.md
-    shim: .codex/personal/skills/change-review/SKILL.md
     discovery:
-      name: change-review
       description: "Review changes and report tool findings by cause, impact and evidence."
     routing:
       stage_policy: active
       reason: review findings or implementation changes need findings-first review
   - id: python-review
     purpose: Review Python diffs with pyright, pytest, ruff, type-boundary awareness, API behavior, and OOP readability evidence when a Python diff already owns it.
-    canonical_doc: agents/skills/python-review.md
-    shim: .codex/personal/skills/python-review/SKILL.md
     discovery:
-      name: python-review
       description: "Review Python behavior, types, tests and API boundaries."
     routing:
       stage_policy: deferred
       reason: Python implementation review is in scope
   - id: cpp-review
     purpose: Review C and C++ diffs with build evidence, header-boundary awareness, and ownership checks.
-    canonical_doc: agents/skills/cpp-review.md
-    shim: .codex/personal/skills/cpp-review/SKILL.md
     discovery:
-      name: cpp-review
       description: "Review C/C++ changes, ABI, ownership and builds."
     routing:
       stage_policy: deferred
       reason: C or C++ changed-path evidence selects the native review route.
   - id: oop-type-design
     purpose: Write pre-implementation OOP designs with explicit types, invariants, state transitions, ownership, composition, and API/external boundaries.
-    canonical_doc: agents/skills/oop-type-design.md
-    shim: .codex/personal/skills/oop-type-design/SKILL.md
     discovery:
-      name: oop-type-design
       description: "Design types, interfaces and ownership before implementation."
     routing:
       stage_policy: active
@@ -103,238 +76,163 @@ skill_families:
           exclusive: true
   - id: result-artifact-writeout
     purpose: Write tool, hook, eval, skill, and experiment results as durable raw artifacts, summaries, and manifests without accidental overwrite.
-    canonical_doc: agents/skills/result-artifact-writeout.md
-    shim: .codex/personal/skills/result-artifact-writeout/SKILL.md
     discovery:
-      name: result-artifact-writeout
       description: "Save raw results and summaries for tools, reviews or evals."
     routing:
       stage_policy: active
       reason: raw results, reports, manifests, or accumulated evidence must be written out
   - id: result-visualize
     purpose: Design reusable result visualizations by binding each figure to explicit calculations, coverage rules, denominators, and chart geometry.
-    canonical_doc: agents/skills/result-visualize.md
-    shim: .codex/personal/skills/result-visualize/SKILL.md
     discovery:
-      name: result-visualize
       description: "Design reproducible plots and figure data."
     routing:
       stage_policy: active
       reason: result figure design, metric calculation, coverage denominator handling, or reusable visualization planning is in scope
   - id: issue-finding-report
     purpose: Turn AgentCanon-owned defects or structured evidence into investigative Issues and cohesive responsibility boundaries.
-    canonical_doc: agents/skills/issue-finding-report.md
-    shim: .codex/personal/skills/issue-finding-report/SKILL.md
     discovery:
-      name: issue-finding-report
       description: "Record AgentCanon defects and organize related issues."
     routing:
       stage_policy: active
       reason: a finding or related Issue set needs cause-qualified publication or responsibility reorganization
   - id: agent-log-analysis
     purpose: Trace agent behavior to recorded evidence and locate the owner of a requested repair.
-    canonical_doc: agents/skills/agent-log-analysis.md
-    shim: .codex/personal/skills/agent-log-analysis/SKILL.md
     discovery:
-      name: agent-log-analysis
       description: "Analyze logs and diagnose or repair agent workflows, collection and delivery."
     routing:
       stage_policy: active
       reason: skill/tool/workflow routing misses or selection coverage require runtime log analysis
   - id: agent-eval-accumulation
     purpose: Collect or repair accumulated AgentCanon eval evidence only when selected, using registered producers, family validation, and append-only archive reports.
-    canonical_doc: agents/skills/agent-eval-accumulation.md
-    shim: .codex/personal/skills/agent-eval-accumulation/SKILL.md
     discovery:
-      name: agent-eval-accumulation
       description: "Collect, repair and archive registered AgentCanon evals."
   - id: agent-canon-update
     purpose: Maintain and publish shared AgentCanon sources separately from local records.
-    canonical_doc: agents/skills/agent-canon-update.md
-    shim: .codex/personal/skills/agent-canon-update/SKILL.md
     discovery:
-      name: agent-canon-update
       description: "Update AgentCanon source, skills and distribution through a source PR."
     routing:
       stage_policy: active
       reason: Standalone AgentCanon source, bootstrap, runtime, eval, or source PR workflow is in scope
   - id: agent-canon-bootstrap
     purpose: Distribute AgentCanon instructions, skills, roles and the native CLI on the host.
-    canonical_doc: agents/skills/agent-canon-bootstrap.md
-    shim: .codex/personal/skills/agent-canon-bootstrap/SKILL.md
     discovery:
-      name: agent-canon-bootstrap
       description: "Install, update or remove AgentCanon host distribution."
     routing:
       stage_policy: active
       reason: AgentCanon host distribution is in scope
   - id: git-workflow
     purpose: Use Git to manage checkouts, integrate branches and preserve user changes.
-    canonical_doc: agents/skills/git-workflow.md
-    shim: .codex/personal/skills/git-workflow/SKILL.md
     discovery:
-      name: git-workflow
       description: "Manage Git checkouts, merge branches, resolve conflicts and clean worktrees."
     routing:
       stage_policy: active
       reason: a requested repository clone, branch reuse, origin/main merge, or reconstructibility cleanup operation is in scope
   - id: dependency-module-change
     purpose: Change dependencies through standard Git and the consumer's existing dependency and pin declarations.
-    canonical_doc: agents/skills/dependency-module-change.md
-    shim: .codex/personal/skills/dependency-module-change/SKILL.md
     discovery:
-      name: dependency-module-change
       description: "Publish dependency changes and update the consumer pin."
     routing:
       stage_policy: active
       reason: dependency source, gitlink, or consumer pin changes are in scope
   - id: pr-processing
     purpose: Process authorized GitHub Issue and PR operations; queue planning is conditional on candidate dependencies.
-    canonical_doc: agents/skills/pr-processing.md
-    shim: .codex/personal/skills/pr-processing/SKILL.md
     discovery:
-      name: pr-processing
       description: "Process authorized GitHub issues and pull requests."
     routing:
       stage_policy: active
       reason: pull request, merge queue, conflict repair, or issue triage processing is in scope
   - id: report-writing
     purpose: Draft reader-facing reports and evidence summaries while preserving claim grounding, limitations, and next actions.
-    canonical_doc: agents/skills/report-writing.md
-    shim: .codex/personal/skills/report-writing/SKILL.md
     discovery:
-      name: report-writing
       description: "Write reports, decision briefs and experiment summaries."
     routing:
       stage_policy: active
       reason: reader-facing report, decision brief, or evidence summary is in scope
   - id: prose-reasoning-graph
     purpose: Trace claims to their sources and explain gaps in reasoning or reader flow.
-    canonical_doc: agents/skills/prose-reasoning-graph.md
-    shim: .codex/personal/skills/prose-reasoning-graph/SKILL.md
     discovery:
-      name: prose-reasoning-graph
       description: "Review claims, evidence and logical structure in the source text. Diagram links when useful."
     routing:
       stage_policy: deferred
       reason: inspect how a claim follows from the cited passages and assumptions
   - id: structure-planning
     purpose: Resolve missing or unsettled structure for a requested document or artifact; reuse an adequate outline for bounded edits.
-    canonical_doc: agents/skills/structure-planning.md
-    shim: .codex/personal/skills/structure-planning/SKILL.md
     discovery:
-      name: structure-planning
       description: "Plan an outline, ownership or validation structure."
     routing:
       stage_policy: active
       reason: a usable outline is missing or a structural choice must be resolved before work
   - id: code-visualization
     purpose: Choose a diagram from its source and the relationship the reader needs to see.
-    canonical_doc: agents/skills/code-visualization.md
-    shim: .codex/personal/skills/code-visualization/SKILL.md
     discovery:
-      name: code-visualization
       description: "Draw architecture, dependencies, algorithm flowcharts and proof overlays."
     routing:
       stage_policy: active
       reason: Codex skill metadata selection or an explicit public skill id owns route activation; prose remains context evidence
   - id: html-output
     purpose: Produce polished browser-readable HTML artifacts only when HTML is explicit, including layout gates, optional ImageGen assets, and local/external browser server publication.
-    canonical_doc: agents/skills/html-output.md
-    shim: .codex/personal/skills/html-output/SKILL.md
     discovery:
-      name: html-output
       description: "Publish requested HTML pages, dashboards or previews."
     routing:
       stage_policy: active
       reason: explicit HTML or browser-readable output is in scope
   - id: test-design
     purpose: After the owning implementation mechanism exists, classify explicit unresolved oracle, specification, regression, or failure-mode risk beyond static analysis, existing checkers, and targeted validation.
-    canonical_doc: agents/skills/test-design.md
-    shim: .codex/personal/skills/test-design/SKILL.md
     discovery:
-      name: test-design
       description: "Design tests for remaining risks after implementation."
     routing:
       stage_policy: active
       reason: explicit unresolved oracle, specification, regression, or failure-mode risk remains after the owning implementation mechanism exists
   - id: code-decomposition
     purpose: Choose coherent boundaries for functions, types, files, and modules.
-    canonical_doc: agents/skills/code-decomposition.md
-    shim: .codex/personal/skills/code-decomposition/SKILL.md
     discovery:
-      name: code-decomposition
       description: "Choose code placement, module boundaries and consolidation."
   - id: refactor-loop
     purpose: Simplify a system by tracing what each part contributes to the required outcome.
-    canonical_doc: agents/skills/refactor-loop.md
-    shim: .codex/personal/skills/refactor-loop/SKILL.md
     discovery:
-      name: refactor-loop
       description: "Simplify code, configuration, workflows and docs. Trace what can be removed or shared."
     routing:
       stage_policy: active
       reason: the task simplifies a system, removes unused work or merges shared decisions
   - id: grilling
     purpose: Route an explicit, read-only design-tree interview that stress-tests a plan, decision, or idea before implementation.
-    canonical_doc: agents/skills/grilling.md
-    shim: .codex/personal/skills/grilling/SKILL.md
     discovery:
-      name: grilling
       description: "Use only on an explicit request to grill a plan or decision interactively."
     routing:
       stage_policy: active
       reason: user explicitly requests a read-only design-tree grilling interview
   - id: long-form-writing
     purpose: Write general explanatory repository prose for README, workflow, guide, migration, and specification responsibilities from existing sources, text, and brief structure notes.
-    canonical_doc: agents/skills/long-form-writing.md
-    shim: .codex/personal/skills/long-form-writing/SKILL.md
     discovery:
-      name: long-form-writing
       description: "Write README, design documents, specs and guides."
   - id: academic-writing
     purpose: Draft academic documents with claim mapping and notation, logic, and reader-flow review selected for actual document risks.
-    canonical_doc: agents/skills/academic-writing.md
-    shim: .codex/personal/skills/academic-writing/SKILL.md
     discovery:
-      name: academic-writing
       description: "Revise scholarly arguments, notation and evidence."
     routing:
       stage_policy: active
       reason: academic or scholarly writing raises a notation, logic, evidence, or reader-flow risk owned by this skill
   - id: paper-writing
     purpose: Draft or revise paper-style manuscripts with paper-specific section roles and citation/evidence trace; select independent review for material manuscript risks.
-    canonical_doc: agents/skills/paper-writing.md
-    shim: .codex/personal/skills/paper-writing/SKILL.md
     discovery:
-      name: paper-writing
       description: "Draft papers or theses and review citations and logic."
   - id: md-style-check
     purpose: Check Markdown formatting, heading structure, and link hygiene; use the changed document's owner for substantive meaning and invoke structural skills only when their applicability conditions identify a genuine structural decision.
-    canonical_doc: agents/skills/md-style-check.md
-    shim: .codex/personal/skills/md-style-check/SKILL.md
     discovery:
-      name: md-style-check
       description: "Format or check Markdown, math, Mermaid and links."
     routing:
       stage_policy: active
       reason: Markdown style, links, headings, or docs lint are in scope
   - id: document-canon-cleanup
     purpose: Find non-canonical documents and route edits to source canon instead of mirrors, generated evidence, or stale copies.
-    canonical_doc: agents/skills/document-canon-cleanup.md
-    shim: .codex/personal/skills/document-canon-cleanup/SKILL.md
     discovery:
-      name: document-canon-cleanup
       description: "Consolidate duplicate, stale and misplaced documentation."
     routing:
       stage_policy: active
       reason: Document-canon cleanup, stale docs, old docs, or generated-report/document inventory cleanup is in scope
   - id: parent-repository-audit
     purpose: Audit a complete parent tracked tree by canonical responsibility units and close findings through owner repair and readback.
-    canonical_doc: agents/skills/parent-repository-audit.md
-    shim: .codex/personal/skills/parent-repository-audit/SKILL.md
     discovery:
-      name: parent-repository-audit
       description: "Audit a repository that consumes AgentCanon."
     routing:
       stage_policy: active
@@ -347,101 +245,68 @@ skill_families:
         exclusive: true
   - id: dependency-analysis
     purpose: Trace a symptom or change through dependencies to its cause and effect.
-    canonical_doc: agents/skills/dependency-analysis.md
-    shim: .codex/personal/skills/dependency-analysis/SKILL.md
     discovery:
-      name: dependency-analysis
       description: "Diagnose failures, trace dependencies and guide stepwise debugging on request."
   - id: retention
     purpose: Plan retention, archive, externalization, or deletion of existing experiment results without owning execution or serialization.
-    canonical_doc: agents/skills/retention.md
-    shim: .codex/personal/skills/retention/SKILL.md
     discovery:
-      name: retention
       description: "Decide which experiment results to keep, archive or delete."
     routing:
       stage_policy: active
       reason: explicit retention planning for existing experiment results is in scope
   - id: experiment-lifecycle
     purpose: Run a single experiment protocol, then branch through review, rewrite, extra validation, or rerun.
-    canonical_doc: agents/skills/experiment-lifecycle.md
-    shim: .codex/personal/skills/experiment-lifecycle/SKILL.md
     discovery:
-      name: experiment-lifecycle
       description: "Plan, run, validate and interpret experiments."
     routing:
       stage_policy: active
       reason: experiment run, lifecycle, artifacts, results, or rerun workflow is in scope
   - id: experiment-review
     purpose: Review experiment topics for the project-owned execution entrypoint, GPU/JAX environment ownership, artifact schemas, visualization.py renderer, and README run contracts.
-    canonical_doc: agents/skills/experiment-review.md
-    shim: .codex/personal/skills/experiment-review/SKILL.md
     discovery:
-      name: experiment-review
       description: "Review experiment code, registries, figures and reports."
     routing:
       stage_policy: active
       reason: experiment topic review, project execution, environment ownership, artifact schema, or visualization.py readiness is in scope
   - id: computational-optimization
     purpose: Fix mathematical and validation contracts for numerical optimization, solvers, preconditioners, convergence, derivatives, KKT conditions, tolerances, and optimization benchmarks.
-    canonical_doc: agents/skills/computational-optimization.md
-    shim: .codex/personal/skills/computational-optimization/SKILL.md
     discovery:
-      name: computational-optimization
       description: "Verify math, losses, solvers, gradients and convergence."
     routing:
       stage_policy: active
       reason: numerical optimization, solver, convergence, derivative, or KKT validation contract is in scope
   - id: literature-survey
     purpose: Search for primary sources, prior art, contradictory evidence, and reusable bibliography structure.
-    canonical_doc: agents/skills/literature-survey.md
-    shim: .codex/personal/skills/literature-survey/SKILL.md
     discovery:
-      name: literature-survey
       description: "Search papers, prior work and conflicting evidence."
   - id: lean-algorithm-design
     purpose: Design candidate algorithms directly in Lean before production implementation, prove or refute the mathematical design contract, and hand checked definitions to implementation.
-    canonical_doc: agents/skills/lean-algorithm-design.md
-    shim: .codex/personal/skills/lean-algorithm-design/SKILL.md
     discovery:
-      name: lean-algorithm-design
       description: "Design and verify algorithms in Lean before implementation."
   - id: algorithm-proof-exploration
     purpose: Compare algorithm choices under proof obligations and hand off the selected design and remaining obligations.
-    canonical_doc: agents/skills/algorithm-proof-exploration.md
-    shim: .codex/personal/skills/algorithm-proof-exploration/SKILL.md
     discovery:
-      name: algorithm-proof-exploration
       description: "Explore algorithm changes against proof obligations."
     routing:
       stage_policy: active
       reason: algorithm choices or repair under proof obligations are in scope
   - id: research-workflow
     purpose: Choose evidence and revisions for a research question and assess the resulting claims.
-    canonical_doc: agents/skills/research-workflow.md
-    shim: .codex/personal/skills/research-workflow/SKILL.md
     discovery:
-      name: research-workflow
       description: "Plan research, interpret results and iterate on methods using evidence."
     routing:
       stage_policy: active
       reason: research-backed, prior-art, benchmark, or external research workflow is in scope
   - id: environment-maintenance
     purpose: Maintain build, CI and runtime dependencies and retire unused resources safely.
-    canonical_doc: agents/skills/environment-maintenance.md
-    shim: .codex/personal/skills/environment-maintenance/SKILL.md
     discovery:
-      name: environment-maintenance
       description: "Manage dependencies, CI, Dev Container and GPU execution, and runtime cleanup."
     routing:
       stage_policy: active
       reason: Docker, CI, dependency, or runtime environment maintenance is in scope
   - id: agent-learning
     purpose: Route searchable problem-solving knowledge and feedback to private agent-canon-log while learning from runtime agent behavior, interaction lessons, routing misses, and task retrospectives with evidence.
-    canonical_doc: agents/skills/agent-learning.md
-    shim: .codex/personal/skills/agent-learning/SKILL.md
     discovery:
-      name: agent-learning
       description: "Curate private feedback and recurring behavior evidence."
     routing:
       stage_policy: deferred
@@ -449,45 +314,30 @@ skill_families:
 
   - id: wiki-publication
     purpose: Publishes AgentCanon wiki pages only through the dedicated wiki sidecar using default-branch-only pushes and source commit binding.
-    canonical_doc: agents/skills/wiki-publication.md
-    shim: .codex/personal/skills/wiki-publication/SKILL.md
     discovery:
-      name: wiki-publication
       description: "Publish repository wiki pages to the wiki sidecar."
   - id: empirical-prompt-tuning
     purpose: Improve reusable instructions from observed outcomes; use fresh evaluation when a decision needs evidence about changed behavior.
-    canonical_doc: agents/skills/empirical-prompt-tuning.md
-    shim: .codex/personal/skills/empirical-prompt-tuning/SKILL.md
     discovery:
-      name: empirical-prompt-tuning
       description: "Evaluate and improve instructions with observed behavior."
     routing:
       stage_policy: active
       reason: reusable prompt or skill evaluation with frozen scenarios and iterative convergence is in scope
   - id: slides
     purpose: Create editable presentation decks using suitable assets and readable layouts, with rendered review.
-    canonical_doc: agents/skills/slides.md
-    shim: .codex/personal/skills/slides/SKILL.md
     discovery:
-      name: slides
       description: "Create or revise PowerPoint decks and slide assets."
     routing:
       stage_policy: active
       reason: an explicitly requested presentation artifact needs a canonical deck owner
   - id: tokens
     purpose: Make token budgets, role footprints, and efficiency decisions from equivalent runtime evidence.
-    canonical_doc: agents/skills/tokens.md
-    shim: .codex/personal/skills/tokens/SKILL.md
     discovery:
-      name: tokens
       description: "Analyze token use, role overhead and context reuse."
     routing:
       stage_policy: active
       reason: token budget or efficiency is an explicit runtime decision or evidence-backed claim
   - id: repository-reading
     purpose: Understand a target or whole repository through entry points, assumptions and consumers.
-    canonical_doc: agents/skills/repository-reading.md
-    shim: .codex/personal/skills/repository-reading/SKILL.md
     discovery:
-      name: repository-reading
       description: "Explore a new repo, trace its contracts or read the whole tree."
