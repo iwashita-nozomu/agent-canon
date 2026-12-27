@@ -9,9 +9,6 @@ downstream design ../design/algorithm-implementation-boundary.md algorithm math-
 
 # C++ コーディング規約
 
-この文書は、C++ で実装する場合の最低限の方針をまとめます。
-現在の実装は主に Python ですが、将来の拡張に備えて記述しています。
-
 layout と build tree の正本は [cpp-build-layout.md](../design/cpp-build-layout.md) です。
 数式、擬似コード、数値法、仕様境界を持つ C++ 実装では、実装前に [algorithm-implementation-boundary.md](../design/algorithm-implementation-boundary.md) の Boundary Map を固定します。
 
@@ -30,7 +27,17 @@ in-source build を禁止します。binary directory、production source/header
 ## 2. 命名規則
 
 - 型は `UpperCamelCase`、関数と変数は `lower_snake_case` とします。
-- 省略は最小限にし、意味が曖昧な略称は避けます。
+- [命名規約](../rule/naming.md)に従い、名前空間と合わせて役割が分かる短い名前を使います。
+
+### 名前空間
+
+型・関数・定数を追加する前に、関連する宣言と呼び出し元を確認します。宣言と定義は、同じ責務を持つ既存の名前空間に揃えます。新しいモジュールにはプロジェクトの規約に沿った名前空間を設けます。
+
+外からは `experiment::run(request)`、標準ライブラリは `std::string` のように修飾します。ヘッダーでは修飾名を使います。引数依存の名前探索が必要な場合は、関数内の `using std::swap;` のように対象を絞って呼び出します。
+
+一つの実装ファイルだけで使う補助関数や型は、そのファイル内の無名名前空間に置きます。`main` はグローバルに置き、既存の公開 API・ABI が定める名前とリンケージを保ちます。
+
+[C++ Core Guidelines の SF.7、SF.20–22](https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines#S-source) と [main の規定](https://eel.is/c++draft/basic.start.main) を参照してください。
 
 ## 3. 型と所有権
 
