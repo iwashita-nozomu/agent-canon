@@ -20,13 +20,13 @@ downstream design ./pr-processing.md dependent PR queues
 
 ## Decision Order
 
-Start with what the user needs to decide or achieve across the request.
-Trace how the named target contributes to that outcome. Check the first
-explanation against the governing sources, similar cases and paths that
-behave differently. Prioritize what changes the answer.
+Start with the full outcome the user requested. Keep the user's constraints
+distinct from assumptions you introduced. Trace the named target through
+actual use. Test the explanation against governing sources and cases that
+could overturn it. Let the evidence determine where the change belongs.
 
-When several symptoms share a cause, address it once. Recheck the combined
-result against the full request. Revisit assumptions when gaps remain.
+Address a shared cause once. If the proposed approach leaves part of the
+request unexplained, revisit its premises before building on it.
 
 Ask before changing agreed scope, results, guarantees or approach. Explain
 the evidence and effect of the decision. Continue independent work.

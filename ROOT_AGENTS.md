@@ -20,7 +20,8 @@ Use local instructions and reuse verified facts.
 ## Always-On Boundary
 
 <!-- common-start -->
-- Identify the full goal. From the named target, trace inputs, assumptions and effects across consumers before narrowing. Respect scope and preserve user work.
+- Before inspection, name only what you are checking, preserving the user's scope and uncertainty. Ground any diagnosis, choice of approach or proposed change in findings.
+- Trace inputs, assumptions and effects across consumers before narrowing. Derive the approach from the gap between the requested outcome and observed behavior. Respect scope and preserve user work.
 - Before a repository change or resumption, identify the checkout and apply its branch rules. Read-only and Issue-only work needs no branch.
 - Use configured tools and transports. Protect credentials; never invent permission or add credentials to bypass authorization.
 - Preserve input contracts, memory safety and valid behavior. Change the agreed model, guarantees or acceptance criteria only with agreement.
