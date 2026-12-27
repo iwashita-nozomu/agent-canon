@@ -363,10 +363,10 @@ def test_distribution_install_uninstall_without_docker(tmp_path: Path, native_cl
     home = tmp_path / "home"
     local_bin = home / ".local/bin"
     local_bin.mkdir(parents=True)
-    # Avoid optional RTK setup network activity in this distribution test.
-    rtk = local_bin / "rtk"
-    rtk.write_text("#!/bin/sh\nexit 0\n")
-    rtk.chmod(0o755)
+    # This fixture isolates the link lifecycle from tool downloads.
+    mise = local_bin / "mise"
+    mise.write_text('#!/bin/sh\ncase "$1" in install) exit 0;; which) echo /bin/true;; *) exit 1;; esac\n')
+    mise.chmod(0o755)
     codex_home = tmp_path / "other-codex"
     codex_home.mkdir()
     trace = tmp_path / "docker.calls"
@@ -376,6 +376,7 @@ def test_distribution_install_uninstall_without_docker(tmp_path: Path, native_cl
     env = {
         **os.environ,
         "HOME": str(home),
+        "PATH": f"{local_bin}{os.pathsep}{os.environ['PATH']}",
         "CODEX_HOME": str(codex_home),
         "AGENT_CANON_NATIVE_BIN": str(native_cli_input),
         "AGENT_CANON_DOCKER": str(docker),

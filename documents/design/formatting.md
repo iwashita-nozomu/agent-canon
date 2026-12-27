@@ -24,17 +24,17 @@ downstream implementation ../../.vscode/settings.json editor formatting adapter
 | Python | [`ruff.toml`](../../ruff.toml) | `ruff format <edited Python paths...>` |
 | C, C++, CUDA | [`.clang-format`](../../.clang-format) | `clang-format -i --style=file <edited paths...>` |
 | Rust | [`rustfmt.toml`](../../rustfmt.toml) | Owning crate's existing formatting command, or `rustfmt` on edited files using its declared edition |
-| Markdown | Quarto's Pandoc GFM writer | [Markdown execution](#markdown-execution) |
+| Markdown | Pandoc GFM writer | [Markdown execution](#markdown-execution) |
 | VS Code integration | [Settings](../../.vscode/settings.json), [recommendations](../../.vscode/extensions.json) | Format on save for Python, C/C++/CUDA and Rust using the selected native formatter |
 
 既存の作業場所で編集対象だけを指定します。Rust edition は crate manifest から取り、crate 全体の整形はその範囲が承認されたときだけ行います。
 
 ### Markdown execution
 
-対象 Markdown は Quarto の Pandoc で、書き込み可能な作業場所に front matter 付き GFM 候補を出力します。
+対象 Markdown は Pandoc で、書き込み可能な作業場所に front matter 付き GFM 候補を出力します。
 
 ``` bash
-quarto pandoc "$source" --from=gfm+tex_math_dollars+yaml_metadata_block \
+pandoc "$source" --from=gfm+tex_math_dollars+yaml_metadata_block \
   --to=gfm+yaml_metadata_block --standalone --wrap=preserve --output "$candidate"
 ```
 
@@ -48,7 +48,7 @@ markdownlint-cli2 <edited-paths>
 lychee --config tools/validation/documentation/config/lychee.toml <edited-paths>
 ```
 
-Use the project's own link-check configuration where provided, or `lychee --offline` for local targets. For Mermaid, render the changed diagram with `mmdc -i diagram.mmd -o "$preview"`. For fixed experiment templates, resolve links in the intended generated topic layout rather than rewriting their relative targets. Check that local links are portable, stay within the authorized repository and resolve uniquely before repairing them.
+Use the project's own link-check configuration where provided, or `lychee --offline` for local targets. Check Mermaid diagrams in the target preview. For fixed experiment templates, resolve links in the intended generated topic layout rather than rewriting their relative targets. Check that local links are portable, stay within the authorized repository and resolve uniquely before repairing them.
 
 ### GitHub rendering
 

@@ -55,7 +55,7 @@ def test_source_sync_attempts_pending_delivery_independently(
         tmp_path,
         r"""
 _agent_canon_source_sync_write() { :; }
-_agent_canon_install_global_links() { :; }
+_agent_canon_distribute_host() { :; }
 _agent_canon_update_native_cli() { :; }
 git() {
   case "$3" in

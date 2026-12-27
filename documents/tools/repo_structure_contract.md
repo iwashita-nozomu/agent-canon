@@ -10,4 +10,4 @@ downstream implementation ../../tools/catalog.yaml catalogs this checker
 
 # Repo Structure Contract
 
-Use `agent-canon repo-structure-contract --root .` to observe the tree via `tree -a -J`, or pass an existing observation using `--tree-json <file>`. The [structure contract](../structure/repo-structure-contract.toml), not checker implementation, owns profile selection, required/optional paths, generated-path exclusions and unexpected-path severity.
+Use `agent-canon repo-structure-contract --root .` to read the filesystem directly, or pass an existing observation using `--tree-json <file>`. The [structure contract](../structure/repo-structure-contract.toml), not checker implementation, owns profile selection, required/optional paths, generated-path exclusions and unexpected-path severity.

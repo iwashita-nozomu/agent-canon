@@ -106,48 +106,49 @@ license の `LICENSE` と、Rust crate については `tools/runtime/dispatch/a
 
 ## AgentCanon Runtime And Environment Tools
 
-この表は利用者環境で選択する外部 tool のライセンス参考情報です。旧 image の version は snapshot で、現行の導入指定ではありません。
+個人導入の対象は[ホストのツール一覧](../runtime/bootstrap-runtime.md#what-is-installed-and-where)にまとめています。以下は利用箇所とライセンスの参考資料です。
 
 | Tool | Purpose | AgentCanon Surface | License Status |
 | --- | --- | --- | --- |
 | `agent-canon` Rust CLI | 固有の source-free bootstrap 検査など。 | `tools/runtime/dispatch/agent-canon/Cargo.toml`, `tools/bin/agent-canon` | local: Apache-2.0 |
+| [mise](https://github.com/jdx/mise) | 個人導入で不足する CLI の取得 | bootstrap | upstream: MIT |
+| [RTK](https://github.com/rtk-ai/rtk) | Codex のコマンド出力の圧縮 | bootstrap | upstream: Apache-2.0、同梱要素は配布版の記載を参照 |
+| [Pandoc](https://github.com/jgm/pandoc) | Markdown の変換、引用、リンク抽出 | docs、文書作成 | upstream: GPL-2.0-or-later |
+| [OfficeCLI](https://github.com/iOfficeAI/OfficeCLI) | プレゼンテーション操作 | slides | upstream: Apache-2.0 |
 | `markdownlint-cli2` 0.17.2 | Markdown style rules used directly. | GitHub Actions, `.markdownlint-cli2.jsonc` | upstream: MIT |
 | Rust toolchain: `rustup`, `cargo`, `rustc`, `rust-src`, `rust-analyzer` | AgentCanon Rust CLI の build と language-server support。 | `rust-toolchain.toml` | upstream: Apache-2.0 OR MIT for official Rust projects; verify component repository |
 | `clangd-18` (Ubuntu 24.04 Noble package) | C/C++ language-server analysis in the project environment。 | upstream package manager / official release | upstream: Apache-2.0 WITH LLVM-exception; package metadata: <https://packages.ubuntu.com/noble/clangd-18> |
 | `scip` 0.10.0 | Official SCIP stats, lint, and print/readback CLI for standard index.scip artifacts. | upstream package manager / official release | upstream: [Apache-2.0](https://github.com/scip-code/scip/blob/v0.10.0/LICENSE) |
 | `@sourcegraph/scip-python` 0.6.6 | Native Python SCIP indexer; requires a project-owned Python environment input. | upstream package manager / official release | upstream: [MIT](https://github.com/sourcegraph/scip-python/blob/scip/LICENSE.txt) |
 | `scip-clang` 0.4.0 | Native C/C++ SCIP indexer for explicit JSON compile databases on Linux x86_64. | upstream package manager / official release | upstream: [Apache-2.0](https://github.com/sourcegraph/scip-clang/blob/v0.4.0/LICENSE) |
-| `jq` | JSON / JSONL の compact extraction と CI evidence 整形。 | `agent-canon-environment.toml`, `.devcontainer/dependencies.toml` | upstream: MIT for `jq`; docs are CC BY 3.0 |
+| `jq` | JSON / JSONL の compact extraction と CI evidence 整形。 | tokens、実験結果の整理、GitHub Actions | upstream: MIT for `jq`; docs are CC BY 3.0 |
 | Open Ontologies 2.1.0 | Explicitly selected RDF/OWL claim preservation and read-only ontology preview; source revision and Cargo lock are fixed, with Lean 4.33.1 checkers built separately. | `agent-canon-environment.toml` (`external_provider.open_ontologies`), `documents/tools/formal_proof.md` | upstream: [MIT at pinned source revision](https://github.com/fabio-rovai/open-ontologies/blob/2ecb50c2ca7e99778d767251ec8ca64146c1669f/LICENSE); engine and checker binary digests are recorded per run |
-| Node.js 22.23.3 + npm | npm tools, Quarto-associated Mermaid validation, and Puppeteer runtime. | upstream package manager / official release | upstream: MIT for Node.js core; Artistic-2.0 for bundled npm; review package notices |
-| GnuPG 2.4.4 | Verifies the signed NodeSource apt-repository key when using signed apt repositories. | upstream package manager / official release | upstream: GPL-3.0-or-later |
-| Quarto 1.10.19 | Standard document HTML renderer and embedded Pandoc provider. | upstream package manager / official release | upstream: MIT for Quarto; review bundled component notices |
-| vl-convert 1.9.0 | Official Vega-Lite CLI for static SVG/PNG conversion in the shared tool runtime. | upstream package manager / official release | upstream: BSD-3-Clause |
+| Node.js | markdownlint-cli2 の実行 | bootstrap | upstream: MIT、同梱コンポーネントは配布版の記載を参照 |
+| Quarto 1.10.19 | Quarto project rendering. | upstream package manager / official release | upstream: MIT for Quarto; review bundled component notices |
+| vl-convert 1.9.0 | Official Vega-Lite CLI for static SVG/PNG conversion for result figures. | upstream package manager / official release | upstream: BSD-3-Clause |
 | Lychee 0.24.2 | Offline local-link and fragment validation. | upstream package manager / official release | upstream: Apache-2.0 OR MIT |
-| `@mermaid-js/mermaid-cli` 12.0.0 | Mermaid diagram validation in the shared docs route. | upstream package manager / official release | upstream: MIT |
+| `@mermaid-js/mermaid-cli` 12.0.0 | Optional Mermaid export in a project browser environment. | upstream package manager / official release | upstream: MIT |
 | Puppeteer 25.13.0 + Chrome Headless Shell | Optional headless browser launched by Mermaid CLI; regular Chrome download is skipped. | upstream package manager / official release | upstream: Apache-2.0 for Puppeteer; verify Chrome for Testing notices |
 | Puppeteer archive extraction | `unzip` extracts the Chrome Headless Shell archive during Puppeteer's standard postinstall. | upstream package manager / official release | Ubuntu archive package notices |
 | Chrome for Testing runtime libraries | Platform system libraries for the selected browser. | upstream package manager / official release | Ubuntu archive package notices |
-| `npm` CLI | `@openai/codex` の install に使う JavaScript package manager。 | `.devcontainer/dependencies.toml` | upstream: Artistic-2.0 |
-| Codex CLI: `@openai/codex` | local Codex runtime entrypoint。 | `.devcontainer/dependencies.toml` | upstream: Apache-2.0 |
-| GitHub CLI: `gh` | GitHub のリポジトリ、Issue、PR の操作。 | `.devcontainer/dependencies.toml` | upstream: MIT |
+| Codex CLI: `@openai/codex` | local Codex runtime entrypoint。 | host | upstream: Apache-2.0 |
+| GitHub CLI: `gh` | GitHub のリポジトリ、Issue、PR の操作。 | bootstrap | upstream: MIT |
 | `gitleaks` | secret scanning。 | ホストの `tools/validation/ci/checks/scan_secrets.sh` | upstream: MIT |
 | `trufflehog` | secret discovery / verification。 | ホストの `tools/validation/ci/checks/scan_secrets.sh` | upstream: AGPL-3.0 |
 | `detect-secrets` | current tree / baseline 型の secret scanning。 | ホストの `tools/validation/ci/checks/scan_secrets.sh` | upstream: Apache-2.0 |
-| `git` | source checkout、submodule、branch / PR workflow。 | `.devcontainer/post-create.sh`, update tools | upstream: GPL-2.0 |
-| `cmake` | native tool build。 | `.devcontainer/post-create.sh` | upstream: BSD-3-Clause |
-| `curl` | installer、release asset、license source fetch。 | `.devcontainer/post-create.sh` | upstream: curl license |
-| `python3.12`, `pipx`, `python3-packaging`, `python3-yaml` | Runtime Python helper execution and isolated tool installs through pipx。 | upstream package manager / official release | Python: Python Software Foundation License; pipx: MIT; Packaging: Apache-2.0 OR BSD-2-Clause; distro package licenses vary |
-| `tar`, `xz-utils`, `ca-certificates`, `build-essential`, `pkg-config` | archive extraction, fixed image capability, native build support。 | `.devcontainer/Dockerfile`, `.devcontainer/dependencies.toml` | distro: verify package copyright files |
-| `texlive-latex-base` (pdfLaTeX) | pdfLaTeX document rendering。 | `.devcontainer/dependencies.toml` (`pdflatex`) | TeX Live: mixed free software; verify distro copyright files |
-| `latexmk` | Academic-writing PDF build orchestration。 | `.devcontainer/dependencies.toml` | upstream: GPL-2.0 |
-| `texlive-latex-recommended`, `texlive-latex-extra` | LaTeX packages used by academic-writing documents。 | `.devcontainer/dependencies.toml` | TeX Live: mixed free software; verify distro copyright files |
-| `texlive-fonts-recommended`, `texlive-pictures` | Fonts, TikZ, and picture support。 | `.devcontainer/dependencies.toml` | TeX Live: mixed free software; verify distro copyright files |
-| `texlive-xetex` (XeLaTeX) | XeLaTeX document rendering。 | `.devcontainer/dependencies.toml` (`xelatex`) | TeX Live: mixed free software; verify distro copyright files |
-| `texlive-extra-utils` (pdfcrop) | PDF cropping for generated figures。 | `.devcontainer/dependencies.toml` (`pdfcrop`) | TeX Live: mixed free software; verify distro copyright files |
-| `dvisvgm` | DVI / EPS / PDF to SVG conversion for document assets。 | `.devcontainer/dependencies.toml` | upstream: GPL-3.0-or-later |
-| `ghostscript` | PDF / PostScript processing support。 | `.devcontainer/dependencies.toml` | upstream: AGPL or commercial license |
-| `poppler-utils` | PDF inspection / conversion helper tools。 | `.devcontainer/dependencies.toml` (`poppler`) | distro: mixed GPL / LGPL / MIT package metadata; verify exact package |
+| `git` | source checkout、submodule、branch / PR workflow。 | bootstrap | upstream: GPL-2.0 |
+| `cmake` | native tool build。 | host | upstream: BSD-3-Clause |
+| `curl` | installer、release asset、license source fetch。 | host | upstream: curl license |
+| `tar`, `xz-utils`, `ca-certificates`, `build-essential`, `pkg-config` | archive extraction and native build support | host, project | distro: verify package copyright files |
+| `texlive-latex-base` (pdfLaTeX) | pdfLaTeX document rendering。 | project (`pdflatex`) | TeX Live: mixed free software; verify distro copyright files |
+| `latexmk` | Academic-writing PDF build orchestration。 | project | upstream: GPL-2.0 |
+| `texlive-latex-recommended`, `texlive-latex-extra` | LaTeX packages used by academic-writing documents。 | project | TeX Live: mixed free software; verify distro copyright files |
+| `texlive-fonts-recommended`, `texlive-pictures` | Fonts, TikZ, and picture support。 | project | TeX Live: mixed free software; verify distro copyright files |
+| `texlive-xetex` (XeLaTeX) | XeLaTeX document rendering。 | project (`xelatex`) | TeX Live: mixed free software; verify distro copyright files |
+| `texlive-extra-utils` (pdfcrop) | PDF cropping for generated figures。 | project (`pdfcrop`) | TeX Live: mixed free software; verify distro copyright files |
+| `dvisvgm` | DVI / EPS / PDF to SVG conversion for document assets。 | project | upstream: GPL-3.0-or-later |
+| `ghostscript` | PDF / PostScript processing support。 | project | upstream: AGPL or commercial license |
+| `poppler-utils` | PDF inspection / conversion helper tools。 | project (`poppler`) | distro: mixed GPL / LGPL / MIT package metadata; verify exact package |
 
 ## Rust Crate Dependency Snapshot
 

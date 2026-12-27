@@ -22,12 +22,9 @@ use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::atomic::{AtomicU64, Ordering as AtomicOrdering};
 use std::sync::LazyLock;
 use std::sync::OnceLock;
 use toml_edit::{DocumentMut, Item, TableLike};
-
-static DOCS_TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
 const EMBEDDED_LYCHEE_CONFIG: &str =
     include_str!("../../../../../tools/validation/documentation/config/lychee.toml");
@@ -996,24 +993,20 @@ struct DocumentAst {
 }
 
 fn read_document_ast(root: &Path, path: &Path) -> Result<DocumentAst, String> {
-    let cache = DocsTemporaryDirectory::create("pandoc-cache")
-        .map_err(|error| format!("quarto pandoc: cannot create temporary cache: {error}"))?;
-    let output = Command::new("quarto")
+    let output = Command::new("pandoc")
         .current_dir(root)
-        .env("XDG_CACHE_HOME", &cache.0)
-        .arg("pandoc")
         .arg(path)
         .arg("--from=gfm+tex_math_dollars")
         .arg("--to=json")
         .output()
-        .map_err(|error| format!("quarto pandoc: {error}"))?;
+        .map_err(|error| format!("pandoc: {error}"))?;
     if !output.status.success() {
         let _ = io::stdout().lock().write_all(&output.stdout);
         let _ = io::stderr().lock().write_all(&output.stderr);
-        return Err(format!("quarto pandoc exited with {}", output.status));
+        return Err(format!("pandoc exited with {}", output.status));
     }
     let document: Value = serde_json::from_slice(&output.stdout)
-        .map_err(|error| format!("quarto pandoc emitted invalid JSON AST: {error}"))?;
+        .map_err(|error| format!("pandoc emitted invalid JSON AST: {error}"))?;
     let mut ast = DocumentAst::default();
     collect_document_ast(&document, &mut ast);
     Ok(ast)
@@ -1047,35 +1040,6 @@ fn collect_document_ast(value: &Value, document: &mut DocumentAst) {
             }
         }
         _ => {}
-    }
-}
-
-struct DocsTemporaryDirectory(PathBuf);
-
-impl DocsTemporaryDirectory {
-    fn create(purpose: &str) -> io::Result<Self> {
-        for _ in 0..32 {
-            let sequence = DOCS_TEMP_SEQUENCE.fetch_add(1, AtomicOrdering::Relaxed);
-            let path = std::env::temp_dir().join(format!(
-                "agent-canon-docs-{purpose}-{}-{sequence}",
-                std::process::id()
-            ));
-            match fs::create_dir(&path) {
-                Ok(()) => return Ok(Self(path)),
-                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
-                Err(error) => return Err(error),
-            }
-        }
-        Err(io::Error::new(
-            io::ErrorKind::AlreadyExists,
-            "could not allocate a unique docs temporary directory",
-        ))
-    }
-}
-
-impl Drop for DocsTemporaryDirectory {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
     }
 }
 

@@ -75,7 +75,7 @@ OpenAI製品の案内は `$openai-docs`、画像は `$imagegen` が担当しま�
 | [nanaism/yomiyasu](https://github.com/nanaism/yomiyasu) | `yomiyasu` |
 | [Nature Skills](https://github.com/Yuan1z0825/nature-skills) | `nature-figure`、`nature-shared` |
 | [Research Scholar Agent Skills](https://github.com/Yash-Kavaiya/research-scholar-agent-skills) | 上流の全スキル |
-| [iOfficeAI/OfficeCLI](https://github.com/iOfficeAI/OfficeCLI) | `officecli`（CLI本体は下記） |
+| [iOfficeAI/OfficeCLI](https://github.com/iOfficeAI/OfficeCLI) | `officecli`（CLI本体も配布） |
 | [Anthropic Skills](https://github.com/anthropics/skills) | `mcp-builder`、`frontend-design`、`webapp-testing`、`theme-factory` |
 
 導入処理がリンクを確認し、登録名と取得したリビジョンを出力します。
@@ -92,7 +92,7 @@ OpenAI製品の案内は `$openai-docs`、画像は `$imagegen` が担当しま�
 
 ### OfficeCLI
 
-導入済みの `officecli <args>` を直接使います。
+個人導入で配布する `officecli <args>` を直接使います。
 専門機能は `officecli load_skill`、コメントの読取は [slides](slides.md#powerpoint-comments) を参照します。
 
 ## Updating Skills

@@ -154,35 +154,16 @@ Plugin installation manages skills; optional agent/guidance projection remains s
 
 ## Quick install
 
-The commands below distribute host-side skills, roles and settings. Ordinary install and update do not start a container. The native Rust CLI and
-Codex plugin use the separate distribution routes above. Set the paths to the
-existing AgentCanon installation, authorized control root, and target project.
+Run this from an AgentCanon checkout with Bash, Git, curl and standard
+Unix utilities. Include `$HOME/.local/bin` on the Codex PATH.
 
 ```bash
-INSTALL_ROOT=/absolute/path/to/agent-canon
-CONTROL_ROOT=/absolute/path/to/authorized-control-root
-PROJECT_ROOT=/absolute/path/to/project
-BOOTSTRAP="$INSTALL_ROOT/bootstrap.sh"
-COMMON=(--control-parent-root "$CONTROL_ROOT")
+./bootstrap.sh --control-parent-root "$HOME" install
 ```
 
-For a personal installation, use
-`CONTROL_ROOT="$HOME"` and put `$HOME/.local/bin` on the Codex PATH. Bootstrap
-installs RTK there and registers its hook in the default Codex home.
-Existing user decisions to disable the hook take precedence.
-
-Install the checked-out distribution. Ordinary project work does not register a target.
-
-```bash
-"$BOOTSTRAP" "${COMMON[@]}" install
-```
-
-Start standard Codex directly (CLI or application). Ordinary project execution does not use AgentCanon.
-
-Use `status`, `update`, `sync` and `uninstall` for host distribution.
-
-See [host distribution](documents/runtime/bootstrap-runtime.md) and
-[archive publication](documents/runtime/runtime-log-archive.md).
+Personal installation brings in the native CLI, [shared tools](documents/runtime/bootstrap-runtime.md#what-is-installed-and-where),
+skills, roles and Codex settings. It respects existing commands and hook preferences.
+Use `update` to refresh an installation. Project builds use the project's own environment.
 
 ## Source and artifact boundary
 
@@ -228,8 +209,8 @@ or undelivered evidence for retry. See [Runtime Log Archive](documents/runtime/r
 ## Compatibility and tool routing
 
 Rust first-class commands keep their command names in the selected runtime.
-The Markdown checker runs with Quarto, markdownlint-cli2, and lychee in the
-[shared tool runtime](documents/design/formatting.md#markdown-execution).
+The Markdown tools use Pandoc, markdownlint-cli2 and Lychee as described in
+[Markdown execution](documents/design/formatting.md#markdown-execution).
 
 Use the project's installed Python, native CLI, Compose, or external utility directly.
 AgentCanon's catalog documents its own capabilities; it is not a command execution broker.

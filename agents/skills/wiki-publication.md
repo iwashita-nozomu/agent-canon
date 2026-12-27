@@ -13,8 +13,7 @@ downstream implementation ../../.codex/personal/skills/wiki-publication/SKILL.md
 ## 適用範囲
 
 GitHub Wiki への公開を依頼された場合だけ使用する。Wiki は原本ではない。
-書き手とレビュー担当を分け、準備と公開の承認を分ける。既存の Git と Quarto
-（Pandoc）を使い、このためだけの CLI は設けない。
+書き手とレビュー担当を分け、準備と公開の承認を分ける。Git と Pandoc を使う。
 
 1. 公開先 `OWNER/REPO`、原本の完全なコミット ID、書き手・レビュー担当、
    明示されたリポジトリ外の作業領域を確定する。作業領域内にあることを実パスで
