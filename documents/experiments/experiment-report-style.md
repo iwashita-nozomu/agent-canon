@@ -27,8 +27,8 @@ upstream design ../../agents/skills/result-visualize.md results presentation for
 | 見出し | 書くこと |
 | --- | --- |
 | Title / Abstract | 題名は topic と比較または結論。要旨は最後に書き、問い・方法・主要数値・結論・限界を先頭で示す。 |
-| Question and Context | 問い、数式・変数・仮定、比較対象、指標、先行研究との違い。 |
-| Protocol | 入力、case の範囲、対照の共通条件、乱数、停止・欠測・失敗・除外の定義。 |
+| Question and Context | 問い、数式・変数・仮定、[モデルと方法](../../agents/skills/report-writing.md#method-and-data)、比較対象、指標、先行研究との違い。 |
+| Protocol | [データと学習・評価条件](../../agents/skills/report-writing.md#method-and-data)、case の範囲、対照の共通条件、乱数、停止・欠測・失敗・除外の定義。 |
 | Results | 観測事実。主要指標と同じ箇所に件数、ばらつき、成功/失敗とその種別、比較範囲。数値結果を実行時間・実行状態と区別し、例外や負の結果も残す。 |
 | Discussion / Limitations | 図表を根拠に問いへ答える。別解釈と未検証範囲を明示し、観測範囲を越えて一般化しない。 |
 | Reproducibility Record | commit、実行コマンド、環境、入力と設定、結果の所在。 |
