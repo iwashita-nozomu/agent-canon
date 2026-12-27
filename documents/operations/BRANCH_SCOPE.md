@@ -71,7 +71,7 @@ branch の目的・範囲は会話/Issue、作業場所は [標準 checkout](../
 
 ### 範囲分割契約
 
-レビュー可能な変更単位で commit し、方針と必要な移行・削除を編集前に現会話で明確にします。AgentCanon と parent の変更は owner/公開先ごとに別 commit/PR。範囲表、commit/SHA 台帳、commit 別検証記録は不要です。
+[調査から導いた変更方針](../../agents/canonical/CODEX_IMPLEMENTATION.md#design-integrity-gate)に沿って、必要な移行・削除を含むレビュー可能な単位で commit します。AgentCanon と parent の変更は owner/公開先ごとに別 commit/PR にします。
 
 ### 依存から決めるコミット計画
 

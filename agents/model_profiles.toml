@@ -87,7 +87,7 @@ priority = 100
 
 [[role_instruction_templates.worker]]
 id = "worker_implementation_scope"
-text = "Use code-decomposition to choose where the change belongs. Explain the approach before editing, then implement and verify the assigned outcome. Leave publication and merging to their owners."
+text = "Trace the requested outcome through actual callers. Use code-decomposition to locate the gap. Explain the evidence and proposed change before editing, then implement and verify it. Leave publication and merging to their owners."
 priority = 100
 
 [[role_instruction_templates.integration_executor]]

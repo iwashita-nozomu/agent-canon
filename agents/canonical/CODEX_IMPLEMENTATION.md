@@ -16,7 +16,9 @@ and the [task workflow](../skills/codex-task-workflow.md) for delivery.
 
 ## Design Integrity Gate
 
-編集前に、既存の仕組みで満たせる範囲と不足を示し、変更先と理由を説明します。既定値や規則は実際に判断する箇所で定義し、利用側はそこから読み取ります。共通の既定値や必須条件にする範囲は、同じ不具合が起こり得る利用先に限ります。個別の希望はその依頼に適用します。合意の変更は[判断の順序](../skills/agent-orchestration.md#decision-order)に従います。
+利用側が必要とする結果から逆算し、設計と実際の処理をたどって、要求を満たす部分と差が生じる箇所を特定します。[前提を吟味](../skills/agent-orchestration.md#decision-order)し、差が生じる理由と、どこを変えれば要求全体を満たせるかを編集前に説明します。
+
+同じ理由が成り立つ利用先で規則を共有し、既定値は実際に判断する箇所で定義します。個別の希望はその依頼に適用します。
 
 ## 5. Implementation
 
