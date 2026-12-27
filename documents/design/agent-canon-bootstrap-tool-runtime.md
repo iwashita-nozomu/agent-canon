@@ -19,8 +19,8 @@ target registration, task admission, GPU dispatch, or project launcher.
 ## Top-Level Bootstrap
 
 Install/update/sync distribute canonical instructions, skills, roles and the
-native CLI. Start standard Codex directly. External skills are acquired only
-when selected. Project execution uses its own Make/Compose or scheduler.
+native CLI. Start standard Codex directly. Install and update fetch
+the registered external skills. Project execution uses its own Make/Compose or scheduler.
 
 ## Bootstrap Manifest
 
@@ -28,12 +28,6 @@ The [host manifest](../../bootstrap/host/manifest.toml) retains archive transpor
 size limits only; these protect data ingestion, not execution. Rust builds use
 [the pinned rustup toolchain](../../rust-toolchain.toml) and Cargo.lock. Other
 dependencies are installed by the owning environment using standard managers.
-
-## Mount Registry And Generation Transaction
-
-Retired. Preserve original legacy state. Any authorized migration is a separate
-operation with the prior installed revision, original source identity and the
-existing archive owner. Do not interpret status as permission to cleanup.
 
 ## Eval Collection And agent-canon-log
 

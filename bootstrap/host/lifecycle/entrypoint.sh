@@ -28,8 +28,7 @@ usage: bootstrap.sh --control-parent-root PATH OPERATION [ACTION]
 
 OPERATION: install | update | status | uninstall | sync | scheduler | codex
 
-Sync follows origin/main. Source-free Codex bundles use the
-packaged host adapter. Existing legacy volumes are not managed by this distribution.
+Sync follows origin/main. Source-free Codex bundles use the packaged host adapter.
 Use project commands, native Codex and external tools directly.
 USAGE
 }
@@ -145,13 +144,7 @@ _agent_canon_source_sync_json() {
 _agent_canon_ensure_source_sync_state() {
   local state_dir="$AGENT_CANON_RUNTIME_ROOT/source-sync"
   local state_path="$state_dir/source-sync.json"
-  local legacy_path="$AGENT_CANON_RUNTIME_ROOT/source-sync.json"
   mkdir -p -- "$state_dir"
-  if [[ ! -e "$state_path" && ! -L "$state_path" && -f "$legacy_path" && ! -L "$legacy_path" ]]; then
-    mv -f -- "$legacy_path" "$state_path" ||
-      _agent_canon_json_error source_sync_state_migration_failed \
-        "legacy source-sync state could not be moved into the canonical directory"
-  fi
   if [[ -e "$state_path" || -L "$state_path" ]]; then
     [[ -f "$state_path" && ! -L "$state_path" ]] ||
       _agent_canon_json_error source_sync_state_invalid \
@@ -390,8 +383,6 @@ _agent_canon_sync_operation() (
     archive_rc=2
   fi
 
-  # Legacy volumes are not opened, exported, or cleared by ordinary sync.
-  # Explicit migration with the old version is a separate archive-owner task.
   ((source_rc == 0)) || exit "$source_rc"
   ((native_rc == 0)) || exit "$native_rc"
   exit "$archive_rc"
@@ -444,15 +435,11 @@ _agent_canon_validate_roots() {
   export AGENT_CANON_CONTROL_ROOT AGENT_CANON_RUNTIME_ROOT AGENT_CANON_PRIVATE_LOG_ROOT
 }
 
-
-
-
 _agent_canon_prepare_distribution_state() {
   AGENT_CANON_STATE_ROOT="$AGENT_CANON_RUNTIME_ROOT/container-state"
   export AGENT_CANON_STATE_ROOT
   _agent_canon_validate_new_path "$AGENT_CANON_STATE_ROOT" "distribution link state" || return $?
-  _agent_canon_validate_new_path "$AGENT_CANON_RUNTIME_ROOT/host-state" "host state" || return $?
-  mkdir -p -m 700 "$AGENT_CANON_RUNTIME_ROOT" "$AGENT_CANON_RUNTIME_ROOT/host-state" "$AGENT_CANON_STATE_ROOT" || return $?
+  mkdir -p -m 700 "$AGENT_CANON_RUNTIME_ROOT" "$AGENT_CANON_STATE_ROOT" || return $?
   _agent_canon_ensure_source_sync_state
 }
 
@@ -543,16 +530,15 @@ _agent_canon_remove_global_links() {
   home_root=$(realpath -e -- "$HOME")
   [[ "$AGENT_CANON_CONTROL_ROOT" == "$home_root" ]] || return 0
   local skills_link="$home_root/.agents/skills"
-  # The manifest owns the complete directory link. Never traverse it while
-  # removing legacy per-skill records: doing so would delete canonical source.
+
   local manifest="$AGENT_CANON_STATE_ROOT/global-links.tsv"
   [[ -f "$manifest" && ! -L "$manifest" ]] || return 0
-  local key target source mode legacy_field resolved config_tmp
+  local key target source extra resolved
   local failures=()
-  while IFS=$'\t' read -r key target source mode legacy_field; do
+  while IFS=$'\t' read -r key target source extra; do
     case "$key" in
       schema)
-        [[ "$target" == agent-canon.global-links.v1 && -z "$source$mode$legacy_field" ]] || {
+        [[ "$target" == agent-canon.global-links.v1 && -z "$source$extra" ]] || {
           _agent_canon_json_error global_links_manifest_invalid \
             "global link manifest schema is invalid"
           return 2
@@ -560,25 +546,11 @@ _agent_canon_remove_global_links() {
         ;;
       link)
         [[ "$target" != "$skills_link"/* ]] || continue
-        [[ -L "$target" && -n "$source" && -z "$mode$legacy_field" ]] || continue
+        [[ -L "$target" && -n "$source" && -z "$extra" ]] || continue
         resolved=$(readlink -f -- "$target" 2>/dev/null || printf '')
         if [[ "$resolved" == "$source" ]]; then
           if ! rm -f -- "$target"; then failures+=("$target"); fi
         fi ;;
-      config)
-        [[ "$target" == "$home_root/.codex/config.toml" && -L "$target" && -f "$source" && "$mode" =~ ^[0-7]{3,4}$ ]] || continue
-        resolved=$(readlink -f -- "$target" 2>/dev/null || printf '')
-        if [[ "$resolved" == "$source" ]]; then
-          if ! config_tmp=$(mktemp "$home_root/.codex/.config.toml.restore.XXXXXX"); then
-            failures+=("$target")
-          elif ! cp --preserve=mode,timestamps -- "$source" "$config_tmp" ||
-               ! chmod "$mode" "$config_tmp" ||
-               ! mv -f -- "$config_tmp" "$target"; then
-            rm -f -- "$config_tmp"
-            failures+=("$target")
-          fi
-        fi ;;
-      bundle-file) ;;
 
       *)
         _agent_canon_json_error global_links_manifest_invalid \
@@ -595,7 +567,7 @@ _agent_canon_remove_global_links() {
 
 _agent_canon_codex_bundle_uninstall_locked() {
   local codex_home=${CODEX_HOME:-$HOME/.codex}
-  local bundle_root target expected target_digest
+  local bundle_root target expected
   bundle_root=$(realpath -e -- "$AGENT_CANON_REPOSITORY_ROOT") || return $?
   if [[ "$codex_home" == /* && ! -L "$codex_home" ]]; then
     target="$codex_home/AGENTS.md"
@@ -624,34 +596,15 @@ _agent_canon_codex_bundle_uninstall() {
 }
 
 _agent_canon_apply_context_defaults() {
-  local config="$HOME/.codex/config.toml" legacy="$AGENT_CANON_REPOSITORY_ROOT/.codex/personal/config.toml"
-  local stage market="$HOME/.codex/agent-canon-hooks" plugin=agent-canon@agent-canon-user-bundle
+  local config="$HOME/.codex/config.toml"
   local source_config="$AGENT_CANON_REPOSITORY_ROOT/.codex/config.toml"
   if [[ -L "$config" ]]; then
-    [[ "$(readlink -f -- "$config")" == "$legacy" ]] || {
-      _agent_canon_json_warning config_link_collision "preserving personal link: $config"
-      return 0
-    }
-    stage=$(mktemp "$HOME/.codex/.config.toml.XXXXXX") || return $?
-    cp --preserve=mode -- "$legacy" "$stage" && mv -fT -- "$stage" "$config" || return 2
+    _agent_canon_json_warning config_link_collision "preserving personal link: $config"
+    return 0
   elif [[ ! -e "$config" ]]; then
     (umask 077; touch "$config") || return $?
   fi
 
-  # Retire only the dedicated hooks bundle. A standalone skill bundle is independent.
-  if grep -Fq "$market" "$config" && command -v codex >/dev/null &&
-     CODEX_HOME="$HOME/.codex" codex plugin list --marketplace agent-canon-user-bundle --json |
-       jq -e --arg id "$plugin" --arg path "$market" '
-         (.installed | length) == 1 and (.available | length) == 0 and
-         any(.installed[]; .pluginId == $id and .source.source == "local"
-           and .source.path == $path)' >/dev/null; then
-    if CODEX_HOME="$HOME/.codex" codex plugin remove "$plugin" >/dev/null; then
-      CODEX_HOME="$HOME/.codex" codex plugin marketplace remove agent-canon-user-bundle >/dev/null ||
-        _agent_canon_json_warning marketplace_retained "Could not unregister retired hook marketplace"
-    else
-      _agent_canon_json_warning plugin_retained "Could not unregister retired hook plugin"
-    fi
-  fi
   if command -v ocr >/dev/null 2>&1; then
     (cd "$HOME" && git --version && OCR_NO_UPDATE=1 ocr version) >&2 ||
       _agent_canon_json_warning ocr_unavailable "Optional Open Code Review could not report its version"
@@ -695,7 +648,7 @@ _agent_canon_codex_bundle_install_locked() {
   local records bundle_digest source_commit kind component bundle_path destination metadata
   local codex_home target source parent source_root installed=0
   local source_current source_part
-  local bundle_root bundle_target_digest bundle_container_root
+  local bundle_root bundle_container_root
   local -a source_parts=()
   [[ "${AGENT_CANON_SOURCE_FREE_BUNDLE:-0}" == 1 ]] || {
     _agent_canon_json_error codex_bundle_missing \
@@ -857,23 +810,6 @@ _agent_canon_init_rtk_hooks() (
   mkdir "$scratch/.codex" || return $?
   if [[ -f "$codex_home/hooks.json" ]]; then
     cp -p -- "$codex_home/hooks.json" "$scratch/.codex/hooks.json" || return $?
-    # Remove only the exact formerly distributed AgentCanon commands.
-    # Preserve third-party hooks and the native RTK setup.
-    jq '
-      def old_agent_canon($event):
-        (.command // "") as $c |
-        $c == ("agent-canon codex-hook " + $event) or
-        $c == ("bash \"$(git rev-parse --show-toplevel)/bootstrap.sh\" --control-parent-root \"${AGENT_CANON_CONTROL_PARENT_ROOT:-$HOME}\" codex hook " + $event) or
-        $c == ("bash \"${PLUGIN_ROOT}/bootstrap.sh\" --control-parent-root \"${AGENT_CANON_CONTROL_PARENT_ROOT:-${HOME}}\" codex hook " + $event);
-      if (.hooks | type) == "object" then
-        .hooks |= with_entries(.key as $event |
-          if ($event == "UserPromptSubmit" or $event == "PostToolUse") and (.value | type == "array") then
-            .value |= map(if (.hooks | type) == "array" and any(.hooks[]; old_agent_canon($event)) then
-              .hooks |= map(select(old_agent_canon($event) | not)) | select(.hooks | length > 0)
-            else . end)
-          else . end)
-      else . end
-    ' "$codex_home/hooks.json" > "$scratch/.codex/hooks.json" || return $?
   fi
   HOME="$scratch" CODEX_HOME="$scratch/.codex" "$target" init -g --codex >/dev/null || return $?
   mv -f -- "$scratch/.codex/hooks.json" "$codex_home/hooks.json"
@@ -1036,16 +972,10 @@ bootstrap_host_entrypoint() {
         "source-free user bundle cannot run source-update or catalog operations"; return 2 ;;
     esac
   fi
-  if [[ "$operation" == tool || "$operation" == eval || "$operation" == target || "$operation" == exec || "$operation" == template || ( "$operation" == codex && ( "${command_args[1]:-}" == launch || "${command_args[1]:-}" == prepare ) ) ]]; then
-    _agent_canon_json_error unsupported_operation "use project commands, native template-bundle, or Codex directly"
-    return 2
-  fi
   _agent_canon_validate_roots
   if [[ "$operation" == status ]]; then
-    local legacy_state=false
-    [[ ! -e "$AGENT_CANON_RUNTIME_ROOT/host-state/active-image.tsv" ]] || legacy_state=true
-    printf '{"schema":"agent-canon.bootstrap-receipt.v2","status":"ok","operation":"status","managed_runtime":"retired","legacy_state_present":%s,"runtime_root":"%s","source_sync":%s}\n' \
-      "$legacy_state" "$AGENT_CANON_RUNTIME_ROOT" "$(_agent_canon_source_sync_json)"
+    printf '{"schema":"agent-canon.bootstrap-receipt.v2","status":"ok","operation":"status","runtime_root":"%s","source_sync":%s}\n' \
+      "$AGENT_CANON_RUNTIME_ROOT" "$(_agent_canon_source_sync_json)"
     return 0
   fi
   export AGENT_CANON_REPOSITORY_ROOT AGENT_CANON_SOURCE_FREE_BUNDLE \
@@ -1074,5 +1004,5 @@ bootstrap_host_entrypoint() {
         return $? ;;
     esac
   fi
-  _agent_canon_json_error unsupported_operation "managed execution runtime is retired; use native project/CI tools, or the old revision for explicit legacy data migration"
+  _agent_canon_json_error unsupported_operation "unsupported bootstrap operation: $operation"
 }

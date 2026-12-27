@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Host-side distribution and explicit legacy archive lifecycle entrypoint.
+# Host distribution and archive synchronization.
 set -euo pipefail
 
 repository_root=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
