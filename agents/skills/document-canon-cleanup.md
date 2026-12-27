@@ -12,7 +12,7 @@ downstream implementation ../../.codex/personal/skills/document-canon-cleanup/SK
 ## Cleanup Route
 
 Trace the claims in each document to their sources and consumers.
-Use `git ls-files -- "*.md"` and `rg` to find candidate duplicates and
+Use `git ls-files -- "*.md"` and `git grep` to find candidate duplicates and
 references. Confirm overlap from content and ownership. Combine shared guidance at the source and link to it from each
 distinct context.
 

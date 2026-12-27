@@ -10,10 +10,9 @@ use crate::path_resolution::{python_fnmatch_case, resolve_non_strict};
 use crate::python_cli_options::{resolve_long_option_prefix, LongOptionError};
 use serde::Serialize;
 use serde_json::Value;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use toml_edit::{DocumentMut, Item, TableLike};
 
 const DEFAULT_CONTRACT: &str = "documents/structure/repo-structure-contract.toml";
@@ -225,44 +224,45 @@ fn check(
     tree_json: Option<&Path>,
 ) -> Result<Report, String> {
     let (rules, profiles) = load_contract(contract)?;
-    let (bytes, tree_source) = if let Some(path) = tree_json {
+    let (observed, tree_source) = if let Some(path) = tree_json {
+        let bytes = fs::read(path).map_err(|error| error.to_string())?;
+        let raw = serde_json::from_slice(&bytes).map_err(|error| error.to_string())?;
         (
-            fs::read(path).map_err(|error| error.to_string())?,
+            records(&raw, &rules),
             format!("tree-json:{}", path.display()),
         )
     } else {
-        let mut names: BTreeSet<_> = rules.names.iter().cloned().collect();
-        for pattern in &rules.globs {
-            let tail = pattern
-                .trim_end_matches('/')
-                .rsplit('/')
-                .next()
-                .unwrap_or("");
-            if !tail.is_empty() && tail != "**" {
-                names.insert(tail.into());
+        let mut observed = BTreeMap::new();
+        let mut pending = vec![root.to_owned()];
+        while let Some(dir) = pending.pop() {
+            for entry in fs::read_dir(&dir).map_err(|e| format!("{}: {e}", dir.display()))? {
+                let entry = entry.map_err(|e| e.to_string())?;
+                let path = entry.path();
+                let relative = normalize(
+                    &path
+                        .strip_prefix(root)
+                        .map_err(|e| e.to_string())?
+                        .to_string_lossy(),
+                );
+                if ignored(&relative, &rules) {
+                    continue;
+                }
+                let ty = entry.file_type().map_err(|e| e.to_string())?;
+                let kind = if ty.is_dir() {
+                    pending.push(path);
+                    "dir"
+                } else if ty.is_symlink() {
+                    "link"
+                } else if ty.is_file() {
+                    "file"
+                } else {
+                    "other"
+                };
+                observed.insert(relative, kind.to_owned());
             }
         }
-        let mut command = Command::new("tree");
-        command.args(["-a", "-J", "--noreport"]);
-        if !names.is_empty() {
-            command
-                .arg("-I")
-                .arg(names.into_iter().collect::<Vec<_>>().join("|"));
-        }
-        let result = command
-            .arg(root)
-            .output()
-            .map_err(|error| error.to_string())?;
-        if !result.status.success() {
-            return Err(format!(
-                "tree command failed: {}",
-                String::from_utf8_lossy(&result.stderr).trim()
-            ));
-        }
-        (result.stdout, format!("tree-command:{}", root.display()))
+        (observed, format!("filesystem:{}", root.display()))
     };
-    let raw: Value = serde_json::from_slice(&bytes).map_err(|error| error.to_string())?;
-    let observed = records(&raw, &rules);
     let profile = profiles
         .iter()
         .find(|profile| {

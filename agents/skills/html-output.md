@@ -19,7 +19,7 @@ For requested HTML or browser preview, foreground the reader's task, evidence an
 
 ## Standard document rendering
 
-Run Quarto directly in the project environment with a unique output name.
+Render Markdown with `pandoc --standalone --to=html`. For a Quarto project, use the project renderer with a unique output name.
 
 ```bash
 SOURCE=reports/example.qmd

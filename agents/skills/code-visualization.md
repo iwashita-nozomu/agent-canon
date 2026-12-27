@@ -36,7 +36,7 @@ For dependency diagrams, use [checker evidence and Graphviz](../../documents/too
 Trace the selected function and input factory at one revision. Map operations,
 branches, loops and public outputs to code locations or operation IDs. For JAX
 IR, use `jax.jit(fn).lower(*args).compiler_ir(dialect="stablehlo")` in the project.
-Render Mermaid with `mmdc -i algorithm.mmd -o algorithm.svg` and check the
+Render Mermaid in the target viewer and check the
 nodes and edges against that source. For proof overlays, cite the matching
 [theorem graph or checker evidence](../../documents/tools/formal_proof.md#proof-evidence-contract)
 and identify which operations it covers.

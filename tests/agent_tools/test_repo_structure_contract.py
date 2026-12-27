@@ -55,7 +55,7 @@ class RepoStructureContractTest(unittest.TestCase):
                 for row in profile.get(row_kind, []):
                     self.assertEqual(set(row), {"path", "kind"})
 
-    def test_standalone_fixture_passes_tree_command(self) -> None:
+    def test_standalone_fixture_passes(self) -> None:
         """A minimal standalone AgentCanon shape should satisfy the contract."""
         with tempfile.TemporaryDirectory() as tmp_dir:
             root = Path(tmp_dir)
@@ -69,7 +69,6 @@ class RepoStructureContractTest(unittest.TestCase):
             self.assertIn(
                 "REPO_STRUCTURE_PROFILE=agent_canon_standalone", result.stdout
             )
-            self.assertIn("REPO_STRUCTURE_TREE_SOURCE=tree-command:", result.stdout)
 
     def test_managed_results_are_excluded_by_exact_path(self) -> None:
         """Managed result bytes do not broaden into a global result-directory ignore."""
@@ -85,36 +84,18 @@ class RepoStructureContractTest(unittest.TestCase):
             )
             self.write_file(root, str(source_artifact.relative_to(root)), "source\n")
 
-            with_source = self.run_checker(
-                root,
-                "--profile",
-                "agent_canon_standalone",
-                "--format",
-                "json",
-            )
-            source_artifact.unlink()
-            without_source = self.run_checker(
-                root,
-                "--profile",
-                "agent_canon_standalone",
-                "--format",
-                "json",
-            )
+            def checked_paths() -> int:
+                result = self.run_checker(
+                    root, "--profile", "agent_canon_standalone", "--format", "json"
+                )
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                return json.loads(result.stdout)["checked_paths"]
 
-            self.assertEqual(
-                with_source.returncode, 0, with_source.stdout + with_source.stderr
-            )
-            self.assertEqual(
-                without_source.returncode,
-                0,
-                without_source.stdout + without_source.stderr,
-            )
-            with_report = json.loads(with_source.stdout)
-            without_report = json.loads(without_source.stdout)
-            self.assertEqual(
-                with_report["checked_paths"],
-                without_report["checked_paths"],
-            )
+            count = checked_paths()
+            managed_artifact.unlink()
+            self.assertEqual(checked_paths(), count)
+            source_artifact.unlink()
+            self.assertEqual(checked_paths(), count - 1)
 
     def test_missing_required_path_fails(self) -> None:
         """Missing required paths should be reported as errors."""
@@ -138,12 +119,12 @@ class RepoStructureContractTest(unittest.TestCase):
             fixture = root / "fixture"
             self.write_standalone_fixture(fixture)
             tree_json = root / "tree.json"
-            with tree_json.open("wb") as output:
-                subprocess.run(
-                    ["tree", "-a", "-J", "--noreport", str(fixture)],
-                    stdout=output,
-                    check=True,
-                )
+            entries = [
+                {"name": item.relative_to(fixture).as_posix(),
+                 "type": "directory" if item.is_dir() else "file"}
+                for item in fixture.rglob("*")
+            ]
+            tree_json.write_text(json.dumps([{"contents": entries}]), encoding="utf-8")
 
             result = self.run_checker(
                 root,

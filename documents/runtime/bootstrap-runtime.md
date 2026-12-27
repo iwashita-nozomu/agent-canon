@@ -41,18 +41,25 @@ Source synchronization failure does not discard pending archive records.
 
 ## What is installed and where
 
-Install and update link the managed skills and roles, apply shared Codex
-settings and distribute the registered external skills. RTK initializes its
-hook from the existing hooks file. Personal settings and other hooks stay
-with their owners. Source sync refreshes external skills when the source advances.
+Personal `install` and `update` use the [native release](../../README.md#native-cli-distribution)
+and the commands already on PATH. Missing tools go in `~/.local/bin`.
+The [host adapter](../../bootstrap/host/lifecycle/entrypoint.sh) uses
+[mise](https://mise.jdx.dev/installing-mise.html) with isolated tool storage
+under `~/.local/share/agent-canon/tools`. It keeps personal shell settings intact.
 
-`container-state/global-links.tsv` records the managed links. `status` reports
-the runtime root and the current source synchronization record.
+| Owner | Tools and use |
+| --- | --- |
+| Bootstrap host | Bash, Git, curl, tar, gzip, certificates and GNU-compatible shell utilities including realpath, stat, grep, cmp, diff and SHA-256 verification |
+| Personal install | AgentCanon CLI, GitHub CLI for Issue and Eval delivery, jq for JSON analysis, RTK for the Codex hook |
+| Documents and figures | Pandoc for Markdown and citations, Lychee for links, markdownlint-cli2 with Node.js, OfficeCLI for slides, vl-convert for Vega-Lite |
+| Project | Language toolchains, JAX, Quarto projects, browser or diagram exporters, git-annex repositories and container runtimes |
+| Explicit providers | [Open Ontologies](../../agent-canon-environment.toml) and external review integrations use their own setup |
+| Maintainer checks | Rust and rustfmt follow [rust-toolchain.toml](../../rust-toolchain.toml). The local CI scripts use actionlint, ShellCheck, zizmor, basedpyright, Ruff and pytest. Secret scans use Gitleaks, TruffleHog and detect-secrets. |
 
-## Tool routes and compatibility
-
-Use native CLI commands from their owning environment. The catalog is a
-discovery index. Do not restore old bootstrap exec/tool/eval/task wrappers.
+GitHub operations use the caller's authentication. The Linux user timer uses systemd.
+The installer links skills and roles, merges managed Codex settings and runs RTK's
+initializer with the existing hooks. `container-state/global-links.tsv` records
+the managed links. `status` reports the runtime root and source synchronization.
 
 ## Evaluation and archive route
 

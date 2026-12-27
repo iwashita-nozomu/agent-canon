@@ -16,7 +16,7 @@ upstream design ../README.md partial expansion and generated artifact boundary.
 - canonical source / generated projection / run-local artifact:
 - owner and responsibility boundary:
 - required readback and targeted validation:
-- formatter: Quarto Pandoc GFM writer
+- formatter: Pandoc GFM writer
 - checker command: `markdownlint-cli2 <paths...>`
 - post-format source readback:
 - rendered/projection readback identity:

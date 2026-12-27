@@ -248,26 +248,41 @@ _agent_canon_update_native_cli() (
   local home_root
   home_root=$(CDPATH= cd -- "$HOME" && pwd -P)
   [[ "${AGENT_CANON_CONTROL_ROOT:-}" == "$home_root" ]] || return 0
+  [[ -z "${AGENT_CANON_NATIVE_BIN:-${AGENT_CANON_CLI:-}}" ]] || return 0
   local managed_link="$home_root/.local/bin/agent-canon"
   local native_root="$home_root/.local/share/agent-canon/native"
-  [[ -L "$managed_link" ]] || return 0
-  local current package current_version target binary_name
-  current=$(readlink "$managed_link")
-  case "$current" in
-    "$native_root"/v*/agent-canon-*/bin/agent-canon|"$native_root"/v*/agent-canon-*/bin/agent-canon.exe) ;;
-    *) return 0 ;;
-  esac
-  _agent_canon_validate_new_path "$native_root" "native install root"
-  _agent_canon_validate_new_path "${current%/*}" "installed native directory"
-  [[ -f "$current" && ! -L "$current" && -x "$current" ]] || { _agent_canon_json_error native_update_unavailable "installed native verifier is unavailable"; exit 2; }
-  package=${current%/bin/*}
-  current_version=${package%/*}
-  current_version=${current_version##*/}
-  current_version=${current_version#v}
-  package=${package##*/}
-  [[ "$package" == "agent-canon-${current_version}-"* ]] || return 0
-  target=${package#"agent-canon-${current_version}-"}
-  binary_name=${current##*/}
+  local current= package target= binary_name=agent-canon verifier=
+  if [[ -L "$managed_link" ]]; then
+    current=$(readlink "$managed_link")
+    case "$current" in
+      "$native_root"/v*/agent-canon-*/bin/agent-canon|"$native_root"/v*/agent-canon-*/bin/agent-canon.exe)
+        _agent_canon_validate_new_path "${current%/*}" "installed native directory" || exit 2
+        [[ -f "$current" && ! -L "$current" && -x "$current" ]] || { _agent_canon_json_error native_update_unavailable "installed native verifier is unavailable"; exit 2; }
+        [[ "${1:-}" != install ]] || return 0
+        package=${current%/bin/*}
+        [[ "${package##*/}" =~ ^agent-canon-[0-9]+\.[0-9]+\.[0-9]+-(.+)$ ]] || return 0
+        target=${BASH_REMATCH[1]}
+        binary_name=${current##*/}
+        verifier=$current
+        ;;
+      *) [[ "$managed_link" -ef "$AGENT_CANON_REPOSITORY_ROOT/tools/bin/agent-canon" ]] || return 0 ;;
+    esac
+  elif [[ -e "$managed_link" ]] || command -v agent-canon >/dev/null; then
+    return 0
+  fi
+  if [[ -z "$target" ]]; then
+    case "$(uname -s)/$(uname -m)" in
+      Linux/x86_64) target=x86_64-unknown-linux-gnu ;;
+      Linux/aarch64|Linux/arm64) target=aarch64-unknown-linux-gnu ;;
+      Darwin/x86_64) target=x86_64-apple-darwin ;;
+      Darwin/arm64) target=aarch64-apple-darwin ;;
+      MINGW*/x86_64|MSYS*/x86_64) target=x86_64-pc-windows-msvc; binary_name=agent-canon.exe ;;
+      *) _agent_canon_json_error native_platform_unsupported "no native release for this platform"; exit 2 ;;
+    esac
+  fi
+  _agent_canon_validate_new_path "$native_root" "native install root" || exit 2
+  _agent_canon_validate_new_path "${managed_link%/*}" "native binary directory" || exit 2
+  mkdir -p -- "$native_root" "${managed_link%/*}" || exit 2
   local tag version package_name destination
   tag=$(curl --fail --silent --show-error --location --head \
     --proto '=https' --proto-redir '=https' --output /dev/null \
@@ -280,56 +295,67 @@ _agent_canon_update_native_cli() (
   version=${tag#v}
   package_name="agent-canon-${version}-${target}"
   destination="$native_root/$tag/$package_name"
-  _agent_canon_validate_new_path "$destination" "native release destination"
+  _agent_canon_validate_new_path "$destination" "native release destination" || exit 2
   if [[ "$current" == "$destination/bin/$binary_name" ]]; then
     printf '{"schema":"agent-canon.bootstrap-receipt.v2","status":"ok","operation":"native_update","code":"up_to_date","version":"%s"}\n' "$version"
     return 0
   fi
   if ! git -C "$AGENT_CANON_REPOSITORY_ROOT" rev-parse --verify --quiet "refs/tags/$tag^{commit}" >/dev/null; then
-    git -C "$AGENT_CANON_REPOSITORY_ROOT" fetch origin tag "$tag"
+    git -C "$AGENT_CANON_REPOSITORY_ROOT" fetch origin tag "$tag" || exit 2
   fi
   local suffix observed_version
   # Subshell-owned paths remain available to Bash 3's EXIT handler.
   native_update_stage= native_update_link_stage=
   trap '[[ -z "$native_update_stage" || ! -d "$native_update_stage" ]] || rm -r -- "$native_update_stage"; [[ -z "$native_update_link_stage" || ! -d "$native_update_link_stage" ]] || rm -r -- "$native_update_link_stage"' EXIT
-  native_update_stage=$(mktemp -d "$native_root/.update.XXXXXX")
-  mkdir "$native_update_stage/assets" "$native_update_stage/unpacked"
+  native_update_stage=$(mktemp -d "$native_root/.update.XXXXXX") || exit 2
+  mkdir "$native_update_stage/assets" "$native_update_stage/unpacked" || exit 2
   for suffix in tar.gz tar.gz.sha256 zip zip.sha256; do
     curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
       --output "$native_update_stage/assets/$package_name.$suffix" \
-      "https://github.com/iwashita-nozomu/agent-canon/releases/download/$tag/$package_name.$suffix"
+      "https://github.com/iwashita-nozomu/agent-canon/releases/download/$tag/$package_name.$suffix" || exit 2
   done
   # Compare checksum output for the known archive names.
   (
-    cd "$native_update_stage/assets"
+    cd "$native_update_stage/assets" || exit 2
     if [[ "$(uname -s)" == Darwin ]]; then
       shasum -a 256 "$package_name.tar.gz" "$package_name.zip"
     else
       sha256sum "$package_name.tar.gz" "$package_name.zip"
     fi | cmp -- - <(cat "$package_name.tar.gz.sha256" "$package_name.zip.sha256")
-  )
-  "$current" template-bundle native-verify \
+  ) || exit 2
+  local archive="$native_update_stage/assets/$package_name.tar.gz"
+  if [[ -z "$verifier" ]]; then
+    verifier="$native_update_stage/verifier"
+    tar -xOzf "$archive" "$package_name/bin/$binary_name" > "$verifier" || exit 2
+    chmod 700 "$verifier" || exit 2
+  fi
+  "$verifier" template-bundle native-verify \
     --source-root "$AGENT_CANON_REPOSITORY_ROOT" --source-ref "refs/tags/$tag" \
-    --root "$native_update_stage/assets" --target "$target"
-  tar -xzf "$native_update_stage/assets/$package_name.tar.gz" -C "$native_update_stage/unpacked"
-  observed_version=$("$native_update_stage/unpacked/$package_name/bin/$binary_name" --version)
+    --root "$native_update_stage/assets" --target "$target" >/dev/null || exit 2
+  tar -xzf "$archive" -C "$native_update_stage/unpacked" || exit 2
+  local candidate="$native_update_stage/unpacked/$package_name/bin/$binary_name"
+  observed_version=$("$candidate" --version) || exit 2
   [[ "$observed_version" == "agent-canon $version" ]] || {
     _agent_canon_json_error native_release_invalid "downloaded executable version differs from its release"
     exit 2
   }
   if [[ -e "$destination" ]]; then
-    diff -qr -- "$native_update_stage/unpacked/$package_name" "$destination"
+    diff -qr -- "$native_update_stage/unpacked/$package_name" "$destination" || exit 2
   else
     mkdir -p "$native_root/$tag"
-    mv -- "$native_update_stage/unpacked/$package_name" "$native_root/$tag/"
+    mv -- "$native_update_stage/unpacked/$package_name" "$native_root/$tag/" || exit 2
+  fi
+  if [[ -z "$current" ]]; then
+    ln -sT -- "$destination/bin/$binary_name" "$managed_link"
+    exit $?
   fi
   [[ -L "$managed_link" && "$(readlink "$managed_link")" == "$current" ]] || {
     _agent_canon_json_error native_install_changed "active native installation changed during download"
     exit 2
   }
-  native_update_link_stage=$(mktemp -d "${managed_link%/*}/.agent-canon-update.XXXXXX")
-  ln -s "$destination/bin/$binary_name" "$native_update_link_stage/agent-canon"
-  mv -f -- "$native_update_link_stage/agent-canon" "$managed_link"
+  native_update_link_stage=$(mktemp -d "${managed_link%/*}/.agent-canon-update.XXXXXX") || exit 2
+  ln -s "$destination/bin/$binary_name" "$native_update_link_stage/agent-canon" || exit 2
+  mv -f -- "$native_update_link_stage/agent-canon" "$managed_link" || exit 2
   printf '{"schema":"agent-canon.bootstrap-receipt.v2","status":"ok","operation":"native_update","code":"updated","version":"%s"}\n' "$version"
 )
 
@@ -353,15 +379,10 @@ _agent_canon_sync_operation() (
   fi
   _agent_canon_update_native_cli
   native_rc=$?
-  if ((source_rc == 0)); then
-    if [[ "${AGENT_CANON_SUPPRESS_GLOBAL_LINKS:-0}" != 1 ]]; then
-      _agent_canon_install_global_links || source_rc=$?
-      if [[ "$previous_head" != "$current_head" ]]; then
-        _agent_canon_install_rtk ||
-          _agent_canon_json_warning rtk_install_deferred "optional host RTK setup did not complete"
-        _agent_canon_distribute_external_skills || source_rc=$?
-      fi
-    fi
+  if ((source_rc == 0 && native_rc == 0)); then
+    local refresh=0
+    [[ "$previous_head" == "$current_head" ]] || refresh=1
+    _agent_canon_distribute_host "$refresh" || source_rc=$?
     if [[ "$previous_head" != "$current_head" ]] && ! _agent_canon_scheduler_locked enable; then
       _agent_canon_json_warning systemd_user_unavailable "automatic sync remains manual"
     fi
@@ -405,9 +426,11 @@ _agent_canon_validate_new_path() {
     current="$current$component"
     if [[ -L "$current" ]]; then
       _agent_canon_json_error symlink_path_rejected "$field contains a symlink: $current"
+      return 2
     fi
     if [[ -e "$current" && ! -d "$current" ]]; then
       _agent_canon_json_error path_not_directory "$field component is not a directory: $current"
+      return 2
     fi
     current="$current/"
   done
@@ -450,21 +473,31 @@ _agent_canon_distribute_external_skills() {
   _agent_canon_install_external_skills
 }
 
-_agent_canon_distribution_install() {
-  local operation=$1
-  if [[ "$operation" == update ]]; then
-    _agent_canon_advance_source "$AGENT_CANON_REPOSITORY_ROOT" || return $?
-    _agent_canon_update_native_cli || return $?
-  fi
-  local -x PATH="$PATH:$HOME/.local/bin"
-  if [[ "${AGENT_CANON_SUPPRESS_GLOBAL_LINKS:-0}" != 1 ]]; then
-    local rc=0
-    _agent_canon_install_global_links || rc=$?
-    _agent_canon_distribute_external_skills || rc=$?
+_agent_canon_distribute_host() {
+  [[ "${AGENT_CANON_SUPPRESS_GLOBAL_LINKS:-0}" != 1 ]] || return 0
+  local refresh=$1 configure_rtk=$1
+  if [[ ! -f "$HOME/.codex/hooks.json" ]] || ! type -P rtk >/dev/null; then configure_rtk=1; fi
+  _agent_canon_install_tools gh@latest jq@latest pandoc@latest lychee@latest \
+    github:iOfficeAI/OfficeCLI@latest github:vega/vl-convert@latest node@24 rtk@1.3.0 || return $?
+  _agent_canon_install_tools npm:markdownlint-cli2@0.17.2 || return $?
+  _agent_canon_install_global_links || return $?
+  if ((configure_rtk)); then
     _agent_canon_install_rtk ||
       _agent_canon_json_warning rtk_install_deferred "optional host RTK setup did not complete"
-    ((rc == 0)) || return "$rc"
   fi
+  if ((refresh)); then
+    _agent_canon_distribute_external_skills
+  fi
+}
+
+_agent_canon_distribution_install() {
+  local operation=$1
+  local -x PATH="$PATH:$HOME/.local/bin"
+  if [[ "$operation" == update ]]; then
+    _agent_canon_advance_source "$AGENT_CANON_REPOSITORY_ROOT" || return $?
+  fi
+  _agent_canon_update_native_cli "$operation" || return $?
+  _agent_canon_distribute_host 1 || return $?
   printf '{"schema":"agent-canon.bootstrap-receipt.v2","status":"ok","operation":"%s","code":"distribution_ready"}\n' "$operation"
 }
 
@@ -605,10 +638,6 @@ _agent_canon_apply_context_defaults() {
     (umask 077; touch "$config") || return $?
   fi
 
-  if command -v ocr >/dev/null 2>&1; then
-    (cd "$HOME" && git --version && OCR_NO_UPDATE=1 ocr version) >&2 ||
-      _agent_canon_json_warning ocr_unavailable "Optional Open Code Review could not report its version"
-  fi
   _agent_canon_update_personal_config "$config" --source-config "$source_config"
 }
 
@@ -815,24 +844,50 @@ _agent_canon_init_rtk_hooks() (
   mv -f -- "$scratch/.codex/hooks.json" "$codex_home/hooks.json"
 )
 
+_agent_canon_install_tools() (
+  [[ "$AGENT_CANON_CONTROL_ROOT" == "$(realpath -e -- "$HOME")" ]] || return 0
+  local bin="$HOME/.local/bin" data="$HOME/.local/share/agent-canon/tools"
+  local spec name path manager installer i
+  local -a names=() packages=()
+  for spec in "$@"; do
+    name=${spec%@*}
+    case "$name" in
+      github:iOfficeAI/OfficeCLI) name=officecli ;;
+      github:*) name=${name##*/} ;;
+      npm:*) name=${name#npm:} ;;
+    esac
+    if command -v "$name" >/dev/null; then continue; fi
+    names+=("$name")
+    packages+=("$spec")
+  done
+  [[ ${#packages[@]} -gt 0 ]] || return 0
+  _agent_canon_validate_new_path "$bin" "tool binary directory" || return $?
+  _agent_canon_validate_new_path "$data" "tool directory" || return $?
+  mkdir -p -- "$bin" "$data" || return $?
+  cd "$data" || return $?
+  export MISE_NO_CONFIG=1 MISE_DATA_DIR="$data" MISE_STATE_DIR="$data/state"
+  manager=$(type -P mise) || manager="$data/mise"
+  if [[ ! -x "$manager" ]]; then
+    installer=$(mktemp "$data/.install.XXXXXX") || return $?
+    trap 'rm -f -- "$installer"' EXIT
+    curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+      --output "$installer" https://mise.run || return $?
+    MISE_INSTALL_PATH="$manager" MISE_INSTALL_HELP=0 sh "$installer" || return $?
+  fi
+  "$manager" install "${packages[@]}" || return $?
+  for i in "${!packages[@]}"; do
+    name=${names[i]}
+    path=$("$manager" which "$name" --tool "${packages[i]}") || return $?
+    [[ -x "$path" ]] || return 2
+    [[ "$bin/$name" -ef "$path" ]] || ln -sT -- "$path" "$bin/$name" || return $?
+  done
+)
+
 _agent_canon_install_rtk() {
-  local home_root target staged
+  local home_root target
   home_root=$(realpath -e -- "$HOME")
   [[ "$AGENT_CANON_CONTROL_ROOT" == "$home_root" ]] || return 0
-  target="$home_root/.local/bin/rtk"
-  if [[ ! -e "$target" && ! -L "$target" ]]; then
-    mkdir -p -- "$home_root/.local/bin" || return $?
-    staged=$(mktemp "$home_root/.local/bin/.rtk-install.XXXXXX") || return $?
-      if ! curl --fail --silent --show-error --location --proto '=https' \
-        --proto-redir '=https' \
-        --output "$staged" https://raw.githubusercontent.com/rtk-ai/rtk/v1.3.0/install.sh ||
-         ! RTK_VERSION=v1.3.0 RTK_INSTALL_DIR="$home_root/.local/bin" sh "$staged"; then
-        rm -f -- "$staged"
-        return 2
-      fi
-    rm -f -- "$staged"
-  fi
-  [[ -x "$target" ]] || return 2
+  target=$(type -P rtk) || return 2
   local config="$home_root/.codex/config.toml"
   local history="$home_root/.local/share/rtk"
   [[ "${CODEX_HOME:-$home_root/.codex}" == "$home_root/.codex" &&
