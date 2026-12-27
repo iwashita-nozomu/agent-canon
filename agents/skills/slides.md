@@ -8,6 +8,7 @@ upstream design ../canonical/skills.md skill canon registry
 upstream design ../../documents/experiments/experiment-report-style.md evidence-bearing presentation style
 upstream design code-visualization.md selected diagram rendering owner
 upstream design structure-planning.md outline before prose
+upstream design report-writing.md report evidence figures owner
 downstream implementation ../../.codex/personal/skills/slides/SKILL.md runtime discovery adapter
 @dependency-end
 -->
@@ -18,7 +19,7 @@ Create or revise a presentation in the requested editable format. This skill own
 
 ## Sources and storyboard
 
-Read the brief, audience, setting, supplied sources and template; load only what affects the deck. Reuse assets, recording template and source/figure identities. Follow [experiment report style](../../documents/experiments/experiment-report-style.md) for evidence and limitations.
+Read the brief, audience, setting, supplied sources and template; load only what affects the deck. Reuse assets, recording template and source/figure identities. For experiment results, use [original report figures](report-writing.md#evidence-figures); if missing, prepare them at the owning experiment/report rather than redraw them in the deck. Follow [experiment report style](../../documents/experiments/experiment-report-style.md) for evidence and limitations.
 
 Use [structure planning](structure-planning.md#before-prose) only for unsettled deck order; preserve structure for bounded edits. Use the [Slot Contract](#slot-contract) per slide. Follow the [Google Slides handoff](README.md#installed-external-skill-handoffs) for native/reference decks, the local route below for new PPTX, and [$imagegen](README.md#official-system-skill-delegation) for selected bitmap assets; retain placement and evidence review.
 

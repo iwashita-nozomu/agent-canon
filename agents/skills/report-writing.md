@@ -18,9 +18,15 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/dependenc
 
 ## Procedure
 
-依頼への答えと[根拠](../internal-routines/verification-result-structuring.md#structure-before-writeout)を整理し、[構成](structure-planning.md#before-prose)を決めます。必要な[結果の図](result-visualize.md#chart-families)または[構造図](code-visualization.md)を用意し、[本文](long-form-writing.md)を書きます。
+依頼への答えと[根拠](../internal-routines/verification-result-structuring.md#structure-before-writeout)を整理し、[構成](structure-planning.md#before-prose)を決めます。[根拠図](#evidence-figures)を用意し、[本文](long-form-writing.md)を書きます。
 
 実験ではブランチの起点・目的・差分を明示します。仮定は[予備検討](academic-writing.md#mathematical-preliminary-preparation)、AI利用は[AI Assistance](academic-writing.md#ai-assistance)を参照します。
+
+## Evidence figures
+
+実験の目的・比較・結果・結論を伝えるために必要な[結果図](result-visualize.md#chart-families)や[構造図](code-visualization.md)を選びます。既存原図を優先し、不足は実験側の既存可視化経路で保存済み結果から生成します。必要な根拠が得られない場合だけ再実行し、数値や文章で十分なら図を増やしません。
+
+論文・発表で再利用できる原図の実ファイルを用意し、本文の該当主張から原図・出典を辿れるようにします。[保管・公開規約](../../documents/experiments/result-log-retention-and-visualization.md#retention-rules)に従います。
 
 ## Numerical and runtime results
 
