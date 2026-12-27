@@ -4,6 +4,7 @@
 contract agent-runtime
 responsibility Documents report-review for this repository.
 upstream design ../canonical/skills.md skill canon registry
+upstream design ../skills/report-writing.md evidence figure owner
 @dependency-end
 -->
 
@@ -24,7 +25,7 @@ upstream design ../canonical/skills.md skill canon registry
 
 ## Review criteria
 
-結論を対応する実験に照らし、比較対象・指標・仮定・検証範囲と、参照した実行条件を確認します。
+結論を対応する実験に照らし、比較対象・指標・仮定・検証範囲と、参照した実行条件を確認します。[必要な根拠図](../skills/report-writing.md#evidence-figures)が実ファイルとして該当主張に対応していることも確認します。
 
 ## Decision States
 
