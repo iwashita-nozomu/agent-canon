@@ -32,6 +32,10 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/dependenc
 
 数値結果を先に出し、同じ実行の処理時間・アーキテクチャと測定上の制約を続けます。[取り下げた実験](../../documents/experiments/result-log-retention-and-visualization.md#withdraw-experiment-code-and-results)に依存する図表・主張も削除します。
 
+## Method and data
+
+実際の実装・設定と照合し、方法を再構成できる粒度で本文に示します。モデルは数式、全入力要素と出力の意味・次元・単位・正規化、NN なら全層の接続・形状・活性化を示します。データは出典・対象・観測期間・取得可能時点・加工・学習/検証/評価の分割（時系列なら期間と順序）、学習は学習対象・教師生成・損失・学習条件、推論は出力から制御等の意思決定までを説明します。適用しない項目を増やさず、コードへの参照だけで方法の説明を代替しません。
+
 ## Draft review
 
 結果に観測、考察に理由、結論に答えを置きます。[レビュー](change-review.md#review-and-recheck)で指摘を直し、影響した節と要約を再読します。
