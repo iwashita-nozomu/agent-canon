@@ -13,7 +13,6 @@ use toml_edit::{value as toml_value, DocumentMut, Item};
 
 const CONTEXT_WINDOW_KEY: &str = "model_context_window";
 const AUTO_COMPACT_KEY: &str = "model_auto_compact_token_limit";
-const PREVIOUS_GUIDANCE: &str = "Map the full request before narrowing scope. Select installed skills by intent, using agent-orchestration when ownership is unclear. Reuse existing paths. Trace failures to their cause, revisit assumptions when evidence falls short, and finish the requested work. Explain decisions from facts and reasons.";
 const GUIDANCE: &str = "Select installed skills by intent, using agent-orchestration when ownership is unclear. Trace failures to their cause and resume the requested work. Explain decisions from facts and reasons.";
 
 fn root_integer(document: &DocumentMut, key: &str) -> Option<i64> {
@@ -139,7 +138,7 @@ fn guidance(config: &str, source: Option<&str>) -> Result<String, &'static str> 
     if let Some(value) = doc.get(key).and_then(Item::as_value) {
         let owned = value.as_str().is_some_and(|v| v.starts_with(GUIDANCE))
             && value.decor().suffix().and_then(|s| s.as_str()) == Some(OWNER);
-        if !owned && !matches!(value.as_str(), Some(GUIDANCE | PREVIOUS_GUIDANCE)) {
+        if !owned {
             return Ok(config.to_owned());
         }
     }

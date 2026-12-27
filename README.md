@@ -179,10 +179,7 @@ Install the checked-out distribution. Ordinary project work does not register a 
 
 Start standard Codex directly (CLI or application). Ordinary project execution does not use AgentCanon.
 
-Use `status`, `update`, `sync` and `uninstall` only for host distribution.
-The old resident runtime, task registration and execution proxy have been
-retired. Legacy Docker resources remain untouched; migrate them explicitly
-with the previous revision and the normal archive owner if needed.
+Use `status`, `update`, `sync` and `uninstall` for host distribution.
 
 See [host distribution](documents/runtime/bootstrap-runtime.md) and
 [archive publication](documents/runtime/runtime-log-archive.md).

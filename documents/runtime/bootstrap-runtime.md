@@ -41,27 +41,13 @@ Source synchronization failure does not discard pending archive records.
 
 ## What is installed and where
 
-Host installation manages exact skill/role/config links, the installed
-native command, and all registered external skills on install/update. Source
-sync refreshes external skills when the installed source advances. Preserve personal
-configuration, unrelated links, login and session state. The legacy filename
-`container-state/global-links.tsv` remains the distribution link record;
-nothing under it is a managed execution service.
+Install and update link the managed skills and roles, apply shared Codex
+settings and distribute the registered external skills. RTK initializes its
+hook from the existing hooks file. Personal settings and other hooks stay
+with their owners. Source sync refreshes external skills when the source advances.
 
-## Resident storage and identity
-
-The resident controller and image publication workflow are retired.
-Status reports whether a legacy host state record exists, not whether an old
-daemon is running. Normal install/update/status/uninstall/sync does not access
-old Docker resources, migrate volumes, or clear old pending files.
-
-## Targets, generations, and failure recovery
-
-There is no target registration, task lease, shared image generation or rollback
-API. Old volumes and original evidence remain unchanged. If an owner explicitly
-requests migration, use the previously installed revision and the canonical
-archive owner to export only that data and verify remote readback before any
-separate cleanup. Do not invoke generic Docker prune.
+`container-state/global-links.tsv` records the managed links. `status` reports
+the runtime root and the current source synchronization record.
 
 ## Tool routes and compatibility
 
