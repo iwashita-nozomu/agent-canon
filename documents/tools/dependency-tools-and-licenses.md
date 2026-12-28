@@ -114,7 +114,7 @@ license の `LICENSE` と、Rust crate については `tools/runtime/dispatch/a
 | [mise](https://github.com/jdx/mise) | 個人導入で不足する CLI の取得 | bootstrap | upstream: MIT |
 | [RTK](https://github.com/rtk-ai/rtk) | Codex のコマンド出力の圧縮 | bootstrap | upstream: Apache-2.0、同梱要素は配布版の記載を参照 |
 | [Pandoc](https://github.com/jgm/pandoc) | Markdown の変換、引用、リンク抽出 | docs、文書作成 | upstream: GPL-2.0-or-later |
-| [OfficeCLI](https://github.com/iOfficeAI/OfficeCLI) | プレゼンテーション操作 | slides | upstream: Apache-2.0 |
+| [OfficeCLI](https://github.com/iOfficeAI/OfficeCLI) | プレゼンテーション操作 | ppt | upstream: Apache-2.0 |
 | `markdownlint-cli2` 0.17.2 | Markdown style rules used directly. | GitHub Actions, `.markdownlint-cli2.jsonc` | upstream: MIT |
 | Rust toolchain: `rustup`, `cargo`, `rustc`, `rust-src`, `rust-analyzer` | AgentCanon Rust CLI の build と language-server support。 | `rust-toolchain.toml` | upstream: Apache-2.0 OR MIT for official Rust projects; verify component repository |
 | `clangd-18` (Ubuntu 24.04 Noble package) | C/C++ language-server analysis in the project environment。 | upstream package manager / official release | upstream: Apache-2.0 WITH LLVM-exception; package metadata: <https://packages.ubuntu.com/noble/clangd-18> |
