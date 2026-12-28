@@ -438,7 +438,7 @@ skill_dependencies:
     - result-artifact-writeout
     parallel_independent:
     - result-artifact-writeout
-  slides:
+  ppt:
     responsibility_group: presentation
     routing_candidates:
     - structure-planning
