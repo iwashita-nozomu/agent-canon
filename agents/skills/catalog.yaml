@@ -323,10 +323,10 @@ skill_families:
     routing:
       stage_policy: active
       reason: reusable prompt or skill evaluation with frozen scenarios and iterative convergence is in scope
-  - id: slides
-    purpose: Create editable presentation decks using suitable assets and readable layouts, with rendered review.
+  - id: ppt
+    purpose: Create and revise PowerPoint decks with coherent evidence, native equations, and rendered review.
     discovery:
-      description: "Create or revise PowerPoint decks and slide assets."
+      description: "Create or revise PowerPoint (PPT/PPTX) presentations, research slides, and slide assets."
     routing:
       stage_policy: active
       reason: an explicitly requested presentation artifact needs a canonical deck owner
