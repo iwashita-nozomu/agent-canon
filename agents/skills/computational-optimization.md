@@ -28,7 +28,8 @@ Trace the objective through the model, sampling and gradients. Locate the mismat
 
 ## Core Method
 
-Trace inputs, derivatives, updates, stopping and failure. Apply the [implementation sequence](../canonical/CODEX_IMPLEMENTATION.md#5-implementation) to the owning API and callers; preserve ownership and memory safety. Verify through derivation or the existing independent oracle, not numerical checker programs (including temporary scripts).
+Trace the relevant inputs, derivatives, updates and stopping or failure conditions.
+Apply the [implementation guidance](../canonical/CODEX_IMPLEMENTATION.md#5-implementation) to the API and callers. Preserve ownership and memory safety. Verify through derivation or the existing independent oracle, not numerical checker programs (including temporary scripts).
 
 ## Before optional changes
 

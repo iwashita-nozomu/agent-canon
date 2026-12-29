@@ -2,7 +2,7 @@
 <!--
 @dependency-start
 contract skill
-responsibility Selects one canonical skill route plus evidence-backed deferred candidates without duplicate routing state sets.
+responsibility Selects guidance for the current decision as the task evolves.
 upstream design ../canonical/skills.md skill canon registry
 upstream design ../../documents/design/tool-skill-routing-refactor.md short tool and skill naming policy
 upstream design ../../documents/design/responsibility-rationale.md routing-state rationale
@@ -16,24 +16,18 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/catalog/s
 
 ## Canonical output
 
-Use [agent orchestration](agent-orchestration.md#decision-order) to identify
-the task. Consult the [native route](../../documents/tools/route.md) when
-several skills could own the same outcome.
-
-`ACTIVE_SKILLS` identifies current work. Apply `required_prerequisites`
-with their owner. Activate `DEFERRED_SKILLS` when their conditions hold.
-`RELATED_SKILL_CANDIDATES` and `routing_candidates` describe possible links.
+`ACTIVE_SKILLS` and their prerequisites apply to the current decision.
+Use `DEFERRED_SKILLS` when their conditions arise. `RELATED_SKILL_CANDIDATES`
+lists options for questions that surface during the work.
 
 ## Operation
 
-Use `agent-canon route "task"` for
-inspection or `--mode repo-changing` for authorized changes.
+Inspect the [registered route](../../documents/tools/route.md) with
+`agent-canon route "task"` when needed. Use `--mode repo-changing` for authorized changes.
 
 ## In-flight skill reads
 
-Revisit the route when new evidence changes a decision or reveals a missing
-responsibility. Use the [registered source](agent-orchestration.md#owner-first-read-trace).
-Pass tool findings to [review](change-review.md#tool-findings), log evidence to
-[analysis](agent-log-analysis.md) and authorized Issues to
-[issue reporting](issue-finding-report.md). Resume the original operation
-with the resulting evidence.
+Choose the next skill by what remains of the [goal](agent-orchestration.md#decision-order).
+For example, a failed run may reveal a problem in the objective. Read the
+[math guidance](computational-optimization.md#method-choice) and use the
+derivation to decide whether another [run](experiment-lifecycle.md#method) would help.

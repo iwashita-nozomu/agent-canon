@@ -15,10 +15,10 @@ downstream design ./CODEX_COMPLETION.md validation and delivery
 
 ## Reader Map
 
-Choose only the current phase; its owner holds the procedure.
+Use this map to find guidance for the current decision.
 
 - Start/resume or changed context: [intake](CODEX_INTAKE.md#1-intake).
 - Unresolved: [task](CODEX_ROUTING.md#task-classification), [Skill](CODEX_ROUTING.md#contract-required-skill-set), [validation](CODEX_ROUTING.md#runtime-profile-and-risk-selection), or [placement](CODEX_ROUTING.md#3-placement).
 - Requested coordination: [run context](CODEX_BOOTSTRAP.md#4-run-context); unidentified cause: [localize](../skills/dependency-analysis.md#method).
 - Active [implementation](CODEX_IMPLEMENTATION.md#reader-map) or [closeout](CODEX_COMPLETION.md#reader-map).
-- New evidence need: [selected context](CODEX_INTAKE.md#optional-context) and matching Skill branch; return to the active phase. Failure: [bounded diagnosis](ROOT_EXECUTION.md#configured-execution-and-bounded-diagnosis).
+- New evidence or changed assumptions: [reassess remaining work](../skills/task-routing.md#in-flight-skill-reads). Failure: [bounded diagnosis](ROOT_EXECUTION.md#configured-execution-and-bounded-diagnosis).

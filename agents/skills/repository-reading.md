@@ -13,7 +13,7 @@ downstream implementation ../../.codex/personal/skills/repository-reading/SKILL.
 
 ## 読む順序
 
-指定先の指示と README から目的と入口をつかみます。関連 Issue の最新の判断から PR と作業中の差分をたどり、[同じ目的の作業](../../documents/operations/BRANCH_SCOPE.md)を引き継ぎます。
+指定先の指示と README から目的と入口をつかみます。[同じ目的の作業](../../documents/operations/BRANCH_SCOPE.md)があれば、関連する Issue・PR・差分から最新の判断を引き継ぎます。
 
 公開仕様と利用例から期待する結果を読み、入力、共通実装、出力、利用側をつなぎます。経路が分かれる箇所では、依存先の保証と利用側の仮定を実装やテストで照合します。食い違いは[原因調査](dependency-analysis.md#method)で追います。
 
@@ -21,4 +21,4 @@ downstream implementation ../../.codex/personal/skills/repository-reading/SKILL.
 
 ## 再開と引き継ぎ
 
-引き継ぐのは判断に必要な契約、根拠の版と場所、依存、読了範囲です。圧縮後は必要な正本を復元し、変更箇所と残りから続けます。Issue への進捗共有は [PR 処理](pr-processing.md)に従います。
+再開・圧縮後は、判断に必要な契約と根拠を復元します。最新の依頼と既存の成果から[残りの作業と参照先](task-routing.md#in-flight-skill-reads)を選びます。

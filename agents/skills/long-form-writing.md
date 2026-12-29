@@ -16,7 +16,7 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/dependenc
 
 ## Procedure
 
-Use [structure planning](structure-planning.md#before-prose) to identify the reader's question, sources and section order.
+Use [structure planning](structure-planning.md#before-prose) for new prose or changes to the argument. Preserve the surrounding structure for local edits.
 
 Describe the finished system: purpose, component responsibilities, public guarantees and rationale. State each fact once, link operating details to the runbook, and keep pending work in the Issue or conversation. Include procedures for how-to requests.
 

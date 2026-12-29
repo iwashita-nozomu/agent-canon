@@ -14,17 +14,12 @@ upstream design ../../documents/contracts/quarto-html-output.toml Quarto/Pandoc 
 
 ## Procedure
 
-Define the contribution and audience; reuse the manuscript and bibliography.
-Use [academic-writing](academic-writing.md) for evidence and notation, and
-[structure planning](structure-planning.md#before-prose) for the argument and figures.
-
-- Abstract: question, method, main result and implication.
-- Introduction and related work: gap and prior claims.
-- Methods: assumptions, derivation and reproducible setup.
-- Results: [numerical findings, then runtime](report-writing.md#numerical-and-runtime-results).
-- Discussion: interpretation, limitations and scope.
-
-Fix argument gaps before line edits, then recheck the abstract and conclusions.
+Fit the [argument and figures](structure-planning.md#before-prose) to the
+contribution, audience and venue. Reuse the manuscript and bibliography.
+Apply [academic writing](academic-writing.md) to evidence and notation.
+Connect prior work, assumptions, reproducible methods and
+[results](report-writing.md#numerical-and-runtime-results) to the claim.
+When evidence changes, reconcile the abstract, conclusions and limitations.
 Use the installed [ML paper skill](https://github.com/Orchestra-Research/AI-Research-SKILLs/blob/main/20-ml-paper-writing/ml-paper-writing/SKILL.md) for relevant venue-specific guidance.
 
 ## Citation rendering

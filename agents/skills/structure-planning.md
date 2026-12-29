@@ -16,7 +16,7 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/dependenc
 
 ## Before prose
 
-読者の問い、根拠、各節の役割と順序を先に決めます。既存構成を使い、根拠が不足する箇所だけ直します。仕様書は[要求と例の区別](long-form-writing.md#specification-input)を保ちます。
+読者の問いと根拠から各節の役割と順序を決めます。既存の構成を活かし、根拠や結論が変われば関係する節を組み直します。仕様書は[要求と例の区別](long-form-writing.md#specification-input)を保ちます。
 
 ## Minimal structure decision
 

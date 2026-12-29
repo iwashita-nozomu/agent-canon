@@ -15,11 +15,9 @@ downstream design ./catalog.yaml public skill catalog entry
 For Lean authoring, use the [official Lean skills](README.md#external-skill-installation-and-updates)
 `lean-proof` and, for project setup, `lean-setup`.
 
-Specify the domain, assumptions, target property and admissible failures.
-Model the algorithm in Lean using the project's definitions and Mathlib.
-Define state, transitions, invariants and stopping behavior independently
-of the eventual implementation. Derive local lemmas and compose them into
-the requested theorem.
+State the domain, assumptions, target property and admissible failures.
+Use the project's definitions and Mathlib to prove the requested theorem.
+Model the state, transitions, invariants and stopping behavior relevant to the claim.
 
 Use [formal proof](../../documents/tools/formal_proof.md#proof-evidence-contract) for checker evidence and
 counterexample analysis. If a witness is admissible, reconsider the mechanism

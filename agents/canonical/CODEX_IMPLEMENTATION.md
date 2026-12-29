@@ -22,11 +22,10 @@ and the [task workflow](../skills/codex-task-workflow.md) for delivery.
 
 ## 5. Implementation
 
-1. [責務と依存](../skills/code-decomposition.md)から置き場所を決め、既存経路を再利用します。
-2. 利用側を同じ定義に揃え、必要な配布物を正本から再生成します。依存関係が変われば[依存宣言](../../documents/design/dependency-manifest-design.md)を更新します。
-3. [不要になった依存まで整理](../skills/refactor-loop.md#移行と確認)し、[利用側から差分](../skills/change-review.md#procedure)を見直します。
-4. [元の成果を確認](CODEX_COMPLETION.md#6-validation)し、テストの失敗は[入力・API・独立 oracle](../skills/test-design.md)を分けます。
+[責務と依存](../skills/code-decomposition.md)に沿って既存経路を使い、利用側と必要な配布物を正本に揃えます。依存が変われば[宣言](../../documents/design/dependency-manifest-design.md)を更新し、[旧経路を整理](../skills/refactor-loop.md#移行と確認)します。
+
+[差分](../skills/change-review.md#procedure)と[実際の結果](CODEX_COMPLETION.md#6-validation)を要求に照らします。テストが失敗したら[入力・API・独立した期待値](../skills/test-design.md)のどこに差があるかを確認します。
 
 ### Return from a repair detour
 
-作業中に前提が変わったら、その影響を受ける設計と実装を見直し、役目を終えた補正や状態を除きます。有効な成果を引き継ぎ、元の目的から残る作業を組み直します。
+新しい事実が影響する設計と実装を見直し、役目を終えた補正や状態を除きます。[残る課題に合う手順](../skills/task-routing.md#in-flight-skill-reads)で目的の達成まで進めます。
