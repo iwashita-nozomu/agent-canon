@@ -17,8 +17,7 @@ upstream design prose-reasoning-graph.md claim support and source-based reasonin
 
 ## Topic boundary
 
-Keep orchestration, per-case logic, artifacts and rendering with their project
-owners. Use the project Make/Compose entry point or existing scheduler. Keep the fixed topic directory template and project-owned artifact record; no AgentCanon runner or registry is required.
+Use the project's execution entry point, topic layout and artifact records.
 
 Follow [result retention](retention.md) when removing code or invalidating results.
 For an experiment branch, record its origin, purpose and difference and complete

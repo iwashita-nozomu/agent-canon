@@ -25,24 +25,23 @@ how they depend on one another. Separate agreed constraints from assumptions
 introduced by the current approach. Test the explanation against the governing
 sources, actual use and cases that could overturn it.
 
-Describe the failure as a violated property. Distinguish a flaw in the
-method from a mismatch in its implementation or evaluation. If the method
-is sound, correct the mismatch. When a premise changes, ask which parts of
-the previous plan still have a purpose. Explain the revised choice and its
-effect on the remaining work.
+Distinguish a flaw in the method from a mismatch in its implementation
+or evaluation. If a premise changes, reconsider the decisions it supported.
+Explain material changes to the plan and their effect on the requested result.
 
 Ask before changing agreed scope, results, guarantees or approach. Explain
 the evidence and effect of the decision. Continue independent work.
 
 ## Owner-First Read Trace
 
-Use the skill that owns the outcome. Consult the [task skill sets](README.md#task-skill-sets)
-when ownership is unclear. Follow a specialist link for the question it resolves.
+Choose the skill for the decision at hand. Use the [task skill sets](README.md#task-skill-sets)
+when ownership is unclear. [Change skills](task-routing.md#in-flight-skill-reads)
+as the work reveals new questions.
 
 ## Local Capability Priority
 
-Use existing tools and running jobs in dependency order. On failure,
-[trace the cause](dependency-analysis.md#method) and resume from the last useful result.
+Reuse existing tools and running jobs. On failure, [trace the cause](dependency-analysis.md#method)
+and choose the next action that advances the requested result.
 
 ## Delegation selection
 

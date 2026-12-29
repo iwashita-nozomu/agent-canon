@@ -18,10 +18,9 @@ that supplies them. Preserve required pins and upstream verification.
 Keep credentials, models, data, devices and host drivers external.
 Use [installed AgentCanon tools](agent-canon-bootstrap.md#command-shape) directly.
 
-Verify through the normal task command. Reuse its result for the capabilities
-exercised. Use a targeted probe to distinguish causes of a failure or to
-establish a required property outside that path. Distinguish configuration,
-build and runtime evidence. Resume the original operation after repair.
+Use the normal task command as evidence for what it exercises. Probe only
+the remaining uncertainty. Distinguish configuration, build and runtime
+evidence, then [choose the next action](task-routing.md#in-flight-skill-reads) from the result.
 
 ## Dev Container
 

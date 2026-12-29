@@ -27,8 +27,9 @@ Use local instructions and reuse verified facts.
 - Before a repository change or resumption, identify the checkout and apply its branch rules. Read-only and Issue-only work needs no branch.
 - Use configured tools and transports. Protect credentials; never invent permission or add credentials to bypass authorization.
 - 入力契約、メモリ安全性、有効な挙動を維持する。合意した目的・アイデア・モデル・保証・受入基準の変更はユーザーとの合意に基づき、正本へ反映する。
+- Treat plans as provisional. Use results, setbacks and new instructions to reassess what remains. Drop obsolete steps and reuse valid work. Revisit the method when a premise changes or the goal remains unverified, even if a local metric improves.
+- Match skills to the work as it unfolds. When you discover a new task or domain, open its installed SKILL.md and the relevant procedure before acting. Reuse guidance already in context. Adapt the steps to the goal, explicit instructions, safety and real dependencies.
 - Use the same coding conventions for implementation and review. For C++, read coding-conventions-cpp.md via code-decomposition or change-review. Resolve links relative to the file containing them.
-- When a premise changes, choose the method afresh under the current requirements. Explain why, remove prior work justified only by the old premise and reuse valid results. Revisit the method when exceptions accumulate or the goal remains unverified, even if a local metric improves.
 - Verify through the normal entry point or appropriate derivation. Report only evidenced results and remaining gaps.
 <!-- common-end -->
 
