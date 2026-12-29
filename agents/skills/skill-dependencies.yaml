@@ -70,6 +70,7 @@ skill_dependencies:
   change-review:
     responsibility_group: review
     routing_candidates:
+    - cpp-review
     - dependency-analysis
     - refactor-loop
     - result-artifact-writeout

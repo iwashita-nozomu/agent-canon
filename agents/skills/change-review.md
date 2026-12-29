@@ -16,6 +16,7 @@ upstream design ../internal-routines/verification-result-structuring.md common w
 Read the requested files and diff, including in read-only sessions. Trace the
 result through callers, shared code and generated views. Compare their combined
 behavior with the full request and [applicable conventions](../../documents/conventions/README.md).
+For C++, read the [C++ coding conventions](../../documents/conventions/coding-conventions-cpp.md) alongside the [native review criteria](cpp-review.md#core-review).
 Prioritize consequences for users. For a new requirement, identify the failure
 it prevents and where it applies. For [cleanup](refactor-loop.md#削減の判断),
 identify obsolete work, what an existing owner could absorb and which guarantees

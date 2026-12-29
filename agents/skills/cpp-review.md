@@ -14,12 +14,12 @@ upstream design ../../documents/design/cpp-debugging.md native debugging selecti
 
 ## Core review
 
-Apply [change review](change-review.md) and the [C++ conventions](../../documents/conventions/coding-conventions-cpp.md).
-For C++, check the [owning namespace](../../documents/conventions/coding-conventions-cpp.md#名前空間) across declarations, definitions and callers. Look for names exposed by public headers.
+For C++, check headers, definitions and callers against the
+[C++ coding conventions](../../documents/conventions/coding-conventions-cpp.md), including namespace scope.
 Trace ownership, object lifetimes, bounds, aliasing and synchronization across
 callers, including failure paths. Check public headers, ABI, linkage, build
 flags and affected consumers against the [actual target graph](../../documents/design/cpp-build-layout.md).
-Use the project's native build and tests for changed behavior.
+Use the project's native build and tests to [recheck findings](change-review.md#review-and-recheck).
 
 ## Runtime debugging
 
