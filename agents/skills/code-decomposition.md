@@ -14,7 +14,7 @@ downstream design refactor-loop.md boundary decisions in structural refactoring
 
 入口から利用側、状態の持ち主、依存方向をたどります。必要な処理を既存のどこに置けるか、直接利用・組み合わせ・拡張を検討します。
 
-C++ では、同じ責務の宣言と呼び出し元から[名前空間と公開範囲](../../documents/conventions/coding-conventions-cpp.md#名前空間)を決めます。
+C++ の配置は[コーディング規約の「名前空間」](../../documents/conventions/coding-conventions-cpp.md#名前空間)に従います。
 
 - 同じ不変条件や状態を扱う操作は、その管理箇所に集めます。呼び出し元が一つで引数を転送するだけの関数は、呼び出し元への統合も候補です。
 - 変更理由が異なる規則は分け、外部プロトコルの詳細は境界の内側に置きます。まとまった演算には private 関数で名前を付けられます。
