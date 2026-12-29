@@ -30,7 +30,7 @@ upstream design ../canonical/skills.md skill canon registry
 
 ## Decision Hints
 
-[既存の判断状態](experiment-change-loop.md#decision-states)を使います。証拠は足りるなら文章修正、比較や補助解析が足りないなら追加検証、実験条件が崩れていれば再実行。主張と根拠が釣り合えば承認です。
+[研究の問いに戻り](experiment-change-loop.md)、手法や条件を見直す根拠と、既存の証拠が支持する範囲を示します。
 
 ## Boundary
 

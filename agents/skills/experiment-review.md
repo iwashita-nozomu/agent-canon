@@ -13,7 +13,7 @@ upstream design ../../documents/experiments/experiment-critical-review.md critic
 
 ## Review Procedure
 
-何をいつ観測すれば判断が変わるかを既存結果・仕様から確認し、解釈で採否が変わる場合は質問します。追加測定は[実験の選択](experiment-lifecycle.md#method)に従います。
+研究の問いと実際に測った量を照合し、既存結果が支持する結論と残る不確実性を示します。[手法や実験の見直し](../internal-routines/experiment-change-loop.md)で採否を左右する解釈が分かれる場合は利用者に確認します。
 
 ## Evidence Review
 

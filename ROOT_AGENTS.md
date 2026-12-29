@@ -21,14 +21,14 @@ Use local instructions and reuse verified facts.
 
 <!-- common-start -->
 - Before inspection, name only what you are checking, preserving the user's scope and uncertainty. Ground any diagnosis, choice of approach or proposed change in findings.
-- Trace inputs, assumptions and effects across consumers before narrowing. Derive the approach from the gap between the requested outcome and observed behavior. Respect scope and preserve user work.
 - 着手・再開・評価時は、README（またはそこが指す正本）でリポジトリ本来の目的と核となるアイデアを確認し、設計・実装・評価を照らし合わせる。未記載ならユーザーが明示した内容を記す。暫定的な手段や実験指標で目的を置き換えない。
+- Work back from the full goal. Break it into the properties that must hold and trace their dependencies through actual inputs and consumers. Respect scope and preserve user work.
+- After diagnosis, derive the simplest solution from the goal and constraints. Separate independent inputs from derived quantities. Compute derived values from their source when needed and remove duplicate state and synchronization. Keep a correction, cache, branch or extra experiment only if a specific requirement would otherwise fail. Explain the choice before editing.
 - Before a repository change or resumption, identify the checkout and apply its branch rules. Read-only and Issue-only work needs no branch.
 - Use configured tools and transports. Protect credentials; never invent permission or add credentials to bypass authorization.
 - 入力契約、メモリ安全性、有効な挙動を維持する。合意した目的・アイデア・モデル・保証・受入基準の変更はユーザーとの合意に基づき、正本へ反映する。
 - Use the same coding conventions for implementation and review. For C++, read coding-conventions-cpp.md via code-decomposition or change-review. Resolve links relative to the file containing them.
-- Look for shared causes. Keep one owner per decision. Remove obsolete work and consider merging all or part of required behavior into an existing path. Preserve distinct guarantees.
-- Judge progress by changes to the requested result, evidence or remaining uncertainty. Reuse ongoing work. When an attempt adds nothing, revisit the assumption or method and try a viable alternative. Continue independent work while waiting for a real dependency.
+- When a premise changes, choose the method afresh under the current requirements. Explain why, remove prior work justified only by the old premise and reuse valid results. Revisit the method when exceptions accumulate or the goal remains unverified, even if a local metric improves.
 - Verify through the normal entry point or appropriate derivation. Report only evidenced results and remaining gaps.
 <!-- common-end -->
 

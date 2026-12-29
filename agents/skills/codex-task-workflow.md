@@ -19,7 +19,7 @@ downstream design ../../.codex/personal/skills/codex-task-workflow/SKILL.md runt
 
 ## Implementation and deletion
 
-[要求と実際の挙動の差](../canonical/CODEX_IMPLEMENTATION.md#design-integrity-gate)から変更先を決め、[共通規約](../../documents/conventions/README.md)と対象言語の規約（[C++](../../documents/conventions/coding-conventions-cpp.md) など）に従います。[削除・統合の余地](refactor-loop.md#削減の判断)と[差分](change-review.md#procedure)を利用側から見直します。
+[必要な性質から設計を選び](../canonical/CODEX_IMPLEMENTATION.md#design-integrity-gate)、[共通規約](../../documents/conventions/README.md)と対象言語の規約（[C++](../../documents/conventions/coding-conventions-cpp.md) など）に従います。途中で得た根拠に応じて[方針と作業を更新](../canonical/CODEX_IMPLEMENTATION.md#return-from-a-repair-detour)し、[差分](change-review.md#procedure)を利用側から見直します。
 
 ### MVP
 

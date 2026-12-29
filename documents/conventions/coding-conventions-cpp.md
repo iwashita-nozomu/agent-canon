@@ -10,7 +10,7 @@ downstream design ../design/algorithm-implementation-boundary.md algorithm math-
 # C++ コーディング規約
 
 layout と build tree の正本は [cpp-build-layout.md](../design/cpp-build-layout.md) です。
-数式、擬似コード、数値法、仕様境界を持つ C++ 実装では、実装前に [algorithm-implementation-boundary.md](../design/algorithm-implementation-boundary.md) の Boundary Map を固定します。
+数式や数値法を扱う C++ 実装では、[数学上の性質とコードの対応](../design/algorithm-implementation-boundary.md#boundary-map)を確認します。
 
 ## 1. 基本方針
 

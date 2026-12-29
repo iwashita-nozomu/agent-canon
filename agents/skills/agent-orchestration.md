@@ -20,13 +20,16 @@ downstream design ./pr-processing.md dependent PR queues
 
 ## Decision Order
 
-Start with the full outcome the user requested. Keep the user's constraints
-distinct from assumptions you introduced. Trace the named target through
-actual use. Test the explanation against governing sources and cases that
-could overturn it. Let the evidence determine where the change belongs.
+Work back from the requested outcome to the properties it requires and
+how they depend on one another. Separate agreed constraints from assumptions
+introduced by the current approach. Test the explanation against the governing
+sources, actual use and cases that could overturn it.
 
-Address a shared cause once. If the proposed approach leaves part of the
-request unexplained, revisit its premises before building on it.
+Describe the failure as a violated property. Distinguish a flaw in the
+method from a mismatch in its implementation or evaluation. If the method
+is sound, correct the mismatch. When a premise changes, ask which parts of
+the previous plan still have a purpose. Explain the revised choice and its
+effect on the remaining work.
 
 Ask before changing agreed scope, results, guarantees or approach. Explain
 the evidence and effect of the decision. Continue independent work.

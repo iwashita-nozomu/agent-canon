@@ -17,7 +17,7 @@ downstream design ../internal-routines/experiment-change-loop.md experiment deci
 
 研究の問いと採否条件から、前提を[文献](literature-survey.md)・[数理](computational-optimization.md#method-choice)・[既存結果](experiment-review.md)に照らします。競合する説明を区別でき、判断が変わるときに[実験](experiment-lifecycle.md#method)を選びます。
 
-結果が説明と食い違うときは前提に戻り、[既存結果の再解釈と手法の修正](../internal-routines/experiment-change-loop.md)を検討します。効果を切り分ける変更は分け、役目を終えた補正を除きます。結論の範囲は観測から識別できた効果に合わせます。
+途中の結果が出たら、指標の変化が研究の問いにどう答えるかを吟味します。前提や解釈が変われば[手法と残りの実験を見直し](../internal-routines/experiment-change-loop.md)、観測から識別できた効果を結論にします。
 
 ## Evidence Reading
 
