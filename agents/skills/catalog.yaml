@@ -255,7 +255,7 @@ skill_families:
       stage_policy: active
       reason: explicit retention planning for existing experiment results is in scope
   - id: experiment-lifecycle
-    purpose: Run a single experiment protocol, then branch through review, rewrite, extra validation, or rerun.
+    purpose: Select and run experiments that resolve the research question, revisiting the method as evidence changes.
     discovery:
       description: "Plan, run, validate and interpret experiments."
     routing:

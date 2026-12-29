@@ -22,7 +22,10 @@ it prevents and where it applies. For [cleanup](refactor-loop.md#削減の判断
 identify obsolete work, what an existing owner could absorb and which guarantees
 require separation. Show the effect on actual callers.
 
-For numerical changes, check the governing equations. The implementer removes [unsupported stabilization](computational-optimization.md#remove-unsupported-stabilization) during implementation.
+Check how the repair restores the required property across affected cases.
+Trace extra state, branches and corrections to a current requirement and
+flag workarounds whose original justification has disappeared.
+For numerical changes, trace [corrections and safeguards](computational-optimization.md#remove-unsupported-stabilization) to the governing equations and their domain.
 
 ## Tool findings
 

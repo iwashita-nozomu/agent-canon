@@ -21,7 +21,7 @@ downstream design ../design/algorithm-implementation-boundary.md algorithm math-
 
 ## 変更前に確認すること
 
-合意 scope・acceptance・未確定点を先に固定し、変更する保証に必要なレビューと検証を選びます。
+合意した範囲と受入条件を確認し、判断を左右する仮定と、変更する保証に必要なレビュー・検証を見極めます。
 
 ## Review Family の選び方
 
@@ -29,7 +29,7 @@ downstream design ../design/algorithm-implementation-boundary.md algorithm math-
 
 ## Decision ownership and selected reruns
 
-判断と根拠を対象箇所に結び、修正後は前回 finding ID/disposition と無効になった根拠だけを [再確認](../../agents/skills/change-review.md#review-and-recheck)。合意した scope・結果変更はユーザーが判断します。
+修正後は元の要求に照らし、新しい根拠が影響する判断と結果を[再確認](../../agents/skills/change-review.md#review-and-recheck)します。合意した範囲や結果の変更はユーザーが判断します。
 
 ## 実行チェック
 

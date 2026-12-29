@@ -16,7 +16,7 @@ and the [task workflow](../skills/codex-task-workflow.md) for delivery.
 
 ## Design Integrity Gate
 
-利用側が必要とする結果から逆算し、設計と実際の処理をたどって、要求を満たす部分と差が生じる箇所を特定します。[前提を吟味](../skills/agent-orchestration.md#decision-order)し、差が生じる理由と、どこを変えれば要求全体を満たせるかを編集前に説明します。
+利用側が求める結果を、入力から出力まで保つべき性質に分けます。原因が分かったら[設計の前提に戻り](../skills/agent-orchestration.md#decision-order)、既存の型・式・API の組み合わせでその性質が成り立つ構成を探します。変更先と、要求全体を満たせる理由を編集前に説明します。
 
 同じ理由が成り立つ利用先で規則を共有し、既定値は実際に判断する箇所で定義します。個別の希望はその依頼に適用します。
 
@@ -29,4 +29,4 @@ and the [task workflow](../skills/codex-task-workflow.md) for delivery.
 
 ### Return from a repair detour
 
-前提修正後は元の対象・操作・成果へ戻ります。新しい失敗や未達があれば原因と方法を見直します。許可済みの独立作業は続け、明示の読込・実行・停止条件を守ります。
+作業中に前提が変わったら、その影響を受ける設計と実装を見直し、役目を終えた補正や状態を除きます。有効な成果を引き継ぎ、元の目的から残る作業を組み直します。

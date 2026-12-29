@@ -12,7 +12,7 @@ downstream design refactor-loop.md boundary decisions in structural refactoring
 
 ## Decide the boundary
 
-入口から利用側、状態の持ち主、依存方向をたどります。必要な処理を既存のどこに置けるか、直接利用・組み合わせ・拡張を検討します。
+利用側の読み書きと依存方向をたどり、同じ事実の管理を一か所に集めます。例えば、元の行列と転置したコピーが食い違うなら、転置ビューで[二重管理を解消](refactor-loop.md#削減の判断)できるかを考えます。別の表現を保持する理由は、必要な寿命、復旧、計算量などの制約から判断します。
 
 C++ の配置は[コーディング規約の「名前空間」](../../documents/conventions/coding-conventions-cpp.md#名前空間)に従います。
 

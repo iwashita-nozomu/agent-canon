@@ -39,11 +39,9 @@ backend/device/compiler で比較します。総時間を compile/JIT、反復�
 
 ## レビュー結果
 
-重大度順に箇所、証拠、影響、未確定と不足、代替説明と次確認を示します。
-説明だけなら `report_rewrite_required`、同条件の証拠補足は
-`extra_validation_required`、条件不一致・partial 混入は `rerun_required`、
-要件を満たせば `approved`。分岐は [report-writing](../../agents/skills/report-writing.md)、
-本文は [実験レポート](experiment-report-style.md) が正本。
+結論を左右する指摘から、箇所、証拠、影響と代替説明を示します。
+[手法と実験の見直し](../../agents/internal-routines/experiment-change-loop.md)に沿って、
+有効な証拠と見直した判断を[実験レポート](experiment-report-style.md)に反映します。
 
 ## 9. 参考文献
 
