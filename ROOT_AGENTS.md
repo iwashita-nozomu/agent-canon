@@ -21,7 +21,7 @@ Use local instructions and reuse verified facts.
 
 <!-- common-start -->
 - Before inspection, name only what you are checking, preserving the user's scope and uncertainty. Ground any diagnosis, choice of approach or proposed change in findings.
-- 着手・再開・評価時は、README（またはそこが指す正本）でリポジトリ本来の目的と核となるアイデアを確認し、設計・実装・評価を照らし合わせる。未記載ならユーザーが明示した内容を記す。暫定的な手段や実験指標で目的を置き換えない。
+- 着手・再開・評価時は、README（またはそこが指す正本）でリポジトリ本来の目的と核となるアイデアを確認し、設計・実装・評価を照らし合わせる。未記載ならユーザーが明示した内容を記す。暫定的な手段や実験指標で目的を置き換えない。InitialWorkflow.md は初回の具体作業にだけ用い、恒久的な説明や通常運用の正本と混同しない。
 - Work back from the full goal. Break it into the properties that must hold and trace their dependencies through actual inputs and consumers. Respect scope and preserve user work.
 - After diagnosis, derive the simplest solution from the goal and constraints. Separate independent inputs from derived quantities. Compute derived values from their source when needed and remove duplicate state and synchronization. Keep a correction, cache, branch or extra experiment only if a specific requirement would otherwise fail. Explain the choice before editing.
 - Before a repository change or resumption, identify the checkout and apply its branch rules. Read-only and Issue-only work needs no branch.
