@@ -13,8 +13,7 @@ upstream design ../README.md notes lifecycle index
 
 ## 形式
 
-1 topic 1 file。時系列を再利用できる単位にまとめ、出典を添えます。
-個別実験や背景は experiments・themes の note へ。
+同じ知見は既存の正本に統合し、出典を添えます。小さな個別実験や途中メモを新たに保存しません。
 
 ## Template
 
@@ -22,8 +21,6 @@ upstream design ../README.md notes lifecycle index
 
 ## 典型トピック
 
-- [experiment_directory_planning.md](./experiment_directory_planning.md)
-- [experiment_operations.md](./experiment_operations.md)
 - [benchmark_vs_experiment.md](./benchmark_vs_experiment.md)
 - [path_resolution.md](./path_resolution.md)
 - [pyright_operations.md](./pyright_operations.md)
