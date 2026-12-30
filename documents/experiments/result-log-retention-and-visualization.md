@@ -143,7 +143,7 @@ For remote HTML reports, follow the [standard SSH viewing procedure](../tools/ht
   checkpoints are runtime artifacts and remain outside the source checkout;
   clean their task-scoped external runtime directory before closeout.
 - If a generated artifact is needed for review but should not be tracked, put
-  its path and checksum in `verification.txt` or the experiment report.
+  its path and checksum in the existing PR or experiment report as needed.
 - If a run-local `reports/agents/<run-id>/` bundle is needed after the current
   task, archive it mechanically with `runtime-log-archive-git
   archive-agent-report`; do not create a hand-written duplicate report in the
@@ -165,7 +165,7 @@ summaries, aggregates, figures, and claims from reports. Rebuild mixed outputs
 from valid retained runs. Point both latest-result files to verified retained
 results or remove the pair when they still reference a withdrawn run.
 
-Record the cause and affected runs briefly in the existing experiment note.
+Record the cause and affected runs in the existing report or Issue; do not create a new note solely for withdrawal.
 Use the archive preservation rules below for valid retained results, including
 correctly measured unfavorable outcomes.
 
@@ -182,17 +182,14 @@ summary metadata, not a bulky raw payload. Transfer the payload through the
 configured annex destination and confirm that it is retrievable; a Git push
 alone does not establish payload transfer.
 
-For retained results, keep the completed `summary.md` in `main` with the
-archive retrieval method, execution commit, results, and limits. Before closing
-the branch, confirm that its retained execution source and archive are
-retrievable and record any missing expected summary paths in the target Issue.
+For retained research results, keep the archive retrieval method, execution commit, results and limits in the existing report accessible from `main`. Do not create a second summary. Before closing the branch, confirm that its retained execution source and archive are retrievable.
 Keep shared models, helpers, execution infrastructure, and regression tests.
 Closed verification or diagnosis has its own scope and is distinct from an
 active experiment.
 
 ## Closeout Evidence
 
-Before user-facing completion, record:
+For retained artifacts, use existing report/metadata to associate the following evidence as relevant. Transient checks need only their observed conclusion in the conversation or PR; do not create a separate closeout file:
 
 - command used to create the run/log artifact;
 - raw output path;
@@ -201,5 +198,4 @@ Before user-facing completion, record:
 - retention decision: `tracked`, `ignored`, `external`, or `deleted-after-use`;
 - reviewer or mechanical gate that consumed the artifact.
 
-If the artifact is deleted after use, the closeout artifact must retain enough
-summary evidence to support the final claim.
+If a transient artifact is deleted after use, keep only the evidence needed to support the actual claim in the existing result or reply.
