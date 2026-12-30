@@ -14,11 +14,10 @@ upstream design README.md notes lifecycle index
 - Purpose:
 - Status:
 - Retention:
-- Action log:
 
 ## Read First
 
-- `documents/notes/worktrees/...`
+- 関連する既存の Issue・PR・正本への参照
 
 ## Main Carry-Over Targets
 
