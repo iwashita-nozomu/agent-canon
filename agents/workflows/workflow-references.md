@@ -27,7 +27,7 @@ Use host `$openai-docs` for current OpenAI/Codex guidance, API, models and role-
 ## Agent Runtime And Customization
 
 - [Git - git-worktree Documentation](https://git-scm.com/docs/git-worktree): worktree ごとに snapshot を持つ、という運用整理の根拠です。
-- [About Git subtree merges - GitHub Docs](https://docs.github.com/en/get-started/using-git/about-git-subtree-merges): legacy subtree repo を submodule-first 運用へ移行する互換整理だけに使う参考です。新規 template / 派生 repo の標準 path は AgentCanon submodule pin です。
+- [About Git subtree merges - GitHub Docs](https://docs.github.com/en/get-started/using-git/about-git-subtree-merges): legacy subtree repo を submodule-first 運用へ移行する互換整理だけに使う参考です。新規 template の運用規約ではありません。
 - [Events that trigger workflows - GitHub Docs](https://docs.github.com/en/actions/writing-workflows/choosing-when-your-workflow-runs/events-that-trigger-workflows): fork-like PR で repository secrets が渡らない場合があることの根拠です。
 - [Secrets - GitHub Docs](https://docs.github.com/en/actions/concepts/security/secrets): `AGENT_CANON_REPO_TOKEN` のような secret は workflow 側で明示的に渡す必要があること、最小権限の根拠です。
 - [REST API endpoints for deploy keys - GitHub Docs](https://docs.github.com/en/rest/deploy-keys/deploy-keys): private AgentCanon を PAT ではなく read-only deploy key で読む alternate route。
