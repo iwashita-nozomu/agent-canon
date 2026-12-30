@@ -58,8 +58,7 @@ to a fresh external directory and records the source commit and bundle digest.
 [静的 seed の取り込み境界](../documents/contracts/static-seed-export.md#consumer-取り込み境界) と
 [source-free 検証](../documents/contracts/static-seed-export.md#source-free-consumer-validation) に従い、
 既存 project の設定、topic、テスト、Docker/CI を保持し、旧 source checkout・runtime projection・同期状態を撤去します。
-親の AGENTS.md は [ROOT_AGENTS.md](../ROOT_AGENTS.md) と固有文書を合成した regular file とし、
-checkout、symlink、vendor、submodule、単数形 AGENT.md を追加しません。
+親の AGENTS.md は固有指示が必要な場合だけ記載し、導入済み [共通指示](../ROOT_AGENTS.md) を複製しません。
 
 ## Docstring Projection
 
@@ -72,19 +71,9 @@ namespace、field の事実を繰り返しません。
 値を埋めた semantic responsibility contract は run-local artifact として active design packet から参照し、
 template source へ戻しません。
 
-## Required Document and Artifact Fields
+## 文書・成果物の選択
 
-各 template の利用者は、必要性を判断できる最小の field を埋めます。reader map は文書の冒頭に置き、
-設計・実装・review・experiment・PR の選択がある場合は次を相互参照します。
-
-- owner / responsibility と OOP/type boundary
-- design-to-implementation trace と dependency / side-effect map
-- tests より前の algorithm contract
-- necessary-and-sufficient oracle/test boundary
-- failure-cause classification、accepted failure、conflict intent
-- 複数の viable alternatives と独立 reviewer / selection evidence
-- Markdown/math/Mermaid formatter、post-format readback、targeted validation
-- artifact retention、再構築、lifecycle cleanup owner
+必要な成果物だけを既存の正本へ記載し、テンプレートを埋めるための新規文書は作りません。形式は [文書責務](../documents/rule/directory-structure.md#正本の境界) と [記録の選択](../documents/operations/notes-lifecycle.md) に従います。
 
 Markdown の整形・リンク・数式・Mermaid は [既存の標準ツール](../documents/design/formatting.md#markdown-execution) を使い、formatter
 後は同じ source path を read back します。examples は適応可能な placeholder にし、単一 repository の
