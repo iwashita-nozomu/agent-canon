@@ -15,7 +15,7 @@ upstream design ../../agents/skills/result-visualize.md results presentation for
 
 ## 保存先と構成
 
-本文の正本は `experiments/<topic>/report/<run-id>.md`。実行単位の raw は
+本文の正本は `experiments/<topic>/report/<run-id>.md` またはプロジェクトが既に定めた `experiments/report/<run-id>.md`。同じ報告を両方に置きません。実行単位の raw は
 `experiments/<topic>/result/<run-id>/raw/`、compact JSON/JSONL と HTML/SVG は
 同じ run の `summary/`、可視化の入口は topic の `visualization.py` に置きます。
 本文から artifact manifest・summary・case 一覧・主要図を辿れるようにします。
