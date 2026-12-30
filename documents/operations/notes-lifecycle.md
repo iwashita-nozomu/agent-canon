@@ -8,8 +8,7 @@ upstream design README.md durable document index
 -->
 
 この文書は、`documents/notes/` の記録、再利用、昇格を所有します。
-知見の文書化を成果物として選んだ場合に使います。通常の修正では、方針と未完了事項を
-会話に保持し、操作や検証失敗ごとの台帳・action log・topic file は要求しません。
+長期に再利用する知見を文書化する場合だけ使います。通常の作業・診断・短い試行とその計画、途中結果、未完了事項は会話または Git/Issue/PR に留め、独立したファイルを作りません。
 
 ## この文書の読み方
 
@@ -21,7 +20,7 @@ upstream design README.md durable document index
 
 ## Default Flow
 
-通常作業には、選択した成果物以外の記録を追加しません。
+既存の設計・報告・知識を更新すれば足りる場合は、新規メモを作らずそこに統合します。
 
 ### 1. During Execution
 
