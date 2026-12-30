@@ -21,7 +21,7 @@ upstream design ../../CONTAINER_OPERATIONS.md canonical container and devcontain
 
 ## 2. ディレクトリの考え方
 
-- 正本は `documents/`、補助・履歴は `documents/notes/`、エージェント運用は `agents/` に置きます。
+- 設計は `documents/`、再利用する知見だけ `documents/notes/`、エージェント運用は `agents/` に置きます。
 - 共有自動化とそのBashは `tools/`。テンプレート固有の初期化・slug置換・bare remote初期化は `scripts/` に限ります。
 - 親の実行コンテナ・依存パックは `docker/`、AgentCanon のホスト配布は `bootstrap.sh` / `bootstrap/` が所有します。親の `.devcontainer/` は AgentCanon の導入先ではありません。
 - Python実装は `python/`、実験の実行・結果・報告は `experiments/`。共通コマンドは言語に依存させません。
@@ -29,7 +29,7 @@ upstream design ../../CONTAINER_OPERATIONS.md canonical container and devcontain
 
 ## 3. 文書運用
 
-- ルール・設計の変更と同じ差分で正本を更新し、途中報告は `documents/notes/` に分離します。
+- ルール・設計の変更と同じ差分で正本を更新します。途中報告は会話・Issue・PR に留めます。
 - 主張の根拠は実装・設定・検証出力・証明義務・外部資料・実行計画のどれかを示します。実装由来の `program contract` には公開入口・入力・実行プロファイル・戻り値・観測可能な効果・前提・検証コマンドを記します。
 - 長めの読者向け文書は冒頭に内容・章・適用場面・境界を示します。詳細は [文書規約](common/05_docs.md)、役割と手順は [Workflow Contract Owners](../../agents/TASK_WORKFLOWS.md#workflow-contract-owners) に従います。
 - ディレクトリを問わず、変更した正本Markdownにformatterを適用し、[native Markdown checks](../design/formatting.md#markdown-execution) を通します。
@@ -79,7 +79,7 @@ upstream design ../../CONTAINER_OPERATIONS.md canonical container and devcontain
 ## 6. 実験運用
 
 - 実験は `experiments/`、C++実験のsource・targetは選択profileの所有者が決め、buildとrunを分けます。run/config/result/report/retentionは既存の所有者に残します。
-- 実行は毎回fresh。計画と採用条件を満たす実行のみ正式結果にし、複数runの知見は `documents/notes/experiments/` または `documents/notes/themes/`、報告は成果物配置規約に従います。
+- 実行は毎回fresh。計画と採用条件を満たす実行のみ正式結果にし、採用する結果は既存の報告にまとめ、複数runから得た独立した長期知見だけを既存ノートへ統合します。
 
 ## 7. branch 方針
 
