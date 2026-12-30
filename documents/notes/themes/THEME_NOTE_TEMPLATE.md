@@ -36,6 +36,4 @@ upstream design README.md notes lifecycle index
 
 ## References
 
-- `documents/notes/experiments/...`
-- `documents/notes/worktrees/...`
-- `documents/...`
+- 参照した既存の報告・設計・論文
