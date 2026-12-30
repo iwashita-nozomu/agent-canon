@@ -22,7 +22,7 @@ downstream implementation ../../tests/tools/test_experiment_template_contracts.p
 
 ## 目的
 
-選択した template source から topic を作る契約です。Python は実行可能な project-owned scaffold、C++ は draft native package。研究 algorithm・metric・可視化の意味は consumer が実装します。
+採用する正式実験を独立 topic として実施するときに選択した template source を使う契約です。短い診断・途中試行のためには topic を新設しません。Python は実行可能な project-owned scaffold、C++ は draft native package。研究 algorithm・metric・可視化の意味は consumer が実装します。
 
 ## Target structure
 
