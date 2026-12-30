@@ -21,7 +21,6 @@ upstream design ../README.md notes lifecycle index
 
 ## 典型トピック
 
-- [benchmark_vs_experiment.md](./benchmark_vs_experiment.md)
 - [path_resolution.md](./path_resolution.md)
 - [pyright_operations.md](./pyright_operations.md)
 - [coding_decision_methods.md](./coding_decision_methods.md)
