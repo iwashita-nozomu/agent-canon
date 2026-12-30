@@ -28,34 +28,6 @@ upstream design ../README.md document index and notes placement boundary
 
 Branch/worktree の記録は [例外運用](../operations/worktree-lifecycle.md) に限ります。
 
-## 置くもの
+必要な知見は既存の正本に統合します。作業経過・途中試行・個々の検証について新しい note を作りません。既存文書で足りるものは削除し、長期に独立して参照する価値がある場合だけ note を残します。
 
-残す判断、複数 run の比較、調査・設計メモ、最小実験要約、例外 branch/worktree の知見、
-host 固有 Git mirror 手順を置きます。
-
-## 置かないもの
-
-別の場所が正本のルール、巨大な生成物・raw log、消える branch/worktree だけに依存する本文、
-内容のないリンク集は置きません。
-
-## Main Carry-Over Rule
-
-- `main` に残したい要約、観測、判断のうち、規約、レビュー、実コードに属さないものは `documents/notes/` に置きます。
-- worktree を削除する前に、残すべき `documents/notes/` は `main` に commit 済み、または `main` に merge 済みでなければなりません。
-- `results/*` branch に raw 結果を残す場合でも、`main` から辿る要約 note は `documents/notes/` 側へ持ち帰ります。
-- `main` に持ち帰る実験結果は、完走した fresh run の最小 final JSON と要約 note に限ります。
-- partial run は診断材料として扱い、`documents/notes/` の canonical result にはしません。
-
-## Growth Rule
-
-作業中の判断・引継ぎは会話。closeout で再利用知識・topic synthesis・再発防止を再編し、
-[notes lifecycle](../operations/notes-lifecycle.md) に従い適切なカテゴリに残します。
-恒久的な preference は [AGENTS.md](../../AGENTS.md) または担当する正本へ。
-再利用する private feedback は `agent-canon-log`、生の会話と観測は対応する証拠の置き場へ。
-
-## 書き方
-
-トピックを主にした Markdown。文献には出典、解釈には `Idea:`、
-`Interpretation:` または `Consideration:` を付け、結論を本文に置きます。
-古い note は必要な補足だけ追記し、host 固有 mirror 手順は
-[mirror procedure](github-mirror-procedure.md) へ。カテゴリの template は任意です。
+記録の選択・再利用・昇格は [notes lifecycle](../operations/notes-lifecycle.md) に従います。
