@@ -19,7 +19,7 @@ upstream design ../../agents/skills/result-visualize.md results presentation for
 `experiments/<topic>/result/<run-id>/raw/`、compact JSON/JSONL と HTML/SVG は
 同じ run の `summary/`、可視化の入口は topic の `visualization.py` に置きます。
 本文から artifact manifest・summary・case 一覧・主要図を辿れるようにします。
-複数 run の考察は `documents/notes/experiments/` またはテーマノートへ。
+採用する複数 run の比較は既存報告に統合します。短い試行は会話・PR に留め、長期に再利用する独立した知見だけ [記録の選択](../operations/notes-lifecycle.md) に従います。
 保管・公開の条件は
 [結果ログと可視化の正本](result-log-retention-and-visualization.md) に従い、
 生の出力を本文や Git に写しません。
