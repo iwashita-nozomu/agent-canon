@@ -34,9 +34,9 @@ branch・commit・PR の範囲や保全を判断するときに使います。ch
 
 既存 README/plan/task record で基点 ref と exact commit、研究目的、差分を宣言します。最初の基点と main 更新後の比較基準を区別し、引継ぎ・再開時に diff と結果を照合します。新規台帳は不要。合意内は進め、未決の重大な方向変更だけ確認します。
 
-実験コード・設定はその目的に限り、他の完了実験を混ぜません。既存の原稿 owner/path に研究課題、関連研究、方法、根拠と結果、限界、再現手順を持つ単独で読める arXiv 水準の原稿を整え、選択済み report と併せて完成させます。未観測・未検証を区別し、run ごとの論文新設や投稿は要求しません。[論文](../../agents/skills/paper-writing.md)・[report](../../agents/skills/report-writing.md) の既存手順に従います。
+実験コード・設定はその目的に限り、他の完了実験を混ぜません。論文を成果物とする研究では既存原稿を完成させ、採用実験の報告と根拠をつなぎます。短い診断・試行に独立した原稿や報告を要求しません。[論文](../../agents/skills/paper-writing.md)・[report](../../agents/skills/report-writing.md) の既存手順に従います。
 
-`main` には短い完了済み `summary.md` と論文・結果・archive への安定した参照を置き、閉じる branch の実行コミットのコード・設定を取得できるようにします。実験コードを削除する場合は同じ変更で [対応する結果も削除](../experiments/result-log-retention-and-visualization.md#withdraw-experiment-code-and-results) します。診断完了は active experiment と別 scope。[結果保持](../experiments/result-log-retention-and-visualization.md#experiment-archive-and-summary-retention) に従います。
+`main` には採用した結論と論文・結果・archive への安定した参照を既存の報告に残し、閉じる branch の実行コミットのコード・設定を取得できるようにします。実験コードを削除する場合は同じ変更で [対応する結果も削除](../experiments/result-log-retention-and-visualization.md#withdraw-experiment-code-and-results) します。診断完了は active experiment と別 scope。[結果保持](../experiments/result-log-retention-and-visualization.md#experiment-archive-and-summary-retention) に従います。
 
 ### Git 状態の保全と整合性
 
@@ -55,7 +55,7 @@ branch・commit・PR の範囲や保全を判断するときに使います。ch
 
 ## 3. Scope の固定
 
-branch の目的・範囲は会話/Issue、作業場所は [標準 checkout](../rule/repository-topic-clone.md) に従います。`WORKTREE_SCOPE.md` と旧 `scope_file` は権限源にせず、[legacy cleanup](worktree-lifecycle.md#legacy-scope-の確認) で扱います。継続実験は `experiments/registry.toml` の `active_branch` を更新。必要な branch 入口は `documents/notes/branches/<branch_topic>.md` に置きます。
+branch の目的・範囲は会話/Issue、作業場所は [標準 checkout](../rule/repository-topic-clone.md) に従います。`WORKTREE_SCOPE.md` と旧 `scope_file` は権限源にせず、[legacy cleanup](worktree-lifecycle.md#legacy-scope-の確認) で扱います。継続実験で registry を使う場合は既存の `active_branch` を更新します。branch の作業内容・状態は Git、会話、Issue または PR で十分であり、別の note は不要です。
 
 ### Workspace と依存 checkout の確認
 
