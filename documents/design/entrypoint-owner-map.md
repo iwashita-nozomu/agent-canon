@@ -65,7 +65,7 @@ live projection, or alternate singular `AGENT.md` alias is added.
 
 ## Template boundary
 
-The [consumer template](https://github.com/iwashita-nozomu/project_template/blob/main/AGENTS.md) owns its local file. An optional ROOT pointer is navigation, not a delivered rule. Consumer migration is explicit; the source-free composer does not depend on the template.
+The [consumer template](https://github.com/iwashita-nozomu/project_template/blob/main/README.md) owns its permanent description and its [initial workflow](https://github.com/iwashita-nozomu/project_template/blob/main/InitialWorkflow.md). A project creates local `AGENTS.md` only for project-specific instructions; installed common guidance is not copied. See [document responsibilities](../rule/directory-structure.md#正本の境界).
 
 ## Responsibility-based document split
 
