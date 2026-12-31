@@ -42,7 +42,12 @@ export GIT_COMMITTER_NAME="${GIT_COMMITTER_NAME:-AgentCanon CI}"
 export GIT_COMMITTER_EMAIL="${GIT_COMMITTER_EMAIL:-agent-canon-ci@example.invalid}"
 
 checks="${AGENT_CANON_CLI_CMD:-$WORKSPACE_ROOT/tools/bin/agent-canon}"
-if [[ -x "$checks" ]]; then
+if [[ -z ${AGENT_CANON_CLI_CMD:-} && ! -x $checks ]]; then
+  for binary in "$AGENT_CANON_CLI_TARGET_DIR"/{release,debug}/agent-canon; do
+    if [[ -x $binary && -f $binary ]]; then checks=$binary; break; fi
+  done
+fi
+if [[ -x $checks ]]; then
   echo "AGENT_CANON_CLI_MODE=binary"
   echo "AGENT_CANON_CLI_PATH=$checks"
 else
