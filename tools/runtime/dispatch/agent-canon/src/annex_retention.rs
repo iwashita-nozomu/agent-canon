@@ -103,9 +103,7 @@ fn lexical_absolute(path: &Path) -> Result<PathBuf, String> {
     let absolute = if path.is_absolute() {
         path.to_owned()
     } else {
-        std::env::current_dir()
-            .map_err(|error| error.to_string())?
-            .join(path)
+        std::env::current_dir().map_err(|error| error.to_string())?.join(path)
     };
     let mut result = PathBuf::new();
     for part in absolute.components() {
@@ -134,16 +132,10 @@ fn open_regular(root: &Dir, relative: &Path) -> io::Result<cap_std::fs::File> {
     };
     let metadata = parent.symlink_metadata(name)?;
     if metadata.is_symlink() {
-        return Err(io_error(format!(
-            "source contains a symlink: {}",
-            relative.display()
-        )));
+        return Err(io_error(format!("source contains a symlink: {}", relative.display())));
     }
     if !metadata.is_file() {
-        return Err(io_error(format!(
-            "source contains a special file: {}",
-            relative.display()
-        )));
+        return Err(io_error(format!("source contains a special file: {}", relative.display())));
     }
     let mut options = OpenOptions::new();
     options.read(true).follow(FollowSymlinks::No);
@@ -211,38 +203,19 @@ fn source_evidence(
     let count = file.read(&mut prefix).map_err(|error| error.to_string())?;
     prefix.truncate(count);
     if lfs_pointer(&prefix) {
-        return Err(format!(
-            "{label} contains a Git-LFS pointer: {}",
-            relative.display()
-        ));
+        return Err(format!("{label} contains a Git-LFS pointer: {}", relative.display()));
     }
     let relative_text = posix(relative);
     let mut runner = SystemGit;
-    if runner
-        .execute(root, &["ls-files", "--error-unmatch", "--", &relative_text])?
-        .code
-        != 0
-    {
+    if runner.execute(root, &["ls-files", "--error-unmatch", "--", &relative_text])?.code != 0 {
         return Err(format!("{label} must be tracked: {relative_text}"));
     }
-    if runner
-        .execute(root, &["diff", "--quiet", "HEAD", "--", &relative_text])?
-        .code
-        != 0
-    {
-        return Err(format!(
-            "{label} must match source commit before retention: {relative_text}"
-        ));
+    if runner.execute(root, &["diff", "--quiet", "HEAD", "--", &relative_text])?.code != 0 {
+        return Err(format!("{label} must match source commit before retention: {relative_text}"));
     }
-    file.seek(SeekFrom::Start(0))
-        .map_err(|error| error.to_string())?;
+    file.seek(SeekFrom::Start(0)).map_err(|error| error.to_string())?;
     let (size, hash) = hash_reader(&mut file).map_err(|error| error.to_string())?;
-    Ok(Evidence {
-        relative: relative.into(),
-        size,
-        hash,
-        executable: executable(&metadata),
-    })
+    Ok(Evidence { relative: relative.into(), size, hash, executable: executable(&metadata) })
 }
 
 impl RawArchive {
@@ -267,18 +240,11 @@ impl RawArchive {
             let Component::Normal(name) = part else {
                 return Err("source-relative path is invalid".into());
             };
-            let metadata = raw_handle
-                .symlink_metadata(name)
-                .map_err(|error| error.to_string())?;
+            let metadata = raw_handle.symlink_metadata(name).map_err(|error| error.to_string())?;
             if metadata.is_symlink() {
-                return Err(format!(
-                    "source path contains a symlink: {}",
-                    raw_dir.display()
-                ));
+                return Err(format!("source path contains a symlink: {}", raw_dir.display()));
             }
-            raw_handle = raw_handle
-                .open_dir_nofollow(name)
-                .map_err(|error| error.to_string())?;
+            raw_handle = raw_handle.open_dir_nofollow(name).map_err(|error| error.to_string())?;
         }
         let result_relative = raw_relative.parent().expect("five-component raw path");
         let summary = source_evidence(
@@ -296,8 +262,7 @@ impl RawArchive {
         let read_json = |relative: &Path| -> Result<crate::python_json::JsonValue, String> {
             let mut file = open_regular(&source, relative).map_err(|error| error.to_string())?;
             let mut bytes = Vec::new();
-            file.read_to_end(&mut bytes)
-                .map_err(|error| error.to_string())?;
+            file.read_to_end(&mut bytes).map_err(|error| error.to_string())?;
             parse_json_bytes_unique_keys(&bytes)
         };
         let summary_payload =
@@ -317,9 +282,7 @@ impl RawArchive {
         if manifest_identity != identity {
             return Err("run manifest identity does not match raw-dir identity".into());
         }
-        if json_field(&summary_payload, "run_id")
-            .and_then(json_text)
-            .as_deref()
+        if json_field(&summary_payload, "run_id").and_then(json_text).as_deref()
             != Some(&identity.run_name)
         {
             return Err("summary run_id does not match raw-dir identity".into());
@@ -347,17 +310,9 @@ impl RawArchive {
             return Err("run manifest raw retention state must be unarchived".into());
         }
         let mut runner = SystemGit;
-        let branch = git(
-            &mut runner,
-            &source_root,
-            &["symbolic-ref", "--quiet", "--short", "HEAD"],
-            false,
-        )?;
-        let branch = if branch.is_empty() {
-            "HEAD".into()
-        } else {
-            branch
-        };
+        let branch =
+            git(&mut runner, &source_root, &["symbolic-ref", "--quiet", "--short", "HEAD"], false)?;
+        let branch = if branch.is_empty() { "HEAD".into() } else { branch };
         let commit = git(&mut runner, &source_root, &["rev-parse", "HEAD"], true)?;
         let status = git(
             &mut runner,
@@ -370,8 +325,7 @@ impl RawArchive {
             .filter(|line| line.chars().count() >= 4)
             .map(|line| {
                 let path: String = line.chars().skip(3).collect();
-                path.split_once(" -> ")
-                    .map_or(path.clone(), |(_, target)| target.into())
+                path.split_once(" -> ").map_or(path.clone(), |(_, target)| target.into())
             })
             .collect();
         dirty.sort();
@@ -391,11 +345,8 @@ impl RawArchive {
         if !archive.entries.values().any(|entry| !entry.directory) {
             return Err("raw directory is empty".into());
         }
-        for parent in archive
-            .raw_relative
-            .ancestors()
-            .skip(1)
-            .filter(|path| !path.as_os_str().is_empty())
+        for parent in
+            archive.raw_relative.ancestors().skip(1).filter(|path| !path.as_os_str().is_empty())
         {
             archive.entries.insert(
                 posix(parent),
@@ -435,39 +386,28 @@ impl RawArchive {
             if text == MANIFEST {
                 return Err(format!("raw tree reserves {MANIFEST}: {}", path.display()));
             }
-            let metadata = directory
-                .symlink_metadata(&name)
-                .map_err(|error| error.to_string())?;
+            let metadata = directory.symlink_metadata(&name).map_err(|error| error.to_string())?;
             if metadata.is_symlink() {
                 return Err(format!("raw tree contains a symlink: {}", path.display()));
             }
             if metadata.is_dir() {
                 self.scan(
-                    &directory
-                        .open_dir_nofollow(&name)
-                        .map_err(|error| error.to_string())?,
+                    &directory.open_dir_nofollow(&name).map_err(|error| error.to_string())?,
                     &path,
                 )?;
                 continue;
             }
             if !metadata.is_file() {
-                return Err(format!(
-                    "raw tree contains a special file: {}",
-                    path.display()
-                ));
+                return Err(format!("raw tree contains a special file: {}", path.display()));
             }
             let mut file = open_regular(&self.source, &path).map_err(|error| error.to_string())?;
             let mut prefix = vec![0; 4096];
             let count = file.read(&mut prefix).map_err(|error| error.to_string())?;
             prefix.truncate(count);
             if lfs_pointer(&prefix) {
-                return Err(format!(
-                    "raw tree contains a Git-LFS pointer: {}",
-                    path.display()
-                ));
+                return Err(format!("raw tree contains a Git-LFS pointer: {}", path.display()));
             }
-            file.seek(SeekFrom::Start(0))
-                .map_err(|error| error.to_string())?;
+            file.seek(SeekFrom::Start(0)).map_err(|error| error.to_string())?;
             let (size, hash) = hash_reader(&mut file).map_err(|error| error.to_string())?;
             self.entries.insert(
                 posix(&path),
@@ -508,10 +448,8 @@ impl RawArchive {
     }
 
     pub fn write(&self, writer: &mut impl Write) -> io::Result<()> {
-        let compressed = GzBuilder::new()
-            .mtime(0)
-            .operating_system(255)
-            .write(writer, Compression::best());
+        let compressed =
+            GzBuilder::new().mtime(0).operating_system(255).write(writer, Compression::best());
         let mut archive = tar::Builder::new(compressed);
         let manifest = self.manifest();
         let manifest_path = self.manifest_path();
@@ -572,13 +510,9 @@ impl RawArchive {
     }
 
     pub fn verify(&self, reader: &mut (impl Read + Seek)) -> Result<(u64, String), String> {
-        reader
-            .seek(SeekFrom::Start(0))
-            .map_err(|error| error.to_string())?;
+        reader.seek(SeekFrom::Start(0)).map_err(|error| error.to_string())?;
         let identity = hash_reader(reader).map_err(|error| error.to_string())?;
-        reader
-            .seek(SeekFrom::Start(0))
-            .map_err(|error| error.to_string())?;
+        reader.seek(SeekFrom::Start(0)).map_err(|error| error.to_string())?;
         let mut archive = tar::Archive::new(GzDecoder::new(reader));
         let mut seen = BTreeSet::new();
         let manifest_path = self.manifest_path();
@@ -597,9 +531,7 @@ impl RawArchive {
             let mode = member.header().mode().map_err(|error| error.to_string())?;
             if path == manifest_path {
                 let mut bytes = Vec::new();
-                member
-                    .read_to_end(&mut bytes)
-                    .map_err(|error| error.to_string())?;
+                member.read_to_end(&mut bytes).map_err(|error| error.to_string())?;
                 if !kind.is_file() || mode != 0o644 || bytes != manifest {
                     return Err("archive manifest bytes or metadata are not canonical".into());
                 }
@@ -652,9 +584,7 @@ fn validate_visible(root: &Path, directory: &Dir, relative: &Path) -> Result<(),
         let entry = entry.map_err(|error| error.to_string())?;
         let name = entry.file_name();
         let path = relative.join(&name);
-        let metadata = directory
-            .symlink_metadata(&name)
-            .map_err(|error| error.to_string())?;
+        let metadata = directory.symlink_metadata(&name).map_err(|error| error.to_string())?;
         if relative.as_os_str().is_empty() && name == ".git" && metadata.is_dir() {
             continue;
         }
@@ -672,16 +602,12 @@ fn validate_visible(root: &Path, directory: &Dir, relative: &Path) -> Result<(),
             }
             validate_visible(
                 root,
-                &directory
-                    .open_dir_nofollow(&name)
-                    .map_err(|error| error.to_string())?,
+                &directory.open_dir_nofollow(&name).map_err(|error| error.to_string())?,
                 &path,
             )?;
         } else {
             if metadata.is_symlink()
-                && directory
-                    .metadata(&name)
-                    .is_ok_and(|metadata| metadata.is_dir())
+                && directory.metadata(&name).is_ok_and(|metadata| metadata.is_dir())
             {
                 return Err(format!(
                     "annex repo contains an unexpected symlink: {}",
@@ -719,24 +645,13 @@ fn annex_state(
     if branch.is_empty() || branch.starts_with("experiment-results/") {
         return Err("annex repo must be on a normal branch".into());
     }
-    if !git(
-        runner,
-        root,
-        &["status", "--porcelain=v1", "--untracked-files=all"],
-        true,
-    )?
-    .is_empty()
+    if !git(runner, root, &["status", "--porcelain=v1", "--untracked-files=all"], true)?.is_empty()
     {
         return Err("annex repo must have a clean index and worktree".into());
     }
-    if git(
-        runner,
-        root,
-        &["for-each-ref", "--format=%(refname)", "refs/"],
-        true,
-    )?
-    .lines()
-    .any(|name| name.contains("/experiment-results/") || name.ends_with("/experiment-results"))
+    if git(runner, root, &["for-each-ref", "--format=%(refname)", "refs/"], true)?
+        .lines()
+        .any(|name| name.contains("/experiment-results/") || name.ends_with("/experiment-results"))
     {
         return Err("annex repo must not contain experiment-results/* refs".into());
     }
@@ -745,8 +660,7 @@ fn annex_state(
             let mut file = open_regular(directory, Path::new(".gitattributes"))
                 .map_err(|error| error.to_string())?;
             let mut bytes = Vec::new();
-            file.read_to_end(&mut bytes)
-                .map_err(|error| error.to_string())?;
+            file.read_to_end(&mut bytes).map_err(|error| error.to_string())?;
             #[cfg(unix)]
             let mode = {
                 use cap_std::fs::PermissionsExt;
@@ -777,12 +691,10 @@ fn annex_verify(
     hash: &str,
 ) -> Result<String, String> {
     let key = git(runner, root, &["annex", "lookupkey", "--", relative], true)?;
-    let body = key
-        .strip_prefix("SHA256E-s")
-        .ok_or_else(|| format!("annex key is not SHA256E: {key}"))?;
-    let (key_size, digest) = body
-        .split_once("--")
-        .ok_or_else(|| format!("invalid SHA256E key: {key}"))?;
+    let body =
+        key.strip_prefix("SHA256E-s").ok_or_else(|| format!("annex key is not SHA256E: {key}"))?;
+    let (key_size, digest) =
+        body.split_once("--").ok_or_else(|| format!("invalid SHA256E key: {key}"))?;
     let digest = digest.split('.').next().unwrap_or("");
     if key_size.parse::<u64>().ok() != Some(size) || digest != hash {
         return Err("annex SHA256E key does not match the archive".into());
@@ -798,10 +710,7 @@ fn annex_verify(
     })
     .map_err(|error| error.to_string())?;
     let mut file = fs::File::open(&path).map_err(|error| error.to_string())?;
-    if !file
-        .metadata()
-        .map_err(|error| error.to_string())?
-        .is_file()
+    if !file.metadata().map_err(|error| error.to_string())?.is_file()
         || hash_reader(&mut file).map_err(|error| error.to_string())? != (size, hash.into())
     {
         return Err("annex contentlocation bytes do not match the archive".into());
@@ -819,33 +728,19 @@ fn rollback(
     state: &AnnexState,
     linked: bool,
 ) -> Result<(), String> {
-    let _ = git(
-        runner,
-        root,
-        &["update-index", "--force-remove", "--", relative],
-        false,
-    );
+    let _ = git(runner, root, &["update-index", "--force-remove", "--", relative], false);
     if linked {
-        directory
-            .remove_file(relative)
-            .map_err(|error| error.to_string())?;
+        directory.remove_file(relative).map_err(|error| error.to_string())?;
     }
     let current = directory.symlink_metadata(".gitattributes").is_ok();
-    let _ = git(
-        runner,
-        root,
-        &["update-index", "--force-remove", "--", ".gitattributes"],
-        false,
-    );
+    let _ = git(runner, root, &["update-index", "--force-remove", "--", ".gitattributes"], false);
     if let Some((bytes, mode)) = &state.attributes {
         capability
             .atomic_write_bytes(&root.join(".gitattributes"), bytes, *mode)
             .map_err(|error| error.to_string())?;
         git(runner, root, &["add", "--", ".gitattributes"], true)?;
     } else if current {
-        capability
-            .remove_file(&root.join(".gitattributes"))
-            .map_err(|error| error.to_string())?;
+        capability.remove_file(&root.join(".gitattributes")).map_err(|error| error.to_string())?;
     }
     for path in state.created.iter().rev() {
         let _ = directory.remove_dir(path);
@@ -882,11 +777,7 @@ fn retain_with(
     let attempt = (|| {
         let mut parent = directory.try_clone().map_err(|error| error.to_string())?;
         let mut prefix = PathBuf::new();
-        for component in relative
-            .parent()
-            .expect("archive structural parents")
-            .components()
-        {
+        for component in relative.parent().expect("archive structural parents").components() {
             let Component::Normal(name) = component else {
                 return Err("invalid archive parent".into());
             };
@@ -905,9 +796,7 @@ fn retain_with(
                 }
                 Err(error) => return Err(error.to_string()),
             }
-            parent = parent
-                .open_dir_nofollow(name)
-                .map_err(|error| error.to_string())?;
+            parent = parent.open_dir_nofollow(name).map_err(|error| error.to_string())?;
         }
         let capability = SourceMutationCapability::from_json(&root, Some(&raw_capability))
             .map_err(|error| error.to_string())?;
@@ -922,18 +811,9 @@ fn retain_with(
         linked = true;
         let (size, sha256) =
             archive_identity.ok_or("archive verification did not produce identity")?;
-        git(
-            runner,
-            &root,
-            &["annex", "add", "--backend=SHA256E", "--", &relative_text],
-            true,
-        )?;
-        let status = git(
-            runner,
-            &root,
-            &["status", "--porcelain=v1", "--untracked-files=all"],
-            true,
-        )?;
+        git(runner, &root, &["annex", "add", "--backend=SHA256E", "--", &relative_text], true)?;
+        let status =
+            git(runner, &root, &["status", "--porcelain=v1", "--untracked-files=all"], true)?;
         let changed: BTreeSet<String> = status
             .lines()
             .filter(|line| line.chars().count() >= 4)
@@ -945,24 +825,15 @@ fn retain_with(
             .cloned()
             .collect();
         if !unexpected.is_empty() {
-            return Err(format!(
-                "annex add changed unexpected paths: {}",
-                unexpected.join(", ")
-            ));
+            return Err(format!("annex add changed unexpected paths: {}", unexpected.join(", ")));
         }
         let key = annex_verify(runner, &root, &relative_text, size, &sha256)?;
         let message = format!(
             "Retain experiment raw archive: {}/{}/{}",
             plan.identity.topic, plan.identity.variant, plan.identity.run_name
         );
-        let mut commit_arguments = vec![
-            "commit",
-            "--only",
-            "--message",
-            message.as_str(),
-            "--",
-            relative_text.as_str(),
-        ];
+        let mut commit_arguments =
+            vec!["commit", "--only", "--message", message.as_str(), "--", relative_text.as_str()];
         if changed.contains(".gitattributes") {
             commit_arguments.push(".gitattributes");
         }
@@ -982,23 +853,12 @@ fn retain_with(
         if git(runner, &root, &["branch", "--show-current"], true)? != state.branch {
             return Err("annex branch changed during retention".into());
         }
-        if !git(
-            runner,
-            &root,
-            &["status", "--porcelain=v1", "--untracked-files=all"],
-            true,
-        )?
-        .is_empty()
+        if !git(runner, &root, &["status", "--porcelain=v1", "--untracked-files=all"], true)?
+            .is_empty()
         {
             return Err("annex worktree is not clean after commit".into());
         }
-        Ok(ArchiveResult {
-            path: path.clone(),
-            commit,
-            key,
-            size,
-            sha256,
-        })
+        Ok(ArchiveResult { path: path.clone(), commit, key, size, sha256 })
     })();
     if let Err(error) = attempt {
         let head = git(runner, &root, &["rev-parse", "HEAD"], false).unwrap_or_default();
@@ -1007,31 +867,18 @@ fn retain_with(
         }
         let capability = SourceMutationCapability::from_json(&root, Some(&raw_capability))
             .map_err(|error| error.to_string())?;
-        rollback(
-            runner,
-            &root,
-            &directory,
-            &capability,
-            &relative_text,
-            &state,
-            linked,
-        )?;
+        rollback(runner, &root, &directory, &capability, &relative_text, &state, linked)?;
         return Err(error);
     }
     attempt
 }
 
 pub fn retain(plan: &RawArchive, annex_root: &Path) -> Result<ArchiveResult, String> {
-    retain_with(plan, annex_root, &mut SystemGit, |plan, file| {
-        plan.verify(file)
-    })
+    retain_with(plan, annex_root, &mut SystemGit, |plan, file| plan.verify(file))
 }
 
 pub fn run(args: &[String]) -> i32 {
-    if args
-        .iter()
-        .any(|argument| argument == "--help" || argument == "-h")
-    {
+    if args.iter().any(|argument| argument == "--help" || argument == "-h") {
         println!("{USAGE}");
         return 0;
     }
@@ -1042,14 +889,9 @@ pub fn run(args: &[String]) -> i32 {
     while index < args.len() {
         let (key, inline) = args[index]
             .split_once('=')
-            .map_or((args[index].as_str(), None), |(key, value)| {
-                (key, Some(value))
-            });
+            .map_or((args[index].as_str(), None), |(key, value)| (key, Some(value)));
         if !["--raw-dir", "--annex-repo", "--source-repo-root"].contains(&key) {
-            eprintln!(
-                "{USAGE}\nunrecognized arguments: {}",
-                args[index..].join(" ")
-            );
+            eprintln!("{USAGE}\nunrecognized arguments: {}", args[index..].join(" "));
             return 2;
         }
         let value = if let Some(value) = inline {
@@ -1103,10 +945,7 @@ mod tests {
         command(root, &["init", "-q"]);
         command(root, &["checkout", "-q", "-b", "main"]);
         command(root, &["config", "user.name", "Annex Test"]);
-        command(
-            root,
-            &["config", "user.email", "annex-test@example.invalid"],
-        );
+        command(root, &["config", "user.email", "annex-test@example.invalid"]);
     }
     fn source(root: &Path) -> PathBuf {
         init_repository(root);
@@ -1118,22 +957,16 @@ mod tests {
         fs::write(raw.join(".gitignore"), "*\n!.gitignore\n").unwrap();
         fs::write(raw.join("samples.bin"), b"\0\x01raw-samples\n").unwrap();
         fs::write(raw.join("nested/collect.sh"), "#!/bin/sh\nprintf raw\n").unwrap();
-        fs::set_permissions(
-            raw.join("nested/collect.sh"),
-            fs::Permissions::from_mode(0o755),
-        )
-        .unwrap();
+        fs::set_permissions(raw.join("nested/collect.sh"), fs::Permissions::from_mode(0o755))
+            .unwrap();
         fs::write(
             result.join("summary/summary.json"),
             "{\"case_count\": 1, \"run_id\": \"run-a\", \"status\": \"success\"}\n",
         )
         .unwrap();
         fs::write(result.join("run_manifest.json"), "{\"identity\": {\"run_name\": \"run-a\", \"schema\": \"agentcanon.experiment-run-identity/v2\", \"topic\": \"demo\", \"variant\": \"formal\"}, \"raw_artifacts\": {\"path\": \"experiments/demo/result/run-a/raw\", \"retention\": {\"state\": \"unarchived\"}}, \"status\": \"completed\"}\n").unwrap();
-        fs::write(
-            root.join("experiments/demo/report/run-a.md"),
-            "# compact reader report\n",
-        )
-        .unwrap();
+        fs::write(root.join("experiments/demo/report/run-a.md"), "# compact reader report\n")
+            .unwrap();
         command(root, &["add", "experiments"]);
         command(root, &["commit", "-qm", "source evidence"]);
         fs::write(root.join("source-dirty.txt"), "dirty\n").unwrap();
@@ -1181,11 +1014,7 @@ mod tests {
                 }
                 other => return Err(format!("unexpected provider command: {other:?}")),
             };
-            Ok(GitOutput {
-                code: 0,
-                stdout: output,
-                stderr: String::new(),
-            })
+            Ok(GitOutput { code: 0, stdout: output, stderr: String::new() })
         }
     }
 
@@ -1210,12 +1039,7 @@ mod tests {
             assert_eq!(member.header().gid().unwrap(), 0);
             assert_eq!(member.header().mtime().unwrap(), 0);
             assert!(member.header().username().unwrap().unwrap_or("").is_empty());
-            assert!(member
-                .header()
-                .groupname()
-                .unwrap()
-                .unwrap_or("")
-                .is_empty());
+            assert!(member.header().groupname().unwrap().unwrap_or("").is_empty());
             assert!(
                 !name.contains("/summary/")
                     && !name.contains("/report/")
@@ -1232,14 +1056,8 @@ mod tests {
         assert!(names.contains("experiments/demo/result/run-a/raw/nested/collect.sh"));
         let manifest = manifest.unwrap();
         assert_eq!(manifest["schema"], "git-annex-raw-retention/v1");
-        assert_eq!(
-            manifest["archive"]["path"],
-            "experiments/demo/raw/formal/run-a.tar.gz"
-        );
-        assert_eq!(
-            manifest["raw"]["directory"],
-            "experiments/demo/result/run-a/raw"
-        );
+        assert_eq!(manifest["archive"]["path"], "experiments/demo/raw/formal/run-a.tar.gz");
+        assert_eq!(manifest["raw"]["directory"], "experiments/demo/result/run-a/raw");
         assert_eq!(
             manifest["tracked_result_evidence"]["summary"]["path"],
             "experiments/demo/result/run-a/summary/summary.json"
@@ -1264,36 +1082,22 @@ mod tests {
         let root = temporary.path().join("source");
         let raw = source(&root);
         let manifest = root.join("experiments/demo/result/run-a/run_manifest.json");
-        let content = fs::read_to_string(&manifest).unwrap().replace(
-            "experiments/demo/result/run-a/raw",
-            "experiments/demo/result/other/raw",
-        );
+        let content = fs::read_to_string(&manifest)
+            .unwrap()
+            .replace("experiments/demo/result/run-a/raw", "experiments/demo/result/other/raw");
         fs::write(&manifest, &content).unwrap();
         assert!(RawArchive::prepare(&root, &raw)
             .err()
             .unwrap()
             .contains("must match source commit"));
-        command(
-            &root,
-            &["add", "experiments/demo/result/run-a/run_manifest.json"],
-        );
+        command(&root, &["add", "experiments/demo/result/run-a/run_manifest.json"]);
         command(&root, &["commit", "-qm", "mismatched binding"]);
         assert!(RawArchive::prepare(&root, &raw)
             .err()
             .unwrap()
             .contains("raw path does not match"));
-        command(
-            &root,
-            &[
-                "rm",
-                "--cached",
-                "experiments/demo/result/run-a/summary/summary.json",
-            ],
-        );
-        assert!(RawArchive::prepare(&root, &raw)
-            .err()
-            .unwrap()
-            .contains("must be tracked"));
+        command(&root, &["rm", "--cached", "experiments/demo/result/run-a/summary/summary.json"]);
+        assert!(RawArchive::prepare(&root, &raw).err().unwrap().contains("must be tracked"));
     }
 
     #[test]
@@ -1303,26 +1107,13 @@ mod tests {
         let raw = source(&root);
         fs::remove_dir_all(&raw).unwrap();
         fs::create_dir(&raw).unwrap();
-        assert!(RawArchive::prepare(&root, &raw)
-            .err()
-            .unwrap()
-            .contains("raw directory is empty"));
+        assert!(RawArchive::prepare(&root, &raw).err().unwrap().contains("raw directory is empty"));
         fs::write(raw.join("target"), "target\n").unwrap();
         symlink("target", raw.join("link")).unwrap();
-        assert!(RawArchive::prepare(&root, &raw)
-            .err()
-            .unwrap()
-            .contains("symlink"));
+        assert!(RawArchive::prepare(&root, &raw).err().unwrap().contains("symlink"));
         fs::remove_file(raw.join("link")).unwrap();
-        assert!(Command::new("mkfifo")
-            .arg(raw.join("fifo"))
-            .status()
-            .unwrap()
-            .success());
-        assert!(RawArchive::prepare(&root, &raw)
-            .err()
-            .unwrap()
-            .contains("special file"));
+        assert!(Command::new("mkfifo").arg(raw.join("fifo")).status().unwrap().success());
+        assert!(RawArchive::prepare(&root, &raw).err().unwrap().contains("special file"));
         fs::remove_file(raw.join("fifo")).unwrap();
         fs::write(
             raw.join("target"),
@@ -1332,16 +1123,10 @@ mod tests {
             ),
         )
         .unwrap();
-        assert!(RawArchive::prepare(&root, &raw)
-            .err()
-            .unwrap()
-            .contains("Git-LFS pointer"));
+        assert!(RawArchive::prepare(&root, &raw).err().unwrap().contains("Git-LFS pointer"));
         fs::remove_file(raw.join("target")).unwrap();
         fs::write(raw.join(MANIFEST), "reserved\n").unwrap();
-        assert!(RawArchive::prepare(&root, &raw)
-            .err()
-            .unwrap()
-            .contains("reserves"));
+        assert!(RawArchive::prepare(&root, &raw).err().unwrap().contains("reserves"));
     }
 
     #[test]
@@ -1354,36 +1139,23 @@ mod tests {
         let before = command(&annex_root, &["rev-parse", "HEAD"]);
         let plan = RawArchive::prepare(&root, &raw).unwrap();
         let mut provider = AnnexProvider::default();
-        let result = retain_with(&plan, &annex_root, &mut provider, |plan, file| {
-            plan.verify(file)
-        })
-        .unwrap();
+        let result =
+            retain_with(&plan, &annex_root, &mut provider, |plan, file| plan.verify(file)).unwrap();
         assert_eq!(
             result.path,
-            annex_root
-                .canonicalize()
-                .unwrap()
-                .join("experiments/demo/raw/formal/run-a.tar.gz")
+            annex_root.canonicalize().unwrap().join("experiments/demo/raw/formal/run-a.tar.gz")
         );
         assert_eq!(provider.fsck, 2);
-        assert_eq!(
-            command(&annex_root, &["rev-parse", &format!("{}^", result.commit)]),
-            before
-        );
+        assert_eq!(command(&annex_root, &["rev-parse", &format!("{}^", result.commit)]), before);
         let bytes = fs::read(&result.path).unwrap();
-        assert!(
-            retain_with(&plan, &annex_root, &mut provider, |plan, file| plan
-                .verify(file))
+        assert!(retain_with(&plan, &annex_root, &mut provider, |plan, file| plan.verify(file))
             .unwrap_err()
-            .contains("archive target already exists")
-        );
+            .contains("archive target already exists"));
         assert_eq!(command(&annex_root, &["rev-parse", "HEAD"]), result.commit);
         assert_eq!(fs::read(&result.path).unwrap(), bytes);
-        assert!(command(
-            &annex_root,
-            &["status", "--porcelain=v1", "--untracked-files=all"]
-        )
-        .is_empty());
+        assert!(
+            command(&annex_root, &["status", "--porcelain=v1", "--untracked-files=all"]).is_empty()
+        );
     }
 
     #[test]
@@ -1395,23 +1167,15 @@ mod tests {
         annex(&annex_root);
         let before = command(&annex_root, &["rev-parse", "HEAD"]);
         let plan = RawArchive::prepare(&root, &raw).unwrap();
-        let mut provider = AnnexProvider {
-            fail_fsck: true,
-            ..AnnexProvider::default()
-        };
-        assert!(
-            retain_with(&plan, &annex_root, &mut provider, |plan, file| plan
-                .verify(file))
+        let mut provider = AnnexProvider { fail_fsck: true, ..AnnexProvider::default() };
+        assert!(retain_with(&plan, &annex_root, &mut provider, |plan, file| plan.verify(file))
             .unwrap_err()
-            .contains("injected fsck failure")
-        );
+            .contains("injected fsck failure"));
         assert_eq!(command(&annex_root, &["rev-parse", "HEAD"]), before);
         assert!(!annex_root.join(plan.archive_relative()).exists());
-        assert!(command(
-            &annex_root,
-            &["status", "--porcelain=v1", "--untracked-files=all"]
-        )
-        .is_empty());
+        assert!(
+            command(&annex_root, &["status", "--porcelain=v1", "--untracked-files=all"]).is_empty()
+        );
     }
 
     #[test]
@@ -1437,9 +1201,6 @@ mod tests {
         assert!(error.contains("retained commit"));
         let after = command(&annex_root, &["rev-parse", "HEAD"]);
         assert_ne!(before, after);
-        assert_eq!(
-            command(&annex_root, &["rev-parse", &format!("{after}^")]),
-            before
-        );
+        assert_eq!(command(&annex_root, &["rev-parse", &format!("{after}^")]), before);
     }
 }

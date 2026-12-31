@@ -4,17 +4,18 @@
 // upstream design ../../../../../documents/design/semantic-responsibility-contract.md canonical contract
 // upstream design ../../../../../templates/documents/semantic-responsibility-contract.template.toml reusable instance shape
 // upstream implementation path_resolution.rs owns shared non-strict path resolution
-// downstream implementation ../../../../../tests/agent_tools/test_check_semantic_responsibility_contract.py focused validator tests
+// downstream implementation ../tests/consumer_checks_native.rs focused validator tests
 // downstream design ../../../../../documents/tools/semantic_responsibility.md reader-facing tool documentation
 // @dependency-end
 
+use agent_canon::path_resolution::resolve_non_strict;
 use serde::Serialize;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::env;
 use std::fmt;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
-use toml_edit::{DocumentMut, Item, TableLike, Value as TomlEditValue};
+use toml_edit::{Array, DocumentMut, InlineTable, Value};
 
 pub const SELECTOR: &str = "check-semantic-responsibility-contract";
 
@@ -56,13 +57,8 @@ const ROOT_FIELDS: &[&str] = &[
     "structural_mandates",
     "semantic_delta",
 ];
-const DELTA_FIELDS: &[&str] = &[
-    "id",
-    "summary",
-    "implementation_action",
-    "design_refs",
-    "obligation",
-];
+const DELTA_FIELDS: &[&str] =
+    &["id", "summary", "implementation_action", "design_refs", "obligation"];
 const OBLIGATION_FIELDS: &[&str] = &[
     "id",
     "claim",
@@ -88,53 +84,15 @@ impl fmt::Display for ContractError {
     }
 }
 
-#[derive(Debug)]
-enum ContractValue {
-    Table(BTreeMap<String, ContractValue>),
-    Array(Vec<ContractValue>),
-    String(String),
-    Integer(i64),
-    Float(f64),
-    Boolean(bool),
-    Other,
-}
-
-impl ContractValue {
-    fn as_table(&self) -> Option<&BTreeMap<String, ContractValue>> {
-        match self {
-            Self::Table(table) => Some(table),
-            _ => None,
-        }
-    }
-
-    fn as_array(&self) -> Option<&[ContractValue]> {
-        match self {
-            Self::Array(values) => Some(values),
-            _ => None,
-        }
-    }
-
-    fn as_str(&self) -> Option<&str> {
-        match self {
-            Self::String(value) => Some(value),
-            _ => None,
-        }
-    }
-
-    fn is_truthy(&self) -> bool {
-        match self {
-            Self::Table(value) => !value.is_empty(),
-            Self::Array(value) => !value.is_empty(),
-            Self::String(value) => !value.is_empty(),
-            Self::Integer(value) => *value != 0,
-            Self::Float(value) => *value != 0.0,
-            Self::Boolean(value) => *value,
-            Self::Other => true,
-        }
-    }
-
-    fn is_empty_string(&self) -> bool {
-        matches!(self, Self::String(value) if value.is_empty())
+fn is_truthy(value: &Value) -> bool {
+    match value {
+        Value::InlineTable(table) => !table.is_empty(),
+        Value::Array(items) => !items.is_empty(),
+        Value::String(text) => !text.value().is_empty(),
+        Value::Integer(number) => *number.value() != 0,
+        Value::Float(number) => *number.value() != 0.0,
+        Value::Boolean(flag) => *flag.value(),
+        Value::Datetime(_) => true,
     }
 }
 
@@ -202,9 +160,7 @@ pub fn run(args: &[String]) -> i32 {
     let mut instances = parsed.instances;
     for path in parsed.paths {
         if path.file_name().and_then(|name| name.to_str())
-            == Path::new(TEMPLATE_PATH)
-                .file_name()
-                .and_then(|name| name.to_str())
+            == Path::new(TEMPLATE_PATH).file_name().and_then(|name| name.to_str())
         {
             templates.push(path);
         } else {
@@ -215,23 +171,12 @@ pub fn run(args: &[String]) -> i32 {
         templates.push(root.join(TEMPLATE_PATH));
     }
 
-    let documents: Vec<(PathBuf, bool)> = templates
+    let documents = templates
         .into_iter()
         .map(|path| (path, true))
-        .chain(instances.into_iter().map(|path| (path, false)))
-        .collect();
-    if documents.is_empty() {
-        eprintln!("SEMANTIC_RESPONSIBILITY_CONTRACT=fail");
-        eprintln!("no contract documents supplied");
-        return 2;
-    }
+        .chain(instances.into_iter().map(|path| (path, false)));
 
-    let artifact_root = match parsed
-        .artifact_root
-        .as_deref()
-        .map(resolve_non_strict)
-        .transpose()
-    {
+    let artifact_root = match parsed.artifact_root.as_deref().map(resolve_non_strict).transpose() {
         Ok(root) => root,
         Err(error) => {
             let path = parsed.artifact_root.as_deref().expect("failed root exists");
@@ -249,10 +194,8 @@ pub fn run(args: &[String]) -> i32 {
         let path = match resolve_non_strict(&selected_path) {
             Ok(path) => path,
             Err(error) => {
-                failures.push(format!(
-                    "{}:path_resolution_failed:{error}",
-                    selected_path.display()
-                ));
+                failures
+                    .push(format!("{}:path_resolution_failed:{error}", selected_path.display()));
                 continue;
             }
         };
@@ -307,11 +250,8 @@ fn parse_args(args: &[String]) -> Result<ParseResult, String> {
             return Ok(ParseResult::Help);
         }
 
-        let (option, inline_value) = if options {
-            option_and_value(argument)
-        } else {
-            (None, None)
-        };
+        let (option, inline_value) =
+            if options { option_and_value(argument) } else { (None, None) };
         if let Some(option) = option {
             let value = if let Some(value) = inline_value {
                 value.to_owned()
@@ -350,27 +290,13 @@ fn parse_args(args: &[String]) -> Result<ParseResult, String> {
         }
         index += 1;
     }
-    Ok(ParseResult::Args(Args {
-        paths,
-        root,
-        templates,
-        instances,
-        artifact_root,
-        format,
-    }))
+    Ok(ParseResult::Args(Args { paths, root, templates, instances, artifact_root, format }))
 }
 
 fn option_and_value(argument: &str) -> (Option<&'static str>, Option<&str>) {
-    const OPTIONS: &[&str] = &[
-        "--root",
-        "--template",
-        "--instance",
-        "--artifact-root",
-        "--format",
-    ];
-    let (name, value) = argument
-        .split_once('=')
-        .map_or((argument, None), |(name, value)| (name, Some(value)));
+    const OPTIONS: &[&str] = &["--root", "--template", "--instance", "--artifact-root", "--format"];
+    let (name, value) =
+        argument.split_once('=').map_or((argument, None), |(name, value)| (name, Some(value)));
     let mut matches = OPTIONS.iter().filter(|option| option.starts_with(name));
     let first = matches.next().copied();
     let second = matches.next();
@@ -387,9 +313,7 @@ fn starts_option(value: &str) -> bool {
 fn negative_number(value: &str) -> bool {
     let digits = value.strip_prefix('-').unwrap_or_default();
     !digits.is_empty()
-        && digits
-            .chars()
-            .all(|character| character.is_ascii_digit() || character == '.')
+        && digits.chars().all(|character| character.is_ascii_digit() || character == '.')
         && digits.chars().any(|character| character.is_ascii_digit())
 }
 
@@ -423,65 +347,14 @@ fn path_resolution_failure(path: &Path, error: &str) -> i32 {
     1
 }
 
-fn parse_document(path: &Path) -> Result<ContractValue, ContractError> {
+fn parse_document(path: &Path) -> Result<InlineTable, ContractError> {
     let text = fs::read_to_string(path)
         .map_err(|error| ContractError(format!("{}:toml_invalid:{error}", path.display())))?;
     let document = text
         .parse::<DocumentMut>()
         .map_err(|error| ContractError(format!("{}:toml_invalid:{error}", path.display())))?;
-    Ok(contract_table(document.as_table()))
-}
-
-fn contract_table(table: &dyn TableLike) -> ContractValue {
-    ContractValue::Table(
-        table
-            .iter()
-            .map(|(name, item)| (name.to_owned(), contract_item(item)))
-            .collect(),
-    )
-}
-
-fn contract_item(item: &Item) -> ContractValue {
-    if let Some(tables) = item.as_array_of_tables() {
-        return ContractValue::Array(
-            tables
-                .iter()
-                .map(|table| contract_table(table as &dyn TableLike))
-                .collect(),
-        );
-    }
-    if let Some(table) = item.as_table_like() {
-        return contract_table(table);
-    }
-    if let Some(array) = item.as_array() {
-        return ContractValue::Array(array.iter().map(contract_toml_value).collect());
-    }
-    if let Some(value) = item.as_value() {
-        return contract_toml_value(value);
-    }
-    ContractValue::Other
-}
-
-fn contract_toml_value(value: &TomlEditValue) -> ContractValue {
-    if let Some(table) = value.as_inline_table() {
-        return contract_table(table as &dyn TableLike);
-    }
-    if let Some(array) = value.as_array() {
-        return ContractValue::Array(array.iter().map(contract_toml_value).collect());
-    }
-    if let Some(value) = value.as_str() {
-        return ContractValue::String(value.to_owned());
-    }
-    if let Some(value) = value.as_integer() {
-        return ContractValue::Integer(value);
-    }
-    if let Some(value) = value.as_float() {
-        return ContractValue::Float(value);
-    }
-    if let Some(value) = value.as_bool() {
-        return ContractValue::Boolean(value);
-    }
-    ContractValue::Other
+    // Normalize regular and inline tables (including arrays of tables) once.
+    Ok(document.into_table().into_inline_table())
 }
 
 fn validate_document(
@@ -490,37 +363,22 @@ fn validate_document(
     template: bool,
 ) -> Result<Vec<String>, ContractError> {
     let data = parse_document(path)?;
-    let Some(data) = data.as_table() else {
-        return Err(ContractError(format!(
-            "{}:root_must_be_table",
-            path.display()
-        )));
-    };
-    check_unknown(data, ROOT_FIELDS, "root")?;
+    check_unknown(&data, ROOT_FIELDS, "root")?;
     if string(data.get("schema")) != Some(SCHEMA) {
         return Err(ContractError("root.schema:invalid".to_owned()));
     }
     let expected_kind = if template { "template" } else { "task" };
     if string(data.get("instance_kind")) != Some(expected_kind) {
-        return Err(ContractError(format!(
-            "root.instance_kind:expected_{expected_kind}"
-        )));
+        return Err(ContractError(format!("root.instance_kind:expected_{expected_kind}")));
     }
     let policy_ref = data.get("policy_ref");
     if template {
         if string(policy_ref) != Some(POLICY_PATH) {
-            return Err(ContractError(
-                "root.policy_ref:invalid_template_policy".to_owned(),
-            ));
+            return Err(ContractError("root.policy_ref:invalid_template_policy".to_owned()));
         }
     } else {
         let policy_ref = check_reference(policy_ref, "root.policy_ref", true, context)?;
-        if !policy_ref
-            .split('#')
-            .next()
-            .unwrap_or_default()
-            .ends_with(POLICY_PATH)
-        {
+        if !policy_ref.split('#').next().unwrap_or_default().ends_with(POLICY_PATH) {
             return Err(ContractError(
                 "root.policy_ref:not_semantic_responsibility_policy".to_owned(),
             ));
@@ -533,25 +391,18 @@ fn validate_document(
     if string(data.get("test_designer_activation"))
         != Some("post_implementation_unresolved_test_owned_runtime_risk")
     {
-        return Err(ContractError(
-            "root.test_designer_activation:invalid".to_owned(),
-        ));
+        return Err(ContractError("root.test_designer_activation:invalid".to_owned()));
     }
 
     let edges = require_list(data.get("hard_edge_kinds"), "root.hard_edge_kinds")?;
     if edges.len() != HARD_EDGES.len()
-        || edges
-            .iter()
-            .zip(HARD_EDGES)
-            .any(|(actual, expected)| actual.as_str() != Some(expected))
+        || edges.iter().zip(HARD_EDGES).any(|(actual, expected)| actual.as_str() != Some(expected))
     {
         return Err(ContractError("root.hard_edge_kinds:invalid".to_owned()));
     }
     let mandates = require_list(data.get("structural_mandates"), "root.structural_mandates")?;
     if !mandates.is_empty() {
-        return Err(ContractError(
-            "root.structural_mandates:must_be_empty".to_owned(),
-        ));
+        return Err(ContractError("root.structural_mandates:must_be_empty".to_owned()));
     }
 
     if template {
@@ -562,17 +413,12 @@ fn validate_document(
             "responsibility_id",
             "semantic_grouping",
         ] {
-            if !data.get(name).is_some_and(ContractValue::is_empty_string) {
+            if string(data.get(name)) != Some("") {
                 return Err(ContractError(format!("root.{name}:template_must_be_empty")));
             }
         }
     } else {
-        for name in [
-            "run_id",
-            "task_id",
-            "responsibility_id",
-            "semantic_grouping",
-        ] {
+        for name in ["run_id", "task_id", "responsibility_id", "semantic_grouping"] {
             require_text(data.get(name), &format!("root.{name}"), false)?;
         }
         check_reference(
@@ -609,28 +455,23 @@ fn validate_document(
 }
 
 fn check_delta(
-    raw: &ContractValue,
+    raw: &Value,
     field: &str,
     context: ReferenceContext<'_>,
     template: bool,
 ) -> Result<Option<String>, ContractError> {
-    let Some(table) = raw.as_table() else {
+    let Some(table) = raw.as_inline_table() else {
         return Err(ContractError(format!("{field}:required_table")));
     };
     check_unknown(table, DELTA_FIELDS, field)?;
     if template {
         for name in ["id", "summary", "implementation_action"] {
             if !empty_or_missing(table.get(name)) {
-                return Err(ContractError(format!(
-                    "{field}.{name}:template_must_be_empty"
-                )));
+                return Err(ContractError(format!("{field}.{name}:template_must_be_empty")));
             }
         }
-        if !matches!(table.get("design_refs"), Some(ContractValue::Array(values)) if values.is_empty())
-        {
-            return Err(ContractError(format!(
-                "{field}.design_refs:template_must_be_empty"
-            )));
+        if !matches!(table.get("design_refs"), Some(Value::Array(values)) if values.is_empty()) {
+            return Err(ContractError(format!("{field}.design_refs:template_must_be_empty")));
         }
         let obligations = require_list(table.get("obligation"), &format!("{field}.obligation"))?;
         if obligations.len() != 1 {
@@ -639,7 +480,7 @@ fn check_delta(
             )));
         }
         check_obligation(
-            &obligations[0],
+            obligations.get(0).expect("one obligation"),
             &format!("{field}.obligation[0]"),
             context,
             true,
@@ -655,21 +496,14 @@ fn check_delta(
         false,
     )?;
     if !VALID_ACTIONS.contains(&action) {
-        return Err(ContractError(format!(
-            "{field}.implementation_action:unknown_action"
-        )));
+        return Err(ContractError(format!("{field}.implementation_action:unknown_action")));
     }
     let refs = require_list(table.get("design_refs"), &format!("{field}.design_refs"))?;
     if refs.is_empty() {
         return Err(ContractError(format!("{field}.design_refs:empty")));
     }
     for (index, reference) in refs.iter().enumerate() {
-        check_reference(
-            Some(reference),
-            &format!("{field}.design_refs[{index}]"),
-            true,
-            context,
-        )?;
+        check_reference(Some(reference), &format!("{field}.design_refs[{index}]"), true, context)?;
     }
     let obligations = require_list(table.get("obligation"), &format!("{field}.obligation"))?;
     if obligations.is_empty() {
@@ -688,28 +522,23 @@ fn check_delta(
 }
 
 fn check_obligation(
-    raw: &ContractValue,
+    raw: &Value,
     field: &str,
     context: ReferenceContext<'_>,
     template: bool,
 ) -> Result<Option<String>, ContractError> {
-    let Some(table) = raw.as_table() else {
+    let Some(table) = raw.as_inline_table() else {
         return Err(ContractError(format!("{field}:required_table")));
     };
     check_unknown(table, OBLIGATION_FIELDS, field)?;
-    if template && !table.get("id").is_some_and(ContractValue::is_truthy) {
+    if template && !table.get("id").is_some_and(is_truthy) {
         for name in OBLIGATION_FIELDS {
             if *name == "supporting_evidence" {
-                if !matches!(table.get(*name), Some(ContractValue::Array(values)) if values.is_empty())
-                {
-                    return Err(ContractError(format!(
-                        "{field}.{name}:template_must_be_empty"
-                    )));
+                if !matches!(table.get(name), Some(Value::Array(values)) if values.is_empty()) {
+                    return Err(ContractError(format!("{field}.{name}:template_must_be_empty")));
                 }
-            } else if !empty_or_missing(table.get(*name)) {
-                return Err(ContractError(format!(
-                    "{field}.{name}:template_must_be_empty"
-                )));
+            } else if !empty_or_missing(table.get(name)) {
+                return Err(ContractError(format!("{field}.{name}:template_must_be_empty")));
             }
         }
         return Ok(None);
@@ -723,9 +552,7 @@ fn check_obligation(
         false,
     )?;
     if !OWNER_KINDS.contains(&owner_kind) {
-        return Err(ContractError(format!(
-            "{field}.verification_owner_kind:unknown_owner_kind"
-        )));
+        return Err(ContractError(format!("{field}.verification_owner_kind:unknown_owner_kind")));
     }
     let owner = require_text(
         table.get("verification_owner"),
@@ -747,16 +574,7 @@ fn check_obligation(
         )?;
     }
     for name in ["observable_assertion", "decidable_oracle"] {
-        require_text(
-            table.get(name),
-            &format!("{field}.{name}"),
-            owner_kind != "existing_test",
-        )?;
-    }
-    if owner_kind == "existing_test" {
-        for name in ["observable_assertion", "decidable_oracle"] {
-            require_text(table.get(name), &format!("{field}.{name}"), false)?;
-        }
+        require_text(table.get(name), &format!("{field}.{name}"), owner_kind != "existing_test")?;
     }
     check_supporting_evidence(
         table.get("supporting_evidence"),
@@ -769,7 +587,7 @@ fn check_obligation(
 }
 
 fn check_supporting_evidence(
-    value: Option<&ContractValue>,
+    value: Option<&Value>,
     field: &str,
     context: ReferenceContext<'_>,
     primary_property: &str,
@@ -779,35 +597,23 @@ fn check_supporting_evidence(
     let mut seen = BTreeSet::new();
     for (index, raw) in entries.iter().enumerate() {
         let entry_field = format!("{field}[{index}]");
-        let Some(table) = raw.as_table() else {
+        let Some(table) = raw.as_inline_table() else {
             return Err(ContractError(format!("{entry_field}:required_table")));
         };
         check_unknown(table, SUPPORTING_FIELDS, &entry_field)?;
-        let property = require_text(
-            table.get("property"),
-            &format!("{entry_field}.property"),
-            false,
-        )?;
+        let property =
+            require_text(table.get("property"), &format!("{entry_field}.property"), false)?;
         let role = require_text(table.get("role"), &format!("{entry_field}.role"), false)?;
-        let owner_kind = require_text(
-            table.get("owner_kind"),
-            &format!("{entry_field}.owner_kind"),
-            false,
-        )?;
+        let owner_kind =
+            require_text(table.get("owner_kind"), &format!("{entry_field}.owner_kind"), false)?;
         if !OWNER_KINDS.contains(&owner_kind) {
-            return Err(ContractError(format!(
-                "{entry_field}.owner_kind:unknown_owner_kind"
-            )));
+            return Err(ContractError(format!("{entry_field}.owner_kind:unknown_owner_kind")));
         }
         if property == primary_property && role == primary_role {
-            return Err(ContractError(format!(
-                "{entry_field}:duplicates_primary_property_role"
-            )));
+            return Err(ContractError(format!("{entry_field}:duplicates_primary_property_role")));
         }
         if !seen.insert((property.to_owned(), role.to_owned())) {
-            return Err(ContractError(format!(
-                "{entry_field}:duplicate_property_role"
-            )));
+            return Err(ContractError(format!("{entry_field}:duplicate_property_role")));
         }
         check_reference(
             table.get("reference"),
@@ -820,7 +626,7 @@ fn check_supporting_evidence(
 }
 
 fn check_reference<'a>(
-    value: Option<&'a ContractValue>,
+    value: Option<&'a Value>,
     field: &str,
     required: bool,
     context: ReferenceContext<'_>,
@@ -832,51 +638,27 @@ fn check_reference<'a>(
     let Some((prefix, target)) = text.split_once(':') else {
         return Err(ContractError(format!("{field}:invalid_reference")));
     };
-    let Some((target_path, anchor)) = target.split_once('#') else {
-        if !matches!(prefix, "repo" | "artifact")
-            || target.is_empty()
-            || target.chars().any(char::is_whitespace)
-        {
-            return Err(ContractError(format!("{field}:invalid_reference")));
-        }
-        return check_reference_path(text, field, prefix, target, context);
-    };
+    let (target_path, anchor) =
+        target.split_once('#').map_or((target, None), |(path, anchor)| (path, Some(anchor)));
     if !matches!(prefix, "repo" | "artifact")
+        || target.chars().any(char::is_whitespace)
         || target_path.is_empty()
-        || target_path.chars().any(char::is_whitespace)
-        || anchor.is_empty()
-        || anchor.chars().any(char::is_whitespace)
+        || anchor.is_some_and(str::is_empty)
     {
         return Err(ContractError(format!("{field}:invalid_reference")));
     }
-    check_reference_path(text, field, prefix, target_path, context)
-}
-
-fn check_reference_path<'a>(
-    text: &'a str,
-    field: &str,
-    prefix: &str,
-    target_path: &str,
-    context: ReferenceContext<'_>,
-) -> Result<&'a str, ContractError> {
     let relative = Path::new(target_path);
     if relative.is_absolute()
-        || relative
-            .components()
-            .any(|component| matches!(component, Component::ParentDir))
-        || target_path.is_empty()
+        || relative.components().any(|component| matches!(component, Component::ParentDir))
     {
         return Err(ContractError(format!("{field}:unsafe_reference")));
     }
     let base = if prefix == "repo" {
         context.root
     } else {
-        context.artifact_root.unwrap_or_else(|| {
-            context
-                .instance_path
-                .parent()
-                .unwrap_or_else(|| Path::new("."))
-        })
+        context
+            .artifact_root
+            .unwrap_or_else(|| context.instance_path.parent().unwrap_or_else(|| Path::new(".")))
     };
     let unresolved = base.join(relative);
     if is_symlink(&unresolved) {
@@ -890,9 +672,7 @@ fn check_reference_path<'a>(
         return Err(ContractError(format!("{field}:outside_reference_root")));
     }
     if !candidate.is_file() || is_symlink(&candidate) {
-        return Err(ContractError(format!(
-            "{field}:missing_reference:{target_path}"
-        )));
+        return Err(ContractError(format!("{field}:missing_reference:{target_path}")));
     }
     Ok(text)
 }
@@ -902,11 +682,11 @@ fn is_symlink(path: &Path) -> bool {
 }
 
 fn require_text<'a>(
-    value: Option<&'a ContractValue>,
+    value: Option<&'a Value>,
     field: &str,
     empty: bool,
 ) -> Result<&'a str, ContractError> {
-    let Some(value) = value.and_then(ContractValue::as_str) else {
+    let Some(value) = value.and_then(Value::as_str) else {
         return Err(ContractError(format!("{field}:required_text")));
     };
     if !empty && value.trim().is_empty() {
@@ -915,36 +695,26 @@ fn require_text<'a>(
     Ok(value)
 }
 
-fn require_list<'a>(
-    value: Option<&'a ContractValue>,
-    field: &str,
-) -> Result<&'a [ContractValue], ContractError> {
-    value
-        .and_then(ContractValue::as_array)
-        .ok_or_else(|| ContractError(format!("{field}:required_list")))
+fn require_list<'a>(value: Option<&'a Value>, field: &str) -> Result<&'a Array, ContractError> {
+    value.and_then(Value::as_array).ok_or_else(|| ContractError(format!("{field}:required_list")))
 }
 
 fn check_unknown(
-    mapping: &BTreeMap<String, ContractValue>,
+    mapping: &InlineTable,
     allowed: &[&str],
     field: &str,
 ) -> Result<(), ContractError> {
-    let unknown: Vec<_> = mapping
-        .keys()
-        .filter(|key| !allowed.contains(&key.as_str()))
-        .cloned()
-        .collect();
+    let mut unknown: Vec<_> =
+        mapping.iter().map(|(key, _)| key).filter(|key| !allowed.contains(key)).collect();
+    unknown.sort_unstable();
     if unknown.is_empty() {
         return Ok(());
     }
-    Err(ContractError(format!(
-        "{field}:unknown_fields:{}",
-        unknown.join(",")
-    )))
+    Err(ContractError(format!("{field}:unknown_fields:{}", unknown.join(","))))
 }
 
 fn check_identifier<'a>(
-    value: Option<&'a ContractValue>,
+    value: Option<&'a Value>,
     field: &str,
     empty: bool,
 ) -> Result<&'a str, ContractError> {
@@ -957,21 +727,15 @@ fn check_identifier<'a>(
 
 fn valid_identifier(text: &str) -> bool {
     let mut characters = text.bytes();
-    characters
-        .next()
-        .is_some_and(|character| character.is_ascii_alphanumeric())
+    characters.next().is_some_and(|character| character.is_ascii_alphanumeric())
         && characters
             .all(|character| character.is_ascii_alphanumeric() || matches!(character, b'_' | b'-'))
 }
 
-fn string(value: Option<&ContractValue>) -> Option<&str> {
-    value.and_then(ContractValue::as_str)
+fn string(value: Option<&Value>) -> Option<&str> {
+    value.and_then(Value::as_str)
 }
 
-fn empty_or_missing(value: Option<&ContractValue>) -> bool {
-    value.is_none_or(ContractValue::is_empty_string)
-}
-
-pub(crate) fn resolve_non_strict(path: &Path) -> Result<PathBuf, String> {
-    agent_canon::path_resolution::resolve_non_strict(path)
+fn empty_or_missing(value: Option<&Value>) -> bool {
+    value.is_none_or(|v| v.as_str() == Some(""))
 }

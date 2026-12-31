@@ -6,7 +6,7 @@
 # upstream design ../runtime/shared-runtime-surfaces.toml machine-readable runtime inventory
 # upstream design ../../responsibility-scope.toml canonical path owner and class relation
 # downstream implementation ../../tools/runtime/dispatch/agent-canon/src/repo_structure_contract.rs compares observed trees against this contract
-# downstream implementation ../../tests/agent_tools/test_repo_structure_contract.py tests structure contract validation
+# downstream implementation ../../tools/runtime/dispatch/agent-canon/tests/consumer_checks_native.rs tests structure contract validation
 # @dependency-end
 
 catalog_kind = "agent_canon_repo_structure_contract"
@@ -50,141 +50,44 @@ detect_all = [
   "tools/catalog.yaml",
   "tools/runtime/dispatch/agent-canon/Cargo.toml",
 ]
-[[profile.required]]
-path = "README.md"
-kind = "file"
+required = [
+  { path = "README.md", kind = "file" },
+  { path = "ROOT_AGENTS.md", kind = "file" },
+  { path = "AGENTS.md", kind = "file" },
+  { path = "agents", kind = "dir" },
+  { path = "templates", kind = "dir" },
+  { path = "templates/README.md", kind = "file" },
+  { path = "agents/skills", kind = "dir" },
+  { path = "agents/internal-routines", kind = "dir" },
+  { path = "agents/workflows", kind = "dir" },
+  { path = "agents/canonical", kind = "dir" },
+  { path = "agents/TASK_WORKFLOWS.md", kind = "file" },
+  { path = "documents", kind = "dir" },
+  { path = "documents/rule", kind = "dir" },
+  { path = "documents/rule/README.md", kind = "file" },
+  { path = "documents/rule/naming.md", kind = "file" },
+  { path = "documents/rule/directory-structure.md", kind = "file" },
+  { path = "documents/tools", kind = "dir" },
+  { path = "documents/runtime/shared-runtime-surfaces.toml", kind = "file" },
+  { path = "documents/structure/repo-structure-contract.toml", kind = "file" },
+  { path = "tools", kind = "dir" },
+  { path = "tools/catalog.yaml", kind = "file" },
+  { path = "tools/agent", kind = "dir" },
+  { path = "tools/analysis", kind = "dir" },
+  { path = "tools/runtime", kind = "dir" },
+  { path = "tools/validation", kind = "dir" },
+  { path = "tools/runtime/dispatch/agent-canon/Cargo.toml", kind = "file" },
+  { path = "tests/agent_tools", kind = "dir" },
+  { path = "documents/notes", kind = "dir" },
+]
 
-[[profile.required]]
-path = "ROOT_AGENTS.md"
-kind = "file"
-
-[[profile.required]]
-path = "AGENTS.md"
-kind = "file"
-
-[[profile.required]]
-path = "agents"
-kind = "dir"
-
-[[profile.required]]
-path = "templates"
-kind = "dir"
-
-[[profile.required]]
-path = "templates/README.md"
-kind = "file"
-
-[[profile.required]]
-path = "agents/skills"
-kind = "dir"
-
-[[profile.required]]
-path = "agents/internal-routines"
-kind = "dir"
-
-[[profile.required]]
-path = "agents/workflows"
-kind = "dir"
-
-[[profile.required]]
-path = "agents/canonical"
-kind = "dir"
-
-[[profile.required]]
-path = "agents/TASK_WORKFLOWS.md"
-kind = "file"
-
-[[profile.required]]
-path = "documents"
-kind = "dir"
-
-[[profile.required]]
-path = "documents/rule"
-kind = "dir"
-
-[[profile.required]]
-path = "documents/rule/README.md"
-kind = "file"
-
-[[profile.required]]
-path = "documents/rule/naming.md"
-kind = "file"
-
-[[profile.required]]
-path = "documents/rule/directory-structure.md"
-kind = "file"
-
-[[profile.required]]
-path = "documents/tools"
-kind = "dir"
-
-[[profile.required]]
-path = "documents/runtime/shared-runtime-surfaces.toml"
-kind = "file"
-
-[[profile.required]]
-path = "documents/structure/repo-structure-contract.toml"
-kind = "file"
-
-[[profile.required]]
-path = "tools"
-kind = "dir"
-
-[[profile.required]]
-path = "tools/catalog.yaml"
-kind = "file"
-
-[[profile.required]]
-path = "tools/agent"
-kind = "dir"
-
-[[profile.required]]
-path = "tools/analysis"
-kind = "dir"
-
-[[profile.required]]
-path = "tools/repository"
-kind = "dir"
-
-[[profile.required]]
-path = "tools/runtime"
-kind = "dir"
-
-[[profile.required]]
-path = "tools/validation"
-kind = "dir"
-
-[[profile.required]]
-path = "tools/runtime/dispatch/agent-canon/Cargo.toml"
-kind = "file"
-
-[[profile.required]]
-path = "tests/agent_tools"
-kind = "dir"
-
-[[profile.required]]
-path = "documents/notes"
-kind = "dir"
-
-[[profile.optional]]
-path = "references"
-kind = "dir"
-
-[[profile.optional]]
-path = "PHILOSOPHY.md"
-kind = "file"
-
-[[profile.optional]]
-path = "experiments"
-kind = "dir"
-
-[[profile.optional]]
-path = "vendor"
-kind = "dir"
-
-[[profile.optional]]
-path = ".agent-canon/update-lifecycle"
-kind = "dir"
+optional = [
+  { path = "references", kind = "dir" },
+  { path = "PHILOSOPHY.md", kind = "file" },
+  { path = "experiments", kind = "dir" },
+  { path = "vendor", kind = "dir" },
+  { path = ".agent-canon/update-lifecycle", kind = "dir" },
+]
 
 [[profile]]
 id = "template_or_derived_repo"
@@ -193,58 +96,22 @@ detect_all = [
   ".gitmodules",
   "vendor/agent-canon",
 ]
-[[profile.required]]
-path = "README.md"
-kind = "file"
+required = [
+  { path = "README.md", kind = "file" },
+  { path = "AGENTS.md", kind = "any" },
+  { path = ".gitmodules", kind = "file" },
+  { path = "vendor/agent-canon", kind = "dir" },
+  { path = "tools", kind = "any" },
+  { path = ".codex", kind = "dir" },
+  { path = ".devcontainer", kind = "any" },
+  { path = "documents/README.md", kind = "file" },
+]
 
-[[profile.required]]
-path = "AGENTS.md"
-kind = "any"
-
-[[profile.required]]
-path = ".gitmodules"
-kind = "file"
-
-[[profile.required]]
-path = "vendor/agent-canon"
-kind = "dir"
-
-[[profile.required]]
-path = "tools"
-kind = "any"
-
-[[profile.required]]
-path = ".codex"
-kind = "dir"
-
-[[profile.required]]
-path = ".devcontainer"
-kind = "any"
-
-[[profile.optional]]
-path = ".devcontainer/parent-environment.sh"
-kind = "file"
-
-[[profile.optional]]
-path = ".devcontainer/parent-environment.toml"
-kind = "file"
-
-[[profile.required]]
-path = "documents/README.md"
-kind = "file"
-
-[[profile.optional]]
-path = "docker"
-kind = "dir"
-
-[[profile.optional]]
-path = "cpp"
-kind = "dir"
-
-[[profile.optional]]
-path = "python"
-kind = "dir"
-
-[[profile.optional]]
-path = ".agent-canon/update-lifecycle"
-kind = "dir"
+optional = [
+  { path = ".devcontainer/parent-environment.sh", kind = "file" },
+  { path = ".devcontainer/parent-environment.toml", kind = "file" },
+  { path = "docker", kind = "dir" },
+  { path = "cpp", kind = "dir" },
+  { path = "python", kind = "dir" },
+  { path = ".agent-canon/update-lifecycle", kind = "dir" },
+]

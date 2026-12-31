@@ -9,7 +9,7 @@
 // upstream design ../../../../README.md tool entrypoint index
 // upstream design ../../../../../documents/tools/README.md user-facing tool index
 // downstream implementation main.rs exposes the responsibility-scope CLI selector
-// downstream implementation ../../../../../tests/agent_tools/test_responsibility_scope.py tests scope validation and ownership queries
+// downstream implementation ../tests/consumer_checks_native.rs tests scope validation and ownership queries
 // @dependency-end
 
 use agent_canon::catalog::tool_catalog::as_sequence as yaml_sequence;
@@ -41,18 +41,11 @@ pub struct Finding {
 
 impl Finding {
     fn new(check: impl Into<String>, path: impl Into<String>, detail: impl Into<String>) -> Self {
-        Self {
-            check: check.into(),
-            path: path.into(),
-            detail: detail.into(),
-        }
+        Self { check: check.into(), path: path.into(), detail: detail.into() }
     }
 
     fn render(&self) -> String {
-        format!(
-            "RESPONSIBILITY_SCOPE_FINDING={}:{}:{}",
-            self.check, self.path, self.detail
-        )
+        format!("RESPONSIBILITY_SCOPE_FINDING={}:{}:{}", self.check, self.path, self.detail)
     }
 }
 
@@ -136,13 +129,7 @@ fn parse_args(args: &[String]) -> Result<Args, String> {
     while index < args.len() {
         let argument = &args[index];
         if matches!(argument.as_str(), "-h" | "--help") {
-            return Ok(Args {
-                root,
-                manifest,
-                format,
-                paths,
-                help: true,
-            });
+            return Ok(Args { root, manifest, format, paths, help: true });
         }
         let (option, inline) = split_option(argument);
         let Some(option) = option else {
@@ -179,19 +166,12 @@ fn parse_args(args: &[String]) -> Result<Args, String> {
         }
         index += 1;
     }
-    Ok(Args {
-        root,
-        manifest,
-        format,
-        paths,
-        help: false,
-    })
+    Ok(Args { root, manifest, format, paths, help: false })
 }
 
 fn split_option(argument: &str) -> (Option<&'static str>, Option<&str>) {
-    let (name, value) = argument
-        .split_once('=')
-        .map_or((argument, None), |(name, value)| (name, Some(value)));
+    let (name, value) =
+        argument.split_once('=').map_or((argument, None), |(name, value)| (name, Some(value)));
     match name {
         "--root" => (Some("--root"), value),
         "--manifest" => (Some("--manifest"), value),
@@ -207,10 +187,7 @@ pub fn validate(root: &Path, manifest: &str) -> ScopeReport {
     let (catalog_paths, catalog_findings) = load_catalog_paths(&scope_root);
     findings.extend(catalog_findings);
     let Some(document) = document else {
-        return ScopeReport {
-            scopes: Vec::new(),
-            findings,
-        };
+        return ScopeReport { scopes: Vec::new(), findings };
     };
 
     let owners = string_set(document.get("owner_values"));
@@ -230,11 +207,7 @@ pub fn validate(root: &Path, manifest: &str) -> ScopeReport {
         }
         findings.extend(validate_scope_shape(scope, &owners, &classes));
         findings.extend(validate_scope_references(&scope_root, scope));
-        findings.extend(validate_protecting_tools(
-            &scope_root,
-            scope,
-            &catalog_paths,
-        ));
+        findings.extend(validate_protecting_tools(&scope_root, scope, &catalog_paths));
     }
     findings.extend(ownership_findings(&tracked_paths(&scope_root), &scopes));
     findings.sort_by(|left, right| {
@@ -248,21 +221,14 @@ pub fn validate(root: &Path, manifest: &str) -> ScopeReport {
 
 fn load_manifest(path: &Path) -> (Option<DocumentMut>, Vec<Finding>) {
     if !path.is_file() {
-        return (
-            None,
-            vec![Finding::new("manifest", path_text(path), "missing-file")],
-        );
+        return (None, vec![Finding::new("manifest", path_text(path), "missing-file")]);
     }
     let text = match fs::read_to_string(path) {
         Ok(text) => text,
         Err(error) => {
             return (
                 None,
-                vec![Finding::new(
-                    "manifest",
-                    path_text(path),
-                    format!("read-failed:{error}"),
-                )],
+                vec![Finding::new("manifest", path_text(path), format!("read-failed:{error}"))],
             );
         }
     };
@@ -271,23 +237,12 @@ fn load_manifest(path: &Path) -> (Option<DocumentMut>, Vec<Finding>) {
         Err(error) => {
             return (
                 None,
-                vec![Finding::new(
-                    "manifest",
-                    path_text(path),
-                    format!("invalid-toml:{error}"),
-                )],
+                vec![Finding::new("manifest", path_text(path), format!("invalid-toml:{error}"))],
             );
         }
     };
     if document.get("catalog_kind").and_then(Item::as_str) != Some(CATALOG_KIND) {
-        return (
-            None,
-            vec![Finding::new(
-                "manifest",
-                path_text(path),
-                "invalid-catalog-kind",
-            )],
-        );
+        return (None, vec![Finding::new("manifest", path_text(path), "invalid-catalog-kind")]);
     }
     (Some(document), Vec::new())
 }
@@ -298,21 +253,14 @@ fn load_catalog_paths(root: &Path) -> (BTreeSet<String>, Vec<Finding>) {
         path = root.join("vendor").join("agent-canon").join(CATALOG_PATH);
     }
     if !path.is_file() {
-        return (
-            BTreeSet::new(),
-            vec![Finding::new("catalog", CATALOG_PATH, "missing-file")],
-        );
+        return (BTreeSet::new(), vec![Finding::new("catalog", CATALOG_PATH, "missing-file")]);
     }
     let text = match fs::read_to_string(&path) {
         Ok(text) => text,
         Err(error) => {
             return (
                 BTreeSet::new(),
-                vec![Finding::new(
-                    "catalog",
-                    CATALOG_PATH,
-                    format!("read-failed:{error}"),
-                )],
+                vec![Finding::new("catalog", CATALOG_PATH, format!("read-failed:{error}"))],
             );
         }
     };
@@ -321,26 +269,16 @@ fn load_catalog_paths(root: &Path) -> (BTreeSet<String>, Vec<Finding>) {
         Err(error) => {
             return (
                 BTreeSet::new(),
-                vec![Finding::new(
-                    "catalog",
-                    CATALOG_PATH,
-                    format!("invalid-yaml:{error}"),
-                )],
+                vec![Finding::new("catalog", CATALOG_PATH, format!("invalid-yaml:{error}"))],
             );
         }
     };
     if documents.len() != 1 || documents[0].as_hash().is_none() {
-        return (
-            BTreeSet::new(),
-            vec![Finding::new("catalog", CATALOG_PATH, "not-mapping")],
-        );
+        return (BTreeSet::new(), vec![Finding::new("catalog", CATALOG_PATH, "not-mapping")]);
     }
     let document = &documents[0];
     let Some(entries) = yaml_field(document, "entries").and_then(yaml_sequence) else {
-        return (
-            BTreeSet::new(),
-            vec![Finding::new("catalog", CATALOG_PATH, "missing-entries")],
-        );
+        return (BTreeSet::new(), vec![Finding::new("catalog", CATALOG_PATH, "missing-entries")]);
     };
     let mut paths = BTreeSet::new();
     for entry in entries {
@@ -352,10 +290,7 @@ fn load_catalog_paths(root: &Path) -> (BTreeSet<String>, Vec<Finding>) {
 }
 
 fn yaml_field<'a>(mapping: &'a Yaml, name: &str) -> Option<&'a Yaml> {
-    mapping
-        .as_hash()?
-        .iter()
-        .find_map(|(key, value)| (key.as_str() == Some(name)).then_some(value))
+    mapping.as_hash()?.iter().find_map(|(key, value)| (key.as_str() == Some(name)).then_some(value))
 }
 
 fn logical_tool_path(path: &str) -> String {
@@ -381,10 +316,7 @@ fn scopes_from_item(item: Option<&Item>) -> Vec<Scope> {
         return Vec::new();
     };
     if let Some(tables) = item.as_array_of_tables() {
-        return tables
-            .iter()
-            .map(|table| scope_from_table(table as &dyn TableLike))
-            .collect();
+        return tables.iter().map(|table| scope_from_table(table as &dyn TableLike)).collect();
     }
     item.as_array()
         .into_iter()
@@ -466,11 +398,7 @@ fn validate_scope_shape(
     classes: &BTreeSet<String>,
 ) -> Vec<Finding> {
     let mut findings = Vec::new();
-    let label = if scope.scope_id.is_empty() {
-        "<missing-id>"
-    } else {
-        &scope.scope_id
-    };
+    let label = if scope.scope_id.is_empty() { "<missing-id>" } else { &scope.scope_id };
     if !valid_scope_id(&scope.scope_id) {
         findings.push(Finding::new("scope", label, "invalid-id"));
     }
@@ -508,11 +436,7 @@ fn validate_scope_references(root: &Path, scope: &Scope) -> Vec<Finding> {
         .iter()
         .filter(|issue| !root.join(issue.as_str()).is_file())
         .map(|issue| {
-            Finding::new(
-                "scope_issue",
-                scope.scope_id.as_str(),
-                format!("missing:{issue}"),
-            )
+            Finding::new("scope_issue", scope.scope_id.as_str(), format!("missing:{issue}"))
         })
         .collect()
 }
@@ -549,12 +473,7 @@ fn validate_protecting_tools(
 }
 
 fn tracked_paths(root: &Path) -> Vec<String> {
-    if let Ok(output) = Command::new("git")
-        .arg("-C")
-        .arg(root)
-        .args(["ls-files"])
-        .output()
-    {
+    if let Ok(output) = Command::new("git").arg("-C").arg(root).args(["ls-files"]).output() {
         if output.status.success() {
             return String::from_utf8_lossy(&output.stdout)
                 .lines()
@@ -563,16 +482,10 @@ fn tracked_paths(root: &Path) -> Vec<String> {
                 .collect();
         }
     }
-    let ignored: HashSet<&str> = [
-        ".git",
-        ".mypy_cache",
-        ".pytest_cache",
-        ".ruff_cache",
-        "reports",
-        "target",
-    ]
-    .into_iter()
-    .collect();
+    let ignored: HashSet<&str> =
+        [".git", ".mypy_cache", ".pytest_cache", ".ruff_cache", "reports", "target"]
+            .into_iter()
+            .collect();
     let mut paths = Vec::new();
     walk_untracked_files(root, root, &ignored, &mut paths);
     paths.sort();
@@ -617,11 +530,7 @@ fn ownership_findings(paths: &[String], scopes: &[Scope]) -> Vec<Finding> {
             .map(|scope| scope.scope_id.as_str())
             .collect::<Vec<_>>();
         if scope_ids.is_empty() {
-            findings.push(Finding::new(
-                "scope_unowned",
-                path.as_str(),
-                "no-owning-scope",
-            ));
+            findings.push(Finding::new("scope_unowned", path.as_str(), "no-owning-scope"));
         } else if scope_ids.len() > 1 {
             findings.push(Finding::new(
                 "scope_overlap",
@@ -645,17 +554,10 @@ fn pattern_covers(pattern: &str, required_path: &str) -> bool {
 }
 
 fn scope_covers(scope: &Scope, path: &str) -> bool {
-    if scope
-        .exclude_paths
-        .iter()
-        .any(|pattern| pattern_covers(pattern, path))
-    {
+    if scope.exclude_paths.iter().any(|pattern| pattern_covers(pattern, path)) {
         return false;
     }
-    scope
-        .paths
-        .iter()
-        .any(|pattern| pattern_covers(pattern, path))
+    scope.paths.iter().any(|pattern| pattern_covers(pattern, path))
 }
 
 pub(crate) fn owners_for_paths(scopes: &[Scope], paths: &[String]) -> Vec<PathOwnership> {
@@ -704,12 +606,5 @@ fn print_text(report: &ScopeReport, path_owners: &[PathOwnership]) {
     }
     println!("RESPONSIBILITY_SCOPE_SCOPES={}", report.scopes.len());
     println!("RESPONSIBILITY_SCOPE_FINDINGS={}", report.findings.len());
-    println!(
-        "RESPONSIBILITY_SCOPE={}",
-        if report.findings.is_empty() {
-            "pass"
-        } else {
-            "fail"
-        }
-    );
+    println!("RESPONSIBILITY_SCOPE={}", if report.findings.is_empty() { "pass" } else { "fail" });
 }

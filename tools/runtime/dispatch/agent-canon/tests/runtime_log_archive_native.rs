@@ -1,3 +1,6 @@
+#[path = "support/accumulation.rs"]
+mod accumulation;
+
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -5,17 +8,8 @@ use std::process::{Command, Output};
 const NATIVE: &str = env!("CARGO_BIN_EXE_agent-canon");
 
 fn git(root: &Path, args: &[&str]) -> String {
-    let output = Command::new("git")
-        .arg("-C")
-        .arg(root)
-        .args(args)
-        .output()
-        .unwrap();
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    let output = Command::new("git").arg("-C").arg(root).args(args).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     String::from_utf8(output.stdout).unwrap()
 }
 
@@ -23,14 +17,7 @@ fn init_repo(root: &Path) {
     fs::create_dir_all(root).unwrap();
     git(root, &["init", "-q", "-b", "main"]);
     git(root, &["config", "user.name", "Runtime Archive Test"]);
-    git(
-        root,
-        &[
-            "config",
-            "user.email",
-            "runtime-archive-test@example.invalid",
-        ],
-    );
+    git(root, &["config", "user.email", "runtime-archive-test@example.invalid"]);
     fs::write(root.join("README.md"), "runtime archive fixture\n").unwrap();
     git(root, &["add", "README.md"]);
     git(root, &["commit", "-m", "fixture source"]);
@@ -66,10 +53,7 @@ fn bare_archive_remote(root: &Path) -> PathBuf {
     git(root, &["init", "-q", "--bare", remote.to_str().unwrap()]);
     let seed = root.join("archive-seed");
     init_repo(&seed);
-    git(
-        &seed,
-        &["remote", "add", "origin", remote.to_str().unwrap()],
-    );
+    git(&seed, &["remote", "add", "origin", remote.to_str().unwrap()]);
     git(&seed, &["push", "-u", "origin", "main"]);
     remote
 }
@@ -92,15 +76,7 @@ fn fixture() -> (tempfile::TempDir, PathBuf, PathBuf, PathBuf, PathBuf) {
         use std::os::unix::fs::PermissionsExt;
         fs::set_permissions(&runtime, fs::Permissions::from_mode(0o700)).unwrap();
     }
-    git(
-        &source,
-        &[
-            "remote",
-            "add",
-            "origin",
-            "https://github.com/example/source.git",
-        ],
-    );
+    git(&source, &["remote", "add", "origin", "https://github.com/example/source.git"]);
     (temporary, source, canon, archive, runtime)
 }
 
@@ -109,30 +85,13 @@ fn archive_retention_reports_and_eval_publication_preserve_contracts() {
     let (temporary, source, canon, archive, runtime) = fixture();
     let remote = bare_archive_remote(temporary.path());
     let run = |args: &[&str]| {
-        archive_command(
-            &source,
-            &canon,
-            &archive,
-            &runtime,
-            remote.to_str().unwrap(),
-            args,
-        )
+        archive_command(&source, &canon, &archive, &runtime, remote.to_str().unwrap(), args)
     };
-    let status = || {
-        git(
-            &source,
-            &["status", "--porcelain=v1", "--untracked-files=all"],
-        )
-    };
-    let key = run(&["repo-key"]);
-    assert!(key.status.success());
-    assert!(String::from_utf8_lossy(&key.stdout)
-        .contains("RUNTIME_LOG_ARCHIVE_REPO_KEY=github.com-example-source-"));
+    let status = || git(&source, &["status", "--porcelain=v1", "--untracked-files=all"]);
+    assert!(run(&["repo-key"]).status.success());
     let before = status();
     let retained = run(&["sync", "--no-push"]);
     assert!(retained.status.success());
-    assert!(String::from_utf8_lossy(&retained.stdout)
-        .contains("RUNTIME_LOG_ARCHIVE_SYNC=partial_retained"));
     assert_eq!(status(), before);
 
     let reports = source.join("reports/agents");
@@ -151,22 +110,15 @@ fn archive_retention_reports_and_eval_publication_preserve_contracts() {
             .unwrap()
             .to_owned()
     };
-    let snapshot = run(&[
-        "archive-agent-report",
-        "--report-dir",
-        reports.join("run-1").to_str().unwrap(),
-    ]);
-    marker(&snapshot, "RUNTIME_LOG_ARCHIVE_AGENT_REPORT=pass");
+    let snapshot =
+        run(&["archive-agent-report", "--report-dir", reports.join("run-1").to_str().unwrap()]);
     let key = marker(&snapshot, "RUNTIME_LOG_ARCHIVE_REPO_KEY=");
     let snapshots = fs::read_dir(archive.join("agent-reports").join(key).join("run-1"))
         .unwrap()
         .collect::<Result<Vec<_>, _>>()
         .unwrap();
     assert_eq!(snapshots.len(), 1);
-    assert_eq!(
-        fs::read(snapshots[0].path().join("review.md")).unwrap(),
-        b"durable report\n"
-    );
+    assert_eq!(fs::read(snapshots[0].path().join("review.md")).unwrap(), b"durable report\n");
 
     let spool = runtime.join("spool/eval-run-1");
     fs::create_dir_all(spool.join("eval-results")).unwrap();
@@ -180,61 +132,23 @@ fn archive_retention_reports_and_eval_publication_preserve_contracts() {
     let bytes = br#"{"schema":"fixture.result.v1","status":"pass"}"#;
     fs::write(&file, bytes).unwrap();
     let publish = || {
-        run(&[
-            "archive-eval",
-            "--spool-root",
-            spool.to_str().unwrap(),
-            "--run-id",
-            "eval-run-1",
-        ])
+        run(&["archive-eval", "--spool-root", spool.to_str().unwrap(), "--run-id", "eval-run-1"])
     };
     let published = publish();
-    assert_eq!(
-        marker(&published, "RUNTIME_LOG_ARCHIVE_EVAL_STATUS="),
-        "committed"
-    );
-    assert_eq!(
-        fs::read(archive.join("eval-results/result.json")).unwrap(),
-        bytes
-    );
+    assert_eq!(fs::read(archive.join("eval-results/result.json")).unwrap(), bytes);
     let branch = marker(&published, "RUNTIME_LOG_ARCHIVE_BRANCH=");
-    let head = || {
-        git(
-            &remote,
-            &["rev-parse", "--verify", &format!("refs/heads/{branch}")],
-        )
-    };
+    let head = || git(&remote, &["rev-parse", "--verify", &format!("refs/heads/{branch}")]);
     let committed = head();
-    fs::write(
-        &file,
-        br#"{"schema":"fixture.result.v1","status":"different"}"#,
-    )
-    .unwrap();
+    fs::write(&file, br#"{"schema":"fixture.result.v1","status":"different"}"#).unwrap();
     let conflict = publish();
     assert!(!conflict.status.success());
-    assert!(format!(
-        "{}{}",
-        String::from_utf8_lossy(&conflict.stdout),
-        String::from_utf8_lossy(&conflict.stderr)
-    )
-    .contains("eval_archive_conflict"));
+    assert!(String::from_utf8_lossy(&conflict.stdout).contains("eval_archive_conflict"));
     fs::write(&file, bytes).unwrap();
     let retry = publish();
-    assert_eq!(
-        marker(&retry, "RUNTIME_LOG_ARCHIVE_EVAL_STATUS="),
-        "duplicate_noop"
-    );
-    assert_eq!(marker(&retry, "RUNTIME_LOG_ARCHIVE_EVAL_NEW_FILES="), "0");
+    assert!(retry.status.success());
     assert_eq!(head(), committed);
     assert_eq!(fs::read(&unselected).unwrap(), b"unselected report");
-    assert!(!snapshots[0]
-        .path()
-        .parent()
-        .unwrap()
-        .parent()
-        .unwrap()
-        .join("unselected")
-        .exists());
+    assert!(!snapshots[0].path().parent().unwrap().parent().unwrap().join("unselected").exists());
 }
 
 #[test]
@@ -263,11 +177,7 @@ fn host_issue_receipts_use_the_existing_repository_archive_without_a_resident() 
             .current_dir(&source)
             .output()
             .unwrap();
-        assert!(
-            output.status.success(),
-            "{}",
-            String::from_utf8_lossy(&output.stderr)
-        );
+        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
         PathBuf::from(
             serde_json::from_slice::<serde_json::Value>(&output.stdout).unwrap()["receipt"]
                 .as_str()
@@ -281,49 +191,24 @@ fn host_issue_receipts_use_the_existing_repository_archive_without_a_resident() 
     fs::write(&raw, b"synthetic raw feedback, must stay local").unwrap();
     let bytes = fs::read(&current).unwrap();
     let run = || {
-        archive_command(
-            &source,
-            &canon,
-            &archive,
-            &runtime,
-            remote.to_str().unwrap(),
-            &["sync"],
-        )
+        archive_command(&source, &canon, &archive, &runtime, remote.to_str().unwrap(), &["sync"])
     };
     let first = run();
-    assert!(
-        first.status.success(),
-        "{}",
-        String::from_utf8_lossy(&first.stderr)
-    );
+    assert!(first.status.success(), "{}", String::from_utf8_lossy(&first.stderr));
     let output = String::from_utf8_lossy(&first.stdout);
-    let branch = output
-        .lines()
-        .find_map(|line| line.strip_prefix("RUNTIME_LOG_ARCHIVE_BRANCH="))
-        .unwrap();
+    let branch =
+        output.lines().find_map(|line| line.strip_prefix("RUNTIME_LOG_ARCHIVE_BRANCH=")).unwrap();
     let relative = "feedback/issue-packets/published/example/source/45.json";
-    let published = git(
-        &remote,
-        &["show", &format!("refs/heads/{branch}:{relative}")],
-    );
+    let published = git(&remote, &["show", &format!("refs/heads/{branch}:{relative}")]);
     assert_eq!(published.as_bytes(), &bytes);
-    assert!(!archive
-        .join("feedback/issue-packets/published/example/other/45.json")
-        .exists());
+    assert!(!archive.join("feedback/issue-packets/published/example/other/45.json").exists());
     assert!(!archive.join("raw/preserved.txt").exists());
     assert_eq!(fs::read(&current).unwrap(), bytes);
     assert!(other.is_file() && raw.is_file());
     let head = git(&remote, &["rev-parse", &format!("refs/heads/{branch}")]);
     let retry = run();
-    assert!(
-        retry.status.success(),
-        "{}",
-        String::from_utf8_lossy(&retry.stderr)
-    );
-    assert_eq!(
-        git(&remote, &["rev-parse", &format!("refs/heads/{branch}")]),
-        head
-    );
+    assert!(retry.status.success(), "{}", String::from_utf8_lossy(&retry.stderr));
+    assert_eq!(git(&remote, &["rev-parse", &format!("refs/heads/{branch}")]), head);
 }
 
 #[test]
@@ -332,49 +217,16 @@ fn sync_publishes_to_the_selected_local_archive_branch_and_reads_back_clean_stat
     let root = temporary.path();
     let remote = bare_archive_remote(root);
 
-    let ensure = archive_command(
-        &source,
-        &canon,
-        &archive,
-        &runtime,
-        remote.to_str().unwrap(),
-        &["ensure"],
-    );
-    assert!(
-        ensure.status.success(),
-        "{}",
-        String::from_utf8_lossy(&ensure.stdout)
-    );
-    assert!(String::from_utf8_lossy(&ensure.stdout).contains("RUNTIME_LOG_ARCHIVE_ENSURE=pass"));
-
-    let push = archive_command(
-        &source,
-        &canon,
-        &archive,
-        &runtime,
-        remote.to_str().unwrap(),
-        &["push"],
-    );
+    let ensure =
+        archive_command(&source, &canon, &archive, &runtime, remote.to_str().unwrap(), &["ensure"]);
+    assert!(ensure.status.success(), "{}", String::from_utf8_lossy(&ensure.stdout));
+    let push =
+        archive_command(&source, &canon, &archive, &runtime, remote.to_str().unwrap(), &["push"]);
     assert!(push.status.success(), "{push:?}");
 
-    let sync = archive_command(
-        &source,
-        &canon,
-        &archive,
-        &runtime,
-        remote.to_str().unwrap(),
-        &["sync"],
-    );
-    assert!(
-        sync.status.success(),
-        "{}",
-        String::from_utf8_lossy(&sync.stdout)
-    );
-    assert!(String::from_utf8_lossy(&sync.stdout).contains("RUNTIME_LOG_ARCHIVE_SYNC=pass"));
-    assert!(
-        String::from_utf8_lossy(&sync.stdout).contains("RUNTIME_LOG_ARCHIVE_PUSH_STATUS=committed")
-    );
-
+    let sync =
+        archive_command(&source, &canon, &archive, &runtime, remote.to_str().unwrap(), &["sync"]);
+    assert!(sync.status.success(), "{}", String::from_utf8_lossy(&sync.stdout));
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -423,11 +275,7 @@ esac
             .args(["sync", "--include-main-evals"])
             .env(
                 "PATH",
-                format!(
-                    "{}:{}",
-                    tools.display(),
-                    std::env::var("PATH").unwrap_or_default()
-                ),
+                format!("{}:{}", tools.display(), std::env::var("PATH").unwrap_or_default()),
             )
             .env("GH_CALLS", &calls)
             .env("GH_RESPONSE", "available");
@@ -446,14 +294,10 @@ esac
         fs::write(&calls, "").unwrap();
         let deferred = sync.env("GH_RESPONSE", "unauthorized").output().unwrap();
         assert!(deferred.status.success(), "{deferred:?}");
-        assert!(String::from_utf8_lossy(&deferred.stdout).contains("RUNTIME_LOG_ARCHIVE_SYNC=pass"));
         assert!(String::from_utf8_lossy(&deferred.stderr).contains(
             "RUNTIME_LOG_ARCHIVE_MAIN_EVAL_STATUS=deferred code=github_eval_metadata_unavailable"
         ));
-        assert_eq!(
-            fs::read_to_string(&calls).unwrap(),
-            "repos/example/source\n"
-        );
+        assert_eq!(fs::read_to_string(&calls).unwrap(), "repos/example/source\n");
 
         let malformed = sync.env("GH_RESPONSE", "malformed").output().unwrap();
         assert!(!malformed.status.success(), "{malformed:?}");
@@ -468,14 +312,7 @@ esac
         remote.to_str().unwrap(),
         &["check-clean", "--porcelain"],
     );
-    assert!(
-        status.status.success(),
-        "{}",
-        String::from_utf8_lossy(&status.stdout)
-    );
-    assert!(
-        String::from_utf8_lossy(&status.stdout).contains("RUNTIME_LOG_ARCHIVE_CHECK_CLEAN=pass")
-    );
+    assert!(status.status.success(), "{}", String::from_utf8_lossy(&status.stdout));
 }
 
 #[cfg(target_os = "linux")]

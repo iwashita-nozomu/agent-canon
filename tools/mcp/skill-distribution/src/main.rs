@@ -45,21 +45,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .parse::<SocketAddr>()?;
     let configured_hosts = comma_list("AGENT_CANON_SKILL_MCP_ALLOWED_HOSTS");
     let allowed_hosts = if configured_hosts.is_empty() && bind_address.ip().is_loopback() {
-        vec![
-            "localhost".to_owned(),
-            "127.0.0.1".to_owned(),
-            "::1".to_owned(),
-        ]
+        vec!["localhost".to_owned(), "127.0.0.1".to_owned(), "::1".to_owned()]
     } else {
         configured_hosts
     };
     let allowed_origins = comma_list("AGENT_CANON_SKILL_MCP_ALLOWED_ORIGINS");
-    validate_network_config(
-        bind_address,
-        auth.is_some(),
-        &allowed_hosts,
-        &allowed_origins,
-    )?;
+    validate_network_config(bind_address, auth.is_some(), &allowed_hosts, &allowed_origins)?;
 
     let server = SkillMcpServer::new(state.clone());
     let http_config = StreamableHttpServerConfig::default()
@@ -108,10 +99,7 @@ where
     };
     let auth = Arc::new(auth);
     Ok(Router::new()
-        .route(
-            "/.well-known/oauth-protected-resource",
-            get(protected_resource_metadata),
-        )
+        .route("/.well-known/oauth-protected-resource", get(protected_resource_metadata))
         .route_service("/mcp", mcp_service)
         .layer(middleware::from_fn_with_state(auth.clone(), authenticate))
         .with_state(auth))
@@ -198,11 +186,8 @@ fn max_stale_seconds() -> Result<u64, Box<dyn std::error::Error>> {
 }
 
 fn positive_env_seconds(name: &str, default: u64) -> Result<u64, Box<dyn std::error::Error>> {
-    let seconds = std::env::var(name)
-        .ok()
-        .map(|value| value.parse::<u64>())
-        .transpose()?
-        .unwrap_or(default);
+    let seconds =
+        std::env::var(name).ok().map(|value| value.parse::<u64>()).transpose()?.unwrap_or(default);
     if seconds == 0 {
         return Err(format!("{name} must be positive").into());
     }

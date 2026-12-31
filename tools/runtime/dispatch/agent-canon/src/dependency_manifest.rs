@@ -53,10 +53,8 @@ pub(crate) struct ParsedDependencyHeader {
     pub diagnostics: Vec<Diagnostic>,
 }
 
-fn hash_bytes(bytes: &[u8]) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(bytes);
-    format!("{:x}", hasher.finalize())
+pub(crate) fn hash_bytes(bytes: &[u8]) -> String {
+    format!("{:x}", Sha256::digest(bytes))
 }
 
 fn hash_text(value: &str) -> String {
@@ -126,11 +124,8 @@ fn declaration_identity(
     } else {
         direction
     };
-    let kind = if kind.is_empty() {
-        invalid_declaration_component("kind", &identity_seed)
-    } else {
-        kind
-    };
+    let kind =
+        if kind.is_empty() { invalid_declaration_component("kind", &identity_seed) } else { kind };
     let target = if target.is_empty() {
         invalid_declaration_component("target", &identity_seed)
     } else {
@@ -142,13 +137,7 @@ fn declaration_identity(
         reason
     };
     let canonical_declaration = format!("{direction} {kind} {target} {reason}");
-    DeclarationIdentity {
-        direction,
-        kind,
-        target,
-        reason,
-        canonical_declaration,
-    }
+    DeclarationIdentity { direction, kind, target, reason, canonical_declaration }
 }
 
 fn source_span(relative: &str, line_number: usize, line: &str) -> SourceSpan {
@@ -228,18 +217,12 @@ fn target_path_diagnostic(
 
 fn dependency_comment_payload<'a>(path: &Path, raw: &'a str) -> Option<&'a str> {
     let trimmed = raw.trim_start();
-    let extension = path
-        .extension()
-        .and_then(|value| value.to_str())
-        .unwrap_or_default()
-        .to_ascii_lowercase();
+    let extension =
+        path.extension().and_then(|value| value.to_str()).unwrap_or_default().to_ascii_lowercase();
     if matches!(extension.as_str(), "md" | "html" | "xml" | "svg") {
         return Some(trimmed.trim());
     }
-    if matches!(
-        extension.as_str(),
-        "rs" | "c" | "cc" | "cpp" | "h" | "hpp" | "js" | "ts"
-    ) {
+    if matches!(extension.as_str(), "rs" | "c" | "cc" | "cpp" | "h" | "hpp" | "js" | "ts") {
         return trimmed.strip_prefix("//").map(str::trim);
     }
     trimmed.strip_prefix('#').map(str::trim)
@@ -257,11 +240,8 @@ fn manifest_lines(path: &Path, text: &str) -> Vec<(usize, String)> {
     let mut markup_comment = false;
     let mut ended = false;
     let mut lines = Vec::new();
-    let extension = path
-        .extension()
-        .and_then(|value| value.to_str())
-        .unwrap_or_default()
-        .to_ascii_lowercase();
+    let extension =
+        path.extension().and_then(|value| value.to_str()).unwrap_or_default().to_ascii_lowercase();
     for (index, raw) in text.lines().enumerate().take(80) {
         let raw_trimmed = raw.trim();
         if matches!(extension.as_str(), "md" | "html" | "xml" | "svg") {
@@ -332,10 +312,7 @@ pub(crate) fn parse_dependency_header(
             ));
             continue;
         }
-        let valid_kind = matches!(
-            kind,
-            "design" | "implementation" | "environment" | "reference"
-        );
+        let valid_kind = matches!(kind, "design" | "implementation" | "environment" | "reference");
         if !valid_kind || target.is_empty() || reason.is_empty() {
             diagnostics.push(source_diagnostic(
                 "manifest-grammar",
@@ -372,11 +349,7 @@ pub(crate) fn parse_dependency_header(
             normalized_target,
         });
     }
-    ParsedDependencyHeader {
-        entries,
-        declarations,
-        diagnostics,
-    }
+    ParsedDependencyHeader { entries, declarations, diagnostics }
 }
 
 #[cfg(test)]
@@ -394,20 +367,12 @@ mod tests {
         for (path, text, present) in [
             ("tool.py", docstring, false),
             ("tool.rs", block, false),
-            (
-                "tool.rs",
-                "// @dependency-start\n// contract implementation\n",
-                false,
-            ),
+            ("tool.rs", "// @dependency-start\n// contract implementation\n", false),
             ("tool.rs", slash, true),
             ("tool.MD", markup, true),
             ("tool.PY", hash, true),
         ] {
-            assert_eq!(
-                !manifest_lines(Path::new(path), text).is_empty(),
-                present,
-                "path={path}"
-            );
+            assert_eq!(!manifest_lines(Path::new(path), text).is_empty(), present, "path={path}");
         }
     }
 
@@ -435,21 +400,10 @@ mod tests {
                 "../../../../agents/canonical/skills.md",
                 "agents/canonical/skills.md",
             ),
-            (
-                "documents/design/example.md",
-                "./dependency.md",
-                "documents/design/dependency.md",
-            ),
-            (
-                "documents/design/example.md",
-                "sibling.md",
-                "documents/design/sibling.md",
-            ),
+            ("documents/design/example.md", "./dependency.md", "documents/design/dependency.md"),
+            ("documents/design/example.md", "sibling.md", "documents/design/sibling.md"),
         ] {
-            assert_eq!(
-                resolve_source_relative_target(source, target),
-                Ok(expected.to_owned())
-            );
+            assert_eq!(resolve_source_relative_target(source, target), Ok(expected.to_owned()));
         }
     }
 
@@ -462,12 +416,7 @@ mod tests {
                 TargetPathError::Absolute,
                 "target-absolute",
             ),
-            (
-                "README.md",
-                "../outside.md",
-                TargetPathError::EscapesRoot,
-                "target-escapes-root",
-            ),
+            ("README.md", "../outside.md", TargetPathError::EscapesRoot, "target-escapes-root"),
         ] {
             assert_eq!(resolve_source_relative_target(source, target), Err(error));
             assert_eq!(target_path_diagnostic_code(error), code);
@@ -487,12 +436,7 @@ mod tests {
             "different:message:format".to_string(),
             "error",
             source_span("documents/source.md", 18, "moved line"),
-            declaration_identity(
-                "upstream",
-                "design",
-                "documents/target.md",
-                "reason with spaces",
-            ),
+            declaration_identity("upstream", "design", "documents/target.md", "reason with spaces"),
         );
         let original = source_diagnostic(
             "target-unresolved",
@@ -504,10 +448,7 @@ mod tests {
         let original_payload = diagnostic_identity_json(&original);
         let moved_payload = diagnostic_identity_json(&moved);
         for field in ["code", "source", "target", "declaration"] {
-            assert_eq!(
-                original_payload[field], moved_payload[field],
-                "field={field}"
-            );
+            assert_eq!(original_payload[field], moved_payload[field], "field={field}");
         }
         assert_ne!(
             original_payload["source_span"], moved_payload["source_span"],
@@ -540,14 +481,10 @@ mod tests {
         assert_eq!(payload["schema"], SOURCE_DIAGNOSTIC_SCHEMA);
         assert!(["code", "source", "target", "declaration"]
             .iter()
-            .all(|field| payload[field]
-                .as_str()
-                .is_some_and(|value| !value.is_empty())));
-        assert!(payload["declaration_components"]
-            .as_object()
-            .is_some_and(|fields| fields
-                .values()
-                .all(|value| value.as_str().is_some_and(|s| !s.is_empty()))));
+            .all(|field| payload[field].as_str().is_some_and(|value| !value.is_empty())));
+        assert!(payload["declaration_components"].as_object().is_some_and(|fields| fields
+            .values()
+            .all(|value| value.as_str().is_some_and(|s| !s.is_empty()))));
         assert_eq!(payload["source_span"]["path"], "source.md");
         assert_eq!(payload["source_span"]["start_line"], 7);
     }

@@ -52,10 +52,7 @@ pub(super) fn check(root: &Path, policy_path: &Path) -> Result<Vec<String>, Stri
     let mut findings = Vec::new();
     for entry in index_entries(&root)? {
         let path = &entry.path;
-        if policy
-            .forbidden_paths
-            .iter()
-            .any(|prefix| includes(prefix, path))
+        if policy.forbidden_paths.iter().any(|prefix| includes(prefix, path))
             || policy
                 .forbidden_path_fragments
                 .iter()
@@ -73,11 +70,8 @@ pub(super) fn check(root: &Path, policy_path: &Path) -> Result<Vec<String>, Stri
                 }
             }
             "100644" | "100755" => {
-                let mut rules = policy
-                    .references
-                    .iter()
-                    .filter(|rule| rule.applies_to(path))
-                    .peekable();
+                let mut rules =
+                    policy.references.iter().filter(|rule| rule.applies_to(path)).peekable();
                 if path != ".gitmodules" && rules.peek().is_none() {
                     continue;
                 }
@@ -103,18 +97,13 @@ impl Policy {
             return Err("source_name_pattern must be nonempty".into());
         }
         for path in self.forbidden_paths.iter().chain(
-            self.references
-                .iter()
-                .flat_map(|rule| rule.paths.iter().chain(&rule.allow_paths)),
+            self.references.iter().flat_map(|rule| rule.paths.iter().chain(&rule.allow_paths)),
         ) {
             if path.contains('\\') || path.split('/').any(|part| matches!(part, "" | "." | "..")) {
                 return Err(format!("expected a repository-relative path: {path}"));
             }
         }
-        if self
-            .references
-            .iter()
-            .any(|rule| rule.paths.is_empty() || rule.forbidden.is_empty())
+        if self.references.iter().any(|rule| rule.paths.is_empty() || rule.forbidden.is_empty())
             || self
                 .forbidden_path_fragments
                 .iter()
@@ -135,14 +124,9 @@ impl ReferenceRule {
 }
 
 fn includes(prefix: &str, path: &str) -> bool {
-    path == prefix
-        || path
-            .strip_prefix(prefix)
-            .is_some_and(|tail| tail.starts_with('/'))
+    path == prefix || path.strip_prefix(prefix).is_some_and(|tail| tail.starts_with('/'))
 }
 
 fn contains(bytes: &[u8], token: &str) -> bool {
-    bytes
-        .windows(token.len())
-        .any(|window| window.eq_ignore_ascii_case(token.as_bytes()))
+    bytes.windows(token.len()).any(|window| window.eq_ignore_ascii_case(token.as_bytes()))
 }

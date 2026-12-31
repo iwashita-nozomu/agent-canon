@@ -12,18 +12,14 @@ downstream implementation ./catalog.yaml public skill discovery
 
 ## 手順
 
-Issue の読込・更新は [GitHub](pr-processing.md) で行います。ソースを扱う場合は[標準 Git](../../documents/rule/repository-topic-clone.md) を使います。
-
-`git status --short --branch`、`git diff`、`git diff --cached` から自分の変更、利用者の差分、進行中の操作を区別します。作業場所の特定には `git worktree list --porcelain` と `git rev-parse --show-toplevel` を使います。
-
-同じ目的の作業場所を再利用し、共有 checkout への書き込みは順番に行います。新規は `git worktree add` または `git clone` を使い、branch 名に Issue 番号を含めます。依存更新は [dependency-module-change](dependency-module-change.md) に従います。
+[ブランチの規則](../../documents/operations/BRANCH_SCOPE.md)に従い、同じ作業の [Git checkout](../../documents/rule/repository-topic-clone.md) を利用します。
+共有する作業場所では書き込みを順番に行います。
 
 ## 統合
 
-対象の source、実際の PR base、権限と差分を確かめ、依存の提供側から統合します。競合では両側の意図と利用側を照合し、必要な変更を移行先に反映します。意図した削除は `git rm` で保ち、契約が両立しない場合は確認します。
-
-統合後の追加、削除、改名、リンクとファイル種別を照合し、競合解消で変わった挙動と相互作用を確かめます。[GitHub への公開](pr-processing.md)は合意した範囲で行います。
+[依存の提供側](dependency-module-change.md)から統合し、[競合を解消](../../documents/rule/repository-topic-clone.md#base-取込みと競合解消)した内容を
+[対象の PR](pr-processing.md) で確認します。
 
 ## 片付け
 
-利用を終えた [checkout を片付けます](../../documents/operations/worktree-lifecycle.md#cleanup前の確認)。
+必要な変更や成果を保存したら、利用を終えた[作業場所を整理](../../documents/rule/repository-topic-clone.md#クリーンアップ)します。

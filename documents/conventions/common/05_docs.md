@@ -29,7 +29,7 @@ downstream implementation ../../../tools/runtime/dispatch/agent-canon/src/docs.r
 
 ## 文書構造の判断
 
-責務・読者・読む契機・source map・検証経路・更新頻度・owner で配置を決め、量だけで分割しません。同じ責務はまず順序や見出しを直し、独立した契機や owner があれば別の正本、同じ契機で境界がなければ統合を選びます。path と本文の責務がずれた場合は正本 path を整理します。typo/link/format-only は構造変更ではありません。
+同じ読者が一緒に使う説明をまとめます。独立して更新する内容は参照先に分けます。
 
 ## Claim Grounding
 

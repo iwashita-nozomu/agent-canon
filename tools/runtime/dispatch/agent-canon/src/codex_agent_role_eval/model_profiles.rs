@@ -5,7 +5,7 @@
 // upstream implementation ../../../../../../.codex/config.toml supplies registered role IDs and descriptions
 // upstream design ../../../../../../.codex/config.toml registered role descriptions and context settings
 // downstream implementation ./mod.rs evaluate-codex-agent-roles generation and readback CLI
-// downstream implementation ../../../../../../tests/agent_tools/test_model_profile_registry.py native generation and drift oracle
+// downstream implementation ../../tests/consumer_checks_native.rs native generation and drift oracle
 // @dependency-end
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -157,17 +157,11 @@ impl ModelProfileRegistry {
             ));
         }
 
-        Ok(Self {
-            profile_bindings,
-            role_instruction_templates,
-            profiles,
-        })
+        Ok(Self { profile_bindings, role_instruction_templates, profiles })
     }
 
     pub(super) fn by_profile(&self, profile_id: &str) -> Result<&ModelProfile, String> {
-        self.profiles
-            .get(profile_id)
-            .ok_or_else(|| format!("model_profile:{profile_id}:not_found"))
+        self.profiles.get(profile_id).ok_or_else(|| format!("model_profile:{profile_id}:not_found"))
     }
 
     pub(super) fn role_ids(&self) -> impl Iterator<Item = &String> {
@@ -188,9 +182,7 @@ impl ModelProfileRegistry {
         projection: &str,
     ) -> Result<BTreeMap<String, GeneratedRoleView>, String> {
         if !matches!(projection, "live" | "consumer-static") {
-            return Err(format!(
-                "role_projection:unsupported_projection:{projection}"
-            ));
+            return Err(format!("role_projection:unsupported_projection:{projection}"));
         }
         let descriptions = registered_role_descriptions(root)?;
         if self.profile_bindings.keys().ne(descriptions.keys()) {
@@ -201,12 +193,8 @@ impl ModelProfileRegistry {
         for (role_id, description) in descriptions {
             let profile = self.profile_for_role(&role_id)?;
             let mut clauses = profile.role_instructions.clone();
-            clauses.extend(
-                self.role_instruction_templates
-                    .get(&role_id)
-                    .cloned()
-                    .unwrap_or_default(),
-            );
+            clauses
+                .extend(self.role_instruction_templates.get(&role_id).cloned().unwrap_or_default());
             let mut seen = BTreeSet::new();
             for clause in &clauses {
                 if !seen.insert(clause.id.clone()) {
@@ -216,17 +204,18 @@ impl ModelProfileRegistry {
             clauses
                 .sort_by(|left, right| (left.priority, &left.id).cmp(&(right.priority, &right.id)));
             let live = projection == "live" && role_id != "skill_evaluator";
-            let mut base_prompt = clauses
-                .iter()
-                .map(|clause| {
-                    if live {
-                        Ok(clause.text.clone())
-                    } else {
-                        consumer_static_clause(clause)
-                    }
-                })
-                .collect::<Result<Vec<_>, String>>()?
-                .join(" ");
+            let mut base_prompt =
+                clauses
+                    .iter()
+                    .map(|clause| {
+                        if live {
+                            Ok(clause.text.clone())
+                        } else {
+                            consumer_static_clause(clause)
+                        }
+                    })
+                    .collect::<Result<Vec<_>, String>>()?
+                    .join(" ");
             append_delegation_instruction(&mut base_prompt, &role_id);
             let rendered_instructions = format_role_template(
                 &profile.role_template,
@@ -313,9 +302,8 @@ pub(super) fn check_role_views(
         let path = role_view_path(root, view);
         let expected = render_role_view(view, projection);
         if fs::read(&path).ok().as_deref() != Some(expected.as_bytes()) {
-            let relative = path
-                .strip_prefix(root)
-                .map_err(|_| "role_view.path_outside_root".to_owned())?;
+            let relative =
+                path.strip_prefix(root).map_err(|_| "role_view.path_outside_root".to_owned())?;
             return Err(format!("role_view.content_drift:{}", relative.display()));
         }
     }
@@ -323,8 +311,7 @@ pub(super) fn check_role_views(
 }
 
 fn role_view_path(root: &Path, view: &GeneratedRoleView) -> std::path::PathBuf {
-    root.join(".codex/agents")
-        .join(format!("{}.toml", view.role_id))
+    root.join(".codex/agents").join(format!("{}.toml", view.role_id))
 }
 
 fn render_role_view(view: &GeneratedRoleView, projection: &str) -> String {
@@ -332,10 +319,7 @@ fn render_role_view(view: &GeneratedRoleView, projection: &str) -> String {
     let comments = if consumer_static {
         vec![
             "# generated role view: generated_role_view_v2".to_owned(),
-            format!(
-                "# source canonical digest: {}",
-                view.source_canonical_digest
-            ),
+            format!("# source canonical digest: {}", view.source_canonical_digest),
         ]
     } else {
         vec![
@@ -365,10 +349,7 @@ fn render_role_view(view: &GeneratedRoleView, projection: &str) -> String {
                 .join(", ")
         ),
         format!("model = {}", toml_string(&view.model)),
-        format!(
-            "model_reasoning_effort = {}",
-            toml_string(&view.reasoning_effort)
-        ),
+        format!("model_reasoning_effort = {}", toml_string(&view.reasoning_effort)),
     ]);
     if let Some(value) = view.model_context_window {
         rows.push(format!("model_context_window = {value}"));
@@ -378,10 +359,7 @@ fn render_role_view(view: &GeneratedRoleView, projection: &str) -> String {
     }
     rows.extend([
         String::new(),
-        format!(
-            "developer_instructions = {}",
-            toml_string(&view.rendered_instructions)
-        ),
+        format!("developer_instructions = {}", toml_string(&view.rendered_instructions)),
         String::new(),
     ]);
     rows.join("\n")
@@ -432,19 +410,13 @@ fn parse_model_profiles(item: &Item) -> Result<BTreeMap<String, ModelProfile>, S
             )?,
             role_instructions: parse_clause_array(
                 table.get("role_instructions").ok_or_else(|| {
-                    format!(
-                        "model_profile:{}:missing_role_instructions",
-                        profile_id(table)
-                    )
+                    format!("model_profile:{}:missing_role_instructions", profile_id(table))
                 })?,
                 &format!("model_profile:{} .role_instructions", profile_id(table)),
             )?,
         };
         if profile.role_instructions.is_empty() {
-            return Err(format!(
-                "model_profile:{}:missing_role_instructions",
-                profile.id
-            ));
+            return Err(format!("model_profile:{}:missing_role_instructions", profile.id));
         }
         let profile_id = profile.id.clone();
         if profiles.insert(profile_id.clone(), profile).is_some() {
@@ -455,11 +427,7 @@ fn parse_model_profiles(item: &Item) -> Result<BTreeMap<String, ModelProfile>, S
 }
 
 fn profile_id(table: &dyn TableLike) -> String {
-    table
-        .get("id")
-        .and_then(Item::as_str)
-        .unwrap_or("unknown")
-        .to_owned()
+    table.get("id").and_then(Item::as_str).unwrap_or("unknown").to_owned()
 }
 
 fn parse_role_instruction_templates(
@@ -472,9 +440,7 @@ fn parse_role_instruction_templates(
     for (role_id, clauses) in table.iter() {
         let parsed = parse_clause_array(clauses, &format!("role_instruction_templates.{role_id}"))?;
         if parsed.is_empty() {
-            return Err(format!(
-                "role_instruction_templates.{role_id}:must_be_nonempty_list"
-            ));
+            return Err(format!("role_instruction_templates.{role_id}:must_be_nonempty_list"));
         }
         result.insert(role_id.to_owned(), parsed);
     }
@@ -482,21 +448,13 @@ fn parse_role_instruction_templates(
 }
 
 fn parse_clause_array(item: &Item, label: &str) -> Result<Vec<InstructionClause>, String> {
-    let clauses = item
-        .as_array_of_tables()
-        .ok_or_else(|| format!("{label}:must_be_list"))?;
+    let clauses = item.as_array_of_tables().ok_or_else(|| format!("{label}:must_be_list"))?;
     let mut result = Vec::new();
     let mut seen = BTreeSet::new();
     for (index, table) in clauses.iter().enumerate() {
         validate_exact_fields(
             table,
-            &[
-                "id",
-                "text",
-                "priority",
-                "consumer_static_text",
-                "static_obligations",
-            ],
+            &["id", "text", "priority", "consumer_static_text", "static_obligations"],
             &format!("{label}[{index}]"),
         )?;
         let clause_label = format!("{label}[{index}]");
@@ -512,9 +470,7 @@ fn parse_clause_array(item: &Item, label: &str) -> Result<Vec<InstructionClause>
         let has_projection_text = table.get("consumer_static_text").is_some();
         let has_obligations = table.get("static_obligations").is_some();
         if has_projection_text != has_obligations {
-            return Err(format!(
-                "{label}:{id}:consumer_static_projection_incomplete"
-            ));
+            return Err(format!("{label}:{id}:consumer_static_projection_incomplete"));
         }
         let (consumer_static_text, static_obligations) = if has_projection_text {
             let projected = table_string(
@@ -523,9 +479,7 @@ fn parse_clause_array(item: &Item, label: &str) -> Result<Vec<InstructionClause>
                 &format!("{clause_label}.consumer_static_text"),
             )?;
             if contains_forbidden_prefix(&projected) {
-                return Err(format!(
-                    "{label}:{id}:consumer_static_text_contains_forbidden_prefix"
-                ));
+                return Err(format!("{label}:{id}:consumer_static_text_contains_forbidden_prefix"));
             }
             let values = table
                 .get("static_obligations")
@@ -533,28 +487,19 @@ fn parse_clause_array(item: &Item, label: &str) -> Result<Vec<InstructionClause>
                 .ok_or_else(|| format!("{label}:{id}:static_obligations:must_be_string_list"))?;
             let mut obligations = Vec::with_capacity(values.len());
             for value in values.iter() {
-                let obligation = value
-                    .as_str()
-                    .filter(|value| !value.is_empty())
-                    .ok_or_else(|| {
+                let obligation =
+                    value.as_str().filter(|value| !value.is_empty()).ok_or_else(|| {
                         format!("{label}:{id}:static_obligations:must_be_string_list")
                     })?;
-                if !STATIC_OBLIGATIONS
-                    .iter()
-                    .any(|(known, _)| *known == obligation)
-                {
-                    return Err(format!(
-                        "{label}:{id}:static_obligations:unknown:{obligation}"
-                    ));
+                if !STATIC_OBLIGATIONS.iter().any(|(known, _)| *known == obligation) {
+                    return Err(format!("{label}:{id}:static_obligations:unknown:{obligation}"));
                 }
                 obligations.push(obligation.to_owned());
             }
             (Some(projected), obligations)
         } else {
             if contains_forbidden_prefix(&text) {
-                return Err(format!(
-                    "{clause_label}:{id}:consumer_static_projection_required"
-                ));
+                return Err(format!("{clause_label}:{id}:consumer_static_projection_required"));
             }
             (None, Vec::new())
         };
@@ -682,10 +627,7 @@ fn format_role_template(
             };
             output.push_str(replacement);
             let consumed = field_start + end_offset + 1;
-            while characters
-                .peek()
-                .is_some_and(|(next_index, _)| *next_index < consumed)
-            {
+            while characters.peek().is_some_and(|(next_index, _)| *next_index < consumed) {
                 characters.next();
             }
         } else if character == '}' {
@@ -704,15 +646,11 @@ fn format_role_template(
 
 fn contains_forbidden_prefix(text: &str) -> bool {
     let lowered = text.to_lowercase();
-    STATIC_FORBIDDEN_PREFIXES
-        .iter()
-        .any(|prefix| lowered.contains(prefix))
+    STATIC_FORBIDDEN_PREFIXES.iter().any(|prefix| lowered.contains(prefix))
 }
 
 fn required_item<'a>(table: &'a dyn TableLike, key: &str, label: &str) -> Result<&'a Item, String> {
-    table
-        .get(key)
-        .ok_or_else(|| format!("{label}:{key}:missing"))
+    table.get(key).ok_or_else(|| format!("{label}:{key}:missing"))
 }
 
 fn table_string(table: &dyn TableLike, key: &str, label: &str) -> Result<String, String> {
@@ -730,11 +668,8 @@ fn validate_exact_fields(
     label: &str,
 ) -> Result<(), String> {
     let allowed = allowed.iter().copied().collect::<BTreeSet<_>>();
-    let unknown = table
-        .iter()
-        .map(|(key, _)| key)
-        .filter(|key| !allowed.contains(key))
-        .collect::<Vec<_>>();
+    let unknown =
+        table.iter().map(|(key, _)| key).filter(|key| !allowed.contains(key)).collect::<Vec<_>>();
     if unknown.is_empty() {
         Ok(())
     } else {
@@ -743,9 +678,7 @@ fn validate_exact_fields(
 }
 
 fn string_table(item: &Item, label: &str) -> Result<BTreeMap<String, String>, String> {
-    let table = item
-        .as_table_like()
-        .ok_or_else(|| format!("{label}:must_be_mapping"))?;
+    let table = item.as_table_like().ok_or_else(|| format!("{label}:must_be_mapping"))?;
     let mut result = BTreeMap::new();
     for (key, value) in table.iter() {
         let value = value
@@ -759,6 +692,5 @@ fn string_table(item: &Item, label: &str) -> Result<BTreeMap<String, String>, St
 
 fn read_toml_document(path: &Path) -> Result<DocumentMut, String> {
     let text = fs::read_to_string(path).map_err(|error| format!("{}: {error}", path.display()))?;
-    text.parse::<DocumentMut>()
-        .map_err(|error| format!("{}: {error}", path.display()))
+    text.parse::<DocumentMut>().map_err(|error| format!("{}: {error}", path.display()))
 }

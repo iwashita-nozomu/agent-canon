@@ -16,9 +16,9 @@ downstream implementation ../../.codex/personal/skills/computational-optimizatio
 
 ## Mathematical fidelity
 
-Use known structure. For squared error, expand the difference around the [least-squares projection](https://web.stanford.edu/~montanar/TEACHING/Stat310B/NOTES/amir_notes.pdf#page=167). Orthogonality cancels the cross term. Cite the result used.
+Use the mathematical structure of the problem. Cite the result that establishes the claim, such as [least-squares projection](https://web.stanford.edu/~montanar/TEACHING/Stat310B/NOTES/amir_notes.pdf#page=167) for conditional means.
 
-For a counterexample, vary independent inputs and derive the dependent quantities. Keep the full model valid. Use [formal proof](../../documents/tools/formal_proof.md#proof-evidence-contract) for checker-backed claims.
+Check that a counterexample can occur in the intended setting. Use [formal proof](../../documents/tools/formal_proof.md#proof-evidence-contract) for checker-backed claims.
 
 ## Method choice
 

@@ -32,33 +32,26 @@ fn set_root_integer(document: &mut DocumentMut, key: &str, number: i64) {
 }
 
 fn apply_context_defaults(personal: &str, canonical: &str) -> Result<String, &'static str> {
-    let defaults = canonical
-        .parse::<DocumentMut>()
-        .map_err(|_| "canonical Codex config is invalid")?;
+    let defaults =
+        canonical.parse::<DocumentMut>().map_err(|_| "canonical Codex config is invalid")?;
     let context_window = root_integer(&defaults, CONTEXT_WINDOW_KEY)
         .ok_or("canonical Codex context defaults are missing or invalid")?;
     let auto_compact = root_integer(&defaults, AUTO_COMPACT_KEY)
         .ok_or("canonical Codex context defaults are missing or invalid")?;
-    let mut personal = personal
-        .parse::<DocumentMut>()
-        .map_err(|_| "personal Codex config is invalid")?;
+    let mut personal =
+        personal.parse::<DocumentMut>().map_err(|_| "personal Codex config is invalid")?;
     set_root_integer(&mut personal, CONTEXT_WINDOW_KEY, context_window);
     set_root_integer(&mut personal, AUTO_COMPACT_KEY, auto_compact);
-    personal
-        .as_table_mut()
-        .entry("project_doc_fallback_filenames")
-        .or_insert_with(|| {
-            let mut files = toml_edit::Array::new();
-            files.push("ROOT_AGENTS.md");
-            toml_value(files)
-        });
+    personal.as_table_mut().entry("project_doc_fallback_filenames").or_insert_with(|| {
+        let mut files = toml_edit::Array::new();
+        files.push("ROOT_AGENTS.md");
+        toml_value(files)
+    });
     let policy = personal
         .entry("shell_environment_policy")
         .or_insert_with(|| Item::Table(toml_edit::Table::new()));
     if let Some(policy) = policy.as_table_like_mut() {
-        let vars = policy
-            .entry("set")
-            .or_insert_with(|| toml_value(toml_edit::InlineTable::new()));
+        let vars = policy.entry("set").or_insert_with(|| toml_value(toml_edit::InlineTable::new()));
         if let Some(vars) = vars.as_table_like_mut() {
             vars.entry("OCR_NO_UPDATE").or_insert(toml_value("1"));
         }
@@ -73,9 +66,7 @@ const RTK_HASH: &str = "sha256:be6c6fcb2978ea348dd05101efed0afcf00efcbfb5d7e7894
 fn apply_rtk(input: &str, home: &str) -> Result<String, &'static str> {
     let (hooks, personal) = input.split_once('\0').ok_or("missing RTK hook input")?;
     let hooks: serde_json::Value = serde_json::from_str(hooks).map_err(|_| "invalid hooks JSON")?;
-    let groups = hooks["hooks"]["PreToolUse"]
-        .as_array()
-        .ok_or("missing PreToolUse")?;
+    let groups = hooks["hooks"]["PreToolUse"].as_array().ok_or("missing PreToolUse")?;
     let expected = serde_json::json!({"type":"command","command":"rtk hook codex"});
     let (group, index) = groups
         .iter()
@@ -84,30 +75,19 @@ fn apply_rtk(input: &str, home: &str) -> Result<String, &'static str> {
             if item["matcher"] != "Bash" || item.as_object()?.len() != 2 {
                 return None;
             }
-            item["hooks"]
-                .as_array()?
-                .iter()
-                .position(|hook| hook == &expected)
-                .map(|i| (group, i))
+            item["hooks"].as_array()?.iter().position(|hook| hook == &expected).map(|i| (group, i))
         })
         .ok_or("standard RTK Bash hook missing")?;
-    let mut doc = personal
-        .parse::<DocumentMut>()
-        .map_err(|_| "invalid personal TOML")?;
+    let mut doc = personal.parse::<DocumentMut>().map_err(|_| "invalid personal TOML")?;
     let key = format!("{home}/.codex/hooks.json:pre_tool_use:{group}:{index}");
     let table = || Item::Table(toml_edit::Table::new());
     let mut state = doc.as_table_mut();
     for part in ["hooks", "state", &key] {
-        state = state
-            .entry(part)
-            .or_insert_with(table)
-            .as_table_mut()
-            .ok_or("invalid hook state")?;
+        state =
+            state.entry(part).or_insert_with(table).as_table_mut().ok_or("invalid hook state")?;
     }
     if state.get("enabled").and_then(Item::as_bool) == Some(false)
-        || state
-            .get("trusted_hash")
-            .is_some_and(|v| v.as_str() != Some(RTK_HASH))
+        || state.get("trusted_hash").is_some_and(|v| v.as_str() != Some(RTK_HASH))
     {
         return Ok(personal.to_owned());
     }
@@ -131,9 +111,7 @@ fn apply_rtk(input: &str, home: &str) -> Result<String, &'static str> {
 
 fn guidance(config: &str, source: Option<&str>) -> Result<String, &'static str> {
     const OWNER: &str = " # AgentCanon";
-    let mut doc = config
-        .parse::<DocumentMut>()
-        .map_err(|_| "invalid personal TOML")?;
+    let mut doc = config.parse::<DocumentMut>().map_err(|_| "invalid personal TOML")?;
     let key = "developer_instructions";
     if let Some(value) = doc.get(key).and_then(Item::as_value) {
         let owned = value.as_str().is_some_and(|v| v.starts_with(GUIDANCE))
@@ -143,10 +121,8 @@ fn guidance(config: &str, source: Option<&str>) -> Result<String, &'static str> 
         }
     }
     if let Some(source) = source {
-        let root = Path::new(source)
-            .parent()
-            .and_then(Path::parent)
-            .ok_or("missing source root")?;
+        let root =
+            Path::new(source).parent().and_then(Path::parent).ok_or("missing source root")?;
         let base = fs::read_to_string(root.join("ROOT_AGENTS.md"))
             .map_err(|_| "missing shared guidance")?;
         let common = base
@@ -222,18 +198,9 @@ provider = "private-provider"
 
         assert_eq!(root_integer(&result, CONTEXT_WINDOW_KEY), Some(1_050_000));
         assert_eq!(root_integer(&result, AUTO_COMPACT_KEY), Some(900_000));
-        assert_eq!(
-            result["provider_notes"].as_str(),
-            original["provider_notes"].as_str()
-        );
-        assert_eq!(
-            result["profiles"]["other"][AUTO_COMPACT_KEY].as_integer(),
-            Some(123)
-        );
-        assert_eq!(
-            result["profiles"]["other"]["provider"].as_str(),
-            Some("private-provider")
-        );
+        assert_eq!(result["provider_notes"].as_str(), original["provider_notes"].as_str());
+        assert_eq!(result["profiles"]["other"][AUTO_COMPACT_KEY].as_integer(), Some(123));
+        assert_eq!(result["profiles"]["other"]["provider"].as_str(), Some("private-provider"));
     }
 
     #[test]
@@ -265,9 +232,6 @@ provider = "private-provider"
 
         let missing_default =
             apply_context_defaults(personal, "model_context_window = 1\n").unwrap_err();
-        assert_eq!(
-            missing_default,
-            "canonical Codex context defaults are missing or invalid"
-        );
+        assert_eq!(missing_default, "canonical Codex context defaults are missing or invalid");
     }
 }

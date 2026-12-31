@@ -89,10 +89,7 @@ impl SharedState {
         source_revision: Option<&str>,
         snapshot_revision: Option<&str>,
     ) -> Result<Arc<DistributionSnapshot>, String> {
-        let snapshots = self
-            .snapshots
-            .read()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let snapshots = self.snapshots.read().unwrap_or_else(std::sync::PoisonError::into_inner);
         if snapshots.stale
             && stale_expired(
                 snapshots.stale_since_unix_seconds,
@@ -124,24 +121,16 @@ impl SharedState {
         if snapshots.active.revision == source_revision {
             return Ok(snapshots.active.clone());
         }
-        if let Some(previous) = snapshots
-            .previous
-            .as_ref()
-            .filter(|snapshot| snapshot.revision == source_revision)
+        if let Some(previous) =
+            snapshots.previous.as_ref().filter(|snapshot| snapshot.revision == source_revision)
         {
             return Ok(previous.clone());
         }
-        Err(format!(
-            "revision_expired:active_revision={}",
-            snapshots.active.revision
-        ))
+        Err(format!("revision_expired:active_revision={}", snapshots.active.revision))
     }
 
     pub fn status(&self) -> SourceStatus {
-        let snapshots = self
-            .snapshots
-            .read()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let snapshots = self.snapshots.read().unwrap_or_else(std::sync::PoisonError::into_inner);
         SourceStatus {
             active_revision: snapshots.active.revision.clone(),
             active_snapshot_revision: snapshots.active.snapshot_revision.clone(),
@@ -166,10 +155,8 @@ impl SharedState {
         match updated {
             Ok((allowlist, next)) => {
                 let next = Arc::new(next);
-                let mut snapshots = self
-                    .snapshots
-                    .write()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                let mut snapshots =
+                    self.snapshots.write().unwrap_or_else(std::sync::PoisonError::into_inner);
                 snapshots.last_checked_unix_seconds = now_unix_seconds();
                 snapshots.stale = false;
                 snapshots.last_error_code = None;
@@ -179,11 +166,8 @@ impl SharedState {
                 if !allowlist_changed && !revision_changed {
                     return Ok(false);
                 }
-                snapshots.previous = if allowlist_changed {
-                    None
-                } else {
-                    Some(snapshots.active.clone())
-                };
+                snapshots.previous =
+                    if allowlist_changed { None } else { Some(snapshots.active.clone()) };
                 snapshots.allowlist = allowlist;
                 snapshots.active = next;
                 Ok(true)
@@ -195,10 +179,8 @@ impl SharedState {
                     .filter(|value| !value.is_empty())
                     .unwrap_or("update_failed")
                     .to_owned();
-                let mut snapshots = self
-                    .snapshots
-                    .write()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                let mut snapshots =
+                    self.snapshots.write().unwrap_or_else(std::sync::PoisonError::into_inner);
                 snapshots.last_checked_unix_seconds = now_unix_seconds();
                 if snapshots.stale_since_unix_seconds.is_none() {
                     snapshots.stale_since_unix_seconds = Some(snapshots.last_checked_unix_seconds);
@@ -212,10 +194,7 @@ impl SharedState {
 }
 
 fn now_unix_seconds() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|duration| duration.as_secs())
-        .unwrap_or(0)
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|duration| duration.as_secs()).unwrap_or(0)
 }
 
 fn stale_expired(stale_since: Option<u64>, now: u64, max_stale_seconds: u64) -> bool {

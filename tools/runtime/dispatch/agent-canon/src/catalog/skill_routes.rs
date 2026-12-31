@@ -11,6 +11,7 @@
 // downstream implementation ../../../../../mcp/skill-distribution/src/source.rs reads allowlisted canonical Skill metadata
 // @dependency-end
 
+use super::tool_catalog::mapping_value as yaml_get;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::env;
 use std::fmt;
@@ -20,7 +21,7 @@ use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
 use crate::agent_canon_source_root::{has_catalog, resolve_source_roots};
-use crate::python_cli_options::{resolve_long_option_prefix, LongOptionError};
+use crate::python_cli_options::{option_name, split_option};
 use crate::skill_invocation::classify_skill_references;
 use regex::Regex;
 use serde::ser::SerializeMap;
@@ -42,12 +43,8 @@ const TASK_ROUTE_NAME: &str = "task-routing";
 const TASK_ROUTE_MODES: [&str; 2] = CAPABILITY_MODE_VALUES;
 const TASK_ROUTE_FORMATS: [&str; 3] = CAPABILITY_FORMAT_VALUES;
 const TASK_ROUTE_USAGE: &str = "usage: agent-canon route [PROMPT ... | --name NAME | --area AREA | --capability ID | --list] [--root ROOT] [--format text|json|markdown]\nRead a prompt with --prompt-file PATH or --prompt-stdin. Use --mode repo-changing for authorized edits. Closeout accepts --execution-context JSON.";
-const PRIVATE_ROUTE_ALIASES: [&str; 4] = [
-    "subagent-beginning",
-    "_subagent-beginning",
-    "subagent-startup",
-    "_subagent-startup",
-];
+const PRIVATE_ROUTE_ALIASES: [&str; 4] =
+    ["subagent-beginning", "_subagent-beginning", "subagent-startup", "_subagent-startup"];
 const PRIVATE_ROUTE_FIELDS: [&str; 2] = ["subagent_startup_route", "internal_skill_routes"];
 
 const TASK_ROUTE_AREAS_JSON: &str = r##"[
@@ -71,6 +68,10 @@ const TASK_ROUTE_AREAS_JSON: &str = r##"[
   {"key":"logs","label":"logs and evals","purpose":"Route hook, skill, eval, and result evidence without overwriting logs.","next_action":"route_result_evidence","commands":[],"aliases":["log_retention_decider.py","log-retention-lite","eval_trigger_router.py","eval-on-demand","evidence_compactor.py","runtime-evidence-lite"]},
   {"key":"tools","label":"tool catalog","purpose":"Keep tool lists short while preserving catalog and docs checks.","next_action":"check_tool_catalog","commands":["tools/bin/agent-canon tool-catalog"],"aliases":["tool_catalog_summarizer.py","tool-selection","retired_tool_guard.py","legacy-tool-cleanup"]}
 ]"##;
+
+static TASK_ROUTE_AREAS: LazyLock<Vec<TaskRouteArea>> = LazyLock::new(|| {
+    serde_json::from_str(TASK_ROUTE_AREAS_JSON).expect("static task route catalog is valid JSON")
+});
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 struct TaskRouteArea {
@@ -119,35 +120,21 @@ struct TaskNameResolution {
     canonical_skill: String,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum TaskRouteOption {
-    Help,
-    Root,
-    Area,
-    ExecutionContext,
-    Name,
-    Prompt,
-    PromptFile,
-    PromptStdin,
-    Mode,
-    List,
-    Format,
-}
-
-const TASK_ROUTE_CLI_OPTIONS: &[(&str, TaskRouteOption)] = &[
-    ("--help", TaskRouteOption::Help),
-    ("--root", TaskRouteOption::Root),
-    ("--area", TaskRouteOption::Area),
-    ("--execution-context", TaskRouteOption::ExecutionContext),
-    ("--name", TaskRouteOption::Name),
-    ("--prompt", TaskRouteOption::Prompt),
-    ("--prompt-file", TaskRouteOption::PromptFile),
-    ("--prompt-stdin", TaskRouteOption::PromptStdin),
-    ("--mode", TaskRouteOption::Mode),
-    ("--list", TaskRouteOption::List),
-    ("--format", TaskRouteOption::Format),
+const TASK_ROUTE_CLI_OPTIONS: &[&str] = &[
+    "--help",
+    "--root",
+    "--area",
+    "--execution-context",
+    "--name",
+    "--prompt",
+    "--prompt-file",
+    "--prompt-stdin",
+    "--mode",
+    "--list",
+    "--format",
 ];
 
+#[derive(Default)]
 struct TaskRouteOptions {
     root: PathBuf,
     area: Option<String>,
@@ -196,17 +183,11 @@ impl<K: Serialize + Eq, V: Serialize> Serialize for OrderedMap<K, V> {
 
 impl<K: Eq, V> OrderedMap<K, V> {
     fn new() -> Self {
-        Self {
-            entries: Vec::new(),
-        }
+        Self { entries: Vec::new() }
     }
 
     fn insert(&mut self, key: K, value: V) {
-        if let Some(index) = self
-            .entries
-            .iter()
-            .position(|(candidate, _)| candidate == &key)
-        {
+        if let Some(index) = self.entries.iter().position(|(candidate, _)| candidate == &key) {
             self.entries[index].1 = value;
         } else {
             self.entries.push((key, value));
@@ -214,10 +195,7 @@ impl<K: Eq, V> OrderedMap<K, V> {
     }
 
     pub fn get(&self, key: &K) -> Option<&V> {
-        self.entries
-            .iter()
-            .find(|(candidate, _)| candidate == key)
-            .map(|(_, value)| value)
+        self.entries.iter().find(|(candidate, _)| candidate == key).map(|(_, value)| value)
     }
 
     pub fn contains_key(&self, key: &K) -> bool {
@@ -397,25 +375,12 @@ fn yaml_mapping<'a>(value: &'a Yaml, field: &str) -> Result<Vec<(String, &'a Yam
     Ok(entries)
 }
 
-fn yaml_get<'a>(value: &'a Yaml, key: &str) -> Option<&'a Yaml> {
-    value
-        .as_hash()?
-        .iter()
-        .find_map(|(candidate, item)| (candidate.as_str() == Some(key)).then_some(item))
-}
-
 fn yaml_string(value: &Yaml, field: &str) -> Result<String, String> {
-    value
-        .as_str()
-        .map(str::to_owned)
-        .ok_or_else(|| format!("{field} must be a string"))
+    value.as_str().map(str::to_owned).ok_or_else(|| format!("{field} must be a string"))
 }
 
 fn yaml_sequence<'a>(value: Option<&'a Yaml>, field: &str) -> Result<&'a [Yaml], String> {
-    value
-        .and_then(Yaml::as_vec)
-        .map(Vec::as_slice)
-        .ok_or_else(|| format!("{field} must be a list"))
+    value.and_then(Yaml::as_vec).map(Vec::as_slice).ok_or_else(|| format!("{field} must be a list"))
 }
 
 fn yaml_string_sequence(value: Option<&Yaml>, field: &str) -> Result<Vec<String>, String> {
@@ -458,9 +423,7 @@ pub fn skill_paths(entry: &Yaml, id: &str) -> Result<(String, String), String> {
     let shim = format!(".codex/personal/skills/{id}/SKILL.md");
     for (key, expected) in [("canonical_doc", &source), ("shim", &shim)] {
         if yaml_get(entry, key).is_some_and(|value| value.as_str() != Some(expected)) {
-            return Err(format!(
-                "skill catalog entry {id} has non-canonical materializer paths"
-            ));
+            return Err(format!("skill catalog entry {id} has non-canonical materializer paths"));
         }
     }
     Ok((source, shim))
@@ -475,9 +438,7 @@ fn skill_ids_from_catalog(data: &Yaml) -> Result<Vec<String>, String> {
             .ok_or_else(|| format!("skill_families[{index}].id is required"))?;
         let skill_id = yaml_string(skill_id, &format!("skill_families[{index}].id"))?;
         if skill_id.starts_with(PRIVATE_SKILL_PREFIX) {
-            return Err(format!(
-                "skill_families[{index}].id must be public: {skill_id}"
-            ));
+            return Err(format!("skill_families[{index}].id must be public: {skill_id}"));
         }
         if ids.contains(&skill_id) {
             return Err(format!("duplicate skill catalog id: {skill_id}"));
@@ -530,19 +491,13 @@ fn dependency_edges(
     }
     for rule in rules.values() {
         for prerequisite in &rule.required_prerequisites {
-            push_unique(
-                edges_value_mut(&mut edges, prerequisite),
-                rule.skill.clone(),
-            );
+            push_unique(edges_value_mut(&mut edges, prerequisite), rule.skill.clone());
         }
         for successor in &rule.successors {
             push_unique(edges_value_mut(&mut edges, &rule.skill), successor.clone());
         }
         for constraint in &rule.order_constraints {
-            push_unique(
-                edges_value_mut(&mut edges, &constraint.before),
-                constraint.after.clone(),
-            );
+            push_unique(edges_value_mut(&mut edges, &constraint.before), constraint.after.clone());
         }
     }
     edges
@@ -674,10 +629,7 @@ fn load_skill_dependency_map(
     let dependency_data = yaml_get(&raw, "skill_dependencies")
         .ok_or_else(|| "skill_dependencies must be a mapping".to_owned())?;
     let dependency_entries = yaml_mapping(dependency_data, "skill_dependencies")?;
-    let observed_ids: Vec<String> = dependency_entries
-        .iter()
-        .map(|(key, _)| key.clone())
-        .collect();
+    let observed_ids: Vec<String> = dependency_entries.iter().map(|(key, _)| key.clone()).collect();
     let missing: Vec<&str> = expected_ids
         .iter()
         .filter(|skill| !observed_ids.contains(skill))
@@ -691,16 +643,8 @@ fn load_skill_dependency_map(
     if !missing.is_empty() || !extra.is_empty() {
         return Err(format!(
             "skill-dependency-map-key-mismatch:missing={}:extra={}",
-            if missing.is_empty() {
-                "-".to_owned()
-            } else {
-                missing.join(",")
-            },
-            if extra.is_empty() {
-                "-".to_owned()
-            } else {
-                extra.join(",")
-            }
+            if missing.is_empty() { "-".to_owned() } else { missing.join(",") },
+            if extra.is_empty() { "-".to_owned() } else { extra.join(",") }
         ));
     }
     let mut rules = OrderedMap::new();
@@ -810,26 +754,18 @@ pub fn derive_skill_invocation_order(
             }
         }
     }
-    let mut edges: BTreeMap<String, BTreeSet<String>> = selected
-        .iter()
-        .map(|skill| (skill.clone(), BTreeSet::new()))
-        .collect();
+    let mut edges: BTreeMap<String, BTreeSet<String>> =
+        selected.iter().map(|skill| (skill.clone(), BTreeSet::new())).collect();
     for skill in &selected {
         let rule = by_skill.get(skill).expect("selected skill was checked");
         for prerequisite in &rule.required_prerequisites {
             if edges.contains_key(prerequisite) {
-                edges
-                    .get_mut(prerequisite)
-                    .expect("checked edge")
-                    .insert(skill.clone());
+                edges.get_mut(prerequisite).expect("checked edge").insert(skill.clone());
             }
         }
         for successor in &rule.successors {
             if edges.contains_key(successor) {
-                edges
-                    .get_mut(skill)
-                    .expect("selected edge")
-                    .insert(successor.clone());
+                edges.get_mut(skill).expect("selected edge").insert(successor.clone());
             }
         }
         for constraint in &rule.order_constraints {
@@ -848,11 +784,8 @@ pub fn derive_skill_invocation_order(
             *indegree.get_mut(target).expect("selected target") += 1;
         }
     }
-    let order_index: BTreeMap<String, usize> = rules
-        .iter()
-        .enumerate()
-        .map(|(index, rule)| (rule.skill.clone(), index))
-        .collect();
+    let order_index: BTreeMap<String, usize> =
+        rules.iter().enumerate().map(|(index, rule)| (rule.skill.clone(), index)).collect();
     let mut ready: Vec<String> = indegree
         .iter()
         .filter_map(|(skill, degree)| (*degree == 0).then_some(skill.clone()))
@@ -907,51 +840,42 @@ pub fn capability_routes(
     let Some(records) = value.as_vec() else {
         return Err(capability_catalog_error(skill, field));
     };
-    let required = BTreeSet::from(["id", "owner", "phase", "activation", "exclusive"]);
+    let required = ["id", "owner", "phase", "activation", "exclusive"];
     let mut routes = Vec::new();
     for (index, record) in records.iter().enumerate() {
         let record_field = format!("{field}[{index}]");
         let Some(entries) = record.as_hash() else {
             return Err(capability_catalog_error(skill, &record_field));
         };
-        let keys: BTreeSet<&str> = entries.keys().filter_map(Yaml::as_str).collect();
         if entries.len() != required.len()
             || entries.keys().any(|key| key.as_str().is_none())
-            || keys != required
+            || required.iter().any(|key| yaml_get(record, key).is_none())
         {
             return Err(capability_catalog_error(skill, &record_field));
         }
-        let mut values = BTreeMap::new();
-        for key in ["id", "owner", "phase", "activation"] {
+        let mut values = [""; 4];
+        for (index, key) in ["id", "owner", "phase", "activation"].iter().enumerate() {
             let value = yaml_get(record, key).and_then(Yaml::as_str);
-            if value.is_none_or(|item| {
-                item.trim().is_empty()
-                    || !item.bytes().all(|byte| {
+            if value.is_none_or(|value| {
+                value.trim().is_empty()
+                    || !value.bytes().all(|byte| {
                         byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_'
                     })
             }) {
-                return Err(capability_catalog_error(
-                    skill,
-                    &format!("{record_field}.{key}"),
-                ));
+                return Err(capability_catalog_error(skill, &format!("{record_field}.{key}")));
             }
-            values.insert(key, value.expect("validated string").to_owned());
+            values[index] = value.expect("validated capability string");
         }
+        let [capability_id, owner, phase, activation] = values;
         let Some(exclusive) = yaml_get(record, "exclusive").and_then(Yaml::as_bool) else {
-            return Err(capability_catalog_error(
-                skill,
-                &format!("{record_field}.exclusive"),
-            ));
+            return Err(capability_catalog_error(skill, &format!("{record_field}.exclusive")));
         };
-        let raw_id = values.get("id").expect("required capability id");
-        let capability_id = capability_id_from_raw(raw_id)
-            .map_err(|_| capability_catalog_error(skill, &format!("{record_field}.id")))?;
         routes.push(CapabilityRoute {
             skill: skill.to_owned(),
-            capability_id,
-            owner: values.remove("owner").expect("validated owner"),
-            phase: values.remove("phase").expect("validated phase"),
-            activation: values.remove("activation").expect("validated activation"),
+            capability_id: capability_id.to_owned(),
+            owner: owner.to_owned(),
+            phase: phase.to_owned(),
+            activation: activation.to_owned(),
             exclusive,
         });
     }
@@ -1006,10 +930,8 @@ pub(crate) fn parse_skill_route_rules(
         // Keep the routing reader tolerant of pre-schema fixtures; consumers
         // that publish summaries enforce the canonical purpose field at their
         // distribution boundary.
-        let purpose = yaml_get(entry, "purpose")
-            .and_then(Yaml::as_str)
-            .unwrap_or_default()
-            .to_owned();
+        let purpose =
+            yaml_get(entry, "purpose").and_then(Yaml::as_str).unwrap_or_default().to_owned();
         let reason = yaml_get(routing.unwrap_or(&Yaml::Null), "reason")
             .and_then(Yaml::as_str)
             .unwrap_or("prompt explicitly names public skill")
@@ -1083,22 +1005,13 @@ pub fn build_capability_index(rules: &[SkillRoutingRule]) -> CapabilityIndex {
             }
         }
     }
-    CapabilityIndex {
-        routes,
-        rules_by_skill,
-        owner_ambiguities,
-        duplicate_definitions,
-    }
+    CapabilityIndex { routes, rules_by_skill, owner_ambiguities, duplicate_definitions }
 }
 
 /// Removes duplicates while preserving first-seen order.
 pub fn ordered_unique(values: &[String]) -> Vec<String> {
     let mut seen = HashSet::new();
-    values
-        .iter()
-        .filter(|value| seen.insert((*value).clone()))
-        .cloned()
-        .collect()
+    values.iter().filter(|value| seen.insert((*value).clone())).cloned().collect()
 }
 
 /// Returns related skills for matched skills without activating those candidates.
@@ -1207,10 +1120,7 @@ fn decide_task_route_skills(
         return Err(format!("invalid-mode:{mode}"));
     }
     let public_prompt = strip_private_route_aliases(prompt);
-    let catalog_ids = rules
-        .iter()
-        .map(|rule| rule.skill.clone())
-        .collect::<Vec<_>>();
+    let catalog_ids = rules.iter().map(|rule| rule.skill.clone()).collect::<Vec<_>>();
     let references = classify_skill_references(
         &crate::python_json::JsonString::from_text(&public_prompt),
         &catalog_ids,
@@ -1219,22 +1129,11 @@ fn decide_task_route_skills(
     let matches = rules
         .iter()
         .filter(|rule| requested.contains(&rule.skill))
-        .map(|rule| {
-            (
-                rule.skill.clone(),
-                "prompt explicitly invokes public skill".to_owned(),
-            )
-        })
+        .map(|rule| (rule.skill.clone(), "prompt explicitly invokes public skill".to_owned()))
         .collect::<Vec<_>>();
-    let matched_skills = matches
-        .iter()
-        .map(|(skill, _)| skill.clone())
-        .collect::<Vec<_>>();
+    let matched_skills = matches.iter().map(|(skill, _)| skill.clone()).collect::<Vec<_>>();
     let rules_by_skill = freeze_skill_rule_mapping(
-        rules
-            .iter()
-            .map(|rule| (rule.skill.clone(), rule.clone()))
-            .collect(),
+        rules.iter().map(|rule| (rule.skill.clone(), rule.clone())).collect(),
         "skill routing rules",
     )?;
     let mut base_skills = vec!["agent-orchestration".to_owned()];
@@ -1242,11 +1141,7 @@ fn decide_task_route_skills(
         base_skills.push("codex-task-workflow".to_owned());
     }
     let selected_skill_inputs = ordered_unique(
-        &base_skills
-            .iter()
-            .chain(matched_skills.iter())
-            .cloned()
-            .collect::<Vec<_>>(),
+        &base_skills.iter().chain(matched_skills.iter()).cloned().collect::<Vec<_>>(),
     );
     let skills = if rules.is_empty() {
         selected_skill_inputs.clone()
@@ -1263,10 +1158,7 @@ fn decide_task_route_skills(
     } else {
         derive_skill_invocation_order(&active_inputs, rules)?
     };
-    let active_set = active_skills
-        .iter()
-        .map(String::as_str)
-        .collect::<BTreeSet<_>>();
+    let active_set = active_skills.iter().map(String::as_str).collect::<BTreeSet<_>>();
     let deferred_skills = skills
         .iter()
         .filter(|skill| !active_set.contains(skill.as_str()))
@@ -1274,17 +1166,13 @@ fn decide_task_route_skills(
         .collect::<Vec<_>>();
     let (related_skills, mut related_skill_candidates) =
         related_skill_candidates(&matched_skills, &rules_by_skill, &active_skills);
-    let mut reasons = matches
-        .iter()
-        .map(|(skill, reason)| format!("{skill}:{reason}"))
-        .collect::<Vec<_>>();
+    let mut reasons =
+        matches.iter().map(|(skill, reason)| format!("{skill}:{reason}")).collect::<Vec<_>>();
     let diagnosis = "dependency-analysis";
     if mode == "routing-only"
         && rules.iter().any(|rule| rule.skill == diagnosis)
         && !skills.iter().any(|skill| skill == diagnosis)
-        && !related_skill_candidates
-            .iter()
-            .any(|skill| skill == diagnosis)
+        && !related_skill_candidates.iter().any(|skill| skill == diagnosis)
         && suggests_diagnosis(&public_prompt)
     {
         related_skill_candidates.push(diagnosis.to_owned());
@@ -1292,17 +1180,9 @@ fn decide_task_route_skills(
     }
     let evidence = format!(
         "mode={mode};matched={};active={};deferred={};related={}",
-        if matched_skills.is_empty() {
-            "none".to_owned()
-        } else {
-            matched_skills.join(",")
-        },
+        if matched_skills.is_empty() { "none".to_owned() } else { matched_skills.join(",") },
         active_skills.join(","),
-        if deferred_skills.is_empty() {
-            "none".to_owned()
-        } else {
-            deferred_skills.join(",")
-        },
+        if deferred_skills.is_empty() { "none".to_owned() } else { deferred_skills.join(",") },
         if related_skill_candidates.is_empty() {
             "none".to_owned()
         } else {
@@ -1325,28 +1205,23 @@ fn decide_task_route_skills(
 }
 
 struct TaskRouteCatalog {
-    areas: Vec<TaskRouteArea>,
+    areas: &'static [TaskRouteArea],
     aliases: BTreeMap<String, String>,
     skill_ids: BTreeSet<String>,
 }
 
 impl TaskRouteCatalog {
     fn from_rules(rules: &[SkillRoutingRule]) -> Self {
-        let areas = serde_json::from_str::<Vec<TaskRouteArea>>(TASK_ROUTE_AREAS_JSON)
-            .expect("static task route catalog is valid JSON");
+        let areas = TASK_ROUTE_AREAS.as_slice();
         let mut aliases = BTreeMap::new();
-        for area in &areas {
+        for area in areas {
             aliases.insert(normalize_task_route_name(&area.key), area.key.clone());
             for alias in &area.aliases {
                 aliases.insert(normalize_task_route_name(alias), area.key.clone());
             }
         }
         let skill_ids = rules.iter().map(|rule| rule.skill.clone()).collect();
-        Self {
-            areas,
-            aliases,
-            skill_ids,
-        }
+        Self { areas, aliases, skill_ids }
     }
 
     fn area(&self, key: &str) -> Option<&TaskRouteArea> {
@@ -1376,12 +1251,7 @@ impl TaskRouteCatalog {
         }
         TaskNameResolution {
             name: name.to_owned(),
-            status: if normalized == area {
-                "canonical"
-            } else {
-                "alias"
-            }
-            .to_owned(),
+            status: if normalized == area { "canonical" } else { "alias" }.to_owned(),
             canonical_tool: format!("{TASK_ROUTE_TOOL} --area {area}"),
             canonical_area: area,
             canonical_skill: TASK_ROUTE_NAME.to_owned(),
@@ -1538,11 +1408,7 @@ fn task_route_render_skills(decision: &PromptSkillDecision, format: &str) -> Str
             if values.is_empty() {
                 "`none`".to_owned()
             } else {
-                values
-                    .iter()
-                    .map(|value| format!("`${value}`"))
-                    .collect::<Vec<_>>()
-                    .join(", ")
+                values.iter().map(|value| format!("`${value}`")).collect::<Vec<_>>().join(", ")
             }
         };
         return format!(
@@ -1573,14 +1439,8 @@ fn task_route_render_skills(decision: &PromptSkillDecision, format: &str) -> Str
         "SCHEMA=agent_canon.route.skill_route.v1".to_owned(),
         format!("MODE={}", decision.mode),
         format!("SKILLS={}", render_route_skills(&decision.skills, "$")),
-        format!(
-            "ACTIVE_SKILLS={}",
-            render_route_skills(&decision.active_skills, "$")
-        ),
-        format!(
-            "DEFERRED_SKILLS={}",
-            render_route_skills(&decision.deferred_skills, "$")
-        ),
+        format!("ACTIVE_SKILLS={}", render_route_skills(&decision.active_skills, "$")),
+        format!("DEFERRED_SKILLS={}", render_route_skills(&decision.deferred_skills, "$")),
         format!(
             "MATCHED_SKILLS={}",
             if decision.matched_skills.is_empty() {
@@ -1596,11 +1456,7 @@ fn task_route_render_skills(decision: &PromptSkillDecision, format: &str) -> Str
         format!("RELATED_SKILLS={related_lines}"),
         format!(
             "REASONS={}",
-            if decision.reasons.is_empty() {
-                "-".to_owned()
-            } else {
-                decision.reasons.join(";")
-            }
+            if decision.reasons.is_empty() { "-".to_owned() } else { decision.reasons.join(";") }
         ),
         format!("EVIDENCE={}", decision.evidence),
     ]
@@ -1611,155 +1467,82 @@ fn render_route_skills(values: &[String], prefix: &str) -> String {
     if values.is_empty() {
         "-".to_owned()
     } else {
-        values
-            .iter()
-            .map(|value| format!("{prefix}{value}"))
-            .collect::<Vec<_>>()
-            .join(",")
+        values.iter().map(|value| format!("{prefix}{value}")).collect::<Vec<_>>().join(",")
     }
 }
 
 fn parse_task_route_args(args: &[String]) -> Result<Option<TaskRouteOptions>, String> {
+    let mut options = TaskRouteOptions {
+        format: "text".into(),
+        mode: "routing-only".into(),
+        ..Default::default()
+    };
     let mut root = None;
-    let mut area = None;
-    let mut execution_context = None;
-    let mut names = Vec::new();
-    let mut prompts = Vec::new();
-    let mut prompt_files = Vec::new();
-    let mut prompt_stdin = false;
-    let mut mode = "routing-only".to_owned();
-    let mut list = false;
-    let mut format = "text".to_owned();
-    let mut positional_prompt = Vec::new();
-    let mut index = 0;
-    let mut positional_only = false;
-    while index < args.len() {
-        let argument = args[index].as_str();
-        if positional_only {
-            positional_prompt.push(argument.to_owned());
-            index += 1;
-            continue;
+    let mut tokens = args.iter();
+    while let Some(token) = tokens.next() {
+        match token.as_str() {
+            "--" => {
+                options.positional_prompt.extend_from_slice(tokens.as_slice());
+                break;
+            }
+            "-h" => return Ok(None),
+            text if !text.starts_with('-') => {
+                options.positional_prompt.push(token.clone());
+                continue;
+            }
+            _ => {}
         }
-        if argument == "--" {
-            positional_only = true;
-            index += 1;
-            continue;
-        }
-        if argument == "-h" {
-            return Ok(None);
-        }
-        if !argument.starts_with('-') {
-            positional_prompt.push(argument.to_owned());
-            index += 1;
-            continue;
-        }
-        let (option, inline_value) = argument
-            .split_once('=')
-            .map_or((argument, None), |(option, value)| (option, Some(value)));
-        let selected = if let Some((_, exact)) = TASK_ROUTE_CLI_OPTIONS
-            .iter()
-            .find(|(candidate, _)| *candidate == option)
-        {
-            *exact
-        } else {
-            resolve_long_option_prefix(option, TASK_ROUTE_CLI_OPTIONS).map_err(
-                |error| match error {
-                    LongOptionError::Unrecognized => format!("unrecognized arguments: {argument}"),
-                    LongOptionError::Ambiguous(matches) => format!(
-                        "ambiguous option: {option} could match {}",
-                        matches.join(", ")
-                    ),
-                },
-            )?
+        let (raw, inline) = split_option(token);
+        let mut value = || {
+            inline
+                .or_else(|| tokens.next().map(String::as_str))
+                .ok_or_else(|| format!("argument {raw}: expected one argument"))
         };
-        if selected == TaskRouteOption::Help {
-            return Ok(None);
-        }
-        if matches!(
-            selected,
-            TaskRouteOption::PromptStdin | TaskRouteOption::List
-        ) {
-            if inline_value.is_some() {
-                return Err(format!("argument {option}: ignored explicit argument"));
+        match option_name(token, TASK_ROUTE_CLI_OPTIONS)? {
+            "--help" => return Ok(None),
+            "--list" | "--prompt-stdin" if inline.is_some() => {
+                return Err(format!("argument {raw}: ignored explicit argument"))
             }
-            if selected == TaskRouteOption::PromptStdin {
-                prompt_stdin = true;
-            } else {
-                list = true;
-            }
-            index += 1;
-            continue;
+            "--list" => options.list = true,
+            "--prompt-stdin" => options.prompt_stdin = true,
+            "--root" => root = Some(PathBuf::from(value()?)),
+            "--area" => options.area = Some(value()?.to_owned()),
+            "--execution-context" => options.execution_context = Some(value()?.to_owned()),
+            "--name" => options.names.push(value()?.to_owned()),
+            "--prompt" => options.prompts.push(value()?.to_owned()),
+            "--prompt-file" => options.prompt_files.push(value()?.to_owned()),
+            "--mode" => options.mode = value()?.to_owned(),
+            "--format" => options.format = value()?.to_owned(),
+            _ => unreachable!(),
         }
-        let value = if let Some(value) = inline_value {
-            value
-        } else {
-            index += 1;
-            args.get(index)
-                .ok_or_else(|| format!("argument {option}: expected one argument"))?
-                .as_str()
-        };
-        match selected {
-            TaskRouteOption::Help => return Ok(None),
-            TaskRouteOption::Root => root = Some(PathBuf::from(value)),
-            TaskRouteOption::Area => area = Some(value.to_owned()),
-            TaskRouteOption::ExecutionContext => execution_context = Some(value.to_owned()),
-            TaskRouteOption::Name => names.push(value.to_owned()),
-            TaskRouteOption::Prompt => prompts.push(value.to_owned()),
-            TaskRouteOption::PromptFile => prompt_files.push(value.to_owned()),
-            TaskRouteOption::Mode => mode = value.to_owned(),
-            TaskRouteOption::List | TaskRouteOption::PromptStdin => {
-                unreachable!("boolean options handled above")
-            }
-            TaskRouteOption::Format => format = value.to_owned(),
-        }
-        index += 1;
     }
-    let root = match root {
+    options.root = match root {
         Some(root) => root,
         None => {
             env::current_dir().map_err(|error| format!("resolve current directory: {error}"))?
         }
     };
-    if !TASK_ROUTE_FORMATS.contains(&format.as_str()) {
-        return Err(format!(
-            "argument --format: invalid choice: '{format}' (choose from 'text', 'json', 'markdown')"
-        ));
-    }
-    if !TASK_ROUTE_MODES.contains(&mode.as_str()) {
-        return Err(format!(
-            "argument --mode: invalid choice: '{mode}' (choose from 'routing-only', 'repo-changing')"
-        ));
-    }
-    if let Some(area) = &area {
-        let known = serde_json::from_str::<Vec<TaskRouteArea>>(TASK_ROUTE_AREAS_JSON)
-            .expect("static task route catalog parses")
-            .into_iter()
-            .map(|area| area.key)
-            .collect::<Vec<_>>();
-        if !known.contains(area) {
+    for (name, value, choices) in [
+        ("--format", options.format.as_str(), &TASK_ROUTE_FORMATS[..]),
+        ("--mode", options.mode.as_str(), &TASK_ROUTE_MODES[..]),
+    ] {
+        if !choices.contains(&value) {
             return Err(format!(
-                "argument --area: invalid choice: '{area}' (choose from {})",
-                known
-                    .iter()
-                    .map(|item| format!("'{item}'"))
-                    .collect::<Vec<_>>()
-                    .join(", ")
+                "argument {name}: invalid choice: '{value}' (choose from '{}')",
+                choices.join("', '")
             ));
         }
     }
-    Ok(Some(TaskRouteOptions {
-        root,
-        area,
-        execution_context,
-        names,
-        prompts,
-        prompt_files,
-        prompt_stdin,
-        mode,
-        list,
-        format,
-        positional_prompt,
-    }))
+    if let Some(area) = &options.area {
+        if !TASK_ROUTE_AREAS.iter().any(|known| known.key == *area) {
+            let choices = TASK_ROUTE_AREAS.iter().map(|a| a.key.as_str()).collect::<Vec<_>>();
+            return Err(format!(
+                "argument --area: invalid choice: '{area}' (choose from '{}')",
+                choices.join("', '")
+            ));
+        }
+    }
+    Ok(Some(options))
 }
 
 fn task_route_prompt(options: &TaskRouteOptions) -> Result<String, String> {
@@ -1767,11 +1550,7 @@ fn task_route_prompt(options: &TaskRouteOptions) -> Result<String, String> {
     parts.extend(options.positional_prompt.iter().cloned());
     for raw_path in &options.prompt_files {
         let path = Path::new(raw_path);
-        let path = if path.is_absolute() {
-            path.to_path_buf()
-        } else {
-            options.root.join(path)
-        };
+        let path = if path.is_absolute() { path.to_path_buf() } else { options.root.join(path) };
         if !path.is_file() {
             return Err(format!("prompt-file-not-found:{raw_path}"));
         }
@@ -1779,9 +1558,7 @@ fn task_route_prompt(options: &TaskRouteOptions) -> Result<String, String> {
     }
     if options.prompt_stdin {
         let mut value = String::new();
-        std::io::stdin()
-            .read_to_string(&mut value)
-            .map_err(|error| error.to_string())?;
+        std::io::stdin().read_to_string(&mut value).map_err(|error| error.to_string())?;
         parts.push(value);
     }
     Ok(parts
@@ -1800,17 +1577,13 @@ fn decide_task_execution(
         .map_err(|_| "execution-catalog-unreadable".to_owned())?;
     let documents = YamlLoader::load_from_str(&catalog)
         .map_err(|_| "execution-catalog-unreadable".to_owned())?;
-    let document = documents
-        .first()
-        .ok_or_else(|| "execution-catalog-unreadable".to_owned())?;
+    let document = documents.first().ok_or_else(|| "execution-catalog-unreadable".to_owned())?;
     let policy = yaml_get(document, "execution_route_policy")
         .ok_or_else(|| "execution-route-policy-missing".to_owned())?;
     let singletons = yaml_string_list(yaml_get(policy, "singletons"), "singletons")?;
     let resolved = yaml_string_list(yaml_get(policy, "resolved"), "resolved")?;
-    let coordination_reasons = yaml_string_list(
-        yaml_get(policy, "coordination_reasons"),
-        "coordination_reasons",
-    )?;
+    let coordination_reasons =
+        yaml_string_list(yaml_get(policy, "coordination_reasons"), "coordination_reasons")?;
     for (key, values) in [
         ("singletons", &singletons),
         ("resolved", &resolved),
@@ -1824,29 +1597,18 @@ fn decide_task_execution(
         }
     }
     let routes = yaml_get(policy, "routes").ok_or_else(|| "execution-routes-invalid".to_owned())?;
-    let routes_hash = routes
-        .as_hash()
-        .ok_or_else(|| "execution-routes-invalid".to_owned())?;
-    let route_keys = routes_hash
-        .keys()
-        .filter_map(Yaml::as_str)
-        .collect::<BTreeSet<_>>();
-    let expected_route_keys = ["bounded_fast_path", "coordination"]
-        .into_iter()
-        .collect::<BTreeSet<_>>();
+    let routes_hash = routes.as_hash().ok_or_else(|| "execution-routes-invalid".to_owned())?;
+    let route_keys = routes_hash.keys().filter_map(Yaml::as_str).collect::<BTreeSet<_>>();
+    let expected_route_keys =
+        ["bounded_fast_path", "coordination"].into_iter().collect::<BTreeSet<_>>();
     if route_keys != expected_route_keys {
         return Err("execution-routes-invalid".to_owned());
     }
-    let mut required = singletons
-        .iter()
-        .chain(&resolved)
-        .cloned()
-        .collect::<BTreeSet<_>>();
+    let mut required = singletons.iter().chain(&resolved).cloned().collect::<BTreeSet<_>>();
     required.insert("validation".to_owned());
     required.insert("coordination".to_owned());
-    let context = context
-        .as_object()
-        .ok_or_else(|| "execution-context-fields-invalid".to_owned())?;
+    let context =
+        context.as_object().ok_or_else(|| "execution-context-fields-invalid".to_owned())?;
     let context_keys = context.keys().cloned().collect::<BTreeSet<_>>();
     let allowed = required
         .iter()
@@ -1857,11 +1619,7 @@ fn decide_task_execution(
         return Err("execution-context-fields-invalid".to_owned());
     }
     for key in &singletons {
-        if context
-            .get(key)
-            .and_then(JsonValue::as_i64)
-            .is_none_or(|value| value < 1)
-        {
+        if context.get(key).and_then(JsonValue::as_i64).is_none_or(|value| value < 1) {
             return Err(format!("execution-context-count-invalid:{key}"));
         }
     }
@@ -1894,15 +1652,10 @@ fn decide_task_execution(
     if !["pending", "pass", "failed", "unavailable"].contains(&status) {
         return Err("execution-validation-status-invalid".to_owned());
     }
-    let bounded = singletons
-        .iter()
-        .all(|key| context.get(key).and_then(JsonValue::as_i64) == Some(1))
-        && reasons.is_empty();
-    let selected = if bounded {
-        "bounded_fast_path"
-    } else {
-        "coordination"
-    };
+    let bounded =
+        singletons.iter().all(|key| context.get(key).and_then(JsonValue::as_i64) == Some(1))
+            && reasons.is_empty();
+    let selected = if bounded { "bounded_fast_path" } else { "coordination" };
     let route = yaml_get(routes, selected)
         .ok_or_else(|| "execution-route-projection-invalid".to_owned())?;
     let next_action = yaml_get(route, "next_action")
@@ -1949,10 +1702,7 @@ fn yaml_string_list(value: Option<&Yaml>, field: &str) -> Result<Vec<String>, St
 
 fn print_execution_route(decision: &ExecutionRouteDecision, format: &str) {
     if format == "json" {
-        println!(
-            "{}",
-            serde_json::to_string_pretty(decision).unwrap_or_else(|_| "{}".to_owned())
-        );
+        println!("{}", serde_json::to_string_pretty(decision).unwrap_or_else(|_| "{}".to_owned()));
     } else if format == "markdown" {
         println!(
             "**execution_route**: `{}`\n**next_action**: `{}`\n**commands**: `{}`\n**selected_validation**: `{}`\n**verification_status**: `{}`",
@@ -2074,20 +1824,10 @@ pub fn run_task_route(args: &[String]) -> i32 {
     }
     let catalog = TaskRouteCatalog::from_rules(&rules);
     if !options.names.is_empty() {
-        let resolutions = options
-            .names
-            .iter()
-            .map(|name| catalog.resolve_name(name))
-            .collect::<Vec<_>>();
-        println!(
-            "{}",
-            task_route_render_resolutions(&resolutions, &options.format)
-        );
-        return if resolutions.iter().any(|item| item.status == "unknown") {
-            1
-        } else {
-            0
-        };
+        let resolutions =
+            options.names.iter().map(|name| catalog.resolve_name(name)).collect::<Vec<_>>();
+        println!("{}", task_route_render_resolutions(&resolutions, &options.format));
+        return if resolutions.iter().any(|item| item.status == "unknown") { 1 } else { 0 };
     }
     if let Some(area) = &options.area {
         let Some(area) = catalog.area(area) else {
@@ -2098,26 +1838,19 @@ pub fn run_task_route(args: &[String]) -> i32 {
         println!("{}", task_route_render_decision(&decision, &options.format));
         return 0;
     }
-    println!(
-        "{}",
-        task_route_render_areas(&catalog.areas, &options.format)
-    );
+    println!("{}", task_route_render_areas(catalog.areas, &options.format));
     0
 }
 
 /// Capability selection accepts only the shared display and execution options.
 pub fn capability_flag_conflict(argv: &[String]) -> Option<String> {
-    if !argv
-        .iter()
-        .any(|s| s == "--capability" || s.starts_with("--capability="))
-    {
+    if !argv.iter().any(|s| s == "--capability" || s.starts_with("--capability=")) {
         return None;
     }
     let mut args = argv.iter().peekable();
     while let Some(token) = args.next() {
-        let (key, inline) = token
-            .split_once('=')
-            .map_or((token.as_str(), false), |(k, _)| (k, true));
+        let (key, inline) =
+            token.split_once('=').map_or((token.as_str(), false), |(k, _)| (k, true));
         if matches!(key, "--capability" | "--format" | "--mode" | "--root") {
             if !inline && args.peek().is_some_and(|next| !next.starts_with("--")) {
                 args.next();
@@ -2127,14 +1860,9 @@ pub fn capability_flag_conflict(argv: &[String]) -> Option<String> {
         if !key.starts_with("--") {
             return Some("capability-input-conflict:--prompt".to_owned());
         }
-        if let Some((_, kind)) = TASK_ROUTE_CLI_OPTIONS.iter().find(|(name, _)| *name == key) {
-            if !matches!(
-                kind,
-                TaskRouteOption::Help | TaskRouteOption::ExecutionContext
-            ) {
-                let canonical = TASK_ROUTE_CLI_OPTIONS.iter().find(|(_, k)| k == kind)?.0;
-                return Some(format!("capability-input-conflict:{canonical}"));
-            }
+        if TASK_ROUTE_CLI_OPTIONS.contains(&key) && !matches!(key, "--help" | "--execution-context")
+        {
+            return Some(format!("capability-input-conflict:{key}"));
         }
         return Some(format!("capability-unsupported-option:{token}"));
     }
@@ -2169,29 +1897,19 @@ pub fn preflight_capability_argv(argv: &[String]) -> CapabilityPreflight {
                 index += 2;
                 continue;
             }
-            values.push(
-                token
-                    .split_once('=')
-                    .map_or("", |(_, value)| value)
-                    .to_owned(),
-            );
+            values.push(token.split_once('=').map_or("", |(_, value)| value).to_owned());
             index += 1;
             continue;
         }
         let option = if token.starts_with("--") {
-            token
-                .split_once('=')
-                .map_or(token.as_str(), |(option, _)| option)
+            token.split_once('=').map_or(token.as_str(), |(option, _)| option)
         } else {
             ""
         };
         let has_equals = token.starts_with("--") && token.contains('=');
         if matches!(option, "--format" | "--mode" | "--root") {
             let value = if has_equals {
-                token
-                    .split_once('=')
-                    .map_or("", |(_, value)| value)
-                    .to_owned()
+                token.split_once('=').map_or("", |(_, value)| value).to_owned()
             } else if index + 1 >= argv.len() || argv[index + 1].starts_with("--") {
                 let error_code = match option {
                     "--format" => "missing-format-value",
@@ -2285,13 +2003,7 @@ fn capability_preflight(
     error_code: impl Into<String>,
     root: Option<PathBuf>,
 ) -> CapabilityPreflight {
-    CapabilityPreflight {
-        capability_ids,
-        mode,
-        output_format,
-        error_code: error_code.into(),
-        root,
-    }
+    CapabilityPreflight { capability_ids, mode, output_format, error_code: error_code.into(), root }
 }
 
 /// Validates one capability selection against the catalog index.
@@ -2307,16 +2019,12 @@ pub fn capability_skill_routes(
         let capability_id = capability_id_from_raw(raw)
             .map_err(|_| CapabilityRouteError::new(format!("invalid-capability-id:{raw}")))?;
         if normalized.contains(&capability_id) {
-            return Err(CapabilityRouteError::new(format!(
-                "duplicate-capability:{capability_id}"
-            )));
+            return Err(CapabilityRouteError::new(format!("duplicate-capability:{capability_id}")));
         }
         normalized.push(capability_id);
     }
     if normalized.len() > 1 {
-        return Err(CapabilityRouteError::new(
-            "multiple-capabilities-not-supported",
-        ));
+        return Err(CapabilityRouteError::new("multiple-capabilities-not-supported"));
     }
     let route = index.routes.get(&normalized[0]).ok_or_else(|| {
         CapabilityRouteError::new(format!("unknown-capability:{}", normalized[0]))
@@ -2420,11 +2128,8 @@ pub fn decide_capabilities(
     skills.push(matched.skill.clone());
     let skills = ordered_unique(&skills);
     let active_skills = ordered_unique(&["agent-orchestration".to_owned(), matched.skill.clone()]);
-    let deferred_skills = skills
-        .iter()
-        .filter(|skill| !active_skills.contains(skill))
-        .cloned()
-        .collect();
+    let deferred_skills =
+        skills.iter().filter(|skill| !active_skills.contains(skill)).cloned().collect();
     let (related_skills, related_skill_candidates) = related_skill_candidates(
         std::slice::from_ref(&matched.skill),
         &index.rules_by_skill,
@@ -2460,10 +2165,7 @@ fn route_source_override(raw: &str, code: &str) -> Result<PathBuf, (String, Stri
     if resolved != expanded && !(expanded.is_absolute() && resolved.starts_with(&expanded)) {
         return Err((
             code.to_owned(),
-            format!(
-                "{raw} resolves outside its declared root: {}",
-                resolved.display()
-            ),
+            format!("{raw} resolves outside its declared root: {}", resolved.display()),
         ));
     }
     Ok(resolved)
@@ -2498,35 +2200,23 @@ fn resolve_capability_catalog_root(raw_root: &Path) -> Result<PathBuf, (String, 
         .map(|value| crate::python_text::python_strip(&value).to_owned())
         .unwrap_or_default();
     if !source_override.is_empty() || !canon_override.is_empty() {
-        let source_value = if source_override.is_empty() {
-            &canon_override
-        } else {
-            &source_override
-        };
-        let canon_value = if canon_override.is_empty() {
-            &source_override
-        } else {
-            &canon_override
-        };
+        let source_value =
+            if source_override.is_empty() { &canon_override } else { &source_override };
+        let canon_value =
+            if canon_override.is_empty() { &source_override } else { &canon_override };
         let source =
             route_source_override(source_value, "agent_canon_source_root_override_invalid")?;
         let canon = route_source_override(canon_value, "agent_canon_canon_root_override_invalid")?;
         if !has_catalog(&source) {
             return Err((
                 "agent_canon_source_root_override_missing".to_owned(),
-                format!(
-                    "Override source root has no AgentCanon catalog: {}",
-                    source.display()
-                ),
+                format!("Override source root has no AgentCanon catalog: {}", source.display()),
             ));
         }
         if !has_catalog(&canon) {
             return Err((
                 "agent_canon_canon_root_override_missing".to_owned(),
-                format!(
-                    "Override canon root has no AgentCanon catalog: {}",
-                    canon.display()
-                ),
+                format!("Override canon root has no AgentCanon catalog: {}", canon.display()),
             ));
         }
         return Ok(source);
@@ -2573,14 +2263,8 @@ fn render_capability_decision(decision: &CapabilityRouteDecision, output_format:
             format!("- Capability IDs: `{capability_ids}`"),
             format!("- Matches: `{matches}`"),
             format!("- Skills: `{}`", join_or_dash(&decision.skills)),
-            format!(
-                "- Active skills: `{}`",
-                join_or_dash(&decision.active_skills)
-            ),
-            format!(
-                "- Deferred skills: `{}`",
-                join_or_dash(&decision.deferred_skills)
-            ),
+            format!("- Active skills: `{}`", join_or_dash(&decision.active_skills)),
+            format!("- Deferred skills: `{}`", join_or_dash(&decision.deferred_skills)),
             format!(
                 "- Related skill candidates: `{}`",
                 join_or_dash(&decision.related_skill_candidates)
@@ -2600,14 +2284,8 @@ fn render_capability_decision(decision: &CapabilityRouteDecision, output_format:
         format!("CAPABILITY_MATCHES={matches}"),
         format!("SKILLS={}", join_or_dash(&decision.skills)),
         format!("ACTIVE_SKILLS={}", join_or_dash(&decision.active_skills)),
-        format!(
-            "DEFERRED_SKILLS={}",
-            join_or_dash(&decision.deferred_skills)
-        ),
-        format!(
-            "RELATED_SKILL_CANDIDATES={}",
-            join_or_dash(&decision.related_skill_candidates)
-        ),
+        format!("DEFERRED_SKILLS={}", join_or_dash(&decision.deferred_skills)),
+        format!("RELATED_SKILL_CANDIDATES={}", join_or_dash(&decision.related_skill_candidates)),
         format!("RELATED_SKILLS={related_skills}"),
         format!("REASONS={reasons}"),
     ]
@@ -2617,10 +2295,7 @@ fn render_capability_decision(decision: &CapabilityRouteDecision, output_format:
 /// Execute the capability-selection branch of the canonical route CLI.
 pub fn run_capability_route(args: &[String]) -> i32 {
     let preflight = preflight_capability_argv(args);
-    if !args
-        .iter()
-        .any(|token| token == "--capability" || token.starts_with("--capability="))
-    {
+    if !args.iter().any(|token| token == "--capability" || token.starts_with("--capability=")) {
         eprintln!("usage: agent-canon capability-route --capability ID [options]");
         return 2;
     }
@@ -2630,10 +2305,7 @@ pub fn run_capability_route(args: &[String]) -> i32 {
             &preflight.capability_ids,
             &preflight.mode,
         );
-        println!(
-            "{}",
-            render_capability_decision(&decision, &preflight.output_format)
-        );
+        println!("{}", render_capability_decision(&decision, &preflight.output_format));
         return 2;
     }
     let default_root = env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
@@ -2653,24 +2325,14 @@ pub fn run_capability_route(args: &[String]) -> i32 {
                 &preflight.capability_ids,
                 &preflight.mode,
             );
-            println!(
-                "{}",
-                render_capability_decision(&decision, &preflight.output_format)
-            );
+            println!("{}", render_capability_decision(&decision, &preflight.output_format));
             return 2;
         }
     };
     let index = build_capability_index(&rules);
-    let decision = decide_capabilities(
-        &preflight.capability_ids,
-        &preflight.mode,
-        &index,
-        &preflight,
-    );
-    println!(
-        "{}",
-        render_capability_decision(&decision, &preflight.output_format)
-    );
+    let decision =
+        decide_capabilities(&preflight.capability_ids, &preflight.mode, &index, &preflight);
+    println!("{}", render_capability_decision(&decision, &preflight.output_format));
     if decision.status == "pass" {
         0
     } else {

@@ -47,9 +47,7 @@ project configuration, topics, tests, and CI remain with the consumer owner.
 
 ## Docstring Projection
 
-The [Docstring Semantic Contract](../documents/conventions/DOCSTRING_GUIDE.md)
-owns semantic clauses and language projections. Templates capture only the
-selected meaning needed by the consumer.
+[Docstrings](../documents/conventions/DOCSTRING_GUIDE.md) explain the behavior a caller relies on.
 
 ## Required Document and Artifact Fields
 

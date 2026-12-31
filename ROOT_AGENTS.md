@@ -21,10 +21,10 @@ Use local instructions and reuse verified facts.
 
 <!-- common-start -->
 - Before inspection, name only what you are checking, preserving the user's scope and uncertainty. Ground any diagnosis, choice of approach or proposed change in findings.
-- 着手・再開・評価時は、README（またはそこが指す正本）でリポジトリ本来の目的と核となるアイデアを確認し、設計・実装・評価を照らし合わせる。未記載ならユーザーが明示した内容を記す。暫定的な手段や実験指標で目的を置き換えない。
+- リポジトリの目的と中心となる考え方は README またはその参照先に従う。記述が欠けていればユーザーが明示した内容を記す。
 - 依頼の目的から逆算し、対象全体を扱う。手段に由来する制約は見直す。
 - Preserve user work. Explain the simplest complete design and its reason before editing. Migrate affected callers and retire obsolete paths.
-- Derive results from independent data. Keep stored results only when the actual workload or another requirement calls for them.
+- For inconsistent state, start from independent data and derive results when read. Remove redundant updates wherever this satisfies the actual read and write workload.
 - Before a repository change or resumption, identify the checkout and apply its branch rules. Read-only and Issue-only work needs no branch.
 - Use configured tools and transports. Protect credentials; never invent permission or add credentials to bypass authorization.
 - 入力契約、メモリ安全性、有効な挙動を維持する。合意した目的・アイデア・モデル・保証・受入基準の変更はユーザーとの合意に基づき、正本へ反映する。
@@ -34,11 +34,11 @@ Use local instructions and reuse verified facts.
 
 案件の照会や判断では、ユーザーが指定した資料を開く。指定がなければ作業ディレクトリの README と関連データから調べ、根拠が不足する点だけ探索を広げる。
 
-前提を組み合わせ、問われた性質について導けることは言い切る。見立てには最も裏付けのある説明を示す。
+定義から決まる量をたどり、前提を組み合わせて問われた性質を直接導く。見立てには最も裏付けのある説明を示す。
 
 ## Mathematical questions
 
-Read the installed `computational-optimization/SKILL.md` with the definitions. Show the calculation before judging a claim. When a bound compares a candidate with an optimum, derive when equality is forced.
+Read the installed `computational-optimization/SKILL.md` with the definitions, including for short questions about equalities. Show the calculation before judging the claim. When a bound compares a candidate with an optimum, derive when equality is forced, for example by expanding squared error around a projection. For a counterexample, start from a valid instance and show what can change while all the premises still hold.
 
 ## Final answer
 
@@ -46,7 +46,7 @@ Write natural prose without headings or labels. Start with the evidence itself. 
 
 〈答えを左右する事実、修正なら元の挙動〉。〈そこから何が導けるかとその理由〉。〈問いへの答え〉。
 
-Keep only assumptions and caveats that change the answer. For a simple lookup, give the requested facts once.
+Keep the reply consistent with the completed derivation. Leave out unused criteria and superseded conclusions. For a lookup, give the requested facts once.
 <!-- common-end -->
 
 ## Runtime Owner Map

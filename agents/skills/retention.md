@@ -17,18 +17,14 @@ details stay with their owners.
 
 ## Procedure
 
-For each source unit, assess role and future-use, reproducibility or interpretation value. Under caller policy choose keep, archive, external storage, deletion after use or defer. Choose representation and destination independently and only as needed for preservation.
+Use the caller's retention policy. Preserve the evidence needed to reproduce or interpret retained results.
 
 ## Topic code and result closeout
 
 Use [removal policy](../../documents/experiments/result-log-retention-and-visualization.md#withdraw-experiment-code-and-results) for withdrawn code or confirmed errors; [archive policy](../../documents/experiments/result-log-retention-and-visualization.md#experiment-archive-and-summary-retention) governs retained results and execution source.
 
-## Failure-closed rules
+## Preservation
 
-- Defer if value, destination or preservation is unknown.
-- One disposition per unit unless parts need different treatment. Reuse a sufficient verified copy.
-- Recommend removing working copies only after archive verification; only an authorized owner archives/deletes.
-
-## Handoff
-
-Return recommendations and unresolved decisions. Refer relevant run-state/artifact questions to [experiment-lifecycle](experiment-lifecycle.md) or [result-artifact-writeout](result-artifact-writeout.md); serialization stays with its owner.
+Recommend removing a working copy once a verified copy covers its remaining use.
+The authorized owner handles changes. Refer run state to [experiment-lifecycle](experiment-lifecycle.md)
+and publication to [result-artifact-writeout](result-artifact-writeout.md).

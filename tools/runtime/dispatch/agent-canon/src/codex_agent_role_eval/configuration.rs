@@ -24,27 +24,16 @@ pub(super) fn evaluate(root: &Path, configs: &Configs) -> Result<Vec<Finding>, S
         ));
     }
     if let Err(error) = check_role_views(&registry, root, "consumer-static") {
-        findings.push(Finding::new(
-            "generated-view",
-            "agents/model_profiles.toml",
-            error,
-        ));
+        findings.push(Finding::new("generated-view", "agents/model_profiles.toml", error));
     }
     for (id, config) in configs {
         for key in ["flex", "service_tier", "tier"] {
             if config.get(key).is_some() {
-                findings.push(Finding::new(
-                    "schema",
-                    id,
-                    format!("unsupported-profile-key-{key}"),
-                ));
+                findings.push(Finding::new("schema", id, format!("unsupported-profile-key-{key}")));
             }
         }
         for field in ["name", "description", "developer_instructions"] {
-            if config
-                .get(field)
-                .and_then(Value::as_str)
-                .is_none_or(|value| value.trim().is_empty())
+            if config.get(field).and_then(Value::as_str).is_none_or(|value| value.trim().is_empty())
             {
                 findings.push(Finding::new("schema", id, format!("missing-{field}")));
             }
@@ -53,27 +42,16 @@ pub(super) fn evaluate(root: &Path, configs: &Configs) -> Result<Vec<Finding>, S
             findings.push(Finding::new("schema", id, "name-file-stem-mismatch"));
         }
         let model = config.get("model").and_then(Value::as_str).unwrap_or("");
-        let effort = config
-            .get("model_reasoning_effort")
-            .and_then(Value::as_str)
-            .unwrap_or("");
+        let effort = config.get("model_reasoning_effort").and_then(Value::as_str).unwrap_or("");
         if model.is_empty() {
             findings.push(Finding::new("model-settings", id, "missing-model"));
         } else if ["gpt-5.2", "gpt-5.3-codex"].contains(&model) {
-            findings.push(Finding::new(
-                "model-settings",
-                id,
-                format!("deprecated-model-{model}"),
-            ));
+            findings.push(Finding::new("model-settings", id, format!("deprecated-model-{model}")));
         }
         let profile = match registry.profile_for_role(id) {
             Ok(profile) => profile,
             Err(_) => {
-                findings.push(Finding::new(
-                    "profile-attribution",
-                    id,
-                    "unknown-role-binding",
-                ));
+                findings.push(Finding::new("profile-attribution", id, "unknown-role-binding"));
                 continue;
             }
         };
@@ -107,11 +85,7 @@ pub(super) fn evaluate(root: &Path, configs: &Configs) -> Result<Vec<Finding>, S
 fn parent_settings(root: &Path) -> Result<Vec<Finding>, String> {
     let path = root.join(".codex/config.toml");
     if !path.is_file() {
-        return Ok(vec![Finding::new(
-            "model-settings",
-            ".codex/config.toml",
-            "missing-config",
-        )]);
+        return Ok(vec![Finding::new("model-settings", ".codex/config.toml", "missing-config")]);
     }
     let config = read_toml(&path)?;
     let mut findings = Vec::new();
@@ -180,10 +154,8 @@ mod reasoning_effort_tests {
             .parse::<toml_edit::DocumentMut>()
             .unwrap();
         let expected = "future_reasoning_mode";
-        let profile_id = registry_doc["role_profile_bindings"]["astra_persistent"]
-            .as_str()
-            .unwrap()
-            .to_owned();
+        let profile_id =
+            registry_doc["role_profile_bindings"]["astra_persistent"].as_str().unwrap().to_owned();
         let profile = registry_doc["model_profiles"]
             .as_array_of_tables_mut()
             .unwrap()
@@ -199,10 +171,7 @@ mod reasoning_effort_tests {
 
         let mut configs = load_configs(root).unwrap();
         assert_eq!(configs["astra_persistent"]["model"], "fixture-model");
-        assert_eq!(
-            configs["astra_persistent"]["model_reasoning_effort"],
-            expected
-        );
+        assert_eq!(configs["astra_persistent"]["model_reasoning_effort"], expected);
         let findings = evaluate(root, &configs).unwrap();
         assert!(findings.is_empty(), "{findings:?}");
 

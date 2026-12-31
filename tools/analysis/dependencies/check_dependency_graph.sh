@@ -7,8 +7,7 @@
 # upstream implementation ../../runtime/dispatch/agent-canon/src/source_dependency_graph.rs owns source parsing, canonical binding, and review export
 # upstream implementation ../../runtime/dispatch/agent-canon/src/runtime_boundary.rs owns external graph scratch and TSV publication
 # upstream implementation ./review_runtime.sh shares the external path boundary
-# downstream implementation ../../../tests/agent_tools/test_dependency_manifest_tools.py verifies shell report delivery
-# downstream implementation ../../../tests/agent_tools/test_dependency_graph_cycles.py verifies normalized full-topology SCC scope
+# downstream implementation ../../runtime/dispatch/agent-canon/tests/support/dependency_checks.rs verifies normalized full-topology SCC scope
 # @dependency-end
 set -euo pipefail
 

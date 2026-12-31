@@ -5,7 +5,7 @@
 // upstream implementation dependency_manifest.rs owns per-file dependency edge parsing and path diagnostics
 // downstream implementation main.rs exposes the check-dependency-headers command
 // upstream implementation path_resolution.rs owns case-sensitive surface matching
-// downstream implementation ../../../../../tests/agent_tools/test_check_dependency_headers.py verifies native CLI behavior
+// downstream implementation ../tests/support/dependency_checks.rs verifies native CLI behavior
 // @dependency-end
 
 use crate::dependency_manifest::{has_dependency_markers, parse_dependency_header};
@@ -71,11 +71,7 @@ pub fn run(args: &[String]) -> i32 {
 
     let mut findings = Vec::new();
     for requested in paths {
-        let path = if requested.is_absolute() {
-            requested
-        } else {
-            root.join(requested)
-        };
+        let path = if requested.is_absolute() { requested } else { root.join(requested) };
         if !should_check(&root, &path) {
             continue;
         }
@@ -135,13 +131,7 @@ impl Args {
                 continue;
             }
             if argument == "-h" || argument == "--help" {
-                return Ok(Self {
-                    root,
-                    changed,
-                    help: true,
-                    surfaces,
-                    paths: Vec::new(),
-                });
+                return Ok(Self { root, changed, help: true, surfaces, paths: Vec::new() });
             }
             if argument == "--changed" {
                 changed = true;
@@ -153,9 +143,8 @@ impl Args {
                 continue;
             }
             if argument == "--root" || argument == "--surface" {
-                let value = args
-                    .get(index + 1)
-                    .ok_or_else(|| format!("{argument} requires a value"))?;
+                let value =
+                    args.get(index + 1).ok_or_else(|| format!("{argument} requires a value"))?;
                 if value.starts_with('-') {
                     return Err(format!("{argument} requires a value"));
                 }
@@ -183,13 +172,7 @@ impl Args {
             paths.push(PathBuf::from(argument));
             index += 1;
         }
-        Ok(Self {
-            root,
-            changed,
-            help: false,
-            surfaces,
-            paths,
-        })
+        Ok(Self { root, changed, help: false, surfaces, paths })
     }
 }
 
@@ -210,9 +193,7 @@ fn resolve_root(root: &Path) -> PathBuf {
     let absolute = if root.is_absolute() {
         root.to_path_buf()
     } else {
-        std::env::current_dir()
-            .unwrap_or_else(|_| PathBuf::from("."))
-            .join(root)
+        std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")).join(root)
     };
     fs::canonicalize(&absolute).unwrap_or(absolute)
 }
@@ -248,10 +229,7 @@ fn load_registry(root: &Path) -> Result<Registry, String> {
         )
     })?;
     let document = text.parse::<DocumentMut>().map_err(|error| {
-        format!(
-            "dependency contract registry is invalid: {}: {error}",
-            path.display()
-        )
+        format!("dependency contract registry is invalid: {}: {error}", path.display())
     })?;
     if document.get("schema").and_then(|item| item.as_str())
         != Some("agent_canon.dependency_contract_kinds.v1")
@@ -298,11 +276,7 @@ fn load_registry(root: &Path) -> Result<Registry, String> {
                 .collect::<Vec<_>>()
         })
         .unwrap_or_default();
-    Ok(Registry {
-        path,
-        header_surfaces,
-        allowed_kinds,
-    })
+    Ok(Registry { path, header_surfaces, allowed_kinds })
 }
 
 fn valid_kind_token(value: &str) -> bool {
@@ -316,11 +290,10 @@ fn valid_kind_token(value: &str) -> bool {
 }
 
 fn git_lines(root: &Path, args: &[&str]) -> Result<Vec<String>, String> {
-    let output = Command::new("git")
-        .args(args)
-        .current_dir(root)
-        .output()
-        .map_err(|error| format!("dependency header path selection could not run git: {error}"))?;
+    let output =
+        Command::new("git").args(args).current_dir(root).output().map_err(|error| {
+            format!("dependency header path selection could not run git: {error}")
+        })?;
     if !output.status.success() {
         return Err(format!(
             "dependency header path selection git {} failed: {}",
@@ -336,16 +309,9 @@ fn git_lines(root: &Path, args: &[&str]) -> Result<Vec<String>, String> {
 }
 
 fn changed_paths(root: &Path) -> Result<Vec<PathBuf>, String> {
-    let changed = git_lines(
-        root,
-        &["diff", "--name-only", "--diff-filter=ACMRT", "HEAD", "--"],
-    )?;
+    let changed = git_lines(root, &["diff", "--name-only", "--diff-filter=ACMRT", "HEAD", "--"])?;
     let untracked = git_lines(root, &["ls-files", "--others", "--exclude-standard"])?;
-    Ok(changed
-        .into_iter()
-        .chain(untracked)
-        .map(PathBuf::from)
-        .collect())
+    Ok(changed.into_iter().chain(untracked).map(PathBuf::from).collect())
 }
 
 fn request_paths(
@@ -372,11 +338,7 @@ fn request_paths(
 
 fn repo_relative(root: &Path, path: &Path) -> String {
     let root_real = fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
-    let absolute = if path.is_absolute() {
-        path.to_path_buf()
-    } else {
-        root.join(path)
-    };
+    let absolute = if path.is_absolute() { path.to_path_buf() } else { root.join(path) };
     let path_real = fs::canonicalize(&absolute).unwrap_or(absolute);
     path_real
         .strip_prefix(root_real)
@@ -404,10 +366,7 @@ fn should_check(root: &Path, path: &Path) -> bool {
         return false;
     }
     let relative = repo_relative(root, path);
-    if SKIP_PREFIXES
-        .iter()
-        .any(|prefix| relative.starts_with(prefix))
-    {
+    if SKIP_PREFIXES.iter().any(|prefix| relative.starts_with(prefix)) {
         return false;
     }
     let suffix = path
@@ -431,12 +390,8 @@ fn is_non_owning_package_marker(path: &Path) -> bool {
     let Ok(text) = fs::read_to_string(path) else {
         return false;
     };
-    let meaningful = text
-        .lines()
-        .map(str::trim)
-        .filter(|line| !line.is_empty())
-        .collect::<Vec<_>>()
-        .join("\n");
+    let meaningful =
+        text.lines().map(str::trim).filter(|line| !line.is_empty()).collect::<Vec<_>>().join("\n");
     meaningful.is_empty() || meaningful == NON_OWNING_PACKAGE_MARKER
 }
 
@@ -444,24 +399,17 @@ fn canonical_source(root: &Path, path: &Path, relative: &str) -> Result<SourceTe
     let canonical_root = fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
     let candidate = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
     if !candidate.starts_with(&canonical_root) {
-        return Err(format!(
-            "{relative}: canonical dependency source escapes repository root"
-        ));
+        return Err(format!("{relative}: canonical dependency source escapes repository root"));
     }
     if !candidate.is_file() {
         return Err(format!("{relative}: dependency source is missing"));
     }
     if candidate.is_symlink() || is_binary(&candidate) {
-        return Err(format!(
-            "{relative}: dependency source is not readable text"
-        ));
+        return Err(format!("{relative}: dependency source is not readable text"));
     }
     let text = fs::read_to_string(&candidate)
         .map_err(|_| format!("{relative}: dependency source is not readable text"))?;
-    Ok(SourceText {
-        path: candidate,
-        text,
-    })
+    Ok(SourceText { path: candidate, text })
 }
 
 fn contract_kind_findings(
@@ -470,9 +418,7 @@ fn contract_kind_findings(
     allowed_kinds: &[String],
     registry_path: &Path,
 ) -> Vec<String> {
-    let mut kinds = entries
-        .iter()
-        .filter_map(|(_, line)| line.strip_prefix("contract "));
+    let mut kinds = entries.iter().filter_map(|(_, line)| line.strip_prefix("contract "));
     let (Some(contract_kind), None) = (kinds.next(), kinds.next()) else {
         return vec![format!(
             "{relative}: dependency manifest must contain exactly one contract line; fix: add 'contract <registered-kind>' after @dependency-start and choose the kind from {}",

@@ -18,6 +18,7 @@ use crate::docs::{
     contains_bytes, STATIC_SEED_FORBIDDEN_PREFIXES as STATIC_SEED_FORBIDDEN_CONTENT_PREFIXES,
 };
 use crate::entrypoint_composer::Composition;
+use crate::sha256_hex;
 use flate2::read::GzDecoder;
 use flate2::{Compression, GzBuilder};
 use regex::Regex;
@@ -70,18 +71,9 @@ fn bundle_error(message: impl Into<String>) -> TemplateBundleError {
     TemplateBundleError(message.into())
 }
 
-fn digest(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
-}
-
 fn valid_hex(value: &str, length: usize) -> bool {
     value.len() == length
-        && value
-            .bytes()
-            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+        && value.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
 
 fn json_bytes(value: &Value) -> BundleResult<Vec<u8>> {
@@ -129,10 +121,7 @@ struct GitSource {
 impl GitSource {
     fn open(root: &Path) -> BundleResult<Self> {
         let root = fs::canonicalize(root).map_err(|error| {
-            bundle_error(format!(
-                "canonicalize source root {}: {error}",
-                root.display()
-            ))
+            bundle_error(format!("canonicalize source root {}: {error}", root.display()))
         })?;
         let metadata = fs::symlink_metadata(&root).map_err(|error| {
             bundle_error(format!("inspect source root {}: {error}", root.display()))
@@ -204,9 +193,8 @@ impl GitSource {
             std::str::from_utf8(&output).map_err(|_| bundle_error("git tree path is not UTF-8"))?;
         let mut entries = BTreeMap::new();
         for record in output.split_terminator('\0') {
-            let (header, path) = record
-                .split_once('\t')
-                .ok_or_else(|| bundle_error("git tree entry is invalid"))?;
+            let (header, path) =
+                record.split_once('\t').ok_or_else(|| bundle_error("git tree entry is invalid"))?;
             let fields = header.split_ascii_whitespace().collect::<Vec<_>>();
             let [mode, object_type, object_id] = fields.as_slice() else {
                 return Err(bundle_error("git tree entry is invalid"));
@@ -232,10 +220,7 @@ impl GitSource {
             .tree_entries(commit)?
             .into_values()
             .filter(|entry| entry.object_type == "blob")
-            .map(|entry| TreeEntry {
-                path: entry.path,
-                mode: entry.mode,
-            })
+            .map(|entry| TreeEntry { path: entry.path, mode: entry.mode })
             .collect())
     }
 
@@ -252,7 +237,7 @@ impl GitSource {
         if document.get("profiles").and_then(Item::as_table).is_none() {
             return Err(bundle_error("template bundle profiles are missing"));
         }
-        Ok((document, digest(&raw)))
+        Ok((document, sha256_hex(&raw)))
     }
 
     fn roots(document: &DocumentMut, profile: &str) -> BundleResult<Vec<String>> {
@@ -261,19 +246,14 @@ impl GitSource {
             .and_then(Item::as_table)
             .and_then(|profiles| profiles.get(profile))
             .and_then(Item::as_table);
-        let Some(roots) = profile_item
-            .and_then(|profile| profile.get("roots"))
-            .and_then(Item::as_array)
+        let Some(roots) =
+            profile_item.and_then(|profile| profile.get("roots")).and_then(Item::as_array)
         else {
             return Err(bundle_error(format!("unknown template profile: {profile}")));
         };
         Ok(roots
             .iter()
-            .map(|root| {
-                root.as_str()
-                    .map(str::to_owned)
-                    .unwrap_or_else(|| root.to_string())
-            })
+            .map(|root| root.as_str().map(str::to_owned).unwrap_or_else(|| root.to_string()))
             .collect())
     }
 
@@ -322,15 +302,8 @@ const STATIC_SEED_FORBIDDEN_EXACT_PATHS: &[&str] = &[
     STATIC_SEED_PROVENANCE,
 ];
 const STATIC_SEED_FORBIDDEN_SECRET_SUFFIXES: &[&str] = &[".key", ".p12", ".pem"];
-const STATIC_SEED_FORBIDDEN_SECRET_COMPONENTS: &[&str] = &[
-    ".env",
-    "credentials",
-    "credential",
-    "private_key",
-    "secret",
-    "secrets",
-    "token",
-];
+const STATIC_SEED_FORBIDDEN_SECRET_COMPONENTS: &[&str] =
+    &[".env", "credentials", "credential", "private_key", "secret", "secrets", "token"];
 const STATIC_SEED_FORBIDDEN_CONTENT_MARKERS: &[&[u8]] = &[
     b"agent_canon_repo_ssh_key",
     b"agent_canon_repo_token",
@@ -378,16 +351,10 @@ const STATIC_SEED_FORBIDDEN_TOML_KEYS: &[&str] = &[
 
 fn validate_static_seed_relative_path(raw_path: &str) -> BundleResult<String> {
     if raw_path.is_empty() || raw_path.contains('\0') || raw_path.contains('\\') {
-        return Err(bundle_error(format!(
-            "invalid allowlisted path: {raw_path:?}"
-        )));
+        return Err(bundle_error(format!("invalid allowlisted path: {raw_path:?}")));
     }
-    if Path::new(raw_path)
-        .components()
-        .any(|part| !matches!(part, std::path::Component::Normal(_)))
-        || raw_path
-            .split('/')
-            .any(|part| part.is_empty() || matches!(part, "." | ".."))
+    if Path::new(raw_path).components().any(|part| !matches!(part, std::path::Component::Normal(_)))
+        || raw_path.split('/').any(|part| part.is_empty() || matches!(part, "." | ".."))
     {
         return Err(bundle_error(format!(
             "allowlisted path is not canonical and relative: {raw_path:?}"
@@ -398,24 +365,16 @@ fn validate_static_seed_relative_path(raw_path: &str) -> BundleResult<String> {
 
 fn validate_static_seed_path_surface(path: &str) -> BundleResult<()> {
     if STATIC_SEED_FORBIDDEN_EXACT_PATHS.contains(&path) {
-        return Err(bundle_error(format!(
-            "allowlisted path is a forbidden surface: {path}"
-        )));
+        return Err(bundle_error(format!("allowlisted path is a forbidden surface: {path}")));
     }
-    if STATIC_SEED_FORBIDDEN_PATH_PREFIXES
-        .iter()
-        .any(|prefix| Path::new(path).starts_with(prefix))
+    if STATIC_SEED_FORBIDDEN_PATH_PREFIXES.iter().any(|prefix| Path::new(path).starts_with(prefix))
     {
-        return Err(bundle_error(format!(
-            "allowlisted path is a forbidden surface: {path}"
-        )));
+        return Err(bundle_error(format!("allowlisted path is a forbidden surface: {path}")));
     }
     for component in path.split('/') {
         let lowered = component.to_lowercase();
         if STATIC_SEED_FORBIDDEN_SECRET_COMPONENTS.contains(&lowered.as_str())
-            || STATIC_SEED_FORBIDDEN_SECRET_SUFFIXES
-                .iter()
-                .any(|suffix| lowered.ends_with(suffix))
+            || STATIC_SEED_FORBIDDEN_SECRET_SUFFIXES.iter().any(|suffix| lowered.ends_with(suffix))
         {
             return Err(bundle_error(format!(
                 "allowlisted path may contain secret material: {path}"
@@ -427,9 +386,8 @@ fn validate_static_seed_path_surface(path: &str) -> BundleResult<()> {
 
 fn validate_static_seed_producer_path(path: &str, value: &str) -> BundleResult<()> {
     let lowered = value.to_lowercase();
-    if let Some(prefix) = STATIC_SEED_FORBIDDEN_CONTENT_PREFIXES
-        .iter()
-        .find(|prefix| lowered.contains(**prefix))
+    if let Some(prefix) =
+        STATIC_SEED_FORBIDDEN_CONTENT_PREFIXES.iter().find(|prefix| lowered.contains(**prefix))
     {
         return Err(bundle_error(format!(
             "allowlisted TOML contains forbidden producer prefix {prefix:?}: {path}"
@@ -448,9 +406,8 @@ fn parse_static_seed_toml(path: &str, content: &[u8]) -> BundleResult<DocumentMu
 fn validate_static_seed_content(path: &str, content: &[u8]) -> BundleResult<()> {
     let mut lowered = content.to_vec();
     lowered.make_ascii_lowercase();
-    if let Some(marker) = STATIC_SEED_FORBIDDEN_CONTENT_MARKERS
-        .iter()
-        .find(|marker| contains_bytes(&lowered, marker))
+    if let Some(marker) =
+        STATIC_SEED_FORBIDDEN_CONTENT_MARKERS.iter().find(|marker| contains_bytes(&lowered, marker))
     {
         let label = std::str::from_utf8(marker).unwrap_or("invalid marker");
         return Err(bundle_error(format!(
@@ -492,9 +449,7 @@ fn parse_static_seed_allowlist(content: &[u8]) -> BundleResult<Vec<String>> {
         ))
     })?;
     if allowlist.version.as_f64() != Some(1.0) && allowlist.version.as_bool() != Some(true) {
-        return Err(bundle_error(format!(
-            "{STATIC_SEED_ALLOWLIST} has unsupported version"
-        )));
+        return Err(bundle_error(format!("{STATIC_SEED_ALLOWLIST} has unsupported version")));
     }
     if allowlist.source_repository != STATIC_SEED_REPOSITORY {
         return Err(bundle_error(format!(
@@ -502,9 +457,7 @@ fn parse_static_seed_allowlist(content: &[u8]) -> BundleResult<Vec<String>> {
         )));
     }
     if allowlist.files.is_empty() {
-        return Err(bundle_error(format!(
-            "{STATIC_SEED_ALLOWLIST} files must not be empty"
-        )));
+        return Err(bundle_error(format!("{STATIC_SEED_ALLOWLIST} files must not be empty")));
     }
     let paths = allowlist
         .files
@@ -520,9 +473,7 @@ fn parse_static_seed_allowlist(content: &[u8]) -> BundleResult<Vec<String>> {
             None
         };
         if let Some(problem) = problem {
-            return Err(bundle_error(format!(
-                "{STATIC_SEED_ALLOWLIST} files {problem}"
-            )));
+            return Err(bundle_error(format!("{STATIC_SEED_ALLOWLIST} files {problem}")));
         }
     }
     Ok(paths)
@@ -561,16 +512,11 @@ fn validate_static_seed_codex_config(files: &Payload) -> BundleResult<()> {
         }
         referenced.insert(resolved);
     }
-    let exported_roles: BTreeSet<String> = files
-        .keys()
-        .filter(|path| path.starts_with(".codex/agents/"))
-        .cloned()
-        .collect();
+    let exported_roles: BTreeSet<String> =
+        files.keys().filter(|path| path.starts_with(".codex/agents/")).cloned().collect();
     if referenced != exported_roles {
         let missing: Vec<String> = exported_roles.difference(&referenced).cloned().collect();
-        return Err(bundle_error(format!(
-            "unreferenced Codex role files in seed: {missing:?}"
-        )));
+        return Err(bundle_error(format!("unreferenced Codex role files in seed: {missing:?}")));
     }
     Ok(())
 }
@@ -592,9 +538,7 @@ fn load_static_seed_plan_from_source(
     let source_commit = source.commit(source_ref)?;
     let tree = source.tree_entries(&source_commit)?;
     let allowlist_entry = tree.get(STATIC_SEED_ALLOWLIST).ok_or_else(|| {
-        bundle_error(format!(
-            "committed source does not contain {STATIC_SEED_ALLOWLIST}"
-        ))
+        bundle_error(format!("committed source does not contain {STATIC_SEED_ALLOWLIST}"))
     })?;
     if allowlist_entry.mode != "100644" || allowlist_entry.object_type != "blob" {
         return Err(bundle_error(format!(
@@ -607,9 +551,7 @@ fn load_static_seed_plan_from_source(
     for path in paths {
         validate_static_seed_path_surface(&path)?;
         let entry = tree.get(&path).ok_or_else(|| {
-            bundle_error(format!(
-                "allowlisted path is not tracked in source commit: {path}"
-            ))
+            bundle_error(format!("allowlisted path is not tracked in source commit: {path}"))
         })?;
         if entry.mode != "100644" || entry.object_type != "blob" {
             return Err(bundle_error(format!(
@@ -622,10 +564,7 @@ fn load_static_seed_plan_from_source(
         files.insert(path, content);
     }
     validate_static_seed_codex_config(&files)?;
-    Ok(StaticSeedPlan {
-        source_commit,
-        files,
-    })
+    Ok(StaticSeedPlan { source_commit, files })
 }
 
 fn set_static_seed_mode(path: &Path, mode: u32) -> BundleResult<()> {
@@ -647,11 +586,7 @@ fn write_static_seed_file(root: &Path, relative: &str, content: &[u8]) -> Bundle
     let path = root.join(relative);
     write_output_file(&path, content, 0o644)?;
     set_static_seed_mode(&path, 0o644)?;
-    for directory in path
-        .ancestors()
-        .skip(1)
-        .take_while(|dir| dir.starts_with(root))
-    {
+    for directory in path.ancestors().skip(1).take_while(|dir| dir.starts_with(root)) {
         set_static_seed_mode(directory, 0o755)?;
     }
     Ok(())
@@ -659,15 +594,11 @@ fn write_static_seed_file(root: &Path, relative: &str, content: &[u8]) -> Bundle
 
 fn require_missing_static_seed_destination(destination: &Path) -> BundleResult<()> {
     match fs::symlink_metadata(destination) {
-        Ok(_) => Err(bundle_error(format!(
-            "output already exists: {}",
-            destination.display()
-        ))),
+        Ok(_) => Err(bundle_error(format!("output already exists: {}", destination.display()))),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(bundle_error(format!(
-            "inspect output {}: {error}",
-            destination.display()
-        ))),
+        Err(error) => {
+            Err(bundle_error(format!("inspect output {}: {error}", destination.display())))
+        }
     }
 }
 
@@ -676,14 +607,10 @@ pub(crate) fn write_static_seed(plan: &StaticSeedPlan, output: &Path) -> BundleR
     let destination = canonicalize_allow_missing(&resolve_output(output)?)
         .map_err(|error| bundle_error(format!("resolve output: {error}")))?;
     require_missing_static_seed_destination(&destination)?;
-    let parent = destination
-        .parent()
-        .ok_or_else(|| bundle_error("output directory has no parent"))?;
+    let parent =
+        destination.parent().ok_or_else(|| bundle_error("output directory has no parent"))?;
     fs::create_dir_all(parent).map_err(|error| {
-        bundle_error(format!(
-            "create output parent {}: {error}",
-            parent.display()
-        ))
+        bundle_error(format!("create output parent {}: {error}", parent.display()))
     })?;
     let staged = tempfile::Builder::new()
         .prefix(".agent-canon-static-seed-")
@@ -697,11 +624,7 @@ pub(crate) fn write_static_seed(plan: &StaticSeedPlan, output: &Path) -> BundleR
         "source_commit": plan.source_commit,
         "source_repository": STATIC_SEED_REPOSITORY,
     });
-    write_static_seed_file(
-        staged.path(),
-        STATIC_SEED_PROVENANCE,
-        &json_bytes(&provenance)?,
-    )?;
+    write_static_seed_file(staged.path(), STATIC_SEED_PROVENANCE, &json_bytes(&provenance)?)?;
     require_missing_static_seed_destination(&destination)?;
     #[cfg(any(target_os = "linux", target_os = "macos", target_os = "redox"))]
     rustix::fs::renameat_with(
@@ -732,10 +655,7 @@ fn export_static_seed(source: &GitSource, source_ref: &str, output: &Path) -> Bu
 pub(crate) fn committed_tree_value(source_root: &Path, source_ref: &str) -> BundleResult<Value> {
     let source = GitSource::open(source_root)?;
     let source_commit = source.commit(source_ref)?;
-    let entries = source
-        .tree_entries(&source_commit)?
-        .into_values()
-        .collect::<Vec<_>>();
+    let entries = source.tree_entries(&source_commit)?.into_values().collect::<Vec<_>>();
     Ok(json!({
         "source_commit": source_commit,
         "entries": entries,
@@ -811,18 +731,14 @@ fn canonicalize_allow_missing(path: &Path) -> io::Result<PathBuf> {
 
 pub(crate) fn bundle_destination(root: &Path, relative: &str) -> BundleResult<PathBuf> {
     let parts = portable_relative(relative)?;
-    let destination = parts
-        .iter()
-        .fold(root.to_path_buf(), |path, part| path.join(part));
+    let destination = parts.iter().fold(root.to_path_buf(), |path, part| path.join(part));
     let canonical_root = canonicalize_allow_missing(root).map_err(|error| {
         bundle_error(format!("resolve bundle root {}: {error}", root.display()))
     })?;
     let resolved = canonicalize_allow_missing(&destination)
         .map_err(|error| bundle_error(format!("resolve bundle file {relative}: {error}")))?;
     if !resolved.starts_with(&canonical_root) {
-        return Err(bundle_error(format!(
-            "bundle file escapes output: {relative}"
-        )));
+        return Err(bundle_error(format!("bundle file escapes output: {relative}")));
     }
     Ok(destination)
 }
@@ -848,9 +764,7 @@ fn mode_number(mode: &str) -> u32 {
 }
 
 fn is_template_asset(path: &str, template_roots: &[String]) -> bool {
-    template_roots
-        .iter()
-        .any(|root| path == root || path.starts_with(&format!("{root}/")))
+    template_roots.iter().any(|root| path == root || path.starts_with(&format!("{root}/")))
 }
 
 fn regex(pattern: &'static str) -> Regex {
@@ -927,11 +841,7 @@ fn markdown_destinations(text: &str) -> BundleResult<Vec<MarkdownDestination>> {
             continue;
         }
         if let Some(marker) = fence_start.captures(line) {
-            let delimiter = marker
-                .get(1)
-                .expect("capture is present")
-                .as_str()
-                .as_bytes();
+            let delimiter = marker.get(1).expect("capture is present").as_str().as_bytes();
             let current = (delimiter[0], delimiter.len());
             match fence {
                 None => fence = Some(current),
@@ -1017,12 +927,7 @@ fn split_target(target: &str) -> ParsedTarget<'_> {
                 .bytes()
                 .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'+' | b'.' | b'-'))
     });
-    ParsedTarget {
-        path,
-        query,
-        fragment,
-        is_external: scheme || target.starts_with("//"),
-    }
+    ParsedTarget { path, query, fragment, is_external: scheme || target.starts_with("//") }
 }
 
 fn percent_unquote(path: &str) -> String {
@@ -1093,9 +998,7 @@ fn local_resource(source: &str, target: &str) -> BundleResult<Option<String>> {
     let unescaped = unescape_markdown_path(parsed.path);
     let path = percent_unquote(&unescaped);
     if path.starts_with('/') {
-        return Err(bundle_error(format!(
-            "Markdown resource escapes source: {source}: {target}"
-        )));
+        return Err(bundle_error(format!("Markdown resource escapes source: {source}: {target}")));
     }
     let mut pieces = source
         .rsplit_once('/')
@@ -1104,45 +1007,32 @@ fn local_resource(source: &str, target: &str) -> BundleResult<Option<String>> {
     pieces.extend(path.split('/').map(str::to_owned));
     let resolved = normalize_posix(pieces);
     if resolved == ".." || resolved.starts_with("../") {
-        return Err(bundle_error(format!(
-            "Markdown resource escapes source: {source}: {target}"
-        )));
+        return Err(bundle_error(format!("Markdown resource escapes source: {source}: {target}")));
     }
     Ok(Some(resolved))
 }
 
 fn codex_document_resource(path: &str) -> bool {
-    matches!(
-        path,
-        "README.md" | "PHILOSOPHY.md" | "CONTAINER_OPERATIONS.md"
-    ) || (["agents/", "documents/", "references/", "assets/"]
-        .iter()
-        .any(|prefix| path.starts_with(prefix))
-        && !path.starts_with("documents/notes/")
-        && !path.split('/').any(|component| component.starts_with('.')))
+    matches!(path, "README.md" | "PHILOSOPHY.md" | "CONTAINER_OPERATIONS.md")
+        || (["agents/", "documents/", "references/", "assets/"]
+            .iter()
+            .any(|prefix| path.starts_with(prefix))
+            && !path.starts_with("documents/notes/")
+            && !path.split('/').any(|component| component.starts_with('.')))
 }
 
 fn codex_template_roots(manifest: &DocumentMut) -> Vec<String> {
-    [
-        "agent-artifacts",
-        "document-artifacts",
-        "code-scaffold",
-        "experiment-scaffold",
-    ]
-    .into_iter()
-    .flat_map(|profile| {
-        manifest["profiles"]
-            .get(profile)
-            .and_then(|item| item.get("roots"))
-            .and_then(Item::as_array)
-            .into_iter()
-            .flat_map(|roots| {
-                roots
-                    .iter()
-                    .filter_map(|root| root.as_str().map(str::to_owned))
-            })
-    })
-    .collect()
+    ["agent-artifacts", "document-artifacts", "code-scaffold", "experiment-scaffold"]
+        .into_iter()
+        .flat_map(|profile| {
+            manifest["profiles"]
+                .get(profile)
+                .and_then(|item| item.get("roots"))
+                .and_then(Item::as_array)
+                .into_iter()
+                .flat_map(|roots| roots.iter().filter_map(|root| root.as_str().map(str::to_owned)))
+        })
+        .collect()
 }
 
 fn codex_user_entries(
@@ -1152,10 +1042,8 @@ fn codex_user_entries(
     inventory: &BTreeMap<String, String>,
     template_roots: &[String],
 ) -> BundleResult<Vec<TreeEntry>> {
-    let mut selected = entries
-        .into_iter()
-        .map(|entry| (entry.path.clone(), entry))
-        .collect::<BTreeMap<_, _>>();
+    let mut selected =
+        entries.into_iter().map(|entry| (entry.path.clone(), entry)).collect::<BTreeMap<_, _>>();
     let mut pending = selected.keys().cloned().collect::<Vec<_>>();
     let mut visited = BTreeSet::new();
     while let Some(path) = pending.pop() {
@@ -1207,17 +1095,12 @@ fn codex_user_entries(
             };
             for (resource, mode) in resources {
                 if !mode_is_regular(mode) {
-                    return Err(bundle_error(format!(
-                        "unsafe Markdown resource: {resource}"
-                    )));
+                    return Err(bundle_error(format!("unsafe Markdown resource: {resource}")));
                 }
                 if !selected.contains_key(resource) {
                     selected.insert(
                         resource.clone(),
-                        TreeEntry {
-                            path: resource.clone(),
-                            mode: mode.clone(),
-                        },
+                        TreeEntry { path: resource.clone(), mode: mode.clone() },
                     );
                     pending.push(resource.clone());
                 }
@@ -1240,19 +1123,10 @@ fn percent_quote(path: &str) -> String {
 }
 
 fn posix_relative(target: &str, base: &str) -> String {
-    let target_parts = target
-        .split('/')
-        .filter(|part| !part.is_empty())
-        .collect::<Vec<_>>();
-    let base_parts = base
-        .split('/')
-        .filter(|part| !part.is_empty())
-        .collect::<Vec<_>>();
-    let common = target_parts
-        .iter()
-        .zip(&base_parts)
-        .take_while(|(left, right)| left == right)
-        .count();
+    let target_parts = target.split('/').filter(|part| !part.is_empty()).collect::<Vec<_>>();
+    let base_parts = base.split('/').filter(|part| !part.is_empty()).collect::<Vec<_>>();
+    let common =
+        target_parts.iter().zip(&base_parts).take_while(|(left, right)| left == right).count();
     let mut result = vec![".."; base_parts.len() - common];
     result.extend(target_parts[common..].iter().copied());
     if result.is_empty() {
@@ -1284,10 +1158,7 @@ fn codex_markdown(
     }
     let mut destinations = markdown_destinations(&text)?;
     destinations.reverse();
-    let destination_parent = destination
-        .rsplit_once('/')
-        .map(|(parent, _)| parent)
-        .unwrap_or("");
+    let destination_parent = destination.rsplit_once('/').map(|(parent, _)| parent).unwrap_or("");
     for reference in destinations {
         let Some(resource) = local_resource(source, &reference.target)? else {
             continue;
@@ -1305,28 +1176,17 @@ fn codex_markdown(
         {
             percent_quote(&posix_relative(&resource, destination_parent))
         } else {
-            let kind = if links.source_paths.contains_key(&resource) {
-                "blob"
-            } else {
-                "tree"
-            };
+            let kind = if links.source_paths.contains_key(&resource) { "blob" } else { "tree" };
             let path = if resource == "." {
                 String::new()
             } else {
                 format!("/{}", percent_quote(&resource))
             };
-            format!(
-                "https://github.com/{STATIC_SEED_REPOSITORY}/{kind}/{}{path}",
-                links.commit
-            )
+            format!("https://github.com/{STATIC_SEED_REPOSITORY}/{kind}/{}{path}", links.commit)
         };
         let replacement = format!(
             "{address}{}{}",
-            if parsed.query.is_empty() {
-                String::new()
-            } else {
-                format!("?{}", parsed.query)
-            },
+            if parsed.query.is_empty() { String::new() } else { format!("?{}", parsed.query) },
             if parsed.fragment.is_empty() {
                 String::new()
             } else {
@@ -1340,23 +1200,17 @@ fn codex_markdown(
 
 fn codex_skill_frontmatter(content: &[u8], skill: &str) -> BundleResult<Vec<u8>> {
     let content = std::str::from_utf8(content).map_err(|_| {
-        bundle_error(format!(
-            "generated Codex skill frontmatter is not UTF-8: {skill}"
-        ))
+        bundle_error(format!("generated Codex skill frontmatter is not UTF-8: {skill}"))
     })?;
     let frontmatter = regex(r"(?s)\A---\r?\n.*?\r?\n---\r?\n")
         .find(content)
         .ok_or_else(|| {
-            bundle_error(format!(
-                "generated Codex skill frontmatter is invalid: {skill}"
-            ))
+            bundle_error(format!("generated Codex skill frontmatter is invalid: {skill}"))
         })?
         .as_str();
     let name = format!("name: {skill}");
     if frontmatter.lines().filter(|line| *line == name).count() != 1 {
-        return Err(bundle_error(format!(
-            "generated Codex skill name differs: {skill}"
-        )));
+        return Err(bundle_error(format!("generated Codex skill name differs: {skill}")));
     }
     Ok(frontmatter.as_bytes().to_vec())
 }
@@ -1367,11 +1221,13 @@ fn codex_install_files<'a>(agents: impl Iterator<Item = &'a str>) -> Vec<Value> 
         "bundle_path": "guidance/AGENTS.md",
         "destination": "codex/AGENTS.md",
     })];
-    files.extend(agents.map(|path| json!({
-        "component": "agent",
-        "bundle_path": path,
-        "destination": format!("codex/{path}"),
-    })));
+    files.extend(agents.map(|path| {
+        json!({
+            "component": "agent",
+            "bundle_path": path,
+            "destination": format!("codex/{path}"),
+        })
+    }));
     files.sort_by(|a, b| a["destination"].as_str().cmp(&b["destination"].as_str()));
     files
 }
@@ -1389,26 +1245,16 @@ fn codex_user_payload(
     let mut root_guidance = None;
     let mut skill_frontmatter = BTreeMap::<String, Vec<u8>>::new();
     let mut canonical_skills = BTreeMap::<String, Vec<u8>>::new();
-    let source_paths = entries
-        .iter()
-        .map(|entry| entry.path.clone())
-        .collect::<BTreeSet<_>>();
+    let source_paths = entries.iter().map(|entry| entry.path.clone()).collect::<BTreeSet<_>>();
     if source_paths.contains(CODEX_USER_MANIFEST) {
         return Err(bundle_error(format!(
             "Codex generated path collides with source: {CODEX_USER_MANIFEST}"
         )));
     }
-    let local_paths = source_paths
-        .iter()
-        .filter(|path| !path.starts_with(".codex/"))
-        .cloned()
-        .collect();
-    let links = CodexLinks {
-        commit,
-        source_paths: inventory,
-        local_paths: &local_paths,
-        template_roots,
-    };
+    let local_paths =
+        source_paths.iter().filter(|path| !path.starts_with(".codex/")).cloned().collect();
+    let links =
+        CodexLinks { commit, source_paths: inventory, local_paths: &local_paths, template_roots };
     let project = |path: &str,
                    content: Vec<u8>,
                    mode: &str,
@@ -1416,9 +1262,7 @@ fn codex_user_payload(
                    payload_modes: &mut PayloadModes|
      -> BundleResult<()> {
         if source_paths.contains(path) || payload.contains_key(path) {
-            return Err(bundle_error(format!(
-                "Codex generated path collides with source: {path}"
-            )));
+            return Err(bundle_error(format!("Codex generated path collides with source: {path}")));
         }
         payload.insert(path.to_owned(), content);
         payload_modes.insert(path.to_owned(), mode.to_owned());
@@ -1450,37 +1294,22 @@ fn codex_user_payload(
         if entry.path.starts_with(".codex/agents/") {
             let filename = entry.path.rsplit('/').next().unwrap_or_default();
             if entry.path.matches('/').count() != 2 || !filename.ends_with(".toml") {
-                return Err(bundle_error(
-                    "Codex bundle agent source is not a direct TOML child",
-                ));
+                return Err(bundle_error("Codex bundle agent source is not a direct TOML child"));
             }
             let destination = format!("agents/agent-canon-{filename}");
-            project(
-                &destination,
-                content,
-                &entry.mode,
-                &mut payload,
-                &mut payload_modes,
-            )?;
+            project(&destination, content, &entry.mode, &mut payload, &mut payload_modes)?;
             agent_paths.push(destination);
             continue;
         }
         if entry.path.starts_with(".codex/personal/skills/") {
-            let relative = entry
-                .path
-                .strip_prefix(".codex/personal/skills/")
-                .unwrap_or_default();
+            let relative = entry.path.strip_prefix(".codex/personal/skills/").unwrap_or_default();
             let parts = relative.split('/').collect::<Vec<_>>();
             if parts.len() != 2 || parts[1] != "SKILL.md" {
-                return Err(bundle_error(
-                    "Codex skill materialization is not one-file scoped",
-                ));
+                return Err(bundle_error("Codex skill materialization is not one-file scoped"));
             }
             let skill = parts[0];
             if skill_frontmatter.contains_key(skill) {
-                return Err(bundle_error(format!(
-                    "Codex skill view is duplicated: {skill}"
-                )));
+                return Err(bundle_error(format!("Codex skill view is duplicated: {skill}")));
             }
             skill_frontmatter.insert(skill.to_owned(), codex_skill_frontmatter(&content, skill)?);
             continue;
@@ -1501,39 +1330,24 @@ fn codex_user_payload(
     if skill_frontmatter.keys().collect::<BTreeSet<_>>()
         != canonical_skills.keys().collect::<BTreeSet<_>>()
     {
-        return Err(bundle_error(
-            "Codex skill views and canonical owners differ",
-        ));
+        return Err(bundle_error("Codex skill views and canonical owners differ"));
     }
     for (skill, frontmatter) in &skill_frontmatter {
         let destination = format!("skills/{skill}/SKILL.md");
         let canonical = canonical_skills
             .get(skill)
             .ok_or_else(|| bundle_error("Codex skill views and canonical owners differ"))?;
-        let body = codex_markdown(
-            &format!("agents/skills/{skill}.md"),
-            &destination,
-            canonical,
-            &links,
-        )?;
+        let body =
+            codex_markdown(&format!("agents/skills/{skill}.md"), &destination, canonical, &links)?;
         let mut output = frontmatter.clone();
         output.push(b'\n');
         output.extend_from_slice(&body);
-        project(
-            &destination,
-            output,
-            "100644",
-            &mut payload,
-            &mut payload_modes,
-        )?;
+        project(&destination, output, "100644", &mut payload, &mut payload_modes)?;
     }
     let root_guidance =
         root_guidance.ok_or_else(|| bundle_error("portable common ROOT_AGENTS.md is missing"))?;
-    let composition = Composition {
-        source_commit: commit.to_owned(),
-        base: root_guidance,
-        specific: Vec::new(),
-    };
+    let composition =
+        Composition { source_commit: commit.to_owned(), base: root_guidance, specific: Vec::new() };
     project(
         "guidance/AGENTS.md",
         composition.render(),
@@ -1600,11 +1414,7 @@ fn codex_user_bundle_digest(
         );
         digest.update([0]);
     }
-    Ok(digest
-        .finalize()
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect())
+    Ok(digest.finalize().iter().map(|byte| format!("{byte:02x}")).collect())
 }
 
 fn bundle_identity_for(
@@ -1618,11 +1428,8 @@ fn bundle_identity_for(
     let mut entries = entries_for_roots(source, &commit, &roots)?;
     let mut codex_sources = None;
     if profile == CODEX_USER_PROFILE {
-        let inventory = source
-            .entries(&commit)?
-            .into_iter()
-            .map(|entry| (entry.path, entry.mode))
-            .collect();
+        let inventory =
+            source.entries(&commit)?.into_iter().map(|entry| (entry.path, entry.mode)).collect();
         let template_roots = codex_template_roots(&manifest);
         entries = codex_user_entries(source, &commit, entries, &inventory, &template_roots)?;
         codex_sources = Some((inventory, template_roots));
@@ -1643,11 +1450,8 @@ fn bundle_identity_for(
         hasher.update(Sha256::digest(&content));
         hasher.update([0]);
     }
-    let source_bundle_digest = hasher
-        .finalize()
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect::<String>();
+    let source_bundle_digest =
+        hasher.finalize().iter().map(|byte| format!("{byte:02x}")).collect::<String>();
     let mut payload = Payload::new();
     let mut payload_modes = PayloadModes::new();
     let mut install_files = Vec::new();
@@ -1685,14 +1489,7 @@ fn bundle_identity_for(
             "paths": entries.iter().map(|entry| entry.path.clone()).collect::<Vec<_>>(),
         })
     };
-    Ok(BundleIdentityWork {
-        identity,
-        commit,
-        entries,
-        payload,
-        payload_modes,
-        install_files,
-    })
+    Ok(BundleIdentityWork { identity, commit, entries, payload, payload_modes, install_files })
 }
 
 /// Return the source-commit-bound identity for one declared template profile.
@@ -1729,9 +1526,7 @@ fn ensure_fresh_output(output: &Path, source_root: &Path, label: &str) -> Bundle
     let resolved = canonicalize_allow_missing(&output)
         .map_err(|error| bundle_error(format!("resolve {label}: {error}")))?;
     if resolved == source || resolved.starts_with(&source) {
-        return Err(bundle_error(format!(
-            "{label} must be outside AgentCanon source"
-        )));
+        return Err(bundle_error(format!("{label} must be outside AgentCanon source")));
     }
     match fs::symlink_metadata(&output) {
         Ok(metadata) if metadata.file_type().is_symlink() => {
@@ -1780,9 +1575,7 @@ fn authorize_runtime_output(
                 Ok(_) => {}
                 Err(error) if error.kind() == io::ErrorKind::NotFound => {}
                 Err(error) => {
-                    return Err(bundle_error(format!(
-                        "{label} is missing or unsafe: {error}"
-                    )));
+                    return Err(bundle_error(format!("{label} is missing or unsafe: {error}")));
                 }
             }
         }
@@ -1811,10 +1604,7 @@ pub(crate) fn write_output_file(path: &Path, bytes: &[u8], _mode: u32) -> Bundle
         .parent()
         .ok_or_else(|| bundle_error(format!("output file has no parent: {}", path.display())))?;
     fs::create_dir_all(parent).map_err(|error| {
-        bundle_error(format!(
-            "create output directory {}: {error}",
-            parent.display()
-        ))
+        bundle_error(format!("create output directory {}: {error}", parent.display()))
     })?;
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
@@ -1833,10 +1623,9 @@ pub(crate) fn write_output_file(path: &Path, bytes: &[u8], _mode: u32) -> Bundle
     #[cfg(unix)]
     if _mode == 0o755 {
         use std::os::unix::fs::PermissionsExt;
-        file.set_permissions(fs::Permissions::from_mode(_mode))
-            .map_err(|error| {
-                bundle_error(format!("set output mode {}: {error}", path.display()))
-            })?;
+        file.set_permissions(fs::Permissions::from_mode(_mode)).map_err(|error| {
+            bundle_error(format!("set output mode {}: {error}", path.display()))
+        })?;
     }
     Ok(())
 }
@@ -1847,25 +1636,18 @@ fn write_profile_export(
     work: &BundleIdentityWork,
 ) -> BundleResult<()> {
     fs::create_dir_all(output).map_err(|error| {
-        bundle_error(format!(
-            "create output directory {}: {error}",
-            output.display()
-        ))
+        bundle_error(format!("create output directory {}: {error}", output.display()))
     })?;
     if work.identity.get("profile").and_then(Value::as_str) == Some(CODEX_USER_PROFILE) {
         for (path, content) in &work.payload {
             let destination = bundle_destination(output, path)?;
-            let mode = work
-                .payload_modes
-                .get(path)
-                .map(String::as_str)
-                .unwrap_or("100644");
+            let mode = work.payload_modes.get(path).map(String::as_str).unwrap_or("100644");
             write_output_file(&destination, content, mode_number(mode))?;
         }
         let files = work
             .payload
             .iter()
-            .map(|(path, content)| json!({"path": path, "sha256": digest(content)}))
+            .map(|(path, content)| json!({"path": path, "sha256": sha256_hex(content)}))
             .collect::<Vec<_>>();
         let manifest = json!({
             "schema": CODEX_USER_SCHEMA,
@@ -1879,19 +1661,11 @@ fn write_profile_export(
             "files": files,
             "install_files": work.install_files,
         });
-        write_output_file(
-            &output.join(CODEX_USER_MANIFEST),
-            &json_bytes(&manifest)?,
-            0o644,
-        )?;
+        write_output_file(&output.join(CODEX_USER_MANIFEST), &json_bytes(&manifest)?, 0o644)?;
     } else {
         for entry in &work.entries {
             let destination = bundle_destination(output, &entry.path)?;
-            write_output_file(
-                &destination,
-                &source.blob(&work.commit, &entry.path)?,
-                0o644,
-            )?;
+            write_output_file(&destination, &source.blob(&work.commit, &entry.path)?, 0o644)?;
         }
         let provenance = json_identity_with_output(&work.identity, output);
         write_output_file(
@@ -1989,9 +1763,7 @@ pub(crate) fn verify_codex_user_bundle(root: &Path) -> BundleResult<Value> {
     let manifest_metadata = fs::symlink_metadata(&manifest_path)
         .map_err(|_| bundle_error("Codex user bundle manifest is missing or unsafe"))?;
     if manifest_metadata.file_type().is_symlink() || !manifest_metadata.is_file() {
-        return Err(bundle_error(
-            "Codex user bundle manifest is missing or unsafe",
-        ));
+        return Err(bundle_error("Codex user bundle manifest is missing or unsafe"));
     }
     let manifest_bytes = fs::read(&manifest_path)
         .map_err(|_| bundle_error("Codex user bundle manifest is invalid"))?;
@@ -2001,30 +1773,15 @@ pub(crate) fn verify_codex_user_bundle(root: &Path) -> BundleResult<Value> {
         || manifest.get("version").and_then(Value::as_i64) != Some(1)
         || manifest.get("profile").and_then(Value::as_str) != Some(CODEX_USER_PROFILE)
     {
-        return Err(bundle_error(
-            "Codex user bundle schema or profile is invalid",
-        ));
+        return Err(bundle_error("Codex user bundle schema or profile is invalid"));
     }
-    let source_commit = manifest
-        .get("source_commit")
-        .and_then(Value::as_str)
-        .unwrap_or_default();
-    let source_tree = manifest
-        .get("source_tree")
-        .and_then(Value::as_str)
-        .unwrap_or_default();
-    let bundle_digest = manifest
-        .get("bundle_digest")
-        .and_then(Value::as_str)
-        .unwrap_or_default();
-    let source_bundle_digest = manifest
-        .get("source_bundle_digest")
-        .and_then(Value::as_str)
-        .unwrap_or_default();
-    let manifest_digest = manifest
-        .get("manifest_digest")
-        .and_then(Value::as_str)
-        .unwrap_or_default();
+    let source_commit = manifest.get("source_commit").and_then(Value::as_str).unwrap_or_default();
+    let source_tree = manifest.get("source_tree").and_then(Value::as_str).unwrap_or_default();
+    let bundle_digest = manifest.get("bundle_digest").and_then(Value::as_str).unwrap_or_default();
+    let source_bundle_digest =
+        manifest.get("source_bundle_digest").and_then(Value::as_str).unwrap_or_default();
+    let manifest_digest =
+        manifest.get("manifest_digest").and_then(Value::as_str).unwrap_or_default();
     if !valid_hex(source_commit, HEX_40)
         || !valid_hex(source_tree, HEX_40)
         || !valid_hex(bundle_digest, HEX_64)
@@ -2055,9 +1812,7 @@ pub(crate) fn verify_codex_user_bundle(root: &Path) -> BundleResult<Value> {
     let mut actual = BTreeSet::new();
     recursive_bundle_files(&root, &root, &mut actual)?;
     if actual != listed {
-        return Err(bundle_error(
-            "Codex user bundle files differ from its manifest",
-        ));
+        return Err(bundle_error("Codex user bundle files differ from its manifest"));
     }
     const REQUIRED: [&str; 6] = [
         "bootstrap.sh",
@@ -2068,31 +1823,21 @@ pub(crate) fn verify_codex_user_bundle(root: &Path) -> BundleResult<Value> {
         "guidance/AGENTS.md",
     ];
     if REQUIRED.iter().any(|path| !listed.contains(*path)) {
-        return Err(bundle_error(
-            "Codex user bundle is missing required runtime files",
-        ));
+        return Err(bundle_error("Codex user bundle is missing required runtime files"));
     }
-    let agents = listed.iter().map(String::as_str).filter(|path| {
-        path.starts_with("agents/agent-canon-") && path.ends_with(".toml")
-    });
+    let agents = listed
+        .iter()
+        .map(String::as_str)
+        .filter(|path| path.starts_with("agents/agent-canon-") && path.ends_with(".toml"));
     let expected = codex_install_files(agents);
     let mut seen_destinations = BTreeSet::new();
     for row in installs {
         if !exact_keys(row, &["component", "bundle_path", "destination"]) {
             return Err(bundle_error("Codex user bundle install record is invalid"));
         }
-        let component = row
-            .get("component")
-            .and_then(Value::as_str)
-            .unwrap_or_default();
-        let bundle_path = row
-            .get("bundle_path")
-            .and_then(Value::as_str)
-            .unwrap_or_default();
-        let destination = row
-            .get("destination")
-            .and_then(Value::as_str)
-            .unwrap_or_default();
+        let component = row.get("component").and_then(Value::as_str).unwrap_or_default();
+        let bundle_path = row.get("bundle_path").and_then(Value::as_str).unwrap_or_default();
+        let destination = row.get("destination").and_then(Value::as_str).unwrap_or_default();
         if !matches!(component, "agent" | "guidance")
             || !listed.contains(bundle_path)
             || destination
@@ -2102,9 +1847,8 @@ pub(crate) fn verify_codex_user_bundle(root: &Path) -> BundleResult<Value> {
         {
             return Err(bundle_error("Codex user bundle install record is invalid"));
         }
-        let entry = expected.binary_search_by(|item| {
-            item["destination"].as_str().cmp(&Some(destination))
-        });
+        let entry =
+            expected.binary_search_by(|item| item["destination"].as_str().cmp(&Some(destination)));
         if !entry.is_ok_and(|index| &expected[index] == row)
             || bundle_path.matches('/').count() != 1
         {
@@ -2116,21 +1860,16 @@ pub(crate) fn verify_codex_user_bundle(root: &Path) -> BundleResult<Value> {
         }
     }
     if installs.len() != expected.len() {
-        return Err(bundle_error(
-            "Codex user bundle install projection is incomplete",
-        ));
+        return Err(bundle_error("Codex user bundle install projection is incomplete"));
     }
     let mut normalized = manifest;
     normalized["install_files"] = Value::Array(expected);
     Ok(normalized)
 }
 
-
 fn package_component(value: &str) -> bool {
     let mut bytes = value.bytes();
-    bytes
-        .next()
-        .is_some_and(|first| first.is_ascii_alphanumeric())
+    bytes.next().is_some_and(|first| first.is_ascii_alphanumeric())
         && bytes
             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'+' | b'-'))
 }
@@ -2194,9 +1933,7 @@ pub(crate) fn native_release_version(source_root: &Path, source_ref: &str) -> Bu
         let shallow =
             source.git(&["rev-parse".to_owned(), "--is-shallow-repository".to_owned()])?;
         if shallow.trim_ascii() == b"true" {
-            return Err(bundle_error(
-                "native release baseline needs complete source history",
-            ));
+            return Err(bundle_error("native release baseline needs complete source history"));
         }
         let changes = String::from_utf8(source.git(&[
             "log".to_owned(),
@@ -2246,20 +1983,12 @@ fn native_layout(
     if entries.iter().any(|entry| !mode_is_regular(&entry.mode)) {
         return Err(bundle_error("native CLI resources must be regular files"));
     }
-    let layout = profile
-        .get("layout")
-        .and_then(Item::as_table)
-        .ok_or_else(|| {
-            bundle_error("native CLI package layout must cover its declared resources")
-        })?;
-    let declared = entries
-        .iter()
-        .map(|entry| entry.path.clone())
-        .collect::<BTreeSet<_>>();
+    let layout = profile.get("layout").and_then(Item::as_table).ok_or_else(|| {
+        bundle_error("native CLI package layout must cover its declared resources")
+    })?;
+    let declared = entries.iter().map(|entry| entry.path.clone()).collect::<BTreeSet<_>>();
     if layout.len() != declared.len() || layout.iter().any(|(path, _)| !declared.contains(path)) {
-        return Err(bundle_error(
-            "native CLI package layout must cover its declared resources",
-        ));
+        return Err(bundle_error("native CLI package layout must cover its declared resources"));
     }
     let mut destinations = BTreeMap::new();
     let mut seen = BTreeSet::new();
@@ -2271,9 +2000,7 @@ fn native_layout(
             .map_err(|_| bundle_error("native CLI package layout contains an unsafe path"))?;
         let relative = parts.join("/");
         if !seen.insert(relative.clone()) {
-            return Err(bundle_error(
-                "native CLI package layout contains duplicate destinations",
-            ));
+            return Err(bundle_error("native CLI package layout contains duplicate destinations"));
         }
         destinations.insert(source_path.to_owned(), relative);
     }
@@ -2284,9 +2011,7 @@ fn native_tar_bytes(
     root_name: &str,
     payload: &BTreeMap<String, (Vec<u8>, u32)>,
 ) -> BundleResult<Vec<u8>> {
-    let encoder = GzBuilder::new()
-        .mtime(0)
-        .write(Vec::new(), Compression::best());
+    let encoder = GzBuilder::new().mtime(0).write(Vec::new(), Compression::best());
     let mut archive = TarBuilder::new(encoder);
     for (relative, (content, mode)) in payload {
         let mut header = TarHeader::new_ustar();
@@ -2310,9 +2035,7 @@ fn native_tar_bytes(
     let encoder = archive
         .into_inner()
         .map_err(|error| bundle_error(format!("finish native tar archive: {error}")))?;
-    encoder
-        .finish()
-        .map_err(|error| bundle_error(format!("finish native gzip stream: {error}")))
+    encoder.finish().map_err(|error| bundle_error(format!("finish native gzip stream: {error}")))
 }
 
 fn native_zip_bytes(
@@ -2376,33 +2099,22 @@ pub(crate) fn package_native_cli_at(
     let layout = native_layout(&source, &commit, &manifest)?;
     let mut payload = BTreeMap::<String, (Vec<u8>, u32)>::new();
     for (source_path, destination) in &layout {
-        payload.insert(
-            destination.clone(),
-            (source.blob(&commit, source_path)?, 0o644),
-        );
+        payload.insert(destination.clone(), (source.blob(&commit, source_path)?, 0o644));
     }
     let version = native_release_version(&source.root, &commit)?;
-    let binary_name = if target.ends_with("-windows-msvc") {
-        "agent-canon.exe"
-    } else {
-        "agent-canon"
-    };
+    let binary_name =
+        if target.ends_with("-windows-msvc") { "agent-canon.exe" } else { "agent-canon" };
     let binary_path = format!("bin/{binary_name}");
     payload.insert(
         binary_path.clone(),
-        (
-            fs::read(&binary).map_err(|error| bundle_error(error.to_string()))?,
-            0o755,
-        ),
+        (fs::read(&binary).map_err(|error| bundle_error(error.to_string()))?, 0o755),
     );
     let mut provenance_files = payload
         .iter()
-        .map(|(path, (content, _))| json!({"path": path, "sha256": digest(content)}))
+        .map(|(path, (content, _))| json!({"path": path, "sha256": sha256_hex(content)}))
         .collect::<Vec<_>>();
     provenance_files.sort_by(|left, right| {
-        left.get("path")
-            .and_then(Value::as_str)
-            .cmp(&right.get("path").and_then(Value::as_str))
+        left.get("path").and_then(Value::as_str).cmp(&right.get("path").and_then(Value::as_str))
     });
     let provenance = json!({
         "schema": NATIVE_CLI_SCHEMA,
@@ -2415,18 +2127,12 @@ pub(crate) fn package_native_cli_at(
         "files": provenance_files,
     });
     let provenance_path = "share/agent-canon/provenance.json";
-    payload.insert(
-        provenance_path.to_owned(),
-        (json_bytes(&provenance)?, 0o644),
-    );
+    payload.insert(provenance_path.to_owned(), (json_bytes(&provenance)?, 0o644));
     let sums = payload
         .iter()
-        .map(|(path, (content, _))| format!("{}  {path}\n", digest(content)))
+        .map(|(path, (content, _))| format!("{}  {path}\n", sha256_hex(content)))
         .collect::<String>();
-    payload.insert(
-        "share/agent-canon/SHA256SUMS".to_owned(),
-        (sums.into_bytes(), 0o644),
-    );
+    payload.insert("share/agent-canon/SHA256SUMS".to_owned(), (sums.into_bytes(), 0o644));
     let output = ensure_fresh_output(output, &source.root, "native package output")?;
     authorize_runtime_output(&source.root, runtime_root, &output, "native package output")?;
     prepare_runtime_output(runtime_root, &output, "native package output")?;
@@ -2443,12 +2149,9 @@ pub(crate) fn package_native_cli_at(
         let filename = format!("{root_name}.{suffix}");
         let path = output.join(&filename);
         write_fresh_file(&path, &bytes)?;
-        let sha = digest(&bytes);
+        let sha = sha256_hex(&bytes);
         let sidecar_name = format!("{filename}.sha256");
-        write_fresh_file(
-            &output.join(&sidecar_name),
-            format!("{sha}  {filename}\n").as_bytes(),
-        )?;
+        write_fresh_file(&output.join(&sidecar_name), format!("{sha}  {filename}\n").as_bytes())?;
         archive_records.push(json!({"path": path.to_string_lossy(), "sha256": sha}));
     }
     let mut result = provenance;
@@ -2467,15 +2170,7 @@ pub(crate) fn package_native_cli(
 ) -> BundleResult<Value> {
     let runtime_root =
         crate::runtime_boundary::resolve_runtime_root(source_root).map_err(bundle_error)?;
-    package_native_cli_at(
-        source_root,
-        source_ref,
-        binary,
-        target,
-        output,
-        toolchain,
-        &runtime_root,
-    )
+    package_native_cli_at(source_root, source_ref, binary, target, output, toolchain, &runtime_root)
 }
 
 fn native_archive_payload(path: &Path, prefix: &str) -> BundleResult<Payload> {
@@ -2491,12 +2186,7 @@ fn native_archive_payload(path: &Path, prefix: &str) -> BundleResult<Payload> {
         }
         Ok(())
     };
-    if path
-        .file_name()
-        .and_then(|name| name.to_str())
-        .unwrap_or_default()
-        .ends_with(".tar.gz")
-    {
+    if path.file_name().and_then(|name| name.to_str()).unwrap_or_default().ends_with(".tar.gz") {
         let file = File::open(path).map_err(|_| {
             bundle_error(format!("native archive is unreadable: {}", path.display()))
         })?;
@@ -2584,9 +2274,7 @@ pub(crate) fn verify_native_packages(
     let root_metadata = fs::symlink_metadata(root)
         .map_err(|_| bundle_error("native package directory is missing or unsafe"))?;
     if root_metadata.file_type().is_symlink() || !root_metadata.is_dir() {
-        return Err(bundle_error(
-            "native package directory is missing or unsafe",
-        ));
+        return Err(bundle_error("native package directory is missing or unsafe"));
     }
     let mut actual_files = BTreeMap::new();
     for entry in fs::read_dir(root)
@@ -2641,10 +2329,7 @@ pub(crate) fn verify_native_packages(
             if payload.keys().cloned().collect::<BTreeSet<_>>() != expected_payload {
                 return Err(bundle_error("native archive resource set differs"));
             }
-            if resources
-                .iter()
-                .any(|(name, expected)| payload.get(name) != Some(expected))
-            {
+            if resources.iter().any(|(name, expected)| payload.get(name) != Some(expected)) {
                 return Err(bundle_error("native archive resource differs from source"));
             }
             let provenance: Value = serde_json::from_slice(&payload[PROVENANCE_PATH])
@@ -2657,16 +2342,12 @@ pub(crate) fn verify_native_packages(
                 ("source_tree", Value::String(tree.clone())),
                 ("manifest_digest", Value::String(manifest_digest.clone())),
             ];
-            if source_identity
-                .iter()
-                .any(|(key, expected)| provenance.get(*key) != Some(expected))
+            if source_identity.iter().any(|(key, expected)| provenance.get(*key) != Some(expected))
             {
                 return Err(bundle_error("native archive source identity differs"));
             }
             if previous.as_ref().is_some_and(|before| before != &payload) {
-                return Err(bundle_error(
-                    "native archive formats contain different payloads",
-                ));
+                return Err(bundle_error("native archive formats contain different payloads"));
             }
             previous = Some(payload);
             for (name, artifact) in [(filename, path), (sidecar_name, sidecar)] {
@@ -2674,16 +2355,14 @@ pub(crate) fn verify_native_packages(
                     .map_err(|_| bundle_error("native release metadata is unreadable"))?;
                 records.push(json!({
                     "path": name,
-                    "sha256": digest(&bytes),
+                    "sha256": sha256_hex(&bytes),
                     "size": bytes.len(),
                 }));
             }
         }
     }
     records.sort_by(|left, right| {
-        left.get("path")
-            .and_then(Value::as_str)
-            .cmp(&right.get("path").and_then(Value::as_str))
+        left.get("path").and_then(Value::as_str).cmp(&right.get("path").and_then(Value::as_str))
     });
     Ok(json!({
         "schema": "agent-canon.native-release.v1",
@@ -2710,9 +2389,8 @@ fn parse_cli_options(
         if !allowed.contains(&name) {
             return Err(bundle_error(format!("unknown option: {name}")));
         }
-        let value = args
-            .get(index + 1)
-            .ok_or_else(|| bundle_error(format!("missing value for {name}")))?;
+        let value =
+            args.get(index + 1).ok_or_else(|| bundle_error(format!("missing value for {name}")))?;
         let values = options.entry(name.to_owned()).or_default();
         if !values.is_empty() && !repeatable.contains(&name) {
             return Err(bundle_error(format!("duplicate option: {name}")));
@@ -2768,9 +2446,7 @@ impl serde_json::ser::Formatter for SpaceJsonFormatter {
 fn cli_json_bytes(value: &Value) -> BundleResult<Vec<u8>> {
     let mut bytes = Vec::new();
     let mut serializer = serde_json::Serializer::with_formatter(&mut bytes, SpaceJsonFormatter);
-    value
-        .serialize(&mut serializer)
-        .map_err(|_| bundle_error("JSON serialization failed"))?;
+    value.serialize(&mut serializer).map_err(|_| bundle_error("JSON serialization failed"))?;
     Ok(bytes)
 }
 
@@ -2784,9 +2460,8 @@ fn print_json(value: &Value) -> BundleResult<()> {
 pub fn run(args: &[String]) -> i32 {
     let mut static_seed = false;
     let result = (|| -> BundleResult<(Value, Option<String>)> {
-        let operation = args
-            .first()
-            .ok_or_else(|| bundle_error("template-bundle operation is required"))?;
+        let operation =
+            args.first().ok_or_else(|| bundle_error("template-bundle operation is required"))?;
         let rest = &args[1..];
         let mut options = match operation.as_str() {
             "export" => parse_cli_options(
@@ -2821,19 +2496,12 @@ pub fn run(args: &[String]) -> i32 {
             _ => return Err(bundle_error("template-bundle operation is invalid")),
         };
         static_seed = operation == "export"
-            && options
-                .get("--profile")
-                .and_then(|values| values.first())
-                .map(String::as_str)
+            && options.get("--profile").and_then(|values| values.first()).map(String::as_str)
                 == Some("static-seed")
             && options.contains_key("--output");
         if static_seed {
-            options
-                .entry("--source-root".to_owned())
-                .or_insert_with(|| vec![".".to_owned()]);
-            options
-                .entry("--source-ref".to_owned())
-                .or_insert_with(|| vec!["HEAD".to_owned()]);
+            options.entry("--source-root".to_owned()).or_insert_with(|| vec![".".to_owned()]);
+            options.entry("--source-ref".to_owned()).or_insert_with(|| vec!["HEAD".to_owned()]);
         }
         let value = match operation.as_str() {
             "export" => export_bundle(
@@ -2859,14 +2527,10 @@ pub fn run(args: &[String]) -> i32 {
                     .map(String::as_str)
                     .unwrap_or("json");
                 if format == "install-tsv" {
-                    let digest = result
-                        .get("bundle_digest")
-                        .and_then(Value::as_str)
-                        .unwrap_or_default();
-                    let commit = result
-                        .get("source_commit")
-                        .and_then(Value::as_str)
-                        .unwrap_or_default();
+                    let digest =
+                        result.get("bundle_digest").and_then(Value::as_str).unwrap_or_default();
+                    let commit =
+                        result.get("source_commit").and_then(Value::as_str).unwrap_or_default();
                     let mut tsv = format!("bundle\t{digest}\t{commit}\n");
                     let hashes = result
                         .get("files")
@@ -2877,24 +2541,15 @@ pub fn run(args: &[String]) -> i32 {
                             Some((row.get("path")?.as_str()?, row.get("sha256")?.as_str()?))
                         })
                         .collect::<BTreeMap<_, _>>();
-                    for row in result
-                        .get("install_files")
-                        .and_then(Value::as_array)
-                        .into_iter()
-                        .flatten()
+                    for row in
+                        result.get("install_files").and_then(Value::as_array).into_iter().flatten()
                     {
-                        let component = row
-                            .get("component")
-                            .and_then(Value::as_str)
-                            .unwrap_or_default();
-                        let bundle_path = row
-                            .get("bundle_path")
-                            .and_then(Value::as_str)
-                            .unwrap_or_default();
-                        let destination = row
-                            .get("destination")
-                            .and_then(Value::as_str)
-                            .unwrap_or_default();
+                        let component =
+                            row.get("component").and_then(Value::as_str).unwrap_or_default();
+                        let bundle_path =
+                            row.get("bundle_path").and_then(Value::as_str).unwrap_or_default();
+                        let destination =
+                            row.get("destination").and_then(Value::as_str).unwrap_or_default();
                         let file_hash = hashes.get(bundle_path).copied().unwrap_or_default();
                         tsv.push_str(&format!(
                             "install\t{component}\t{bundle_path}\t{destination}\t{file_hash}\n"

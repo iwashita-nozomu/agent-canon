@@ -18,7 +18,4 @@ for execution, and the [report style](../../experiments/experiment-report-style.
 for reader-facing results. Critical review follows
 [its owning procedure](../../experiments/experiment-critical-review.md).
 
-[REPORT_TEMPLATE.md](REPORT_TEMPLATE.md) is an optional structure for
-question, protocol, results, interpretation, limits, and carry-over. Follow the
-[result retention policy](../../experiments/result-log-retention-and-visualization.md)
-and link the [final JSON](results/README.md) when available.
+For the shared structure see the [experiment report template](../../../templates/agents/experiment_report.md).

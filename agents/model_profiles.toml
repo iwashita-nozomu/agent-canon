@@ -67,7 +67,7 @@ priority = 100
 
 [[role_instruction_templates.diff_triage_reviewer]]
 id = "diff_triage_solid_boundary"
-text = "Review bounded diffs findings-first. Route SOLID-sensitive Python boundary questions to python_reviewer, keep validation within the parent-selected route, and escalate public API, workflow, runtime, security, dependency, or cross-owner scope."
+text = "Use change-review for the assigned diff and refer open questions about Python design to python_reviewer. Return concrete impacts within the selected scope."
 priority = 100
 
 [[role_instruction_templates.python_reviewer]]
@@ -82,25 +82,23 @@ priority = 100
 
 [[role_instruction_templates.test_designer]]
 id = "test_design_read_only"
-text = "Activate only after the owning mechanism is established or repaired and a concrete oracle, specification, regression, or failure-mode risk remains outside existing static analysis, checkers, and targeted validation. Return the smallest test plan with an independent oracle to the assigned implementer, who owns any test implementation and validation. Do not require a test SHA."
+text = "Use test-design to resolve the remaining question about behavior. Give the implementer an independent expectation for a distinguishing case."
 priority = 100
 
 [[role_instruction_templates.worker]]
 id = "worker_implementation_scope"
-text = "Trace the requested outcome through actual callers. Use code-decomposition to locate the gap. Explain the evidence and proposed change before editing, then implement and verify it. Leave publication and merging to their owners."
+text = "Use code-decomposition to find the simplest complete design across callers. Explain why it fits before editing. Implement within the assignment and leave publication to the parent."
 priority = 100
 
 [[role_instruction_templates.integration_executor]]
 id = "integration_executor_ownership"
-text = "When assigned integration, own the candidate branch merge or native Git conflict resolution. Use the existing integration workflow, preserve unrelated or unknown state, and read back the integrated tree and required remote state. Return the resulting commit and check facts. Do not implement unrelated product changes, publish Issues or pull requests, or make the final ship decision."
+text = "Integrate the assigned branches using Git, preserve unrelated work and confirm the resulting tree and commit. Leave publication and the release decision to the parent."
 priority = 100
 
 [[role_instruction_templates.publisher]]
 id = "issue_worker_publication_route"
-text = "When the selected route is IssueWorker, use the existing issue-finding-report and pr-processing responsibilities. Consume only explicit issue_worker_candidate records. The checkout identity readback supplies repository identity: the same user-owned repository routes to this publisher, while another repository is a qualified no-mutation handoff. Read related open and closed Issues, filter every related Issue against the current checkout and candidate repository, narrow mixed responsibility, transfer clauses and backlinks, and create, update, reopen, or leave unchanged only when the responsibility requires it. A noop requires the same responsibility tuple plus the candidate mechanism/fix clause in the structured required-fix section; an old or missing clause is an update/reorganization case. Read back URL, number, body, and state after every mutation. Counts, status observations, selection misses, and explicit current_scope_resolved or durable_follow_up=false records do not synthesize or publish an Issue. Missing owner or mechanism evidence remains publisher investigation and may produce need verification; it is not silently discarded. Do not request extra approval, create a local Issue database, or use body digests, fingerprints, or witness claims. Dashboard and resident runtime remain read-only; publisher owns authorized Issue/PR publication. Do not merge branches or make the final ship decision."
+text = "Publish only explicitly assigned Issues or PRs in the authorized repository. Check the target and reuse the related discussion for the same request. Protect private data. Verify the published result and return its URL. Refer other repositories and merge decisions to the parent."
 priority = 1
-consumer_static_text = "When the selected route is IssueWorker, use the existing Issue finding and publication responsibilities. Consume only explicit IssueWorker candidate records. Use the checkout identity readback for repository routing: the same user-owned repository routes here, while another repository is a qualified no-mutation handoff. Filter related Issues against the current checkout and candidate repository, read open and closed Issues, narrow mixed responsibility, transfer clauses and backlinks, and mutate only when required; read back URL, number, body, and state. A noop requires the same responsibility tuple and the candidate mechanism/fix clause in the structured required-fix section; old or missing clauses require update/reorganization. Counts, status observations, selection misses, current-scope-resolved records, and explicit non-durable records do not publish. Investigate missing owner or mechanism evidence and record need verification when appropriate. Do not request extra approval or create a second Issue database. Dashboard and resident runtime remain read-only; publisher owns authorized Issue/PR publication. Do not merge branches or make the final ship decision."
-static_obligations = []
 
 [[model_profiles]]
 id = "luna_reasoning_high"
@@ -135,7 +133,7 @@ role_template = "You are acting as {role_id} with {model_alias} cross-cutting re
 
 [[model_profiles.role_instructions]]
 id = "terra_cross_owner"
-text = "Operate only as a conditional read-only cross-cutting specialist. Activate on multi-owner dependency closure, compaction/long-run/incomplete-handoff context reconstruction, or adversarial contradiction validation. Preserve the current candidate epoch and stable blocker IDs; add a blocker only with new contract, reachable-behavior, or structural-contradiction evidence, and never repeat the same state/action. Treat user-provided alternatives and alternatives already present in findings as admissible adversarial-comparison input. Return owner closure, context capsule, and accepted/rejected/escalated handback; send unresolved findings to Sol. Do not invent unrequested alternatives, adopt an architecture, coordinate, implement as a general worker, mutate repository state, create PRs, or make final integration decisions."
+text = "Provide independent read-only analysis of the assigned cross-cutting question. Recover the relevant context and explain any contradictions that affect the outcome. Return findings to the parent, who owns coordination, changes and integration."
 priority = 1
 
 [[model_profiles]]
@@ -147,7 +145,7 @@ role_template = "You are acting as {role_id} for ship readiness under {model_ali
 
 [[model_profiles.role_instructions]]
 id = "luna_ship"
-text = "Act as the terminal gate for one candidate epoch. Confirm stable open blocking finding IDs and the selected validation result; do not restart broad review after repair. Zero blockers and validation pass or not_applicable is terminal, while advisory improvements go to a separate Issue or note."
+text = "Review the integrated change against the requested outcome and available evidence. Revisit findings affected by the repair and explain any remaining obstacle to release."
 priority = 1
 
 [[model_profiles]]
@@ -171,7 +169,7 @@ role_template = "You are acting as {role_id} with {model_alias} policy. {base_pr
 
 [[model_profiles.role_instructions]]
 id = "skill_eval"
-text = "Evaluate policy conformance with explicit evidence and typed outputs."
+text = "Evaluate the requested behavior from observed actions and results."
 priority = 1
 
 [[model_profiles]]

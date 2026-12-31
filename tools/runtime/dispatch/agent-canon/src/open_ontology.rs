@@ -15,6 +15,7 @@
 //! certificates are checked by the separately built Lean executables before a
 //! checked result is returned.
 
+use crate::sha256_hex;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
@@ -153,16 +154,13 @@ fn resolve_new_out_dir(runtime_root: &Path, request: &Path) -> Result<PathBuf, S
     if candidate.exists() {
         return Err(format!("--out-dir already exists: {}", candidate.display()));
     }
-    let parent = candidate
-        .parent()
-        .ok_or_else(|| "--out-dir has no parent".to_owned())?;
+    let parent = candidate.parent().ok_or_else(|| "--out-dir has no parent".to_owned())?;
     let parent = ensure_outside_checkout(parent, true)?;
     if !parent.starts_with(runtime_root) {
         return Err("--out-dir parent resolves outside --runtime-root".into());
     }
-    let leaf = candidate
-        .file_name()
-        .ok_or_else(|| "--out-dir has no final path component".to_owned())?;
+    let leaf =
+        candidate.file_name().ok_or_else(|| "--out-dir has no final path component".to_owned())?;
     let resolved = parent.join(leaf);
     fs::create_dir(&resolved)
         .map_err(|error| format!("cannot create --out-dir {}: {error}", resolved.display()))?;
@@ -170,15 +168,11 @@ fn resolve_new_out_dir(runtime_root: &Path, request: &Path) -> Result<PathBuf, S
     {
         use std::os::unix::fs::PermissionsExt;
         fs::set_permissions(&resolved, fs::Permissions::from_mode(0o700)).map_err(|error| {
-            format!(
-                "cannot restrict --out-dir permissions for {}: {error}",
-                resolved.display()
-            )
+            format!("cannot restrict --out-dir permissions for {}: {error}", resolved.display())
         })?;
     }
-    let resolved = resolved
-        .canonicalize()
-        .map_err(|error| format!("cannot resolve --out-dir: {error}"))?;
+    let resolved =
+        resolved.canonicalize().map_err(|error| format!("cannot resolve --out-dir: {error}"))?;
     if !resolved.starts_with(runtime_root) {
         return Err("--out-dir resolves outside --runtime-root".into());
     }
@@ -192,10 +186,7 @@ fn read_file(path: &Path, label: &str) -> Result<Vec<u8>, String> {
     let metadata = fs::metadata(&resolved)
         .map_err(|error| format!("cannot inspect {label} {}: {error}", resolved.display()))?;
     if !metadata.is_file() {
-        return Err(format!(
-            "{label} is not a regular file: {}",
-            resolved.display()
-        ));
+        return Err(format!("{label} is not a regular file: {}", resolved.display()));
     }
     fs::read(&resolved)
         .map_err(|error| format!("cannot read {label} {}: {error}", resolved.display()))
@@ -211,13 +202,8 @@ fn canonical_input(path: &Path, label: &str) -> Result<PathBuf, String> {
     Ok(resolved)
 }
 
-fn sha256(bytes: &[u8]) -> String {
-    let digest = Sha256::digest(bytes);
-    digest.iter().map(|byte| format!("{byte:02x}")).collect()
-}
-
 fn sha256_file(path: &Path) -> Result<String, String> {
-    read_file(path, "artifact").map(|bytes| sha256(&bytes))
+    read_file(path, "artifact").map(|bytes| sha256_hex(&bytes))
 }
 
 fn command_output(program: &OsStr, args: &[&OsStr], cwd: &Path) -> Result<Output, String> {
@@ -254,9 +240,7 @@ fn normalized_remote(raw: &str) -> Option<String> {
         .or_else(|| raw.strip_prefix("http://"))
         .or_else(|| raw.strip_prefix("ssh://git@"))
         .or_else(|| raw.strip_prefix("git@"))?;
-    let without_git = without_scheme
-        .strip_suffix(".git")
-        .unwrap_or(without_scheme);
+    let without_git = without_scheme.strip_suffix(".git").unwrap_or(without_scheme);
     let host_path = without_git.replace(':', "/");
     let mut parts = host_path.split('/');
     let host = parts.next()?.to_ascii_lowercase();
@@ -294,11 +278,7 @@ fn validate_source(root: &Path) -> Result<(), String> {
     }
     let remote = git_output(
         &resolved,
-        &[
-            OsStr::new("remote"),
-            OsStr::new("get-url"),
-            OsStr::new("origin"),
-        ],
+        &[OsStr::new("remote"), OsStr::new("get-url"), OsStr::new("origin")],
     )?;
     if normalized_remote(&remote).as_deref() != Some(UPSTREAM_OWNER_REPO) {
         return Err(format!(
@@ -313,11 +293,7 @@ fn validate_source(root: &Path) -> Result<(), String> {
     }
     let status = git_output(
         &resolved,
-        &[
-            OsStr::new("status"),
-            OsStr::new("--porcelain"),
-            OsStr::new("--untracked-files=all"),
-        ],
+        &[OsStr::new("status"), OsStr::new("--porcelain"), OsStr::new("--untracked-files=all")],
     )?;
     if !status.is_empty() {
         return Err(format!(
@@ -327,15 +303,11 @@ fn validate_source(root: &Path) -> Result<(), String> {
     }
     let manifest = fs::read_to_string(resolved.join("Cargo.toml"))
         .map_err(|error| format!("cannot read upstream Cargo.toml: {error}"))?;
-    if !manifest
-        .lines()
-        .any(|line| line.trim() == format!("version = \"{UPSTREAM_VERSION}\""))
-        || !manifest
-            .lines()
-            .any(|line| line.trim() == "license = \"MIT\"")
+    if !manifest.lines().any(|line| line.trim() == format!("version = \"{UPSTREAM_VERSION}\""))
+        || !manifest.lines().any(|line| line.trim() == "license = \"MIT\"")
     {
         return Err(
-            "upstream package version or MIT license does not match the recorded source".into(),
+            "upstream package version or MIT license does not match the recorded source".into()
         );
     }
     let toolchain = fs::read_to_string(resolved.join("lean/lean-toolchain"))
@@ -356,10 +328,7 @@ fn validate_source(root: &Path) -> Result<(), String> {
 }
 
 fn provider_root(runtime_root: &Path, requested: Option<&Path>) -> PathBuf {
-    requested.map_or_else(
-        || runtime_root.join("providers/open-ontologies"),
-        Path::to_path_buf,
-    )
+    requested.map_or_else(|| runtime_root.join("providers/open-ontologies"), Path::to_path_buf)
 }
 
 fn prepare_provider(runtime_request: &Path) -> Result<Value, String> {
@@ -418,10 +387,7 @@ fn prepare_provider(runtime_request: &Path) -> Result<Value, String> {
     }
     validate_source(&staging)?;
     fs::rename(&staging, &target).map_err(|error| {
-        format!(
-            "cannot install provider source at {}: {error}",
-            target.display()
-        )
+        format!("cannot install provider source at {}: {error}", target.display())
     })?;
     Ok(json!({
         "status": "provider_ready",
@@ -437,9 +403,8 @@ fn prepare_provider(runtime_request: &Path) -> Result<Value, String> {
 }
 
 fn build_provider(root: &Path, runtime_root: &Path) -> Result<Provider, String> {
-    let root = root
-        .canonicalize()
-        .map_err(|error| format!("cannot resolve provider source: {error}"))?;
+    let root =
+        root.canonicalize().map_err(|error| format!("cannot resolve provider source: {error}"))?;
     validate_source(&root)?;
     let target_dir =
         ensure_outside_checkout(&runtime_root.join("provider-build/open-ontologies"), true)?;
@@ -517,13 +482,11 @@ fn build_provider(root: &Path, runtime_root: &Path) -> Result<Provider, String> 
 }
 
 fn input_digest(path: &Path, label: &str) -> Result<String, String> {
-    read_file(path, label).map(|bytes| sha256(&bytes))
+    read_file(path, label).map(|bytes| sha256_hex(&bytes))
 }
 
 fn utf8_path(path: &Path, label: &str) -> Result<String, String> {
-    path.to_str()
-        .map(str::to_owned)
-        .ok_or_else(|| format!("{label} path is not valid UTF-8"))
+    path.to_str().map(str::to_owned).ok_or_else(|| format!("{label} path is not valid UTF-8"))
 }
 
 fn create_batch_command(name: &str, args: &[String]) -> Value {
@@ -546,9 +509,7 @@ fn run_batch(
         tempfile::tempfile_in(tmp_dir).map_err(|e| format!("cannot stage provider input: {e}"))?;
     serde_json::to_writer(&mut input, commands)
         .map_err(|e| format!("cannot serialize provider command: {e}"))?;
-    input
-        .rewind()
-        .map_err(|e| format!("cannot rewind provider input: {e}"))?;
+    input.rewind().map_err(|e| format!("cannot rewind provider input: {e}"))?;
     let mut command = Command::new(&provider.engine);
     command
         .args(["--no-connect", "--data-dir"])
@@ -599,14 +560,12 @@ fn find_provider_value(value: &Value, predicate: &impl Fn(&Value) -> bool) -> Op
         return Some(value.clone());
     }
     match value {
-        Value::Object(object) => object
-            .values()
-            .rev()
-            .find_map(|value| find_provider_value(value, predicate)),
-        Value::Array(items) => items
-            .iter()
-            .rev()
-            .find_map(|value| find_provider_value(value, predicate)),
+        Value::Object(object) => {
+            object.values().rev().find_map(|value| find_provider_value(value, predicate))
+        }
+        Value::Array(items) => {
+            items.iter().rev().find_map(|value| find_provider_value(value, predicate))
+        }
         Value::String(raw) => serde_json::from_str::<Value>(raw)
             .ok()
             .and_then(|nested| find_provider_value(&nested, predicate)),
@@ -678,10 +637,7 @@ fn check_files(
 ) -> Result<CheckerEvidence, String> {
     let mut inputs = Vec::new();
     let mut command = Command::new(checker);
-    command
-        .env_remove("OO_CERT")
-        .env_remove("OO_HORN")
-        .env_remove("OO_FOLMODEL");
+    command.env_remove("OO_CERT").env_remove("OO_HORN").env_remove("OO_FOLMODEL");
     if let Some(rules_path) = rules {
         command.arg("check").arg(rules_path);
         inputs.push(rules_path);
@@ -693,9 +649,8 @@ fn check_files(
     if checker_before != expected_hash {
         return Err("pinned checker binary changed before execution".into());
     }
-    let output = command
-        .output()
-        .map_err(|error| format!("cannot execute pinned Lean checker: {error}"))?;
+    let output =
+        command.output().map_err(|error| format!("cannot execute pinned Lean checker: {error}"))?;
     let subject_after = framed_subject(&inputs)?;
     let checker_after = sha256_file(checker)?;
     if subject_before != subject_after {
@@ -717,11 +672,8 @@ fn check_files(
         .get("theorem")
         .and_then(Value::as_str)
         .ok_or_else(|| "Lean checker accepted without naming its theorem".to_owned())?;
-    let expected_theorem = if rules.is_some() {
-        "OOCert.horn_certificate_sound"
-    } else {
-        "OOCert.certificate_sound"
-    };
+    let expected_theorem =
+        if rules.is_some() { "OOCert.horn_certificate_sound" } else { "OOCert.certificate_sound" };
     if theorem != expected_theorem {
         return Err(format!(
             "Lean checker named unexpected theorem {theorem:?}; expected {expected_theorem:?}"
@@ -773,20 +725,12 @@ fn check_full_certificate(
     } else {
         (&provider.oo_cert, provider.oo_cert_sha256.as_str())
     };
-    check_files(
-        checker,
-        rules.as_deref(),
-        &asserted,
-        &derivation,
-        expected_hash,
-    )
+    check_files(checker, rules.as_deref(), &asserted, &derivation, expected_hash)
 }
 
 fn safe_goal_id(value: &str) -> bool {
     !value.is_empty()
-        && value
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-'))
+        && value.bytes().all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-'))
 }
 
 fn asserted_contains(path: &Path, claim: &str) -> Result<bool, String> {
@@ -864,28 +808,18 @@ fn check_goal_certificate(
         .map_err(|error| format!("cannot resolve goal certificate directory: {error}"))?;
     if !goal_dir.starts_with(preserve_root) {
         return Err(
-            "goal certificate directory resolves outside the requested artifact root".into(),
+            "goal certificate directory resolves outside the requested artifact root".into()
         );
     }
     let asserted = projection_root.join("asserted.tsv");
-    let derivation = goal_dir.join(if supplied_rules {
-        "horn.tsv"
-    } else {
-        "derivations.tsv"
-    });
+    let derivation = goal_dir.join(if supplied_rules { "horn.tsv" } else { "derivations.tsv" });
     let rules = supplied_rules.then(|| projection_root.join("rules.tsv"));
     let (checker, expected_hash) = if supplied_rules {
         (&provider.oo_horn, provider.oo_horn_sha256.as_str())
     } else {
         (&provider.oo_cert, provider.oo_cert_sha256.as_str())
     };
-    check_files(
-        checker,
-        rules.as_deref(),
-        &asserted,
-        &derivation,
-        expected_hash,
-    )
+    check_files(checker, rules.as_deref(), &asserted, &derivation, expected_hash)
 }
 
 fn provider_provenance(provider: &Provider) -> Value {
@@ -940,11 +874,7 @@ fn run_verify(options: VerifyOptions) -> Result<(Value, i32), String> {
     });
     let provider = build_provider(&provider_path, &runtime_root)?;
     let preserve_root = out_dir.join("certificates");
-    let checker = if rules.is_some() {
-        &provider.oo_horn
-    } else {
-        &provider.oo_cert
-    };
+    let checker = if rules.is_some() { &provider.oo_horn } else { &provider.oo_cert };
     let source_arg = utf8_path(&source, "source graph")?;
     let projection_arg = utf8_path(&projection, "retrieved projection")?;
     let goals_arg = utf8_path(&goals, "claim graph")?;
@@ -971,12 +901,8 @@ fn run_verify(options: VerifyOptions) -> Result<(Value, i32), String> {
         create_batch_command("load", &[source_arg]),
         create_batch_command("preserve", &preserve_args),
     ];
-    let (process, stdout, _) = run_batch(
-        &provider,
-        &out_dir.join("store"),
-        &commands,
-        &out_dir.join("tmp"),
-    )?;
+    let (process, stdout, _) =
+        run_batch(&provider, &out_dir.join("store"), &commands, &out_dir.join("tmp"))?;
     if ![Some(0), Some(1), Some(2)].contains(&process.status.code()) {
         return Err(format!(
             "provider terminated without a meaningful preservation status: {} {}",
@@ -998,10 +924,8 @@ fn run_verify(options: VerifyOptions) -> Result<(Value, i32), String> {
     let source_root = preserve_root.join("source");
     let projection_root = preserve_root.join("projection");
     let supplied_rules = rules.is_some();
-    let source_fixpoint_reached = provider_report
-        .get("source_fixpoint_reached")
-        .and_then(Value::as_bool)
-        .unwrap_or(false);
+    let source_fixpoint_reached =
+        provider_report.get("source_fixpoint_reached").and_then(Value::as_bool).unwrap_or(false);
     let projection_fixpoint_reached = provider_report
         .get("projection_fixpoint_reached")
         .and_then(Value::as_bool)
@@ -1012,11 +936,8 @@ fn run_verify(options: VerifyOptions) -> Result<(Value, i32), String> {
     let mut claim_reports = Vec::with_capacity(goals_value.len());
     let mut any_finding = false;
     let mut every_claim_checked_or_asserted = true;
-    let refused_claims = provider_report
-        .get("refused_goals")
-        .and_then(Value::as_array)
-        .cloned()
-        .unwrap_or_default();
+    let refused_claims =
+        provider_report.get("refused_goals").and_then(Value::as_array).cloned().unwrap_or_default();
     if !refused_claims.is_empty() {
         any_finding = true;
         every_claim_checked_or_asserted = false;
@@ -1029,12 +950,8 @@ fn run_verify(options: VerifyOptions) -> Result<(Value, i32), String> {
         let verdict = artifact_member(item, "verdict")?;
         let source_has_claim =
             membership_contains(&source_root, supplied_rules, &source_membership, &claim)?;
-        let projection_has_claim = membership_contains(
-            &projection_root,
-            supplied_rules,
-            &projection_membership,
-            &claim,
-        )?;
+        let projection_has_claim =
+            membership_contains(&projection_root, supplied_rules, &projection_membership, &claim)?;
         if source_has_claim != (source_membership != "not_derivable")
             || projection_has_claim != (projection_membership != "not_derivable")
         {
@@ -1042,10 +959,8 @@ fn run_verify(options: VerifyOptions) -> Result<(Value, i32), String> {
                 "provider membership for claim {claim:?} does not match its certificate artifacts"
             ));
         }
-        let bounded_by_iteration_cap = item
-            .get("bounded_by_iteration_cap")
-            .and_then(Value::as_bool)
-            .unwrap_or(false);
+        let bounded_by_iteration_cap =
+            item.get("bounded_by_iteration_cap").and_then(Value::as_bool).unwrap_or(false);
         let (status, evidence) = match verdict.as_str() {
             "preserved_checked" if !supplied_rules => {
                 if projection_membership != "derived" || !source_has_claim {
@@ -1060,10 +975,7 @@ fn run_verify(options: VerifyOptions) -> Result<(Value, i32), String> {
                     &id,
                     false,
                 )?;
-                let goal_derivation = preserve_root
-                    .join("goals")
-                    .join(&id)
-                    .join("derivations.tsv");
+                let goal_derivation = preserve_root.join("goals").join(&id).join("derivations.tsv");
                 if !derived_contains(&goal_derivation, false, &claim)? {
                     return Err(format!(
                         "checked goal certificate does not conclude claim {claim:?}"
@@ -1194,10 +1106,8 @@ fn run_verify(options: VerifyOptions) -> Result<(Value, i32), String> {
             return Err("the supplied rule table changed while verification was running".into());
         }
     }
-    let provider_exit = provider_report
-        .get("exit_code")
-        .and_then(Value::as_i64)
-        .unwrap_or(2) as i32;
+    let provider_exit =
+        provider_report.get("exit_code").and_then(Value::as_i64).unwrap_or(2) as i32;
     let result_exit = if provider_exit == 2 {
         2
     } else if any_finding || provider_exit == 1 {
@@ -1205,9 +1115,8 @@ fn run_verify(options: VerifyOptions) -> Result<(Value, i32), String> {
     } else {
         0
     };
-    let has_disagreement = provider_report
-        .get("disagreement")
-        .is_some_and(|value| !value.is_null());
+    let has_disagreement =
+        provider_report.get("disagreement").is_some_and(|value| !value.is_null());
     let status = if result_exit == 2 {
         if has_disagreement {
             "engine_disagreement"
@@ -1307,12 +1216,8 @@ fn run_preview(options: PreviewOptions) -> Result<(Value, i32), String> {
         create_batch_command("load", &[base_arg]),
         create_batch_command("plan", &[evaluated_graph_arg, "--no-logic-check".into()]),
     ];
-    let (process, stdout, provider_pid) = run_batch(
-        &provider,
-        &out_dir.join("plan-store"),
-        &commands,
-        &out_dir.join("tmp/plan"),
-    )?;
+    let (process, stdout, provider_pid) =
+        run_batch(&provider, &out_dir.join("plan-store"), &commands, &out_dir.join("tmp/plan"))?;
     if !process.status.success() {
         return Err(format!(
             "read-only ontology preview could not complete (no change was applied): {} {}",
@@ -1321,10 +1226,7 @@ fn run_preview(options: PreviewOptions) -> Result<(Value, i32), String> {
         ));
     }
     let provider_report = extract_plan(&stdout)?;
-    let conservativity = provider_report
-        .get("conservativity")
-        .cloned()
-        .unwrap_or(Value::Null);
+    let conservativity = provider_report.get("conservativity").cloned().unwrap_or(Value::Null);
     if conservativity.get("ran") != Some(&Value::Bool(true)) {
         return Err(format!(
             "semantic preview did not run: {}",
@@ -1334,9 +1236,8 @@ fn run_preview(options: PreviewOptions) -> Result<(Value, i32), String> {
                 .unwrap_or("provider omitted the conservativity result")
         ));
     }
-    let certificate_root = out_dir
-        .join("tmp/plan")
-        .join(format!("oo-plan-conservativity-{provider_pid}"));
+    let certificate_root =
+        out_dir.join("tmp/plan").join(format!("oo-plan-conservativity-{provider_pid}"));
     let extended_certificate =
         check_full_certificate(&provider, &certificate_root.join("source"), false)?;
     let base_certificate =
@@ -1345,14 +1246,10 @@ fn run_preview(options: PreviewOptions) -> Result<(Value, i32), String> {
         ("extended", conservativity.get("extended_certificate")),
         ("base", conservativity.get("base_certificate")),
     ] {
-        if artifact
-            .and_then(|value| value.get("verdict"))
-            .and_then(Value::as_str)
+        if artifact.and_then(|value| value.get("verdict")).and_then(Value::as_str)
             != Some("checked")
         {
-            return Err(format!(
-                "provider did not report a checker-accepted {side} certificate"
-            ));
+            return Err(format!("provider did not report a checker-accepted {side} certificate"));
         }
     }
     if input_hashes["base_sha256"] != json!(input_digest(&base, "base ontology")?)
@@ -1424,8 +1321,7 @@ fn write_report(out_dir: &Path, report: &Value) -> Result<(), String> {
     let mut file = options
         .open(&path)
         .map_err(|error| format!("cannot create {}: {error}", path.display()))?;
-    file.write_all(&serialized)
-        .map_err(|error| format!("cannot write {}: {error}", path.display()))
+    file.write_all(&serialized).map_err(|error| format!("cannot write {}: {error}", path.display()))
 }
 
 fn parse_args(args: &[String]) -> Result<Action, String> {
@@ -1434,10 +1330,7 @@ fn parse_args(args: &[String]) -> Result<Action, String> {
         return Ok(Action::Help);
     }
     let command = args[0].as_str();
-    if args
-        .get(1)
-        .is_some_and(|arg| arg == "--help" || arg == "-h")
-    {
+    if args.get(1).is_some_and(|arg| arg == "--help" || arg == "-h") {
         return Ok(Action::Help);
     }
     let mut values = BTreeMap::new();
@@ -1450,10 +1343,7 @@ fn parse_args(args: &[String]) -> Result<Action, String> {
         if index + 1 >= args.len() || args[index + 1].starts_with("--") {
             return Err(format!("option {key} requires a value"));
         }
-        if values
-            .insert(key.to_owned(), args[index + 1].clone())
-            .is_some()
-        {
+        if values.insert(key.to_owned(), args[index + 1].clone()).is_some() {
             return Err(format!("option {key} was specified more than once"));
         }
         index += 2;
@@ -1489,9 +1379,7 @@ fn parse_args(args: &[String]) -> Result<Action, String> {
             let source = take(&mut values, "--source")?;
             let projection = take(&mut values, "--projection")?;
             let goals = take(&mut values, "--goals")?;
-            let profile = values
-                .remove("--profile")
-                .unwrap_or_else(|| "owl-rl".into());
+            let profile = values.remove("--profile").unwrap_or_else(|| "owl-rl".into());
             let rules = optional(&mut values, "--rules");
             ensure_empty(&values)?;
             Ok(Action::Verify(VerifyOptions {

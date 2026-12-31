@@ -216,8 +216,7 @@ protects = [
 ]
 linked_rules = [
   "tools/analysis/dependencies/check_dependency_graph.sh",
-  "tests/agent_tools/test_dependency_graph_cycles.py",
-  "tests/agent_tools/test_dependency_manifest_tools.py",
+  "tools/runtime/dispatch/agent-canon/tests/support/dependency_checks.rs",
   "documents/tools/render_dependency_manifest_graph.md",
 ]
 

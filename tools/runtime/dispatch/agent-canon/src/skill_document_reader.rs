@@ -24,10 +24,7 @@ pub struct SkillDocumentError {
 
 impl SkillDocumentError {
     fn new(code: &'static str, detail: impl Into<String>) -> Self {
-        Self {
-            code,
-            detail: detail.into(),
-        }
+        Self { code, detail: detail.into() }
     }
 }
 
@@ -109,12 +106,7 @@ impl SkillDocumentReader {
         let data = data.into();
         let lines = line_table(&data)?;
         let headings = index_headings(&data, &lines, data.len());
-        Ok(Self {
-            path,
-            data,
-            lines,
-            headings,
-        })
+        Ok(Self { path, data, lines, headings })
     }
 
     pub fn find_heading(&self, requested: &str) -> Result<&Heading, SkillDocumentError> {
@@ -165,11 +157,7 @@ impl SkillDocumentReader {
     ) -> Result<DocumentChunk, SkillDocumentError> {
         let section_start = selected.map_or(0, |item| item.byte_start);
         let section_end = selected.map_or(self.data.len(), |item| item.section_end);
-        let effective_offset = if offset == 0 {
-            section_start as i128
-        } else {
-            offset
-        };
+        let effective_offset = if offset == 0 { section_start as i128 } else { offset };
         if effective_offset < section_start as i128 || effective_offset > section_end as i128 {
             return Err(SkillDocumentError::new(
                 "offset_out_of_section",
@@ -177,10 +165,7 @@ impl SkillDocumentReader {
             ));
         }
         if effective_offset == section_end as i128 {
-            return Err(SkillDocumentError::new(
-                "offset_at_eof",
-                effective_offset.to_string(),
-            ));
+            return Err(SkillDocumentError::new("offset_at_eof", effective_offset.to_string()));
         }
 
         let start = effective_offset as usize;
@@ -239,10 +224,7 @@ impl SkillDocumentReader {
         while offset < section_end as i128 {
             let current = self.chunk_validated(Some(selected), offset, max_bytes)?;
             if current.next_offset <= offset as usize {
-                return Err(SkillDocumentError::new(
-                    "read_incomplete",
-                    path_as_posix(&self.path),
-                ));
+                return Err(SkillDocumentError::new("read_incomplete", path_as_posix(&self.path)));
             }
             offset = current.next_offset as i128;
             chunks.push(current);
@@ -257,10 +239,7 @@ impl SkillDocumentReader {
         loop {
             let chunk = self.chunk_validated(None, offset, max_bytes)?;
             if chunk.byte_start as i128 != offset || chunk.next_offset as i128 <= offset {
-                return Err(SkillDocumentError::new(
-                    "read_incomplete",
-                    path_as_posix(&self.path),
-                ));
+                return Err(SkillDocumentError::new("read_incomplete", path_as_posix(&self.path)));
             }
             let file_eof = chunk.file_eof;
             let byte_end = chunk.byte_end;
@@ -281,10 +260,7 @@ impl SkillDocumentReader {
 
 fn validate_max_bytes(max_bytes: i128) -> Result<(), SkillDocumentError> {
     if max_bytes <= 0 {
-        Err(SkillDocumentError::new(
-            "invalid_max_bytes",
-            max_bytes.to_string(),
-        ))
+        Err(SkillDocumentError::new("invalid_max_bytes", max_bytes.to_string()))
     } else {
         Ok(())
     }
@@ -400,30 +376,19 @@ fn heading_from_line(line: &str) -> Option<(String, String, usize)> {
     };
     let mut title = title_part.trim().to_owned();
     let without_trailing_whitespace = title.trim_end_matches([' ', '\t']);
-    let trailing_hashes = without_trailing_whitespace
-        .bytes()
-        .rev()
-        .take_while(|byte| *byte == b'#')
-        .count();
+    let trailing_hashes =
+        without_trailing_whitespace.bytes().rev().take_while(|byte| *byte == b'#').count();
     if trailing_hashes > 0 {
         let marker_start = without_trailing_whitespace.len() - trailing_hashes;
         let prefix = &without_trailing_whitespace[..marker_start];
-        let separating_whitespace = prefix
-            .bytes()
-            .rev()
-            .take_while(|byte| matches!(byte, b' ' | b'\t'))
-            .count();
+        let separating_whitespace =
+            prefix.bytes().rev().take_while(|byte| matches!(byte, b' ' | b'\t')).count();
         if separating_whitespace > 0 {
-            title = prefix[..prefix.len() - separating_whitespace]
-                .trim_end()
-                .to_owned();
+            title = prefix[..prefix.len() - separating_whitespace].trim_end().to_owned();
         }
     }
-    let heading = if title.is_empty() {
-        "#".repeat(level)
-    } else {
-        format!("{} {title}", "#".repeat(level))
-    };
+    let heading =
+        if title.is_empty() { "#".repeat(level) } else { format!("{} {title}", "#".repeat(level)) };
     Some((heading, title, level))
 }
 
@@ -475,11 +440,7 @@ mod tests {
         let reader = SkillDocumentReader::new(path).unwrap();
 
         assert_eq!(
-            reader
-                .index()
-                .iter()
-                .map(|heading| heading.heading.as_str())
-                .collect::<Vec<_>>(),
+            reader.index().iter().map(|heading| heading.heading.as_str()).collect::<Vec<_>>(),
             vec!["# Intro", "## Details", "### Nested", "## End"]
         );
         assert_eq!(reader.index()[1].section_end, reader.index()[2].byte_start);
@@ -499,22 +460,12 @@ mod tests {
         assert!(chunks.last().unwrap().section_eof);
         assert!(!chunks.last().unwrap().file_eof);
         assert_eq!(
-            chunks
-                .iter()
-                .map(|chunk| chunk.text.as_str())
-                .collect::<Vec<_>>()
-                .join(""),
+            chunks.iter().map(|chunk| chunk.text.as_str()).collect::<Vec<_>>().join(""),
             "## Details\n0123456789\nabcdefghij\n"
         );
         assert_eq!(
-            chunks[..chunks.len() - 1]
-                .iter()
-                .map(|chunk| chunk.next_offset)
-                .collect::<Vec<_>>(),
-            chunks[1..]
-                .iter()
-                .map(|chunk| chunk.byte_start)
-                .collect::<Vec<_>>()
+            chunks[..chunks.len() - 1].iter().map(|chunk| chunk.next_offset).collect::<Vec<_>>(),
+            chunks[1..].iter().map(|chunk| chunk.byte_start).collect::<Vec<_>>()
         );
     }
 
@@ -542,10 +493,7 @@ mod tests {
         let chunk = reader.chunk(Some(&heading.heading), 0, max_bytes).unwrap();
 
         assert!(chunk.byte_end - chunk.byte_start <= max_bytes as usize);
-        assert_eq!(
-            chunk.text.as_bytes(),
-            &reader.data[chunk.byte_start..chunk.byte_end]
-        );
+        assert_eq!(chunk.text.as_bytes(), &reader.data[chunk.byte_start..chunk.byte_end]);
         assert_eq!(
             std::str::from_utf8(&reader.data[chunk.byte_start..chunk.byte_end]).unwrap(),
             chunk.text
@@ -573,9 +521,7 @@ mod tests {
         let path = directory.write("skill.md", "# Skill\n");
         let reader = SkillDocumentReader::new(path).unwrap();
 
-        let error = reader
-            .read_section("Missing", DEFAULT_MAX_BYTES)
-            .unwrap_err();
+        let error = reader.read_section("Missing", DEFAULT_MAX_BYTES).unwrap_err();
 
         assert_eq!(error.code, "heading_not_found");
         assert_eq!(error.detail, "Missing");
@@ -595,31 +541,20 @@ mod tests {
     fn parent_and_nested_branches_are_read_only_when_selected() {
         let directory = TestDirectory::new();
         let parts = [
-            (
-                "Operation",
-                "## Operation\nCommon constraints; choose A or B.\n",
-            ),
+            ("Operation", "## Operation\nCommon constraints; choose A or B.\n"),
             ("A", "### A\nACTIVE_A\n"),
             ("Retry A", "#### Retry A\nRECOVERY_A\n"),
             ("B", "### B\nINACTIVE_B\n"),
             ("Closeout", "## Closeout\nLATER_STAGE\n"),
         ];
-        let contents = parts
-            .iter()
-            .map(|(_, text)| *text)
-            .collect::<Vec<_>>()
-            .join("");
+        let contents = parts.iter().map(|(_, text)| *text).collect::<Vec<_>>().join("");
         let path = directory.write("skill.md", contents);
         let reader = SkillDocumentReader::new(path).unwrap();
 
         for (heading, expected) in parts {
             let chunks = reader.read_section(heading, 100_000).unwrap();
             assert_eq!(
-                chunks
-                    .iter()
-                    .map(|chunk| chunk.text.as_str())
-                    .collect::<Vec<_>>()
-                    .join(""),
+                chunks.iter().map(|chunk| chunk.text.as_str()).collect::<Vec<_>>().join(""),
                 expected
             );
             assert!(chunks.last().unwrap().section_eof);
@@ -634,24 +569,13 @@ mod tests {
         let reader = SkillDocumentReader::new(path).unwrap();
         let parent = reader.read_section("Common", 7).unwrap().pop().unwrap();
 
-        assert_eq!(
-            parent.next_offset,
-            reader.find_heading("Child").unwrap().byte_start
-        );
+        assert_eq!(parent.next_offset, reader.find_heading("Child").unwrap().byte_start);
         let at_eof = reader
-            .chunk(
-                Some("Common"),
-                parent.next_offset as i128,
-                DEFAULT_MAX_BYTES,
-            )
+            .chunk(Some("Common"), parent.next_offset as i128, DEFAULT_MAX_BYTES)
             .unwrap_err();
         assert_eq!(at_eof.code, "offset_at_eof");
         let after_eof = reader
-            .chunk(
-                Some("Common"),
-                parent.next_offset as i128 + 1,
-                DEFAULT_MAX_BYTES,
-            )
+            .chunk(Some("Common"), parent.next_offset as i128 + 1, DEFAULT_MAX_BYTES)
             .unwrap_err();
         assert_eq!(after_eof.code, "offset_out_of_section");
     }

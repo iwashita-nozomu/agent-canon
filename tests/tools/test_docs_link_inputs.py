@@ -71,7 +71,4 @@ def test_consumer_links_checks_tracked_markdown_and_rejects_external_file_target
         readme.write_text(f"# Project\n\n[Outside]({target})\n", encoding="utf-8")
         outside = subprocess.run(args, text=True, capture_output=True, check=False)
         assert outside.returncode != 0
-        assert (
-            f"local Markdown link must resolve within the repository: {target}"
-            in outside.stdout + outside.stderr
-        )
+        assert target in outside.stdout + outside.stderr

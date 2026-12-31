@@ -12,7 +12,7 @@
 // upstream implementation python_cli_integer.rs owns Python-compatible CLI integer parsing
 // upstream implementation python_cli_options.rs owns Python argparse option prefixes
 // downstream implementation main.rs exposes the native export command
-// downstream implementation ../../../../../tests/agent_tools/test_export_codex_runtime_summary.py preserves independent raw-input scenarios
+// downstream implementation ../tests/support/accumulation.rs preserves independent raw-input scenarios
 // @dependency-end
 
 use crate::eval_archive_paths::{
@@ -25,7 +25,7 @@ use crate::log_repository_identity::{
 use crate::path_expansion::expand_user_path;
 use crate::path_resolution::{python_glob_paths, resolve_non_strict};
 use crate::python_cli_integer;
-use crate::python_cli_options::{resolve_long_option_prefix, LongOptionError};
+use crate::python_cli_options::{option_name, split_option};
 use crate::python_json::{
     canonical_json_ascii_bytes, parse_json, python_json_pretty_ascii_bytes, to_serde_json_value,
     JsonArray, JsonNumber, JsonObject, JsonString, JsonValue,
@@ -34,13 +34,13 @@ use crate::python_text::python_strip;
 use crate::runtime_boundary::{
     resolve_external_artifact_path, RuntimeArtifactBoundary, RUNTIME_ROOT_ENV,
 };
+use crate::sha256_hex;
 use icu_casemap::CaseMapper;
 use num_bigint::BigInt;
 use regex::Regex;
 use rusqlite::types::ValueRef;
 use rusqlite::{Connection, OpenFlags};
 use serde_json::{json, Map, Value as SerdeValue};
-use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::env;
 use std::fs;
@@ -160,23 +160,6 @@ struct ExportResult {
     sqlite: SqliteSummary,
 }
 
-#[derive(Clone, Copy)]
-enum OptionName {
-    Help,
-    SourceRoot,
-    CanonRoot,
-    ThreadId,
-    AllThreads,
-    HistoryJsonl,
-    SqliteLog,
-    SessionGlob,
-    RecentDays,
-    AllTime,
-    Output,
-    DryRun,
-    PrintJson,
-}
-
 struct CliOptions {
     source_root: PathBuf,
     canon_root: Option<PathBuf>,
@@ -248,129 +231,79 @@ pub fn run(args: &[String]) -> i32 {
 }
 
 fn parse_arguments(args: &[String]) -> Result<Option<CliOptions>, String> {
-    const OPTIONS: &[(&str, OptionName)] = &[
-        ("--help", OptionName::Help),
-        ("--source-root", OptionName::SourceRoot),
-        ("--canon-root", OptionName::CanonRoot),
-        ("--thread-id", OptionName::ThreadId),
-        ("--all-threads", OptionName::AllThreads),
-        ("--history-jsonl", OptionName::HistoryJsonl),
-        ("--sqlite-log", OptionName::SqliteLog),
-        ("--session-glob", OptionName::SessionGlob),
-        ("--recent-days", OptionName::RecentDays),
-        ("--all-time", OptionName::AllTime),
-        ("--output", OptionName::Output),
-        ("--dry-run", OptionName::DryRun),
-        ("--print-json", OptionName::PrintJson),
+    let names = [
+        "--help",
+        "--source-root",
+        "--canon-root",
+        "--thread-id",
+        "--all-threads",
+        "--history-jsonl",
+        "--sqlite-log",
+        "--session-glob",
+        "--recent-days",
+        "--all-time",
+        "--output",
+        "--dry-run",
+        "--print-json",
     ];
     let mut options = CliOptions::from_environment()?;
-    let mut index = 0;
-    while index < args.len() {
-        let argument = &args[index];
-        if argument == "-h" {
-            return Ok(None);
-        }
-        if let Some(value) = argument.strip_prefix("-h=") {
-            return Err(format!(
-                "argument -h/--help: ignored explicit argument '{value}'"
-            ));
-        }
-        if argument == "--" {
-            if index + 1 == args.len() {
-                break;
+    let mut args = args.iter();
+    while let Some(token) = args.next() {
+        if token == "--" {
+            if args.len() != 0 {
+                return Err(format!("unrecognized arguments: {}", args.as_slice().join(" ")));
             }
-            return Err(format!(
-                "unrecognized arguments: {}",
-                args[index + 1..].join(" ")
-            ));
+            break;
         }
-        let (option, inline_value) = argument
-            .split_once('=')
-            .map_or((argument.as_str(), None), |(option, value)| {
-                (option, Some(value.to_owned()))
-            });
-        if !option.starts_with("--") {
-            return Err(format!("unrecognized arguments: {argument}"));
-        }
-        let name = resolve_long_option_prefix(option, OPTIONS).map_err(|error| match error {
-            LongOptionError::Unrecognized => format!("unrecognized arguments: {argument}"),
-            LongOptionError::Ambiguous(options) => format!(
-                "ambiguous option: {option} could match {}",
-                options.join(", ")
-            ),
-        })?;
-        if matches!(name, OptionName::Help) {
-            return match inline_value {
-                Some(value) => Err(format!(
-                    "argument -h/--help: ignored explicit argument '{value}'"
-                )),
-                None => Ok(None),
-            };
-        }
-        let takes_value = matches!(
-            name,
-            OptionName::SourceRoot
-                | OptionName::CanonRoot
-                | OptionName::ThreadId
-                | OptionName::HistoryJsonl
-                | OptionName::SqliteLog
-                | OptionName::SessionGlob
-                | OptionName::RecentDays
-                | OptionName::Output
-        );
-        if !takes_value {
-            if let Some(value) = inline_value {
-                return Err(format!(
-                    "argument {option}: ignored explicit argument '{value}'"
-                ));
+        let (raw, inline) = split_option(token);
+        let name = match raw {
+            "-h" => "--help",
+            _ if raw.starts_with("--") => option_name(token, &names)?,
+            _ => return Err(format!("unrecognized arguments: {token}")),
+        };
+        let flag = match name {
+            "--help" => {
+                if let Some(value) = inline {
+                    return Err(format!("argument -h/--help: ignored explicit argument '{value}'"));
+                }
+                return Ok(None);
             }
-            match name {
-                OptionName::AllThreads => options.all_threads = true,
-                OptionName::AllTime => options.all_time = true,
-                OptionName::DryRun => options.dry_run = true,
-                OptionName::PrintJson => options.print_json = true,
-                _ => unreachable!("value-taking options were handled above"),
+            "--all-threads" => Some(&mut options.all_threads),
+            "--all-time" => Some(&mut options.all_time),
+            "--dry-run" => Some(&mut options.dry_run),
+            "--print-json" => Some(&mut options.print_json),
+            _ => None,
+        };
+        if let Some(flag) = flag {
+            if let Some(value) = inline {
+                return Err(format!("argument {raw}: ignored explicit argument '{value}'"));
             }
-            index += 1;
+            *flag = true;
             continue;
         }
-        let value = match inline_value {
-            Some(value) => value,
-            None => {
-                index += 1;
-                let Some(value) = args.get(index) else {
-                    return Err(format!("argument {option}: expected one argument"));
-                };
-                if value.starts_with("--") || value == "-h" {
-                    return Err(format!("argument {option}: expected one argument"));
-                }
-                value.clone()
-            }
-        };
+        let value = inline
+            .or_else(|| {
+                args.next().map(String::as_str).filter(|v| !v.starts_with("--") && *v != "-h")
+            })
+            .ok_or_else(|| format!("argument {raw}: expected one argument"))?;
         match name {
-            OptionName::Help => unreachable!("help option returns before assigning a value"),
-            OptionName::SourceRoot => options.source_root = PathBuf::from(value),
-            OptionName::CanonRoot => options.canon_root = Some(PathBuf::from(value)),
-            OptionName::ThreadId => options.thread_id = value,
-            OptionName::AllThreads => unreachable!("flag options were handled above"),
-            OptionName::HistoryJsonl => options.history_jsonl = PathBuf::from(value),
-            OptionName::SqliteLog => options.sqlite_log = PathBuf::from(value),
-            OptionName::SessionGlob => options.session_globs.push(value),
-            OptionName::RecentDays => {
-                options.recent_days = python_cli_integer::parse(&value).ok_or_else(|| {
+            "--source-root" => options.source_root = value.into(),
+            "--canon-root" => options.canon_root = Some(value.into()),
+            "--thread-id" => options.thread_id = value.into(),
+            "--history-jsonl" => options.history_jsonl = value.into(),
+            "--sqlite-log" => options.sqlite_log = value.into(),
+            "--session-glob" => options.session_globs.push(value.into()),
+            "--recent-days" => {
+                options.recent_days = python_cli_integer::parse(value).ok_or_else(|| {
                     format!(
-                        "argument {option}: invalid int value: {}",
-                        rustpython_literal::escape::UnicodeEscape::new_repr(&value).str_repr()
+                        "argument {raw}: invalid int value: {}",
+                        rustpython_literal::escape::UnicodeEscape::new_repr(value).str_repr()
                     )
                 })?;
             }
-            OptionName::AllTime => unreachable!("flag options were handled above"),
-            OptionName::Output => options.output = Some(PathBuf::from(value)),
-            OptionName::DryRun | OptionName::PrintJson => {
-                unreachable!("flag options were handled above")
-            }
+            "--output" => options.output = Some(value.into()),
+            _ => unreachable!(),
         }
-        index += 1;
     }
     Ok(Some(options))
 }
@@ -392,11 +325,7 @@ fn run_export(options: CliOptions) -> Result<i32, String> {
         Some(root) => resolve_non_strict(&root)?,
         None => canonical_source_root(&source_root)?,
     };
-    let recent_days = if options.all_time {
-        None
-    } else {
-        Some(options.recent_days)
-    };
+    let recent_days = if options.all_time { None } else { Some(options.recent_days) };
     let session_cutoff = recent_cutoff(recent_days.as_ref());
     let history_path =
         expand_user_path(&options.history_jsonl).map_err(|error| error.to_string())?;
@@ -404,12 +333,7 @@ fn run_export(options: CliOptions) -> Result<i32, String> {
     let session_paths = iter_session_paths(&options.session_globs, session_cutoff.as_ref())?;
     let grouped_session_paths = session_paths_by_thread(&session_paths);
     let thread_ids = if options.all_threads {
-        discover_thread_ids(
-            &history_path,
-            &sqlite_path,
-            &session_paths,
-            session_cutoff.as_ref(),
-        )?
+        discover_thread_ids(&history_path, &sqlite_path, &session_paths, session_cutoff.as_ref())?
     } else {
         let thread_id = python_strip(&options.thread_id);
         if thread_id.is_empty() {
@@ -449,18 +373,13 @@ fn run_export(options: CliOptions) -> Result<i32, String> {
                 sqlite_path: &sqlite_path,
             },
             thread_id,
-            grouped_session_paths
-                .get(thread_id)
-                .map(Vec::as_slice)
-                .unwrap_or(&[]),
+            grouped_session_paths.get(thread_id).map(Vec::as_slice).unwrap_or(&[]),
             recent_days.as_ref(),
             options.output.as_deref(),
             options.dry_run,
         )?;
         *status_counts.entry(result.status.clone()).or_default() += 1;
-        *index_status_counts
-            .entry(result.index_status.clone())
-            .or_default() += 1;
+        *index_status_counts.entry(result.index_status.clone()).or_default() += 1;
         total_history_entries += result.history.entry_count;
         total_sqlite_rows += result.sqlite.row_count;
         total_live_token_turns += result.sqlite.token_turns.len();
@@ -473,10 +392,7 @@ fn run_export(options: CliOptions) -> Result<i32, String> {
     }
 
     if options.print_json {
-        let mut payloads = summaries
-            .into_iter()
-            .map(|summary| summary.payload)
-            .collect::<Vec<_>>();
+        let mut payloads = summaries.into_iter().map(|summary| summary.payload).collect::<Vec<_>>();
         let value = if payloads.len() == 1 {
             payloads.pop().expect("one summary payload exists")
         } else {
@@ -495,9 +411,7 @@ fn run_export(options: CliOptions) -> Result<i32, String> {
     );
     println!(
         "CODEX_RUNTIME_SUMMARY_OUTPUT={}",
-        last_output
-            .as_deref()
-            .map_or_else(String::new, path_display)
+        last_output.as_deref().map_or_else(String::new, path_display)
     );
     println!(
         "CODEX_RUNTIME_SUMMARY_INDEX_STATUS={}",
@@ -520,17 +434,9 @@ fn run_export(options: CliOptions) -> Result<i32, String> {
 
 fn status_counts_text(counts: &BTreeMap<String, usize>, thread_count: usize) -> String {
     if thread_count == 1 && counts.len() == 1 {
-        return counts
-            .keys()
-            .next()
-            .expect("one summary status exists")
-            .clone();
+        return counts.keys().next().expect("one summary status exists").clone();
     }
-    counts
-        .iter()
-        .map(|(status, count)| format!("{status}:{count}"))
-        .collect::<Vec<_>>()
-        .join(",")
+    counts.iter().map(|(status, count)| format!("{status}:{count}")).collect::<Vec<_>>().join(",")
 }
 
 fn print_pretty_json(value: &JsonValue) -> Result<(), String> {
@@ -574,15 +480,8 @@ fn export_summary(
     let sqlite = read_sqlite(sqlite_path, thread_id, cutoff.as_ref())?;
     let sessions = read_sessions(session_paths)?;
     let head = crate::eval_archive_paths::source_git_head(canon_root);
-    let summary = summary_payload(
-        paths,
-        thread_id,
-        &history,
-        &sqlite,
-        &sessions,
-        recent_days,
-        &head,
-    )?;
+    let summary =
+        summary_payload(paths, thread_id, &history, &sqlite, &sessions, recent_days, &head)?;
     let (output_path, index_path) = match output {
         Some(path) => (path.to_path_buf(), None),
         None => {
@@ -602,15 +501,7 @@ fn export_summary(
     } else {
         "skipped-output-override".to_owned()
     };
-    Ok(ExportResult {
-        status,
-        index_status,
-        output_path,
-        index_path,
-        summary,
-        history,
-        sqlite,
-    })
+    Ok(ExportResult { status, index_status, output_path, index_path, summary, history, sqlite })
 }
 
 fn archive_root(canon_root: &Path) -> Result<PathBuf, String> {
@@ -649,14 +540,9 @@ fn archive_root(canon_root: &Path) -> Result<PathBuf, String> {
 
 fn runtime_relative_path(canon_root: &Path, relative: &Path) -> Result<PathBuf, String> {
     if relative.is_absolute()
-        || relative
-            .components()
-            .any(|component| !matches!(component, Component::Normal(_)))
+        || relative.components().any(|component| !matches!(component, Component::Normal(_)))
     {
-        return Err(format!(
-            "unsafe runtime-relative path: {}",
-            relative.display()
-        ));
+        return Err(format!("unsafe runtime-relative path: {}", relative.display()));
     }
     let runtime_root = env::var_os(RUNTIME_ROOT_ENV).unwrap_or_default();
     let runtime_root = runtime_root.to_string_lossy();
@@ -669,10 +555,7 @@ fn runtime_relative_path(canon_root: &Path, relative: &Path) -> Result<PathBuf, 
     let runtime_root =
         expand_user_path(Path::new(runtime_root)).map_err(|error| error.to_string())?;
     if !runtime_root.is_absolute() {
-        return Err(format!(
-            "runtime root must be absolute: {}",
-            runtime_root.display()
-        ));
+        return Err(format!("runtime root must be absolute: {}", runtime_root.display()));
     }
     resolve_external_artifact_path(canon_root, &runtime_root.join(relative))
 }
@@ -742,31 +625,14 @@ fn write_summary_index(
 
 fn recent_cutoff(recent_days: Option<&BigInt>) -> Option<BigInt> {
     recent_days.map(|days| {
-        let days = if days < &BigInt::from(0_u8) {
-            BigInt::from(0_u8)
-        } else {
-            days.clone()
-        };
+        let days = if days < &BigInt::from(0_u8) { BigInt::from(0_u8) } else { days.clone() };
         BigInt::from(OffsetDateTime::now_utc().unix_timestamp())
             - days * BigInt::from(SECONDS_PER_DAY)
     })
 }
 
-fn object_member<'a>(value: &'a JsonValue, key: &str) -> Option<&'a JsonValue> {
-    let JsonValue::Object(object) = value else {
-        return None;
-    };
-    object
-        .0
-        .iter()
-        .find_map(|(candidate, value)| candidate.equals_text(key).then_some(value))
-}
-
 fn string_value(value: Option<&JsonValue>) -> Option<String> {
-    let Some(JsonValue::String(value)) = value else {
-        return None;
-    };
-    value.to_text()
+    value.and_then(JsonValue::as_string).and_then(JsonString::to_text)
 }
 
 fn python_integer(value: Option<&JsonValue>) -> Option<BigInt> {
@@ -829,17 +695,9 @@ fn read_history(
     cutoff: Option<&BigInt>,
 ) -> Result<HistorySummary, String> {
     if !path.is_file() {
-        return Ok(HistorySummary {
-            entry_count: 0,
-            first_ts: None,
-            last_ts: None,
-        });
+        return Ok(HistorySummary { entry_count: 0, first_ts: None, last_ts: None });
     }
-    let mut result = HistorySummary {
-        entry_count: 0,
-        first_ts: None,
-        last_ts: None,
-    };
+    let mut result = HistorySummary { entry_count: 0, first_ts: None, last_ts: None };
     for_each_python_text_line(path, |raw_line| {
         let line = python_strip(raw_line);
         if line.is_empty() {
@@ -848,10 +706,10 @@ fn read_history(
         let Ok(value) = parse_json(line) else {
             return Ok(());
         };
-        if string_value(object_member(&value, "session_id")).as_deref() != Some(thread_id) {
+        if string_value(value.get("session_id")).as_deref() != Some(thread_id) {
             return Ok(());
         }
-        let Some(timestamp) = python_integer(object_member(&value, "ts")) else {
+        let Some(timestamp) = python_integer(value.get("ts")) else {
             return Ok(());
         };
         if !integer_in_cutoff(&timestamp, cutoff) {
@@ -889,13 +747,13 @@ fn read_history_thread_ids(
         let Ok(value) = parse_json(line) else {
             return Ok(());
         };
-        let Some(thread_id) = string_value(object_member(&value, "session_id")) else {
+        let Some(thread_id) = string_value(value.get("session_id")) else {
             return Ok(());
         };
         if thread_id.is_empty() {
             return Ok(());
         }
-        let Some(timestamp) = python_integer(object_member(&value, "ts")) else {
+        let Some(timestamp) = python_integer(value.get("ts")) else {
             return Ok(());
         };
         if integer_in_cutoff(&timestamp, cutoff) {
@@ -913,14 +771,9 @@ fn open_readonly_sqlite(path: &Path) -> Result<Connection, String> {
         OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_URI,
     )
     .map_err(|error| format!("cannot open SQLite runtime log {}: {error}", path.display()))?;
-    connection
-        .busy_timeout(Duration::from_secs(1))
-        .map_err(|error| {
-            format!(
-                "cannot configure SQLite runtime log {}: {error}",
-                path.display()
-            )
-        })?;
+    connection.busy_timeout(Duration::from_secs(1)).map_err(|error| {
+        format!("cannot configure SQLite runtime log {}: {error}", path.display())
+    })?;
     Ok(connection)
 }
 
@@ -974,12 +827,9 @@ fn read_sqlite(
         )
         .map_err(|error| format!("cannot query SQLite runtime log {}: {error}", path.display()))?;
     let mut turns = BTreeMap::<String, TokenTurn>::new();
-    let mut rows = statement.query([thread_id]).map_err(|error| {
-        format!(
-            "cannot query SQLite runtime log {}: {error}",
-            path.display()
-        )
-    })?;
+    let mut rows = statement
+        .query([thread_id])
+        .map_err(|error| format!("cannot query SQLite runtime log {}: {error}", path.display()))?;
     while let Some(row) = rows
         .next()
         .map_err(|error| format!("cannot read SQLite runtime log {}: {error}", path.display()))?
@@ -991,16 +841,8 @@ fn read_sqlite(
             continue;
         }
         result.row_count += 1;
-        result.first_ts = Some(
-            result
-                .first_ts
-                .map_or(timestamp, |value| value.min(timestamp)),
-        );
-        result.last_ts = Some(
-            result
-                .last_ts
-                .map_or(timestamp, |value| value.max(timestamp)),
-        );
+        result.first_ts = Some(result.first_ts.map_or(timestamp, |value| value.min(timestamp)));
+        result.last_ts = Some(result.last_ts.map_or(timestamp, |value| value.max(timestamp)));
         if let Some(estimated_bytes) = sqlite_integer(row, 4)? {
             result.estimated_bytes += BigInt::from(estimated_bytes);
         }
@@ -1029,9 +871,7 @@ fn read_sqlite(
         if let Some(captures) = post_sampling_regex().captures(&body) {
             update_token_turn(&mut turns, &body, timestamp, &captures)?;
         } else if let Some(captures) = turn_id_regex().captures(&body) {
-            result
-                .tools
-                .increment(&format!("post_sampling_unparsed:{}", &captures["turn_id"]));
+            result.tools.increment(&format!("post_sampling_unparsed:{}", &captures["turn_id"]));
         }
     }
     result.token_turns = turns.into_values().collect();
@@ -1039,9 +879,7 @@ fn read_sqlite(
         (left.timestamp, &left.turn_id).cmp(&(right.timestamp, &right.turn_id))
     });
     if result.token_turns.len() > MAX_TURN_ITEMS {
-        result
-            .token_turns
-            .drain(..result.token_turns.len() - MAX_TURN_ITEMS);
+        result.token_turns.drain(..result.token_turns.len() - MAX_TURN_ITEMS);
     }
     Ok(result)
 }
@@ -1162,25 +1000,16 @@ fn read_sqlite_thread_ids(
     if cutoff.is_some() {
         query.push_str(" AND ts >= ?");
     }
-    let mut statement = connection.prepare(&query).map_err(|error| {
-        format!(
-            "cannot query SQLite runtime log {}: {error}",
-            path.display()
-        )
-    })?;
+    let mut statement = connection
+        .prepare(&query)
+        .map_err(|error| format!("cannot query SQLite runtime log {}: {error}", path.display()))?;
     let mut rows = if let Some(cutoff) = cutoff {
         statement.query([cutoff]).map_err(|error| {
-            format!(
-                "cannot query SQLite runtime log {}: {error}",
-                path.display()
-            )
+            format!("cannot query SQLite runtime log {}: {error}", path.display())
         })?
     } else {
         statement.query([]).map_err(|error| {
-            format!(
-                "cannot query SQLite runtime log {}: {error}",
-                path.display()
-            )
+            format!("cannot query SQLite runtime log {}: {error}", path.display())
         })?
     };
     let mut thread_ids = BTreeSet::new();
@@ -1301,11 +1130,8 @@ fn discover_thread_ids(
 }
 
 fn read_sessions(paths: &[PathBuf]) -> Result<SessionSummary, String> {
-    let mut summary = SessionSummary {
-        file_count: 0,
-        token_event_count: 0,
-        total_tokens: BigInt::from(0_u8),
-    };
+    let mut summary =
+        SessionSummary { file_count: 0, token_event_count: 0, total_tokens: BigInt::from(0_u8) };
     for path in paths {
         let mut file_events = 0_usize;
         let mut last_total = BigInt::from(0_u8);
@@ -1317,27 +1143,24 @@ fn read_sessions(paths: &[PathBuf]) -> Result<SessionSummary, String> {
             let Ok(value) = parse_json(line) else {
                 return Ok(());
             };
-            if !string_value(object_member(&value, "type"))
-                .is_some_and(|value| value == "event_msg")
-            {
+            if !string_value(value.get("type")).is_some_and(|value| value == "event_msg") {
                 return Ok(());
             }
-            let payload = object_member(&value, "payload");
-            if !string_value(payload.and_then(|value| object_member(value, "type")))
+            let payload = value.get("payload");
+            if !string_value(payload.and_then(|value| value.get("type")))
                 .is_some_and(|value| value == "token_count")
             {
                 return Ok(());
             }
-            let info = payload.and_then(|value| object_member(value, "info"));
+            let info = payload.and_then(|value| value.get("info"));
             if !matches!(info, Some(JsonValue::Object(object)) if !object.0.is_empty()) {
                 return Ok(());
             }
-            let usage = info.and_then(|value| object_member(value, "total_token_usage"));
+            let usage = info.and_then(|value| value.get("total_token_usage"));
             if !matches!(usage, Some(JsonValue::Object(object)) if !object.0.is_empty()) {
                 return Ok(());
             }
-            let Some(total) =
-                python_integer(usage.and_then(|value| object_member(value, "total_tokens")))
+            let Some(total) = python_integer(usage.and_then(|value| value.get("total_tokens")))
             else {
                 return Ok(());
             };
@@ -1367,7 +1190,7 @@ fn read_existing_summary_ids(path: &Path) -> Result<HashSet<String>, String> {
         let Ok(value) = parse_json(line) else {
             return Ok(());
         };
-        if let Some(summary_id) = string_value(object_member(&value, "summary_id")) {
+        if let Some(summary_id) = string_value(value.get("summary_id")) {
             ids.insert(summary_id);
         }
         Ok(())
@@ -1426,9 +1249,7 @@ fn summary_payload(
     let live_total_usage_tokens = sqlite_summary
         .token_turns
         .iter()
-        .fold(BigInt::from(0_u8), |sum, turn| {
-            sum + &turn.total_usage_tokens
-        });
+        .fold(BigInt::from(0_u8), |sum, turn| sum + &turn.total_usage_tokens);
     let latest_turn = sqlite_summary.token_turns.last();
     let recorded_at = utc_now();
     let source_repo_key = repo_log_key(source_root, &source_identity_environment())
@@ -1508,26 +1329,20 @@ fn summary_payload(
             "sqlite_log": path_posix(sqlite_path),
         },
     });
-    let stable = json_value(&stable_payload)?;
-    let stable_bytes = canonical_json_ascii_bytes(&stable)?;
-    let digest = Sha256::digest(&stable_bytes);
-    let summary_id = digest[..SUMMARY_ID_DIGEST_LENGTH / 2]
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect::<String>();
-    let mut payload = stable_payload;
-    let payload_map = payload
-        .as_object_mut()
-        .expect("summary payload is an object");
+    let mut payload = json_value(&stable_payload)?;
+    let stable_bytes = canonical_json_ascii_bytes(&payload)?;
+    let summary_id = sha256_hex(&stable_bytes)[..SUMMARY_ID_DIGEST_LENGTH].to_owned();
+    let JsonValue::Object(payload_map) = &mut payload else {
+        unreachable!("summary payload is an object");
+    };
     payload_map.insert(
-        "recorded_at".to_owned(),
-        SerdeValue::String(recorded_at.clone()),
+        JsonString::from_text("recorded_at"),
+        JsonValue::String(JsonString::from_text(&recorded_at)),
     );
     payload_map.insert(
-        "summary_id".to_owned(),
-        SerdeValue::String(summary_id.clone()),
+        JsonString::from_text("summary_id"),
+        JsonValue::String(JsonString::from_text(&summary_id)),
     );
-    let payload = json_value(&payload)?;
     Ok(SummaryOutput {
         payload,
         summary_id,

@@ -6,7 +6,7 @@ upstream design ../runtime/runtime-log-archive.md owns archive placement and pri
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/codex_runtime_summary.rs exports the summary records
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/runtime_boundary.rs validates and appends external artifacts
 downstream implementation ../../tools/catalog.yaml registers the native command
-downstream implementation ../../tests/agent_tools/test_export_codex_runtime_summary.py preserves raw-input behavior
+downstream implementation ../../tools/runtime/dispatch/agent-canon/tests/support/accumulation.rs preserves raw-input behavior
 @dependency-end
 -->
 

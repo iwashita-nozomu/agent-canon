@@ -24,21 +24,10 @@ fn unique_key_decoder_retains_python_constants_and_byte_encodings() {
     );
     assert!(parse_json_unique_keys("{\"metric\":NaN,\"nested\":{\"x\":1,\"x\":2}}").is_err());
     let mut utf16 = vec![0xff, 0xfe];
-    utf16.extend(
-        "{\"name\":\"result\"}"
-            .encode_utf16()
-            .flat_map(u16::to_le_bytes),
-    );
-    assert!(matches!(
-        parse_json_bytes_unique_keys(&utf16),
-        Ok(JsonValue::Object(_))
-    ));
+    utf16.extend("{\"name\":\"result\"}".encode_utf16().flat_map(u16::to_le_bytes));
+    assert!(matches!(parse_json_bytes_unique_keys(&utf16), Ok(JsonValue::Object(_))));
     let mut repeated = vec![0xff, 0xfe];
-    repeated.extend(
-        "{\"x\":1,\"x\":2}"
-            .encode_utf16()
-            .flat_map(u16::to_le_bytes),
-    );
+    repeated.extend("{\"x\":1,\"x\":2}".encode_utf16().flat_map(u16::to_le_bytes));
     assert!(parse_json_bytes_unique_keys(&repeated).is_err());
 }
 
@@ -73,18 +62,10 @@ fn python_json_canonical_bytes_match_frozen_cpython_goldens() {
             "canonical bytes differ for {}",
             case.name
         );
-        assert_eq!(
-            sha256_hex(&actual),
-            case.sha256,
-            "canonical digest differs for {}",
-            case.name
-        );
+        assert_eq!(sha256_hex(&actual), case.sha256, "canonical digest differs for {}", case.name);
     }
 }
 
 fn sha256_hex(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
+    Sha256::digest(bytes).iter().map(|byte| format!("{byte:02x}")).collect()
 }

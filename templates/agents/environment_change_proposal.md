@@ -8,30 +8,4 @@ upstream design ../../documents/conventions/coding-conventions-project.md enviro
 @dependency-end
 -->
 
-- Run ID: {{RUN_ID}}
-- Task: {{TASK}}
-- Owner: {{OWNER}}
-
-{{>reader_map}}
-
-## Need and affected surface
-
-- Requirement or blocked command
-- Affected users and host, container, or CI surface
-- Why the existing environment is insufficient
-
-## Proposal
-
-- Tool or package and purpose
-- Owning source of truth
-- Alternatives considered
-- Related code, configuration, and documentation
-
-## Validation and rollback
-
-- Checks and runtime evidence
-- Rollback approach
-
-## Decision
-
-- Outcome and rationale
+<Describe the capability the project needs, the proposed environment change and its effect on users.>

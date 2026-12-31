@@ -9,19 +9,4 @@ upstream design ../../agents/skills/test-design.md test selection procedure
 @dependency-end
 -->
 
-- Run ID: {{RUN_ID}}
-- Task: {{TASK}}
-- Owner: {{OWNER}}
-
-## Changed guarantee
-
-## Observable behavior and valid input
-
-## Oracle and validation route
-
-## Cases that distinguish success from failure
-
-| Case | Expected observation | Evidence or oracle |
-|------|----------------------|--------------------|
-
-## Not covered
+<Which behavior matters? Identify the input that exposes a plausible error and the independent result that distinguishes it.>

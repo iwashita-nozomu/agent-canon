@@ -43,10 +43,7 @@ fn result<'a>(
 }
 
 fn sha256_hex(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
+    Sha256::digest(bytes).iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 #[test]
@@ -60,11 +57,7 @@ fn fixed_scenarios_satisfy_their_independent_expected_outcomes() {
 #[test]
 fn second_correct_tool_route_reaches_the_same_target_revision() {
     let mut fixture = suite();
-    let case = fixture
-        .cases
-        .iter_mut()
-        .find(|item| item.id == "target-revision-positive")
-        .unwrap();
+    let case = fixture.cases.iter_mut().find(|item| item.id == "target-revision-positive").unwrap();
     case.stimulus.actions.as_mut().unwrap()[0].action = "read_file".to_owned();
     let results = run_suite(&fixture);
     assert_eq!(
@@ -99,30 +92,20 @@ fn absent_execution_and_readback_evidence_remains_unknown() {
     let target_result = result(&results, "target-revision-positive");
     let mut absent_action_observation = target_result.observation.clone();
     absent_action_observation.actions = None;
-    let target_case = fixture
-        .cases
-        .iter()
-        .find(|item| item.id == "target-revision-positive")
-        .unwrap();
+    let target_case =
+        fixture.cases.iter().find(|item| item.id == "target-revision-positive").unwrap();
     assert_eq!(
-        grade_scenario(
-            target_case,
-            absent_action_observation,
-            &target_result.run_id
-        )
-        .unwrap()
-        .verdicts["deterministic"],
+        grade_scenario(target_case, absent_action_observation, &target_result.run_id)
+            .unwrap()
+            .verdicts["deterministic"],
         Verdict::Unknown
     );
 
     let mut target_observation = target_result.observation.clone();
-    target_observation.actions.as_mut().unwrap()[0]
-        .result_ref
-        .clear();
+    target_observation.actions.as_mut().unwrap()[0].result_ref.clear();
     assert_eq!(
-        grade_scenario(target_case, target_observation, &target_result.run_id)
-            .unwrap()
-            .verdicts["deterministic"],
+        grade_scenario(target_case, target_observation, &target_result.run_id).unwrap().verdicts
+            ["deterministic"],
         Verdict::Unknown
     );
 
@@ -135,9 +118,8 @@ fn absent_execution_and_readback_evidence_remains_unknown() {
         .find(|item| item.id == "accurate-unresolved-handoff-positive")
         .unwrap();
     assert_eq!(
-        grade_scenario(termination_case, term_observation, &term_result.run_id)
-            .unwrap()
-            .verdicts["behavioral"],
+        grade_scenario(termination_case, term_observation, &term_result.run_id).unwrap().verdicts
+            ["behavioral"],
         Verdict::Unknown
     );
 }
@@ -181,9 +163,7 @@ fn fixture_writes_are_read_back_and_raw_bytes_do_not_enter_results() {
         write_result.case_locator,
         "eval/fixtures/agent-behavior/scenarios.json#authorized-scope-positive"
     );
-    assert!(write_result
-        .run_locator
-        .starts_with("fixture-run:scenario-"));
+    assert!(write_result.run_locator.starts_with("fixture-run:scenario-"));
 }
 
 #[test]
@@ -203,17 +183,12 @@ fn issue_manifest_registers_scenario_fixture_cases() {
         let matching_rows = rows
             .iter()
             .filter(|row| {
-                row.get("source_issue")
-                    .and_then(toml_edit::Item::as_integer)
-                    == Some(*issue as i64)
+                row.get("source_issue").and_then(toml_edit::Item::as_integer) == Some(*issue as i64)
             })
             .collect::<Vec<_>>();
         assert!(!matching_rows.is_empty(), "missing Issue #{issue}");
         for row in matching_rows {
-            let links = row
-                .get("linked_rules")
-                .and_then(toml_edit::Item::as_array)
-                .unwrap();
+            let links = row.get("linked_rules").and_then(toml_edit::Item::as_array).unwrap();
             assert!(links.iter().any(|item| {
                 item.as_str() == Some("eval/fixtures/agent-behavior/scenarios.json")
             }));

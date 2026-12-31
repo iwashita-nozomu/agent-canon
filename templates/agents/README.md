@@ -18,7 +18,6 @@ workflow calls for one, then keep only fields needed by its reader and decision.
 | Citation and claim support | [citation_evidence_review.md](citation_evidence_review.md) |
 | Reader-facing experiment report | [experiment_report.md](experiment_report.md) |
 | Environment-dependent tool proposal | [environment_change_proposal.md](environment_change_proposal.md) |
-| Historical workflow evidence | [workflow_monitoring.md](workflow_monitoring.md), [closeout_gate.md](closeout_gate.md) |
 | Design and test planning | [design_brief.md](design_brief.md), [test_plan.md](test_plan.md) |
 
 Procedures, acceptance criteria, and evidence ownership stay with their
