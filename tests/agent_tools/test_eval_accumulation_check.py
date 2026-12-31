@@ -402,59 +402,6 @@ class EvalAccumulationCheckTest(unittest.TestCase):
         for name, _, detail in cases:
             self.assertIn(f"{name}.jsonl:1:{detail}", result.stdout)
 
-    def test_canonical_present_prompt_rejects_credential_material(self) -> None:
-        """Present prompt excerpts must not contain known credential classes."""
-        secret_excerpts = (
-            "credential AKIAIOSFODNN7EXAMPLE leaked",
-            "credential ghp_abcdefghijklmnopqrstuvwxyz0123456789 leaked",
-            "credential sk-abcdefghijklmnopqrstuvwxyz0123456789 leaked",
-            "-----BEGIN PRIVATE KEY----- leaked",
-        )
-        with tempfile.TemporaryDirectory() as temp_dir:
-            root = Path(temp_dir)
-            self.write_fixture(root)
-            base = self.hook_entry("behavior-secret-prompt")
-            base.update(
-                {
-                    "schema": "agent-canon.behavior-event.v1",
-                    "record_kind": "behavior_event",
-                    "hook_event_name": "UserPromptSubmit",
-                    "event_kind": "behavior_snapshot",
-                    "source": "behavior_event_assembly",
-                    "workflow_attribution_kind": "owner",
-                    "selected_workflows": ["scoped-change"],
-                    "workflow_owner": "scoped-change",
-                    "workflow_owner_workflows": ["scoped-change"],
-                    "workflow_context_workflows": [],
-                    "workflow_context_kind": "",
-                    "workflow_context_source": "",
-                    "prompt_capture_status": "present",
-                    "prompt_fingerprint": "b" * 16,
-                    "prompt_excerpt_truncated": False,
-                }
-            )
-            hook_dir = self.hook_path(root).parent
-            for index, excerpt in enumerate(secret_excerpts):
-                entry = {
-                    **base,
-                    "hook_run_id": f"behavior-secret-prompt-{index}",
-                    "hook_invocation_id": f"behavior-secret-prompt-{index}",
-                    "event_id": f"{index + 6:x}" * 64,
-                    "prompt_excerpt_redacted": excerpt,
-                    "prompt_char_count": len(excerpt),
-                }
-                (hook_dir / f"secret-{index}.jsonl").write_text(
-                    json.dumps(entry) + "\n", encoding="utf-8"
-                )
-
-            result = self.run_checker(root)
-
-        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-        for index in range(len(secret_excerpts)):
-            self.assertIn(
-                f"secret-{index}.jsonl:1:prompt-excerpt-secret-material", result.stdout
-            )
-
     def test_legacy_behavior_fields_are_warning_compatible(self) -> None:
         """Legacy behavior and candidate fields remain visible without blocking."""
         with tempfile.TemporaryDirectory() as temp_dir:

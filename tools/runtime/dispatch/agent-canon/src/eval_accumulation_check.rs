@@ -1574,9 +1574,51 @@ pub fn run_cli(args: &[String]) -> i32 {
 
 #[cfg(test)]
 mod tests {
-    use super::{eval_family_findings, load_family_contracts};
+    use super::{
+        behavior_prompt_findings, eval_family_findings, load_family_contracts, parse_json,
+        redact_sensitive_text, JsonString, JsonValue,
+    };
     use serde_json::json;
     use std::fs;
+
+    #[test]
+    fn prompt_redaction_and_findings_match_the_same_fixtures() {
+        #[derive(serde::Deserialize)]
+        struct Cases {
+            redactions: Vec<Case>,
+        }
+        #[derive(serde::Deserialize)]
+        struct Case {
+            name: String,
+            input: JsonString,
+            output: JsonString,
+        }
+
+        let cases: Cases = serde_json::from_str(include_str!(
+            "../../../../../tests/fixtures/prompt_capture/python_golden.json"
+        ))
+        .unwrap();
+        for Case { name, input, output } in cases.redactions {
+            assert_eq!(redact_sensitive_text(&input), output, "{name}");
+            let sensitive = input != output;
+            let JsonValue::Object(mut entry) = parse_json(
+                r#"{"prompt_capture_status":"present","prompt_fingerprint":"aaaaaaaaaaaaaaaa",
+                    "prompt_char_count":1,"prompt_excerpt_truncated":false}"#,
+            )
+            .unwrap() else {
+                unreachable!()
+            };
+            entry.0.push((
+                JsonString::from_text("prompt_excerpt_redacted"),
+                JsonValue::String(input),
+            ));
+            let findings = behavior_prompt_findings(&name, &entry);
+            assert_eq!(findings.len(), usize::from(sensitive), "{name}");
+            if sensitive {
+                assert_eq!(findings[0].detail, "prompt-excerpt-secret-material", "{name}");
+            }
+        }
+    }
 
     fn oat_family_registry() -> &'static str {
         r#"[[families]]
