@@ -5,86 +5,19 @@ responsibility Documents Server Host Inventory Template for this repository.
 @dependency-end
 -->
 
-# Server Host Inventory Template
+# Server Host Inventory
 
-ホストの実値は AgentCanon に置かず、必要なら管理元の非公開記録に置きます。
+対象ホストの用途と、再構築に必要な環境の情報を非公開の管理先に記します。
+[実行環境の設定](server_runtime_layout.template.toml)と重なる値は参照で示します。
 
-## Reader Map
+## 保存先
 
-再構築に必要な根拠の所在を記録します。
+<作業領域と永続データの場所。共有の範囲が影響する場合はその境界。>
 
-- purpose:
-- intended reader and decision:
-- what this document contains:
-- canonical owner / responsibility boundary:
-- source, generated, and local inventory surfaces:
-- validation/readback command:
-- retention and lifecycle cleanup owner:
+## 実行環境
 
-## Host Summary
+<このホストで実行する処理に必要なツールと利用条件。>
 
-- Host id:
-- Label:
-- Role:
-- Host kind:
-- OS / kernel:
-- Primary user:
-- Active groups:
+## 運用
 
-## Container Runtime
-
-- Builder:
-- `docker` CLI version:
-- `podman` version:
-- Docker socket path:
-- Docker socket access status:
-- `codex` CLI version:
-- Python provider and version (only when selected by the host layout):
-
-## Storage Layout
-
-- Bare repo root:
-- Shared workspace root:
-- Local state root:
-- Docker state root:
-- Artifact root:
-
-## Mount Inventory
-
-- Path:
-  - Filesystem type:
-  - Source:
-  - Intended use:
-  - Risk:
-
-## Git / Mirror
-
-- `origin` target:
-- Mirror remote:
-- Bare repo hook path:
-- SSH / credential note:
-
-## Validation Log
-
-- `uname -a`:
-- `id`:
-- `df -h`:
-- `mount`:
-- `docker version`:
-- layout の path・mount・選択 builder の確認結果:
-
-## Gaps
-
-- `Gap:`
-- `Decision:`
-- `Owner:`
-- `Next check:`
-
-## Contract and readback
-
-- owner / responsibility unit:
-- dependency and side-effect map:
-- failure-cause classification:
-- conflict intent / preserved host contract:
-- formatter/readback: `markdownlint-cli2 <path>`（Markdown）
-- cleanup command and reconstructibility evidence:
+<構成の根拠を確認できる設定や管理先への参照。>

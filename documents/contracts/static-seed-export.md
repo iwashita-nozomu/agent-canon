@@ -12,57 +12,23 @@ downstream design ../tools/export_static_seed.md maintainer command and failure 
 @dependency-end
 -->
 
-# Static Seed Export Contract
+# Static Seed Export
 
-## 目的
-
-AgentCanon maintainer は committed snapshot を一度 export します。Template maintainer は出力した
-regular files を確認して commit します。Clone、bootstrap、CI、runtime は AgentCanon source、resolver、
-updater、credential、network に依存せずその file を使います。Live integration は別の判断です。
-
-## 正本
-
-[`static-seed-allowlist.toml`](static-seed-allowlist.toml) が export できる全 path を定めます。
-Exporter は同じ相対 path へ出力し、`agent-canon-static-seed.json` を添えます。Directory copy や
-未登録 file の追加はしません。Consumer `AGENTS.md` の composition は別の owner に従います。
+`static-seed` は、[許可リスト](static-seed-allowlist.toml)にある通常ファイルを一つの Git コミットから取り出します。
+出力先には同じ相対パスのファイルと、取得元を示す `agent-canon-static-seed.json` が入ります。
+取り込んだ後は、利用側のリポジトリがその内容を管理します。
 
 ## Consumer-static role projection
 
-Exporter は `agents/model_profiles.toml` を `consumer-static` mode で materialize します。生成 role
-TOML では producer-specific path を閉じた `ConsumerStaticClauseProjection` に置換し、live instruction
-と execution field は保持します。Parse と validation の細則は tool contract が所有します。
-
-## 生成規則
-
-Export は一つの local Git commit の tracked blob を読みます。書き込み前に allowlist 内の file と role
-reference を検証します。Dirty worktree、remote、timestamp、environment path、random value は出力に影響しません。
-
-## 出力
-
-出力は allowlisted regular files と provenance file に限ります。File mode は `0644` です。Provenance
-には schema、canonical repository identity、source commit を記録し、branch、remote、timestamp、sync
-state は含めません。
+[出力コマンド](../tools/export_static_seed.md)が読むのはコミットに保存されたロール設定です。
+利用側専用の設定が必要な場合は、対象のコミットを作る前に `consumer-static` で生成します。
 
 ## Source-free Consumer Validation
 
-AgentCanon source を見せずに export または consumer root へ checker を実行します。
-
 ```bash
-tools/bin/agent-canon docs check-bootstrap \
-  --root <export-or-consumer-root> \
-  --static-seed-consumer
+agent-canon docs check-bootstrap --root <export-or-consumer-root> --static-seed-consumer
 ```
 
-Checker は出力 tree のみを読みます。Provenance と role reference を検証し、symlink、source import、
-runtime tool、update state、network access、credential を seed から拒否します。
-
-## 禁止 Surface
-
-Allowlist 外は全て除外します。Source mirror、gitlink、updater state、test、report、note、hook、network
-設定、credential、executable file を含めません。Path 追加には allowlist と consumer contract の変更が必要です。
-
-## Consumer 取り込み境界
-
-Review と commit 後は consumer が file を所有します。Clone、bootstrap、CI、runtime は再生成しません。
-Live AgentCanon source または runtime integration には別の architecture decision が必要です。
-Maintainer command は [Static Seed Export](../tools/export_static_seed.md) を参照します。
+この検査は出力に含まれるファイルだけで、取得元とロールの参照を確認します。
+配布対象は利用側で単独で読める設定に限定されます。
+リンク、実行ファイル、更新用の状態、接続情報などを含む出力は検査でエラーになります。
