@@ -12,7 +12,7 @@ use super::skill_routes::{
 };
 use super::tool_catalog::mapping_value;
 use crate::path_resolution::resolve_non_strict;
-use crate::python_cli_options::{resolve_long_option_prefix, LongOptionError};
+use crate::python_cli_options::{option_name, split_option};
 use crate::sha256_hex;
 use crate::source_mutation::{open_root_nofollow, SourceMutationCapability};
 use cap_fs_ext::{DirExt, FollowSymlinks, OpenOptionsFollowExt};
@@ -409,69 +409,48 @@ fn parse_materializer_args(args: &[String]) -> Result<Option<MaterializerOptions
     let mut all = false;
     let mut format = MaterializerFormat::Text;
     let mut capability_json = None;
-    let options = [
-        ("--help", 0_u8),
-        ("--root", 1),
-        ("--all", 2),
-        ("--output-root", 3),
-        ("--format", 4),
-        ("--source-mutation-capability-json", 5),
+    let names = [
+        "--help",
+        "--root",
+        "--all",
+        "--output-root",
+        "--format",
+        "--source-mutation-capability-json",
     ];
-    let mut index = 1;
-    while index < args.len() {
-        let argument = args[index].as_str();
-        if argument == "-h" {
+    let mut args = args[1..].iter();
+    while let Some(token) = args.next() {
+        if token == "-h" {
             return Ok(None);
         }
-        let (option, inline_value) = argument
-            .split_once('=')
-            .map_or((argument, None), |(option, value)| (option, Some(value)));
-        let selected =
-            resolve_long_option_prefix(option, &options).map_err(|error| match error {
-                LongOptionError::Unrecognized => format!("unrecognized arguments: {argument}"),
-                LongOptionError::Ambiguous(matches) => {
-                    format!("ambiguous option: {option} could match {}", matches.join(", "))
-                }
-            })?;
-        if selected == 0 {
-            return Ok(None);
-        }
-        if selected == 2 {
-            if inline_value.is_some() {
-                return Err(format!("argument {option}: ignored explicit argument"));
-            }
-            all = true;
-            index += 1;
-            continue;
-        }
-        let value = if let Some(value) = inline_value {
-            value
-        } else {
-            index += 1;
-            args.get(index)
-                .ok_or_else(|| format!("argument {option}: expected one argument"))?
-                .as_str()
+        let (raw, inline) = split_option(token);
+        let name = option_name(token, &names)?;
+        let mut value = || {
+            inline
+                .or_else(|| args.next().map(String::as_str))
+                .ok_or_else(|| format!("argument {raw}: expected one argument"))
         };
-        match selected {
-            0 => return Ok(None),
-            1 => root = Some(PathBuf::from(value)),
-            2 => unreachable!("flag was handled above"),
-            3 => output_root = Some(PathBuf::from(value)),
-            4 => {
-                format = match value {
+        match name {
+            "--help" => return Ok(None),
+            "--all" if inline.is_some() => {
+                return Err(format!("argument {raw}: ignored explicit argument"))
+            }
+            "--all" => all = true,
+            "--root" => root = Some(PathBuf::from(value()?)),
+            "--output-root" => output_root = Some(PathBuf::from(value()?)),
+            "--format" => {
+                format = match value()? {
                     "text" => MaterializerFormat::Text,
                     "json" => MaterializerFormat::Json,
-                    _ => {
+                    other => {
                         return Err(format!(
-                            "invalid choice: '{value}' (choose from 'text', 'json')"
+                            "invalid choice: '{other}' (choose from 'text', 'json')"
                         ))
                     }
                 }
             }
-            5 => capability_json = Some(value.to_owned()),
-            _ => unreachable!("all materializer options are registered"),
+            "--source-mutation-capability-json" => capability_json = Some(value()?.to_owned()),
+            _ => unreachable!(),
         }
-        index += 1;
     }
     let root = match root {
         Some(root) => root,

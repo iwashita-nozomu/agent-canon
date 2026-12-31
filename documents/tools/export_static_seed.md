@@ -6,8 +6,8 @@ upstream implementation ../../tools/runtime/dispatch/agent-canon/src/template_bu
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/docs.rs `docs check-bootstrap` owns source-free consumer validation.
 upstream design ../contracts/static-seed-export.md owns seed content and consumer boundaries.
 upstream design ../contracts/static-seed-allowlist.toml owns the sole exact-path allowlist.
-downstream implementation ../../tests/agent_tools/test_export_static_seed.py exercises producer export.
-downstream implementation ../../tests/tools/test_check_bootstrap_docs.py exercises source-hidden consumer validation.
+downstream implementation ../../tools/runtime/dispatch/agent-canon/src/template_tests.rs exercises producer export.
+downstream implementation ../../tools/runtime/dispatch/agent-canon/tests/consumer_checks_native.rs exercises source-hidden consumer validation.
 @dependency-end
 -->
 

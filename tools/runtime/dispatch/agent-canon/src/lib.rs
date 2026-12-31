@@ -71,6 +71,7 @@ pub mod python_json;
 pub mod python_text;
 pub mod repo_structure_contract;
 pub mod runtime_boundary;
+pub mod runtime_log_archive;
 pub mod runtime_paths;
 pub mod skill_invocation;
 pub mod source_mutation;

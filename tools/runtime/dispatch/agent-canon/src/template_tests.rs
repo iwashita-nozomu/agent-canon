@@ -469,12 +469,73 @@ fn static_seed_checks_semantic_keys_and_nested_toml_strings() {
         ("# agents/skills/ in a comment\n[extra]\nvalues = [{ name = 'safe' }, ['safe']]\n", false),
         ("[extra]\nvalues = [{ name = ['AgEnTs/SkIlLs/private'] }]\n", true),
         ("[[extra]]\nvalue = { nested = { hooks = 'disabled' } }\n", true),
+        ("command = 'curl https://example.invalid/seed'", true),
+        ("note = 'agent_canon_source_root'", true),
+        ("note = 'AGENT_CANON_REPO_TOKEN'", true),
+        ("note = 'import agent_tools'", true),
+        ("update_state = 'sync-state.json'", true),
+        ("note = 'AgEnTs/MoDeL_PrOfIlEs.ToMl'", true),
+        ("note = 'ToOlS/AgEnT_ToOlS/'", true),
+        ("note = '../../AgEnTs/'", true),
+        ("note = '../../ToOlS/'", true),
     ] {
         write(&source, ".codex/agents/worker.toml", body.as_bytes());
         git(&source, &["add", "--all"]);
         git(&source, &["commit", "-qm", "nested TOML"]);
         let result = template_bundle::load_static_seed_plan(&source, "HEAD");
         assert_eq!(result.is_err(), should_fail);
+    }
+}
+
+#[test]
+fn static_seed_rejects_external_entries_and_links_before_output() {
+    let temp = temporary_directory("seed-surface");
+    let root = temp.path();
+    let source = static_seed_source_fixture(root);
+    let allowlist = "documents/contracts/static-seed-allowlist.toml";
+    let output = root.join("export");
+    let reject = || {
+        git(&source, &["commit", "-qm", "change the seed"]);
+        let result = template_bundle::export_bundle(&source, "HEAD", "static-seed", &output);
+        assert!(result.is_err());
+        assert!(!output.exists());
+    };
+    let manifest = fs::read_to_string(source.join(allowlist)).unwrap();
+    for path in [
+        "../escape.toml",
+        "AGENTS.md",
+        "tools/agent-canon/run.py",
+        "vendor/agent-canon/README.md",
+        ".agent-canon/update-state.toml",
+        ".github/workflows/update.yml",
+    ] {
+        if !path.starts_with("../") {
+            write(&source, path, b"name = 'forbidden'\n");
+        }
+        let text = manifest.replace("files = [", &format!("files = ['{path}',"));
+        write(&source, allowlist, text.as_bytes());
+        git(&source, &["add", "--all"]);
+        reject();
+    }
+    for bad in [
+        manifest.replace("\".codex/agents/worker.toml\",", ""),
+        format!("{manifest}updater = 'enabled'\n"),
+    ] {
+        write(&source, allowlist, bad.as_bytes());
+        git(&source, &["add", allowlist]);
+        reject();
+    }
+    write(&source, allowlist, manifest.as_bytes());
+    git(&source, &["add", allowlist]);
+    let role = ".codex/agents/worker.toml";
+    // Construct index modes directly so every host exercises both Git object types.
+    for (mode, reference) in [("120000", "HEAD:.codex/config.toml"), ("160000", "HEAD")] {
+        let oid = git(&source, &["rev-parse", reference]);
+        git(
+            &source,
+            &["update-index", "--add", "--cacheinfo", &format!("{mode},{},{role}", oid.trim())],
+        );
+        reject();
     }
 }
 

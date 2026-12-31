@@ -14,7 +14,6 @@
 // downstream implementation graph_client.rs exposes the in-process typed graph client API and native consumer CLI
 // downstream implementation source_dependency_graph.rs exports tracked-source facts and source target resolution
 // upstream implementation lib.rs exposes shared user-home path expansion
-// downstream implementation python_cli_options.rs resolves unique argparse-compatible option prefixes
 // downstream implementation semantic_responsibility.rs validates contract schemas, identities, and references
 // downstream implementation responsibility_scope.rs validates tracked-path owner coverage and planned path owners
 // downstream implementation python_cli_integer.rs shares Python-compatible CLI integer parsing
@@ -29,16 +28,14 @@ mod config;
 mod dependency_headers;
 mod dependency_manifest;
 pub mod graph_client;
-mod python_cli_options;
 mod responsibility_scope;
-mod runtime_log_archive;
 mod semantic_responsibility;
 mod skill_projection_registry;
 pub mod source_dependency_graph;
 
 use agent_canon::{
     catalog, codex_runtime_summary, entrypoint_composer, native_release, open_ontology,
-    template_bundle,
+    runtime_log_archive, template_bundle,
 };
 use std::env;
 

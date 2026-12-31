@@ -1,3 +1,6 @@
+#[path = "support/accumulation.rs"]
+mod accumulation;
+
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};

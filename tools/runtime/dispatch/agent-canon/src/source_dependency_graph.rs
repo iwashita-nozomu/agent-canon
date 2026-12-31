@@ -8,7 +8,7 @@
 // upstream implementation path_resolution.rs owns shared Python-compatible component matching
 // downstream implementation main.rs dispatches the native source dependency review command
 // downstream implementation graph_client.rs exposes typed source-derived dependency query and context
-// downstream implementation ../../../../../tests/agent_tools/test_dependency_graph_cycles.py verifies scoped cycle detection
+// downstream implementation ../tests/support/dependency_checks.rs verifies scoped cycle detection
 // @dependency-end
 
 use crate::dependency_manifest::hash_bytes as sha256_hex;

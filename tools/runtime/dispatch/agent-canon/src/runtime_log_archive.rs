@@ -17,15 +17,17 @@ mod parent;
 // downstream implementation ../tests/runtime_log_archive_native.rs validates archive command/output behavior
 // @dependency-end
 
-use agent_canon::eval_archive_paths;
-use agent_canon::log_repository_identity::{
+use crate::eval_archive_paths;
+use crate::log_repository_identity::{
     normalize_remote, source_identity_environment, source_remote,
     stable_source_id_from_runtime_env, UNIDENTIFIED_SOURCE,
 };
-use agent_canon::runtime_boundary::{
+use crate::python_cli_options::{option_name, split_option};
+use crate::runtime_boundary::{
     resolve_external_artifact_path, RuntimeArtifactBoundary, RuntimeFileLock, RuntimeSpoolBoundary,
     RUNTIME_ROOT_ENV,
 };
+use crate::sha256_hex;
 use cap_fs_ext::{DirExt, FollowSymlinks, OpenOptionsFollowExt};
 use cap_std::ambient_authority;
 use cap_std::fs::{Dir, OpenOptions};
@@ -187,76 +189,39 @@ fn source_root_fallback() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../../"))
 }
 
-fn parse_option_value(value: &str) -> (&str, Option<&str>) {
-    value.split_once('=').map_or((value, None), |(name, value)| (name, Some(value)))
-}
-
-fn resolve_option<'a>(
-    value: &'a str,
-    options: &'a [(&'a str, usize)],
-) -> Result<usize, ArchiveError> {
-    crate::python_cli_options::resolve_long_option_prefix(value, options).map_err(|error| {
-        let detail = match error {
-            crate::python_cli_options::LongOptionError::Unrecognized => {
-                format!("unrecognized arguments: {value}")
-            }
-            crate::python_cli_options::LongOptionError::Ambiguous(matches) => {
-                format!("ambiguous option: {value} could match {}", matches.join(", "))
-            }
-        };
-        ArchiveError::usage(detail)
-    })
-}
-
 fn parse_command(args: &[String]) -> Result<ParsedArchiveCommand, ArchiveError> {
-    const GLOBAL_OPTIONS: &[(&str, usize)] = &[
-        ("--source-root", 0),
-        ("--canon-root", 1),
-        ("--remote", 2),
-        ("--archive-root", 3),
-        ("--runtime-root", 4),
-    ];
+    let names = ["--source-root", "--canon-root", "--remote", "--archive-root", "--runtime-root"];
     let mut global = GlobalOptions::default();
-    let mut index = 0;
-    while index < args.len() {
-        let token = &args[index];
-        if token == "-h" || token == "--help" {
+    let mut args = args.iter();
+    while let Some(token) = args.next() {
+        if matches!(token.as_str(), "-h" | "--help") {
             return Err(ArchiveError::new("help", "global"));
         }
         if !token.starts_with("--") {
-            break;
+            if !COMMANDS.contains(&token.as_str()) {
+                return Err(ArchiveError::usage(format!("invalid choice: '{token}'")));
+            }
+            return Ok(ParsedArchiveCommand {
+                global,
+                command: token.clone(),
+                args: args.as_slice().to_vec(),
+            });
         }
-        let (name, inline) = parse_option_value(token);
-        let option = resolve_option(name, GLOBAL_OPTIONS)?;
-        let value = if let Some(value) = inline {
-            value.to_owned()
-        } else {
-            index += 1;
-            args.get(index).cloned().ok_or_else(|| {
-                ArchiveError::usage(format!("argument {name}: expected one argument"))
-            })?
-        };
+        let (name, inline) = split_option(token);
+        let option = option_name(name, &names).map_err(ArchiveError::usage)?;
+        let value = inline.or_else(|| args.next().map(String::as_str)).ok_or_else(|| {
+            ArchiveError::usage(format!("argument {name}: expected one argument"))
+        })?;
         match option {
-            0 => global.source_root = Some(PathBuf::from(value)),
-            1 => global.canon_root = Some(PathBuf::from(value)),
-            2 => global.remote = Some(value),
-            3 => global.archive_root = Some(PathBuf::from(value)),
-            4 => global.runtime_root = Some(PathBuf::from(value)),
+            "--source-root" => global.source_root = Some(value.into()),
+            "--canon-root" => global.canon_root = Some(value.into()),
+            "--remote" => global.remote = Some(value.into()),
+            "--archive-root" => global.archive_root = Some(value.into()),
+            "--runtime-root" => global.runtime_root = Some(value.into()),
             _ => unreachable!(),
         }
-        index += 1;
     }
-    let command = args
-        .get(index)
-        .ok_or_else(|| ArchiveError::usage("the following arguments are required: command"))?
-        .clone();
-    if command == "-h" || command == "--help" {
-        return Err(ArchiveError::new("help", "global"));
-    }
-    if !COMMANDS.contains(&command.as_str()) {
-        return Err(ArchiveError::usage(format!("invalid choice: '{command}'")));
-    }
-    Ok(ParsedArchiveCommand { global, command, args: args[index + 1..].to_vec() })
+    Err(ArchiveError::usage("the following arguments are required: command"))
 }
 
 fn command_option_specs(command: &str) -> CommandOptionSpecs {
@@ -266,26 +231,22 @@ fn command_option_specs(command: &str) -> CommandOptionSpecs {
             CommandOptionSpecs { flags: &["--porcelain"], ..Default::default() }
         }
         "archive-eval" => CommandOptionSpecs {
-            values: &[("--spool-root", "spool-root"), ("--run-id", "run-id")],
+            values: &["--spool-root", "--run-id"],
             required: &["spool-root", "run-id"],
             ..Default::default()
         },
         "archive-agent-report" => CommandOptionSpecs {
-            values: &[
-                ("--report-dir", "report-dir"),
-                ("--provenance", "provenance"),
-                ("--message", "message"),
-            ],
+            values: &["--report-dir", "--provenance", "--message"],
             flags: &["--publish", "--no-pull"],
             required: &["report-dir"],
         },
         "push" => CommandOptionSpecs {
-            values: &[("--message", "message")],
+            values: &["--message"],
             flags: &["--no-pull"],
             ..Default::default()
         },
         "sync" => CommandOptionSpecs {
-            values: &[("--message", "message")],
+            values: &["--message"],
             flags: &["--no-pull", "--no-push", "--include-main-evals"],
             ..Default::default()
         },
@@ -295,7 +256,7 @@ fn command_option_specs(command: &str) -> CommandOptionSpecs {
 
 #[derive(Default)]
 struct CommandOptionSpecs {
-    values: &'static [(&'static str, &'static str)],
+    values: &'static [&'static str],
     flags: &'static [&'static str],
     required: &'static [&'static str],
 }
@@ -305,49 +266,33 @@ fn parse_subcommand_options(
     args: &[String],
 ) -> Result<CommandOptions, ArchiveError> {
     let specs = command_option_specs(command);
-    let mut options = specs
-        .values
-        .iter()
-        .enumerate()
-        .map(|(index, (name, _))| (*name, index))
-        .collect::<Vec<_>>();
-    options.extend(
-        specs.flags.iter().enumerate().map(|(index, name)| (*name, specs.values.len() + index)),
-    );
+    let options = [specs.values, specs.flags].concat();
     let mut parsed = CommandOptions::default();
-    let mut index = 0;
-    while index < args.len() {
-        let token = &args[index];
-        if token == "-h" || token == "--help" {
+    let mut args = args.iter();
+    while let Some(token) = args.next() {
+        if matches!(token.as_str(), "-h" | "--help") {
             return Err(ArchiveError::new("help", command.to_owned()));
         }
         if !token.starts_with("--") {
             return Err(ArchiveError::usage(format!("unrecognized arguments: {token}")));
         }
-        let (name, inline) = parse_option_value(token);
-        let option = resolve_option(name, &options)?;
-        if option >= specs.values.len() {
-            let flag = specs.flags[option - specs.values.len()];
+        let (raw, inline) = split_option(token);
+        let name = option_name(raw, &options).map_err(ArchiveError::usage)?;
+        if specs.flags.contains(&name) {
             if inline.is_some() {
                 return Err(ArchiveError::usage(format!(
-                    "argument {flag}: ignored explicit argument"
+                    "argument {name}: ignored explicit argument"
                 )));
             }
-            parsed.flags.insert(flag.to_owned());
-            index += 1;
-            continue;
-        }
-        let (canonical, key) = specs.values[option];
-        let value = if let Some(value) = inline {
-            value.to_owned()
+            parsed.flags.insert(name.to_owned());
         } else {
-            index += 1;
-            args.get(index).cloned().filter(|value| !value.starts_with("--")).ok_or_else(|| {
-                ArchiveError::usage(format!("argument {canonical}: expected one argument"))
-            })?
-        };
-        parsed.values.insert(key.to_owned(), value);
-        index += 1;
+            let value = inline
+                .or_else(|| args.next().map(String::as_str).filter(|v| !v.starts_with("--")))
+                .ok_or_else(|| {
+                    ArchiveError::usage(format!("argument {name}: expected one argument"))
+                })?;
+            parsed.values.insert(name[2..].into(), value.into());
+        }
     }
     for name in specs.required {
         if parsed.value(name).is_none() {
@@ -370,7 +315,7 @@ fn print_subcommand_help(command: &str) {
     println!("usage: {TOOL_NAME} {command} [options]");
 }
 
-pub(crate) fn run(args: &[String]) -> i32 {
+pub fn run(args: &[String]) -> i32 {
     let parsed = match parse_command(args) {
         Ok(parsed) => parsed,
         Err(error) if error.code == "help" => {
@@ -453,20 +398,20 @@ fn print_archive_error(error: ArchiveError) -> i32 {
 
 fn build_context(options: &GlobalOptions) -> Result<ArchiveContext, ArchiveError> {
     let canon_input = options.canon_root.clone().unwrap_or_else(source_root_fallback);
-    let canon_root = agent_canon::path_resolution::resolve_non_strict(&canon_input)
+    let canon_root = crate::path_resolution::resolve_non_strict(&canon_input)
         .map_err(|error| ArchiveError::new("canon_root_invalid", error))?;
     let source_input = options.source_root.clone().unwrap_or_else(|| canon_root.clone());
-    let source_root = agent_canon::path_resolution::resolve_non_strict(&source_input)
+    let source_root = crate::path_resolution::resolve_non_strict(&source_input)
         .map_err(|error| ArchiveError::new("source_root_invalid", error))?;
     let runtime_root = options
         .runtime_root
         .clone()
-        .map(|path| agent_canon::path_resolution::resolve_non_strict(&path))
+        .map(|path| crate::path_resolution::resolve_non_strict(&path))
         .transpose()
         .map_err(|error| ArchiveError::new("runtime_root_invalid", error))?;
     let remote = options.remote.clone().unwrap_or_else(|| LOG_ARCHIVE_REMOTE.to_owned());
     let archive_root = if let Some(path) = &options.archive_root {
-        let path = agent_canon::path_resolution::resolve_non_strict(path)
+        let path = crate::path_resolution::resolve_non_strict(path)
             .map_err(|error| ArchiveError::new("archive_root_invalid", error))?;
         resolve_external_artifact_path(&canon_root, &path)
             .map_err(|error| ArchiveError::new("archive_root_invalid", error))?
@@ -501,7 +446,7 @@ fn build_context(options: &GlobalOptions) -> Result<ArchiveContext, ArchiveError
     let parent_root = env::var_os("AGENT_CANON_PARENT_ROOT")
         .filter(|value| !value.is_empty())
         .map(PathBuf::from)
-        .map(|path| agent_canon::path_resolution::resolve_non_strict(&path))
+        .map(|path| crate::path_resolution::resolve_non_strict(&path))
         .transpose()
         .map_err(|error| ArchiveError::new("parent_root_invalid", error))?;
     let context = ArchiveContext {
@@ -1015,11 +960,11 @@ fn verify_remote_archive_readback(
     if remote_tree.is_empty() || remote_tree != receipt.archive_tree_oid {
         return Err(ArchiveError::new("archive_readback_mismatch", "tree"));
     }
-    let archive_root = agent_canon::path_resolution::resolve_non_strict(&context.archive_root)
+    let archive_root = crate::path_resolution::resolve_non_strict(&context.archive_root)
         .map_err(|error| ArchiveError::new("archive_readback_mismatch", error))?;
     let mut blobs = BTreeMap::new();
     for path in required_paths {
-        let path = agent_canon::path_resolution::resolve_non_strict(path)
+        let path = crate::path_resolution::resolve_non_strict(path)
             .map_err(|_| ArchiveError::new("archive_readback_mismatch", "path"))?;
         let relative = path
             .strip_prefix(&archive_root)
@@ -1038,15 +983,6 @@ fn verify_remote_archive_readback(
     Ok(blobs)
 }
 
-fn sha256_hex(bytes: &[u8]) -> String {
-    use sha2::{Digest, Sha256};
-    lower_hex(&Sha256::digest(bytes))
-}
-
-fn lower_hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
-}
-
 fn is_lower_hex(value: &str, length: usize) -> bool {
     value.len() == length
         && value.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
@@ -1054,31 +990,31 @@ fn is_lower_hex(value: &str, length: usize) -> bool {
 
 fn python_json_bytes(value: &Value) -> Result<Vec<u8>, ArchiveError> {
     let parsed = python_json_value(value)?;
-    agent_canon::python_json::python_json_ascii_bytes(&parsed)
+    crate::python_json::python_json_ascii_bytes(&parsed)
         .map_err(|error| ArchiveError::new("json_serialization_failed", error))
 }
 
 fn python_json_pretty_bytes(value: &Value) -> Result<Vec<u8>, ArchiveError> {
     let parsed = python_json_value(value)?;
-    agent_canon::python_json::python_json_pretty_ascii_bytes(&parsed)
+    crate::python_json::python_json_pretty_ascii_bytes(&parsed)
         .map_err(|error| ArchiveError::new("json_serialization_failed", error))
 }
 
 fn canonical_compact_json(value: &Value) -> Result<Vec<u8>, ArchiveError> {
     let parsed = python_json_value(value)?;
-    agent_canon::python_json::canonical_json_ascii_bytes_reject_nonfinite(&parsed)
+    crate::python_json::canonical_json_ascii_bytes_reject_nonfinite(&parsed)
         .map_err(|error| ArchiveError::new("json_serialization_failed", error))
 }
 
-fn python_json_value(value: &Value) -> Result<agent_canon::python_json::JsonValue, ArchiveError> {
+fn python_json_value(value: &Value) -> Result<crate::python_json::JsonValue, ArchiveError> {
     let text = serde_json::to_string(value)
         .map_err(|error| ArchiveError::new("json_serialization_failed", error.to_string()))?;
-    agent_canon::python_json::parse_json(&text)
+    crate::python_json::parse_json(&text)
         .map_err(|error| ArchiveError::new("json_serialization_failed", error))
 }
 
 fn open_file_nofollow(path: &Path) -> Result<cap_std::fs::File, ArchiveError> {
-    let path = agent_canon::path_resolution::resolve_non_strict(path)
+    let path = crate::path_resolution::resolve_non_strict(path)
         .map_err(|error| ArchiveError::new("archive_file_invalid", error))?;
     let root = path
         .ancestors()
@@ -1407,7 +1343,7 @@ fn archive_runtime_root(context: &ArchiveContext) -> Result<PathBuf, ArchiveErro
         .or_else(|| {
             env::var_os(RUNTIME_ROOT_ENV).filter(|value| !value.is_empty()).map(PathBuf::from)
         })
-        .map(|path| agent_canon::path_resolution::resolve_non_strict(&path))
+        .map(|path| crate::path_resolution::resolve_non_strict(&path))
         .transpose()
         .map_err(|error| ArchiveError::new("runtime_root_invalid", error))?
         .ok_or_else(|| ArchiveError::new("runtime_root_required", RUNTIME_ROOT_ENV))
@@ -1616,7 +1552,7 @@ fn prepare_host_issue_receipts(
         let value: Value = serde_json::from_slice(bytes)
             .map_err(|_| ArchiveError::new("private_feedback_receipt_invalid", "receipt JSON"))?;
         let number = value.get("number").and_then(Value::as_str).unwrap_or_default();
-        if !agent_canon::issue_sync::valid_publication_receipt(&value)
+        if !crate::issue_sync::valid_publication_receipt(&value)
             || value.get("repository").and_then(Value::as_str) != Some(repository)
             || *relative != destination.join(format!("{number}.json"))
         {
@@ -1862,7 +1798,7 @@ fn sorted_directory_entries(
 }
 
 fn iter_report_files(report_dir: &Path) -> Result<Vec<PathBuf>, ArchiveError> {
-    let root = agent_canon::path_resolution::resolve_non_strict(report_dir)
+    let root = crate::path_resolution::resolve_non_strict(report_dir)
         .map_err(|error| ArchiveError::new("report_directory_invalid", error))?;
     let metadata = fs::symlink_metadata(&root)
         .map_err(|error| ArchiveError::new("report_directory_invalid", error.to_string()))?;
@@ -1903,7 +1839,7 @@ fn iter_report_files(report_dir: &Path) -> Result<Vec<PathBuf>, ArchiveError> {
 
 fn report_snapshot_digest(report_dir: &Path, files: &[PathBuf]) -> Result<String, ArchiveError> {
     use sha2::{Digest, Sha256};
-    let root = agent_canon::path_resolution::resolve_non_strict(report_dir)
+    let root = crate::path_resolution::resolve_non_strict(report_dir)
         .map_err(|error| ArchiveError::new("report_directory_invalid", error))?;
     let mut digest = Sha256::new();
     for path in files {
@@ -1920,7 +1856,7 @@ fn report_snapshot_digest(report_dir: &Path, files: &[PathBuf]) -> Result<String
         digest.update(sha256_hex(&bytes).as_bytes());
         digest.update([0]);
     }
-    Ok(lower_hex(&digest.finalize()))
+    Ok(format!("{:x}", digest.finalize()))
 }
 
 fn current_timestamp() -> String {
@@ -1942,7 +1878,7 @@ fn archive_agent_report_prepared(
     report_dir: &Path,
 ) -> Result<(Value, usize, usize, PathBuf, Vec<PathBuf>), ArchiveError> {
     let context = &transaction.context;
-    let report_dir = agent_canon::path_resolution::resolve_non_strict(report_dir)
+    let report_dir = crate::path_resolution::resolve_non_strict(report_dir)
         .map_err(|error| ArchiveError::new("report_directory_invalid", error))?;
     if !report_dir.starts_with(&context.source_root) {
         return Err(ArchiveError::new(
@@ -2681,7 +2617,7 @@ fn archive_agent_report_provenance(
     options: &CommandOptions,
 ) -> Result<i32, ArchiveError> {
     let context = &transaction.context;
-    let report_dir = agent_canon::path_resolution::resolve_non_strict(report_dir)
+    let report_dir = crate::path_resolution::resolve_non_strict(report_dir)
         .map_err(|error| provenance_error(&format!("prepared_tree_missing:{error}")))?;
     let metadata =
         fs::symlink_metadata(&report_dir).map_err(|_| provenance_error("prepared_tree_missing"))?;
@@ -2691,7 +2627,7 @@ fn archive_agent_report_provenance(
     let provenance_path = PathBuf::from(
         options.value("provenance").ok_or_else(|| ArchiveError::usage("missing --provenance"))?,
     );
-    let provenance_path = agent_canon::path_resolution::resolve_non_strict(&provenance_path)
+    let provenance_path = crate::path_resolution::resolve_non_strict(&provenance_path)
         .map_err(|_| provenance_error("input_missing"))?;
     let validated = validate_prepared_report_provenance(context, &report_dir, &provenance_path)?;
     let destination =
@@ -2992,7 +2928,7 @@ fn archive_tree_keys(context: &ArchiveContext) -> Vec<String> {
 }
 
 fn associated_repo_keys(context: &ArchiveContext) -> BTreeSet<String> {
-    let canon_key = agent_canon::log_repository_identity::repo_log_key(
+    let canon_key = crate::log_repository_identity::repo_log_key(
         &context.canon_root,
         &source_identity_environment(),
     )

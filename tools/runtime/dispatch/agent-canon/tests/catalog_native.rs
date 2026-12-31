@@ -9,13 +9,9 @@ use agent_canon::catalog;
 use catalog::skill_routes::{build_capability_index, load_skill_route_rules};
 use catalog::tool_catalog::{check_tool_docs_manifest, render_json, validate_catalog};
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, Output};
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::{SystemTime, UNIX_EPOCH};
 use yaml_rust2::YamlLoader;
-
-static TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
 #[test]
 fn capability_index_owns_independent_catalog_values() {
@@ -33,47 +29,31 @@ fn capability_index_owns_independent_catalog_values() {
     );
 }
 
-struct TempRoot(PathBuf);
+struct TempRoot(tempfile::TempDir);
 
 impl TempRoot {
-    fn new(name: &str) -> Self {
-        let nonce = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
-        let sequence = TEMP_SEQUENCE.fetch_add(1, Ordering::Relaxed);
-        let path = std::env::temp_dir()
-            .join(format!("agent-canon-catalog-{name}-{}-{sequence}-{nonce}", std::process::id()));
-        fs::create_dir_all(&path).unwrap();
-        Self(path)
-    }
-
     fn write(&self, relative: &str, text: &str) {
-        let path = self.0.join(relative);
+        let path = self.path().join(relative);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, text).unwrap();
     }
 
     fn path(&self) -> &Path {
-        &self.0
-    }
-}
-
-impl Drop for TempRoot {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
+        self.0.path()
     }
 }
 
 fn run_native_cli(root: &Path, args: &[&str]) -> Output {
-    let mut command_args =
-        vec!["tool-catalog".to_owned(), "--root".to_owned(), root.display().to_string()];
-    command_args.extend(args.iter().map(|argument| (*argument).to_owned()));
     Command::new(env!("CARGO_BIN_EXE_agent-canon"))
-        .args(command_args)
+        .args(["tool-catalog", "--root"])
+        .arg(root)
+        .args(args)
         .output()
-        .expect("native catalog CLI starts")
+        .unwrap()
 }
 
 fn valid_tool_catalog_root() -> TempRoot {
-    let root = TempRoot::new("tool-catalog");
+    let root = TempRoot(tempfile::tempdir().unwrap());
     root.write(
         "tools/catalog.yaml",
         r#"version: 1
@@ -322,7 +302,7 @@ fn internal_tool_declaration_is_excluded_from_public_set_native() {
 
 #[test]
 fn distinct_native_selectors_share_one_documented_implementation() {
-    let root = TempRoot::new("native-shared-tool-doc");
+    let root = TempRoot(tempfile::tempdir().unwrap());
     let tool_path = "tools/native/example.rs";
     let python_doc = "documents/python/example.md";
     let cpp_doc = "documents/cpp/example.md";
@@ -359,4 +339,40 @@ tool = [
     assert!(findings
         .iter()
         .any(|finding| finding.check == "tool_docs" && finding.detail == "duplicate-tool"));
+}
+
+#[test]
+fn route_treats_the_supplied_command_as_data() {
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(4).unwrap();
+    let temp = tempfile::tempdir().unwrap();
+    let route = |area: &str, coordination: &[&str]| {
+        let context = serde_json::json!({
+            "roots":1, "owners":1, "writers":1, "scope_resolved":true, "contract_resolved":true,
+            "validation":"touch unexpected", "coordination":coordination,
+        });
+        use std::process::Stdio;
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_agent-canon"));
+        cmd.current_dir(temp.path()).args(["route", "--root"]).arg(source).args([
+            "--area",
+            area,
+            "--format",
+            "json",
+            "--execution-context",
+        ]);
+        if area != "closeout" {
+            return cmd.arg(context.to_string()).output().unwrap();
+        }
+        let mut child = cmd.arg("-").stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+        serde_json::to_writer(child.stdin.take().unwrap(), &context).unwrap();
+        child.wait_with_output().unwrap()
+    };
+    for (items, expected) in [(&[][..], "bounded_fast_path"), (&["dependency"][..], "coordination")]
+    {
+        let result = route("closeout", items);
+        assert!(result.status.success(), "{result:?}");
+        let data: serde_json::Value = serde_json::from_slice(&result.stdout).unwrap();
+        assert_eq!(data["execution_route"], expected);
+    }
+    assert_eq!(route("checks", &[]).status.code(), Some(2));
+    assert_eq!(fs::read_dir(temp.path()).unwrap().count(), 0);
 }

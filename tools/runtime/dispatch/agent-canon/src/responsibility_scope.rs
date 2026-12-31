@@ -9,7 +9,7 @@
 // upstream design ../../../../README.md tool entrypoint index
 // upstream design ../../../../../documents/tools/README.md user-facing tool index
 // downstream implementation main.rs exposes the responsibility-scope CLI selector
-// downstream implementation ../../../../../tests/agent_tools/test_responsibility_scope.py tests scope validation and ownership queries
+// downstream implementation ../tests/consumer_checks_native.rs tests scope validation and ownership queries
 // @dependency-end
 
 use agent_canon::catalog::tool_catalog::as_sequence as yaml_sequence;

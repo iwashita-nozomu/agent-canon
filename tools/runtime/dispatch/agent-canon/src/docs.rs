@@ -9,9 +9,8 @@
 // upstream implementation python_cli_integer.rs shares Python Unicode decimal-digit classification
 // downstream implementation ../../../../bin/agent-canon invokes this command through the CLI wrapper
 // downstream implementation template_bundle.rs shares static-seed TOML traversal and prefix policy
-// downstream implementation ../../../../../tests/tools/test_check_bootstrap_docs.py validates bootstrap and static-seed checks
+// downstream implementation ../tests/consumer_checks_native.rs validates bootstrap and static-seed checks
 // upstream implementation docs/source_independence.rs checks consumer Git source boundaries
-// downstream implementation ../../../../../tests/agent_tools/test_export_static_seed.py invokes source-free validation on native-exported seeds
 // @dependency-end
 
 use crate::python_text::python_splitlines;

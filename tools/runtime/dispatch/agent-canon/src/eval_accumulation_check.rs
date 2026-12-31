@@ -11,7 +11,7 @@
 // upstream implementation python_json.rs owns Python-compatible JSON values, parsing, and equality
 // upstream implementation python_text.rs owns Python-compatible Unicode text and line splitting
 // downstream implementation ../../../../../tools/validation/ci/runners/run_all_checks.sh runs eval accumulation checks
-// downstream implementation ../../../../../tests/agent_tools/test_eval_accumulation_check.py exercises the native CLI
+// downstream implementation ../tests/support/accumulation.rs exercises the native CLI
 // @dependency-end
 
 //! Validate accumulated AgentCanon eval and hook results.
@@ -21,7 +21,7 @@ use crate::eval_archive_paths::{
     HOOK_SPOOL_INDEX_NAME,
 };
 use crate::prompt_capture::redact_sensitive_text;
-use crate::python_cli_options::{resolve_long_option_prefix, LongOptionError};
+use crate::python_cli_options::{split_option, value_option};
 use crate::python_json::{
     parse_json, python_json_equal, python_json_pretty_ascii_bytes, JsonArray, JsonNumber,
     JsonObject, JsonString, JsonValue,
@@ -45,7 +45,21 @@ const HOOK_REQUIRED_FIELDS: &[&str] =
 const BEHAVIOR_EVENT_SCHEMA: &str = "agent-canon.behavior-event.v1";
 const BEHAVIOR_EVENT_KIND: &str = "behavior_snapshot";
 const BEHAVIOR_HOOK_EVENTS: &[&str] = &["UserPromptSubmit", "PreToolUse", "PostToolUse"];
-const WORKFLOW_ATTRIBUTION_KINDS: &[&str] = &["owner", "context", "missing"];
+const OWNER_FIELDS: &[&str] = &[
+    "selected_workflow",
+    "selected_workflows",
+    "workflow",
+    "workflow_family",
+    "workflow_owner",
+    "workflow_owner_workflows",
+    "selected_workflow_count",
+];
+const CONTEXT_METADATA: &[&str] = &[
+    "workflow_context_kind",
+    "workflow_context_source",
+    "workflow_context_timestamp",
+    "workflow_context_source_event",
+];
 const PROMPT_CAPTURE_STATUSES: &[&str] = &["present", "missing"];
 const BEHAVIOR_HINT_FIELDS: &[&str] = &[
     "event_kind",
@@ -132,16 +146,6 @@ enum ValidationError {
     Other(String),
 }
 
-#[derive(Clone, Copy)]
-enum CliOption {
-    Help,
-    Root,
-    RuntimeRoot,
-    FamilyRegistry,
-    Format,
-    CompactOut,
-}
-
 struct CliOptions {
     root: PathBuf,
     runtime_root: Option<PathBuf>,
@@ -149,15 +153,6 @@ struct CliOptions {
     format: String,
     compact_out: Option<PathBuf>,
 }
-
-const CLI_OPTIONS: &[(&str, CliOption)] = &[
-    ("--help", CliOption::Help),
-    ("--root", CliOption::Root),
-    ("--runtime-root", CliOption::RuntimeRoot),
-    ("--family-registry", CliOption::FamilyRegistry),
-    ("--format", CliOption::Format),
-    ("--compact-out", CliOption::CompactOut),
-];
 
 fn usage() -> &'static str {
     "usage: agent-canon eval-accumulation-check [--root ROOT] [--runtime-root RUNTIME_ROOT] [--family-registry FAMILY_REGISTRY] [--format {text,json}] [--compact-out COMPACT_OUT]"
@@ -176,67 +171,31 @@ fn parse_arguments(args: &[String]) -> Result<Option<CliOptions>, String> {
     let mut family_registry = "eval/definitions/eval_result_families.toml".to_owned();
     let mut format = "text".to_owned();
     let mut compact_out = None;
-    let mut index = 0;
-
-    while index < args.len() {
-        let token = &args[index];
-        if token == "-h" || token == "--help" {
+    let names =
+        ["--help", "--root", "--runtime-root", "--family-registry", "--format", "--compact-out"];
+    let mut args = args.iter();
+    while let Some(token) = args.next() {
+        let Some((name, value)) = value_option(token, &mut args, &names, |v| {
+            !v.starts_with('-') || crate::python_cli_integer::is_argparse_negative_number(v)
+        })?
+        else {
             return Ok(None);
-        }
-        if token.starts_with("--") {
-            let (option_text, inline_value) = match token.split_once('=') {
-                Some((option, value)) => (option, Some(value)),
-                None => (token.as_str(), None),
-            };
-            let option =
-                resolve_long_option_prefix(option_text, CLI_OPTIONS).map_err(
-                    |error| match error {
-                        LongOptionError::Unrecognized => {
-                            format!("unrecognized argument: {token}")
-                        }
-                        LongOptionError::Ambiguous(_) => format!("ambiguous option: {option_text}"),
-                    },
-                )?;
-            if matches!(option, CliOption::Help) {
-                if inline_value.is_some() {
-                    return Err(format!("ignored explicit argument for --help: {token}"));
-                }
-                return Ok(None);
+        };
+        match name {
+            "--root" => root = value.into(),
+            "--runtime-root" => runtime_root = Some(value.into()),
+            "--family-registry" => family_registry = value.to_owned(),
+            "--compact-out" => compact_out = Some(value.into()),
+            "--format" if matches!(value, "text" | "json") => format = value.to_owned(),
+            "--format" => {
+                return Err(format!(
+                    "argument {}: invalid choice: '{value}' (choose from 'text', 'json')",
+                    split_option(token).0
+                ))
             }
-            let value = if let Some(value) = inline_value {
-                value.to_owned()
-            } else {
-                index += 1;
-                let Some(value) = args.get(index) else {
-                    return Err(format!("argument {option_text}: expected one argument"));
-                };
-                if value.starts_with('-')
-                    && !crate::python_cli_integer::is_argparse_negative_number(value)
-                {
-                    return Err(format!("argument {option_text}: expected one argument"));
-                }
-                value.clone()
-            };
-            match option {
-                CliOption::Root => root = PathBuf::from(value),
-                CliOption::RuntimeRoot => runtime_root = Some(PathBuf::from(value)),
-                CliOption::FamilyRegistry => family_registry = value,
-                CliOption::Format if matches!(value.as_str(), "text" | "json") => format = value,
-                CliOption::Format => {
-                    return Err(format!(
-                        "argument {option_text}: invalid choice: '{}' (choose from 'text', 'json')",
-                        value
-                    ));
-                }
-                CliOption::CompactOut => compact_out = Some(PathBuf::from(value)),
-                CliOption::Help => unreachable!("help is handled before value parsing"),
-            }
-            index += 1;
-            continue;
+            _ => unreachable!(),
         }
-        return Err(format!("unrecognized argument: {token}"));
     }
-
     Ok(Some(CliOptions { root, runtime_root, family_registry, format, compact_out }))
 }
 
@@ -379,153 +338,60 @@ fn behavior_workflow_findings(label: &str, entry: &JsonObject) -> Vec<Finding> {
             findings.push(finding("behavior_event", label, format!("invalid-list:{field}")));
         }
     }
-    findings.extend(workflow_kind_findings(label, entry));
-    findings
-}
-
-fn workflow_kind_findings(label: &str, entry: &JsonObject) -> Vec<Finding> {
     let attribution = entry.get("workflow_attribution_kind");
-    let kind = WORKFLOW_ATTRIBUTION_KINDS.iter().find(|kind| string_equals(attribution, kind));
-    let mut findings = Vec::new();
-    let Some(kind) = kind else {
-        findings.push(finding("behavior_event", label, "invalid-workflow-attribution-kind"));
-        return findings;
+    let present = |name: &str| workflow_value_present(entry.get(name));
+    let has_owner = || OWNER_FIELDS.iter().any(|name| present(name));
+    let has_context = || {
+        present("workflow_context_workflows") || CONTEXT_METADATA.iter().any(|name| present(name))
     };
-    match *kind {
-        "owner" => findings.extend(workflow_owner_findings(label, entry)),
-        "context" => findings.extend(workflow_context_findings(label, entry)),
-        "missing" => findings.extend(workflow_missing_findings(label, entry)),
-        _ => unreachable!("attribution kind is selected from its closed set"),
+    let error = if string_equals(attribution, "owner") {
+        (has_context() || !coherent_owner(entry)).then_some("workflow-owner-fields-incoherent")
+    } else if string_equals(attribution, "context") {
+        let valid = !has_owner()
+            && entry
+                .get("workflow_context_workflows")
+                .and_then(JsonValue::as_array)
+                .is_some_and(|v| !v.is_empty())
+            && CONTEXT_METADATA.iter().all(|name| {
+                entry.get(name).and_then(JsonValue::as_string).is_some_and(string_is_nonempty)
+            })
+            && string_equals(entry.get("workflow_selection_kind"), "context_workflow");
+        (!valid).then_some("workflow-context-fields-incoherent")
+    } else if string_equals(attribution, "missing") {
+        (has_owner() || has_context() || present("workflow_selection_kind"))
+            .then_some("workflow-missing-fields-incoherent")
+    } else {
+        Some("invalid-workflow-attribution-kind")
+    };
+    if let Some(detail) = error {
+        findings.push(finding("behavior_event", label, detail));
     }
     findings
 }
 
-fn workflow_owner_findings(label: &str, entry: &JsonObject) -> Vec<Finding> {
-    let owner = entry.get("workflow_owner").and_then(JsonValue::as_string);
-    let selected = entry.get("selected_workflows").and_then(JsonValue::as_array);
-    let owner_workflows = entry.get("workflow_owner_workflows").and_then(JsonValue::as_array);
-    let coherent_lists = match (owner, selected, owner_workflows) {
-        (Some(owner), Some(selected), Some(owner_workflows))
-            if string_is_nonempty(owner) && !selected.is_empty() && !owner_workflows.is_empty() =>
-        {
-            let first_selected_matches = matches!(
-                selected.first(),
-                Some(JsonValue::String(selected_owner)) if selected_owner == owner
-            );
-            first_selected_matches && json_sequences_equal(owner_workflows, selected)
-        }
-        _ => false,
+fn coherent_owner(entry: &JsonObject) -> bool {
+    let Some(owner) = entry.get("workflow_owner").and_then(JsonValue::as_string) else {
+        return false;
     };
-    let context_fields_present = [
-        "workflow_context_kind",
-        "workflow_context_source",
-        "workflow_context_workflows",
-        "workflow_context_timestamp",
-        "workflow_context_source_event",
-    ]
-    .iter()
-    .any(|field| workflow_value_present(entry.get(field)));
-    if !coherent_lists
-        || workflow_owner_optional_mismatch(entry, owner, selected)
-        || context_fields_present
-    {
-        return vec![finding("behavior_event", label, "workflow-owner-fields-incoherent")];
-    }
-    Vec::new()
-}
-
-fn workflow_owner_optional_mismatch(
-    entry: &JsonObject,
-    owner: Option<&JsonString>,
-    selected: Option<&[JsonValue]>,
-) -> bool {
-    if entry.get("selected_workflow").is_some()
-        && !matches!(
-            (owner, entry.get("selected_workflow")),
-            (Some(owner), Some(JsonValue::String(value))) if owner == value
-        )
-    {
-        return true;
-    }
-    if entry.get("workflow").is_some()
-        && !matches!(
-            (selected, entry.get("workflow").and_then(JsonValue::as_array)),
-            (Some(selected), Some(workflow)) if json_sequences_equal(workflow, selected)
-        )
-    {
-        return true;
-    }
-    if entry.get("workflow_family").is_some()
-        && !matches!(
-            (owner, entry.get("workflow_family")),
-            (Some(owner), Some(JsonValue::String(value))) if owner == value
-        )
-    {
-        return true;
-    }
-    if entry.get("workflow_selection_kind").is_some()
-        && !string_equals(entry.get("workflow_selection_kind"), "declared_workflow")
-    {
-        return true;
-    }
-    entry
-        .get("selected_workflow_count")
-        .is_some_and(|value| !value_equals_usize(value, selected.map_or(0, <[JsonValue]>::len)))
-}
-
-fn workflow_context_findings(label: &str, entry: &JsonObject) -> Vec<Finding> {
-    let workflows = entry.get("workflow_context_workflows").and_then(JsonValue::as_array);
-    let coherent_context = workflows.is_some_and(|workflows| !workflows.is_empty())
-        && [
-            "workflow_context_kind",
-            "workflow_context_source",
-            "workflow_context_timestamp",
-            "workflow_context_source_event",
-        ]
-        .iter()
-        .all(|field| {
-            entry.get(field).and_then(JsonValue::as_string).is_some_and(string_is_nonempty)
-        })
-        && string_equals(entry.get("workflow_selection_kind"), "context_workflow");
-    let owner_fields_present = [
-        "selected_workflow",
-        "selected_workflows",
-        "workflow",
-        "workflow_family",
-        "workflow_owner",
-        "workflow_owner_workflows",
-        "selected_workflow_count",
-    ]
-    .iter()
-    .any(|field| workflow_value_present(entry.get(field)));
-    if coherent_context && !owner_fields_present {
-        Vec::new()
-    } else {
-        vec![finding("behavior_event", label, "workflow-context-fields-incoherent")]
-    }
-}
-
-fn workflow_missing_findings(label: &str, entry: &JsonObject) -> Vec<Finding> {
-    let fields = [
-        "selected_workflow",
-        "selected_workflows",
-        "workflow",
-        "workflow_family",
-        "workflow_selection_kind",
-        "workflow_owner",
-        "workflow_owner_workflows",
-        "workflow_context_kind",
-        "workflow_context_source",
-        "workflow_context_workflows",
-        "workflow_context_timestamp",
-        "workflow_context_source_event",
-        "selected_workflow_count",
-    ];
-    if fields.iter().all(|field| !workflow_value_present(entry.get(field))) {
-        Vec::new()
-    } else {
-        vec![finding("behavior_event", label, "workflow-missing-fields-incoherent")]
-    }
+    let Some(selected) = entry.get("selected_workflows").and_then(JsonValue::as_array) else {
+        return false;
+    };
+    let matches_selection = |value: &JsonValue| {
+        value.as_array().is_some_and(|list| json_sequences_equal(list, selected))
+    };
+    string_is_nonempty(owner)
+        && selected.first().and_then(JsonValue::as_string) == Some(owner)
+        && entry.get("workflow_owner_workflows").is_some_and(matches_selection)
+        && ["selected_workflow", "workflow_family"]
+            .iter()
+            .all(|key| entry.get(key).is_none_or(|v| v.as_string() == Some(owner)))
+        && entry.get("workflow").is_none_or(matches_selection)
+        && entry
+            .get("workflow_selection_kind")
+            .is_none_or(|v| string_equals(Some(v), "declared_workflow"))
+        && entry
+            .get("selected_workflow_count")
+            .is_none_or(|v| value_equals_usize(v, selected.len()))
 }
 
 fn prompt_missing_fields_are_coherent(entry: &JsonObject) -> bool {

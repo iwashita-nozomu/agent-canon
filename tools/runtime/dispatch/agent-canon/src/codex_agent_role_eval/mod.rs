@@ -10,7 +10,7 @@ mod model_profiles;
 mod reporting;
 mod runtime_metrics;
 
-use crate::python_cli_options::{resolve_long_option_prefix, LongOptionError};
+use crate::python_cli_options::{option_name, split_option};
 use crate::runtime_boundary::RuntimeArtifactBoundary;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -169,84 +169,46 @@ fn arguments(args: &[String]) -> Result<Option<Options>, String> {
         "--check-role-views",
         "--projection",
     ];
-    let known = names.iter().enumerate().map(|(index, name)| (*name, index)).collect::<Vec<_>>();
-    let mut index = 0;
-    while index < args.len() {
-        let argument = &args[index];
-        if matches!(argument.as_str(), "-h" | "--help") {
+    let mut args = args.iter();
+    while let Some(token) = args.next() {
+        if matches!(token.as_str(), "-h" | "--help") {
             return Ok(None);
         }
-        let (name, inline) = argument
-            .split_once('=')
-            .map_or((argument.as_str(), None), |(name, value)| (name, Some(value)));
-        let selected = match resolve_long_option_prefix(name, &known) {
-            Ok(selected) => selected,
-            Err(LongOptionError::Unrecognized) => {
-                return Err(format!("unrecognized arguments: {argument}"));
-            }
-            Err(LongOptionError::Ambiguous(matches)) => {
-                return Err(format!("ambiguous option: {name} could match {}", matches.join(", ")));
-            }
-        };
-        if selected == 5 || selected == 9 || selected == 10 {
+        let name = option_name(token, &names)?;
+        let inline = split_option(token).1;
+        if matches!(name, "--accumulate" | "--generate-role-views" | "--check-role-views") {
             if let Some(value) = inline {
-                return Err(format!(
-                    "argument {}: ignored explicit argument '{value}'",
-                    names[selected]
-                ));
+                return Err(format!("argument {name}: ignored explicit argument '{value}'"));
             }
-            match selected {
-                5 => options.accumulate = true,
-                9 | 10 => {
-                    if options.role_view_operation.is_some() {
-                        return Err(
-                            "--generate-role-views and --check-role-views are mutually exclusive"
-                                .to_owned(),
-                        );
-                    }
-                    options.role_view_operation = Some(selected == 9);
-                }
-                _ => unreachable!(),
+            if name == "--accumulate" {
+                options.accumulate = true;
+            } else if options.role_view_operation.replace(name == "--generate-role-views").is_some()
+            {
+                return Err("--generate-role-views and --check-role-views are mutually exclusive"
+                    .to_owned());
             }
-        } else {
-            let value = if let Some(value) = inline {
-                value.to_owned()
-            } else {
-                index += 1;
-                args.get(index)
-                    .filter(|value| !value.starts_with('-'))
-                    .cloned()
-                    .ok_or_else(|| format!("argument {}: expected one argument", names[selected]))?
-            };
-            match selected {
-                0 => options.root = PathBuf::from(value),
-                1 => options.runtime_root = Some(PathBuf::from(value)),
-                2 => options.runtime_logs.push(value),
-                3 => options.report_out = Some(PathBuf::from(value)),
-                4 => options.compact_out = Some(PathBuf::from(value)),
-                6 => options.results_dir = value,
-                7 => options.run_id = value,
-                8 => match value.as_str() {
-                    "text" => options.json = false,
-                    "json" => options.json = true,
-                    _ => {
-                        return Err(format!(
-                            "argument --format: invalid choice: '{value}' (choose from 'text', 'json')"
-                        ));
-                    }
-                },
-                11 => match value.as_str() {
-                    "live" | "consumer-static" => options.projection = Some(value),
-                    _ => {
-                        return Err(format!(
-                            "argument --projection: invalid choice: '{value}' (choose from 'live', 'consumer-static')"
-                        ));
-                    }
-                },
-                _ => unreachable!(),
-            }
+            continue;
         }
-        index += 1;
+        let value = inline
+            .or_else(|| args.next().filter(|v| !v.starts_with('-')).map(String::as_str))
+            .ok_or_else(|| format!("argument {name}: expected one argument"))?;
+        match name {
+            "--root" => options.root = value.into(),
+            "--runtime-root" => options.runtime_root = Some(value.into()),
+            "--runtime-log" => options.runtime_logs.push(value.into()),
+            "--report-out" => options.report_out = Some(value.into()),
+            "--compact-out" => options.compact_out = Some(value.into()),
+            "--results-dir" => options.results_dir = value.into(),
+            "--run-id" => options.run_id = value.into(),
+            "--format" => options.json = match value {
+                "text" => false,
+                "json" => true,
+                _ => return Err(format!("argument --format: invalid choice: '{value}' (choose from 'text', 'json')")),
+            },
+            "--projection" if matches!(value, "live" | "consumer-static") => options.projection = Some(value.into()),
+            "--projection" => return Err(format!("argument --projection: invalid choice: '{value}' (choose from 'live', 'consumer-static')")),
+            _ => unreachable!(),
+        }
     }
     options.root = crate::path_resolution::resolve_non_strict(&options.root)?;
     Ok(Some(options))

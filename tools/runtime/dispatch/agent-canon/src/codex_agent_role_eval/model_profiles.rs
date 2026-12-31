@@ -5,7 +5,7 @@
 // upstream implementation ../../../../../../.codex/config.toml supplies registered role IDs and descriptions
 // upstream design ../../../../../../.codex/config.toml registered role descriptions and context settings
 // downstream implementation ./mod.rs evaluate-codex-agent-roles generation and readback CLI
-// downstream implementation ../../../../../../tests/agent_tools/test_model_profile_registry.py native generation and drift oracle
+// downstream implementation ../../tests/consumer_checks_native.rs native generation and drift oracle
 // @dependency-end
 
 use std::collections::{BTreeMap, BTreeSet};

@@ -9,7 +9,7 @@
 # upstream implementation ./scan_dependency_headers.sh scans repo-wide manifest coverage
 # upstream implementation ../../validation/semantic/dependencies/check_dependency_header_format.sh validates repo-wide manifest syntax
 # upstream implementation ./check_dependency_graph.sh validates source-derived dependency relations
-# downstream implementation ../../../tests/agent_tools/test_dependency_manifest_tools.py verifies wrapper behavior
+# downstream implementation ../../runtime/dispatch/agent-canon/tests/support/dependency_checks.rs verifies wrapper behavior
 # @dependency-end
 set -euo pipefail
 

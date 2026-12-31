@@ -12,7 +12,7 @@
 // upstream implementation python_cli_integer.rs owns Python-compatible CLI integer parsing
 // upstream implementation python_cli_options.rs owns Python argparse option prefixes
 // downstream implementation main.rs exposes the native export command
-// downstream implementation ../../../../../tests/agent_tools/test_export_codex_runtime_summary.py preserves independent raw-input scenarios
+// downstream implementation ../tests/support/accumulation.rs preserves independent raw-input scenarios
 // @dependency-end
 
 use crate::eval_archive_paths::{
@@ -25,7 +25,7 @@ use crate::log_repository_identity::{
 use crate::path_expansion::expand_user_path;
 use crate::path_resolution::{python_glob_paths, resolve_non_strict};
 use crate::python_cli_integer;
-use crate::python_cli_options::{resolve_long_option_prefix, LongOptionError};
+use crate::python_cli_options::{option_name, split_option};
 use crate::python_json::{
     canonical_json_ascii_bytes, parse_json, python_json_pretty_ascii_bytes, to_serde_json_value,
     JsonArray, JsonNumber, JsonObject, JsonString, JsonValue,
@@ -160,23 +160,6 @@ struct ExportResult {
     sqlite: SqliteSummary,
 }
 
-#[derive(Clone, Copy)]
-enum OptionName {
-    Help,
-    SourceRoot,
-    CanonRoot,
-    ThreadId,
-    AllThreads,
-    HistoryJsonl,
-    SqliteLog,
-    SessionGlob,
-    RecentDays,
-    AllTime,
-    Output,
-    DryRun,
-    PrintJson,
-}
-
 struct CliOptions {
     source_root: PathBuf,
     canon_root: Option<PathBuf>,
@@ -248,119 +231,79 @@ pub fn run(args: &[String]) -> i32 {
 }
 
 fn parse_arguments(args: &[String]) -> Result<Option<CliOptions>, String> {
-    const OPTIONS: &[(&str, OptionName)] = &[
-        ("--help", OptionName::Help),
-        ("--source-root", OptionName::SourceRoot),
-        ("--canon-root", OptionName::CanonRoot),
-        ("--thread-id", OptionName::ThreadId),
-        ("--all-threads", OptionName::AllThreads),
-        ("--history-jsonl", OptionName::HistoryJsonl),
-        ("--sqlite-log", OptionName::SqliteLog),
-        ("--session-glob", OptionName::SessionGlob),
-        ("--recent-days", OptionName::RecentDays),
-        ("--all-time", OptionName::AllTime),
-        ("--output", OptionName::Output),
-        ("--dry-run", OptionName::DryRun),
-        ("--print-json", OptionName::PrintJson),
+    let names = [
+        "--help",
+        "--source-root",
+        "--canon-root",
+        "--thread-id",
+        "--all-threads",
+        "--history-jsonl",
+        "--sqlite-log",
+        "--session-glob",
+        "--recent-days",
+        "--all-time",
+        "--output",
+        "--dry-run",
+        "--print-json",
     ];
     let mut options = CliOptions::from_environment()?;
-    let mut index = 0;
-    while index < args.len() {
-        let argument = &args[index];
-        if argument == "-h" {
-            return Ok(None);
-        }
-        if let Some(value) = argument.strip_prefix("-h=") {
-            return Err(format!("argument -h/--help: ignored explicit argument '{value}'"));
-        }
-        if argument == "--" {
-            if index + 1 == args.len() {
-                break;
+    let mut args = args.iter();
+    while let Some(token) = args.next() {
+        if token == "--" {
+            if args.len() != 0 {
+                return Err(format!("unrecognized arguments: {}", args.as_slice().join(" ")));
             }
-            return Err(format!("unrecognized arguments: {}", args[index + 1..].join(" ")));
+            break;
         }
-        let (option, inline_value) = argument
-            .split_once('=')
-            .map_or((argument.as_str(), None), |(option, value)| (option, Some(value.to_owned())));
-        if !option.starts_with("--") {
-            return Err(format!("unrecognized arguments: {argument}"));
-        }
-        let name = resolve_long_option_prefix(option, OPTIONS).map_err(|error| match error {
-            LongOptionError::Unrecognized => format!("unrecognized arguments: {argument}"),
-            LongOptionError::Ambiguous(options) => {
-                format!("ambiguous option: {option} could match {}", options.join(", "))
-            }
-        })?;
-        if matches!(name, OptionName::Help) {
-            return match inline_value {
-                Some(value) => {
-                    Err(format!("argument -h/--help: ignored explicit argument '{value}'"))
+        let (raw, inline) = split_option(token);
+        let name = match raw {
+            "-h" => "--help",
+            _ if raw.starts_with("--") => option_name(token, &names)?,
+            _ => return Err(format!("unrecognized arguments: {token}")),
+        };
+        let flag = match name {
+            "--help" => {
+                if let Some(value) = inline {
+                    return Err(format!("argument -h/--help: ignored explicit argument '{value}'"));
                 }
-                None => Ok(None),
-            };
-        }
-        let takes_value = matches!(
-            name,
-            OptionName::SourceRoot
-                | OptionName::CanonRoot
-                | OptionName::ThreadId
-                | OptionName::HistoryJsonl
-                | OptionName::SqliteLog
-                | OptionName::SessionGlob
-                | OptionName::RecentDays
-                | OptionName::Output
-        );
-        if !takes_value {
-            if let Some(value) = inline_value {
-                return Err(format!("argument {option}: ignored explicit argument '{value}'"));
+                return Ok(None);
             }
-            match name {
-                OptionName::AllThreads => options.all_threads = true,
-                OptionName::AllTime => options.all_time = true,
-                OptionName::DryRun => options.dry_run = true,
-                OptionName::PrintJson => options.print_json = true,
-                _ => unreachable!("value-taking options were handled above"),
+            "--all-threads" => Some(&mut options.all_threads),
+            "--all-time" => Some(&mut options.all_time),
+            "--dry-run" => Some(&mut options.dry_run),
+            "--print-json" => Some(&mut options.print_json),
+            _ => None,
+        };
+        if let Some(flag) = flag {
+            if let Some(value) = inline {
+                return Err(format!("argument {raw}: ignored explicit argument '{value}'"));
             }
-            index += 1;
+            *flag = true;
             continue;
         }
-        let value = match inline_value {
-            Some(value) => value,
-            None => {
-                index += 1;
-                let Some(value) = args.get(index) else {
-                    return Err(format!("argument {option}: expected one argument"));
-                };
-                if value.starts_with("--") || value == "-h" {
-                    return Err(format!("argument {option}: expected one argument"));
-                }
-                value.clone()
-            }
-        };
+        let value = inline
+            .or_else(|| {
+                args.next().map(String::as_str).filter(|v| !v.starts_with("--") && *v != "-h")
+            })
+            .ok_or_else(|| format!("argument {raw}: expected one argument"))?;
         match name {
-            OptionName::Help => unreachable!("help option returns before assigning a value"),
-            OptionName::SourceRoot => options.source_root = PathBuf::from(value),
-            OptionName::CanonRoot => options.canon_root = Some(PathBuf::from(value)),
-            OptionName::ThreadId => options.thread_id = value,
-            OptionName::AllThreads => unreachable!("flag options were handled above"),
-            OptionName::HistoryJsonl => options.history_jsonl = PathBuf::from(value),
-            OptionName::SqliteLog => options.sqlite_log = PathBuf::from(value),
-            OptionName::SessionGlob => options.session_globs.push(value),
-            OptionName::RecentDays => {
-                options.recent_days = python_cli_integer::parse(&value).ok_or_else(|| {
+            "--source-root" => options.source_root = value.into(),
+            "--canon-root" => options.canon_root = Some(value.into()),
+            "--thread-id" => options.thread_id = value.into(),
+            "--history-jsonl" => options.history_jsonl = value.into(),
+            "--sqlite-log" => options.sqlite_log = value.into(),
+            "--session-glob" => options.session_globs.push(value.into()),
+            "--recent-days" => {
+                options.recent_days = python_cli_integer::parse(value).ok_or_else(|| {
                     format!(
-                        "argument {option}: invalid int value: {}",
-                        rustpython_literal::escape::UnicodeEscape::new_repr(&value).str_repr()
+                        "argument {raw}: invalid int value: {}",
+                        rustpython_literal::escape::UnicodeEscape::new_repr(value).str_repr()
                     )
                 })?;
             }
-            OptionName::AllTime => unreachable!("flag options were handled above"),
-            OptionName::Output => options.output = Some(PathBuf::from(value)),
-            OptionName::DryRun | OptionName::PrintJson => {
-                unreachable!("flag options were handled above")
-            }
+            "--output" => options.output = Some(value.into()),
+            _ => unreachable!(),
         }
-        index += 1;
     }
     Ok(Some(options))
 }

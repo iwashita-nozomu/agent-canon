@@ -2,8 +2,8 @@
 
 use super::archive_runtime_root;
 use super::{command_archive_eval, ArchiveContext, ArchiveError, CommandOptions};
-use agent_canon::log_repository_identity::{normalize_remote, source_remote};
-use agent_canon::runtime_boundary::{RuntimeArtifactBoundary, RuntimeSpoolBoundary};
+use crate::log_repository_identity::{normalize_remote, source_remote};
+use crate::runtime_boundary::{RuntimeArtifactBoundary, RuntimeSpoolBoundary};
 use cap_fs_ext::{DirExt, FollowSymlinks, OpenOptionsFollowExt};
 use cap_std::ambient_authority;
 use cap_std::fs::{Dir, OpenOptions};
@@ -191,7 +191,7 @@ fn sha256_file(path: &Path, boundary: &RuntimeArtifactBoundary) -> Result<String
         }
         sha2::Digest::update(&mut digest, &block[..count]);
     }
-    Ok(super::lower_hex(&digest.finalize()))
+    Ok(format!("{:x}", digest.finalize()))
 }
 
 fn directory_bytes(path: &Path) -> Result<u64, ArchiveError> {

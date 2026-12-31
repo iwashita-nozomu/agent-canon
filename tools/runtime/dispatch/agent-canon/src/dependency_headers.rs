@@ -5,7 +5,7 @@
 // upstream implementation dependency_manifest.rs owns per-file dependency edge parsing and path diagnostics
 // downstream implementation main.rs exposes the check-dependency-headers command
 // upstream implementation path_resolution.rs owns case-sensitive surface matching
-// downstream implementation ../../../../../tests/agent_tools/test_check_dependency_headers.py verifies native CLI behavior
+// downstream implementation ../tests/support/dependency_checks.rs verifies native CLI behavior
 // @dependency-end
 
 use crate::dependency_manifest::{has_dependency_markers, parse_dependency_header};

@@ -4,7 +4,7 @@
 // upstream design ../../../../../documents/design/semantic-responsibility-contract.md canonical contract
 // upstream design ../../../../../templates/documents/semantic-responsibility-contract.template.toml reusable instance shape
 // upstream implementation path_resolution.rs owns shared non-strict path resolution
-// downstream implementation ../../../../../tests/agent_tools/test_check_semantic_responsibility_contract.py focused validator tests
+// downstream implementation ../tests/consumer_checks_native.rs focused validator tests
 // downstream design ../../../../../documents/tools/semantic_responsibility.md reader-facing tool documentation
 // @dependency-end
 
@@ -171,16 +171,10 @@ pub fn run(args: &[String]) -> i32 {
         templates.push(root.join(TEMPLATE_PATH));
     }
 
-    let documents: Vec<(PathBuf, bool)> = templates
+    let documents = templates
         .into_iter()
         .map(|path| (path, true))
-        .chain(instances.into_iter().map(|path| (path, false)))
-        .collect();
-    if documents.is_empty() {
-        eprintln!("SEMANTIC_RESPONSIBILITY_CONTRACT=fail");
-        eprintln!("no contract documents supplied");
-        return 2;
-    }
+        .chain(instances.into_iter().map(|path| (path, false)));
 
     let artifact_root = match parsed.artifact_root.as_deref().map(resolve_non_strict).transpose() {
         Ok(root) => root,
@@ -582,11 +576,6 @@ fn check_obligation(
     for name in ["observable_assertion", "decidable_oracle"] {
         require_text(table.get(name), &format!("{field}.{name}"), owner_kind != "existing_test")?;
     }
-    if owner_kind == "existing_test" {
-        for name in ["observable_assertion", "decidable_oracle"] {
-            require_text(table.get(name), &format!("{field}.{name}"), false)?;
-        }
-    }
     check_supporting_evidence(
         table.get("supporting_evidence"),
         &format!("{field}.supporting_evidence"),
@@ -649,37 +638,18 @@ fn check_reference<'a>(
     let Some((prefix, target)) = text.split_once(':') else {
         return Err(ContractError(format!("{field}:invalid_reference")));
     };
-    let Some((target_path, anchor)) = target.split_once('#') else {
-        if !matches!(prefix, "repo" | "artifact")
-            || target.is_empty()
-            || target.chars().any(char::is_whitespace)
-        {
-            return Err(ContractError(format!("{field}:invalid_reference")));
-        }
-        return check_reference_path(text, field, prefix, target, context);
-    };
+    let (target_path, anchor) =
+        target.split_once('#').map_or((target, None), |(path, anchor)| (path, Some(anchor)));
     if !matches!(prefix, "repo" | "artifact")
+        || target.chars().any(char::is_whitespace)
         || target_path.is_empty()
-        || target_path.chars().any(char::is_whitespace)
-        || anchor.is_empty()
-        || anchor.chars().any(char::is_whitespace)
+        || anchor.is_some_and(str::is_empty)
     {
         return Err(ContractError(format!("{field}:invalid_reference")));
     }
-    check_reference_path(text, field, prefix, target_path, context)
-}
-
-fn check_reference_path<'a>(
-    text: &'a str,
-    field: &str,
-    prefix: &str,
-    target_path: &str,
-    context: ReferenceContext<'_>,
-) -> Result<&'a str, ContractError> {
     let relative = Path::new(target_path);
     if relative.is_absolute()
         || relative.components().any(|component| matches!(component, Component::ParentDir))
-        || target_path.is_empty()
     {
         return Err(ContractError(format!("{field}:unsafe_reference")));
     }

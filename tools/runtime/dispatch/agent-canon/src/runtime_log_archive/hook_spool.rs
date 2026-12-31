@@ -4,8 +4,8 @@ use super::{
     archive_blob_at, archive_runtime_root, canonical_compact_json, is_lower_hex, sha256_hex,
     ArchiveContext, ArchiveError, ArchivePublicationReceipt, PreparedArchiveTransaction,
 };
-use agent_canon::eval_archive_paths;
-use agent_canon::runtime_boundary::{RuntimeArtifactBoundary, RuntimeSpoolBoundary};
+use crate::eval_archive_paths;
+use crate::runtime_boundary::{RuntimeArtifactBoundary, RuntimeSpoolBoundary};
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
 use std::fs;

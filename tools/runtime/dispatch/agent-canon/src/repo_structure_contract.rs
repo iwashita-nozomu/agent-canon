@@ -7,7 +7,7 @@
 // @dependency-end
 
 use crate::path_resolution::{python_fnmatch_case, resolve_non_strict};
-use crate::python_cli_options::{resolve_long_option_prefix, LongOptionError};
+use crate::python_cli_options::{option_name, split_option};
 use serde::Serialize;
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -274,53 +274,32 @@ fn check(
 
 pub fn run(args: &[String]) -> i32 {
     let options = ["--help", "--root", "--contract", "--profile", "--tree-json", "--format"];
-    let choices: Vec<_> = options.iter().map(|&name| (name, name)).collect();
     let mut values = BTreeMap::from([
         ("--root", ".".to_owned()),
         ("--contract", DEFAULT_CONTRACT.into()),
         ("--profile", "auto".into()),
         ("--format", "text".into()),
     ]);
-    let mut index = 0;
-    while index < args.len() {
-        if args[index] == "-h" {
-            println!("{USAGE}");
-            return 0;
-        }
-        let (raw, inline) = args[index]
-            .split_once('=')
-            .map_or((args[index].as_str(), None), |(name, value)| (name, Some(value)));
-        let option = match resolve_long_option_prefix(raw, &choices) {
-            Ok(option) => option,
-            Err(error) => {
-                let detail = match error {
-                    LongOptionError::Unrecognized => {
-                        format!("unrecognized arguments: {}", args[index])
-                    }
-                    LongOptionError::Ambiguous(names) => {
-                        format!("ambiguous option: {raw} could match {}", names.join(", "))
-                    }
-                };
+    let mut args = args.iter();
+    while let Some(token) = args.next() {
+        let option = if token == "-h" { Ok("--help") } else { option_name(token, &options) };
+        let option = match option {
+            Ok("--help") => {
+                println!("{USAGE}");
+                return 0;
+            }
+            Ok(name) => name,
+            Err(detail) => {
                 eprintln!("{USAGE}\n{detail}");
                 return 2;
             }
         };
-        if option == "--help" {
-            println!("{USAGE}");
-            return 0;
-        }
-        let value = if let Some(value) = inline {
-            value
-        } else {
-            index += 1;
-            let Some(value) = args.get(index) else {
-                eprintln!("{USAGE}\nargument {raw}: expected one argument");
-                return 2;
-            };
-            value
+        let (raw, inline) = split_option(token);
+        let Some(value) = inline.or_else(|| args.next().map(String::as_str)) else {
+            eprintln!("{USAGE}\nargument {raw}: expected one argument");
+            return 2;
         };
         values.insert(option, value.into());
-        index += 1;
     }
     if !["text", "json"].contains(&values["--format"].as_str()) {
         eprintln!("{USAGE}\ninvalid format");

@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
 use crate::agent_canon_source_root::{has_catalog, resolve_source_roots};
-use crate::python_cli_options::{resolve_long_option_prefix, LongOptionError};
+use crate::python_cli_options::{option_name, split_option};
 use crate::skill_invocation::classify_skill_references;
 use regex::Regex;
 use serde::ser::SerializeMap;
@@ -120,35 +120,21 @@ struct TaskNameResolution {
     canonical_skill: String,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum TaskRouteOption {
-    Help,
-    Root,
-    Area,
-    ExecutionContext,
-    Name,
-    Prompt,
-    PromptFile,
-    PromptStdin,
-    Mode,
-    List,
-    Format,
-}
-
-const TASK_ROUTE_CLI_OPTIONS: &[(&str, TaskRouteOption)] = &[
-    ("--help", TaskRouteOption::Help),
-    ("--root", TaskRouteOption::Root),
-    ("--area", TaskRouteOption::Area),
-    ("--execution-context", TaskRouteOption::ExecutionContext),
-    ("--name", TaskRouteOption::Name),
-    ("--prompt", TaskRouteOption::Prompt),
-    ("--prompt-file", TaskRouteOption::PromptFile),
-    ("--prompt-stdin", TaskRouteOption::PromptStdin),
-    ("--mode", TaskRouteOption::Mode),
-    ("--list", TaskRouteOption::List),
-    ("--format", TaskRouteOption::Format),
+const TASK_ROUTE_CLI_OPTIONS: &[&str] = &[
+    "--help",
+    "--root",
+    "--area",
+    "--execution-context",
+    "--name",
+    "--prompt",
+    "--prompt-file",
+    "--prompt-stdin",
+    "--mode",
+    "--list",
+    "--format",
 ];
 
+#[derive(Default)]
 struct TaskRouteOptions {
     root: PathBuf,
     area: Option<String>,
@@ -1486,133 +1472,77 @@ fn render_route_skills(values: &[String], prefix: &str) -> String {
 }
 
 fn parse_task_route_args(args: &[String]) -> Result<Option<TaskRouteOptions>, String> {
+    let mut options = TaskRouteOptions {
+        format: "text".into(),
+        mode: "routing-only".into(),
+        ..Default::default()
+    };
     let mut root = None;
-    let mut area = None;
-    let mut execution_context = None;
-    let mut names = Vec::new();
-    let mut prompts = Vec::new();
-    let mut prompt_files = Vec::new();
-    let mut prompt_stdin = false;
-    let mut mode = "routing-only".to_owned();
-    let mut list = false;
-    let mut format = "text".to_owned();
-    let mut positional_prompt = Vec::new();
-    let mut index = 0;
-    let mut positional_only = false;
-    while index < args.len() {
-        let argument = args[index].as_str();
-        if positional_only {
-            positional_prompt.push(argument.to_owned());
-            index += 1;
-            continue;
+    let mut tokens = args.iter();
+    while let Some(token) = tokens.next() {
+        match token.as_str() {
+            "--" => {
+                options.positional_prompt.extend_from_slice(tokens.as_slice());
+                break;
+            }
+            "-h" => return Ok(None),
+            text if !text.starts_with('-') => {
+                options.positional_prompt.push(token.clone());
+                continue;
+            }
+            _ => {}
         }
-        if argument == "--" {
-            positional_only = true;
-            index += 1;
-            continue;
-        }
-        if argument == "-h" {
-            return Ok(None);
-        }
-        if !argument.starts_with('-') {
-            positional_prompt.push(argument.to_owned());
-            index += 1;
-            continue;
-        }
-        let (option, inline_value) = argument
-            .split_once('=')
-            .map_or((argument, None), |(option, value)| (option, Some(value)));
-        let selected = if let Some((_, exact)) =
-            TASK_ROUTE_CLI_OPTIONS.iter().find(|(candidate, _)| *candidate == option)
-        {
-            *exact
-        } else {
-            resolve_long_option_prefix(option, TASK_ROUTE_CLI_OPTIONS).map_err(
-                |error| match error {
-                    LongOptionError::Unrecognized => format!("unrecognized arguments: {argument}"),
-                    LongOptionError::Ambiguous(matches) => {
-                        format!("ambiguous option: {option} could match {}", matches.join(", "))
-                    }
-                },
-            )?
+        let (raw, inline) = split_option(token);
+        let mut value = || {
+            inline
+                .or_else(|| tokens.next().map(String::as_str))
+                .ok_or_else(|| format!("argument {raw}: expected one argument"))
         };
-        if selected == TaskRouteOption::Help {
-            return Ok(None);
-        }
-        if matches!(selected, TaskRouteOption::PromptStdin | TaskRouteOption::List) {
-            if inline_value.is_some() {
-                return Err(format!("argument {option}: ignored explicit argument"));
+        match option_name(token, TASK_ROUTE_CLI_OPTIONS)? {
+            "--help" => return Ok(None),
+            "--list" | "--prompt-stdin" if inline.is_some() => {
+                return Err(format!("argument {raw}: ignored explicit argument"))
             }
-            if selected == TaskRouteOption::PromptStdin {
-                prompt_stdin = true;
-            } else {
-                list = true;
-            }
-            index += 1;
-            continue;
+            "--list" => options.list = true,
+            "--prompt-stdin" => options.prompt_stdin = true,
+            "--root" => root = Some(PathBuf::from(value()?)),
+            "--area" => options.area = Some(value()?.to_owned()),
+            "--execution-context" => options.execution_context = Some(value()?.to_owned()),
+            "--name" => options.names.push(value()?.to_owned()),
+            "--prompt" => options.prompts.push(value()?.to_owned()),
+            "--prompt-file" => options.prompt_files.push(value()?.to_owned()),
+            "--mode" => options.mode = value()?.to_owned(),
+            "--format" => options.format = value()?.to_owned(),
+            _ => unreachable!(),
         }
-        let value = if let Some(value) = inline_value {
-            value
-        } else {
-            index += 1;
-            args.get(index)
-                .ok_or_else(|| format!("argument {option}: expected one argument"))?
-                .as_str()
-        };
-        match selected {
-            TaskRouteOption::Help => return Ok(None),
-            TaskRouteOption::Root => root = Some(PathBuf::from(value)),
-            TaskRouteOption::Area => area = Some(value.to_owned()),
-            TaskRouteOption::ExecutionContext => execution_context = Some(value.to_owned()),
-            TaskRouteOption::Name => names.push(value.to_owned()),
-            TaskRouteOption::Prompt => prompts.push(value.to_owned()),
-            TaskRouteOption::PromptFile => prompt_files.push(value.to_owned()),
-            TaskRouteOption::Mode => mode = value.to_owned(),
-            TaskRouteOption::List | TaskRouteOption::PromptStdin => {
-                unreachable!("boolean options handled above")
-            }
-            TaskRouteOption::Format => format = value.to_owned(),
-        }
-        index += 1;
     }
-    let root = match root {
+    options.root = match root {
         Some(root) => root,
         None => {
             env::current_dir().map_err(|error| format!("resolve current directory: {error}"))?
         }
     };
-    if !TASK_ROUTE_FORMATS.contains(&format.as_str()) {
-        return Err(format!(
-            "argument --format: invalid choice: '{format}' (choose from 'text', 'json', 'markdown')"
-        ));
-    }
-    if !TASK_ROUTE_MODES.contains(&mode.as_str()) {
-        return Err(format!(
-            "argument --mode: invalid choice: '{mode}' (choose from 'routing-only', 'repo-changing')"
-        ));
-    }
-    if let Some(area) = &area {
-        if !TASK_ROUTE_AREAS.iter().any(|known| known.key == *area) {
-            let known = TASK_ROUTE_AREAS.iter().map(|known| known.key.as_str()).collect::<Vec<_>>();
+    for (name, value, choices) in [
+        ("--format", options.format.as_str(), &TASK_ROUTE_FORMATS[..]),
+        ("--mode", options.mode.as_str(), &TASK_ROUTE_MODES[..]),
+    ] {
+        if !choices.contains(&value) {
             return Err(format!(
-                "argument --area: invalid choice: '{area}' (choose from {})",
-                known.iter().map(|item| format!("'{item}'")).collect::<Vec<_>>().join(", ")
+                "argument {name}: invalid choice: '{value}' (choose from '{}')",
+                choices.join("', '")
             ));
         }
     }
-    Ok(Some(TaskRouteOptions {
-        root,
-        area,
-        execution_context,
-        names,
-        prompts,
-        prompt_files,
-        prompt_stdin,
-        mode,
-        list,
-        format,
-        positional_prompt,
-    }))
+    if let Some(area) = &options.area {
+        if !TASK_ROUTE_AREAS.iter().any(|known| known.key == *area) {
+            let choices = TASK_ROUTE_AREAS.iter().map(|a| a.key.as_str()).collect::<Vec<_>>();
+            return Err(format!(
+                "argument --area: invalid choice: '{area}' (choose from '{}')",
+                choices.join("', '")
+            ));
+        }
+    }
+    Ok(Some(options))
 }
 
 fn task_route_prompt(options: &TaskRouteOptions) -> Result<String, String> {
@@ -1930,11 +1860,9 @@ pub fn capability_flag_conflict(argv: &[String]) -> Option<String> {
         if !key.starts_with("--") {
             return Some("capability-input-conflict:--prompt".to_owned());
         }
-        if let Some((_, kind)) = TASK_ROUTE_CLI_OPTIONS.iter().find(|(name, _)| *name == key) {
-            if !matches!(kind, TaskRouteOption::Help | TaskRouteOption::ExecutionContext) {
-                let canonical = TASK_ROUTE_CLI_OPTIONS.iter().find(|(_, k)| k == kind)?.0;
-                return Some(format!("capability-input-conflict:{canonical}"));
-            }
+        if TASK_ROUTE_CLI_OPTIONS.contains(&key) && !matches!(key, "--help" | "--execution-context")
+        {
+            return Some(format!("capability-input-conflict:{key}"));
         }
         return Some(format!("capability-unsupported-option:{token}"));
     }

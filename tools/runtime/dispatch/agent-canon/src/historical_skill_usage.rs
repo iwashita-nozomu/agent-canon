@@ -9,7 +9,7 @@
 
 //! Read historical skill-usage JSONL without writing or executing its contents.
 
-use crate::python_cli_options::{resolve_long_option_prefix, LongOptionError};
+use crate::python_cli_options::value_option;
 use crate::python_json::{parse_json, JsonValue};
 use crate::python_text::python_bytes_splitlines;
 use std::fs;
@@ -26,15 +26,6 @@ struct HistoricalSkillUsageReadback {
     malformed_by_reason: Option<Vec<(String, usize)>>,
     status: &'static str,
 }
-
-#[derive(Clone, Copy)]
-enum CliOption {
-    Help,
-    Path,
-}
-
-const CLI_OPTIONS: &[(&str, CliOption)] =
-    &[("--help", CliOption::Help), ("--path", CliOption::Path)];
 
 fn empty_readback(status: &'static str) -> HistoricalSkillUsageReadback {
     HistoricalSkillUsageReadback {
@@ -152,47 +143,14 @@ fn print_help() {
 
 fn parse_arguments(args: &[String]) -> Result<Option<PathBuf>, String> {
     let mut path = None;
-    let mut index = 0;
-    while index < args.len() {
-        let token = &args[index];
-        if token == "-h" || token == "--help" {
+    let mut args = args.iter();
+    while let Some(token) = args.next() {
+        let Some((_, value)) =
+            value_option(token, &mut args, &["--help", "--path"], |value| !value.starts_with('-'))?
+        else {
             return Ok(None);
-        }
-        let (option_text, inline_value) = match token.split_once('=') {
-            Some((option, value)) => (option, Some(value)),
-            None => (token.as_str(), None),
         };
-        if !option_text.starts_with("--") {
-            return Err(format!("unrecognized argument: {token}"));
-        }
-        let option =
-            resolve_long_option_prefix(option_text, CLI_OPTIONS).map_err(|error| match error {
-                LongOptionError::Unrecognized => format!("unrecognized argument: {token}"),
-                LongOptionError::Ambiguous(_) => format!("ambiguous option: {option_text}"),
-            })?;
-        if matches!(option, CliOption::Help) {
-            if inline_value.is_some() {
-                return Err(format!("ignored explicit argument for --help: {token}"));
-            }
-            return Ok(None);
-        }
-        let value = if let Some(value) = inline_value {
-            value.to_owned()
-        } else {
-            index += 1;
-            let Some(value) = args.get(index) else {
-                return Err(format!("argument {option_text}: expected one argument"));
-            };
-            if value.starts_with('-') {
-                return Err(format!("argument {option_text}: expected one argument"));
-            }
-            value.clone()
-        };
-        match option {
-            CliOption::Path => path = Some(PathBuf::from(value)),
-            CliOption::Help => unreachable!("help is handled before value parsing"),
-        }
-        index += 1;
+        path = Some(PathBuf::from(value));
     }
     path.map(Some).ok_or_else(|| "the --path argument is required".to_owned())
 }
