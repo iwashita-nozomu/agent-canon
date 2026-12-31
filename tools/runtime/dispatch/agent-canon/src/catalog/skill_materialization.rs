@@ -6,20 +6,20 @@
 // upstream implementation ../source_mutation.rs owns exact source paths and atomic materialization
 // @dependency-end
 
-use super::tool_catalog::mapping_value;
 use super::skill_routes::{
     load_skill_route_rules, CapabilityRoute, SkillOrderConstraint, SkillRoutingRule,
     SKILL_CATALOG_PATH, SKILL_DEPENDENCY_MAP_PATH,
 };
+use super::tool_catalog::mapping_value;
 use crate::path_resolution::resolve_non_strict;
 use crate::python_cli_options::{resolve_long_option_prefix, LongOptionError};
+use crate::sha256_hex;
 use crate::source_mutation::{open_root_nofollow, SourceMutationCapability};
 use cap_fs_ext::{DirExt, FollowSymlinks, OpenOptionsFollowExt};
 use icu_normalizer::ComposingNormalizer;
 use serde::ser::SerializeMap;
 use serde::{Serialize, Serializer};
 use serde_json::json;
-use crate::sha256_hex;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::fmt;
@@ -43,9 +43,7 @@ pub struct SkillMaterializationError {
 
 impl SkillMaterializationError {
     fn new(detail: impl Into<String>) -> Self {
-        Self {
-            detail: detail.into(),
-        }
+        Self { detail: detail.into() }
     }
 }
 
@@ -431,10 +429,9 @@ fn parse_materializer_args(args: &[String]) -> Result<Option<MaterializerOptions
         let selected =
             resolve_long_option_prefix(option, &options).map_err(|error| match error {
                 LongOptionError::Unrecognized => format!("unrecognized arguments: {argument}"),
-                LongOptionError::Ambiguous(matches) => format!(
-                    "ambiguous option: {option} could match {}",
-                    matches.join(", ")
-                ),
+                LongOptionError::Ambiguous(matches) => {
+                    format!("ambiguous option: {option} could match {}", matches.join(", "))
+                }
             })?;
         if selected == 0 {
             return Ok(None);
@@ -481,14 +478,7 @@ fn parse_materializer_args(args: &[String]) -> Result<Option<MaterializerOptions
         None => std::env::current_dir()
             .map_err(|error| format!("resolve current directory: {error}"))?,
     };
-    Ok(Some(MaterializerOptions {
-        command,
-        root,
-        output_root,
-        all,
-        format,
-        capability_json,
-    }))
+    Ok(Some(MaterializerOptions { command, root, output_root, all, format, capability_json }))
 }
 
 fn print_payload(payload: &serde_json::Value, format: MaterializerFormat) -> i32 {
@@ -500,26 +490,15 @@ fn print_payload(payload: &serde_json::Value, format: MaterializerFormat) -> i32
             }
         }
     } else {
-        println!(
-            "SKILL_SHIM_MATERIALIZER_SCHEMA={}",
-            payload["schema"].as_str().unwrap_or("")
-        );
-        println!(
-            "SKILL_SHIM_MATERIALIZER_STATUS={}",
-            payload["status"].as_str().unwrap_or("")
-        );
-        for key in [
-            "source_snapshot_digest",
-            "content_delta_count",
-            "readback_digest",
-        ] {
+        println!("SKILL_SHIM_MATERIALIZER_SCHEMA={}", payload["schema"].as_str().unwrap_or(""));
+        println!("SKILL_SHIM_MATERIALIZER_STATUS={}", payload["status"].as_str().unwrap_or(""));
+        for key in ["source_snapshot_digest", "content_delta_count", "readback_digest"] {
             if let Some(value) = payload.get(key) {
                 println!("SKILL_SHIM_MATERIALIZER_{}={value}", key.to_uppercase());
             }
         }
-        if let Some(paths) = payload
-            .get("content_delta_paths")
-            .and_then(serde_json::Value::as_array)
+        if let Some(paths) =
+            payload.get("content_delta_paths").and_then(serde_json::Value::as_array)
         {
             for path in paths {
                 if let Some(path) = path.as_str() {
@@ -560,17 +539,11 @@ fn print_materializer_failure(code: &str, detail: &str) -> i32 {
 }
 
 fn record_digest_map(plan: &MaterializationPlan) -> BTreeMap<String, String> {
-    plan.skills
-        .iter()
-        .map(|skill| (skill.skill.clone(), skill.record_digest.clone()))
-        .collect()
+    plan.skills.iter().map(|skill| (skill.skill.clone(), skill.record_digest.clone())).collect()
 }
 
 fn projection_digest_map(plan: &MaterializationPlan) -> BTreeMap<String, String> {
-    plan.skills
-        .iter()
-        .map(|skill| (skill.skill.clone(), skill.projection_digest.clone()))
-        .collect()
+    plan.skills.iter().map(|skill| (skill.skill.clone(), skill.projection_digest.clone())).collect()
 }
 
 fn staged_readback(plan: &MaterializationPlan) -> Result<(), SkillMaterializationError> {
@@ -659,12 +632,8 @@ fn build_plan(
     let mut skills = Vec::with_capacity(catalog.len());
     let mut canonical_docs = Vec::with_capacity(catalog.len());
     for entry in &catalog {
-        let rendered = render_shim(
-            &root,
-            entry,
-            &catalog_source_digest,
-            &dependency_source_digest,
-        )?;
+        let rendered =
+            render_shim(&root, entry, &catalog_source_digest, &dependency_source_digest)?;
         let projection_digest = domain_digest(
             "agent-canon.skill-runtime-shim.projection.v2",
             &ProjectionIdentity {
@@ -693,11 +662,7 @@ fn build_plan(
             canonical_docs: &canonical_docs_digest,
         },
     )?;
-    Ok(MaterializationPlan {
-        output_root,
-        source_snapshot_digest,
-        skills,
-    })
+    Ok(MaterializationPlan { output_root, source_snapshot_digest, skills })
 }
 
 struct ExistingTarget {
@@ -834,10 +799,14 @@ fn legacy_generated_schema_matches(candidate: &str, expected: &str) -> bool {
     let Ok(expected_yaml) = YamlLoader::load_from_str(expected_metadata) else {
         return false;
     };
-    let Some(name) = expected_yaml.first().and_then(|doc| mapping_value(doc, "name")).and_then(Yaml::as_str) else {
+    let Some(name) =
+        expected_yaml.first().and_then(|doc| mapping_value(doc, "name")).and_then(Yaml::as_str)
+    else {
         return false;
     };
-    if candidate_yaml.first().and_then(|doc| mapping_value(doc, "name")).and_then(Yaml::as_str) != Some(name) {
+    if candidate_yaml.first().and_then(|doc| mapping_value(doc, "name")).and_then(Yaml::as_str)
+        != Some(name)
+    {
         return false;
     }
     let adapter_body = candidate_body
@@ -932,9 +901,7 @@ fn classify_legacy(
             "unmatched_blocks": [],
         }));
     }
-    let markdown_body = frontmatter_and_body(body)
-        .map(|(_, body)| body)
-        .unwrap_or(body);
+    let markdown_body = frontmatter_and_body(body).map(|(_, body)| body).unwrap_or(body);
     let mut unmatched_blocks = markdown_sections(markdown_body)
         .into_iter()
         .map(|(locator, section)| {
@@ -967,21 +934,17 @@ fn render_shim(
     dependency_source_digest: &str,
 ) -> Result<RenderedShim, SkillMaterializationError> {
     if entry.purpose.is_empty() {
-        return Err(SkillMaterializationError::new(format!(
-            "{}.purpose is required",
-            entry.skill
-        )));
+        return Err(SkillMaterializationError::new(format!("{}.purpose is required", entry.skill)));
     }
-    let description = entry
-        .discovery_description
-        .as_deref()
-        .filter(|text| !text.is_empty())
-        .ok_or_else(|| {
-            SkillMaterializationError::new(format!(
-                "{}.discovery.description is required",
-                entry.skill
-            ))
-        })?;
+    let description =
+        entry.discovery_description.as_deref().filter(|text| !text.is_empty()).ok_or_else(
+            || {
+                SkillMaterializationError::new(format!(
+                    "{}.discovery.description is required",
+                    entry.skill
+                ))
+            },
+        )?;
     let canonical_path = root.join(&entry.canonical_doc);
     if !canonical_path.is_file() {
         return Err(SkillMaterializationError::new(format!(
@@ -1013,10 +976,7 @@ fn render_shim(
     )?;
     let canonical_doc_digest = file_digest(&canonical_path)?;
     let record = RecordBody {
-        schema: RecordSchema {
-            id: SCHEMA_ID.to_owned(),
-            version: 3,
-        },
+        schema: RecordSchema { id: SCHEMA_ID.to_owned(), version: 3 },
         skill_id: normalize(&entry.skill),
         discovery: RecordDiscovery {
             name: normalize(&entry.skill),
@@ -1035,10 +995,7 @@ fn render_shim(
                 "{SKILL_DEPENDENCY_MAP_PATH}#invocation:{}",
                 entry.skill
             )),
-            route_ref: normalize(&format!(
-                "{SKILL_CATALOG_PATH}#skill:{}.routing",
-                entry.skill
-            )),
+            route_ref: normalize(&format!("{SKILL_CATALOG_PATH}#skill:{}.routing", entry.skill)),
             graph_ref: normalize(&format!(
                 "{}#skill:{}",
                 super::skill_dependency_graph::GRAPH_ARTIFACT_ID,
@@ -1069,16 +1026,9 @@ fn render_shim(
         normalize(&entry.skill)
     );
     if contains_absolute_locator(&rendered) {
-        return Err(SkillMaterializationError::new(format!(
-            "absolute_locator:{}",
-            entry.skill
-        )));
+        return Err(SkillMaterializationError::new(format!("absolute_locator:{}", entry.skill)));
     }
-    Ok(RenderedShim {
-        content: rendered,
-        record_digest,
-        canonical_doc_digest,
-    })
+    Ok(RenderedShim { content: rendered, record_digest, canonical_doc_digest })
 }
 
 fn route_identity_payload(rule: &SkillRoutingRule) -> RouteIdentity {
@@ -1087,11 +1037,7 @@ fn route_identity_payload(rule: &SkillRoutingRule) -> RouteIdentity {
         reason: normalize(&rule.reason),
         stage_policy: normalize(&rule.stage_policy),
         capabilities: rule.capabilities.iter().map(capability_identity).collect(),
-        related_skills: rule
-            .related_skills
-            .iter()
-            .map(|value| normalize(value))
-            .collect(),
+        related_skills: rule.related_skills.iter().map(|value| normalize(value)).collect(),
         responsibility_group: normalize(&rule.responsibility_group),
     }
 }
@@ -1116,21 +1062,9 @@ fn dependency_identity_payload(rule: &SkillRoutingRule) -> DependencyIdentity {
             .iter()
             .map(|value| normalize(value))
             .collect(),
-        routing_candidates: rule
-            .related_skills
-            .iter()
-            .map(|value| normalize(value))
-            .collect(),
-        successors: rule
-            .successors
-            .iter()
-            .map(|value| normalize(value))
-            .collect(),
-        order_constraints: rule
-            .order_constraints
-            .iter()
-            .map(order_constraint_identity)
-            .collect(),
+        routing_candidates: rule.related_skills.iter().map(|value| normalize(value)).collect(),
+        successors: rule.successors.iter().map(|value| normalize(value)).collect(),
+        order_constraints: rule.order_constraints.iter().map(order_constraint_identity).collect(),
         parallel_independent: rule
             .parallel_independent
             .iter()
@@ -1148,10 +1082,7 @@ fn order_constraint_identity(item: &SkillOrderConstraint) -> OrderConstraintIden
 }
 
 fn normalize(value: &str) -> String {
-    ComposingNormalizer::new_nfc()
-        .normalize(value)
-        .replace("\r\n", "\n")
-        .replace('\r', "\n")
+    ComposingNormalizer::new_nfc().normalize(value).replace("\r\n", "\n").replace('\r', "\n")
 }
 
 fn domain_digest<T: Serialize>(
@@ -1173,8 +1104,6 @@ fn file_digest(path: &Path) -> Result<String, SkillMaterializationError> {
     Ok(sha256_hex(&content))
 }
 
-
-
 fn json_compact<T: Serialize>(value: &T) -> Result<String, SkillMaterializationError> {
     serde_json::to_string(value)
         .map_err(|error| SkillMaterializationError::new(format!("render_json_invalid:{error}")))
@@ -1185,10 +1114,7 @@ fn io_error(error: std::io::Error) -> SkillMaterializationError {
 }
 
 fn relative_path(root: &Path, path: &Path) -> String {
-    path.strip_prefix(root)
-        .unwrap_or(path)
-        .to_string_lossy()
-        .replace('\\', "/")
+    path.strip_prefix(root).unwrap_or(path).to_string_lossy().replace('\\', "/")
 }
 
 fn contains_absolute_locator(text: &str) -> bool {
@@ -1239,9 +1165,6 @@ mod tests {
         let normalized = normalize("e\u{301}\r\nline");
         assert_eq!(normalized, "é\nline");
         let actual = domain_digest("fixture", &Payload { value: normalized }).unwrap();
-        assert_eq!(
-            actual,
-            "350e25829cf8f6c0111e16d1a775509b62ee7a58d81137aa59597f99d3958dc3"
-        );
+        assert_eq!(actual, "350e25829cf8f6c0111e16d1a775509b62ee7a58d81137aa59597f99d3958dc3");
     }
 }

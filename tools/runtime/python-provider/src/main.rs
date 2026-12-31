@@ -23,14 +23,11 @@ fn runtime(py: Python<'_>) -> PyResult<Value> {
 fn system_metadata(py: Python<'_>) -> PyResult<Value> {
     let mut result = runtime(py)?;
     let platform = py.import("platform")?;
-    result["python_version"] = json!(platform
-        .call_method0("python_version")?
-        .extract::<String>()?);
+    result["python_version"] =
+        json!(platform.call_method0("python_version")?.extract::<String>()?);
     result["platform"] = json!(platform.call_method0("platform")?.extract::<String>()?);
-    result["hostname"] = json!(py
-        .import("socket")?
-        .call_method0("gethostname")?
-        .extract::<String>()?);
+    result["hostname"] =
+        json!(py.import("socket")?.call_method0("gethostname")?.extract::<String>()?);
     Ok(result)
 }
 
@@ -40,9 +37,7 @@ fn format_command(py: Python<'_>, input: &Value) -> PyResult<Value> {
         || pyo3::exceptions::PyValueError::new_err("command and placeholder strings are required");
     let raw = input.get("command").ok_or_else(invalid)?;
     let tokens = if let Some(text) = raw.as_str() {
-        py.import("shlex")?
-            .call_method1("split", (text,))?
-            .extract::<Vec<String>>()?
+        py.import("shlex")?.call_method1("split", (text,))?.extract::<Vec<String>>()?
     } else {
         raw.as_array()
             .ok_or_else(invalid)?
@@ -50,10 +45,7 @@ fn format_command(py: Python<'_>, input: &Value) -> PyResult<Value> {
             .map(|value| value.as_str().map(str::to_owned).ok_or_else(invalid))
             .collect::<PyResult<Vec<_>>>()?
     };
-    let placeholders = input
-        .get("placeholders")
-        .and_then(Value::as_object)
-        .ok_or_else(invalid)?;
+    let placeholders = input.get("placeholders").and_then(Value::as_object).ok_or_else(invalid)?;
     let keywords = PyDict::new(py);
     for (key, value) in placeholders {
         keywords.set_item(key, value.as_str().ok_or_else(invalid)?)?;
@@ -61,19 +53,14 @@ fn format_command(py: Python<'_>, input: &Value) -> PyResult<Value> {
     let result = tokens
         .iter()
         .map(|token| {
-            PyString::new(py, token)
-                .call_method("format", (), Some(&keywords))?
-                .extract::<String>()
+            PyString::new(py, token).call_method("format", (), Some(&keywords))?.extract::<String>()
         })
         .collect::<PyResult<Vec<_>>>()?;
     Ok(json!({"command":result}))
 }
 
 fn module_location(py: Python<'_>, name: &str) -> PyResult<Value> {
-    let spec = py
-        .import("importlib.util")?
-        .getattr("find_spec")?
-        .call1((name,))?;
+    let spec = py.import("importlib.util")?.getattr("find_spec")?.call1((name,))?;
     if spec.is_none() {
         return Ok(json!({"origin":null,"submodule_search_locations":[]}));
     }

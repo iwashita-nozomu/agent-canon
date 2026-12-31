@@ -278,9 +278,7 @@ fn candidate_must_be_injected_and_must_not_regress_neighbor_cases() {
     );
 
     let mut regression = valid_candidate();
-    regression.trials[0]
-        .regressions
-        .insert("neighbor:short-task".to_owned());
+    regression.trials[0].regressions.insert("neighbor:short-task".to_owned());
     assert_eq!(
         validate_learning_action(&expectation(), &regression).status,
         DecisionStatus::RejectCandidate
@@ -347,9 +345,7 @@ fn generic_agent_behavior_maps_to_the_base_prompt_and_evaluates_all_roles() {
 #[test]
 fn adding_a_specialist_requires_a_skill_insufficient_capability_and_role_context() {
     let mut policy = expectation();
-    policy
-        .authorized_targets
-        .insert("agents/roles/validator.md".to_owned());
+    policy.authorized_targets.insert("agents/roles/validator.md".to_owned());
     policy.allowed_region = Some("## Capabilities".to_owned());
     let mut observation = valid_candidate();
     observation.diagnosed_failure = FailureClass::MissingCapability;

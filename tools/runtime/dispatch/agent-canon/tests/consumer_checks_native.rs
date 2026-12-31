@@ -17,16 +17,9 @@ fn cli(root: &Path, args: &[&str]) -> Output {
 }
 
 fn git(root: &Path, args: &[&str]) -> Vec<u8> {
-    let result = Command::new("git")
-        .current_dir(root)
-        .args(args)
-        .output()
-        .expect("run Git on fixture");
-    assert!(
-        result.status.success(),
-        "git {args:?}: {}",
-        String::from_utf8_lossy(&result.stderr)
-    );
+    let result =
+        Command::new("git").current_dir(root).args(args).output().expect("run Git on fixture");
+    assert!(result.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&result.stderr));
     result.stdout
 }
 
@@ -40,15 +33,21 @@ fn write(root: &Path, relative: &str, content: &str) {
 fn required_paths_determine_structure_readiness() {
     let root = tempfile::tempdir().unwrap();
     let root = root.path();
-    write(root, "structure.toml", r#"
+    write(
+        root,
+        "structure.toml",
+        r#"
 catalog_kind = "agent_canon_repo_structure_contract"
 version = 1
 [[profile]]
 id = "example"
 required = [{ path = "entry", kind = "file" }]
 optional = [{ path = "notes", kind = "dir" }]
-"#);
-    let check = || cli(root, &["repo-structure-contract", "--contract", "structure.toml", "--format", "json"]);
+"#,
+    );
+    let check = || {
+        cli(root, &["repo-structure-contract", "--contract", "structure.toml", "--format", "json"])
+    };
     let missing = check();
     assert_eq!(missing.status.code(), Some(1));
     let report: serde_json::Value = serde_json::from_slice(&missing.stdout).unwrap();
@@ -62,21 +61,9 @@ fn declared_source_policy_checks_index_without_requiring_seed_files() {
     let work = tempfile::tempdir().unwrap();
     let root = work.path();
     git(root, &["init", "-q"]);
-    write(
-        root,
-        "README.md",
-        "The tool is distributed outside the product.\n",
-    );
-    write(
-        root,
-        ".github/workflows/check.yml",
-        "name: ordinary consumer\n",
-    );
-    write(
-        root,
-        ".github/workflows/approved.yml",
-        "name: references vendor/agent-canon\n",
-    );
+    write(root, "README.md", "The tool is distributed outside the product.\n");
+    write(root, ".github/workflows/check.yml", "name: ordinary consumer\n");
+    write(root, ".github/workflows/approved.yml", "name: references vendor/agent-canon\n");
     write(
         root,
         "consumer.toml",
@@ -103,14 +90,7 @@ forbidden = ["vendor/agent-canon", "checkout_agent_canon_submodule"]
             "consumer",
         ],
     );
-    let args = [
-        "docs",
-        "check-bootstrap",
-        "--root",
-        ".",
-        "--source-policy",
-        "consumer.toml",
-    ];
+    let args = ["docs", "check-bootstrap", "--root", ".", "--source-policy", "consumer.toml"];
     let initial = cli(root, &args);
     assert!(initial.status.success(), "{initial:?}");
 
@@ -119,24 +99,13 @@ forbidden = ["vendor/agent-canon", "checkout_agent_canon_submodule"]
         ".gitmodules",
         "[submodule \"source\"]\n path = vendor/agent-canon\n url = ../agent-canon.git\n",
     );
-    write(
-        root,
-        ".github/workflows/check.yml",
-        "name: uses checkout_agent_canon_submodule\n",
-    );
+    write(root, ".github/workflows/check.yml", "name: uses checkout_agent_canon_submodule\n");
     write(root, "nested/agent-canon-static-seed.json", "{}");
     write(root, ".agent-canon/data", "staged source\n");
     write(root, "pointer", "../agent-canon\n");
     git(
         root,
-        &[
-            "add",
-            "-f",
-            ".gitmodules",
-            ".github/workflows/check.yml",
-            "nested",
-            ".agent-canon",
-        ],
+        &["add", "-f", ".gitmodules", ".github/workflows/check.yml", "nested", ".agent-canon"],
     );
     let blob = String::from_utf8(git(root, &["hash-object", "-w", "pointer"])).unwrap();
     let link = format!("120000,{},source-link", blob.trim());
@@ -146,11 +115,7 @@ forbidden = ["vendor/agent-canon", "checkout_agent_canon_submodule"]
     git(root, &["update-index", "--add", "--cacheinfo", &gitlink]);
     let before = git(root, &["ls-files", "--stage", "-z"]);
     // Verify the staged input rather than accidentally reading the working copy.
-    write(
-        root,
-        ".github/workflows/check.yml",
-        "name: working copy has no forbidden reference\n",
-    );
+    write(root, ".github/workflows/check.yml", "name: working copy has no forbidden reference\n");
     let output = cli(root, &args);
     let text = String::from_utf8(output.stdout).unwrap();
     assert_eq!(output.status.code(), Some(1), "{text}");

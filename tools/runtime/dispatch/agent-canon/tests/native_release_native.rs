@@ -29,10 +29,7 @@ const TARGET: &str = "x86_64-unknown-linux-gnu";
 fn temporary_directory(label: &str) -> tempfile::TempDir {
     let parent = fs::canonicalize(std::env::temp_dir()).expect("canonicalize temporary parent");
     tempfile::Builder::new()
-        .prefix(&format!(
-            "agent-canon-native-release-{}-{label}-",
-            std::process::id()
-        ))
+        .prefix(&format!("agent-canon-native-release-{}-{label}-", std::process::id()))
         .tempdir_in(parent)
         .expect("create release test directory")
 }
@@ -57,10 +54,7 @@ fn git(root: &Path, args: &[&str]) -> String {
         args,
         String::from_utf8_lossy(&output.stderr)
     );
-    String::from_utf8(output.stdout)
-        .expect("fixture git output is UTF-8")
-        .trim()
-        .to_owned()
+    String::from_utf8(output.stdout).expect("fixture git output is UTF-8").trim().to_owned()
 }
 
 fn source_fixture(root: &Path) -> PathBuf {
@@ -84,10 +78,7 @@ fn source_fixture(root: &Path) -> PathBuf {
         .expect("initialize Git release fixture");
     assert!(initialized.success(), "initialize Git release fixture");
     git(&source, &["config", "user.name", "Release fixture"]);
-    git(
-        &source,
-        &["config", "user.email", "release@example.invalid"],
-    );
+    git(&source, &["config", "user.email", "release@example.invalid"]);
     git(&source, &["add", "--all"]);
     git(&source, &["commit", "-qm", "release fixture"]);
     git(&source, &["update-ref", "refs/remotes/origin/main", "HEAD"]);
@@ -132,13 +123,7 @@ fn fixture(label: &str) -> NativeReleaseFixture {
         .expect("run current native package command");
     assert_cli_success(&output, "package fixture artifacts");
     let identity = serde_json::from_slice(&output.stdout).expect("package identity JSON");
-    NativeReleaseFixture {
-        _temporary: temporary,
-        source,
-        runtime,
-        packages,
-        identity,
-    }
+    NativeReleaseFixture { _temporary: temporary, source, runtime, packages, identity }
 }
 
 fn assert_cli_success(output: &Output, action: &str) {
@@ -165,10 +150,7 @@ fn verify(fixture: &NativeReleaseFixture, targets: &[&str]) -> Output {
         args.push("--target".to_owned());
         args.push((*target).to_owned());
     }
-    Command::new(NATIVE)
-        .args(args)
-        .output()
-        .expect("verify packages")
+    Command::new(NATIVE).args(args).output().expect("verify packages")
 }
 
 fn request(fixture: &NativeReleaseFixture, tag: &str, check_only: bool) -> PublishRequest {
@@ -184,34 +166,20 @@ fn request(fixture: &NativeReleaseFixture, tag: &str, check_only: bool) -> Publi
 }
 
 fn sha256(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
+    Sha256::digest(bytes).iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 fn archive_payload(path: &Path, prefix: &str) -> BTreeMap<String, Vec<u8>> {
     let mut payload = BTreeMap::new();
-    if path
-        .file_name()
-        .and_then(|name| name.to_str())
-        .unwrap_or_default()
-        .ends_with(".tar.gz")
-    {
+    if path.file_name().and_then(|name| name.to_str()).unwrap_or_default().ends_with(".tar.gz") {
         let file = File::open(path).expect("open tar fixture");
         let mut archive = TarArchive::new(GzDecoder::new(file));
         for entry in archive.entries().expect("read tar entries") {
             let mut entry = entry.expect("read tar member");
             assert!(entry.header().entry_type().is_file());
-            let name = entry
-                .path()
-                .expect("read tar path")
-                .to_str()
-                .expect("tar path UTF-8")
-                .to_owned();
-            let relative = name
-                .strip_prefix(&format!("{prefix}/"))
-                .expect("tar root name");
+            let name =
+                entry.path().expect("read tar path").to_str().expect("tar path UTF-8").to_owned();
+            let relative = name.strip_prefix(&format!("{prefix}/")).expect("tar root name");
             let mut bytes = Vec::new();
             entry.read_to_end(&mut bytes).expect("read tar payload");
             assert!(payload.insert(relative.to_owned(), bytes).is_none());
@@ -223,9 +191,7 @@ fn archive_payload(path: &Path, prefix: &str) -> BTreeMap<String, Vec<u8>> {
             let mut entry = archive.by_index(index).expect("read ZIP member");
             assert_eq!((entry.external_attributes() >> 16) & 0o170000, 0o100000);
             let name = entry.name().expect("read ZIP member name").into_owned();
-            let relative = name
-                .strip_prefix(&format!("{prefix}/"))
-                .expect("ZIP root name");
+            let relative = name.strip_prefix(&format!("{prefix}/")).expect("ZIP root name");
             let mut bytes = Vec::new();
             entry.read_to_end(&mut bytes).expect("read ZIP payload");
             assert!(payload.insert(relative.to_owned(), bytes).is_none());
@@ -263,27 +229,19 @@ fn rebalanced_payload(payload: &mut BTreeMap<String, Vec<u8>>) {
 }
 
 fn tar_bytes(prefix: &str, payload: &BTreeMap<String, Vec<u8>>) -> Vec<u8> {
-    let encoder = GzBuilder::new()
-        .mtime(0)
-        .write(Vec::new(), Compression::best());
+    let encoder = GzBuilder::new().mtime(0).write(Vec::new(), Compression::best());
     let mut archive = TarBuilder::new(encoder);
     for (path, bytes) in payload {
         let mut header = TarHeader::new_ustar();
         header.set_entry_type(EntryType::Regular);
         header.set_size(bytes.len() as u64);
-        header.set_mode(if path.starts_with("bin/") {
-            0o755
-        } else {
-            0o644
-        });
+        header.set_mode(if path.starts_with("bin/") { 0o755 } else { 0o644 });
         header.set_uid(0);
         header.set_gid(0);
         header.set_mtime(0);
         header.set_username("").unwrap();
         header.set_groupname("").unwrap();
-        archive
-            .append_data(&mut header, format!("{prefix}/{path}"), bytes.as_slice())
-            .unwrap();
+        archive.append_data(&mut header, format!("{prefix}/{path}"), bytes.as_slice()).unwrap();
     }
     archive.into_inner().unwrap().finish().unwrap()
 }
@@ -291,20 +249,14 @@ fn tar_bytes(prefix: &str, payload: &BTreeMap<String, Vec<u8>>) -> Vec<u8> {
 fn zip_bytes(prefix: &str, payload: &BTreeMap<String, Vec<u8>>) -> Vec<u8> {
     let mut archive = ZipWriter::new(std::io::Cursor::new(Vec::new()));
     for (path, bytes) in payload {
-        let mode = if path.starts_with("bin/") {
-            0o755
-        } else {
-            0o644
-        };
+        let mode = if path.starts_with("bin/") { 0o755 } else { 0o644 };
         let options = SimpleFileOptions::default()
             .compression_method(CompressionMethod::Deflated)
             .compression_level(Some(9))
             .last_modified_time(DateTime::default())
             .system(ZipSystem::Unix)
             .external_attributes((0o100000 | mode) << 16);
-        archive
-            .start_file(format!("{prefix}/{path}"), options)
-            .unwrap();
+        archive.start_file(format!("{prefix}/{path}"), options).unwrap();
         archive.write_all(bytes).unwrap();
     }
     archive.finish().unwrap().into_inner()
@@ -439,11 +391,7 @@ struct FakeGitHub {
 
 impl FakeGitHub {
     fn result(returncode: i32, stdout: String, stderr: &str) -> CommandResult {
-        CommandResult {
-            returncode,
-            stdout,
-            stderr: stderr.to_owned(),
-        }
+        CommandResult { returncode, stdout, stderr: stderr.to_owned() }
     }
 
     fn http(value: Option<Value>) -> (i32, String) {
@@ -587,7 +535,6 @@ impl FakeGitHub {
             _ => Self::result(2, String::new(), "unexpected gh API command"),
         }
     }
-
 }
 
 fn publish(
@@ -637,9 +584,7 @@ fn native_verification_rejects_invalid_archives_and_file_sets() {
         let mut targets = vec![TARGET];
         match case {
             "unreadable-archive" => {
-                let path = fixture
-                    .packages
-                    .join(format!("agent-canon-0.1.0-{TARGET}.tar.gz"));
+                let path = fixture.packages.join(format!("agent-canon-0.1.0-{TARGET}.tar.gz"));
                 fs::write(path, b"not a gzip archive").unwrap();
             }
             "wrong-source" => rewrite_source_identity(&fixture),
@@ -672,10 +617,7 @@ fn release_verification_failure_precedes_remote_writes() {
 #[test]
 fn draft_is_published_only_after_every_asset_is_verified() {
     let fixture = fixture("publish");
-    let mut github = FakeGitHub {
-        hide_draft_lists: true,
-        ..Default::default()
-    };
+    let mut github = FakeGitHub { hide_draft_lists: true, ..Default::default() };
     let result = publish(&fixture, &mut github, false).unwrap();
     assert_eq!(result["status"], "published");
     let release = github.release.as_ref().unwrap();
@@ -689,10 +631,7 @@ fn draft_is_published_only_after_every_asset_is_verified() {
 #[test]
 fn interrupted_upload_resumes_only_missing_assets() {
     let fixture = fixture("resume-upload");
-    let mut github = FakeGitHub {
-        fail_upload: true,
-        ..Default::default()
-    };
+    let mut github = FakeGitHub { fail_upload: true, ..Default::default() };
     assert!(publish(&fixture, &mut github, false).is_err());
     let release = github.release.as_ref().unwrap();
     assert_eq!(release["draft"].as_bool(), Some(true));
@@ -700,10 +639,7 @@ fn interrupted_upload_resumes_only_missing_assets() {
     assert_eq!(github.publications, 0);
     let uploads_before = github.uploads.len();
     github.fail_upload = false;
-    assert_eq!(
-        publish(&fixture, &mut github, false).unwrap()["status"],
-        "published"
-    );
+    assert_eq!(publish(&fixture, &mut github, false).unwrap()["status"], "published");
     assert_eq!(github.uploads.len() - uploads_before, 3);
     assert!(!github.uploads[uploads_before..].contains(&uploaded_name));
     assert_eq!(github.clobber_requests, 0);
@@ -715,10 +651,7 @@ fn published_release_reexecution_and_conflicting_asset_do_not_mutate_it() {
     let mut github = FakeGitHub::default();
     publish(&fixture, &mut github, false).unwrap();
     let writes = github.writes;
-    assert_eq!(
-        publish(&fixture, &mut github, false).unwrap()["status"],
-        "already-published"
-    );
+    assert_eq!(publish(&fixture, &mut github, false).unwrap()["status"], "already-published");
     assert_eq!(github.writes, writes);
     github.release.as_mut().unwrap()["assets"][0]["size"] = Value::from(0);
     let writes = github.writes;
@@ -730,10 +663,7 @@ fn published_release_reexecution_and_conflicting_asset_do_not_mutate_it() {
 #[test]
 fn wrong_tag_commit_never_creates_a_release() {
     let fixture = fixture("wrong-tag");
-    let mut github = FakeGitHub {
-        tagged: Some("0".repeat(40)),
-        ..Default::default()
-    };
+    let mut github = FakeGitHub { tagged: Some("0".repeat(40)), ..Default::default() };
     assert!(publish(&fixture, &mut github, false).is_err());
     assert_eq!(github.writes, 0);
     assert_eq!(github.creates, 0);
@@ -742,10 +672,7 @@ fn wrong_tag_commit_never_creates_a_release() {
 #[test]
 fn missing_mainline_fails_before_any_remote_request() {
     let fixture = fixture("missing-mainline");
-    git(
-        &fixture.source,
-        &["update-ref", "-d", "refs/remotes/origin/main"],
-    );
+    git(&fixture.source, &["update-ref", "-d", "refs/remotes/origin/main"]);
     let mut github = FakeGitHub::default();
     assert!(publish(&fixture, &mut github, false).is_err());
     assert_eq!(github.requests, 0);
@@ -765,18 +692,12 @@ fn check_only_reads_state_without_creating_a_draft() {
 #[test]
 fn changed_remote_source_or_tag_is_rejected_before_publication() {
     let fixture = fixture("changed-remote-identity");
-    let mut github = FakeGitHub {
-        change_draft_source_after_upload: true,
-        ..Default::default()
-    };
+    let mut github = FakeGitHub { change_draft_source_after_upload: true, ..Default::default() };
     assert!(publish(&fixture, &mut github, false).is_err());
     assert_eq!(github.publications, 0);
     assert_eq!(github.release.as_ref().unwrap()["draft"], true);
 
-    let mut github = FakeGitHub {
-        change_tag_after_upload: true,
-        ..Default::default()
-    };
+    let mut github = FakeGitHub { change_tag_after_upload: true, ..Default::default() };
     assert!(publish(&fixture, &mut github, false).is_err());
     assert_eq!(github.publications, 0);
 }
@@ -830,11 +751,8 @@ fn a_new_cargo_baseline_works_before_its_first_release_tag() {
     assert_eq!(cli_native_version(&source, "HEAD"), "0.1.0");
     git(&source, &["tag", "v0.1.0"]);
     let manifest = "tools/runtime/dispatch/agent-canon/Cargo.toml";
-    let first = commit_file(
-        &source,
-        manifest,
-        b"[package]\nname = \"agent-canon\"\nversion = \"0.2.0\"\n",
-    );
+    let first =
+        commit_file(&source, manifest, b"[package]\nname = \"agent-canon\"\nversion = \"0.2.0\"\n");
     assert_eq!(cli_native_version(&source, &first), "0.2.0");
     let second = commit_file(&source, "README.md", b"next small change\n");
     assert_eq!(cli_native_version(&source, &second), "0.2.1");
@@ -863,10 +781,7 @@ fn topic_commits_count_as_one_main_merge() {
     commit_file(&source, "first.txt", b"one\n");
     commit_file(&source, "second.txt", b"two\n");
     git(&source, &["switch", &main]);
-    git(
-        &source,
-        &["merge", "--no-ff", "-m", "merge small fix", "topic"],
-    );
+    git(&source, &["merge", "--no-ff", "-m", "merge small fix", "topic"]);
     assert_eq!(cli_native_version(&source, "HEAD"), "0.1.1");
 }
 
@@ -882,17 +797,11 @@ fn latest_retained_artifact_attempt_is_selected_per_target() {
     let targets = vec!["alpha".to_owned(), "beta".to_owned()];
     let selected = select_native_artifacts(&artifacts, &targets).unwrap();
     assert_eq!(
-        selected
-            .iter()
-            .map(|row| row["artifact_id"].as_u64().unwrap())
-            .collect::<Vec<_>>(),
+        selected.iter().map(|row| row["artifact_id"].as_u64().unwrap()).collect::<Vec<_>>(),
         vec![10, 20]
     );
     assert_eq!(
-        selected
-            .iter()
-            .map(|row| row["attempt"].as_u64().unwrap())
-            .collect::<Vec<_>>(),
+        selected.iter().map(|row| row["attempt"].as_u64().unwrap()).collect::<Vec<_>>(),
         vec![10, 1]
     );
 }
@@ -910,23 +819,14 @@ fn managed_native_update_verifies_release_before_switching_the_active_link() {
         .join("../../../../bootstrap/host/lifecycle/entrypoint.sh")
         .canonicalize()
         .unwrap();
-    for mode in [
-        "valid",
-        "existing",
-        "unreadable-archive",
-        "version",
-        "changed",
-    ] {
+    for mode in ["valid", "existing", "unreadable-archive", "version", "changed"] {
         let fixture = fixture(mode);
         git(&fixture.source, &["tag", "v0.1.0"]);
         write(&fixture.source, "CHANGE", b"next release\n");
         git(&fixture.source, &["add", "CHANGE"]);
         git(&fixture.source, &["commit", "-qm", "next release"]);
         git(&fixture.source, &["tag", "v0.1.1"]);
-        git(
-            &fixture.source,
-            &["update-ref", "refs/remotes/origin/main", "HEAD"],
-        );
+        git(&fixture.source, &["update-ref", "refs/remotes/origin/main", "HEAD"]);
         let candidate = fixture._temporary.path().join("candidate");
         fs::write(
             &candidate,
@@ -952,11 +852,7 @@ fn managed_native_update_verifies_release_before_switching_the_active_link() {
             .unwrap();
         assert_cli_success(&output, "package updater input");
         if mode == "unreadable-archive" {
-            fs::write(
-                assets.join(format!("{package}.tar.gz")),
-                b"not a gzip archive",
-            )
-            .unwrap();
+            fs::write(assets.join(format!("{package}.tar.gz")), b"not a gzip archive").unwrap();
         }
         let home = fixture._temporary.path().join("home");
         let native_root = home.join(".local/share/agent-canon/native");
@@ -1041,11 +937,7 @@ esac
                 destination.join(&package).join("bin/agent-canon")
             );
             assert_eq!(
-                Command::new(&active)
-                    .arg("--version")
-                    .output()
-                    .unwrap()
-                    .stdout,
+                Command::new(&active).arg("--version").output().unwrap().stdout,
                 b"agent-canon 0.1.1\n"
             );
             let unchanged = run(&home);
@@ -1056,11 +948,7 @@ esac
             assert!(!updated.status.success(), "mode={mode}");
             assert_eq!(
                 fs::read_link(&active).unwrap(),
-                if mode == "changed" {
-                    PathBuf::from(NATIVE)
-                } else {
-                    old
-                }
+                if mode == "changed" { PathBuf::from(NATIVE) } else { old }
             );
             if mode != "changed" {
                 assert!(!destination.exists());

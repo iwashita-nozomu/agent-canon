@@ -24,9 +24,7 @@ pub struct SourceMutationError {
 
 impl SourceMutationError {
     fn new(detail: impl Into<String>) -> Self {
-        Self {
-            detail: detail.into(),
-        }
+        Self { detail: detail.into() }
     }
 }
 
@@ -72,21 +70,13 @@ impl SourceMutationCapability {
         let allowed_paths = parse_allowed_paths(object, &source_root)?;
         let purpose = required_label(object, "purpose")?;
         let authority = required_label(object, "authority")?;
-        Ok(Self {
-            source_root,
-            allowed_paths,
-            _purpose: purpose,
-            _authority: authority,
-        })
+        Ok(Self { source_root, allowed_paths, _purpose: purpose, _authority: authority })
     }
 
     /// Resolve and recheck one target against this exact capability.
     pub fn assert_allowed(&self, path: &Path) -> Result<PathBuf> {
-        let candidate = if path.is_absolute() {
-            path.to_path_buf()
-        } else {
-            self.source_root.join(path)
-        };
+        let candidate =
+            if path.is_absolute() { path.to_path_buf() } else { self.source_root.join(path) };
         if !candidate.starts_with(&self.source_root) {
             return Err(SourceMutationError::new(format!(
                 "mutation target is outside source: {}",
@@ -123,9 +113,7 @@ impl SourceMutationCapability {
         mode: u32,
         create_parents: bool,
     ) -> Result<()> {
-        self.write_with(path, mode, true, create_parents, |file| {
-            file.write_all(text.as_bytes())
-        })
+        self.write_with(path, mode, true, create_parents, |file| file.write_all(text.as_bytes()))
     }
 
     pub fn atomic_write_bytes(&self, path: &Path, bytes: &[u8], mode: u32) -> Result<()> {
@@ -252,39 +240,37 @@ impl SourceMutationCapability {
                 #[cfg(unix)]
                 {
                     use cap_std::fs::PermissionsExt;
-                    file.set_permissions(cap_std::fs::Permissions::from_mode(mode))
-                        .map_err(|error| {
+                    file.set_permissions(cap_std::fs::Permissions::from_mode(mode)).map_err(
+                        |error| {
                             SourceMutationError::new(format!(
                                 "cannot set mutation target permissions {}: {error}",
                                 path.display()
                             ))
-                        })?;
+                        },
+                    )?;
                 }
                 #[cfg(not(unix))]
                 let _ = mode;
                 #[cfg(unix)]
-                let published_identity = file
-                    .metadata()
-                    .map_err(|error| SourceMutationError::new(error.to_string()))?;
+                let published_identity =
+                    file.metadata().map_err(|error| SourceMutationError::new(error.to_string()))?;
                 drop(file);
                 if replace {
-                    directory
-                        .rename(&temporary_name, &directory, &target_name)
-                        .map_err(|error| {
-                            SourceMutationError::new(format!(
-                                "cannot publish mutation target {}: {error}",
-                                path.display()
-                            ))
-                        })
+                    directory.rename(&temporary_name, &directory, &target_name).map_err(|error| {
+                        SourceMutationError::new(format!(
+                            "cannot publish mutation target {}: {error}",
+                            path.display()
+                        ))
+                    })
                 } else {
-                    directory
-                        .hard_link(&temporary_name, &directory, &target_name)
-                        .map_err(|error| {
+                    directory.hard_link(&temporary_name, &directory, &target_name).map_err(
+                        |error| {
                             SourceMutationError::new(format!(
                                 "cannot publish mutation target {}: {error}",
                                 path.display()
                             ))
-                        })?;
+                        },
+                    )?;
                     #[cfg(unix)]
                     if let Err(error) = directory.open(".").and_then(|file| file.sync_all()) {
                         use cap_fs_ext::MetadataExt;
@@ -314,9 +300,7 @@ impl SourceMutationCapability {
                 _ => Ok(()),
             };
         }
-        Err(SourceMutationError::new(
-            "could not allocate a unique mutation temporary file",
-        ))
+        Err(SourceMutationError::new("could not allocate a unique mutation temporary file"))
     }
 
     /// Revalidate and remove one approved file through its no-follow parent directory.
@@ -371,11 +355,7 @@ fn open_file_parent_nofollow(
     relative: &Path,
     create_missing: bool,
 ) -> io::Result<(cap_std::fs::Dir, OsString)> {
-    file_parent_from_root(
-        &open_root_nofollow(root)?,
-        relative,
-        create_missing.then_some(0o777),
-    )
+    file_parent_from_root(&open_root_nofollow(root)?, relative, create_missing.then_some(0o777))
 }
 
 pub(crate) fn file_parent_from_root(
@@ -472,9 +452,7 @@ fn open_file_parent_chain_nofollow(
         {
             Ok(child) => child,
             Err(error) if create_missing && error.kind() == io::ErrorKind::NotFound => {
-                let parent = directories
-                    .last()
-                    .expect("root chain contains the volume root");
+                let parent = directories.last().expect("root chain contains the volume root");
                 match parent.create_dir(&part) {
                     Ok(()) => {}
                     Err(create_error) if create_error.kind() == io::ErrorKind::AlreadyExists => {}
@@ -509,11 +487,8 @@ fn relative_path_is_allowed(relative: &Path, allowed_paths: &[PathBuf]) -> bool 
 
 fn reject_unknown_fields(object: &Map<String, Value>) -> Result<()> {
     const FIELDS: [&str; 3] = ["allowed_paths", "purpose", "authority"];
-    let unknown = object
-        .keys()
-        .filter(|key| !FIELDS.contains(&key.as_str()))
-        .cloned()
-        .collect::<Vec<_>>();
+    let unknown =
+        object.keys().filter(|key| !FIELDS.contains(&key.as_str())).cloned().collect::<Vec<_>>();
     if unknown.is_empty() {
         Ok(())
     } else {
@@ -586,10 +561,7 @@ fn candidate_resolves_under(root: &Path, path: &Path) -> Result<bool> {
 
 fn reject_symlink_components(root: &Path, path: &Path) -> Result<()> {
     let relative = path.strip_prefix(root).map_err(|_| {
-        SourceMutationError::new(format!(
-            "mutation target is outside source: {}",
-            path.display()
-        ))
+        SourceMutationError::new(format!("mutation target is outside source: {}", path.display()))
     })?;
     let mut cursor = root.to_path_buf();
     for component in relative.components() {
@@ -691,10 +663,8 @@ fn open_root_nofollow_chain(root: &Path) -> io::Result<Vec<cap_std::fs::Dir>> {
     }
     let mut volume_root = PathBuf::from(prefix.as_os_str());
     volume_root.push(std::path::MAIN_SEPARATOR.to_string());
-    let mut directories = vec![cap_std::fs::Dir::open_ambient_dir(
-        &volume_root,
-        cap_std::ambient_authority(),
-    )?];
+    let mut directories =
+        vec![cap_std::fs::Dir::open_ambient_dir(&volume_root, cap_std::ambient_authority())?];
     for component in components {
         match component {
             Component::Normal(name) => {
@@ -752,18 +722,11 @@ mod tests {
 
         let allowed = PathBuf::from("docs").join("�");
         let valid_target = allowed.join("guide.md");
-        let invalid_target = PathBuf::from("docs")
-            .join(std::ffi::OsString::from_vec(vec![0xff]))
-            .join("guide.md");
+        let invalid_target =
+            PathBuf::from("docs").join(std::ffi::OsString::from_vec(vec![0xff])).join("guide.md");
 
-        assert!(relative_path_is_allowed(
-            &valid_target,
-            std::slice::from_ref(&allowed)
-        ));
-        assert!(!relative_path_is_allowed(
-            &invalid_target,
-            std::slice::from_ref(&allowed)
-        ));
+        assert!(relative_path_is_allowed(&valid_target, std::slice::from_ref(&allowed)));
+        assert!(!relative_path_is_allowed(&invalid_target, std::slice::from_ref(&allowed)));
     }
 }
 
@@ -808,10 +771,7 @@ mod windows_tests {
             open_file_parent_chain_nofollow(&root.0, relative, false)
                 .expect("target directory chain opens");
         assert_eq!(name, std::ffi::OsStr::new("link.md"));
-        assert_eq!(
-            target_path,
-            root.0.join("docs").join("parent").join("link.md")
-        );
+        assert_eq!(target_path, root.0.join("docs").join("parent").join("link.md"));
         let renamed = root.0.join("docs-renamed");
 
         assert!(

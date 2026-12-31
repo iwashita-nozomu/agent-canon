@@ -94,19 +94,12 @@ impl OAuthIntrospector {
         if !result.active
             || !audience_contains(result.aud.as_ref(), &self.config.resource)
             || result.exp.is_some_and(|expires| expires <= unix_seconds())
-            || result
-                .iss
-                .as_deref()
-                .is_some_and(|issuer| issuer != self.config.issuer)
+            || result.iss.as_deref().is_some_and(|issuer| issuer != self.config.issuer)
         {
             return TokenStatus::Invalid;
         }
-        let scopes: Vec<&str> = result
-            .scope
-            .as_deref()
-            .unwrap_or_default()
-            .split_ascii_whitespace()
-            .collect();
+        let scopes: Vec<&str> =
+            result.scope.as_deref().unwrap_or_default().split_ascii_whitespace().collect();
         if !scopes.contains(&self.config.required_scope.as_str()) {
             return TokenStatus::InsufficientScope;
         }
@@ -149,11 +142,9 @@ pub async fn authenticate(
             "insufficient_scope",
         )
             .into_response(),
-        TokenStatus::Unavailable => (
-            StatusCode::SERVICE_UNAVAILABLE,
-            "oauth_introspection_unavailable",
-        )
-            .into_response(),
+        TokenStatus::Unavailable => {
+            (StatusCode::SERVICE_UNAVAILABLE, "oauth_introspection_unavailable").into_response()
+        }
     }
 }
 
@@ -214,14 +205,9 @@ pub fn config_from_env() -> Result<Option<OAuthConfig>, String> {
         required_scope: std::env::var("AGENT_CANON_MCP_OAUTH_SCOPE")
             .unwrap_or_else(|_| "mcp:read".to_owned()),
     };
-    if [
-        &config.issuer,
-        &config.resource,
-        &config.metadata_url,
-        &config.introspection_url,
-    ]
-    .iter()
-    .any(|url| !url.starts_with("https://"))
+    if [&config.issuer, &config.resource, &config.metadata_url, &config.introspection_url]
+        .iter()
+        .any(|url| !url.starts_with("https://"))
         || config.client_id.is_empty()
         || config.client_secret.is_empty()
         || config.required_scope.is_empty()
@@ -291,10 +277,7 @@ mod tests {
     #[test]
     fn introspection_rejects_inactive_wrong_audience_expired_and_under_scoped_tokens() {
         let verifier = verifier();
-        assert_eq!(
-            verifier.validate_introspection(active_token()),
-            TokenStatus::Valid
-        );
+        assert_eq!(verifier.validate_introspection(active_token()), TokenStatus::Valid);
 
         let mut token = active_token();
         token.active = false;
@@ -310,10 +293,7 @@ mod tests {
 
         let mut token = active_token();
         token.scope = Some("mcp:write".to_owned());
-        assert_eq!(
-            verifier.validate_introspection(token),
-            TokenStatus::InsufficientScope
-        );
+        assert_eq!(verifier.validate_introspection(token), TokenStatus::InsufficientScope);
     }
 
     #[tokio::test]
@@ -322,10 +302,8 @@ mod tests {
         let app = Router::new()
             .route("/mcp", get(|| async { "unexpectedly authorized" }))
             .layer(middleware::from_fn_with_state(verifier, authenticate));
-        let response = app
-            .oneshot(Request::builder().uri("/mcp").body(Body::empty()).unwrap())
-            .await
-            .unwrap();
+        let response =
+            app.oneshot(Request::builder().uri("/mcp").body(Body::empty()).unwrap()).await.unwrap();
         assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
         assert!(response
             .headers()

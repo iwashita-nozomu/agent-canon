@@ -61,11 +61,7 @@ impl JsonString {
     }
 
     pub fn to_text(&self) -> Option<String> {
-        self.0
-            .iter()
-            .copied()
-            .map(char::from_u32)
-            .collect::<Option<String>>()
+        self.0.iter().copied().map(char::from_u32).collect::<Option<String>>()
     }
 
     pub fn is_empty(&self) -> bool {
@@ -167,10 +163,7 @@ pub enum JsonNumber {
 
 impl JsonNumber {
     fn from_raw(raw: &str) -> Self {
-        if raw
-            .chars()
-            .any(|character| matches!(character, '.' | 'e' | 'E'))
-        {
+        if raw.chars().any(|character| matches!(character, '.' | 'e' | 'E')) {
             let value = raw.parse().unwrap_or_else(|_| {
                 if raw.starts_with('-') {
                     f64::NEG_INFINITY
@@ -207,12 +200,7 @@ fn integer_equals_float(integer: &str, float: f64) -> bool {
         return false;
     }
     let rendered = format!("{float:.0}");
-    normalized_integer(integer)
-        == if rendered == "-0" {
-            "0"
-        } else {
-            rendered.as_str()
-        }
+    normalized_integer(integer) == if rendered == "-0" { "0" } else { rendered.as_str() }
 }
 
 fn python_number_equal(left: &JsonNumber, right: &JsonNumber) -> bool {
@@ -385,22 +373,22 @@ fn decode_utf16_surrogatepass(bytes: &[u8], little_endian: bool) -> Result<Vec<u
     }
     let units = chunks
         .iter()
-        .map(|pair| {
-            if little_endian {
-                u16::from_le_bytes(*pair)
-            } else {
-                u16::from_be_bytes(*pair)
-            }
-        })
+        .map(
+            |pair| {
+                if little_endian {
+                    u16::from_le_bytes(*pair)
+                } else {
+                    u16::from_be_bytes(*pair)
+                }
+            },
+        )
         .collect::<Vec<_>>();
     let mut codepoints = Vec::with_capacity(units.len());
     let mut index = 0;
     while index < units.len() {
         let current = units[index];
         if (0xd800..=0xdbff).contains(&current)
-            && units
-                .get(index + 1)
-                .is_some_and(|next| (0xdc00..=0xdfff).contains(next))
+            && units.get(index + 1).is_some_and(|next| (0xdc00..=0xdfff).contains(next))
         {
             let low = units[index + 1];
             codepoints
@@ -421,11 +409,8 @@ fn decode_utf32_surrogatepass(bytes: &[u8], little_endian: bool) -> Result<Vec<u
     }
     let mut codepoints = Vec::with_capacity(chunks.len());
     for word in chunks {
-        let codepoint = if little_endian {
-            u32::from_le_bytes(*word)
-        } else {
-            u32::from_be_bytes(*word)
-        };
+        let codepoint =
+            if little_endian { u32::from_le_bytes(*word) } else { u32::from_be_bytes(*word) };
         if codepoint > 0x10_ffff {
             return Err("invalid UTF-32 code point".to_owned());
         }
@@ -470,15 +455,8 @@ fn decode_json_bytes(bytes: &[u8]) -> Result<JsonString, String> {
 pub const MAX_JSON_NESTING: usize = 9995;
 
 enum JsonFrame {
-    Array {
-        values: JsonArray,
-        state: ArrayState,
-    },
-    Object {
-        values: JsonObject,
-        key: Option<JsonString>,
-        state: ObjectState,
-    },
+    Array { values: JsonArray, state: ArrayState },
+    Object { values: JsonObject, key: Option<JsonString>, state: ObjectState },
 }
 
 #[derive(Clone, Copy)]
@@ -537,12 +515,7 @@ struct JsonParser<'a> {
 
 impl<'a> JsonParser<'a> {
     fn new(bytes: &'a [u8], strict: bool) -> Self {
-        Self {
-            bytes,
-            index: 0,
-            strict,
-            reject_nonfinite: strict,
-        }
+        Self { bytes, index: 0, strict, reject_nonfinite: strict }
     }
 
     fn parse(mut self) -> Result<JsonValue, String> {
@@ -618,9 +591,7 @@ impl<'a> JsonParser<'a> {
                         completed = Some(pop_frame(&mut frames)?);
                     } else {
                         let key = self.parse_string()?;
-                        if let Some(JsonFrame::Object {
-                            key: slot, state, ..
-                        }) = frames.last_mut()
+                        if let Some(JsonFrame::Object { key: slot, state, .. }) = frames.last_mut()
                         {
                             *slot = Some(key);
                             *state = ObjectState::Colon;
@@ -630,10 +601,7 @@ impl<'a> JsonParser<'a> {
                 FrameState::ObjectKey => {
                     self.skip_whitespace();
                     let key = self.parse_string()?;
-                    if let Some(JsonFrame::Object {
-                        key: slot, state, ..
-                    }) = frames.last_mut()
-                    {
+                    if let Some(JsonFrame::Object { key: slot, state, .. }) = frames.last_mut() {
                         *slot = Some(key);
                         *state = ObjectState::Colon;
                     }
@@ -729,9 +697,7 @@ impl<'a> JsonParser<'a> {
                 if self.reject_nonfinite {
                     return Err("non-finite JSON constants are not accepted".to_owned());
                 }
-                Ok(Some(JsonValue::Number(JsonNumber::Float(
-                    f64::NEG_INFINITY,
-                ))))
+                Ok(Some(JsonValue::Number(JsonNumber::Float(f64::NEG_INFINITY))))
             }
             Some(b'-' | b'0'..=b'9') => self.parse_number().map(Some),
             Some(_) => Err(self.error("expected a JSON value")),
@@ -857,9 +823,7 @@ impl<'a> JsonParser<'a> {
 fn pop_frame(frames: &mut Vec<JsonFrame>) -> Result<JsonValue, String> {
     match frames.pop() {
         Some(JsonFrame::Array { values, .. }) => Ok(JsonValue::Array(values)),
-        Some(JsonFrame::Object {
-            values, key: None, ..
-        }) => Ok(JsonValue::Object(values)),
+        Some(JsonFrame::Object { values, key: None, .. }) => Ok(JsonValue::Object(values)),
         Some(JsonFrame::Object { .. }) => Err("object closed with an incomplete key".to_owned()),
         None => Err("container stack is empty".to_owned()),
     }
@@ -876,11 +840,8 @@ impl JsonObject {
     }
 
     pub(crate) fn insert(&mut self, key: JsonString, value: JsonValue) {
-        if let Some((_, previous)) = self
-            .0
-            .iter_mut()
-            .rev()
-            .find(|(candidate, _)| candidate == &key)
+        if let Some((_, previous)) =
+            self.0.iter_mut().rev().find(|(candidate, _)| candidate == &key)
         {
             *previous = value;
         } else {
@@ -897,11 +858,7 @@ impl Drop for JsonArray {
 
 impl Drop for JsonObject {
     fn drop(&mut self) {
-        discard_json_values(
-            std::mem::take(&mut self.0)
-                .into_iter()
-                .map(|(_, value)| value),
-        );
+        discard_json_values(std::mem::take(&mut self.0).into_iter().map(|(_, value)| value));
     }
 }
 
@@ -912,11 +869,7 @@ fn discard_json_values(values: impl IntoIterator<Item = JsonValue>) {
         match &mut value {
             JsonValue::Array(array) => pending.extend(std::mem::take(&mut array.0)),
             JsonValue::Object(object) => {
-                pending.extend(
-                    std::mem::take(&mut object.0)
-                        .into_iter()
-                        .map(|(_, value)| value),
-                );
+                pending.extend(std::mem::take(&mut object.0).into_iter().map(|(_, value)| value));
             }
             JsonValue::Null | JsonValue::Bool(_) | JsonValue::Number(_) | JsonValue::String(_) => {}
         }
@@ -1095,11 +1048,7 @@ fn write_ascii_json_string(value: &JsonString, output: &mut Vec<u8>) -> Result<(
                 write_u16_escape(high as u16, output);
                 write_u16_escape(low as u16, output);
             }
-            _ => {
-                return Err(format!(
-                    "JSON string contains invalid code point U+{codepoint:X}"
-                ))
-            }
+            _ => return Err(format!("JSON string contains invalid code point U+{codepoint:X}")),
         }
     }
     output.push(b'"');
@@ -1140,11 +1089,7 @@ pub(crate) fn to_serde_json_value(value: &JsonValue) -> Result<serde_json::Value
             };
             let mut completed_container = None;
             match frame {
-                Frame::Array {
-                    values,
-                    next,
-                    output,
-                } => {
+                Frame::Array { values, next, output } => {
                     let values = *values;
                     output.push(value);
                     *next += 1;
@@ -1155,11 +1100,7 @@ pub(crate) fn to_serde_json_value(value: &JsonValue) -> Result<serde_json::Value
                             Some(serde_json::Value::Array(std::mem::take(output)));
                     }
                 }
-                Frame::Object {
-                    values,
-                    next,
-                    output,
-                } => {
+                Frame::Object { values, next, output } => {
                     let values = *values;
                     let (key, _) = &values.0[*next];
                     let key = key
@@ -1220,11 +1161,7 @@ pub(crate) fn to_serde_json_value(value: &JsonValue) -> Result<serde_json::Value
                 if values.0.is_empty() {
                     completed = Some(serde_json::Value::Object(serde_json::Map::new()));
                 } else {
-                    frames.push(Frame::Object {
-                        values,
-                        next: 0,
-                        output: serde_json::Map::new(),
-                    });
+                    frames.push(Frame::Object { values, next: 0, output: serde_json::Map::new() });
                     current = Some(&values.0[0].1);
                 }
             }

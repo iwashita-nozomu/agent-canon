@@ -13,10 +13,10 @@ use super::skill_routes::{
 use crate::python_cli_integer::is_argparse_negative_number;
 use crate::python_cli_options::{resolve_long_option_prefix, LongOptionError};
 use crate::runtime_boundary::RuntimeArtifactBoundary;
+use crate::sha256_hex;
 use icu_casemap::CaseMapper;
 use icu_normalizer::ComposingNormalizer;
 use serde_json::{json, Map, Value};
-use crate::sha256_hex;
 use std::collections::BTreeMap;
 use std::env;
 use std::fs;
@@ -49,15 +49,13 @@ struct GraphCliArgs {
 
 const GRAPH_USAGE: &str = "usage: agent-canon skill-dependency-map graph [--root ROOT] [--output OUTPUT] [--runtime-root RUNTIME_ROOT]";
 fn default_source_root() -> PathBuf {
-    env::var_os("AGENT_CANON_SOURCE_ROOT")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| {
-            Path::new(env!("CARGO_MANIFEST_DIR"))
-                .ancestors()
-                .nth(4)
-                .expect("native crate is nested below source root")
-                .to_path_buf()
-        })
+    env::var_os("AGENT_CANON_SOURCE_ROOT").map(PathBuf::from).unwrap_or_else(|| {
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .ancestors()
+            .nth(4)
+            .expect("native crate is nested below source root")
+            .to_path_buf()
+    })
 }
 
 fn parse_graph_cli(args: &[String]) -> Result<Option<GraphCliArgs>, String> {
@@ -70,11 +68,7 @@ fn parse_graph_cli(args: &[String]) -> Result<Option<GraphCliArgs>, String> {
     if command != "graph" {
         return Err(format!("unexpected command: {command}"));
     }
-    let mut parsed = GraphCliArgs {
-        root: default_source_root(),
-        output: None,
-        runtime_root: None,
-    };
+    let mut parsed = GraphCliArgs { root: default_source_root(), output: None, runtime_root: None };
     let mut index = 1;
     while index < args.len() {
         let token = &args[index];
@@ -161,11 +155,7 @@ pub fn run_graph_cli(args: &[String]) -> i32 {
 fn graph_output_path(root: &Path, output: &Path) -> Result<PathBuf, String> {
     let expanded = crate::path_expansion::expand_user_path(output)
         .map_err(|error| format!("output_path_invalid:{error}"))?;
-    let candidate = if expanded.is_absolute() {
-        expanded
-    } else {
-        root.join(expanded)
-    };
+    let candidate = if expanded.is_absolute() { expanded } else { root.join(expanded) };
     let mut normalized = PathBuf::new();
     for component in candidate.components() {
         match component {
@@ -206,15 +196,10 @@ fn write_graph_artifacts(
     options: &GraphCliArgs,
 ) -> Result<(Value, PathBuf, PathBuf), String> {
     let root = resolve_root(root);
-    let output = options
-        .output
-        .as_deref()
-        .map(|path| graph_output_path(&root, path))
-        .transpose()?;
-    let runtime_root = options
-        .runtime_root
-        .as_deref()
-        .or_else(|| output.as_deref().and_then(Path::parent));
+    let output =
+        options.output.as_deref().map(|path| graph_output_path(&root, path)).transpose()?;
+    let runtime_root =
+        options.runtime_root.as_deref().or_else(|| output.as_deref().and_then(Path::parent));
     let boundary = graph_runtime_boundary(
         &root,
         runtime_root,
@@ -222,19 +207,14 @@ fn write_graph_artifacts(
         "runtime_output_invalid",
     )?;
     let markdown = boundary
-        .resolve(
-            output
-                .as_deref()
-                .unwrap_or_else(|| Path::new(DEFAULT_EXTERNAL_GRAPH_PATH)),
-        )
+        .resolve(output.as_deref().unwrap_or_else(|| Path::new(DEFAULT_EXTERNAL_GRAPH_PATH)))
         .map_err(|error| format!("runtime_output_invalid:{error}"))?;
     require_markdown(&markdown)?;
     let json = markdown.with_extension("json");
     let graph = build_graph(&root)?;
-    for (path, bytes) in [
-        (&markdown, render_graph_mermaid(&graph)?),
-        (&json, canonical_json(&graph)?),
-    ] {
+    for (path, bytes) in
+        [(&markdown, render_graph_mermaid(&graph)?), (&json, canonical_json(&graph)?)]
+    {
         boundary
             .atomic_write_text(path, &bytes, 0o644)
             .map_err(|error| format!("output_write_failed:{}:{error}", path.display()))?;
@@ -251,29 +231,12 @@ fn require_markdown(path: &Path) -> Result<(), String> {
 
 const GRAPH_HEADER: &str =
     "<!-- Generated from the public skill/dependency graph; do not edit by hand. -->";
-const SOURCE_KINDS: &[&str] = &[
-    "identity", "edge", "field", "phase", "branch", "module", "evidence", "time",
-];
-const IDENTITY_KINDS: &[&str] = &[
-    "skill",
-    "phase",
-    "command",
-    "tool",
-    "capability",
-    "edge",
-    "source",
-    "manifest",
-    "readback",
-];
-const EDGE_TYPES: &[&str] = &[
-    "prerequisite",
-    "successor",
-    "order",
-    "routing",
-    "parallel",
-    "invocation",
-    "tool-resolution",
-];
+const SOURCE_KINDS: &[&str] =
+    &["identity", "edge", "field", "phase", "branch", "module", "evidence", "time"];
+const IDENTITY_KINDS: &[&str] =
+    &["skill", "phase", "command", "tool", "capability", "edge", "source", "manifest", "readback"];
+const EDGE_TYPES: &[&str] =
+    &["prerequisite", "successor", "order", "routing", "parallel", "invocation", "tool-resolution"];
 const IDENTIFIER_FIELDS: &[&str] = &[
     "adapter_id",
     "alias",
@@ -320,11 +283,7 @@ impl IdentityStore {
             }
             return reference(existing);
         }
-        if self
-            .by_digest
-            .get(&digest)
-            .is_some_and(|old_preimage| old_preimage != &preimage)
-        {
+        if self.by_digest.get(&digest).is_some_and(|old_preimage| old_preimage != &preimage) {
             return Err(format!("digest_collision:{digest}"));
         }
         let payload_key = canonical_bytes(&normalized)?;
@@ -342,8 +301,7 @@ impl IdentityStore {
         self.by_key.insert(key.clone(), self.records.len());
         self.records.push(record);
         self.by_digest.insert(digest.clone(), preimage);
-        self.by_payload
-            .insert(payload_key, (canonical_kind, canonical_id));
+        self.by_payload.insert(payload_key, (canonical_kind, canonical_id));
         Ok(json!({"id": key.1, "digest": digest}))
     }
 
@@ -384,10 +342,7 @@ impl IdentityStore {
 pub fn build_graph(root: &Path) -> Result<Value, String> {
     let root = resolve_root(root);
     let route_rules = load_skill_route_rules(&root)?;
-    let skill_ids = route_rules
-        .iter()
-        .map(|rule| rule.skill.clone())
-        .collect::<Vec<_>>();
+    let skill_ids = route_rules.iter().map(|rule| rule.skill.clone()).collect::<Vec<_>>();
     if skill_ids.is_empty() {
         return Err("skill_tool_invocation_graph_skill_count:0".to_owned());
     }
@@ -457,10 +412,7 @@ pub fn build_graph(root: &Path) -> Result<Value, String> {
                 &mut identities,
                 &mut source_inventory,
                 "branch",
-                &format!(
-                    "agents/skills/catalog.yaml#capability:{}",
-                    capability.capability_id
-                ),
+                &format!("agents/skills/catalog.yaml#capability:{}", capability.capability_id),
                 capability_refs.len(),
                 Some(&capability_ref),
                 json!({"owner": capability.owner, "phase": capability.phase}),
@@ -472,10 +424,7 @@ pub fn build_graph(root: &Path) -> Result<Value, String> {
     let source_snapshot = source_snapshot(&root, &route_rules)?;
     for (key, locator) in [
         ("catalog_sha256", "agents/skills/catalog.yaml"),
-        (
-            "dependencies_sha256",
-            "agents/skills/skill-dependencies.yaml",
-        ),
+        ("dependencies_sha256", "agents/skills/skill-dependencies.yaml"),
         ("reader_index_sha256", "agents/canonical/skills.md"),
         ("route_packet_sha256", "agents/skills/catalog.yaml#routing"),
     ] {
@@ -605,20 +554,12 @@ pub fn build_graph(root: &Path) -> Result<Value, String> {
     });
     let projection_digests = projection_digests(&graph)?;
     graph["projection_digests"] = projection_digests;
-    let identity_refs = identities
-        .records
-        .iter()
-        .map(reference)
-        .collect::<Result<Vec<_>, _>>()?;
+    let identity_refs = identities.records.iter().map(reference).collect::<Result<Vec<_>, _>>()?;
     let edge_refs = graph["edges"]
         .as_array()
         .ok_or_else(|| "graph_edges_not_array".to_owned())?
         .iter()
-        .map(|edge| {
-            get(edge, "edge_ref")
-                .cloned()
-                .ok_or_else(|| "edge_ref_missing".to_owned())
-        })
+        .map(|edge| get(edge, "edge_ref").cloned().ok_or_else(|| "edge_ref_missing".to_owned()))
         .collect::<Result<Vec<_>, _>>()?;
     let source_digest = digest_value(&graph["source_snapshot"])?;
     let manifest_payload = json!({
@@ -634,11 +575,8 @@ pub fn build_graph(root: &Path) -> Result<Value, String> {
             "edges": array_len(&graph, "edges")?,
         },
     });
-    let manifest_ref = identities.add(
-        "manifest",
-        "manifest:skill-tool-invocation-graph",
-        &manifest_payload,
-    )?;
+    let manifest_ref =
+        identities.add("manifest", "manifest:skill-tool-invocation-graph", &manifest_payload)?;
     let readback_payload = json!({
         "id": "readback:skill-tool-invocation-graph",
         "source_digest": source_digest,
@@ -646,11 +584,8 @@ pub fn build_graph(root: &Path) -> Result<Value, String> {
         "manifest_ref": manifest_ref,
         "counts": graph["source_counts"],
     });
-    let readback_ref = identities.add(
-        "readback",
-        "readback:skill-tool-invocation-graph",
-        &readback_payload,
-    )?;
+    let readback_ref =
+        identities.add("readback", "readback:skill-tool-invocation-graph", &readback_payload)?;
     graph["identity_records"] = Value::Array(identities.records.clone());
     graph["manifest"] = json!({
         "ref": manifest_ref,
@@ -739,9 +674,7 @@ fn route_snapshot_entry(rule: &SkillRoutingRule) -> Value {
 fn file_digest(root: &Path, relative: &str) -> Result<String, String> {
     let path = root.join(relative);
     if !path.is_file() {
-        return Err(format!(
-            "skill_tool_invocation_graph_missing_source:{relative}"
-        ));
+        return Err(format!("skill_tool_invocation_graph_missing_source:{relative}"));
     }
     let bytes = fs::read(&path).map_err(|error| error.to_string())?;
     Ok(sha256_hex(&bytes))
@@ -770,10 +703,7 @@ fn source_record(
             target.insert(key.clone(), value.clone());
         }
     }
-    let source_id = format!(
-        "source:{source_kind}:{ordinal:05}:{}",
-        &digest_value(&payload)?[..16]
-    );
+    let source_id = format!("source:{source_kind}:{ordinal:05}:{}", &digest_value(&payload)?[..16]);
     let source_ref = identities.add("source", &source_id, &payload)?;
     inventory.push(json!({
         "ref": source_ref,
@@ -846,10 +776,8 @@ fn projection_entry(
 }
 
 fn source_counts(inventory: &[Value]) -> Value {
-    let mut counts = SOURCE_KINDS
-        .iter()
-        .map(|kind| ((*kind).to_owned(), json!(0)))
-        .collect::<Map<_, _>>();
+    let mut counts =
+        SOURCE_KINDS.iter().map(|kind| ((*kind).to_owned(), json!(0))).collect::<Map<_, _>>();
     for item in inventory {
         if let Some(kind) = item.get("kind").and_then(Value::as_str) {
             if let Some(count) = counts.get_mut(kind) {
@@ -919,10 +847,8 @@ fn canonicalize(value: &Value, field: Option<&str>) -> Result<Value, String> {
             let mut normalized = Map::new();
             for (key, item) in object {
                 let normalized_key = normalize_nfc(key);
-                normalized.insert(
-                    normalized_key.clone(),
-                    canonicalize(item, Some(&normalized_key))?,
-                );
+                normalized
+                    .insert(normalized_key.clone(), canonicalize(item, Some(&normalized_key))?);
             }
             Ok(Value::Object(normalized))
         }
@@ -981,7 +907,6 @@ fn normalize_nfc(value: &str) -> String {
     ComposingNormalizer::new_nfc().normalize(value)
 }
 
-
 fn reference(record: &Value) -> Result<Value, String> {
     Ok(json!({
         "id": string_field(record, "id")?,
@@ -994,9 +919,7 @@ fn get<'a>(value: &'a Value, key: &str) -> Option<&'a Value> {
 }
 
 fn string_field<'a>(value: &'a Value, key: &str) -> Result<&'a str, String> {
-    get(value, key)
-        .and_then(Value::as_str)
-        .ok_or_else(|| format!("graph_string_missing:{key}"))
+    get(value, key).and_then(Value::as_str).ok_or_else(|| format!("graph_string_missing:{key}"))
 }
 
 fn array<'a>(value: &'a Value, key: &str) -> Result<&'a [Value], String> {
@@ -1015,9 +938,7 @@ fn skills_len(value: &Value) -> Result<usize, String> {
 }
 
 fn without_fields(value: &Value, excluded: &[&str]) -> Result<Value, String> {
-    let object = value
-        .as_object()
-        .ok_or_else(|| "graph_object_expected".to_owned())?;
+    let object = value.as_object().ok_or_else(|| "graph_object_expected".to_owned())?;
     let mut projected = object.clone();
     for field in excluded {
         projected.remove(*field);
@@ -1030,9 +951,7 @@ fn resolve_root(root: &Path) -> PathBuf {
         if root.is_absolute() {
             root.to_path_buf()
         } else {
-            std::env::current_dir()
-                .map(|cwd| cwd.join(root))
-                .unwrap_or_else(|_| root.to_path_buf())
+            std::env::current_dir().map(|cwd| cwd.join(root)).unwrap_or_else(|_| root.to_path_buf())
         }
     })
 }
@@ -1040,21 +959,13 @@ fn resolve_root(root: &Path) -> PathBuf {
 fn safe_mermaid_id(value: &str) -> String {
     let mut result = String::from("n_");
     for character in value.chars() {
-        result.push(if character.is_alphanumeric() {
-            character
-        } else {
-            '_'
-        });
+        result.push(if character.is_alphanumeric() { character } else { '_' });
     }
     result
 }
 
 fn mermaid_label(value: &str) -> String {
-    value
-        .replace('"', "'")
-        .replace('\n', " ")
-        .replace('[', "(")
-        .replace(']', ")")
+    value.replace('"', "'").replace('\n', " ").replace('[', "(").replace(']', ")")
 }
 
 fn rendered_node_label(item: &Value) -> Result<String, String> {
@@ -1064,9 +975,7 @@ fn rendered_node_label(item: &Value) -> Result<String, String> {
     if let Some(order) = get(item, "order") {
         Ok(format!(
             "{display} (order={}; ref={digest})",
-            order
-                .as_u64()
-                .ok_or_else(|| "projection_order_invalid".to_owned())?
+            order.as_u64().ok_or_else(|| "projection_order_invalid".to_owned())?
         ))
     } else {
         Ok(format!("{display} (ref={digest})"))
@@ -1091,10 +1000,7 @@ pub fn render_graph_mermaid(graph: &Value) -> Result<String, String> {
         GRAPH_HEADER.to_owned(),
         "# Public Skill Dependency Graph".to_owned(),
         String::new(),
-        format!(
-            "<!-- graph_digest={} -->",
-            string_field(graph, "graph_digest")?
-        ),
+        format!("<!-- graph_digest={} -->", string_field(graph, "graph_digest")?),
         "```mermaid".to_owned(),
         "graph LR".to_owned(),
     ];
@@ -1113,10 +1019,7 @@ pub fn render_graph_mermaid(graph: &Value) -> Result<String, String> {
             .get(skill)
             .and_then(Value::as_str)
             .ok_or_else(|| format!("responsibility_group_missing:{skill}"))?;
-        groups
-            .entry(group.to_owned())
-            .or_default()
-            .push(item.clone());
+        groups.entry(group.to_owned()).or_default().push(item.clone());
     }
     for (group, members) in &groups {
         lines.push(format!(
@@ -1146,10 +1049,9 @@ pub fn render_graph_mermaid(graph: &Value) -> Result<String, String> {
         .iter()
         .map(|record| Ok((string_field(record, "id")?.to_owned(), record.clone())))
         .collect::<Result<BTreeMap<_, _>, String>>()?;
-    for (kind, field, title) in [
-        ("tool", "tools", "ToolID catalog"),
-        ("capability", "capabilities", "Typed capabilities"),
-    ] {
+    for (kind, field, title) in
+        [("tool", "tools", "ToolID catalog"), ("capability", "capabilities", "Typed capabilities")]
+    {
         let entries = array(graph, field)?;
         if entries.is_empty() {
             continue;
@@ -1159,9 +1061,7 @@ pub fn render_graph_mermaid(graph: &Value) -> Result<String, String> {
             let reference = get(item, "ref").ok_or_else(|| "projection_ref_missing".to_owned())?;
             let identity_id = string_field(reference, "id")?;
             let digest = string_field(reference, "digest")?;
-            let order = get(item, "order")
-                .and_then(Value::as_u64)
-                .unwrap_or_default();
+            let order = get(item, "order").and_then(Value::as_u64).unwrap_or_default();
             lines.push(format!(
                 "    %% node kind={kind} id={identity_id} digest={digest} order={order}"
             ));
@@ -1192,19 +1092,14 @@ pub fn render_graph_mermaid(graph: &Value) -> Result<String, String> {
         let source_ref = get(edge, "source_ref").ok_or_else(|| "source_ref_missing".to_owned())?;
         let target_ref = get(edge, "target_ref").ok_or_else(|| "target_ref_missing".to_owned())?;
         let edge_id = string_field(edge_ref, "id")?;
-        let edge_record = identities
-            .get(edge_id)
-            .ok_or_else(|| format!("missing_edge_identity:{edge_id}"))?;
+        let edge_record =
+            identities.get(edge_id).ok_or_else(|| format!("missing_edge_identity:{edge_id}"))?;
         let payload = get(edge_record, "canonical_payload")
             .ok_or_else(|| format!("missing_edge_payload:{edge_id}"))?;
         let edge_type = string_field(edge, "display_label")?;
         let source_id = string_field(source_ref, "id")?;
         let target_id = string_field(target_ref, "id")?;
-        let arrow = if matches!(edge_type, "routing" | "parallel") {
-            "-.->"
-        } else {
-            "-->"
-        };
+        let arrow = if matches!(edge_type, "routing" | "parallel") { "-.->" } else { "-->" };
         lines.push(format!(
             "  %% edge id={edge_id} digest={} type={edge_type} source={source_id} source_digest={} target={target_id} target_digest={} order={}",
             string_field(edge_ref, "digest")?,

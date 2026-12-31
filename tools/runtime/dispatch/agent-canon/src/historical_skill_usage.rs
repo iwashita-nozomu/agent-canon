@@ -106,11 +106,7 @@ fn read_skill_usage_history(path: &Path) -> HistoricalSkillUsageReadback {
     }
 
     let accepted_count = raw_records.len();
-    let status = if malformed_count > 0 {
-        "malformed"
-    } else {
-        "present"
-    };
+    let status = if malformed_count > 0 { "malformed" } else { "present" };
     HistoricalSkillUsageReadback {
         raw_records,
         accepted_count,
@@ -198,8 +194,7 @@ fn parse_arguments(args: &[String]) -> Result<Option<PathBuf>, String> {
         }
         index += 1;
     }
-    path.map(Some)
-        .ok_or_else(|| "the --path argument is required".to_owned())
+    path.map(Some).ok_or_else(|| "the --path argument is required".to_owned())
 }
 
 /// Run the read-only historical skill-usage JSON command.

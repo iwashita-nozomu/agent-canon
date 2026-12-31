@@ -12,9 +12,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn fixture(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/fixtures/open_ontology")
-        .join(name)
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/open_ontology").join(name)
 }
 
 fn run_provider(args: &[&str]) -> std::process::Output {
@@ -42,9 +40,7 @@ fn optional_provider_pin_is_registered_outside_the_shared_image() {
     let manifest_path =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../agent-canon-environment.toml");
     let manifest = fs::read_to_string(manifest_path).expect("read environment manifest");
-    let manifest = manifest
-        .parse::<toml_edit::DocumentMut>()
-        .expect("parse environment manifest");
+    let manifest = manifest.parse::<toml_edit::DocumentMut>().expect("parse environment manifest");
     let provider = &manifest["external_provider"]["open_ontologies"];
     assert_eq!(
         provider["source_revision"].as_str(),
@@ -52,10 +48,7 @@ fn optional_provider_pin_is_registered_outside_the_shared_image() {
     );
     assert_eq!(provider["version"].as_str(), Some("2.1.0"));
     assert_eq!(provider["license"].as_str(), Some("MIT"));
-    assert_eq!(
-        provider["lean_toolchain"].as_str(),
-        Some("leanprover/lean4:v4.33.1")
-    );
+    assert_eq!(provider["lean_toolchain"].as_str(), Some("leanprover/lean4:v4.33.1"));
     assert_eq!(
         provider["agent_canon_image_install_policy"].as_str(),
         Some("not installed in the shared image; the provider is fetched and built only when explicitly selected")
@@ -129,9 +122,7 @@ fn pinned_provider_checks_claims_and_previews_delta_without_applying_it() {
     assert_eq!(preserved["status"], "complete");
     let claims = preserved["claims"].as_array().expect("claim results");
     assert_eq!(claims.len(), 3);
-    assert!(claims
-        .iter()
-        .any(|claim| claim["status"] == "preserved_asserted"));
+    assert!(claims.iter().any(|claim| claim["status"] == "preserved_asserted"));
     let checked = claims
         .iter()
         .find(|claim| claim["status"] == "preserved_checked")
@@ -164,14 +155,8 @@ fn pinned_provider_checks_claims_and_previews_delta_without_applying_it() {
     assert_eq!(supplied_rules.status.code(), Some(0));
     let supplied_rules = report(&supplied_rules);
     assert_eq!(supplied_rules["rule_source"], "supplied_horn_table");
-    assert_eq!(
-        supplied_rules["claims"][0]["status"],
-        "preserved_under_supplied_rules_checked"
-    );
-    assert_eq!(
-        supplied_rules["claims"][0]["evidence"]["theorem"],
-        "OOCert.horn_certificate_sound"
-    );
+    assert_eq!(supplied_rules["claims"][0]["status"], "preserved_under_supplied_rules_checked");
+    assert_eq!(supplied_rules["claims"][0]["evidence"]["theorem"], "OOCert.horn_certificate_sound");
 
     let lost = run_provider(&[
         "verify",

@@ -26,9 +26,7 @@ pub(crate) fn resolve_long_option_prefix<'a, T: Copy>(
     match matches.as_slice() {
         [(_, name)] => Ok(*name),
         [] => Err(LongOptionError::Unrecognized),
-        _ => Err(LongOptionError::Ambiguous(
-            matches.iter().map(|(option, _)| *option).collect(),
-        )),
+        _ => Err(LongOptionError::Ambiguous(matches.iter().map(|(option, _)| *option).collect())),
     }
 }
 
@@ -42,18 +40,12 @@ mod tests {
             ("--source-mutation-evidence", 1),
             ("--source-mutation-capability-json", 2),
         ];
-        assert_eq!(
-            resolve_long_option_prefix("--source-mutation", &options),
-            Ok(0)
-        );
+        assert_eq!(resolve_long_option_prefix("--source-mutation", &options), Ok(0));
         assert!(matches!(
             resolve_long_option_prefix("--source", &options),
             Err(LongOptionError::Ambiguous(_))
         ));
-        assert_eq!(
-            resolve_long_option_prefix("--source-mutation-e", &options),
-            Ok(1)
-        );
+        assert_eq!(resolve_long_option_prefix("--source-mutation-e", &options), Ok(1));
         assert_eq!(
             resolve_long_option_prefix("--missing", &options),
             Err(LongOptionError::Unrecognized)

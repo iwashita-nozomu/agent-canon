@@ -33,11 +33,8 @@ pub fn resolve_source_roots(
     raw_root: &Path,
     environment: &BTreeMap<String, String>,
 ) -> Result<SourceRoots, SourceRootFailure> {
-    let current_repository_root =
-        find_current_repository_root(raw_root).map_err(|detail| SourceRootFailure {
-            code: "agent_canon_source_root_missing",
-            detail,
-        })?;
+    let current_repository_root = find_current_repository_root(raw_root)
+        .map_err(|detail| SourceRootFailure { code: "agent_canon_source_root_missing", detail })?;
     let source = env_value(environment, SOURCE_ROOT_OVERRIDE_ENV);
     let canon = env_value(environment, CANON_ROOT_OVERRIDE_ENV);
     if source.is_empty() && canon.is_empty() {
@@ -56,20 +53,12 @@ pub fn resolve_source_roots(
     }
     let resolve = |value: &str, kind: &str| -> Result<PathBuf, SourceRootFailure> {
         let (invalid, missing) = if kind == "source" {
-            (
-                "agent_canon_source_root_override_invalid",
-                "agent_canon_source_root_override_missing",
-            )
+            ("agent_canon_source_root_override_invalid", "agent_canon_source_root_override_missing")
         } else {
-            (
-                "agent_canon_canon_root_override_invalid",
-                "agent_canon_canon_root_override_missing",
-            )
+            ("agent_canon_canon_root_override_invalid", "agent_canon_canon_root_override_missing")
         };
-        let root = resolve_override(value).map_err(|detail| SourceRootFailure {
-            code: invalid,
-            detail,
-        })?;
+        let root = resolve_override(value)
+            .map_err(|detail| SourceRootFailure { code: invalid, detail })?;
         if !has_catalog(&root) {
             return Err(SourceRootFailure {
                 code: missing,
@@ -111,10 +100,7 @@ pub(crate) fn has_catalog(root: &Path) -> bool {
 }
 
 fn env_value(environment: &BTreeMap<String, String>, key: &str) -> String {
-    environment
-        .get(key)
-        .map(|value| python_strip(value).to_owned())
-        .unwrap_or_default()
+    environment.get(key).map(|value| python_strip(value).to_owned()).unwrap_or_default()
 }
 
 #[cfg(test)]
@@ -138,10 +124,7 @@ mod tests {
 
         let roots = resolve_source_roots(&nested, &BTreeMap::new()).expect("standalone roots");
 
-        assert_eq!(
-            roots.current_repository_root,
-            source.canonicalize().unwrap()
-        );
+        assert_eq!(roots.current_repository_root, source.canonicalize().unwrap());
         assert_eq!(roots.source_root, roots.current_repository_root);
         assert_eq!(roots.canon_root, roots.current_repository_root);
         assert_eq!(roots.layout, LAYOUT_STANDALONE);
@@ -158,22 +141,13 @@ mod tests {
         catalog(&source);
         catalog(&canon);
         let environment = BTreeMap::from([
-            (
-                SOURCE_ROOT_OVERRIDE_ENV.to_owned(),
-                source.display().to_string(),
-            ),
-            (
-                CANON_ROOT_OVERRIDE_ENV.to_owned(),
-                canon.display().to_string(),
-            ),
+            (SOURCE_ROOT_OVERRIDE_ENV.to_owned(), source.display().to_string()),
+            (CANON_ROOT_OVERRIDE_ENV.to_owned(), canon.display().to_string()),
         ]);
 
         let roots = resolve_source_roots(&current, &environment).expect("external roots");
 
-        assert_eq!(
-            roots.current_repository_root,
-            current.canonicalize().unwrap()
-        );
+        assert_eq!(roots.current_repository_root, current.canonicalize().unwrap());
         assert_eq!(roots.source_root, source.canonicalize().unwrap());
         assert_eq!(roots.canon_root, canon.canonicalize().unwrap());
         assert_eq!(roots.layout, LAYOUT_EXTERNAL);
@@ -187,10 +161,8 @@ mod tests {
         std::fs::create_dir_all(&current).expect("create current root");
         catalog(&current);
         std::fs::create_dir_all(&source).expect("create source root");
-        let environment = BTreeMap::from([(
-            SOURCE_ROOT_OVERRIDE_ENV.to_owned(),
-            source.display().to_string(),
-        )]);
+        let environment =
+            BTreeMap::from([(SOURCE_ROOT_OVERRIDE_ENV.to_owned(), source.display().to_string())]);
 
         let failure = resolve_source_roots(&current, &environment).unwrap_err();
 
@@ -205,10 +177,8 @@ mod tests {
         let alias = temporary.path().join("alias");
         catalog(&source);
         std::os::unix::fs::symlink(&source, &alias).expect("source alias");
-        let environment = BTreeMap::from([(
-            SOURCE_ROOT_OVERRIDE_ENV.to_owned(),
-            alias.display().to_string(),
-        )]);
+        let environment =
+            BTreeMap::from([(SOURCE_ROOT_OVERRIDE_ENV.to_owned(), alias.display().to_string())]);
         let roots = resolve_source_roots(&source, &environment).expect("read-only source alias");
         assert_eq!(roots.source_root, source.canonicalize().unwrap());
         assert_eq!(roots.canon_root, source.canonicalize().unwrap());

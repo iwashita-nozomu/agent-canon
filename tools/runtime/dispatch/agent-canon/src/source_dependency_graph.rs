@@ -11,13 +11,13 @@
 // downstream implementation ../../../../../tests/agent_tools/test_dependency_graph_cycles.py verifies scoped cycle detection
 // @dependency-end
 
+use crate::dependency_manifest::hash_bytes as sha256_hex;
 use crate::dependency_manifest::{
     parse_dependency_header, ParsedDependencyHeader, TargetPathError,
 };
 use crate::skill_projection_registry::{generated_skill_projections, GeneratedProjection};
 use agent_canon::path_resolution::python_fnmatch_case as fnmatch_case;
 use serde_json::{json, Value};
-use crate::dependency_manifest::hash_bytes as sha256_hex;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fmt;
 use std::fs;
@@ -36,13 +36,8 @@ pub const TEXT_SUFFIXES: &[&str] = &[
     "bash", "c", "cc", "cfg", "cpp", "css", "h", "hpp", "html", "json", "md", "py", "rs", "rst",
     "sh", "toml", "txt", "yaml", "yml", "zsh",
 ];
-pub const SKIPPED_PREFIXES: &[&str] = &[
-    ".agent-canon/log-archive/",
-    ".git/",
-    ".pytest_cache/",
-    ".ruff_cache/",
-    "reports/",
-];
+pub const SKIPPED_PREFIXES: &[&str] =
+    &[".agent-canon/log-archive/", ".git/", ".pytest_cache/", ".ruff_cache/", "reports/"];
 const GENERATED_SKILL_PREFIX: &str = ".codex/personal/skills/";
 const GENERATED_SKILL_SUFFIX: &str = "/SKILL.md";
 const SOURCE_DEPENDENCY_USAGE: &str = "usage: agent-canon source-dependency-graph --root ROOT --edges-out EDGES_OUT --manifests-out MANIFESTS_OUT";
@@ -55,9 +50,7 @@ pub struct SourceDependencyError {
 
 impl SourceDependencyError {
     fn new(message: impl Into<String>) -> Self {
-        Self {
-            message: message.into(),
-        }
+        Self { message: message.into() }
     }
 }
 
@@ -160,11 +153,8 @@ fn canonicalize_non_strict(path: &Path, depth: usize) -> io::Result<PathBuf> {
             "too many levels of symbolic links",
         ));
     }
-    let absolute = if path.is_absolute() {
-        path.to_path_buf()
-    } else {
-        std::env::current_dir()?.join(path)
-    };
+    let absolute =
+        if path.is_absolute() { path.to_path_buf() } else { std::env::current_dir()?.join(path) };
     let mut current = PathBuf::new();
     for component in absolute.components() {
         match component {
@@ -179,11 +169,8 @@ fn canonicalize_non_strict(path: &Path, depth: usize) -> io::Result<PathBuf> {
                 match fs::symlink_metadata(&candidate) {
                     Ok(metadata) if metadata.file_type().is_symlink() => {
                         let target = fs::read_link(&candidate)?;
-                        let target = if target.is_absolute() {
-                            target
-                        } else {
-                            current.join(target)
-                        };
+                        let target =
+                            if target.is_absolute() { target } else { current.join(target) };
                         current = canonicalize_non_strict(&target, depth + 1)?;
                     }
                     Ok(_) => current = candidate,
@@ -256,9 +243,8 @@ fn walk_files(
     for entry in entries {
         let entry = entry.map_err(|error| io_error(current.display().to_string(), error))?;
         let path = entry.path();
-        let file_type = entry
-            .file_type()
-            .map_err(|error| io_error(path.display().to_string(), error))?;
+        let file_type =
+            entry.file_type().map_err(|error| io_error(path.display().to_string(), error))?;
         if file_type.is_dir() {
             walk_files(root, &path, paths)?;
         } else if file_type.is_file() && !file_type.is_symlink() {
@@ -282,19 +268,13 @@ pub fn source_paths(root: &Path) -> Result<Vec<String>, SourceDependencyError> {
 pub fn is_text_source(path: &str) -> bool {
     let normalized = path.replace('\\', "/");
     let normalized = normalized.strip_prefix("./").unwrap_or(&normalized);
-    if SKIPPED_PREFIXES
-        .iter()
-        .any(|prefix| normalized.starts_with(prefix))
-    {
+    if SKIPPED_PREFIXES.iter().any(|prefix| normalized.starts_with(prefix)) {
         return false;
     }
-    Path::new(normalized)
-        .extension()
-        .and_then(|suffix| suffix.to_str())
-        .is_some_and(|suffix| {
-            let suffix = suffix.to_ascii_lowercase();
-            TEXT_SUFFIXES.contains(&suffix.as_str())
-        })
+    Path::new(normalized).extension().and_then(|suffix| suffix.to_str()).is_some_and(|suffix| {
+        let suffix = suffix.to_ascii_lowercase();
+        TEXT_SUFFIXES.contains(&suffix.as_str())
+    })
 }
 
 fn projection_error(error: impl fmt::Display) -> SourceDependencyError {
@@ -319,9 +299,7 @@ fn resolve_generated_view(
             &owned
         }
     };
-    let Some(projection) = projections
-        .iter()
-        .find(|projection| projection.path == normalized)
+    let Some(projection) = projections.iter().find(|projection| projection.path == normalized)
     else {
         return Err(SourceDependencyError::new(format!(
             "unknown generated skill view: {normalized}"
@@ -420,11 +398,7 @@ fn marker_range(
     let mut in_manifest = false;
     let mut saw_start = false;
     let mut start_index = None;
-    for (index, raw_line) in python_lines(text)
-        .into_iter()
-        .take(HEADER_SCAN_LINES)
-        .enumerate()
-    {
+    for (index, raw_line) in python_lines(text).into_iter().take(HEADER_SCAN_LINES).enumerate() {
         let line_number = index + 1;
         let line = strip_legacy_line(raw_line);
         if line == "@dependency-start" {
@@ -468,10 +442,7 @@ fn normalized_parser_text(text: &str, range: Option<(usize, usize)>) -> String {
         .map(|(index, raw_line)| {
             if range.is_some_and(|(start, end)| start <= index && index <= end) {
                 let line = strip_legacy_line(raw_line);
-                if matches!(
-                    line.as_str(),
-                    "<!--" | "-->" | "/*" | "*/" | "\"\"\"" | "'''"
-                ) {
+                if matches!(line.as_str(), "<!--" | "-->" | "/*" | "*/" | "\"\"\"" | "'''") {
                     "# ".to_string()
                 } else {
                     format!("# {line}")
@@ -510,10 +481,7 @@ fn legacy_grammar_error(
 ) -> Option<SourceDependencyError> {
     let line = strip_legacy_line(raw_line);
     if line.is_empty()
-        || matches!(
-            line.as_str(),
-            "<!--" | "-->" | "/*" | "*/" | "\"\"\"" | "'''"
-        )
+        || matches!(line.as_str(), "<!--" | "-->" | "/*" | "*/" | "\"\"\"" | "'''")
         || line.starts_with("contract ")
         || line.starts_with("responsibility ")
         || line.starts_with("coverage ")
@@ -570,10 +538,8 @@ fn diagnostic_error(
         }
         let normalized_line = strip_legacy_line(raw_line);
         let fields = legacy_fields(&normalized_line);
-        let declared_target = fields
-            .get(2)
-            .copied()
-            .unwrap_or(diagnostic.declaration.target.as_str());
+        let declared_target =
+            fields.get(2).copied().unwrap_or(diagnostic.declaration.target.as_str());
         if diagnostic.code == "target-absolute"
             || declared_target.starts_with('/')
             || declared_target.contains("://")
@@ -614,8 +580,7 @@ fn resolve_target_path(
 }
 
 fn has_glob_magic(path: &str) -> bool {
-    path.chars()
-        .any(|character| matches!(character, '*' | '?' | '['))
+    path.chars().any(|character| matches!(character, '*' | '?' | '['))
 }
 
 fn resolve_dependency_targets(
@@ -646,11 +611,7 @@ fn resolve_dependency_targets(
                 .collect();
         }
     }
-    Ok(vec![resolve_generated_view(
-        root,
-        &normalized,
-        projections,
-    )?])
+    Ok(vec![resolve_generated_view(root, &normalized, projections)?])
 }
 
 /// Resolve one dependency declaration target for the checked-in header tool.
@@ -660,11 +621,7 @@ pub fn resolve_source_dependency_targets(
     raw_target: &str,
 ) -> Result<Vec<String>, SourceDependencyError> {
     let root = absolute_non_strict(root)?;
-    let source = if source.is_absolute() {
-        source.to_path_buf()
-    } else {
-        root.join(source)
-    };
+    let source = if source.is_absolute() { source.to_path_buf() } else { root.join(source) };
     let source = absolute_non_strict(&source)?;
     let lexical_target = if raw_target.starts_with('/') || raw_target.contains("://") {
         Err(TargetPathError::Absolute)
@@ -685,10 +642,7 @@ fn parse_manifest_document_with_projections(
     let range = marker_range(&canonical, &text)?;
     let manifest_present = range.is_some();
     if let Some((start, end)) = range {
-        for (index, raw_line) in python_lines(&text)
-            .into_iter()
-            .take(HEADER_SCAN_LINES)
-            .enumerate()
+        for (index, raw_line) in python_lines(&text).into_iter().take(HEADER_SCAN_LINES).enumerate()
         {
             if index < start || index > end {
                 continue;
@@ -751,11 +705,7 @@ fn parse_manifest_document_with_projections(
             });
         }
     }
-    Ok(SourceDependencyDocument {
-        path: canonical,
-        manifest_present,
-        edges,
-    })
+    Ok(SourceDependencyDocument { path: canonical, manifest_present, edges })
 }
 
 /// Parse one source document using the shared native dependency-manifest owner.
@@ -808,13 +758,10 @@ pub fn dependency_documents(
 
 /// Return every unique source-declared dependency edge.
 pub fn dependency_edges(root: &Path) -> Result<Vec<SourceDependencyEdge>, SourceDependencyError> {
-    let edges: BTreeSet<SourceDependencyEdge> = dependency_documents(root)?
-        .into_iter()
-        .flat_map(|document| document.edges)
-        .collect();
+    let edges: BTreeSet<SourceDependencyEdge> =
+        dependency_documents(root)?.into_iter().flat_map(|document| document.edges).collect();
     Ok(edges.into_iter().collect())
 }
-
 
 fn stable_id(prefix: &str, values: &[Value]) -> Result<String, SourceDependencyError> {
     let mut record = Vec::with_capacity(values.len() + 1);
@@ -830,10 +777,8 @@ pub fn build_dependency_projection(
     root: &Path,
 ) -> Result<SourceDependencyProjection, SourceDependencyError> {
     let edges = dependency_edges(root)?;
-    let paths: BTreeSet<String> = edges
-        .iter()
-        .flat_map(|edge| [edge.source.clone(), edge.target.clone()])
-        .collect();
+    let paths: BTreeSet<String> =
+        edges.iter().flat_map(|edge| [edge.source.clone(), edge.target.clone()]).collect();
     let mut node_ids = BTreeMap::new();
     let mut nodes = Vec::new();
     for path in paths {
@@ -886,11 +831,7 @@ pub fn build_dependency_projection(
     }
     let fingerprint_bytes = serde_json::to_vec(&Value::Array(facts.clone()))
         .map_err(|error| SourceDependencyError::new(error.to_string()))?;
-    Ok(SourceDependencyProjection {
-        nodes,
-        facts,
-        fingerprint: sha256_hex(&fingerprint_bytes),
-    })
+    Ok(SourceDependencyProjection { nodes, facts, fingerprint: sha256_hex(&fingerprint_bytes) })
 }
 
 fn snapshot_commit(root: &Path) -> Result<String, SourceDependencyError> {
@@ -910,21 +851,12 @@ fn snapshot_commit(root: &Path) -> Result<String, SourceDependencyError> {
 
 fn dependency_indexes(
     edges: &[SourceDependencyEdge],
-) -> (
-    BTreeMap<String, Vec<SourceDependencyEdge>>,
-    BTreeMap<String, Vec<SourceDependencyEdge>>,
-) {
+) -> (BTreeMap<String, Vec<SourceDependencyEdge>>, BTreeMap<String, Vec<SourceDependencyEdge>>) {
     let mut outgoing: BTreeMap<String, Vec<SourceDependencyEdge>> = BTreeMap::new();
     let mut incoming: BTreeMap<String, Vec<SourceDependencyEdge>> = BTreeMap::new();
     for edge in edges {
-        outgoing
-            .entry(edge.source.clone())
-            .or_default()
-            .push(edge.clone());
-        incoming
-            .entry(edge.target.clone())
-            .or_default()
-            .push(edge.clone());
+        outgoing.entry(edge.source.clone()).or_default().push(edge.clone());
+        incoming.entry(edge.target.clone()).or_default().push(edge.clone());
     }
     for values in outgoing.values_mut().chain(incoming.values_mut()) {
         values.sort();
@@ -939,9 +871,7 @@ pub fn build_context_projection(
     depth: i64,
 ) -> Result<SourceContextProjection, SourceDependencyError> {
     if depth < 0 {
-        return Err(SourceDependencyError::new(
-            "context depth must be non-negative",
-        ));
+        return Err(SourceDependencyError::new("context depth must be non-negative"));
     }
     let depth = usize::try_from(depth)
         .map_err(|_| SourceDependencyError::new("context depth is out of range"))?;
@@ -967,11 +897,8 @@ pub fn build_context_projection(
             if !CONTEXT_KINDS.contains(&edge.kind.as_str()) {
                 continue;
             }
-            let next_path = if edge.source == current {
-                edge.target.clone()
-            } else {
-                edge.source.clone()
-            };
+            let next_path =
+                if edge.source == current { edge.target.clone() } else { edge.source.clone() };
             if next_path == resolved_path {
                 continue;
             }
@@ -1011,10 +938,8 @@ pub fn write_review_projection(
     manifests_out: &Path,
 ) -> Result<(), SourceDependencyError> {
     let documents = dependency_documents(root)?;
-    let edges: BTreeSet<SourceDependencyEdge> = documents
-        .iter()
-        .flat_map(|document| document.edges.iter().cloned())
-        .collect();
+    let edges: BTreeSet<SourceDependencyEdge> =
+        documents.iter().flat_map(|document| document.edges.iter().cloned()).collect();
     let manifests: Vec<String> = documents
         .iter()
         .filter(|document| document.manifest_present)
@@ -1032,21 +957,12 @@ pub fn write_review_projection(
             .join("\t")
         })
         .collect();
-    let edge_text = if edge_lines.is_empty() {
-        String::new()
-    } else {
-        format!("{}\n", edge_lines.join("\n"))
-    };
-    let manifest_text = if manifests.is_empty() {
-        String::new()
-    } else {
-        format!("{}\n", manifests.join("\n"))
-    };
+    let edge_text =
+        if edge_lines.is_empty() { String::new() } else { format!("{}\n", edge_lines.join("\n")) };
+    let manifest_text =
+        if manifests.is_empty() { String::new() } else { format!("{}\n", manifests.join("\n")) };
     for output in [edges_out, manifests_out] {
-        if let Some(parent) = output
-            .parent()
-            .filter(|parent| !parent.as_os_str().is_empty())
-        {
+        if let Some(parent) = output.parent().filter(|parent| !parent.as_os_str().is_empty()) {
             fs::create_dir_all(parent)
                 .map_err(|error| io_error(parent.display().to_string(), error))?;
         }
@@ -1078,9 +994,7 @@ impl CliArgs {
             }
             let (name, inline) = argument
                 .split_once('=')
-                .map_or((argument.as_str(), None), |(name, value)| {
-                    (name, Some(value))
-                });
+                .map_or((argument.as_str(), None), |(name, value)| (name, Some(value)));
             let slot = match name {
                 "--root" => &mut parsed.root,
                 "--edges-out" => &mut parsed.edges_out,
@@ -1113,10 +1027,7 @@ impl CliArgs {
         .filter_map(|(name, absent)| absent.then_some(name))
         .collect();
         if !missing.is_empty() {
-            return Err(format!(
-                "the following arguments are required: {}",
-                missing.join(", ")
-            ));
+            return Err(format!("the following arguments are required: {}", missing.join(", ")));
         }
         Ok(parsed)
     }
@@ -1127,10 +1038,7 @@ pub fn run(args: &[String]) -> i32 {
     if args.first().is_some_and(|argument| argument == "cycles") {
         return run_cycle_report(&args[1..]);
     }
-    if args
-        .first()
-        .is_some_and(|argument| argument == "resolve-targets")
-    {
+    if args.first().is_some_and(|argument| argument == "resolve-targets") {
         return run_resolve_targets(&args[1..]);
     }
     let args = match CliArgs::parse(args) {
@@ -1185,14 +1093,8 @@ fn cycle_components(
         } else {
             (&edge.source, &edge.target)
         };
-        adjacency
-            .entry(prerequisite.clone())
-            .or_default()
-            .insert(consumer.clone());
-        reverse
-            .entry(consumer.clone())
-            .or_default()
-            .insert(prerequisite.clone());
+        adjacency.entry(prerequisite.clone()).or_default().insert(consumer.clone());
+        reverse.entry(consumer.clone()).or_default().insert(prerequisite.clone());
         adjacency.entry(consumer.clone()).or_default();
         reverse.entry(prerequisite.clone()).or_default();
     }
@@ -1238,9 +1140,7 @@ fn cycle_components(
                 }
             }
         }
-        let is_self_cycle = adjacency
-            .get(&node)
-            .is_some_and(|neighbors| neighbors.contains(&node));
+        let is_self_cycle = adjacency.get(&node).is_some_and(|neighbors| neighbors.contains(&node));
         if (component.len() > 1 || is_self_cycle)
             && selected.is_none_or(|scope| !component.is_disjoint(scope))
         {
@@ -1362,10 +1262,7 @@ mod cycle_tests {
         ];
         assert_eq!(
             cycle_components(&edges, None),
-            vec![
-                vec!["a".to_owned(), "b".to_owned()],
-                vec!["c".to_owned(), "d".to_owned()]
-            ]
+            vec![vec!["a".to_owned(), "b".to_owned()], vec!["c".to_owned(), "d".to_owned()]]
         );
         assert_eq!(
             cycle_components(&edges, Some(&BTreeSet::from(["d".into()]))),
@@ -1380,10 +1277,7 @@ mod cycle_tests {
             edge("downstream", "reference", "b", "a"),
             edge("upstream", "design", "self", "self"),
         ];
-        assert_eq!(
-            cycle_components(&edges, None),
-            vec![vec!["self".to_owned()]]
-        );
+        assert_eq!(cycle_components(&edges, None), vec![vec!["self".to_owned()]]);
     }
 }
 
@@ -1465,10 +1359,7 @@ mod snapshot_tests {
         assert_eq!(document.path, "agents/skills/example.md");
         let error =
             parse_manifest_document_with_projections(root, generated, Some(&[])).unwrap_err();
-        assert!(
-            error.to_string().contains("unknown generated skill"),
-            "{error}"
-        );
+        assert!(error.to_string().contains("unknown generated skill"), "{error}");
         assert!(parse_manifest_document(root, generated)
             .unwrap_err()
             .to_string()

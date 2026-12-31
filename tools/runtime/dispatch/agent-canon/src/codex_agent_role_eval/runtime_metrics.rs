@@ -76,11 +76,7 @@ fn serde_number(value: &BigInt) -> Result<serde_json::Number, String> {
 /// Explicit paths remain in caller order. Sorted default-directory paths are appended without
 /// deduplication, so the same file selected both ways contributes twice, matching the Python
 /// producer.
-type AggregatedMetrics = (
-    String,
-    BTreeMap<String, RuntimeSummary>,
-    Vec<super::Finding>,
-);
+type AggregatedMetrics = (String, BTreeMap<String, RuntimeSummary>, Vec<super::Finding>);
 
 pub(super) fn aggregate(
     root: &Path,
@@ -143,9 +139,7 @@ pub(super) fn aggregate(
                 continue;
             }
 
-            let summary = summaries
-                .entry(agent_id.clone())
-                .or_insert_with(RuntimeSummary::zero);
+            let summary = summaries.entry(agent_id.clone()).or_insert_with(RuntimeSummary::zero);
             summary.calls += BigInt::from(1_u8);
             for (metric_name, keys) in [
                 ("tokens", &(["tokens", "total_tokens"])[..]),
@@ -167,20 +161,15 @@ pub(super) fn aggregate(
                     ));
                 }
             }
-            summary.parent_interventions += bool_integer(
-                entry.get("parent_intervention").is_some_and(python_truthy),
-            );
+            summary.parent_interventions +=
+                bool_integer(entry.get("parent_intervention").is_some_and(python_truthy));
             summary.format_violations +=
                 bool_integer(entry.get("format_violation").is_some_and(python_truthy));
             summary.output_used +=
                 bool_integer(entry.get("output_used").is_some_and(python_truthy));
         }
     }
-    let status = if summaries.is_empty() {
-        "missing"
-    } else {
-        "observed"
-    };
+    let status = if summaries.is_empty() { "missing" } else { "observed" };
     Ok((status.to_owned(), summaries, findings))
 }
 
@@ -219,7 +208,6 @@ fn runtime_log_paths(
     }
     Ok(paths)
 }
-
 
 fn python_truthy(value: &JsonValue) -> bool {
     match value {
@@ -298,9 +286,9 @@ fn metric_value(value: &JsonValue, key: &str) -> Result<(BigInt, Option<String>)
             }
             match parse_python_float(&stripped) {
                 Ok(number) if number.is_nan() => Ok((BigInt::from(0_u8), Some(key.to_owned()))),
-                Ok(number) if number.is_infinite() => Err(format!(
-                    "cannot convert float infinity to integer in runtime metric {key}"
-                )),
+                Ok(number) if number.is_infinite() => {
+                    Err(format!("cannot convert float infinity to integer in runtime metric {key}"))
+                }
                 Ok(number) => Ok((finite_float_to_integer(number)?, Some(key.to_owned()))),
                 Err(()) => Ok((BigInt::from(0_u8), Some(key.to_owned()))),
             }

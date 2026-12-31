@@ -11,10 +11,10 @@
 
 use crate::private_feedback_records::SourceRecord;
 use crate::runtime_boundary::RuntimeDirectory;
+use crate::sha256_hex;
 use memvid_core::memvid::search::max_index_payload;
 use memvid_core::types::{AclEnforcementMode, FrameStatus, VerificationStatus};
 use memvid_core::{Memvid, MemvidError, PutOptions, SearchRequest};
-use crate::sha256_hex;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::time::Instant;
@@ -91,10 +91,7 @@ pub(crate) fn search(
 ) -> Result<SearchResult, IndexError> {
     let query = query.trim();
     if query.is_empty() {
-        return Err(IndexError::new(
-            "query_required",
-            "content search requires a non-empty query",
-        ));
+        return Err(IndexError::new("query_required", "content search requires a non-empty query"));
     }
     if sources
         .iter()
@@ -113,19 +110,11 @@ pub(crate) fn search(
             "private source record exceeds the Memvid index limit",
         ));
     }
-    let index_dir = runtime
-        .child(Path::new(INDEX_DIRECTORY), true)
-        .map_err(|_| {
-            IndexError::new(
-                "index_unavailable",
-                "private search index directory is unavailable",
-            )
-        })?;
+    let index_dir = runtime.child(Path::new(INDEX_DIRECTORY), true).map_err(|_| {
+        IndexError::new("index_unavailable", "private search index directory is unavailable")
+    })?;
     index_dir.make_private().map_err(|_| {
-        IndexError::new(
-            "index_unavailable",
-            "private search index directory is unavailable",
-        )
+        IndexError::new("index_unavailable", "private search index directory is unavailable")
     })?;
     let index_path = runtime_root.join(INDEX_DIRECTORY).join(INDEX_FILE);
     let (mut memory, index_build_ms) =
@@ -135,11 +124,7 @@ pub(crate) fn search(
         top_k: SEARCH_LIMIT,
         snippet_chars: 0,
         uri: None,
-        scope: Some(if history {
-            HISTORY_SCOPE.to_owned()
-        } else {
-            CURRENT_SCOPE.to_owned()
-        }),
+        scope: Some(if history { HISTORY_SCOPE.to_owned() } else { CURRENT_SCOPE.to_owned() }),
         cursor: None,
         as_of_frame: None,
         as_of_ts: None,
@@ -159,10 +144,7 @@ pub(crate) fn search(
             if !query_may_match_index(&mut memory, sources, query, history)? =>
         {
             let stats = memory.stats().map_err(|_| {
-                IndexError::new(
-                    "index_stats_failed",
-                    "private search index stats unavailable",
-                )
+                IndexError::new("index_stats_failed", "private search index stats unavailable")
             })?;
             return Ok(SearchResult {
                 hits: Vec::new(),
@@ -175,16 +157,10 @@ pub(crate) fn search(
             });
         }
         Err(MemvidError::Lock(_) | MemvidError::Locked(_)) => {
-            return Err(IndexError::new(
-                "index_busy",
-                "private search index is in use",
-            ));
+            return Err(IndexError::new("index_busy", "private search index is in use"));
         }
         Err(_) => {
-            return Err(IndexError::new(
-                "content_query_failed",
-                "private content query failed",
-            ));
+            return Err(IndexError::new("content_query_failed", "private content query failed"));
         }
     };
     let mut current_storage = BTreeMap::new();
@@ -236,10 +212,7 @@ pub(crate) fn search(
         })
         .collect::<Vec<_>>();
     let stats = memory.stats().map_err(|_| {
-        IndexError::new(
-            "index_stats_failed",
-            "private search index stats unavailable",
-        )
+        IndexError::new("index_stats_failed", "private search index stats unavailable")
     })?;
     Ok(SearchResult {
         hits,
@@ -278,10 +251,7 @@ fn query_may_match_index(
             let content = memory
                 .frame_text_by_id(frame.frame_id)
                 .map_err(|_| {
-                    IndexError::new(
-                        "index_read_failed",
-                        "private history frame could not be read",
-                    )
+                    IndexError::new("index_read_failed", "private history frame could not be read")
                 })?
                 .to_lowercase();
             if terms.iter().any(|term| content.contains(term)) {
@@ -307,7 +277,6 @@ fn memvid_error(error: MemvidError) -> IndexError {
         _ => IndexError::new("index_invalid", "private search index is invalid"),
     }
 }
-
 
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
@@ -342,9 +311,7 @@ fn uri(kind: IndexKind, locator: &str, content_digest: &str) -> String {
         IndexKind::Current => "current",
         IndexKind::History => "history",
     };
-    let digest = content_digest
-        .strip_prefix("sha256:")
-        .unwrap_or(content_digest);
+    let digest = content_digest.strip_prefix("sha256:").unwrap_or(content_digest);
     format!("{URI_PREFIX}{kind}/{}/{digest}", hex(locator.as_bytes()))
 }
 
@@ -370,11 +337,7 @@ fn parse_uri(uri: &str) -> Option<IndexIdentity> {
         return None;
     }
     let locator = String::from_utf8(unhex(locator)?).ok()?;
-    Some(IndexIdentity {
-        kind,
-        locator,
-        content_digest: format!("sha256:{digest}"),
-    })
+    Some(IndexIdentity { kind, locator, content_digest: format!("sha256:{digest}") })
 }
 
 fn put_options(kind: IndexKind, source: &SourceRecord) -> PutOptions {
@@ -388,10 +351,7 @@ fn put_options(kind: IndexKind, source: &SourceRecord) -> PutOptions {
         .tag("source_locator", &source.locator)
         .tag("source_digest", &source.content_digest)
         .tag("index_version", version)
-        .tag(
-            "storage",
-            source.storage.iter().cloned().collect::<Vec<_>>().join(","),
-        )
+        .tag("storage", source.storage.iter().cloned().collect::<Vec<_>>().join(","))
         .tag("source_revision", metadata_values(&source.source_revision))
         .tag("source_time", metadata_values(&source.source_time))
         .auto_tag(false)
@@ -458,10 +418,7 @@ fn index_frames(memory: &Memvid) -> Result<Vec<IndexFrame>, IndexError> {
                     .unwrap_or_else(|| "unavailable".to_owned()),
             });
         } else if uri.starts_with(URI_PREFIX) {
-            return Err(IndexError::new(
-                "index_invalid",
-                "private index URI is invalid",
-            ));
+            return Err(IndexError::new("index_invalid", "private index URI is invalid"));
         }
     }
     Ok(frames)
@@ -474,14 +431,8 @@ fn reconcile_index(memory: &mut Memvid, sources: &[SourceRecord]) -> Result<bool
     for frame in frames {
         match frame.identity.kind {
             IndexKind::Current => {
-                if current
-                    .insert(frame.identity.locator.clone(), frame)
-                    .is_some()
-                {
-                    return Err(IndexError::new(
-                        "index_invalid",
-                        "duplicate current source frame",
-                    ));
+                if current.insert(frame.identity.locator.clone(), frame).is_some() {
+                    return Err(IndexError::new("index_invalid", "duplicate current source frame"));
                 }
             }
             IndexKind::History => {
@@ -553,10 +504,7 @@ fn reconcile_index(memory: &mut Memvid, sources: &[SourceRecord]) -> Result<bool
                 memory
                     .put_bytes_with_options(&source.bytes, put_options(IndexKind::Current, source))
                     .map_err(|_| {
-                        IndexError::new(
-                            "index_update_failed",
-                            "source record could not be indexed",
-                        )
+                        IndexError::new("index_update_failed", "source record could not be indexed")
                     })?;
                 changed = true;
             }
@@ -567,10 +515,7 @@ fn reconcile_index(memory: &mut Memvid, sources: &[SourceRecord]) -> Result<bool
 
 fn verify_index(path: &Path) -> Result<(), IndexError> {
     let report = Memvid::verify(path, false).map_err(|_| {
-        IndexError::new(
-            "index_verify_failed",
-            "private search index verification failed",
-        )
+        IndexError::new("index_verify_failed", "private search index verification failed")
     })?;
     if report.overall_status == VerificationStatus::Failed {
         return Err(IndexError::new(
@@ -579,16 +524,10 @@ fn verify_index(path: &Path) -> Result<(), IndexError> {
         ));
     }
     let reopened = Memvid::open(path).map_err(|_| {
-        IndexError::new(
-            "index_unavailable",
-            "private search index could not be reopened",
-        )
+        IndexError::new("index_unavailable", "private search index could not be reopened")
     })?;
     let stats = reopened.stats().map_err(|_| {
-        IndexError::new(
-            "index_stats_failed",
-            "private search index stats unavailable",
-        )
+        IndexError::new("index_stats_failed", "private search index stats unavailable")
     })?;
     if !stats.has_lex_index {
         return Err(IndexError::new(
@@ -609,20 +548,17 @@ fn rebuild_index(
     let _ = index_dir.remove_file(Path::new(STAGING_FILE));
     let result = (|| {
         let mut memory = Memvid::create(&stage_path).map_err(|_| {
-            IndexError::new(
-                "index_rebuild_failed",
-                "private search index rebuild failed",
-            )
+            IndexError::new("index_rebuild_failed", "private search index rebuild failed")
         })?;
         for source in sources {
             memory
                 .put_bytes_with_options(&source.bytes, put_options(IndexKind::Current, source))
                 .map_err(|_| {
-                    IndexError::new(
-                        "index_rebuild_failed",
-                        "private source record could not be indexed",
-                    )
-                })?;
+                IndexError::new(
+                    "index_rebuild_failed",
+                    "private source record could not be indexed",
+                )
+            })?;
         }
         memory.commit().map_err(|_| {
             IndexError::new("index_commit_failed", "private search index commit failed")
@@ -632,10 +568,7 @@ fn rebuild_index(
         let bytes = index_dir
             .read_candidate(Path::new(STAGING_FILE))
             .map_err(|_| {
-                IndexError::new(
-                    "index_rebuild_failed",
-                    "private staging index could not be read",
-                )
+                IndexError::new("index_rebuild_failed", "private staging index could not be read")
             })?
             .ok_or_else(|| {
                 IndexError::new("index_rebuild_failed", "private staging index is missing")
@@ -655,10 +588,7 @@ fn rebuild_index(
     match (result, cleanup) {
         (Err(error), _) => Err(error),
         (Ok(()), Err(error)) if error.kind() != std::io::ErrorKind::NotFound => {
-            Err(IndexError::new(
-                "index_cleanup_failed",
-                "private staging index cleanup failed",
-            ))
+            Err(IndexError::new("index_cleanup_failed", "private staging index cleanup failed"))
         }
         (Ok(()), _) => Ok(()),
     }
@@ -704,18 +634,12 @@ fn synchronize_index(
             return Ok((memory, elapsed_ms(start.elapsed())));
         }
         Err(error) if is_lock_error(&error) => {
-            return Err(IndexError::new(
-                "index_busy",
-                "private search index is in use",
-            ));
+            return Err(IndexError::new("index_busy", "private search index is in use"));
         }
         Err(error) => return Err(memvid_error(error)),
     };
     let stats = memory.stats().map_err(|_| {
-        IndexError::new(
-            "index_stats_failed",
-            "private search index stats unavailable",
-        )
+        IndexError::new("index_stats_failed", "private search index stats unavailable")
     })?;
     if !stats.has_lex_index {
         drop(memory);
@@ -725,10 +649,7 @@ fn synchronize_index(
     }
     if !stats.lex_enabled {
         memory.enable_lex().map_err(|_| {
-            IndexError::new(
-                "index_lex_enable_failed",
-                "private lexical index could not be enabled",
-            )
+            IndexError::new("index_lex_enable_failed", "private lexical index could not be enabled")
         })?;
         memory.commit().map_err(|_| {
             IndexError::new("index_commit_failed", "private search index commit failed")
@@ -757,10 +678,7 @@ fn synchronize_index(
             let start = Instant::now();
             rebuild_index(runtime, index_dir, runtime_root, sources)?;
             let memory = Memvid::open(index_path).map_err(|_| {
-                IndexError::new(
-                    "index_unavailable",
-                    "private search index could not be reopened",
-                )
+                IndexError::new("index_unavailable", "private search index could not be reopened")
             })?;
             return Ok((memory, elapsed_ms(start.elapsed())));
         }

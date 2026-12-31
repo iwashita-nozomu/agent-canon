@@ -49,9 +49,7 @@ fn read(
     path: &Path,
     code: &str,
 ) -> Result<Option<Vec<u8>>, ArchiveError> {
-    boundary
-        .read_bytes(path)
-        .map_err(|detail| ArchiveError::new(code, detail))
+    boundary.read_bytes(path).map_err(|detail| ArchiveError::new(code, detail))
 }
 
 pub(super) fn snapshot(context: &ArchiveContext) -> Result<Vec<EventSnapshot>, ArchiveError> {
@@ -107,16 +105,12 @@ pub(super) fn snapshot(context: &ArchiveContext) -> Result<Vec<EventSnapshot>, A
         }
     }
     files.sort_by_key(|path| {
-        path.strip_prefix(&root)
-            .unwrap_or(path)
-            .to_string_lossy()
-            .replace('\\', "/")
+        path.strip_prefix(&root).unwrap_or(path).to_string_lossy().replace('\\', "/")
     });
     let mut snapshot = Vec::with_capacity(files.len());
     for path in files {
-        let relative = path
-            .strip_prefix(boundary.root())
-            .map_err(|_| error("hook_spool_event_invalid"))?;
+        let relative =
+            path.strip_prefix(boundary.root()).map_err(|_| error("hook_spool_event_invalid"))?;
         let bytes = boundary
             .read_bytes(relative)
             .map_err(|detail| ArchiveError::new("hook_spool_snapshot_changed", detail))?
@@ -130,11 +124,7 @@ pub(super) fn snapshot(context: &ArchiveContext) -> Result<Vec<EventSnapshot>, A
         {
             return Err(error("hook_spool_snapshot_changed"));
         }
-        snapshot.push(EventSnapshot {
-            path,
-            size: bytes.len() as u64,
-            sha256: sha256_hex(&bytes),
-        });
+        snapshot.push(EventSnapshot { path, size: bytes.len() as u64, sha256: sha256_hex(&bytes) });
     }
     Ok(snapshot)
 }
@@ -150,9 +140,7 @@ fn valid_oid(value: &str) -> bool {
 fn validate_cursor(bytes: &[u8], repo_key: &str, index_bytes: &[u8]) -> Result<u64, ArchiveError> {
     let value: Value =
         serde_json::from_slice(bytes).map_err(|_| error("hook_spool_cursor_invalid"))?;
-    let object = value
-        .as_object()
-        .ok_or_else(|| error("hook_spool_cursor_invalid_schema"))?;
+    let object = value.as_object().ok_or_else(|| error("hook_spool_cursor_invalid_schema"))?;
     let expected = [
         "accepted_event_count",
         "archive_commit_oid",
@@ -192,10 +180,7 @@ fn validate_cursor(bytes: &[u8], repo_key: &str, index_bytes: &[u8]) -> Result<u
     ];
     for field in integers {
         if object.get(field).and_then(Value::as_u64).is_none() {
-            return Err(ArchiveError::new(
-                "hook_spool_cursor_invalid_integer",
-                field,
-            ));
+            return Err(ArchiveError::new("hook_spool_cursor_invalid_integer", field));
         }
     }
     let source_count = object["source_event_count"].as_u64().unwrap();
@@ -212,11 +197,7 @@ fn validate_cursor(bytes: &[u8], repo_key: &str, index_bytes: &[u8]) -> Result<u
         "source_set_sha256",
         "transaction_id",
     ] {
-        if !object
-            .get(field)
-            .and_then(Value::as_str)
-            .is_some_and(valid_hex)
-        {
+        if !object.get(field).and_then(Value::as_str).is_some_and(valid_hex) {
             return Err(ArchiveError::new("hook_spool_cursor_invalid_hash", field));
         }
     }
@@ -232,9 +213,7 @@ fn validate_cursor(bytes: &[u8], repo_key: &str, index_bytes: &[u8]) -> Result<u
     if body_hash != sha256_hex(&canonical_compact_json(&body)?) {
         return Err(error("hook_spool_cursor_invalid_hash"));
     }
-    object["generation"]
-        .as_u64()
-        .ok_or_else(|| error("hook_spool_cursor_invalid_generation"))
+    object["generation"].as_u64().ok_or_else(|| error("hook_spool_cursor_invalid_generation"))
 }
 
 fn parse_event(bytes: &[u8]) -> Result<(Map<String, Value>, Vec<u8>), ArchiveError> {
@@ -251,10 +230,7 @@ fn parse_event(bytes: &[u8]) -> Result<(Map<String, Value>, Vec<u8>), ArchiveErr
         "source_repo_key",
         "hook_log_namespace",
     ] {
-        if !object
-            .get(field)
-            .and_then(Value::as_str)
-            .is_some_and(|value| !value.trim().is_empty())
+        if !object.get(field).and_then(Value::as_str).is_some_and(|value| !value.trim().is_empty())
         {
             return Err(ArchiveError::new("hook_spool_event_invalid_field", field));
         }
@@ -298,10 +274,7 @@ fn parse_index(bytes: &[u8]) -> Result<BTreeMap<String, IndexEntry>, ArchiveErro
         "transaction_id",
     ];
     let mut entries = BTreeMap::new();
-    for line in bytes
-        .split(|byte| *byte == b'\n')
-        .filter(|line| !line.is_empty())
-    {
+    for line in bytes.split(|byte| *byte == b'\n').filter(|line| !line.is_empty()) {
         let value: Value =
             serde_json::from_slice(line).map_err(|_| error("hook_spool_index_invalid_json"))?;
         let Some(object) = value.as_object() else {
@@ -378,24 +351,19 @@ pub(super) fn ingest(
         for (id, row) in &index {
             let path = PathBuf::from(&row.projection);
             if path.is_absolute()
-                || path
-                    .components()
-                    .any(|part| !matches!(part, std::path::Component::Normal(_)))
+                || path.components().any(|part| !matches!(part, std::path::Component::Normal(_)))
                 || !path.starts_with(&metadata_root)
                 || path.extension().is_none_or(|ext| ext != "jsonl")
             {
                 return Err(error("hook_spool_checkpoint_inconsistent_projection_path"));
             }
-            let bytes = read(
-                &archive,
-                &path,
-                "hook_spool_checkpoint_inconsistent_projection_missing",
-            )?
-            .ok_or_else(|| error("hook_spool_checkpoint_inconsistent_projection_missing"))?;
+            let bytes =
+                read(&archive, &path, "hook_spool_checkpoint_inconsistent_projection_missing")?
+                    .ok_or_else(|| {
+                        error("hook_spool_checkpoint_inconsistent_projection_missing")
+                    })?;
             if parse_projection(&bytes)?.get(id) != Some(&row.sha256) {
-                return Err(error(
-                    "hook_spool_checkpoint_inconsistent_projection_mismatch",
-                ));
+                return Err(error("hook_spool_checkpoint_inconsistent_projection_mismatch"));
             }
         }
     }
@@ -425,24 +393,9 @@ pub(super) fn ingest(
             return Err(error("hook_spool_event_invalid_path_shape"));
         }
         let mut components = relative.components();
-        let namespace = components
-            .next()
-            .unwrap()
-            .as_os_str()
-            .to_string_lossy()
-            .into_owned();
-        let hook_name = components
-            .next()
-            .unwrap()
-            .as_os_str()
-            .to_string_lossy()
-            .into_owned();
-        let filename = components
-            .next()
-            .unwrap()
-            .as_os_str()
-            .to_string_lossy()
-            .into_owned();
+        let namespace = components.next().unwrap().as_os_str().to_string_lossy().into_owned();
+        let hook_name = components.next().unwrap().as_os_str().to_string_lossy().into_owned();
+        let filename = components.next().unwrap().as_os_str().to_string_lossy().into_owned();
         let spool_relative = event
             .path
             .strip_prefix(spool.root())
@@ -466,10 +419,7 @@ pub(super) fn ingest(
         if object["hook_log_namespace"].as_str() != Some(namespace.as_str()) {
             return Err(error("hook_spool_event_invalid_namespace"));
         }
-        source_rows.push(json!([
-            relative.to_string_lossy().replace('\\', "/"),
-            sha256
-        ]));
+        source_rows.push(json!([relative.to_string_lossy().replace('\\', "/"), sha256]));
         if let Some(row) = index.get(&id) {
             if row.sha256 != sha256 || row.namespace != namespace || row.hook_name != hook_name {
                 return Err(error("spool_conflict"));
@@ -503,10 +453,7 @@ pub(super) fn ingest(
                 return Err(error("spool_conflict"));
             }
         } else {
-            projection_bytes
-                .get_mut(&projection)
-                .unwrap()
-                .extend_from_slice(&canonical);
+            projection_bytes.get_mut(&projection).unwrap().extend_from_slice(&canonical);
         }
         ids.insert(id.clone(), sha256.clone());
         pending.insert(id.clone(), (sha256, namespace.clone(), hook_name.clone()));
@@ -515,11 +462,8 @@ pub(super) fn ingest(
 
     let source_set = canonical_compact_json(&Value::Array(source_rows))?;
     let source_set_sha256 = sha256_hex(&source_set);
-    let prior_cursor_sha = if cursor_before.is_empty() {
-        ZERO_SHA256.to_owned()
-    } else {
-        sha256_hex(&cursor_before)
-    };
+    let prior_cursor_sha =
+        if cursor_before.is_empty() { ZERO_SHA256.to_owned() } else { sha256_hex(&cursor_before) };
     let transaction_id = sha256_hex(&canonical_compact_json(&json!({
         "archive_head_before": transaction.archive_head_before,
         "prior_cursor_sha256": prior_cursor_sha,
@@ -568,19 +512,11 @@ pub(super) fn ingest(
         updates.insert(cursor_relative.clone(), cursor_after.clone());
         projection_prior.insert(
             index_relative.clone(),
-            if index_present {
-                Some(index_before.clone())
-            } else {
-                None
-            },
+            if index_present { Some(index_before.clone()) } else { None },
         );
         projection_prior.insert(
             cursor_relative.clone(),
-            if cursor_before.is_empty() {
-                None
-            } else {
-                Some(cursor_before.clone())
-            },
+            if cursor_before.is_empty() { None } else { Some(cursor_before.clone()) },
         );
         let mut touched = Vec::new();
         for (path, bytes) in updates {
@@ -589,9 +525,9 @@ pub(super) fn ingest(
                 for changed in touched.into_iter().rev() {
                     let rollback = projection_prior.get(&changed).cloned().flatten();
                     let result = match rollback {
-                        Some(prior) => archive
-                            .atomic_write_bytes(&changed, &prior, 0o600)
-                            .map(|_| ()),
+                        Some(prior) => {
+                            archive.atomic_write_bytes(&changed, &prior, 0o600).map(|_| ())
+                        }
                         None => archive.remove_file(&changed).map(|_| ()),
                     };
                     if result.is_err() {
@@ -602,18 +538,10 @@ pub(super) fn ingest(
             }
         }
     }
-    let observed_index = read(
-        &archive,
-        &index_relative,
-        "hook_spool_checkpoint_inconsistent",
-    )?
-    .unwrap_or_default();
-    let observed_cursor = read(
-        &archive,
-        &cursor_relative,
-        "hook_spool_checkpoint_inconsistent",
-    )?
-    .unwrap_or_default();
+    let observed_index =
+        read(&archive, &index_relative, "hook_spool_checkpoint_inconsistent")?.unwrap_or_default();
+    let observed_cursor =
+        read(&archive, &cursor_relative, "hook_spool_checkpoint_inconsistent")?.unwrap_or_default();
     if observed_index != index_after || observed_cursor != cursor_after {
         return Err(error("hook_spool_checkpoint_inconsistent_write_readback"));
     }
@@ -635,11 +563,7 @@ pub(super) fn finalize(
     if receipt.status != "committed" || !receipt.pushed {
         return Ok(0);
     }
-    let covered = result
-        .accepted
-        .iter()
-        .chain(&result.duplicates)
-        .collect::<Vec<_>>();
+    let covered = result.accepted.iter().chain(&result.duplicates).collect::<Vec<_>>();
     if covered.is_empty() {
         return Ok(0);
     }
@@ -664,9 +588,7 @@ pub(super) fn finalize(
             .file_stem()
             .and_then(|value| value.to_str())
             .ok_or_else(|| error("archive_readback_mismatch"))?;
-        let indexed = entries
-            .get(event_id)
-            .ok_or_else(|| error("archive_readback_mismatch"))?;
+        let indexed = entries.get(event_id).ok_or_else(|| error("archive_readback_mismatch"))?;
         if indexed.sha256 != event.sha256 {
             return Err(error("archive_readback_mismatch"));
         }
@@ -675,9 +597,7 @@ pub(super) fn finalize(
             let bytes = archive_blob_at(context, &receipt.archive_commit_oid, &projection)?;
             projection_cache.insert(projection.clone(), parse_projection(&bytes)?);
         }
-        if projection_cache
-            .get(&projection)
-            .and_then(|items| items.get(event_id))
+        if projection_cache.get(&projection).and_then(|items| items.get(event_id))
             != Some(&event.sha256)
         {
             return Err(error("archive_readback_mismatch"));

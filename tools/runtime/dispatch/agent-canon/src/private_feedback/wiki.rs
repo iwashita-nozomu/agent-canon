@@ -7,8 +7,8 @@
 // @dependency-end
 
 use super::{
-    active_source_records, candidate_body, collect_source_records, sha256_hex, emit, fail, log_root,
-    read_record_bytes, sensitive, source_relation_ref, storage, text, topic_slug,
+    active_source_records, candidate_body, collect_source_records, emit, fail, log_root,
+    read_record_bytes, sensitive, sha256_hex, source_relation_ref, storage, text, topic_slug,
     validate_source_relation, write_error, Args, Result, SourceIdentity, Store, SCHEMA,
 };
 use crate::private_feedback_records::SourceRecord;
@@ -97,10 +97,7 @@ fn wiki_now() -> Result<String> {
 pub(super) fn collect_content_sources(store: &Store, log: &Path) -> Result<Vec<SourceRecord>> {
     let sources = active_source_records(collect_source_records(store, log)?)?;
     let pages = collect_wiki_pages(store, log)?;
-    let page_ids = pages
-        .iter()
-        .map(|(page, _, _)| page.page.as_str())
-        .collect::<BTreeSet<_>>();
+    let page_ids = pages.iter().map(|(page, _, _)| page.page.as_str()).collect::<BTreeSet<_>>();
     let mut stale_pages = BTreeSet::new();
     for (page, _, _) in &pages {
         let (stale_sources, unauthorized_sources, missing_pages) =
@@ -118,12 +115,7 @@ pub(super) fn collect_content_sources(store: &Store, log: &Path) -> Result<Vec<S
             if stale_pages.contains(&page.page) {
                 continue;
             }
-            if page
-                .content
-                .related_pages
-                .iter()
-                .any(|related| stale_pages.contains(related))
-            {
+            if page.content.related_pages.iter().any(|related| stale_pages.contains(related)) {
                 newly_stale.push(page.page.clone());
             }
         }
@@ -173,12 +165,7 @@ fn wiki_revision(
         authorized_sources: authorized_sources.to_vec(),
         content: draft,
     })
-    .map_err(|_| {
-        fail(
-            "serialization_failed",
-            "private wiki page serialization failed",
-        )
-    })?;
+    .map_err(|_| fail("serialization_failed", "private wiki page serialization failed"))?;
     Ok(format!("sha256:{}", sha256_hex(&bytes)))
 }
 
@@ -194,10 +181,7 @@ fn validate_wiki_page(page: &StoredWikiPage, expected_slug: &str) -> Result<()> 
             )?
         || OffsetDateTime::parse(&page.created_at, &Rfc3339).is_err()
     {
-        return Err(fail(
-            "wiki_page_invalid",
-            "private wiki page integrity check failed",
-        ));
+        return Err(fail("wiki_page_invalid", "private wiki page integrity check failed"));
     }
     Ok(())
 }
@@ -222,10 +206,9 @@ fn wiki_current_bytes(
         Err(error) => return Err(storage(error)),
     };
     match (pending, archived) {
-        (Some(pending), Some(archived)) if pending == archived => Ok(Some((
-            pending,
-            BTreeSet::from(["pending".to_owned(), "archived".to_owned()]),
-        ))),
+        (Some(pending), Some(archived)) if pending == archived => {
+            Ok(Some((pending, BTreeSet::from(["pending".to_owned(), "archived".to_owned()]))))
+        }
         (Some(pending), Some(_)) | (Some(pending), None) => {
             Ok(Some((pending, BTreeSet::from(["pending".to_owned()]))))
         }
@@ -265,34 +248,22 @@ fn collect_wiki_pages(store: &Store, log: &Path) -> Result<Vec<WikiSnapshot>> {
     for name in names {
         let slug = topic_slug(&name)?;
         if slug != name {
-            return Err(fail(
-                "wiki_page_invalid",
-                "private wiki page locator is invalid",
-            ));
+            return Err(fail("wiki_page_invalid", "private wiki page locator is invalid"));
         }
         let Some((bytes, storage)) = wiki_current_bytes(store, log, &slug)? else {
             continue;
         };
         let page = parse_wiki_page(&bytes, &slug)?;
         let revision = page.revision.strip_prefix("sha256:").ok_or_else(|| {
-            fail(
-                "wiki_page_invalid",
-                "private wiki revision identifier is invalid",
-            )
+            fail("wiki_page_invalid", "private wiki revision identifier is invalid")
         })?;
         if revision.len() != 64 || !revision.bytes().all(|byte| byte.is_ascii_hexdigit()) {
-            return Err(fail(
-                "wiki_page_invalid",
-                "private wiki revision identifier is invalid",
-            ));
+            return Err(fail("wiki_page_invalid", "private wiki revision identifier is invalid"));
         }
         let path = PathBuf::from(wiki_revision_locator(&slug, revision));
         let (revision_bytes, _) = read_record_bytes(&store.spool, log, &path)?;
         if revision_bytes != bytes {
-            return Err(fail(
-                "wiki_page_invalid",
-                "private wiki revision snapshot differs",
-            ));
+            return Err(fail("wiki_page_invalid", "private wiki revision snapshot differs"));
         }
         pages.push((page, bytes, storage));
     }
@@ -383,20 +354,15 @@ fn validate_authorized_sources(
     for reference in requested {
         let canonical = validate_source_relation(reference, &store.spool, log)?;
         let (_, locator, content_digest) = source_relation_ref(&canonical)?;
-        let key = SourceIdentity {
-            locator: locator.clone(),
-            content_digest: content_digest.clone(),
-        };
+        let key =
+            SourceIdentity { locator: locator.clone(), content_digest: content_digest.clone() };
         if !current.contains(&key) {
             return Err(fail(
                 "wiki_source_not_current",
                 "allowlisted source is superseded or retracted",
             ));
         }
-        allowed.insert(WikiSourceIdentity {
-            locator,
-            content_digest,
-        });
+        allowed.insert(WikiSourceIdentity { locator, content_digest });
     }
     Ok(allowed.into_iter().collect())
 }
@@ -419,10 +385,7 @@ fn validate_wiki_draft(
         || draft.related_pages.len() > 128
         || draft.open_questions.len() > 128
     {
-        return Err(fail(
-            "wiki_page_invalid",
-            "private wiki page violates its content bounds",
-        ));
+        return Err(fail("wiki_page_invalid", "private wiki page violates its content bounds"));
     }
     let mut claim_ids = BTreeSet::new();
     let source_map = sources
@@ -467,10 +430,7 @@ fn validate_wiki_draft(
             citation_count += 1;
             let (_, locator, content_digest) =
                 source_relation_ref(&format!("{}={}", citation.locator, citation.content_digest))?;
-            let identity = SourceIdentity {
-                locator,
-                content_digest,
-            };
+            let identity = SourceIdentity { locator, content_digest };
             if !allowed.contains(&identity) {
                 return Err(fail(
                     "wiki_source_not_allowed",
@@ -495,10 +455,7 @@ fn validate_wiki_draft(
         }
     }
     if citation_count > 2048 {
-        return Err(fail(
-            "wiki_page_invalid",
-            "private wiki page has too many citations",
-        ));
+        return Err(fail("wiki_page_invalid", "private wiki page has too many citations"));
     }
     if cited != allowed {
         return Err(fail(
@@ -510,21 +467,11 @@ fn validate_wiki_draft(
     for link in &draft.related_pages {
         let slug = topic_slug(link)?;
         if slug != *link || slug == page || !related.insert(link.as_str()) {
-            return Err(fail(
-                "wiki_page_invalid",
-                "private wiki related-page link is invalid",
-            ));
+            return Err(fail("wiki_page_invalid", "private wiki related-page link is invalid"));
         }
     }
-    if draft
-        .open_questions
-        .iter()
-        .any(|question| question.trim().is_empty())
-    {
-        return Err(fail(
-            "wiki_page_invalid",
-            "private wiki open question is empty",
-        ));
+    if draft.open_questions.iter().any(|question| question.trim().is_empty()) {
+        return Err(fail("wiki_page_invalid", "private wiki open question is empty"));
     }
     Ok(())
 }
@@ -532,10 +479,7 @@ fn validate_wiki_draft(
 fn wiki_revision_path(page: &str, revision: &str) -> Result<PathBuf> {
     let revision = revision.strip_prefix("sha256:").unwrap_or(revision);
     if revision.len() != 64 || !revision.bytes().all(|byte| byte.is_ascii_hexdigit()) {
-        return Err(fail(
-            "wiki_revision_invalid",
-            "wiki revision must be a sha256 digest",
-        ));
+        return Err(fail("wiki_revision_invalid", "wiki revision must be a sha256 digest"));
     }
     Ok(PathBuf::from(wiki_revision_locator(page, revision)))
 }
@@ -547,12 +491,7 @@ fn wiki_revision_marker_bytes(page: &StoredWikiPage) -> Result<Vec<u8>> {
         revision: &page.revision,
         created_at: &page.created_at,
     })
-    .map_err(|_| {
-        fail(
-            "serialization_failed",
-            "private wiki commit marker serialization failed",
-        )
-    })
+    .map_err(|_| fail("serialization_failed", "private wiki commit marker serialization failed"))
 }
 
 fn wiki_revision_committed(store: &Store, log: &Path, page: &StoredWikiPage) -> Result<bool> {
@@ -576,10 +515,7 @@ fn verify_wiki_snapshot(
     let revision_path = wiki_revision_path(&page.page, &page.revision)?;
     let (revision_bytes, _) = read_record_bytes(&store.spool, log, &revision_path)?;
     if revision_bytes != current_bytes {
-        return Err(fail(
-            "wiki_page_invalid",
-            "private wiki revision snapshot differs",
-        ));
+        return Err(fail("wiki_page_invalid", "private wiki revision snapshot differs"));
     }
     Ok(())
 }
@@ -791,10 +727,7 @@ fn wiki_revisions(
         let (bytes, storage) = read_record_bytes(&store.spool, log, &path)?;
         let stored = parse_wiki_page(&bytes, page)?;
         if stored.revision != format!("sha256:{revision}") {
-            return Err(fail(
-                "wiki_page_invalid",
-                "wiki revision locator does not match content",
-            ));
+            return Err(fail("wiki_page_invalid", "wiki revision locator does not match content"));
         }
         let committed = if current_revision.as_deref() == Some(revision.as_str()) {
             true
@@ -885,11 +818,7 @@ fn wiki_read(args: &Args) -> Result<()> {
 }
 
 fn wiki_lint(args: &Args) -> Result<()> {
-    let selected = if args.topic.trim().is_empty() {
-        None
-    } else {
-        Some(topic_slug(&args.topic)?)
-    };
+    let selected = if args.topic.trim().is_empty() { None } else { Some(topic_slug(&args.topic)?) };
     let store = Store::open(args)?;
     let log = log_root(args)?;
     store.locked(|| {

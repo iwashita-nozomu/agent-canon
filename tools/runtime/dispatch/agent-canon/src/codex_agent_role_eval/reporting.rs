@@ -7,25 +7,16 @@ use std::path::{Path, PathBuf};
 
 pub(super) fn text(report: &EvalReport, details: bool, compact: Option<&Path>) -> String {
     let mut lines = vec![
-        format!(
-            "CODEX_AGENT_ROLE_EVAL_RUN_ID={}",
-            report.metadata.eval_run_id
-        ),
+        format!("CODEX_AGENT_ROLE_EVAL_RUN_ID={}", report.metadata.eval_run_id),
         format!("CODEX_AGENT_ROLE_EVAL={}", report.status),
         format!("CODEX_AGENT_ROLE_FINDINGS={}", report.findings.len()),
-        format!(
-            "ROLE_RUNTIME_METRICS_STATUS={}",
-            report.runtime_metrics_status
-        ),
+        format!("ROLE_RUNTIME_METRICS_STATUS={}", report.runtime_metrics_status),
     ];
     if let Some(path) = compact {
         lines.push(format!("CODEX_AGENT_ROLE_COMPACT_OUT={}", path.display()));
     }
     if details {
-        lines.push(format!(
-            "ROLE_MODEL_MATRIX={}",
-            report.model_matrix.join(";")
-        ));
+        lines.push(format!("ROLE_MODEL_MATRIX={}", report.model_matrix.join(";")));
         for (id, summary) in &report.runtime_metrics {
             lines.push(format!("ROLE_RUNTIME_METRIC={id}:calls={}:tokens={}:latency_ms={}:retries={}:parent_interventions={}:format_violations={}:output_used={}", summary.calls, summary.tokens, summary.latency_ms, summary.retries, summary.parent_interventions, summary.format_violations, summary.output_used));
         }
@@ -41,9 +32,7 @@ pub(super) fn compact(report: &EvalReport) -> Value {
         *checks.entry(finding.check.clone()).or_default() += 1;
     }
     for row in &report.model_matrix {
-        *models
-            .entry(row.split(':').nth(1).unwrap_or("").to_owned())
-            .or_default() += 1;
+        *models.entry(row.split(':').nth(1).unwrap_or("").to_owned()).or_default() += 1;
     }
     let names = [
         "calls",
@@ -70,10 +59,7 @@ pub(super) fn compact(report: &EvalReport) -> Value {
             })
             .cloned()
             .sum();
-        let number = total
-            .to_string()
-            .parse::<serde_json::Number>()
-            .expect("integer JSON number");
+        let number = total.to_string().parse::<serde_json::Number>().expect("integer JSON number");
         totals.insert(name, Value::Number(number));
     }
     json!({"status": report.status, "finding_count": report.findings.len(), "findings_by_check": checks,
@@ -107,12 +93,7 @@ pub(super) fn markdown(report: &EvalReport) -> Result<String, String> {
     if report.findings.is_empty() {
         lines.push("- none".into());
     } else {
-        lines.extend(
-            report
-                .findings
-                .iter()
-                .map(|finding| format!("- `{}`", finding.line())),
-        );
+        lines.extend(report.findings.iter().map(|finding| format!("- `{}`", finding.line())));
     }
     Ok(lines.join("\n") + "\n")
 }

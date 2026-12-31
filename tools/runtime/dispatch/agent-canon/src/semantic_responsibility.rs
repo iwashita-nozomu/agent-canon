@@ -8,9 +8,9 @@
 // downstream design ../../../../../documents/tools/semantic_responsibility.md reader-facing tool documentation
 // @dependency-end
 
+use agent_canon::path_resolution::resolve_non_strict;
 use serde::Serialize;
 use std::collections::BTreeSet;
-use agent_canon::path_resolution::resolve_non_strict;
 use std::env;
 use std::fmt;
 use std::fs;
@@ -57,13 +57,8 @@ const ROOT_FIELDS: &[&str] = &[
     "structural_mandates",
     "semantic_delta",
 ];
-const DELTA_FIELDS: &[&str] = &[
-    "id",
-    "summary",
-    "implementation_action",
-    "design_refs",
-    "obligation",
-];
+const DELTA_FIELDS: &[&str] =
+    &["id", "summary", "implementation_action", "design_refs", "obligation"];
 const OBLIGATION_FIELDS: &[&str] = &[
     "id",
     "claim",
@@ -165,9 +160,7 @@ pub fn run(args: &[String]) -> i32 {
     let mut instances = parsed.instances;
     for path in parsed.paths {
         if path.file_name().and_then(|name| name.to_str())
-            == Path::new(TEMPLATE_PATH)
-                .file_name()
-                .and_then(|name| name.to_str())
+            == Path::new(TEMPLATE_PATH).file_name().and_then(|name| name.to_str())
         {
             templates.push(path);
         } else {
@@ -189,12 +182,7 @@ pub fn run(args: &[String]) -> i32 {
         return 2;
     }
 
-    let artifact_root = match parsed
-        .artifact_root
-        .as_deref()
-        .map(resolve_non_strict)
-        .transpose()
-    {
+    let artifact_root = match parsed.artifact_root.as_deref().map(resolve_non_strict).transpose() {
         Ok(root) => root,
         Err(error) => {
             let path = parsed.artifact_root.as_deref().expect("failed root exists");
@@ -212,10 +200,8 @@ pub fn run(args: &[String]) -> i32 {
         let path = match resolve_non_strict(&selected_path) {
             Ok(path) => path,
             Err(error) => {
-                failures.push(format!(
-                    "{}:path_resolution_failed:{error}",
-                    selected_path.display()
-                ));
+                failures
+                    .push(format!("{}:path_resolution_failed:{error}", selected_path.display()));
                 continue;
             }
         };
@@ -270,11 +256,8 @@ fn parse_args(args: &[String]) -> Result<ParseResult, String> {
             return Ok(ParseResult::Help);
         }
 
-        let (option, inline_value) = if options {
-            option_and_value(argument)
-        } else {
-            (None, None)
-        };
+        let (option, inline_value) =
+            if options { option_and_value(argument) } else { (None, None) };
         if let Some(option) = option {
             let value = if let Some(value) = inline_value {
                 value.to_owned()
@@ -313,27 +296,13 @@ fn parse_args(args: &[String]) -> Result<ParseResult, String> {
         }
         index += 1;
     }
-    Ok(ParseResult::Args(Args {
-        paths,
-        root,
-        templates,
-        instances,
-        artifact_root,
-        format,
-    }))
+    Ok(ParseResult::Args(Args { paths, root, templates, instances, artifact_root, format }))
 }
 
 fn option_and_value(argument: &str) -> (Option<&'static str>, Option<&str>) {
-    const OPTIONS: &[&str] = &[
-        "--root",
-        "--template",
-        "--instance",
-        "--artifact-root",
-        "--format",
-    ];
-    let (name, value) = argument
-        .split_once('=')
-        .map_or((argument, None), |(name, value)| (name, Some(value)));
+    const OPTIONS: &[&str] = &["--root", "--template", "--instance", "--artifact-root", "--format"];
+    let (name, value) =
+        argument.split_once('=').map_or((argument, None), |(name, value)| (name, Some(value)));
     let mut matches = OPTIONS.iter().filter(|option| option.starts_with(name));
     let first = matches.next().copied();
     let second = matches.next();
@@ -350,9 +319,7 @@ fn starts_option(value: &str) -> bool {
 fn negative_number(value: &str) -> bool {
     let digits = value.strip_prefix('-').unwrap_or_default();
     !digits.is_empty()
-        && digits
-            .chars()
-            .all(|character| character.is_ascii_digit() || character == '.')
+        && digits.chars().all(|character| character.is_ascii_digit() || character == '.')
         && digits.chars().any(|character| character.is_ascii_digit())
 }
 
@@ -389,7 +356,8 @@ fn path_resolution_failure(path: &Path, error: &str) -> i32 {
 fn parse_document(path: &Path) -> Result<InlineTable, ContractError> {
     let text = fs::read_to_string(path)
         .map_err(|error| ContractError(format!("{}:toml_invalid:{error}", path.display())))?;
-    let document = text.parse::<DocumentMut>()
+    let document = text
+        .parse::<DocumentMut>()
         .map_err(|error| ContractError(format!("{}:toml_invalid:{error}", path.display())))?;
     // Normalize regular and inline tables (including arrays of tables) once.
     Ok(document.into_table().into_inline_table())
@@ -407,25 +375,16 @@ fn validate_document(
     }
     let expected_kind = if template { "template" } else { "task" };
     if string(data.get("instance_kind")) != Some(expected_kind) {
-        return Err(ContractError(format!(
-            "root.instance_kind:expected_{expected_kind}"
-        )));
+        return Err(ContractError(format!("root.instance_kind:expected_{expected_kind}")));
     }
     let policy_ref = data.get("policy_ref");
     if template {
         if string(policy_ref) != Some(POLICY_PATH) {
-            return Err(ContractError(
-                "root.policy_ref:invalid_template_policy".to_owned(),
-            ));
+            return Err(ContractError("root.policy_ref:invalid_template_policy".to_owned()));
         }
     } else {
         let policy_ref = check_reference(policy_ref, "root.policy_ref", true, context)?;
-        if !policy_ref
-            .split('#')
-            .next()
-            .unwrap_or_default()
-            .ends_with(POLICY_PATH)
-        {
+        if !policy_ref.split('#').next().unwrap_or_default().ends_with(POLICY_PATH) {
             return Err(ContractError(
                 "root.policy_ref:not_semantic_responsibility_policy".to_owned(),
             ));
@@ -438,25 +397,18 @@ fn validate_document(
     if string(data.get("test_designer_activation"))
         != Some("post_implementation_unresolved_test_owned_runtime_risk")
     {
-        return Err(ContractError(
-            "root.test_designer_activation:invalid".to_owned(),
-        ));
+        return Err(ContractError("root.test_designer_activation:invalid".to_owned()));
     }
 
     let edges = require_list(data.get("hard_edge_kinds"), "root.hard_edge_kinds")?;
     if edges.len() != HARD_EDGES.len()
-        || edges
-            .iter()
-            .zip(HARD_EDGES)
-            .any(|(actual, expected)| actual.as_str() != Some(expected))
+        || edges.iter().zip(HARD_EDGES).any(|(actual, expected)| actual.as_str() != Some(expected))
     {
         return Err(ContractError("root.hard_edge_kinds:invalid".to_owned()));
     }
     let mandates = require_list(data.get("structural_mandates"), "root.structural_mandates")?;
     if !mandates.is_empty() {
-        return Err(ContractError(
-            "root.structural_mandates:must_be_empty".to_owned(),
-        ));
+        return Err(ContractError("root.structural_mandates:must_be_empty".to_owned()));
     }
 
     if template {
@@ -472,12 +424,7 @@ fn validate_document(
             }
         }
     } else {
-        for name in [
-            "run_id",
-            "task_id",
-            "responsibility_id",
-            "semantic_grouping",
-        ] {
+        for name in ["run_id", "task_id", "responsibility_id", "semantic_grouping"] {
             require_text(data.get(name), &format!("root.{name}"), false)?;
         }
         check_reference(
@@ -526,16 +473,11 @@ fn check_delta(
     if template {
         for name in ["id", "summary", "implementation_action"] {
             if !empty_or_missing(table.get(name)) {
-                return Err(ContractError(format!(
-                    "{field}.{name}:template_must_be_empty"
-                )));
+                return Err(ContractError(format!("{field}.{name}:template_must_be_empty")));
             }
         }
-        if !matches!(table.get("design_refs"), Some(Value::Array(values)) if values.is_empty())
-        {
-            return Err(ContractError(format!(
-                "{field}.design_refs:template_must_be_empty"
-            )));
+        if !matches!(table.get("design_refs"), Some(Value::Array(values)) if values.is_empty()) {
+            return Err(ContractError(format!("{field}.design_refs:template_must_be_empty")));
         }
         let obligations = require_list(table.get("obligation"), &format!("{field}.obligation"))?;
         if obligations.len() != 1 {
@@ -560,21 +502,14 @@ fn check_delta(
         false,
     )?;
     if !VALID_ACTIONS.contains(&action) {
-        return Err(ContractError(format!(
-            "{field}.implementation_action:unknown_action"
-        )));
+        return Err(ContractError(format!("{field}.implementation_action:unknown_action")));
     }
     let refs = require_list(table.get("design_refs"), &format!("{field}.design_refs"))?;
     if refs.is_empty() {
         return Err(ContractError(format!("{field}.design_refs:empty")));
     }
     for (index, reference) in refs.iter().enumerate() {
-        check_reference(
-            Some(reference),
-            &format!("{field}.design_refs[{index}]"),
-            true,
-            context,
-        )?;
+        check_reference(Some(reference), &format!("{field}.design_refs[{index}]"), true, context)?;
     }
     let obligations = require_list(table.get("obligation"), &format!("{field}.obligation"))?;
     if obligations.is_empty() {
@@ -605,16 +540,11 @@ fn check_obligation(
     if template && !table.get("id").is_some_and(is_truthy) {
         for name in OBLIGATION_FIELDS {
             if *name == "supporting_evidence" {
-                if !matches!(table.get(name), Some(Value::Array(values)) if values.is_empty())
-                {
-                    return Err(ContractError(format!(
-                        "{field}.{name}:template_must_be_empty"
-                    )));
+                if !matches!(table.get(name), Some(Value::Array(values)) if values.is_empty()) {
+                    return Err(ContractError(format!("{field}.{name}:template_must_be_empty")));
                 }
             } else if !empty_or_missing(table.get(name)) {
-                return Err(ContractError(format!(
-                    "{field}.{name}:template_must_be_empty"
-                )));
+                return Err(ContractError(format!("{field}.{name}:template_must_be_empty")));
             }
         }
         return Ok(None);
@@ -628,9 +558,7 @@ fn check_obligation(
         false,
     )?;
     if !OWNER_KINDS.contains(&owner_kind) {
-        return Err(ContractError(format!(
-            "{field}.verification_owner_kind:unknown_owner_kind"
-        )));
+        return Err(ContractError(format!("{field}.verification_owner_kind:unknown_owner_kind")));
     }
     let owner = require_text(
         table.get("verification_owner"),
@@ -652,11 +580,7 @@ fn check_obligation(
         )?;
     }
     for name in ["observable_assertion", "decidable_oracle"] {
-        require_text(
-            table.get(name),
-            &format!("{field}.{name}"),
-            owner_kind != "existing_test",
-        )?;
+        require_text(table.get(name), &format!("{field}.{name}"), owner_kind != "existing_test")?;
     }
     if owner_kind == "existing_test" {
         for name in ["observable_assertion", "decidable_oracle"] {
@@ -688,31 +612,19 @@ fn check_supporting_evidence(
             return Err(ContractError(format!("{entry_field}:required_table")));
         };
         check_unknown(table, SUPPORTING_FIELDS, &entry_field)?;
-        let property = require_text(
-            table.get("property"),
-            &format!("{entry_field}.property"),
-            false,
-        )?;
+        let property =
+            require_text(table.get("property"), &format!("{entry_field}.property"), false)?;
         let role = require_text(table.get("role"), &format!("{entry_field}.role"), false)?;
-        let owner_kind = require_text(
-            table.get("owner_kind"),
-            &format!("{entry_field}.owner_kind"),
-            false,
-        )?;
+        let owner_kind =
+            require_text(table.get("owner_kind"), &format!("{entry_field}.owner_kind"), false)?;
         if !OWNER_KINDS.contains(&owner_kind) {
-            return Err(ContractError(format!(
-                "{entry_field}.owner_kind:unknown_owner_kind"
-            )));
+            return Err(ContractError(format!("{entry_field}.owner_kind:unknown_owner_kind")));
         }
         if property == primary_property && role == primary_role {
-            return Err(ContractError(format!(
-                "{entry_field}:duplicates_primary_property_role"
-            )));
+            return Err(ContractError(format!("{entry_field}:duplicates_primary_property_role")));
         }
         if !seen.insert((property.to_owned(), role.to_owned())) {
-            return Err(ContractError(format!(
-                "{entry_field}:duplicate_property_role"
-            )));
+            return Err(ContractError(format!("{entry_field}:duplicate_property_role")));
         }
         check_reference(
             table.get("reference"),
@@ -766,9 +678,7 @@ fn check_reference_path<'a>(
 ) -> Result<&'a str, ContractError> {
     let relative = Path::new(target_path);
     if relative.is_absolute()
-        || relative
-            .components()
-            .any(|component| matches!(component, Component::ParentDir))
+        || relative.components().any(|component| matches!(component, Component::ParentDir))
         || target_path.is_empty()
     {
         return Err(ContractError(format!("{field}:unsafe_reference")));
@@ -776,12 +686,9 @@ fn check_reference_path<'a>(
     let base = if prefix == "repo" {
         context.root
     } else {
-        context.artifact_root.unwrap_or_else(|| {
-            context
-                .instance_path
-                .parent()
-                .unwrap_or_else(|| Path::new("."))
-        })
+        context
+            .artifact_root
+            .unwrap_or_else(|| context.instance_path.parent().unwrap_or_else(|| Path::new(".")))
     };
     let unresolved = base.join(relative);
     if is_symlink(&unresolved) {
@@ -795,9 +702,7 @@ fn check_reference_path<'a>(
         return Err(ContractError(format!("{field}:outside_reference_root")));
     }
     if !candidate.is_file() || is_symlink(&candidate) {
-        return Err(ContractError(format!(
-            "{field}:missing_reference:{target_path}"
-        )));
+        return Err(ContractError(format!("{field}:missing_reference:{target_path}")));
     }
     Ok(text)
 }
@@ -820,13 +725,8 @@ fn require_text<'a>(
     Ok(value)
 }
 
-fn require_list<'a>(
-    value: Option<&'a Value>,
-    field: &str,
-) -> Result<&'a Array, ContractError> {
-    value
-        .and_then(Value::as_array)
-        .ok_or_else(|| ContractError(format!("{field}:required_list")))
+fn require_list<'a>(value: Option<&'a Value>, field: &str) -> Result<&'a Array, ContractError> {
+    value.and_then(Value::as_array).ok_or_else(|| ContractError(format!("{field}:required_list")))
 }
 
 fn check_unknown(
@@ -834,16 +734,13 @@ fn check_unknown(
     allowed: &[&str],
     field: &str,
 ) -> Result<(), ContractError> {
-    let mut unknown: Vec<_> = mapping.iter().map(|(key, _)| key)
-        .filter(|key| !allowed.contains(key)).collect();
+    let mut unknown: Vec<_> =
+        mapping.iter().map(|(key, _)| key).filter(|key| !allowed.contains(key)).collect();
     unknown.sort_unstable();
     if unknown.is_empty() {
         return Ok(());
     }
-    Err(ContractError(format!(
-        "{field}:unknown_fields:{}",
-        unknown.join(",")
-    )))
+    Err(ContractError(format!("{field}:unknown_fields:{}", unknown.join(","))))
 }
 
 fn check_identifier<'a>(
@@ -860,9 +757,7 @@ fn check_identifier<'a>(
 
 fn valid_identifier(text: &str) -> bool {
     let mut characters = text.bytes();
-    characters
-        .next()
-        .is_some_and(|character| character.is_ascii_alphanumeric())
+    characters.next().is_some_and(|character| character.is_ascii_alphanumeric())
         && characters
             .all(|character| character.is_ascii_alphanumeric() || matches!(character, b'_' | b'-'))
 }

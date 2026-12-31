@@ -63,11 +63,7 @@ fn append_redacted_run(value: &str, output: &mut Vec<u32>) {
             end
         };
 
-        output.extend(
-            value[output_offset..candidate.start()]
-                .chars()
-                .map(u32::from),
-        );
+        output.extend(value[output_offset..candidate.start()].chars().map(u32::from));
         output.extend(REDACTED_SECRET.chars().map(u32::from));
         output_offset = body_end;
         // Python's \b is zero-width. Resume at the body end so this same

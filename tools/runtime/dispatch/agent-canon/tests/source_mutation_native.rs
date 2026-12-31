@@ -65,14 +65,10 @@ fn source_capability_binds_root_and_exact_allowed_subtree() {
     let guide = root.write("docs/guide.md", "before\n");
     let exact_capability = capability(root.path(), &["docs/guide.md"]);
     assert_eq!(
-        exact_capability
-            .assert_allowed(&guide)
-            .expect("allowed file resolves"),
+        exact_capability.assert_allowed(&guide).expect("allowed file resolves"),
         guide.canonicalize().expect("file is canonical")
     );
-    assert!(exact_capability
-        .assert_allowed(&root.path().join("README.md"))
-        .is_err());
+    assert!(exact_capability.assert_allowed(&root.path().join("README.md")).is_err());
     let subtree_capability = capability(root.path(), &["docs"]);
     assert!(subtree_capability.assert_allowed(&guide).is_ok());
 
@@ -91,13 +87,8 @@ fn posix_backslash_filename_does_not_alias_a_slash_allowed_subtree() {
 
     assert!(capability.assert_allowed(&slash_path).is_ok());
     assert!(capability.assert_allowed(&backslash_component).is_err());
-    assert!(capability
-        .atomic_write_text(&backslash_component, "must remain\n", 0o600)
-        .is_err());
-    assert_eq!(
-        fs::read_to_string(&backslash_component).unwrap(),
-        "backslash path\n"
-    );
+    assert!(capability.atomic_write_text(&backslash_component, "must remain\n", 0o600).is_err());
+    assert_eq!(fs::read_to_string(&backslash_component).unwrap(), "backslash path\n");
 }
 
 #[cfg(unix)]
@@ -107,11 +98,8 @@ fn posix_replacement_character_grant_does_not_alias_invalid_utf8_component() {
 
     let root = TempRoot::new();
     let valid = root.write("docs/�/guide.md", "valid subtree\n");
-    let invalid = root
-        .path()
-        .join("docs")
-        .join(std::ffi::OsString::from_vec(vec![0xff]))
-        .join("guide.md");
+    let invalid =
+        root.path().join("docs").join(std::ffi::OsString::from_vec(vec![0xff])).join("guide.md");
     let invalid_parent = invalid.parent().expect("invalid-byte fixture has parent");
     if let Err(error) = fs::create_dir_all(invalid_parent) {
         if invalid_byte_path_is_unsupported(&error) {
@@ -131,13 +119,8 @@ fn posix_replacement_character_grant_does_not_alias_invalid_utf8_component() {
 
     assert!(capability.assert_allowed(&valid).is_ok());
     assert!(capability.assert_allowed(&invalid).is_err());
-    assert!(capability
-        .atomic_write_text(&invalid, "must remain denied\n", 0o600)
-        .is_err());
-    assert_eq!(
-        fs::read_to_string(&invalid).unwrap(),
-        "invalid-byte subtree remains\n"
-    );
+    assert!(capability.atomic_write_text(&invalid, "must remain denied\n", 0o600).is_err());
+    assert_eq!(fs::read_to_string(&invalid).unwrap(), "invalid-byte subtree remains\n");
 }
 
 #[test]
@@ -194,10 +177,7 @@ fn atomic_source_write_can_create_only_the_approved_target_parents() {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        assert_eq!(
-            fs::metadata(&target).unwrap().permissions().mode() & 0o777,
-            0o644
-        );
+        assert_eq!(fs::metadata(&target).unwrap().permissions().mode() & 0o777, 0o644);
     }
 }
 
@@ -222,14 +202,9 @@ fn source_capability_atomically_replaces_only_the_approved_file() {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        assert_eq!(
-            approved.metadata().unwrap().permissions().mode() & 0o777,
-            0o644
-        );
+        assert_eq!(approved.metadata().unwrap().permissions().mode() & 0o777, 0o644);
     }
-    assert!(capability
-        .atomic_write_text(&untouched, "must remain denied\n", 0o644)
-        .is_err());
+    assert!(capability.atomic_write_text(&untouched, "must remain denied\n", 0o644).is_err());
     assert_eq!(fs::read_to_string(&untouched).unwrap(), "untouched\n");
 }
 
@@ -240,9 +215,7 @@ fn source_capability_removes_only_the_approved_file() {
     let untouched = root.write("docs/untouched.md", "untouched\n");
     let capability = capability(root.path(), &["docs/approved.md"]);
 
-    capability
-        .remove_file(&approved)
-        .expect("approved source file is removed");
+    capability.remove_file(&approved).expect("approved source file is removed");
 
     assert!(!approved.exists());
     assert!(capability.remove_file(&untouched).is_err());
@@ -277,12 +250,8 @@ fn source_capability_rechecks_symlink_components_before_write_or_remove() {
 
     fs::remove_file(&guide).expect("regular target is removed");
     symlink(&outside, &guide).expect("replacement symlink is created");
-    assert!(capability
-        .atomic_write_text(&guide, "must not follow link\n", 0o600)
-        .is_err());
-    assert!(capability
-        .atomic_write_text(&guide, "must not replace link\n", 0o644)
-        .is_err());
+    assert!(capability.atomic_write_text(&guide, "must not follow link\n", 0o600).is_err());
+    assert!(capability.atomic_write_text(&guide, "must not replace link\n", 0o644).is_err());
     assert!(capability.remove_file(&guide).is_err());
     assert!(fs::symlink_metadata(&guide)
         .expect("replacement symlink remains")

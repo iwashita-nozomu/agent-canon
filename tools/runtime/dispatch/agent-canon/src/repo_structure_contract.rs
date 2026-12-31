@@ -51,12 +51,7 @@ struct Report {
 
 fn strings(item: Option<&Toml>) -> Vec<String> {
     item.and_then(Toml::as_array)
-        .map(|values| {
-            values
-                .iter()
-                .filter_map(|value| value.as_str().map(str::to_owned))
-                .collect()
-        })
+        .map(|values| values.iter().filter_map(|value| value.as_str().map(str::to_owned)).collect())
         .unwrap_or_default()
 }
 fn normalize(path: &str) -> String {
@@ -73,11 +68,7 @@ fn expected(item: Option<&Toml>) -> Vec<ExpectedPath> {
             let path = table.get("path")?.as_str()?;
             (!path.is_empty()).then(|| ExpectedPath {
                 path: normalize(path),
-                kind: table
-                    .get("kind")
-                    .and_then(Toml::as_str)
-                    .unwrap_or("any")
-                    .into(),
+                kind: table.get("kind").and_then(Toml::as_str).unwrap_or("any").into(),
             })
         })
         .collect()
@@ -95,10 +86,7 @@ fn load_contract(path: &Path) -> Result<(IgnoreRules, Vec<Profile>), String> {
     if document.get("catalog_kind").and_then(Toml::as_str)
         != Some("agent_canon_repo_structure_contract")
     {
-        return Err(format!(
-            "invalid structure contract kind: {}",
-            path.display()
-        ));
+        return Err(format!("invalid structure contract kind: {}", path.display()));
     }
     let defaults = document.get("defaults").and_then(Toml::as_inline_table);
     let rules = IgnoreRules {
@@ -107,10 +95,7 @@ fn load_contract(path: &Path) -> Result<(IgnoreRules, Vec<Profile>), String> {
     };
     let profiles_item = document.get("profile");
     if profiles_item.and_then(Toml::as_array).is_none() {
-        return Err(format!(
-            "missing profile list in structure contract: {}",
-            path.display()
-        ));
+        return Err(format!("missing profile list in structure contract: {}", path.display()));
     }
     let profiles: Vec<_> = tables(profiles_item)
         .filter_map(|table| {
@@ -124,10 +109,7 @@ fn load_contract(path: &Path) -> Result<(IgnoreRules, Vec<Profile>), String> {
         })
         .collect();
     if profiles.is_empty() {
-        return Err(format!(
-            "no valid profiles in structure contract: {}",
-            path.display()
-        ));
+        return Err(format!("no valid profiles in structure contract: {}", path.display()));
     }
     Ok((rules, profiles))
 }
@@ -137,9 +119,7 @@ fn ignored(path: &str, rules: &IgnoreRules) -> bool {
         return false;
     }
     let parts: Vec<_> = path.split('/').collect();
-    parts
-        .iter()
-        .any(|part| rules.names.iter().any(|name| name == part))
+    parts.iter().any(|part| rules.names.iter().any(|name| name == part))
         || rules.globs.iter().any(|pattern| {
             platform_fnmatch(&path, pattern)
                 || platform_fnmatch(parts.last().copied().unwrap_or(""), pattern)
@@ -151,10 +131,7 @@ fn platform_fnmatch(value: &str, pattern: &str) -> bool {
         let lower = |value: &str| {
             icu_casemap::CaseMapper::new().lowercase_to_string(value, &Default::default())
         };
-        python_fnmatch_case(
-            &lower(&value.replace('/', "\\")),
-            &lower(&pattern.replace('/', "\\")),
-        )
+        python_fnmatch_case(&lower(&value.replace('/', "\\")), &lower(&pattern.replace('/', "\\")))
     }
     #[cfg(not(windows))]
     {
@@ -165,11 +142,8 @@ fn record(node: &Value, parent: &str, rules: &IgnoreRules, records: &mut BTreeMa
     let Some(name) = node.get("name").and_then(Value::as_str) else {
         return;
     };
-    let path = normalize(&if parent.is_empty() {
-        name.to_owned()
-    } else {
-        format!("{parent}/{name}")
-    });
+    let path =
+        normalize(&if parent.is_empty() { name.to_owned() } else { format!("{parent}/{name}") });
     if ignored(&path, rules) {
         return;
     }
@@ -187,9 +161,7 @@ fn record(node: &Value, parent: &str, rules: &IgnoreRules, records: &mut BTreeMa
     }
 }
 fn records(raw: &Value, rules: &IgnoreRules) -> BTreeMap<String, String> {
-    let roots = raw
-        .as_array()
-        .map_or_else(|| vec![raw], |roots| roots.iter().collect());
+    let roots = raw.as_array().map_or_else(|| vec![raw], |roots| roots.iter().collect());
     let mut records = BTreeMap::new();
     for root in roots {
         if !root.is_object() {
@@ -215,10 +187,7 @@ fn check(
     let (observed, tree_source) = if let Some(path) = tree_json {
         let bytes = fs::read(path).map_err(|error| error.to_string())?;
         let raw = serde_json::from_slice(&bytes).map_err(|error| error.to_string())?;
-        (
-            records(&raw, &rules),
-            format!("tree-json:{}", path.display()),
-        )
+        (records(&raw, &rules), format!("tree-json:{}", path.display()))
     } else {
         let mut observed = BTreeMap::new();
         let mut pending = vec![root.to_owned()];
@@ -227,10 +196,7 @@ fn check(
                 let entry = entry.map_err(|e| e.to_string())?;
                 let path = entry.path();
                 let relative = normalize(
-                    &path
-                        .strip_prefix(root)
-                        .map_err(|e| e.to_string())?
-                        .to_string_lossy(),
+                    &path.strip_prefix(root).map_err(|e| e.to_string())?.to_string_lossy(),
                 );
                 if ignored(&relative, &rules) {
                     continue;
@@ -255,10 +221,7 @@ fn check(
         .iter()
         .find(|profile| {
             if requested == "auto" {
-                profile
-                    .detect_all
-                    .iter()
-                    .all(|path| observed.contains_key(path))
+                profile.detect_all.iter().all(|path| observed.contains_key(path))
             } else {
                 profile.id == requested
             }
@@ -288,11 +251,7 @@ fn check(
             if let Some(detail) = detail {
                 findings.push(Finding {
                     severity: if required { "error" } else { "warn" },
-                    category: if required {
-                        "required_path"
-                    } else {
-                        "optional_path"
-                    },
+                    category: if required { "required_path" } else { "optional_path" },
                     path: expected.path.clone(),
                     detail,
                 });
@@ -314,14 +273,7 @@ fn check(
 }
 
 pub fn run(args: &[String]) -> i32 {
-    let options = [
-        "--help",
-        "--root",
-        "--contract",
-        "--profile",
-        "--tree-json",
-        "--format",
-    ];
+    let options = ["--help", "--root", "--contract", "--profile", "--tree-json", "--format"];
     let choices: Vec<_> = options.iter().map(|&name| (name, name)).collect();
     let mut values = BTreeMap::from([
         ("--root", ".".to_owned()),
@@ -337,9 +289,7 @@ pub fn run(args: &[String]) -> i32 {
         }
         let (raw, inline) = args[index]
             .split_once('=')
-            .map_or((args[index].as_str(), None), |(name, value)| {
-                (name, Some(value))
-            });
+            .map_or((args[index].as_str(), None), |(name, value)| (name, Some(value)));
         let option = match resolve_long_option_prefix(raw, &choices) {
             Ok(option) => option,
             Err(error) => {
@@ -390,10 +340,7 @@ pub fn run(args: &[String]) -> i32 {
             &root,
             &resolve(&values["--contract"]),
             &values["--profile"],
-            values
-                .get("--tree-json")
-                .map(|value| resolve(value))
-                .as_deref(),
+            values.get("--tree-json").map(|value| resolve(value)).as_deref(),
         )
     })();
     let report = match result {
@@ -404,10 +351,7 @@ pub fn run(args: &[String]) -> i32 {
         }
     };
     if values["--format"] == "json" {
-        println!(
-            "{}",
-            serde_json::to_string_pretty(&report).expect("serializable report")
-        );
+        println!("{}", serde_json::to_string_pretty(&report).expect("serializable report"));
     } else {
         for finding in &report.findings {
             println!(

@@ -16,9 +16,7 @@ pub(crate) struct IndexEntry {
 }
 
 pub(crate) fn require_repository_root(root: &Path) -> Result<(), String> {
-    if repository_bytes(root, &["rev-parse", "--show-prefix"])?
-        .iter()
-        .all(u8::is_ascii_whitespace)
+    if repository_bytes(root, &["rev-parse", "--show-prefix"])?.iter().all(u8::is_ascii_whitespace)
     {
         Ok(())
     } else {
@@ -103,7 +101,5 @@ pub fn output(root: &Path, args: &[&str], timeout: Duration) -> Result<Option<St
     output.rewind().map_err(|e| e.to_string())?;
     let mut bytes = Vec::new();
     output.read_to_end(&mut bytes).map_err(|e| e.to_string())?;
-    String::from_utf8(bytes)
-        .map(Some)
-        .map_err(|error| format!("git output is not UTF-8: {error}"))
+    String::from_utf8(bytes).map(Some).map_err(|error| format!("git output is not UTF-8: {error}"))
 }

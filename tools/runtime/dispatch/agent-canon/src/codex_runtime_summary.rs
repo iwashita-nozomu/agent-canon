@@ -34,13 +34,13 @@ use crate::python_text::python_strip;
 use crate::runtime_boundary::{
     resolve_external_artifact_path, RuntimeArtifactBoundary, RUNTIME_ROOT_ENV,
 };
+use crate::sha256_hex;
 use icu_casemap::CaseMapper;
 use num_bigint::BigInt;
 use regex::Regex;
 use rusqlite::types::ValueRef;
 use rusqlite::{Connection, OpenFlags};
 use serde_json::{json, Map, Value as SerdeValue};
-use crate::sha256_hex;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::env;
 use std::fs;
@@ -271,39 +271,31 @@ fn parse_arguments(args: &[String]) -> Result<Option<CliOptions>, String> {
             return Ok(None);
         }
         if let Some(value) = argument.strip_prefix("-h=") {
-            return Err(format!(
-                "argument -h/--help: ignored explicit argument '{value}'"
-            ));
+            return Err(format!("argument -h/--help: ignored explicit argument '{value}'"));
         }
         if argument == "--" {
             if index + 1 == args.len() {
                 break;
             }
-            return Err(format!(
-                "unrecognized arguments: {}",
-                args[index + 1..].join(" ")
-            ));
+            return Err(format!("unrecognized arguments: {}", args[index + 1..].join(" ")));
         }
         let (option, inline_value) = argument
             .split_once('=')
-            .map_or((argument.as_str(), None), |(option, value)| {
-                (option, Some(value.to_owned()))
-            });
+            .map_or((argument.as_str(), None), |(option, value)| (option, Some(value.to_owned())));
         if !option.starts_with("--") {
             return Err(format!("unrecognized arguments: {argument}"));
         }
         let name = resolve_long_option_prefix(option, OPTIONS).map_err(|error| match error {
             LongOptionError::Unrecognized => format!("unrecognized arguments: {argument}"),
-            LongOptionError::Ambiguous(options) => format!(
-                "ambiguous option: {option} could match {}",
-                options.join(", ")
-            ),
+            LongOptionError::Ambiguous(options) => {
+                format!("ambiguous option: {option} could match {}", options.join(", "))
+            }
         })?;
         if matches!(name, OptionName::Help) {
             return match inline_value {
-                Some(value) => Err(format!(
-                    "argument -h/--help: ignored explicit argument '{value}'"
-                )),
+                Some(value) => {
+                    Err(format!("argument -h/--help: ignored explicit argument '{value}'"))
+                }
                 None => Ok(None),
             };
         }
@@ -320,9 +312,7 @@ fn parse_arguments(args: &[String]) -> Result<Option<CliOptions>, String> {
         );
         if !takes_value {
             if let Some(value) = inline_value {
-                return Err(format!(
-                    "argument {option}: ignored explicit argument '{value}'"
-                ));
+                return Err(format!("argument {option}: ignored explicit argument '{value}'"));
             }
             match name {
                 OptionName::AllThreads => options.all_threads = true,
@@ -392,11 +382,7 @@ fn run_export(options: CliOptions) -> Result<i32, String> {
         Some(root) => resolve_non_strict(&root)?,
         None => canonical_source_root(&source_root)?,
     };
-    let recent_days = if options.all_time {
-        None
-    } else {
-        Some(options.recent_days)
-    };
+    let recent_days = if options.all_time { None } else { Some(options.recent_days) };
     let session_cutoff = recent_cutoff(recent_days.as_ref());
     let history_path =
         expand_user_path(&options.history_jsonl).map_err(|error| error.to_string())?;
@@ -404,12 +390,7 @@ fn run_export(options: CliOptions) -> Result<i32, String> {
     let session_paths = iter_session_paths(&options.session_globs, session_cutoff.as_ref())?;
     let grouped_session_paths = session_paths_by_thread(&session_paths);
     let thread_ids = if options.all_threads {
-        discover_thread_ids(
-            &history_path,
-            &sqlite_path,
-            &session_paths,
-            session_cutoff.as_ref(),
-        )?
+        discover_thread_ids(&history_path, &sqlite_path, &session_paths, session_cutoff.as_ref())?
     } else {
         let thread_id = python_strip(&options.thread_id);
         if thread_id.is_empty() {
@@ -449,18 +430,13 @@ fn run_export(options: CliOptions) -> Result<i32, String> {
                 sqlite_path: &sqlite_path,
             },
             thread_id,
-            grouped_session_paths
-                .get(thread_id)
-                .map(Vec::as_slice)
-                .unwrap_or(&[]),
+            grouped_session_paths.get(thread_id).map(Vec::as_slice).unwrap_or(&[]),
             recent_days.as_ref(),
             options.output.as_deref(),
             options.dry_run,
         )?;
         *status_counts.entry(result.status.clone()).or_default() += 1;
-        *index_status_counts
-            .entry(result.index_status.clone())
-            .or_default() += 1;
+        *index_status_counts.entry(result.index_status.clone()).or_default() += 1;
         total_history_entries += result.history.entry_count;
         total_sqlite_rows += result.sqlite.row_count;
         total_live_token_turns += result.sqlite.token_turns.len();
@@ -473,10 +449,7 @@ fn run_export(options: CliOptions) -> Result<i32, String> {
     }
 
     if options.print_json {
-        let mut payloads = summaries
-            .into_iter()
-            .map(|summary| summary.payload)
-            .collect::<Vec<_>>();
+        let mut payloads = summaries.into_iter().map(|summary| summary.payload).collect::<Vec<_>>();
         let value = if payloads.len() == 1 {
             payloads.pop().expect("one summary payload exists")
         } else {
@@ -495,9 +468,7 @@ fn run_export(options: CliOptions) -> Result<i32, String> {
     );
     println!(
         "CODEX_RUNTIME_SUMMARY_OUTPUT={}",
-        last_output
-            .as_deref()
-            .map_or_else(String::new, path_display)
+        last_output.as_deref().map_or_else(String::new, path_display)
     );
     println!(
         "CODEX_RUNTIME_SUMMARY_INDEX_STATUS={}",
@@ -520,17 +491,9 @@ fn run_export(options: CliOptions) -> Result<i32, String> {
 
 fn status_counts_text(counts: &BTreeMap<String, usize>, thread_count: usize) -> String {
     if thread_count == 1 && counts.len() == 1 {
-        return counts
-            .keys()
-            .next()
-            .expect("one summary status exists")
-            .clone();
+        return counts.keys().next().expect("one summary status exists").clone();
     }
-    counts
-        .iter()
-        .map(|(status, count)| format!("{status}:{count}"))
-        .collect::<Vec<_>>()
-        .join(",")
+    counts.iter().map(|(status, count)| format!("{status}:{count}")).collect::<Vec<_>>().join(",")
 }
 
 fn print_pretty_json(value: &JsonValue) -> Result<(), String> {
@@ -574,15 +537,8 @@ fn export_summary(
     let sqlite = read_sqlite(sqlite_path, thread_id, cutoff.as_ref())?;
     let sessions = read_sessions(session_paths)?;
     let head = crate::eval_archive_paths::source_git_head(canon_root);
-    let summary = summary_payload(
-        paths,
-        thread_id,
-        &history,
-        &sqlite,
-        &sessions,
-        recent_days,
-        &head,
-    )?;
+    let summary =
+        summary_payload(paths, thread_id, &history, &sqlite, &sessions, recent_days, &head)?;
     let (output_path, index_path) = match output {
         Some(path) => (path.to_path_buf(), None),
         None => {
@@ -602,15 +558,7 @@ fn export_summary(
     } else {
         "skipped-output-override".to_owned()
     };
-    Ok(ExportResult {
-        status,
-        index_status,
-        output_path,
-        index_path,
-        summary,
-        history,
-        sqlite,
-    })
+    Ok(ExportResult { status, index_status, output_path, index_path, summary, history, sqlite })
 }
 
 fn archive_root(canon_root: &Path) -> Result<PathBuf, String> {
@@ -649,14 +597,9 @@ fn archive_root(canon_root: &Path) -> Result<PathBuf, String> {
 
 fn runtime_relative_path(canon_root: &Path, relative: &Path) -> Result<PathBuf, String> {
     if relative.is_absolute()
-        || relative
-            .components()
-            .any(|component| !matches!(component, Component::Normal(_)))
+        || relative.components().any(|component| !matches!(component, Component::Normal(_)))
     {
-        return Err(format!(
-            "unsafe runtime-relative path: {}",
-            relative.display()
-        ));
+        return Err(format!("unsafe runtime-relative path: {}", relative.display()));
     }
     let runtime_root = env::var_os(RUNTIME_ROOT_ENV).unwrap_or_default();
     let runtime_root = runtime_root.to_string_lossy();
@@ -669,10 +612,7 @@ fn runtime_relative_path(canon_root: &Path, relative: &Path) -> Result<PathBuf, 
     let runtime_root =
         expand_user_path(Path::new(runtime_root)).map_err(|error| error.to_string())?;
     if !runtime_root.is_absolute() {
-        return Err(format!(
-            "runtime root must be absolute: {}",
-            runtime_root.display()
-        ));
+        return Err(format!("runtime root must be absolute: {}", runtime_root.display()));
     }
     resolve_external_artifact_path(canon_root, &runtime_root.join(relative))
 }
@@ -742,20 +682,14 @@ fn write_summary_index(
 
 fn recent_cutoff(recent_days: Option<&BigInt>) -> Option<BigInt> {
     recent_days.map(|days| {
-        let days = if days < &BigInt::from(0_u8) {
-            BigInt::from(0_u8)
-        } else {
-            days.clone()
-        };
+        let days = if days < &BigInt::from(0_u8) { BigInt::from(0_u8) } else { days.clone() };
         BigInt::from(OffsetDateTime::now_utc().unix_timestamp())
             - days * BigInt::from(SECONDS_PER_DAY)
     })
 }
 
 fn string_value(value: Option<&JsonValue>) -> Option<String> {
-    value
-        .and_then(JsonValue::as_string)
-        .and_then(JsonString::to_text)
+    value.and_then(JsonValue::as_string).and_then(JsonString::to_text)
 }
 
 fn python_integer(value: Option<&JsonValue>) -> Option<BigInt> {
@@ -818,17 +752,9 @@ fn read_history(
     cutoff: Option<&BigInt>,
 ) -> Result<HistorySummary, String> {
     if !path.is_file() {
-        return Ok(HistorySummary {
-            entry_count: 0,
-            first_ts: None,
-            last_ts: None,
-        });
+        return Ok(HistorySummary { entry_count: 0, first_ts: None, last_ts: None });
     }
-    let mut result = HistorySummary {
-        entry_count: 0,
-        first_ts: None,
-        last_ts: None,
-    };
+    let mut result = HistorySummary { entry_count: 0, first_ts: None, last_ts: None };
     for_each_python_text_line(path, |raw_line| {
         let line = python_strip(raw_line);
         if line.is_empty() {
@@ -902,14 +828,9 @@ fn open_readonly_sqlite(path: &Path) -> Result<Connection, String> {
         OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_URI,
     )
     .map_err(|error| format!("cannot open SQLite runtime log {}: {error}", path.display()))?;
-    connection
-        .busy_timeout(Duration::from_secs(1))
-        .map_err(|error| {
-            format!(
-                "cannot configure SQLite runtime log {}: {error}",
-                path.display()
-            )
-        })?;
+    connection.busy_timeout(Duration::from_secs(1)).map_err(|error| {
+        format!("cannot configure SQLite runtime log {}: {error}", path.display())
+    })?;
     Ok(connection)
 }
 
@@ -963,12 +884,9 @@ fn read_sqlite(
         )
         .map_err(|error| format!("cannot query SQLite runtime log {}: {error}", path.display()))?;
     let mut turns = BTreeMap::<String, TokenTurn>::new();
-    let mut rows = statement.query([thread_id]).map_err(|error| {
-        format!(
-            "cannot query SQLite runtime log {}: {error}",
-            path.display()
-        )
-    })?;
+    let mut rows = statement
+        .query([thread_id])
+        .map_err(|error| format!("cannot query SQLite runtime log {}: {error}", path.display()))?;
     while let Some(row) = rows
         .next()
         .map_err(|error| format!("cannot read SQLite runtime log {}: {error}", path.display()))?
@@ -980,16 +898,8 @@ fn read_sqlite(
             continue;
         }
         result.row_count += 1;
-        result.first_ts = Some(
-            result
-                .first_ts
-                .map_or(timestamp, |value| value.min(timestamp)),
-        );
-        result.last_ts = Some(
-            result
-                .last_ts
-                .map_or(timestamp, |value| value.max(timestamp)),
-        );
+        result.first_ts = Some(result.first_ts.map_or(timestamp, |value| value.min(timestamp)));
+        result.last_ts = Some(result.last_ts.map_or(timestamp, |value| value.max(timestamp)));
         if let Some(estimated_bytes) = sqlite_integer(row, 4)? {
             result.estimated_bytes += BigInt::from(estimated_bytes);
         }
@@ -1018,9 +928,7 @@ fn read_sqlite(
         if let Some(captures) = post_sampling_regex().captures(&body) {
             update_token_turn(&mut turns, &body, timestamp, &captures)?;
         } else if let Some(captures) = turn_id_regex().captures(&body) {
-            result
-                .tools
-                .increment(&format!("post_sampling_unparsed:{}", &captures["turn_id"]));
+            result.tools.increment(&format!("post_sampling_unparsed:{}", &captures["turn_id"]));
         }
     }
     result.token_turns = turns.into_values().collect();
@@ -1028,9 +936,7 @@ fn read_sqlite(
         (left.timestamp, &left.turn_id).cmp(&(right.timestamp, &right.turn_id))
     });
     if result.token_turns.len() > MAX_TURN_ITEMS {
-        result
-            .token_turns
-            .drain(..result.token_turns.len() - MAX_TURN_ITEMS);
+        result.token_turns.drain(..result.token_turns.len() - MAX_TURN_ITEMS);
     }
     Ok(result)
 }
@@ -1151,25 +1057,16 @@ fn read_sqlite_thread_ids(
     if cutoff.is_some() {
         query.push_str(" AND ts >= ?");
     }
-    let mut statement = connection.prepare(&query).map_err(|error| {
-        format!(
-            "cannot query SQLite runtime log {}: {error}",
-            path.display()
-        )
-    })?;
+    let mut statement = connection
+        .prepare(&query)
+        .map_err(|error| format!("cannot query SQLite runtime log {}: {error}", path.display()))?;
     let mut rows = if let Some(cutoff) = cutoff {
         statement.query([cutoff]).map_err(|error| {
-            format!(
-                "cannot query SQLite runtime log {}: {error}",
-                path.display()
-            )
+            format!("cannot query SQLite runtime log {}: {error}", path.display())
         })?
     } else {
         statement.query([]).map_err(|error| {
-            format!(
-                "cannot query SQLite runtime log {}: {error}",
-                path.display()
-            )
+            format!("cannot query SQLite runtime log {}: {error}", path.display())
         })?
     };
     let mut thread_ids = BTreeSet::new();
@@ -1290,11 +1187,8 @@ fn discover_thread_ids(
 }
 
 fn read_sessions(paths: &[PathBuf]) -> Result<SessionSummary, String> {
-    let mut summary = SessionSummary {
-        file_count: 0,
-        token_event_count: 0,
-        total_tokens: BigInt::from(0_u8),
-    };
+    let mut summary =
+        SessionSummary { file_count: 0, token_event_count: 0, total_tokens: BigInt::from(0_u8) };
     for path in paths {
         let mut file_events = 0_usize;
         let mut last_total = BigInt::from(0_u8);
@@ -1412,9 +1306,7 @@ fn summary_payload(
     let live_total_usage_tokens = sqlite_summary
         .token_turns
         .iter()
-        .fold(BigInt::from(0_u8), |sum, turn| {
-            sum + &turn.total_usage_tokens
-        });
+        .fold(BigInt::from(0_u8), |sum, turn| sum + &turn.total_usage_tokens);
     let latest_turn = sqlite_summary.token_turns.last();
     let recorded_at = utc_now();
     let source_repo_key = repo_log_key(source_root, &source_identity_environment())

@@ -36,14 +36,8 @@ fn git(root: &Path, args: &[&str]) -> Output {
 fn init_repository(root: &Path) {
     fs::create_dir_all(root).expect("create repository");
     assert!(git(root, &["init", "-q"]).status.success());
-    assert!(git(root, &["config", "user.name", "Artifact Test"])
-        .status
-        .success());
-    assert!(
-        git(root, &["config", "user.email", "artifact@example.invalid"])
-            .status
-            .success()
-    );
+    assert!(git(root, &["config", "user.name", "Artifact Test"]).status.success());
+    assert!(git(root, &["config", "user.email", "artifact@example.invalid"]).status.success());
     let owner = root.join("tools/runtime/dispatch/agent-canon/src/artifacts/artifact_identity.rs");
     fs::create_dir_all(owner.parent().unwrap()).expect("create artifact owner directory");
     fs::write(&owner, b"// committed fixture owner\n").expect("write owner fixture");
@@ -68,10 +62,7 @@ fn external_runtime_root_writes_atomically_and_rejects_source_escape() {
         .expect("publish external file");
 
     assert_eq!(target, runtime.join("tasks/run/receipt.json"));
-    assert_eq!(
-        fs::read(&target).expect("read published file"),
-        b"runtime\n"
-    );
+    assert_eq!(fs::read(&target).expect("read published file"), b"runtime\n");
     assert_eq!(fs::read(source.join("tracked.txt")).unwrap(), source_before);
     let mode_target = boundary
         .atomic_write_bytes(Path::new("tasks/run/mode.txt"), b"mode\n", 0o640)
@@ -80,20 +71,14 @@ fn external_runtime_root_writes_atomically_and_rejects_source_escape() {
     {
         use std::os::unix::fs::PermissionsExt;
         assert_eq!(
-            fs::metadata(mode_target)
-                .expect("stat mode fixture")
-                .permissions()
-                .mode()
-                & 0o777,
+            fs::metadata(mode_target).expect("stat mode fixture").permissions().mode() & 0o777,
             0o640
         );
     }
     #[cfg(not(unix))]
     let _ = mode_target;
     assert_eq!(
-        boundary
-            .digest(Path::new("tasks/run/receipt.json"))
-            .unwrap(),
+        boundary.digest(Path::new("tasks/run/receipt.json")).unwrap(),
         "fae9d8f386d67956867dedef7c89476199a4a25ee9ffe13560a6bfae7ae6c407"
     );
     assert!(boundary.resolve(Path::new("../outside/file")).is_err());
@@ -116,17 +101,14 @@ fn external_runtime_root_writes_atomically_and_rejects_source_escape() {
     boundary
         .append_bytes(Path::new("tasks/run/events.jsonl"), b"two\n", 0o600)
         .expect("append second receipt");
-    assert_eq!(
-        fs::read(runtime.join("tasks/run/events.jsonl")).unwrap(),
-        b"one\ntwo\n"
-    );
-    assert!(fs::read_dir(runtime.join("tasks/run"))
-        .expect("read artifact output directory")
-        .all(|entry| !entry
+    assert_eq!(fs::read(runtime.join("tasks/run/events.jsonl")).unwrap(), b"one\ntwo\n");
+    assert!(fs::read_dir(runtime.join("tasks/run")).expect("read artifact output directory").all(
+        |entry| !entry
             .expect("read artifact entry")
             .file_name()
             .to_string_lossy()
-            .ends_with(".tmp")));
+            .ends_with(".tmp")
+    ));
     #[cfg(unix)]
     {
         let outside = temp.path().join("outside");
@@ -178,47 +160,31 @@ fn spool_boundary_restricts_source_and_external_runtime_roots() {
         .expect("open external spool boundary");
 
     assert_eq!(spool.boundary().root(), root);
-    assert_eq!(
-        spool.boundary().resolve(Path::new("spool/events")),
-        Ok(root.join("spool/events"))
-    );
+    assert_eq!(spool.boundary().resolve(Path::new("spool/events")), Ok(root.join("spool/events")));
     assert_eq!(
         spool.boundary().resolve(Path::new("locks/archive.lock")),
         Ok(root.join("locks/archive.lock"))
     );
-    assert!(external
-        .boundary()
-        .resolve(Path::new("spool/events"))
-        .is_ok());
-    for path in [
-        "archive/report.json",
-        "reports/agents/run/report.md",
-        "tasks/request.json",
-    ] {
+    assert!(external.boundary().resolve(Path::new("spool/events")).is_ok());
+    for path in ["archive/report.json", "reports/agents/run/report.md", "tasks/request.json"] {
         assert!(spool.boundary().resolve(Path::new(path)).is_err());
         assert!(external.boundary().resolve(Path::new(path)).is_err());
     }
-    assert!(
-        RuntimeSpoolBoundary::for_source(&source, Some(&source.join("nested/.runtime")), true)
-            .is_err()
-    );
+    assert!(RuntimeSpoolBoundary::for_source(&source, Some(&source.join("nested/.runtime")), true)
+        .is_err());
     #[cfg(unix)]
     {
         fs::create_dir_all(root.join("spool")).expect("create spool directory");
         std::os::unix::fs::symlink(&outside, root.join("spool/escape"))
             .expect("create runtime symlink");
-        assert!(spool
-            .boundary()
-            .resolve(Path::new("spool/escape/receipt.json"))
-            .is_err());
+        assert!(spool.boundary().resolve(Path::new("spool/escape/receipt.json")).is_err());
         let alias_source = temp.path().join("aliased-source");
         fs::create_dir(&alias_source).unwrap();
         let source_runtime_link = alias_source.join(".runtime");
         std::os::unix::fs::symlink(&outside, &source_runtime_link)
             .expect("create source runtime alias");
-        assert!(
-            RuntimeSpoolBoundary::for_source(&alias_source, Some(&source_runtime_link), true).is_err()
-        );
+        assert!(RuntimeSpoolBoundary::for_source(&alias_source, Some(&source_runtime_link), true)
+            .is_err());
     }
 }
 
@@ -228,11 +194,8 @@ fn artifact_identity_replays_head_bytes_and_reads_untracked_files_safely() {
     let repo = temp.path().join("repo");
     init_repository(&repo);
     let original = b"committed bytes\n";
-    fs::write(
-        repo.join("tracked.md"),
-        b"working-tree replacement is ignored\n",
-    )
-    .expect("modify tracked file");
+    fs::write(repo.join("tracked.md"), b"working-tree replacement is ignored\n")
+        .expect("modify tracked file");
     let record = materialize_artifact_identity(&repo, Path::new("tracked.md"))
         .expect("materialize tracked identity");
     assert_eq!(record["source_binding"]["kind"], "git_commit_path");
@@ -246,10 +209,7 @@ fn artifact_identity_replays_head_bytes_and_reads_untracked_files_safely() {
     fs::write(&untracked, b"{\"ok\":true}\n").expect("write untracked artifact");
     let untracked_record =
         materialize_artifact_identity(&repo, &untracked).expect("materialize filesystem identity");
-    assert_eq!(
-        untracked_record["source_binding"]["kind"],
-        "filesystem_immutable"
-    );
+    assert_eq!(untracked_record["source_binding"]["kind"], "filesystem_immutable");
     assert!(verify_identity_record(&repo, &untracked_record).is_ok());
     #[cfg(unix)]
     {
@@ -257,16 +217,11 @@ fn artifact_identity_replays_head_bytes_and_reads_untracked_files_safely() {
         fs::write(&outside_file, b"outside bytes").expect("write outside fixture");
         std::os::unix::fs::symlink(&outside_file, repo.join("outside-link"))
             .expect("create external source link");
-        std::os::unix::fs::symlink(
-            temp.path().join("missing-outside"),
-            repo.join("dangling-link"),
-        )
-        .expect("create dangling external source link");
+        std::os::unix::fs::symlink(temp.path().join("missing-outside"), repo.join("dangling-link"))
+            .expect("create dangling external source link");
         for link in ["outside-link", "dangling-link"] {
             assert_eq!(
-                materialize_artifact_identity(&repo, Path::new(link))
-                    .unwrap_err()
-                    .code,
+                materialize_artifact_identity(&repo, Path::new(link)).unwrap_err().code,
                 "artifact_identity:path_outside_repository"
             );
         }
@@ -282,24 +237,13 @@ fn artifact_identity_replays_head_bytes_and_reads_untracked_files_safely() {
         .spawn()
         .expect("start independent Git blob oracle");
     let mut child = git_output;
-    child
-        .stdin
-        .take()
-        .unwrap()
-        .write_all(original)
-        .expect("write Git blob bytes");
+    child.stdin.take().unwrap().write_all(original).expect("write Git blob bytes");
     let git_output = child.wait_with_output().expect("wait for Git blob oracle");
     assert!(git_output.status.success());
-    assert_eq!(
-        String::from_utf8(git_output.stdout).unwrap().trim(),
-        git_blob_oid(original)
-    );
+    assert_eq!(String::from_utf8(git_output.stdout).unwrap().trim(), git_blob_oid(original));
 }
 
 fn hex_sha256(bytes: &[u8]) -> String {
     use sha2::{Digest, Sha256};
-    Sha256::digest(bytes)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
+    Sha256::digest(bytes).iter().map(|byte| format!("{byte:02x}")).collect()
 }

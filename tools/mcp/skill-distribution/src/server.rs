@@ -179,9 +179,7 @@ impl SkillMcpServer {
                 "snapshot_revision_required:continue this {operation} with snapshotRevision"
             )));
         }
-        self.state
-            .snapshot(source_revision, snapshot_revision)
-            .map_err(tool_error)
+        self.state.snapshot(source_revision, snapshot_revision).map_err(tool_error)
     }
 
     fn page(&self, input: PageInput, listing: Listing) -> CallToolResult {
@@ -218,24 +216,32 @@ impl SkillMcpServer {
         };
         let rows = match listing {
             Listing::Resources => range(snapshot.resources.len()).map(|selected| {
-                let items = snapshot.resources[selected].iter()
+                let items = snapshot.resources[selected]
+                    .iter()
                     .filter_map(|id| snapshot.document(id))
                     .map(|doc| resource_summary(&snapshot, doc));
                 ("resources", json!(items.collect::<Vec<_>>()))
             }),
             Listing::Skills => range(snapshot.skills.len()).map(|selected| {
-                let items = snapshot.skills[selected].iter().map(|skill| skill_summary(&snapshot, skill));
+                let items =
+                    snapshot.skills[selected].iter().map(|skill| skill_summary(&snapshot, skill));
                 ("skills", json!(items.collect::<Vec<_>>()))
             }),
             Listing::Search(raw) => {
                 let query = raw.trim().to_lowercase();
-                let matches = snapshot.skills.iter().filter(|skill| {
-                    skill.id.to_lowercase().contains(&query) || skill.purpose.to_lowercase().contains(&query)
-                }).collect::<Vec<_>>();
+                let matches = snapshot
+                    .skills
+                    .iter()
+                    .filter(|skill| {
+                        skill.id.to_lowercase().contains(&query)
+                            || skill.purpose.to_lowercase().contains(&query)
+                    })
+                    .collect::<Vec<_>>();
                 let selected = range(matches.len());
                 page["query"] = json!(raw);
                 selected.map(|selected| {
-                    let items = matches[selected].iter().map(|skill| skill_summary(&snapshot, skill));
+                    let items =
+                        matches[selected].iter().map(|skill| skill_summary(&snapshot, skill));
                     ("skills", json!(items.collect::<Vec<_>>()))
                 })
             }
@@ -259,11 +265,7 @@ impl SkillMcpServer {
             Ok(snapshot) => snapshot,
             Err(error) => return error,
         };
-        let Some(skill) = snapshot
-            .skills
-            .iter()
-            .find(|skill| skill.id == input.skill_id)
-        else {
+        let Some(skill) = snapshot.skills.iter().find(|skill| skill.id == input.skill_id) else {
             return tool_error(format!("skill_not_allowlisted:{}", input.skill_id));
         };
         let Some(document) = snapshot.document(&skill.canonical_resource_id) else {
@@ -326,7 +328,6 @@ impl SkillMcpServer {
             "body": chunk.text,
         }))
     }
-
 }
 
 #[tool_router]
@@ -398,16 +399,11 @@ impl SkillMcpServer {
 
 impl ServerHandler for SkillMcpServer {
     fn get_info(&self) -> ServerConfig {
-        ServerConfig::new(
-            ServerCapabilities::builder()
-                .enable_tools()
-                .enable_resources()
-                .build(),
-        )
-        .with_server_info(rmcp::model::Implementation::new(
-            "agent-canon-skill-mcp",
-            env!("CARGO_PKG_VERSION"),
-        ))
+        ServerConfig::new(ServerCapabilities::builder().enable_tools().enable_resources().build())
+            .with_server_info(rmcp::model::Implementation::new(
+                "agent-canon-skill-mcp",
+                env!("CARGO_PKG_VERSION"),
+            ))
     }
 
     fn list_tools(
@@ -423,9 +419,7 @@ impl ServerHandler for SkillMcpServer {
         request: CallToolRequestParams,
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
-        self.router
-            .call(ToolCallContext::new(self, request, context))
-            .await
+        self.router.call(ToolCallContext::new(self, request, context)).await
     }
 
     fn get_tool(&self, name: &str) -> Option<rmcp::model::Tool> {
@@ -457,9 +451,7 @@ impl ServerHandler for SkillMcpServer {
                 None,
             ));
         }
-        let end = start
-            .saturating_add(PAGE_SIZE as usize)
-            .min(snapshot.resources.len());
+        let end = start.saturating_add(PAGE_SIZE as usize).min(snapshot.resources.len());
         let resources = snapshot.resources[start..end]
             .iter()
             .filter_map(|id| snapshot.document(id))
@@ -633,9 +625,7 @@ fn encode_cursor(snapshot_revision: &str, offset: u64) -> String {
 }
 
 fn decode_cursor(value: &str) -> Result<ResourceCursor, String> {
-    let bytes = BASE64
-        .decode(value)
-        .map_err(|_| "resource cursor encoding invalid".to_owned())?;
+    let bytes = BASE64.decode(value).map_err(|_| "resource cursor encoding invalid".to_owned())?;
     let cursor: ResourceCursor =
         serde_json::from_slice(&bytes).map_err(|_| "resource cursor content invalid".to_owned())?;
     if !valid_snapshot_revision(&cursor.snapshot_revision) {

@@ -23,28 +23,15 @@ pub struct ExperimentIdentity {
 
 impl ExperimentIdentity {
     pub fn new(topic: &str, variant: &str, run_name: &str) -> Result<Self, String> {
-        for (value, field) in [
-            (topic, "topic"),
-            (variant, "variant"),
-            (run_name, "run_name"),
-        ] {
+        for (value, field) in [(topic, "topic"), (variant, "variant"), (run_name, "run_name")] {
             validate_segment(value, field)?;
         }
-        Ok(Self {
-            topic: topic.into(),
-            variant: variant.into(),
-            run_name: run_name.into(),
-        })
+        Ok(Self { topic: topic.into(), variant: variant.into(), run_name: run_name.into() })
     }
 
     pub fn from_value(value: &Value) -> Result<Self, String> {
-        let object = value
-            .as_object()
-            .ok_or("identity payload must be an object")?;
-        if ["topic", "variant", "run_name"]
-            .iter()
-            .any(|key| object.contains_key(*key))
-        {
+        let object = value.as_object().ok_or("identity payload must be an object")?;
+        if ["topic", "variant", "run_name"].iter().any(|key| object.contains_key(*key)) {
             return Err("identity fields must not be duplicated at top level".into());
         }
         let identity = object
@@ -62,9 +49,7 @@ impl ExperimentIdentity {
             return Err("identity schema must be agentcanon.experiment-run-identity/v2".into());
         }
         let segment = |key: &str| {
-            identity[key]
-                .as_str()
-                .ok_or_else(|| format!("{key} must be a non-empty string"))
+            identity[key].as_str().ok_or_else(|| format!("{key} must be a non-empty string"))
         };
         Self::new(segment("topic")?, segment("variant")?, segment("run_name")?)
     }
@@ -73,10 +58,7 @@ impl ExperimentIdentity {
         json!({"identity":{"schema":IDENTITY_SCHEMA,"topic":self.topic,"variant":self.variant,"run_name":self.run_name}})
     }
     pub fn result_relative_path(&self) -> PathBuf {
-        Path::new("experiments")
-            .join(&self.topic)
-            .join("result")
-            .join(&self.run_name)
+        Path::new("experiments").join(&self.topic).join("result").join(&self.run_name)
     }
     pub fn raw_relative_path(&self) -> PathBuf {
         self.result_relative_path().join("raw")
@@ -120,10 +102,7 @@ pub fn identity_from_json(value: &JsonValue) -> Result<ExperimentIdentity, Strin
     if !matches!(value, JsonValue::Object(_)) {
         return Err("identity payload must be an object".into());
     }
-    if ["topic", "variant", "run_name"]
-        .iter()
-        .any(|field| json_field(value, field).is_some())
-    {
+    if ["topic", "variant", "run_name"].iter().any(|field| json_field(value, field).is_some()) {
         return Err("identity fields must not be duplicated at top level".into());
     }
     let identity =
@@ -140,10 +119,7 @@ pub fn validate_segment(value: &str, field: &str) -> Result<(), String> {
     if matches!(value, "." | "..") {
         return Err(format!("{field} must not be . or .."));
     }
-    if value
-        .chars()
-        .any(|character| matches!(character, '/' | '\\' | '\0'))
-    {
+    if value.chars().any(|character| matches!(character, '/' | '\\' | '\0')) {
         return Err(format!("{field} must not contain a path separator or NUL"));
     }
     if value.chars().any(is_python_whitespace) {
@@ -154,9 +130,7 @@ pub fn validate_segment(value: &str, field: &str) -> Result<(), String> {
         return Err(format!("{field} must not change under normalization"));
     }
     let mut characters = value.chars();
-    let valid_first = characters
-        .next()
-        .is_some_and(|character| character.is_ascii_alphanumeric());
+    let valid_first = characters.next().is_some_and(|character| character.is_ascii_alphanumeric());
     if !valid_first
         || !characters.all(|character| {
             character.is_ascii_alphanumeric() || matches!(character, '.' | '_' | '-')
@@ -194,10 +168,7 @@ mod tests {
     #[test]
     fn identity_segments_reject_traversal_separators_whitespace_and_normalization() {
         for value in ["", ".", "..", "a/b", "a\\b", "a b", "a\0b", "Ａ"] {
-            assert!(
-                ExperimentIdentity::new(value, "formal", "run").is_err(),
-                "{value:?}"
-            );
+            assert!(ExperimentIdentity::new(value, "formal", "run").is_err(), "{value:?}");
         }
     }
 
@@ -221,9 +192,7 @@ mod tests {
 
     #[test]
     fn identity_payload_rejects_top_level_duplicates() {
-        let mut value = ExperimentIdentity::new("demo", "formal", "run-a")
-            .unwrap()
-            .to_value();
+        let mut value = ExperimentIdentity::new("demo", "formal", "run-a").unwrap().to_value();
         value["topic"] = json!("demo");
         assert!(ExperimentIdentity::from_value(&value).is_err());
     }

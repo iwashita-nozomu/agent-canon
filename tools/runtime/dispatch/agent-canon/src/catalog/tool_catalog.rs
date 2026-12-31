@@ -68,18 +68,11 @@ impl Finding {
         path: impl Into<String>,
         detail: impl Into<String>,
     ) -> Self {
-        Self {
-            check: check.into(),
-            path: path.into(),
-            detail: detail.into(),
-        }
+        Self { check: check.into(), path: path.into(), detail: detail.into() }
     }
 
     pub fn render(&self) -> String {
-        format!(
-            "TOOL_CATALOG_FINDING={}:{}:{}",
-            self.check, self.path, self.detail
-        )
+        format!("TOOL_CATALOG_FINDING={}:{}:{}", self.check, self.path, self.detail)
     }
 }
 
@@ -204,9 +197,7 @@ fn has_non_string_key(mapping: &Yaml, key: &str) -> bool {
 
 pub fn resolve_repo_path(root: &Path, relative_path: &str, source_root: Option<&Path>) -> PathBuf {
     if let Some(source_root) = source_root {
-        let source_root = source_root
-            .canonicalize()
-            .unwrap_or_else(|_| source_root.to_path_buf());
+        let source_root = source_root.canonicalize().unwrap_or_else(|_| source_root.to_path_buf());
         return source_root.join(relative_path);
     }
     let root_path = root.join(relative_path);
@@ -223,44 +214,25 @@ pub fn resolve_repo_path(root: &Path, relative_path: &str, source_root: Option<&
 
 fn load_catalog(path: &Path) -> (Option<Yaml>, Vec<Finding>) {
     if !path.is_file() {
-        return (
-            None,
-            vec![Finding::new("catalog", CATALOG_PATH, "missing-file")],
-        );
+        return (None, vec![Finding::new("catalog", CATALOG_PATH, "missing-file")]);
     }
     let text = match fs::read_to_string(path) {
         Ok(text) => text,
-        Err(_) => {
-            return (
-                None,
-                vec![Finding::new("catalog", CATALOG_PATH, "read-failed")],
-            )
-        }
+        Err(_) => return (None, vec![Finding::new("catalog", CATALOG_PATH, "read-failed")]),
     };
     match YamlLoader::load_from_str(&text) {
-        Ok(documents) if documents.len() > 1 => (
-            None,
-            vec![Finding::new("catalog", CATALOG_PATH, "yaml-parse-failed")],
-        ),
+        Ok(documents) if documents.len() > 1 => {
+            (None, vec![Finding::new("catalog", CATALOG_PATH, "yaml-parse-failed")])
+        }
         Ok(mut documents) => {
             let data = documents.pop().unwrap_or(Yaml::Null);
             if as_mapping(&data).is_none() {
-                (
-                    None,
-                    vec![Finding::new(
-                        "catalog",
-                        CATALOG_PATH,
-                        "must-parse-as-mapping",
-                    )],
-                )
+                (None, vec![Finding::new("catalog", CATALOG_PATH, "must-parse-as-mapping")])
             } else {
                 (Some(data), Vec::new())
             }
         }
-        Err(_) => (
-            None,
-            vec![Finding::new("catalog", CATALOG_PATH, "yaml-parse-failed")],
-        ),
+        Err(_) => (None, vec![Finding::new("catalog", CATALOG_PATH, "yaml-parse-failed")]),
     }
 }
 
@@ -269,18 +241,11 @@ fn allowed_values(data: &Yaml, key: &str) -> BTreeSet<String> {
 }
 
 fn entry_path(entry: &Yaml) -> String {
-    mapping_value(entry, "path")
-        .and_then(Yaml::as_str)
-        .unwrap_or("<missing-path>")
-        .to_owned()
+    mapping_value(entry, "path").and_then(Yaml::as_str).unwrap_or("<missing-path>").to_owned()
 }
 
 fn entry_summary(entry: &Yaml) -> String {
-    mapping_value(entry, "summary")
-        .and_then(Yaml::as_str)
-        .map(str::trim)
-        .unwrap_or("")
-        .to_owned()
+    mapping_value(entry, "summary").and_then(Yaml::as_str).map(str::trim).unwrap_or("").to_owned()
 }
 
 fn family_default<'a>(family_defaults: &'a Yaml, family: &str) -> Option<&'a Yaml> {
@@ -289,9 +254,7 @@ fn family_default<'a>(family_defaults: &'a Yaml, family: &str) -> Option<&'a Yam
 
 fn catalog_row(entry: &Yaml, family_defaults: &Yaml) -> CatalogRow {
     let wiring = mapping_value(entry, "default_wiring").unwrap_or(&Yaml::Null);
-    let family = mapping_value(entry, "family")
-        .and_then(Yaml::as_str)
-        .unwrap_or("<missing>");
+    let family = mapping_value(entry, "family").and_then(Yaml::as_str).unwrap_or("<missing>");
     CatalogRow {
         tool_id: mapping_value(entry, "id")
             .and_then(Yaml::as_str)
@@ -300,10 +263,7 @@ fn catalog_row(entry: &Yaml, family_defaults: &Yaml) -> CatalogRow {
         path: entry_path(entry),
         summary: entry_summary(entry),
         family: family.to_owned(),
-        role: mapping_value(entry, "role")
-            .and_then(Yaml::as_str)
-            .unwrap_or("<missing>")
-            .to_owned(),
+        role: mapping_value(entry, "role").and_then(Yaml::as_str).unwrap_or("<missing>").to_owned(),
         status: mapping_value(entry, "status")
             .and_then(Yaml::as_str)
             .unwrap_or("<missing>")
@@ -312,9 +272,7 @@ fn catalog_row(entry: &Yaml, family_defaults: &Yaml) -> CatalogRow {
             .unwrap_or_else(|| "<missing>".to_owned()),
         placement: inherited_string(entry, family_defaults, "placement")
             .unwrap_or_else(|| "<missing>".to_owned()),
-        command: mapping_value(entry, "command")
-            .and_then(Yaml::as_str)
-            .map(str::to_owned),
+        command: mapping_value(entry, "command").and_then(Yaml::as_str).map(str::to_owned),
         writes: mapping_value(entry, "writes").and_then(Yaml::as_bool) == Some(true),
         ci: bool_from_mapping(wiring, "ci"),
         pr_check: bool_from_mapping(wiring, "pr_check"),
@@ -366,30 +324,20 @@ fn check_entry(context: &EntryValidationContext<'_>, entry: &Yaml) -> Vec<Findin
         findings.push(Finding::new("entry", &path, "invalid-audience"));
     } else if audience.is_none() {
         findings.push(Finding::new("entry", &path, "missing-audience"));
-    } else if !context
-        .audiences
-        .contains(audience.as_deref().unwrap_or_default())
-    {
+    } else if !context.audiences.contains(audience.as_deref().unwrap_or_default()) {
         findings.push(Finding::new("entry", &path, "invalid-audience"));
     }
     if has_non_string_key(entry, "placement") {
         findings.push(Finding::new("entry", &path, "invalid-placement"));
     } else if placement.is_none() {
         findings.push(Finding::new("entry", &path, "missing-placement"));
-    } else if !context
-        .placements
-        .contains(placement.as_deref().unwrap_or_default())
-    {
+    } else if !context.placements.contains(placement.as_deref().unwrap_or_default()) {
         findings.push(Finding::new("entry", &path, "invalid-placement"));
     }
     if status == Some("compatibility_wrapper")
         && placement.as_deref() != Some("compatibility_wrapper")
     {
-        findings.push(Finding::new(
-            "entry",
-            &path,
-            "compatibility-wrapper-placement-required",
-        ));
+        findings.push(Finding::new("entry", &path, "compatibility-wrapper-placement-required"));
     }
     if entry_summary(entry).is_empty() {
         findings.push(Finding::new("entry", &path, "missing-summary"));
@@ -456,11 +404,7 @@ fn check_default_wiring(root: &Path, entries: &[&Yaml]) -> Vec<Finding> {
     };
     for path in referenced {
         if !catalog_paths.contains(&path) {
-            findings.push(Finding::new(
-                "default_wiring",
-                &path,
-                "uncataloged-tool-reference",
-            ));
+            findings.push(Finding::new("default_wiring", &path, "uncataloged-tool-reference"));
         }
     }
     findings
@@ -508,22 +452,14 @@ fn item_string(item: Option<&Item>) -> Option<&str> {
 fn tool_doc_entries(document: &DocumentMut) -> Option<Vec<ToolDocEntry>> {
     let item = document.get("tool")?;
     if let Some(tables) = item.as_array_of_tables() {
-        return Some(
-            tables
-                .iter()
-                .map(|table| tool_doc_from_table(table))
-                .collect(),
-        );
+        return Some(tables.iter().map(|table| tool_doc_from_table(table)).collect());
     }
     let array = item.as_array()?;
     Some(
         array
             .iter()
             .map(|value| {
-                value
-                    .as_inline_table()
-                    .map(|table| tool_doc_from_table(table))
-                    .unwrap_or_default()
+                value.as_inline_table().map(|table| tool_doc_from_table(table)).unwrap_or_default()
             })
             .collect(),
     )
@@ -543,64 +479,38 @@ fn tool_doc_from_table(table: &dyn TableLike) -> ToolDocEntry {
 fn load_tool_docs(root: &Path) -> (Vec<ToolDocEntry>, Vec<Finding>) {
     let path = resolve_repo_path(root, TOOL_DOCS_PATH, None);
     if !path.is_file() {
-        return (
-            Vec::new(),
-            vec![Finding::new("tool_docs", TOOL_DOCS_PATH, "missing-file")],
-        );
+        return (Vec::new(), vec![Finding::new("tool_docs", TOOL_DOCS_PATH, "missing-file")]);
     }
     let text = match fs::read_to_string(path) {
         Ok(text) => text,
         Err(_) => {
-            return (
-                Vec::new(),
-                vec![Finding::new("tool_docs", TOOL_DOCS_PATH, "read-failed")],
-            )
+            return (Vec::new(), vec![Finding::new("tool_docs", TOOL_DOCS_PATH, "read-failed")])
         }
     };
     let document = match text.parse::<DocumentMut>() {
         Ok(document) => document,
         Err(_) => {
-            return (
-                Vec::new(),
-                vec![Finding::new("tool_docs", TOOL_DOCS_PATH, "invalid-toml")],
-            )
+            return (Vec::new(), vec![Finding::new("tool_docs", TOOL_DOCS_PATH, "invalid-toml")])
         }
     };
     if item_string(document.get("catalog_kind")) != Some("agent_canon_tool_docs") {
         return (
             Vec::new(),
-            vec![Finding::new(
-                "tool_docs",
-                TOOL_DOCS_PATH,
-                "invalid-catalog-kind",
-            )],
+            vec![Finding::new("tool_docs", TOOL_DOCS_PATH, "invalid-catalog-kind")],
         );
     }
     let classifications = document
         .get("classification_values")
         .and_then(Item::as_array)
-        .map(|array| {
-            array
-                .iter()
-                .filter_map(|value| value.as_str())
-                .collect::<BTreeSet<_>>()
-        })
+        .map(|array| array.iter().filter_map(|value| value.as_str()).collect::<BTreeSet<_>>())
         .unwrap_or_default();
     let expected: BTreeSet<&str> = TOOL_CLASSIFICATIONS.into_iter().collect();
     let mut findings = Vec::new();
     if classifications != expected {
-        findings.push(Finding::new(
-            "tool_docs",
-            TOOL_DOCS_PATH,
-            "invalid-classification-values",
-        ));
+        findings.push(Finding::new("tool_docs", TOOL_DOCS_PATH, "invalid-classification-values"));
     }
     let Some(entries) = tool_doc_entries(&document) else {
-        findings.push(Finding::new(
-            "tool_docs",
-            TOOL_DOCS_PATH,
-            "missing-tool-list",
-        ));
+        findings.push(Finding::new("tool_docs", TOOL_DOCS_PATH, "missing-tool-list"));
         return (Vec::new(), findings);
     };
     let entries = entries
@@ -609,11 +519,7 @@ fn load_tool_docs(root: &Path) -> (Vec<ToolDocEntry>, Vec<Finding>) {
             if entry.is_mapping {
                 Some(entry)
             } else {
-                findings.push(Finding::new(
-                    "tool_docs",
-                    TOOL_DOCS_PATH,
-                    "tool-entry-not-mapping",
-                ));
+                findings.push(Finding::new("tool_docs", TOOL_DOCS_PATH, "tool-entry-not-mapping"));
                 None
             }
         })
@@ -636,11 +542,7 @@ pub fn check_tool_docs_manifest(root: &Path, catalog_entries: &[&Yaml]) -> Vec<F
     let mut documented_ids = BTreeSet::new();
     for entry in &doc_entries {
         let (Some(id), Some(tool), Some(doc)) = (&entry.id, &entry.tool, &entry.doc) else {
-            findings.push(Finding::new(
-                "tool_docs",
-                TOOL_DOCS_PATH,
-                "missing-id-tool-or-doc",
-            ));
+            findings.push(Finding::new("tool_docs", TOOL_DOCS_PATH, "missing-id-tool-or-doc"));
             continue;
         };
         if !entry
@@ -673,11 +575,7 @@ pub fn check_tool_docs_manifest(root: &Path, catalog_entries: &[&Yaml]) -> Vec<F
         }
         documented_ids.insert(id.clone());
         let Some(catalog_entry) = catalog_entry else {
-            findings.push(Finding::new(
-                "tool_docs",
-                tool,
-                format!("missing-catalog-id:{id}"),
-            ));
+            findings.push(Finding::new("tool_docs", tool, format!("missing-catalog-id:{id}")));
             continue;
         };
         if mapping_value(catalog_entry, "path").and_then(Yaml::as_str) != Some(tool.as_str()) {
@@ -697,11 +595,7 @@ pub fn check_tool_docs_manifest(root: &Path, catalog_entries: &[&Yaml]) -> Vec<F
             findings.push(Finding::new("tool_docs", doc, "tool-doc-name-mismatch"));
         }
         if !string_list(mapping_value(catalog_entry, "docs")).contains(doc) {
-            findings.push(Finding::new(
-                "tool_docs",
-                tool,
-                format!("catalog-doc-missing:{doc}"),
-            ));
+            findings.push(Finding::new("tool_docs", tool, format!("catalog-doc-missing:{doc}")));
         }
     }
     let mut catalog_public_ids = BTreeSet::new();
@@ -711,10 +605,7 @@ pub fn check_tool_docs_manifest(root: &Path, catalog_entries: &[&Yaml]) -> Vec<F
         }
     }
     for id in documented_public_ids.difference(&catalog_public_ids) {
-        let tool = documented_public_tools
-            .get(id)
-            .map(String::as_str)
-            .unwrap_or("");
+        let tool = documented_public_tools.get(id).map(String::as_str).unwrap_or("");
         let detail = if !catalog_by_id.contains_key(id) {
             format!("missing-catalog-entry:{id}:{tool}")
         } else {
@@ -736,14 +627,8 @@ pub fn check_tool_docs_manifest(root: &Path, catalog_entries: &[&Yaml]) -> Vec<F
 
 pub fn tool_doc_name_matches(tool: &str, doc: &str) -> bool {
     let tool_path = Path::new(tool);
-    let doc_stem = Path::new(doc)
-        .file_stem()
-        .and_then(|value| value.to_str())
-        .unwrap_or("");
-    let tool_name = tool_path
-        .file_name()
-        .and_then(|value| value.to_str())
-        .unwrap_or("");
+    let doc_stem = Path::new(doc).file_stem().and_then(|value| value.to_str()).unwrap_or("");
+    let tool_name = tool_path.file_name().and_then(|value| value.to_str()).unwrap_or("");
     if tool_name == "mod.rs" {
         let owner = tool_path
             .parent()
@@ -760,14 +645,9 @@ pub fn validate_catalog(root: &Path) -> CatalogReport {
     let root = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
     let (data, mut findings) = load_catalog(&resolve_repo_path(&root, CATALOG_PATH, None));
     let Some(data) = data else {
-        return CatalogReport {
-            findings,
-            entries: Vec::new(),
-        };
+        return CatalogReport { findings, entries: Vec::new() };
     };
-    let family_defaults = mapping_value(&data, "families")
-        .cloned()
-        .unwrap_or(Yaml::Null);
+    let family_defaults = mapping_value(&data, "families").cloned().unwrap_or(Yaml::Null);
     let families: BTreeSet<String> = as_mapping(&family_defaults)
         .unwrap_or_default()
         .into_iter()
@@ -784,28 +664,16 @@ pub fn validate_catalog(root: &Path) -> CatalogReport {
         findings.push(Finding::new("catalog", CATALOG_PATH, "missing-families"));
     }
     if statuses.is_empty() {
-        findings.push(Finding::new(
-            "catalog",
-            CATALOG_PATH,
-            "missing-status-values",
-        ));
+        findings.push(Finding::new("catalog", CATALOG_PATH, "missing-status-values"));
     }
     if roles.is_empty() {
         findings.push(Finding::new("catalog", CATALOG_PATH, "missing-role-values"));
     }
     if audiences.is_empty() {
-        findings.push(Finding::new(
-            "catalog",
-            CATALOG_PATH,
-            "missing-audience-values",
-        ));
+        findings.push(Finding::new("catalog", CATALOG_PATH, "missing-audience-values"));
     }
     if placements.is_empty() {
-        findings.push(Finding::new(
-            "catalog",
-            CATALOG_PATH,
-            "missing-placement-values",
-        ));
+        findings.push(Finding::new("catalog", CATALOG_PATH, "missing-placement-values"));
     }
     for (family_name, family_info) in as_mapping(&family_defaults).unwrap_or_default() {
         let audience = inherited_string(family_info, &Yaml::Null, "audience");
@@ -835,15 +703,8 @@ pub fn validate_catalog(root: &Path) -> CatalogReport {
         family_defaults: &family_defaults,
     };
     let Some(raw_entries) = mapping_value(&data, "entries").and_then(Yaml::as_vec) else {
-        findings.push(Finding::new(
-            "catalog",
-            CATALOG_PATH,
-            "entries-must-be-list",
-        ));
-        return CatalogReport {
-            findings,
-            entries: Vec::new(),
-        };
+        findings.push(Finding::new("catalog", CATALOG_PATH, "entries-must-be-list"));
+        return CatalogReport { findings, entries: Vec::new() };
     };
     let mut entries = Vec::new();
     let mut rows = Vec::new();
@@ -858,9 +719,7 @@ pub fn validate_catalog(root: &Path) -> CatalogReport {
             continue;
         }
         entries.push(raw_entry);
-        let family = mapping_value(raw_entry, "family")
-            .and_then(Yaml::as_str)
-            .unwrap_or("");
+        let family = mapping_value(raw_entry, "family").and_then(Yaml::as_str).unwrap_or("");
         let defaults = family_default(&family_defaults, family).unwrap_or(&Yaml::Null);
         rows.push(catalog_row(raw_entry, defaults));
         if let Some(id) = mapping_value(raw_entry, "id").and_then(Yaml::as_str) {
@@ -880,10 +739,7 @@ pub fn validate_catalog(root: &Path) -> CatalogReport {
     findings.sort_by(|left, right| {
         (&left.check, &left.path, &left.detail).cmp(&(&right.check, &right.path, &right.detail))
     });
-    CatalogReport {
-        findings,
-        entries: rows,
-    }
+    CatalogReport { findings, entries: rows }
 }
 
 fn advance_position(character: char, line: &mut usize, column: &mut usize) {
@@ -952,9 +808,7 @@ impl MarkedEventReceiver for IdMarkReceiver {
 pub fn yaml_id_spans(path: &str, text: &str) -> Result<Vec<(String, PublicSourceSpan)>, String> {
     let mut parser = Parser::new_from_str(text);
     let mut receiver = IdMarkReceiver::default();
-    parser
-        .load(&mut receiver, true)
-        .map_err(|error| error.to_string())?;
+    parser.load(&mut receiver, true).map_err(|error| error.to_string())?;
     if receiver.document_count > 1 {
         return Err("expected a single YAML document".to_owned());
     }
@@ -1056,26 +910,18 @@ fn scan_block_end(characters: &[char], start: usize, start_line: usize) -> usize
     if start_line == 0 || start_line > lines.len() {
         return start;
     }
-    let header_indent = lines[start_line - 1]
-        .iter()
-        .take_while(|character| **character == ' ')
-        .count();
+    let header_indent =
+        lines[start_line - 1].iter().take_while(|character| **character == ' ').count();
     let mut current_line = start_line;
     let mut last_end = start;
     while current_line < lines.len() {
         let line = lines[current_line];
-        let indent = line
-            .iter()
-            .take_while(|character| **character == ' ')
-            .count();
+        let indent = line.iter().take_while(|character| **character == ' ').count();
         let content = &line[indent..];
         if !content.is_empty() && indent <= header_indent {
             break;
         }
-        if let Some(last) = content
-            .iter()
-            .rposition(|character| !character.is_whitespace())
-        {
+        if let Some(last) = content.iter().rposition(|character| !character.is_whitespace()) {
             last_end = line_start_offset(&lines, current_line) + indent + last + 1;
         }
         current_line += 1;
@@ -1084,11 +930,7 @@ fn scan_block_end(characters: &[char], start: usize, start_line: usize) -> usize
 }
 
 fn line_start_offset(lines: &[&[char]], line_index: usize) -> usize {
-    lines
-        .iter()
-        .take(line_index)
-        .map(|line| line.len() + 1)
-        .sum()
+    lines.iter().take(line_index).map(|line| line.len() + 1).sum()
 }
 
 fn position_after(characters: &[char], start: usize, end: usize) -> (usize, usize) {
@@ -1112,10 +954,7 @@ fn yaml_document(text: &str) -> Result<Yaml, String> {
 }
 
 fn yaml_sequence(value: Option<&Yaml>) -> &[Yaml] {
-    value
-        .and_then(Yaml::as_vec)
-        .map(Vec::as_slice)
-        .unwrap_or(&[])
+    value.and_then(Yaml::as_vec).map(Vec::as_slice).unwrap_or(&[])
 }
 
 fn sort_findings(findings: &mut [Finding]) {
@@ -1131,7 +970,8 @@ fn append_public_surface_rows(
     text: &str,
 ) {
     let is_tool = path == CATALOG_PATH;
-    let (entries_key, kind) = if is_tool { ("entries", "tool") } else { ("skill_families", "skill") };
+    let (entries_key, kind) =
+        if is_tool { ("entries", "tool") } else { ("skill_families", "skill") };
     let document = match yaml_document(text) {
         Ok(document) => document,
         Err(error) => {
@@ -1205,18 +1045,12 @@ pub fn extract_public_surface(root: &Path) -> PublicSurfaceReport {
         }
     }
     rows.sort_by(|left, right| {
-        (
-            &left.kind,
-            &left.surface_id,
-            &left.source_span.path,
-            left.source_span.start_line,
-        )
-            .cmp(&(
-                &right.kind,
-                &right.surface_id,
-                &right.source_span.path,
-                right.source_span.start_line,
-            ))
+        (&left.kind, &left.surface_id, &left.source_span.path, left.source_span.start_line).cmp(&(
+            &right.kind,
+            &right.surface_id,
+            &right.source_span.path,
+            right.source_span.start_line,
+        ))
     });
     let mut seen = BTreeSet::new();
     for row in &rows {
@@ -1265,10 +1099,7 @@ pub fn render_json(report: &CatalogReport, public: Option<&PublicSurfaceReport>)
 
 enum CatalogCliArgs {
     Help,
-    Run {
-        root: PathBuf,
-        format: CatalogOutputFormat,
-    },
+    Run { root: PathBuf, format: CatalogOutputFormat },
     Error(String),
 }
 
@@ -1297,20 +1128,12 @@ fn parse_cli_args(args: &[String]) -> CatalogCliArgs {
             if value.starts_with('-') {
                 return CatalogCliArgs::Error("argument --root: expected one argument".to_owned());
             }
-            root = if value.is_empty() {
-                PathBuf::from(".")
-            } else {
-                PathBuf::from(value)
-            };
+            root = if value.is_empty() { PathBuf::from(".") } else { PathBuf::from(value) };
             index += 2;
             continue;
         }
         if let Some(value) = argument.strip_prefix("--root=") {
-            root = if value.is_empty() {
-                PathBuf::from(".")
-            } else {
-                PathBuf::from(value)
-            };
+            root = if value.is_empty() { PathBuf::from(".") } else { PathBuf::from(value) };
             index += 1;
             continue;
         }
@@ -1367,14 +1190,8 @@ fn write_cli_help<W: std::io::Write>(output: &mut W) -> std::io::Result<()> {
     writeln!(output, "Validate the structured AgentCanon tool catalog.")?;
     writeln!(output)?;
     writeln!(output, "options:")?;
-    writeln!(
-        output,
-        "  -h, --help            show this help message and exit"
-    )?;
-    writeln!(
-        output,
-        "  --root ROOT           Repository root. Defaults to cwd."
-    )?;
+    writeln!(output, "  -h, --help            show this help message and exit")?;
+    writeln!(output, "  --root ROOT           Repository root. Defaults to cwd.")?;
     writeln!(output, "  --format {{text,json}}")
 }
 
