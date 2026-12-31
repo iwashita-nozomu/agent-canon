@@ -35,7 +35,7 @@ credentials and user-controlled publication settings intact.
 For a perspective tree, use `/omm-scan` on the affected subtree. Align node
 IDs with child directories. Check nested nodes against the Markdown source.
 Keep viewer evaluation on trusted, isolated loopback fixtures because the
-viewer can render active content. See [provider evidence](../../tests/fixtures/visualization-provider-acceptance/README.md).
+viewer can render active content.
 
 ### UIGraph
 

@@ -75,7 +75,6 @@ protects = [
   "parent validation remains owned by the parent project",
 ]
 linked_rules = [
-  "documents/agent-canon/agent-canon-parent-repo-latest-checklist.md",
   "documents/agent-canon/agent-canon-update-route.md",
 ]
 

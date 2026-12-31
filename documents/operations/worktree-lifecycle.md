@@ -13,7 +13,7 @@ downstream design ../../agents/skills/git-workflow.md state and cleanup reader
 この文書は cleanup 判断と legacy scope の扱いをまとめます。削除コマンドは
 [標準 Git 手順](../rule/repository-topic-clone.md#クリーンアップ)に従います。
 
-## cleanup 前の確認
+## cleanup前の確認
 
 対象 path、branch、利用者、保存すべき commit と結果を確認します。
 [Git 状態の保全](BRANCH_SCOPE.md#git-状態の保全と整合性)に従い、利用中または所有不明の

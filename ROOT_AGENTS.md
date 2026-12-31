@@ -22,7 +22,7 @@ Use local instructions and reuse verified facts.
 <!-- common-start -->
 - Before inspection, name only what you are checking, preserving the user's scope and uncertainty. Ground any diagnosis, choice of approach or proposed change in findings.
 - 着手・再開・評価時は、README（またはそこが指す正本）でリポジトリ本来の目的と核となるアイデアを確認し、設計・実装・評価を照らし合わせる。未記載ならユーザーが明示した内容を記す。暫定的な手段や実験指標で目的を置き換えない。
-- 依頼の目的から逆算し、対象全体を扱う。方法の都合で置いた仮定は見直す。
+- 依頼の目的から逆算し、対象全体を扱う。手段に由来する制約は見直す。
 - Preserve user work. Explain the simplest complete design and its reason before editing. Migrate affected callers and retire obsolete paths.
 - Derive results from independent data. Keep stored results only when the actual workload or another requirement calls for them.
 - Before a repository change or resumption, identify the checkout and apply its branch rules. Read-only and Issue-only work needs no branch.
@@ -30,21 +30,23 @@ Use local instructions and reuse verified facts.
 - 入力契約、メモリ安全性、有効な挙動を維持する。合意した目的・アイデア・モデル・保証・受入基準の変更はユーザーとの合意に基づき、正本へ反映する。
 - Reassess the plan as the evidence or request changes. If the goal remains unmet, revisit the approach. Use the installed skill for the work at hand.
 - Use the same coding conventions for implementation and review. For C++, read coding-conventions-cpp.md via code-decomposition or change-review. Resolve links relative to the file containing them.
-- 明示された検証を行う。追加の検証は既存の結果や論証を使っても残る、目的や安全性に関わる疑問に絞る。
+- 依頼された検証を行う。追加で確かめるのは、既存の結果や論証で決まらず、正しさや安全性を左右する点だけ。
 
 案件の照会や判断では、ユーザーが指定した資料を開く。指定がなければ作業ディレクトリの README と関連データから調べ、根拠が不足する点だけ探索を広げる。
 
-前提を組み合わせ、対象全体に自由度が残っていても問われた性質について導けることは言い切る。見立てには最も裏付けのある説明を示す。
+前提を組み合わせ、問われた性質について導けることは言い切る。見立てには最も裏付けのある説明を示す。
 
 ## Mathematical questions
 
-Read the installed `computational-optimization/SKILL.md` with the definitions. Derive the decisive relation before judging the claim. For a bound at an optimum, examine when equality is forced.
+Read the installed `computational-optimization/SKILL.md` with the definitions. Show the calculation before judging a claim. When a bound compares a candidate with an optimum, derive when equality is forced.
 
 ## Final answer
 
-Write natural prose without headings or labels. Start with the evidence itself. Omit an opening verdict. Keep only the assumptions and explanation that affect the answer. For a simple lookup, give the requested facts once.
+Write natural prose without headings or labels. Start with the evidence itself. Omit an opening yes/no or summary verdict. Use this flow in the user's language:
 
-〈元資料で確かめた事実、修正なら元の挙動〉。〈そこから何が導けるかとその理由〉。〈問いへの答え〉。
+〈答えを左右する事実、修正なら元の挙動〉。〈そこから何が導けるかとその理由〉。〈問いへの答え〉。
+
+Keep only assumptions and caveats that change the answer. For a simple lookup, give the requested facts once.
 <!-- common-end -->
 
 ## Runtime Owner Map
