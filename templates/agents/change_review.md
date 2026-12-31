@@ -9,19 +9,10 @@ upstream design ../../documents/conventions/REVIEW_PROCESS.md review policy
 @dependency-end
 -->
 
-- Run ID: {{RUN_ID}}
-- Task: {{TASK}}
-- Owner: {{OWNER}}
-
-{{>review_contract}}
-
 ## Findings
 
-| Finding | Severity | Evidence | Required change or decision |
-| --- | --- | --- | --- |
+<Where the change affects a caller, and why it matters.>
 
 ## Decision
 
-- Outcome:
-- Accepted findings and response:
-- Follow-up:
+<What the findings mean for this revision.>

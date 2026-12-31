@@ -11,128 +11,70 @@ downstream design CONTAINER_OPERATIONS.md container operation policy
 @dependency-end
 -->
 
-この repository は AgentCanon の正本です。共通指示・workflow・skill・role・固有の検証契約とCLIを所有します。project の domain code、project の
-build/test、GitHub Issue/PR、GPU 実行は所有しません。AgentCanon は parent repository に
-vendor するものではなく、必要な作業時に明示的な development clone を作成して扱います。
+AgentCanon は複数のリポジトリで使う Codex の共通指示、スキル、担当別の設定と CLI を配布します。
+プロジェクト固有の設計や実行環境は各リポジトリで管理します。
 
-## 目的別の入口
+## Quick install
 
-順番に読む必要はありません。いま確認したいことから、担当する文書へ直接進みます。
+Bash、Git、curl と [ホスト用ツール](documents/runtime/bootstrap-runtime.md#what-is-installed-and-where)がある環境で、
+AgentCanon のチェックアウトから実行します。
 
-| 目的 | 正本 |
-| --- | --- |
-| 導入・実行 | [Quick install](#quick-install) |
-| 設計判断の原則 | [PHILOSOPHY.md](PHILOSOPHY.md) |
-| Codex に適用される指示 | [AGENTS.md](AGENTS.md) |
-| 担当が分かっている作業 | 担当文書、または指名されたスキル（例: [実験レビュー](agents/skills/experiment-review.md)） |
-| 担当が分からない作業 | [依頼全体の目的と影響](agents/skills/agent-orchestration.md#decision-order)から[担当スキル](agents/skills/README.md#task-skill-sets)を選ぶ |
-| ワークフローの構成を調べる | [Workflow contract owners](agents/TASK_WORKFLOWS.md#workflow-contract-owners) |
-| スキルの一覧・保守 | [Skill catalog](agents/skills/catalog.yaml)・[Skill source maintenance](agents/skills/README.md#updating-skills) |
-| 引き継ぎ・役割・成果物の契約 | [Communication](agents/COMMUNICATION_PROTOCOL.md)、[Subagents](agents/canonical/CODEX_SUBAGENTS.md)、[Artifact placement](agents/canonical/ARTIFACT_PLACEMENT.md) |
-| 設計・運用・ツールを調べる | [責務別の索引](documents/README.md) |
+```bash
+./bootstrap.sh --control-parent-root "$HOME" install
+```
 
-Codex は [AGENTS.md](AGENTS.md) と該当範囲の指示に従います。担当が既知なら
-[担当へ直接進むルール](agents/skills/agent-orchestration.md#owner-first-read-trace) のとおり、
-この README や一覧を回らず、選択した文書・登録済みスキルに進みます。
+個人導入では `~/.local/bin` を Codex の PATH に含めます。
+[更新と削除](documents/runtime/bootstrap-runtime.md#one-command-family)も同じ入口を使います。
+
+## Source and artifact boundary
+
+導入先の `~/.agents/skills` は `~/agent-canon/.codex/personal/skills` を、
+`~/.codex/agents/` の各設定は導入元の対応ファイルを参照します。
+共通指示は [ROOT_AGENTS.md](ROOT_AGENTS.md) から個人用設定の
+[`developer_instructions`](https://developers.openai.com/codex/config-reference/) に反映します。
+利用者が設定した指示と [プロジェクト指示の検索順](https://developers.openai.com/codex/guides/agents-md/)を優先します。
+
+ツールの書き込みは許可された範囲に限ります。ログや一時ファイルは外部の実行領域に置きます。
 
 ## Native CLI distribution
 
-The Rust agent-canon executable is the primary route for first-class CLI
-commands. Download the matching OS/architecture archive from
-[GitHub Releases](https://github.com/iwashita-nozomu/agent-canon/releases),
-verify its .sha256 sidecar, extract it, and add its bin/ directory to PATH:
+[GitHub Releases](https://github.com/iwashita-nozomu/agent-canon/releases) の配布物には
+Rust の実行ファイル、ライセンス、ビルド情報を収録しています。単体導入では対象環境のアーカイブを
+`.sha256` と照合して展開し、`bin/` を PATH に加えます。
+Linux の x86_64 と arm64 向けバイナリは Ubuntu 22.04（glibc 2.35）でビルドします。
 
-```bash
-tar -xzf agent-canon-<version>-<target>.tar.gz
-export PATH="$PWD/agent-canon-<version>-<target>/bin:$PATH"
-agent-canon --version
-agent-canon --help
-```
-
-The archive contains the executable, LICENSE, per-file checksums, and
-source/toolchain provenance. Running native Rust commands does not require an
-AgentCanon checkout, Cargo, or Docker. codex-config is an example of a
-standalone Rust operation; commands that call external tools keep their
-command-specific requirements.
-
-Linux GNU releases are built on Ubuntu 22.04 (glibc 2.35) for x86_64 and arm64.
-The build host selects the glibc symbol baseline, including weak references
-used by Rust's standard library. Building on that baseline keeps the published
-CLI usable on Ubuntu 22.04 and newer glibc environments.
-
-The archive supplies AgentCanon itself. Commands that invoke external CLIs need
-those providers on PATH in their owning environment. Bootstrap does not install
-or execute project providers.
-Ordinary Markdown uses the project's standard formatting and link tools.
-
-The host sync timer also updates the managed native installation at
-`~/.local/bin/agent-canon`, pointing into `~/.local/share/agent-canon/native/`.
-It selects the latest stable release, verifies the archives through the existing
-native package verifier, and atomically switches the link after the new CLI runs.
-The [bootstrap lifecycle](documents/runtime/bootstrap-runtime.md#install-source-transition)
-owns this automatic update.
-
-The source wrapper at `tools/bin/agent-canon` prefers a workspace build in
-`tools/target`, then a crate-local build or the installed CLI on PATH. A normal native CLI
-installation therefore also enables the source commands shown in this repository.
-Set AGENT_CANON_NATIVE_BIN to select a particular executable; that explicit
-selection takes precedence and is not replaced when it is unavailable.
-Native tools run directly in their owning environment. The catalog is a discovery index.
-
-Knowledge and feedback commands use the native executable to write and inspect
-the private spool. The native archive owner handles authorized body-free receipts; raw and private knowledge remain local.
+`agent-canon --help` でコマンドを確認できます。ソース版の [起動スクリプト](tools/bin/agent-canon) は
+`AGENT_CANON_NATIVE_BIN` の指定を優先し、通常はワークスペース、個別パッケージ、PATH の順に実行ファイルを探します。
 
 ### Native CLI CI/CD
 
-PR では対象変更のビルド・配布物を検証するだけで公開しません。
-`main` の更新では、検証済みの安定版を公開します。
-保守手順は [Native CLI release workflow](tools/README.md#native-cli-release-workflow) を参照してください。
+[リリース工程](tools/README.md#native-cli-release-workflow)は PR で対象環境のビルドを確認し、
+`main` の更新ごとに検証済みの配布物を公開します。[同期](documents/runtime/bootstrap-runtime.md#install-source-transition)で
+新版の起動を確認してから `~/.local/bin/agent-canon` の参照先を切り替えます。
 
 ## External Skills
 
-通常のBootstrapで登録済みの外部スキルをすべて導入・更新します。
-
-```bash
-bash bootstrap.sh --control-parent-root "$HOME" install
-bash bootstrap.sh --control-parent-root "$HOME" update
-```
-
-[配布元一覧](agents/skills/README.md#external-skill-installation-and-updates)。
-上流の本文は転載せず、対象Codexにリンクします。
+個人導入と更新は[登録済みの配布元](agents/skills/README.md#external-skill-installation-and-updates)のスキルを対象の Codex に接続します。
 
 ## Notionまとめプラグイン（任意）
 
-調査・文献・会話をNotionに整理する[スキル](plugins/notion-summary/skills/notion-summary/SKILL.md)と、
-公式Notion MCPの接続先を一緒に配布します。標準のAgentCanonプラグインや起動・同期には追加しません。
-
-既存のNotion接続で作業できる環境は、上記スキル本文を参照し、MCPを二重に追加しません。
-スキルと接続先をまとめて導入するときは、対象のCodexが使う `CODEX_HOME` で次を実行します。
-AgentCanonの分離起動を使う場合は、その起動用に用意した `codex-home/` を選びます。
+[Notionまとめ](plugins/notion-summary/skills/notion-summary/SKILL.md) と
+[公式 MCP の接続設定](https://developers.notion.com/guides/mcp/get-started-with-mcp#codex-chatgpt)を追加する場合は、
+利用する Codex の環境で次を実行します。
 
 ```bash
 codex plugin marketplace add iwashita-nozomu/agent-canon
 codex plugin add notion-summary@agent-canon-extras
 ```
 
-`plugin add` がない版では、対応版へ更新するか、ChatGPTデスクトップのCodexで
-Pluginsから `AgentCanon Extras` の `Notion Summary` を選びます。
-環境ごとに使うNotionアカウント・ワークスペースを承認してください。
-共有されるのは定義と指針であり、OAuth設定・トークン、ページや共有権限は同期しません。
-
-導入後、新しいセッションでスキルを選び、指定した既存ページを読み取れることを確認します。
-OAuthが必要な場合はクライアントの案内に従います。CLIで認証する場合のサーバー名は
-`codex mcp list` で確認します。この読み取り確認は書き込み権限を制限する設定ではありません。
-配布元の一覧を更新するには `codex plugin marketplace upgrade agent-canon-extras`、
-導入済みプラグインを外すには `codex plugin remove notion-summary@agent-canon-extras` を使います。
-
-[Codexのプラグイン配布](https://developers.openai.com/plugins/build/plugins) ·
-[Notion公式の接続手順](https://developers.notion.com/guides/mcp/get-started-with-mcp#codex-chatgpt)
+Notion アカウントの認可は環境ごとに行います。
+配布元の更新は `codex plugin marketplace upgrade agent-canon-extras`、
+削除は `codex plugin remove notion-summary@agent-canon-extras` です。
 
 ## Codex plugin distribution
 
-The `codex-user` profile exports a source-free plugin with its local references
-and LICENSE. Build it from an AgentCanon checkout with the native CLI and Git;
-the export and Codex registration do not require Docker:
+`codex-user` は指定したコミットから、スキルと参照文書を含む[プラグイン](https://developers.openai.com/plugins/build/plugins)を作ります。
+出力先にはソース外の新規または空のディレクトリを指定します。
 
 ```bash
 export AGENT_CANON_RUNTIME_ROOT="/path/outside-source/agent-canon-runtime"
@@ -144,126 +86,23 @@ codex plugin marketplace add "$BUNDLE"
 codex plugin add agent-canon@agent-canon-user-bundle
 ```
 
-The output must be missing or an empty regular directory. The package uses
-`.agents/plugins/marketplace.json`; registered skill names have the
-`agent-canon:` prefix. Export reads the selected commit. The plugin carries
-its projected skills, roles, guidance, and linked documentation and
-templates. Links to development resources point to the original commit.
-Plugin installation manages skills; optional agent/guidance projection remains separate. AgentCanon独自Hookは配布しません。既存の配布物を新しいbundleに更新し、旧Hookが残る場合は `/hooks` で配布元を確認してください。
-
-## Quick install
-
-Run this from an AgentCanon checkout with Bash, Git, curl and standard
-Unix utilities. Include `$HOME/.local/bin` on the Codex PATH.
-
-```bash
-./bootstrap.sh --control-parent-root "$HOME" install
-```
-
-Personal installation brings in the native CLI, [shared tools](documents/runtime/bootstrap-runtime.md#what-is-installed-and-where),
-skills, roles and Codex settings. It respects existing commands and hook preferences.
-Use `update` to refresh an installation. Project builds use the project's own environment.
-
-## Source and artifact boundary
-
-The AgentCanon source tree is read-only for analysis. A write-capable operation
-must name an exact target root, allowed paths, purpose, and receipt. Runtime
-logs, evals, dashboards, summaries, reports, temporary files, caches, Cargo
-targets, and SQLite state are external runtime artifacts and must not appear as
-implicit writes beneath the source checkout. This includes `__pycache__` and
-tool-generated report directories.
-
-
-When the explicit control root is `$HOME`, `install` and `update` also converge
-these user-facing links:
-
-```text
-~/.agents/skills               -> ~/agent-canon/.codex/personal/skills
-~/.codex/agents/<role>.toml   -> ~/agent-canon/.codex/agents/<role>.toml
-```
-
-The catalog-owned `~/agent-canon/.codex/personal/skills/` adapters are tracked
-in Git. A Git update refreshes them through the existing directory link.
-AgentCanon supplies the common section of `ROOT_AGENTS.md` through
-[`developer_instructions`](https://developers.openai.com/codex/config-reference/)
-in `~/.codex/config.toml`. The installer marks its default with `# AgentCanon`.
-Personal instructions in `~/.codex/AGENTS.md` stay in place, including symlinks.
-A custom `developer_instructions` value takes precedence.
-Codex uses `ROOT_AGENTS.md` as the default
-[project fallback](https://developers.openai.com/codex/guides/agents-md/) after
-`AGENTS.override.md` and `AGENTS.md`. A personal fallback list takes priority.
-[Custom agents](https://developers.openai.com/codex/subagents/) get role-specific
-skill guidance from `~/.codex/agents/*.toml` when selected.
-When the local bundle at `~/.runtime/agent-canon-plugin` is also enabled,
-既存の独自Hookを空の定義へ更新します。スキルはソースリンクから提供します。
+登録したスキルは `agent-canon:` で始まります。共通指示と[担当別の設定](https://developers.openai.com/codex/subagents/)は個人導入が扱います。
 
 ## Evaluation and archive
 
-Main CI runs the native evaluator directly and uploads its versioned evidence.
-The existing archive owner verifies the artifact and publishes it to
-[`agent-canon-log`](https://github.com/iwashita-nozomu/agent-canon-log).
-Report publication only after remote ref/tree/blob readback. Keep failed
-or undelivered evidence for retry. See [Runtime Log Archive](documents/runtime/runtime-log-archive.md).
-
-## Compatibility and tool routing
-
-Rust first-class commands keep their command names in the selected runtime.
-The Markdown tools use Pandoc, markdownlint-cli2 and Lychee as described in
-[Markdown execution](documents/design/formatting.md#markdown-execution).
-
-Use the project's installed Python, native CLI, Compose, or external utility directly.
-AgentCanon's catalog documents its own capabilities; it is not a command execution broker.
+`main` を対象に手動で起動した CI の Eval は[既存の配送経路](documents/runtime/runtime-log-archive.md)で
+[agent-canon-log](https://github.com/iwashita-nozomu/agent-canon-log) へ保存します。
 
 ## Repository layout
 
-| Directory | Responsibility |
+| 目的 | 入口 |
 | --- | --- |
-| [agents/](agents/) | Skills, workflows, roles, communication, and task contracts |
-| [documents/](documents/README.md) | Design, runtime, tool, and responsibility contracts |
-| [tools/](tools/README.md) | Host adapters, checkers, Python tools, and CLI wrappers |
-| [templates/](templates/README.md) | Source templates and their materialization boundaries |
-| [eval/](eval/README.md) | Evaluation definitions, implementations, and static fixtures |
-| `tools/runtime/dispatch/agent-canon/` | Compiled AgentCanon tools |
-| `tests/` | AgentCanon mechanism tests |
-| `bootstrap/` | Host installation and lifecycle used by `bootstrap.sh` |
-
-The default runtime root is intentionally limited to the bootstrap-owned
-ignored directory below the install checkout:
-
-```text
-<control-parent-root>/.runtime/
-  current-generation  rollback-generation  lifecycle.lock  mounts.toml
-  codex-home/  tasks/  spool/  archive/  container-runtime/
-  cache/       # bounded bootstrap cache; other artifacts remain external
-```
-
-For an AgentCanon edit from Template or another parent repository, use that
-parent's ignored repository-topic checkout at
-`<anchor>/workspace/<topic>/agent-canon`, selecting the lifecycle mode from the
-repository relationship. Do not add a submodule, vendor checkout, source symlink, or `notes/` /
-`tests/` projection to the parent. The parent owns project tests and the user
-workflow; AgentCanon owns only its shared guidance and native tooling.
-
-## Operations and validation
-
-Read [Container Operations](CONTAINER_OPERATIONS.md) before changing optional tool environments or the host adapter. Read
-[Runtime Profiles And Check Matrix](documents/runtime/runtime-profiles-and-check-matrix.md)
-to select checks by changed responsibility. Read
-[AgentCanon Update](agents/skills/agent-canon-update.md) for source branch,
-review, publication, and main readback.
-
-Issue ownership is explicit: [#841](https://github.com/iwashita-nozomu/agent-canon/issues/841)
-owns local bootstrap, shared runtime, source side-effect, and eval lifecycle;
-[#821](https://github.com/iwashita-nozomu/agent-canon/issues/821) owns prebuilt
-artifact build/distribution only. Do not use #821 as the lifecycle issue.
+| 基本方針と開発 | [設計原則](PHILOSOPHY.md)・[開発指示](AGENTS.md)・[更新の手引き](agents/skills/agent-canon-update.md) |
+| 作業の進め方 | [ワークフロー](agents/TASK_WORKFLOWS.md)・[担当と分担](agents/canonical/CODEX_SUBAGENTS.md) |
+| スキル | [用途別の一覧](agents/skills/README.md#task-skill-sets)・[カタログ](agents/skills/catalog.yaml)・[更新](agents/skills/README.md#updating-skills) |
+| 実装と検証 | [ツール](tools/README.md)・[検査](documents/runtime/runtime-profiles-and-check-matrix.md)・[Eval](eval/README.md) |
+| 設計と成果物 | [文書](documents/README.md)・[テンプレート](templates/README.md)・[保存先](agents/canonical/ARTIFACT_PLACEMENT.md) |
 
 ## License
 
-AgentCanon is licensed under Apache License 2.0. See [LICENSE](LICENSE) and
-[the licensing policy](documents/agent-canon/agent-canon-licensing-policy.md).
-`install` and `update` own the AgentCanon skills directory link beneath the
-explicit `<control-parent-root>/.agents` path, plus per-file agent and config
-links beneath `.codex`. The skills directory is replaced as one AgentCanon
-view; individual skills are not enumerated or expected-target checked. The
-global Codex config is one managed link to the ignored personal source;
-project-scoped hooks and settings remain project-owned.
+[Apache License 2.0](LICENSE) を適用します。[ライセンスの方針](documents/agent-canon/agent-canon-licensing-policy.md)を参照してください。

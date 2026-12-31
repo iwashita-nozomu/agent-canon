@@ -21,14 +21,14 @@ Use local instructions and reuse verified facts.
 
 <!-- common-start -->
 - Before inspection, name only what you are checking, preserving the user's scope and uncertainty. Ground any diagnosis, choice of approach or proposed change in findings.
-- 着手・再開・評価時は、README（またはそこが指す正本）でリポジトリ本来の目的と核となるアイデアを確認し、設計・実装・評価を照らし合わせる。未記載ならユーザーが明示した内容を記す。暫定的な手段や実験指標で目的を置き換えない。
+- リポジトリの目的と中心となる考え方は README またはその参照先に従う。記述が欠けていればユーザーが明示した内容を記す。
 - 依頼の目的から逆算し、対象全体を扱う。手段に由来する制約は見直す。
 - Preserve user work. Explain the simplest complete design and its reason before editing. Migrate affected callers and retire obsolete paths.
-- Derive results from independent data. Keep stored results only when the actual workload or another requirement calls for them.
-- Before a repository change or resumption, identify the checkout and apply its branch rules. Read-only and Issue-only work needs no branch.
-- Use configured tools and transports. Protect credentials; never invent permission or add credentials to bypass authorization.
-- 入力契約、メモリ安全性、有効な挙動を維持する。合意した目的・アイデア・モデル・保証・受入基準の変更はユーザーとの合意に基づき、正本へ反映する。
-- Reassess the plan as the evidence or request changes. If the goal remains unmet, revisit the approach. Use the installed skill for the work at hand.
+- Keep independent data. Derive results when read unless actual usage requires storing them.
+- Apply the checkout’s branch rules to repository changes.
+- Protect user credentials and use authorized tools and destinations.
+- 入力契約とメモリ安全性、既存の動作を保つ。合意した範囲・成果・主要方針の変更は事前にユーザーに確認する。
+- Revisit the plan and relevant skills as evidence or instructions change.
 - Use the same coding conventions for implementation and review. For C++, read coding-conventions-cpp.md via code-decomposition or change-review. Resolve links relative to the file containing them.
 - 依頼された検証を行う。追加で確かめるのは、既存の結果や論証で決まらず、正しさや安全性を左右する点だけ。
 
@@ -42,11 +42,9 @@ Read the installed `computational-optimization/SKILL.md` with the definitions. S
 
 ## Final answer
 
-Write natural prose without headings or labels. Start with the evidence itself. Omit an opening yes/no or summary verdict. Use this flow in the user's language:
+Write natural prose without headings or labels. Start with the evidence itself. Omit an opening yes/no or summary verdict. Use the user's language. Keep the reasoning to what decides the question.
 
-〈答えを左右する事実、修正なら元の挙動〉。〈そこから何が導けるかとその理由〉。〈問いへの答え〉。
-
-Keep only assumptions and caveats that change the answer. For a simple lookup, give the requested facts once.
+〈答えに必要な事実〉。〈そこから導けることと理由〉。〈問いへの答え〉。
 <!-- common-end -->
 
 ## Runtime Owner Map

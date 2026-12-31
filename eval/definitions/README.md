@@ -49,7 +49,7 @@ reports remain readable when present.
   checker requires `workflow_attribution_kind` to match its owner/context lists
   and `prompt_capture_status` to match redacted excerpt, digest, character-count,
   and truncation fields. Legacy behavior-shaped rows remain migration warnings,
-  not canonical evidence. See the [workflow monitoring event fields](../../templates/agents/workflow_monitoring.md).
+  with details in the [accumulation checker](../../tools/runtime/dispatch/agent-canon/src/eval_accumulation_check.rs).
 - **Synthetic behavior scenarios:** `scenarios.json` separates request inputs,
   fixture actions, and expected verdicts for a bounded calibration suite. The native tests perform fixture reads/writes in a temporary directory and
   derive hashes and state readbacks. No synthetic result is written into Eval. It checks fixed facts, readbacks, progress

@@ -9,19 +9,4 @@ upstream design ../../agents/skills/prose-reasoning-graph.md claim-support reaso
 @dependency-end
 -->
 
-- Run ID: {{RUN_ID}}
-- Task: {{TASK}}
-- Owner: {{OWNER}}
-
-{{>review_contract}}
-
-## Claim and evidence findings
-
-| Claim or section | Supporting source or evidence | Finding | Evidence reference |
-| --- | --- | --- | --- |
-
-## Decision
-
-- Outcome:
-- Rewrite targets:
-- Follow-up:
+<Identify the claim, link the supporting source, and explain any difference that changes its meaning.>

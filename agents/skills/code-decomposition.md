@@ -12,7 +12,7 @@ downstream design refactor-loop.md boundary decisions in structural refactoring
 
 ## Decide the boundary
 
-公開 API が返す結果と、そのために保存する情報を分けます。保存の要否は、実際の[利用頻度と計算量](../../documents/conventions/software-engineering-principles.md#workload-and-scale-before-mechanism)から判断します。例えば原稿を何度も編集し、完成時に一度印刷するなら、その場で版面を作れば済みます。編集のたびに版面を更新する処理と保管先は[まとめて除けます](refactor-loop.md#削減の判断)。毎回の表示に応答時間の保証があれば、その保証に必要な情報を保持します。
+公開 API が返す結果と、そのために保存する情報を分けます。保存の要否は、実際の[利用頻度と計算量](../../documents/conventions/software-engineering-principles.md#workload-and-scale-before-mechanism)から判断します。
 
 C++ の配置は[コーディング規約の「名前空間」](../../documents/conventions/coding-conventions-cpp.md#名前空間)に従います。
 

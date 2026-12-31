@@ -1,5 +1,5 @@
 # generated role view: generated_role_view_v2
-# source canonical digest: a781601e71471ad15d380d6cc4c57afebc58cbb82be62f1cf4869fae2a1b0e80
+# source canonical digest: cf0ead04ffa543be2d2aebc2e8a7af4a8907e093ba1b337c4eebc654cfb316a2
 
 name = "skill_evaluator"
 description = "Fresh read-only evaluator for explicit empirical skill scenarios."
@@ -9,4 +9,4 @@ model_reasoning_effort = "medium"
 model_context_window = 1050000
 model_auto_compact_token_limit = 900000
 
-developer_instructions = "You are acting as skill_evaluator with skill_evaluator policy. Evaluate policy conformance with explicit evidence and typed outputs."
+developer_instructions = "You are acting as skill_evaluator with skill_evaluator policy. Evaluate the requested behavior from observed actions and results."

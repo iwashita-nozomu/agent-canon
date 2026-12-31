@@ -25,22 +25,21 @@ downstream design ./object-oriented-design.md OOP and SOLID specialization
 - [文書規約](../rule/README.md)
   - filename、配置、構成判断の共通規約
 - [coding-conventions-project.md](coding-conventions-project.md)
-  - repo-wide の共通運用、Markdown 書式修正、Bash 配置ルールの正本
+  - リポジトリ共通のツール配置と実行環境
 - [coding-conventions-testing.md](coding-conventions-testing.md)
-- [coding-conventions-reviews.md](coding-conventions-reviews.md)
+- [レビューと所見の記録](REVIEW_PROCESS.md)
 - [coding-conventions-experiments.md](coding-conventions-experiments.md)
 
 ## 補足規約
 
 - [オブジェクト指向設計](object-oriented-design.md): class・状態・継承・composition・Protocol・SOLID の変更時。
-- [DOCSTRING_GUIDE.md](DOCSTRING_GUIDE.md): 意味・template・trace・projection・レビューの正本。
-- [共通スタイル](coding-conventions-house-style.md)・[Python](coding-conventions-python.md)・[C++](coding-conventions-cpp.md)・
+- [DOCSTRING_GUIDE.md](DOCSTRING_GUIDE.md): 利用側に伝える API の意味。
+- [実装コメント](common/03_comments.md)・[Python](coding-conventions-python.md)・[C++](coding-conventions-cpp.md)・
   [ログ](coding-conventions-logging.md)
 
 ## 参考補助
 
-- [20_benchmark_policy.md](python/20_benchmark_policy.md)
-- [30_experiment_directory_structure.md](python/30_experiment_directory_structure.md)
+[ベンチマークと実験](../notes/knowledge/benchmark_vs_experiment.md)・[実験の配置](../design/experiment-topic-template.md)
 
 ## 運用
 

@@ -2,7 +2,7 @@
 @dependency-start
 contract policy
 responsibility Documents Python コーディング規約 for this repository.
-upstream design ./DOCSTRING_GUIDE.md owns semantic Docstring clauses and sparse projection traces
+upstream design ./DOCSTRING_GUIDE.md defines the information callers need
 downstream design ../design/algorithm-implementation-boundary.md algorithm math-to-code boundary policy for Python implementations
 downstream design ./object-oriented-design.md general OOP policy for Python class decisions
 @dependency-end
@@ -10,81 +10,25 @@ downstream design ./object-oriented-design.md general OOP policy for Python clas
 
 # Python コーディング規約
 
-この文書は、`python/` と `tests/` を前提にした Python 実装向け規約の入口です。
-特定 package 名や過去 project の前提は持ち込まず、template で再利用できる共通部分だけを残します。
-厳格な実装と文書の書きぶりは [documents/conventions/coding-conventions-house-style.md](coding-conventions-house-style.md) を併読してください。
+## 公開面
 
-## クイックスタート
+パッケージの公開名は `__init__.py` の `__all__` で定義します。内部名には先頭に `_` を付けます。
+インポートは利用する名前を明示し、パッケージで再公開する名前は `__all__` に揃えます。
 
-対象の型・命名・責務は [目次](#目次) の正本を選び、数値リテラルは [基本方針](common/01_principles.md#数値ハードコード検証) を確認します。変更した契約を basedpyright・pytest 等で検証します。
+モジュールと関数は `snake_case`、クラスは `PascalCase` で、[利用側から区別できる名前](../rule/naming.md)にします。
+依存関係が許す範囲で、公開 API から実装を追える順に定義します。
+公開 API の意味は [Docstring](DOCSTRING_GUIDE.md#semantic-contract) に、実装上の判断は[コメント](common/03_comments.md)に記します。
 
-## Docstring projection
+## 型と設定
 
-[Docstring 正本](DOCSTRING_GUIDE.md)の意味・skeleton を triple quotes、Google/NumPy/PEP 257 互換の表現へ投影します。責務一文に必要な semantic delta だけ続け、`Args`/`Returns`/`Raises`/`Yields` は必要時のみ。静的表現にある署名、型、フィールド、名前は繰り返さず、投影・省略・owner 返却は既存 DIC trace へ戻します。
+公開関数の引数と戻り値には具体的な型を付けます。外部データは `object` などで受け、入口で検証して内部の型に変換します。
+結果を左右する設定も入口で解決し、内部の処理には解決済みの値を渡します。
+型チェッカーが表せない保証に依存する箇所では、その保証が成り立つ理由を局所に示します。
 
-## Python public surface
+[共有する型](object-oriented-design.md)は利用側が共通に参照できる層に置き、個別の実装への依存を避けます。
+数値計算は[数式との対応](../design/algorithm-implementation-boundary.md)と、該当する場合は [JAX の規約](python/15_jax_rules.md)に従います。
 
-`__all__`、package export、先頭 `_` による公開境界は Python 規約の owner です。公開名の
-選択と wildcard import の扱いは [coding-conventions-house-style.md](./coding-conventions-house-style.md)
-に従い、Docstring は公開名の一覧を複製しません。
+## 型検査
 
-## 現在の対象
-
-checked-in `python/` と共有 runtime、`tests/` の pytest、運用入口の Python script が対象。framework 固有方針は必要な repo だけ選びます。
-
-## 行長
-
-固定 100 文字制限は設けず、可読性と project の formatter/`pyproject.toml` に従います。長い型、URL、import、header 等は機械可読性を壊して折り返しません。行長を gate にしない Ruff 設定は `E501` を ignore します。
-
-## Import と責務境界
-
-- 未使用 import と wildcard import は Ruff の `F401`、`F403`、`F405`、`F406` で検出します。
-- `responsibility-scope.toml` は tracked path の所有権を定めます。Python module 間の依存規約は定義しません。
-- module boundary の設計が変更される場合は、変更対象 package の実際の契約 owner と caller evidence を確認します。
-
-## Library と helper-first の禁止
-
-- code edit の前に原因調査を残します。少なくとも `Observation:`、
-  `Hypothesis:` / `Root Cause:`、`Expected Fix Surface:` / `Selected Surface:`、
-  `Validation Before Edit:` / `Support Evidence:` を run artifact、issue、または
-  design note に書き、どの code path をなぜ触るかを明確にします。
-- vendored dependency、installed package、`site-packages`、`node_modules` の
-  library implementation を直接書き換えません。必要な場合は wrapper /
-  adapter、fork / upstream patch、または manifest-backed vendor import として
-  扱います。
-- 実装の最初の一手として helper-like function を増やしません。先に owning
-  class / module contract、責務 scope、issue、docs、test のいずれかで境界を
-  固定し、既存 helper / API を再利用できない理由を明示します。
-- 対象差分と呼び出し元を確認し、挙動を足さない pass-through wrapper や重複 helper は、
-  例外処理・契約・可読性を保ったまま既存実装へ統合できるか判断します。
-- helper / local function は、推測したカテゴリではなく、実際の責務を表す名前にします。
-
-## SOLID 設計契約
-
-公開契約や責務が変わる場合は、[オブジェクト指向設計方針](./object-oriented-design.md#solid-との対応)に従い、実際の利用側と状態・副作用の境界をレビューします。型注釈だけの変更に別の検査は不要です。
-
-## 目次
-
-1. [対象](python/01_scope.md)
-2. [関数の型注釈](python/04_type_annotations.md)
-3. [コメント](python/06_comments.md)
-4. [型チェッカの活用](python/07_type_checker.md)
-5. [責務分離](python/09_file_roles.md)
-6. [アルゴリズム境界](../design/algorithm-implementation-boundary.md)
-7. [OOP 境界](./object-oriented-design.md)
-8. [命名規約](python/11_naming.md)
-9. テスト規約（共通）: [coding-conventions-testing.md](./coding-conventions-testing.md)
-10. JAX 補足が必要な場合だけ: [15_jax_rules.md](python/15_jax_rules.md)
-11. ベンチマーク方針: [20_benchmark_policy.md](python/20_benchmark_policy.md)
-12. 実験ディレクトリ構成: [30_experiment_directory_structure.md](python/30_experiment_directory_structure.md)
-
-## Python ファイル修正後
-
-変更した契約を通る検証を [検証の指針](../../agents/canonical/CODEX_COMPLETION.md#6-validation) で選びます。
-型、lint、テスト、docstring の必要な確認を対象範囲で実行し、適用される CI の必須条件は維持します。
-
-## Markdown ファイル修正後
-
-変更文書の owner による検査選択は [md-style-check Procedure](../../agents/skills/md-style-check.md#procedure)
-に従います。この Python 入口から別の汎用検査を必須化せず、選択された検査の失敗・実行不能を
-他の検査の成功で置き換えません。相対パスと参照先の整合も変更範囲で確認します。
+プロジェクトの型検査設定を使います。AgentCanon の [BasedPyright 設定](../../tools/validation/code/config/basedpyright-explicit-any.json)は
+`reportExplicitAny` を有効にしています。エディタだけでインポートに失敗する場合は、CLI と同じインタープリターを選びます。

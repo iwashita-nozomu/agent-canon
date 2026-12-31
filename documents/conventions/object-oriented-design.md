@@ -4,7 +4,7 @@ contract design
 responsibility Defines OOP and SOLID guidance for material object-contract changes.
 upstream design ./README.md convention index
 upstream design ./software-engineering-principles.md general engineering principles and precedence
-upstream design ./coding-conventions-house-style.md shared implementation style
+upstream design ./software-engineering-principles.md shared implementation decisions
 upstream design ./coding-conventions-python.md Python projection
 upstream design ./coding-conventions-cpp.md C++ projection
 upstream design ../design/protocols.md Protocol and type-boundary placement
