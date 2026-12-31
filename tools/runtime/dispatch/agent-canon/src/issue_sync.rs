@@ -1244,12 +1244,6 @@ pub fn run(args: &[String]) -> i32 {
                     "body digest must be sha256:<64 hex>",
                 ));
             }
-            if get("--body-locator").is_empty() {
-                return Err(fail(
-                    "body_locator_invalid",
-                    "private body locator is required",
-                ));
-            }
             let root = log_root(get("--log-root"))?;
             let directory = crate::runtime_boundary::RuntimeDirectory::open_nofollow(&root, true)
                 .map_err(io)?;

@@ -260,22 +260,12 @@ pub fn readback_payload(
     let plan = build_plan(root, output_root)?;
     staged_readback(&plan)?;
     let readback_digest = readback_digest(&plan)?;
-    let record_digests = plan
-        .skills
-        .iter()
-        .map(|skill| (skill.skill.clone(), skill.record_digest.clone()))
-        .collect::<BTreeMap<_, _>>();
-    let projection_digests = plan
-        .skills
-        .iter()
-        .map(|skill| (skill.skill.clone(), skill.projection_digest.clone()))
-        .collect::<BTreeMap<_, _>>();
     Ok(json!({
         "schema": "agent_canon.skill_runtime_shim.readback",
         "version": 3,
         "source_snapshot_digest": plan.source_snapshot_digest,
-        "record_digests": record_digests,
-        "projection_digests": projection_digests,
+        "record_digests": record_digest_map(&plan),
+        "projection_digests": projection_digest_map(&plan),
         "readback_digest": readback_digest,
         "readback_count": plan.skills.len(),
         "status": "pass",

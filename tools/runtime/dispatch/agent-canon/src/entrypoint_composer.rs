@@ -263,11 +263,14 @@ pub(crate) fn parse_marked(data: &[u8]) -> Result<Composition, ComposeError> {
         .ok_or_else(|| ComposeError::new("partial", "base-bytes"))?;
     let base = data[cursor..base_end].to_vec();
     cursor = base_end;
-    let boundary = [SEPARATOR, BASE_END].concat();
-    if !data[cursor..].starts_with(&boundary) {
+    if !data[cursor..].starts_with(SEPARATOR) {
         return Err(ComposeError::new("partial", "base-end"));
     }
-    cursor += boundary.len();
+    cursor += SEPARATOR.len();
+    if !data[cursor..].starts_with(BASE_END) {
+        return Err(ComposeError::new("partial", "base-end"));
+    }
+    cursor += BASE_END.len();
     if !data[cursor..].starts_with(SPECIFIC_START) {
         return Err(ComposeError::new("partial", "specific-start"));
     }
@@ -278,8 +281,11 @@ pub(crate) fn parse_marked(data: &[u8]) -> Result<Composition, ComposeError> {
         .ok_or_else(|| ComposeError::new("partial", "specific-bytes"))?;
     let specific = data[cursor..specific_end].to_vec();
     cursor = specific_end;
-    let ending = [SEPARATOR, SPECIFIC_END].concat();
-    if data[cursor..] != ending {
+    if !data[cursor..].starts_with(SEPARATOR) {
+        return Err(ComposeError::new("partial", "specific-end"));
+    }
+    cursor += SEPARATOR.len();
+    if &data[cursor..] != SPECIFIC_END {
         return Err(ComposeError::new("partial", "specific-end"));
     }
     if digest_hex(&base) != values[1] {
@@ -373,7 +379,7 @@ pub(crate) fn compose(
         base,
         specific,
     };
-    match fs::symlink_metadata(output_path) {
+    let output_exists = match fs::symlink_metadata(output_path) {
         Ok(metadata) if metadata.file_type().is_symlink() => {
             return Err(ComposeError::new(
                 "symlink",
@@ -393,20 +399,17 @@ pub(crate) fn compose(
                     format!("output={}:{}", output_path.display(), error),
                 )
             })?)?;
+            true
         }
-        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+        Err(error) if error.kind() == io::ErrorKind::NotFound => false,
         Err(error) => {
             return Err(ComposeError::new(
                 "read",
                 format!("output={}:{}", output_path.display(), error),
             ));
         }
-    }
-    let status = if output_path.exists() {
-        "updated"
-    } else {
-        "created"
     };
+    let status = if output_exists { "updated" } else { "created" };
     write_atomic(output_path, &composition.render())?;
     Ok((status.to_owned(), composition))
 }

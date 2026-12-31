@@ -1361,6 +1361,21 @@ fn codex_skill_frontmatter(content: &[u8], skill: &str) -> BundleResult<Vec<u8>>
     Ok(frontmatter.as_bytes().to_vec())
 }
 
+fn codex_install_files<'a>(agents: impl Iterator<Item = &'a str>) -> Vec<Value> {
+    let mut files = vec![json!({
+        "component": "guidance",
+        "bundle_path": "guidance/AGENTS.md",
+        "destination": "codex/AGENTS.md",
+    })];
+    files.extend(agents.map(|path| json!({
+        "component": "agent",
+        "bundle_path": path,
+        "destination": format!("codex/{path}"),
+    })));
+    files.sort_by(|a, b| a["destination"].as_str().cmp(&b["destination"].as_str()));
+    files
+}
+
 fn codex_user_payload(
     source: &GitSource,
     commit: &str,
@@ -1370,7 +1385,7 @@ fn codex_user_payload(
 ) -> BundleResult<(Payload, PayloadModes, Vec<Value>)> {
     let mut payload = Payload::new();
     let mut payload_modes = PayloadModes::new();
-    let mut install_files = Vec::new();
+    let mut agent_paths = Vec::new();
     let mut root_guidance = None;
     let mut skill_frontmatter = BTreeMap::<String, Vec<u8>>::new();
     let mut canonical_skills = BTreeMap::<String, Vec<u8>>::new();
@@ -1447,11 +1462,7 @@ fn codex_user_payload(
                 &mut payload,
                 &mut payload_modes,
             )?;
-            install_files.push(json!({
-                "component": "agent",
-                "bundle_path": destination,
-                "destination": format!("codex/agents/agent-canon-{filename}"),
-            }));
+            agent_paths.push(destination);
             continue;
         }
         if entry.path.starts_with(".codex/personal/skills/") {
@@ -1530,11 +1541,6 @@ fn codex_user_payload(
         &mut payload,
         &mut payload_modes,
     )?;
-    install_files.push(json!({
-        "component": "guidance",
-        "bundle_path": "guidance/AGENTS.md",
-        "destination": "codex/AGENTS.md",
-    }));
     project(
         "plugin.json",
         json_bytes(&json!({
@@ -1561,25 +1567,7 @@ fn codex_user_payload(
         &mut payload,
         &mut payload_modes,
     )?;
-    install_files.sort_by(|left, right| {
-        let left_destination = left
-            .get("destination")
-            .and_then(Value::as_str)
-            .unwrap_or_default();
-        let right_destination = right
-            .get("destination")
-            .and_then(Value::as_str)
-            .unwrap_or_default();
-        let left_path = left
-            .get("bundle_path")
-            .and_then(Value::as_str)
-            .unwrap_or_default();
-        let right_path = right
-            .get("bundle_path")
-            .and_then(Value::as_str)
-            .unwrap_or_default();
-        (left_destination, left_path).cmp(&(right_destination, right_path))
-    });
+    let install_files = codex_install_files(agent_paths.iter().map(String::as_str));
     Ok((payload, payload_modes, install_files))
 }
 
@@ -1989,7 +1977,7 @@ fn recursive_bundle_files(
     Ok(())
 }
 
-fn verify_codex_user_bundle_inner(root: &Path) -> BundleResult<Value> {
+pub(crate) fn verify_codex_user_bundle(root: &Path) -> BundleResult<Value> {
     let root_metadata = fs::symlink_metadata(root)
         .map_err(|_| bundle_error("Codex user bundle root is missing or unsafe"))?;
     if root_metadata.file_type().is_symlink() || !root_metadata.is_dir() {
@@ -2084,7 +2072,10 @@ fn verify_codex_user_bundle_inner(root: &Path) -> BundleResult<Value> {
             "Codex user bundle is missing required runtime files",
         ));
     }
-    let mut normalized_installs = Vec::new();
+    let agents = listed.iter().map(String::as_str).filter(|path| {
+        path.starts_with("agents/agent-canon-") && path.ends_with(".toml")
+    });
+    let expected = codex_install_files(agents);
     let mut seen_destinations = BTreeSet::new();
     for row in installs {
         if !exact_keys(row, &["component", "bundle_path", "destination"]) {
@@ -2111,103 +2102,29 @@ fn verify_codex_user_bundle_inner(root: &Path) -> BundleResult<Value> {
         {
             return Err(bundle_error("Codex user bundle install record is invalid"));
         }
-        if component == "agent"
-            && !(bundle_path.starts_with("agents/agent-canon-")
-                && bundle_path.matches('/').count() == 1
-                && bundle_path.ends_with(".toml")
-                && destination
-                    == format!(
-                        "codex/agents/{}",
-                        bundle_path.rsplit('/').next().unwrap_or_default()
-                    ))
+        let entry = expected.binary_search_by(|item| {
+            item["destination"].as_str().cmp(&Some(destination))
+        });
+        if !entry.is_ok_and(|index| &expected[index] == row)
+            || bundle_path.matches('/').count() != 1
         {
-            return Err(bundle_error(
-                "Codex user bundle agent destination is invalid",
-            ));
+            return Err(bundle_error(if component == "agent" {
+                "Codex user bundle agent destination is invalid"
+            } else {
+                "Codex user bundle guidance destination is invalid"
+            }));
         }
-        if component == "guidance"
-            && !(bundle_path == "guidance/AGENTS.md" && destination == "codex/AGENTS.md")
-        {
-            return Err(bundle_error(
-                "Codex user bundle guidance destination is invalid",
-            ));
-        }
-        normalized_installs.push(json!({
-            "component": component,
-            "bundle_path": bundle_path,
-            "destination": destination,
-        }));
     }
-    normalized_installs.sort_by(|left, right| {
-        (
-            left.get("destination")
-                .and_then(Value::as_str)
-                .unwrap_or_default(),
-            left.get("bundle_path")
-                .and_then(Value::as_str)
-                .unwrap_or_default(),
-        )
-            .cmp(&(
-                right
-                    .get("destination")
-                    .and_then(Value::as_str)
-                    .unwrap_or_default(),
-                right
-                    .get("bundle_path")
-                    .and_then(Value::as_str)
-                    .unwrap_or_default(),
-            ))
-    });
-    let mut expected_installs = listed
-        .iter()
-        .filter(|path| path.starts_with("agents/agent-canon-") && path.ends_with(".toml"))
-        .map(|path| {
-            let filename = path.rsplit('/').next().unwrap_or_default();
-            json!({
-                "component": "agent",
-                "bundle_path": path,
-                "destination": format!("codex/agents/{filename}"),
-            })
-        })
-        .collect::<Vec<_>>();
-    expected_installs.push(json!({
-        "component": "guidance",
-        "bundle_path": "guidance/AGENTS.md",
-        "destination": "codex/AGENTS.md",
-    }));
-    expected_installs.sort_by(|left, right| {
-        (
-            left.get("destination")
-                .and_then(Value::as_str)
-                .unwrap_or_default(),
-            left.get("bundle_path")
-                .and_then(Value::as_str)
-                .unwrap_or_default(),
-        )
-            .cmp(&(
-                right
-                    .get("destination")
-                    .and_then(Value::as_str)
-                    .unwrap_or_default(),
-                right
-                    .get("bundle_path")
-                    .and_then(Value::as_str)
-                    .unwrap_or_default(),
-            ))
-    });
-    if normalized_installs != expected_installs {
+    if installs.len() != expected.len() {
         return Err(bundle_error(
             "Codex user bundle install projection is incomplete",
         ));
     }
     let mut normalized = manifest;
-    normalized["install_files"] = Value::Array(normalized_installs);
+    normalized["install_files"] = Value::Array(expected);
     Ok(normalized)
 }
 
-pub(crate) fn verify_codex_user_bundle(root: &Path) -> BundleResult<Value> {
-    verify_codex_user_bundle_inner(root)
-}
 
 fn package_component(value: &str) -> bool {
     let mut bytes = value.bytes();
@@ -2363,10 +2280,6 @@ fn native_layout(
     Ok(destinations)
 }
 
-fn native_package_output(output: &Path, source_root: &Path) -> BundleResult<PathBuf> {
-    ensure_fresh_output(output, source_root, "native package output")
-}
-
 fn native_tar_bytes(
     root_name: &str,
     payload: &BTreeMap<String, (Vec<u8>, u32)>,
@@ -2514,7 +2427,7 @@ pub(crate) fn package_native_cli_at(
         "share/agent-canon/SHA256SUMS".to_owned(),
         (sums.into_bytes(), 0o644),
     );
-    let output = native_package_output(output, &source.root)?;
+    let output = ensure_fresh_output(output, &source.root, "native package output")?;
     authorize_runtime_output(&source.root, runtime_root, &output, "native package output")?;
     prepare_runtime_output(runtime_root, &output, "native package output")?;
     fs::create_dir_all(&output)

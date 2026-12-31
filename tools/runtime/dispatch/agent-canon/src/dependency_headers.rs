@@ -470,20 +470,12 @@ fn contract_kind_findings(
     allowed_kinds: &[String],
     registry_path: &Path,
 ) -> Vec<String> {
-    let contract_lines = entries
+    let mut kinds = entries
         .iter()
-        .filter(|(_, line)| line.starts_with("contract "))
-        .map(|(_, line)| line.as_str())
-        .collect::<Vec<_>>();
-    if contract_lines.len() != 1 {
+        .filter_map(|(_, line)| line.strip_prefix("contract "));
+    let (Some(contract_kind), None) = (kinds.next(), kinds.next()) else {
         return vec![format!(
             "{relative}: dependency manifest must contain exactly one contract line; fix: add 'contract <registered-kind>' after @dependency-start and choose the kind from {}",
-            registry_path.display()
-        )];
-    }
-    let Some(contract_kind) = contract_lines[0].strip_prefix("contract ") else {
-        return vec![format!(
-            "{relative}: contract line must be: contract <registered-kind>; fix: use lowercase kebab-case from {}",
             registry_path.display()
         )];
     };
