@@ -456,6 +456,15 @@ fn profile_and_codex_exports_are_commit_bound_source_free_and_verifiable() {
     let two = template_bundle::export_bundle_at(&source, "HEAD", "codex-user", &second, &runtime)
         .expect("repeat Codex user projection");
     assert_eq!(one["bundle_digest"], two["bundle_digest"]);
+    assert_eq!(
+        fs::read(source.join("tools/agent/templates/entrypoint_composer.py")).unwrap(),
+        b"Composition = None\n"
+    );
+    let composition =
+        entrypoint_composer::parse_marked(&fs::read(first.join("guidance/AGENTS.md")).unwrap())
+            .unwrap();
+    assert_eq!(composition.base, b"# Common guidance\n");
+    assert!(composition.specific.is_empty());
     assert!(!first.join(".git").exists());
     #[cfg(unix)]
     {
@@ -518,10 +527,12 @@ fn profile_and_codex_exports_are_commit_bound_source_free_and_verifiable() {
     assert_eq!(verified["bundle_digest"], one["bundle_digest"]);
     assert!(!first.join("hooks/hooks.json").exists());
     fs::remove_file(first.join("guidance/AGENTS.md")).unwrap();
-    assert!(template_bundle::verify_codex_user_bundle(&first)
-        .unwrap_err()
-        .to_string()
-        .contains("files differ from its manifest"));
+    assert!(
+        template_bundle::verify_codex_user_bundle(&first)
+            .unwrap_err()
+            .to_string()
+            .contains("files differ from its manifest")
+    );
 }
 
 #[test]
@@ -555,6 +566,8 @@ fn committed_tree_preserves_unicode_and_delimiters_in_paths() {
 
 #[test]
 fn static_seed_checks_semantic_keys_and_nested_toml_strings() {
+    let temporary = temporary_directory("toml-semantics");
+    let source = static_seed_source_fixture(temporary.path());
     for (body, expected_error) in [
         (
             "# agents/skills/ in a comment\n[extra]\nvalues = [{ name = 'safe' }, ['safe']]\n",
@@ -569,8 +582,6 @@ fn static_seed_checks_semantic_keys_and_nested_toml_strings() {
             Some("forbidden key"),
         ),
     ] {
-        let temporary = temporary_directory("toml-semantics");
-        let source = static_seed_source_fixture(temporary.path());
         write(&source, ".codex/agents/worker.toml", body.as_bytes());
         git(&source, &["add", "--all"]);
         git(&source, &["commit", "-qm", "nested TOML"]);
@@ -656,27 +667,6 @@ fn static_seed_plan_can_be_written_after_source_disappears() {
 }
 
 #[test]
-fn codex_export_uses_the_native_composer_independent_of_source_modules() {
-    let temporary = temporary_directory("own-composer");
-    let source = source_fixture(temporary.path());
-    assert_eq!(
-        fs::read(source.join("tools/agent/templates/entrypoint_composer.py")).unwrap(),
-        b"Composition = None\n"
-    );
-    let runtime = temporary.path().join("runtime");
-    fs::create_dir_all(&runtime).unwrap();
-    let output = runtime.join("codex-user");
-    template_bundle::export_bundle_at(&source, "HEAD", "codex-user", &output, &runtime)
-        .expect("export without importing source composer");
-    assert!(output.join("guidance/AGENTS.md").is_file());
-    let composition =
-        entrypoint_composer::parse_marked(&fs::read(output.join("guidance/AGENTS.md")).unwrap())
-            .unwrap();
-    assert_eq!(composition.base, b"# Common guidance\n");
-    assert!(composition.specific.is_empty());
-}
-
-#[test]
 fn codex_resources_follow_the_requested_commit_snapshot() {
     let temporary = temporary_directory("requested-commit");
     let source = source_fixture(temporary.path());
@@ -714,9 +704,11 @@ fn codex_resources_follow_the_requested_commit_snapshot() {
 
 #[test]
 fn codex_export_rejects_unresolvable_local_resources() {
+    let temporary = temporary_directory("missing-resource");
+    let source = source_fixture(temporary.path());
+    let runtime = temporary.path().join("runtime");
+    fs::create_dir_all(&runtime).unwrap();
     for target in ["../../missing.md", "../../../escape.md"] {
-        let temporary = temporary_directory("missing-resource");
-        let source = source_fixture(temporary.path());
         write(
             &source,
             "agents/skills/demo.md",
@@ -724,8 +716,6 @@ fn codex_export_rejects_unresolvable_local_resources() {
         );
         git(&source, &["add", "agents/skills/demo.md"]);
         git(&source, &["commit", "-qm", "unresolvable resource"]);
-        let runtime = temporary.path().join("runtime");
-        fs::create_dir_all(&runtime).unwrap();
         let error = template_bundle::export_bundle_at(
             &source,
             "HEAD",
@@ -740,6 +730,12 @@ fn codex_export_rejects_unresolvable_local_resources() {
 
 #[test]
 fn codex_export_rejects_resources_at_each_generated_path() {
+    let temporary = temporary_directory("generated-collision");
+    let source = source_fixture(temporary.path());
+    let runtime = temporary.path().join("runtime");
+    fs::create_dir_all(&runtime).unwrap();
+    let manifest_path = "documents/contracts/template-bundle-manifest.toml";
+    let base_manifest = fs::read_to_string(source.join(manifest_path)).unwrap();
     for relative in [
         "skills/demo/SKILL.md",
         "guidance/AGENTS.md",
@@ -747,14 +743,10 @@ fn codex_export_rejects_resources_at_each_generated_path() {
         ".agents/plugins/marketplace.json",
         "codex-user-bundle.json",
     ] {
-        let temporary = temporary_directory("generated-collision");
-        let source = source_fixture(temporary.path());
-        let manifest_path = "documents/contracts/template-bundle-manifest.toml";
-        let manifest = fs::read_to_string(source.join(manifest_path)).unwrap();
         write(
             &source,
             manifest_path,
-            manifest
+            base_manifest
                 .replacen(
                     "[profiles.codex-user]\nroots = [",
                     &format!("[profiles.codex-user]\nroots = [\"{relative}\", "),
@@ -765,8 +757,6 @@ fn codex_export_rejects_resources_at_each_generated_path() {
         write(&source, relative, b"Source resource.\n");
         git(&source, &["add", "--all"]);
         git(&source, &["commit", "-qm", "generated path collision"]);
-        let runtime = temporary.path().join("runtime");
-        fs::create_dir_all(&runtime).unwrap();
         let error = template_bundle::export_bundle_at(
             &source,
             "HEAD",

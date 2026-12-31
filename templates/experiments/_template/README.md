@@ -1,26 +1,32 @@
 <!--
 @dependency-start
 contract template
-responsibility Provides the canonical planning and provenance README for an experiment topic.
-upstream design ../../../documents/experiments/README.md experiment directory and registry route.
-upstream design ../../../documents/design/experiment-topic-template.md single-source topic scaffold and result layout.
-upstream design ../../../documents/operations/annex.md pointer/payload boundary and native annex operation readback.
-upstream implementation ../../../tools/runtime/dispatch/agent-canon/src/annex_retention.rs explicit raw retention owner.
-downstream implementation ./provenance.toml records machine-readable plan and provenance.
-downstream implementation ./run.py provides the runnable topic scaffold and atomic summary publication.
+responsibility Provides the reader-facing experiment topic entrypoint.
+upstream design ../../../documents/experiments/README.md experiment directory and registry
+upstream design ../../../documents/design/experiment-topic-template.md topic layout and run contract
+upstream design ../../../documents/operations/annex.md archive pointer/payload boundary
+upstream implementation ../../../tools/runtime/dispatch/agent-canon/src/annex_retention.rs explicit raw retention owner
+downstream implementation ./config.yaml experiment settings
+downstream implementation ./provenance.toml experiment and run provenance
+downstream implementation ./cases.py case model and execution
+downstream implementation ./run.py run summary publication
+downstream implementation ./visualization.py optional figures
 @dependency-end
 -->
 
 # <Experiment topic>
 
-この実験で何を知りたいか、結果がどの判断に使われるかを記します。
+State the question and what decision the result informs.
 
-## Reader Map
+## Files
 
-実験条件は `provenance.toml` と `config.yaml`、実装は `cases.py`、図の生成は `visualization.py` が担当します。
+`config.yaml` holds experiment settings, `provenance.toml` holds the plan and
+run record, `cases.py` owns cases and execution, and `visualization.py` owns
+figures.
 
-## 実行契約
+## Run and results
 
-プロジェクトの実行環境から `EXPERIMENT_RUN_DIR` を指定して `run.py` を起動します。複数の構成を使う場合は `EXPERIMENT_VARIANT` で区別します。
-
-`result/<run-id>/raw/` に生データ、`summary/` に要約と再現用の記録を保存します。結果の保持・移送にはプロジェクトの規約を使います。
+The project runner sets `EXPERIMENT_RUN_DIR`. Set `EXPERIMENT_VARIANT` when
+recording a named variant. The template writes producer output under `raw/`
+and machine-readable records and snapshots under `summary/`. Apply the
+project's result-retention policy to retained artifacts.

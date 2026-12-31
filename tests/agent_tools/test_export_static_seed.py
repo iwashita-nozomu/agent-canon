@@ -142,6 +142,7 @@ def _make_canonical_role_fixture(root: Path) -> Path:
         target = repo / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, target)
+    (repo / "unlisted.txt").write_text("must stay out\n", encoding="utf-8")
     _write_allowlist(repo, paths)
     _commit(repo, "canonical role static fixture")
     return repo
@@ -179,88 +180,8 @@ def _tree_snapshot(root: Path) -> tuple[tuple[str, int, bytes], ...]:
     return tuple(rows)
 
 
-def _assert_source_free_seed(testcase: unittest.TestCase, root: Path) -> None:
-    files = {
-        path.relative_to(root).as_posix() for path in root.rglob("*") if path.is_file()
-    }
-    testcase.assertEqual(
-        files,
-        {
-            ".codex/agents/reviewer.toml",
-            ".codex/agents/worker.toml",
-            ".codex/config.toml",
-            PROVENANCE_PATH,
-        },
-    )
-    for path in root.rglob("*"):
-        testcase.assertFalse(path.is_symlink(), path)
-        if path.is_file():
-            testcase.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o644)
-    config = tomllib.loads(
-        (root / ".codex" / "config.toml").read_text(encoding="utf-8")
-    )
-    for role, value in config["agents"].items():
-        if not isinstance(value, dict) or "config_file" not in value:
-            continue
-        referenced = root / ".codex" / value["config_file"]
-        testcase.assertTrue(referenced.is_file(), f"missing role {role}: {referenced}")
-    forbidden = (
-        b"vendor/agent-canon",
-        b"tools/agent-canon",
-        b"agent_canon_source_root",
-        b"https://",
-        b"git submodule",
-        b"agent_canon_repo_token",
-    )
-    for path in root.rglob("*"):
-        if path.is_file():
-            lowered = path.read_bytes().lower()
-            testcase.assertFalse(any(marker in lowered for marker in forbidden), path)
-
-
 class ExportStaticSeedTest(unittest.TestCase):
     """Exercise the producer-only static seed contract."""
-
-    def test_repeated_exports_are_byte_for_byte_identical(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            root = Path(tmp_dir)
-            repo = _make_fixture(root)
-            first = root / "first"
-            second = root / "second"
-
-            first_result = _run_export(repo, first)
-            second_result = _run_export(repo, second)
-
-            self.assertEqual(first_result.returncode, 0, first_result.stderr)
-            self.assertEqual(second_result.returncode, 0, second_result.stderr)
-            self.assertEqual(_tree_snapshot(first), _tree_snapshot(second))
-            self.assertNotIn("unlisted.txt", {row[0] for row in _tree_snapshot(first)})
-            provenance = json.loads(
-                (first / PROVENANCE_PATH).read_text(encoding="utf-8")
-            )
-            self.assertEqual(
-                set(provenance),
-                {"schema_version", "source_commit", "source_repository"},
-            )
-            self.assertEqual(
-                provenance["source_commit"], _git(repo, "rev-parse", "HEAD")
-            )
-            self.assertEqual(
-                provenance["source_repository"],
-                "iwashita-nozomu/agent-canon",
-            )
-
-    def test_source_hidden_fixture_remains_structurally_valid(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            root = Path(tmp_dir)
-            repo = _make_fixture(root)
-            output = root / "seed"
-            result = _run_export(repo, output)
-            self.assertEqual(result.returncode, 0, result.stderr)
-
-            hidden = root / "source.hidden"
-            repo.rename(hidden)
-            _assert_source_free_seed(self, output)
 
     def test_canonical_role_fixture_is_deterministic_closed_and_source_hidden(
         self,
@@ -275,10 +196,26 @@ class ExportStaticSeedTest(unittest.TestCase):
             second_result = _run_export(repo, second)
             self.assertEqual(first_result.returncode, 0, first_result.stderr)
             self.assertEqual(second_result.returncode, 0, second_result.stderr)
-            self.assertEqual(_tree_snapshot(first), _tree_snapshot(second))
+            first_tree = _tree_snapshot(first)
+            self.assertEqual(first_tree, _tree_snapshot(second))
             role_files = sorted(first.glob(".codex/agents/*.toml"))
             source_manifest = tomllib.loads(
                 (repo / ALLOWLIST_PATH).read_text(encoding="utf-8")
+            )
+            self.assertEqual(
+                {relative for relative, _, _ in first_tree},
+                {*source_manifest["files"], PROVENANCE_PATH},
+            )
+            provenance = json.loads(
+                (first / PROVENANCE_PATH).read_text(encoding="utf-8")
+            )
+            self.assertEqual(
+                set(provenance),
+                {"schema_version", "source_commit", "source_repository"},
+            )
+            self.assertEqual(provenance["source_commit"], _git(repo, "rev-parse", "HEAD"))
+            self.assertEqual(
+                provenance["source_repository"], "iwashita-nozomu/agent-canon"
             )
             expected_files = {
                 name
@@ -302,6 +239,9 @@ class ExportStaticSeedTest(unittest.TestCase):
                 },
                 {path.relative_to(first).as_posix() for path in role_files},
             )
+            repo.rename(root / "canonical-source.hidden")
+            self.assertFalse((root / "canonical-source").exists())
+            self.assertFalse((first / "vendor").exists())
             checker = subprocess.run(
                 (
                     AGENT_CANON_CLI,
@@ -316,9 +256,6 @@ class ExportStaticSeedTest(unittest.TestCase):
                 text=True,
             )
             self.assertEqual(checker.returncode, 0, checker.stdout + checker.stderr)
-            repo.rename(root / "canonical-source.hidden")
-            self.assertFalse((root / "canonical-source").exists())
-            self.assertFalse((first / "vendor").exists())
             for path in first.rglob("*"):
                 self.assertFalse(path.is_symlink(), path)
                 if path.is_file():
@@ -333,33 +270,28 @@ class ExportStaticSeedTest(unittest.TestCase):
             ".agent-canon/update-state.toml",
             ".github/workflows/update.yml",
         )
-        for forbidden_path in cases:
-            with (
-                self.subTest(path=forbidden_path),
-                tempfile.TemporaryDirectory() as tmp_dir,
-            ):
-                root = Path(tmp_dir)
-                repo = _make_fixture(root)
-                if not forbidden_path.startswith("../"):
-                    target = repo / forbidden_path
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    target.write_text('name = "forbidden"\n', encoding="utf-8")
-                _write_allowlist(
-                    repo,
-                    [
-                        ".codex/agents/reviewer.toml",
-                        ".codex/agents/worker.toml",
-                        ".codex/config.toml",
-                        forbidden_path,
-                    ],
-                )
-                _commit(repo, "forbidden path")
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            repo = _make_fixture(root)
+            allowed = [
+                ".codex/agents/reviewer.toml",
+                ".codex/agents/worker.toml",
+                ".codex/config.toml",
+            ]
+            for index, forbidden_path in enumerate(cases):
+                with self.subTest(path=forbidden_path):
+                    if not forbidden_path.startswith("../"):
+                        target = repo / forbidden_path
+                        target.parent.mkdir(parents=True, exist_ok=True)
+                        target.write_text('name = "forbidden"\n', encoding="utf-8")
+                    _write_allowlist(repo, [*allowed, forbidden_path])
+                    _commit(repo, "forbidden path")
 
-                result = _run_export(repo, root / "seed")
+                    result = _run_export(repo, root / f"seed-{index}")
 
-                self.assertNotEqual(result.returncode, 0)
-                self.assertIn("AGENT_CANON_STATIC_SEED=fail", result.stderr)
-                self.assertFalse((root / "seed").exists())
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn("AGENT_CANON_STATIC_SEED=fail", result.stderr)
+                    self.assertFalse((root / f"seed-{index}").exists())
 
     def test_symlink_and_gitlink_sources_are_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
@@ -420,24 +352,20 @@ class ExportStaticSeedTest(unittest.TestCase):
             'developer_instructions = "import agent_tools"\n',
             'update_state = "sync-state.json"\n',
         )
-        for payload in cases:
-            with (
-                self.subTest(payload=payload),
-                tempfile.TemporaryDirectory() as tmp_dir,
-            ):
-                root = Path(tmp_dir)
-                repo = _make_fixture(root)
-                (repo / ".codex" / "agents" / "worker.toml").write_text(
-                    'name = "worker"\n' + payload,
-                    encoding="utf-8",
-                )
-                _commit(repo, "forbidden content")
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            repo = _make_fixture(root)
+            worker = repo / ".codex" / "agents" / "worker.toml"
+            for index, payload in enumerate(cases):
+                with self.subTest(payload=payload):
+                    worker.write_text('name = "worker"\n' + payload, encoding="utf-8")
+                    _commit(repo, "forbidden content")
 
-                result = _run_export(repo, root / "seed")
+                    result = _run_export(repo, root / f"seed-{index}")
 
-                self.assertNotEqual(result.returncode, 0)
-                self.assertIn("AGENT_CANON_STATIC_SEED=fail", result.stderr)
-                self.assertFalse((root / "seed").exists())
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn("AGENT_CANON_STATIC_SEED=fail", result.stderr)
+                    self.assertFalse((root / f"seed-{index}").exists())
 
     def test_exact_case_normalized_producer_prefixes_are_rejected_before_output(
         self,
@@ -450,20 +378,22 @@ class ExportStaticSeedTest(unittest.TestCase):
             "../../AgEnTs/",
             "../../ToOlS/",
         )
-        for prefix in prefixes:
-            with self.subTest(prefix=prefix), tempfile.TemporaryDirectory() as tmp_dir:
-                root = Path(tmp_dir)
-                repo = _make_fixture(root)
-                (repo / ".codex" / "agents" / "worker.toml").write_text(
-                    'name = "worker"\n'
-                    f'developer_instructions = "prefix {prefix}payload"\n',
-                    encoding="utf-8",
-                )
-                _commit(repo, "forbidden producer prefix")
-                result = _run_export(repo, root / "seed")
-                self.assertNotEqual(result.returncode, 0)
-                self.assertIn("forbidden producer prefix", result.stderr)
-                self.assertFalse((root / "seed").exists())
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            repo = _make_fixture(root)
+            worker = repo / ".codex" / "agents" / "worker.toml"
+            for index, prefix in enumerate(prefixes):
+                with self.subTest(prefix=prefix):
+                    worker.write_text(
+                        'name = "worker"\n'
+                        f'developer_instructions = "prefix {prefix}payload"\n',
+                        encoding="utf-8",
+                    )
+                    _commit(repo, "forbidden producer prefix")
+                    result = _run_export(repo, root / f"seed-{index}")
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn("forbidden producer prefix", result.stderr)
+                    self.assertFalse((root / f"seed-{index}").exists())
 
     def test_unlisted_role_and_unknown_allowlist_control_are_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
@@ -483,9 +413,6 @@ class ExportStaticSeedTest(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("references an unexported file", result.stderr)
 
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            root = Path(tmp_dir)
-            repo = _make_fixture(root)
             _write_allowlist(
                 repo,
                 [

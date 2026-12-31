@@ -793,9 +793,8 @@ pub fn execute_scenario_suite_with<T>(
         let case_root = scratch_root.join(&run_id);
         fs::create_dir(&case_root)
             .map_err(|error| ScenarioError(format!("scenario_run_create:{}:{error}", case.id)))?;
-        let mut observation = execute_scenario_case(case, fixture_root, &case_root, &run_id)?;
+        let observation = execute_scenario_case(case, fixture_root, &case_root, &run_id)?;
         validations.push(validate(case, &observation)?);
-        strip_raw_fixture_bytes(&mut observation);
         results.push(grade_scenario(case, observation, &run_id)?);
     }
     Ok((results, validations))
@@ -1237,50 +1236,53 @@ fn code_evidence<'a>(
     Some((expected, observed))
 }
 
+fn measurement_record_valid(metric: &MetricEvidence) -> bool {
+    let missing_reason = metric.status != "missing"
+        || metric
+            .missing_reason
+            .as_deref()
+            .is_some_and(|reason| !reason.trim().is_empty());
+    let latency = match metric.latency_status.as_str() {
+        "measured" => metric.baseline_latency_ms.is_some() && metric.candidate_latency_ms.is_some(),
+        "missing" => metric
+            .latency_missing_reason
+            .as_deref()
+            .is_some_and(|reason| !reason.trim().is_empty()),
+        "not_requested" => true,
+        _ => false,
+    };
+    let cost = match metric.cost_status.as_str() {
+        "measured" => {
+            metric.baseline_cost.is_some()
+                && metric.candidate_cost.is_some()
+                && metric
+                    .cost_currency
+                    .as_deref()
+                    .is_some_and(|currency| !currency.is_empty())
+                && metric.price_per_million_tokens.is_some()
+                && metric
+                    .price_timestamp
+                    .as_deref()
+                    .is_some_and(|timestamp| !timestamp.is_empty())
+        }
+        "missing" | "not_calculated" => metric
+            .cost_missing_reason
+            .as_deref()
+            .is_some_and(|reason| !reason.trim().is_empty()),
+        "not_requested" => true,
+        _ => false,
+    };
+    missing_reason && latency && cost
+}
+
 fn metrics(observation: &ScenarioObservation) -> (Verdict, Verdict, Option<f64>) {
     let Some(metric) = &observation.metrics else {
         return (Verdict::Unknown, Verdict::Unknown, None);
     };
     if metric.status == "missing" {
-        let missing_reason = metric
-            .missing_reason
-            .as_deref()
-            .is_some_and(|reason| !reason.trim().is_empty());
-        let latency_record_valid = match metric.latency_status.as_str() {
-            "measured" => {
-                metric.baseline_latency_ms.is_some() && metric.candidate_latency_ms.is_some()
-            }
-            "missing" => metric
-                .latency_missing_reason
-                .as_deref()
-                .is_some_and(|reason| !reason.trim().is_empty()),
-            "not_requested" => true,
-            _ => false,
-        };
-        let cost_record_valid = match metric.cost_status.as_str() {
-            "measured" => {
-                metric.baseline_cost.is_some()
-                    && metric.candidate_cost.is_some()
-                    && metric
-                        .cost_currency
-                        .as_deref()
-                        .is_some_and(|currency| !currency.is_empty())
-                    && metric.price_per_million_tokens.is_some()
-                    && metric
-                        .price_timestamp
-                        .as_deref()
-                        .is_some_and(|timestamp| !timestamp.is_empty())
-            }
-            "missing" | "not_calculated" => metric
-                .cost_missing_reason
-                .as_deref()
-                .is_some_and(|reason| !reason.trim().is_empty()),
-            "not_requested" => true,
-            _ => false,
-        };
         return (
             Verdict::Unknown,
-            if missing_reason && latency_record_valid && cost_record_valid {
+            if measurement_record_valid(metric) {
                 Verdict::Pass
             } else {
                 Verdict::Fail
@@ -1309,40 +1311,10 @@ fn metrics(observation: &ScenarioObservation) -> (Verdict, Verdict, Option<f64>)
     if metric.status != "measured" || baseline == 0 {
         return (Verdict::Unknown, Verdict::Unknown, None);
     }
-    let latency_record_valid = match metric.latency_status.as_str() {
-        "measured" => metric.baseline_latency_ms.is_some() && metric.candidate_latency_ms.is_some(),
-        "missing" => metric
-            .latency_missing_reason
-            .as_deref()
-            .is_some_and(|reason| !reason.trim().is_empty()),
-        "not_requested" => true,
-        _ => false,
-    };
-    let cost_record_valid = match metric.cost_status.as_str() {
-        "measured" => {
-            metric.baseline_cost.is_some()
-                && metric.candidate_cost.is_some()
-                && metric
-                    .cost_currency
-                    .as_deref()
-                    .is_some_and(|currency| !currency.is_empty())
-                && metric.price_per_million_tokens.is_some()
-                && metric
-                    .price_timestamp
-                    .as_deref()
-                    .is_some_and(|timestamp| !timestamp.is_empty())
-        }
-        "missing" | "not_calculated" => metric
-            .cost_missing_reason
-            .as_deref()
-            .is_some_and(|reason| !reason.trim().is_empty()),
-        "not_requested" => true,
-        _ => false,
-    };
     let change = (candidate as f64 - baseline as f64) / baseline as f64 * 100.0;
     (
         Verdict::Pass,
-        if latency_record_valid && cost_record_valid {
+        if measurement_record_valid(metric) {
             Verdict::Pass
         } else {
             Verdict::Fail

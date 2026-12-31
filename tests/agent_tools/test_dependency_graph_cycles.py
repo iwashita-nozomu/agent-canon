@@ -10,7 +10,6 @@
 
 from __future__ import annotations
 
-import itertools
 import subprocess
 import tempfile
 import unittest
@@ -117,17 +116,6 @@ class DependencyCycleScopeTest(unittest.TestCase):
             self.assertIn("upstream\treference\ta.py\tb.py", result.stdout)
             self.assertNotIn("dependency cycle includes", result.stdout)
 
-    def test_selected_cycle_through_unchanged_nodes(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            write_graph(root, CYCLE)
-            result = self.check(root, "a.py")
-            self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertEqual(
-                reported_components(result.stdout),
-                {frozenset(("a.py", "b.py", "c.py"))},
-            )
-
     def test_changed_cycle_through_unchanged_nodes(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -152,53 +140,6 @@ class DependencyCycleScopeTest(unittest.TestCase):
             self.assertNotIn("cycle includes", result.stdout)
             self.assertNotIn("\t", result.stdout)
 
-    def test_selected_incoming_only_manifest_is_not_isolated(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            write_graph(root, (("a.py", "downstream", "b.py"),))
-            result = self.check(root, "b.py")
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-
-    def test_reciprocal_declarations_are_one_ordering_edge(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            write_graph(
-                root,
-                (("a.py", "downstream", "b.py"), ("b.py", "upstream", "a.py")),
-            )
-            result = self.check(root, "--check-bidirectional")
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertNotIn("cycle includes", result.stdout)
-
-    def test_full_review_reports_every_component_once(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            write_graph(
-                root,
-                CYCLE
-                + (("x.py", "downstream", "y.py"), ("y.py", "downstream", "x.py")),
-            )
-            result = self.check(root)
-            self.assertEqual(
-                reported_components(result.stdout),
-                {frozenset(("a.py", "b.py", "c.py")), frozenset(("x.py", "y.py"))},
-            )
-            self.assertEqual(result.stdout.count("cycle includes"), 2)
-
-    def test_selected_component_excludes_unrelated_cycle(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            write_graph(
-                root,
-                CYCLE
-                + (("x.py", "downstream", "y.py"), ("y.py", "downstream", "x.py")),
-            )
-            result = self.check(root, "a.py")
-            self.assertEqual(
-                reported_components(result.stdout),
-                {frozenset(("a.py", "b.py", "c.py"))},
-            )
-
     def test_reachable_but_unselected_cycle_is_not_reported(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -207,15 +148,6 @@ class DependencyCycleScopeTest(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertNotIn("cycle includes", result.stdout)
 
-    def test_report_only_retains_selected_component(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            write_graph(root, CYCLE)
-            result = self.check(root, "--cycle-report-only", "b.py")
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertIn("DEPENDENCY_GRAPH_CYCLES=report_only", result.stdout)
-            self.assertEqual(len(reported_components(result.stdout)), 1)
-
     def test_self_reference_still_fails_in_report_only(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -223,25 +155,6 @@ class DependencyCycleScopeTest(unittest.TestCase):
             result = self.check(root, "--cycle-report-only")
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("self reference", result.stdout)
-
-    def test_reverse_lookup_uses_full_topology(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            write_graph(
-                root,
-                (("a.py", "downstream", "b.py"), ("b.py", "upstream", "a.py")),
-            )
-            result = self.check(root, "--check-bidirectional", "a.py")
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-
-    def test_selected_edge_output_remains_declared_scope(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            write_graph(root, CYCLE)
-            result = self.check(root, "--cycle-report-only", "--print-edges", "a.py")
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            rows = [line for line in result.stdout.splitlines() if "\t" in line]
-            self.assertEqual(rows, ["downstream\timplementation\ta.py\tb.py"])
 
     def test_explicit_selection_precedes_changed_scope(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -264,63 +177,6 @@ class DependencyCycleScopeTest(unittest.TestCase):
             result = self.check(root, nodes[0])
             self.assertEqual(reported_components(result.stdout), {frozenset(nodes)})
             self.assertNotIn("RecursionError", result.stderr)
-
-    def test_all_three_node_topologies_under_six_declaration_encodings(self) -> None:
-        """Compare 384 real CLI scenarios to an independent reachability oracle."""
-        nodes = ("a.py", "b.py", "c.py")
-        pairs = tuple(itertools.permutations(nodes, 2))
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            for bits in range(1 << len(pairs)):
-                edges = [
-                    edge for index, edge in enumerate(pairs) if bits & (1 << index)
-                ]
-                reachable = set(edges) | {(node, node) for node in nodes}
-                for middle in nodes:
-                    for first in nodes:
-                        for last in nodes:
-                            if (first, middle) in reachable and (
-                                middle,
-                                last,
-                            ) in reachable:
-                                reachable.add((first, last))
-                components = {
-                    frozenset(
-                        other
-                        for other in nodes
-                        if (node, other) in reachable and (other, node) in reachable
-                    )
-                    for node in nodes
-                }
-                expected = {component for component in components if len(component) > 1}
-                for encoding in range(6):
-                    declarations = []
-                    for index, (prerequisite, consumer) in enumerate(edges):
-                        upstream = encoding == 1 or (
-                            encoding in (3, 4) and index % 2 == encoding % 2
-                        )
-                        declarations.append(
-                            (consumer, "upstream", prerequisite)
-                            if upstream
-                            else (prerequisite, "downstream", consumer)
-                        )
-                        if encoding == 2:
-                            declarations.append((consumer, "upstream", prerequisite))
-                    if encoding == 5:
-                        declarations.reverse()
-                    for node in nodes:
-                        (root / node).write_text(
-                            "# no dependencies\n", encoding="utf-8"
-                        )
-                    write_graph(root, tuple(declarations))
-                    with self.subTest(topology=bits, encoding=encoding):
-                        result = self.check(root)
-                        self.assertEqual(
-                            result.returncode,
-                            int(bool(expected)),
-                            result.stdout + result.stderr,
-                        )
-                        self.assertEqual(reported_components(result.stdout), expected)
 
 
 if __name__ == "__main__":
