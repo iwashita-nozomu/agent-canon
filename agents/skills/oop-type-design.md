@@ -19,9 +19,9 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/catalog/s
 ## Design boundary
 
 Select explicitly with `tools/bin/agent-canon route --capability oop_type_design`.
-Use [code decomposition](code-decomposition.md) to locate the responsibility
-in the existing design. Describe the invariant, consumer and change that
-justify a new boundary before choosing the implementation shape.
+Use [code decomposition](code-decomposition.md) to identify the invariant
+and its consumers. Judge existing and proposed boundaries by how directly
+they enforce that invariant and what callers must coordinate.
 
 ## Type, state, and responsibility rules
 
