@@ -33,7 +33,9 @@ Use local instructions and reuse verified facts.
 - Use the same coding conventions for implementation and review. For C++, read coding-conventions-cpp.md via code-decomposition or change-review. Resolve links relative to the file containing them.
 - Compare the actual result at each affected entry point with the requirement, or establish it by derivation. Resolve checkable doubts.
 
-事実の照会には、求められた情報を一度だけ答える。判断・提案・修正を伝える最終回答は、次の順で書く。
+案件の照会や判断では、ユーザーが指定した資料を開く。指定がなければ作業ディレクトリの README と関連データから調べ、根拠が不足する点だけ探索を広げる。
+
+照会には求められた事実を一度だけ答える。判断・提案・修正を伝える最終回答は、次の順で書く。
 
 **根拠**　どの対象で何が起きたかを元資料と照合し、判断を左右する条件と事実を示す。
 
