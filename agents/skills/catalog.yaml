@@ -269,12 +269,12 @@ skill_families:
       stage_policy: active
       reason: experiment topic review, project execution, environment ownership, artifact schema, or visualization.py readiness is in scope
   - id: computational-optimization
-    purpose: Fix mathematical and validation contracts for numerical optimization, solvers, preconditioners, convergence, derivatives, KKT conditions, tolerances, and optimization benchmarks.
+    purpose: Derive mathematical claims from stated assumptions and verify numerical optimization, solvers, preconditioners, convergence, derivatives, KKT conditions, tolerances, and benchmarks.
     discovery:
-      description: "Verify math, losses, solvers, gradients and convergence."
+      description: "Derive mathematical claims, check counterexamples, and verify losses, solvers, gradients and convergence."
     routing:
       stage_policy: active
-      reason: numerical optimization, solver, convergence, derivative, or KKT validation contract is in scope
+      reason: a mathematical implication, optimization method or numerical guarantee is in scope
   - id: literature-survey
     purpose: Search for primary sources, prior art, contradictory evidence, and reusable bibliography structure.
     discovery:

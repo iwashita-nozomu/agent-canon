@@ -16,7 +16,9 @@ downstream implementation ../../.codex/personal/skills/computational-optimizatio
 
 ## Mathematical fidelity
 
-Derive the requested property under the full model's equations, admissible inputs and constraints; cite the result and distinguish necessity from sufficiency. Check each counterexample premise, building and fixing the input from an admissible reference if it must lie in a map's range. Independently justify any natural exclusion and repeat the argument; agree on new premises before changing the model. Give shared derivations once. Use [formal proof](../../documents/tools/formal_proof.md#proof-evidence-contract) for checker-backed claims.
+Identify the independent inputs and substitute definitions. Look for known structure. For example, [conditional expectation is a least-squares projection](https://web.stanford.edu/~montanar/TEACHING/Stat310B/NOTES/amir_notes.pdf#page=167). Use iterated expectation for nested information and residual orthogonality for squared-error comparisons. If a sum or expectation of nonnegative terms vanishes, examine each term on the support. Distinguish necessity from sufficiency and cite the result used.
+
+Vary independent inputs and recompute dependent quantities. For instance, a permutation can preserve a total while changing individual values. Substitute the result into every premise and show the discrepancy in the claimed relation. If the constraints force agreement, use that fact in the proof. Justify natural exclusions independently and agree on new premises before changing the model. Give shared derivations once. Use [formal proof](../../documents/tools/formal_proof.md#proof-evidence-contract) for checker-backed claims.
 
 ## Method choice
 
