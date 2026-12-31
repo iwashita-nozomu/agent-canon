@@ -8,9 +8,13 @@
 # @dependency-end
 
 # Resolve from the script so a caller's working directory cannot select another repository.
-WORKSPACE_ROOT="$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)"
+WORKSPACE_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd -P)"
 cd "$WORKSPACE_ROOT" || exit 2
 cli="${AGENT_CANON_NATIVE_BIN:-${AGENT_CANON_CLI:-$WORKSPACE_ROOT/tools/bin/agent-canon}}"
+
+runtime_boundary_root() {
+  "$cli" runtime-paths root --source-root "$WORKSPACE_ROOT" --runtime-root "$1"
+}
 
 runtime_boundary_path() {
   "$cli" runtime-paths path --source-root "$WORKSPACE_ROOT" \
@@ -30,8 +34,7 @@ prepare_ci_runtime() {
     export AGENT_CANON_PARENT_ROOT="$AGENT_CANON_CONTROL_PARENT_ROOT"
     export AGENT_CANON_ACTIVE_REPOSITORY_ROOT="$AGENT_CANON_CONTROL_PARENT_ROOT"
     unset AGENT_CANON_CHILD_HANDOFF AGENT_CANON_HANDOFF_AUDIENCE AGENT_CANON_CHILD_PURPOSE
-    AGENT_CANON_RUNTIME_ROOT="$("$cli" runtime-paths root --source-root "$WORKSPACE_ROOT" \
-      --runtime-root "$AGENT_CANON_RUNTIME_ROOT")"
+    AGENT_CANON_RUNTIME_ROOT="$(runtime_boundary_root "$AGENT_CANON_RUNTIME_ROOT")"
     export AGENT_CANON_RUNTIME_ROOT
     TMPDIR="$(runtime_boundary_path "${TMPDIR:-$AGENT_CANON_RUNTIME_ROOT/tmp}")"
     export TMPDIR

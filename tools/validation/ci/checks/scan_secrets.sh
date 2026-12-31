@@ -7,7 +7,7 @@
 # downstream environment ../../../../bootstrap.sh invokes the shared scanner setup
 # downstream design ../../../README.md documents the command surface
 # downstream design ../../../../documents/tools/README.md documents operator usage
-# downstream implementation ../../../../tests/tools/test_scan_secrets_script.py verifies external read-only scan input and runtime-local scratch
+# downstream implementation ../../../../tests/tools/runtime_paths.sh verifies external read-only scan input and runtime-local scratch
 # @dependency-end
 
 set -euo pipefail
