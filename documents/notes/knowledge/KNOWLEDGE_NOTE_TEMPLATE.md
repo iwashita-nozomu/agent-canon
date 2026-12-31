@@ -1,29 +1,17 @@
 # <Knowledge Topic>
+
 <!--
 @dependency-start
 contract reference
-responsibility Documents <Knowledge Topic> for this repository.
+responsibility Provides an optional structure for reusable knowledge notes.
 upstream design README.md notes lifecycle index
 @dependency-end
 -->
 
+## Guidance
 
-## Scope
+## Scope or applicability, when relevant
 
-- Reuse surface:
-- Applies when:
-- Does not apply when:
-
-## Known
-
-- <known-fact>
-
-## Practical Commands Or Paths
-
-- `...`
+## Practical commands or paths
 
 ## References
-
-- `documents/notes/...`
-- `documents/...`
-- external source:

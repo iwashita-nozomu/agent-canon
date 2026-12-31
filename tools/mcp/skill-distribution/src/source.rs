@@ -11,7 +11,6 @@ use std::{
     fs,
     path::{Path, PathBuf},
     process::Command,
-    sync::Arc,
 };
 
 use agent_canon::{
@@ -87,11 +86,11 @@ pub struct DistributionSnapshot {
     pub snapshot_revision: String,
     pub skills: Vec<SkillSource>,
     pub resources: Vec<String>,
-    documents: BTreeMap<String, Arc<SourceDocument>>,
+    documents: BTreeMap<String, SourceDocument>,
 }
 
 impl DistributionSnapshot {
-    pub fn document(&self, id: &str) -> Option<&Arc<SourceDocument>> {
+    pub fn document(&self, id: &str) -> Option<&SourceDocument> {
         self.documents.get(id)
     }
 }
@@ -200,7 +199,7 @@ fn build_snapshot(
         selected.push((allowed, *rule));
     }
 
-    let mut documents = BTreeMap::<String, Arc<SourceDocument>>::new();
+    let mut documents = BTreeMap::<String, SourceDocument>::new();
     let mut skill_sources = Vec::with_capacity(selected.len());
     let mut path_to_id = BTreeMap::<String, String>::new();
     let mut total_bytes = 0u64;
@@ -221,32 +220,31 @@ fn build_snapshot(
             source_sha256: document.sha256.clone(),
             size: document.size,
         });
-        documents.insert(id, Arc::new(document));
+        documents.insert(id, document);
         for path in &allowed.resources {
             validate_source_path(path)?;
+            if path_to_id.contains_key(path) {
+                continue;
+            }
             let resource_id = file_resource_id(path);
             let document = read_document(repository, revision, path, &resource_id)?;
             total_bytes = total_bytes
                 .checked_add(document.size)
                 .ok_or_else(|| "snapshot_size_overflow".to_owned())?;
-            if path_to_id.contains_key(path) {
-                // A shared resource is retained once, with one stable ID.
-                total_bytes = total_bytes.saturating_sub(document.size);
-                continue;
-            }
             path_to_id.insert(path.clone(), resource_id.clone());
-            documents.insert(resource_id, Arc::new(document));
+            documents.insert(resource_id, document);
         }
     }
     if total_bytes > MAX_SNAPSHOT_BYTES {
         return Err("snapshot_size_limit_exceeded".to_owned());
     }
 
-    let resource_ids_by_path: BTreeMap<String, String> = path_to_id.clone();
+    let resource_ids_by_path = &path_to_id;
     for (allowed, rule) in &selected {
         let skill_id = skill_resource_id(&rule.skill);
         let mut closure = BTreeSet::from([skill_id.clone()]);
         let mut pending = vec![rule.canonical_doc.clone()];
+        let mut visited_paths = BTreeSet::from([rule.canonical_doc.clone()]);
         let available_paths: BTreeSet<&str> = std::iter::once(rule.canonical_doc.as_str())
             .chain(allowed.resources.iter().map(String::as_str))
             .chain(selected_skill_paths.keys().map(String::as_str))
@@ -276,8 +274,7 @@ fn build_snapshot(
                         .ok_or_else(|| format!("reference_not_allowlisted:{}", linked_path))?
                 };
                 closure.insert(linked_id);
-                if linked_path != path && linked_skill.is_none() && !pending.contains(&linked_path)
-                {
+                if linked_skill.is_none() && visited_paths.insert(linked_path.clone()) {
                     pending.push(linked_path);
                 }
             }
@@ -702,13 +699,7 @@ mod tests {
     #[test]
     fn snapshot_uses_pinned_source_bytes_and_explicit_reference_closure() {
         let root = fixture_repo();
-        let allowlist = DistributionAllowlist {
-            version: 1,
-            skills: vec![AllowedSkill {
-                id: "sample-skill".to_owned(),
-                resources: vec!["documents/guide.md".to_owned()],
-            }],
-        };
+        let allowlist = allowlist_for("sample-skill", &["documents/guide.md"]);
         let snapshot = load_snapshot(root.path(), "refs/heads/main", &allowlist).unwrap();
         let skill = &snapshot.skills[0];
         assert_eq!(skill.id, "sample-skill");
@@ -733,13 +724,7 @@ mod tests {
         assert!(chunk.next_offset < resource.size as usize);
         assert!(!chunk.file_eof);
 
-        let denied = DistributionAllowlist {
-            version: 1,
-            skills: vec![AllowedSkill {
-                id: "sample-skill".to_owned(),
-                resources: vec![],
-            }],
-        };
+        let denied = allowlist_for("sample-skill", &[]);
         assert!(matches!(
             load_snapshot(root.path(), "refs/heads/main", &denied),
             Err(error) if error.starts_with("reference_not_allowlisted:")
@@ -747,16 +732,28 @@ mod tests {
     }
 
     #[test]
+    fn resource_reference_cycles_are_read_once() {
+        let root = fixture_repo();
+        fs::write(
+            root.path().join("documents/guide.md"),
+            "Guide with a self-reference.\n\n[Again](guide.md)\n",
+        )
+        .unwrap();
+        run_git(root.path(), &["add", "documents/guide.md"]);
+        commit_fixture(root.path(), "add resource cycle");
+
+        let allowlist = allowlist_for("sample-skill", &["documents/guide.md"]);
+        let snapshot = load_snapshot(root.path(), "refs/heads/main", &allowlist).unwrap();
+
+        assert_eq!(snapshot.skills[0].resource_ids.len(), 2);
+        assert_eq!(snapshot.resources.len(), 2);
+    }
+
+    #[test]
     fn allowlist_change_invalidates_old_snapshot_even_when_git_commit_is_unchanged() {
         let root = fixture_repo();
         let allowlist_path = root.path().join("distribution-allowlist.json");
-        let initial_allowlist = DistributionAllowlist {
-            version: 1,
-            skills: vec![AllowedSkill {
-                id: "sample-skill".to_owned(),
-                resources: vec!["documents/guide.md".to_owned()],
-            }],
-        };
+        let initial_allowlist = allowlist_for("sample-skill", &["documents/guide.md"]);
         fs::write(
             &allowlist_path,
             serde_json::to_vec(&initial_allowlist).unwrap(),
@@ -772,13 +769,7 @@ mod tests {
             .unwrap()
             .clone();
 
-        let replacement_allowlist = DistributionAllowlist {
-            version: 1,
-            skills: vec![AllowedSkill {
-                id: "other-skill".to_owned(),
-                resources: vec![],
-            }],
-        };
+        let replacement_allowlist = allowlist_for("other-skill", &[]);
         fs::write(
             &allowlist_path,
             serde_json::to_vec(&replacement_allowlist).unwrap(),
@@ -801,18 +792,7 @@ mod tests {
         )
         .unwrap();
         run_git(root.path(), &["add", "agents/skills/other-skill.md"]);
-        run_git(
-            root.path(),
-            &[
-                "-c",
-                "user.name=AgentCanon test",
-                "-c",
-                "user.email=agent-canon-test@example.invalid",
-                "commit",
-                "-m",
-                "source update",
-            ],
-        );
+        commit_fixture(root.path(), "source update");
         assert!(state.refresh().unwrap());
         let current = state.snapshot(None, None).unwrap();
         assert_ne!(previous.revision, current.revision);
@@ -845,13 +825,7 @@ mod tests {
     async fn streamable_http_resource_read_returns_the_pinned_git_blob_bytes() {
         let root = fixture_repo();
         let allowlist_path = root.path().join("distribution-allowlist.json");
-        let allowlist = DistributionAllowlist {
-            version: 1,
-            skills: vec![AllowedSkill {
-                id: "sample-skill".to_owned(),
-                resources: vec!["documents/guide.md".to_owned()],
-            }],
-        };
+        let allowlist = allowlist_for("sample-skill", &["documents/guide.md"]);
         fs::write(&allowlist_path, serde_json::to_vec(&allowlist).unwrap()).unwrap();
         let state = Arc::new(
             SharedState::load(root.path(), "refs/heads/main", &allowlist_path, 3600).unwrap(),
@@ -901,6 +875,16 @@ mod tests {
         );
     }
 
+    fn allowlist_for(skill_id: &str, resources: &[&str]) -> DistributionAllowlist {
+        DistributionAllowlist {
+            version: 1,
+            skills: vec![AllowedSkill {
+                id: skill_id.to_owned(),
+                resources: resources.iter().map(|path| (*path).to_owned()).collect(),
+            }],
+        }
+    }
+
     fn fixture_repo() -> tempfile::TempDir {
         let root = tempdir().unwrap();
         fs::create_dir_all(root.path().join("agents/skills")).unwrap();
@@ -932,8 +916,13 @@ mod tests {
         .unwrap();
         run_git(root.path(), &["init", "--initial-branch=main"]);
         run_git(root.path(), &["add", "agents", "documents"]);
+        commit_fixture(root.path(), "fixture");
+        root
+    }
+
+    fn commit_fixture(root: &Path, message: &str) {
         run_git(
-            root.path(),
+            root,
             &[
                 "-c",
                 "user.name=AgentCanon test",
@@ -941,10 +930,9 @@ mod tests {
                 "user.email=agent-canon-test@example.invalid",
                 "commit",
                 "-m",
-                "fixture",
+                message,
             ],
         );
-        root
     }
 
     fn run_git(root: &Path, args: &[&str]) {

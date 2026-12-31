@@ -84,7 +84,6 @@ impl DocumentChunk {
 struct Line {
     start: usize,
     end: usize,
-    text: String,
 }
 
 pub struct SkillDocumentReader {
@@ -109,7 +108,7 @@ impl SkillDocumentReader {
         let path = path.into();
         let data = data.into();
         let lines = line_table(&data)?;
-        let headings = index_headings(&lines, data.len());
+        let headings = index_headings(&data, &lines, data.len());
         Ok(Self {
             path,
             data,
@@ -120,27 +119,21 @@ impl SkillDocumentReader {
 
     pub fn find_heading(&self, requested: &str) -> Result<&Heading, SkillDocumentError> {
         let value = requested.trim();
-        let exact: Vec<&Heading> = self
-            .headings
-            .iter()
-            .filter(|item| item.heading == value)
-            .collect();
-        if exact.len() == 1 {
-            return Ok(exact[0]);
+        let mut exact = self.headings.iter().filter(|item| item.heading == value);
+        if let Some(heading) = exact.next() {
+            return if exact.next().is_some() {
+                Err(SkillDocumentError::new("heading_ambiguous", value))
+            } else {
+                Ok(heading)
+            };
         }
-        if exact.len() > 1 {
-            return Err(SkillDocumentError::new("heading_ambiguous", value));
-        }
-        let title_matches: Vec<&Heading> = self
-            .headings
-            .iter()
-            .filter(|item| item.title == value)
-            .collect();
-        if title_matches.len() == 1 {
-            return Ok(title_matches[0]);
-        }
-        if title_matches.len() > 1 {
-            return Err(SkillDocumentError::new("heading_ambiguous", value));
+        let mut titles = self.headings.iter().filter(|item| item.title == value);
+        if let Some(heading) = titles.next() {
+            return if titles.next().is_some() {
+                Err(SkillDocumentError::new("heading_ambiguous", value))
+            } else {
+                Ok(heading)
+            };
         }
         Err(SkillDocumentError::new("heading_not_found", value))
     }
@@ -159,13 +152,17 @@ impl SkillDocumentReader {
         offset: i128,
         max_bytes: i128,
     ) -> Result<DocumentChunk, SkillDocumentError> {
-        if max_bytes <= 0 {
-            return Err(SkillDocumentError::new(
-                "invalid_max_bytes",
-                max_bytes.to_string(),
-            ));
-        }
+        validate_max_bytes(max_bytes)?;
         let selected = heading.map(|value| self.find_heading(value)).transpose()?;
+        self.chunk_validated(selected, offset, max_bytes)
+    }
+
+    fn chunk_validated(
+        &self,
+        selected: Option<&Heading>,
+        offset: i128,
+        max_bytes: i128,
+    ) -> Result<DocumentChunk, SkillDocumentError> {
         let section_start = selected.map_or(0, |item| item.byte_start);
         let section_end = selected.map_or(self.data.len(), |item| item.section_end);
         let effective_offset = if offset == 0 {
@@ -203,16 +200,15 @@ impl SkillDocumentReader {
             SkillDocumentError::new("max_bytes_splits_utf8", max_bytes_value.to_string())
         })?;
 
-        let line_starts: Vec<usize> = self.lines.iter().map(|line| line.start).collect();
-        let line_start = if line_starts.is_empty() {
+        let line_start = if self.lines.is_empty() {
             None
         } else {
-            Some(line_starts.partition_point(|line_start| *line_start <= start))
+            Some(self.lines.partition_point(|line| line.start <= start))
         };
-        let line_end = if line_starts.is_empty() {
+        let line_end = if self.lines.is_empty() {
             None
         } else {
-            Some(line_starts.partition_point(|line_start| *line_start < end))
+            Some(self.lines.partition_point(|line| line.start < end))
         };
 
         Ok(DocumentChunk {
@@ -235,13 +231,13 @@ impl SkillDocumentReader {
         max_bytes: i128,
     ) -> Result<Vec<DocumentChunk>, SkillDocumentError> {
         let selected = self.find_heading(heading)?;
+        validate_max_bytes(max_bytes)?;
         let section_start = selected.byte_start;
         let section_end = selected.section_end;
-        let selected_heading = selected.heading.clone();
         let mut chunks = Vec::new();
         let mut offset = section_start as i128;
         while offset < section_end as i128 {
-            let current = self.chunk(Some(&selected_heading), offset, max_bytes)?;
+            let current = self.chunk_validated(Some(selected), offset, max_bytes)?;
             if current.next_offset <= offset as usize {
                 return Err(SkillDocumentError::new(
                     "read_incomplete",
@@ -255,10 +251,11 @@ impl SkillDocumentReader {
     }
 
     pub fn read_document(&self, max_bytes: i128) -> Result<String, SkillDocumentError> {
-        let mut chunks = Vec::new();
+        validate_max_bytes(max_bytes)?;
+        let mut document = String::with_capacity(self.data.len());
         let mut offset = 0i128;
         loop {
-            let chunk = self.chunk(None, offset, max_bytes)?;
+            let chunk = self.chunk_validated(None, offset, max_bytes)?;
             if chunk.byte_start as i128 != offset || chunk.next_offset as i128 <= offset {
                 return Err(SkillDocumentError::new(
                     "read_incomplete",
@@ -268,7 +265,7 @@ impl SkillDocumentReader {
             let file_eof = chunk.file_eof;
             let byte_end = chunk.byte_end;
             offset = chunk.next_offset as i128;
-            chunks.push(chunk.text);
+            document.push_str(&chunk.text);
             if file_eof {
                 if byte_end != self.data.len() {
                     return Err(SkillDocumentError::new(
@@ -276,13 +273,20 @@ impl SkillDocumentReader {
                         path_as_posix(&self.path),
                     ));
                 }
-                let mut document = String::new();
-                for text in chunks {
-                    document.push_str(&text);
-                }
                 return Ok(document);
             }
         }
+    }
+}
+
+fn validate_max_bytes(max_bytes: i128) -> Result<(), SkillDocumentError> {
+    if max_bytes <= 0 {
+        Err(SkillDocumentError::new(
+            "invalid_max_bytes",
+            max_bytes.to_string(),
+        ))
+    } else {
+        Ok(())
     }
 }
 
@@ -333,20 +337,18 @@ fn line_table(data: &[u8]) -> Result<Vec<Line>, SkillDocumentError> {
 }
 
 fn line_from_bytes(data: &[u8], start: usize, end: usize) -> Result<Line, SkillDocumentError> {
-    let text = std::str::from_utf8(&data[start..end])
+    std::str::from_utf8(&data[start..end])
         .map_err(|_| SkillDocumentError::new("invalid_utf8", format!("byte={start}")))?;
-    Ok(Line {
-        start,
-        end,
-        text: text.to_owned(),
-    })
+    Ok(Line { start, end })
 }
 
-fn index_headings(lines: &[Line], file_end: usize) -> Vec<Heading> {
+fn index_headings(data: &[u8], lines: &[Line], file_end: usize) -> Vec<Heading> {
     let mut headings = Vec::new();
     let mut fence: Option<char> = None;
     for (index, line) in lines.iter().enumerate() {
-        let stripped = line.text.trim();
+        let text =
+            std::str::from_utf8(&data[line.start..line.end]).expect("line table validates UTF-8");
+        let stripped = text.trim();
         if stripped.starts_with("```") || stripped.starts_with("~~~") {
             let marker = stripped.chars().next().expect("fence marker is nonempty");
             if fence.is_none() {
@@ -359,7 +361,7 @@ fn index_headings(lines: &[Line], file_end: usize) -> Vec<Heading> {
         if fence.is_some() {
             continue;
         }
-        if let Some((heading, title, level)) = heading_from_line(&line.text) {
+        if let Some((heading, title, level)) = heading_from_line(text) {
             headings.push(Heading {
                 heading,
                 title,
@@ -577,6 +579,16 @@ mod tests {
 
         assert_eq!(error.code, "heading_not_found");
         assert_eq!(error.detail, "Missing");
+    }
+
+    #[test]
+    fn chunk_rejects_invalid_size_before_resolving_heading() {
+        let reader = SkillDocumentReader::from_bytes("skill.md", b"# Skill\n".to_vec()).unwrap();
+
+        let error = reader.chunk(Some("Missing"), 0, 0).unwrap_err();
+
+        assert_eq!(error.code, "invalid_max_bytes");
+        assert_eq!(error.detail, "0");
     }
 
     #[test]

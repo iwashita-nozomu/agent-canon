@@ -1,27 +1,15 @@
 # <Branch Topic>
+
 <!--
 @dependency-start
 contract reference
-responsibility Documents <Branch Topic> for this repository.
+responsibility Provides an optional summary and carry-over entry for an exceptional branch.
 upstream design README.md notes lifecycle index
 @dependency-end
 -->
 
-
 ## Summary
 
-- Branch:
-- Purpose:
-- Status:
-- Retention:
-- Action log:
-
-## Read First
-
-- `documents/notes/worktrees/...`
-
-## Main Carry-Over Targets
-
-- `documents/notes/...`
-- `documents/...`
-- `reports/...`
+- Branch and purpose
+- Status and retention
+- Main carry-over references

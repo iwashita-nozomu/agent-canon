@@ -309,10 +309,7 @@ fn memvid_error(error: MemvidError) -> IndexError {
 }
 
 fn sha256(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
+    format!("{:x}", Sha256::digest(bytes))
 }
 
 fn hex(bytes: &[u8]) -> String {
@@ -534,43 +531,38 @@ fn reconcile_index(memory: &mut Memvid, sources: &[SourceRecord]) -> Result<bool
         changed = true;
     }
     for source in sources {
-        let Some(frame) = current.get(&source.locator) else {
-            continue;
-        };
-        if frame.identity.content_digest != source.content_digest {
-            continue;
-        }
-        let source_revision = metadata_values(&source.source_revision);
-        let source_time = metadata_values(&source.source_time);
-        if frame.source_revision == source_revision && frame.source_time == source_time {
-            continue;
-        }
-        memory
-            .update_frame(
-                frame.frame_id,
-                Some(source.bytes.clone()),
-                put_options(IndexKind::Current, source),
-                None,
-            )
-            .map_err(|_| {
-                IndexError::new(
-                    "index_update_failed",
-                    "source revision metadata could not be refreshed",
-                )
-            })?;
-        changed = true;
-    }
-    for source in sources {
-        let current_matches = current
-            .get(&source.locator)
-            .is_some_and(|frame| frame.identity.content_digest == source.content_digest);
-        if !current_matches {
-            memory
-                .put_bytes_with_options(&source.bytes, put_options(IndexKind::Current, source))
-                .map_err(|_| {
-                    IndexError::new("index_update_failed", "source record could not be indexed")
-                })?;
-            changed = true;
+        match current.get(&source.locator) {
+            Some(frame) if frame.identity.content_digest == source.content_digest => {
+                let source_revision = metadata_values(&source.source_revision);
+                let source_time = metadata_values(&source.source_time);
+                if frame.source_revision != source_revision || frame.source_time != source_time {
+                    memory
+                        .update_frame(
+                            frame.frame_id,
+                            Some(source.bytes.clone()),
+                            put_options(IndexKind::Current, source),
+                            None,
+                        )
+                        .map_err(|_| {
+                            IndexError::new(
+                                "index_update_failed",
+                                "source revision metadata could not be refreshed",
+                            )
+                        })?;
+                    changed = true;
+                }
+            }
+            _ => {
+                memory
+                    .put_bytes_with_options(&source.bytes, put_options(IndexKind::Current, source))
+                    .map_err(|_| {
+                        IndexError::new(
+                            "index_update_failed",
+                            "source record could not be indexed",
+                        )
+                    })?;
+                changed = true;
+            }
         }
     }
     Ok(changed)

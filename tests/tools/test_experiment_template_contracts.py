@@ -12,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -177,83 +178,22 @@ def test_completion_gate_rejects_malformed_yaml(tmp_path: Path) -> None:
 
 
 def _write_minimal_topic(topic_dir: Path) -> str:
-    """最小の計画と operational config を topic directory へ書きます."""
+    """Materialize a valid topic fixture from the canonical source templates."""
     topic_dir.mkdir(parents=True, exist_ok=True)
-    (topic_dir / "config.yaml").write_text(
-        "\n".join(
-            (
-                "template_complete: true",
-                "cases: {example: true}",
-                "metric: {name: sum}",
-                "runtime: {entrypoint: run.py}",
-                "algorithm_contract: {entrypoint: run_case_worker}",
-                "observables: {record: {type: scalar}}",
-                "provenance: {owner: checker}",
-                "failure: {classification: expected_contract}",
-                "lifecycle: {cleanup: temporary}",
-                "",
-            )
-        ),
-        encoding="utf-8",
+    config_text = (TEMPLATE_ROOT / "config.yaml").read_text(encoding="utf-8")
+    config_text = config_text.replace(
+        "template_complete: false", "template_complete: true"
     )
-    provenance_text = "\n".join(
-        (
-            "template_complete = true",
-            'completion_status = "complete"',
-            "[experiment]",
-            'topic = "topic"',
-            'owner = "owner"',
-            'question = "question"',
-            'hypothesis = "hypothesis"',
-            'plan_digest = "digest"',
-            "[plan]",
-            'baseline = "baseline"',
-            'candidate = "candidate"',
-            'variables = ["variable"]',
-            'cases = ["case"]',
-            'observables = ["observation"]',
-            'evidence_targets = ["summary/cases.jsonl", "summary/summary.json"]',
-            'metrics = ["metric"]',
-            'comparison = "compare and calculate"',
-            'calculation = "calculate"',
-            'expected_mechanism = "mechanism"',
-            'protocol = "protocol"',
-            'stopping_rule = "stop"',
-            'impossibility_conditions = ["impossible"]',
-            'input_conditions = ["input"]',
-            'environment_conditions = ["environment"]',
-            "[plan.algorithm_contract]",
-            'public_entrypoint = "entrypoint"',
-            'input_schema = "schema"',
-            'state_transition = "transition"',
-            'invariants = ["invariant"]',
-            'stopping_rule = "stop"',
-            'failure_semantics = "failure"',
-            "[source]",
-            'repository = "repo"',
-            'branch = "main"',
-            'commit = "commit"',
-            'dirty_state = "clean"',
-            "[resource]",
-            'admission_owner = "caller"',
-            'request = "cpu"',
-            'selection_reason = "capability"',
-            'gpu_visibility = "caller"',
-            'parallelism_policy = "caller"',
-            'environment_limit = "none"',
-            'allocation_evidence = "record"',
-            "[reproducibility]",
-            'readback_command = "readback"',
-            'required_artifacts = ["summary.json"]',
-            'required_case_artifact = "cases.jsonl"',
-            'environment_snapshot = "environment.json"',
-            'retention_owner = "owner"',
-            'cleanup_policy = "temporary"',
-            'cleanup_command = "cleanup"',
-            'reconstructibility_readback = "readback"',
-            "",
-        )
+    config_text = config_text.replace("{}", "{fixture: true}")
+    (topic_dir / "config.yaml").write_text(config_text, encoding="utf-8")
+    provenance_text = re.sub(
+        r"<[^>\n]+>",
+        "fixture",
+        (TEMPLATE_ROOT / "provenance.toml").read_text(encoding="utf-8"),
     )
+    provenance_text = provenance_text.replace(
+        "template_complete = false", "template_complete = true"
+    ).replace('completion_status = "incomplete"', 'completion_status = "complete"')
     (topic_dir / "provenance.toml").write_text(provenance_text, encoding="utf-8")
     return provenance_text
 
@@ -308,7 +248,7 @@ def test_completion_gate_accepts_minimal_plan_without_verdict_or_review(
         assert forbidden not in provenance_text
 
     (tmp_path / "provenance.toml").write_text(
-        provenance_text.replace('protocol = "protocol"', 'protocol = "<protocol>"'),
+        provenance_text.replace('protocol = "fixture"', 'protocol = "<protocol>"'),
         encoding="utf-8",
     )
     incomplete = load_completion_provenance(tmp_path)
@@ -329,6 +269,15 @@ def test_minimal_plan_runs_without_research_verdict_or_review(tmp_path: Path) ->
     artifact_manifest = json.loads(
         (run_dir / "summary" / "artifact-manifest.json").read_text(encoding="utf-8")
     )
+    environment_snapshot = json.loads(
+        (run_dir / "summary" / "environment.json").read_text(encoding="utf-8")
+    )
+    case_records = [
+        json.loads(line)
+        for line in (run_dir / "summary" / "cases.jsonl")
+        .read_text(encoding="utf-8")
+        .splitlines()
+    ]
     config_snapshot_artifact = next(
         artifact
         for artifact in artifact_manifest["artifacts"]
@@ -336,9 +285,29 @@ def test_minimal_plan_runs_without_research_verdict_or_review(tmp_path: Path) ->
     )
 
     assert result.returncode == 0, result.stdout + result.stderr
+    assert summary["schema_version"] == 1
+    assert summary["run_id"] == "run"
     assert summary["state"] == "success"
+    assert summary["case_count"] == summary["success_count"] == 1
+    assert summary["failed_count"] == summary["blocked_count"] == 0
     assert "execution_evidence" in summary
-    assert "validation_oracle" not in summary
+    assert all(
+        field not in summary
+        for field in (
+            "validation_oracle",
+            "accepted_failure",
+            "accepted_failure_reason",
+        )
+    )
+    assert environment_snapshot["variant"] == "default"
+    assert len(case_records) == 1
+    assert case_records[0]["result"]["observation"] == {
+        "count": 3,
+        "sum": 6.0,
+        "mean": 2.0,
+        "unit": "unitless",
+        "shape": [3],
+    }
     assert config_snapshot["path"] == "config.yaml"
     assert config_snapshot["state"] == "present"
     assert config_snapshot["content"] == config_text
@@ -523,19 +492,6 @@ def test_blocked_and_incomplete_states_remain_distinct_without_verdicts(
         assert "accepted_failure" not in summary
 
 
-def test_summary_exposes_operational_evidence_without_research_verdict() -> None:
-    """Run summary は operational evidence だけを research verdict なしで公開します."""
-    payload = _summary().to_dict()
-
-    assert payload["execution_evidence"] == "complete provenance and artifact readback"
-    for forbidden in (
-        "validation_oracle",
-        "accepted_failure",
-        "accepted_failure_reason",
-    ):
-        assert forbidden not in payload
-
-
 def test_summary_requires_run_state_enum_and_completion_readback() -> None:
     """Summary が enum state と completion readback の不一致を拒否します."""
     with pytest.raises(ValueError, match="RunState enum"):
@@ -557,9 +513,5 @@ def test_summary_requires_run_state_enum_and_completion_readback() -> None:
         RunSummary(
             **{**_summary().__dict__, "status": RunState.FAILED, "exit_status": 0}
         )
-
-
-def test_manifest_requires_run_state_enum() -> None:
-    """Manifest schema が文字列 state を enum の代用として受け付けません."""
     with pytest.raises(ValueError, match="RunState enum"):
         ArtifactManifest(run_id="run", state="success", artifacts=())

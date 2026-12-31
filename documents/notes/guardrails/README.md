@@ -1,23 +1,13 @@
 # Guardrail Notes
+
 <!--
 @dependency-start
 contract policy
-responsibility Documents Guardrail Notes for this repository.
+responsibility Indexes topic-specific avoidance notes.
 upstream design ../README.md notes lifecycle index
 @dependency-end
 -->
 
-
-このディレクトリは、repo-wide に何度も読み返す禁止事項と anti-pattern の補助 note を置く場所です。
-
-## Must Read
-
-[避けるべき実装・運用](engineering_avoidances.md)
-
-## 使う場面
-
-worktree の開始・引き継ぎ、実装・設計・workflow の変更前。
-
-## ルール
-
-repo 規約の補足に限ります。具体的な再発防止は `documents/notes/failures/` へ。
+Use [engineering avoidances](engineering_avoidances.md) when their listed
+topics apply. These notes supplement owning policy and design documents.
+Record a confirmed, topic-specific failure in `documents/notes/failures/`.

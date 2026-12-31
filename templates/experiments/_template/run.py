@@ -35,15 +35,7 @@ from visualization import execute_visualization
 
 
 def resolve_run_dir() -> Path:
-    """
-    Resolve the canonical result directory supplied by the producer.
-
-    `EXPERIMENT_RUN_DIR` を producer が必ず供給します。資源選択とGPU
-    visibility はここで決めません。
-
-    Returns:
-        この invocation が選択した absolute result directory。
-    """
+    """Resolve the run directory selected by the project caller."""
     raw_run_dir = os.environ.get("EXPERIMENT_RUN_DIR", "")
     if not raw_run_dir:
         raise RuntimeError("EXPERIMENT_RUN_DIR is required")
@@ -51,15 +43,7 @@ def resolve_run_dir() -> Path:
 
 
 def load_cases() -> tuple[CaseSpec, ...]:
-    """
-    実験の domain dependency を import せず topic-owned case registry を読み込みます.
-
-    Returns:
-        `cases.py` が宣言した immutable case specifications。
-
-    Raises:
-        ValueError: topic registry が valid case record の tuple でない場合。
-    """
+    """Load and validate the topic-owned case registry."""
     from cases import CASES
 
     if not isinstance(CASES, tuple):
@@ -70,18 +54,7 @@ def load_cases() -> tuple[CaseSpec, ...]:
 
 
 def _case_state_counts(records: tuple[CaseResult, ...]) -> tuple[int, int, int]:
-    """
-    success、failed、blocked の case record 数を数えます.
-
-    Args:
-        records: current run が所有する materialized case records。
-
-    Returns:
-        success、failed、blocked の順の count。
-
-    Side effects:
-        渡された immutable record sequence だけを読みます。
-    """
+    """Count success, failed, and blocked case records."""
     return (
         sum(record.state == "success" for record in records),
         sum(record.state == "failed" for record in records),
@@ -93,18 +66,7 @@ def _derive_run_state(
     records: tuple[CaseResult, ...],
     completion: CompletionProvenance,
 ) -> tuple[RunState, str, str]:
-    """
-    実行 case record から operational state、failure class、close condition を導出します.
-
-    Args:
-        records: preserved failure を含む complete case execution records。
-
-    Returns:
-        導出した operational state、安定した failure class、required close condition。
-
-    Side effects:
-        artifact を書かず、record も変更しません。
-    """
+    """Derive the run state and closure evidence from completion and case results."""
     if not completion.is_complete:
         return (
             RunState.INCOMPLETE,
@@ -139,22 +101,10 @@ def _derive_run_state(
 
 
 def run_experiment(run_dir: Path) -> RunSummary:
-    """
-    一つの run を orchestration し、result set を atomic に公開します.
+    """Run cases and atomically publish summary, provenance, and artifact records.
 
-    空の `CASES` は `blocked` とし、failed または blocked case があれば成功 record を
-    保持したまま failure evidence を書きます。空でない全成功 record と完了した
-    visualization status がそろった場合だけ `success` にします。
-
-    Args:
-        run_dir: この run identity のために caller が所有する result directory。
-
-    Returns:
-        `summary.json` にも書く typed aggregate summary。
-
-    Side effects:
-        owning atomic I/O module を通して provenance、case、failure、visualization、summary、
-        manifest artifact を生成します。
+    Empty or non-success cases preserve failure evidence. A run succeeds only
+    when completion, cases, and any requested visualization succeed.
     """
     run_dir.mkdir(parents=True, exist_ok=True)
     raw_dir = run_dir / "raw"
@@ -194,7 +144,9 @@ def run_experiment(run_dir: Path) -> RunSummary:
     visualization_status = "not_requested"
     if completion.is_complete:
         try:
-            visualization_status = execute_visualization(summary_dir, template_dir, atomic_write_json)
+            visualization_status = execute_visualization(
+                summary_dir, template_dir, atomic_write_json
+            )
         except Exception as error:
             visualization_status = "blocked"
             if status is RunState.SUCCESS:
@@ -256,18 +208,7 @@ def run_experiment(run_dir: Path) -> RunSummary:
 
 
 def main() -> int:
-    """
-    選択した module を通して一つの project-owned experiment run を調整します.
-
-    `main()` は引数なしの execution entrypoint です。algorithm、case、schema、serialization、
-    visualization と観測方法の選択は各 owning contract と replaceable module に残します。
-
-    Returns:
-        空でない成功 run では zero、failed または blocked result では one。
-
-    Side effects:
-        `run_experiment` が選択した complete run artifact set を公開します。
-    """
+    """Run the caller-selected topic and return its operational exit status."""
     run_dir = resolve_run_dir()
     summary = run_experiment(run_dir)
     print(f"run_dir={run_dir}")
@@ -384,24 +325,7 @@ def unresolved_field_paths(value: object, prefix: str = "") -> tuple[str, ...]:
 
 @dataclass(frozen=True)
 class CompletionProvenance:
-    """
-    保持 topic scaffold の完成条件と不足項目を表します.
-
-    Args:
-        template_complete: config と provenance が完成宣言を持つか。
-        completion_status: provenance の completion_status 値。
-        provenance_path: readback 対象 provenance の相対 path。
-        missing_fields: 未入力または placeholder の canonical field path。
-
-    Raises:
-        ValueError: 完成状態や provenance path が不正な場合。
-
-    Side effects:
-        immutable な判定 record を作るだけで、file I/O は行いません。
-
-    Ownership:
-        `run.py` が source を読み、実行開始に必要な operational declaration に利用します。
-    """
+    """Completion declaration and missing fields read from the topic source."""
 
     template_complete: bool
     completion_status: str
@@ -409,7 +333,6 @@ class CompletionProvenance:
     missing_fields: tuple[str, ...]
 
     def __post_init__(self) -> None:
-        """完成判定に必要な identity と state を検証します."""
         if not isinstance(self.template_complete, bool):
             raise ValueError("template_complete must be boolean")
         if not self.completion_status.strip() or not self.provenance_path.strip():
@@ -417,7 +340,7 @@ class CompletionProvenance:
 
     @property
     def is_complete(self) -> bool:
-        """Required plan and provenance fields が埋まり execution を開始できるか返します."""
+        """Whether the topic has enough declared input to start execution."""
         return (
             self.template_complete
             and self.completion_status == "complete"
@@ -425,7 +348,7 @@ class CompletionProvenance:
         )
 
     def to_dict(self) -> dict[str, object]:
-        """独立 readback 用の completion provenance mapping を返します."""
+        """Return a JSON-compatible completion record."""
         return {
             "template_complete": self.template_complete,
             "completion_status": self.completion_status,
@@ -437,25 +360,7 @@ class CompletionProvenance:
 
 @dataclass(frozen=True)
 class ArtifactEntry:
-    """
-    Artifact manifest 内の materialized file 一件を記述します.
-
-    Args:
-        path: run directory からの normalized relative artifact path。
-        sha256: 完全な file bytes の lowercase digest。
-        size_bytes: atomic publication 後に観測した byte size。
-        line_count: file の改行数と、末尾に改行のない最終行。
-        snapshot: digest 計算時の file identity と更新時刻。
-
-    Raises:
-        ValueError: path/digest が空、または size が負の場合。
-
-    Side effects:
-        immutable schema record は filesystem read を行いません。
-
-    Ownership:
-        `run.py` が計測と entry 構築を行い、reader が検証します。
-    """
+    """Digest and file-identity snapshot for one run-relative artifact."""
 
     path: str
     sha256: str
@@ -464,12 +369,6 @@ class ArtifactEntry:
     snapshot: dict[str, int]
 
     def __post_init__(self) -> None:
-        """
-        Manifest-entry invariant を serialization 前に強制します.
-
-        Raises:
-            ValueError: identity が空、または観測 size が負の場合。
-        """
         normalized_parts = self.path.split("/")
         if (
             not self.path.strip()
@@ -502,12 +401,7 @@ class ArtifactEntry:
             raise ValueError("artifact entry snapshot must identify one file")
 
     def to_dict(self) -> dict[str, object]:
-        """
-        Manifest entry 一件の JSON object を返します.
-
-        Returns:
-            path、SHA-256 digest、byte size を含む mapping。
-        """
+        """Return the caller-visible manifest entry."""
         return {
             "path": self.path,
             "sha256": self.sha256,
@@ -519,35 +413,13 @@ class ArtifactEntry:
 
 @dataclass(frozen=True)
 class ArtifactManifest:
-    """
-    Run-relative artifact digest manifest 全体を表します.
-
-    Args:
-        run_id: RunSummary と共有する result directory identity。
-        state: manifest publication 時点の terminal run state。
-        artifacts: この manifest 自身を除く全 materialized file の entry。
-
-    Raises:
-        ValueError: run identity が空、または entry path が重複する場合。
-
-    Side effects:
-        schema 構築は file I/O を行いません。
-
-    Ownership:
-        summary と case artifact の存在後の publication は `run.py` が所有します。
-    """
+    """Run-relative digest records, excluding this manifest itself."""
 
     run_id: str
     state: RunState
     artifacts: tuple[ArtifactEntry, ...]
 
     def __post_init__(self) -> None:
-        """
-        Run-relative artifact path の一意性を強制します.
-
-        Raises:
-            ValueError: run identity が空、または path が重複する場合。
-        """
         if not self.run_id.strip():
             raise ValueError("manifest run_id must not be blank")
         if not isinstance(self.state, RunState):
@@ -557,12 +429,7 @@ class ArtifactManifest:
             raise ValueError("manifest artifact paths must be unique")
 
     def to_dict(self) -> dict[str, object]:
-        """
-        JSON manifest 全体の projection を返します.
-
-        Returns:
-            schema version、state、digest を含む JSON-compatible mapping。
-        """
+        """Return the versioned JSON manifest."""
         return {
             "schema_version": 2,
             "run_id": self.run_id,
@@ -575,40 +442,7 @@ class ArtifactManifest:
 
 @dataclass(frozen=True)
 class RunSummary:
-    """
-    全 case record を run-level operational state へ集約します.
-
-    invariant は `status` を materialized case state と case 後の infrastructure evidence
-    だけから導出することです。空または部分書き込みの result file から success を推測しません。
-
-    Args:
-        run_id: result directory identity。
-        status: terminal run state。
-        started_at: RFC3339 UTC run start time。
-        finished_at: RFC3339 UTC run finish time。
-        exit_status: run state が表す process status。
-        case_count: materialized case record 数。
-        success_count: success record 数。
-        failed_count: failed record 数。
-        blocked_count: blocked record 数。
-        failure_class: 安定した failure-cause classification。
-        failure_evidence: evidence filename または not_applicable。
-        preserved_artifacts: readback 必須 artifact filename。
-        close_condition: non-success rerun を閉じる前に必要な人間の action。
-        execution_evidence: exit status、case state、artifact readback の operational evidence。
-        visualization_status: visualization consumer state。
-        template_complete: template が完成条件を満たすか。
-        completion_provenance: 完成条件の readback mapping。
-
-    Raises:
-        ValueError: identity、count、exit status が schema に違反する場合。
-
-    Side effects:
-        schema 構築は file I/O を行いません。
-
-    Ownership:
-        field と summary serialization は `run.py` が所有します。
-    """
+    """Operational summary for one run, not a scientific verdict."""
 
     run_id: str
     status: RunState
@@ -629,12 +463,6 @@ class RunSummary:
     completion_provenance: dict[str, object]
 
     def __post_init__(self) -> None:
-        """
-        Summary publication 前に count と identity invariant を強制します.
-
-        Raises:
-            ValueError: count が負/不整合、または必須 text field が空の場合。
-        """
         if (
             not self.run_id.strip()
             or not self.started_at.strip()
@@ -762,12 +590,7 @@ class RunSummary:
             raise ValueError("incomplete state requires incomplete template provenance")
 
     def to_dict(self) -> dict[str, object]:
-        """
-        この run の summary.json projection 全体を返します.
-
-        Returns:
-            count、status、execution evidence、artifact を含む JSON-compatible mapping。
-        """
+        """Return the caller-visible JSON summary."""
         return {
             "schema_version": 1,
             "run_id": self.run_id,
@@ -802,7 +625,7 @@ class RunSummary:
 
 
 def _completion_value(data: object, path: str) -> object:
-    """指定した TOML dotted path の値を取得します."""
+    """Read one dotted path from parsed configuration data."""
     current = data
     for part in path.split("."):
         if not isinstance(current, dict) or part not in current:
@@ -812,7 +635,7 @@ def _completion_value(data: object, path: str) -> object:
 
 
 def _is_completed_value(value: object) -> bool:
-    """空値または placeholder を completion failure として判定します."""
+    """Check that a required declaration is populated."""
     if value is None or value is False:
         return False
     if isinstance(value, str):
@@ -825,18 +648,7 @@ def _is_completed_value(value: object) -> bool:
 
 
 def load_completion_provenance(template_dir: Path) -> CompletionProvenance:
-    """
-    Config と provenance の completion contract を読み戻します.
-
-    Args:
-        template_dir: config.yaml と provenance.toml を含む materialized topic directory。
-
-    Returns:
-        完成状態と不足 field を持つ immutable provenance record。
-
-    Side effects:
-        config.yaml と provenance.toml を読みますが、書き込みは行いません。
-    """
+    """Read config and provenance completion state without writing to the topic."""
     config_path = template_dir / "config.yaml"
     provenance_path = template_dir / "provenance.toml"
     config_text = (
@@ -911,19 +723,7 @@ def load_completion_provenance(template_dir: Path) -> CompletionProvenance:
 
 
 def atomic_write_text(path: Path, content: str) -> None:
-    """
-    Temporary sibling を flush した後に artifact 一件を atomic replace します.
-
-    Args:
-        path: この run が所有する destination artifact。
-        content: 公開する完全な UTF-8 payload。
-
-    Raises:
-        OSError: destination directory または atomic replacement に失敗した場合。
-
-    Side effects:
-        temporary file を作成・flush し、`path` を atomic に置換します。
-    """
+    """Flush a sibling temporary file and atomically replace the destination."""
     path.parent.mkdir(parents=True, exist_ok=True)
     file_descriptor, temporary_name = tempfile.mkstemp(
         prefix=f".{path.name}.",
@@ -944,19 +744,7 @@ def atomic_write_text(path: Path, content: str) -> None:
 
 
 def atomic_write_json(path: Path, payload: dict[str, object]) -> None:
-    """
-    JSON object 一件を serialize し、atomic_write_text 経由で公開します.
-
-    Args:
-        path: destination JSON artifact。
-        payload: producer が所有する JSON-compatible object。
-
-    Raises:
-        TypeError: payload に JSON-serializable でない値がある場合。
-
-    Side effects:
-        destination file を atomic に作成または置換します。
-    """
+    """Serialize one JSON artifact and publish it atomically."""
     atomic_write_text(
         path,
         json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
@@ -964,21 +752,7 @@ def atomic_write_json(path: Path, payload: dict[str, object]) -> None:
 
 
 def snapshot_file(path: Path) -> tuple[str, int, int, dict[str, int]]:
-    """
-    Artifact manifest が使う content digest と file snapshot を計算します.
-
-    Args:
-        path: bytes を読む既存 file。
-
-    Returns:
-        lowercase SHA-256 digest、size、line count、file identity snapshot。
-
-    Raises:
-        OSError: file を読めない、regular file でない、または digest 中に変化した場合。
-
-    Side effects:
-        file 全体を読み、変更しません。
-    """
+    """Read a regular file's digest, size, line count, and stable identity."""
     digest = hashlib.sha256()
     lines = 0
     last_byte: int | None = None
@@ -1012,22 +786,7 @@ def write_provenance_snapshots(
     template_dir: Path,
     completion: CompletionProvenance,
 ) -> tuple[str, str, str]:
-    """
-    Case execution 前に config、completion、runtime identity を snapshot します.
-
-    Args:
-        run_dir: snapshot を受け取る result directory。
-        template_dir: config.yaml と provenance.toml を含む materialized experiment directory。
-
-    Returns:
-        config、provenance、environment 順の安定した snapshot filename。
-
-    Raises:
-        OSError: 必須 snapshot を書けない場合。
-
-    Side effects:
-        config_snapshot.json、provenance_snapshot.toml、environment.json を atomic に書きます。
-    """
+    """Write the config, provenance, and runtime identity snapshots before cases run."""
     config_path = template_dir / "config.yaml"
     provenance_path = template_dir / "provenance.toml"
     config_content = (
@@ -1065,16 +824,7 @@ def write_provenance_snapshots(
 
 
 def write_case_records(run_dir: Path, records: tuple[CaseResult, ...]) -> None:
-    """
-    Typed case record 全件を一つの atomic JSONL artifact として serialize します.
-
-    Args:
-        run_dir: summary/cases.jsonl を受け取る summary directory。
-        records: failure を含む完全な順序付き case record。
-
-    Side effects:
-        空の CASES でも空 file を含め、cases.jsonl を atomic replace します。
-    """
+    """Atomically publish the ordered terminal case records as JSONL."""
     content = "".join(
         json.dumps(record.to_dict(), ensure_ascii=False, sort_keys=True) + "\n"
         for record in records
@@ -1091,20 +841,7 @@ def write_failure_evidence(
     close_condition: str,
     visualization_error: str = "not_applicable",
 ) -> None:
-    """
-    Failure-cause classification と rerun closure evidence を保持します.
-
-    Args:
-        run_dir: summary/failure-evidence.json を受け取る summary directory。
-        status: 現在の run state。
-        failure_class: owner boundary が選択した安定した cause category。
-        records: failed または blocked の typed case record。
-        close_condition: failure を close とみなす前に必要な action。
-        visualization_error: 明示的な visualization error または not_applicable。
-
-    Side effects:
-        failure-evidence.json を atomic replace します。
-    """
+    """Atomically publish failure classification, records, and close condition."""
     atomic_write_json(
         run_dir / FAILURE_EVIDENCE_NAME,
         {
@@ -1118,34 +855,12 @@ def write_failure_evidence(
 
 
 def write_summary(run_dir: Path, summary: RunSummary) -> None:
-    """
-    Typed RunSummary を summary.json として atomic に公開します.
-
-    Args:
-        run_dir: summary/summary.json を受け取る summary directory。
-        summary: orchestration が選択した完全な run-level schema。
-
-    Side effects:
-        summary.json を atomic replace します。
-    """
+    """Atomically publish the run summary."""
     atomic_write_json(run_dir / RESULT_SUMMARY_NAME, summary.to_dict())
 
 
 def write_artifact_manifest(run_dir: Path, summary: RunSummary) -> None:
-    """
-    Manifest 自身を除く run artifact 全件の digest を公開します.
-
-    Args:
-        run_dir: 完全な run snapshot を含む result directory。
-        summary: manifest に identity を記録する final run state。
-
-    Raises:
-        OSError: materialized artifact を読めない、または manifest の atomic replace に
-            失敗した場合。
-
-    Side effects:
-        run_dir 内の nested regular file 全件を読み、manifest を atomic に書きます。
-    """
+    """Hash every materialized regular file and publish the manifest last."""
     entries_list = []
     for path in sorted(run_dir.rglob("*")):
         if (

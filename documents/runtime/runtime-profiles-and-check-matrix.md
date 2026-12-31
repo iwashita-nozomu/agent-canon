@@ -5,7 +5,7 @@ responsibility Defines AgentCanon runtime profiles and risk-based validation rou
 upstream design ../../ROOT_AGENTS.md root runtime entrypoint and closeout model
 upstream design ./SHARED_RUNTIME_SURFACES.md shared runtime surface ownership policy
 downstream design ../../agents/canonical/CODEX_WORKFLOW.md Codex execution workflow
-downstream design ../agent-canon/agent-canon-parent-repo-latest-checklist.md parent repo latest-state checklist
+downstream design ../agent-canon/agent-canon-update-route.md update scope
 downstream implementation ../../tools/validation/ci/runners/run_all_checks.sh repo check runner
 downstream implementation ../../tools/catalog.yaml structured tool catalog
 @dependency-end

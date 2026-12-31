@@ -87,46 +87,6 @@ def materialize_task_instance(
     return instance, artifact_root
 
 
-def test_accepts_single_obligation(tmp_path: Path) -> None:
-    """Accept a populated task delta with one obligation."""
-    instance, artifact_root = materialize_task_instance(tmp_path)
-    result = run_checker(
-        "--template",
-        str(TEMPLATE),
-        "--instance",
-        str(instance),
-        "--artifact-root",
-        str(artifact_root),
-    )
-
-    assert result.returncode == 0, result.stderr
-    assert "SEMANTIC_RESPONSIBILITY_CONTRACT=pass" in result.stdout
-
-
-def test_rejects_invalid_reference(tmp_path: Path) -> None:
-    """Reject a reference that traverses outside its allowed root."""
-    instance, artifact_root = materialize_task_instance(tmp_path)
-    invalid = tmp_path / "invalid.toml"
-    invalid.write_text(
-        instance.read_text(encoding="utf-8").replace(
-            "repo:tools/runtime/dispatch/agent-canon/src/semantic_responsibility.rs#symbol:validate_document",
-            "repo:../outside.py#symbol:missing",
-            1,
-        ),
-        encoding="utf-8",
-    )
-
-    result = run_checker(
-        "--instance",
-        str(invalid),
-        "--artifact-root",
-        str(artifact_root),
-    )
-
-    assert result.returncode != 0
-    assert "unsafe_reference" in result.stderr
-
-
 def test_rejects_reference_escaping_after_long_symlink_chain(tmp_path: Path) -> None:
     """Resolve long in-root chains fully before checking a reference's root."""
     repo_root = tmp_path / "repo"

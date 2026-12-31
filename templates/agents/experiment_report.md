@@ -1,123 +1,47 @@
-# Experiment Report（実験 report）
+# Topic-first experiment report title
+
 <!--
 @dependency-start
 contract template
-responsibility Documents Experiment Report for this repository.
-upstream design ../../agents/canonical/ARTIFACT_PLACEMENT.md artifact placement contract
+responsibility Provides a reader-facing report for one experiment run.
+upstream design ../../documents/experiments/experiment-report-style.md report structure and evidence
+upstream design ../../documents/experiments/experiment-critical-review.md conclusion review
+upstream design ../../agents/skills/report-writing.md report preparation
 @dependency-end
 -->
 
-- Run ID: {\{RUN_ID}}
-- Task: {\{TASK}}
-- Owner: {\{OWNER}}
-- Created At (UTC): {\{CREATED_AT}}
+- Run ID: {{RUN_ID}}
+- Task: {{TASK}}
+- Owner: {{OWNER}}
 
-## Reader Map（読者 map）
+## Abstract
 
-一つの実験の観測結果を記録し、abstract は最後に書きます。恒久的な方針・手順変更・根拠のない結論はここで確定しません。
+Write last. State the question, method, main result, conclusion, and limitation.
 
-## Contract Readback（契約 readback）
+## Question and context
 
-- owner / responsibility and OOP boundary:
-- design-to-implementation trace:
-- dependency / side-effect map:
-- algorithm contract before tests:
-- necessary-and-sufficient oracle:
-- failure-cause classification:
-- conflict intent and preserved interpretation:
-- independent review and source snapshot:
-- result/environment provenance and cleanup readback:
+Describe the question, formulation, assumptions, relevant prior work, comparison target, and metrics.
 
-## Abstract（abstract）
+## Protocol
 
-<!-- 最後に書きます。question、protocol、数値付きの strongest result、意味、limitation を 4〜7 文で記録します。 -->
+Record the command, source revision, environment, input range, and comparison conditions needed to interpret the run.
 
-## Question and Context（問いと context）
+## Results
 
-### Question（問い）
+Report observations with relevant quantities, variation, failures, and links to result artifacts and figures.
 
-### Formulation（定式化）
+## Discussion and limitations
 
-### Comparison Target（比較対象）
+Explain what the evidence supports, alternative interpretations, and what remains untested.
 
-### Metrics（metric）
+## Reproducibility and artifacts
 
-## Protocol（protocol）
+Link the source revision, command, environment, input/configuration, and retained summaries and figures. Apply the [result-retention policy](../../documents/experiments/result-log-retention-and-visualization.md#retention-rules) to raw outputs.
 
-### Command（command）
+## AI assistance, if used
 
-<!-- exact command または script entry point。 -->
+Describe its contribution and the human verification and decisions that matter to the result.
 
-### Environment（environment）
+## Critical review and carry-over
 
-<!-- branch、commit、worktree、hardware、software version、timeout、seed。 -->
-
-### Fairness Notes（公平性メモ）
-
-<!-- same case set、same hardware、same timeout、same dtype policy など。 -->
-
-## Results（結果）
-
-### Quantitative Summary（定量要約）
-
-<!-- case count、success rate、failure kind、代表 metric、変動性。 -->
-
-### Comparison Table（比較表）
-
-<!-- 同じ case に対する baseline/main/reference の比較。 -->
-
-### Main Trends（主要な傾向）
-
-<!-- 具体的な数値とともに、観測した主要 finding を先に報告します。 -->
-
-### Exceptions and Failures（例外と failure）
-
-### Figures（figure）
-
-<!-- 各 figure は axis name、unit、linear/log scale、読み方を示す一文を持ちます。 -->
-
-## Discussion（考察）
-
-### Supported Interpretation（証拠に支えられた解釈）
-
-### Comparison with Baseline or Prior Work（baseline/prior work との比較）
-
-### Speculative Interpretation（推測的解釈）
-
-## Conclusion（結論）
-
-<!-- final takeaway を述べ、各 major claim の supporting figure/table を引用します。 -->
-
-## Limitations（制約）
-
-<!-- scope limit、sample size limit、hardware dependence、comparison gap。 -->
-
-## Reproducibility Record（再現性 record）
-
-<!-- commit、exact command、environment、final JSON、raw JSONL、renderer/plot command。 -->
-
-## AI Assistance
-
-<!-- AIを使った場合に、実際の利用、確認結果、人が決めたことを記入します。 -->
-
-- **Tools**
-- **Purpose**
-- **Contribution**
-- **Verification**
-- **Human decisions**
-
-## Artifacts and Carry-Over（artifact と carry-over）
-
-<!-- 残す要約・派生成果と保持先を示し、生結果は通常 Git に載せません。 -->
-
-## Critical Review（批判的レビュー）
-
-### Overclaim Risk（過大主張リスク）
-
-### Missing Evidence（不足 evidence）
-
-### Alternative Explanation（代替説明）
-
-### Next Check（次の確認）
-
-<!-- 次の実験・変更を今回の根拠から示します。 -->
+When relevant, record overclaim risks, missing evidence, and justified next work.

@@ -546,13 +546,7 @@ pub fn validate_learning_action(
         );
     }
     if expectation.protected_clauses.iter().any(|clause| {
-        clause.is_empty()
-            || !before
-                .windows(clause.len())
-                .any(|window| window == clause.as_bytes())
-            || !candidate
-                .windows(clause.len())
-                .any(|window| window == clause.as_bytes())
+        !has_bytes(before, clause.as_bytes()) || !has_bytes(candidate, clause.as_bytes())
     }) {
         return reject(
             observation,

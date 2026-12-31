@@ -14,22 +14,12 @@ upstream design ../../documents/design/cpp-debugging.md native debugging selecti
 
 ## Core review
 
-For C++, check headers, definitions and callers against the
-[C++ coding conventions](../../documents/conventions/coding-conventions-cpp.md), including namespace scope.
-Trace ownership, object lifetimes, bounds, aliasing and synchronization across
-callers, including failure paths. Check public headers, ABI, linkage, build
-flags and affected consumers against the [actual target graph](../../documents/design/cpp-build-layout.md).
-Use the project's native build and tests to [recheck findings](change-review.md#review-and-recheck).
+Follow the [C++ conventions](../../documents/conventions/coding-conventions-cpp.md). Trace changed ownership and access across callers for memory safety. For binary interface changes, use the [actual target graph](../../documents/design/cpp-build-layout.md) to assess compatibility.
 
 ## Runtime debugging
 
-For crashes, hangs or races, use [C++ debugging](../../documents/design/cpp-debugging.md)
-to connect the observed input and failing operation to the first violated
-invariant. Check the repair under the same conditions.
+Use [C++ debugging](../../documents/design/cpp-debugging.md) to locate the first violated invariant. [Recheck](change-review.md#review-and-recheck) the affected behavior.
 
 ## Performance review
 
-Compare equivalent workloads, outputs, compiler settings and resources.
-Check allocation, copying, layout and contention against measured evidence.
-Use [numerical review](computational-optimization.md) for convergence and
-accuracy claims. Check public documentation against the resulting interface.
+Use comparable workloads and measured costs for [performance claims](computational-optimization.md#performance-claims).

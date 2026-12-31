@@ -14,4 +14,4 @@ For AgentCanon runtime settings, use `.codex/`, `.agents/` and `agents/` as sour
 ## 構成
 
 - [設定とフック](codex-configuration-reference.md)・[エージェント運用](AGENTS_COORDINATION.md)
-- [スキル実装](SKILL_IMPLEMENTATION_GUIDE.md)・[prompt/skill 評価](prompt-skill-evaluation-checklist.md)・[GitHub automation](github-copilot-configuration.md)
+- [スキル実装](SKILL_IMPLEMENTATION_GUIDE.md)・[prompt/skill 評価](prompt-skill-evaluation-checklist.md)

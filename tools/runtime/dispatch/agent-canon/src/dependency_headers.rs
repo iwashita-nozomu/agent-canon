@@ -470,20 +470,12 @@ fn contract_kind_findings(
     allowed_kinds: &[String],
     registry_path: &Path,
 ) -> Vec<String> {
-    let contract_lines = entries
+    let mut kinds = entries
         .iter()
-        .filter(|(_, line)| line.starts_with("contract "))
-        .map(|(_, line)| line.as_str())
-        .collect::<Vec<_>>();
-    if contract_lines.len() != 1 {
+        .filter_map(|(_, line)| line.strip_prefix("contract "));
+    let (Some(contract_kind), None) = (kinds.next(), kinds.next()) else {
         return vec![format!(
             "{relative}: dependency manifest must contain exactly one contract line; fix: add 'contract <registered-kind>' after @dependency-start and choose the kind from {}",
-            registry_path.display()
-        )];
-    }
-    let Some(contract_kind) = contract_lines[0].strip_prefix("contract ") else {
-        return vec![format!(
-            "{relative}: contract line must be: contract <registered-kind>; fix: use lowercase kebab-case from {}",
             registry_path.display()
         )];
     };
@@ -507,35 +499,22 @@ mod tests {
     use super::{fnmatch_case, matches_declared_surface};
 
     #[test]
-    fn surface_globs_match_case_sensitively_and_preserve_recursive_surfaces() {
-        assert!(matches_declared_surface(
-            "file].md",
-            &["file[]].md".to_owned()]
-        ));
-        assert!(matches_declared_surface(
-            "filea.md",
-            &["file[!]].md".to_owned()]
-        ));
-        assert!(fnmatch_case(
-            "agents/canonical/example.md",
-            "agents/canonical/*.md"
-        ));
-        assert!(fnmatch_case("docs/a1.md", "docs/a?.md"));
-        assert!(fnmatch_case("docs/a.md", "docs/[a-z].md"));
-        assert!(!fnmatch_case("docs/A.md", "docs/[a-z].md"));
+    fn surface_matching_keeps_shared_fnmatch_corner_cases() {
+        for (path, pattern, matches) in [
+            ("agents/canonical/example.md", "agents/canonical/*.md", true),
+            ("docs/a1.md", "docs/a?.md", true),
+            ("docs/a.md", "docs/[a-z].md", true),
+            ("docs/A.md", "docs/[a-z].md", false),
+            ("file].md", "file[]].md", true),
+            ("filea.md", "file[!]].md", true),
+            ("pkg/a.py", "pkg/[^a].py", true),
+            ("pkg/a.py", "pkg/[!a].py", false),
+        ] {
+            assert_eq!(fnmatch_case(path, pattern), matches, "{path} vs {pattern}");
+        }
         assert!(matches_declared_surface(
             "agents/canonical/nested/example.md",
             &["agents/canonical/**".to_string()]
         ));
-    }
-
-    #[test]
-    fn character_classes_match_python_fnmatchcase_negation() {
-        assert!(fnmatch_case("pkg/a.py", "pkg/[^a].py"));
-        assert!(fnmatch_case("pkg/^.py", "pkg/[^a].py"));
-        assert!(!fnmatch_case("pkg/b.py", "pkg/[^a].py"));
-        assert!(fnmatch_case("pkg/b.py", "pkg/[!a].py"));
-        assert!(fnmatch_case("pkg/^.py", "pkg/[!a].py"));
-        assert!(!fnmatch_case("pkg/a.py", "pkg/[!a].py"));
     }
 }

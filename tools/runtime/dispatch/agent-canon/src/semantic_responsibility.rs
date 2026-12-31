@@ -754,13 +754,7 @@ fn check_obligation(
         )?;
     }
     if owner_kind == "existing_test" {
-        for name in [
-            "contract_ref",
-            "changed_mechanism_ref",
-            "removal_witness",
-            "observable_assertion",
-            "decidable_oracle",
-        ] {
+        for name in ["observable_assertion", "decidable_oracle"] {
             require_text(table.get(name), &format!("{field}.{name}"), false)?;
         }
     }

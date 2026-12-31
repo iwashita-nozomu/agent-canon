@@ -15,17 +15,8 @@ upstream design ../../documents/design/runtime-debugging.md conditional standard
 
 ## Validation selection
 
-Apply [change review](change-review.md) to the public API, types, state,
-dependencies and failure behavior. Use the agreed commands and the relevant
-project tools for type, lint, documentation and test evidence.
+Apply [change review](change-review.md) to the affected behavior. Select the project check that resolves the risk.
 
 ## Runtime debugging
 
-Use the [existing interpreter and runner](../../documents/design/runtime-debugging.md#python-debugging)
-for live frames or fatal signals. Trace an observed failure to its cause.
-
-## Readability
-
-Check replacement boundaries, ownership and side effects where they change.
-Tie blocking findings to reachable regressions or a concrete
-maintenance risk such as divergent logic or ambiguous ownership.
+Trace the failure with the [existing interpreter and runner](../../documents/design/runtime-debugging.md#python-debugging).

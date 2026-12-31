@@ -322,7 +322,7 @@ skill_families:
       description: "Evaluate and improve instructions with observed behavior."
     routing:
       stage_policy: active
-      reason: reusable prompt or skill evaluation with frozen scenarios and iterative convergence is in scope
+      reason: observed behavior can inform a reusable instruction change
   - id: slides
     purpose: Create editable presentation decks using suitable assets and readable layouts, with rendered review.
     discovery:

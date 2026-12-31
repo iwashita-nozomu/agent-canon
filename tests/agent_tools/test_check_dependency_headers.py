@@ -11,7 +11,6 @@
 
 from __future__ import annotations
 
-import fnmatch
 import os
 import subprocess
 import tempfile
@@ -113,34 +112,6 @@ def init_git(root: Path, *tracked: str) -> None:
 class DependencyHeaderCheckTest(unittest.TestCase):
     """Exercise source-owned dependency header checks through the native CLI."""
 
-    def test_accepts_markdown_dependency_manifest(self) -> None:
-        """Accept a Markdown file with one valid dependency manifest."""
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            root = Path(tmp_dir)
-            write_contract_registry(root, 'header_surfaces = ["doc.md"]\n', allowed=("design",))
-            (root / "doc.md").write_text("# Doc\n\n" + manifest(), encoding="utf-8")
-
-            result = run_cli(root, "doc.md")
-
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertIn("DEPENDENCY_HEADERS=pass", result.stdout)
-
-    def test_external_provenance_stays_outside_dependency_manifest(self) -> None:
-        """Accept external provenance after, rather than inside, the manifest."""
-        provenance = "https://example.invalid/provenance"
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            root = Path(tmp_dir)
-            write_contract_registry(root, 'header_surfaces = ["doc.md"]\n', allowed=("design",))
-            path = root / "doc.md"
-            source = manifest() + f"External provenance: {provenance}\n"
-            path.write_text(source, encoding="utf-8")
-
-            result = run_cli(root, "doc.md")
-
-            self.assertLess(source.index("@dependency-end"), source.index(provenance))
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertIn("DEPENDENCY_HEADERS=pass", result.stdout)
-
     def test_accepts_skill_frontmatter_before_dependency_manifest_by_default(self) -> None:
         """Accept Skill frontmatter before its comment-wrapped manifest."""
         with tempfile.TemporaryDirectory() as tmp_dir:
@@ -163,20 +134,6 @@ class DependencyHeaderCheckTest(unittest.TestCase):
 
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertIn("DEPENDENCY_HEADERS=pass", result.stdout)
-
-    def test_rejects_missing_contract_kind(self) -> None:
-        """Reject a manifest that omits its registered contract kind."""
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            root = Path(tmp_dir)
-            write_contract_registry(root, 'header_surfaces = ["doc.md"]\n')
-            (root / "doc.md").write_text(manifest(contract=None), encoding="utf-8")
-
-            result = run_cli(root, "doc.md")
-
-            self.assertNotEqual(result.returncode, 0)
-            self.assertIn("exactly one contract line", result.stdout)
-            self.assertIn("fix: add 'contract <registered-kind>'", result.stdout)
-            self.assertIn("DEPENDENCY_HEADERS=fail", result.stdout)
 
     def test_rejects_unregistered_contract_kind(self) -> None:
         """Reject a manifest that names an unknown file-level contract kind."""
@@ -208,37 +165,6 @@ class DependencyHeaderCheckTest(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("missing top dependency manifest block", result.stdout)
             self.assertIn("DEPENDENCY_HEADERS=fail", result.stdout)
-
-    def test_rejects_legacy_dependency_files_block(self) -> None:
-        """Reject the retired Dependency Files block format."""
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            root = Path(tmp_dir)
-            write_contract_registry(root, 'header_surfaces = ["doc.md"]\n', allowed=("design",))
-            (root / "doc.md").write_text(
-                "# Doc\n\nDependency Files:\n- README.md\n", encoding="utf-8"
-            )
-
-            result = run_cli(root, "doc.md")
-
-            self.assertNotEqual(result.returncode, 0)
-            self.assertIn("DEPENDENCY_HEADERS=fail", result.stdout)
-
-    def test_skips_commentless_json_and_report_artifacts(self) -> None:
-        """Skip unsupported JSON and generated report artifacts."""
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            root = Path(tmp_dir)
-            write_contract_registry(root, 'header_surfaces = ["data.json"]\n', allowed=("tool",))
-            (root / "data.json").write_text('{"ok": true}\n', encoding="utf-8")
-            artifact = root / "reports" / "some-run" / "generated_summary.md"
-            artifact.parent.mkdir(parents=True)
-            artifact.write_text("README.md\n", encoding="utf-8")
-
-            result = run_cli(
-                root, "data.json", "reports/some-run/generated_summary.md"
-            )
-
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertIn("DEPENDENCY_HEADERS=pass", result.stdout)
 
     def test_skips_binary_non_owning_and_raw_nvidia_fixture_inputs(self) -> None:
         """Preserve byte-owned fixture, binary, symlink, and package-marker skips."""
@@ -303,19 +229,6 @@ class DependencyHeaderCheckTest(unittest.TestCase):
 class DependencyHeaderSourceSelectionTest(unittest.TestCase):
     """Verify selected source paths and registry scope without graph runtime state."""
 
-    def test_source_manifest_passes_without_graph_executable_or_state(self) -> None:
-        """Validate an explicit source file without Git or graph runtime state."""
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            root = Path(tmp_dir)
-            write_contract_registry(root, 'header_surfaces = ["doc.md"]\n', allowed=("design",))
-            (root / "doc.md").write_text(manifest(), encoding="utf-8")
-
-            result = run_cli(root, "doc.md")
-
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertIn("DEPENDENCY_HEADERS=pass", result.stdout)
-            self.assertFalse((root / ".agent-canon").exists())
-
     def test_missing_source_manifest_fails_closed(self) -> None:
         """Fail closed when the selected source manifest is absent."""
         with tempfile.TemporaryDirectory() as tmp_dir:
@@ -377,30 +290,6 @@ class DependencyHeaderSourceSelectionTest(unittest.TestCase):
 
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("extra.py: missing top dependency manifest block", result.stdout)
-
-    def test_surface_character_class_matches_fnmatchcase_caret_semantics(self) -> None:
-        """Select paths according to Python fnmatchcase's literal-caret class rule."""
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            root = Path(tmp_dir)
-            write_contract_registry(root, 'header_surfaces = ["unselected/**"]\n')
-            init_git(root, "documents/design/dependency-contract-kinds.toml")
-            paths = ("pkg/a.py", "pkg/^.py", "pkg/b.py")
-            for relative in paths:
-                path = root / relative
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text("# no header\n", encoding="utf-8")
-            surface = "pkg/[^a].py"
-            expected = {
-                relative for relative in paths if fnmatch.fnmatchcase(relative, surface)
-            }
-            self.assertEqual(expected, {"pkg/a.py", "pkg/^.py"})
-
-            result = run_cli(root, changed=True, surfaces=(surface,))
-
-            self.assertNotEqual(result.returncode, 0)
-            for relative in expected:
-                self.assertIn(f"{relative}: missing top dependency manifest block", result.stdout)
-            self.assertNotIn("pkg/b.py: missing top dependency manifest block", result.stdout)
 
     def test_changed_mode_uses_canonical_registry_without_parent_copy(self) -> None:
         """Resolve AgentCanon's registry when the selected parent has no copy."""

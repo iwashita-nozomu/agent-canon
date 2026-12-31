@@ -2157,13 +2157,13 @@ pub fn preflight_capability_argv(argv: &[String]) -> CapabilityPreflight {
             capability_present = true;
             if token == "--capability" {
                 if index + 1 >= argv.len() || argv[index + 1].starts_with("--") {
-                    return CapabilityPreflight {
-                        capability_ids: Vec::new(),
+                    return capability_preflight(
+                        Vec::new(),
                         mode,
                         output_format,
-                        error_code: "missing-capability-value".to_owned(),
+                        "missing-capability-value",
                         root,
-                    };
+                    );
                 }
                 values.push(argv[index + 1].clone());
                 index += 2;
@@ -2198,13 +2198,7 @@ pub fn preflight_capability_argv(argv: &[String]) -> CapabilityPreflight {
                     "--mode" => "missing-mode-value",
                     _ => "missing-root-value",
                 };
-                return CapabilityPreflight {
-                    capability_ids: Vec::new(),
-                    mode,
-                    output_format,
-                    error_code: error_code.to_owned(),
-                    root,
-                };
+                return capability_preflight(Vec::new(), mode, output_format, error_code, root);
             } else {
                 index += 1;
                 argv[index].clone()
@@ -2236,13 +2230,7 @@ pub fn preflight_capability_argv(argv: &[String]) -> CapabilityPreflight {
     }
 
     if !capability_present {
-        return CapabilityPreflight {
-            capability_ids: Vec::new(),
-            mode,
-            output_format,
-            error_code: String::new(),
-            root,
-        };
+        return capability_preflight(Vec::new(), mode, output_format, "", root);
     }
     let normalized_ids = match values
         .iter()
@@ -2251,13 +2239,7 @@ pub fn preflight_capability_argv(argv: &[String]) -> CapabilityPreflight {
     {
         Ok(values) => values,
         Err(error) => {
-            return CapabilityPreflight {
-                capability_ids: Vec::new(),
-                mode,
-                output_format,
-                error_code: error,
-                root,
-            };
+            return capability_preflight(Vec::new(), mode, output_format, error, root);
         }
     };
     if let Some(duplicate) = normalized_ids
@@ -2266,50 +2248,48 @@ pub fn preflight_capability_argv(argv: &[String]) -> CapabilityPreflight {
         .find_map(|(position, value)| normalized_ids[..position].contains(value).then_some(value))
     {
         let error_code = format!("duplicate-capability:{duplicate}");
-        return CapabilityPreflight {
-            capability_ids: normalized_ids,
-            mode,
-            output_format,
-            error_code,
-            root,
-        };
+        return capability_preflight(normalized_ids, mode, output_format, error_code, root);
     }
     if let Some(error_code) = capability_flag_conflict(argv) {
-        return CapabilityPreflight {
-            capability_ids: normalized_ids,
-            mode,
-            output_format,
-            error_code,
-            root,
-        };
+        return capability_preflight(normalized_ids, mode, output_format, error_code, root);
     }
     if let Some(format) = format_raw {
         if !CAPABILITY_FORMAT_VALUES.contains(&format.as_str()) {
-            return CapabilityPreflight {
-                capability_ids: normalized_ids,
+            return capability_preflight(
+                normalized_ids,
                 mode,
-                output_format: "text".to_owned(),
-                error_code: format!("invalid-capability-format:{format}"),
+                "text".to_owned(),
+                format!("invalid-capability-format:{format}"),
                 root,
-            };
+            );
         }
     }
     if let Some(mode_value) = mode_raw {
         if !CAPABILITY_MODE_VALUES.contains(&mode_value.as_str()) {
-            return CapabilityPreflight {
-                capability_ids: normalized_ids,
-                mode: "routing-only".to_owned(),
+            return capability_preflight(
+                normalized_ids,
+                "routing-only".to_owned(),
                 output_format,
-                error_code: format!("invalid-capability-mode:{mode_value}"),
+                format!("invalid-capability-mode:{mode_value}"),
                 root,
-            };
+            );
         }
     }
+    capability_preflight(normalized_ids, mode, output_format, "", root)
+}
+
+fn capability_preflight(
+    capability_ids: Vec<String>,
+    mode: String,
+    output_format: String,
+    error_code: impl Into<String>,
+    root: Option<PathBuf>,
+) -> CapabilityPreflight {
     CapabilityPreflight {
-        capability_ids: normalized_ids,
+        capability_ids,
         mode,
         output_format,
-        error_code: String::new(),
+        error_code: error_code.into(),
         root,
     }
 }

@@ -1,63 +1,37 @@
-# Environment Change Proposal（環境変更提案）
+# Environment Change Proposal
+
 <!--
 @dependency-start
 contract template
-responsibility Documents Environment Change Proposal for this repository.
-upstream design ../../agents/canonical/ARTIFACT_PLACEMENT.md artifact placement contract
+responsibility Records rationale and validation for an environment-dependent tool change.
+upstream design ../../documents/conventions/coding-conventions-project.md environment proposal policy
 @dependency-end
 -->
 
-- Run ID: {\{RUN_ID}}
-- Task: {\{TASK}}
-- Owner: {\{OWNER}}
-- Created At (UTC): {\{CREATED_AT}}
+- Run ID: {{RUN_ID}}
+- Task: {{TASK}}
+- Owner: {{OWNER}}
 
 {{>reader_map}}
 
-## Requirement Trace（要件 trace）
+## Need and affected surface
 
-- Triggering Code Requirement（変更を要求する code 要件）:
-- Blocked Or At-Risk Command（block または risk のある command）:
-- Runtime Capability Needed（必要な runtime capability）:
-- Why Existing Environment Is Insufficient（既存環境で足りない理由）:
+- Requirement or blocked command
+- Affected users and host, container, or CI surface
+- Why the existing environment is insufficient
 
-## Motivation（動機）
+## Proposal
 
-## Scope（対象）
+- Tool or package and purpose
+- Owning source of truth
+- Alternatives considered
+- Related code, configuration, and documentation
 
-- Surface: <!-- host / docker / CI / docs / scripts -->
-- Affected Commands: <!-- make target、script、workflow -->
-- Affected Code Paths Or Packages:
-- Users Impacted: <!-- local only、CI only、または both -->
+## Validation and rollback
 
-## Surface Decision（surface の判断）
+- Checks and runtime evidence
+- Rollback approach
 
-- Preferred Source Of Truth: <!-- host / docker image / CI / shared script -->
-- Why This Surface Owns The Change（この surface が変更を所有する理由）:
-- Surfaces Explicitly Not Changed（明示的に変更しない surface）:
+## Decision
 
-## Proposed Change（提案する変更）
-
-- Tool Or Package:
-- Purpose:
-- Preferred Installation Surface:
-- Alternatives Considered（検討した代替案）:
-
-## Canon Impact（canon への影響）
-
-- `docker/Dockerfile` update: <!-- yes/no + note -->
-- `docker/requirements.txt` update: <!-- yes/no + note -->
-- devcontainer / runtime pack update: <!-- yes/no + note -->
-- CI / workflow update: <!-- yes/no + note -->
-- Docs to update: <!-- README, QUICK_START, documents/... -->
-
-## Validation Plan（validation 計画）
-
-- Local checks（local check）:
-- CI checks（CI check）:
-- Runtime smoke command（runtime smoke command）:
-- Rollback plan（rollback 計画）:
-
-## Decision（判定）
-
-<!-- approve / revise / reject を記録します。 -->
+- Outcome and rationale

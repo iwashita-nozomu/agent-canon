@@ -1148,10 +1148,6 @@ fn position_after(characters: &[char], start: usize, end: usize) -> (usize, usiz
     (line, column)
 }
 
-fn indexed_spans(path: &str, text: &str) -> Result<Vec<(String, PublicSourceSpan)>, String> {
-    yaml_id_spans(path, text)
-}
-
 fn yaml_document(text: &str) -> Result<Yaml, String> {
     let mut documents = YamlLoader::load_from_str(text).map_err(|error| error.to_string())?;
     if documents.len() > 1 {
@@ -1171,6 +1167,70 @@ fn sort_findings(findings: &mut [Finding]) {
     findings.sort_by(|left, right| {
         (&left.check, &left.path, &left.detail).cmp(&(&right.check, &right.path, &right.detail))
     });
+}
+
+fn append_public_surface_rows(
+    rows: &mut Vec<PublicSurfaceRow>,
+    findings: &mut Vec<Finding>,
+    path: &str,
+    text: &str,
+    entries_key: &str,
+    kind: &str,
+    selector_key: Option<&str>,
+    public_only: bool,
+) {
+    let document = match yaml_document(text) {
+        Ok(document) => document,
+        Err(error) => {
+            findings.push(Finding::new(
+                "public_surface",
+                path,
+                format!("yaml-parse-failed:{error}"),
+            ));
+            return;
+        }
+    };
+    let spans = match yaml_id_spans(path, text) {
+        Ok(spans) => spans,
+        Err(error) => {
+            findings.push(Finding::new(
+                "public_surface",
+                path,
+                format!("yaml-source-invalid:{error}"),
+            ));
+            return;
+        }
+    };
+
+    for entry in yaml_sequence(mapping_value(&document, entries_key)) {
+        if map_entries(entry).is_none()
+            || (public_only && mapping_value(entry, "public").and_then(Yaml::as_bool) != Some(true))
+        {
+            continue;
+        }
+        let Some(identifier) = mapping_value(entry, "id").and_then(Yaml::as_str) else {
+            continue;
+        };
+        let Some((_, span)) = spans.iter().find(|(candidate, _)| candidate == identifier) else {
+            findings.push(Finding::new(
+                "public_surface",
+                path,
+                format!("span-missing:{identifier}"),
+            ));
+            continue;
+        };
+        let selector = selector_key
+            .and_then(|key| mapping_value(entry, key).and_then(Yaml::as_str))
+            .unwrap_or(identifier);
+        rows.push(PublicSurfaceRow::new(
+            format!("{kind}:{identifier}"),
+            kind,
+            span.path.clone(),
+            selector,
+            span.clone(),
+            Vec::new(),
+        ));
+    }
 }
 
 /// Extracts canonical public CLI, tool, and skill surfaces with source spans.
@@ -1204,108 +1264,28 @@ pub fn extract_public_surface(root: &Path) -> PublicSurfaceReport {
     };
     let mut rows = Vec::new();
     if let Some(text) = text_for(tool_path) {
-        match yaml_document(text) {
-            Ok(document) => {
-                let tool_spans = indexed_spans(tool_path, text);
-                match tool_spans {
-                    Ok(spans) => {
-                        for raw_entry in yaml_sequence(mapping_value(&document, "entries")) {
-                            if map_entries(raw_entry).is_none()
-                                || mapping_value(raw_entry, "public").and_then(Yaml::as_bool)
-                                    != Some(true)
-                            {
-                                continue;
-                            }
-                            let Some(identifier) =
-                                mapping_value(raw_entry, "id").and_then(Yaml::as_str)
-                            else {
-                                continue;
-                            };
-                            let Some((_, span)) =
-                                spans.iter().find(|(candidate, _)| candidate == identifier)
-                            else {
-                                findings.push(Finding::new(
-                                    "public_surface",
-                                    tool_path,
-                                    format!("span-missing:{identifier}"),
-                                ));
-                                continue;
-                            };
-                            let selector = mapping_value(raw_entry, "command")
-                                .and_then(Yaml::as_str)
-                                .unwrap_or(identifier);
-                            rows.push(PublicSurfaceRow::new(
-                                format!("tool:{identifier}"),
-                                "tool",
-                                span.path.clone(),
-                                selector,
-                                span.clone(),
-                                Vec::new(),
-                            ));
-                        }
-                    }
-                    Err(error) => findings.push(Finding::new(
-                        "public_surface",
-                        tool_path,
-                        format!("yaml-source-invalid:{error}"),
-                    )),
-                }
-            }
-            Err(error) => findings.push(Finding::new(
-                "public_surface",
-                tool_path,
-                format!("yaml-parse-failed:{error}"),
-            )),
-        }
+        append_public_surface_rows(
+            &mut rows,
+            &mut findings,
+            tool_path,
+            text,
+            "entries",
+            "tool",
+            Some("command"),
+            true,
+        );
     }
     if let Some(text) = text_for(skill_path) {
-        match yaml_document(text) {
-            Ok(document) => {
-                let skill_spans = indexed_spans(skill_path, text);
-                match skill_spans {
-                    Ok(spans) => {
-                        for raw_entry in yaml_sequence(mapping_value(&document, "skill_families")) {
-                            if map_entries(raw_entry).is_none() {
-                                continue;
-                            }
-                            let Some(identifier) =
-                                mapping_value(raw_entry, "id").and_then(Yaml::as_str)
-                            else {
-                                continue;
-                            };
-                            let Some((_, span)) =
-                                spans.iter().find(|(candidate, _)| candidate == identifier)
-                            else {
-                                findings.push(Finding::new(
-                                    "public_surface",
-                                    skill_path,
-                                    format!("span-missing:{identifier}"),
-                                ));
-                                continue;
-                            };
-                            rows.push(PublicSurfaceRow::new(
-                                format!("skill:{identifier}"),
-                                "skill",
-                                span.path.clone(),
-                                identifier,
-                                span.clone(),
-                                Vec::new(),
-                            ));
-                        }
-                    }
-                    Err(error) => findings.push(Finding::new(
-                        "public_surface",
-                        skill_path,
-                        format!("yaml-source-invalid:{error}"),
-                    )),
-                }
-            }
-            Err(error) => findings.push(Finding::new(
-                "public_surface",
-                skill_path,
-                format!("yaml-parse-failed:{error}"),
-            )),
-        }
+        append_public_surface_rows(
+            &mut rows,
+            &mut findings,
+            skill_path,
+            text,
+            "skill_families",
+            "skill",
+            None,
+            false,
+        );
     }
     rows.sort_by(|left, right| {
         (

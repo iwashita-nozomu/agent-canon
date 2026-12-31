@@ -1,23 +1,13 @@
 <!--
 @dependency-start
 contract template
-responsibility Provides reusable reader-map and lifecycle fields for run artifacts.
-upstream design ../README.md partial expansion and generated artifact boundary.
+responsibility Provides concise reader and evidence context for an artifact.
+upstream design ../README.md optional artifact template policy
 @dependency-end
 -->
 
-## Reader Map（読者 map）
+## Reader Map
 
-本文の前に、読者・責務・証拠の境界を決めます。
-
-- purpose:
-- intended reader and decision:
-- what this artifact contains:
-- canonical source / generated projection / run-local artifact:
-- owner and responsibility boundary:
-- required readback and targeted validation:
-- formatter: Pandoc GFM writer
-- checker command: `markdownlint-cli2 <paths...>`
-- post-format source readback:
-- rendered/projection readback identity:
-- lifecycle retention and cleanup owner:
+- Purpose and intended decision
+- Scope and owner
+- Relevant source or evidence

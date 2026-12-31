@@ -121,6 +121,12 @@ struct ArchiveStatusSummary {
     global_dirty: bool,
 }
 
+#[derive(Clone, Copy)]
+enum ArchiveStatusMode {
+    Status,
+    CheckClean,
+}
+
 struct PreparedArchiveTransaction {
     context: ArchiveContext,
     _lock: RuntimeFileLock,
@@ -403,10 +409,18 @@ pub(crate) fn run(args: &[String]) -> i32 {
         "repo-key" => command_repo_key(&context),
         "ensure" => command_ensure(&context, command_options.flag("--no-fetch"))
             .unwrap_or_else(print_archive_error),
-        "status" => command_status(&context, command_options.flag("--porcelain"))
-            .unwrap_or_else(print_archive_error),
-        "check-clean" => command_check_clean(&context, command_options.flag("--porcelain"))
-            .unwrap_or_else(print_archive_error),
+        "status" => command_archive_status(
+            &context,
+            command_options.flag("--porcelain"),
+            ArchiveStatusMode::Status,
+        )
+        .unwrap_or_else(print_archive_error),
+        "check-clean" => command_archive_status(
+            &context,
+            command_options.flag("--porcelain"),
+            ArchiveStatusMode::CheckClean,
+        )
+        .unwrap_or_else(print_archive_error),
         "archive-eval" => command_archive_eval(&context, &command_options, false)
             .unwrap_or_else(print_archive_error),
         "archive-agent-report" => command_archive_agent_report(&context, &command_options)
@@ -493,9 +507,6 @@ fn build_context(options: &GlobalOptions) -> Result<ArchiveContext, ArchiveError
             ),
         ));
     }
-    let source_remote = source_remote(&source_root).map_err(|error| {
-        ArchiveError::new("source_identity_preflight_failed", error.to_string())
-    })?;
     let identity_environment = source_identity_environment();
     let repo_key = stable_source_id_from_runtime_env(Some(&source_root), &identity_environment)
         .map_err(|error| {
@@ -507,9 +518,6 @@ fn build_context(options: &GlobalOptions) -> Result<ArchiveContext, ArchiveError
             "source remote identity is unavailable",
         ));
     }
-    normalize_remote(&source_remote).map_err(|error| {
-        ArchiveError::new("source_identity_preflight_failed", error.to_string())
-    })?;
     let branch_key = repo_key.clone();
     let branch = format!("logs/{branch_key}");
     let env_key = eval_archive_paths::log_environment_key(&canon_root);
@@ -628,26 +636,13 @@ fn is_archive_clone(path: &Path) -> bool {
     })
 }
 
-fn remote_branch_exists(context: &ArchiveContext, branch: &str) -> Result<bool, ArchiveError> {
+fn branch_exists(context: &ArchiveContext, revision: &str) -> Result<bool, ArchiveError> {
     let result = git(
         &context.archive_root,
         &[
             "rev-parse".to_owned(),
             "--verify".to_owned(),
-            format!("origin/{branch}"),
-        ],
-        false,
-    )?;
-    Ok(result.status.success())
-}
-
-fn local_branch_exists(context: &ArchiveContext, branch: &str) -> Result<bool, ArchiveError> {
-    let result = git(
-        &context.archive_root,
-        &[
-            "rev-parse".to_owned(),
-            "--verify".to_owned(),
-            branch.to_owned(),
+            revision.to_owned(),
         ],
         false,
     )?;
@@ -691,13 +686,13 @@ fn ensure_origin(context: &ArchiveContext) -> Result<(), ArchiveError> {
 }
 
 fn switch_to_archive_branch(context: &ArchiveContext, branch: &str) -> Result<(), ArchiveError> {
-    if local_branch_exists(context, branch)? {
+    if branch_exists(context, branch)? {
         git(
             &context.archive_root,
             &["switch".to_owned(), branch.to_owned()],
             true,
         )?;
-    } else if remote_branch_exists(context, branch)? {
+    } else if branch_exists(context, &format!("origin/{branch}"))? {
         git(
             &context.archive_root,
             &[
@@ -709,7 +704,7 @@ fn switch_to_archive_branch(context: &ArchiveContext, branch: &str) -> Result<()
             ],
             true,
         )?;
-    } else if remote_branch_exists(context, "main")? {
+    } else if branch_exists(context, "origin/main")? {
         git(
             &context.archive_root,
             &[
@@ -923,10 +918,10 @@ fn ensure_archive(
             format!("current={current}:expected={}", context.branch),
         ));
     }
-    let summary = archive_status_summary(context)?;
+    let (_, summary) = archive_status_summary(context)?;
     if summary.dirty {
         preserve_managed_dirty_paths(context, &current)?;
-        let summary = archive_status_summary(context)?;
+        let (_, summary) = archive_status_summary(context)?;
         if summary.dirty {
             return Err(ArchiveError::new(
                 "archive_dirty_branch_switch_rejected",
@@ -1021,12 +1016,10 @@ fn safe_archive_relative_path(value: &str) -> Result<PathBuf, ArchiveError> {
             format!("archive path must be relative and cannot contain '..': {value}"),
         ));
     }
-    if path.components().any(|component| {
-        matches!(
-            component,
-            Component::ParentDir | Component::RootDir | Component::Prefix(_)
-        )
-    }) {
+    if path
+        .components()
+        .any(|component| matches!(component, Component::RootDir | Component::Prefix(_)))
+    {
         return Err(ArchiveError::new(
             "archive_path_invalid",
             format!("archive path contains an unsafe component: {value}"),
@@ -3202,26 +3195,35 @@ fn command_ensure(context: &ArchiveContext, no_fetch: bool) -> Result<i32, Archi
     Ok(0)
 }
 
-fn command_status(context: &ArchiveContext, porcelain: bool) -> Result<i32, ArchiveError> {
+fn command_archive_status(
+    context: &ArchiveContext,
+    porcelain: bool,
+    mode: ArchiveStatusMode,
+) -> Result<i32, ArchiveError> {
     print_context(context);
     match fs::symlink_metadata(&context.archive_root) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            if matches!(mode, ArchiveStatusMode::CheckClean) {
+                println!("RUNTIME_LOG_ARCHIVE_CLEAN=no");
+                println!("RUNTIME_LOG_ARCHIVE_STATUS=missing");
+                return Ok(1);
+            }
             println!("RUNTIME_LOG_ARCHIVE_STATUS=missing");
             return Ok(0);
         }
         Err(error) => return Err(ArchiveError::new("archive_root_invalid", error.to_string())),
-        Ok(metadata) if metadata.file_type().is_symlink() => {
-            println!("RUNTIME_LOG_ARCHIVE_STATUS=invalid");
-            return Ok(1);
-        }
-        Ok(_) if !is_archive_clone(&context.archive_root) => {
+        Ok(metadata)
+            if metadata.file_type().is_symlink() || !is_archive_clone(&context.archive_root) =>
+        {
+            if matches!(mode, ArchiveStatusMode::CheckClean) {
+                println!("RUNTIME_LOG_ARCHIVE_CLEAN=no");
+            }
             println!("RUNTIME_LOG_ARCHIVE_STATUS=invalid");
             return Ok(1);
         }
         _ => {}
     }
-    let status = porcelain_status(context)?;
-    let summary = archive_status_summary(context)?;
+    let (status, summary) = archive_status_summary(context)?;
     print_status_summary(context, &summary);
     println!(
         "RUNTIME_LOG_ARCHIVE_NEXT_ACTION={}",
@@ -3232,58 +3234,30 @@ fn command_status(context: &ArchiveContext, porcelain: bool) -> Result<i32, Arch
             println!("RUNTIME_LOG_ARCHIVE_PORCELAIN={line}");
         }
     }
-    if !summary.branch_matches {
-        println!("RUNTIME_LOG_ARCHIVE_ERROR_CODE=archive_branch_mismatch");
-        println!("RUNTIME_LOG_ARCHIVE_STATUS=branch_mismatch");
-        return Ok(1);
-    }
-    println!("RUNTIME_LOG_ARCHIVE_STATUS=pass");
-    Ok(0)
-}
-
-fn command_check_clean(context: &ArchiveContext, porcelain: bool) -> Result<i32, ArchiveError> {
-    print_context(context);
-    match fs::symlink_metadata(&context.archive_root) {
-        Err(error) if error.kind() == io::ErrorKind::NotFound => {
-            println!("RUNTIME_LOG_ARCHIVE_CLEAN=no");
-            println!("RUNTIME_LOG_ARCHIVE_STATUS=missing");
-            return Ok(1);
+    match mode {
+        ArchiveStatusMode::Status if !summary.branch_matches => {
+            println!("RUNTIME_LOG_ARCHIVE_ERROR_CODE=archive_branch_mismatch");
+            println!("RUNTIME_LOG_ARCHIVE_STATUS=branch_mismatch");
+            Ok(1)
         }
-        Err(error) => return Err(ArchiveError::new("archive_root_invalid", error.to_string())),
-        Ok(metadata) if metadata.file_type().is_symlink() => {
-            println!("RUNTIME_LOG_ARCHIVE_CLEAN=no");
-            println!("RUNTIME_LOG_ARCHIVE_STATUS=invalid");
-            return Ok(1);
+        ArchiveStatusMode::Status => {
+            println!("RUNTIME_LOG_ARCHIVE_STATUS=pass");
+            Ok(0)
         }
-        Ok(_) if !is_archive_clone(&context.archive_root) => {
-            println!("RUNTIME_LOG_ARCHIVE_CLEAN=no");
-            println!("RUNTIME_LOG_ARCHIVE_STATUS=invalid");
-            return Ok(1);
-        }
-        _ => {}
-    }
-    let status = porcelain_status(context)?;
-    let summary = archive_status_summary(context)?;
-    print_status_summary(context, &summary);
-    let clean = summary.branch_matches && !summary.dirty && summary.foreign_tree_keys.is_empty();
-    println!(
-        "RUNTIME_LOG_ARCHIVE_NEXT_ACTION={}",
-        archive_next_action(context, &summary)
-    );
-    if porcelain {
-        for line in status.lines() {
-            println!("RUNTIME_LOG_ARCHIVE_PORCELAIN={line}");
+        ArchiveStatusMode::CheckClean => {
+            let clean =
+                summary.branch_matches && !summary.dirty && summary.foreign_tree_keys.is_empty();
+            println!(
+                "RUNTIME_LOG_ARCHIVE_CLEAN={}",
+                if clean { "yes" } else { "no" }
+            );
+            println!(
+                "RUNTIME_LOG_ARCHIVE_CHECK_CLEAN={}",
+                if clean { "pass" } else { "fail" }
+            );
+            Ok(if clean { 0 } else { 1 })
         }
     }
-    println!(
-        "RUNTIME_LOG_ARCHIVE_CLEAN={}",
-        if clean { "yes" } else { "no" }
-    );
-    println!(
-        "RUNTIME_LOG_ARCHIVE_CHECK_CLEAN={}",
-        if clean { "pass" } else { "fail" }
-    );
-    Ok(if clean { 0 } else { 1 })
 }
 
 fn current_branch(context: &ArchiveContext) -> Result<String, ArchiveError> {
@@ -3392,7 +3366,9 @@ fn associated_repo_keys(context: &ArchiveContext) -> BTreeSet<String> {
     [context.repo_key.clone(), canon_key].into_iter().collect()
 }
 
-fn archive_status_summary(context: &ArchiveContext) -> Result<ArchiveStatusSummary, ArchiveError> {
+fn archive_status_summary(
+    context: &ArchiveContext,
+) -> Result<(String, ArchiveStatusSummary), ArchiveError> {
     let current = current_branch(context)?;
     let status = porcelain_status(context)?;
     let tree_keys = archive_tree_keys(context);
@@ -3417,17 +3393,21 @@ fn archive_status_summary(context: &ArchiveContext) -> Result<ArchiveStatusSumma
         .cloned()
         .collect::<Vec<_>>();
     let dirty_keys = dirty_keys.into_iter().collect::<Vec<_>>();
-    Ok(ArchiveStatusSummary {
-        current_branch: current.clone(),
-        dirty: !status.trim().is_empty(),
-        branch_matches: current == context.branch,
-        current_key_dirty: dirty_keys.iter().any(|key| key == &context.repo_key),
-        dirty_keys,
-        foreign_dirty_keys,
-        tree_keys,
-        foreign_tree_keys,
-        global_dirty,
-    })
+    let dirty = !status.trim().is_empty();
+    Ok((
+        status,
+        ArchiveStatusSummary {
+            current_branch: current.clone(),
+            dirty,
+            branch_matches: current == context.branch,
+            current_key_dirty: dirty_keys.iter().any(|key| key == &context.repo_key),
+            dirty_keys,
+            foreign_dirty_keys,
+            tree_keys,
+            foreign_tree_keys,
+            global_dirty,
+        },
+    ))
 }
 
 fn print_context(context: &ArchiveContext) {

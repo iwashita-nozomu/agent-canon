@@ -10,8 +10,7 @@ version = 1
 template_kind = "experiment-provenance"
 template_complete = false
 completion_status = "incomplete"
-# template_complete=false または placeholder 残存中は success に遷移させない。
-# result.state は incomplete / success / failed / blocked のいずれか一つだけを取る。
+# Execution state is operational evidence, not a scientific conclusion.
 
 [experiment]
 topic = "<topic>"
@@ -92,10 +91,7 @@ close_condition = "<required-close-condition>"
 execution_evidence = "<exit-status-case-state-artifact-readback>"
 failure_cause_owner = "<owner>"
 conflict_intent = "<preserved-intent-or-none>"
-# success、failed、blocked、incomplete は実行状態であり、研究上の結論ではない。
-# success は exit_status=0、case state、artifact existence/checksum/readback が揃った
-# 場合に記録する。failed、blocked、incomplete は failure evidence と close condition
-# を記録する。
+# Record a failure's evidence and close condition with its operational state.
 
 [reproducibility]
 readback_command = "<command>"
@@ -114,5 +110,4 @@ id = "<case-id>"
 parameters = "<parameter-record>"
 expected = "<expected-observation>"
 
-# For a preserved failure result, set result.status = "failed", fill failure_class,
-# and record the evidence and close condition in the README.
+# A preserved failure result includes its failure class, evidence, and close condition.

@@ -17,11 +17,11 @@ downstream design ../../.codex/personal/skills/pr-processing/SKILL.md runtime di
 
 ## Work from the current connected session
 
-Follow [GitHub connected work](../internal-routines/github-connected-work.md#use-and-boundary). For a queue establish all targets; check base, head, diff, and review state. Sequence dependent or conflicting branches and refresh them after each merge.
+Use the [connected repository](../internal-routines/github-connected-work.md#use-and-boundary). Keep the full requested queue in scope. Refresh dependent PRs after a merge.
 
 ## Validation and repair
 
-Check required jobs for the selected head and inspect failure logs and artifacts. [Trace the cause](dependency-analysis.md#method), repair the responsible branch and verify the new head. Separate runner outages, repository failures and local versus hosted evidence.
+Read CI at the selected head. [Trace failures](dependency-analysis.md#method) to the responsible operation and recheck the repair.
 
 ## Base integration and merge readiness
 

@@ -267,23 +267,24 @@ def test_operation_help_has_no_path_or_docker_side_effects(
         env={**os.environ, "AGENT_CANON_DOCKER": str(docker)},
     )
     assert completed.returncode == 0, completed.stderr
-    assert f"bootstrap.sh {operation}" in completed.stdout
     assert not control.exists()
     assert not (tmp_path / "docker.calls").exists()
 
 
-def test_symlinked_control_runtime_is_rejected_before_runtime_creation(
-    tmp_path: Path,
+@pytest.mark.parametrize("link_kind", ["runtime", "private-log"])
+def test_symlinked_control_paths_are_rejected_before_runtime_creation(
+    tmp_path: Path, link_kind: str
 ) -> None:
-    """A symlinked control runtime is rejected before any runtime write."""
+    """Symlinked runtime and private-log paths cannot redirect bootstrap writes."""
     repository = tmp_path / "agent-canon"
     control = tmp_path / "control"
-    outside = tmp_path / "outside-runtime"
+    outside = tmp_path / "outside"
     repository.mkdir()
     control.mkdir()
     outside.mkdir()
     (outside / "sentinel").write_text("untouched\n", encoding="utf-8")
-    (control / ".runtime").symlink_to(outside, target_is_directory=True)
+    link = control / ".runtime" if link_kind == "runtime" else tmp_path / "agent-canon-log"
+    link.symlink_to(outside, target_is_directory=True)
     completed = subprocess.run(
         [
             str(BOOTSTRAP),
@@ -306,47 +307,11 @@ def test_symlinked_control_runtime_is_rejected_before_runtime_creation(
     assert completed.returncode == 2
     assert json.loads(completed.stderr)["code"] == "symlink_path_rejected"
     assert (outside / "sentinel").read_text(encoding="utf-8") == "untouched\n"
-    assert (control / ".runtime").is_symlink()
+    assert link.is_symlink()
     assert not (repository / ".runtime").exists()
-    assert not (outside / "container-state").exists()
-    assert not (tmp_path / "agent-canon-log").exists()
-
-
-def test_symlinked_private_log_is_rejected_before_runtime_creation(
-    tmp_path: Path,
-) -> None:
-    """A symlinked install sibling cannot redirect private log writes."""
-    repository = tmp_path / "agent-canon"
-    control = tmp_path / "control"
-    outside = tmp_path / "outside-log"
-    repository.mkdir()
-    control.mkdir()
-    outside.mkdir()
-    (outside / "sentinel").write_text("untouched\n", encoding="utf-8")
-    (tmp_path / "agent-canon-log").symlink_to(outside, target_is_directory=True)
-    completed = subprocess.run(
-        [
-            str(BOOTSTRAP),
-            "--repository-root",
-            str(repository),
-            "--control-parent-root",
-            str(control),
-            "status",
-        ],
-        check=False,
-        capture_output=True,
-        text=True,
-        env={
-            **os.environ,
-            "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
-            "AGENT_CANON_DOCKER": "missing-docker",
-        },
-    )
-
-    assert completed.returncode == 2
-    assert json.loads(completed.stderr)["code"] == "symlink_path_rejected"
-    assert (outside / "sentinel").read_text(encoding="utf-8") == "untouched\n"
-    assert not (repository / ".runtime").exists()
+    assert not (control / "container-state").exists()
+    if link_kind == "runtime":
+        assert not (outside / "container-state").exists()
 
 
 def test_scheduler_template_invokes_shell_bootstrap() -> None:

@@ -1,13 +1,14 @@
 # Historical Workflow Monitoring
 
-Historical monitoring schema. Do not create this file for new tasks.
+Historical monitoring records are retained for reading and evaluation. New
+workflow evidence follows the selected runtime and evaluation owner.
+
 <!--
 @dependency-start
 contract workflow
-responsibility Documents historical monitoring evidence fields.
-upstream design ../../agents/canonical/CODEX_WORKFLOW.md defines staged workflow and closeout gates
-upstream design ../../agents/skills/agent-learning.md defines feedback and self-improvement capture
-upstream design ../../eval/definitions/README.md defines observable behavior evidence
+responsibility Retains historical monitoring fields and event context.
+upstream design ../../agents/canonical/CODEX_WORKFLOW.md staged workflow owner
+upstream design ../../eval/definitions/README.md behavior-event evidence limits
 @dependency-end
 -->
 
@@ -16,32 +17,27 @@ upstream design ../../eval/definitions/README.md defines observable behavior evi
 - Owner: {{OWNER}}
 - Created At (UTC): {{CREATED_AT}}
 
-{{>reader_map}}
+## Signals
 
-## Signals（signal）
+- Failure cause:
+- Preserved user or design intent:
+- Unexpected action and handoff:
+- Cleanup or materialization readback:
 
+## Behavior events
 
-- failure-cause classification:
-- conflict intent / preserved user or design clause:
-- unexpected action report and parent handoff:
-- cleanup/materialization readback:
+Reference the original event records. A recorded event or status describes
+captured evidence and does not by itself prove that a workflow was followed.
 
-## Behavior Events（behavior event）
+## Actual tool and agent results
 
-
-## Actual Tool And Agent Results（実際の tool / agent 結果）
-
-<!-- 想定経路は担当文書・スキル、実績は behavior events と native results から確認します。manifest や monitor row だけで実行・完了を推定せず、経路差だけで失敗としません。 -->
-
-## Tool Warnings（tool warning）
+## Tool warnings
 
 - tool_warnings_status: pending
 
+## Interventions
 
-## Interventions（介入）
-
-
-## Improvement Decisions（改善判断）
+## Improvement decisions
 
 - skill_improvement_decision: pending
 - config_improvement_decision: pending

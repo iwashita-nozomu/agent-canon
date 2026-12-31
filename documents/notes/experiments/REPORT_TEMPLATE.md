@@ -1,123 +1,38 @@
-# <Topic-First Experiment Report Title>
+# Topic-first experiment report title
+
 <!--
 @dependency-start
 contract reference
-responsibility Documents <Topic-First Experiment Report Title> for this repository.
+responsibility Provides a concise template for multi-run experiment synthesis.
 upstream design README.md notes lifecycle index
+upstream design ../../experiments/experiment-report-style.md reader-facing report objective
 @dependency-end
 -->
 
-## Reader Map
-
-Topic-first report scaffold. Preserve protocol, result, limitation and carry-over evidence; runner/registry rules remain separate.
-
 ## Abstract
 
-<!-- Write this last. 4-7 sentences: question, protocol, strongest result with numbers, meaning, limitation. -->
+Write last. Summarize the question, method, strongest result, conclusion, and limitation.
 
-## Question and Context
+## Question and context
 
-### Question
-
-<!-- What empirical question is this report answering? -->
-
-### Formulation
-
-<!-- Mathematical / algorithmic setup in words. -->
-
-### Comparison Target
-
-<!-- main, baseline, prior method, or external reference. -->
-
-### Metrics
-
-<!-- Accuracy, time, memory, failure rate, robustness, etc. -->
+State the empirical question, formulation and assumptions, comparison target, and metrics.
 
 ## Protocol
 
-### Command
-
-<!-- Exact command or script entry point. -->
-
-### Environment
-
-<!-- Commit, optional branch, hardware, software versions, timeout, seeds. -->
-
-### Fairness Notes
-
-<!-- Same case set, same hardware, same timeout, same dtype policy, etc. -->
+Record the source revision, command, environment, input range, and conditions needed to understand the comparison.
 
 ## Results
 
-### Quantitative Summary
+Present observations before interpretation. Include relevant quantities, variation, failures, and links to reports, result artifacts, and figures.
 
-<!-- Case count, success rate, failure kinds, representative metrics, variability. -->
+## Discussion, conclusion, and limitations
 
-### Comparison Table
+Explain what the results support, how they compare with prior work, plausible alternatives, and what remains untested.
 
-<!-- Exact or compact table comparing the same case set across methods. -->
+## Reproducibility and artifacts
 
-### Main Trends
+Link the source, command, environment, input/configuration, and retained outputs. Note AI assistance when it materially affected the work.
 
-<!-- Report the main observed findings first, with concrete numbers. -->
+## Critical review and carry-over
 
-### Exceptions and Failures
-
-<!-- Unexpected outcomes, unstable regions, and failure patterns. -->
-
-### Figures
-
-<!-- Each figure should state axis names, units, linear/log scale, and at least one sentence on how to read it. -->
-
-## Discussion
-
-### Supported Interpretation
-
-<!-- What the observed results support. -->
-
-### Comparison with Baseline or Prior Work
-
-<!-- How these findings relate to main / baseline / literature. -->
-
-### Speculative Interpretation
-
-<!-- Possible explanations that still need more evidence. -->
-
-## Conclusion
-
-<!-- State the final takeaways and cite the supporting figure/table for each major claim. -->
-
-## Limitations
-
-<!-- Scope limits, sample size limits, hardware dependence, comparison gaps. -->
-
-## Reproducibility Record
-
-- Branch:
-- Commit:
-- Worktree:
-- Final JSON:
-- Raw JSONL:
-- Renderer / plot command:
-
-## Artifacts and Carry-Over
-
-<!-- Which outputs stay in the run directory and which artifacts are carried back to main. -->
-
-## Critical Review
-
-### Overclaim Risk
-
-<!-- What this report does not yet justify saying. -->
-
-### Missing Evidence
-
-<!-- What still needs to be run or compared. -->
-
-### Alternative Explanation
-
-<!-- Plausible competing interpretations. -->
-
-### Next Check
-
-<!-- The next concrete experiment or code change justified by this report. -->
+When useful, record overclaim risks, missing evidence, and next work justified by the results.

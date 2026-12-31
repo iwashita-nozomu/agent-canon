@@ -329,26 +329,14 @@ fn load_catalog_paths(root: &Path) -> (BTreeSet<String>, Vec<Finding>) {
             );
         }
     };
-    if documents.len() != 1 {
+    if documents.len() != 1 || documents[0].as_hash().is_none() {
         return (
             BTreeSet::new(),
             vec![Finding::new("catalog", CATALOG_PATH, "not-mapping")],
         );
     }
     let document = &documents[0];
-    if document.as_hash().is_none() {
-        return (
-            BTreeSet::new(),
-            vec![Finding::new("catalog", CATALOG_PATH, "not-mapping")],
-        );
-    }
-    let Some(entries) = yaml_field(document, "entries") else {
-        return (
-            BTreeSet::new(),
-            vec![Finding::new("catalog", CATALOG_PATH, "missing-entries")],
-        );
-    };
-    let Some(entries) = yaml_sequence(entries) else {
+    let Some(entries) = yaml_field(document, "entries").and_then(yaml_sequence) else {
         return (
             BTreeSet::new(),
             vec![Finding::new("catalog", CATALOG_PATH, "missing-entries")],

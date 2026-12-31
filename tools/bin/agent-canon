@@ -33,6 +33,8 @@ if [ -n "${AGENT_CANON_NATIVE_BIN:-}" ]; then
   native_candidates+=("$AGENT_CANON_NATIVE_BIN")
 else
   native_candidates+=(
+    "$canon_root/tools/target/release/agent-canon"
+    "$canon_root/tools/target/debug/agent-canon"
     "$canon_root/tools/runtime/dispatch/agent-canon/target/release/agent-canon"
     "$canon_root/tools/runtime/dispatch/agent-canon/target/debug/agent-canon"
   )

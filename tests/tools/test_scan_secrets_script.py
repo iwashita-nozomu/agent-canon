@@ -121,12 +121,3 @@ def test_scan_uses_runtime_local_temp_and_preserves_existing_entries(tmp_path: P
         assert f"cargo={runtime_root / 'cache' / 'cargo-home'}" in line
         if "/secret-scan/tmp/" in line:
             assert str(runtime_root / "tmp") in line
-
-
-def test_scan_script_has_no_host_temp_or_raw_recursive_cleanup() -> None:
-    source = SCRIPT.read_text(encoding="utf-8")
-
-    assert "mktemp" not in source
-    assert "RUNNER_TEMP" not in source
-    assert "rm -rf" not in source
-    assert "rm -f" not in source

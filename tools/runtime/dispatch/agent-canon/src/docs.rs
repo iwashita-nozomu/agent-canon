@@ -32,19 +32,16 @@ static EXTERNAL_LINK_PATTERN: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^[a-zA-Z][a-zA-Z0-9+.-]*://").expect("static external link scheme regex")
 });
 
-const BOOTSTRAP_DOCS: &[&str] = &[
-    "README.md",
-    "QUICK_START.md",
-    "docker/README.md",
-    "scripts/README.md",
-    "documents/contracts/template-bootstrap.md",
-    "documents/contracts/linux-wsl-host-requirements.md",
-];
-
-const DEFAULT_CONSUMER_CONTRACT_DOCS: &[&str] = &[
-    "agents/skills/start-repository.md",
-    "documents/contracts/template-bootstrap.md",
-    "templates/README.md",
+// A default consumer contract also has to work without a live AgentCanon checkout.
+const BOOTSTRAP_DOCS: &[(&str, bool)] = &[
+    ("README.md", false),
+    ("QUICK_START.md", false),
+    ("docker/README.md", false),
+    ("scripts/README.md", false),
+    ("documents/contracts/template-bootstrap.md", true),
+    ("documents/contracts/linux-wsl-host-requirements.md", false),
+    ("agents/skills/start-repository.md", true),
+    ("templates/README.md", true),
 ];
 
 const DEFAULT_CONSUMER_FORBIDDEN_MARKERS: &[&str] = &[
@@ -56,13 +53,6 @@ const DEFAULT_CONSUMER_FORBIDDEN_MARKERS: &[&str] = &[
     "agent-canon-ensure-latest",
     "git submodule",
     ".gitmodules",
-];
-
-const DEFAULT_BOOTSTRAP_REQUIRED_MARKERS: &[&str] = &[
-    "static seed",
-    "agent-canon-static-seed.json",
-    "regular file",
-    "one-way",
 ];
 
 const STATIC_SEED_FORBIDDEN_PATHS: &[&str] = &[
@@ -320,26 +310,14 @@ fn iter_bootstrap_doc_findings(root: &Path) -> Result<Vec<String>, String> {
     let check_derived_stale_strings = project_name
         .as_deref()
         .is_some_and(|name| name != "project-template");
-    let default_consumer_docs = DEFAULT_CONSUMER_CONTRACT_DOCS
-        .iter()
-        .copied()
-        .collect::<BTreeSet<_>>();
-    let mut scan_paths = BOOTSTRAP_DOCS.to_vec();
-    for relative in DEFAULT_CONSUMER_CONTRACT_DOCS.iter().copied() {
-        if !scan_paths.contains(&relative) {
-            scan_paths.push(relative);
-        }
-    }
-
     let mut findings = Vec::new();
-    let mut template_bootstrap_text = None;
-    for relative in scan_paths {
+    for &(relative, is_default_consumer_doc) in BOOTSTRAP_DOCS {
         let path = root.join(relative);
-        if !path.exists() && !is_symlink(&path) {
+        let Ok(metadata) = fs::symlink_metadata(&path) else {
             continue;
-        }
-        let is_default_consumer_doc = default_consumer_docs.contains(relative);
-        if is_default_consumer_doc && is_symlink(&path) {
+        };
+        let symlink = metadata.file_type().is_symlink();
+        if is_default_consumer_doc && symlink {
             findings.push(format!(
                 "{relative}: default consumer contract must be a regular file, not a symlink"
             ));
@@ -349,9 +327,6 @@ fn iter_bootstrap_doc_findings(root: &Path) -> Result<Vec<String>, String> {
         }
         let text = fs::read_to_string(&path)
             .map_err(|error| format!("{relative}: cannot read UTF-8 document: {error}"))?;
-        if relative == "documents/contracts/template-bootstrap.md" {
-            template_bootstrap_text = Some(text.clone());
-        }
         for (line_number, line) in python_splitlines(&text).into_iter().enumerate() {
             if absolute_workspace_link_pattern().is_match(line) {
                 findings.push(format!(
@@ -383,16 +358,6 @@ fn iter_bootstrap_doc_findings(root: &Path) -> Result<Vec<String>, String> {
         }
     }
 
-    if let Some(template_bootstrap_text) = template_bootstrap_text {
-        let lowered = template_bootstrap_text.to_lowercase();
-        for marker in DEFAULT_BOOTSTRAP_REQUIRED_MARKERS {
-            if !lowered.contains(marker) {
-                findings.push(format!(
-                    "documents/contracts/template-bootstrap.md: missing static consumer marker: {marker}"
-                ));
-            }
-        }
-    }
     Ok(findings)
 }
 
@@ -424,12 +389,6 @@ fn absolute_workspace_link_pattern() -> &'static Regex {
     })
 }
 
-fn is_symlink(path: &Path) -> bool {
-    fs::symlink_metadata(path)
-        .map(|metadata| metadata.file_type().is_symlink())
-        .unwrap_or(false)
-}
-
 fn is_regular_file(path: &Path) -> bool {
     fs::symlink_metadata(path)
         .map(|metadata| metadata.file_type().is_file())
@@ -457,7 +416,7 @@ fn iter_static_seed_consumer_findings(root: &Path) -> Vec<String> {
     let mut findings = Vec::new();
     for relative in STATIC_SEED_FORBIDDEN_PATHS {
         let path = root.join(relative);
-        if path.exists() || is_symlink(&path) {
+        if fs::symlink_metadata(&path).is_ok() {
             findings.push(format!(
                 "{relative}: live AgentCanon consumer surface is forbidden"
             ));

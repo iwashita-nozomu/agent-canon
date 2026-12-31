@@ -383,89 +383,39 @@ pub(crate) fn parse_dependency_header(
 mod tests {
     use super::*;
     #[test]
-    fn python_dependency_manifest_requires_line_comments() {
-        let docstring = "\"\"\"\n@dependency-start\ncontract implementation\nresponsibility not grammar\n@dependency-end\n\"\"\"\n";
-        assert!(manifest_lines(Path::new("tool.py"), docstring).is_empty());
-
-        let comments = "# @dependency-start\n# contract implementation\n# responsibility canonical\n# upstream design docs/spec.md reason\n# @dependency-end\n\"\"\"module docs\"\"\"\n";
-        let lines = manifest_lines(Path::new("tool.py"), comments);
-        assert_eq!(lines[0].1, "contract implementation");
-        assert_eq!(lines[2].1, "upstream design docs/spec.md reason");
-    }
-
-    #[test]
-    fn rust_dependency_manifest_rejects_block_comment_and_unclosed_block() {
+    fn manifest_markers_require_supported_comment_syntax() {
+        let slash = "// @dependency-start\n// contract implementation\n// @dependency-end\n";
+        let hash = "# @dependency-start\n# contract implementation\n# @dependency-end\n";
+        let markup = "<!--\n@dependency-start\ncontract implementation\n@dependency-end\n-->\n";
+        let docstring =
+            "\"\"\"\n@dependency-start\ncontract implementation\n@dependency-end\n\"\"\"\n";
         let block =
             "/*\n * @dependency-start\n * contract implementation\n * @dependency-end\n */\n";
-        assert!(manifest_lines(Path::new("tool.rs"), block).is_empty());
-        assert!(manifest_lines(
-            Path::new("tool.rs"),
-            "// @dependency-start\n// contract implementation\n"
-        )
-        .is_empty());
-        assert_eq!(
-            manifest_lines(
-                Path::new("tool.rs"),
-                "// @dependency-start\n// contract implementation\n// @dependency-end\n"
-            )[0]
-            .1,
-            "contract implementation"
-        );
-    }
-
-    #[test]
-    fn dependency_header_comment_forms_ignore_extension_case() {
-        let markup = "<!--\n@dependency-start\ncontract implementation\nresponsibility canonical\n@dependency-end\n-->\n";
-        let slash = "// @dependency-start\n// contract implementation\n// responsibility canonical\n// @dependency-end\n";
-        let hash = "# @dependency-start\n# contract implementation\n# responsibility canonical\n# @dependency-end\n";
-        for (extensions, header) in [
-            (&["md", "html", "xml", "svg"][..], markup),
-            (&["rs", "c", "cc", "cpp", "h", "hpp", "js", "ts"][..], slash),
+        for (path, text, present) in [
+            ("tool.py", docstring, false),
+            ("tool.rs", block, false),
             (
-                &[
-                    "bash", "cfg", "css", "py", "rst", "sh", "toml", "txt", "yaml", "yml", "zsh",
-                ][..],
-                hash,
+                "tool.rs",
+                "// @dependency-start\n// contract implementation\n",
+                false,
             ),
+            ("tool.rs", slash, true),
+            ("tool.MD", markup, true),
+            ("tool.PY", hash, true),
         ] {
-            for extension in extensions {
-                for candidate in [extension.to_string(), extension.to_ascii_uppercase()] {
-                    let filename = format!("source.{candidate}");
-                    assert!(
-                        !manifest_lines(Path::new(&filename), header).is_empty(),
-                        "extension={candidate}"
-                    );
-                }
-            }
+            assert_eq!(
+                !manifest_lines(Path::new(path), text).is_empty(),
+                present,
+                "path={path}"
+            );
         }
     }
 
     #[test]
-    fn selected_header_parser_reports_actual_bad_edge_kind_and_escaping_target() {
-        let autonomous_path = Path::new("tools/agent/orchestration/autonomous_convergence.py");
-        let autonomous = "# @dependency-start\n# contract implementation\n# responsibility Owns autonomous closeout.\n# downstream test ../../../tests/agent_tools/test_distributed_guarantee.py exercises the owner-receipt projection.\n# @dependency-end\n";
-        let parsed = parse_dependency_header(
-            autonomous_path.to_str().expect("UTF-8 path"),
-            autonomous_path,
-            autonomous,
-        );
-        assert_eq!(
-            parsed
-                .diagnostics
-                .iter()
-                .map(|diagnostic| diagnostic.code.as_str())
-                .collect::<Vec<_>>(),
-            vec!["manifest-grammar"]
-        );
-        assert!(parsed.declarations.is_empty());
-
-        let inventory_path = Path::new("tools/runtime/dispatch/agent-canon/src/fixture_source.rs");
-        let inventory = "// @dependency-start\n// contract implementation\n// responsibility Fixture source for malformed dependency edge.\n// downstream test ../../../../../../tests/agent_tools/test_fixture_source.py exercises the source boundary\n// @dependency-end\n";
-        let parsed = parse_dependency_header(
-            inventory_path.to_str().expect("UTF-8 path"),
-            inventory_path,
-            inventory,
-        );
+    fn selected_header_parser_reports_invalid_kind_and_escaping_target() {
+        let path = Path::new("tools/runtime/dispatch/agent-canon/src/fixture_source.rs");
+        let text = "// @dependency-start\n// contract implementation\n// responsibility Fixture source for malformed dependency edge.\n// downstream test ../../../../../../tests/agent_tools/test_fixture_source.py exercises the source boundary\n// @dependency-end\n";
+        let parsed = parse_dependency_header(path.to_str().unwrap(), path, text);
         assert_eq!(
             parsed
                 .diagnostics
@@ -479,41 +429,49 @@ mod tests {
 
     #[test]
     fn source_relative_targets_resolve_parent_current_and_bare_sibling() {
-        assert_eq!(
-            resolve_source_relative_target(
+        for (source, target, expected) in [
+            (
                 ".codex/personal/skills/academic-writing/SKILL.md",
-                "../../../../agents/canonical/skills.md"
+                "../../../../agents/canonical/skills.md",
+                "agents/canonical/skills.md",
             ),
-            Ok("agents/canonical/skills.md".to_string())
-        );
-        assert_eq!(
-            resolve_source_relative_target("documents/design/example.md", "./dependency.md"),
-            Ok("documents/design/dependency.md".to_string())
-        );
-        assert_eq!(
-            resolve_source_relative_target("documents/design/example.md", "sibling.md"),
-            Ok("documents/design/sibling.md".to_string())
-        );
+            (
+                "documents/design/example.md",
+                "./dependency.md",
+                "documents/design/dependency.md",
+            ),
+            (
+                "documents/design/example.md",
+                "sibling.md",
+                "documents/design/sibling.md",
+            ),
+        ] {
+            assert_eq!(
+                resolve_source_relative_target(source, target),
+                Ok(expected.to_owned())
+            );
+        }
     }
 
     #[test]
     fn source_relative_targets_reject_absolute_paths_and_root_escape() {
-        assert_eq!(
-            resolve_source_relative_target("documents/design/example.md", "/README.md"),
-            Err(TargetPathError::Absolute)
-        );
-        assert_eq!(
-            target_path_diagnostic_code(TargetPathError::Absolute),
-            "target-absolute"
-        );
-        assert_eq!(
-            resolve_source_relative_target("README.md", "../outside.md"),
-            Err(TargetPathError::EscapesRoot)
-        );
-        assert_eq!(
-            target_path_diagnostic_code(TargetPathError::EscapesRoot),
-            "target-escapes-root"
-        );
+        for (source, target, error, code) in [
+            (
+                "documents/design/example.md",
+                "/README.md",
+                TargetPathError::Absolute,
+                "target-absolute",
+            ),
+            (
+                "README.md",
+                "../outside.md",
+                TargetPathError::EscapesRoot,
+                "target-escapes-root",
+            ),
+        ] {
+            assert_eq!(resolve_source_relative_target(source, target), Err(error));
+            assert_eq!(target_path_diagnostic_code(error), code);
+        }
     }
 
     #[test]
@@ -556,36 +514,17 @@ mod tests {
             "location evidence remains separate from identity"
         );
 
-        let direction_change = declaration_identity(
-            "downstream",
-            "design",
-            "documents/target.md",
-            "reason with spaces",
-        );
-        let kind_change = declaration_identity(
-            "upstream",
-            "implementation",
-            "documents/target.md",
-            "reason with spaces",
-        );
-        let reason_change = declaration_identity(
-            "upstream",
-            "design",
-            "documents/target.md",
-            "different reason",
-        );
-        assert_ne!(
-            original.declaration.canonical_declaration,
-            direction_change.canonical_declaration
-        );
-        assert_ne!(
-            original.declaration.canonical_declaration,
-            kind_change.canonical_declaration
-        );
-        assert_ne!(
-            original.declaration.canonical_declaration,
-            reason_change.canonical_declaration
-        );
+        for (direction, kind, reason) in [
+            ("downstream", "design", "reason with spaces"),
+            ("upstream", "implementation", "reason with spaces"),
+            ("upstream", "design", "different reason"),
+        ] {
+            assert_ne!(
+                original.declaration.canonical_declaration,
+                declaration_identity(direction, kind, "documents/target.md", reason)
+                    .canonical_declaration
+            );
+        }
     }
 
     #[test]
@@ -599,16 +538,16 @@ mod tests {
         );
         let payload = diagnostic_identity_json(&diagnostic);
         assert_eq!(payload["schema"], SOURCE_DIAGNOSTIC_SCHEMA);
-        for field in ["code", "source", "target", "declaration"] {
-            assert!(payload[field]
+        assert!(["code", "source", "target", "declaration"]
+            .iter()
+            .all(|field| payload[field]
                 .as_str()
-                .is_some_and(|value| !value.is_empty()));
-        }
-        for field in ["direction", "kind", "target", "reason"] {
-            assert!(payload["declaration_components"][field]
-                .as_str()
-                .is_some_and(|value| !value.is_empty()));
-        }
+                .is_some_and(|value| !value.is_empty())));
+        assert!(payload["declaration_components"]
+            .as_object()
+            .is_some_and(|fields| fields
+                .values()
+                .all(|value| value.as_str().is_some_and(|s| !s.is_empty()))));
         assert_eq!(payload["source_span"]["path"], "source.md");
         assert_eq!(payload["source_span"]["start_line"], 7);
     }

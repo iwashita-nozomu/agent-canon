@@ -35,8 +35,8 @@ ignore_globs = [
   "experiments/*/result",
   "experiments/*/result/**",
   "*/__pycache__",
-  "tools/runtime/dispatch/agent-canon/target",
-  "tools/runtime/dispatch/agent-canon/target/**",
+  "tools/target",
+  "tools/target/**",
   "tools/**/__pycache__",
 ]
 

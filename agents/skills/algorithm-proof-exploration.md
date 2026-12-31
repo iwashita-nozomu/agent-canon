@@ -14,6 +14,6 @@ downstream implementation ../../.codex/personal/skills/algorithm-proof-explorati
 
 ## Core Method
 
-必要な保証と仮定を定め、更新・不変条件・終了条件・観測結果をたどって、未証明の箇所と必要な根拠を示します。機構の欠陥・証明不足・実装不一致を分け、[手法比較](computational-optimization.md#method-choice)で領域・失敗契約・公開APIを保ちます。採用前提に依存しなくなった項や状態は許可された変更として退役させます。
+求める保証を[元の定義から導き](computational-optimization.md#mathematical-fidelity)、どの仮定が効いているかを示します。手法と実装の差は[設計](computational-optimization.md#method-choice)に戻って解消します。
 
-設計先行は [Lean設計](lean-algorithm-design.md)、既存コードは出典の revision と公開入力を証明へ結び、[証明の検証](../../documents/tools/formal_proof.md#proof-evidence-contract)へ進みます。
+形式化には[Lean設計](lean-algorithm-design.md)と[証明の検証](../../documents/tools/formal_proof.md#proof-evidence-contract)を使います。
