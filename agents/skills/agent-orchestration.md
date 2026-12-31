@@ -29,8 +29,9 @@ Distinguish a flaw in the method from a mismatch in its implementation
 or evaluation. If a premise changes, reconsider the decisions it supported.
 Explain material changes to the plan and their effect on the requested result.
 
-Ask before changing agreed scope, results, guarantees or approach. Explain
-the evidence and effect of the decision. Continue independent work.
+Decide and act on choices within the agreed scope. Resolve factual gaps
+from available sources. Ask before changing agreed scope, results,
+guarantees or approach, explaining the consequences. Continue independent work.
 
 ## Owner-First Read Trace
 

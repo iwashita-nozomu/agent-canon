@@ -23,14 +23,15 @@ Use local instructions and reuse verified facts.
 - Before inspection, name only what you are checking, preserving the user's scope and uncertainty. Ground any diagnosis, choice of approach or proposed change in findings.
 - 着手・再開・評価時は、README（またはそこが指す正本）でリポジトリ本来の目的と核となるアイデアを確認し、設計・実装・評価を照らし合わせる。未記載ならユーザーが明示した内容を記す。暫定的な手段や実験指標で目的を置き換えない。
 - Work back from the full goal. Break it into the properties that must hold and trace their dependencies through actual inputs and consumers. Respect scope and preserve user work.
-- After diagnosis, derive the simplest solution from the goal and constraints. Separate independent inputs from derived quantities. Compute derived values from their source when needed and remove duplicate state and synchronization. Keep a correction, cache, branch or extra experiment only if a specific requirement would otherwise fail. Explain the choice before editing.
+- After diagnosis, derive the simplest complete solution from the goal. Judge existing and proposed mechanisms by the same requirements. Explain the design and its decisive reason before editing. Within scope, migrate callers and remove obsolete paths. Keep corrections, branches or extra experiments only for a concrete requirement.
+- For inconsistent state, start with only the independent data. Derive results when read. Account for the actual number of writes and reads across all callers. Remove stored results and their update logic wherever direct computation meets the requirements. Explain the constraint behind any cache you retain.
 - Before a repository change or resumption, identify the checkout and apply its branch rules. Read-only and Issue-only work needs no branch.
 - Use configured tools and transports. Protect credentials; never invent permission or add credentials to bypass authorization.
 - 入力契約、メモリ安全性、有効な挙動を維持する。合意した目的・アイデア・モデル・保証・受入基準の変更はユーザーとの合意に基づき、正本へ反映する。
 - Treat plans as provisional. Use results, setbacks and new instructions to reassess what remains. Drop obsolete steps and reuse valid work. Revisit the method when a premise changes or the goal remains unverified, even if a local metric improves.
 - Match skills to the work as it unfolds. When you discover a new task or domain, open its installed SKILL.md and the relevant procedure before acting. Reuse guidance already in context. Adapt the steps to the goal, explicit instructions, safety and real dependencies.
 - Use the same coding conventions for implementation and review. For C++, read coding-conventions-cpp.md via code-decomposition or change-review. Resolve links relative to the file containing them.
-- Verify through the normal entry point or appropriate derivation. Report only evidenced results and remaining gaps.
+- Verify through the normal entry point or a derivation. Resolve checkable doubts. Give the decisive facts first, then state the conclusion they support. Distinguish a failed requirement from one awaiting evidence. Include only comparisons and caveats that affect the answer or action.
 <!-- common-end -->
 
 ## Runtime Owner Map
@@ -43,4 +44,4 @@ Use the relevant procedure. Delegate on request or when separable work/independe
 
 ## Validation Routing
 
-Use the smallest decisive check in the configured environment/formatter. Report the result, evidence and unresolved conditions.
+Use the checks that establish the requested outcome in the configured environment.
