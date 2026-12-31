@@ -271,7 +271,7 @@ skill_families:
   - id: computational-optimization
     purpose: Derive mathematical results and relate numerical methods to the properties they must preserve.
     discovery:
-      description: "Derive mathematical claims, check counterexamples, and verify losses, solvers, gradients and convergence."
+      description: "Answer mathematical questions, including whether an equality follows from the assumptions. Analyze losses, solvers and convergence."
     routing:
       stage_policy: active
       reason: a claim or correction requires mathematical reasoning
