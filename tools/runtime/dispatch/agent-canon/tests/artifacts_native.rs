@@ -16,29 +16,13 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
-use std::sync::atomic::{AtomicU64, Ordering};
 
-static NEXT_TEMP: AtomicU64 = AtomicU64::new(0);
-
-struct TempTree(PathBuf);
-
-impl TempTree {
-    fn new(label: &str) -> Self {
-        let path = std::env::temp_dir().join(format!(
-            "agent-canon-artifacts-{label}-{}-{}",
-            std::process::id(),
-            NEXT_TEMP.fetch_add(1, Ordering::Relaxed)
-        ));
-        let _ = fs::remove_dir_all(&path);
-        fs::create_dir_all(&path).expect("create temporary fixture root");
-        Self(fs::canonicalize(path).expect("resolve physical temporary fixture root"))
-    }
-}
-
-impl Drop for TempTree {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
+fn temp_tree(label: &str) -> tempfile::TempDir {
+    let parent = fs::canonicalize(std::env::temp_dir()).expect("canonical temporary parent");
+    tempfile::Builder::new()
+        .prefix(&format!("agent-canon-artifacts-{label}-"))
+        .tempdir_in(parent)
+        .expect("create temporary fixture root")
 }
 
 fn run(command: &mut Command) -> Output {
@@ -70,9 +54,9 @@ fn init_repository(root: &Path) {
 
 #[test]
 fn external_runtime_root_writes_atomically_and_rejects_source_escape() {
-    let temp = TempTree::new("external");
-    let source = temp.0.join("source");
-    let runtime = temp.0.join("runtime");
+    let temp = temp_tree("external");
+    let source = temp.path().join("source");
+    let runtime = temp.path().join("runtime");
     fs::create_dir_all(&source).expect("create source");
     fs::write(source.join("tracked.txt"), b"source bytes\n").expect("write source file");
     let source_before = fs::read(source.join("tracked.txt")).expect("read source file");
@@ -124,10 +108,8 @@ fn external_runtime_root_writes_atomically_and_rejects_source_escape() {
             0o600,
         )
         .expect("write JSON artifact");
-    assert_eq!(
-        fs::read(manifest).expect("read JSON artifact"),
-        b"{\n  \"a\": true,\n  \"z\": 1\n}\n"
-    );
+    let manifest: serde_json::Value = serde_json::from_slice(&fs::read(manifest).unwrap()).unwrap();
+    assert_eq!(manifest, json!({"a": true, "z": 1}));
     boundary
         .append_bytes(Path::new("tasks/run/events.jsonl"), b"one\n", 0o600)
         .expect("append first receipt");
@@ -147,7 +129,7 @@ fn external_runtime_root_writes_atomically_and_rejects_source_escape() {
             .ends_with(".tmp")));
     #[cfg(unix)]
     {
-        let outside = temp.0.join("outside");
+        let outside = temp.path().join("outside");
         fs::create_dir_all(&outside).expect("create outside directory");
         std::os::unix::fs::symlink(&outside, runtime.join("link"))
             .expect("create external runtime symlink");
@@ -160,8 +142,8 @@ fn external_runtime_root_writes_atomically_and_rejects_source_escape() {
 
 #[test]
 fn explicit_tilde_runtime_root_resolves_to_current_home_without_writing_there() {
-    let temp = TempTree::new("tilde-root");
-    let source = temp.0.join("source");
+    let temp = temp_tree("tilde-root");
+    let source = temp.path().join("source");
     fs::create_dir_all(&source).expect("create source fixture");
     #[cfg(windows)]
     let home = std::env::var_os("USERPROFILE")
@@ -182,13 +164,18 @@ fn explicit_tilde_runtime_root_resolves_to_current_home_without_writing_there() 
 }
 
 #[test]
-fn spool_boundary_admits_only_locks_and_spool_for_exact_source_runtime() {
-    let temp = TempTree::new("spool");
-    let source = temp.0.join("source");
+fn spool_boundary_restricts_source_and_external_runtime_roots() {
+    let temp = temp_tree("spool");
+    let source = temp.path().join("source");
+    let outside = temp.path().join("outside");
+    let external_runtime = temp.path().join("external-runtime");
     fs::create_dir_all(&source).expect("create source");
+    fs::create_dir_all(&outside).expect("create outside directory");
     let root = source.join(".runtime");
     let spool = RuntimeSpoolBoundary::for_source(&source, Some(&root), true)
         .expect("open exact source spool boundary");
+    let external = RuntimeSpoolBoundary::for_source(&source, Some(&external_runtime), true)
+        .expect("open external spool boundary");
 
     assert_eq!(spool.boundary().root(), root);
     assert_eq!(
@@ -199,22 +186,24 @@ fn spool_boundary_admits_only_locks_and_spool_for_exact_source_runtime() {
         spool.boundary().resolve(Path::new("locks/archive.lock")),
         Ok(root.join("locks/archive.lock"))
     );
-    assert!(spool
+    assert!(external
         .boundary()
-        .resolve(Path::new("archive/report.json"))
-        .is_err());
-    assert!(spool
-        .boundary()
-        .resolve(Path::new("tasks/request.json"))
-        .is_err());
+        .resolve(Path::new("spool/events"))
+        .is_ok());
+    for path in [
+        "archive/report.json",
+        "reports/agents/run/report.md",
+        "tasks/request.json",
+    ] {
+        assert!(spool.boundary().resolve(Path::new(path)).is_err());
+        assert!(external.boundary().resolve(Path::new(path)).is_err());
+    }
     assert!(
         RuntimeSpoolBoundary::for_source(&source, Some(&source.join("nested/.runtime")), true)
             .is_err()
     );
     #[cfg(unix)]
     {
-        let outside = temp.0.join("outside");
-        fs::create_dir_all(&outside).expect("create outside directory");
         fs::create_dir_all(root.join("spool")).expect("create spool directory");
         std::os::unix::fs::symlink(&outside, root.join("spool/escape"))
             .expect("create runtime symlink");
@@ -222,43 +211,21 @@ fn spool_boundary_admits_only_locks_and_spool_for_exact_source_runtime() {
             .boundary()
             .resolve(Path::new("spool/escape/receipt.json"))
             .is_err());
-    }
-}
-
-#[test]
-fn source_runtime_alias_and_external_spool_paths_are_rejected_or_restricted() {
-    let temp = TempTree::new("spool-roots");
-    let source = temp.0.join("source");
-    let outside = temp.0.join("outside");
-    let external_runtime = temp.0.join("external-runtime");
-    fs::create_dir_all(&source).expect("create source");
-    fs::create_dir_all(&outside).expect("create outside directory");
-    let _external = RuntimeSpoolBoundary::for_source(&source, Some(&external_runtime), true)
-        .expect("open external spool boundary");
-    let external = _external.boundary();
-    assert!(external.resolve(Path::new("spool/events")).is_ok());
-    for path in [
-        "archive/report.json",
-        "reports/agents/run/report.md",
-        "tasks/request.json",
-    ] {
-        assert!(external.resolve(Path::new(path)).is_err());
-    }
-    #[cfg(unix)]
-    {
-        let source_runtime_link = source.join(".runtime");
+        let alias_source = temp.path().join("aliased-source");
+        fs::create_dir(&alias_source).unwrap();
+        let source_runtime_link = alias_source.join(".runtime");
         std::os::unix::fs::symlink(&outside, &source_runtime_link)
             .expect("create source runtime alias");
         assert!(
-            RuntimeSpoolBoundary::for_source(&source, Some(&source_runtime_link), true).is_err()
+            RuntimeSpoolBoundary::for_source(&alias_source, Some(&source_runtime_link), true).is_err()
         );
     }
 }
 
 #[test]
 fn artifact_identity_replays_head_bytes_and_reads_untracked_files_safely() {
-    let temp = TempTree::new("identity");
-    let repo = temp.0.join("repo");
+    let temp = temp_tree("identity");
+    let repo = temp.path().join("repo");
     init_repository(&repo);
     let original = b"committed bytes\n";
     fs::write(
@@ -286,12 +253,15 @@ fn artifact_identity_replays_head_bytes_and_reads_untracked_files_safely() {
     assert!(verify_identity_record(&repo, &untracked_record).is_ok());
     #[cfg(unix)]
     {
-        let outside_file = temp.0.join("outside.txt");
+        let outside_file = temp.path().join("outside.txt");
         fs::write(&outside_file, b"outside bytes").expect("write outside fixture");
         std::os::unix::fs::symlink(&outside_file, repo.join("outside-link"))
             .expect("create external source link");
-        std::os::unix::fs::symlink(temp.0.join("missing-outside"), repo.join("dangling-link"))
-            .expect("create dangling external source link");
+        std::os::unix::fs::symlink(
+            temp.path().join("missing-outside"),
+            repo.join("dangling-link"),
+        )
+        .expect("create dangling external source link");
         for link in ["outside-link", "dangling-link"] {
             assert_eq!(
                 materialize_artifact_identity(&repo, Path::new(link))

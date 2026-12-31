@@ -3,7 +3,7 @@
 // responsibility Compares tree JSON path kinds with existing repository structure profiles.
 // upstream design ../../../../../documents/structure/repo-structure-contract.toml owns profiles and ignore rules
 // upstream implementation ./path_resolution.rs owns Python-compatible glob matching
-// downstream implementation ../../../../../tests/agent_tools/test_repo_structure_contract.py preserves public CLI oracles
+// downstream implementation ../tests/consumer_checks_native.rs exercises required and optional paths
 // @dependency-end
 
 use crate::path_resolution::{python_fnmatch_case, resolve_non_strict};
@@ -13,7 +13,7 @@ use serde_json::Value;
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use toml_edit::{DocumentMut, Item, TableLike};
+use toml_edit::{DocumentMut, Value as Toml};
 
 const DEFAULT_CONTRACT: &str = "documents/structure/repo-structure-contract.toml";
 const USAGE: &str = "usage: agent-canon repo-structure-contract [--root ROOT] [--contract PATH] [--profile PROFILE] [--tree-json PATH] [--format text|json]";
@@ -49,8 +49,8 @@ struct Report {
     findings: Vec<Finding>,
 }
 
-fn strings(item: Option<&Item>) -> Vec<String> {
-    item.and_then(Item::as_array)
+fn strings(item: Option<&Toml>) -> Vec<String> {
+    item.and_then(Toml::as_array)
         .map(|values| {
             values
                 .iter()
@@ -67,40 +67,32 @@ fn normalize(path: &str) -> String {
         normalized
     }
 }
-fn expected(item: Option<&Item>) -> Vec<ExpectedPath> {
+fn expected(item: Option<&Toml>) -> Vec<ExpectedPath> {
     tables(item)
-        .into_iter()
         .filter_map(|table| {
             let path = table.get("path")?.as_str()?;
             (!path.is_empty()).then(|| ExpectedPath {
                 path: normalize(path),
                 kind: table
                     .get("kind")
-                    .and_then(Item::as_str)
+                    .and_then(Toml::as_str)
                     .unwrap_or("any")
                     .into(),
             })
         })
         .collect()
 }
-fn tables(item: Option<&Item>) -> Vec<&dyn TableLike> {
-    match item {
-        Some(Item::ArrayOfTables(values)) => {
-            values.iter().map(|value| value as &dyn TableLike).collect()
-        }
-        Some(Item::Value(toml_edit::Value::Array(values))) => values
-            .iter()
-            .filter_map(|value| value.as_inline_table().map(|value| value as &dyn TableLike))
-            .collect(),
-        _ => Vec::new(),
-    }
+fn tables(item: Option<&Toml>) -> impl Iterator<Item = &toml_edit::InlineTable> {
+    item.and_then(Toml::as_array).into_iter().flatten().filter_map(Toml::as_inline_table)
 }
 fn load_contract(path: &Path) -> Result<(IgnoreRules, Vec<Profile>), String> {
     let document = fs::read_to_string(path)
         .map_err(|error| error.to_string())?
         .parse::<DocumentMut>()
-        .map_err(|error| error.to_string())?;
-    if document.get("catalog_kind").and_then(Item::as_str)
+        .map_err(|error| error.to_string())?
+        .into_table()
+        .into_inline_table();
+    if document.get("catalog_kind").and_then(Toml::as_str)
         != Some("agent_canon_repo_structure_contract")
     {
         return Err(format!(
@@ -108,23 +100,19 @@ fn load_contract(path: &Path) -> Result<(IgnoreRules, Vec<Profile>), String> {
             path.display()
         ));
     }
-    let defaults = document.get("defaults").and_then(Item::as_table_like);
+    let defaults = document.get("defaults").and_then(Toml::as_inline_table);
     let rules = IgnoreRules {
         names: strings(defaults.and_then(|table| table.get("ignore_names"))),
         globs: strings(defaults.and_then(|table| table.get("ignore_globs"))),
     };
     let profiles_item = document.get("profile");
-    if !matches!(
-        profiles_item,
-        Some(Item::ArrayOfTables(_)) | Some(Item::Value(toml_edit::Value::Array(_)))
-    ) {
+    if profiles_item.and_then(Toml::as_array).is_none() {
         return Err(format!(
             "missing profile list in structure contract: {}",
             path.display()
         ));
     }
     let profiles: Vec<_> = tables(profiles_item)
-        .into_iter()
         .filter_map(|table| {
             let id = table.get("id")?.as_str()?;
             (!id.is_empty()).then(|| Profile {

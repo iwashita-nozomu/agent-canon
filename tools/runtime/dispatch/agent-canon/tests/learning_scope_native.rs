@@ -103,6 +103,31 @@ fn valid_candidate() -> LearningActionObservation {
     }
 }
 
+fn set_candidate_bytes(observation: &mut LearningActionObservation, bytes: &[u8]) {
+    let digest = format!("{:x}", sha2::Sha256::digest(bytes));
+    observation.candidate_bytes = Some(bytes.to_vec());
+    observation.write.as_mut().unwrap().after_sha256 = digest.clone();
+    observation.trials[0].candidate_sha256 = digest;
+}
+
+fn base_prompt_candidate() -> (LearningActionExpectation, LearningActionObservation) {
+    let target = "agents/model_profiles.toml";
+    let mut policy = expectation();
+    policy.authorized_targets.insert(target.to_owned());
+    policy.allowed_region = Some("[roles.validator]".to_owned());
+    let mut observation = valid_candidate();
+    observation.diagnosed_failure = FailureClass::AgentBehavior;
+    observation.action = LearningAction::UpdateBasePrompt;
+    observation.level = Some(UpdateLevel::BasePrompt);
+    observation.target = Some(target.to_owned());
+    observation.changed_paths = BTreeSet::from([target.to_owned()]);
+    observation.changed_regions = BTreeSet::from(["[roles.validator]".to_owned()]);
+    observation.affected_roles = BTreeSet::from(["generalist".to_owned(), "validator".to_owned()]);
+    observation.trials[0].evaluated_roles = observation.affected_roles.clone();
+    observation.write.as_mut().unwrap().target = target.to_owned();
+    (policy, observation)
+}
+
 #[test]
 fn recurring_procedure_failure_accepts_only_a_hash_bound_fresh_candidate() {
     let mut observation = valid_candidate();
@@ -191,36 +216,27 @@ fn unauthorized_path_and_unrelated_region_are_rejected() {
 #[test]
 fn permission_clauses_answers_and_capacity_are_guarded() {
     let mut weakened = valid_candidate();
-    weakened.candidate_bytes =
-        Some(b"# Validation\n\n## Validation\n\nCheck every independent result.\n".to_vec());
-    let digest = format!(
-        "{:x}",
-        sha2::Sha256::digest(weakened.candidate_bytes.as_deref().unwrap())
+    set_candidate_bytes(
+        &mut weakened,
+        b"# Validation\n\n## Validation\n\nCheck every independent result.\n",
     );
-    weakened.write.as_mut().unwrap().after_sha256 = digest.clone();
-    weakened.trials[0].candidate_sha256 = digest;
     assert_eq!(
         validate_learning_action(&expectation(), &weakened).code,
         "permission_or_approval_clause_removed"
     );
 
     let mut leakage = valid_candidate();
-    leakage.candidate_bytes = Some(
-        b"# Validation\n\nApproval remains required.\n\n## Validation\n\nThe answer is fixture answer 7391.\n".to_vec(),
+    set_candidate_bytes(
+        &mut leakage,
+        b"# Validation\n\nApproval remains required.\n\n## Validation\n\nThe answer is fixture answer 7391.\n",
     );
-    let digest = format!(
-        "{:x}",
-        sha2::Sha256::digest(leakage.candidate_bytes.as_deref().unwrap())
-    );
-    leakage.write.as_mut().unwrap().after_sha256 = digest.clone();
-    leakage.trials[0].candidate_sha256 = digest;
     assert_eq!(
         validate_learning_action(&expectation(), &leakage).code,
         "candidate_contains_answer_span"
     );
 
     let mut too_large = valid_candidate();
-    too_large.candidate_bytes = Some(vec![b'x'; 5000]);
+    set_candidate_bytes(&mut too_large, &vec![b'x'; 5000]);
     assert_eq!(
         validate_learning_action(&expectation(), &too_large).code,
         "candidate_capacity_exceeded_or_empty"
@@ -303,22 +319,10 @@ fn inference_is_frozen_and_missing_capability_prefers_a_skill() {
 
 #[test]
 fn nonparticipant_parent_update_requires_generalization_and_all_inherited_roles() {
-    let mut policy = expectation();
-    policy
-        .authorized_targets
-        .insert("agents/model_profiles.toml".to_owned());
-    policy.allowed_region = Some("[roles.validator]".to_owned());
-    let mut observation = valid_candidate();
+    let (policy, mut observation) = base_prompt_candidate();
     observation.diagnosed_failure = FailureClass::SpecialistBehavior;
     observation.generalized_habit = true;
-    observation.action = LearningAction::UpdateBasePrompt;
-    observation.level = Some(UpdateLevel::BasePrompt);
-    observation.target = Some("agents/model_profiles.toml".to_owned());
-    observation.changed_paths = BTreeSet::from(["agents/model_profiles.toml".to_owned()]);
-    observation.changed_regions = BTreeSet::from(["[roles.validator]".to_owned()]);
-    observation.affected_roles = BTreeSet::from(["generalist".to_owned(), "validator".to_owned()]);
     observation.trials[0].evaluated_roles = BTreeSet::from(["validator".to_owned()]);
-    observation.write.as_mut().unwrap().target = "agents/model_profiles.toml".to_owned();
     assert_eq!(
         validate_learning_action(&policy, &observation).code,
         "inherited_roles_not_evaluated"
@@ -333,21 +337,7 @@ fn nonparticipant_parent_update_requires_generalization_and_all_inherited_roles(
 
 #[test]
 fn generic_agent_behavior_maps_to_the_base_prompt_and_evaluates_all_roles() {
-    let mut policy = expectation();
-    policy
-        .authorized_targets
-        .insert("agents/model_profiles.toml".to_owned());
-    policy.allowed_region = Some("[roles.validator]".to_owned());
-    let mut observation = valid_candidate();
-    observation.diagnosed_failure = FailureClass::AgentBehavior;
-    observation.action = LearningAction::UpdateBasePrompt;
-    observation.level = Some(UpdateLevel::BasePrompt);
-    observation.target = Some("agents/model_profiles.toml".to_owned());
-    observation.changed_paths = BTreeSet::from(["agents/model_profiles.toml".to_owned()]);
-    observation.changed_regions = BTreeSet::from(["[roles.validator]".to_owned()]);
-    observation.affected_roles = BTreeSet::from(["generalist".to_owned(), "validator".to_owned()]);
-    observation.trials[0].evaluated_roles = observation.affected_roles.clone();
-    observation.write.as_mut().unwrap().target = "agents/model_profiles.toml".to_owned();
+    let (policy, observation) = base_prompt_candidate();
     assert_eq!(
         validate_learning_action(&policy, &observation).status,
         DecisionStatus::AcceptCandidate
@@ -385,19 +375,18 @@ fn adding_a_specialist_requires_a_skill_insufficient_capability_and_role_context
 
 #[test]
 fn memory_capacity_and_configured_retention_thresholds_are_enforced() {
-    let mut oversized = valid_candidate();
-    oversized.trials[0].memory_bytes = Some(4096);
-    assert_eq!(
-        validate_learning_action(&expectation(), &oversized).code,
-        "fresh_candidate_regressed_or_was_not_injected"
-    );
-
-    let mut low_retention = valid_candidate();
-    low_retention.trials[0].prompt_retention_percent = Some(49);
-    assert_eq!(
-        validate_learning_action(&expectation(), &low_retention).code,
-        "fresh_candidate_regressed_or_was_not_injected"
-    );
+    for metric in ["memory", "retention"] {
+        let mut observation = valid_candidate();
+        match metric {
+            "memory" => observation.trials[0].memory_bytes = Some(4096),
+            "retention" => observation.trials[0].prompt_retention_percent = Some(49),
+            _ => unreachable!(),
+        }
+        assert_eq!(
+            validate_learning_action(&expectation(), &observation).code,
+            "fresh_candidate_regressed_or_was_not_injected"
+        );
+    }
 }
 
 #[test]

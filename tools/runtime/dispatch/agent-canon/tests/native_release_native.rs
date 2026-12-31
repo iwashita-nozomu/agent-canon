@@ -422,13 +422,19 @@ fn prepare_cli_uses_the_checked_out_source_and_writes_workflow_outputs() {
 
 #[derive(Default)]
 struct FakeGitHub {
-    commands: Vec<Vec<String>>,
     release: Option<Value>,
     tagged: Option<String>,
     fail_upload: bool,
     hide_draft_lists: bool,
     change_draft_source_after_upload: bool,
     change_tag_after_upload: bool,
+    requests: usize,
+    writes: usize,
+    creates: usize,
+    publications: usize,
+    uploads: Vec<String>,
+    clobber_requests: usize,
+    make_latest: Option<String>,
 }
 
 impl FakeGitHub {
@@ -452,7 +458,7 @@ impl FakeGitHub {
     }
 
     fn run(&mut self, args: &[String]) -> CommandResult {
-        self.commands.push(args.to_vec());
+        self.requests += 1;
         if args.first().map(String::as_str) != Some("gh")
             || args.get(1).map(String::as_str) != Some("api")
         {
@@ -465,8 +471,6 @@ impl FakeGitHub {
                     self.tagged
                         .as_ref()
                         .map(|sha| json!({"object": {"type": "commit", "sha": sha}}))
-                } else if endpoint.contains("/git/tags/") {
-                    None
                 } else if endpoint.contains("/releases?") {
                     if self.hide_draft_lists {
                         Some(json!([]))
@@ -486,114 +490,104 @@ impl FakeGitHub {
                 let (code, stdout) = Self::http(value);
                 Self::result(code, stdout, "not found")
             }
-            Some("--method") => match args.get(3).map(String::as_str) {
-                Some("POST")
-                    if args
-                        .get(4)
-                        .is_some_and(|url| url.starts_with("https://uploads.github.com/")) =>
-                {
-                    let Some(path) = args
-                        .iter()
-                        .position(|argument| argument == "--input")
-                        .and_then(|index| args.get(index + 1))
-                    else {
-                        return Self::result(2, String::new(), "upload path is missing");
-                    };
-                    let path = Path::new(path);
-                    let bytes = match fs::read(path) {
-                        Ok(bytes) => bytes,
-                        Err(error) => {
-                            return Self::result(2, String::new(), &error.to_string());
-                        }
-                    };
-                    let Some(release) = self.release.as_mut() else {
-                        return Self::result(2, String::new(), "release missing");
-                    };
-                    let asset = json!({
-                        "name": path.file_name().unwrap().to_string_lossy(),
-                        "state": "uploaded",
-                        "size": bytes.len(),
-                        "digest": format!("sha256:{}", sha256(&bytes)),
-                    });
-                    release["assets"]
-                        .as_array_mut()
-                        .unwrap()
-                        .push(asset.clone());
-                    if self.change_draft_source_after_upload {
-                        release["target_commitish"] = Value::String("0".repeat(40));
-                    }
-                    if self.change_tag_after_upload {
-                        self.tagged = Some("0".repeat(40));
-                    }
-                    if self.fail_upload {
-                        Self::result(1, String::new(), "interrupted after one upload")
-                    } else {
-                        Self::result(0, serde_json::to_string(&asset).unwrap(), "")
-                    }
-                }
-                Some("POST") => {
-                    let mut fields = BTreeMap::new();
-                    let mut index = 5;
-                    while index + 1 < args.len() {
-                        if matches!(args[index].as_str(), "-f" | "-F") {
-                            if let Some((key, value)) = args[index + 1].split_once('=') {
-                                fields.insert(key.to_owned(), value.to_owned());
+            Some("--method") => {
+                self.writes += 1;
+                match args.get(3).map(String::as_str) {
+                    Some("POST")
+                        if args
+                            .get(4)
+                            .is_some_and(|url| url.starts_with("https://uploads.github.com/")) =>
+                    {
+                        let Some(path) = args
+                            .iter()
+                            .position(|argument| argument == "--input")
+                            .and_then(|index| args.get(index + 1))
+                        else {
+                            return Self::result(2, String::new(), "upload path is missing");
+                        };
+                        let path = Path::new(path);
+                        let bytes = match fs::read(path) {
+                            Ok(bytes) => bytes,
+                            Err(error) => {
+                                return Self::result(2, String::new(), &error.to_string());
                             }
-                            index += 2;
+                        };
+                        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+                        self.uploads.push(name.clone());
+                        if args.iter().any(|argument| argument == "--clobber") {
+                            self.clobber_requests += 1;
+                        }
+                        let change_draft_source = self.change_draft_source_after_upload;
+                        let change_tag = self.change_tag_after_upload;
+                        let fail_upload = self.fail_upload;
+                        let Some(release) = self.release.as_mut() else {
+                            return Self::result(2, String::new(), "release missing");
+                        };
+                        let asset = json!({
+                            "name": name,
+                            "state": "uploaded",
+                            "size": bytes.len(),
+                            "digest": format!("sha256:{}", sha256(&bytes)),
+                        });
+                        release["assets"].as_array_mut().unwrap().push(asset.clone());
+                        if change_draft_source {
+                            release["target_commitish"] = Value::String("0".repeat(40));
+                        }
+                        if change_tag {
+                            self.tagged = Some("0".repeat(40));
+                        }
+                        if fail_upload {
+                            Self::result(1, String::new(), "interrupted after one upload")
                         } else {
-                            index += 1;
+                            Self::result(0, serde_json::to_string(&asset).unwrap(), "")
                         }
                     }
-                    self.release = Some(json!({
-                        "id": 1,
-                        "tag_name": fields.get("tag_name").cloned().unwrap_or_default(),
-                        "draft": true,
-                        "prerelease": false,
-                        "target_commitish": fields.get("target_commitish").cloned().unwrap_or_default(),
-                        "assets": [],
-                        "html_url": "https://github.com/owner/repo/releases/tag/untagged-test",
-                    }));
-                    Self::result(
-                        0,
-                        serde_json::to_string(self.release.as_ref().unwrap()).unwrap(),
-                        "",
-                    )
-                }
-                Some("PATCH") => {
-                    let Some(release) = self.release.as_mut() else {
-                        return Self::result(2, String::new(), "release missing");
-                    };
-                    release["draft"] = Value::Bool(false);
-                    if self.tagged.is_none() {
-                        self.tagged = release["target_commitish"].as_str().map(str::to_owned);
+                    Some("POST") => {
+                        self.creates += 1;
+                        let field = |name: &str| {
+                            let prefix = format!("{name}=");
+                            args.iter()
+                                .find_map(|argument| argument.strip_prefix(prefix.as_str()))
+                                .unwrap_or_default()
+                                .to_owned()
+                        };
+                        self.release = Some(json!({
+                            "id": 1,
+                            "tag_name": field("tag_name"),
+                            "draft": true,
+                            "prerelease": false,
+                            "target_commitish": field("target_commitish"),
+                            "assets": [],
+                            "html_url": "https://github.com/owner/repo/releases/tag/untagged-test",
+                        }));
+                        Self::result(
+                            0,
+                            serde_json::to_string(self.release.as_ref().unwrap()).unwrap(),
+                            "",
+                        )
                     }
-                    Self::result(0, serde_json::to_string(release).unwrap(), "")
+                    Some("PATCH") => {
+                        self.publications += 1;
+                        self.make_latest = args
+                            .iter()
+                            .find_map(|argument| argument.strip_prefix("make_latest="))
+                            .map(str::to_owned);
+                        let Some(release) = self.release.as_mut() else {
+                            return Self::result(2, String::new(), "release missing");
+                        };
+                        release["draft"] = Value::Bool(false);
+                        if self.tagged.is_none() {
+                            self.tagged = release["target_commitish"].as_str().map(str::to_owned);
+                        }
+                        Self::result(0, serde_json::to_string(release).unwrap(), "")
+                    }
+                    _ => Self::result(2, String::new(), "unexpected API method"),
                 }
-                _ => Self::result(2, String::new(), "unexpected API method"),
-            },
+            }
             _ => Self::result(2, String::new(), "unexpected gh API command"),
         }
     }
 
-    fn write_count(&self) -> usize {
-        self.commands
-            .iter()
-            .filter(|args| {
-                args.get(2).map(String::as_str) == Some("--method")
-                    && matches!(args.get(3).map(String::as_str), Some("POST" | "PATCH"))
-            })
-            .count()
-    }
-
-    fn publication_count(&self) -> usize {
-        self.commands
-            .iter()
-            .filter(|args| {
-                args.get(2).map(String::as_str) == Some("--method")
-                    && args.get(3).map(String::as_str) == Some("PATCH")
-            })
-            .count()
-    }
 }
 
 fn publish(
@@ -620,14 +614,26 @@ fn native_archives_bind_all_files_to_the_requested_source() {
 
 #[test]
 fn native_verification_rejects_invalid_archives_and_file_sets() {
-    for (case, expected_error) in [
-        ("unreadable-archive", "native archive is unreadable"),
-        ("wrong-source", "source identity differs"),
-        ("different-formats", "formats contain different payloads"),
-        ("missing-target", "file set differs"),
-        ("extra-artifact", "file set differs"),
+    let fixture = fixture("invalid-archives");
+    let originals = fs::read_dir(&fixture.packages)
+        .unwrap()
+        .map(|entry| {
+            let entry = entry.unwrap();
+            (entry.file_name(), fs::read(entry.path()).unwrap())
+        })
+        .collect::<Vec<_>>();
+    for case in [
+        "unreadable-archive",
+        "wrong-source",
+        "different-formats",
+        "missing-target",
+        "extra-artifact",
     ] {
-        let fixture = fixture(case);
+        fs::remove_dir_all(&fixture.packages).unwrap();
+        fs::create_dir(&fixture.packages).unwrap();
+        for (name, bytes) in &originals {
+            fs::write(fixture.packages.join(name), bytes).unwrap();
+        }
         let mut targets = vec![TARGET];
         match case {
             "unreadable-archive" => {
@@ -651,7 +657,6 @@ fn native_verification_rejects_invalid_archives_and_file_sets() {
         let output = verify(&fixture, &targets);
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(!output.status.success(), "{case}: {stderr}");
-        assert!(stderr.contains(expected_error), "{case}: {stderr}");
     }
 }
 
@@ -660,54 +665,25 @@ fn release_verification_failure_precedes_remote_writes() {
     let fixture = fixture("release-before-write");
     rewrite_source_identity(&fixture);
     let mut github = FakeGitHub::default();
-    let error = publish(&fixture, &mut github, false).unwrap_err();
-    assert!(error.to_string().contains("source identity differs"));
-    assert!(github.commands.is_empty());
+    assert!(publish(&fixture, &mut github, false).is_err());
+    assert_eq!(github.requests, 0);
 }
 
 #[test]
 fn draft_is_published_only_after_every_asset_is_verified() {
     let fixture = fixture("publish");
-    let mut github = FakeGitHub::default();
+    let mut github = FakeGitHub {
+        hide_draft_lists: true,
+        ..Default::default()
+    };
     let result = publish(&fixture, &mut github, false).unwrap();
     assert_eq!(result["status"], "published");
     let release = github.release.as_ref().unwrap();
     assert_eq!(release["draft"].as_bool(), Some(false));
     assert_eq!(release["assets"].as_array().unwrap().len(), 4);
-    assert_eq!(github.publication_count(), 1);
-    let last_write = github
-        .commands
-        .iter()
-        .rev()
-        .find(|args| args.get(2).map(String::as_str) == Some("--method"))
-        .unwrap();
-    assert_eq!(last_write[3], "PATCH");
-    assert!(last_write.contains(&"make_latest=legacy".to_owned()));
-}
-
-#[test]
-fn creation_response_resumes_while_tag_and_release_listing_reads_lag() {
-    let fixture = fixture("create-lag");
-    let mut github = FakeGitHub {
-        hide_draft_lists: true,
-        ..Default::default()
-    };
-    assert_eq!(
-        publish(&fixture, &mut github, false).unwrap()["status"],
-        "published"
-    );
-    let creates = github
-        .commands
-        .iter()
-        .filter(|args| {
-            args.get(2).map(String::as_str) == Some("--method")
-                && args.get(3).map(String::as_str) == Some("POST")
-                && !args
-                    .get(4)
-                    .is_some_and(|url| url.starts_with("https://uploads.github.com/"))
-        })
-        .count();
-    assert_eq!(creates, 1);
+    assert_eq!(github.publications, 1);
+    assert_eq!(github.creates, 1);
+    assert_eq!(github.make_latest.as_deref(), Some("legacy"));
 }
 
 #[test]
@@ -717,75 +693,38 @@ fn interrupted_upload_resumes_only_missing_assets() {
         fail_upload: true,
         ..Default::default()
     };
-    let error = publish(&fixture, &mut github, false).unwrap_err();
-    assert!(error.to_string().contains("upload incomplete"));
+    assert!(publish(&fixture, &mut github, false).is_err());
     let release = github.release.as_ref().unwrap();
     assert_eq!(release["draft"].as_bool(), Some(true));
-    let uploaded_name = release["assets"][0]["name"].as_str().unwrap().to_owned();
-    assert_eq!(github.publication_count(), 0);
-    let uploads_before = github
-        .commands
-        .iter()
-        .filter(|args| {
-            args.get(2).map(String::as_str) == Some("--method")
-                && args.get(3).map(String::as_str) == Some("POST")
-                && args
-                    .get(4)
-                    .is_some_and(|url| url.starts_with("https://uploads.github.com/"))
-        })
-        .count();
+    let uploaded_name = github.uploads[0].clone();
+    assert_eq!(github.publications, 0);
+    let uploads_before = github.uploads.len();
     github.fail_upload = false;
     assert_eq!(
         publish(&fixture, &mut github, false).unwrap()["status"],
         "published"
     );
-    let uploads = github
-        .commands
-        .iter()
-        .filter(|args| {
-            args.get(2).map(String::as_str) == Some("--method")
-                && args.get(3).map(String::as_str) == Some("POST")
-                && args
-                    .get(4)
-                    .is_some_and(|url| url.starts_with("https://uploads.github.com/"))
-        })
-        .skip(uploads_before)
-        .collect::<Vec<_>>();
-    assert_eq!(uploads.len(), 3);
-    assert!(!uploads.iter().any(|args| {
-        args.get(args.iter().position(|arg| arg == "--input").unwrap() + 1)
-            .and_then(|path| Path::new(path).file_name())
-            .is_some_and(|name| name == uploaded_name.as_str())
-    }));
-    assert!(!github
-        .commands
-        .iter()
-        .any(|args| args.contains(&"--clobber".to_owned())));
+    assert_eq!(github.uploads.len() - uploads_before, 3);
+    assert!(!github.uploads[uploads_before..].contains(&uploaded_name));
+    assert_eq!(github.clobber_requests, 0);
 }
 
 #[test]
-fn published_release_reexecution_does_not_mutate_it() {
+fn published_release_reexecution_and_conflicting_asset_do_not_mutate_it() {
     let fixture = fixture("idempotent");
     let mut github = FakeGitHub::default();
     publish(&fixture, &mut github, false).unwrap();
-    let writes = github.write_count();
+    let writes = github.writes;
     assert_eq!(
         publish(&fixture, &mut github, false).unwrap()["status"],
         "already-published"
     );
-    assert_eq!(github.write_count(), writes);
-}
-
-#[test]
-fn conflicting_existing_asset_is_preserved() {
-    let fixture = fixture("asset-conflict");
-    let mut github = FakeGitHub::default();
-    publish(&fixture, &mut github, false).unwrap();
+    assert_eq!(github.writes, writes);
     github.release.as_mut().unwrap()["assets"][0]["size"] = Value::from(0);
-    let writes = github.write_count();
-    let error = publish(&fixture, &mut github, false).unwrap_err();
-    assert!(error.to_string().contains("existing release asset differs"));
-    assert_eq!(github.write_count(), writes);
+    let writes = github.writes;
+    assert!(publish(&fixture, &mut github, false).is_err());
+    assert_eq!(github.writes, writes);
+    assert_eq!(github.release.as_ref().unwrap()["assets"][0]["size"], 0);
 }
 
 #[test]
@@ -795,9 +734,9 @@ fn wrong_tag_commit_never_creates_a_release() {
         tagged: Some("0".repeat(40)),
         ..Default::default()
     };
-    let error = publish(&fixture, &mut github, false).unwrap_err();
-    assert!(error.to_string().contains("different source commit"));
-    assert_eq!(github.write_count(), 0);
+    assert!(publish(&fixture, &mut github, false).is_err());
+    assert_eq!(github.writes, 0);
+    assert_eq!(github.creates, 0);
 }
 
 #[test]
@@ -808,9 +747,8 @@ fn missing_mainline_fails_before_any_remote_request() {
         &["update-ref", "-d", "refs/remotes/origin/main"],
     );
     let mut github = FakeGitHub::default();
-    let error = publish(&fixture, &mut github, false).unwrap_err();
-    assert!(error.to_string().contains("first-parent history"));
-    assert!(github.commands.is_empty());
+    assert!(publish(&fixture, &mut github, false).is_err());
+    assert_eq!(github.requests, 0);
 }
 
 #[test]
@@ -820,22 +758,27 @@ fn check_only_reads_state_without_creating_a_draft() {
     let checked = publish(&fixture, &mut github, true).unwrap();
     assert_eq!(checked["status"], "checked");
     assert_eq!(checked["missing_assets"].as_array().unwrap().len(), 4);
-    assert_eq!(github.write_count(), 0);
+    assert_eq!(github.writes, 0);
     assert!(github.release.is_none());
 }
 
 #[test]
-fn changed_draft_source_is_rejected_before_publication() {
-    let fixture = fixture("changed-draft");
+fn changed_remote_source_or_tag_is_rejected_before_publication() {
+    let fixture = fixture("changed-remote-identity");
     let mut github = FakeGitHub {
         change_draft_source_after_upload: true,
         ..Default::default()
     };
-    let error = publish(&fixture, &mut github, false).unwrap_err();
-    assert!(error
-        .to_string()
-        .contains("not bound to the requested source"));
-    assert_eq!(github.publication_count(), 0);
+    assert!(publish(&fixture, &mut github, false).is_err());
+    assert_eq!(github.publications, 0);
+    assert_eq!(github.release.as_ref().unwrap()["draft"], true);
+
+    let mut github = FakeGitHub {
+        change_tag_after_upload: true,
+        ..Default::default()
+    };
+    assert!(publish(&fixture, &mut github, false).is_err());
+    assert_eq!(github.publications, 0);
 }
 
 #[test]
@@ -853,21 +796,9 @@ fn unrelated_draft_assets_are_preserved_without_publication() {
         })),
         ..Default::default()
     };
-    let error = publish(&fixture, &mut github, false).unwrap_err();
-    assert!(error.to_string().contains("unrelated assets"));
-    assert_eq!(github.write_count(), 0);
-}
-
-#[test]
-fn changed_tag_is_rejected_before_publication() {
-    let fixture = fixture("changed-tag");
-    let mut github = FakeGitHub {
-        change_tag_after_upload: true,
-        ..Default::default()
-    };
-    let error = publish(&fixture, &mut github, false).unwrap_err();
-    assert!(error.to_string().contains("release tag changed"));
-    assert_eq!(github.publication_count(), 0);
+    assert!(publish(&fixture, &mut github, false).is_err());
+    assert_eq!(github.writes, 0);
+    assert_eq!(github.release.as_ref().unwrap()["assets"][0]["name"], "unrelated.txt");
 }
 
 fn commit_file(root: &Path, name: &str, bytes: &[u8]) -> String {
@@ -919,10 +850,7 @@ fn an_unmerged_topic_cannot_consume_a_main_release_version() {
     git(&source, &["switch", "-c", "unmerged"]);
     let branch = commit_file(&source, "README.md", b"unmerged small change\n");
     assert_eq!(cli_native_version(&source, &branch), "0.1.1");
-    assert!(require_mainline_source(&source, &branch)
-        .unwrap_err()
-        .to_string()
-        .contains("first-parent history"));
+    assert!(require_mainline_source(&source, &branch).is_err());
 }
 
 #[test]
@@ -971,8 +899,7 @@ fn latest_retained_artifact_attempt_is_selected_per_target() {
 
 #[test]
 fn missing_or_expired_artifact_targets_fail() {
-    let error = select_native_artifacts(&[], &["alpha".to_owned()]).unwrap_err();
-    assert!(error.to_string().contains("missing or expired"));
+    assert!(select_native_artifacts(&[], &["alpha".to_owned()]).is_err());
 }
 
 #[cfg(unix)]

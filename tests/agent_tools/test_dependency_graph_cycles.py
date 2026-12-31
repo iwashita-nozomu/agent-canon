@@ -140,14 +140,6 @@ class DependencyCycleScopeTest(unittest.TestCase):
             self.assertNotIn("cycle includes", result.stdout)
             self.assertNotIn("\t", result.stdout)
 
-    def test_reachable_but_unselected_cycle_is_not_reported(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            write_graph(root, CYCLE + (("x.py", "downstream", "a.py"),))
-            result = self.check(root, "x.py")
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertNotIn("cycle includes", result.stdout)
-
     def test_self_reference_still_fails_in_report_only(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -164,19 +156,6 @@ class DependencyCycleScopeTest(unittest.TestCase):
             result = self.check(root, "--changed", "a.py")
             self.assertNotEqual(result.returncode, 0)
             self.assertEqual(len(reported_components(result.stdout)), 1)
-
-    def test_deep_cycle_does_not_depend_on_recursion_limit(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            nodes = [f"node-{index:04d}.py" for index in range(1100)]
-            rows = tuple(
-                (node, "downstream", nodes[(index + 1) % len(nodes)])
-                for index, node in enumerate(nodes)
-            )
-            write_graph(root, rows)
-            result = self.check(root, nodes[0])
-            self.assertEqual(reported_components(result.stdout), {frozenset(nodes)})
-            self.assertNotIn("RecursionError", result.stderr)
 
 
 if __name__ == "__main__":

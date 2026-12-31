@@ -189,7 +189,7 @@ entries:
       - documents/tools/repo_structure_contract.md
       - documents/structure/repo-structure-contract.toml
     tests:
-      - tests/agent_tools/test_repo_structure_contract.py
+      - tools/runtime/dispatch/agent-canon/tests/consumer_checks_native.rs
 
   - id: eval-accumulation-check
     summary: Validates append-only AgentCanon hook results and registered eval-family accumulation.

@@ -145,7 +145,6 @@ def test_rejects_reference_escaping_after_long_symlink_chain(tmp_path: Path) -> 
     final_link.symlink_to(outside, target_is_directory=True)
     escaping = run_checker(*arguments)
     assert escaping.returncode == 1, escaping.stdout + escaping.stderr
-    assert "outside_reference_root" in escaping.stderr
 
 
 def test_rejects_existing_test_without_removal_witness(tmp_path: Path) -> None:

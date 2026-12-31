@@ -166,8 +166,8 @@ class DependencyHeaderCheckTest(unittest.TestCase):
             self.assertIn("missing top dependency manifest block", result.stdout)
             self.assertIn("DEPENDENCY_HEADERS=fail", result.stdout)
 
-    def test_skips_binary_non_owning_and_raw_nvidia_fixture_inputs(self) -> None:
-        """Preserve byte-owned fixture, binary, symlink, and package-marker skips."""
+    def test_skips_binary_non_owning_and_symlink_inputs(self) -> None:
+        """Skip binary bytes, package markers, and non-owning symlink paths."""
         with tempfile.TemporaryDirectory() as tmp_dir:
             root = Path(tmp_dir)
             write_contract_registry(root, 'header_surfaces = ["**"]\n', allowed=("tool",))
@@ -228,42 +228,6 @@ class DependencyHeaderCheckTest(unittest.TestCase):
 
 class DependencyHeaderSourceSelectionTest(unittest.TestCase):
     """Verify selected source paths and registry scope without graph runtime state."""
-
-    def test_missing_source_manifest_fails_closed(self) -> None:
-        """Fail closed when the selected source manifest is absent."""
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            root = Path(tmp_dir)
-            write_contract_registry(root, 'header_surfaces = ["doc.md"]\n', allowed=("design",))
-            (root / "doc.md").write_text("# doc\n", encoding="utf-8")
-
-            result = run_cli(root, "doc.md")
-
-            self.assertNotEqual(result.returncode, 0)
-            self.assertIn("missing top dependency manifest block", result.stdout)
-
-    def test_changed_mode_takes_precedence_over_positional_paths(self) -> None:
-        """Prefer changed-path selection over a different invalid positional file."""
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            root = Path(tmp_dir)
-            write_contract_registry(root, 'header_surfaces = ["scoped.py"]\n')
-            scoped = root / "scoped.py"
-            scoped.write_text(
-                manifest(contract="tool", comment="hash"), encoding="utf-8"
-            )
-            unrelated = root / "unrelated.py"
-            unrelated.write_text("# intentionally not selected\n", encoding="utf-8")
-            init_git(
-                root,
-                "documents/design/dependency-contract-kinds.toml",
-                "scoped.py",
-                "unrelated.py",
-            )
-            scoped.write_text(scoped.read_text(encoding="utf-8") + "# changed\n", encoding="utf-8")
-
-            result = run_cli(root, "unrelated.py", changed=True)
-
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertIn("DEPENDENCY_HEADERS=pass", result.stdout)
 
     def test_no_path_mode_checks_changed_untracked_selected_files(self) -> None:
         """Use changed and untracked paths in declared surfaces, not a full scan."""

@@ -1,6 +1,6 @@
 // @dependency-start
 // contract test
-// responsibility Exercises Git source independence through the native CLI.
+// responsibility Exercises repository layout and source independence through the native CLI.
 // upstream implementation ../src/docs/source_independence.rs index policy validation
 // @dependency-end
 
@@ -34,6 +34,27 @@ fn write(root: &Path, relative: &str, content: &str) {
     let path = root.join(relative);
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::write(path, content).unwrap();
+}
+
+#[test]
+fn required_paths_determine_structure_readiness() {
+    let root = tempfile::tempdir().unwrap();
+    let root = root.path();
+    write(root, "structure.toml", r#"
+catalog_kind = "agent_canon_repo_structure_contract"
+version = 1
+[[profile]]
+id = "example"
+required = [{ path = "entry", kind = "file" }]
+optional = [{ path = "notes", kind = "dir" }]
+"#);
+    let check = || cli(root, &["repo-structure-contract", "--contract", "structure.toml", "--format", "json"]);
+    let missing = check();
+    assert_eq!(missing.status.code(), Some(1));
+    let report: serde_json::Value = serde_json::from_slice(&missing.stdout).unwrap();
+    assert_eq!(report["findings"][0]["path"], "entry");
+    write(root, "entry", "ok");
+    assert!(check().status.success());
 }
 
 #[test]

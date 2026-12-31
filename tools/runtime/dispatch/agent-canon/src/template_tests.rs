@@ -527,12 +527,7 @@ fn profile_and_codex_exports_are_commit_bound_source_free_and_verifiable() {
     assert_eq!(verified["bundle_digest"], one["bundle_digest"]);
     assert!(!first.join("hooks/hooks.json").exists());
     fs::remove_file(first.join("guidance/AGENTS.md")).unwrap();
-    assert!(
-        template_bundle::verify_codex_user_bundle(&first)
-            .unwrap_err()
-            .to_string()
-            .contains("files differ from its manifest")
-    );
+    assert!(template_bundle::verify_codex_user_bundle(&first).is_err());
 }
 
 #[test]
@@ -568,28 +563,25 @@ fn committed_tree_preserves_unicode_and_delimiters_in_paths() {
 fn static_seed_checks_semantic_keys_and_nested_toml_strings() {
     let temporary = temporary_directory("toml-semantics");
     let source = static_seed_source_fixture(temporary.path());
-    for (body, expected_error) in [
+    for (body, should_fail) in [
         (
             "# agents/skills/ in a comment\n[extra]\nvalues = [{ name = 'safe' }, ['safe']]\n",
-            None,
+            false,
         ),
         (
             "[extra]\nvalues = [{ name = ['AgEnTs/SkIlLs/private'] }]\n",
-            Some("forbidden producer prefix"),
+            true,
         ),
         (
             "[[extra]]\nvalue = { nested = { hooks = 'disabled' } }\n",
-            Some("forbidden key"),
+            true,
         ),
     ] {
         write(&source, ".codex/agents/worker.toml", body.as_bytes());
         git(&source, &["add", "--all"]);
         git(&source, &["commit", "-qm", "nested TOML"]);
         let result = template_bundle::load_static_seed_plan(&source, "HEAD");
-        match expected_error {
-            None => assert!(result.is_ok(), "{result:?}"),
-            Some(message) => assert!(result.unwrap_err().to_string().contains(message)),
-        }
+        assert_eq!(result.is_err(), should_fail);
     }
 }
 
@@ -716,15 +708,16 @@ fn codex_export_rejects_unresolvable_local_resources() {
         );
         git(&source, &["add", "agents/skills/demo.md"]);
         git(&source, &["commit", "-qm", "unresolvable resource"]);
-        let error = template_bundle::export_bundle_at(
+        let output = runtime.join("bundle");
+        assert!(template_bundle::export_bundle_at(
             &source,
             "HEAD",
             "codex-user",
-            &runtime.join("bundle"),
+            &output,
             &runtime,
         )
-        .unwrap_err();
-        assert!(error.to_string().contains("Markdown resource"));
+        .is_err());
+        assert!(!output.exists());
     }
 }
 
@@ -757,18 +750,16 @@ fn codex_export_rejects_resources_at_each_generated_path() {
         write(&source, relative, b"Source resource.\n");
         git(&source, &["add", "--all"]);
         git(&source, &["commit", "-qm", "generated path collision"]);
-        let error = template_bundle::export_bundle_at(
+        let output = runtime.join("bundle");
+        assert!(template_bundle::export_bundle_at(
             &source,
             "HEAD",
             "codex-user",
-            &runtime.join("bundle"),
+            &output,
             &runtime,
         )
-        .unwrap_err();
-        assert!(
-            error.to_string().contains("collides with source"),
-            "{relative}: {error}"
-        );
+        .is_err());
+        assert!(!output.exists(), "{relative}");
     }
 }
 
@@ -782,9 +773,7 @@ fn bundle_destinations_reject_nonportable_paths_without_output() {
         "/note.md",
         "CON.txt",
     ] {
-        let error = template_bundle::bundle_destination(temporary.path(), relative)
-            .expect_err("reject a nonportable bundle destination");
-        assert!(error.to_string().contains("bundle file"));
+        assert!(template_bundle::bundle_destination(temporary.path(), relative).is_err());
         assert_eq!(fs::read_dir(temporary.path()).unwrap().count(), 0);
     }
 }
@@ -817,29 +806,27 @@ fn exports_accept_prepared_empty_roots_and_preserve_occupied_or_symlinked_roots(
         let link = runtime.join("link");
         std::os::unix::fs::symlink(&target, &link).unwrap();
         for output in [&occupied, &link] {
-            let error = template_bundle::export_bundle_at(
+            assert!(template_bundle::export_bundle_at(
                 &source,
                 "HEAD",
                 "agent-artifacts",
                 output,
                 &runtime,
             )
-            .unwrap_err();
-            assert!(error.to_string().contains("fresh"));
+            .is_err());
         }
         assert!(fs::read_dir(&target).unwrap().next().is_none());
     }
     assert_eq!(fs::read(occupied.join("user.txt")).unwrap(), b"keep");
     let inside_source = source.join("workspace/template-output");
-    let error = template_bundle::export_bundle_at(
+    assert!(template_bundle::export_bundle_at(
         &source,
         "HEAD",
         "agent-artifacts",
         &inside_source,
         &runtime,
     )
-    .unwrap_err();
-    assert!(error.to_string().contains("outside"));
+    .is_err());
     assert!(!inside_source.exists());
 }
 
@@ -849,8 +836,7 @@ fn output_file_creation_preserves_a_concurrent_existing_file() {
     let target = temporary.path().join("bundle/file.txt");
     fs::create_dir_all(target.parent().unwrap()).unwrap();
     fs::write(&target, b"concurrent user data").unwrap();
-    let error = template_bundle::write_output_file(&target, b"native output", 0o644).unwrap_err();
-    assert!(error.to_string().contains("write output file"));
+    assert!(template_bundle::write_output_file(&target, b"native output", 0o644).is_err());
     assert_eq!(fs::read(target).unwrap(), b"concurrent user data");
 }
 

@@ -14,352 +14,73 @@
 # @dependency-end
 set -euo pipefail
 
-# ═══════════════════════════════════════════════════════════════════════════
-# Full confidence CI entrypoint
-#
-# 用途: agent/runtime, eval accumulation, Rust,
-#       GitHub workflow, container config, documentation, experiment registry,
-#       pytest, BasedPyright, and ruff checks を一括実行します。
-#       普段の変更では Makefile の check-matrix から対象 profile を選び、
-#       この script は full confidence gate として使います。
-#
-# 使用方法:
-#   bash tools/validation/ci/runners/run_all_checks.sh           # full confidence checks
-#   bash tools/validation/ci/runners/run_all_checks.sh --quick   # broad checks with ruff skipped
-#   bash tools/validation/ci/runners/run_all_checks.sh --quick --skip-docs --skip-github-workflows
-#                                               # targeted CI reuse after those checks already ran
-#                                               # skip the optional experiment registry gate
-#
-# 前提条件:
-#   - Docker 環境、または requirements.txt のパッケージ導入済み
-#   - PYTHONPATH は自動設定
-#
-# 出力:
-#   - コンソール: テスト結果・エラー詳細
-#   - logs/ci_*.txt: 実行ログ（未実装版はコンソール出力のみ）
-#
-# 戻り値:
-#   - 0: すべてのチェック成功
-#   - 1: テスト失敗 または解析エラー
-#
-# 関連ドキュメント:
-#   - documents/tools/README.md: repo-wide tool entrypoints
-#   - documents/conventions/REVIEW_PROCESS.md: review と validation の正本
-#   - .github/workflows/ci.yml: GitHub Actions ワークフロー
-#
-# ═══════════════════════════════════════════════════════════════════════════
+source "$(dirname "${BASH_SOURCE[0]}")/../common.sh"
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
-source "${SCRIPT_DIR}/../../../repository/support/repo_paths.sh"
-WORKSPACE_ROOT="$(agent_canon_repo_root "${BASH_SOURCE[0]}")"
-CANON_TOOLS_ROOT="$(agent_canon_source_tools_root "$WORKSPACE_ROOT")"
-CANON_CI_ROOT="${WORKSPACE_ROOT}/tools/validation/ci/checks"
-cd "$WORKSPACE_ROOT"
-
-AGENT_CANON_SOURCE_ROOT="$WORKSPACE_ROOT"
-AGENT_CANON_CARGO_MANIFEST="${AGENT_CANON_SOURCE_ROOT}/tools/runtime/dispatch/agent-canon/Cargo.toml"
-# The checkout is a read-only source input.  Control and runtime roots are
-# explicit capabilities supplied by the caller; source/TMPDIR fallbacks would
-# make a CI check mutate whichever checkout happened to invoke this script.
-if [[ -z "${AGENT_CANON_CONTROL_PARENT_ROOT:-}" ]]; then
-  echo "AGENT_CANON_RUN_ALL_CHECKS=fail reason=control_parent_root_required" >&2
-  exit 2
-fi
-if [[ -z "${AGENT_CANON_RUNTIME_ROOT:-}" ]]; then
-  echo "AGENT_CANON_RUN_ALL_CHECKS=fail reason=runtime_root_required" >&2
-  exit 2
-fi
-if ! "${AGENT_CANON_NATIVE_BIN:-${AGENT_CANON_CLI:-${WORKSPACE_ROOT}/tools/bin/agent-canon}}" runtime-paths check-control --source-root "${AGENT_CANON_SOURCE_ROOT}" --control-parent-root "${AGENT_CANON_CONTROL_PARENT_ROOT}"; then
-  echo "AGENT_CANON_RUN_ALL_CHECKS=fail reason=control_parent_root_is_source" >&2
-  exit 2
-fi
-export AGENT_CANON_PARENT_ROOT="${AGENT_CANON_CONTROL_PARENT_ROOT}"
-export AGENT_CANON_ACTIVE_REPOSITORY_ROOT="${AGENT_CANON_CONTROL_PARENT_ROOT}"
-unset AGENT_CANON_CHILD_HANDOFF AGENT_CANON_HANDOFF_AUDIENCE AGENT_CANON_CHILD_PURPOSE
-
-# Generated CI state is external to the source checkout.  Path validation is
-# delegated to runtime_boundary.rs, the single runtime-root contract.
-runtime_boundary_root() {
-  "${AGENT_CANON_NATIVE_BIN:-${AGENT_CANON_CLI:-${WORKSPACE_ROOT}/tools/bin/agent-canon}}" runtime-paths root --source-root "${AGENT_CANON_SOURCE_ROOT}" --runtime-root "$1"
-}
-
-runtime_boundary_path() {
-  "${AGENT_CANON_NATIVE_BIN:-${AGENT_CANON_CLI:-${WORKSPACE_ROOT}/tools/bin/agent-canon}}" runtime-paths path --source-root "${AGENT_CANON_SOURCE_ROOT}" --runtime-root "${AGENT_CANON_CI_RUNTIME_ROOT}" --candidate "$1"
-}
-
-AGENT_CANON_CI_RUNTIME_ROOT="${AGENT_CANON_RUNTIME_ROOT}"
-AGENT_CANON_CI_RUNTIME_ROOT="$(runtime_boundary_root "${AGENT_CANON_CI_RUNTIME_ROOT}")"
-export AGENT_CANON_RUNTIME_ROOT="${AGENT_CANON_CI_RUNTIME_ROOT}"
-AGENT_CANON_CACHE_ROOT="$(runtime_boundary_path "${AGENT_CANON_CACHE_ROOT:-${AGENT_CANON_CI_RUNTIME_ROOT}/cache}")"
-export AGENT_CANON_CACHE_ROOT
-CARGO_HOME="$(runtime_boundary_path "${CARGO_HOME:-${AGENT_CANON_CACHE_ROOT}/cargo-home}")"
-export CARGO_HOME
-AGENT_CANON_CLI_TARGET_DIR="$(runtime_boundary_path "${AGENT_CANON_CLI_TARGET_DIR:-${AGENT_CANON_CACHE_ROOT}/cargo-target}")"
-export AGENT_CANON_CLI_TARGET_DIR
-CARGO_TARGET_DIR="$(runtime_boundary_path "${CARGO_TARGET_DIR:-${AGENT_CANON_CLI_TARGET_DIR}}")"
-export CARGO_TARGET_DIR
-TMPDIR="$(runtime_boundary_path "${TMPDIR:-${AGENT_CANON_CI_RUNTIME_ROOT}/tmp}")"
-export TMPDIR
-mkdir -p "${CARGO_HOME}" "${CARGO_TARGET_DIR}" "${TMPDIR}"
-
-AGENT_CANON_CI_EVAL_LOG_TEMP_CREATED=0
-AGENT_CANON_CI_EXPLICIT_EVAL_CREATED=0
-AGENT_CANON_CI_SETUP_COMPLETE=0
-AGENT_CANON_CI_EVAL_LOG_DIR_VALUE=""
-# Keep the default relative so the archive owner resolves it under the explicit
-# runtime root rather than requiring an external private-log mount.
-AGENT_CANON_CI_HOOK_ARCHIVE_DIR="${AGENT_CANON_HOOK_ARCHIVE_DIR:-archive/agent-canon-log}"
-AGENT_CANON_CI_HOOK_ARCHIVE_PATH="$(runtime_boundary_path "${AGENT_CANON_CI_HOOK_ARCHIVE_DIR}")"
-if [ -n "${AGENT_CANON_CI_EVAL_LOG_DIR:-}" ]; then
-  AGENT_CANON_CI_EVAL_LOG_DIR_VALUE="$(runtime_boundary_path "${AGENT_CANON_CI_EVAL_LOG_DIR}")"
-  if [[ ! -d "${AGENT_CANON_CI_EVAL_LOG_DIR_VALUE}" ]]; then
-    AGENT_CANON_CI_EXPLICIT_EVAL_CREATED=1
-  fi
-fi
-
-cleanup_run_all_checks_temp() {
-  local status=$?
-  local cleanup_status=0
-  trap - EXIT
-  if [[ "${AGENT_CANON_CI_EVAL_LOG_TEMP_CREATED}" -eq 1 ]]; then
-    rm -rf -- "${AGENT_CANON_CI_EVAL_LOG_DIR_VALUE}" || cleanup_status=$?
-  fi
-  if [[ "${AGENT_CANON_CI_SETUP_COMPLETE}" -eq 0 ]]; then
-    if [[ "${AGENT_CANON_CI_EXPLICIT_EVAL_CREATED}" -eq 1 ]]; then
-      rmdir -- "${AGENT_CANON_CI_EVAL_LOG_DIR_VALUE}" 2>/dev/null || cleanup_status=$?
-    fi
-  fi
-  if [[ "$status" -eq 0 && "$cleanup_status" -ne 0 ]]; then
-    status=$cleanup_status
-  fi
-  exit "$status"
-}
-trap cleanup_run_all_checks_temp EXIT
-
-mkdir -p "${AGENT_CANON_CI_HOOK_ARCHIVE_PATH}"
-if [ -n "${AGENT_CANON_CI_EVAL_LOG_DIR:-}" ]; then
-  mkdir -p "${AGENT_CANON_CI_EVAL_LOG_DIR_VALUE}"
-else
-  AGENT_CANON_CI_EVAL_LOG_DIR_VALUE="$(runtime_boundary_path "${AGENT_CANON_CI_RUNTIME_ROOT}/eval/run-all-checks-${BASHPID}")"
-  mkdir -p "${AGENT_CANON_CI_EVAL_LOG_DIR_VALUE}"
-  AGENT_CANON_CI_EVAL_LOG_TEMP_CREATED=1
-fi
-AGENT_CANON_CI_SETUP_COMPLETE=1
-
-PYTHON_BIN="${PYTHON_BIN:-python3}"
-
-# オプション解析
-QUICK_MODE=0
-SKIP_DOCS=0
-SKIP_GITHUB_WORKFLOWS=0
-while [[ $# -gt 0 ]]; do
-  case "$1" in
-    --quick)
-      QUICK_MODE=1
-      shift
-      ;;
-    --skip-docs)
-      SKIP_DOCS=1
-      shift
-      ;;
-    --skip-github-workflows)
-      SKIP_GITHUB_WORKFLOWS=1
-      shift
-      ;;
-    *)
-      echo "Unknown option: $1" >&2
-      exit 1
-      ;;
+quality_args=()
+skip_docs=0
+skip_workflows=0
+for option in "$@"; do
+  case "$option" in
+    --quick) quality_args=(--quick) ;;
+    --skip-docs) skip_docs=1 ;;
+    --skip-github-workflows) skip_workflows=1 ;;
+    *) echo "Unknown option: $option" >&2; exit 1 ;;
   esac
 done
 
-resolve_agent_canon_cli() {
-  if [[ -n "${AGENT_CANON_CLI_CMD:-}" ]]; then
-    if [[ ! -x "${AGENT_CANON_CLI_CMD}" ]]; then
-      return 1
-    fi
-    AGENT_CANON_CLI_MODE="binary"
-    return 0
-  fi
-  local root_tool_binary="${CANON_TOOLS_ROOT}/bin/agent-canon"
-  local source_tool_binary="${AGENT_CANON_SOURCE_ROOT}/tools/bin/agent-canon"
-  local source_release_binary="${AGENT_CANON_CLI_TARGET_DIR}/release/agent-canon"
-  local source_debug_binary="${AGENT_CANON_CLI_TARGET_DIR}/debug/agent-canon"
-  if [ -x "${source_tool_binary}" ]; then
-    AGENT_CANON_CLI_MODE="binary"
-    AGENT_CANON_CLI_CMD="${source_tool_binary}"
-    return 0
-  fi
-  if [ -x "${source_release_binary}" ]; then
-    AGENT_CANON_CLI_MODE="binary"
-    AGENT_CANON_CLI_CMD="${source_release_binary}"
-    return 0
-  fi
-  if [ -x "${source_debug_binary}" ]; then
-    AGENT_CANON_CLI_MODE="binary"
-    AGENT_CANON_CLI_CMD="${source_debug_binary}"
-    return 0
-  fi
-  if [ -x "${root_tool_binary}" ]; then
-    AGENT_CANON_CLI_MODE="binary"
-    AGENT_CANON_CLI_CMD="${root_tool_binary}"
-    return 0
-  fi
-  return 1
-}
+prepare_ci_runtime AGENT_CANON_RUN_ALL_CHECKS
+AGENT_CANON_CACHE_ROOT="$(runtime_boundary_path "${AGENT_CANON_CACHE_ROOT:-$AGENT_CANON_RUNTIME_ROOT/cache}")"
+CARGO_HOME="$(runtime_boundary_path "${CARGO_HOME:-$AGENT_CANON_CACHE_ROOT/cargo-home}")"
+AGENT_CANON_CLI_TARGET_DIR="$(runtime_boundary_path "${AGENT_CANON_CLI_TARGET_DIR:-$AGENT_CANON_CACHE_ROOT/cargo-target}")"
+CARGO_TARGET_DIR="$(runtime_boundary_path "${CARGO_TARGET_DIR:-$AGENT_CANON_CLI_TARGET_DIR}")"
+export AGENT_CANON_CACHE_ROOT CARGO_HOME AGENT_CANON_CLI_TARGET_DIR CARGO_TARGET_DIR
+mkdir -p "$CARGO_HOME" "$CARGO_TARGET_DIR"
 
-run_agent_canon() {
-  local command
-  if [ "${AGENT_CANON_CLI_MODE:-}" = "binary" ] && [ -n "${AGENT_CANON_CLI_CMD:-}" ]; then
-    command=("${AGENT_CANON_CLI_CMD}" "$@")
-  else
-    echo "AGENT_CANON_CLI_BLOCKER=agent_canon_cli_unavailable" >&2
-    echo "AGENT_CANON_CLI_REASON=agent-canon CLI binary/shim missing and cargo route unavailable" >&2
-    return 127
-  fi
-  "${command[@]}"
-}
-
-if ! resolve_agent_canon_cli; then
-  AGENT_CANON_CLI_MODE="missing"
-  AGENT_CANON_CLI_CMD=""
-fi
-echo "AGENT_CANON_CLI_MODE=${AGENT_CANON_CLI_MODE}"
-if [ -n "${AGENT_CANON_CLI_CMD:-}" ]; then
-  echo "AGENT_CANON_CLI_PATH=${AGENT_CANON_CLI_CMD}"
-fi
-
-add_pythonpath() {
-  local path="${1}"
-  [ -z "${path}" ] && return
-  case ":${RUN_ALL_CHECKS_PYTHONPATH}:" in
-    *":${path}:"*)
-      ;;
-    *)
-      if [ -z "${RUN_ALL_CHECKS_PYTHONPATH}" ]; then
-        RUN_ALL_CHECKS_PYTHONPATH="${path}"
-      else
-        RUN_ALL_CHECKS_PYTHONPATH="${path}:${RUN_ALL_CHECKS_PYTHONPATH}"
-      fi
-      ;;
-  esac
-}
-
-RUN_ALL_CHECKS_PYTHONPATH=""
-add_pythonpath "${AGENT_CANON_SOURCE_ROOT}"
-add_pythonpath "${AGENT_CANON_SOURCE_ROOT}/tools"
-add_pythonpath "${WORKSPACE_ROOT}/python"
-if [ -n "${PYTHONPATH:-}" ]; then
-  IFS=':' read -r -a existing_pythonpath <<< "${PYTHONPATH}"
-  for entry in "${existing_pythonpath[@]}"; do
-    add_pythonpath "${entry}"
-  done
-fi
-export PYTHONPATH="${RUN_ALL_CHECKS_PYTHONPATH}"
-export JAX_PLATFORMS="${JAX_PLATFORMS:-}"
-export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-}"
-export NVIDIA_VISIBLE_DEVICES="${NVIDIA_VISIBLE_DEVICES:-}"
 export GIT_AUTHOR_NAME="${GIT_AUTHOR_NAME:-AgentCanon CI}"
 export GIT_AUTHOR_EMAIL="${GIT_AUTHOR_EMAIL:-agent-canon-ci@example.invalid}"
 export GIT_COMMITTER_NAME="${GIT_COMMITTER_NAME:-AgentCanon CI}"
 export GIT_COMMITTER_EMAIL="${GIT_COMMITTER_EMAIL:-agent-canon-ci@example.invalid}"
 
-echo "════════════════════════════════════════════════════════════════"
-echo "📋 統合 CI セッション開始"
-echo "════════════════════════════════════════════════════════════════"
-echo ""
-echo "Python interpreter: ${PYTHON_BIN}"
-echo "JAX test platform: ${JAX_PLATFORMS}"
-echo "AgentCanon CI log archive: ${AGENT_CANON_CI_HOOK_ARCHIVE_PATH}"
-echo ""
-
-EXIT_CODE=0
-
-# 0. agent/runtime sync checks
-echo "0️⃣  agent/runtime sync checks を実行中..."
-if run_agent_canon tool-catalog 2>&1; then
-  echo "✅ tool catalog checks 成功"
+checks="${AGENT_CANON_CLI_CMD:-$WORKSPACE_ROOT/tools/bin/agent-canon}"
+if [[ -x "$checks" ]]; then
+  echo "AGENT_CANON_CLI_MODE=binary"
+  echo "AGENT_CANON_CLI_PATH=$checks"
 else
-  echo "❌ tool catalog checks 失敗"
-  EXIT_CODE=1
+  echo "AGENT_CANON_CLI_MODE=missing"
+  echo "AGENT_CANON_CLI_BLOCKER=agent_canon_cli_unavailable" >&2
 fi
-if run_agent_canon responsibility-scope --root "$WORKSPACE_ROOT" 2>&1; then
-  echo "✅ responsibility scope checks 成功"
-else
-  echo "❌ responsibility scope checks 失敗"
-  EXIT_CODE=1
+
+export AGENT_CANON_HOOK_ARCHIVE_DIR="${AGENT_CANON_HOOK_ARCHIVE_DIR:-archive/agent-canon-log}"
+archive="$(runtime_boundary_path "$AGENT_CANON_HOOK_ARCHIVE_DIR")"
+eval_dir="$(runtime_boundary_path "${AGENT_CANON_CI_EVAL_LOG_DIR:-eval}")"
+mkdir -p "$archive" "$eval_dir"
+logs="$(mktemp -d "$eval_dir/role-eval.XXXXXX")"
+if [[ -z "${AGENT_CANON_CI_EVAL_LOG_DIR:-}" ]]; then
+  trap 'rm -rf -- "$logs"' EXIT
 fi
-role_eval_log_dir="$(mktemp -d "${AGENT_CANON_CI_EVAL_LOG_DIR_VALUE}/role-eval.XXXXXX")"
-if (
+
+eval_args=(--root "$WORKSPACE_ROOT" --runtime-root "$AGENT_CANON_RUNTIME_ROOT")
+run_check tool-catalog "$checks" tool-catalog
+run_check responsibility-scope "$checks" responsibility-scope --root "$WORKSPACE_ROOT"
+role_status=0
+(
   umask 077
-  AGENT_CANON_HOOK_ARCHIVE_DIR="${AGENT_CANON_CI_HOOK_ARCHIVE_DIR}" \
-    run_agent_canon evaluate-codex-agent-roles \
-      --root "${WORKSPACE_ROOT}" --runtime-root "${AGENT_CANON_CI_RUNTIME_ROOT}" \
-      --run-id run-all-checks --accumulate \
-      >"${role_eval_log_dir}/01-codex-agent-role.stdout.txt" \
-      2>"${role_eval_log_dir}/01-codex-agent-role.stderr.txt"
-); then
-  echo "✅ Codex role Eval 成功"
-else
-  echo "❌ Codex role Eval 失敗"
-  EXIT_CODE=1
-fi
-printf 'Codex role Eval logs: %s\n' "${role_eval_log_dir}"
-if AGENT_CANON_HOOK_ARCHIVE_DIR="${AGENT_CANON_CI_HOOK_ARCHIVE_DIR}" \
-  run_agent_canon eval-accumulation-check \
-    --root "${WORKSPACE_ROOT}" --runtime-root "${AGENT_CANON_CI_RUNTIME_ROOT}" 2>&1; then
-  echo "✅ eval accumulation checks 成功"
-else
-  echo "❌ eval accumulation checks 失敗"
-  EXIT_CODE=1
-fi
+  "$checks" evaluate-codex-agent-roles "${eval_args[@]}" --run-id run-all-checks --accumulate \
+    >"$logs/01-codex-agent-role.stdout.txt" 2>"$logs/01-codex-agent-role.stderr.txt"
+) || role_status=$?
+record_status role-eval "$role_status"
+printf 'Codex role Eval logs: %s\n' "$logs"
+run_check eval-accumulation-check "$checks" eval-accumulation-check "${eval_args[@]}"
 echo "RUST_CHECKS=owned_by_native_release"
-if [ "$SKIP_GITHUB_WORKFLOWS" -eq 1 ]; then
+if (( skip_workflows )); then
   echo "GITHUB_WORKFLOW_CHECKS=skip reason=already_checked_by_parent_gate"
 else
-  workflow_status=0
-  if compgen -G '.github/workflows/*.y*ml' >/dev/null; then
-    workflow_files=(.github/workflows/*.y*ml)
-    shellcheck_bin="$(command -v shellcheck)" || exit 127
-    actionlint -no-color \
-      -config-file tools/validation/ci/config/actionlint.yaml \
-      -shellcheck "$shellcheck_bin" "${workflow_files[@]}" || workflow_status=$?
-    zizmor --strict-collection --format=plain --color=never --no-progress \
-      "${workflow_files[@]}" || { lint_status=$?; if [[ "$workflow_status" -eq 0 ]]; then workflow_status=$lint_status; fi; }
-  fi
-  if [[ "$workflow_status" -ne 0 ]]; then EXIT_CODE=1; fi
+  run_check workflows check_workflows
 fi
-# 1. Markdown / link checks
-echo "1️⃣  documentation checks を実行中..."
-if [ "$SKIP_DOCS" -eq 1 ]; then
+if (( skip_docs )); then
   echo "DOCS_CHECKS=skip reason=already_checked_by_parent_gate"
-elif git ls-files -z -- '*.md' | xargs -0 -r markdownlint-cli2; then
-  echo "✅ documentation checks 成功"
 else
-  echo "❌ documentation checks 失敗"
-  EXIT_CODE=1
+  run_check markdown check_markdown
 fi
-echo ""
-
-# 2. Python quality checks
-python_quality_args=()
-if [ "$QUICK_MODE" -eq 1 ]; then
-  python_quality_args+=(--quick)
-fi
-if bash "${CANON_CI_ROOT}/run_python_quality_checks.sh" "${python_quality_args[@]}"; then
-  echo "✅ Python quality checks 成功"
-else
-  echo "❌ Python quality checks 失敗"
-  EXIT_CODE=1
-fi
-echo ""
-
-echo "════════════════════════════════════════════════════════════════"
-if [ $EXIT_CODE -eq 0 ]; then
-  echo "✅ CI チェック完了: すべて成功"
-else
-  echo "❌ CI チェック完了: 失敗あり"
-fi
-echo "════════════════════════════════════════════════════════════════"
-
-exit $EXIT_CODE
+run_check python bash tools/validation/ci/checks/run_python_quality_checks.sh "${quality_args[@]}"
+exit "$result"

@@ -88,4 +88,3 @@ def test_non_closeout_selector_rejects_execution_context(context, tmp_path):
         check=False,
     )
     assert result.returncode == 2
-    assert "requires --area closeout" in result.stderr

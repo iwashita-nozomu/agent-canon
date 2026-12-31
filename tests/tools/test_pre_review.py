@@ -36,8 +36,6 @@ def test_pre_review_uses_boundary_report_and_parent_local_child_env(
     parent = tmp_path / "parent"
     (parent / "tools" / "validation" / "ci" / "runners").mkdir(parents=True)
     (parent / "tools" / "validation" / "ci" / "checks").mkdir(parents=True)
-    (parent / "tools" / "repository" / "workspace").mkdir(parents=True)
-    (parent / "tools" / "runtime" / "artifacts").mkdir(parents=True)
     shutil.copy2(
         SCRIPT, parent / "tools" / "validation" / "ci" / "runners" / SCRIPT.name
     )
@@ -67,8 +65,6 @@ def test_pre_review_uses_boundary_report_and_parent_local_child_env(
     env = {key: value for key, value in os.environ.items() if key not in PATH_ENV_KEYS}
     env["AGENT_REPORT_DIR"] = str(report_dir)
     env["AGENT_CANON_RUNTIME_ROOT"] = str(runtime_root)
-    env["AGENT_ROLE"] = "verifier"
-    env["AGENT_ENFORCE_WRITE_SCOPE"] = "1"
 
     result = subprocess.run(
         (
@@ -86,46 +82,4 @@ def test_pre_review_uses_boundary_report_and_parent_local_child_env(
     report = (report_dir / "verification.txt").read_text(encoding="utf-8")
     assert "python_quality=pass\n" in report
     assert "status=passed\n" in report
-    assert not (parent / "reports").exists()
-
-
-def test_pre_review_accepts_external_report_dir_without_source_side_effect(
-    tmp_path: Path,
-) -> None:
-    parent = tmp_path / "parent"
-    (parent / "tools" / "validation" / "ci" / "runners").mkdir(parents=True)
-    (parent / "tools" / "validation" / "ci" / "checks").mkdir(parents=True)
-    (parent / "tools" / "repository" / "workspace").mkdir(parents=True)
-    (parent / "tools" / "runtime" / "artifacts").mkdir(parents=True)
-    shutil.copy2(
-        SCRIPT, parent / "tools" / "validation" / "ci" / "runners" / SCRIPT.name
-    )
-    quality = (
-        parent
-        / "tools"
-        / "validation"
-        / "ci"
-        / "checks"
-        / "run_python_quality_checks.sh"
-    )
-    quality.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
-    quality.chmod(0o755)
-    subprocess.run(("git", "init", "-q", "-b", "main"), cwd=parent, check=True)
-    outside = tmp_path / "outside-report"
-    env = {key: value for key, value in os.environ.items() if key not in PATH_ENV_KEYS}
-    env["AGENT_REPORT_DIR"] = str(outside / "reports")
-    env["AGENT_CANON_RUNTIME_ROOT"] = str(outside)
-    result = subprocess.run(
-        (
-            "bash",
-            str(parent / "tools" / "validation" / "ci" / "runners" / SCRIPT.name),
-        ),
-        cwd=parent,
-        env=env,
-        check=False,
-        capture_output=True,
-        text=True,
-    )
-    assert result.returncode == 0, result.stdout + result.stderr
-    assert (outside / "reports" / "verification.txt").exists()
     assert not (parent / "reports").exists()

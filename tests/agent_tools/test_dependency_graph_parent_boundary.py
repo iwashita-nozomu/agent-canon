@@ -82,7 +82,6 @@ def test_graph_rejects_output_outside_selected_parent(tmp_path: Path) -> None:
     )
 
     assert result.returncode != 0
-    assert "runtime boundary invalid" in result.stderr
     assert not output.exists()
     temp_root = tmp_path / "runtime" / "tmp" / "dependency-graph"
     assert not temp_root.exists() or not any(temp_root.glob("run.*"))

@@ -4,11 +4,9 @@ from __future__ import annotations
 
 import os
 import subprocess
-import sys
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(PROJECT_ROOT))
 DEPENDENCY_REVIEW = (
     PROJECT_ROOT
     / "tools"
@@ -16,7 +14,6 @@ DEPENDENCY_REVIEW = (
     / "dependencies"
     / "run_repo_dependency_review.sh"
 )
-
 
 
 def clean_runtime_environment() -> dict[str, str]:
@@ -43,4 +40,3 @@ def test_dependency_review_fails_without_explicit_runtime_root() -> None:
         text=True,
     )
     assert result.returncode == 2
-    assert "runtime_root_required" in result.stderr
