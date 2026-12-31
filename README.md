@@ -72,9 +72,8 @@ native package verifier, and atomically switches the link after the new CLI runs
 The [bootstrap lifecycle](documents/runtime/bootstrap-runtime.md#install-source-transition)
 owns this automatic update.
 
-The source checkout wrapper at tools/bin/agent-canon directly executes an
-existing native binary from the crate's target/release or target/debug
-directory, then uses the installed `agent-canon` on PATH. A normal native CLI
+The source wrapper at `tools/bin/agent-canon` prefers a workspace build in
+`tools/target`, then a crate-local build or the installed CLI on PATH. A normal native CLI
 installation therefore also enables the source commands shown in this repository.
 Set AGENT_CANON_NATIVE_BIN to select a particular executable; that explicit
 selection takes precedence and is not replaced when it is unavailable.

@@ -38,6 +38,8 @@ Run native and external tools in the environment that owns them. Use `agent-cano
 
 ### Native CLI release workflow
 
+The CLI, Python provider and skill MCP share the [Cargo workspace](Cargo.toml) and lockfile.
+
 The workflow invokes the release owner from the checked-out source:
 
 ```sh
