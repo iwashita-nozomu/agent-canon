@@ -53,10 +53,8 @@ pub(crate) struct ParsedDependencyHeader {
     pub diagnostics: Vec<Diagnostic>,
 }
 
-fn hash_bytes(bytes: &[u8]) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(bytes);
-    format!("{:x}", hasher.finalize())
+pub(crate) fn hash_bytes(bytes: &[u8]) -> String {
+    format!("{:x}", Sha256::digest(bytes))
 }
 
 fn hash_text(value: &str) -> String {

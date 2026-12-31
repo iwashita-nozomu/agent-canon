@@ -137,6 +137,29 @@ pub enum JsonValue {
 
 pub struct JsonArray(pub Vec<JsonValue>);
 
+impl JsonValue {
+    pub(crate) fn get(&self, key: &str) -> Option<&Self> {
+        match self {
+            Self::Object(object) => object.get(key),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn as_array(&self) -> Option<&[Self]> {
+        match self {
+            Self::Array(array) => Some(&array.0),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn as_string(&self) -> Option<&JsonString> {
+        match self {
+            Self::String(value) => Some(value),
+            _ => None,
+        }
+    }
+}
+
 pub enum JsonNumber {
     Integer(String),
     Float(f64),
@@ -843,6 +866,28 @@ fn pop_frame(frames: &mut Vec<JsonFrame>) -> Result<JsonValue, String> {
 }
 
 pub struct JsonObject(pub Vec<(JsonString, JsonValue)>);
+
+impl JsonObject {
+    pub(crate) fn get(&self, key: &str) -> Option<&JsonValue> {
+        self.0
+            .iter()
+            .rev()
+            .find_map(|(candidate, value)| candidate.equals_text(key).then_some(value))
+    }
+
+    pub(crate) fn insert(&mut self, key: JsonString, value: JsonValue) {
+        if let Some((_, previous)) = self
+            .0
+            .iter_mut()
+            .rev()
+            .find(|(candidate, _)| candidate == &key)
+        {
+            *previous = value;
+        } else {
+            self.0.push((key, value));
+        }
+    }
+}
 
 impl Drop for JsonArray {
     fn drop(&mut self) {

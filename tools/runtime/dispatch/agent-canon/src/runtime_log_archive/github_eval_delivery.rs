@@ -209,11 +209,7 @@ fn sha256_file(path: &Path, boundary: &RuntimeArtifactBoundary) -> Result<String
         }
         sha2::Digest::update(&mut digest, &block[..count]);
     }
-    Ok(digest
-        .finalize()
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect())
+    Ok(super::lower_hex(&digest.finalize()))
 }
 
 fn directory_bytes(path: &Path) -> Result<u64, ArchiveError> {
@@ -272,21 +268,12 @@ fn normalized_member_path(name: &str) -> Result<(String, Vec<String>), ArchiveEr
     {
         return Err(github_error("github_eval_artifact_path_invalid"));
     }
-    let mut parts = Vec::new();
-    for part in name.split('/') {
-        match part {
-            "" | "." => {}
-            ".." => return Err(github_error("github_eval_artifact_path_invalid")),
-            part => parts.push(part.to_owned()),
-        }
-    }
-    if parts.is_empty() {
-        return Err(github_error("github_eval_artifact_path_invalid"));
-    }
+    let parts = super::slash_path_segments(name, super::DotSegmentPolicy::Skip)
+        .ok_or_else(|| github_error("github_eval_artifact_path_invalid"))?;
     let normalized = parts.join("/");
     if normalized != "collection.json"
         && !matches!(
-            parts.first().map(String::as_str),
+            parts.first().copied(),
             Some("eval-results" | "producer-logs")
         )
     {
@@ -295,7 +282,7 @@ fn normalized_member_path(name: &str) -> Result<(String, Vec<String>), ArchiveEr
     if normalized != "collection.json" && parts.len() < 2 && !name.ends_with('/') {
         return Err(github_error("github_eval_artifact_path_invalid"));
     }
-    Ok((normalized, parts))
+    Ok((normalized, parts.into_iter().map(str::to_owned).collect()))
 }
 
 fn extract_archive(
@@ -619,7 +606,7 @@ fn collection_complete(
         || ["source_git_status_before", "source_git_status_after"]
             .iter()
             .any(|key| collection.get(*key).and_then(Value::as_str) != Some(""))
-        || tree_digest.is_none_or(|value| !is_hex(value, 64))
+        || tree_digest.is_none_or(|value| !super::is_lower_hex(value, 64))
         || tree_digest
             != collection
                 .get("source_tree_digest_after")
@@ -703,13 +690,6 @@ fn collection_complete(
         }
     }
     Ok(())
-}
-
-fn is_hex(value: &str, length: usize) -> bool {
-    value.len() == length
-        && value
-            .bytes()
-            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
 
 pub(super) fn deliver_main_evals(
@@ -814,7 +794,7 @@ pub(super) fn deliver_main_evals(
             {
                 continue;
             }
-            if !is_hex(head, 40) {
+            if !super::is_lower_hex(head, 40) {
                 return Err(github_error("github_eval_head_invalid"));
             }
             let run_id = format!("main-{head}-{run_number}-{attempt}");
@@ -978,7 +958,7 @@ fn deliver_one_artifact(
         .filter(|value| {
             value
                 .strip_prefix("sha256:")
-                .is_some_and(|value| is_hex(value, 64))
+                .is_some_and(|value| super::is_lower_hex(value, 64))
         })
         .ok_or_else(|| github_error("github_eval_artifact_digest_missing"))?
         .to_owned();

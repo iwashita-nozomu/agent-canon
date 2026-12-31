@@ -269,51 +269,68 @@ fn parse_command(args: &[String]) -> Result<ParsedArchiveCommand, ArchiveError> 
     })
 }
 
-fn command_option_specs(
-    command: &str,
-) -> (
-    &'static [(&'static str, &'static str)],
-    &'static [&'static str],
-) {
+fn command_option_specs(command: &str) -> CommandOptionSpecs {
     match command {
-        "ensure" => (&[], &["--no-fetch"]),
-        "status" | "check-clean" => (&[], &["--porcelain"]),
-        "archive-eval" => (
-            &[("--spool-root", "spool-root"), ("--run-id", "run-id")],
-            &[],
-        ),
-        "archive-agent-report" => (
-            &[
+        "ensure" => CommandOptionSpecs {
+            flags: &["--no-fetch"],
+            ..Default::default()
+        },
+        "status" | "check-clean" => CommandOptionSpecs {
+            flags: &["--porcelain"],
+            ..Default::default()
+        },
+        "archive-eval" => CommandOptionSpecs {
+            values: &[("--spool-root", "spool-root"), ("--run-id", "run-id")],
+            required: &["spool-root", "run-id"],
+            ..Default::default()
+        },
+        "archive-agent-report" => CommandOptionSpecs {
+            values: &[
                 ("--report-dir", "report-dir"),
                 ("--provenance", "provenance"),
                 ("--message", "message"),
             ],
-            &["--publish", "--no-pull"],
-        ),
-        "push" => (&[("--message", "message")], &["--no-pull"]),
-        "sync" => (
-            &[("--message", "message")],
-            &["--no-pull", "--no-push", "--include-main-evals"],
-        ),
-        _ => (&[], &[]),
+            flags: &["--publish", "--no-pull"],
+            required: &["report-dir"],
+        },
+        "push" => CommandOptionSpecs {
+            values: &[("--message", "message")],
+            flags: &["--no-pull"],
+            ..Default::default()
+        },
+        "sync" => CommandOptionSpecs {
+            values: &[("--message", "message")],
+            flags: &["--no-pull", "--no-push", "--include-main-evals"],
+            ..Default::default()
+        },
+        _ => CommandOptionSpecs::default(),
     }
+}
+
+#[derive(Default)]
+struct CommandOptionSpecs {
+    values: &'static [(&'static str, &'static str)],
+    flags: &'static [&'static str],
+    required: &'static [&'static str],
 }
 
 fn parse_subcommand_options(
     command: &str,
     args: &[String],
 ) -> Result<CommandOptions, ArchiveError> {
-    let (value_options, flags) = command_option_specs(command);
-    let mut options = value_options
+    let specs = command_option_specs(command);
+    let mut options = specs
+        .values
         .iter()
         .enumerate()
         .map(|(index, (name, _))| (*name, index))
         .collect::<Vec<_>>();
     options.extend(
-        flags
+        specs
+            .flags
             .iter()
             .enumerate()
-            .map(|(index, name)| (*name, value_options.len() + index)),
+            .map(|(index, name)| (*name, specs.values.len() + index)),
     );
     let mut parsed = CommandOptions::default();
     let mut index = 0;
@@ -329,8 +346,8 @@ fn parse_subcommand_options(
         }
         let (name, inline) = parse_option_value(token);
         let option = resolve_option(name, &options)?;
-        if option >= value_options.len() {
-            let flag = flags[option - value_options.len()];
+        if option >= specs.values.len() {
+            let flag = specs.flags[option - specs.values.len()];
             if inline.is_some() {
                 return Err(ArchiveError::usage(format!(
                     "argument {flag}: ignored explicit argument"
@@ -340,7 +357,7 @@ fn parse_subcommand_options(
             index += 1;
             continue;
         }
-        let (canonical, key) = value_options[option];
+        let (canonical, key) = specs.values[option];
         let value = if let Some(value) = inline {
             value.to_owned()
         } else {
@@ -355,7 +372,7 @@ fn parse_subcommand_options(
         parsed.values.insert(key.to_owned(), value);
         index += 1;
     }
-    for name in required_subcommand_options(command) {
+    for name in specs.required {
         if parsed.value(name).is_none() {
             return Err(ArchiveError::usage(format!(
                 "the following arguments are required: --{name}"
@@ -363,14 +380,6 @@ fn parse_subcommand_options(
         }
     }
     Ok(parsed)
-}
-
-fn required_subcommand_options(command: &str) -> &'static [&'static str] {
-    match command {
-        "archive-eval" => &["spool-root", "run-id"],
-        "archive-agent-report" => &["report-dir"],
-        _ => &[],
-    }
 }
 
 fn print_global_help() {
@@ -1028,6 +1037,25 @@ fn safe_archive_relative_path(value: &str) -> Result<PathBuf, ArchiveError> {
     Ok(path.to_path_buf())
 }
 
+#[derive(Clone, Copy)]
+enum DotSegmentPolicy {
+    Skip,
+    Reject,
+}
+
+fn slash_path_segments(value: &str, dot: DotSegmentPolicy) -> Option<Vec<&str>> {
+    let mut parts = Vec::new();
+    for part in value.split('/') {
+        match part {
+            "" => {}
+            "." if matches!(dot, DotSegmentPolicy::Skip) => {}
+            "." | ".." => return None,
+            part => parts.push(part),
+        }
+    }
+    (!parts.is_empty()).then_some(parts)
+}
+
 fn safe_run_id(value: &str) -> Result<(), ArchiveError> {
     if value.is_empty()
         || matches!(value, "." | "..")
@@ -1127,15 +1155,7 @@ fn verify_remote_archive_readback(
         let relative = path
             .strip_prefix(&archive_root)
             .map_err(|_| ArchiveError::new("archive_readback_mismatch", "path"))?;
-        let metadata = fs::symlink_metadata(&path)
-            .map_err(|_| ArchiveError::new("archive_readback_mismatch", "missing_local_blob"))?;
-        if metadata.file_type().is_symlink() || !metadata.is_file() {
-            return Err(ArchiveError::new(
-                "archive_readback_mismatch",
-                "missing_local_blob",
-            ));
-        }
-        let local = fs::read(&path)
+        let local = read_file_nofollow(&path)
             .map_err(|_| ArchiveError::new("archive_readback_mismatch", "missing_local_blob"))?;
         let remote = archive_blob_at(context, &remote_commit, relative)?;
         if local != remote {
@@ -1151,36 +1171,42 @@ fn verify_remote_archive_readback(
 
 fn sha256_hex(bytes: &[u8]) -> String {
     use sha2::{Digest, Sha256};
-    Sha256::digest(bytes)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
+    lower_hex(&Sha256::digest(bytes))
+}
+
+fn lower_hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+fn is_lower_hex(value: &str, length: usize) -> bool {
+    value.len() == length
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
 
 fn python_json_bytes(value: &Value) -> Result<Vec<u8>, ArchiveError> {
-    let text = serde_json::to_string(value)
-        .map_err(|error| ArchiveError::new("json_serialization_failed", error.to_string()))?;
-    let parsed = agent_canon::python_json::parse_json(&text)
-        .map_err(|error| ArchiveError::new("json_serialization_failed", error))?;
+    let parsed = python_json_value(value)?;
     agent_canon::python_json::python_json_ascii_bytes(&parsed)
         .map_err(|error| ArchiveError::new("json_serialization_failed", error))
 }
 
 fn python_json_pretty_bytes(value: &Value) -> Result<Vec<u8>, ArchiveError> {
-    let text = serde_json::to_string(value)
-        .map_err(|error| ArchiveError::new("json_serialization_failed", error.to_string()))?;
-    let parsed = agent_canon::python_json::parse_json(&text)
-        .map_err(|error| ArchiveError::new("json_serialization_failed", error))?;
+    let parsed = python_json_value(value)?;
     agent_canon::python_json::python_json_pretty_ascii_bytes(&parsed)
         .map_err(|error| ArchiveError::new("json_serialization_failed", error))
 }
 
 fn canonical_compact_json(value: &Value) -> Result<Vec<u8>, ArchiveError> {
+    let parsed = python_json_value(value)?;
+    agent_canon::python_json::canonical_json_ascii_bytes_reject_nonfinite(&parsed)
+        .map_err(|error| ArchiveError::new("json_serialization_failed", error))
+}
+
+fn python_json_value(value: &Value) -> Result<agent_canon::python_json::JsonValue, ArchiveError> {
     let text = serde_json::to_string(value)
         .map_err(|error| ArchiveError::new("json_serialization_failed", error.to_string()))?;
-    let parsed = agent_canon::python_json::parse_json(&text)
-        .map_err(|error| ArchiveError::new("json_serialization_failed", error))?;
-    agent_canon::python_json::canonical_json_ascii_bytes_reject_nonfinite(&parsed)
+    agent_canon::python_json::parse_json(&text)
         .map_err(|error| ArchiveError::new("json_serialization_failed", error))
 }
 
@@ -1610,11 +1636,7 @@ fn collect_eval_files(
     let mut stack = vec![root.clone()];
     let mut files = Vec::new();
     while let Some(directory) = stack.pop() {
-        let mut entries = fs::read_dir(&directory)
-            .map_err(|error| ArchiveError::new("eval_bundle_invalid", error.to_string()))?
-            .collect::<Result<Vec<_>, _>>()
-            .map_err(|error| ArchiveError::new("eval_bundle_invalid", error.to_string()))?;
-        entries.sort_by_key(|entry| entry.file_name());
+        let entries = sorted_directory_entries(&directory, "eval_bundle_invalid")?;
         for entry in entries.into_iter().rev() {
             let path = entry.path();
             let metadata = fs::symlink_metadata(&path)
@@ -2048,23 +2070,14 @@ fn write_jsonl_once(
         .read_bytes(path)
         .map_err(|error| ArchiveError::new("archive_index_invalid", error))?
         .unwrap_or_default();
-    if !prior.is_empty() {
-        std::str::from_utf8(&prior)
-            .map_err(|_| ArchiveError::new("archive_index_invalid", "index is not UTF-8"))?;
-        for line in prior
-            .split(|byte| *byte == b'\n')
-            .filter(|line| !line.iter().all(u8::is_ascii_whitespace))
-        {
-            let Ok(existing) = serde_json::from_slice::<Value>(line) else {
-                return Err(ArchiveError::new(
-                    "archive_index_invalid",
-                    "index line is invalid JSON",
-                ));
-            };
-            if existing.get("archive_id").and_then(Value::as_str) == Some(key) {
-                return Ok(false);
-            }
-        }
+    let existing = find_jsonl_archive_entry(
+        &prior,
+        key,
+        |line| line.iter().all(u8::is_ascii_whitespace),
+        |detail| ArchiveError::new("archive_index_invalid", detail),
+    )?;
+    if existing.is_some() {
+        return Ok(false);
     }
     let mut next = prior;
     next.extend_from_slice(&python_json_bytes(payload)?);
@@ -2075,11 +2088,46 @@ fn write_jsonl_once(
     Ok(true)
 }
 
+fn find_jsonl_archive_entry(
+    bytes: &[u8],
+    archive_id: &str,
+    skip_line: impl Fn(&[u8]) -> bool,
+    invalid: impl Fn(&'static str) -> ArchiveError,
+) -> Result<Option<Value>, ArchiveError> {
+    if bytes.is_empty() {
+        return Ok(None);
+    }
+    std::str::from_utf8(bytes).map_err(|_| invalid("index is not UTF-8"))?;
+    for line in bytes.split(|byte| *byte == b'\n') {
+        if skip_line(line) {
+            continue;
+        }
+        let existing = serde_json::from_slice::<Value>(line)
+            .map_err(|_| invalid("index line is invalid JSON"))?;
+        if existing.get("archive_id").and_then(Value::as_str) == Some(archive_id) {
+            return Ok(Some(existing));
+        }
+    }
+    Ok(None)
+}
+
 fn report_archive_root(context: &ArchiveContext) -> PathBuf {
     context
         .archive_root
         .join(DEFAULT_AGENT_REPORT_DESTINATION)
         .join(&context.repo_key)
+}
+
+fn sorted_directory_entries(
+    path: &Path,
+    error_code: &str,
+) -> Result<Vec<fs::DirEntry>, ArchiveError> {
+    let mut entries = fs::read_dir(path)
+        .map_err(|error| ArchiveError::new(error_code, error.to_string()))?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|error| ArchiveError::new(error_code, error.to_string()))?;
+    entries.sort_by_key(|entry| entry.file_name());
+    Ok(entries)
 }
 
 fn iter_report_files(report_dir: &Path) -> Result<Vec<PathBuf>, ArchiveError> {
@@ -2099,11 +2147,7 @@ fn iter_report_files(report_dir: &Path) -> Result<Vec<PathBuf>, ArchiveError> {
     let mut pending = vec![root.clone()];
     let mut files = Vec::new();
     while let Some(directory) = pending.pop() {
-        let mut entries = fs::read_dir(&directory)
-            .map_err(|error| ArchiveError::new("report_directory_invalid", error.to_string()))?
-            .collect::<Result<Vec<_>, _>>()
-            .map_err(|error| ArchiveError::new("report_directory_invalid", error.to_string()))?;
-        entries.sort_by_key(|entry| entry.file_name());
+        let entries = sorted_directory_entries(&directory, "report_directory_invalid")?;
         for entry in entries.into_iter().rev() {
             let path = entry.path();
             let metadata = fs::symlink_metadata(&path)
@@ -2154,11 +2198,7 @@ fn report_snapshot_digest(report_dir: &Path, files: &[PathBuf]) -> Result<String
         digest.update(sha256_hex(&bytes).as_bytes());
         digest.update([0]);
     }
-    Ok(digest
-        .finalize()
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect())
+    Ok(lower_hex(&digest.finalize()))
 }
 
 fn current_timestamp() -> String {
@@ -2418,11 +2458,7 @@ fn hex_field(value: Option<&Value>, length: usize, field: &str) -> Result<String
     let Some(value) = value.and_then(Value::as_str) else {
         return Err(provenance_error(&format!("{field}_invalid")));
     };
-    if value.len() != length
-        || !value
-            .bytes()
-            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
-    {
+    if !is_lower_hex(value, length) {
         return Err(provenance_error(&format!("{field}_invalid")));
     }
     Ok(value.to_owned())
@@ -2435,17 +2471,8 @@ fn safe_provenance_path(value: Option<&Value>, field: &str) -> Result<String, Ar
     if value.is_empty() || value.contains('\\') || Path::new(value).is_absolute() {
         return Err(provenance_error(&format!("{field}_invalid")));
     }
-    let mut parts = Vec::new();
-    for part in value.split('/') {
-        match part {
-            "" => {}
-            "." | ".." => return Err(provenance_error(&format!("{field}_invalid"))),
-            part => parts.push(part),
-        }
-    }
-    if parts.is_empty() {
-        return Err(provenance_error(&format!("{field}_invalid")));
-    }
+    let parts = slash_path_segments(value, DotSegmentPolicy::Reject)
+        .ok_or_else(|| provenance_error(&format!("{field}_invalid")))?;
     Ok(parts.join("/"))
 }
 
@@ -2921,25 +2948,24 @@ fn write_provenance_once(
     payload: &mut Value,
     archive_id: &str,
 ) -> Result<bool, ArchiveError> {
-    if let Some(prior) = boundary
+    let prior = boundary
         .read_bytes(path)
         .map_err(|error| provenance_error(&format!("index_invalid:{error}")))?
-    {
-        let text = std::str::from_utf8(&prior).map_err(|_| provenance_error("index_invalid"))?;
-        for line in text.lines().filter(|line| !line.trim().is_empty()) {
-            let existing: Value =
-                serde_json::from_str(line).map_err(|_| provenance_error("index_invalid"))?;
-            if existing.get("archive_id").and_then(Value::as_str) != Some(archive_id) {
-                continue;
+        .unwrap_or_default();
+    let existing = find_jsonl_archive_entry(
+        &prior,
+        archive_id,
+        |line| std::str::from_utf8(line).is_ok_and(|line| line.trim().is_empty()),
+        |_| provenance_error("index_invalid"),
+    )?;
+    if let Some(existing) = existing {
+        if canonical_compact_json(&existing)? != canonical_compact_json(payload)? {
+            if existing.get("snapshot_id") != payload.get("snapshot_id") {
+                return Err(provenance_error("index_conflict"));
             }
-            if canonical_compact_json(&existing)? != canonical_compact_json(payload)? {
-                if existing.get("snapshot_id") != payload.get("snapshot_id") {
-                    return Err(provenance_error("index_conflict"));
-                }
-                *payload = existing;
-            }
-            return Ok(false);
+            *payload = existing;
         }
+        return Ok(false);
     }
     write_jsonl_once(boundary, path, payload, archive_id)
 }

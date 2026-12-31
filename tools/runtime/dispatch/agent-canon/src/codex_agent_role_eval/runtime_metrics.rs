@@ -130,7 +130,7 @@ pub(super) fn aggregate(
             };
             let agent_id = ["agent", "codex_agent", "role"]
                 .iter()
-                .filter_map(|key| object_value(&entry, key))
+                .filter_map(|key| entry.get(key))
                 .find(|value| python_truthy(value))
                 .map(python_string)
                 .unwrap_or_default();
@@ -168,12 +168,12 @@ pub(super) fn aggregate(
                 }
             }
             summary.parent_interventions += bool_integer(
-                object_value(&entry, "parent_intervention").is_some_and(python_truthy),
+                entry.get("parent_intervention").is_some_and(python_truthy),
             );
             summary.format_violations +=
-                bool_integer(object_value(&entry, "format_violation").is_some_and(python_truthy));
+                bool_integer(entry.get("format_violation").is_some_and(python_truthy));
             summary.output_used +=
-                bool_integer(object_value(&entry, "output_used").is_some_and(python_truthy));
+                bool_integer(entry.get("output_used").is_some_and(python_truthy));
         }
     }
     let status = if summaries.is_empty() {
@@ -220,14 +220,6 @@ fn runtime_log_paths(
     Ok(paths)
 }
 
-fn object_value<'a>(object: &'a JsonObject, key: &str) -> Option<&'a JsonValue> {
-    object
-        .0
-        .iter()
-        .rev()
-        .find(|(candidate, _)| candidate.equals_text(key))
-        .map(|(_, value)| value)
-}
 
 fn python_truthy(value: &JsonValue) -> bool {
     match value {
@@ -275,7 +267,7 @@ fn json_string_text(value: &JsonString) -> String {
 
 fn int_metric(entry: &JsonObject, keys: &[&str]) -> Result<(BigInt, Option<String>), String> {
     for key in keys {
-        let Some(value) = object_value(entry, key) else {
+        let Some(value) = entry.get(key) else {
             continue;
         };
         if matches!(value, JsonValue::Null) {

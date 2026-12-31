@@ -40,7 +40,7 @@ use regex::Regex;
 use rusqlite::types::ValueRef;
 use rusqlite::{Connection, OpenFlags};
 use serde_json::{json, Map, Value as SerdeValue};
-use sha2::{Digest, Sha256};
+use crate::sha256_hex;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::env;
 use std::fs;
@@ -752,21 +752,10 @@ fn recent_cutoff(recent_days: Option<&BigInt>) -> Option<BigInt> {
     })
 }
 
-fn object_member<'a>(value: &'a JsonValue, key: &str) -> Option<&'a JsonValue> {
-    let JsonValue::Object(object) = value else {
-        return None;
-    };
-    object
-        .0
-        .iter()
-        .find_map(|(candidate, value)| candidate.equals_text(key).then_some(value))
-}
-
 fn string_value(value: Option<&JsonValue>) -> Option<String> {
-    let Some(JsonValue::String(value)) = value else {
-        return None;
-    };
-    value.to_text()
+    value
+        .and_then(JsonValue::as_string)
+        .and_then(JsonString::to_text)
 }
 
 fn python_integer(value: Option<&JsonValue>) -> Option<BigInt> {
@@ -848,10 +837,10 @@ fn read_history(
         let Ok(value) = parse_json(line) else {
             return Ok(());
         };
-        if string_value(object_member(&value, "session_id")).as_deref() != Some(thread_id) {
+        if string_value(value.get("session_id")).as_deref() != Some(thread_id) {
             return Ok(());
         }
-        let Some(timestamp) = python_integer(object_member(&value, "ts")) else {
+        let Some(timestamp) = python_integer(value.get("ts")) else {
             return Ok(());
         };
         if !integer_in_cutoff(&timestamp, cutoff) {
@@ -889,13 +878,13 @@ fn read_history_thread_ids(
         let Ok(value) = parse_json(line) else {
             return Ok(());
         };
-        let Some(thread_id) = string_value(object_member(&value, "session_id")) else {
+        let Some(thread_id) = string_value(value.get("session_id")) else {
             return Ok(());
         };
         if thread_id.is_empty() {
             return Ok(());
         }
-        let Some(timestamp) = python_integer(object_member(&value, "ts")) else {
+        let Some(timestamp) = python_integer(value.get("ts")) else {
             return Ok(());
         };
         if integer_in_cutoff(&timestamp, cutoff) {
@@ -1317,27 +1306,24 @@ fn read_sessions(paths: &[PathBuf]) -> Result<SessionSummary, String> {
             let Ok(value) = parse_json(line) else {
                 return Ok(());
             };
-            if !string_value(object_member(&value, "type"))
-                .is_some_and(|value| value == "event_msg")
-            {
+            if !string_value(value.get("type")).is_some_and(|value| value == "event_msg") {
                 return Ok(());
             }
-            let payload = object_member(&value, "payload");
-            if !string_value(payload.and_then(|value| object_member(value, "type")))
+            let payload = value.get("payload");
+            if !string_value(payload.and_then(|value| value.get("type")))
                 .is_some_and(|value| value == "token_count")
             {
                 return Ok(());
             }
-            let info = payload.and_then(|value| object_member(value, "info"));
+            let info = payload.and_then(|value| value.get("info"));
             if !matches!(info, Some(JsonValue::Object(object)) if !object.0.is_empty()) {
                 return Ok(());
             }
-            let usage = info.and_then(|value| object_member(value, "total_token_usage"));
+            let usage = info.and_then(|value| value.get("total_token_usage"));
             if !matches!(usage, Some(JsonValue::Object(object)) if !object.0.is_empty()) {
                 return Ok(());
             }
-            let Some(total) =
-                python_integer(usage.and_then(|value| object_member(value, "total_tokens")))
+            let Some(total) = python_integer(usage.and_then(|value| value.get("total_tokens")))
             else {
                 return Ok(());
             };
@@ -1367,7 +1353,7 @@ fn read_existing_summary_ids(path: &Path) -> Result<HashSet<String>, String> {
         let Ok(value) = parse_json(line) else {
             return Ok(());
         };
-        if let Some(summary_id) = string_value(object_member(&value, "summary_id")) {
+        if let Some(summary_id) = string_value(value.get("summary_id")) {
             ids.insert(summary_id);
         }
         Ok(())
@@ -1508,26 +1494,20 @@ fn summary_payload(
             "sqlite_log": path_posix(sqlite_path),
         },
     });
-    let stable = json_value(&stable_payload)?;
-    let stable_bytes = canonical_json_ascii_bytes(&stable)?;
-    let digest = Sha256::digest(&stable_bytes);
-    let summary_id = digest[..SUMMARY_ID_DIGEST_LENGTH / 2]
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect::<String>();
-    let mut payload = stable_payload;
-    let payload_map = payload
-        .as_object_mut()
-        .expect("summary payload is an object");
+    let mut payload = json_value(&stable_payload)?;
+    let stable_bytes = canonical_json_ascii_bytes(&payload)?;
+    let summary_id = sha256_hex(&stable_bytes)[..SUMMARY_ID_DIGEST_LENGTH].to_owned();
+    let JsonValue::Object(payload_map) = &mut payload else {
+        unreachable!("summary payload is an object");
+    };
     payload_map.insert(
-        "recorded_at".to_owned(),
-        SerdeValue::String(recorded_at.clone()),
+        JsonString::from_text("recorded_at"),
+        JsonValue::String(JsonString::from_text(&recorded_at)),
     );
     payload_map.insert(
-        "summary_id".to_owned(),
-        SerdeValue::String(summary_id.clone()),
+        JsonString::from_text("summary_id"),
+        JsonValue::String(JsonString::from_text(&summary_id)),
     );
-    let payload = json_value(&payload)?;
     Ok(SummaryOutput {
         payload,
         summary_id,

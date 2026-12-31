@@ -17,7 +17,7 @@ use crate::dependency_manifest::{
 use crate::skill_projection_registry::{generated_skill_projections, GeneratedProjection};
 use agent_canon::path_resolution::python_fnmatch_case as fnmatch_case;
 use serde_json::{json, Value};
-use sha2::{Digest, Sha256};
+use crate::dependency_manifest::hash_bytes as sha256_hex;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fmt;
 use std::fs;
@@ -815,10 +815,6 @@ pub fn dependency_edges(root: &Path) -> Result<Vec<SourceDependencyEdge>, Source
     Ok(edges.into_iter().collect())
 }
 
-fn sha256_hex(bytes: &[u8]) -> String {
-    let digest = Sha256::digest(bytes);
-    digest.iter().map(|byte| format!("{byte:02x}")).collect()
-}
 
 fn stable_id(prefix: &str, values: &[Value]) -> Result<String, SourceDependencyError> {
     let mut record = Vec::with_capacity(values.len() + 1);

@@ -6,7 +6,7 @@
 // upstream environment ../Cargo.toml declares the ICU normalization dependency
 // @dependency-end
 
-use crate::python_json::{JsonString, JsonValue};
+use crate::python_json::JsonValue;
 use crate::python_text::is_python_whitespace;
 use icu_normalizer::ComposingNormalizer;
 use serde_json::{json, Value};
@@ -109,23 +109,11 @@ impl ExperimentIdentity {
 }
 
 pub fn json_field<'a>(value: &'a JsonValue, key: &str) -> Option<&'a JsonValue> {
-    let JsonValue::Object(object) = value else {
-        return None;
-    };
-    let key = JsonString::from_text(key);
-    object
-        .0
-        .iter()
-        .find(|(name, _)| name == &key)
-        .map(|(_, value)| value)
+    value.get(key)
 }
 
 pub fn json_text(value: &JsonValue) -> Option<String> {
-    if let JsonValue::String(value) = value {
-        value.to_text()
-    } else {
-        None
-    }
+    value.as_string()?.to_text()
 }
 
 pub fn identity_from_json(value: &JsonValue) -> Result<ExperimentIdentity, String> {

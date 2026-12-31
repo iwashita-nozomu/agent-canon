@@ -1,8 +1,8 @@
 //! Transactional ingestion of the host hook-event spool into the archive clone.
 
 use super::{
-    archive_blob_at, archive_runtime_root, canonical_compact_json, sha256_hex, ArchiveContext,
-    ArchiveError, ArchivePublicationReceipt, PreparedArchiveTransaction,
+    archive_blob_at, archive_runtime_root, canonical_compact_json, is_lower_hex, sha256_hex,
+    ArchiveContext, ArchiveError, ArchivePublicationReceipt, PreparedArchiveTransaction,
 };
 use agent_canon::eval_archive_paths;
 use agent_canon::runtime_boundary::{RuntimeArtifactBoundary, RuntimeSpoolBoundary};
@@ -44,10 +44,6 @@ fn error(code: &str) -> ArchiveError {
     ArchiveError::new(code, "")
 }
 
-fn hash(bytes: &[u8]) -> String {
-    sha256_hex(bytes)
-}
-
 fn read(
     boundary: &RuntimeArtifactBoundary,
     path: &Path,
@@ -72,7 +68,7 @@ pub(super) fn snapshot(context: &ArchiveContext) -> Result<Vec<EventSnapshot>, A
         return Ok(Vec::new());
     }
     let mut files = Vec::new();
-    for runtime in sorted_entries(&root)? {
+    for runtime in super::sorted_directory_entries(&root, "hook_spool_snapshot_failed")? {
         if !runtime
             .file_type()
             .map_err(|error| ArchiveError::new("hook_spool_snapshot_failed", error.to_string()))?
@@ -86,14 +82,17 @@ pub(super) fn snapshot(context: &ArchiveContext) -> Result<Vec<EventSnapshot>, A
         {
             continue;
         }
-        for hook in sorted_entries(&runtime.path())? {
+        for hook in super::sorted_directory_entries(&runtime.path(), "hook_spool_snapshot_failed")?
+        {
             let kind = hook.file_type().map_err(|error| {
                 ArchiveError::new("hook_spool_snapshot_failed", error.to_string())
             })?;
             if !kind.is_dir() || kind.is_symlink() {
                 continue;
             }
-            for event in sorted_entries(&hook.path())? {
+            for event in
+                super::sorted_directory_entries(&hook.path(), "hook_spool_snapshot_failed")?
+            {
                 let kind = event.file_type().map_err(|error| {
                     ArchiveError::new("hook_spool_snapshot_failed", error.to_string())
                 })?;
@@ -134,33 +133,18 @@ pub(super) fn snapshot(context: &ArchiveContext) -> Result<Vec<EventSnapshot>, A
         snapshot.push(EventSnapshot {
             path,
             size: bytes.len() as u64,
-            sha256: hash(&bytes),
+            sha256: sha256_hex(&bytes),
         });
     }
     Ok(snapshot)
 }
 
-fn sorted_entries(path: &Path) -> Result<Vec<fs::DirEntry>, ArchiveError> {
-    let mut entries = fs::read_dir(path)
-        .map_err(|detail| ArchiveError::new("hook_spool_snapshot_failed", detail.to_string()))?
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(|detail| ArchiveError::new("hook_spool_snapshot_failed", detail.to_string()))?;
-    entries.sort_by_key(|entry| entry.file_name());
-    Ok(entries)
-}
-
 fn valid_hex(value: &str) -> bool {
-    value.len() == 64
-        && value
-            .bytes()
-            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+    is_lower_hex(value, 64)
 }
 
 fn valid_oid(value: &str) -> bool {
-    value.len() == 40
-        && value
-            .bytes()
-            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+    is_lower_hex(value, 40)
 }
 
 fn validate_cursor(bytes: &[u8], repo_key: &str, index_bytes: &[u8]) -> Result<u64, ArchiveError> {
@@ -195,7 +179,7 @@ fn validate_cursor(bytes: &[u8], repo_key: &str, index_bytes: &[u8]) -> Result<u
         || object.get("schema_version").and_then(Value::as_u64) != Some(1)
         || object.get("repo_key").and_then(Value::as_str) != Some(repo_key)
         || object.get("dedup_index_sha256").and_then(Value::as_str)
-            != Some(hash(index_bytes).as_str())
+            != Some(sha256_hex(index_bytes).as_str())
     {
         return Err(error("hook_spool_checkpoint_inconsistent_certificate"));
     }
@@ -245,7 +229,7 @@ fn validate_cursor(bytes: &[u8], repo_key: &str, index_bytes: &[u8]) -> Result<u
     let body_hash = object["cursor_body_sha256"].as_str().unwrap();
     let mut body = value.clone();
     body.as_object_mut().unwrap().remove("cursor_body_sha256");
-    if body_hash != hash(&canonical_compact_json(&body)?) {
+    if body_hash != sha256_hex(&canonical_compact_json(&body)?) {
         return Err(error("hook_spool_cursor_invalid_hash"));
     }
     object["generation"]
@@ -291,7 +275,7 @@ fn parse_projection(bytes: &[u8]) -> Result<BTreeMap<String, String>, ArchiveErr
         }
         let (event, canonical) = parse_event(line)?;
         let id = event["hook_run_id"].as_str().unwrap_or_default().to_owned();
-        let digest = hash(&canonical);
+        let digest = sha256_hex(&canonical);
         if identities.get(&id).is_some_and(|prior| prior != &digest) {
             return Err(error("spool_conflict"));
         }
@@ -467,12 +451,12 @@ pub(super) fn ingest(
             .read_bytes(spool_relative)
             .map_err(|detail| ArchiveError::new("hook_spool_snapshot_changed", detail))?
             .ok_or_else(|| error("hook_spool_snapshot_changed"))?;
-        if payload.len() as u64 != event.size || hash(&payload) != event.sha256 {
+        if payload.len() as u64 != event.size || sha256_hex(&payload) != event.sha256 {
             return Err(error("hook_spool_snapshot_changed"));
         }
         let (object, canonical) = parse_event(&payload)?;
         let id = object["hook_run_id"].as_str().unwrap().to_owned();
-        let sha256 = hash(&canonical);
+        let sha256 = sha256_hex(&canonical);
         if filename != format!("{id}.json") || sha256 != event.sha256 {
             return Err(error("hook_spool_event_invalid_identity"));
         }
@@ -530,13 +514,13 @@ pub(super) fn ingest(
     }
 
     let source_set = canonical_compact_json(&Value::Array(source_rows))?;
-    let source_set_sha256 = hash(&source_set);
+    let source_set_sha256 = sha256_hex(&source_set);
     let prior_cursor_sha = if cursor_before.is_empty() {
         ZERO_SHA256.to_owned()
     } else {
-        hash(&cursor_before)
+        sha256_hex(&cursor_before)
     };
-    let transaction_id = hash(&canonical_compact_json(&json!({
+    let transaction_id = sha256_hex(&canonical_compact_json(&json!({
         "archive_head_before": transaction.archive_head_before,
         "prior_cursor_sha256": prior_cursor_sha,
         "repo_key": context.repo_key,
@@ -555,7 +539,7 @@ pub(super) fn ingest(
             "transaction_id": transaction_id,
         }))?);
     }
-    let index_sha256 = hash(&index_after);
+    let index_sha256 = sha256_hex(&index_after);
     let mut cursor_after = cursor_before.clone();
     if !accepted.is_empty() {
         let mut cursor = json!({
@@ -577,7 +561,7 @@ pub(super) fn ingest(
         cursor
             .as_object_mut()
             .unwrap()
-            .insert("cursor_body_sha256".to_owned(), json!(hash(&body)));
+            .insert("cursor_body_sha256".to_owned(), json!(sha256_hex(&body)));
         cursor_after = write_json_line(&cursor)?;
         let mut updates = projection_bytes;
         updates.insert(index_relative.clone(), index_after.clone());
@@ -639,7 +623,7 @@ pub(super) fn ingest(
         duplicates,
         index_path: context.archive_root.join(index_relative),
         index_sha256,
-        cursor_sha256: hash(&observed_cursor),
+        cursor_sha256: sha256_hex(&observed_cursor),
     })
 }
 
@@ -715,7 +699,7 @@ pub(super) fn finalize(
         let Some(current) = current else {
             continue;
         };
-        if current.len() as u64 != event.size || hash(&current) != event.sha256 {
+        if current.len() as u64 != event.size || sha256_hex(&current) != event.sha256 {
             continue;
         }
         if spool
@@ -730,7 +714,7 @@ pub(super) fn finalize(
 
 #[cfg(test)]
 mod tests {
-    use super::{hash, parse_event, parse_index, parse_projection};
+    use super::{parse_event, parse_index, parse_projection};
     use serde_json::json;
 
     #[test]
@@ -772,7 +756,6 @@ mod tests {
         let mut conflict = first.clone();
         conflict.extend_from_slice(&event("fail"));
         assert!(parse_projection(&conflict).is_err());
-        assert_eq!(hash(&first).len(), 64);
         let index = json!({
             "event_id": "run-1",
             "event_sha256": "0".repeat(64),

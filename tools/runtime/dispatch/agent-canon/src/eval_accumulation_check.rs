@@ -301,49 +301,22 @@ fn string_is_nonempty(value: &JsonString) -> bool {
         .all(|codepoint| char::from_u32(*codepoint).is_some_and(is_python_whitespace))
 }
 
-fn object_value<'a>(object: &'a JsonObject, field: &str) -> Option<&'a JsonValue> {
-    object
-        .0
-        .iter()
-        .rev()
-        .find(|(key, _)| key.equals_text(field))
-        .map(|(_, value)| value)
-}
-
-fn object_has_field(object: &JsonObject, field: &str) -> bool {
-    object.0.iter().any(|(key, _)| key.equals_text(field))
-}
-
 fn is_nonnegative_int(value: Option<&JsonValue>) -> bool {
     matches!(value, Some(JsonValue::Number(JsonNumber::Integer(number))) if !number.starts_with('-'))
 }
 
 fn is_string_list(value: Option<&JsonValue>) -> bool {
-    match value {
-        None => true,
-        Some(JsonValue::Array(JsonArray(values))) => values
-            .iter()
-            .all(|value| matches!(value, JsonValue::String(_))),
-        _ => false,
-    }
-}
-
-fn as_array(value: Option<&JsonValue>) -> Option<&[JsonValue]> {
-    match value {
-        Some(JsonValue::Array(JsonArray(values))) => Some(values),
-        _ => None,
-    }
-}
-
-fn as_string(value: Option<&JsonValue>) -> Option<&JsonString> {
-    match value {
-        Some(JsonValue::String(text)) => Some(text),
-        _ => None,
-    }
+    value.is_none_or(|value| {
+        value
+            .as_array()
+            .is_some_and(|values| values.iter().all(|value| value.as_string().is_some()))
+    })
 }
 
 fn string_equals(value: Option<&JsonValue>, expected: &str) -> bool {
-    as_string(value).is_some_and(|value| value.equals_text(expected))
+    value
+        .and_then(JsonValue::as_string)
+        .is_some_and(|value| value.equals_text(expected))
 }
 
 fn value_equals_usize(value: &JsonValue, expected: usize) -> bool {
@@ -387,7 +360,11 @@ fn behavior_envelope_findings(label: &str, entry: &JsonObject) -> Vec<Finding> {
         "workflow_attribution_kind",
         "prompt_capture_status",
     ] {
-        if !as_string(object_value(entry, field)).is_some_and(string_is_nonempty) {
+        if !entry
+            .get(field)
+            .and_then(JsonValue::as_string)
+            .is_some_and(string_is_nonempty)
+        {
             findings.push(finding(
                 "behavior_event",
                 label,
@@ -396,25 +373,26 @@ fn behavior_envelope_findings(label: &str, entry: &JsonObject) -> Vec<Finding> {
         }
     }
 
-    let prompt_excerpt = object_value(entry, "prompt_excerpt_redacted");
-    if !matches!(prompt_excerpt, Some(JsonValue::String(_))) {
+    let prompt_excerpt = entry.get("prompt_excerpt_redacted");
+    if prompt_excerpt.and_then(JsonValue::as_string).is_none() {
         findings.push(finding(
             "behavior_event",
             label,
             "missing-field:prompt_excerpt_redacted",
         ));
     }
-    if !matches!(
-        object_value(entry, "prompt_fingerprint"),
-        Some(JsonValue::String(_))
-    ) {
+    if entry
+        .get("prompt_fingerprint")
+        .and_then(JsonValue::as_string)
+        .is_none()
+    {
         findings.push(finding(
             "behavior_event",
             label,
             "missing-field:prompt_fingerprint",
         ));
     }
-    if !is_nonnegative_int(object_value(entry, "prompt_char_count")) {
+    if !is_nonnegative_int(entry.get("prompt_char_count")) {
         findings.push(finding(
             "behavior_event",
             label,
@@ -422,7 +400,7 @@ fn behavior_envelope_findings(label: &str, entry: &JsonObject) -> Vec<Finding> {
         ));
     }
     if !matches!(
-        object_value(entry, "prompt_excerpt_truncated"),
+        entry.get("prompt_excerpt_truncated"),
         Some(JsonValue::Bool(_))
     ) {
         findings.push(finding(
@@ -432,18 +410,18 @@ fn behavior_envelope_findings(label: &str, entry: &JsonObject) -> Vec<Finding> {
         ));
     }
 
-    if let Some(event_id) = as_string(object_value(entry, "event_id")) {
+    if let Some(event_id) = entry.get("event_id").and_then(JsonValue::as_string) {
         if !regex_fullmatch(&BEHAVIOR_EVENT_ID_RE, event_id) {
             findings.push(finding("behavior_event", label, "invalid-event-id"));
         }
     }
     if !BEHAVIOR_HOOK_EVENTS
         .iter()
-        .any(|event| string_equals(object_value(entry, "hook_event_name"), event))
+        .any(|event| string_equals(entry.get("hook_event_name"), event))
     {
         findings.push(finding("behavior_event", label, "invalid-hook-event-name"));
     }
-    if !string_equals(object_value(entry, "event_kind"), BEHAVIOR_EVENT_KIND) {
+    if !string_equals(entry.get("event_kind"), BEHAVIOR_EVENT_KIND) {
         findings.push(finding("behavior_event", label, "invalid-event-kind"));
     }
     findings
@@ -456,7 +434,7 @@ fn behavior_workflow_findings(label: &str, entry: &JsonObject) -> Vec<Finding> {
         "workflow_owner_workflows",
         "workflow_context_workflows",
     ] {
-        if !is_string_list(object_value(entry, field)) {
+        if !is_string_list(entry.get(field)) {
             findings.push(finding(
                 "behavior_event",
                 label,
@@ -469,7 +447,7 @@ fn behavior_workflow_findings(label: &str, entry: &JsonObject) -> Vec<Finding> {
 }
 
 fn workflow_kind_findings(label: &str, entry: &JsonObject) -> Vec<Finding> {
-    let attribution = object_value(entry, "workflow_attribution_kind");
+    let attribution = entry.get("workflow_attribution_kind");
     let kind = WORKFLOW_ATTRIBUTION_KINDS
         .iter()
         .find(|kind| string_equals(attribution, kind));
@@ -492,9 +470,13 @@ fn workflow_kind_findings(label: &str, entry: &JsonObject) -> Vec<Finding> {
 }
 
 fn workflow_owner_findings(label: &str, entry: &JsonObject) -> Vec<Finding> {
-    let owner = as_string(object_value(entry, "workflow_owner"));
-    let selected = as_array(object_value(entry, "selected_workflows"));
-    let owner_workflows = as_array(object_value(entry, "workflow_owner_workflows"));
+    let owner = entry.get("workflow_owner").and_then(JsonValue::as_string);
+    let selected = entry
+        .get("selected_workflows")
+        .and_then(JsonValue::as_array);
+    let owner_workflows = entry
+        .get("workflow_owner_workflows")
+        .and_then(JsonValue::as_array);
     let coherent_lists = match (owner, selected, owner_workflows) {
         (Some(owner), Some(selected), Some(owner_workflows))
             if string_is_nonempty(owner) && !selected.is_empty() && !owner_workflows.is_empty() =>
@@ -515,7 +497,7 @@ fn workflow_owner_findings(label: &str, entry: &JsonObject) -> Vec<Finding> {
         "workflow_context_source_event",
     ]
     .iter()
-    .any(|field| workflow_value_present(object_value(entry, field)));
+    .any(|field| workflow_value_present(entry.get(field)));
     if !coherent_lists
         || workflow_owner_optional_mismatch(entry, owner, selected)
         || context_fields_present
@@ -534,44 +516,44 @@ fn workflow_owner_optional_mismatch(
     owner: Option<&JsonString>,
     selected: Option<&[JsonValue]>,
 ) -> bool {
-    if object_has_field(entry, "selected_workflow")
+    if entry.get("selected_workflow").is_some()
         && !matches!(
-            (owner, object_value(entry, "selected_workflow")),
+            (owner, entry.get("selected_workflow")),
             (Some(owner), Some(JsonValue::String(value))) if owner == value
         )
     {
         return true;
     }
-    if object_has_field(entry, "workflow")
+    if entry.get("workflow").is_some()
         && !matches!(
-            (selected, as_array(object_value(entry, "workflow"))),
+            (selected, entry.get("workflow").and_then(JsonValue::as_array)),
             (Some(selected), Some(workflow)) if json_sequences_equal(workflow, selected)
         )
     {
         return true;
     }
-    if object_has_field(entry, "workflow_family")
+    if entry.get("workflow_family").is_some()
         && !matches!(
-            (owner, object_value(entry, "workflow_family")),
+            (owner, entry.get("workflow_family")),
             (Some(owner), Some(JsonValue::String(value))) if owner == value
         )
     {
         return true;
     }
-    if object_has_field(entry, "workflow_selection_kind")
-        && !string_equals(
-            object_value(entry, "workflow_selection_kind"),
-            "declared_workflow",
-        )
+    if entry.get("workflow_selection_kind").is_some()
+        && !string_equals(entry.get("workflow_selection_kind"), "declared_workflow")
     {
         return true;
     }
-    object_value(entry, "selected_workflow_count")
+    entry
+        .get("selected_workflow_count")
         .is_some_and(|value| !value_equals_usize(value, selected.map_or(0, <[JsonValue]>::len)))
 }
 
 fn workflow_context_findings(label: &str, entry: &JsonObject) -> Vec<Finding> {
-    let workflows = as_array(object_value(entry, "workflow_context_workflows"));
+    let workflows = entry
+        .get("workflow_context_workflows")
+        .and_then(JsonValue::as_array);
     let coherent_context = workflows.is_some_and(|workflows| !workflows.is_empty())
         && [
             "workflow_context_kind",
@@ -580,11 +562,13 @@ fn workflow_context_findings(label: &str, entry: &JsonObject) -> Vec<Finding> {
             "workflow_context_source_event",
         ]
         .iter()
-        .all(|field| as_string(object_value(entry, field)).is_some_and(string_is_nonempty))
-        && string_equals(
-            object_value(entry, "workflow_selection_kind"),
-            "context_workflow",
-        );
+        .all(|field| {
+            entry
+                .get(field)
+                .and_then(JsonValue::as_string)
+                .is_some_and(string_is_nonempty)
+        })
+        && string_equals(entry.get("workflow_selection_kind"), "context_workflow");
     let owner_fields_present = [
         "selected_workflow",
         "selected_workflows",
@@ -595,7 +579,7 @@ fn workflow_context_findings(label: &str, entry: &JsonObject) -> Vec<Finding> {
         "selected_workflow_count",
     ]
     .iter()
-    .any(|field| workflow_value_present(object_value(entry, field)));
+    .any(|field| workflow_value_present(entry.get(field)));
     if coherent_context && !owner_fields_present {
         Vec::new()
     } else {
@@ -625,7 +609,7 @@ fn workflow_missing_findings(label: &str, entry: &JsonObject) -> Vec<Finding> {
     ];
     if fields
         .iter()
-        .all(|field| !workflow_value_present(object_value(entry, field)))
+        .all(|field| !workflow_value_present(entry.get(field)))
     {
         Vec::new()
     } else {
@@ -642,10 +626,10 @@ fn prompt_missing_fields_are_coherent(entry: &JsonObject) -> bool {
     let zero = JsonValue::Number(JsonNumber::Integer("0".to_owned()));
     let false_value = JsonValue::Bool(false);
     let coherent = [
-        object_value(entry, "prompt_excerpt_redacted"),
-        object_value(entry, "prompt_fingerprint"),
-        object_value(entry, "prompt_char_count"),
-        object_value(entry, "prompt_excerpt_truncated"),
+        entry.get("prompt_excerpt_redacted"),
+        entry.get("prompt_fingerprint"),
+        entry.get("prompt_char_count"),
+        entry.get("prompt_excerpt_truncated"),
     ]
     .into_iter()
     .zip([&empty_string, &empty_string, &zero, &false_value])
@@ -665,11 +649,15 @@ fn prompt_char_count_is_positive_int_instance(value: Option<&JsonValue>) -> bool
 
 fn behavior_prompt_findings(label: &str, entry: &JsonObject) -> Vec<Finding> {
     let mut findings = Vec::new();
-    let prompt_status = object_value(entry, "prompt_capture_status");
-    let excerpt = as_string(object_value(entry, "prompt_excerpt_redacted"));
-    let fingerprint = as_string(object_value(entry, "prompt_fingerprint"));
-    let char_count = object_value(entry, "prompt_char_count");
-    let truncated = object_value(entry, "prompt_excerpt_truncated");
+    let prompt_status = entry.get("prompt_capture_status");
+    let excerpt = entry
+        .get("prompt_excerpt_redacted")
+        .and_then(JsonValue::as_string);
+    let fingerprint = entry
+        .get("prompt_fingerprint")
+        .and_then(JsonValue::as_string);
+    let char_count = entry.get("prompt_char_count");
+    let truncated = entry.get("prompt_excerpt_truncated");
 
     if !PROMPT_CAPTURE_STATUSES
         .iter()
@@ -729,9 +717,10 @@ fn behavior_prompt_findings(label: &str, entry: &JsonObject) -> Vec<Finding> {
         ));
     }
 
-    if let Some(cause) = object_value(entry, "prompt_capture_reason") {
+    if let Some(cause) = entry.get("prompt_capture_reason") {
         if !matches!(cause, JsonValue::Null)
-            && !as_string(Some(cause))
+            && !cause
+                .as_string()
                 .is_some_and(|cause| regex_fullmatch(&PROMPT_CAPTURE_CAUSE_RE, cause))
         {
             findings.push(finding(
@@ -745,10 +734,10 @@ fn behavior_prompt_findings(label: &str, entry: &JsonObject) -> Vec<Finding> {
 }
 
 fn behavior_event_findings(label: &str, entry: &JsonObject) -> Vec<Finding> {
-    if !string_equals(object_value(entry, "schema"), BEHAVIOR_EVENT_SCHEMA) {
+    if !string_equals(entry.get("schema"), BEHAVIOR_EVENT_SCHEMA) {
         if BEHAVIOR_HINT_FIELDS
             .iter()
-            .any(|field| object_has_field(entry, field))
+            .any(|field| entry.get(field).is_some())
         {
             return vec![finding("behavior_event", label, "legacy-behavior-schema")];
         }
@@ -796,7 +785,11 @@ fn parse_hook_line(
     };
     let mut findings = Vec::new();
     for field in required_fields {
-        if !as_string(object_value(&entry, field)).is_some_and(string_is_nonempty) {
+        if !entry
+            .get(field)
+            .and_then(JsonValue::as_string)
+            .is_some_and(string_is_nonempty)
+        {
             findings.push(finding(
                 "hook_jsonl",
                 &label,
@@ -806,13 +799,13 @@ fn parse_hook_line(
     }
     let legacy_missing_namespace = usize::from(
         namespaced
-            && !matches!(
-                object_value(&entry, "hook_log_namespace"),
-                Some(JsonValue::String(_))
-            ),
+            && entry
+                .get("hook_log_namespace")
+                .and_then(JsonValue::as_string)
+                .is_none(),
     );
     findings.extend(behavior_event_findings(&label, &entry));
-    let run_id = match object_value(&entry, "hook_run_id") {
+    let run_id = match entry.get("hook_run_id") {
         Some(JsonValue::String(run_id)) => run_id.0.clone(),
         _ => Vec::new(),
     };
