@@ -39,7 +39,7 @@ Use local instructions and reuse verified facts.
 
 ## Mathematical questions
 
-Read the installed `computational-optimization/SKILL.md` with the definitions, including for short questions about equalities. Show the calculation before judging the claim. When a bound compares a candidate with an optimum, derive when equality is forced, for example by expanding squared error around a projection. For a counterexample, verify every premise and show the values that contradict the claim.
+Read the installed `computational-optimization/SKILL.md` with the definitions, including for short questions about equalities. Show the calculation before judging the claim. When a bound compares a candidate with an optimum, derive when equality is forced, for example by expanding squared error around a projection. For a counterexample, start from a valid instance and show what can change while all the premises still hold.
 
 ## Final answer
 

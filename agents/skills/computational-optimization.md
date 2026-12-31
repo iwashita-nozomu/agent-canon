@@ -18,7 +18,7 @@ downstream implementation ../../.codex/personal/skills/computational-optimizatio
 
 Identify the independent inputs and substitute definitions. Look for known structure. For example, [conditional expectation is a least-squares projection](https://web.stanford.edu/~montanar/TEACHING/Stat310B/NOTES/amir_notes.pdf#page=167). Use iterated expectation for nested information and residual orthogonality for squared-error comparisons. If a sum or expectation of nonnegative terms vanishes, examine each term on the support. Distinguish necessity from sufficiency and cite the result used.
 
-Build counterexamples from admissible independent inputs. Compute dependent quantities by definition and show which values satisfy the premises and violate the conclusion. If the example instead confirms the claim, revisit the derivation. Justify natural exclusions independently and agree on new premises before changing the model. Give shared derivations once. Use [formal proof](../../documents/tools/formal_proof.md#proof-evidence-contract) for checker-backed claims.
+Vary independent inputs and recompute dependent quantities. For instance, a permutation can preserve a total while changing individual values. Substitute the result into every premise and show the discrepancy in the claimed relation. If the constraints force agreement, use that fact in the proof. Justify natural exclusions independently and agree on new premises before changing the model. Give shared derivations once. Use [formal proof](../../documents/tools/formal_proof.md#proof-evidence-contract) for checker-backed claims.
 
 ## Method choice
 
