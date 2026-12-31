@@ -19,7 +19,6 @@ use std::fs::{self, File};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
-use std::sync::atomic::{AtomicU64, Ordering};
 use tar::{Archive as TarArchive, Builder as TarBuilder, EntryType, Header as TarHeader};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, DateTime, System as ZipSystem, ZipArchive, ZipWriter};
@@ -27,31 +26,15 @@ use zip::{CompressionMethod, DateTime, System as ZipSystem, ZipArchive, ZipWrite
 const NATIVE: &str = env!("CARGO_BIN_EXE_agent-canon");
 const TARGET: &str = "x86_64-unknown-linux-gnu";
 
-static NEXT_FIXTURE: AtomicU64 = AtomicU64::new(0);
-
-struct TemporaryDirectory(PathBuf);
-
-impl TemporaryDirectory {
-    fn new(label: &str) -> Self {
-        let id = NEXT_FIXTURE.fetch_add(1, Ordering::Relaxed);
-        let path = std::env::temp_dir().join(format!(
-            "agent-canon-native-release-{}-{label}-{id}",
+fn temporary_directory(label: &str) -> tempfile::TempDir {
+    let parent = fs::canonicalize(std::env::temp_dir()).expect("canonicalize temporary parent");
+    tempfile::Builder::new()
+        .prefix(&format!(
+            "agent-canon-native-release-{}-{label}-",
             std::process::id()
-        ));
-        fs::create_dir_all(&path).expect("create release test directory");
-        let path = fs::canonicalize(path).expect("resolve physical release test directory");
-        Self(path)
-    }
-
-    fn path(&self) -> &Path {
-        &self.0
-    }
-}
-
-impl Drop for TemporaryDirectory {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
+        ))
+        .tempdir_in(parent)
+        .expect("create release test directory")
 }
 
 fn write(root: &Path, relative: &str, bytes: &[u8]) {
@@ -112,7 +95,7 @@ fn source_fixture(root: &Path) -> PathBuf {
 }
 
 struct NativeReleaseFixture {
-    _temporary: TemporaryDirectory,
+    _temporary: tempfile::TempDir,
     source: PathBuf,
     runtime: PathBuf,
     packages: PathBuf,
@@ -120,7 +103,7 @@ struct NativeReleaseFixture {
 }
 
 fn fixture(label: &str) -> NativeReleaseFixture {
-    let temporary = TemporaryDirectory::new(label);
+    let temporary = temporary_directory(label);
     let source = source_fixture(temporary.path());
     let runtime = temporary.path().join("runtime");
     fs::create_dir_all(&runtime).expect("create runtime fixture");
@@ -353,6 +336,19 @@ fn rewrite_archives(
     }
 }
 
+fn rewrite_source_identity(fixture: &NativeReleaseFixture) {
+    rewrite_archives(fixture, &["tar.gz", "zip"], |_, payload| {
+        let path = "share/agent-canon/provenance.json";
+        let mut provenance: Value =
+            serde_json::from_slice(payload.get(path).expect("package provenance"))
+                .expect("provenance JSON");
+        provenance["source_commit"] = Value::String("0".repeat(40));
+        let mut bytes = serde_json::to_vec_pretty(&provenance).expect("serialize provenance");
+        bytes.push(b'\n');
+        payload.insert(path.to_owned(), bytes);
+    });
+}
+
 fn cli_native_version(source: &Path, reference: &str) -> String {
     let output = Command::new(NATIVE)
         .args([
@@ -376,7 +372,7 @@ fn cli_native_version(source: &Path, reference: &str) -> String {
 
 #[test]
 fn prepare_cli_uses_the_checked_out_source_and_writes_workflow_outputs() {
-    let temporary = TemporaryDirectory::new("prepare-cli");
+    let temporary = temporary_directory("prepare-cli");
     let source = source_fixture(temporary.path());
     let github_output = temporary.path().join("github-output");
     fs::write(&github_output, b"").unwrap();
@@ -623,74 +619,46 @@ fn native_archives_bind_all_files_to_the_requested_source() {
 }
 
 #[test]
-fn unreadable_archive_is_rejected() {
-    let fixture = fixture("unreadable-archive");
-    let path = fixture
-        .packages
-        .join(format!("agent-canon-0.1.0-{TARGET}.tar.gz"));
-    fs::write(path, b"not a gzip archive").unwrap();
-    let output = verify(&fixture, &[TARGET]);
-    assert!(!output.status.success());
-    assert!(String::from_utf8_lossy(&output.stderr).contains("native archive is unreadable"));
-}
-
-#[test]
-fn self_consistent_wrong_source_identity_is_rejected() {
-    let fixture = fixture("wrong-source");
-    rewrite_archives(&fixture, &["tar.gz", "zip"], |_, payload| {
-        let mut provenance: Value =
-            serde_json::from_slice(payload.get("share/agent-canon/provenance.json").unwrap())
-                .unwrap();
-        provenance["source_commit"] = Value::String("0".repeat(40));
-        let mut bytes = serde_json::to_vec_pretty(&provenance).unwrap();
-        bytes.push(b'\n');
-        payload.insert("share/agent-canon/provenance.json".to_owned(), bytes);
-    });
-    let output = verify(&fixture, &[TARGET]);
-    assert!(!output.status.success());
-    assert!(String::from_utf8_lossy(&output.stderr).contains("source identity differs"));
-}
-
-#[test]
-fn self_consistent_different_archive_payloads_are_rejected() {
-    let fixture = fixture("different-formats");
-    rewrite_archives(&fixture, &["zip"], |_, payload| {
-        payload.insert("bin/agent-canon".to_owned(), b"another binary".to_vec());
-    });
-    let output = verify(&fixture, &[TARGET]);
-    assert!(!output.status.success());
-    assert!(String::from_utf8_lossy(&output.stderr).contains("formats contain different payloads"));
-}
-
-#[test]
-fn native_archive_file_set_rejects_missing_targets_and_extra_artifacts() {
-    let fixture = fixture("file-set");
-    let missing = verify(&fixture, &[TARGET, "aarch64-unknown-linux-gnu"]);
-    assert!(!missing.status.success());
-    assert!(String::from_utf8_lossy(&missing.stderr).contains("file set differs"));
-    fs::write(fixture.packages.join("unexpected.txt"), b"extra").unwrap();
-    let extra = verify(&fixture, &[TARGET]);
-    assert!(!extra.status.success());
-    assert!(String::from_utf8_lossy(&extra.stderr).contains("file set differs"));
+fn native_verification_rejects_invalid_archives_and_file_sets() {
+    for (case, expected_error) in [
+        ("unreadable-archive", "native archive is unreadable"),
+        ("wrong-source", "source identity differs"),
+        ("different-formats", "formats contain different payloads"),
+        ("missing-target", "file set differs"),
+        ("extra-artifact", "file set differs"),
+    ] {
+        let fixture = fixture(case);
+        let mut targets = vec![TARGET];
+        match case {
+            "unreadable-archive" => {
+                let path = fixture
+                    .packages
+                    .join(format!("agent-canon-0.1.0-{TARGET}.tar.gz"));
+                fs::write(path, b"not a gzip archive").unwrap();
+            }
+            "wrong-source" => rewrite_source_identity(&fixture),
+            "different-formats" => {
+                rewrite_archives(&fixture, &["zip"], |_, payload| {
+                    payload.insert("bin/agent-canon".to_owned(), b"another binary".to_vec());
+                });
+            }
+            "missing-target" => targets.push("aarch64-unknown-linux-gnu"),
+            "extra-artifact" => {
+                fs::write(fixture.packages.join("unexpected.txt"), b"extra").unwrap();
+            }
+            _ => unreachable!("case comes from the table"),
+        }
+        let output = verify(&fixture, &targets);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(!output.status.success(), "{case}: {stderr}");
+        assert!(stderr.contains(expected_error), "{case}: {stderr}");
+    }
 }
 
 #[test]
 fn release_verification_failure_precedes_remote_writes() {
     let fixture = fixture("release-before-write");
-    rewrite_archives(&fixture, &["tar.gz", "zip"], |_, payload| {
-        let mut provenance: Value =
-            serde_json::from_slice(payload.get("share/agent-canon/provenance.json").unwrap())
-                .unwrap();
-        provenance["source_commit"] = Value::String("0".repeat(40));
-        payload.insert(
-            "share/agent-canon/provenance.json".to_owned(),
-            serde_json::to_vec_pretty(&provenance).unwrap(),
-        );
-        payload
-            .get_mut("share/agent-canon/provenance.json")
-            .unwrap()
-            .push(b'\n');
-    });
+    rewrite_source_identity(&fixture);
     let mut github = FakeGitHub::default();
     let error = publish(&fixture, &mut github, false).unwrap_err();
     assert!(error.to_string().contains("source identity differs"));
@@ -911,7 +879,7 @@ fn commit_file(root: &Path, name: &str, bytes: &[u8]) -> String {
 
 #[test]
 fn every_first_parent_main_update_receives_a_stable_distinct_patch() {
-    let temporary = TemporaryDirectory::new("version-patches");
+    let temporary = temporary_directory("version-patches");
     let source = source_fixture(temporary.path());
     git(&source, &["tag", "v0.1.0"]);
     let first = commit_file(&source, "README.md", b"small documentation fix\n");
@@ -926,8 +894,9 @@ fn every_first_parent_main_update_receives_a_stable_distinct_patch() {
 
 #[test]
 fn a_new_cargo_baseline_works_before_its_first_release_tag() {
-    let temporary = TemporaryDirectory::new("version-baseline");
+    let temporary = temporary_directory("version-baseline");
     let source = source_fixture(temporary.path());
+    assert_eq!(cli_native_version(&source, "HEAD"), "0.1.0");
     git(&source, &["tag", "v0.1.0"]);
     let manifest = "tools/runtime/dispatch/agent-canon/Cargo.toml";
     let first = commit_file(
@@ -944,7 +913,7 @@ fn a_new_cargo_baseline_works_before_its_first_release_tag() {
 
 #[test]
 fn an_unmerged_topic_cannot_consume_a_main_release_version() {
-    let temporary = TemporaryDirectory::new("unmerged-topic");
+    let temporary = temporary_directory("unmerged-topic");
     let source = source_fixture(temporary.path());
     git(&source, &["tag", "v0.1.0"]);
     git(&source, &["switch", "-c", "unmerged"]);
@@ -958,7 +927,7 @@ fn an_unmerged_topic_cannot_consume_a_main_release_version() {
 
 #[test]
 fn topic_commits_count_as_one_main_merge() {
-    let temporary = TemporaryDirectory::new("topic-merge");
+    let temporary = temporary_directory("topic-merge");
     let source = source_fixture(temporary.path());
     let main = git(&source, &["branch", "--show-current"]);
     git(&source, &["tag", "v0.1.0"]);

@@ -105,28 +105,6 @@ fn fixture() -> (tempfile::TempDir, PathBuf, PathBuf, PathBuf, PathBuf) {
 }
 
 #[test]
-fn native_cli_exposes_all_archive_subcommands() {
-    let output = Command::new(NATIVE)
-        .args(["runtime-log-archive-git", "--help"])
-        .output()
-        .unwrap();
-    assert!(output.status.success());
-    let help = String::from_utf8_lossy(&output.stdout);
-    for command in [
-        "repo-key",
-        "ensure",
-        "status",
-        "check-clean",
-        "archive-eval",
-        "archive-agent-report",
-        "push",
-        "sync",
-    ] {
-        assert!(help.contains(command), "missing {command} in {help}");
-    }
-}
-
-#[test]
 fn archive_retention_reports_and_eval_publication_preserve_contracts() {
     let (temporary, source, canon, archive, runtime) = fixture();
     let remote = bare_archive_remote(temporary.path());
@@ -368,6 +346,16 @@ fn sync_publishes_to_the_selected_local_archive_branch_and_reads_back_clean_stat
         String::from_utf8_lossy(&ensure.stdout)
     );
     assert!(String::from_utf8_lossy(&ensure.stdout).contains("RUNTIME_LOG_ARCHIVE_ENSURE=pass"));
+
+    let push = archive_command(
+        &source,
+        &canon,
+        &archive,
+        &runtime,
+        remote.to_str().unwrap(),
+        &["push"],
+    );
+    assert!(push.status.success(), "{push:?}");
 
     let sync = archive_command(
         &source,

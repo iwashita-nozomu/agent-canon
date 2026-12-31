@@ -1,6 +1,6 @@
-# Role view の検証
+# Role view validation
 
-[role 生成テスト](../../agent_tools/test_evaluate_codex_agent_roles.py) は、役割ごとの
-モデルと推論設定を [モデル台帳](../../../agents/model_profiles.toml)、登録情報を
-[Codex 設定](../../../.codex/config.toml) と照合します。権限や返却範囲の契約は
-別に検証します。role 数やモデル名のスナップショットは保持しません。
+`test_evaluate_codex_agent_roles.py` keeps the public evaluator route and checks its
+read-only policy handling. `test_model_profile_registry.py` checks role-view generation,
+source-file preservation, readback, and drift rejection. These tests avoid pinning the
+per-role model roster or generated prompt text.

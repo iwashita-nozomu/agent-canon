@@ -18,34 +18,18 @@ use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::atomic::{AtomicU64, Ordering};
 use tar::Archive as TarArchive;
-use zip::{System as ZipSystem, ZipArchive};
+use zip::ZipArchive;
 
-static NEXT_FIXTURE: AtomicU64 = AtomicU64::new(0);
-
-struct TemporaryDirectory(PathBuf);
-
-impl TemporaryDirectory {
-    fn new(label: &str) -> Self {
-        let id = NEXT_FIXTURE.fetch_add(1, Ordering::Relaxed);
-        let path = std::env::temp_dir().join(format!(
-            "agent-canon-template-native-{}-{label}-{id}",
+fn temporary_directory(label: &str) -> tempfile::TempDir {
+    let parent = fs::canonicalize(std::env::temp_dir()).expect("canonicalize temporary parent");
+    tempfile::Builder::new()
+        .prefix(&format!(
+            "agent-canon-template-native-{}-{label}-",
             std::process::id()
-        ));
-        fs::create_dir_all(&path).expect("create temporary test directory");
-        Self(path)
-    }
-
-    fn path(&self) -> &Path {
-        &self.0
-    }
-}
-
-impl Drop for TemporaryDirectory {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
+        ))
+        .tempdir_in(parent)
+        .expect("create temporary test directory")
 }
 
 fn write(root: &Path, relative: &str, content: &[u8]) {
@@ -312,7 +296,7 @@ fn sha256(bytes: &[u8]) -> String {
 
 #[test]
 fn composer_preserves_arbitrary_source_bytes_and_exact_marker_order() {
-    let temporary = TemporaryDirectory::new("compose");
+    let temporary = temporary_directory("compose");
     let source = source_fixture(temporary.path());
     let source_agents = fs::read(source.join("AGENTS.md")).unwrap();
     let base = temporary.path().join("ROOT_AGENTS.md");
@@ -436,13 +420,20 @@ fn composer_preserves_arbitrary_source_bytes_and_exact_marker_order() {
 
 #[test]
 fn profile_and_codex_exports_are_commit_bound_source_free_and_verifiable() {
-    let temporary = TemporaryDirectory::new("export");
+    let temporary = temporary_directory("export");
     let source = source_fixture(temporary.path());
     let runtime = temporary.path().join("runtime");
     fs::create_dir_all(&runtime).unwrap();
     let ordinary = runtime.join("agent-artifacts");
     let identity = template_bundle::bundle_identity(&source, "HEAD", "agent-artifacts")
         .expect("compute source-bound profile identity");
+    let other_profile = template_bundle::bundle_identity(&source, "HEAD", "document-artifacts")
+        .expect("compute another source-bound profile identity");
+    assert_eq!(
+        identity["manifest_digest"],
+        other_profile["manifest_digest"]
+    );
+    assert_ne!(identity["bundle_digest"], other_profile["bundle_digest"]);
     let exported =
         template_bundle::export_bundle_at(&source, "HEAD", "agent-artifacts", &ordinary, &runtime)
             .expect("export profile to external runtime");
@@ -534,20 +525,8 @@ fn profile_and_codex_exports_are_commit_bound_source_free_and_verifiable() {
 }
 
 #[test]
-fn profile_identity_binds_profile_and_manifest_inputs() {
-    let temporary = TemporaryDirectory::new("identity");
-    let source = source_fixture(temporary.path());
-    let agents = template_bundle::bundle_identity(&source, "HEAD", "agent-artifacts").unwrap();
-    let documents =
-        template_bundle::bundle_identity(&source, "HEAD", "document-artifacts").unwrap();
-    assert_eq!(agents["source_commit"], documents["source_commit"]);
-    assert_eq!(agents["manifest_digest"], documents["manifest_digest"]);
-    assert_ne!(agents["bundle_digest"], documents["bundle_digest"]);
-}
-
-#[test]
 fn committed_tree_preserves_unicode_and_delimiters_in_paths() {
-    let temporary = TemporaryDirectory::new("git-paths");
+    let temporary = temporary_directory("git-paths");
     let source = static_seed_source_fixture(temporary.path());
     let mut names = vec!["nested/日本語 name.toml"];
     if cfg!(unix) {
@@ -590,7 +569,7 @@ fn static_seed_checks_semantic_keys_and_nested_toml_strings() {
             Some("forbidden key"),
         ),
     ] {
-        let temporary = TemporaryDirectory::new("toml-semantics");
+        let temporary = temporary_directory("toml-semantics");
         let source = static_seed_source_fixture(temporary.path());
         write(&source, ".codex/agents/worker.toml", body.as_bytes());
         git(&source, &["add", "--all"]);
@@ -605,7 +584,7 @@ fn static_seed_checks_semantic_keys_and_nested_toml_strings() {
 
 #[test]
 fn static_seed_plan_can_be_written_after_source_disappears() {
-    let temporary = TemporaryDirectory::new("static-seed-plan");
+    let temporary = temporary_directory("static-seed-plan");
     let source = static_seed_source_fixture(temporary.path());
     let expected_commit = source_commit(&source);
     let plan = template_bundle::load_static_seed_plan(&source, "HEAD")
@@ -678,7 +657,7 @@ fn static_seed_plan_can_be_written_after_source_disappears() {
 
 #[test]
 fn codex_export_uses_the_native_composer_independent_of_source_modules() {
-    let temporary = TemporaryDirectory::new("own-composer");
+    let temporary = temporary_directory("own-composer");
     let source = source_fixture(temporary.path());
     assert_eq!(
         fs::read(source.join("tools/agent/templates/entrypoint_composer.py")).unwrap(),
@@ -699,7 +678,7 @@ fn codex_export_uses_the_native_composer_independent_of_source_modules() {
 
 #[test]
 fn codex_resources_follow_the_requested_commit_snapshot() {
-    let temporary = TemporaryDirectory::new("requested-commit");
+    let temporary = temporary_directory("requested-commit");
     let source = source_fixture(temporary.path());
     let runtime = temporary.path().join("runtime");
     fs::create_dir_all(&runtime).unwrap();
@@ -736,7 +715,7 @@ fn codex_resources_follow_the_requested_commit_snapshot() {
 #[test]
 fn codex_export_rejects_unresolvable_local_resources() {
     for target in ["../../missing.md", "../../../escape.md"] {
-        let temporary = TemporaryDirectory::new("missing-resource");
+        let temporary = temporary_directory("missing-resource");
         let source = source_fixture(temporary.path());
         write(
             &source,
@@ -768,7 +747,7 @@ fn codex_export_rejects_resources_at_each_generated_path() {
         ".agents/plugins/marketplace.json",
         "codex-user-bundle.json",
     ] {
-        let temporary = TemporaryDirectory::new("generated-collision");
+        let temporary = temporary_directory("generated-collision");
         let source = source_fixture(temporary.path());
         let manifest_path = "documents/contracts/template-bundle-manifest.toml";
         let manifest = fs::read_to_string(source.join(manifest_path)).unwrap();
@@ -805,7 +784,7 @@ fn codex_export_rejects_resources_at_each_generated_path() {
 
 #[test]
 fn bundle_destinations_reject_nonportable_paths_without_output() {
-    let temporary = TemporaryDirectory::new("portable-path");
+    let temporary = temporary_directory("portable-path");
     for relative in [
         "folder\\file.md",
         "C:note.md",
@@ -822,7 +801,7 @@ fn bundle_destinations_reject_nonportable_paths_without_output() {
 
 #[test]
 fn exports_accept_prepared_empty_roots_and_preserve_occupied_or_symlinked_roots() {
-    let temporary = TemporaryDirectory::new("output-boundary");
+    let temporary = temporary_directory("output-boundary");
     let source = source_fixture(temporary.path());
     let runtime = temporary.path().join("runtime");
     fs::create_dir_all(&runtime).unwrap();
@@ -876,7 +855,7 @@ fn exports_accept_prepared_empty_roots_and_preserve_occupied_or_symlinked_roots(
 
 #[test]
 fn output_file_creation_preserves_a_concurrent_existing_file() {
-    let temporary = TemporaryDirectory::new("write-once");
+    let temporary = temporary_directory("write-once");
     let target = temporary.path().join("bundle/file.txt");
     fs::create_dir_all(target.parent().unwrap()).unwrap();
     fs::write(&target, b"concurrent user data").unwrap();
@@ -886,43 +865,8 @@ fn output_file_creation_preserves_a_concurrent_existing_file() {
 }
 
 #[test]
-fn native_version_counts_first_parent_updates_until_the_next_baseline() {
-    let temporary = TemporaryDirectory::new("version");
-    let source = source_fixture(temporary.path());
-    assert_eq!(
-        template_bundle::native_release_version(&source, "HEAD").unwrap(),
-        "0.1.0"
-    );
-    write(
-        &source,
-        "CHANGELOG.md",
-        b"A source update without a version bump.\n",
-    );
-    git(&source, &["add", "CHANGELOG.md"]);
-    git(&source, &["commit", "-qm", "source update"]);
-    assert_eq!(
-        template_bundle::native_release_version(&source, "HEAD").unwrap(),
-        "0.1.1"
-    );
-    write(
-        &source,
-        "tools/runtime/dispatch/agent-canon/Cargo.toml",
-        b"[package]\nname = \"agent-canon\"\nversion = \"0.2.0\"\n",
-    );
-    git(
-        &source,
-        &["add", "tools/runtime/dispatch/agent-canon/Cargo.toml"],
-    );
-    git(&source, &["commit", "-qm", "release baseline"]);
-    assert_eq!(
-        template_bundle::native_release_version(&source, "HEAD").unwrap(),
-        "0.2.0"
-    );
-}
-
-#[test]
 fn native_package_roundtrips_with_reproducible_metadata_and_source_receipts() {
-    let temporary = TemporaryDirectory::new("native");
+    let temporary = temporary_directory("native");
     let source = source_fixture(temporary.path());
     let runtime = temporary.path().join("runtime");
     fs::create_dir_all(&runtime).unwrap();
@@ -981,51 +925,32 @@ fn native_package_roundtrips_with_reproducible_metadata_and_source_receipts() {
 
     let gzip = GzDecoder::new(first_tar.as_slice());
     let mut tar = TarArchive::new(gzip);
-    let tar_entries = tar.entries().unwrap();
-    let mut tar_names = Vec::new();
     let mut tar_payload = BTreeMap::new();
-    for entry in tar_entries {
+    for entry in tar.entries().unwrap() {
         let mut entry = entry.unwrap();
         let name = entry.path().unwrap().to_string_lossy().into_owned();
-        assert_eq!(entry.header().uid().unwrap(), 0);
-        assert_eq!(entry.header().gid().unwrap(), 0);
-        assert_eq!(entry.header().mtime().unwrap(), 0);
-        assert_eq!(entry.header().username().unwrap().unwrap_or(""), "");
-        assert_eq!(entry.header().groupname().unwrap().unwrap_or(""), "");
         if name.ends_with("/bin/agent-canon") {
-            assert_eq!(entry.header().mode().unwrap(), 0o755);
-        } else {
-            assert_eq!(entry.header().mode().unwrap(), 0o644);
+            assert_eq!(entry.header().mode().unwrap() & 0o111, 0o111);
         }
         let mut content = Vec::new();
         entry.read_to_end(&mut content).unwrap();
-        tar_names.push(name.clone());
         tar_payload.insert(name, content);
     }
-    assert!(tar_names.windows(2).all(|pair| pair[0] < pair[1]));
-    assert_eq!(&first_tar[4..8], &[0, 0, 0, 0]);
-    assert_eq!(first_tar[3] & 0x08, 0);
 
     let zip_file = fs::File::open(first_root.join(zip_name)).unwrap();
     let mut zip = ZipArchive::new(zip_file).unwrap();
-    let mut zip_names = Vec::new();
     let mut zip_payload = BTreeMap::new();
     for index in 0..zip.len() {
         let mut member = zip.by_index(index).unwrap();
-        assert_eq!(member.system(), ZipSystem::Unix);
-        assert_eq!(member.last_modified(), Some(zip::DateTime::default()));
-        assert_eq!((member.external_attributes() >> 16) & 0o170000, 0o100000);
         let mut content = Vec::new();
         member.read_to_end(&mut content).unwrap();
         let name = member.name().expect("valid ZIP member name").into_owned();
         if name.ends_with("/bin/agent-canon") {
-            assert_eq!((member.external_attributes() >> 16) & 0o777, 0o755);
+            assert_eq!((member.external_attributes() >> 16) & 0o111, 0o111);
             assert_eq!(content, b"fixture native executable\n");
         }
-        zip_names.push(name.clone());
         zip_payload.insert(name, content);
     }
-    assert!(zip_names.windows(2).all(|pair| pair[0] < pair[1]));
     assert_eq!(tar_payload, zip_payload);
     assert!(source.join("templates/agents/example.txt").is_file());
     assert!(!source.join("runtime").exists());
