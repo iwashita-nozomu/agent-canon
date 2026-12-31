@@ -20,18 +20,13 @@ downstream design ./pr-processing.md dependent PR queues
 
 ## Decision Order
 
-Work back from the requested outcome to the properties it requires and
-how they depend on one another. Separate agreed constraints from assumptions
-introduced by the current approach. Test the explanation against the governing
-sources, actual use and cases that could overturn it.
+Separate the requested outcome and agreed constraints from assumptions
+of the current approach. Use the governing sources, actual use and
+counterexamples to locate the issue in the method, implementation or evaluation.
 
-Distinguish a flaw in the method from a mismatch in its implementation
-or evaluation. If a premise changes, reconsider the decisions it supported.
-Explain material changes to the plan and their effect on the requested result.
-
-Decide and act on choices within the agreed scope. Resolve factual gaps
-from available sources. Ask before changing agreed scope, results,
-guarantees or approach, explaining the consequences. Continue independent work.
+Act within scope. Explain how a change of plan affects the result. Ask
+before changing agreed scope, results, guarantees or approach and continue
+independent work.
 
 ## Owner-First Read Trace
 

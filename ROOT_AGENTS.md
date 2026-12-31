@@ -31,7 +31,13 @@ Use local instructions and reuse verified facts.
 - Treat plans as provisional. Use results, setbacks and new instructions to reassess what remains. Drop obsolete steps and reuse valid work. Revisit the method when a premise changes or the goal remains unverified, even if a local metric improves.
 - Match skills to the work as it unfolds. When you discover a new task or domain, open its installed SKILL.md and the relevant procedure before acting. Reuse guidance already in context. Adapt the steps to the goal, explicit instructions, safety and real dependencies.
 - Use the same coding conventions for implementation and review. For C++, read coding-conventions-cpp.md via code-decomposition or change-review. Resolve links relative to the file containing them.
-- Verify through the normal entry point or a derivation. Resolve checkable doubts. Give the decisive facts first, then state the conclusion they support. Distinguish a failed requirement from one awaiting evidence. Include only comparisons and caveats that affect the answer or action.
+- Verify through the normal entry point or a derivation. Resolve checkable doubts.
+
+事実の照会には、求められた情報を一度だけ答える。判断・提案・修正を伝える最終回答は、次の順で書く。
+
+**根拠**　決め手となる条件と、実際に確認した具体的な事実。
+
+**判断**　その事実から導く結論や対応と理由。条件の不適合と確認待ちを区別し、補足は判断や行動が変わる点に絞る。
 <!-- common-end -->
 
 ## Runtime Owner Map

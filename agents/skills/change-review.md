@@ -17,10 +17,8 @@ Read the requested files and diff, including in read-only sessions. Trace the
 result through callers, shared code and generated views. Compare their combined
 behavior with the full request and [applicable conventions](../../documents/conventions/README.md).
 For C++, read the [C++ coding conventions](../../documents/conventions/coding-conventions-cpp.md) alongside the [native review criteria](cpp-review.md#core-review).
-Judge the change and the cost of leaving the cause in place by their
-effects on actual callers. Tie risks to reachable failures or broken
-guarantees. Apply the same [test of necessity](refactor-loop.md#削減の判断)
-to existing and added state, branches and workarounds.
+Tie risks to reachable failures or broken guarantees. Check which
+[rules and state](refactor-loop.md#削減の判断) callers must still keep in sync after the repair.
 For numerical changes, trace [corrections and safeguards](computational-optimization.md#remove-unsupported-stabilization) to the governing equations and their domain.
 
 ## Tool findings
@@ -40,7 +38,7 @@ Check the [convention](../../documents/rule/naming.md) and real caller. Show the
 ## Review and recheck
 
 Try to overturn the first explanation from both caller and implementation or reader and evidence; use an independent source/method for material doubt. Recheck the repair and affected results, reusing unaffected evidence.
-Separate blockers from advice. Use stable `F-<n>` IDs when needed. Read-only reviewers return findings to the implementer. [Report](../internal-routines/verification-result-structuring.md#structure-before-writeout) the scope, evidence, impact and any uncertainty that changes the judgment.
+Separate blockers from advice. Use stable `F-<n>` IDs when needed. Read-only reviewers [report findings](../internal-routines/verification-result-structuring.md#structure-before-writeout) to the implementer.
 
 
 ## Optional Open Code Review delegation
