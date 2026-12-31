@@ -7,7 +7,7 @@
 // @dependency-end
 
 use super::{
-    active_source_records, candidate_body, collect_source_records, digest, emit, fail, log_root,
+    active_source_records, candidate_body, collect_source_records, sha256_hex, emit, fail, log_root,
     read_record_bytes, sensitive, source_relation_ref, storage, text, topic_slug,
     validate_source_relation, write_error, Args, Result, SourceIdentity, Store, SCHEMA,
 };
@@ -140,7 +140,7 @@ pub(super) fn collect_content_sources(store: &Store, log: &Path) -> Result<Vec<S
         let locator = wiki_current_locator(&page.page);
         sources.push(SourceRecord {
             locator,
-            content_digest: format!("sha256:{}", digest(&bytes)),
+            content_digest: format!("sha256:{}", sha256_hex(&bytes)),
             bytes,
             storage,
             source_revision: BTreeSet::from([page.revision]),
@@ -179,7 +179,7 @@ fn wiki_revision(
             "private wiki page serialization failed",
         )
     })?;
-    Ok(format!("sha256:{}", digest(&bytes)))
+    Ok(format!("sha256:{}", sha256_hex(&bytes)))
 }
 
 fn validate_wiki_page(page: &StoredWikiPage, expected_slug: &str) -> Result<()> {

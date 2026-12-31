@@ -23,6 +23,7 @@ use flate2::{Compression, GzBuilder};
 use regex::Regex;
 use serde::Serialize;
 use serde_json::{json, Value};
+use crate::sha256_hex;
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -70,12 +71,6 @@ fn bundle_error(message: impl Into<String>) -> TemplateBundleError {
     TemplateBundleError(message.into())
 }
 
-fn digest(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
-}
 
 fn valid_hex(value: &str, length: usize) -> bool {
     value.len() == length
@@ -252,7 +247,7 @@ impl GitSource {
         if document.get("profiles").and_then(Item::as_table).is_none() {
             return Err(bundle_error("template bundle profiles are missing"));
         }
-        Ok((document, digest(&raw)))
+        Ok((document, sha256_hex(&raw)))
     }
 
     fn roots(document: &DocumentMut, profile: &str) -> BundleResult<Vec<String>> {
@@ -1865,7 +1860,7 @@ fn write_profile_export(
         let files = work
             .payload
             .iter()
-            .map(|(path, content)| json!({"path": path, "sha256": digest(content)}))
+            .map(|(path, content)| json!({"path": path, "sha256": sha256_hex(content)}))
             .collect::<Vec<_>>();
         let manifest = json!({
             "schema": CODEX_USER_SCHEMA,
@@ -2397,7 +2392,7 @@ pub(crate) fn package_native_cli_at(
     );
     let mut provenance_files = payload
         .iter()
-        .map(|(path, (content, _))| json!({"path": path, "sha256": digest(content)}))
+        .map(|(path, (content, _))| json!({"path": path, "sha256": sha256_hex(content)}))
         .collect::<Vec<_>>();
     provenance_files.sort_by(|left, right| {
         left.get("path")
@@ -2421,7 +2416,7 @@ pub(crate) fn package_native_cli_at(
     );
     let sums = payload
         .iter()
-        .map(|(path, (content, _))| format!("{}  {path}\n", digest(content)))
+        .map(|(path, (content, _))| format!("{}  {path}\n", sha256_hex(content)))
         .collect::<String>();
     payload.insert(
         "share/agent-canon/SHA256SUMS".to_owned(),
@@ -2443,7 +2438,7 @@ pub(crate) fn package_native_cli_at(
         let filename = format!("{root_name}.{suffix}");
         let path = output.join(&filename);
         write_fresh_file(&path, &bytes)?;
-        let sha = digest(&bytes);
+        let sha = sha256_hex(&bytes);
         let sidecar_name = format!("{filename}.sha256");
         write_fresh_file(
             &output.join(&sidecar_name),
@@ -2674,7 +2669,7 @@ pub(crate) fn verify_native_packages(
                     .map_err(|_| bundle_error("native release metadata is unreadable"))?;
                 records.push(json!({
                     "path": name,
-                    "sha256": digest(&bytes),
+                    "sha256": sha256_hex(&bytes),
                     "size": bytes.len(),
                 }));
             }

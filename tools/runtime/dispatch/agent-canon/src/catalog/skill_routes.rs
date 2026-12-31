@@ -11,6 +11,7 @@
 // downstream implementation ../../../../../mcp/skill-distribution/src/source.rs reads allowlisted canonical Skill metadata
 // @dependency-end
 
+use super::tool_catalog::mapping_value as yaml_get;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::env;
 use std::fmt;
@@ -71,6 +72,10 @@ const TASK_ROUTE_AREAS_JSON: &str = r##"[
   {"key":"logs","label":"logs and evals","purpose":"Route hook, skill, eval, and result evidence without overwriting logs.","next_action":"route_result_evidence","commands":[],"aliases":["log_retention_decider.py","log-retention-lite","eval_trigger_router.py","eval-on-demand","evidence_compactor.py","runtime-evidence-lite"]},
   {"key":"tools","label":"tool catalog","purpose":"Keep tool lists short while preserving catalog and docs checks.","next_action":"check_tool_catalog","commands":["tools/bin/agent-canon tool-catalog"],"aliases":["tool_catalog_summarizer.py","tool-selection","retired_tool_guard.py","legacy-tool-cleanup"]}
 ]"##;
+
+static TASK_ROUTE_AREAS: LazyLock<Vec<TaskRouteArea>> = LazyLock::new(|| {
+    serde_json::from_str(TASK_ROUTE_AREAS_JSON).expect("static task route catalog is valid JSON")
+});
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 struct TaskRouteArea {
@@ -395,13 +400,6 @@ fn yaml_mapping<'a>(value: &'a Yaml, field: &str) -> Result<Vec<(String, &'a Yam
         entries.push((key.to_owned(), value));
     }
     Ok(entries)
-}
-
-fn yaml_get<'a>(value: &'a Yaml, key: &str) -> Option<&'a Yaml> {
-    value
-        .as_hash()?
-        .iter()
-        .find_map(|(candidate, item)| (candidate.as_str() == Some(key)).then_some(item))
 }
 
 fn yaml_string(value: &Yaml, field: &str) -> Result<String, String> {
@@ -907,26 +905,25 @@ pub fn capability_routes(
     let Some(records) = value.as_vec() else {
         return Err(capability_catalog_error(skill, field));
     };
-    let required = BTreeSet::from(["id", "owner", "phase", "activation", "exclusive"]);
+    let required = ["id", "owner", "phase", "activation", "exclusive"];
     let mut routes = Vec::new();
     for (index, record) in records.iter().enumerate() {
         let record_field = format!("{field}[{index}]");
         let Some(entries) = record.as_hash() else {
             return Err(capability_catalog_error(skill, &record_field));
         };
-        let keys: BTreeSet<&str> = entries.keys().filter_map(Yaml::as_str).collect();
         if entries.len() != required.len()
             || entries.keys().any(|key| key.as_str().is_none())
-            || keys != required
+            || required.iter().any(|key| yaml_get(record, key).is_none())
         {
             return Err(capability_catalog_error(skill, &record_field));
         }
-        let mut values = BTreeMap::new();
-        for key in ["id", "owner", "phase", "activation"] {
+        let mut values = [""; 4];
+        for (index, key) in ["id", "owner", "phase", "activation"].iter().enumerate() {
             let value = yaml_get(record, key).and_then(Yaml::as_str);
-            if value.is_none_or(|item| {
-                item.trim().is_empty()
-                    || !item.bytes().all(|byte| {
+            if value.is_none_or(|value| {
+                value.trim().is_empty()
+                    || !value.bytes().all(|byte| {
                         byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_'
                     })
             }) {
@@ -935,23 +932,21 @@ pub fn capability_routes(
                     &format!("{record_field}.{key}"),
                 ));
             }
-            values.insert(key, value.expect("validated string").to_owned());
+            values[index] = value.expect("validated capability string");
         }
+        let [capability_id, owner, phase, activation] = values;
         let Some(exclusive) = yaml_get(record, "exclusive").and_then(Yaml::as_bool) else {
             return Err(capability_catalog_error(
                 skill,
                 &format!("{record_field}.exclusive"),
             ));
         };
-        let raw_id = values.get("id").expect("required capability id");
-        let capability_id = capability_id_from_raw(raw_id)
-            .map_err(|_| capability_catalog_error(skill, &format!("{record_field}.id")))?;
         routes.push(CapabilityRoute {
             skill: skill.to_owned(),
-            capability_id,
-            owner: values.remove("owner").expect("validated owner"),
-            phase: values.remove("phase").expect("validated phase"),
-            activation: values.remove("activation").expect("validated activation"),
+            capability_id: capability_id.to_owned(),
+            owner: owner.to_owned(),
+            phase: phase.to_owned(),
+            activation: activation.to_owned(),
             exclusive,
         });
     }
@@ -1325,17 +1320,16 @@ fn decide_task_route_skills(
 }
 
 struct TaskRouteCatalog {
-    areas: Vec<TaskRouteArea>,
+    areas: &'static [TaskRouteArea],
     aliases: BTreeMap<String, String>,
     skill_ids: BTreeSet<String>,
 }
 
 impl TaskRouteCatalog {
     fn from_rules(rules: &[SkillRoutingRule]) -> Self {
-        let areas = serde_json::from_str::<Vec<TaskRouteArea>>(TASK_ROUTE_AREAS_JSON)
-            .expect("static task route catalog is valid JSON");
+        let areas = TASK_ROUTE_AREAS.as_slice();
         let mut aliases = BTreeMap::new();
-        for area in &areas {
+        for area in areas {
             aliases.insert(normalize_task_route_name(&area.key), area.key.clone());
             for alias in &area.aliases {
                 aliases.insert(normalize_task_route_name(alias), area.key.clone());
@@ -1731,12 +1725,11 @@ fn parse_task_route_args(args: &[String]) -> Result<Option<TaskRouteOptions>, St
         ));
     }
     if let Some(area) = &area {
-        let known = serde_json::from_str::<Vec<TaskRouteArea>>(TASK_ROUTE_AREAS_JSON)
-            .expect("static task route catalog parses")
-            .into_iter()
-            .map(|area| area.key)
-            .collect::<Vec<_>>();
-        if !known.contains(area) {
+        if !TASK_ROUTE_AREAS.iter().any(|known| known.key == *area) {
+            let known = TASK_ROUTE_AREAS
+                .iter()
+                .map(|known| known.key.as_str())
+                .collect::<Vec<_>>();
             return Err(format!(
                 "argument --area: invalid choice: '{area}' (choose from {})",
                 known
@@ -2100,7 +2093,7 @@ pub fn run_task_route(args: &[String]) -> i32 {
     }
     println!(
         "{}",
-        task_route_render_areas(&catalog.areas, &options.format)
+        task_route_render_areas(catalog.areas, &options.format)
     );
     0
 }

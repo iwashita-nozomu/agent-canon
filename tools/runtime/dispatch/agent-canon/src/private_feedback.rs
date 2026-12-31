@@ -15,7 +15,7 @@ use crate::private_feedback_records::SourceRecord;
 use crate::runtime_boundary::RuntimeDirectory;
 use regex::Regex;
 use serde_json::{json, Value};
-use sha2::{Digest, Sha256};
+use crate::sha256_hex;
 use std::collections::{BTreeMap, BTreeSet};
 use std::env;
 use std::io::{self, Read, Write};
@@ -355,9 +355,6 @@ fn parse(raw: &[String]) -> Result<Option<Args>> {
     Ok(Some(args))
 }
 
-fn digest(bytes: &[u8]) -> String {
-    format!("{:x}", Sha256::digest(bytes))
-}
 
 fn topic_slug(value: &str) -> Result<String> {
     let mut slug = String::new();
@@ -750,7 +747,7 @@ fn source_relation_ref(value: &str) -> Result<(PathBuf, String, String)> {
 fn validate_source_relation(value: &str, spool: &RuntimeDirectory, log: &Path) -> Result<String> {
     let (path, locator, content_digest) = source_relation_ref(value)?;
     let (bytes, _) = read_record_bytes(spool, log, &path)?;
-    if format!("sha256:{}", digest(&bytes)) != content_digest {
+    if format!("sha256:{}", sha256_hex(&bytes)) != content_digest {
         return Err(fail(
             "source_reference_stale",
             "source reference digest does not match the current record",
@@ -787,7 +784,7 @@ fn add(args: &Args) -> Result<()> {
     } else {
         Some(log_root(args)?)
     };
-    let hash = digest(body.as_bytes());
+    let hash = sha256_hex(body.as_bytes());
     let locator = if kind == "feedback" {
         format!("feedback/{topic}/{}.md", &hash[..16])
     } else {
@@ -1062,7 +1059,7 @@ fn read(args: &Args) -> Result<()> {
         };
         let contents = text(bytes)?;
         let body = candidate_body(&contents)?;
-        let hash = digest(body.as_bytes());
+        let hash = sha256_hex(body.as_bytes());
         if direct_feedback {
             let file_digest = relative
                 .file_stem()
@@ -1125,7 +1122,7 @@ fn use_knowledge(args: &Args) -> Result<()> {
             .ok_or_else(|| fail("knowledge_not_found", "private knowledge candidate is unavailable"))?;
         let contents = text(bytes)?;
         let body = candidate_body(&contents)?;
-        let hash = digest(body.as_bytes());
+        let hash = sha256_hex(body.as_bytes());
         let (run, task) = scope(args);
         let scope_id = if !task.is_empty() {
             format!("task:{task}")
@@ -1283,7 +1280,7 @@ fn collect_source_records(store: &Store, log: &Path) -> Result<Vec<SourceRecord>
                 let Some(bytes) = root.read_candidate(&path).map_err(storage)? else {
                     continue;
                 };
-                let content_digest = format!("sha256:{}", digest(&bytes));
+                let content_digest = format!("sha256:{}", sha256_hex(&bytes));
                 let (source_revision, source_time) = if storage_location == "archived" {
                     let (revision, timestamp) = archived_source_revision(log, &locator);
                     (
@@ -1446,7 +1443,7 @@ fn search_comparison(args: &Args) -> Result<()> {
             "status": "ok",
             "mode": "comparison",
             "backend": "memvid-core@2.0.140",
-            "query_fingerprint": format!("sha256:{}", digest(args.query.trim().as_bytes())),
+            "query_fingerprint": format!("sha256:{}", sha256_hex(args.query.trim().as_bytes())),
             "baseline": {
                 "mode": "metadata_locator",
                 "result_count": baseline.len(),
@@ -1525,7 +1522,7 @@ fn metadata_search_results(store: &Store, log: &Path, query: &str) -> Result<Vec
                     continue;
                 }
                 if let Some(bytes) = root.read(&path).map_err(storage)? {
-                    results.push(json!({"locator": locator, "content_digest": format!("sha256:{}", digest(&bytes)), "status": "spooled", "storage": location}));
+                    results.push(json!({"locator": locator, "content_digest": format!("sha256:{}", sha256_hex(&bytes)), "status": "spooled", "storage": location}));
                 }
             }
         }

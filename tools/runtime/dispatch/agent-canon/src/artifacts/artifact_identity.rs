@@ -8,7 +8,8 @@
 
 use crate::runtime_boundary::{RuntimeDirectory, RuntimeFileSnapshot};
 use serde_json::{json, Map, Value};
-use sha2::{Digest, Sha256};
+use crate::sha256_hex;
+use sha1::Digest;
 use std::collections::BTreeSet;
 use std::fmt;
 use std::fs;
@@ -230,12 +231,6 @@ pub fn canonical_body_sha256(record: &Value, hash_field: &str) -> Result<String>
     Ok(sha256_hex(&canonical_json_bytes(&Value::Object(body))?))
 }
 
-fn sha256_hex(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
-}
 
 /// Return the SHA-1 object ID Git assigns to a blob containing these exact bytes.
 pub fn git_blob_oid(data: &[u8]) -> String {

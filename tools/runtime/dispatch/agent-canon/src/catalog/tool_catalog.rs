@@ -11,7 +11,7 @@
 // downstream implementation ../../tests/catalog_native.rs native catalog behavior tests
 // @dependency-end
 
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
@@ -155,7 +155,8 @@ pub struct PublicSurfaceReport {
     pub findings: Vec<Finding>,
 }
 
-fn map_entries(value: &Yaml) -> Option<Vec<(&str, &Yaml)>> {
+/// Returns a YAML mapping only when all keys are strings.
+pub fn as_mapping(value: &Yaml) -> Option<Vec<(&str, &Yaml)>> {
     let hash = value.as_hash()?;
     let mut entries = Vec::with_capacity(hash.len());
     for (key, item) in hash {
@@ -164,25 +165,16 @@ fn map_entries(value: &Yaml) -> Option<Vec<(&str, &Yaml)>> {
     Some(entries)
 }
 
-/// Returns a YAML mapping only when all keys are strings.
-pub fn as_mapping(value: &Yaml) -> Option<Vec<(&str, &Yaml)>> {
-    map_entries(value)
-}
-
 /// Returns a YAML sequence, excluding scalar strings and mappings.
 pub fn as_sequence(value: &Yaml) -> Option<&[Yaml]> {
     value.as_vec().map(Vec::as_slice)
 }
 
-fn mapping_value<'a>(value: &'a Yaml, key: &str) -> Option<&'a Yaml> {
+pub(super) fn mapping_value<'a>(value: &'a Yaml, key: &str) -> Option<&'a Yaml> {
     value
         .as_hash()?
         .iter()
         .find_map(|(candidate, item)| (candidate.as_str() == Some(key)).then_some(item))
-}
-
-fn string_value(value: &Yaml) -> Option<&str> {
-    value.as_str()
 }
 
 fn string_list(value: Option<&Yaml>) -> Vec<String> {
@@ -203,7 +195,7 @@ fn inherited_string(entry: &Yaml, family_defaults: &Yaml, key: &str) -> Option<S
         Some(value) => Some(value),
         None => mapping_value(family_defaults, key),
     }?;
-    string_value(value).map(str::to_owned)
+    value.as_str().map(str::to_owned)
 }
 
 fn has_non_string_key(mapping: &Yaml, key: &str) -> bool {
@@ -252,7 +244,7 @@ fn load_catalog(path: &Path) -> (Option<Yaml>, Vec<Finding>) {
         ),
         Ok(mut documents) => {
             let data = documents.pop().unwrap_or(Yaml::Null);
-            if map_entries(&data).is_none() {
+            if as_mapping(&data).is_none() {
                 (
                     None,
                     vec![Finding::new(
@@ -500,7 +492,7 @@ fn check_catalog_docs(root: &Path) -> Vec<Finding> {
     findings
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 struct ToolDocEntry {
     is_mapping: bool,
     id: Option<String>,
@@ -524,33 +516,17 @@ fn tool_doc_entries(document: &DocumentMut) -> Option<Vec<ToolDocEntry>> {
         );
     }
     let array = item.as_array()?;
-    let mut result = Vec::new();
-    for value in array.iter() {
-        let Some(inline) = value.as_inline_table() else {
-            result.push(ToolDocEntry {
-                is_mapping: false,
-                id: None,
-                tool: None,
-                doc: None,
-                classification: None,
-            });
-            continue;
-        };
-        let get = |key: &str| {
-            inline
-                .get(key)
-                .and_then(|value| value.as_str())
-                .map(str::to_owned)
-        };
-        result.push(ToolDocEntry {
-            is_mapping: true,
-            id: get("id"),
-            tool: get("tool"),
-            doc: get("doc"),
-            classification: get("classification"),
-        });
-    }
-    Some(result)
+    Some(
+        array
+            .iter()
+            .map(|value| {
+                value
+                    .as_inline_table()
+                    .map(|table| tool_doc_from_table(table))
+                    .unwrap_or_default()
+            })
+            .collect(),
+    )
 }
 
 fn tool_doc_from_table(table: &dyn TableLike) -> ToolDocEntry {
@@ -647,20 +623,16 @@ fn load_tool_docs(root: &Path) -> (Vec<ToolDocEntry>, Vec<Finding>) {
 
 pub fn check_tool_docs_manifest(root: &Path, catalog_entries: &[&Yaml]) -> Vec<Finding> {
     let (doc_entries, mut findings) = load_tool_docs(root);
-    let mut catalog_by_id: Vec<(String, &Yaml)> = Vec::new();
+    let mut catalog_by_id = BTreeMap::new();
     for entry in catalog_entries {
         if let Some(id) = mapping_value(entry, "id").and_then(Yaml::as_str) {
-            if let Some(existing) = catalog_by_id.iter_mut().find(|(key, _)| key == id) {
-                existing.1 = entry;
-            } else {
-                catalog_by_id.push((id.to_owned(), entry));
-            }
+            catalog_by_id.insert(id.to_owned(), *entry);
         }
     }
     let mut seen_tools = BTreeSet::new();
     let mut seen_docs = BTreeSet::new();
     let mut documented_public_ids = BTreeSet::new();
-    let mut documented_public_tools: Vec<(String, String)> = Vec::new();
+    let mut documented_public_tools = BTreeMap::new();
     let mut documented_ids = BTreeSet::new();
     for entry in &doc_entries {
         let (Some(id), Some(tool), Some(doc)) = (&entry.id, &entry.tool, &entry.doc) else {
@@ -679,19 +651,9 @@ pub fn check_tool_docs_manifest(root: &Path, catalog_entries: &[&Yaml]) -> Vec<F
             findings.push(Finding::new("tool_docs", tool, "invalid-classification"));
         } else if entry.classification.as_deref() == Some("public") {
             documented_public_ids.insert(id.clone());
-            if let Some(existing) = documented_public_tools
-                .iter_mut()
-                .find(|(key, _)| key == id)
-            {
-                existing.1 = tool.clone();
-            } else {
-                documented_public_tools.push((id.clone(), tool.clone()));
-            }
+            documented_public_tools.insert(id.clone(), tool.clone());
         }
-        let catalog_entry = catalog_by_id
-            .iter()
-            .find(|(key, _)| key == id)
-            .map(|(_, entry)| *entry);
+        let catalog_entry = catalog_by_id.get(id).copied();
         let mut tool_identity = tool.clone();
         if Path::new(tool).extension().and_then(|value| value.to_str()) == Some("rs") {
             if let Some(catalog_entry) = catalog_entry {
@@ -743,20 +705,17 @@ pub fn check_tool_docs_manifest(root: &Path, catalog_entries: &[&Yaml]) -> Vec<F
         }
     }
     let mut catalog_public_ids = BTreeSet::new();
-    let mut all_catalog_ids = BTreeSet::new();
     for (id, entry) in &catalog_by_id {
-        all_catalog_ids.insert(id.clone());
         if mapping_value(entry, "public").and_then(Yaml::as_bool) == Some(true) {
             catalog_public_ids.insert(id.clone());
         }
     }
     for id in documented_public_ids.difference(&catalog_public_ids) {
         let tool = documented_public_tools
-            .iter()
-            .find(|(key, _)| key == id)
-            .map(|(_, tool)| tool.as_str())
+            .get(id)
+            .map(String::as_str)
             .unwrap_or("");
-        let detail = if !all_catalog_ids.contains(id) {
+        let detail = if !catalog_by_id.contains_key(id) {
             format!("missing-catalog-entry:{id}:{tool}")
         } else {
             format!("missing-public-mark:{id}:{tool}")
@@ -764,11 +723,7 @@ pub fn check_tool_docs_manifest(root: &Path, catalog_entries: &[&Yaml]) -> Vec<F
         findings.push(Finding::new("public_tools", TOOL_DOCS_PATH, detail));
     }
     for id in catalog_public_ids.difference(&documented_public_ids) {
-        let entry = catalog_by_id
-            .iter()
-            .find(|(key, _)| key == id)
-            .map(|(_, entry)| *entry)
-            .unwrap_or(&Yaml::Null);
+        let entry = catalog_by_id.get(id).copied().unwrap_or(&Yaml::Null);
         let detail = if !documented_ids.contains(id) {
             format!("missing-public-documentation:{id}:{}", entry_path(entry))
         } else {
@@ -813,7 +768,7 @@ pub fn validate_catalog(root: &Path) -> CatalogReport {
     let family_defaults = mapping_value(&data, "families")
         .cloned()
         .unwrap_or(Yaml::Null);
-    let families: BTreeSet<String> = map_entries(&family_defaults)
+    let families: BTreeSet<String> = as_mapping(&family_defaults)
         .unwrap_or_default()
         .into_iter()
         .map(|(name, _)| name.to_owned())
@@ -852,7 +807,7 @@ pub fn validate_catalog(root: &Path) -> CatalogReport {
             "missing-placement-values",
         ));
     }
-    for (family_name, family_info) in map_entries(&family_defaults).unwrap_or_default() {
+    for (family_name, family_info) in as_mapping(&family_defaults).unwrap_or_default() {
         let audience = inherited_string(family_info, &Yaml::Null, "audience");
         let placement = inherited_string(family_info, &Yaml::Null, "placement");
         if has_non_string_key(family_info, "audience") {
@@ -894,7 +849,7 @@ pub fn validate_catalog(root: &Path) -> CatalogReport {
     let mut rows = Vec::new();
     let mut ids = BTreeSet::new();
     for (index, raw_entry) in raw_entries.iter().enumerate() {
-        if map_entries(raw_entry).is_none() {
+        if as_mapping(raw_entry).is_none() {
             findings.push(Finding::new(
                 "entry",
                 CATALOG_PATH,
@@ -1174,11 +1129,9 @@ fn append_public_surface_rows(
     findings: &mut Vec<Finding>,
     path: &str,
     text: &str,
-    entries_key: &str,
-    kind: &str,
-    selector_key: Option<&str>,
-    public_only: bool,
 ) {
+    let is_tool = path == CATALOG_PATH;
+    let (entries_key, kind) = if is_tool { ("entries", "tool") } else { ("skill_families", "skill") };
     let document = match yaml_document(text) {
         Ok(document) => document,
         Err(error) => {
@@ -1203,8 +1156,8 @@ fn append_public_surface_rows(
     };
 
     for entry in yaml_sequence(mapping_value(&document, entries_key)) {
-        if map_entries(entry).is_none()
-            || (public_only && mapping_value(entry, "public").and_then(Yaml::as_bool) != Some(true))
+        if as_mapping(entry).is_none()
+            || (is_tool && mapping_value(entry, "public").and_then(Yaml::as_bool) != Some(true))
         {
             continue;
         }
@@ -1219,9 +1172,11 @@ fn append_public_surface_rows(
             ));
             continue;
         };
-        let selector = selector_key
-            .and_then(|key| mapping_value(entry, key).and_then(Yaml::as_str))
-            .unwrap_or(identifier);
+        let selector = if is_tool {
+            mapping_value(entry, "command").and_then(Yaml::as_str).unwrap_or(identifier)
+        } else {
+            identifier
+        };
         rows.push(PublicSurfaceRow::new(
             format!("{kind}:{identifier}"),
             kind,
@@ -1236,56 +1191,18 @@ fn append_public_surface_rows(
 /// Extracts canonical public CLI, tool, and skill surfaces with source spans.
 pub fn extract_public_surface(root: &Path) -> PublicSurfaceReport {
     let root = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
-    let tool_path = CATALOG_PATH;
-    let skill_path = "agents/skills/catalog.yaml";
-    let required_paths = [tool_path, skill_path];
+    let mut rows = Vec::new();
     let mut findings = Vec::new();
-    let mut texts = Vec::new();
-    for relative_path in required_paths {
-        let resolved = resolve_repo_path(&root, relative_path, None);
-        if !resolved.is_file() {
-            findings.push(Finding::new(
-                "public_surface",
-                relative_path,
-                "missing-input",
-            ));
+    for path in [CATALOG_PATH, "agents/skills/catalog.yaml"] {
+        let source = resolve_repo_path(&root, path, None);
+        if !source.is_file() {
+            findings.push(Finding::new("public_surface", path, "missing-input"));
             continue;
         }
-        match fs::read_to_string(resolved) {
-            Ok(text) => texts.push((relative_path, text)),
-            Err(_) => findings.push(Finding::new("public_surface", relative_path, "read-failed")),
+        match fs::read_to_string(source) {
+            Ok(text) => append_public_surface_rows(&mut rows, &mut findings, path, &text),
+            Err(_) => findings.push(Finding::new("public_surface", path, "read-failed")),
         }
-    }
-    let text_for = |path: &str| {
-        texts
-            .iter()
-            .find(|(candidate, _)| *candidate == path)
-            .map(|(_, text)| text.as_str())
-    };
-    let mut rows = Vec::new();
-    if let Some(text) = text_for(tool_path) {
-        append_public_surface_rows(
-            &mut rows,
-            &mut findings,
-            tool_path,
-            text,
-            "entries",
-            "tool",
-            Some("command"),
-            true,
-        );
-    }
-    if let Some(text) = text_for(skill_path) {
-        append_public_surface_rows(
-            &mut rows,
-            &mut findings,
-            skill_path,
-            text,
-            "skill_families",
-            "skill",
-            None,
-            false,
-        );
     }
     rows.sort_by(|left, right| {
         (

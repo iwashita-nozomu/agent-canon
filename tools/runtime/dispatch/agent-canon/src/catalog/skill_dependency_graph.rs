@@ -16,7 +16,7 @@ use crate::runtime_boundary::RuntimeArtifactBoundary;
 use icu_casemap::CaseMapper;
 use icu_normalizer::ComposingNormalizer;
 use serde_json::{json, Map, Value};
-use sha2::{Digest, Sha256};
+use crate::sha256_hex;
 use std::collections::BTreeMap;
 use std::env;
 use std::fs;
@@ -295,7 +295,7 @@ const IDENTIFIER_FIELDS: &[&str] = &[
 #[derive(Default)]
 struct IdentityStore {
     records: Vec<Value>,
-    by_key: BTreeMap<(String, String), Value>,
+    by_key: BTreeMap<(String, String), usize>,
     by_digest: BTreeMap<String, Vec<u8>>,
     by_payload: BTreeMap<Vec<u8>, (String, String)>,
 }
@@ -311,7 +311,8 @@ impl IdentityStore {
         let preimage = identity_preimage(&canonical_id, &canonical_kind, &normalized)?;
         let digest = sha256_hex(&preimage);
         let key = (canonical_kind.clone(), canonical_id.clone());
-        if let Some(existing) = self.by_key.get(&key) {
+        if let Some(index) = self.by_key.get(&key) {
+            let existing = &self.records[*index];
             if string_field(existing, "digest")? != digest.as_str()
                 || get(existing, "canonical_payload") != Some(&normalized)
             {
@@ -338,8 +339,8 @@ impl IdentityStore {
             "kind": canonical_kind,
             "canonical_payload": normalized,
         });
-        self.records.push(record.clone());
-        self.by_key.insert(key.clone(), record);
+        self.by_key.insert(key.clone(), self.records.len());
+        self.records.push(record);
         self.by_digest.insert(digest.clone(), preimage);
         self.by_payload
             .insert(payload_key, (canonical_kind, canonical_id));
@@ -942,9 +943,7 @@ fn digest_value(value: &Value) -> Result<String, String> {
 }
 
 fn identity_preimage(identity_id: &str, kind: &str, payload: &Value) -> Result<Vec<u8>, String> {
-    let canonical_payload = canonical_bytes(payload)?;
-    let canonical_id = normalize_identifier(identity_id);
-    let canonical_kind = normalize_identifier(kind);
+    let canonical_payload = serde_json::to_vec(payload).map_err(|error| error.to_string())?;
     let mut preimage = Vec::with_capacity(
         b"agent-canon".len()
             + GRAPH_SCHEMA.len()
@@ -956,8 +955,8 @@ fn identity_preimage(identity_id: &str, kind: &str, payload: &Value) -> Result<V
     let parts: [&[u8]; 5] = [
         b"agent-canon",
         b"skill-tool-invocation-graph.v2",
-        canonical_id.as_bytes(),
-        canonical_kind.as_bytes(),
+        identity_id.as_bytes(),
+        kind.as_bytes(),
         canonical_payload.as_slice(),
     ];
     for part in parts {
@@ -982,15 +981,6 @@ fn normalize_nfc(value: &str) -> String {
     ComposingNormalizer::new_nfc().normalize(value)
 }
 
-fn sha256_hex(bytes: &[u8]) -> String {
-    let digest = Sha256::digest(bytes);
-    let mut text = String::with_capacity(digest.len() * 2);
-    for byte in digest {
-        use std::fmt::Write as _;
-        let _ = write!(text, "{byte:02x}");
-    }
-    text
-}
 
 fn reference(record: &Value) -> Result<Value, String> {
     Ok(json!({

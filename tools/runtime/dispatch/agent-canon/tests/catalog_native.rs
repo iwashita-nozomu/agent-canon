@@ -398,17 +398,10 @@ fn distinct_native_selectors_share_one_documented_implementation() {
         r#"catalog_kind = "agent_canon_tool_docs"
 classification_values = ["public", "internal", "compat", "retired", "example"]
 
-[[tool]]
-id = "example-first"
-classification = "public"
-tool = "tools/native/example.rs"
-doc = "documents/python/example.md"
-
-[[tool]]
-id = "example-second"
-classification = "public"
-tool = "tools/native/example.rs"
-doc = "documents/cpp/example.md"
+tool = [
+    { id = "example-first", classification = "public", tool = "tools/native/example.rs", doc = "documents/python/example.md" },
+    { id = "example-second", classification = "public", tool = "tools/native/example.rs", doc = "documents/cpp/example.md" },
+]
 "#,
     );
 

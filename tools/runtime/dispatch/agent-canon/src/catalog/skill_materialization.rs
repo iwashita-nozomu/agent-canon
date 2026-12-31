@@ -6,6 +6,7 @@
 // upstream implementation ../source_mutation.rs owns exact source paths and atomic materialization
 // @dependency-end
 
+use super::tool_catalog::mapping_value;
 use super::skill_routes::{
     load_skill_route_rules, CapabilityRoute, SkillOrderConstraint, SkillRoutingRule,
     SKILL_CATALOG_PATH, SKILL_DEPENDENCY_MAP_PATH,
@@ -18,6 +19,7 @@ use icu_normalizer::ComposingNormalizer;
 use serde::ser::SerializeMap;
 use serde::{Serialize, Serializer};
 use serde_json::json;
+use crate::sha256_hex;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::fmt;
@@ -27,7 +29,7 @@ use std::path::{Component, Path, PathBuf};
 use yaml_rust2::{Yaml, YamlLoader};
 
 pub const MATERIALIZER_ID: &str = "skill_shim_materializer.v3";
-const TEMPLATE_ID: &str = "skill-runtime-shim-md-v5";
+const TEMPLATE_ID: &str = "skill-runtime-shim-md-v6";
 const SCHEMA_ID: &str = "agent_canon.skill_runtime_shim";
 const LEGACY_RECORD_SCHEMA_ID: &str = "agent_canon.skill_runtime_shim.materialization_record";
 pub const SELECTOR: &str = "skill-shim-materializer";
@@ -593,7 +595,7 @@ fn staged_readback(plan: &MaterializationPlan) -> Result<(), SkillMaterializatio
         })?;
         let name = documents
             .first()
-            .and_then(|document| get(document, "name"))
+            .and_then(|document| mapping_value(document, "name"))
             .and_then(Yaml::as_str);
         if name != Some(skill.skill.as_str()) {
             return Err(SkillMaterializationError::new(format!(
@@ -832,15 +834,10 @@ fn legacy_generated_schema_matches(candidate: &str, expected: &str) -> bool {
     let Ok(expected_yaml) = YamlLoader::load_from_str(expected_metadata) else {
         return false;
     };
-    let same_name = candidate_yaml
-        .first()
-        .and_then(|value| get(value, "name"))
-        .and_then(Yaml::as_str)
-        == expected_yaml
-            .first()
-            .and_then(|value| get(value, "name"))
-            .and_then(Yaml::as_str);
-    if !same_name {
+    let Some(name) = expected_yaml.first().and_then(|doc| mapping_value(doc, "name")).and_then(Yaml::as_str) else {
+        return false;
+    };
+    if candidate_yaml.first().and_then(|doc| mapping_value(doc, "name")).and_then(Yaml::as_str) != Some(name) {
         return false;
     }
     let adapter_body = candidate_body
@@ -851,7 +848,14 @@ fn legacy_generated_schema_matches(candidate: &str, expected: &str) -> bool {
                 .is_ok_and(|record| record["schema"] == LEGACY_RECORD_SCHEMA_ID)
         })
         .map_or(candidate_body, |(_, body)| body);
-    adapter_body == expected_body
+    if adapter_body == expected_body {
+        return true;
+    }
+    // Accept only the exact header produced by the previous renderer.
+    let old_header = format!(
+        "\n<!--\n@dependency-start\ncontract skill\nresponsibility Exposes {name} for runtime discovery.\nupstream design ../../../../agents/skills/{name}.md owner\n@dependency-end\n-->\n"
+    );
+    adapter_body.strip_prefix(&old_header) == Some(expected_body)
 }
 
 fn frontmatter_and_body(text: &str) -> Option<(&str, &str)> {
@@ -954,13 +958,6 @@ fn classify_legacy(
         "unmatched_blocks": unmatched_blocks,
         "reviewer_ref": "design:skill-runtime-shim-materialization.md#Adapter-Only--Canonical-Prose-Handling",
     }))
-}
-
-fn get<'a>(value: &'a Yaml, key: &str) -> Option<&'a Yaml> {
-    value
-        .as_hash()?
-        .iter()
-        .find_map(|(candidate, item)| (candidate.as_str() == Some(key)).then_some(item))
 }
 
 fn render_shim(
@@ -1067,27 +1064,10 @@ fn render_shim(
     let record_digest = domain_digest("agent-canon.skill-runtime-shim.record.v3", &record)?;
     let canonical_link = format!("../../../../{}", entry.canonical_doc);
     let description = json_compact(&normalize(description))?;
-    let lines = [
-        "---".to_owned(),
-        format!("name: {}", normalize(&entry.skill)),
-        format!("description: {description}"),
-        "---".to_owned(),
-        String::new(),
-        "<!--".to_owned(),
-        "@dependency-start".to_owned(),
-        "contract skill".to_owned(),
-        format!(
-            "responsibility Exposes {} for runtime discovery.",
-            entry.skill
-        ),
-        format!("upstream design {canonical_link} owner"),
-        "@dependency-end".to_owned(),
-        "-->".to_owned(),
-        String::new(),
-        format!("Read the [canonical skill]({canonical_link}) before applying it."),
-        String::new(),
-    ];
-    let rendered = lines.join("\n");
+    let rendered = format!(
+        "---\nname: {}\ndescription: {description}\n---\n\nRead the [canonical skill]({canonical_link}) before applying it.\n",
+        normalize(&entry.skill)
+    );
     if contains_absolute_locator(&rendered) {
         return Err(SkillMaterializationError::new(format!(
             "absolute_locator:{}",
@@ -1185,28 +1165,15 @@ fn domain_digest<T: Serialize>(
     hasher.update(domain.as_bytes());
     hasher.update([0]);
     hasher.update(bytes);
-    let digest = hasher.finalize();
-    Ok(hex_digest(&digest))
+    Ok(format!("{:x}", hasher.finalize()))
 }
 
 fn file_digest(path: &Path) -> Result<String, SkillMaterializationError> {
     let content = fs::read(path).map_err(io_error)?;
-    let digest = Sha256::digest(content);
-    Ok(hex_digest(&digest))
+    Ok(sha256_hex(&content))
 }
 
-fn sha256_hex(bytes: &[u8]) -> String {
-    hex_digest(&Sha256::digest(bytes))
-}
 
-fn hex_digest(bytes: &[u8]) -> String {
-    let mut text = String::with_capacity(bytes.len() * 2);
-    for byte in bytes {
-        use std::fmt::Write as _;
-        let _ = write!(text, "{byte:02x}");
-    }
-    text
-}
 
 fn json_compact<T: Serialize>(value: &T) -> Result<String, SkillMaterializationError> {
     serde_json::to_string(value)

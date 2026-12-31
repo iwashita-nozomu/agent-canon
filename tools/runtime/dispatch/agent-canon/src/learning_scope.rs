@@ -6,7 +6,7 @@
 // @dependency-end
 //! Evidence checks for scoped agent-behavior learning proposals.
 
-use sha2::{Digest, Sha256};
+use crate::sha256_hex;
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -194,12 +194,6 @@ fn decision(
     }
 }
 
-fn sha256(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
-}
 
 fn valid_reference(reference: &EvidenceReference) -> bool {
     !reference.run_id.trim().is_empty()
@@ -488,8 +482,8 @@ pub fn validate_learning_action(
             observation.level,
         );
     };
-    let retained_sha256 = sha256(before);
-    let candidate_sha256 = sha256(candidate);
+    let retained_sha256 = sha256_hex(before);
+    let candidate_sha256 = sha256_hex(candidate);
     if candidate.is_empty()
         || candidate == before
         || candidate.len() > expectation.max_candidate_bytes

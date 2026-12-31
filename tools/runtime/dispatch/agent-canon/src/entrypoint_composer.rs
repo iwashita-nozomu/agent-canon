@@ -9,7 +9,7 @@
 // downstream implementation template_tests.rs native composition oracles
 // @dependency-end
 
-use sha2::{Digest, Sha256};
+use crate::sha256_hex;
 use std::fmt;
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
@@ -60,11 +60,11 @@ pub(crate) struct Composition {
 
 impl Composition {
     pub(crate) fn base_sha256(&self) -> String {
-        digest_hex(&self.base)
+        sha256_hex(&self.base)
     }
 
     pub(crate) fn specific_sha256(&self) -> String {
-        digest_hex(&self.specific)
+        sha256_hex(&self.specific)
     }
 
     pub(crate) fn render(&self) -> Vec<u8> {
@@ -118,12 +118,6 @@ impl Composition {
     }
 }
 
-fn digest_hex(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
-}
 
 fn valid_hex(value: &str, length: usize) -> bool {
     value.len() == length
@@ -288,10 +282,10 @@ pub(crate) fn parse_marked(data: &[u8]) -> Result<Composition, ComposeError> {
     if &data[cursor..] != SPECIFIC_END {
         return Err(ComposeError::new("partial", "specific-end"));
     }
-    if digest_hex(&base) != values[1] {
+    if sha256_hex(&base) != values[1] {
         return Err(ComposeError::new("partial", "base-digest"));
     }
-    if digest_hex(&specific) != values[3] {
+    if sha256_hex(&specific) != values[3] {
         return Err(ComposeError::new("partial", "specific-digest"));
     }
     Ok(Composition {

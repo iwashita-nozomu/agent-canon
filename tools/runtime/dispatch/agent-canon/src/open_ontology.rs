@@ -16,6 +16,7 @@
 //! checked result is returned.
 
 use serde_json::{json, Value};
+use crate::sha256_hex;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::ffi::OsStr;
@@ -211,13 +212,9 @@ fn canonical_input(path: &Path, label: &str) -> Result<PathBuf, String> {
     Ok(resolved)
 }
 
-fn sha256(bytes: &[u8]) -> String {
-    let digest = Sha256::digest(bytes);
-    digest.iter().map(|byte| format!("{byte:02x}")).collect()
-}
 
 fn sha256_file(path: &Path) -> Result<String, String> {
-    read_file(path, "artifact").map(|bytes| sha256(&bytes))
+    read_file(path, "artifact").map(|bytes| sha256_hex(&bytes))
 }
 
 fn command_output(program: &OsStr, args: &[&OsStr], cwd: &Path) -> Result<Output, String> {
@@ -517,7 +514,7 @@ fn build_provider(root: &Path, runtime_root: &Path) -> Result<Provider, String> 
 }
 
 fn input_digest(path: &Path, label: &str) -> Result<String, String> {
-    read_file(path, label).map(|bytes| sha256(&bytes))
+    read_file(path, label).map(|bytes| sha256_hex(&bytes))
 }
 
 fn utf8_path(path: &Path, label: &str) -> Result<String, String> {

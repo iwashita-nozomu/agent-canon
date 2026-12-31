@@ -14,7 +14,7 @@ use crate::runtime_boundary::RuntimeDirectory;
 use memvid_core::memvid::search::max_index_payload;
 use memvid_core::types::{AclEnforcementMode, FrameStatus, VerificationStatus};
 use memvid_core::{Memvid, MemvidError, PutOptions, SearchRequest};
-use sha2::{Digest, Sha256};
+use crate::sha256_hex;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::time::Instant;
@@ -98,7 +98,7 @@ pub(crate) fn search(
     }
     if sources
         .iter()
-        .any(|source| format!("sha256:{}", sha256(&source.bytes)) != source.content_digest)
+        .any(|source| format!("sha256:{}", sha256_hex(&source.bytes)) != source.content_digest)
     {
         return Err(IndexError::new(
             "source_digest_invalid",
@@ -308,9 +308,6 @@ fn memvid_error(error: MemvidError) -> IndexError {
     }
 }
 
-fn sha256(bytes: &[u8]) -> String {
-    format!("{:x}", Sha256::digest(bytes))
-}
 
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
