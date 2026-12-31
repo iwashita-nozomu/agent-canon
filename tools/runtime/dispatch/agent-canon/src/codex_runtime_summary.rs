@@ -27,8 +27,8 @@ use crate::path_resolution::{python_glob_paths, resolve_non_strict};
 use crate::python_cli_integer;
 use crate::python_cli_options::{resolve_long_option_prefix, LongOptionError};
 use crate::python_json::{
-    canonical_json_ascii_bytes, parse_json, to_serde_json_value, JsonArray, JsonNumber, JsonObject,
-    JsonString, JsonValue,
+    canonical_json_ascii_bytes, parse_json, python_json_pretty_ascii_bytes, to_serde_json_value,
+    JsonArray, JsonNumber, JsonObject, JsonString, JsonValue,
 };
 use crate::python_text::python_strip;
 use crate::runtime_boundary::{
@@ -534,48 +534,15 @@ fn status_counts_text(counts: &BTreeMap<String, usize>, thread_count: usize) -> 
 }
 
 fn print_pretty_json(value: &JsonValue) -> Result<(), String> {
-    let serde_value = to_serde_json_value(value)?;
-    let pretty = serde_json::to_string_pretty(&serde_value)
+    // Keep rejecting values the former serde serialization could not represent.
+    to_serde_json_value(value)?;
+    let output = python_json_pretty_ascii_bytes(value)
         .map_err(|error| format!("runtime JSON serialization failed: {error}"))?;
-    let output = ensure_ascii_json(&pretty);
     let mut stdout = io::stdout().lock();
     stdout
-        .write_all(output.as_bytes())
+        .write_all(&output)
         .and_then(|()| stdout.write_all(b"\n"))
         .map_err(|error| format!("cannot write JSON summary to stdout: {error}"))
-}
-
-fn ensure_ascii_json(value: &str) -> String {
-    let mut output = String::with_capacity(value.len());
-    let mut in_string = false;
-    let mut escaped = false;
-    for character in value.chars() {
-        if in_string && character as u32 > 0x7e {
-            let codepoint = character as u32;
-            if codepoint <= 0xffff {
-                output.push_str(&format!("\\u{codepoint:04x}"));
-            } else {
-                let scalar = codepoint - 0x1_0000;
-                let high = 0xd800 + (scalar >> 10);
-                let low = 0xdc00 + (scalar & 0x3ff);
-                output.push_str(&format!("\\u{high:04x}\\u{low:04x}"));
-            }
-            continue;
-        }
-        output.push(character);
-        if in_string {
-            if escaped {
-                escaped = false;
-            } else if character == '\\' {
-                escaped = true;
-            } else if character == '"' {
-                in_string = false;
-            }
-        } else if character == '"' {
-            in_string = true;
-        }
-    }
-    output
 }
 
 fn path_display(path: &Path) -> String {

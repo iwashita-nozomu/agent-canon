@@ -149,30 +149,44 @@ impl SkillMcpServer {
             .destructive(false)
             .idempotent(true)
             .open_world(false);
+        let schema = rmcp::schemars::schema_for!(ToolOutputSchema);
+        let schema = serde_json::to_value(schema).expect("tool response schema is serializable");
+        let schema: JsonObject =
+            serde_json::from_value(schema).expect("tool response schema is a JSON object");
+        let schema = Arc::new(schema);
         for route in router.map.values_mut() {
             route.attr.annotations = Some(annotations.clone());
-            let schema = rmcp::schemars::schema_for!(ToolOutputSchema);
-            let schema =
-                serde_json::to_value(schema).expect("tool response schema is serializable");
-            let schema: JsonObject =
-                serde_json::from_value(schema).expect("tool response schema is a JSON object");
-            route.attr.output_schema = Some(Arc::new(schema));
+            route.attr.output_schema = Some(schema.clone());
         }
         Self { state, router }
     }
 
-    fn list_skills_result(&self, input: PageInput) -> CallToolResult {
-        if continuation_needs_snapshot(input.offset, input.snapshot_revision.as_deref()) {
-            return tool_error(
-                "snapshot_revision_required:continue this page with snapshotRevision",
-            );
+    fn tool_snapshot(
+        &self,
+        source_revision: Option<&str>,
+        snapshot_revision: Option<&str>,
+        offset: Option<u64>,
+        operation: &str,
+    ) -> Result<Arc<DistributionSnapshot>, CallToolResult> {
+        if continuation_needs_snapshot(offset, snapshot_revision) {
+            return Err(tool_error(format!(
+                "snapshot_revision_required:continue this {operation} with snapshotRevision"
+            )));
         }
-        let snapshot = match self.state.snapshot(
+        self.state
+            .snapshot(source_revision, snapshot_revision)
+            .map_err(tool_error)
+    }
+
+    fn list_skills_result(&self, input: PageInput) -> CallToolResult {
+        let snapshot = match self.tool_snapshot(
             input.source_revision.as_deref(),
             input.snapshot_revision.as_deref(),
+            input.offset,
+            "page",
         ) {
             Ok(snapshot) => snapshot,
-            Err(error) => return tool_error(error),
+            Err(error) => return error,
         };
         let status = self.state.status();
         let (start, end) = match page_bounds(input.offset, input.limit, snapshot.skills.len()) {
@@ -204,17 +218,14 @@ impl SkillMcpServer {
         if query.is_empty() {
             return tool_error("query_empty:provide a non-empty skill search query");
         }
-        if continuation_needs_snapshot(input.offset, input.snapshot_revision.as_deref()) {
-            return tool_error(
-                "snapshot_revision_required:continue this page with snapshotRevision",
-            );
-        }
-        let snapshot = match self.state.snapshot(
+        let snapshot = match self.tool_snapshot(
             input.source_revision.as_deref(),
             input.snapshot_revision.as_deref(),
+            input.offset,
+            "page",
         ) {
             Ok(snapshot) => snapshot,
-            Err(error) => return tool_error(error),
+            Err(error) => return error,
         };
         let status = self.state.status();
         let matches = snapshot
@@ -251,17 +262,14 @@ impl SkillMcpServer {
     }
 
     fn get_skill_result(&self, input: SkillChunkInput) -> CallToolResult {
-        if continuation_needs_snapshot(input.offset, input.snapshot_revision.as_deref()) {
-            return tool_error(
-                "snapshot_revision_required:continue this chunk with snapshotRevision",
-            );
-        }
-        let snapshot = match self.state.snapshot(
+        let snapshot = match self.tool_snapshot(
             input.source_revision.as_deref(),
             input.snapshot_revision.as_deref(),
+            input.offset,
+            "chunk",
         ) {
             Ok(snapshot) => snapshot,
-            Err(error) => return tool_error(error),
+            Err(error) => return error,
         };
         let Some(skill) = snapshot
             .skills
@@ -277,17 +285,14 @@ impl SkillMcpServer {
     }
 
     fn get_resource_result(&self, input: ResourceChunkInput) -> CallToolResult {
-        if continuation_needs_snapshot(input.offset, input.snapshot_revision.as_deref()) {
-            return tool_error(
-                "snapshot_revision_required:continue this chunk with snapshotRevision",
-            );
-        }
-        let snapshot = match self.state.snapshot(
+        let snapshot = match self.tool_snapshot(
             input.source_revision.as_deref(),
             input.snapshot_revision.as_deref(),
+            input.offset,
+            "chunk",
         ) {
             Ok(snapshot) => snapshot,
-            Err(error) => return tool_error(error),
+            Err(error) => return error,
         };
         let Some(document) = snapshot.document(&input.resource_id) else {
             return tool_error(format!("resource_not_allowlisted:{}", input.resource_id));
@@ -335,17 +340,14 @@ impl SkillMcpServer {
     }
 
     fn list_resources_result(&self, input: PageInput) -> CallToolResult {
-        if continuation_needs_snapshot(input.offset, input.snapshot_revision.as_deref()) {
-            return tool_error(
-                "snapshot_revision_required:continue this page with snapshotRevision",
-            );
-        }
-        let snapshot = match self.state.snapshot(
+        let snapshot = match self.tool_snapshot(
             input.source_revision.as_deref(),
             input.snapshot_revision.as_deref(),
+            input.offset,
+            "page",
         ) {
             Ok(snapshot) => snapshot,
-            Err(error) => return tool_error(error),
+            Err(error) => return error,
         };
         let status = self.state.status();
         let (start, end) = match page_bounds(input.offset, input.limit, snapshot.resources.len()) {
@@ -708,17 +710,14 @@ mod tests {
         resource_uri,
     };
 
+    const SNAPSHOT_REVISION: &str = "0123456789abcdef0123456789abcdef01234567.abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcd";
+
     #[test]
     fn resource_uris_bind_source_revision_and_resource_id() {
-        let snapshot_revision = format!(
-            "{}.{}",
-            "0123456789abcdef0123456789abcdef01234567",
-            "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcd"
-        );
-        let uri = resource_uri(&snapshot_revision, "resource/deadbeef");
+        let uri = resource_uri(SNAPSHOT_REVISION, "resource/deadbeef");
         assert_eq!(
             parse_resource_uri(&uri),
-            Some((snapshot_revision, "resource/deadbeef".to_owned()))
+            Some((SNAPSHOT_REVISION.to_owned(), "resource/deadbeef".to_owned()))
         );
         assert!(parse_resource_uri("agentcanon://main/skill/x").is_none());
         assert!(parse_resource_uri(
@@ -729,13 +728,8 @@ mod tests {
 
     #[test]
     fn resource_cursors_preserve_revision_and_offset() {
-        let snapshot_revision = format!(
-            "{}.{}",
-            "0123456789abcdef0123456789abcdef01234567",
-            "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcd"
-        );
-        let cursor = decode_cursor(&encode_cursor(&snapshot_revision, 50)).unwrap();
-        assert_eq!(cursor.snapshot_revision, snapshot_revision);
+        let cursor = decode_cursor(&encode_cursor(SNAPSHOT_REVISION, 50)).unwrap();
+        assert_eq!(cursor.snapshot_revision, SNAPSHOT_REVISION);
         assert_eq!(cursor.offset, 50);
     }
 

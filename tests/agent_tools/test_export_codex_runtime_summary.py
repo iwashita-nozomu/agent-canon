@@ -67,7 +67,7 @@ class ExportCodexRuntimeSummaryTest(unittest.TestCase):
         self._runtime_temp = tempfile.TemporaryDirectory()
         self._previous_runtime = os.environ.get("AGENT_CANON_RUNTIME_ROOT")
         root = Path(self._runtime_temp.name)
-        self.source = root / "project"
+        self.source = root / "project-é"
         self.canon = root / "agent-canon"
         self.source.mkdir()
         self.canon.mkdir()
@@ -110,11 +110,17 @@ class ExportCodexRuntimeSummaryTest(unittest.TestCase):
              "https://github.com/example/runtime-summary-fixture.git"], check=True
         )
         thread_id = "019e64a8-041d-7080-a5d6-09fa11cc0435"
-        args = (*self.logs(thread_id, thread_id), "--thread-id", thread_id)
+        args = (
+            *self.logs(thread_id, thread_id),
+            "--thread-id",
+            thread_id,
+            "--print-json",
+        )
         first = self.export(*args)
         second = self.export(*args)
         records = read_jsonl(reported_path(first, "CODEX_RUNTIME_SUMMARY_OUTPUT"))
         index = read_jsonl(reported_path(first, "CODEX_RUNTIME_SUMMARY_INDEX"))
+        printed, separator, _ = first.stdout.partition("CODEX_RUNTIME_SUMMARY=pass\n")
 
         self.assertIn("CODEX_RUNTIME_SUMMARY_STATUS=appended", first.stdout)
         self.assertIn("CODEX_RUNTIME_SUMMARY_INDEX_STATUS=appended", first.stdout)
@@ -125,10 +131,13 @@ class ExportCodexRuntimeSummaryTest(unittest.TestCase):
         self.assertEqual(len(records), 1)
         self.assertEqual(len(index), 1)
         record = records[0]
+        self.assertTrue(separator)
+        self.assertEqual(json.loads(printed)["schema"], "codex-runtime-summary.v1")
+        self.assertIn("\\u00e9", printed)
+        self.assertNotIn("é", printed)
         self.assertEqual(record["schema"], "codex-runtime-summary.v1")
-        self.assertEqual(record["conversation_id"], thread_id)
-        self.assertEqual(record["session_id"], thread_id)
-        self.assertEqual(record["thread_id"], thread_id)
+        for key in ("conversation_id", "session_id", "thread_id"):
+            self.assertEqual(record[key], thread_id)
         self.assertEqual(record["source_repo_key"], repo_log_key(self.source))
         self.assertEqual(record["agent_canon_git_head"], "")
         self.assertEqual(record["history"]["entry_count"], 1)
@@ -139,8 +148,8 @@ class ExportCodexRuntimeSummaryTest(unittest.TestCase):
         self.assertEqual(record["runtime"]["tool_call_counts"]["exec_command"], 1)
         self.assertNotIn("secret prompt text", json.dumps(record, sort_keys=True))
         self.assertEqual(index[0]["schema"], "codex-runtime-summary-index.v1")
-        self.assertEqual(index[0]["conversation_id"], thread_id)
-        self.assertEqual(index[0]["session_id"], thread_id)
+        for key in ("conversation_id", "session_id", "thread_id"):
+            self.assertEqual(index[0][key], thread_id)
         self.assertEqual(
             index[0]["summary_path"], f"chats/{thread_id}/summary-no-git-head.jsonl"
         )

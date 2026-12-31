@@ -23,7 +23,8 @@ use crate::eval_archive_paths::{
 use crate::prompt_capture::redact_sensitive_text;
 use crate::python_cli_options::{resolve_long_option_prefix, LongOptionError};
 use crate::python_json::{
-    parse_json, python_json_equal, JsonArray, JsonNumber, JsonObject, JsonString, JsonValue,
+    parse_json, python_json_equal, python_json_pretty_ascii_bytes, JsonArray, JsonNumber,
+    JsonObject, JsonString, JsonValue,
 };
 use crate::python_text::{is_python_whitespace, python_splitlines, python_strip};
 use crate::runtime_boundary::{RuntimeArtifactBoundary, RUNTIME_ROOT_ENV};
@@ -506,14 +507,7 @@ fn workflow_owner_findings(label: &str, entry: &JsonObject) -> Vec<Finding> {
         }
         _ => false,
     };
-    if !coherent_lists || workflow_owner_optional_mismatch(entry, owner, selected) {
-        return vec![finding(
-            "behavior_event",
-            label,
-            "workflow-owner-fields-incoherent",
-        )];
-    }
-    if [
+    let context_fields_present = [
         "workflow_context_kind",
         "workflow_context_source",
         "workflow_context_workflows",
@@ -521,7 +515,10 @@ fn workflow_owner_findings(label: &str, entry: &JsonObject) -> Vec<Finding> {
         "workflow_context_source_event",
     ]
     .iter()
-    .any(|field| workflow_value_present(object_value(entry, field)))
+    .any(|field| workflow_value_present(object_value(entry, field)));
+    if !coherent_lists
+        || workflow_owner_optional_mismatch(entry, owner, selected)
+        || context_fields_present
     {
         return vec![finding(
             "behavior_event",
@@ -1354,48 +1351,13 @@ fn family_count_lines(report: &EvalAccumulationReport) -> Vec<String> {
         .collect()
 }
 
-fn python_ascii_json(pretty_json: String) -> String {
-    let mut output = String::with_capacity(pretty_json.len());
-    let mut in_string = false;
-    let mut escaped = false;
-    for character in pretty_json.chars() {
-        if !in_string {
-            output.push(character);
-            if character == '"' {
-                in_string = true;
-            }
-            continue;
-        }
-        if escaped {
-            output.push(character);
-            escaped = false;
-        } else if character == '\\' {
-            output.push(character);
-            escaped = true;
-        } else if character == '"' {
-            output.push(character);
-            in_string = false;
-        } else if character.is_ascii() {
-            output.push(character);
-        } else {
-            let codepoint = character as u32;
-            if codepoint <= 0xffff {
-                output.push_str(&format!("\\u{codepoint:04x}"));
-            } else {
-                let adjusted = codepoint - 0x1_0000;
-                let high = 0xd800 + (adjusted >> 10);
-                let low = 0xdc00 + (adjusted & 0x3ff);
-                output.push_str(&format!("\\u{high:04x}\\u{low:04x}"));
-            }
-        }
-    }
-    output
-}
-
 fn pretty_json(value: &JsonOutput) -> String {
-    python_ascii_json(
-        serde_json::to_string_pretty(value).expect("eval accumulation JSON is serializable"),
+    let text = serde_json::to_string(value).expect("eval accumulation JSON is serializable");
+    let parsed = parse_json(&text).expect("serialized eval accumulation JSON is valid");
+    String::from_utf8(
+        python_json_pretty_ascii_bytes(&parsed).expect("eval accumulation JSON is serializable"),
     )
+    .expect("Python JSON serialization emits ASCII")
 }
 
 fn render_json(report: &EvalAccumulationReport) -> String {
