@@ -1,6 +1,6 @@
 ---
 name: computational-optimization
-description: "Verify math, losses, solvers, gradients and convergence."
+description: "Derive mathematical claims, check counterexamples, and verify losses, solvers, gradients and convergence."
 ---
 
 <!--
