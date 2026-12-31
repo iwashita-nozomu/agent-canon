@@ -35,7 +35,7 @@ git worktree add <path> <existing-branch>
 `git fetch origin <base>` と `git merge FETCH_HEAD` で行います。
 
 競合時は `git status`、`git diff`、`git ls-files --unmerged` で双方の変更を読み、意図した
-最終状態へ解消します。削除を復活させず、必要な変更は移行先へ反映します。index と作業中の
+最終状態へ解消します。意図した削除は `git rm` で保ち、必要な変更は移行先へ反映します。index と作業中の
 Git 操作を保持し、変更後は対象の diff と tree を確認します。
 
 ## 公開
@@ -50,7 +50,3 @@ push、PR 更新、local integration、remote merge は別操作です。詳細�
 worktree は `git worktree remove <path>`、独立 clone は確認した exact directory を削除します。
 Git が削除を拒否した場合は保持して中身を確認します。削除後は path と
 `git worktree list --porcelain` を読み戻します。branch の削除は checkout の回収と分けます。
-
-## 判断根拠
-
-Git の branch、worktree、index、merge state が正本です。独自 marker や receipt は要求しません。

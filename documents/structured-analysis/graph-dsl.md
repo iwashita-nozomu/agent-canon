@@ -10,83 +10,23 @@ downstream design ../prose-reasoning-graph/dsl-spec.md prose vocabulary and Merm
 
 # Graph DSL Core
 
-This is a shared vocabulary for describing graph-shaped evidence when a user
-explicitly requests a structured representation. It is not an installed
-storage, query, or validation service. Domain owners retain the meaning and
-acceptance criteria of their graphs.
-
-## Reader Map
-
-Use the object names and fields below as a compact description of sources,
-nodes, edges, and derived views. For a prose diagram, the
-[prose profile](../prose-reasoning-graph/dsl-spec.md) defines the relevant
-relations. Dependency manifests keep their semantics in
-[Dependency Manifest Design](../design/dependency-manifest-design.md).
+A structured graph represents relationships in a source. Use the [prose vocabulary](../prose-reasoning-graph/dsl-spec.md)
+for arguments and the [dependency vocabulary](../design/dependency-manifest-design.md) for prerequisites.
 
 ## Core Object Contract
 
-Every node and edge has a `layer` and `kind`. The domain owner defines their
-meaning. `payload_json` preserves adapter-specific source locations, evidence,
-and provenance.
+A node or edge has an `id`, a `layer` and a `kind`. The layer determines the meaning of the relation.
+`payload_json` carries details specific to the source or adapter.
 
-### Source Record
-
-`id`, `path`, `title`, `kind`, and `created_at` identify the source material
-used by an explicitly requested representation.
-
-### Node Record
-
-`id`, `document_id`, `layer`, `kind`, `label`, `text`, `source_start`,
-`source_end`, `confidence`, and `payload_json` describe an entity. Source spans
-use character offsets. Generated or adapter nodes may use zero offsets and
-record their basis in `payload_json`.
-
-### Edge Record
-
-`id`, `layer`, `kind`, `from_node_id`, `to_node_id`, `order_kind`,
-`confidence`, optional `evidence_node_id`, and `payload_json` describe a
-directed relation. Relation semantics remain adapter-owned.
-
-### Diagnostic Or Check Record
-
-`id`, `layer`, `target_node_id`, `target_edge_id`, `severity`, `rule`,
-`message`, and `suggested_action_json` describe a finding when an adapter
-produces one. Empty target ids mean that the finding is not attached to that
-object family.
-
-### Projection View
-
-A derived view records its profile, role, ordered member node and edge ids,
-inference basis, and authority boundary. It is output derived from source facts
-and does not replace them.
-
-### Operation Or Judgement
-
-An optional candidate operation or judgement records its kind, target ids,
-source, and `payload_json`. It describes a proposal and does not mutate source.
-
-## Layer Registry
-
-The shared prose vocabulary includes `source`, `form`, `concept`, `discourse`,
-`argument`, `evidence`, `presentation`, `projection`, `diagnostics`, and
-`edit-operation`. The dependency adapter uses `deps`. A domain may document an
-adapter namespace when its records need other layer names.
-
-## Adapter Map
-
-| Surface | Owner |
+| Record | Meaning and fields |
 | --- | --- |
-| Prose graph and Mermaid diagram | [Prose Reasoning Graph](../prose-reasoning-graph/dsl-spec.md) |
-| Dependency declarations and source review | [Dependency Manifest Design](../design/dependency-manifest-design.md) |
+| Source | `id`, `path`, `title`, `kind` and `created_at` identify the source. |
+| Node | `document_id`, `label`, `text`, `source_start`, `source_end`, `confidence`. Spans use character offsets. |
+| Edge | `from_node_id` and `to_node_id` define direction. `order_kind`, `confidence` and `evidence_node_id` qualify the relation. |
+| Diagnostic | `id`, `layer`, `target_node_id`, `target_edge_id`, `severity`, `rule`, `message`, `suggested_action_json`. |
+| Projection | A view of selected node and edge IDs in order, with the profile, role and basis for the selection. |
+| Operation or judgement | A proposal linked to target IDs, its source and the intended change. |
 
-## Validation Contract
-
-There is no shared graph checker. Each adapter validates its own source facts
-and findings. A diagram or record shape does not establish correctness,
-citation support, proof status, runtime behavior, or PR readiness.
-
-## Extension Rule
-
-Use existing fields for rendering details and adapter-specific data. Add a
-shared layer only when more than one live adapter needs the same meaning.
-Define new semantics and validation with the domain owner.
+Generated nodes can use zero offsets with their basis in `payload_json`.
+An empty target ID leaves a diagnostic unattached to that object family.
+The `deps` layer uses source declarations. Each adapter validates the evidence it represents.
