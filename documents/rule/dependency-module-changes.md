@@ -30,7 +30,7 @@ relative URLの解決はGitに任せ、必要ならsubmodule内の `git remote g
 
 ## 依存PRとconsumerへの採用
 
-1. 依存sourceの変更を選んだ場合だけ、対応Issueの作業branchで [実際のPR base](repository-topic-clone.md#base取込みと競合解消) を取り込み、変更・削除と選択した検証を終えてから、認可された依存PRを公開し実commitを確認します。
+1. 依存sourceの変更を選んだ場合だけ、対応Issueの作業branchで [実際のPR base](repository-topic-clone.md#base-取込みと競合解消) を取り込み、変更・削除と選択した検証を終えてから、認可された依存PRを公開し実commitを確認します。
 2. 公開済みのrevisionを採用するだけなら、依存作業branch・base取込み・新規PRは不要です。そのrevisionと出所を確認します。
 3. consumerがexact pinを使う場合は、採用するcommitを既存manifest・lock・gitlinkへ反映します。
    buildが読むcheckoutもその入力と照合してconsumerを検証します。通常の依存解決を使う

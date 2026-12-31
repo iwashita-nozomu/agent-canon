@@ -26,4 +26,4 @@ Issue の読込・更新は [GitHub](pr-processing.md) で行います。ソー�
 
 ## 片付け
 
-利用終了と commit、結果、ignored ファイルの保存先を確認して、[対象の checkout を片付けます](../../documents/operations/worktree-lifecycle.md)。操作後に Git で対象と残す作業を確認します。
+利用を終えた [checkout を片付けます](../../documents/operations/worktree-lifecycle.md#cleanup前の確認)。

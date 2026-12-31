@@ -321,8 +321,11 @@ fn issue_manifest_registers_scenario_fixture_cases() {
     let document = manifest.parse::<toml_edit::DocumentMut>().unwrap();
     let rows = document["eval"].as_array_of_tables().unwrap();
     let mut covered = BTreeSet::new();
+    let mut ids = BTreeSet::new();
     let fixture_coverage = source_issue_coverage(&suite());
     for row in rows {
+        let id = row["id"].as_str().unwrap();
+        assert!(ids.insert(id), "duplicate eval id {id}");
         let Some(issue) = row
             .get("source_issue")
             .and_then(toml_edit::Item::as_integer)

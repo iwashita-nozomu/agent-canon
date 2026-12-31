@@ -24,12 +24,8 @@ with the least coordination between callers.
 
 ## Type, state, and responsibility rules
 
-Apply the [existing type and ownership policy](../../documents/conventions/object-oriented-design.md).
-Keep invariant, transition, lifetime and failure ownership together. Derive an interface
-from actual caller needs and substitution guarantees; use values or functions if they suffice. Define units, normalization, equality and serialization when relevant.
+Use the [ownership policy](../../documents/conventions/object-oriented-design.md). Derive interfaces from caller needs and substitution guarantees. Prefer values or functions where they suffice.
 
 ## Boundary and composition contract
 
-Parse untrusted input at the adapter, establish its typed guarantees, and validate independently at each trust boundary. Keep effects with their owner and dependency wiring at the composition root.
-Record the changed contract and evidence in the design or existing `oop_type_design_packet`.
-Use the compiler, [Python](python-review.md) or [C++](cpp-review.md) review, and [tests](test-design.md).
+Establish typed guarantees at trust boundaries. Keep effects with their owner and wire dependencies at the composition root. For remaining risks use [C++](cpp-review.md) or [Python](python-review.md) review or [test design](test-design.md).

@@ -20,13 +20,7 @@ downstream design ./pr-processing.md dependent PR queues
 
 ## Decision Order
 
-Separate the requested outcome and agreed constraints from assumptions
-of the current approach. Use the governing sources, actual use and
-counterexamples to locate the issue in the method, implementation or evaluation.
-
-Act within scope. Explain how a change of plan affects the result. Ask
-before changing agreed scope, results, guarantees or approach and continue
-independent work.
+Distinguish the requested outcome and agreed constraints from assumptions of a particular solution. Act within scope. Ask before changing agreed scope, results, guarantees or approach. Continue independent work.
 
 ## Owner-First Read Trace
 
@@ -49,5 +43,4 @@ Return evidence and decisions that affect scope or delivery to the parent.
 
 ## Review Activation And Adjudication
 
-Use [change-review](change-review.md) to verify findings against reachable
-behavior. Add specialists for distinct questions requiring their expertise.
+Use [change review](change-review.md) for affected behavior and a specialist for a distinct open question.

@@ -17,7 +17,7 @@ Use [delivery guidance](ROOT_DELIVERY.md) for the operation the user requested.
 
 ## 6. Validation
 
-成果に応じて通常入口・完成品・導出を確認し、有効な検証結果を再利用します。AgentCanon CI は [既存の範囲](../internal-routines/static-check.md)。失敗や未確認の点は[原因](../skills/dependency-analysis.md#method)を踏まえて[残りの作業を組み直し](CODEX_IMPLEMENTATION.md#return-from-a-repair-detour)、依頼に必要な実行結果まで追跡します。
+依頼の達成を判断できる根拠を選びます。必要な成果が得られないときは[原因](../skills/dependency-analysis.md#method)を調べ、[方法を見直します](CODEX_IMPLEMENTATION.md#return-from-a-repair-detour)。AgentCanon の CI は[既存の範囲](../internal-routines/static-check.md)です。
 
 ## Completion Readiness
 

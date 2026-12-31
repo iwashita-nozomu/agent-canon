@@ -1,75 +1,27 @@
-# Change Review（変更レビュー）
+# Change Review
+
 <!--
 @dependency-start
 contract template
-responsibility Documents Change Review for this repository.
-upstream design ../../agents/canonical/ARTIFACT_PLACEMENT.md artifact placement contract
-upstream design ../../documents/design/dependency-manifest-design.md dependency review policy
+responsibility Provides a general findings-first change review form.
+upstream design ../../agents/skills/change-review.md selected review procedure
+upstream design ../../documents/conventions/REVIEW_PROCESS.md review policy
 @dependency-end
 -->
 
-- Run ID: {\{RUN_ID}}
-- Task: {\{TASK}}
-- Owner: {\{OWNER}}
+- Run ID: {{RUN_ID}}
+- Task: {{TASK}}
+- Owner: {{OWNER}}
 
-{{>reader_map}}
 {{>review_contract}}
 
-## Chunk Findings（chunk の指摘）
+## Findings
 
-| Chunk | Finding | Severity | Status | Evidence |
-| ----- | ------- | -------- | ------ | -------- |
-<!-- `blocking`, `non-blocking`, `question`, `not-applicable`, and `accepted-risk` are finding-level statuses. -->
+| Finding | Severity | Evidence | Required change or decision |
+| --- | --- | --- | --- |
 
-## Hypothesis Adjudication（仮説の判定）
+## Decision
 
-| Hypothesis | Snapshot Ref | Reachable Input / Control Path | Contract Ref | Witness / Static Proof | Adjudication | Reason Code | Evidence Ref | Follow-Up Action |
-| ---------- | ------------ | ----------------------------- | ------------ | ---------------------- | ------------ | ----------- | ------------ | ----------------- |
-
-<!-- 採否は Review Contract に従います。却下行は編集・revert・rollback・公開を許可しません。 -->
-
-## Reuse And Style Findings（reuse と style の指摘）
-
-<!-- 設計と既存のコード・命名・テスト・文書を照合します。 -->
-
-## Semantic Responsibility Candidate Review（意味的責務候補レビュー）
-
-<!-- 重複や責務の衝突は、対象文書・差分・参照元を直接確認し、判断に関係する根拠だけを記録します。 -->
-
-## Cross-Doc Coverage Review（文書横断 coverage レビュー）
-
-<!-- implementer と reviewer が 1 つの workflow branch だけに依存せず cross-cutting packet を使ったか確認します。関連する review、guardrail、migration、lifecycle docs が implementation の根拠から抜けていれば revise とします。 -->
-
-## Design-Base Implementation Review（design 起点の実装レビュー）
-
-<!-- Abstract Design Frame と Implementation Source Packet を含む active-packet の 4 entry に対して、1 つの統合 responsibility-unit diff を確認します。各変更 slice が approved design section、Design Side-Effect Map、user-request clause ID、source/reuse document または code path、test design が有効な場合だけ test-plan item に trace することを確認します。scope が最寄りの file、helper、finding ではなく approved responsibility model から来ていることを確認します。source、generated、deletion の各 record は approved artifact、clause、owner、source/reuse path、dependency order、validation evidence に trace します。duplicate parser/writer path、file 単位だけの部分完了、test-first production behavior は revise、design drift または design gap は escalate とします。 -->
-
-## Canonical Tree-Head Review（canonical tree head レビュー）
-
-<!-- diff が design で宣言した canonical implementation path だけを更新し、non-canonical design doc、copied implementation、backup file、snapshot tree、alternate truth surface が tracked tree に残らないことを確認します。parallel state があれば revise とします。 -->
-
-## Remaining Work Review（残作業レビュー）
-
-<!-- これが chunk/slice/checkpoint だけでないか、planned work unit や active clause が残っていないか確認します。implementer が内部進捗を task completion と扱う場合は revise とします。 -->
-
-## User Request Trace Review（user request trace レビュー）
-
-## Dependency Analysis（dependency analysis）
-
-<!-- 依存分析を選択した場合だけ、その既存 route の結果を参照します。通常の review に repo-wide header gate を追加しません。 -->
-
-## Revision Loop（改訂ループ）
-
-## Review Rejection Response Review（reject 応答レビュー）
-
-<!-- revise / required_change / rejected diff / requested-change の処理が user-requested clause または approved design intent を保持するか確認します。単に revert、discard、requested behavior の縮小をした場合は revise とします。revert や discard が正当なら withdrawal / supersession / owner-boundary / unsafe-replacement / escalation authority と保持した clause を記録します。 -->
-
-## Post-Review Fix Rerun Requirement（修正後 rerun 要件）
-
-<!-- decision-owning reviewer が behavior、owner/design boundary、correctness、validation、publication state を変える finding を accepted と判定した場合、updated diff に対する selected owning gate の rerun を記録します。duplicate、stylistic、already-covered、evidence-free、unreachable、stale、private/incidental、out-of-scope、unproven design-conflict hypothesis は reason_code と evidence_ref を持ちます。 -->
-
-## Follow-Up（後続対応）
-
-## Decision（判定）
-
-<!-- 採否と採用した指摘への対応を記録します。 -->
+- Outcome:
+- Accepted findings and response:
+- Follow-up:

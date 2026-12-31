@@ -14,9 +14,9 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/catalog/s
 
 ## Workflow
 
-実際の依頼と結果から、判断を誤った原因を特定します。必要な成果と判断の根拠を残し、重複や過去の一例に由来する手順は[削除・統合](refactor-loop.md#削減の判断)します。順序を指定するのは、明示された要件・安全・依存関係が順序を決める場合です。
+実際の依頼と結果を照合し、不要な動作を誘う記述を[削除・統合](refactor-loop.md#削減の判断)します。
 
-挙動の変化を評価する場合は、同じ依頼・モデル・権限で変更前後を比べます。問題が起きた例と、その制約が不要な例で実際の操作と成果物を確認します。自動選択を調べる場合はスキル名を伏せます。[汎化](research-workflow.md#selection-and-final-evaluation)や[費用](tokens.md)の主張には対応する根拠を使います。
+再評価では同条件の依頼で、判断を左右する操作と成果を比べます。自動選択を調べるときはスキル名を伏せます。[汎化](research-workflow.md#selection-and-final-evaluation)や[費用](tokens.md)を論じる場合はその根拠を示します。
 
 ## Scenario Packet
 
@@ -27,4 +27,4 @@ synthetic [native fixture tests](../../eval/definitions/README.md#reader-map).
 
 ## Candidate instruction iteration
 
-結果から新しい原因が分かったときに、該当箇所を修正します。判断を変える根拠が増えない場合は、評価方法や前提を見直します。
+再試行は、判断を変えうる原因を切り分けるときに行います。

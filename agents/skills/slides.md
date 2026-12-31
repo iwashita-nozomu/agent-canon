@@ -19,19 +19,15 @@ Create or revise a presentation in the requested editable format. This skill own
 
 ## Sources and storyboard
 
-Read the brief, audience, setting, supplied sources and template; load only what affects the deck. Reuse assets, recording template and source/figure identities. For experiment results, use [original report figures](report-writing.md#evidence-figures); if missing, prepare them at the owning experiment/report rather than redraw them in the deck. Follow [experiment report style](../../documents/experiments/experiment-report-style.md) for evidence and limitations.
-
-Use [structure planning](structure-planning.md#before-prose) only for unsettled deck order; preserve structure for bounded edits. Use the [Slot Contract](#slot-contract) per slide. Follow the [Google Slides handoff](README.md#installed-external-skill-handoffs) for native/reference decks, the local route below for new PPTX, and [$imagegen](README.md#official-system-skill-delegation) for selected bitmap assets; retain placement and evidence review.
+Use the source material and supplied template. For results, draw on the [original figures](report-writing.md#evidence-figures) and [claims](../../documents/experiments/experiment-report-style.md). Use [structure planning](structure-planning.md) to settle the order. See the [Google Slides handoff](README.md#installed-external-skill-handoffs) for native decks and [$imagegen](README.md#official-system-skill-delegation) for new bitmap assets.
 
 ## Slot Contract
 
-Use the supplied or appropriate canonical template, or set a consistent grid, hierarchy, typography and palette. Keep only needed slots. Follow registered `$theme-factory` for requested theme work; use its confirmation flow for open choices. Apply theme through the existing route; keep layout acceptance here.
-
-Give each slide one takeaway; choose graphics by the relationship shown. Place labels, units, sources and limitations beside the evidence; keep equations and references readable. Apply [Japanese revision](../internal-routines/verification-result-structuring.md#japanese-revision) before layout fitting.
+Give each slide one takeaway. Match the template or use a consistent visual hierarchy. Use [Japanese revision](../internal-routines/verification-result-structuring.md#japanese-revision) before fitting text. For a requested theme, use `$theme-factory`.
 
 ## PowerPoint authoring
 
-Use an existing editor/library and its render utilities. Preserve unaffected content and styling; shared dependencies determine review scope below. With PptxGenJS set dimensions/fonts first, keep suitable text/charts editable and their data/formula sources, preserve image aspect ratios and reuse available geometry helpers. Use [code visualization](code-visualization.md) for selected diagrams and the existing renderer for Markdown decks.
+Use the available editor and renderer. Preserve editability, source data and aspect ratios. For diagrams use [code visualization](code-visualization.md).
 
 ## PowerPoint comments
 
@@ -53,9 +49,7 @@ the requested editing scope.
 
 ## Layout review and closeout
 
-Render all new slides or the affected slides in an existing deck, including every consumer of changed masters, layouts, themes, fonts, aspect ratios or shared assets. Check overflow, overlap, font substitution, contrast, readability, image fit and visible references. Use existing checks and re-render after layout edits; retain useful evidence without a fixed screenshot count.
-
-Deliver the requested file and review results. Include authoring inputs for new decks or explicit reproducibility requests, not routine edits of an existing editable deck. Flag unrendered or unresolved layout. Link cumulative reports through [report writing](report-writing.md).
+Render the affected slides, including consumers of changed shared layouts. Fix visible defects and check the result. Deliver the requested deck and link any [report](report-writing.md).
 
 ## Upstream reuse
 

@@ -15,17 +15,7 @@ downstream implementation ../../.codex/personal/skills/code-visualization/SKILL.
 
 ## Choose a view
 
-Identify the reader's question and the source revision. Trace the relevant
-calls, state changes, data or dependencies. Match the view to the relationship:
-a sequence diagram for interactions, a state machine for transitions, a graph
-for dependencies, or a cutaway for physical assembly. Use [result figures](result-visualize.md)
-for measurements.
-
-For state transitions, label the triggering event, condition and effect.
-Show failure and recovery paths that affect the conclusion. Distinguish
-observed behavior from proposed design. Use the existing definitions for
-names, direction, units and lifecycle. For physical views, verify part
-geometry, orientation and assembly order against the source.
+Show the relationship that answers the reader's question. Trace it to the source revision and distinguish actual behavior from proposed design. Use [result figures](result-visualize.md) for measurements.
 
 ## Source Evidence Routes
 
@@ -33,13 +23,7 @@ For dependency diagrams, use [checker evidence and Graphviz](../../documents/too
 
 ### Algorithm flowcharts
 
-Trace the selected function and input factory at one revision. Map operations,
-branches, loops and public outputs to code locations or operation IDs. For JAX
-IR, use `jax.jit(fn).lower(*args).compiler_ir(dialect="stablehlo")` in the project.
-Render Mermaid in the target viewer and check the
-nodes and edges against that source. For proof overlays, cite the matching
-[theorem graph or checker evidence](../../documents/tools/formal_proof.md#proof-evidence-contract)
-and identify which operations it covers.
+Map the relevant path to the source. For JAX IR use `jax.jit(fn).lower(*args).compiler_ir(dialect="stablehlo")` in the project. Tie proof annotations to the [checked theorem](../../documents/tools/formal_proof.md#proof-evidence-contract).
 
 ## Optional providers
 
