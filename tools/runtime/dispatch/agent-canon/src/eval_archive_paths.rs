@@ -32,8 +32,6 @@ pub const HOOK_EVENT_SPOOL_DIR_ENV: &str = "AGENT_CANON_HOOK_EVENT_SPOOL_DIR";
 pub const PRIVATE_LOG_ROOT_ENV: &str = "AGENT_CANON_LOG_ROOT";
 pub const LOG_ENV_ENV: &str = "AGENT_CANON_LOG_ENV";
 pub const LOG_ARCHIVE_PARENT: &str = "archive/agent-canon-log";
-pub const CODEX_RUNTIME_CHAT_DIR_NAME: &str = "chats";
-pub const CODEX_RUNTIME_INDEX_FILE: &str = "index.jsonl";
 pub const NAMESPACE_HASH_LENGTH: usize = 8;
 pub const MAX_KEY_LENGTH: usize = 80;
 pub const GIT_COMMIT_KEY_LENGTH: usize = 12;
@@ -225,19 +223,9 @@ pub fn agent_report_archive_dir(
     Ok(log_archive_root(canon_root, runtime_root)?.join("agent-reports").join(source_key))
 }
 
-/// Derive the body and index from the same revision and repository as the record.
-pub(crate) fn summary_paths(
-    archive: &Path,
-    repository: &str,
-    thread: &str,
-    head: &str,
-) -> (PathBuf, PathBuf) {
-    let root = archive.join("codex-runtime").join(repository);
-    let body = root
-        .join(CODEX_RUNTIME_CHAT_DIR_NAME)
-        .join(safe_slug(thread))
-        .join(format!("summary-{}.jsonl", git_commit_key(head)));
-    (body, root.join(CODEX_RUNTIME_INDEX_FILE))
+/// Keep all current runtime summaries for one repository together.
+pub(crate) fn runtime_summary_path(archive: &Path, repository: &str) -> PathBuf {
+    archive.join("codex-runtime").join(repository).join("summary.jsonl")
 }
 
 /// Resolve the existing active report family for a native Eval producer.
@@ -453,15 +441,6 @@ mod source_root_tests {
         assert_eq!(
             agent_report_archive_dir(&source, &canon, Some(&runtime)).unwrap(),
             archive.join("agent-reports").join(&key)
-        );
-        let (body, index) = summary_paths(&archive, &key, "conversation-1", "");
-        assert_eq!(index, archive.join("codex-runtime").join(&key).join("index.jsonl"));
-        assert_eq!(
-            body,
-            archive
-                .join("codex-runtime")
-                .join(&key)
-                .join("chats/conversation-1/summary-no-git-head.jsonl")
         );
         assert_eq!(hook_log_file_name("SessionStart", &canon), "sessionstart-no-git-head.jsonl");
         assert_eq!(safe_slug("  Team / Project  "), "team-project");

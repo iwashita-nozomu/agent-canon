@@ -16,7 +16,7 @@
 // @dependency-end
 
 use crate::eval_archive_paths::{
-    canonical_source_root, summary_paths, HOOK_ARCHIVE_DIR_ENV, LOG_ARCHIVE_PARENT,
+    canonical_source_root, runtime_summary_path, HOOK_ARCHIVE_DIR_ENV, LOG_ARCHIVE_PARENT,
     PRIVATE_LOG_ROOT_ENV,
 };
 use crate::log_repository_identity::{
@@ -55,7 +55,6 @@ const MAX_COUNTER_ITEMS: usize = 20;
 const MAX_TURN_ITEMS: usize = 40;
 const SECONDS_PER_DAY: i64 = 24 * 60 * 60;
 const SUMMARY_ID_DIGEST_LENGTH: usize = 16;
-const INDEX_SCHEMA: &str = "codex-runtime-summary-index.v1";
 const SUMMARY_SCHEMA: &str = "codex-runtime-summary.v1";
 const CODEX_HOME_ENV: &str = "CODEX_HOME";
 const THREAD_ID_ENV: &str = "CODEX_THREAD_ID";
@@ -133,14 +132,8 @@ impl OrderedCounter {
 struct SummaryOutput {
     payload: JsonValue,
     summary_id: String,
-    recorded_at: String,
     source_repo_key: String,
-    thread_id: String,
-    history_entry_count: usize,
-    sqlite_row_count: usize,
     live_total_usage_tokens: BigInt,
-    live_turn_count: usize,
-    latest_turn_id: String,
 }
 
 struct SummaryPaths<'a> {
@@ -152,9 +145,7 @@ struct SummaryPaths<'a> {
 
 struct ExportResult {
     status: String,
-    index_status: String,
     output_path: PathBuf,
-    index_path: Option<PathBuf>,
     summary: SummaryOutput,
     history: HistorySummary,
     sqlite: SqliteSummary,
@@ -348,17 +339,10 @@ fn run_export(options: CliOptions) -> Result<i32, String> {
         println!("CODEX_RUNTIME_SUMMARY_REASON=no_threads");
         return Ok(0);
     }
-    if options.output.is_some() && thread_ids.len() > 1 {
-        println!("CODEX_RUNTIME_SUMMARY=skip");
-        println!("CODEX_RUNTIME_SUMMARY_REASON=output_requires_single_thread");
-        return Ok(2);
-    }
-
     let mut status_counts = BTreeMap::<String, usize>::new();
-    let mut index_status_counts = BTreeMap::<String, usize>::new();
+    let mut seen = HashMap::new();
     let mut summaries = Vec::with_capacity(thread_ids.len());
     let mut last_output = None;
-    let mut last_index = None;
     let mut total_history_entries = 0_usize;
     let mut total_sqlite_rows = 0_usize;
     let mut total_live_token_turns = 0_usize;
@@ -377,17 +361,14 @@ fn run_export(options: CliOptions) -> Result<i32, String> {
             recent_days.as_ref(),
             options.output.as_deref(),
             options.dry_run,
+            &mut seen,
         )?;
         *status_counts.entry(result.status.clone()).or_default() += 1;
-        *index_status_counts.entry(result.index_status.clone()).or_default() += 1;
         total_history_entries += result.history.entry_count;
         total_sqlite_rows += result.sqlite.row_count;
         total_live_token_turns += result.sqlite.token_turns.len();
         total_live_tokens += &result.summary.live_total_usage_tokens;
         last_output = Some(result.output_path.clone());
-        if let Some(path) = &result.index_path {
-            last_index = Some(path.clone());
-        }
         summaries.push(result.summary);
     }
 
@@ -412,14 +393,6 @@ fn run_export(options: CliOptions) -> Result<i32, String> {
     println!(
         "CODEX_RUNTIME_SUMMARY_OUTPUT={}",
         last_output.as_deref().map_or_else(String::new, path_display)
-    );
-    println!(
-        "CODEX_RUNTIME_SUMMARY_INDEX_STATUS={}",
-        status_counts_text(&index_status_counts, thread_ids.len())
-    );
-    println!(
-        "CODEX_RUNTIME_SUMMARY_INDEX={}",
-        last_index.as_deref().map_or_else(String::new, path_display)
     );
     println!("CODEX_RUNTIME_SUMMARY_THREADS={}", thread_ids.len());
     println!("CODEX_RUNTIME_SUMMARY_HISTORY_ENTRIES={total_history_entries}");
@@ -471,6 +444,7 @@ fn export_summary(
     recent_days: Option<&BigInt>,
     output: Option<&Path>,
     dry_run: bool,
+    seen: &mut HashMap<PathBuf, HashSet<String>>,
 ) -> Result<ExportResult, String> {
     let canon_root = paths.canon_root;
     let history_path = paths.history_path;
@@ -482,26 +456,12 @@ fn export_summary(
     let head = crate::eval_archive_paths::source_git_head(canon_root);
     let summary =
         summary_payload(paths, thread_id, &history, &sqlite, &sessions, recent_days, &head)?;
-    let (output_path, index_path) = match output {
-        Some(path) => (path.to_path_buf(), None),
-        None => {
-            let (body, index) = summary_paths(
-                &archive_root(canon_root)?,
-                &summary.source_repo_key,
-                thread_id,
-                &head,
-            );
-            (body, Some(index))
-        }
+    let output_path = match output {
+        Some(path) => path.to_path_buf(),
+        None => runtime_summary_path(&archive_root(canon_root)?, &summary.source_repo_key),
     };
-    let status = write_summary(&output_path, &summary, dry_run)?;
-    let index_status = if let Some(index_path) = index_path.as_deref() {
-        let record = summary_index_payload(&summary, &output_path, index_path)?;
-        write_summary_index(index_path, &record, &summary.summary_id, dry_run)?
-    } else {
-        "skipped-output-override".to_owned()
-    };
-    Ok(ExportResult { status, index_status, output_path, index_path, summary, history, sqlite })
+    let status = write_summary(&output_path, &summary, dry_run, seen)?;
+    Ok(ExportResult { status, output_path, summary, history, sqlite })
 }
 
 fn archive_root(canon_root: &Path) -> Result<PathBuf, String> {
@@ -596,30 +556,26 @@ fn append_parent_jsonl(path: &Path, record: &JsonValue) -> Result<(), String> {
     Ok(())
 }
 
-fn write_summary(path: &Path, summary: &SummaryOutput, dry_run: bool) -> Result<String, String> {
-    if read_existing_summary_ids(path)?.contains(&summary.summary_id) {
+fn write_summary(
+    path: &Path,
+    summary: &SummaryOutput,
+    dry_run: bool,
+    seen: &mut HashMap<PathBuf, HashSet<String>>,
+) -> Result<String, String> {
+    let ids = match seen.entry(path.to_path_buf()) {
+        std::collections::hash_map::Entry::Occupied(entry) => entry.into_mut(),
+        std::collections::hash_map::Entry::Vacant(entry) => {
+            entry.insert(read_existing_summary_ids(path)?)
+        }
+    };
+    if ids.contains(&summary.summary_id) {
         return Ok("already-present".to_owned());
     }
     if dry_run {
         return Ok("dry-run".to_owned());
     }
     append_parent_jsonl(path, &summary.payload)?;
-    Ok("appended".to_owned())
-}
-
-fn write_summary_index(
-    path: &Path,
-    record: &JsonValue,
-    summary_id: &str,
-    dry_run: bool,
-) -> Result<String, String> {
-    if read_existing_summary_ids(path)?.contains(summary_id) {
-        return Ok("already-present".to_owned());
-    }
-    if dry_run {
-        return Ok("dry-run".to_owned());
-    }
-    append_parent_jsonl(path, record)?;
+    ids.insert(summary.summary_id.clone());
     Ok("appended".to_owned())
 }
 
@@ -1343,45 +1299,5 @@ fn summary_payload(
         JsonString::from_text("summary_id"),
         JsonValue::String(JsonString::from_text(&summary_id)),
     );
-    Ok(SummaryOutput {
-        payload,
-        summary_id,
-        recorded_at,
-        source_repo_key,
-        thread_id: thread_id.to_owned(),
-        history_entry_count: history.entry_count,
-        sqlite_row_count: sqlite_summary.row_count,
-        live_total_usage_tokens,
-        live_turn_count,
-        latest_turn_id,
-    })
-}
-
-fn summary_index_payload(
-    summary: &SummaryOutput,
-    summary_path: &Path,
-    index_path: &Path,
-) -> Result<JsonValue, String> {
-    let relative_summary_path = match index_path.parent() {
-        Some(parent) => summary_path
-            .strip_prefix(parent)
-            .map(path_posix)
-            .unwrap_or_else(|_| path_posix(summary_path)),
-        None => path_posix(summary_path),
-    };
-    json_value(&json!({
-        "schema": INDEX_SCHEMA,
-        "summary_id": summary.summary_id,
-        "recorded_at": summary.recorded_at,
-        "source_repo_key": summary.source_repo_key,
-        "conversation_id": summary.thread_id,
-        "session_id": summary.thread_id,
-        "thread_id": summary.thread_id,
-        "summary_path": relative_summary_path,
-        "history_entry_count": summary.history_entry_count as u64,
-        "sqlite_row_count": summary.sqlite_row_count as u64,
-        "live_total_usage_tokens": json_big_integer(&summary.live_total_usage_tokens)?,
-        "live_turn_count": summary.live_turn_count as u64,
-        "latest_turn_id": summary.latest_turn_id,
-    }))
+    Ok(SummaryOutput { payload, summary_id, source_repo_key, live_total_usage_tokens })
 }

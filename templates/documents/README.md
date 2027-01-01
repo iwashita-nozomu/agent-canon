@@ -5,7 +5,6 @@ responsibility Documents Templates for this repository.
 upstream design ../../documents/rule/README.md document filename, placement, and language rules
 downstream implementation ./github/README.md GitHub template source and checked-in standalone target map
 downstream implementation ../experiments/_template/README.md runnable experiment topic planning contract
-downstream implementation ../experiments/_template/provenance.toml machine-readable provenance contract
 @dependency-end
 -->
 
@@ -20,7 +19,7 @@ downstream implementation ../experiments/_template/provenance.toml machine-reada
 | design document | [design-document.template.md](design-document.template.md) | Markdown | 設計の目的、責務、公開境界、判断と根拠 |
 | semantic responsibility contract | `semantic-responsibility-contract.template.toml` | TOML | run-local semantic delta、obligation、一次検証 owner、hard-edge closure |
 | README | [README.template.md](README.template.md) | Markdown | 目的、構成、責務、正本への参照 |
-| experiment topic scaffold | `../experiments/_template/` | directory + Python/Markdown/TOML | plan、resource/GPU、run/result provenance、accepted failure、reproducibility |
+| experiment topic scaffold | `../experiments/_template/` | directory + Python/Markdown/YAML | 実験の問い、実行コード、設定、結果 |
 | GitHub Issue | `github/issue/*.yml` | GitHub Issue Form YAML | observed facts、reproduction、owner、impact、options、acceptance、non-goal |
 | GitHub PR | [github/pull-request/agent_canon.md](github/pull-request/agent_canon.md) | GitHub Markdown template | essence、dependency closure、head/review/validation/artifact/cleanup evidence |
 

@@ -10,7 +10,6 @@ downstream implementation ../../templates/README.md indexes template projection 
 downstream design ./coding-conventions-python.md projects the contract into Python docstring syntax and public-surface rules
 downstream design ./coding-conventions-cpp.md projects the contract into C++ documentation syntax and native-boundary rules
 downstream implementation ../../templates/experiments/_template/run.py projects the contract into the Python code template
-downstream implementation ../../templates/experiments/_template/cases.py projects the contract into the Python module template
 downstream design ../../agents/skills/python-review.md routes explicit Docstring review and semantic projection when selected
 downstream design ../../agents/skills/cpp-review.md reviews C++ semantic projection when its changed-surface route is selected
 downstream design ../../agents/skills/oop-type-design.md selects language-neutral responsibility and type boundaries before projection

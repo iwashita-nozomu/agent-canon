@@ -16,7 +16,7 @@ Use the project route or [AgentCanon runtime](../skills/agent-canon-bootstrap.md
 
 ## Checkout and dependency identity
 
-Reuse [checkout facts](../COMMUNICATION_PROTOCOL.md#checkout-identity-readback) until checkout/revision changes. Confirm actual dependencies and adopt published pins through [their owner](../skills/dependency-module-change.md).
+Reuse [checkout facts](../COMMUNICATION_PROTOCOL.md#checkout-identity-readback) until checkout/revision changes. Record the actual dependencies through [their owner](../skills/dependency-module-change.md).
 
 ## Temporary checkout cleanup
 

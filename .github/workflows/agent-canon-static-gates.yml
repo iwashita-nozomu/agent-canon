@@ -46,20 +46,18 @@ jobs:
           before="$(git rev-parse HEAD)"
           status_before="$(git status --porcelain=v1 --untracked-files=all)"
           tree_before="$(git rev-parse 'HEAD^{tree}' | sha256sum | cut -d' ' -f1)"
-          if [[ "$before" != "$GITHUB_SHA" || -n "$status_before" ]]; then exit 1; fi
           rc=0
           "$CARGO_TARGET_DIR/release/agent-canon" evaluate-codex-agent-roles \
             --root "$source_root" --runtime-root "$spool" --run-id "$run_id" \
             --accumulate --results-dir "$spool/eval-results/codex-agent-role" \
-            >"$spool/producer-logs/01-codex-agent-role.stdout.txt" \
-            2>"$spool/producer-logs/01-codex-agent-role.stderr.txt" || rc=$?
+            >"$spool/producer-logs/01-codex-agent-role.log" 2>&1 || rc=$?
           after="$(git rev-parse HEAD)"
           status_after="$(git status --porcelain=v1 --untracked-files=all)"
           tree_after="$(git rev-parse 'HEAD^{tree}' | sha256sum | cut -d' ' -f1)"
           results="$(find "$spool/eval-results" -type f | wc -l | tr -d "[:space:]")"
           logs="$(find "$spool/producer-logs" -type f | wc -l | tr -d "[:space:]")"
           if [[ "$rc" != 0 || "$results" -le 0 || "$logs" -le 0 ||
-                "$before" != "$after" || "$tree_before" != "$tree_after" || -n "$status_after" ]]; then
+                "$before" != "$GITHUB_SHA" || "$before" != "$after" || "$tree_before" != "$tree_after" || -n "$status_before" || -n "$status_after" ]]; then
             echo "Native evaluation or source integrity check failed" >&2
             exit 1
           fi

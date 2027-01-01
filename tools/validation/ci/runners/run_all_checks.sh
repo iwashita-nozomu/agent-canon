@@ -71,7 +71,7 @@ role_status=0
 (
   umask 077
   "$checks" evaluate-codex-agent-roles "${eval_args[@]}" --run-id run-all-checks --accumulate \
-    >"$logs/01-codex-agent-role.stdout.txt" 2>"$logs/01-codex-agent-role.stderr.txt"
+    >"$logs/01-codex-agent-role.log" 2>&1
 ) || role_status=$?
 record_status role-eval "$role_status"
 printf 'Codex role Eval logs: %s\n' "$logs"
