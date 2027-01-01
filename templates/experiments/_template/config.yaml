@@ -1,16 +1,1 @@
-# @dependency-start
-# contract configuration
-# responsibility Stores experiment inputs for the topic runner.
-# upstream design ../../../documents/experiments/experiment-registry.md project metadata
-# downstream implementation run.py consumes the configuration.
-# @dependency-end
-
-template_complete: false
-cases: {}
-metric: {}
-runtime: {}
-algorithm_contract: {}
-observables: {}
-provenance: {}
-failure: {}
-lifecycle: {}
+{"cases": [{"id": "example", "values": [1, 2, 3]}]}

@@ -30,7 +30,7 @@ Use local instructions and reuse verified facts.
 - 入力契約、メモリ安全性、有効な挙動を維持する。合意した目的・アイデア・モデル・保証・受入基準の変更はユーザーとの合意に基づき、正本へ反映する。
 - Reassess the plan as the evidence or request changes. If the goal remains unmet, revisit the approach. Use the installed skill for the work at hand.
 - Use the same coding conventions for implementation and review. For C++, read coding-conventions-cpp.md via code-decomposition or change-review. Resolve links relative to the file containing them.
-- 依頼された検証を行う。追加で確かめるのは、既存の結果や論証で決まらず、正しさや安全性を左右する点だけ。
+- 再現性は実際に使ったコード・依存版・入力・設定・環境・実行コマンドと結果の所在を既存資料に記録して確保する。実行はプロジェクトの標準手順を使い、検証は目的の性質・安全性を直接確かめるものに絞る。同じ用途の記録は一つにまとめる。
 
 案件の照会や判断では、ユーザーが指定した資料を開く。指定がなければ作業ディレクトリの README と関連データから調べ、根拠が不足する点だけ探索を広げる。
 

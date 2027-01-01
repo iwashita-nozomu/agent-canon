@@ -11,14 +11,13 @@ downstream design experiment-report-style.md defines human-readable experiment r
 
 ## Storage Classes
 
-An experiment run belongs to a topic, variant and run name. The run directory is
-`experiments/<topic>/result/<run-id>/`. Its `raw/` directory holds working data,
-`summary/` holds compact records and snapshots, and `logs/` holds diagnostic logs.
-The [reader-facing report](experiment-report-style.md) lives at
-`experiments/<topic>/report/<run-id>.md`.
+An experiment run belongs to a topic, variant and run name under
+`experiments/<topic>/result/<run-id>/`. Record the observed execution conditions in
+`experiments/<topic>/report/<run-id>.md` or the [existing report](experiment-report-style.md).
+Separate raw data and figures when the actual data or reader needs it.
 
 `agent-canon update-latest-result experiments/<topic>/result --variant <variant>`
-publishes the variant's `LATEST.<variant>.json` and `LATEST.<variant>.md` together.
+is available for projects using the existing variant latest-pointer format.
 The lock and generation check protect newer results. A failed second replacement
 restores the first file.
 
@@ -27,15 +26,15 @@ Review and test scratch output belongs in the configured runtime.
 
 ## Visualization Rules
 
-The topic's `visualization.py` reads the recorded run and publishes its
+The topic's figure script reads the recorded run and publishes its
 [figures](../../agents/skills/result-visualize.md#chart-families) beside the summary.
 Keep the inputs needed to reproduce a figure, such as source edges for a graph.
 See [HTML access](../tools/html_artifact_access.md) for remote viewing.
 
 ## Retention Rules
 
-Keep reports, compact results, figures and archive references in Git.
-Raw research data, logs and checkpoints belong in approved external storage.
+Keep reports, compact results and archive references in Git.
+Raw research data, generated figures, logs and checkpoints belong in approved external storage.
 Clean up task-specific scratch files after use, preserving evidence for the reported result.
 
 ### Withdraw experiment code and results
@@ -46,7 +45,7 @@ trace it to the affected runs and remove their outputs and archive copies at dis
 Rebuild mixed aggregates, plots and claims from valid runs. Update both latest pointers
 or remove the pair when it points to a withdrawn run.
 
-Record the cause and affected runs in the experiment note. Keep valid unfavorable results.
+Record the cause and affected runs in the existing report or Issue. Keep valid unfavorable results.
 
 ## Experiment Archive And Summary Retention
 
@@ -57,4 +56,4 @@ linking them to the recorded summary and run manifest. Git tracks its annex refe
 Confirm the payload is retrievable at the configured destination.
 
 The [experiment branch](../operations/BRANCH_SCOPE.md#experiment-topic-branch-scope)
-brings the completed `summary.md`, source revision and archive retrieval method to `main`.
+makes the adopted results, source revision and archive retrieval method accessible from the existing report on `main`.

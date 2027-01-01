@@ -23,7 +23,7 @@ retention and [migration](runtime-log-archive-migration.md).
 
 - `agent-canon runtime-log-archive-git status` reports archive checkout state.
 - `agent-canon eval-accumulation-check` checks Eval reports and repository-scoped hook logs.
-- `agent-canon export-codex-runtime-summary` exports a bounded summary and cross-chat index.
+- `agent-canon export-codex-runtime-summary` exports bounded per-chat records into one repository summary log.
 - `agent-canon historical-skill-usage-read --path <file>` reads retained historical records.
 
 [Private feedback](private-feedback-knowledge.md) uses its own storage route.

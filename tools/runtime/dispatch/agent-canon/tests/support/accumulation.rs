@@ -279,13 +279,10 @@ fn summary_export_deduplicates_threads_and_excludes_prompt_text() {
     assert!(printed.contains("\\u00e9") && !printed.contains("fixture prompt"));
     let repeat = run(&args);
     assert!(repeat.contains("CODEX_RUNTIME_SUMMARY_STATUS=already-present"));
-    assert!(repeat.contains("CODEX_RUNTIME_SUMMARY_INDEX_STATUS=already-present"));
     let record: Value = serde_json::from_str(&read("CODEX_RUNTIME_SUMMARY_OUTPUT=")).unwrap();
-    let index: Value = serde_json::from_str(&read("CODEX_RUNTIME_SUMMARY_INDEX=")).unwrap();
     assert!(!record.to_string().contains("fixture prompt"));
     for key in ["conversation_id", "session_id", "thread_id"] {
         assert_eq!(record[key], first);
-        assert_eq!(index[key], first);
     }
     assert_eq!(record["history"]["entry_count"], 1);
     assert_eq!(record["sqlite"]["row_count"], 3);
@@ -293,9 +290,15 @@ fn summary_export_deduplicates_threads_and_excludes_prompt_text() {
     assert_eq!(record["tokens"]["live_total_usage_tokens"], 123456);
     assert_eq!(record["tokens"]["latest_estimated_token_count"], 110000);
     assert_eq!(record["runtime"]["tool_call_counts"]["exec_command"], 1);
-    assert_eq!(index["summary_path"], format!("chats/{first}/summary-no-git-head.jsonl"));
     fs::write(root.join("history.jsonl"), history(second)).unwrap();
     assert!(run(&["--all-threads"]).contains("CODEX_RUNTIME_SUMMARY_THREADS=2"));
-    let index = read("CODEX_RUNTIME_SUMMARY_INDEX=");
-    assert!(index.contains(first) && index.contains(second));
+    let records = read("CODEX_RUNTIME_SUMMARY_OUTPUT=");
+    let thread_ids: std::collections::HashSet<_> = records
+        .lines()
+        .map(|line| {
+            let record: Value = serde_json::from_str(line).unwrap();
+            record["thread_id"].as_str().unwrap().to_owned()
+        })
+        .collect();
+    assert!(thread_ids.contains(first) && thread_ids.contains(second));
 }

@@ -1,21 +1,11 @@
-# <topic>
+# <Experiment topic>
 
-This C++-first package leaves numerical and data-processing work to the native
-consumer. `run.py` launches the built executable and copies its stdout to the
-raw result directory. It does not build the target or provide a Python fallback.
+Implement `experiment::run(const experiment::Request&)` in `topic.cpp`.
+Select the CMake profile matching the consumer: `cmake/consumer-local.CMakeLists.txt`
+or the existing root CMake manifest's aggregate registration.
 
-The consumer implements `experiment::run(const experiment::Request&)` in
-`topic.cpp`. The request carries `--config PATH` and an optional `--case-id ID`.
-The project CMake owner selects either `cmake/consumer-local.CMakeLists.txt`
-for a topic `CMakeLists.txt`, or `cmake/root-aggregate.registration.cmake` for
-the existing root manifest. That owner also chooses configure/build commands.
-
-Set `EXPERIMENT_EXECUTABLE` to the built target path, or make the target
-available on `PATH`. The existing run owner supplies `EXPERIMENT_RAW_DIR`.
-Run through the project's command with `config.yaml`.
-
-The default is one native invocation and no `cases.py`. Use `--multi-case` only
-when the topic has real case inputs. That mode validates a non-empty `cases`
-list and sends each case identity to the same native executable. Implement
-`visualization.py` when figures are needed. Keep native stdout as raw evidence
-and link to it from reports instead of copying it.
+The built native target accepts `--config PATH` and optional `--case-id ID`.
+The project's Make/Compose or scheduler calls the target directly. Save the
+result through the project's normal output route under `result/<run-id>/`;
+capture stdout and stderr together when a log is needed. Record the actual
+command and conditions in the report.
