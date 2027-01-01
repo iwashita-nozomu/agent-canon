@@ -68,7 +68,7 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" == pull_request && -n "$PR_BASE" ]] &&
             git merge-base --is-ancestor "$PR_BASE" HEAD &&
             git diff --quiet --no-ext-diff --no-textconv "$PR_BASE" HEAD -- \
-              tools/runtime tools/bin tests \
+              tools/runtime tools/bin tools/Cargo.toml tools/Cargo.lock tests \
               rust-toolchain.toml .cargo .github/workflows .github/actions; then
             full=false
           fi

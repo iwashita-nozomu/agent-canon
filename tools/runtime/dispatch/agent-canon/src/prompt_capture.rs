@@ -2,7 +2,6 @@
 // contract implementation
 // responsibility Redacts historical prompt excerpts during Eval validation.
 // upstream implementation ./python_json.rs owns Python-compatible strings and JSON values.
-// downstream implementation ../tests/prompt_capture_native.rs checks frozen CPython 3.12.3 results.
 // downstream implementation eval_accumulation_check.rs validates redacted behavior-event excerpts
 // downstream reference ../../../../../tests/fixtures/prompt_capture/python_golden.json freezes old capture and redaction inputs/results.
 // @dependency-end
@@ -64,11 +63,7 @@ fn append_redacted_run(value: &str, output: &mut Vec<u32>) {
             end
         };
 
-        output.extend(
-            value[output_offset..candidate.start()]
-                .chars()
-                .map(u32::from),
-        );
+        output.extend(value[output_offset..candidate.start()].chars().map(u32::from));
         output.extend(REDACTED_SECRET.chars().map(u32::from));
         output_offset = body_end;
         // Python's \b is zero-width. Resume at the body end so this same

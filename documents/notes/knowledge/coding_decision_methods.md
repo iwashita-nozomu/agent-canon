@@ -36,16 +36,7 @@ ATAM makes quality tradeoffs explicit (modifiability, security, performance, ava
 
 Google favors improved code health over perfection and facts/standards over taste. Review relevant system context, design, behavior, complexity, tests, naming, explanations, consistency and docs. Match tests to risk; explain why only where the code cannot. Keep changes self-contained without dropping required migrations. Fix unclear code/docs before explaining in a thread; disagreement should state tradeoffs and the original goal.
 
-## Repo Use
-
-Follow the owning scope and validation through implementation, review and authorized delivery. Do not mix unrelated refactors, protocols, flags or experiments.
-
-## Practical Commands Or Paths
-
-- [documents/conventions/software-engineering-principles.md](../../conventions/software-engineering-principles.md)
-- `documents/notes/knowledge/`
-- `reports/agents/<run-id>/user_request_contract.md`
-- `reports/agents/<run-id>/closeout_gate.md`
+For project guidance see [ソフトウェア工学原則](../../conventions/software-engineering-principles.md).
 
 ## References
 

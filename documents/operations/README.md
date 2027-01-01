@@ -12,6 +12,6 @@ upstream design ../README.md documents 索引と正本境界。
 
 ## 構成
 
-- [Git branch](BRANCH_SCOPE.md)・[annex](annex.md)・[worktree cleanup](worktree-lifecycle.md)
+- [Git branch](BRANCH_SCOPE.md)・[annex](annex.md)・[作業ツリーの整理](../rule/repository-topic-clone.md#クリーンアップ)
 - [検証](../../agents/canonical/CODEX_COMPLETION.md#6-validation)・[環境](../../CONTAINER_OPERATIONS.md)・[公開](../../agents/canonical/ROOT_DELIVERY.md#commit-and-push-decisions)・[障害対応](TROUBLESHOOTING.md)
 - [ノート](notes-lifecycle.md)・[Issue 分類](issue-label-taxonomy.md)

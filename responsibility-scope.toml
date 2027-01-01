@@ -67,17 +67,8 @@ paths = [
   "reports/**",
   "tools/runtime/dispatch/agent-canon/src/runtime_log_archive.rs",
   "tools/runtime/dispatch/agent-canon/src/runtime_log_archive/**",
-  "tests/agent_tools/test_eval_accumulation_check.py",
-  "tests/agent_tools/test_eval_learning.py",
-  "tests/agent_tools/test_eval_trend.py",
-  "tests/agent_tools/test_evidence_split.py",
-  "tests/agent_tools/test_goal_evidence.py",
-  "tests/agent_tools/test_hook_outcome_review.py",
-  "tests/agent_tools/test_hook_outcomes.py",
-  "tests/agent_tools/test_pre_task_outcome_capture.py",
   "tools/runtime/dispatch/agent-canon/tests/runtime_log_archive_native.rs",
-  "tests/agent_tools/test_skill_evaluation.py",
-  "tests/agent_tools/test_skill_eval_report.py",
+  "tools/runtime/dispatch/agent-canon/tests/support/accumulation.rs",
 ]
 protecting_tools = [
   "tools/runtime/dispatch/agent-canon/src/eval_accumulation_check.rs",
@@ -99,6 +90,7 @@ exclude_paths = [
   "tools/runtime/dispatch/agent-canon/src/runtime_log_archive.rs",
   "tools/runtime/dispatch/agent-canon/src/runtime_log_archive/**",
   "tools/runtime/dispatch/agent-canon/tests/runtime_log_archive_native.rs",
+  "tools/runtime/dispatch/agent-canon/tests/support/accumulation.rs",
 ]
 protecting_tools = [
   "tools/runtime/dispatch/agent-canon/src/responsibility_scope.rs",
@@ -112,11 +104,6 @@ class = "tooling"
 description = "Repository-owned tests outside the dedicated eval and hook evidence scope."
 paths = [
   "tests/**",
-]
-exclude_paths = [
-  "eval/**",
-  "tests/agent_tools/test_eval_accumulation_check.py",
-  "tools/runtime/dispatch/agent-canon/tests/runtime_log_archive_native.rs",
 ]
 protecting_tools = [
   "tools/runtime/dispatch/agent-canon/src/responsibility_scope.rs",

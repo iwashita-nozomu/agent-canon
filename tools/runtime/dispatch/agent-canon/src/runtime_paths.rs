@@ -13,16 +13,10 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn required<'a>(values: &'a BTreeMap<String, String>, key: &str) -> Result<&'a str, String> {
-    values
-        .get(key)
-        .map(String::as_str)
-        .ok_or_else(|| format!("--{key} is required"))
+    values.get(key).map(String::as_str).ok_or_else(|| format!("--{key} is required"))
 }
 fn run_inner(args: &[String]) -> Result<i32, String> {
-    if args
-        .iter()
-        .any(|value| matches!(value.as_str(), "--help" | "-h"))
-    {
+    if args.iter().any(|value| matches!(value.as_str(), "--help" | "-h")) {
         println!("usage: agent-canon runtime-paths <root|path|ensure-dir|check-control|temp-dir|remove-tree|copy-read-only|capture-subprocess|detect-secrets-report|write-file> [options]");
         return Ok(0);
     }
@@ -56,13 +50,8 @@ fn run_inner(args: &[String]) -> Result<i32, String> {
             return Err(format!("unexpected argument: {key}"));
         }
         index += 1;
-        let value = args
-            .get(index)
-            .ok_or_else(|| format!("{key}: expected one argument"))?;
-        if values
-            .insert(key.trim_start_matches("--").into(), value.clone())
-            .is_some()
-        {
+        let value = args.get(index).ok_or_else(|| format!("{key}: expected one argument"))?;
+        if values.insert(key.trim_start_matches("--").into(), value.clone()).is_some() {
             return Err(format!("duplicate option: {key}"));
         }
         index += 1;
@@ -89,16 +78,13 @@ fn run_inner(args: &[String]) -> Result<i32, String> {
             let empty = serde_json::Map::new();
             let results = match payload.get("results") {
                 None => &empty,
-                Some(value) => value
-                    .as_object()
-                    .ok_or("detect-secrets results must be an object")?,
+                Some(value) => {
+                    value.as_object().ok_or("detect-secrets results must be an object")?
+                }
             };
             let mut count = 0;
             for items in results.values() {
-                count += items
-                    .as_array()
-                    .ok_or("detect-secrets findings must be arrays")?
-                    .len();
+                count += items.as_array().ok_or("detect-secrets findings must be arrays")?.len();
             }
             println!("SECRET_SCAN_DETECT_SECRETS_FINDINGS={count}");
             if count > 0 {
@@ -123,16 +109,13 @@ fn run_inner(args: &[String]) -> Result<i32, String> {
             .ok_or("runtime root has no parent")?
             .to_path_buf();
             if let Some(target) = values.get("target-root") {
-                let target = Path::new(target)
-                    .canonicalize()
-                    .map_err(|error| error.to_string())?;
+                let target = Path::new(target).canonicalize().map_err(|error| error.to_string())?;
                 if target.starts_with(&read_root) || read_root.starts_with(&target) {
                     return Err("runtime root must be outside target repository".into());
                 }
                 if let Some(control) = values.get("control-parent-root") {
-                    let control = Path::new(control)
-                        .canonicalize()
-                        .map_err(|error| error.to_string())?;
+                    let control =
+                        Path::new(control).canonicalize().map_err(|error| error.to_string())?;
                     if !target.starts_with(control) {
                         return Err("target repository is outside control root".into());
                     }
@@ -184,9 +167,8 @@ fn run_inner(args: &[String]) -> Result<i32, String> {
                 }
                 "capture-subprocess" => {
                     let target = boundary.resolve(Path::new(required(&values, "candidate")?))?;
-                    let executable = command
-                        .first()
-                        .ok_or("capture-subprocess requires a command after --")?;
+                    let executable =
+                        command.first().ok_or("capture-subprocess requires a command after --")?;
                     let output = Command::new(executable)
                         .args(&command[1..])
                         .output()

@@ -5,147 +5,58 @@
 # upstream design ../../../README.md shared automation index
 # upstream design ../../../../documents/conventions/DOCSTRING_GUIDE.md explicit Docstring review convention
 # downstream implementation ../runners/run_all_checks.sh calls this runner for Python checks
-# downstream implementation ../runners/pre_review.sh calls this runner before role write-scope enforcement
+# downstream implementation ../runners/pre_review.sh calls this runner for pre-review
 # @dependency-end
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
-source "${SCRIPT_DIR}/../../../repository/support/repo_paths.sh"
-WORKSPACE_ROOT="$(agent_canon_repo_root "${BASH_SOURCE[0]}")"
-CANON_TOOLS_ROOT="$(agent_canon_source_tools_root "$WORKSPACE_ROOT")"
-cd "${WORKSPACE_ROOT}"
+source "$(dirname "${BASH_SOURCE[0]}")/../common.sh"
 
-RUFF_DOCSTRING_CONFIG="${WORKSPACE_ROOT}/tools/validation/code/config/ruff-docstrings.toml"
-RUFF_MAGIC_VALUE_CONFIG="${WORKSPACE_ROOT}/tools/validation/code/config/ruff-magic-values.toml"
-BASEDPYRIGHT_CONFIG="${WORKSPACE_ROOT}/tools/validation/code/config/basedpyright-explicit-any.json"
-
-PYTHON_BIN="${PYTHON_BIN:-python3}"
-
-QUICK_MODE=0
-while [[ $# -gt 0 ]]; do
-  case "$1" in
-    --quick)
-      QUICK_MODE=1
-      shift
-      ;;
-    *)
-      echo "Unknown option: $1" >&2
-      exit 1
-      ;;
+quick=0
+for option in "$@"; do
+  case "$option" in
+    --quick) quick=1 ;;
+    *) echo "Unknown option: $option" >&2; exit 1 ;;
   esac
 done
 
-PYTHON_IMPORT_PATHS=()
-for candidate_path in python "${CANON_TOOLS_ROOT}" .codex/hooks; do
-  if [ -d "${candidate_path}" ]; then
-    PYTHON_IMPORT_PATHS+=("${candidate_path}")
+# AgentCanon carries only consumer templates and tests. A consumer may also own python/.
+if [[ -d python ]]; then
+  tests=()
+  if [[ -d tests ]]; then
+    mapfile -d '' -t tests < <(find tests -type f \( -name 'test_*.py' -o -name '*_test.py' \) -print0 | sort -z)
   fi
-done
-if [ ${#PYTHON_IMPORT_PATHS[@]} -gt 0 ]; then
-  PYTHONPATH_VALUE="${PYTHON_IMPORT_PATHS[0]}"
-  for ((path_index = 1; path_index < ${#PYTHON_IMPORT_PATHS[@]}; path_index++)); do
-    PYTHONPATH_VALUE+=":${PYTHON_IMPORT_PATHS[path_index]}"
-  done
-  if [ -n "${PYTHONPATH:-}" ]; then
-    PYTHONPATH_VALUE+=":${PYTHONPATH}"
+  sources=(python "${tests[@]}")
+else
+  tests=(tests/agent_tools/test_artifact_identity.py)
+  if [[ ! -f ${tests[0]} ]]; then
+    echo "Missing selected AgentCanon Python test path: ${tests[0]}" >&2
+    exit 1
   fi
-  export PYTHONPATH="${PYTHONPATH_VALUE}"
+  sources=("${tests[@]}")
 fi
-export JAX_PLATFORMS="${JAX_PLATFORMS:-}"
-export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-}"
+for dir in .codex/hooks tools python; do
+  if [[ -d "$dir" ]]; then PYTHONPATH="$WORKSPACE_ROOT/$dir${PYTHONPATH:+:$PYTHONPATH}"; fi
+done
+export PYTHONPATH
+export JAX_PLATFORMS="${JAX_PLATFORMS:-}" CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-}"
 export NVIDIA_VISIBLE_DEVICES="${NVIDIA_VISIBLE_DEVICES:-}"
 
-PYTHON_SOURCE_PATHS=()
-PYTHON_TEST_PATHS=()
-if [ -d python ]; then
-  PYTHON_SOURCE_PATHS+=(python)
-  if [ -d tests ]; then
-    while IFS= read -r candidate_path; do
-      PYTHON_SOURCE_PATHS+=("$candidate_path")
-      PYTHON_TEST_PATHS+=("$candidate_path")
-    done < <(
-      find tests \
-        -type f \( -name 'test_*.py' -o -name '*_test.py' \) -print | sort
-    )
-  fi
+config=tools/validation/code/config
+if (( ${#tests[@]} )); then
+  run_check pytest "${PYTHON_BIN:-python3}" -m pytest "${tests[@]}" -q --tb=short
 else
-  AGENT_CANON_W2_TEST_PATHS=(
-    tests/agent_tools/test_artifact_identity.py \
-  )
-  for candidate_path in "${AGENT_CANON_W2_TEST_PATHS[@]}"; do
-    if [ -f "${candidate_path}" ]; then
-      PYTHON_SOURCE_PATHS+=("${candidate_path}")
-    else
-      echo "Missing selected AgentCanon Python test path: ${candidate_path}" >&2
-      exit 1
-    fi
-  done
-  PYTHON_TEST_PATHS=(
-    tests/agent_tools/test_artifact_identity.py
-  )
-fi
-
-EXIT_CODE=0
-
-echo "3️⃣  pytest を実行中..."
-if [ ${#PYTHON_TEST_PATHS[@]} -eq 0 ]; then
   echo "PYTEST=skip reason=no_parent_owned_tests"
-elif "$PYTHON_BIN" -m pytest "${PYTHON_TEST_PATHS[@]}" -q --tb=short 2>&1; then
-  echo "✅ pytest 成功"
-else
-  echo "❌ pytest 失敗"
-  EXIT_CODE=1
 fi
-echo ""
-
-echo "4️⃣  BasedPyright type checks を実行中..."
-if basedpyright --project "${BASEDPYRIGHT_CONFIG}" "${PYTHON_SOURCE_PATHS[@]}" 2>&1; then
-  echo "✅ BasedPyright 成功"
-else
-  echo "❌ BasedPyright 失敗"
-  EXIT_CODE=1
-fi
-echo ""
-
-if [ "$QUICK_MODE" -eq 1 ]; then
+run_check basedpyright basedpyright --project "$config/basedpyright-explicit-any.json" "${sources[@]}"
+if (( quick )); then
   echo "RUFF=skip reason=quick_mode"
-elif [ ${#PYTHON_SOURCE_PATHS[@]} -eq 0 ]; then
-  echo "RUFF=skip"
-  echo "AgentCanon Python source roots are absent in this checkout; skipping ruff"
 else
-  echo "5️⃣  ruff を実行中..."
-  echo "   - E,F: コード品質（エラー・警告）"
-  echo "   - I: Import 順序チェック"
-  echo "   - D: Docstring 検証"
-  echo "   - UP: Python 最新構文チェック"
-  echo ""
-  if ruff check \
-    --config "${RUFF_DOCSTRING_CONFIG}" \
-    "${PYTHON_SOURCE_PATHS[@]}" \
-    --select D,E,F,I,UP \
-    --ignore E501 2>&1; then
-    echo "✅ ruff 成功"
-  else
-    echo "❌ ruff 失敗"
-    EXIT_CODE=1
-  fi
-  echo "   - PLR2004: Python magic-value 検証"
-  if ruff check \
-    --config "${RUFF_MAGIC_VALUE_CONFIG}" \
-    "${PYTHON_SOURCE_PATHS[@]}" \
-    --select PLR2004 2>&1; then
-    echo "✅ ruff magic-value checks 成功"
-  else
-    echo "❌ ruff magic-value checks 失敗"
-    EXIT_CODE=1
-  fi
+  run_check ruff ruff check --config "$config/ruff-docstrings.toml" "${sources[@]}" --select D,E,F,I,UP --ignore E501
+  run_check magic-values ruff check --config "$config/ruff-magic-values.toml" "${sources[@]}" --select PLR2004
 fi
-echo ""
-
-if [ "$EXIT_CODE" -eq 0 ]; then
-  echo "PYTHON_QUALITY_CHECKS=pass"
-else
+if (( result )); then
   echo "PYTHON_QUALITY_CHECKS=fail"
+else
+  echo "PYTHON_QUALITY_CHECKS=pass"
 fi
-
-exit "$EXIT_CODE"
+exit "$result"

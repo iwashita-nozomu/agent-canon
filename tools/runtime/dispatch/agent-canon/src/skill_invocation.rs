@@ -57,11 +57,7 @@ pub fn classify_skill_references(prompt: &JsonString, catalog_ids: &[String]) ->
 }
 
 fn prompt_text(prompt: &JsonString) -> String {
-    prompt
-        .0
-        .iter()
-        .map(|codepoint| char::from_u32(*codepoint).unwrap_or('\u{fffd}'))
-        .collect()
+    prompt.0.iter().map(|codepoint| char::from_u32(*codepoint).unwrap_or('\u{fffd}')).collect()
 }
 
 fn valid_skill_id(skill: &str) -> bool {
@@ -153,13 +149,7 @@ fn is_declined_reference(text: &str, start: usize, end: usize) -> bool {
 fn contains_word(text: &str, word: &str) -> bool {
     text.match_indices(word).any(|(start, _)| {
         let end = start + word.len();
-        !text[..start]
-            .chars()
-            .next_back()
-            .is_some_and(is_skill_word_character)
-            && !text[end..]
-                .chars()
-                .next()
-                .is_some_and(is_skill_word_character)
+        !text[..start].chars().next_back().is_some_and(is_skill_word_character)
+            && !text[end..].chars().next().is_some_and(is_skill_word_character)
     })
 }

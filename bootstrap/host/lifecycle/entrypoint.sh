@@ -5,7 +5,8 @@
 # upstream design ../../../documents/design/agent-canon-bootstrap-tool-runtime.md host distribution contract
 # upstream design ../../../documents/runtime/bootstrap-runtime.md source sync and global Codex config lifecycle
 # upstream implementation ../../../.codex/config.toml canonical managed context defaults
-# downstream implementation ../../../tests/bootstrap/test_bootstrap_shell.py host lifecycle behavior tests
+# downstream implementation ../../../tests/bootstrap/test_bootstrap_shell.py host installation and isolation
+# downstream implementation ../../../tests/bootstrap/host_routes.sh source update and archive delivery
 # @dependency-end
 
 set -euo pipefail
@@ -103,13 +104,6 @@ _agent_canon_source_sync_write() {
   if ! chmod 644 -- "$tmp"; then
     rm -f -- "$tmp"
     return 66
-  fi
-  # Test hooks may stop this transition after the complete temporary record is
-  # written.  The destination is deliberately untouched until the rename.
-  if [[ "${AGENT_CANON_TEST_INTERRUPT_STATE_WRITE:-0}" == 1 ||
-        "${AGENT_CANON_TEST_INTERRUPT_SOURCE_SYNC_WRITE:-0}" == 1 ]]; then
-    rm -f -- "$tmp"
-    return 99
   fi
   if ! mv -f -- "$tmp" "$state_path"; then
     rm -f -- "$tmp"

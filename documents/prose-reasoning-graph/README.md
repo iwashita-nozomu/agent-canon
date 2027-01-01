@@ -3,8 +3,8 @@
 contract reference
 responsibility Documents the Prose Reasoning Graph canon document set.
 upstream design ../README.md AgentCanon document index
-upstream design ../structured-analysis/graph-dsl.md shared Graph DSL Core storage contract
-downstream design dsl-spec.md normative DSL and graph contract
+upstream design ../structured-analysis/graph-dsl.md shared vocabulary for requested graph representations
+downstream design dsl-spec.md optional prose relations and Mermaid display
 downstream design ../../agents/skills/prose-reasoning-graph.md skill handoff contract
 @dependency-end
 -->
@@ -12,7 +12,8 @@ downstream design ../../agents/skills/prose-reasoning-graph.md skill handoff con
 # Prose Reasoning Graph
 
 [Review a passage](../../agents/skills/prose-reasoning-graph.md) by tracing
-its claims to their evidence. For a structured diagram or analysis,
-[the prose profile](dsl-spec.md) defines text anchors and relationships.
-[Graph DSL Core](../structured-analysis/graph-dsl.md) defines the shared
-record fields for prose, source dependencies and other graph views.
+its claims to their evidence. When a diagram helps, use the skill's Mermaid
+route. For an explicit structured-graph request, the
+[prose profile](dsl-spec.md) keeps the useful text anchors and relation names.
+[Graph DSL Core](../structured-analysis/graph-dsl.md) is a compact record
+vocabulary, not a storage or validation service.

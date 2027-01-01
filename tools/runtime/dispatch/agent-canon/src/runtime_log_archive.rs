@@ -17,15 +17,17 @@ mod parent;
 // downstream implementation ../tests/runtime_log_archive_native.rs validates archive command/output behavior
 // @dependency-end
 
-use agent_canon::eval_archive_paths;
-use agent_canon::log_repository_identity::{
+use crate::eval_archive_paths;
+use crate::log_repository_identity::{
     normalize_remote, source_identity_environment, source_remote,
     stable_source_id_from_runtime_env, UNIDENTIFIED_SOURCE,
 };
-use agent_canon::runtime_boundary::{
+use crate::python_cli_options::{option_name, split_option};
+use crate::runtime_boundary::{
     resolve_external_artifact_path, RuntimeArtifactBoundary, RuntimeFileLock, RuntimeSpoolBoundary,
     RUNTIME_ROOT_ENV,
 };
+use crate::sha256_hex;
 use cap_fs_ext::{DirExt, FollowSymlinks, OpenOptionsFollowExt};
 use cap_std::ambient_authority;
 use cap_std::fs::{Dir, OpenOptions};
@@ -77,10 +79,7 @@ struct ArchiveError {
 
 impl ArchiveError {
     fn new(code: impl Into<String>, detail: impl Into<String>) -> Self {
-        Self {
-            code: code.into(),
-            detail: detail.into(),
-        }
+        Self { code: code.into(), detail: detail.into() }
     }
 
     fn usage(detail: impl Into<String>) -> Self {
@@ -119,6 +118,12 @@ struct ArchiveStatusSummary {
     tree_keys: Vec<String>,
     foreign_tree_keys: Vec<String>,
     global_dirty: bool,
+}
+
+#[derive(Clone, Copy)]
+enum ArchiveStatusMode {
+    Status,
+    CheckClean,
 }
 
 struct PreparedArchiveTransaction {
@@ -184,172 +189,112 @@ fn source_root_fallback() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../../"))
 }
 
-fn parse_option_value(value: &str) -> (&str, Option<&str>) {
-    value
-        .split_once('=')
-        .map_or((value, None), |(name, value)| (name, Some(value)))
-}
-
-fn resolve_option<'a>(
-    value: &'a str,
-    options: &'a [(&'a str, usize)],
-) -> Result<usize, ArchiveError> {
-    crate::python_cli_options::resolve_long_option_prefix(value, options).map_err(|error| {
-        let detail = match error {
-            crate::python_cli_options::LongOptionError::Unrecognized => {
-                format!("unrecognized arguments: {value}")
-            }
-            crate::python_cli_options::LongOptionError::Ambiguous(matches) => format!(
-                "ambiguous option: {value} could match {}",
-                matches.join(", ")
-            ),
-        };
-        ArchiveError::usage(detail)
-    })
-}
-
 fn parse_command(args: &[String]) -> Result<ParsedArchiveCommand, ArchiveError> {
-    const GLOBAL_OPTIONS: &[(&str, usize)] = &[
-        ("--source-root", 0),
-        ("--canon-root", 1),
-        ("--remote", 2),
-        ("--archive-root", 3),
-        ("--runtime-root", 4),
-    ];
+    let names = ["--source-root", "--canon-root", "--remote", "--archive-root", "--runtime-root"];
     let mut global = GlobalOptions::default();
-    let mut index = 0;
-    while index < args.len() {
-        let token = &args[index];
-        if token == "-h" || token == "--help" {
+    let mut args = args.iter();
+    while let Some(token) = args.next() {
+        if matches!(token.as_str(), "-h" | "--help") {
             return Err(ArchiveError::new("help", "global"));
         }
         if !token.starts_with("--") {
-            break;
+            if !COMMANDS.contains(&token.as_str()) {
+                return Err(ArchiveError::usage(format!("invalid choice: '{token}'")));
+            }
+            return Ok(ParsedArchiveCommand {
+                global,
+                command: token.clone(),
+                args: args.as_slice().to_vec(),
+            });
         }
-        let (name, inline) = parse_option_value(token);
-        let option = resolve_option(name, GLOBAL_OPTIONS)?;
-        let value = if let Some(value) = inline {
-            value.to_owned()
-        } else {
-            index += 1;
-            args.get(index).cloned().ok_or_else(|| {
-                ArchiveError::usage(format!("argument {name}: expected one argument"))
-            })?
-        };
+        let (name, inline) = split_option(token);
+        let option = option_name(name, &names).map_err(ArchiveError::usage)?;
+        let value = inline.or_else(|| args.next().map(String::as_str)).ok_or_else(|| {
+            ArchiveError::usage(format!("argument {name}: expected one argument"))
+        })?;
         match option {
-            0 => global.source_root = Some(PathBuf::from(value)),
-            1 => global.canon_root = Some(PathBuf::from(value)),
-            2 => global.remote = Some(value),
-            3 => global.archive_root = Some(PathBuf::from(value)),
-            4 => global.runtime_root = Some(PathBuf::from(value)),
+            "--source-root" => global.source_root = Some(value.into()),
+            "--canon-root" => global.canon_root = Some(value.into()),
+            "--remote" => global.remote = Some(value.into()),
+            "--archive-root" => global.archive_root = Some(value.into()),
+            "--runtime-root" => global.runtime_root = Some(value.into()),
             _ => unreachable!(),
         }
-        index += 1;
     }
-    let command = args
-        .get(index)
-        .ok_or_else(|| ArchiveError::usage("the following arguments are required: command"))?
-        .clone();
-    if command == "-h" || command == "--help" {
-        return Err(ArchiveError::new("help", "global"));
-    }
-    if !COMMANDS.contains(&command.as_str()) {
-        return Err(ArchiveError::usage(format!("invalid choice: '{command}'")));
-    }
-    Ok(ParsedArchiveCommand {
-        global,
-        command,
-        args: args[index + 1..].to_vec(),
-    })
+    Err(ArchiveError::usage("the following arguments are required: command"))
 }
 
-fn command_option_specs(
-    command: &str,
-) -> (
-    &'static [(&'static str, &'static str)],
-    &'static [&'static str],
-) {
+fn command_option_specs(command: &str) -> CommandOptionSpecs {
     match command {
-        "ensure" => (&[], &["--no-fetch"]),
-        "status" | "check-clean" => (&[], &["--porcelain"]),
-        "archive-eval" => (
-            &[("--spool-root", "spool-root"), ("--run-id", "run-id")],
-            &[],
-        ),
-        "archive-agent-report" => (
-            &[
-                ("--report-dir", "report-dir"),
-                ("--provenance", "provenance"),
-                ("--message", "message"),
-            ],
-            &["--publish", "--no-pull"],
-        ),
-        "push" => (&[("--message", "message")], &["--no-pull"]),
-        "sync" => (
-            &[("--message", "message")],
-            &["--no-pull", "--no-push", "--include-main-evals"],
-        ),
-        _ => (&[], &[]),
+        "ensure" => CommandOptionSpecs { flags: &["--no-fetch"], ..Default::default() },
+        "status" | "check-clean" => {
+            CommandOptionSpecs { flags: &["--porcelain"], ..Default::default() }
+        }
+        "archive-eval" => CommandOptionSpecs {
+            values: &["--spool-root", "--run-id"],
+            required: &["spool-root", "run-id"],
+            ..Default::default()
+        },
+        "archive-agent-report" => CommandOptionSpecs {
+            values: &["--report-dir", "--provenance", "--message"],
+            flags: &["--publish", "--no-pull"],
+            required: &["report-dir"],
+        },
+        "push" => CommandOptionSpecs {
+            values: &["--message"],
+            flags: &["--no-pull"],
+            ..Default::default()
+        },
+        "sync" => CommandOptionSpecs {
+            values: &["--message"],
+            flags: &["--no-pull", "--no-push", "--include-main-evals"],
+            ..Default::default()
+        },
+        _ => CommandOptionSpecs::default(),
     }
+}
+
+#[derive(Default)]
+struct CommandOptionSpecs {
+    values: &'static [&'static str],
+    flags: &'static [&'static str],
+    required: &'static [&'static str],
 }
 
 fn parse_subcommand_options(
     command: &str,
     args: &[String],
 ) -> Result<CommandOptions, ArchiveError> {
-    let (value_options, flags) = command_option_specs(command);
-    let mut options = value_options
-        .iter()
-        .enumerate()
-        .map(|(index, (name, _))| (*name, index))
-        .collect::<Vec<_>>();
-    options.extend(
-        flags
-            .iter()
-            .enumerate()
-            .map(|(index, name)| (*name, value_options.len() + index)),
-    );
+    let specs = command_option_specs(command);
+    let options = [specs.values, specs.flags].concat();
     let mut parsed = CommandOptions::default();
-    let mut index = 0;
-    while index < args.len() {
-        let token = &args[index];
-        if token == "-h" || token == "--help" {
+    let mut args = args.iter();
+    while let Some(token) = args.next() {
+        if matches!(token.as_str(), "-h" | "--help") {
             return Err(ArchiveError::new("help", command.to_owned()));
         }
         if !token.starts_with("--") {
-            return Err(ArchiveError::usage(format!(
-                "unrecognized arguments: {token}"
-            )));
+            return Err(ArchiveError::usage(format!("unrecognized arguments: {token}")));
         }
-        let (name, inline) = parse_option_value(token);
-        let option = resolve_option(name, &options)?;
-        if option >= value_options.len() {
-            let flag = flags[option - value_options.len()];
+        let (raw, inline) = split_option(token);
+        let name = option_name(raw, &options).map_err(ArchiveError::usage)?;
+        if specs.flags.contains(&name) {
             if inline.is_some() {
                 return Err(ArchiveError::usage(format!(
-                    "argument {flag}: ignored explicit argument"
+                    "argument {name}: ignored explicit argument"
                 )));
             }
-            parsed.flags.insert(flag.to_owned());
-            index += 1;
-            continue;
-        }
-        let (canonical, key) = value_options[option];
-        let value = if let Some(value) = inline {
-            value.to_owned()
+            parsed.flags.insert(name.to_owned());
         } else {
-            index += 1;
-            args.get(index)
-                .cloned()
-                .filter(|value| !value.starts_with("--"))
+            let value = inline
+                .or_else(|| args.next().map(String::as_str).filter(|v| !v.starts_with("--")))
                 .ok_or_else(|| {
-                    ArchiveError::usage(format!("argument {canonical}: expected one argument"))
-                })?
-        };
-        parsed.values.insert(key.to_owned(), value);
-        index += 1;
+                    ArchiveError::usage(format!("argument {name}: expected one argument"))
+                })?;
+            parsed.values.insert(name[2..].into(), value.into());
+        }
     }
-    for name in required_subcommand_options(command) {
+    for name in specs.required {
         if parsed.value(name).is_none() {
             return Err(ArchiveError::usage(format!(
                 "the following arguments are required: --{name}"
@@ -357,14 +302,6 @@ fn parse_subcommand_options(
         }
     }
     Ok(parsed)
-}
-
-fn required_subcommand_options(command: &str) -> &'static [&'static str] {
-    match command {
-        "archive-eval" => &["spool-root", "run-id"],
-        "archive-agent-report" => &["report-dir"],
-        _ => &[],
-    }
 }
 
 fn print_global_help() {
@@ -378,7 +315,7 @@ fn print_subcommand_help(command: &str) {
     println!("usage: {TOOL_NAME} {command} [options]");
 }
 
-pub(crate) fn run(args: &[String]) -> i32 {
+pub fn run(args: &[String]) -> i32 {
     let parsed = match parse_command(args) {
         Ok(parsed) => parsed,
         Err(error) if error.code == "help" => {
@@ -403,10 +340,18 @@ pub(crate) fn run(args: &[String]) -> i32 {
         "repo-key" => command_repo_key(&context),
         "ensure" => command_ensure(&context, command_options.flag("--no-fetch"))
             .unwrap_or_else(print_archive_error),
-        "status" => command_status(&context, command_options.flag("--porcelain"))
-            .unwrap_or_else(print_archive_error),
-        "check-clean" => command_check_clean(&context, command_options.flag("--porcelain"))
-            .unwrap_or_else(print_archive_error),
+        "status" => command_archive_status(
+            &context,
+            command_options.flag("--porcelain"),
+            ArchiveStatusMode::Status,
+        )
+        .unwrap_or_else(print_archive_error),
+        "check-clean" => command_archive_status(
+            &context,
+            command_options.flag("--porcelain"),
+            ArchiveStatusMode::CheckClean,
+        )
+        .unwrap_or_else(print_archive_error),
         "archive-eval" => command_archive_eval(&context, &command_options, false)
             .unwrap_or_else(print_archive_error),
         "archive-agent-report" => command_archive_agent_report(&context, &command_options)
@@ -452,30 +397,21 @@ fn print_archive_error(error: ArchiveError) -> i32 {
 }
 
 fn build_context(options: &GlobalOptions) -> Result<ArchiveContext, ArchiveError> {
-    let canon_input = options
-        .canon_root
-        .clone()
-        .unwrap_or_else(source_root_fallback);
-    let canon_root = agent_canon::path_resolution::resolve_non_strict(&canon_input)
+    let canon_input = options.canon_root.clone().unwrap_or_else(source_root_fallback);
+    let canon_root = crate::path_resolution::resolve_non_strict(&canon_input)
         .map_err(|error| ArchiveError::new("canon_root_invalid", error))?;
-    let source_input = options
-        .source_root
-        .clone()
-        .unwrap_or_else(|| canon_root.clone());
-    let source_root = agent_canon::path_resolution::resolve_non_strict(&source_input)
+    let source_input = options.source_root.clone().unwrap_or_else(|| canon_root.clone());
+    let source_root = crate::path_resolution::resolve_non_strict(&source_input)
         .map_err(|error| ArchiveError::new("source_root_invalid", error))?;
     let runtime_root = options
         .runtime_root
         .clone()
-        .map(|path| agent_canon::path_resolution::resolve_non_strict(&path))
+        .map(|path| crate::path_resolution::resolve_non_strict(&path))
         .transpose()
         .map_err(|error| ArchiveError::new("runtime_root_invalid", error))?;
-    let remote = options
-        .remote
-        .clone()
-        .unwrap_or_else(|| LOG_ARCHIVE_REMOTE.to_owned());
+    let remote = options.remote.clone().unwrap_or_else(|| LOG_ARCHIVE_REMOTE.to_owned());
     let archive_root = if let Some(path) = &options.archive_root {
-        let path = agent_canon::path_resolution::resolve_non_strict(path)
+        let path = crate::path_resolution::resolve_non_strict(path)
             .map_err(|error| ArchiveError::new("archive_root_invalid", error))?;
         resolve_external_artifact_path(&canon_root, &path)
             .map_err(|error| ArchiveError::new("archive_root_invalid", error))?
@@ -493,9 +429,6 @@ fn build_context(options: &GlobalOptions) -> Result<ArchiveContext, ArchiveError
             ),
         ));
     }
-    let source_remote = source_remote(&source_root).map_err(|error| {
-        ArchiveError::new("source_identity_preflight_failed", error.to_string())
-    })?;
     let identity_environment = source_identity_environment();
     let repo_key = stable_source_id_from_runtime_env(Some(&source_root), &identity_environment)
         .map_err(|error| {
@@ -507,16 +440,13 @@ fn build_context(options: &GlobalOptions) -> Result<ArchiveContext, ArchiveError
             "source remote identity is unavailable",
         ));
     }
-    normalize_remote(&source_remote).map_err(|error| {
-        ArchiveError::new("source_identity_preflight_failed", error.to_string())
-    })?;
     let branch_key = repo_key.clone();
     let branch = format!("logs/{branch_key}");
     let env_key = eval_archive_paths::log_environment_key(&canon_root);
     let parent_root = env::var_os("AGENT_CANON_PARENT_ROOT")
         .filter(|value| !value.is_empty())
         .map(PathBuf::from)
-        .map(|path| agent_canon::path_resolution::resolve_non_strict(&path))
+        .map(|path| crate::path_resolution::resolve_non_strict(&path))
         .transpose()
         .map_err(|error| ArchiveError::new("parent_root_invalid", error))?;
     let context = ArchiveContext {
@@ -548,18 +478,10 @@ fn run_process(cwd: &Path, program: &str, args: &[String]) -> Result<Output, Arc
 fn git(archive_root: &Path, args: &[String], check: bool) -> Result<Output, ArchiveError> {
     let result = run_process(archive_root, "git", args)?;
     if check && !result.status.success() {
-        let message = if result.stderr.is_empty() {
-            &result.stdout
-        } else {
-            &result.stderr
-        };
+        let message = if result.stderr.is_empty() { &result.stdout } else { &result.stderr };
         return Err(ArchiveError::new(
             "git_command_failed",
-            format!(
-                "git {} failed: {}",
-                args.join(" "),
-                output_bytes_text(message).trim()
-            ),
+            format!("git {} failed: {}", args.join(" "), output_bytes_text(message).trim()),
         ));
     }
     Ok(result)
@@ -580,10 +502,7 @@ fn check_parent(context: &ArchiveContext, path: &Path) -> Result<(), ArchiveErro
     if !path.starts_with(parent) {
         return Err(ArchiveError::new(
             "parent_root_path_rejected",
-            format!(
-                "archive root is outside the attested parent: {}",
-                path.display()
-            ),
+            format!("archive root is outside the attested parent: {}", path.display()),
         ));
     }
     #[cfg(target_os = "linux")]
@@ -628,27 +547,10 @@ fn is_archive_clone(path: &Path) -> bool {
     })
 }
 
-fn remote_branch_exists(context: &ArchiveContext, branch: &str) -> Result<bool, ArchiveError> {
+fn branch_exists(context: &ArchiveContext, revision: &str) -> Result<bool, ArchiveError> {
     let result = git(
         &context.archive_root,
-        &[
-            "rev-parse".to_owned(),
-            "--verify".to_owned(),
-            format!("origin/{branch}"),
-        ],
-        false,
-    )?;
-    Ok(result.status.success())
-}
-
-fn local_branch_exists(context: &ArchiveContext, branch: &str) -> Result<bool, ArchiveError> {
-    let result = git(
-        &context.archive_root,
-        &[
-            "rev-parse".to_owned(),
-            "--verify".to_owned(),
-            branch.to_owned(),
-        ],
+        &["rev-parse".to_owned(), "--verify".to_owned(), revision.to_owned()],
         false,
     )?;
     Ok(result.status.success())
@@ -657,22 +559,13 @@ fn local_branch_exists(context: &ArchiveContext, branch: &str) -> Result<bool, A
 fn ensure_origin(context: &ArchiveContext) -> Result<(), ArchiveError> {
     let remote = git(
         &context.archive_root,
-        &[
-            "remote".to_owned(),
-            "get-url".to_owned(),
-            "origin".to_owned(),
-        ],
+        &["remote".to_owned(), "get-url".to_owned(), "origin".to_owned()],
         false,
     )?;
     if !remote.status.success() {
         git(
             &context.archive_root,
-            &[
-                "remote".to_owned(),
-                "add".to_owned(),
-                "origin".to_owned(),
-                context.remote.clone(),
-            ],
+            &["remote".to_owned(), "add".to_owned(), "origin".to_owned(), context.remote.clone()],
             true,
         )?;
     } else if output_text(&remote).trim() != context.remote {
@@ -691,13 +584,9 @@ fn ensure_origin(context: &ArchiveContext) -> Result<(), ArchiveError> {
 }
 
 fn switch_to_archive_branch(context: &ArchiveContext, branch: &str) -> Result<(), ArchiveError> {
-    if local_branch_exists(context, branch)? {
-        git(
-            &context.archive_root,
-            &["switch".to_owned(), branch.to_owned()],
-            true,
-        )?;
-    } else if remote_branch_exists(context, branch)? {
+    if branch_exists(context, branch)? {
+        git(&context.archive_root, &["switch".to_owned(), branch.to_owned()], true)?;
+    } else if branch_exists(context, &format!("origin/{branch}"))? {
         git(
             &context.archive_root,
             &[
@@ -709,15 +598,10 @@ fn switch_to_archive_branch(context: &ArchiveContext, branch: &str) -> Result<()
             ],
             true,
         )?;
-    } else if remote_branch_exists(context, "main")? {
+    } else if branch_exists(context, "origin/main")? {
         git(
             &context.archive_root,
-            &[
-                "switch".to_owned(),
-                "-c".to_owned(),
-                branch.to_owned(),
-                "origin/main".to_owned(),
-            ],
+            &["switch".to_owned(), "-c".to_owned(), branch.to_owned(), "origin/main".to_owned()],
             true,
         )?;
     } else {
@@ -733,41 +617,25 @@ fn switch_to_archive_branch(context: &ArchiveContext, branch: &str) -> Result<()
 fn ensure_commit_identity(context: &ArchiveContext) -> Result<(), ArchiveError> {
     let name = git(
         &context.archive_root,
-        &[
-            "config".to_owned(),
-            "--get".to_owned(),
-            "user.name".to_owned(),
-        ],
+        &["config".to_owned(), "--get".to_owned(), "user.name".to_owned()],
         false,
     )?;
     if !name.status.success() || output_text(&name).trim().is_empty() {
         git(
             &context.archive_root,
-            &[
-                "config".to_owned(),
-                "user.name".to_owned(),
-                DEFAULT_COMMIT_NAME.to_owned(),
-            ],
+            &["config".to_owned(), "user.name".to_owned(), DEFAULT_COMMIT_NAME.to_owned()],
             true,
         )?;
     }
     let email = git(
         &context.archive_root,
-        &[
-            "config".to_owned(),
-            "--get".to_owned(),
-            "user.email".to_owned(),
-        ],
+        &["config".to_owned(), "--get".to_owned(), "user.email".to_owned()],
         false,
     )?;
     if !email.status.success() || output_text(&email).trim().is_empty() {
         git(
             &context.archive_root,
-            &[
-                "config".to_owned(),
-                "user.email".to_owned(),
-                DEFAULT_COMMIT_EMAIL.to_owned(),
-            ],
+            &["config".to_owned(), "user.email".to_owned(), DEFAULT_COMMIT_EMAIL.to_owned()],
             true,
         )?;
     }
@@ -791,10 +659,7 @@ fn preserve_managed_dirty_paths(
     if !unmanaged.is_empty() {
         return Err(ArchiveError::new(
             "archive_dirty_unmanaged",
-            format!(
-                "archive has non-runtime local changes on {current}: {}",
-                unmanaged.join(", ")
-            ),
+            format!("archive has non-runtime local changes on {current}: {}", unmanaged.join(", ")),
         ));
     }
     if paths.is_empty() {
@@ -806,11 +671,7 @@ fn preserve_managed_dirty_paths(
     git(&context.archive_root, &add, true)?;
     let staged = git(
         &context.archive_root,
-        &[
-            "diff".to_owned(),
-            "--cached".to_owned(),
-            "--quiet".to_owned(),
-        ],
+        &["diff".to_owned(), "--cached".to_owned(), "--quiet".to_owned()],
         false,
     )?;
     if staged.status.code() != Some(0) {
@@ -837,10 +698,7 @@ fn ensure_archive(
         Ok(metadata) if metadata.file_type().is_symlink() => {
             return Err(ArchiveError::new(
                 "archive_root_invalid",
-                format!(
-                    "archive path is a symlink: {}",
-                    context.archive_root.display()
-                ),
+                format!("archive path is a symlink: {}", context.archive_root.display()),
             ));
         }
         Ok(metadata) if metadata.is_dir() && !is_archive_clone(&context.archive_root) => {
@@ -849,10 +707,7 @@ fn ensure_archive(
             if entries.next().is_some() {
                 return Err(ArchiveError::new(
                     "archive_root_invalid",
-                    format!(
-                        "archive path is not a Git clone: {}",
-                        context.archive_root.display()
-                    ),
+                    format!("archive path is not a Git clone: {}", context.archive_root.display()),
                 ));
             }
             fs::remove_dir(&context.archive_root)
@@ -861,10 +716,7 @@ fn ensure_archive(
         Ok(_) if !is_archive_clone(&context.archive_root) => {
             return Err(ArchiveError::new(
                 "archive_root_invalid",
-                format!(
-                    "archive path is not a Git clone: {}",
-                    context.archive_root.display()
-                ),
+                format!("archive path is not a Git clone: {}", context.archive_root.display()),
             ));
         }
         Err(error) if error.kind() == io::ErrorKind::NotFound => {}
@@ -895,19 +747,12 @@ fn ensure_archive(
     if !is_archive_clone(&context.archive_root) {
         return Err(ArchiveError::new(
             "archive_root_invalid",
-            format!(
-                "archive path is not a Git clone: {}",
-                context.archive_root.display()
-            ),
+            format!("archive path is not a Git clone: {}", context.archive_root.display()),
         ));
     }
     ensure_origin(context)?;
     if fetch {
-        let _ = git(
-            &context.archive_root,
-            &["fetch".to_owned(), "origin".to_owned()],
-            false,
-        )?;
+        let _ = git(&context.archive_root, &["fetch".to_owned(), "origin".to_owned()], false)?;
     }
     let current = current_branch(context)?;
     if current == context.branch {
@@ -923,10 +768,10 @@ fn ensure_archive(
             format!("current={current}:expected={}", context.branch),
         ));
     }
-    let summary = archive_status_summary(context)?;
+    let (_, summary) = archive_status_summary(context)?;
     if summary.dirty {
         preserve_managed_dirty_paths(context, &current)?;
-        let summary = archive_status_summary(context)?;
+        let (_, summary) = archive_status_summary(context)?;
         if summary.dirty {
             return Err(ArchiveError::new(
                 "archive_dirty_branch_switch_rejected",
@@ -944,11 +789,7 @@ fn ensure_archive(
 fn archive_oid(context: &ArchiveContext, revision: &str) -> String {
     git(
         &context.archive_root,
-        &[
-            "rev-parse".to_owned(),
-            "--verify".to_owned(),
-            revision.to_owned(),
-        ],
+        &["rev-parse".to_owned(), "--verify".to_owned(), revision.to_owned()],
         false,
     )
     .ok()
@@ -966,9 +807,7 @@ fn prepare_archive_transaction(
         .runtime_root
         .clone()
         .or_else(|| {
-            env::var_os(RUNTIME_ROOT_ENV)
-                .filter(|value| !value.is_empty())
-                .map(PathBuf::from)
+            env::var_os(RUNTIME_ROOT_ENV).filter(|value| !value.is_empty()).map(PathBuf::from)
         })
         .ok_or_else(|| ArchiveError::new("runtime_root_required", RUNTIME_ROOT_ENV))?;
     let spool = RuntimeSpoolBoundary::for_source(&context.source_root, Some(&runtime_root), true)
@@ -1011,28 +850,41 @@ fn prepare_archive_transaction(
 
 fn safe_archive_relative_path(value: &str) -> Result<PathBuf, ArchiveError> {
     let path = Path::new(value);
-    if path.is_absolute()
-        || path
-            .components()
-            .any(|component| component == Component::ParentDir)
-    {
+    if path.is_absolute() || path.components().any(|component| component == Component::ParentDir) {
         return Err(ArchiveError::new(
             "archive_path_invalid",
             format!("archive path must be relative and cannot contain '..': {value}"),
         ));
     }
-    if path.components().any(|component| {
-        matches!(
-            component,
-            Component::ParentDir | Component::RootDir | Component::Prefix(_)
-        )
-    }) {
+    if path
+        .components()
+        .any(|component| matches!(component, Component::RootDir | Component::Prefix(_)))
+    {
         return Err(ArchiveError::new(
             "archive_path_invalid",
             format!("archive path contains an unsafe component: {value}"),
         ));
     }
     Ok(path.to_path_buf())
+}
+
+#[derive(Clone, Copy)]
+enum DotSegmentPolicy {
+    Skip,
+    Reject,
+}
+
+fn slash_path_segments(value: &str, dot: DotSegmentPolicy) -> Option<Vec<&str>> {
+    let mut parts = Vec::new();
+    for part in value.split('/') {
+        match part {
+            "" => {}
+            "." if matches!(dot, DotSegmentPolicy::Skip) => {}
+            "." | ".." => return None,
+            part => parts.push(part),
+        }
+    }
+    (!parts.is_empty()).then_some(parts)
 }
 
 fn safe_run_id(value: &str) -> Result<(), ArchiveError> {
@@ -1047,9 +899,7 @@ fn safe_run_id(value: &str) -> Result<(), ArchiveError> {
 }
 
 fn blob_spec(commit: &str, path: &Path) -> String {
-    let path = path
-        .to_string_lossy()
-        .replace(std::path::MAIN_SEPARATOR, "/");
+    let path = path.to_string_lossy().replace(std::path::MAIN_SEPARATOR, "/");
     format!("{commit}:{path}")
 }
 
@@ -1065,19 +915,11 @@ fn archive_blob_at(
         .arg(&context.archive_root)
         .arg("show")
         .arg(spec)
-        .current_dir(
-            context
-                .archive_root
-                .parent()
-                .unwrap_or_else(|| Path::new("/")),
-        )
+        .current_dir(context.archive_root.parent().unwrap_or_else(|| Path::new("/")))
         .output()
         .map_err(|error| ArchiveError::new("process_unavailable", format!("git show: {error}")))?;
     if !output.status.success() {
-        return Err(ArchiveError::new(
-            "archive_readback_mismatch",
-            "missing remote blob",
-        ));
+        return Err(ArchiveError::new("archive_readback_mismatch", "missing remote blob"));
     }
     Ok(output.stdout)
 }
@@ -1085,11 +927,7 @@ fn archive_blob_at(
 fn remote_ref_oid(context: &ArchiveContext) -> String {
     let output = git(
         &context.archive_root,
-        &[
-            "ls-remote".to_owned(),
-            "origin".to_owned(),
-            format!("refs/heads/{}", context.branch),
-        ],
+        &["ls-remote".to_owned(), "origin".to_owned(), format!("refs/heads/{}", context.branch)],
         false,
     );
     let Ok(output) = output else {
@@ -1112,10 +950,7 @@ fn verify_remote_archive_readback(
     required_paths: &[PathBuf],
 ) -> Result<BTreeMap<String, String>, ArchiveError> {
     if receipt.status != "committed" || !receipt.pushed {
-        return Err(ArchiveError::new(
-            "archive_readback_mismatch",
-            "publication_not_committed",
-        ));
+        return Err(ArchiveError::new("archive_readback_mismatch", "publication_not_committed"));
     }
     let remote_commit = remote_ref_oid(context);
     if remote_commit.is_empty() || remote_commit != receipt.archive_commit_oid {
@@ -1125,24 +960,16 @@ fn verify_remote_archive_readback(
     if remote_tree.is_empty() || remote_tree != receipt.archive_tree_oid {
         return Err(ArchiveError::new("archive_readback_mismatch", "tree"));
     }
-    let archive_root = agent_canon::path_resolution::resolve_non_strict(&context.archive_root)
+    let archive_root = crate::path_resolution::resolve_non_strict(&context.archive_root)
         .map_err(|error| ArchiveError::new("archive_readback_mismatch", error))?;
     let mut blobs = BTreeMap::new();
     for path in required_paths {
-        let path = agent_canon::path_resolution::resolve_non_strict(path)
+        let path = crate::path_resolution::resolve_non_strict(path)
             .map_err(|_| ArchiveError::new("archive_readback_mismatch", "path"))?;
         let relative = path
             .strip_prefix(&archive_root)
             .map_err(|_| ArchiveError::new("archive_readback_mismatch", "path"))?;
-        let metadata = fs::symlink_metadata(&path)
-            .map_err(|_| ArchiveError::new("archive_readback_mismatch", "missing_local_blob"))?;
-        if metadata.file_type().is_symlink() || !metadata.is_file() {
-            return Err(ArchiveError::new(
-                "archive_readback_mismatch",
-                "missing_local_blob",
-            ));
-        }
-        let local = fs::read(&path)
+        let local = read_file_nofollow(&path)
             .map_err(|_| ArchiveError::new("archive_readback_mismatch", "missing_local_blob"))?;
         let remote = archive_blob_at(context, &remote_commit, relative)?;
         if local != remote {
@@ -1156,43 +983,38 @@ fn verify_remote_archive_readback(
     Ok(blobs)
 }
 
-fn sha256_hex(bytes: &[u8]) -> String {
-    use sha2::{Digest, Sha256};
-    Sha256::digest(bytes)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
+fn is_lower_hex(value: &str, length: usize) -> bool {
+    value.len() == length
+        && value.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
 
 fn python_json_bytes(value: &Value) -> Result<Vec<u8>, ArchiveError> {
-    let text = serde_json::to_string(value)
-        .map_err(|error| ArchiveError::new("json_serialization_failed", error.to_string()))?;
-    let parsed = agent_canon::python_json::parse_json(&text)
-        .map_err(|error| ArchiveError::new("json_serialization_failed", error))?;
-    agent_canon::python_json::python_json_ascii_bytes(&parsed)
+    let parsed = python_json_value(value)?;
+    crate::python_json::python_json_ascii_bytes(&parsed)
         .map_err(|error| ArchiveError::new("json_serialization_failed", error))
 }
 
 fn python_json_pretty_bytes(value: &Value) -> Result<Vec<u8>, ArchiveError> {
-    let text = serde_json::to_string(value)
-        .map_err(|error| ArchiveError::new("json_serialization_failed", error.to_string()))?;
-    let parsed = agent_canon::python_json::parse_json(&text)
-        .map_err(|error| ArchiveError::new("json_serialization_failed", error))?;
-    agent_canon::python_json::python_json_pretty_ascii_bytes(&parsed)
+    let parsed = python_json_value(value)?;
+    crate::python_json::python_json_pretty_ascii_bytes(&parsed)
         .map_err(|error| ArchiveError::new("json_serialization_failed", error))
 }
 
 fn canonical_compact_json(value: &Value) -> Result<Vec<u8>, ArchiveError> {
+    let parsed = python_json_value(value)?;
+    crate::python_json::canonical_json_ascii_bytes_reject_nonfinite(&parsed)
+        .map_err(|error| ArchiveError::new("json_serialization_failed", error))
+}
+
+fn python_json_value(value: &Value) -> Result<crate::python_json::JsonValue, ArchiveError> {
     let text = serde_json::to_string(value)
         .map_err(|error| ArchiveError::new("json_serialization_failed", error.to_string()))?;
-    let parsed = agent_canon::python_json::parse_json(&text)
-        .map_err(|error| ArchiveError::new("json_serialization_failed", error))?;
-    agent_canon::python_json::canonical_json_ascii_bytes_reject_nonfinite(&parsed)
+    crate::python_json::parse_json(&text)
         .map_err(|error| ArchiveError::new("json_serialization_failed", error))
 }
 
 fn open_file_nofollow(path: &Path) -> Result<cap_std::fs::File, ArchiveError> {
-    let path = agent_canon::path_resolution::resolve_non_strict(path)
+    let path = crate::path_resolution::resolve_non_strict(path)
         .map_err(|error| ArchiveError::new("archive_file_invalid", error))?;
     let root = path
         .ancestors()
@@ -1203,19 +1025,13 @@ fn open_file_nofollow(path: &Path) -> Result<cap_std::fs::File, ArchiveError> {
         .map_err(|_| ArchiveError::new("archive_file_invalid", "file path is not rooted"))?;
     let components = relative.components().collect::<Vec<_>>();
     let Some(Component::Normal(name)) = components.last() else {
-        return Err(ArchiveError::new(
-            "archive_file_invalid",
-            "file path has no filename",
-        ));
+        return Err(ArchiveError::new("archive_file_invalid", "file path has no filename"));
     };
     let mut directory = Dir::open_ambient_dir(root, ambient_authority())
         .map_err(|error| ArchiveError::new("archive_file_invalid", error.to_string()))?;
     for component in &components[..components.len() - 1] {
         let Component::Normal(part) = component else {
-            return Err(ArchiveError::new(
-                "archive_file_invalid",
-                "unsafe file path",
-            ));
+            return Err(ArchiveError::new("archive_file_invalid", "unsafe file path"));
         };
         directory = directory
             .open_dir_nofollow(part)
@@ -1231,10 +1047,7 @@ fn open_file_nofollow(path: &Path) -> Result<cap_std::fs::File, ArchiveError> {
         .map_err(|error| ArchiveError::new("archive_file_invalid", error.to_string()))?
         .is_file()
     {
-        return Err(ArchiveError::new(
-            "archive_file_invalid",
-            "path is not a regular file",
-        ));
+        return Err(ArchiveError::new("archive_file_invalid", "path is not a regular file"));
     }
     Ok(file)
 }
@@ -1284,11 +1097,7 @@ fn compare_and_push(
         } else {
             let _ = git(
                 &context.archive_root,
-                &[
-                    "fetch".to_owned(),
-                    "origin".to_owned(),
-                    context.branch.clone(),
-                ],
+                &["fetch".to_owned(), "origin".to_owned(), context.branch.clone()],
                 false,
             );
             let observed = remote_ref_oid(context);
@@ -1335,11 +1144,7 @@ fn compare_and_push(
 fn rebase_to_remote(context: &ArchiveContext) -> (bool, String) {
     let fetched = git(
         &context.archive_root,
-        &[
-            "fetch".to_owned(),
-            "origin".to_owned(),
-            context.branch.clone(),
-        ],
+        &["fetch".to_owned(), "origin".to_owned(), context.branch.clone()],
         false,
     );
     if !fetched.is_ok_and(|output| output.status.success()) && !remote_ref_oid(context).is_empty() {
@@ -1360,46 +1165,24 @@ fn rebase_to_remote(context: &ArchiveContext) -> (bool, String) {
     }
     let conflicted = git(
         &context.archive_root,
-        &[
-            "diff".to_owned(),
-            "--name-only".to_owned(),
-            "--diff-filter=U".to_owned(),
-        ],
+        &["diff".to_owned(), "--name-only".to_owned(), "--diff-filter=U".to_owned()],
         false,
     )
-    .map(|output| {
-        output_text(&output)
-            .lines()
-            .map(str::to_owned)
-            .collect::<Vec<_>>()
-    })
+    .map(|output| output_text(&output).lines().map(str::to_owned).collect::<Vec<_>>())
     .unwrap_or_default();
     if !conflicted.is_empty() && conflicted.iter().all(|path| path.ends_with(".jsonl")) {
         for path in conflicted {
-            let ours = git(
-                &context.archive_root,
-                &["show".to_owned(), format!(":2:{path}")],
-                true,
-            );
-            let theirs = git(
-                &context.archive_root,
-                &["show".to_owned(), format!(":3:{path}")],
-                true,
-            );
+            let ours = git(&context.archive_root, &["show".to_owned(), format!(":2:{path}")], true);
+            let theirs =
+                git(&context.archive_root, &["show".to_owned(), format!(":3:{path}")], true);
             let (Ok(ours), Ok(theirs)) = (ours, theirs) else {
-                let _ = git(
-                    &context.archive_root,
-                    &["rebase".to_owned(), "--abort".to_owned()],
-                    false,
-                );
+                let _ =
+                    git(&context.archive_root, &["rebase".to_owned(), "--abort".to_owned()], false);
                 return (false, "rebase_jsonl_read_failed".to_owned());
             };
             let mut merged = ours.stdout;
             for line in theirs.stdout.split_inclusive(|byte| *byte == b'\n') {
-                if !merged
-                    .split_inclusive(|byte| *byte == b'\n')
-                    .any(|existing| existing == line)
-                {
+                if !merged.split_inclusive(|byte| *byte == b'\n').any(|existing| existing == line) {
                     merged.extend_from_slice(line);
                 }
             }
@@ -1418,11 +1201,8 @@ fn rebase_to_remote(context: &ArchiveContext) -> (bool, String) {
                 )
                 .is_err()
             {
-                let _ = git(
-                    &context.archive_root,
-                    &["rebase".to_owned(), "--abort".to_owned()],
-                    false,
-                );
+                let _ =
+                    git(&context.archive_root, &["rebase".to_owned(), "--abort".to_owned()], false);
                 return (false, "rebase_jsonl_union_failed".to_owned());
             }
         }
@@ -1431,22 +1211,13 @@ fn rebase_to_remote(context: &ArchiveContext) -> (bool, String) {
             .arg(&context.archive_root)
             .args(["rebase", "--continue"])
             .env("GIT_EDITOR", "true")
-            .current_dir(
-                context
-                    .archive_root
-                    .parent()
-                    .unwrap_or_else(|| Path::new("/")),
-            )
+            .current_dir(context.archive_root.parent().unwrap_or_else(|| Path::new("/")))
             .output();
         if continued.is_ok_and(|output| output.status.success()) {
             return (true, "rebased_jsonl_union".to_owned());
         }
     }
-    let _ = git(
-        &context.archive_root,
-        &["rebase".to_owned(), "--abort".to_owned()],
-        false,
-    );
+    let _ = git(&context.archive_root, &["rebase".to_owned(), "--abort".to_owned()], false);
     let detail = rebased
         .map(|output| {
             let detail = output_bytes_text(&output.stderr);
@@ -1486,11 +1257,7 @@ fn publish_prepared_archive(
     }
     let staged = git(
         &context.archive_root,
-        &[
-            "diff".to_owned(),
-            "--cached".to_owned(),
-            "--quiet".to_owned(),
-        ],
+        &["diff".to_owned(), "--cached".to_owned(), "--quiet".to_owned()],
         false,
     );
     let commit_created = match staged {
@@ -1546,11 +1313,8 @@ fn publish_prepared_archive(
         }
     }
     let (pushed, push_succeeded, push_status) = compare_and_push(transaction, no_pull);
-    let mut status = if pushed && push_succeeded {
-        "committed".to_owned()
-    } else {
-        "uncertain".to_owned()
-    };
+    let mut status =
+        if pushed && push_succeeded { "committed".to_owned() } else { "uncertain".to_owned() };
     let commit = archive_oid(context, "HEAD");
     let tree = if commit.is_empty() {
         String::new()
@@ -1577,11 +1341,9 @@ fn archive_runtime_root(context: &ArchiveContext) -> Result<PathBuf, ArchiveErro
         .runtime_root
         .clone()
         .or_else(|| {
-            env::var_os(RUNTIME_ROOT_ENV)
-                .filter(|value| !value.is_empty())
-                .map(PathBuf::from)
+            env::var_os(RUNTIME_ROOT_ENV).filter(|value| !value.is_empty()).map(PathBuf::from)
         })
-        .map(|path| agent_canon::path_resolution::resolve_non_strict(&path))
+        .map(|path| crate::path_resolution::resolve_non_strict(&path))
         .transpose()
         .map_err(|error| ArchiveError::new("runtime_root_invalid", error))?
         .ok_or_else(|| ArchiveError::new("runtime_root_required", RUNTIME_ROOT_ENV))
@@ -1609,28 +1371,18 @@ fn collect_eval_files(
     let metadata = fs::symlink_metadata(&root)
         .map_err(|_| ArchiveError::new("eval_bundle_missing", root.display().to_string()))?;
     if metadata.file_type().is_symlink() || !metadata.is_dir() {
-        return Err(ArchiveError::new(
-            "eval_bundle_invalid",
-            root.display().to_string(),
-        ));
+        return Err(ArchiveError::new("eval_bundle_invalid", root.display().to_string()));
     }
     let mut stack = vec![root.clone()];
     let mut files = Vec::new();
     while let Some(directory) = stack.pop() {
-        let mut entries = fs::read_dir(&directory)
-            .map_err(|error| ArchiveError::new("eval_bundle_invalid", error.to_string()))?
-            .collect::<Result<Vec<_>, _>>()
-            .map_err(|error| ArchiveError::new("eval_bundle_invalid", error.to_string()))?;
-        entries.sort_by_key(|entry| entry.file_name());
+        let entries = sorted_directory_entries(&directory, "eval_bundle_invalid")?;
         for entry in entries.into_iter().rev() {
             let path = entry.path();
             let metadata = fs::symlink_metadata(&path)
                 .map_err(|error| ArchiveError::new("eval_bundle_invalid", error.to_string()))?;
             if metadata.file_type().is_symlink() {
-                return Err(ArchiveError::new(
-                    "eval_bundle_symlink",
-                    path.display().to_string(),
-                ));
+                return Err(ArchiveError::new("eval_bundle_symlink", path.display().to_string()));
             }
             if metadata.is_dir() {
                 stack.push(path);
@@ -1663,17 +1415,11 @@ fn eval_bundle_files(
     let metadata = fs::symlink_metadata(&spool)
         .map_err(|_| ArchiveError::new("eval_spool_missing", spool.display().to_string()))?;
     if metadata.file_type().is_symlink() || !metadata.is_dir() {
-        return Err(ArchiveError::new(
-            "eval_spool_missing",
-            spool.display().to_string(),
-        ));
+        return Err(ArchiveError::new("eval_spool_missing", spool.display().to_string()));
     }
     let collection_path = spool.join("collection.json");
-    let collection = read_boundary_file(
-        runtime_boundary,
-        &collection_path,
-        "eval_collection_missing",
-    )?;
+    let collection =
+        read_boundary_file(runtime_boundary, &collection_path, "eval_collection_missing")?;
     let collection_value: Value = serde_json::from_slice(&collection)
         .map_err(|_| ArchiveError::new("eval_collection_invalid", "invalid collection JSON"))?;
     if collection_value.get("schema").and_then(Value::as_str)
@@ -1690,17 +1436,12 @@ fn eval_bundle_files(
     let mut logs = collect_eval_files(
         runtime_boundary,
         &producer_root,
-        &Path::new("eval-results")
-            .join("runs")
-            .join(run_id)
-            .join("producer-logs"),
+        &Path::new("eval-results").join("runs").join(run_id).join("producer-logs"),
     )?;
     files.append(&mut logs);
     files.push((
         collection_path,
-        PathBuf::from("eval-results")
-            .join("collections")
-            .join(format!("{run_id}.json")),
+        PathBuf::from("eval-results").join("collections").join(format!("{run_id}.json")),
         collection,
     ));
     files.sort_by(|left, right| left.1.cmp(&right.1));
@@ -1766,10 +1507,8 @@ fn prepare_immutable_archive_pairs(
             .write_once_bytes(relative, bytes)
             .map_err(|error| ArchiveError::new("eval_archive_write_failed", error))?;
     }
-    let required = pairs
-        .into_iter()
-        .map(|(_, path, _)| context.archive_root.join(path))
-        .collect::<Vec<_>>();
+    let required =
+        pairs.into_iter().map(|(_, path, _)| context.archive_root.join(path)).collect::<Vec<_>>();
     Ok((required, new_pairs.len()))
 }
 
@@ -1801,35 +1540,23 @@ fn prepare_host_issue_receipts(
     match fs::symlink_metadata(&source) {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
         Err(error) => {
-            return Err(ArchiveError::new(
-                "private_feedback_spool_invalid",
-                error.to_string(),
-            ))
+            return Err(ArchiveError::new("private_feedback_spool_invalid", error.to_string()))
         }
         Ok(metadata) if metadata.is_dir() && !metadata.file_type().is_symlink() => {}
         Ok(_) => {
-            return Err(ArchiveError::new(
-                "private_feedback_spool_invalid",
-                "receipt directory",
-            ))
+            return Err(ArchiveError::new("private_feedback_spool_invalid", "receipt directory"))
         }
     }
     let pairs = collect_eval_files(&boundary, &source, &destination)?;
     for (_, relative, bytes) in &pairs {
         let value: Value = serde_json::from_slice(bytes)
             .map_err(|_| ArchiveError::new("private_feedback_receipt_invalid", "receipt JSON"))?;
-        let number = value
-            .get("number")
-            .and_then(Value::as_str)
-            .unwrap_or_default();
-        if !agent_canon::issue_sync::valid_publication_receipt(&value)
+        let number = value.get("number").and_then(Value::as_str).unwrap_or_default();
+        if !crate::issue_sync::valid_publication_receipt(&value)
             || value.get("repository").and_then(Value::as_str) != Some(repository)
             || *relative != destination.join(format!("{number}.json"))
         {
-            return Err(ArchiveError::new(
-                "private_feedback_receipt_invalid",
-                "receipt identity",
-            ));
+            return Err(ArchiveError::new("private_feedback_receipt_invalid", "receipt identity"));
         }
     }
     let (required, _) = prepare_immutable_archive_pairs(transaction, pairs)?;
@@ -1867,18 +1594,9 @@ fn command_archive_eval(
         println!("RUNTIME_LOG_ARCHIVE_EVAL_RUN_ID={run_id}");
         println!("RUNTIME_LOG_ARCHIVE_EVAL_STATUS=duplicate_noop");
         println!("RUNTIME_LOG_ARCHIVE_EVAL_NEW_FILES=0");
-        println!(
-            "RUNTIME_LOG_ARCHIVE_EVAL_COMMIT={}",
-            duplicate.archive_commit_oid
-        );
-        println!(
-            "RUNTIME_LOG_ARCHIVE_EVAL_TREE={}",
-            duplicate.archive_tree_oid
-        );
-        println!(
-            "RUNTIME_LOG_ARCHIVE_EVAL_REMOTE_REF=refs/heads/{}",
-            context.branch
-        );
+        println!("RUNTIME_LOG_ARCHIVE_EVAL_COMMIT={}", duplicate.archive_commit_oid);
+        println!("RUNTIME_LOG_ARCHIVE_EVAL_TREE={}", duplicate.archive_tree_oid);
+        println!("RUNTIME_LOG_ARCHIVE_EVAL_REMOTE_REF=refs/heads/{}", context.branch);
         println!(
             "RUNTIME_LOG_ARCHIVE_EVAL_BLOBS={}",
             serde_json::to_string(&blobs).unwrap_or_else(|_| "{}".to_owned())
@@ -1895,15 +1613,9 @@ fn command_archive_eval(
     println!("RUNTIME_LOG_ARCHIVE_EVAL_RUN_ID={run_id}");
     println!("RUNTIME_LOG_ARCHIVE_EVAL_STATUS={}", receipt.status);
     println!("RUNTIME_LOG_ARCHIVE_EVAL_NEW_FILES={new_count}");
-    println!(
-        "RUNTIME_LOG_ARCHIVE_EVAL_COMMIT={}",
-        receipt.archive_commit_oid
-    );
+    println!("RUNTIME_LOG_ARCHIVE_EVAL_COMMIT={}", receipt.archive_commit_oid);
     println!("RUNTIME_LOG_ARCHIVE_EVAL_TREE={}", receipt.archive_tree_oid);
-    println!(
-        "RUNTIME_LOG_ARCHIVE_EVAL_REMOTE_REF=refs/heads/{}",
-        context.branch
-    );
+    println!("RUNTIME_LOG_ARCHIVE_EVAL_REMOTE_REF=refs/heads/{}", context.branch);
     println!(
         "RUNTIME_LOG_ARCHIVE_EVAL_BLOBS={}",
         serde_json::to_string(&blobs).unwrap_or_else(|_| "{}".to_owned())
@@ -1919,19 +1631,12 @@ fn command_push(
     let transaction = prepare_archive_transaction(context, true, false)?;
     let receipt = publish_prepared_archive(&transaction, message, no_pull, false);
     print_context(context);
-    println!(
-        "RUNTIME_LOG_ARCHIVE_COMMITTED={}",
-        if receipt.commit_created { "yes" } else { "no" }
-    );
+    println!("RUNTIME_LOG_ARCHIVE_COMMITTED={}", if receipt.commit_created { "yes" } else { "no" });
     println!("RUNTIME_LOG_ARCHIVE_PUBLICATION_STATUS={}", receipt.status);
     println!("RUNTIME_LOG_ARCHIVE_PUSH_STATUS={}", receipt.push_status);
     println!(
         "RUNTIME_LOG_ARCHIVE_PUSH={}",
-        if receipt.status == "committed" {
-            "pass"
-        } else {
-            &receipt.status
-        }
+        if receipt.status == "committed" { "pass" } else { &receipt.status }
     );
     Ok(if receipt.status == "committed" { 0 } else { 1 })
 }
@@ -1947,18 +1652,9 @@ fn command_sync(context: &ArchiveContext, options: &CommandOptions) -> Result<i3
     let snapshot = hook_spool::snapshot(context)?;
     let ingest = hook_spool::ingest(&transaction, snapshot)?;
     print_context(context);
-    println!(
-        "RUNTIME_LOG_ARCHIVE_SPOOL_SOURCE_EVENTS={}",
-        ingest.snapshot.len()
-    );
-    println!(
-        "RUNTIME_LOG_ARCHIVE_SPOOL_ACCEPTED={}",
-        ingest.accepted.len()
-    );
-    println!(
-        "RUNTIME_LOG_ARCHIVE_SPOOL_DUPLICATES={}",
-        ingest.duplicates.len()
-    );
+    println!("RUNTIME_LOG_ARCHIVE_SPOOL_SOURCE_EVENTS={}", ingest.snapshot.len());
+    println!("RUNTIME_LOG_ARCHIVE_SPOOL_ACCEPTED={}", ingest.accepted.len());
+    println!("RUNTIME_LOG_ARCHIVE_SPOOL_DUPLICATES={}", ingest.duplicates.len());
     let issue_receipts = prepare_host_issue_receipts(&transaction)?;
     let mut receipt =
         publish_prepared_archive(&transaction, options.value("message"), no_pull, no_push);
@@ -1966,10 +1662,7 @@ fn command_sync(context: &ArchiveContext, options: &CommandOptions) -> Result<i3
     receipt.cursor_sha256 = ingest.cursor_sha256.clone();
     let removed = hook_spool::finalize(&transaction, &receipt, &ingest)?;
     println!("RUNTIME_LOG_ARCHIVE_SPOOL_FINALIZED={removed}");
-    println!(
-        "RUNTIME_LOG_ARCHIVE_COMMITTED={}",
-        if receipt.commit_created { "yes" } else { "no" }
-    );
+    println!("RUNTIME_LOG_ARCHIVE_COMMITTED={}", if receipt.commit_created { "yes" } else { "no" });
     println!("RUNTIME_LOG_ARCHIVE_PUBLICATION_STATUS={}", receipt.status);
     println!("RUNTIME_LOG_ARCHIVE_PUSH_STATUS={}", receipt.push_status);
     match receipt.status.as_str() {
@@ -1990,10 +1683,7 @@ fn command_sync(context: &ArchiveContext, options: &CommandOptions) -> Result<i3
     }
     if !issue_receipts.is_empty() {
         verify_remote_archive_readback(context, &receipt, &issue_receipts)?;
-        println!(
-            "RUNTIME_LOG_ARCHIVE_HOST_ISSUE_RECEIPTS={}",
-            issue_receipts.len()
-        );
+        println!("RUNTIME_LOG_ARCHIVE_HOST_ISSUE_RECEIPTS={}", issue_receipts.len());
     }
     drop(transaction);
     if include_main_evals {
@@ -2015,10 +1705,8 @@ fn command_sync(context: &ArchiveContext, options: &CommandOptions) -> Result<i3
             .map(PathBuf::from)
             .collect::<Vec<_>>();
         if !paths.is_empty() {
-            let required = paths
-                .iter()
-                .map(|path| context.archive_root.join(path))
-                .collect::<Vec<_>>();
+            let required =
+                paths.iter().map(|path| context.archive_root.join(path)).collect::<Vec<_>>();
             verify_remote_archive_readback(context, &receipt, &required)?;
         }
         let mut published = paths
@@ -2033,10 +1721,7 @@ fn command_sync(context: &ArchiveContext, options: &CommandOptions) -> Result<i3
                     "github_eval_transport_unavailable" | "github_eval_metadata_unavailable"
                 ) =>
             {
-                eprintln!(
-                    "RUNTIME_LOG_ARCHIVE_MAIN_EVAL_STATUS=deferred code={}",
-                    error.code
-                );
+                eprintln!("RUNTIME_LOG_ARCHIVE_MAIN_EVAL_STATUS=deferred code={}", error.code);
             }
             Err(error) => return Err(error),
         }
@@ -2055,23 +1740,14 @@ fn write_jsonl_once(
         .read_bytes(path)
         .map_err(|error| ArchiveError::new("archive_index_invalid", error))?
         .unwrap_or_default();
-    if !prior.is_empty() {
-        std::str::from_utf8(&prior)
-            .map_err(|_| ArchiveError::new("archive_index_invalid", "index is not UTF-8"))?;
-        for line in prior
-            .split(|byte| *byte == b'\n')
-            .filter(|line| !line.iter().all(u8::is_ascii_whitespace))
-        {
-            let Ok(existing) = serde_json::from_slice::<Value>(line) else {
-                return Err(ArchiveError::new(
-                    "archive_index_invalid",
-                    "index line is invalid JSON",
-                ));
-            };
-            if existing.get("archive_id").and_then(Value::as_str) == Some(key) {
-                return Ok(false);
-            }
-        }
+    let existing = find_jsonl_archive_entry(
+        &prior,
+        key,
+        |line| line.iter().all(u8::is_ascii_whitespace),
+        |detail| ArchiveError::new("archive_index_invalid", detail),
+    )?;
+    if existing.is_some() {
+        return Ok(false);
     }
     let mut next = prior;
     next.extend_from_slice(&python_json_bytes(payload)?);
@@ -2082,44 +1758,66 @@ fn write_jsonl_once(
     Ok(true)
 }
 
+fn find_jsonl_archive_entry(
+    bytes: &[u8],
+    archive_id: &str,
+    skip_line: impl Fn(&[u8]) -> bool,
+    invalid: impl Fn(&'static str) -> ArchiveError,
+) -> Result<Option<Value>, ArchiveError> {
+    if bytes.is_empty() {
+        return Ok(None);
+    }
+    std::str::from_utf8(bytes).map_err(|_| invalid("index is not UTF-8"))?;
+    for line in bytes.split(|byte| *byte == b'\n') {
+        if skip_line(line) {
+            continue;
+        }
+        let existing = serde_json::from_slice::<Value>(line)
+            .map_err(|_| invalid("index line is invalid JSON"))?;
+        if existing.get("archive_id").and_then(Value::as_str) == Some(archive_id) {
+            return Ok(Some(existing));
+        }
+    }
+    Ok(None)
+}
+
 fn report_archive_root(context: &ArchiveContext) -> PathBuf {
-    context
-        .archive_root
-        .join(DEFAULT_AGENT_REPORT_DESTINATION)
-        .join(&context.repo_key)
+    context.archive_root.join(DEFAULT_AGENT_REPORT_DESTINATION).join(&context.repo_key)
+}
+
+fn sorted_directory_entries(
+    path: &Path,
+    error_code: &str,
+) -> Result<Vec<fs::DirEntry>, ArchiveError> {
+    let mut entries = fs::read_dir(path)
+        .map_err(|error| ArchiveError::new(error_code, error.to_string()))?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|error| ArchiveError::new(error_code, error.to_string()))?;
+    entries.sort_by_key(|entry| entry.file_name());
+    Ok(entries)
 }
 
 fn iter_report_files(report_dir: &Path) -> Result<Vec<PathBuf>, ArchiveError> {
-    let root = agent_canon::path_resolution::resolve_non_strict(report_dir)
+    let root = crate::path_resolution::resolve_non_strict(report_dir)
         .map_err(|error| ArchiveError::new("report_directory_invalid", error))?;
     let metadata = fs::symlink_metadata(&root)
         .map_err(|error| ArchiveError::new("report_directory_invalid", error.to_string()))?;
     if metadata.file_type().is_symlink() || !metadata.is_dir() {
         return Err(ArchiveError::new(
             "report_directory_invalid",
-            format!(
-                "report directory is not a regular directory: {}",
-                root.display()
-            ),
+            format!("report directory is not a regular directory: {}", root.display()),
         ));
     }
     let mut pending = vec![root.clone()];
     let mut files = Vec::new();
     while let Some(directory) = pending.pop() {
-        let mut entries = fs::read_dir(&directory)
-            .map_err(|error| ArchiveError::new("report_directory_invalid", error.to_string()))?
-            .collect::<Result<Vec<_>, _>>()
-            .map_err(|error| ArchiveError::new("report_directory_invalid", error.to_string()))?;
-        entries.sort_by_key(|entry| entry.file_name());
+        let entries = sorted_directory_entries(&directory, "report_directory_invalid")?;
         for entry in entries.into_iter().rev() {
             let path = entry.path();
             let metadata = fs::symlink_metadata(&path)
                 .map_err(|error| ArchiveError::new("report_file_invalid", error.to_string()))?;
             if metadata.file_type().is_symlink() {
-                return Err(ArchiveError::new(
-                    "report_file_symlink",
-                    path.display().to_string(),
-                ));
+                return Err(ArchiveError::new("report_file_symlink", path.display().to_string()));
             }
             if metadata.is_dir() {
                 if path.file_name().is_some_and(|name| {
@@ -2134,17 +1832,14 @@ fn iter_report_files(report_dir: &Path) -> Result<Vec<PathBuf>, ArchiveError> {
         }
     }
     files.sort_by_key(|path| {
-        path.strip_prefix(&root)
-            .unwrap_or(path)
-            .to_string_lossy()
-            .replace('\\', "/")
+        path.strip_prefix(&root).unwrap_or(path).to_string_lossy().replace('\\', "/")
     });
     Ok(files)
 }
 
 fn report_snapshot_digest(report_dir: &Path, files: &[PathBuf]) -> Result<String, ArchiveError> {
     use sha2::{Digest, Sha256};
-    let root = agent_canon::path_resolution::resolve_non_strict(report_dir)
+    let root = crate::path_resolution::resolve_non_strict(report_dir)
         .map_err(|error| ArchiveError::new("report_directory_invalid", error))?;
     let mut digest = Sha256::new();
     for path in files {
@@ -2161,11 +1856,7 @@ fn report_snapshot_digest(report_dir: &Path, files: &[PathBuf]) -> Result<String
         digest.update(sha256_hex(&bytes).as_bytes());
         digest.update([0]);
     }
-    Ok(digest
-        .finalize()
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect())
+    Ok(format!("{:x}", digest.finalize()))
 }
 
 fn current_timestamp() -> String {
@@ -2187,7 +1878,7 @@ fn archive_agent_report_prepared(
     report_dir: &Path,
 ) -> Result<(Value, usize, usize, PathBuf, Vec<PathBuf>), ArchiveError> {
     let context = &transaction.context;
-    let report_dir = agent_canon::path_resolution::resolve_non_strict(report_dir)
+    let report_dir = crate::path_resolution::resolve_non_strict(report_dir)
         .map_err(|error| ArchiveError::new("report_directory_invalid", error))?;
     if !report_dir.starts_with(&context.source_root) {
         return Err(ArchiveError::new(
@@ -2208,10 +1899,7 @@ fn archive_agent_report_prepared(
     if files.is_empty() {
         return Err(ArchiveError::new(
             "report_files_missing",
-            format!(
-                "report directory has no files to archive: {}",
-                report_dir.display()
-            ),
+            format!("report directory has no files to archive: {}", report_dir.display()),
         ));
     }
     let snapshot_id = report_snapshot_digest(&report_dir, &files)?;
@@ -2250,10 +1938,7 @@ fn archive_agent_report_prepared(
             if prior != source_bytes {
                 return Err(ArchiveError::new(
                     "report_destination_conflict",
-                    format!(
-                        "archive destination has conflicting content: {}",
-                        target.display()
-                    ),
+                    format!("archive destination has conflicting content: {}", target.display()),
                 ));
             }
             existing += 1;
@@ -2303,10 +1988,7 @@ fn archive_agent_report_prepared(
             ArchiveError::new("report_manifest_invalid", "manifest is invalid JSON")
         })?;
         if existing.get("archive_id") != manifest.get("archive_id") {
-            return Err(ArchiveError::new(
-                "report_manifest_conflict",
-                "archive id differs",
-            ));
+            return Err(ArchiveError::new("report_manifest_conflict", "archive id differs"));
         }
     } else {
         archive_boundary
@@ -2332,11 +2014,7 @@ fn archive_agent_report_prepared(
     required_paths.push(index_absolute.clone());
     git(
         &context.archive_root,
-        &[
-            "add".to_owned(),
-            "--".to_owned(),
-            "agent-reports".to_owned(),
-        ],
+        &["add".to_owned(), "--".to_owned(), "agent-reports".to_owned()],
         true,
     )?;
     let output = json!({
@@ -2415,21 +2093,14 @@ fn archive_forbidden_content() -> &'static BytesRegex {
 }
 
 fn provenance_error(field: &str) -> ArchiveError {
-    ArchiveError::new(
-        format!("agent_report_provenance:{field}"),
-        "provenance validation failed",
-    )
+    ArchiveError::new(format!("agent_report_provenance:{field}"), "provenance validation failed")
 }
 
 fn hex_field(value: Option<&Value>, length: usize, field: &str) -> Result<String, ArchiveError> {
     let Some(value) = value.and_then(Value::as_str) else {
         return Err(provenance_error(&format!("{field}_invalid")));
     };
-    if value.len() != length
-        || !value
-            .bytes()
-            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
-    {
+    if !is_lower_hex(value, length) {
         return Err(provenance_error(&format!("{field}_invalid")));
     }
     Ok(value.to_owned())
@@ -2442,17 +2113,8 @@ fn safe_provenance_path(value: Option<&Value>, field: &str) -> Result<String, Ar
     if value.is_empty() || value.contains('\\') || Path::new(value).is_absolute() {
         return Err(provenance_error(&format!("{field}_invalid")));
     }
-    let mut parts = Vec::new();
-    for part in value.split('/') {
-        match part {
-            "" => {}
-            "." | ".." => return Err(provenance_error(&format!("{field}_invalid"))),
-            part => parts.push(part),
-        }
-    }
-    if parts.is_empty() {
-        return Err(provenance_error(&format!("{field}_invalid")));
-    }
+    let parts = slash_path_segments(value, DotSegmentPolicy::Reject)
+        .ok_or_else(|| provenance_error(&format!("{field}_invalid")))?;
     Ok(parts.join("/"))
 }
 
@@ -2512,9 +2174,7 @@ fn validate_redaction_metadata(
     let mut normalized = Vec::new();
     for (index, raw) in redactions.iter().enumerate() {
         let Some(object) = raw.as_object() else {
-            return Err(provenance_error(&format!(
-                "{prefix}.redactions[{index}]_invalid"
-            )));
+            return Err(provenance_error(&format!("{prefix}.redactions[{index}]_invalid")));
         };
         let rule_id = object
             .get("rule_id")
@@ -2523,13 +2183,10 @@ fn validate_redaction_metadata(
             .ok_or_else(|| {
                 provenance_error(&format!("{prefix}.redactions[{index}]_rule_invalid"))
             })?;
-        let kind = object
-            .get("kind")
-            .and_then(Value::as_str)
-            .filter(|kind| !kind.is_empty())
-            .ok_or_else(|| {
-                provenance_error(&format!("{prefix}.redactions[{index}]_kind_invalid"))
-            })?;
+        let kind =
+            object.get("kind").and_then(Value::as_str).filter(|kind| !kind.is_empty()).ok_or_else(
+                || provenance_error(&format!("{prefix}.redactions[{index}]_kind_invalid")),
+            )?;
         let replacement = object
             .get("replacement")
             .and_then(Value::as_str)
@@ -2548,9 +2205,7 @@ fn validate_redaction_metadata(
     if total != redactions.len() as u64
         || item.get("redaction_count").and_then(Value::as_u64) != Some(redactions.len() as u64)
     {
-        return Err(provenance_error(&format!(
-            "{prefix}_redaction_count_invalid"
-        )));
+        return Err(provenance_error(&format!("{prefix}_redaction_count_invalid")));
     }
     Ok((normalized, counts))
 }
@@ -2576,21 +2231,10 @@ fn validate_supersession_identity(
     if archive_ref != format!("refs/heads/{}", context.branch) {
         return Err(provenance_error("superseded_ref_invalid"));
     }
-    let old_commit = hex_field(
-        value.get("superseded_archive_commit"),
-        40,
-        "superseded_archive_commit",
-    )?;
-    let old_tree = hex_field(
-        value.get("superseded_archive_tree"),
-        40,
-        "superseded_archive_tree",
-    )?;
-    let old_index = hex_field(
-        value.get("superseded_index_blob"),
-        40,
-        "superseded_index_blob",
-    )?;
+    let old_commit =
+        hex_field(value.get("superseded_archive_commit"), 40, "superseded_archive_commit")?;
+    let old_tree = hex_field(value.get("superseded_archive_tree"), 40, "superseded_archive_tree")?;
+    let old_index = hex_field(value.get("superseded_index_blob"), 40, "superseded_index_blob")?;
     let destination = safe_provenance_path(
         value.get("superseded_destination_prefix"),
         "superseded_destination_prefix",
@@ -2609,12 +2253,7 @@ fn validate_supersession_identity(
     }
     let ancestor = git(
         &context.archive_root,
-        &[
-            "merge-base".to_owned(),
-            "--is-ancestor".to_owned(),
-            old_commit.clone(),
-            current,
-        ],
+        &["merge-base".to_owned(), "--is-ancestor".to_owned(), old_commit.clone(), current],
         false,
     )?;
     if !ancestor.status.success() {
@@ -2704,9 +2343,7 @@ fn validate_prepared_report_provenance(
     if payload.get("source_remote").and_then(Value::as_str) != Some(actual_source_remote.as_str()) {
         return Err(provenance_error("source_remote_mismatch"));
     }
-    if payload
-        .get("source_normalized_remote")
-        .and_then(Value::as_str)
+    if payload.get("source_normalized_remote").and_then(Value::as_str)
         != Some(normalized_remote.as_str())
     {
         return Err(provenance_error("source_normalized_remote_mismatch"));
@@ -2732,10 +2369,7 @@ fn validate_prepared_report_provenance(
         return Err(provenance_error("source_tree_mismatch"));
     }
     let mut source_tree_paths = BTreeSet::new();
-    for record in tree_listing
-        .split(|byte| *byte == b'\0')
-        .filter(|record| !record.is_empty())
-    {
+    for record in tree_listing.split(|byte| *byte == b'\0').filter(|record| !record.is_empty()) {
         let Some(separator) = record.iter().position(|byte| *byte == b'\t') else {
             return Err(provenance_error("source_tree_invalid"));
         };
@@ -2792,10 +2426,8 @@ fn validate_prepared_report_provenance(
             item.get("relative_path"),
             &format!("files[{index}].relative_path"),
         )?;
-        let source_path = safe_provenance_path(
-            item.get("source_path"),
-            &format!("files[{index}].source_path"),
-        )?;
+        let source_path =
+            safe_provenance_path(item.get("source_path"), &format!("files[{index}].source_path"))?;
         if source_path != source_prefix && !source_path.starts_with(&format!("{source_prefix}/")) {
             return Err(provenance_error("source_path_outside_prefix"));
         }
@@ -2826,10 +2458,7 @@ fn validate_prepared_report_provenance(
         for (rule, count) in &rule_counts {
             *aggregate_rule_counts.entry(rule.clone()).or_insert(0) += count;
         }
-        let rule_ids = item
-            .get("redaction_rule_ids")
-            .cloned()
-            .unwrap_or(Value::Null);
+        let rule_ids = item.get("redaction_rule_ids").cloned().unwrap_or(Value::Null);
         normalized_files.push(json!({
             "relative_path": relative,
             "source_path": source_path,
@@ -2846,19 +2475,12 @@ fn validate_prepared_report_provenance(
         .iter()
         .filter_map(|item| item.get("relative_path").and_then(Value::as_str))
         .collect::<Vec<_>>();
-    if !sorted_paths
-        .windows(2)
-        .all(|pair| pair[0].as_bytes() <= pair[1].as_bytes())
-    {
+    if !sorted_paths.windows(2).all(|pair| pair[0].as_bytes() <= pair[1].as_bytes()) {
         return Err(provenance_error("files_not_sorted"));
     }
     let redaction_count = normalized_files
         .iter()
-        .map(|item| {
-            item.get("redaction_count")
-                .and_then(Value::as_u64)
-                .unwrap_or(0)
-        })
+        .map(|item| item.get("redaction_count").and_then(Value::as_u64).unwrap_or(0))
         .sum::<u64>();
     if payload.get("redaction_count").and_then(Value::as_u64) != Some(redaction_count) {
         return Err(provenance_error("redaction_count_invalid"));
@@ -2886,10 +2508,7 @@ fn validate_prepared_report_provenance(
         "redaction_count": redaction_count,
     });
     let snapshot_id = sha256_hex(&canonical_compact_json(&snapshot_payload)?);
-    if payload
-        .get("snapshot_id")
-        .and_then(Value::as_str)
-        .is_some_and(|value| value != snapshot_id)
+    if payload.get("snapshot_id").and_then(Value::as_str).is_some_and(|value| value != snapshot_id)
     {
         return Err(provenance_error("snapshot_id_mismatch"));
     }
@@ -2928,25 +2547,24 @@ fn write_provenance_once(
     payload: &mut Value,
     archive_id: &str,
 ) -> Result<bool, ArchiveError> {
-    if let Some(prior) = boundary
+    let prior = boundary
         .read_bytes(path)
         .map_err(|error| provenance_error(&format!("index_invalid:{error}")))?
-    {
-        let text = std::str::from_utf8(&prior).map_err(|_| provenance_error("index_invalid"))?;
-        for line in text.lines().filter(|line| !line.trim().is_empty()) {
-            let existing: Value =
-                serde_json::from_str(line).map_err(|_| provenance_error("index_invalid"))?;
-            if existing.get("archive_id").and_then(Value::as_str) != Some(archive_id) {
-                continue;
+        .unwrap_or_default();
+    let existing = find_jsonl_archive_entry(
+        &prior,
+        archive_id,
+        |line| std::str::from_utf8(line).is_ok_and(|line| line.trim().is_empty()),
+        |_| provenance_error("index_invalid"),
+    )?;
+    if let Some(existing) = existing {
+        if canonical_compact_json(&existing)? != canonical_compact_json(payload)? {
+            if existing.get("snapshot_id") != payload.get("snapshot_id") {
+                return Err(provenance_error("index_conflict"));
             }
-            if canonical_compact_json(&existing)? != canonical_compact_json(payload)? {
-                if existing.get("snapshot_id") != payload.get("snapshot_id") {
-                    return Err(provenance_error("index_conflict"));
-                }
-                *payload = existing;
-            }
-            return Ok(false);
+            *payload = existing;
         }
+        return Ok(false);
     }
     write_jsonl_once(boundary, path, payload, archive_id)
 }
@@ -2958,9 +2576,8 @@ fn verify_remote_agent_report_readback(
     required_paths: &[PathBuf],
 ) -> Result<BTreeMap<String, String>, ArchiveError> {
     let blobs = verify_remote_archive_readback(context, receipt, required_paths)?;
-    let index_path = Path::new(DEFAULT_AGENT_REPORT_DESTINATION)
-        .join(&context.repo_key)
-        .join("index.jsonl");
+    let index_path =
+        Path::new(DEFAULT_AGENT_REPORT_DESTINATION).join(&context.repo_key).join("index.jsonl");
     let index_bytes = archive_blob_at(context, &receipt.archive_commit_oid, &index_path)?;
     let text =
         std::str::from_utf8(&index_bytes).map_err(|_| provenance_error("remote_index_invalid"))?;
@@ -2988,9 +2605,7 @@ fn verify_remote_agent_report_readback(
         let remote = archive_blob_at(context, &receipt.archive_commit_oid, Path::new(destination))?;
         if item.get("archive_sha256").and_then(Value::as_str) != Some(sha256_hex(&remote).as_str())
         {
-            return Err(provenance_error(&format!(
-                "remote_blob_mismatch:{destination}"
-            )));
+            return Err(provenance_error(&format!("remote_blob_mismatch:{destination}")));
         }
     }
     Ok(blobs)
@@ -3002,7 +2617,7 @@ fn archive_agent_report_provenance(
     options: &CommandOptions,
 ) -> Result<i32, ArchiveError> {
     let context = &transaction.context;
-    let report_dir = agent_canon::path_resolution::resolve_non_strict(report_dir)
+    let report_dir = crate::path_resolution::resolve_non_strict(report_dir)
         .map_err(|error| provenance_error(&format!("prepared_tree_missing:{error}")))?;
     let metadata =
         fs::symlink_metadata(&report_dir).map_err(|_| provenance_error("prepared_tree_missing"))?;
@@ -3010,16 +2625,13 @@ fn archive_agent_report_provenance(
         return Err(provenance_error("prepared_tree_missing"));
     }
     let provenance_path = PathBuf::from(
-        options
-            .value("provenance")
-            .ok_or_else(|| ArchiveError::usage("missing --provenance"))?,
+        options.value("provenance").ok_or_else(|| ArchiveError::usage("missing --provenance"))?,
     );
-    let provenance_path = agent_canon::path_resolution::resolve_non_strict(&provenance_path)
+    let provenance_path = crate::path_resolution::resolve_non_strict(&provenance_path)
         .map_err(|_| provenance_error("input_missing"))?;
     let validated = validate_prepared_report_provenance(context, &report_dir, &provenance_path)?;
-    let destination = report_archive_root(context)
-        .join(&validated.run_id)
-        .join(&validated.snapshot_id);
+    let destination =
+        report_archive_root(context).join(&validated.run_id).join(&validated.snapshot_id);
     let destination_relative = destination
         .strip_prefix(&context.archive_root)
         .map_err(|_| provenance_error("destination_invalid"))?
@@ -3048,24 +2660,17 @@ fn archive_agent_report_provenance(
         let destination_path =
             safe_provenance_path(Some(&Value::String(destination_path)), "destination_path")?;
         let target_relative = Path::new(&destination_path);
-        if let Some(prior) = archive_boundary
-            .read_bytes(target_relative)
-            .map_err(|error| {
-                provenance_error(&format!("destination_conflict:{relative}:{error}"))
-            })?
-        {
+        if let Some(prior) = archive_boundary.read_bytes(target_relative).map_err(|error| {
+            provenance_error(&format!("destination_conflict:{relative}:{error}"))
+        })? {
             if prior != source_bytes {
-                return Err(provenance_error(&format!(
-                    "destination_conflict:{relative}"
-                )));
+                return Err(provenance_error(&format!("destination_conflict:{relative}")));
             }
             existing += 1;
         } else {
-            archive_boundary
-                .write_once_bytes(target_relative, &source_bytes)
-                .map_err(|error| {
-                    provenance_error(&format!("destination_write_failed:{relative}:{error}"))
-                })?;
+            archive_boundary.write_once_bytes(target_relative, &source_bytes).map_err(|error| {
+                provenance_error(&format!("destination_write_failed:{relative}:{error}"))
+            })?;
             copied += 1;
         }
         output_files.push(json!({
@@ -3109,34 +2714,20 @@ fn archive_agent_report_provenance(
         "quarantines": validated.supersession,
         "supersession": validated.supersession,
     });
-    let index_path = Path::new(DEFAULT_AGENT_REPORT_DESTINATION)
-        .join(&context.repo_key)
-        .join("index.jsonl");
+    let index_path =
+        Path::new(DEFAULT_AGENT_REPORT_DESTINATION).join(&context.repo_key).join("index.jsonl");
     let index_appended =
         write_provenance_once(&archive_boundary, &index_path, &mut output, &archive_id)?;
     git(
         &context.archive_root,
-        &[
-            "add".to_owned(),
-            "--".to_owned(),
-            DEFAULT_AGENT_REPORT_DESTINATION.to_owned(),
-        ],
+        &["add".to_owned(), "--".to_owned(), DEFAULT_AGENT_REPORT_DESTINATION.to_owned()],
         true,
     )?;
     print_context(context);
-    println!(
-        "RUNTIME_LOG_ARCHIVE_AGENT_REPORT_RUN_ID={}",
-        validated.run_id
-    );
-    println!(
-        "RUNTIME_LOG_ARCHIVE_AGENT_REPORT_SNAPSHOT={}",
-        validated.snapshot_id
-    );
+    println!("RUNTIME_LOG_ARCHIVE_AGENT_REPORT_RUN_ID={}", validated.run_id);
+    println!("RUNTIME_LOG_ARCHIVE_AGENT_REPORT_SNAPSHOT={}", validated.snapshot_id);
     println!("RUNTIME_LOG_ARCHIVE_AGENT_REPORT_DESTINATION={destination_relative}");
-    println!(
-        "RUNTIME_LOG_ARCHIVE_AGENT_REPORT_FILES={}",
-        output_files.len()
-    );
+    println!("RUNTIME_LOG_ARCHIVE_AGENT_REPORT_FILES={}", output_files.len());
     println!("RUNTIME_LOG_ARCHIVE_AGENT_REPORT_NEW_FILES={copied}");
     println!("RUNTIME_LOG_ARCHIVE_AGENT_REPORT_EXISTING_FILES={existing}");
     println!(
@@ -3155,28 +2746,16 @@ fn archive_agent_report_provenance(
         false,
     );
     if receipt.status != "committed" || !receipt.pushed {
-        println!(
-            "RUNTIME_LOG_ARCHIVE_AGENT_REPORT_PUBLICATION={}",
-            receipt.status
-        );
+        println!("RUNTIME_LOG_ARCHIVE_AGENT_REPORT_PUBLICATION={}", receipt.status);
         println!("RUNTIME_LOG_ARCHIVE_AGENT_REPORT=fail");
         return Ok(1);
     }
     let index_absolute = context.archive_root.join(&index_path);
     required_paths.insert(0, index_absolute);
     let blobs = verify_remote_agent_report_readback(context, &receipt, &output, &required_paths)?;
-    println!(
-        "RUNTIME_LOG_ARCHIVE_AGENT_REPORT_COMMIT={}",
-        receipt.archive_commit_oid
-    );
-    println!(
-        "RUNTIME_LOG_ARCHIVE_AGENT_REPORT_TREE={}",
-        receipt.archive_tree_oid
-    );
-    println!(
-        "RUNTIME_LOG_ARCHIVE_AGENT_REPORT_REMOTE_REF=refs/heads/{}",
-        context.branch
-    );
+    println!("RUNTIME_LOG_ARCHIVE_AGENT_REPORT_COMMIT={}", receipt.archive_commit_oid);
+    println!("RUNTIME_LOG_ARCHIVE_AGENT_REPORT_TREE={}", receipt.archive_tree_oid);
+    println!("RUNTIME_LOG_ARCHIVE_AGENT_REPORT_REMOTE_REF=refs/heads/{}", context.branch);
     println!(
         "RUNTIME_LOG_ARCHIVE_AGENT_REPORT_BLOBS={}",
         serde_json::to_string(&blobs).unwrap_or_else(|_| "{}".to_owned())
@@ -3193,97 +2772,66 @@ fn command_repo_key(context: &ArchiveContext) -> i32 {
 fn command_ensure(context: &ArchiveContext, no_fetch: bool) -> Result<i32, ArchiveError> {
     let transaction = prepare_archive_transaction(context, !no_fetch, true)?;
     print_context(&transaction.context);
-    println!(
-        "RUNTIME_LOG_ARCHIVE_CURRENT_BRANCH={}",
-        transaction.ensured_branch
-    );
+    println!("RUNTIME_LOG_ARCHIVE_CURRENT_BRANCH={}", transaction.ensured_branch);
     println!("RUNTIME_LOG_ARCHIVE_ENSURE=pass");
     drop(transaction);
     Ok(0)
 }
 
-fn command_status(context: &ArchiveContext, porcelain: bool) -> Result<i32, ArchiveError> {
+fn command_archive_status(
+    context: &ArchiveContext,
+    porcelain: bool,
+    mode: ArchiveStatusMode,
+) -> Result<i32, ArchiveError> {
     print_context(context);
     match fs::symlink_metadata(&context.archive_root) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            if matches!(mode, ArchiveStatusMode::CheckClean) {
+                println!("RUNTIME_LOG_ARCHIVE_CLEAN=no");
+                println!("RUNTIME_LOG_ARCHIVE_STATUS=missing");
+                return Ok(1);
+            }
             println!("RUNTIME_LOG_ARCHIVE_STATUS=missing");
             return Ok(0);
         }
         Err(error) => return Err(ArchiveError::new("archive_root_invalid", error.to_string())),
-        Ok(metadata) if metadata.file_type().is_symlink() => {
-            println!("RUNTIME_LOG_ARCHIVE_STATUS=invalid");
-            return Ok(1);
-        }
-        Ok(_) if !is_archive_clone(&context.archive_root) => {
-            println!("RUNTIME_LOG_ARCHIVE_STATUS=invalid");
-            return Ok(1);
-        }
-        _ => {}
-    }
-    let status = porcelain_status(context)?;
-    let summary = archive_status_summary(context)?;
-    print_status_summary(context, &summary);
-    println!(
-        "RUNTIME_LOG_ARCHIVE_NEXT_ACTION={}",
-        archive_next_action(context, &summary)
-    );
-    if porcelain {
-        for line in status.lines() {
-            println!("RUNTIME_LOG_ARCHIVE_PORCELAIN={line}");
-        }
-    }
-    if !summary.branch_matches {
-        println!("RUNTIME_LOG_ARCHIVE_ERROR_CODE=archive_branch_mismatch");
-        println!("RUNTIME_LOG_ARCHIVE_STATUS=branch_mismatch");
-        return Ok(1);
-    }
-    println!("RUNTIME_LOG_ARCHIVE_STATUS=pass");
-    Ok(0)
-}
-
-fn command_check_clean(context: &ArchiveContext, porcelain: bool) -> Result<i32, ArchiveError> {
-    print_context(context);
-    match fs::symlink_metadata(&context.archive_root) {
-        Err(error) if error.kind() == io::ErrorKind::NotFound => {
-            println!("RUNTIME_LOG_ARCHIVE_CLEAN=no");
-            println!("RUNTIME_LOG_ARCHIVE_STATUS=missing");
-            return Ok(1);
-        }
-        Err(error) => return Err(ArchiveError::new("archive_root_invalid", error.to_string())),
-        Ok(metadata) if metadata.file_type().is_symlink() => {
-            println!("RUNTIME_LOG_ARCHIVE_CLEAN=no");
-            println!("RUNTIME_LOG_ARCHIVE_STATUS=invalid");
-            return Ok(1);
-        }
-        Ok(_) if !is_archive_clone(&context.archive_root) => {
-            println!("RUNTIME_LOG_ARCHIVE_CLEAN=no");
+        Ok(metadata)
+            if metadata.file_type().is_symlink() || !is_archive_clone(&context.archive_root) =>
+        {
+            if matches!(mode, ArchiveStatusMode::CheckClean) {
+                println!("RUNTIME_LOG_ARCHIVE_CLEAN=no");
+            }
             println!("RUNTIME_LOG_ARCHIVE_STATUS=invalid");
             return Ok(1);
         }
         _ => {}
     }
-    let status = porcelain_status(context)?;
-    let summary = archive_status_summary(context)?;
+    let (status, summary) = archive_status_summary(context)?;
     print_status_summary(context, &summary);
-    let clean = summary.branch_matches && !summary.dirty && summary.foreign_tree_keys.is_empty();
-    println!(
-        "RUNTIME_LOG_ARCHIVE_NEXT_ACTION={}",
-        archive_next_action(context, &summary)
-    );
+    println!("RUNTIME_LOG_ARCHIVE_NEXT_ACTION={}", archive_next_action(context, &summary));
     if porcelain {
         for line in status.lines() {
             println!("RUNTIME_LOG_ARCHIVE_PORCELAIN={line}");
         }
     }
-    println!(
-        "RUNTIME_LOG_ARCHIVE_CLEAN={}",
-        if clean { "yes" } else { "no" }
-    );
-    println!(
-        "RUNTIME_LOG_ARCHIVE_CHECK_CLEAN={}",
-        if clean { "pass" } else { "fail" }
-    );
-    Ok(if clean { 0 } else { 1 })
+    match mode {
+        ArchiveStatusMode::Status if !summary.branch_matches => {
+            println!("RUNTIME_LOG_ARCHIVE_ERROR_CODE=archive_branch_mismatch");
+            println!("RUNTIME_LOG_ARCHIVE_STATUS=branch_mismatch");
+            Ok(1)
+        }
+        ArchiveStatusMode::Status => {
+            println!("RUNTIME_LOG_ARCHIVE_STATUS=pass");
+            Ok(0)
+        }
+        ArchiveStatusMode::CheckClean => {
+            let clean =
+                summary.branch_matches && !summary.dirty && summary.foreign_tree_keys.is_empty();
+            println!("RUNTIME_LOG_ARCHIVE_CLEAN={}", if clean { "yes" } else { "no" });
+            println!("RUNTIME_LOG_ARCHIVE_CHECK_CLEAN={}", if clean { "pass" } else { "fail" });
+            Ok(if clean { 0 } else { 1 })
+        }
+    }
 }
 
 fn current_branch(context: &ArchiveContext) -> Result<String, ArchiveError> {
@@ -3299,11 +2847,7 @@ fn current_branch(context: &ArchiveContext) -> Result<String, ArchiveError> {
 fn porcelain_status(context: &ArchiveContext) -> Result<String, ArchiveError> {
     let output = git(
         &context.archive_root,
-        &[
-            "status".to_owned(),
-            "--porcelain".to_owned(),
-            "--untracked-files=all".to_owned(),
-        ],
+        &["status".to_owned(), "--porcelain".to_owned(), "--untracked-files=all".to_owned()],
         false,
     )?;
     Ok(output_bytes_text(&output.stdout))
@@ -3384,7 +2928,7 @@ fn archive_tree_keys(context: &ArchiveContext) -> Vec<String> {
 }
 
 fn associated_repo_keys(context: &ArchiveContext) -> BTreeSet<String> {
-    let canon_key = agent_canon::log_repository_identity::repo_log_key(
+    let canon_key = crate::log_repository_identity::repo_log_key(
         &context.canon_root,
         &source_identity_environment(),
     )
@@ -3392,7 +2936,9 @@ fn associated_repo_keys(context: &ArchiveContext) -> BTreeSet<String> {
     [context.repo_key.clone(), canon_key].into_iter().collect()
 }
 
-fn archive_status_summary(context: &ArchiveContext) -> Result<ArchiveStatusSummary, ArchiveError> {
+fn archive_status_summary(
+    context: &ArchiveContext,
+) -> Result<(String, ArchiveStatusSummary), ArchiveError> {
     let current = current_branch(context)?;
     let status = porcelain_status(context)?;
     let tree_keys = archive_tree_keys(context);
@@ -3406,43 +2952,32 @@ fn archive_status_summary(context: &ArchiveContext) -> Result<ArchiveStatusSumma
         }
         global_dirty |= global;
     }
-    let foreign_dirty_keys = dirty_keys
-        .iter()
-        .filter(|key| !associated.contains(*key))
-        .cloned()
-        .collect::<Vec<_>>();
-    let foreign_tree_keys = tree_keys
-        .iter()
-        .filter(|key| !associated.contains(*key))
-        .cloned()
-        .collect::<Vec<_>>();
+    let foreign_dirty_keys =
+        dirty_keys.iter().filter(|key| !associated.contains(*key)).cloned().collect::<Vec<_>>();
+    let foreign_tree_keys =
+        tree_keys.iter().filter(|key| !associated.contains(*key)).cloned().collect::<Vec<_>>();
     let dirty_keys = dirty_keys.into_iter().collect::<Vec<_>>();
-    Ok(ArchiveStatusSummary {
-        current_branch: current.clone(),
-        dirty: !status.trim().is_empty(),
-        branch_matches: current == context.branch,
-        current_key_dirty: dirty_keys.iter().any(|key| key == &context.repo_key),
-        dirty_keys,
-        foreign_dirty_keys,
-        tree_keys,
-        foreign_tree_keys,
-        global_dirty,
-    })
+    let dirty = !status.trim().is_empty();
+    Ok((
+        status,
+        ArchiveStatusSummary {
+            current_branch: current.clone(),
+            dirty,
+            branch_matches: current == context.branch,
+            current_key_dirty: dirty_keys.iter().any(|key| key == &context.repo_key),
+            dirty_keys,
+            foreign_dirty_keys,
+            tree_keys,
+            foreign_tree_keys,
+            global_dirty,
+        },
+    ))
 }
 
 fn print_context(context: &ArchiveContext) {
-    println!(
-        "RUNTIME_LOG_ARCHIVE_SOURCE_ROOT={}",
-        context.source_root.display()
-    );
-    println!(
-        "RUNTIME_LOG_ARCHIVE_CANON_ROOT={}",
-        context.canon_root.display()
-    );
-    println!(
-        "RUNTIME_LOG_ARCHIVE_ROOT={}",
-        context.archive_root.display()
-    );
+    println!("RUNTIME_LOG_ARCHIVE_SOURCE_ROOT={}", context.source_root.display());
+    println!("RUNTIME_LOG_ARCHIVE_CANON_ROOT={}", context.canon_root.display());
+    println!("RUNTIME_LOG_ARCHIVE_ROOT={}", context.archive_root.display());
     println!("RUNTIME_LOG_ARCHIVE_ENV_KEY={}", context.env_key);
     println!("RUNTIME_LOG_ARCHIVE_REMOTE={}", context.remote);
     println!("RUNTIME_LOG_ARCHIVE_REPO_KEY={}", context.repo_key);
@@ -3452,10 +2987,7 @@ fn print_context(context: &ArchiveContext) {
         "RUNTIME_LOG_ARCHIVE_REPORTS_RUN_LOCAL={}",
         context.source_root.join("reports/agents").display()
     );
-    println!(
-        "RUNTIME_LOG_ARCHIVE_REPORTS_ARCHIVE_BRANCH={}",
-        context.branch
-    );
+    println!("RUNTIME_LOG_ARCHIVE_REPORTS_ARCHIVE_BRANCH={}", context.branch);
     println!(
         "RUNTIME_LOG_ARCHIVE_REPORTS_ARCHIVE_DIR={}",
         context
@@ -3464,65 +2996,32 @@ fn print_context(context: &ArchiveContext) {
             .join(&context.repo_key)
             .display()
     );
-    println!(
-        "RUNTIME_LOG_ARCHIVE_REPORTS_ARCHIVE_REL=agent-reports/{}",
-        context.repo_key
-    );
+    println!("RUNTIME_LOG_ARCHIVE_REPORTS_ARCHIVE_REL=agent-reports/{}", context.repo_key);
 }
 
 fn print_status_summary(context: &ArchiveContext, summary: &ArchiveStatusSummary) {
-    println!(
-        "RUNTIME_LOG_ARCHIVE_CURRENT_BRANCH={}",
-        summary.current_branch
-    );
+    println!("RUNTIME_LOG_ARCHIVE_CURRENT_BRANCH={}", summary.current_branch);
     println!("RUNTIME_LOG_ARCHIVE_EXPECTED_BRANCH={}", context.branch);
     println!(
         "RUNTIME_LOG_ARCHIVE_BRANCH_MATCH={}",
         if summary.branch_matches { "yes" } else { "no" }
     );
-    println!(
-        "RUNTIME_LOG_ARCHIVE_DIRTY={}",
-        if summary.dirty { "yes" } else { "no" }
-    );
-    println!(
-        "RUNTIME_LOG_ARCHIVE_DIRTY_KEYS={}",
-        summary.dirty_keys.join(",")
-    );
+    println!("RUNTIME_LOG_ARCHIVE_DIRTY={}", if summary.dirty { "yes" } else { "no" });
+    println!("RUNTIME_LOG_ARCHIVE_DIRTY_KEYS={}", summary.dirty_keys.join(","));
     println!(
         "RUNTIME_LOG_ARCHIVE_CURRENT_KEY_DIRTY={}",
-        if summary.current_key_dirty {
-            "yes"
-        } else {
-            "no"
-        }
+        if summary.current_key_dirty { "yes" } else { "no" }
     );
-    println!(
-        "RUNTIME_LOG_ARCHIVE_FOREIGN_DIRTY_KEYS={}",
-        summary.foreign_dirty_keys.join(",")
-    );
+    println!("RUNTIME_LOG_ARCHIVE_FOREIGN_DIRTY_KEYS={}", summary.foreign_dirty_keys.join(","));
     println!(
         "RUNTIME_LOG_ARCHIVE_FOREIGN_DIRTY={}",
-        if summary.foreign_dirty_keys.is_empty() {
-            "no"
-        } else {
-            "yes"
-        }
+        if summary.foreign_dirty_keys.is_empty() { "no" } else { "yes" }
     );
-    println!(
-        "RUNTIME_LOG_ARCHIVE_TREE_KEYS={}",
-        summary.tree_keys.join(",")
-    );
-    println!(
-        "RUNTIME_LOG_ARCHIVE_FOREIGN_TREE_KEYS={}",
-        summary.foreign_tree_keys.join(",")
-    );
+    println!("RUNTIME_LOG_ARCHIVE_TREE_KEYS={}", summary.tree_keys.join(","));
+    println!("RUNTIME_LOG_ARCHIVE_FOREIGN_TREE_KEYS={}", summary.foreign_tree_keys.join(","));
     println!(
         "RUNTIME_LOG_ARCHIVE_FOREIGN_TREE={}",
-        if summary.foreign_tree_keys.is_empty() {
-            "no"
-        } else {
-            "yes"
-        }
+        if summary.foreign_tree_keys.is_empty() { "no" } else { "yes" }
     );
     println!(
         "RUNTIME_LOG_ARCHIVE_GLOBAL_DIRTY={}",

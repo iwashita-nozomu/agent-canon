@@ -11,13 +11,13 @@ upstream design prose-reasoning-graph.md claim support and source-based reasonin
 
 ## Method
 
-依頼のモデル・条件・更新数を揃え、最終判断を変える測定か、明示依頼された測定だけを追加します。既存結果を先に使い、採否を左右する曖昧さは着手前に解消します。長い実行は短時間で見えない量、その観測時点、所要時間の根拠を示します。合意した範囲・停止条件を保ち、[設定](computational-optimization.md#hyperparameter-selection)と[追加変更](computational-optimization.md#before-optional-changes)に根拠を置きます。
+同一環境の前後差は既存のベンチマークで調べ、短い診断・試行は[会話・Issue・PR](../../documents/operations/notes-lifecycle.md)で扱います。既存結果で採否が決まれば、その根拠を使います。追加実験は依頼された測定や、判断を分ける観測に絞ります。長い実行では得られる情報と所要時間を比べます。
 
-短い診断・試しの計算・比較は会話と既存の実行出力で判断し、別の手順書・メモ・topic・報告を作りません。研究の主張を裏づけるため採用する正式実験では、既存の実行経路でソース・設定・コマンド・結果を対応付けます。長時間の投入では受付と結果保存先を伝え、完了を確認します。途中で判断の前提が変われば[実験の必要性と条件](../internal-routines/experiment-change-loop.md)を見直します。
+[設定](computational-optimization.md#hyperparameter-selection)と[手法の変更](computational-optimization.md#before-optional-changes)は分けて扱い、途中の結果から[残る実験](../internal-routines/experiment-change-loop.md)を見直します。
 
 ## Topic boundary
 
 Use the project's execution entry point, topic layout and artifact records.
 
 Follow [result retention](retention.md) when removing code or invalidating results.
-正式実験の branch は既存 README・設定・報告で起点と目的を辿れるようにします。論文・報告の作成は依頼または採用する成果の必要性によります。
+正式実験は起点・目的・差分を既存 README と設定に示し、採用する結果を[報告](report-writing.md)にまとめます。論文は依頼または研究の成果物として必要な場合に作ります。

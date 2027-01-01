@@ -23,60 +23,23 @@ downstream design ../../agents/canonical/CODEX_ROUTING.md unresolved routing dec
 
 # Root entrypoint owner-map contract
 
-## Purpose
+[AGENTS.md](../../AGENTS.md) covers work on AgentCanon source. [ROOT_AGENTS.md](../../ROOT_AGENTS.md)
+provides the portable instructions. The installer supplies the common section through
+`developer_instructions` and preserves personal settings.
 
-[AGENTS.md](../../AGENTS.md) is the source entrypoint; [ROOT_AGENTS.md](../../ROOT_AGENTS.md) owns portable common constraints. Route a needed decision at its point of use, not every link on startup.
-
-## Model
-
-An entrypoint has exactly its ordered level-2 headings and no fenced commands, recipe, nested procedures or duplicated owner policy. An actionable route has a source section, a condition resolvable before the dependent action and a reachable existing owner section. A link or dependency header alone activates nothing; reuse unchanged context. Task reading stops at sufficient facts; code dependency analysis still follows affected consumers. No new include, registry or reading ledger.
-
-## Allowed information architecture
-
-The ordered headings follow each surface's responsibility:
-
-| Surface | Ordered level-2 headings |
-| --- | --- |
-| source `AGENTS.md` | `Repository Role`, `Runtime Owner Map` |
-| common `ROOT_AGENTS.md` and optional `SOURCE_ROUTING.md` | `Repository Role`, `Reader Map`, `Always-On Boundary`, `Runtime Owner Map`, `Task Entry`, `Validation Routing` |
-
-AgentCanon supplies the common section of `ROOT_AGENTS.md` as the user-level
-`developer_instructions` default. Codex reads personal and repository
-`AGENTS.md` files independently.
-
-The source map links each conditional decision directly to its owner using ordinary inline Markdown relative to the containing file. Known owners bypass it. [Completion Readiness](../../agents/canonical/CODEX_COMPLETION.md#completion-readiness) belongs to the closeout owner, not the phase map.
-
-## Ownership and distribution boundary
-
-[AGENTS.md](../../AGENTS.md) is source-specific and automatically discovered; [ROOT_AGENTS.md](../../ROOT_AGENTS.md) is self-contained portable common rules. Optional `SOURCE_ROUTING.md` handles unresolved local ownership; `CODEX_WORKFLOW.md` selects a phase. Consumer fragments own product/build/test/placement. A referencing consumer's file can rely on the installed common guidance; a generated consumer file is one exact base+specific tracked regular file without live dependency. Never replace common input/authority/safety/root-fix/verification/reporting/formatting/cleanup constraints with source-only Skill links.
-
-## Responsibility migration
-
-The ROOT detail documents route implementation, execution and delivery; the Codex phase owners handle context selection, ambiguity, and closeout. DIC owns design correspondence. `codex-task-workflow` transports decisions and retains named anchors without duplicating their clauses.
+Codex reads the [installed skills](../../agents/canonical/skills.md) on demand.
+The [source map](../../agents/canonical/SOURCE_ROUTING.md) resolves ownership questions
+and the [workflow](../../agents/canonical/CODEX_WORKFLOW.md) identifies the relevant phase.
 
 ## Consumer root composition
 
-The native `compose-consumer-entrypoint` command preserves exact base/specific byte
-handling. It atomically publishes only a coherent regular-file output with managed
-source-commit, byte-count, digest and separator markers. New outputs or valid managed
-replacements are allowed; unmarked/corrupt output, directories and symlinks are
-preserved as typed failures. No recursive expansion, source AGENTS import, new loader,
-live projection, or alternate singular `AGENT.md` alias is added.
-
-## Template boundary
-
-The [consumer template](https://github.com/iwashita-nozomu/project_template/blob/main/AGENTS.md) owns its local file. An optional ROOT pointer is navigation, not a delivered rule. Consumer migration is explicit; the source-free composer does not depend on the template.
-
-## Responsibility-based document split
-
-Keep the five phase anchors (including `4. Run Bootstrap` and `5. Implementation`) and markers with their owners. Git and the conversation hold native Codex handoffs; use Notes Lifecycle for failures and artifact placement/consumer-reference rules for document moves or retirements.
-
-## Codex automatic loading and on-demand reading
-
-[Codex AGENTS discovery](https://developers.openai.com/codex/guides/agents-md/) reads root through the working directory, not a target file's ancestors automatically. `@` is not a native include. Root-launched work under `.github/` uses only that local overlay for its subtree. [Skill disclosure](https://developers.openai.com/codex/skills/) and [Skill Paths](../../agents/canonical/skills.md#skill-paths) keep adapter pointers thin, selected reads bounded and paths relative to real files. Reading volume is initial bytes plus selected un-read sections; this is not measured token/performance evidence.
-
-Commands use the existing CLI owner. Materializer validates catalog provenance and rewrites only changed adapter bytes; verify affected projections/contracts with their owners. No hidden replacement of full-reading obligations, setup probes, generation schema, all-profile/empirical gates, template deployment or unrelated Issue close work.
+Project instructions describe the project's own behavior and environment.
+The [composer](../tools/entrypoint_composer.md) can combine the portable base and project text
+into a standalone file. It preserves their bytes and publishes the result atomically
+at a new destination or a verified managed file. User files and symlinks stay intact.
 
 ## Agent coordination boundary
 
-Codex owns collaboration. [Registered roles](../../.codex/config.toml) and [model profiles](../../agents/model_profiles.toml) define the installed roles. Git and the conversation carry scope, handoffs and results. Archive owners retain the evidence for historical logs and Eval.
+Codex manages collaboration. [Registered roles](../../.codex/config.toml) and
+[model profiles](../../agents/model_profiles.toml) define the available roles.
+Git and the conversation carry the scope and the results.

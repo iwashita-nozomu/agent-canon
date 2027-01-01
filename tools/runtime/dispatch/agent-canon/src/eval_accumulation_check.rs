@@ -11,7 +11,7 @@
 // upstream implementation python_json.rs owns Python-compatible JSON values, parsing, and equality
 // upstream implementation python_text.rs owns Python-compatible Unicode text and line splitting
 // downstream implementation ../../../../../tools/validation/ci/runners/run_all_checks.sh runs eval accumulation checks
-// downstream implementation ../../../../../tests/agent_tools/test_eval_accumulation_check.py exercises the native CLI
+// downstream implementation ../tests/support/accumulation.rs exercises the native CLI
 // @dependency-end
 
 //! Validate accumulated AgentCanon eval and hook results.
@@ -21,9 +21,10 @@ use crate::eval_archive_paths::{
     HOOK_SPOOL_INDEX_NAME,
 };
 use crate::prompt_capture::redact_sensitive_text;
-use crate::python_cli_options::{resolve_long_option_prefix, LongOptionError};
+use crate::python_cli_options::{split_option, value_option};
 use crate::python_json::{
-    parse_json, python_json_equal, JsonArray, JsonNumber, JsonObject, JsonString, JsonValue,
+    parse_json, python_json_equal, python_json_pretty_ascii_bytes, JsonArray, JsonNumber,
+    JsonObject, JsonString, JsonValue,
 };
 use crate::python_text::{is_python_whitespace, python_splitlines, python_strip};
 use crate::runtime_boundary::{RuntimeArtifactBoundary, RUNTIME_ROOT_ENV};
@@ -44,7 +45,21 @@ const HOOK_REQUIRED_FIELDS: &[&str] =
 const BEHAVIOR_EVENT_SCHEMA: &str = "agent-canon.behavior-event.v1";
 const BEHAVIOR_EVENT_KIND: &str = "behavior_snapshot";
 const BEHAVIOR_HOOK_EVENTS: &[&str] = &["UserPromptSubmit", "PreToolUse", "PostToolUse"];
-const WORKFLOW_ATTRIBUTION_KINDS: &[&str] = &["owner", "context", "missing"];
+const OWNER_FIELDS: &[&str] = &[
+    "selected_workflow",
+    "selected_workflows",
+    "workflow",
+    "workflow_family",
+    "workflow_owner",
+    "workflow_owner_workflows",
+    "selected_workflow_count",
+];
+const CONTEXT_METADATA: &[&str] = &[
+    "workflow_context_kind",
+    "workflow_context_source",
+    "workflow_context_timestamp",
+    "workflow_context_source_event",
+];
 const PROMPT_CAPTURE_STATUSES: &[&str] = &["present", "missing"];
 const BEHAVIOR_HINT_FIELDS: &[&str] = &[
     "event_kind",
@@ -88,18 +103,11 @@ struct Finding {
 
 impl Finding {
     fn new(check: &str, path: &str, detail: impl Into<String>) -> Self {
-        Self {
-            check: check.to_owned(),
-            path: path.to_owned(),
-            detail: detail.into(),
-        }
+        Self { check: check.to_owned(), path: path.to_owned(), detail: detail.into() }
     }
 
     fn render(&self) -> String {
-        format!(
-            "EVAL_ACCUMULATION_FINDING={}:{}:{}",
-            self.check, self.path, self.detail
-        )
+        format!("EVAL_ACCUMULATION_FINDING={}:{}:{}", self.check, self.path, self.detail)
     }
 
     fn as_json(&self) -> JsonOutput {
@@ -138,16 +146,6 @@ enum ValidationError {
     Other(String),
 }
 
-#[derive(Clone, Copy)]
-enum CliOption {
-    Help,
-    Root,
-    RuntimeRoot,
-    FamilyRegistry,
-    Format,
-    CompactOut,
-}
-
 struct CliOptions {
     root: PathBuf,
     runtime_root: Option<PathBuf>,
@@ -155,15 +153,6 @@ struct CliOptions {
     format: String,
     compact_out: Option<PathBuf>,
 }
-
-const CLI_OPTIONS: &[(&str, CliOption)] = &[
-    ("--help", CliOption::Help),
-    ("--root", CliOption::Root),
-    ("--runtime-root", CliOption::RuntimeRoot),
-    ("--family-registry", CliOption::FamilyRegistry),
-    ("--format", CliOption::Format),
-    ("--compact-out", CliOption::CompactOut),
-];
 
 fn usage() -> &'static str {
     "usage: agent-canon eval-accumulation-check [--root ROOT] [--runtime-root RUNTIME_ROOT] [--family-registry FAMILY_REGISTRY] [--format {text,json}] [--compact-out COMPACT_OUT]"
@@ -182,74 +171,32 @@ fn parse_arguments(args: &[String]) -> Result<Option<CliOptions>, String> {
     let mut family_registry = "eval/definitions/eval_result_families.toml".to_owned();
     let mut format = "text".to_owned();
     let mut compact_out = None;
-    let mut index = 0;
-
-    while index < args.len() {
-        let token = &args[index];
-        if token == "-h" || token == "--help" {
+    let names =
+        ["--help", "--root", "--runtime-root", "--family-registry", "--format", "--compact-out"];
+    let mut args = args.iter();
+    while let Some(token) = args.next() {
+        let Some((name, value)) = value_option(token, &mut args, &names, |v| {
+            !v.starts_with('-') || crate::python_cli_integer::is_argparse_negative_number(v)
+        })?
+        else {
             return Ok(None);
-        }
-        if token.starts_with("--") {
-            let (option_text, inline_value) = match token.split_once('=') {
-                Some((option, value)) => (option, Some(value)),
-                None => (token.as_str(), None),
-            };
-            let option =
-                resolve_long_option_prefix(option_text, CLI_OPTIONS).map_err(
-                    |error| match error {
-                        LongOptionError::Unrecognized => {
-                            format!("unrecognized argument: {token}")
-                        }
-                        LongOptionError::Ambiguous(_) => format!("ambiguous option: {option_text}"),
-                    },
-                )?;
-            if matches!(option, CliOption::Help) {
-                if inline_value.is_some() {
-                    return Err(format!("ignored explicit argument for --help: {token}"));
-                }
-                return Ok(None);
+        };
+        match name {
+            "--root" => root = value.into(),
+            "--runtime-root" => runtime_root = Some(value.into()),
+            "--family-registry" => family_registry = value.to_owned(),
+            "--compact-out" => compact_out = Some(value.into()),
+            "--format" if matches!(value, "text" | "json") => format = value.to_owned(),
+            "--format" => {
+                return Err(format!(
+                    "argument {}: invalid choice: '{value}' (choose from 'text', 'json')",
+                    split_option(token).0
+                ))
             }
-            let value = if let Some(value) = inline_value {
-                value.to_owned()
-            } else {
-                index += 1;
-                let Some(value) = args.get(index) else {
-                    return Err(format!("argument {option_text}: expected one argument"));
-                };
-                if value.starts_with('-')
-                    && !crate::python_cli_integer::is_argparse_negative_number(value)
-                {
-                    return Err(format!("argument {option_text}: expected one argument"));
-                }
-                value.clone()
-            };
-            match option {
-                CliOption::Root => root = PathBuf::from(value),
-                CliOption::RuntimeRoot => runtime_root = Some(PathBuf::from(value)),
-                CliOption::FamilyRegistry => family_registry = value,
-                CliOption::Format if matches!(value.as_str(), "text" | "json") => format = value,
-                CliOption::Format => {
-                    return Err(format!(
-                        "argument {option_text}: invalid choice: '{}' (choose from 'text', 'json')",
-                        value
-                    ));
-                }
-                CliOption::CompactOut => compact_out = Some(PathBuf::from(value)),
-                CliOption::Help => unreachable!("help is handled before value parsing"),
-            }
-            index += 1;
-            continue;
+            _ => unreachable!(),
         }
-        return Err(format!("unrecognized argument: {token}"));
     }
-
-    Ok(Some(CliOptions {
-        root,
-        runtime_root,
-        family_registry,
-        format,
-        compact_out,
-    }))
+    Ok(Some(CliOptions { root, runtime_root, family_registry, format, compact_out }))
 }
 
 fn path_as_posix(path: &Path) -> String {
@@ -288,29 +235,11 @@ fn regex_fullmatch(regex: &Regex, value: &JsonString) -> bool {
     let Some(text) = value.to_text() else {
         return false;
     };
-    regex
-        .find(&text)
-        .is_some_and(|matched| matched.start() == 0 && matched.end() == text.len())
+    regex.find(&text).is_some_and(|matched| matched.start() == 0 && matched.end() == text.len())
 }
 
 fn string_is_nonempty(value: &JsonString) -> bool {
-    !value
-        .0
-        .iter()
-        .all(|codepoint| char::from_u32(*codepoint).is_some_and(is_python_whitespace))
-}
-
-fn object_value<'a>(object: &'a JsonObject, field: &str) -> Option<&'a JsonValue> {
-    object
-        .0
-        .iter()
-        .rev()
-        .find(|(key, _)| key.equals_text(field))
-        .map(|(_, value)| value)
-}
-
-fn object_has_field(object: &JsonObject, field: &str) -> bool {
-    object.0.iter().any(|(key, _)| key.equals_text(field))
+    !value.0.iter().all(|codepoint| char::from_u32(*codepoint).is_some_and(is_python_whitespace))
 }
 
 fn is_nonnegative_int(value: Option<&JsonValue>) -> bool {
@@ -318,31 +247,15 @@ fn is_nonnegative_int(value: Option<&JsonValue>) -> bool {
 }
 
 fn is_string_list(value: Option<&JsonValue>) -> bool {
-    match value {
-        None => true,
-        Some(JsonValue::Array(JsonArray(values))) => values
-            .iter()
-            .all(|value| matches!(value, JsonValue::String(_))),
-        _ => false,
-    }
-}
-
-fn as_array(value: Option<&JsonValue>) -> Option<&[JsonValue]> {
-    match value {
-        Some(JsonValue::Array(JsonArray(values))) => Some(values),
-        _ => None,
-    }
-}
-
-fn as_string(value: Option<&JsonValue>) -> Option<&JsonString> {
-    match value {
-        Some(JsonValue::String(text)) => Some(text),
-        _ => None,
-    }
+    value.is_none_or(|value| {
+        value
+            .as_array()
+            .is_some_and(|values| values.iter().all(|value| value.as_string().is_some()))
+    })
 }
 
 fn string_equals(value: Option<&JsonValue>, expected: &str) -> bool {
-    as_string(value).is_some_and(|value| value.equals_text(expected))
+    value.and_then(JsonValue::as_string).is_some_and(|value| value.equals_text(expected))
 }
 
 fn value_equals_usize(value: &JsonValue, expected: usize) -> bool {
@@ -369,9 +282,7 @@ fn json_sequences_equal(left: &[JsonValue], right: &[JsonValue]) -> bool {
     if left.len() != right.len() {
         return false;
     }
-    left.iter()
-        .zip(right)
-        .all(|(left, right)| python_json_equal(left, right))
+    left.iter().zip(right).all(|(left, right)| python_json_equal(left, right))
 }
 
 fn behavior_envelope_findings(label: &str, entry: &JsonObject) -> Vec<Finding> {
@@ -386,63 +297,35 @@ fn behavior_envelope_findings(label: &str, entry: &JsonObject) -> Vec<Finding> {
         "workflow_attribution_kind",
         "prompt_capture_status",
     ] {
-        if !as_string(object_value(entry, field)).is_some_and(string_is_nonempty) {
-            findings.push(finding(
-                "behavior_event",
-                label,
-                format!("missing-field:{field}"),
-            ));
+        if !entry.get(field).and_then(JsonValue::as_string).is_some_and(string_is_nonempty) {
+            findings.push(finding("behavior_event", label, format!("missing-field:{field}")));
         }
     }
 
-    let prompt_excerpt = object_value(entry, "prompt_excerpt_redacted");
-    if !matches!(prompt_excerpt, Some(JsonValue::String(_))) {
-        findings.push(finding(
-            "behavior_event",
-            label,
-            "missing-field:prompt_excerpt_redacted",
-        ));
+    let prompt_excerpt = entry.get("prompt_excerpt_redacted");
+    if prompt_excerpt.and_then(JsonValue::as_string).is_none() {
+        findings.push(finding("behavior_event", label, "missing-field:prompt_excerpt_redacted"));
     }
-    if !matches!(
-        object_value(entry, "prompt_fingerprint"),
-        Some(JsonValue::String(_))
-    ) {
-        findings.push(finding(
-            "behavior_event",
-            label,
-            "missing-field:prompt_fingerprint",
-        ));
+    if entry.get("prompt_fingerprint").and_then(JsonValue::as_string).is_none() {
+        findings.push(finding("behavior_event", label, "missing-field:prompt_fingerprint"));
     }
-    if !is_nonnegative_int(object_value(entry, "prompt_char_count")) {
-        findings.push(finding(
-            "behavior_event",
-            label,
-            "missing-field:prompt_char_count",
-        ));
+    if !is_nonnegative_int(entry.get("prompt_char_count")) {
+        findings.push(finding("behavior_event", label, "missing-field:prompt_char_count"));
     }
-    if !matches!(
-        object_value(entry, "prompt_excerpt_truncated"),
-        Some(JsonValue::Bool(_))
-    ) {
-        findings.push(finding(
-            "behavior_event",
-            label,
-            "missing-field:prompt_excerpt_truncated",
-        ));
+    if !matches!(entry.get("prompt_excerpt_truncated"), Some(JsonValue::Bool(_))) {
+        findings.push(finding("behavior_event", label, "missing-field:prompt_excerpt_truncated"));
     }
 
-    if let Some(event_id) = as_string(object_value(entry, "event_id")) {
+    if let Some(event_id) = entry.get("event_id").and_then(JsonValue::as_string) {
         if !regex_fullmatch(&BEHAVIOR_EVENT_ID_RE, event_id) {
             findings.push(finding("behavior_event", label, "invalid-event-id"));
         }
     }
-    if !BEHAVIOR_HOOK_EVENTS
-        .iter()
-        .any(|event| string_equals(object_value(entry, "hook_event_name"), event))
+    if !BEHAVIOR_HOOK_EVENTS.iter().any(|event| string_equals(entry.get("hook_event_name"), event))
     {
         findings.push(finding("behavior_event", label, "invalid-hook-event-name"));
     }
-    if !string_equals(object_value(entry, "event_kind"), BEHAVIOR_EVENT_KIND) {
+    if !string_equals(entry.get("event_kind"), BEHAVIOR_EVENT_KIND) {
         findings.push(finding("behavior_event", label, "invalid-event-kind"));
     }
     findings
@@ -450,194 +333,65 @@ fn behavior_envelope_findings(label: &str, entry: &JsonObject) -> Vec<Finding> {
 
 fn behavior_workflow_findings(label: &str, entry: &JsonObject) -> Vec<Finding> {
     let mut findings = Vec::new();
-    for field in [
-        "selected_workflows",
-        "workflow_owner_workflows",
-        "workflow_context_workflows",
-    ] {
-        if !is_string_list(object_value(entry, field)) {
-            findings.push(finding(
-                "behavior_event",
-                label,
-                format!("invalid-list:{field}"),
-            ));
+    for field in ["selected_workflows", "workflow_owner_workflows", "workflow_context_workflows"] {
+        if !is_string_list(entry.get(field)) {
+            findings.push(finding("behavior_event", label, format!("invalid-list:{field}")));
         }
     }
-    findings.extend(workflow_kind_findings(label, entry));
-    findings
-}
-
-fn workflow_kind_findings(label: &str, entry: &JsonObject) -> Vec<Finding> {
-    let attribution = object_value(entry, "workflow_attribution_kind");
-    let kind = WORKFLOW_ATTRIBUTION_KINDS
-        .iter()
-        .find(|kind| string_equals(attribution, kind));
-    let mut findings = Vec::new();
-    let Some(kind) = kind else {
-        findings.push(finding(
-            "behavior_event",
-            label,
-            "invalid-workflow-attribution-kind",
-        ));
-        return findings;
+    let attribution = entry.get("workflow_attribution_kind");
+    let present = |name: &str| workflow_value_present(entry.get(name));
+    let has_owner = || OWNER_FIELDS.iter().any(|name| present(name));
+    let has_context = || {
+        present("workflow_context_workflows") || CONTEXT_METADATA.iter().any(|name| present(name))
     };
-    match *kind {
-        "owner" => findings.extend(workflow_owner_findings(label, entry)),
-        "context" => findings.extend(workflow_context_findings(label, entry)),
-        "missing" => findings.extend(workflow_missing_findings(label, entry)),
-        _ => unreachable!("attribution kind is selected from its closed set"),
+    let error = if string_equals(attribution, "owner") {
+        (has_context() || !coherent_owner(entry)).then_some("workflow-owner-fields-incoherent")
+    } else if string_equals(attribution, "context") {
+        let valid = !has_owner()
+            && entry
+                .get("workflow_context_workflows")
+                .and_then(JsonValue::as_array)
+                .is_some_and(|v| !v.is_empty())
+            && CONTEXT_METADATA.iter().all(|name| {
+                entry.get(name).and_then(JsonValue::as_string).is_some_and(string_is_nonempty)
+            })
+            && string_equals(entry.get("workflow_selection_kind"), "context_workflow");
+        (!valid).then_some("workflow-context-fields-incoherent")
+    } else if string_equals(attribution, "missing") {
+        (has_owner() || has_context() || present("workflow_selection_kind"))
+            .then_some("workflow-missing-fields-incoherent")
+    } else {
+        Some("invalid-workflow-attribution-kind")
+    };
+    if let Some(detail) = error {
+        findings.push(finding("behavior_event", label, detail));
     }
     findings
 }
 
-fn workflow_owner_findings(label: &str, entry: &JsonObject) -> Vec<Finding> {
-    let owner = as_string(object_value(entry, "workflow_owner"));
-    let selected = as_array(object_value(entry, "selected_workflows"));
-    let owner_workflows = as_array(object_value(entry, "workflow_owner_workflows"));
-    let coherent_lists = match (owner, selected, owner_workflows) {
-        (Some(owner), Some(selected), Some(owner_workflows))
-            if string_is_nonempty(owner) && !selected.is_empty() && !owner_workflows.is_empty() =>
-        {
-            let first_selected_matches = matches!(
-                selected.first(),
-                Some(JsonValue::String(selected_owner)) if selected_owner == owner
-            );
-            first_selected_matches && json_sequences_equal(owner_workflows, selected)
-        }
-        _ => false,
+fn coherent_owner(entry: &JsonObject) -> bool {
+    let Some(owner) = entry.get("workflow_owner").and_then(JsonValue::as_string) else {
+        return false;
     };
-    if !coherent_lists || workflow_owner_optional_mismatch(entry, owner, selected) {
-        return vec![finding(
-            "behavior_event",
-            label,
-            "workflow-owner-fields-incoherent",
-        )];
-    }
-    if [
-        "workflow_context_kind",
-        "workflow_context_source",
-        "workflow_context_workflows",
-        "workflow_context_timestamp",
-        "workflow_context_source_event",
-    ]
-    .iter()
-    .any(|field| workflow_value_present(object_value(entry, field)))
-    {
-        return vec![finding(
-            "behavior_event",
-            label,
-            "workflow-owner-fields-incoherent",
-        )];
-    }
-    Vec::new()
-}
-
-fn workflow_owner_optional_mismatch(
-    entry: &JsonObject,
-    owner: Option<&JsonString>,
-    selected: Option<&[JsonValue]>,
-) -> bool {
-    if object_has_field(entry, "selected_workflow")
-        && !matches!(
-            (owner, object_value(entry, "selected_workflow")),
-            (Some(owner), Some(JsonValue::String(value))) if owner == value
-        )
-    {
-        return true;
-    }
-    if object_has_field(entry, "workflow")
-        && !matches!(
-            (selected, as_array(object_value(entry, "workflow"))),
-            (Some(selected), Some(workflow)) if json_sequences_equal(workflow, selected)
-        )
-    {
-        return true;
-    }
-    if object_has_field(entry, "workflow_family")
-        && !matches!(
-            (owner, object_value(entry, "workflow_family")),
-            (Some(owner), Some(JsonValue::String(value))) if owner == value
-        )
-    {
-        return true;
-    }
-    if object_has_field(entry, "workflow_selection_kind")
-        && !string_equals(
-            object_value(entry, "workflow_selection_kind"),
-            "declared_workflow",
-        )
-    {
-        return true;
-    }
-    object_value(entry, "selected_workflow_count")
-        .is_some_and(|value| !value_equals_usize(value, selected.map_or(0, <[JsonValue]>::len)))
-}
-
-fn workflow_context_findings(label: &str, entry: &JsonObject) -> Vec<Finding> {
-    let workflows = as_array(object_value(entry, "workflow_context_workflows"));
-    let coherent_context = workflows.is_some_and(|workflows| !workflows.is_empty())
-        && [
-            "workflow_context_kind",
-            "workflow_context_source",
-            "workflow_context_timestamp",
-            "workflow_context_source_event",
-        ]
-        .iter()
-        .all(|field| as_string(object_value(entry, field)).is_some_and(string_is_nonempty))
-        && string_equals(
-            object_value(entry, "workflow_selection_kind"),
-            "context_workflow",
-        );
-    let owner_fields_present = [
-        "selected_workflow",
-        "selected_workflows",
-        "workflow",
-        "workflow_family",
-        "workflow_owner",
-        "workflow_owner_workflows",
-        "selected_workflow_count",
-    ]
-    .iter()
-    .any(|field| workflow_value_present(object_value(entry, field)));
-    if coherent_context && !owner_fields_present {
-        Vec::new()
-    } else {
-        vec![finding(
-            "behavior_event",
-            label,
-            "workflow-context-fields-incoherent",
-        )]
-    }
-}
-
-fn workflow_missing_findings(label: &str, entry: &JsonObject) -> Vec<Finding> {
-    let fields = [
-        "selected_workflow",
-        "selected_workflows",
-        "workflow",
-        "workflow_family",
-        "workflow_selection_kind",
-        "workflow_owner",
-        "workflow_owner_workflows",
-        "workflow_context_kind",
-        "workflow_context_source",
-        "workflow_context_workflows",
-        "workflow_context_timestamp",
-        "workflow_context_source_event",
-        "selected_workflow_count",
-    ];
-    if fields
-        .iter()
-        .all(|field| !workflow_value_present(object_value(entry, field)))
-    {
-        Vec::new()
-    } else {
-        vec![finding(
-            "behavior_event",
-            label,
-            "workflow-missing-fields-incoherent",
-        )]
-    }
+    let Some(selected) = entry.get("selected_workflows").and_then(JsonValue::as_array) else {
+        return false;
+    };
+    let matches_selection = |value: &JsonValue| {
+        value.as_array().is_some_and(|list| json_sequences_equal(list, selected))
+    };
+    string_is_nonempty(owner)
+        && selected.first().and_then(JsonValue::as_string) == Some(owner)
+        && entry.get("workflow_owner_workflows").is_some_and(matches_selection)
+        && ["selected_workflow", "workflow_family"]
+            .iter()
+            .all(|key| entry.get(key).is_none_or(|v| v.as_string() == Some(owner)))
+        && entry.get("workflow").is_none_or(matches_selection)
+        && entry
+            .get("workflow_selection_kind")
+            .is_none_or(|v| string_equals(Some(v), "declared_workflow"))
+        && entry
+            .get("selected_workflow_count")
+            .is_none_or(|v| value_equals_usize(v, selected.len()))
 }
 
 fn prompt_missing_fields_are_coherent(entry: &JsonObject) -> bool {
@@ -645,10 +399,10 @@ fn prompt_missing_fields_are_coherent(entry: &JsonObject) -> bool {
     let zero = JsonValue::Number(JsonNumber::Integer("0".to_owned()));
     let false_value = JsonValue::Bool(false);
     let coherent = [
-        object_value(entry, "prompt_excerpt_redacted"),
-        object_value(entry, "prompt_fingerprint"),
-        object_value(entry, "prompt_char_count"),
-        object_value(entry, "prompt_excerpt_truncated"),
+        entry.get("prompt_excerpt_redacted"),
+        entry.get("prompt_fingerprint"),
+        entry.get("prompt_char_count"),
+        entry.get("prompt_excerpt_truncated"),
     ]
     .into_iter()
     .zip([&empty_string, &empty_string, &zero, &false_value])
@@ -668,38 +422,23 @@ fn prompt_char_count_is_positive_int_instance(value: Option<&JsonValue>) -> bool
 
 fn behavior_prompt_findings(label: &str, entry: &JsonObject) -> Vec<Finding> {
     let mut findings = Vec::new();
-    let prompt_status = object_value(entry, "prompt_capture_status");
-    let excerpt = as_string(object_value(entry, "prompt_excerpt_redacted"));
-    let fingerprint = as_string(object_value(entry, "prompt_fingerprint"));
-    let char_count = object_value(entry, "prompt_char_count");
-    let truncated = object_value(entry, "prompt_excerpt_truncated");
+    let prompt_status = entry.get("prompt_capture_status");
+    let excerpt = entry.get("prompt_excerpt_redacted").and_then(JsonValue::as_string);
+    let fingerprint = entry.get("prompt_fingerprint").and_then(JsonValue::as_string);
+    let char_count = entry.get("prompt_char_count");
+    let truncated = entry.get("prompt_excerpt_truncated");
 
-    if !PROMPT_CAPTURE_STATUSES
-        .iter()
-        .any(|status| string_equals(prompt_status, status))
-    {
-        findings.push(finding(
-            "behavior_event",
-            label,
-            "invalid-prompt-capture-status",
-        ));
+    if !PROMPT_CAPTURE_STATUSES.iter().any(|status| string_equals(prompt_status, status)) {
+        findings.push(finding("behavior_event", label, "invalid-prompt-capture-status"));
     }
     if excerpt.is_none_or(|excerpt| excerpt.0.len() > 600) {
         findings.push(finding("behavior_event", label, "invalid-prompt-excerpt"));
     }
     if fingerprint.is_none() {
-        findings.push(finding(
-            "behavior_event",
-            label,
-            "invalid-prompt-fingerprint",
-        ));
+        findings.push(finding("behavior_event", label, "invalid-prompt-fingerprint"));
     }
     if !is_nonnegative_int(char_count) {
-        findings.push(finding(
-            "behavior_event",
-            label,
-            "invalid-prompt-char-count",
-        ));
+        findings.push(finding("behavior_event", label, "invalid-prompt-char-count"));
     }
     if !matches!(truncated, Some(JsonValue::Bool(_))) {
         findings.push(finding("behavior_event", label, "invalid-prompt-truncated"));
@@ -710,49 +449,31 @@ fn behavior_prompt_findings(label: &str, entry: &JsonObject) -> Vec<Finding> {
             .is_some_and(|fingerprint| regex_fullmatch(&PROMPT_FINGERPRINT_RE, fingerprint))
             && prompt_char_count_is_positive_int_instance(char_count);
         if !coherent_present {
-            findings.push(finding(
-                "behavior_event",
-                label,
-                "prompt-present-fields-incoherent",
-            ));
+            findings.push(finding("behavior_event", label, "prompt-present-fields-incoherent"));
         }
         if excerpt.is_some_and(|excerpt| &redact_sensitive_text(excerpt) != excerpt) {
-            findings.push(finding(
-                "behavior_event",
-                label,
-                "prompt-excerpt-secret-material",
-            ));
+            findings.push(finding("behavior_event", label, "prompt-excerpt-secret-material"));
         }
     } else if string_equals(prompt_status, "missing") && !prompt_missing_fields_are_coherent(entry)
     {
-        findings.push(finding(
-            "behavior_event",
-            label,
-            "prompt-missing-fields-incoherent",
-        ));
+        findings.push(finding("behavior_event", label, "prompt-missing-fields-incoherent"));
     }
 
-    if let Some(cause) = object_value(entry, "prompt_capture_reason") {
+    if let Some(cause) = entry.get("prompt_capture_reason") {
         if !matches!(cause, JsonValue::Null)
-            && !as_string(Some(cause))
+            && !cause
+                .as_string()
                 .is_some_and(|cause| regex_fullmatch(&PROMPT_CAPTURE_CAUSE_RE, cause))
         {
-            findings.push(finding(
-                "behavior_event",
-                label,
-                "invalid-prompt-capture-reason",
-            ));
+            findings.push(finding("behavior_event", label, "invalid-prompt-capture-reason"));
         }
     }
     findings
 }
 
 fn behavior_event_findings(label: &str, entry: &JsonObject) -> Vec<Finding> {
-    if !string_equals(object_value(entry, "schema"), BEHAVIOR_EVENT_SCHEMA) {
-        if BEHAVIOR_HINT_FIELDS
-            .iter()
-            .any(|field| object_has_field(entry, field))
-        {
+    if !string_equals(entry.get("schema"), BEHAVIOR_EVENT_SCHEMA) {
+        if BEHAVIOR_HINT_FIELDS.iter().any(|field| entry.get(field).is_some()) {
             return vec![finding("behavior_event", label, "legacy-behavior-schema")];
         }
         return Vec::new();
@@ -772,25 +493,12 @@ fn parse_hook_line(
     let label = format!("{}:{line_number}", relative(root, path));
     let loaded = match parse_json(raw_line) {
         Ok(value) => value,
-        Err(_) => {
-            return (
-                Vec::new(),
-                0,
-                vec![finding("hook_jsonl", &label, "invalid-json")],
-            )
-        }
+        Err(_) => return (Vec::new(), 0, vec![finding("hook_jsonl", &label, "invalid-json")]),
     };
     let JsonValue::Object(entry) = loaded else {
-        return (
-            Vec::new(),
-            0,
-            vec![finding("hook_jsonl", &label, "entry-not-object")],
-        );
+        return (Vec::new(), 0, vec![finding("hook_jsonl", &label, "entry-not-object")]);
     };
-    let parent_name = path
-        .parent()
-        .and_then(Path::file_name)
-        .map(|name| name.to_string_lossy());
+    let parent_name = path.parent().and_then(Path::file_name).map(|name| name.to_string_lossy());
     let namespaced = !matches!(parent_name.as_deref(), Some("hook-runs" | "legacy-import"));
     let required_fields: &[&str] = if namespaced {
         HOOK_REQUIRED_FIELDS
@@ -799,23 +507,15 @@ fn parse_hook_line(
     };
     let mut findings = Vec::new();
     for field in required_fields {
-        if !as_string(object_value(&entry, field)).is_some_and(string_is_nonempty) {
-            findings.push(finding(
-                "hook_jsonl",
-                &label,
-                format!("missing-field:{field}"),
-            ));
+        if !entry.get(field).and_then(JsonValue::as_string).is_some_and(string_is_nonempty) {
+            findings.push(finding("hook_jsonl", &label, format!("missing-field:{field}")));
         }
     }
     let legacy_missing_namespace = usize::from(
-        namespaced
-            && !matches!(
-                object_value(&entry, "hook_log_namespace"),
-                Some(JsonValue::String(_))
-            ),
+        namespaced && entry.get("hook_log_namespace").and_then(JsonValue::as_string).is_none(),
     );
     findings.extend(behavior_event_findings(&label, &entry));
-    let run_id = match object_value(&entry, "hook_run_id") {
+    let run_id = match entry.get("hook_run_id") {
         Some(JsonValue::String(run_id)) => run_id.0.clone(),
         _ => Vec::new(),
     };
@@ -826,17 +526,11 @@ fn collect_hook_files(directory: &Path, files: &mut HashSet<PathBuf>) -> Result<
     let mut pending = vec![directory.to_path_buf()];
     while let Some(directory) = pending.pop() {
         let entries = fs::read_dir(&directory).map_err(|error| {
-            format!(
-                "read hook result directory {}: {error}",
-                directory.display()
-            )
+            format!("read hook result directory {}: {error}", directory.display())
         })?;
         for entry in entries {
             let entry = entry.map_err(|error| {
-                format!(
-                    "read hook result directory {}: {error}",
-                    directory.display()
-                )
+                format!("read hook result directory {}: {error}", directory.display())
             })?;
             let path = entry.path();
             let file_type = entry
@@ -881,11 +575,7 @@ fn ignored_path_findings(root: &Path, paths: &[PathBuf]) -> Result<Vec<Finding>,
     let mut findings = Vec::new();
     for path in paths {
         if !intentionally_ignored_archive_path(path) && git_check_ignored(root, path)? {
-            findings.push(finding(
-                "gitignore",
-                &relative(root, path),
-                "ignored-result-path",
-            ));
+            findings.push(finding("gitignore", &relative(root, path), "ignored-result-path"));
         }
     }
     Ok(findings)
@@ -925,11 +615,7 @@ fn hook_result_findings(
             }
             let label = format!("{}:{}", relative(root, path), index + 1);
             if let Some(previous) = seen_run_ids.get(&run_id) {
-                findings.push(finding(
-                    "hook_run_id",
-                    &label,
-                    format!("duplicate:{previous}"),
-                ));
+                findings.push(finding("hook_run_id", &label, format!("duplicate:{previous}")));
             }
             seen_run_ids.insert(run_id, label);
         }
@@ -958,27 +644,18 @@ fn eval_result_files(results_dirs: &[PathBuf], format: &str) -> Result<Vec<PathB
             continue;
         }
         let entries = fs::read_dir(directory).map_err(|error| {
-            format!(
-                "read eval result directory {}: {error}",
-                directory.display()
-            )
+            format!("read eval result directory {}: {error}", directory.display())
         })?;
         for entry in entries {
             let entry = entry.map_err(|error| {
-                format!(
-                    "read eval result directory {}: {error}",
-                    directory.display()
-                )
+                format!("read eval result directory {}: {error}", directory.display())
             })?;
             let path = entry.path();
             let file_type = entry
                 .file_type()
                 .map_err(|error| format!("inspect eval result {}: {error}", path.display()))?;
             if file_type.is_symlink() {
-                return Err(format!(
-                    "eval result must not be a symlink: {}",
-                    path.display()
-                ));
+                return Err(format!("eval result must not be a symlink: {}", path.display()));
             }
             if file_type.is_file()
                 && path.extension().and_then(|value| value.to_str()) == Some(extension)
@@ -994,11 +671,7 @@ fn eval_result_files(results_dirs: &[PathBuf], format: &str) -> Result<Vec<PathB
 }
 
 fn missing_reports_label(root: &Path, results_dirs: &[PathBuf]) -> String {
-    results_dirs
-        .iter()
-        .map(|path| relative(root, path))
-        .collect::<Vec<_>>()
-        .join(",")
+    results_dirs.iter().map(|path| relative(root, path)).collect::<Vec<_>>().join(",")
 }
 
 fn reports_required(results_dirs: &[PathBuf], archive_mounted: bool) -> bool {
@@ -1039,25 +712,16 @@ fn registry_bool(table: &dyn TableLike, field: &str, default: bool) -> Result<bo
 
 fn load_family_contracts(registry_path: &Path) -> Result<Vec<EvalFamilyContract>, String> {
     let source = fs::read_to_string(registry_path).map_err(|error| {
-        format!(
-            "read eval family registry {}: {error}",
-            registry_path.display()
-        )
+        format!("read eval family registry {}: {error}", registry_path.display())
     })?;
     let document = source.parse::<DocumentMut>().map_err(|error| {
-        format!(
-            "parse eval family registry {}: {error}",
-            registry_path.display()
-        )
+        format!("parse eval family registry {}: {error}", registry_path.display())
     })?;
     let families_item = document.get("families");
     let families: Vec<&dyn TableLike> = if let Some(families) =
         families_item.and_then(toml_edit::Item::as_array_of_tables)
     {
-        families
-            .iter()
-            .map(|family| family as &dyn TableLike)
-            .collect()
+        families.iter().map(|family| family as &dyn TableLike).collect()
     } else if let Some(families) = families_item.and_then(toml_edit::Item::as_array) {
         families
             .iter()
@@ -1089,10 +753,7 @@ fn load_family_contracts(registry_path: &Path) -> Result<Vec<EvalFamilyContract>
             || !matches!(storage.as_str(), "archive" | "runtime")
             || (storage == "runtime" && format != "jsonl")
         {
-            return Err(format!(
-                "unsupported eval family format/storage: {}/{}",
-                format, storage
-            ));
+            return Err(format!("unsupported eval family format/storage: {}/{}", format, storage));
         }
         let run_id_regex = registry_optional_string(family, "run_id_regex")?;
         let run_id_field = registry_optional_string(family, "run_id_field")?;
@@ -1100,10 +761,7 @@ fn load_family_contracts(registry_path: &Path) -> Result<Vec<EvalFamilyContract>
         if format == "markdown" && run_id_regex.is_none()
             || format == "jsonl" && (run_id_field.is_none() || record_schema.is_none())
         {
-            return Err(format!(
-                "eval family {} has incomplete run-ID/schema fields",
-                family_id
-            ));
+            return Err(format!("eval family {} has incomplete run-ID/schema fields", family_id));
         }
         let missing_reports_detail = registry_string(family, "missing_reports_detail")?;
         let missing_run_id_detail = registry_string(family, "missing_run_id_detail")?;
@@ -1165,10 +823,7 @@ fn eval_family_findings(
     }
     for path in &reports {
         let label = relative(root, path);
-        let file_name = path
-            .file_name()
-            .and_then(|name| name.to_str())
-            .unwrap_or_default();
+        let file_name = path.file_name().and_then(|name| name.to_str()).unwrap_or_default();
         if filename_pattern
             .find(file_name)
             .is_none_or(|matched| matched.start() != 0 || matched.end() != file_name.len())
@@ -1185,11 +840,7 @@ fn eval_family_findings(
                 .and_then(|captures| captures.get(1))
                 .map(|capture| capture.as_str().to_owned());
             if run_id.is_none() {
-                findings.push(finding(
-                    &contract.check_id,
-                    &label,
-                    &contract.missing_run_id_detail,
-                ));
+                findings.push(finding(&contract.check_id, &label, &contract.missing_run_id_detail));
             }
             run_id.into_iter().collect()
         } else {
@@ -1299,11 +950,7 @@ fn validate(
 }
 
 fn mounted_archive_path_label(path_label: &str) -> bool {
-    let path = if cfg!(windows) {
-        path_label.replace('\\', "/")
-    } else {
-        path_label.to_owned()
-    };
+    let path = if cfg!(windows) { path_label.replace('\\', "/") } else { path_label.to_owned() };
     path.contains("archive/agent-canon-log/")
 }
 
@@ -1315,19 +962,11 @@ fn is_warning_finding(finding: &Finding) -> bool {
 }
 
 fn blocking_findings(report: &EvalAccumulationReport) -> Vec<&Finding> {
-    report
-        .findings
-        .iter()
-        .filter(|finding| !is_warning_finding(finding))
-        .collect()
+    report.findings.iter().filter(|finding| !is_warning_finding(finding)).collect()
 }
 
 fn warning_findings(report: &EvalAccumulationReport) -> Vec<&Finding> {
-    report
-        .findings
-        .iter()
-        .filter(|finding| is_warning_finding(finding))
-        .collect()
+    report.findings.iter().filter(|finding| is_warning_finding(finding)).collect()
 }
 
 fn report_status(report: &EvalAccumulationReport) -> &'static str {
@@ -1339,11 +978,7 @@ fn report_status(report: &EvalAccumulationReport) -> &'static str {
 }
 
 fn eval_report_count(report: &EvalAccumulationReport, family_id: &str) -> usize {
-    report
-        .eval_report_counts
-        .get(family_id)
-        .copied()
-        .unwrap_or(0)
+    report.eval_report_counts.get(family_id).copied().unwrap_or(0)
 }
 
 fn family_count_lines(report: &EvalAccumulationReport) -> Vec<String> {
@@ -1354,48 +989,13 @@ fn family_count_lines(report: &EvalAccumulationReport) -> Vec<String> {
         .collect()
 }
 
-fn python_ascii_json(pretty_json: String) -> String {
-    let mut output = String::with_capacity(pretty_json.len());
-    let mut in_string = false;
-    let mut escaped = false;
-    for character in pretty_json.chars() {
-        if !in_string {
-            output.push(character);
-            if character == '"' {
-                in_string = true;
-            }
-            continue;
-        }
-        if escaped {
-            output.push(character);
-            escaped = false;
-        } else if character == '\\' {
-            output.push(character);
-            escaped = true;
-        } else if character == '"' {
-            output.push(character);
-            in_string = false;
-        } else if character.is_ascii() {
-            output.push(character);
-        } else {
-            let codepoint = character as u32;
-            if codepoint <= 0xffff {
-                output.push_str(&format!("\\u{codepoint:04x}"));
-            } else {
-                let adjusted = codepoint - 0x1_0000;
-                let high = 0xd800 + (adjusted >> 10);
-                let low = 0xdc00 + (adjusted & 0x3ff);
-                output.push_str(&format!("\\u{high:04x}\\u{low:04x}"));
-            }
-        }
-    }
-    output
-}
-
 fn pretty_json(value: &JsonOutput) -> String {
-    python_ascii_json(
-        serde_json::to_string_pretty(value).expect("eval accumulation JSON is serializable"),
+    let text = serde_json::to_string(value).expect("eval accumulation JSON is serializable");
+    let parsed = parse_json(&text).expect("serialized eval accumulation JSON is valid");
+    String::from_utf8(
+        python_json_pretty_ascii_bytes(&parsed).expect("eval accumulation JSON is serializable"),
     )
+    .expect("Python JSON serialization emits ASCII")
 }
 
 fn render_json(report: &EvalAccumulationReport) -> String {
@@ -1420,18 +1020,12 @@ fn render_json(report: &EvalAccumulationReport) -> String {
 fn compact_summary(report: &EvalAccumulationReport) -> JsonOutput {
     let mut finding_counts = BTreeMap::new();
     for finding in &report.findings {
-        *finding_counts
-            .entry(finding.check.clone())
-            .or_insert(0usize) += 1;
+        *finding_counts.entry(finding.check.clone()).or_insert(0usize) += 1;
     }
     let blocking = blocking_findings(report);
     let warnings = warning_findings(report);
-    let finding_samples: Vec<JsonOutput> = report
-        .findings
-        .iter()
-        .take(COMPACT_FINDING_SAMPLE_LIMIT)
-        .map(Finding::as_json)
-        .collect();
+    let finding_samples: Vec<JsonOutput> =
+        report.findings.iter().take(COMPACT_FINDING_SAMPLE_LIMIT).map(Finding::as_json).collect();
     let blocking_samples: Vec<JsonOutput> = blocking
         .iter()
         .take(COMPACT_FINDING_SAMPLE_LIMIT)
@@ -1501,10 +1095,7 @@ fn render_text(
             "EVAL_ACCUMULATION_HOOK_LEGACY_MISSING_NAMESPACE={}",
             report.hook_legacy_missing_namespace
         ),
-        format!(
-            "EVAL_ACCUMULATION_HOOK_NAMESPACE_DEBT={}",
-            report.hook_legacy_missing_namespace
-        ),
+        format!("EVAL_ACCUMULATION_HOOK_NAMESPACE_DEBT={}", report.hook_legacy_missing_namespace),
         format!(
             "EVAL_ACCUMULATION_WORKFLOW_SELECTION_REPORTS={}",
             eval_report_count(report, "workflow-selection")
@@ -1522,10 +1113,7 @@ fn render_text(
         format!("EVAL_ACCUMULATION={}", report_status(report)),
     ]);
     if let Some(compact_out) = compact_out {
-        lines.push(format!(
-            "EVAL_ACCUMULATION_COMPACT_OUT={}",
-            path_as_posix(compact_out)
-        ));
+        lines.push(format!("EVAL_ACCUMULATION_COMPACT_OUT={}", path_as_posix(compact_out)));
     }
     let mut text = lines.join("\n");
     text.push('\n');
@@ -1572,11 +1160,7 @@ pub fn run_cli(args: &[String]) -> i32 {
             return 1;
         }
     };
-    let report = match validate(
-        &root,
-        &options.family_registry,
-        options.runtime_root.as_deref(),
-    ) {
+    let report = match validate(&root, &options.family_registry, options.runtime_root.as_deref()) {
         Ok(report) => report,
         Err(ValidationError::Archive(error)) => {
             print_archive_error(&options.format, &error);
@@ -1600,11 +1184,7 @@ pub fn run_cli(args: &[String]) -> i32 {
     } else {
         print!(
             "{}",
-            render_text(
-                &report,
-                options.compact_out.is_none(),
-                options.compact_out.as_deref()
-            )
+            render_text(&report, options.compact_out.is_none(), options.compact_out.as_deref())
         );
     }
     i32::from(!blocking_findings(&report).is_empty())
@@ -1612,9 +1192,50 @@ pub fn run_cli(args: &[String]) -> i32 {
 
 #[cfg(test)]
 mod tests {
-    use super::{eval_family_findings, load_family_contracts};
+    use super::{
+        behavior_prompt_findings, eval_family_findings, load_family_contracts, parse_json,
+        redact_sensitive_text, JsonString, JsonValue,
+    };
     use serde_json::json;
     use std::fs;
+
+    #[test]
+    fn prompt_redaction_and_findings_match_the_same_fixtures() {
+        #[derive(serde::Deserialize)]
+        struct Cases {
+            redactions: Vec<Case>,
+        }
+        #[derive(serde::Deserialize)]
+        struct Case {
+            name: String,
+            input: JsonString,
+            output: JsonString,
+        }
+
+        let cases: Cases = serde_json::from_str(include_str!(
+            "../../../../../tests/fixtures/prompt_capture/python_golden.json"
+        ))
+        .unwrap();
+        for Case { name, input, output } in cases.redactions {
+            assert_eq!(redact_sensitive_text(&input), output, "{name}");
+            let sensitive = input != output;
+            let JsonValue::Object(mut entry) = parse_json(
+                r#"{"prompt_capture_status":"present","prompt_fingerprint":"aaaaaaaaaaaaaaaa",
+                    "prompt_char_count":1,"prompt_excerpt_truncated":false}"#,
+            )
+            .unwrap() else {
+                unreachable!()
+            };
+            entry
+                .0
+                .push((JsonString::from_text("prompt_excerpt_redacted"), JsonValue::String(input)));
+            let findings = behavior_prompt_findings(&name, &entry);
+            assert_eq!(findings.len(), usize::from(sensitive), "{name}");
+            if sensitive {
+                assert_eq!(findings[0].detail, "prompt-excerpt-secret-material", "{name}");
+            }
+        }
+    }
 
     fn oat_family_registry() -> &'static str {
         r#"[[families]]
@@ -1689,16 +1310,12 @@ duplicate_run_id_detail = "duplicate-oat-step-diagnosis-id"
         let record = serde_json::to_string(&oat_record("diag-1")).unwrap();
         fs::write(&report, format!("{record}\n{record}\n")).expect("write duplicate fixture");
         let families = load_family_contracts(&registry).expect("load family registry");
-        let (count, findings) = eval_family_findings(
-            root.path(),
-            &families[0],
-            &[family_dir],
-            families[0].required,
-        )
-        .expect("validate JSONL family");
+        let (count, findings) =
+            eval_family_findings(root.path(), &families[0], &[family_dir], families[0].required)
+                .expect("validate JSONL family");
         assert_eq!(count, 2);
-        assert!(findings.iter().any(|finding| finding
-            .detail
-            .starts_with("duplicate-oat-step-diagnosis-id")));
+        assert!(findings
+            .iter()
+            .any(|finding| finding.detail.starts_with("duplicate-oat-step-diagnosis-id")));
     }
 }

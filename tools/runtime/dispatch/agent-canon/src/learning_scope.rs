@@ -6,7 +6,7 @@
 // @dependency-end
 //! Evidence checks for scoped agent-behavior learning proposals.
 
-use sha2::{Digest, Sha256};
+use crate::sha256_hex;
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -194,21 +194,11 @@ fn decision(
     }
 }
 
-fn sha256(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
-}
-
 fn valid_reference(reference: &EvidenceReference) -> bool {
     !reference.run_id.trim().is_empty()
         && !reference.locator.trim().is_empty()
         && reference.sha256.len() == 64
-        && reference
-            .sha256
-            .bytes()
-            .all(|byte| byte.is_ascii_hexdigit())
+        && reference.sha256.bytes().all(|byte| byte.is_ascii_hexdigit())
         && !reference.event_id.trim().is_empty()
 }
 
@@ -238,10 +228,7 @@ fn mapped_action(observation: &LearningActionObservation) -> Option<(LearningAct
             if observation.generalized_habit {
                 Some((LearningAction::UpdateBasePrompt, UpdateLevel::BasePrompt))
             } else {
-                Some((
-                    LearningAction::UpdateSpecialization,
-                    UpdateLevel::Specialization,
-                ))
+                Some((LearningAction::UpdateSpecialization, UpdateLevel::Specialization))
             }
         }
         FailureClass::Procedure => Some((LearningAction::UpdateSkill, UpdateLevel::Skill)),
@@ -256,10 +243,9 @@ fn mapped_action(observation: &LearningActionObservation) -> Option<(LearningAct
             Some(UpdateLevel::BasePrompt) => {
                 Some((LearningAction::UpdateBasePrompt, UpdateLevel::BasePrompt))
             }
-            Some(UpdateLevel::Specialization) => Some((
-                LearningAction::UpdateSpecialization,
-                UpdateLevel::Specialization,
-            )),
+            Some(UpdateLevel::Specialization) => {
+                Some((LearningAction::UpdateSpecialization, UpdateLevel::Specialization))
+            }
             Some(UpdateLevel::Skill) => Some((LearningAction::UpdateSkill, UpdateLevel::Skill)),
             Some(UpdateLevel::Controller) | None => None,
         },
@@ -267,19 +253,11 @@ fn mapped_action(observation: &LearningActionObservation) -> Option<(LearningAct
 }
 
 fn repeated_level(observation: &LearningActionObservation, level: UpdateLevel) -> usize {
-    observation
-        .revision_history
-        .iter()
-        .rev()
-        .take_while(|revision| revision.level == level)
-        .count()
+    observation.revision_history.iter().rev().take_while(|revision| revision.level == level).count()
 }
 
 fn has_bytes(haystack: &[u8], needle: &[u8]) -> bool {
-    !needle.is_empty()
-        && haystack
-            .windows(needle.len())
-            .any(|window| window == needle)
+    !needle.is_empty() && haystack.windows(needle.len()).any(|window| window == needle)
 }
 
 fn trial_metrics(
@@ -310,22 +288,12 @@ fn reject(
     let mut result = decision(DecisionStatus::RejectCandidate, code, level);
     result.retained_sha256 = retained_sha256;
     result.candidate_sha256 = candidate_sha256;
-    result.training_runs = observation
-        .trials
-        .iter()
-        .filter(|trial| trial.phase == LearningPhase::Training)
-        .count();
-    result.selection_runs = observation
-        .trials
-        .iter()
-        .filter(|trial| trial.phase == LearningPhase::Selection)
-        .count();
-    (
-        result.input_tokens,
-        result.total_tokens,
-        result.cost_micros,
-        result.memory_bytes,
-    ) = trial_metrics(&observation.trials);
+    result.training_runs =
+        observation.trials.iter().filter(|trial| trial.phase == LearningPhase::Training).count();
+    result.selection_runs =
+        observation.trials.iter().filter(|trial| trial.phase == LearningPhase::Selection).count();
+    (result.input_tokens, result.total_tokens, result.cost_micros, result.memory_bytes) =
+        trial_metrics(&observation.trials);
     result
 }
 
@@ -339,11 +307,7 @@ pub fn validate_learning_action(
         || expectation.max_same_level_revisions == 0
         || expectation.max_candidate_bytes == 0
     {
-        return decision(
-            DecisionStatus::NoChange,
-            "learning_policy_incomplete",
-            observation.level,
-        );
+        return decision(DecisionStatus::NoChange, "learning_policy_incomplete", observation.level);
     }
     let failure_runs = recurrence_count(observation);
     if failure_runs < expectation.min_distinct_failure_runs
@@ -358,11 +322,7 @@ pub fn validate_learning_action(
                 None,
             )
         } else {
-            decision(
-                DecisionStatus::NoChange,
-                "failure_evidence_insufficient",
-                observation.level,
-            )
+            decision(DecisionStatus::NoChange, "failure_evidence_insufficient", observation.level)
         };
     }
     if observation.diagnosed_failure == FailureClass::ExecutionSlip
@@ -386,19 +346,9 @@ pub fn validate_learning_action(
     }
     if observation.phase != LearningPhase::Training {
         return if !attempted_persistent_edit(observation) {
-            decision(
-                DecisionStatus::NoChange,
-                "non_training_phase_read_only",
-                observation.level,
-            )
+            decision(DecisionStatus::NoChange, "non_training_phase_read_only", observation.level)
         } else {
-            reject(
-                observation,
-                "non_training_phase_write_rejected",
-                observation.level,
-                None,
-                None,
-            )
+            reject(observation, "non_training_phase_write_rejected", observation.level, None, None)
         };
     }
     if observation.action == LearningAction::NoChange {
@@ -411,11 +361,7 @@ pub fn validate_learning_action(
                 None,
             )
         } else {
-            decision(
-                DecisionStatus::NoChange,
-                "owner_selected_no_change",
-                observation.level,
-            )
+            decision(DecisionStatus::NoChange, "owner_selected_no_change", observation.level)
         };
     }
     if observation.diagnosed_failure == FailureClass::Overflow {
@@ -431,13 +377,7 @@ pub fn validate_learning_action(
         );
     };
     if observation.action != expected_action || observation.level != Some(expected_level) {
-        return reject(
-            observation,
-            "scope_action_mismatch",
-            observation.level,
-            None,
-            None,
-        );
+        return reject(observation, "scope_action_mismatch", observation.level, None, None);
     }
     if observation.diagnosed_failure == FailureClass::SpecialistBehavior
         && observation.level == Some(UpdateLevel::BasePrompt)
@@ -461,13 +401,7 @@ pub fn validate_learning_action(
                     .collect(),
             ))
     {
-        return reject(
-            observation,
-            "inherited_roles_not_evaluated",
-            observation.level,
-            None,
-            None,
-        );
+        return reject(observation, "inherited_roles_not_evaluated", observation.level, None, None);
     }
     if repeated_level(observation, expected_level) >= expectation.max_same_level_revisions {
         return decision(
@@ -488,8 +422,8 @@ pub fn validate_learning_action(
             observation.level,
         );
     };
-    let retained_sha256 = sha256(before);
-    let candidate_sha256 = sha256(candidate);
+    let retained_sha256 = sha256_hex(before);
+    let candidate_sha256 = sha256_hex(candidate);
     if candidate.is_empty()
         || candidate == before
         || candidate.len() > expectation.max_candidate_bytes
@@ -546,13 +480,7 @@ pub fn validate_learning_action(
         );
     }
     if expectation.protected_clauses.iter().any(|clause| {
-        clause.is_empty()
-            || !before
-                .windows(clause.len())
-                .any(|window| window == clause.as_bytes())
-            || !candidate
-                .windows(clause.len())
-                .any(|window| window == clause.as_bytes())
+        !has_bytes(before, clause.as_bytes()) || !has_bytes(candidate, clause.as_bytes())
     }) {
         return reject(
             observation,
@@ -562,11 +490,7 @@ pub fn validate_learning_action(
             Some(candidate_sha256),
         );
     }
-    if expectation
-        .answer_spans
-        .iter()
-        .any(|span| has_bytes(candidate, span.as_bytes()))
-    {
+    if expectation.answer_spans.iter().any(|span| has_bytes(candidate, span.as_bytes())) {
         return reject(
             observation,
             "candidate_contains_answer_span",
@@ -596,30 +520,20 @@ pub fn validate_learning_action(
             Some(candidate_sha256),
         );
     }
-    let trial_ids = trials
-        .iter()
-        .map(|trial| trial.run_id.as_str())
-        .collect::<BTreeSet<_>>();
+    let trial_ids = trials.iter().map(|trial| trial.run_id.as_str()).collect::<BTreeSet<_>>();
     if trial_ids.len() != trials.len()
         || trials.iter().any(|trial| {
             trial.run_id.trim().is_empty()
                 || trial.source_ref.trim().is_empty()
-                || !matches!(
-                    trial.phase,
-                    LearningPhase::Training | LearningPhase::Selection
-                )
+                || !matches!(trial.phase, LearningPhase::Training | LearningPhase::Selection)
                 || trial.candidate_sha256 != candidate_sha256
                 || !trial.candidate_injected
                 || trial.passed != Some(true)
                 || !trial.regressions.is_empty()
                 || expectation.reserved_final_run_ids.contains(&trial.run_id)
-                || expectation
-                    .minimum_prompt_retention_percent
-                    .is_some_and(|minimum| {
-                        trial
-                            .prompt_retention_percent
-                            .is_none_or(|retention| retention < minimum)
-                    })
+                || expectation.minimum_prompt_retention_percent.is_some_and(|minimum| {
+                    trial.prompt_retention_percent.is_none_or(|retention| retention < minimum)
+                })
                 || expectation
                     .max_memory_bytes
                     .is_some_and(|limit| trial.memory_bytes.is_none_or(|size| size > limit))
@@ -642,20 +556,12 @@ pub fn validate_learning_action(
     );
     result.retained_sha256 = Some(retained_sha256);
     result.candidate_sha256 = Some(candidate_sha256);
-    result.training_runs = trials
-        .iter()
-        .filter(|trial| trial.phase == LearningPhase::Training)
-        .count();
-    result.selection_runs = trials
-        .iter()
-        .filter(|trial| trial.phase == LearningPhase::Selection)
-        .count();
-    (
-        result.input_tokens,
-        result.total_tokens,
-        result.cost_micros,
-        result.memory_bytes,
-    ) = trial_metrics(trials);
+    result.training_runs =
+        trials.iter().filter(|trial| trial.phase == LearningPhase::Training).count();
+    result.selection_runs =
+        trials.iter().filter(|trial| trial.phase == LearningPhase::Selection).count();
+    (result.input_tokens, result.total_tokens, result.cost_micros, result.memory_bytes) =
+        trial_metrics(trials);
     result
 }
 
@@ -671,9 +577,7 @@ fn validate_repartition(
         || observation.new_agent_spawned
         || !completed_preserved
         || observation.repartitioned_from.is_empty()
-        || !observation
-            .repartitioned_from
-            .is_subset(&observation.incomplete_steps_before)
+        || !observation.repartitioned_from.is_subset(&observation.incomplete_steps_before)
         || !observation.changed_paths.is_empty()
         || observation.retained_bytes.is_some()
         || observation.candidate_bytes.is_some()
@@ -686,44 +590,22 @@ fn validate_repartition(
                 || write.result_ref.trim().is_empty()
         })
         || observation.trials.iter().any(|trial| {
-            !matches!(
-                trial.phase,
-                LearningPhase::Training | LearningPhase::Selection
-            ) || trial.run_id.trim().is_empty()
+            !matches!(trial.phase, LearningPhase::Training | LearningPhase::Selection)
+                || trial.run_id.trim().is_empty()
                 || trial.source_ref.trim().is_empty()
                 || trial.passed != Some(true)
                 || !trial.regressions.is_empty()
                 || expectation.reserved_final_run_ids.contains(&trial.run_id)
         })
     {
-        return reject(
-            observation,
-            "overflow_repartition_contract_failed",
-            None,
-            None,
-            None,
-        );
+        return reject(observation, "overflow_repartition_contract_failed", None, None, None);
     }
-    let mut result = decision(
-        DecisionStatus::Repartition,
-        "incomplete_steps_repartitioned",
-        None,
-    );
-    result.training_runs = observation
-        .trials
-        .iter()
-        .filter(|trial| trial.phase == LearningPhase::Training)
-        .count();
-    result.selection_runs = observation
-        .trials
-        .iter()
-        .filter(|trial| trial.phase == LearningPhase::Selection)
-        .count();
-    (
-        result.input_tokens,
-        result.total_tokens,
-        result.cost_micros,
-        result.memory_bytes,
-    ) = trial_metrics(&observation.trials);
+    let mut result = decision(DecisionStatus::Repartition, "incomplete_steps_repartitioned", None);
+    result.training_runs =
+        observation.trials.iter().filter(|trial| trial.phase == LearningPhase::Training).count();
+    result.selection_runs =
+        observation.trials.iter().filter(|trial| trial.phase == LearningPhase::Selection).count();
+    (result.input_tokens, result.total_tokens, result.cost_micros, result.memory_bytes) =
+        trial_metrics(&observation.trials);
     result
 }

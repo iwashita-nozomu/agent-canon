@@ -10,7 +10,7 @@ mod model_profiles;
 mod reporting;
 mod runtime_metrics;
 
-use crate::python_cli_options::{resolve_long_option_prefix, LongOptionError};
+use crate::python_cli_options::{option_name, split_option};
 use crate::runtime_boundary::RuntimeArtifactBoundary;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -31,18 +31,11 @@ pub struct Finding {
 
 impl Finding {
     fn new(check: &str, target: impl Into<String>, detail: impl Into<String>) -> Self {
-        Self {
-            check: check.into(),
-            target: target.into(),
-            detail: detail.into(),
-        }
+        Self { check: check.into(), target: target.into(), detail: detail.into() }
     }
 
     fn line(&self) -> String {
-        format!(
-            "CODEX_AGENT_ROLE_FINDING={}:{}:{}",
-            self.check, self.target, self.detail
-        )
+        format!("CODEX_AGENT_ROLE_FINDING={}:{}:{}", self.check, self.target, self.detail)
     }
 }
 
@@ -73,9 +66,7 @@ struct EvalReport {
 
 fn read_toml(path: &Path) -> Result<Value, String> {
     let text = fs::read_to_string(path).map_err(|error| error.to_string())?;
-    let document = text
-        .parse::<toml_edit::DocumentMut>()
-        .map_err(|error| error.to_string())?;
+    let document = text.parse::<toml_edit::DocumentMut>().map_err(|error| error.to_string())?;
     toml_table(document.as_table())
 }
 
@@ -87,10 +78,7 @@ fn toml_table(table: &dyn toml_edit::TableLike) -> Result<Value, String> {
             toml_edit::Item::Value(value) => toml_value(value)?,
             toml_edit::Item::Table(table) => toml_table(table)?,
             toml_edit::Item::ArrayOfTables(tables) => Value::Array(
-                tables
-                    .iter()
-                    .map(|table| toml_table(table))
-                    .collect::<Result<_, _>>()?,
+                tables.iter().map(|table| toml_table(table)).collect::<Result<_, _>>()?,
             ),
         };
         result.insert(key.to_owned(), value);
@@ -122,10 +110,7 @@ fn load_configs(root: &Path) -> Result<Configs, String> {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Vec::new(),
         Err(error) => return Err(error.to_string()),
     };
-    files.retain(|path| {
-        path.extension()
-            .is_some_and(|extension| extension == "toml")
-    });
+    files.retain(|path| path.extension().is_some_and(|extension| extension == "toml"));
     files.sort();
     let mut configs = BTreeMap::new();
     for path in files {
@@ -134,11 +119,7 @@ fn load_configs(root: &Path) -> Result<Configs, String> {
             .file_stem()
             .and_then(|stem| stem.to_str())
             .ok_or("role config filename is not UTF-8")?;
-        let id = config
-            .get("name")
-            .and_then(Value::as_str)
-            .unwrap_or(stem)
-            .to_owned();
+        let id = config.get("name").and_then(Value::as_str).unwrap_or(stem).to_owned();
         config["__path"] = Value::String(
             path.strip_prefix(root)
                 .map_err(|error| error.to_string())?
@@ -188,93 +169,46 @@ fn arguments(args: &[String]) -> Result<Option<Options>, String> {
         "--check-role-views",
         "--projection",
     ];
-    let known = names
-        .iter()
-        .enumerate()
-        .map(|(index, name)| (*name, index))
-        .collect::<Vec<_>>();
-    let mut index = 0;
-    while index < args.len() {
-        let argument = &args[index];
-        if matches!(argument.as_str(), "-h" | "--help") {
+    let mut args = args.iter();
+    while let Some(token) = args.next() {
+        if matches!(token.as_str(), "-h" | "--help") {
             return Ok(None);
         }
-        let (name, inline) = argument
-            .split_once('=')
-            .map_or((argument.as_str(), None), |(name, value)| {
-                (name, Some(value))
-            });
-        let selected = match resolve_long_option_prefix(name, &known) {
-            Ok(selected) => selected,
-            Err(LongOptionError::Unrecognized) => {
-                return Err(format!("unrecognized arguments: {argument}"));
-            }
-            Err(LongOptionError::Ambiguous(matches)) => {
-                return Err(format!(
-                    "ambiguous option: {name} could match {}",
-                    matches.join(", ")
-                ));
-            }
-        };
-        if selected == 5 || selected == 9 || selected == 10 {
+        let name = option_name(token, &names)?;
+        let inline = split_option(token).1;
+        if matches!(name, "--accumulate" | "--generate-role-views" | "--check-role-views") {
             if let Some(value) = inline {
-                return Err(format!(
-                    "argument {}: ignored explicit argument '{value}'",
-                    names[selected]
-                ));
+                return Err(format!("argument {name}: ignored explicit argument '{value}'"));
             }
-            match selected {
-                5 => options.accumulate = true,
-                9 | 10 => {
-                    if options.role_view_operation.is_some() {
-                        return Err(
-                            "--generate-role-views and --check-role-views are mutually exclusive"
-                                .to_owned(),
-                        );
-                    }
-                    options.role_view_operation = Some(selected == 9);
-                }
-                _ => unreachable!(),
+            if name == "--accumulate" {
+                options.accumulate = true;
+            } else if options.role_view_operation.replace(name == "--generate-role-views").is_some()
+            {
+                return Err("--generate-role-views and --check-role-views are mutually exclusive"
+                    .to_owned());
             }
-        } else {
-            let value = if let Some(value) = inline {
-                value.to_owned()
-            } else {
-                index += 1;
-                args.get(index)
-                    .filter(|value| !value.starts_with('-'))
-                    .cloned()
-                    .ok_or_else(|| format!("argument {}: expected one argument", names[selected]))?
-            };
-            match selected {
-                0 => options.root = PathBuf::from(value),
-                1 => options.runtime_root = Some(PathBuf::from(value)),
-                2 => options.runtime_logs.push(value),
-                3 => options.report_out = Some(PathBuf::from(value)),
-                4 => options.compact_out = Some(PathBuf::from(value)),
-                6 => options.results_dir = value,
-                7 => options.run_id = value,
-                8 => match value.as_str() {
-                    "text" => options.json = false,
-                    "json" => options.json = true,
-                    _ => {
-                        return Err(format!(
-                            "argument --format: invalid choice: '{value}' (choose from 'text', 'json')"
-                        ));
-                    }
-                },
-                11 => match value.as_str() {
-                    "live" | "consumer-static" => options.projection = Some(value),
-                    _ => {
-                        return Err(format!(
-                            "argument --projection: invalid choice: '{value}' (choose from 'live', 'consumer-static')"
-                        ));
-                    }
-                },
-                _ => unreachable!(),
-            }
+            continue;
         }
-        index += 1;
+        let value = inline
+            .or_else(|| args.next().filter(|v| !v.starts_with('-')).map(String::as_str))
+            .ok_or_else(|| format!("argument {name}: expected one argument"))?;
+        match name {
+            "--root" => options.root = value.into(),
+            "--runtime-root" => options.runtime_root = Some(value.into()),
+            "--runtime-log" => options.runtime_logs.push(value.into()),
+            "--report-out" => options.report_out = Some(value.into()),
+            "--compact-out" => options.compact_out = Some(value.into()),
+            "--results-dir" => options.results_dir = value.into(),
+            "--run-id" => options.run_id = value.into(),
+            "--format" => options.json = match value {
+                "text" => false,
+                "json" => true,
+                _ => return Err(format!("argument --format: invalid choice: '{value}' (choose from 'text', 'json')")),
+            },
+            "--projection" if matches!(value, "live" | "consumer-static") => options.projection = Some(value.into()),
+            "--projection" => return Err(format!("argument --projection: invalid choice: '{value}' (choose from 'live', 'consumer-static')")),
+            _ => unreachable!(),
+        }
     }
     options.root = crate::path_resolution::resolve_non_strict(&options.root)?;
     Ok(Some(options))
@@ -301,11 +235,8 @@ fn metadata(root: &Path, run_id: &str) -> EvalRunMetadata {
         now.minute(),
         now.second()
     );
-    let created_at = if fraction == 0 {
-        format!("{base}+00:00")
-    } else {
-        format!("{base}.{fraction:06}+00:00")
-    };
+    let created_at =
+        if fraction == 0 { format!("{base}+00:00") } else { format!("{base}.{fraction:06}+00:00") };
     let stamp = format!(
         "{:04}{:02}{:02}T{:02}{:02}{:02}{fraction:06}Z",
         now.year(),
@@ -319,11 +250,7 @@ fn metadata(root: &Path, run_id: &str) -> EvalRunMetadata {
     let digest = format!(
         "{:x}",
         Sha256::digest(
-            format!(
-                "codex-agent-role|{}|{created_at}|{root_text}",
-                run_id.trim()
-            )
-            .as_bytes()
+            format!("codex-agent-role|{}|{created_at}|{root_text}", run_id.trim()).as_bytes()
         )
     );
     EvalRunMetadata {
@@ -331,10 +258,7 @@ fn metadata(root: &Path, run_id: &str) -> EvalRunMetadata {
         eval_run_id: format!("codex-agent-role-eval-{stamp}-{}", &digest[..10]),
         run_id: run_id.trim().into(),
         argv: std::env::args().collect(),
-        cwd: std::env::current_dir()
-            .unwrap_or_default()
-            .to_string_lossy()
-            .replace('\\', "/"),
+        cwd: std::env::current_dir().unwrap_or_default().to_string_lossy().replace('\\', "/"),
         root: root_text,
         git_branch: git(root, &["rev-parse", "--abbrev-ref", "HEAD"]),
         git_commit: git(root, &["rev-parse", "HEAD"]),
@@ -374,14 +298,8 @@ fn execute(options: Options) -> Result<i32, String> {
         .map(|(id, config)| {
             format!(
                 "{id}:{}:{}",
-                config
-                    .get("model")
-                    .and_then(Value::as_str)
-                    .unwrap_or("None"),
-                config
-                    .get("model_reasoning_effort")
-                    .and_then(Value::as_str)
-                    .unwrap_or("None")
+                config.get("model").and_then(Value::as_str).unwrap_or("None"),
+                config.get("model_reasoning_effort").and_then(Value::as_str).unwrap_or("None")
             )
         })
         .collect();
@@ -402,14 +320,11 @@ fn execute(options: Options) -> Result<i32, String> {
         )?);
     }
     if let Some(path) = &options.compact_out {
-        boundary
-            .as_ref()
-            .expect("compact boundary selected")
-            .atomic_write_text(
-                path,
-                &(reporting::pretty(&reporting::compact(&report))? + "\n"),
-                0o600,
-            )?;
+        boundary.as_ref().expect("compact boundary selected").atomic_write_text(
+            path,
+            &(reporting::pretty(&reporting::compact(&report))? + "\n"),
+            0o600,
+        )?;
     }
     if options.accumulate {
         let boundary = boundary.as_ref().expect("accumulation boundary selected");
@@ -424,10 +339,7 @@ fn execute(options: Options) -> Result<i32, String> {
         };
         reports.push(reporting::write_report(
             boundary,
-            &directory.join(format!(
-                "{}-{}.md",
-                report.metadata.eval_run_id, report.status
-            )),
+            &directory.join(format!("{}-{}.md", report.metadata.eval_run_id, report.status)),
             &report,
         )?);
     }
@@ -439,21 +351,14 @@ fn execute(options: Options) -> Result<i32, String> {
     } else {
         print!(
             "{}",
-            reporting::text(
-                &report,
-                options.compact_out.is_none(),
-                options.compact_out.as_deref()
-            )
+            reporting::text(&report, options.compact_out.is_none(), options.compact_out.as_deref())
         );
         for path in &reports {
             println!("CODEX_AGENT_ROLE_EVAL_REPORT={}", path.display());
         }
         if options.accumulate {
             if let Some(path) = reports.last() {
-                println!(
-                    "CODEX_AGENT_ROLE_EVAL_ACCUMULATED_REPORT={}",
-                    path.display()
-                );
+                println!("CODEX_AGENT_ROLE_EVAL_ACCUMULATED_REPORT={}", path.display());
             }
         }
     }

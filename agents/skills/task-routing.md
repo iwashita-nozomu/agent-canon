@@ -27,7 +27,4 @@ Inspect the [registered route](../../documents/tools/route.md) with
 
 ## In-flight skill reads
 
-Choose the next skill by what remains of the [goal](agent-orchestration.md#decision-order).
-For example, a failed run may reveal a problem in the objective. Read the
-[math guidance](computational-optimization.md#method-choice) and use the
-derivation to decide whether another [run](experiment-lifecycle.md#method) would help.
+Use the [outstanding question](agent-orchestration.md#decision-order) to choose the next skill.

@@ -3,48 +3,49 @@ use crate::source_dependency_graph;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::fs;
-use std::path::PathBuf;
+use std::path::Path;
 use std::process::Command;
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::{SystemTime, UNIX_EPOCH};
 
-static SEQUENCE: AtomicU64 = AtomicU64::new(0);
+const EXPECTED_FINGERPRINT: &str =
+    "02a830e74510195b5f7008ce5ccc6eebf6db1361b482185a7d0fc23919e2d83d";
 
-struct Fixture(PathBuf);
+struct Fixture(tempfile::TempDir);
 
 impl Fixture {
     fn new() -> Self {
-        let nanos = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .expect("system clock must be after the Unix epoch")
-            .as_nanos();
-        let count = SEQUENCE.fetch_add(1, Ordering::Relaxed);
-        let root = std::env::temp_dir().join(format!(
-            "agent-canon-source-dependency-{}-{nanos}-{count}",
-            std::process::id()
-        ));
-        fs::create_dir_all(&root).expect("fixture root must be created");
-        Self(root)
+        Self(tempfile::tempdir().expect("fixture root must be created"))
+    }
+
+    fn root(&self) -> &Path {
+        self.0.path()
     }
 
     fn write(&self, relative: &str, text: &str) {
-        let path = self.0.join(relative);
+        let path = self.root().join(relative);
         fs::create_dir_all(path.parent().expect("fixture file has a parent"))
             .expect("fixture parent must be created");
         fs::write(path, text).expect("fixture source must be written");
     }
 
+    fn add_skill_owner(&self) {
+        self.write(
+            "agents/skills/catalog.yaml",
+            "skill_families:\n  - id: example\n    canonical_doc: agents/skills/example.md\n    shim: .codex/personal/skills/example/SKILL.md\n",
+        );
+        self.write("agents/skills/example.md", "Canonical skill owner.\n");
+    }
+
     fn track_all(&self) {
         let init = Command::new("git")
             .arg("-C")
-            .arg(&self.0)
+            .arg(self.root())
             .args(["init", "-q"])
             .status()
             .expect("git init must run");
         assert!(init.success(), "git init must succeed");
         let add = Command::new("git")
             .arg("-C")
-            .arg(&self.0)
+            .arg(self.root())
             .args(["add", "--", "."])
             .status()
             .expect("git add must run");
@@ -52,17 +53,8 @@ impl Fixture {
     }
 }
 
-impl Drop for Fixture {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
-}
-
 fn sha256_hex(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
+    Sha256::digest(bytes).iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 fn oracle_id(prefix: &str, values: &[Value]) -> String {
@@ -76,13 +68,27 @@ fn oracle_id(prefix: &str, values: &[Value]) -> String {
     )
 }
 
+fn expected_edge(
+    source: &str,
+    direction: &str,
+    kind: &str,
+    target: &str,
+    reason: &str,
+    line: usize,
+) -> source_dependency_graph::SourceDependencyEdge {
+    source_dependency_graph::SourceDependencyEdge {
+        source: source.into(),
+        direction: direction.into(),
+        kind: kind.into(),
+        target: target.into(),
+        reason: reason.into(),
+        line,
+    }
+}
+
 fn fixture() -> Fixture {
     let fixture = Fixture::new();
-    fixture.write(
-        "agents/skills/catalog.yaml",
-        "skill_families:\n  - id: example\n    canonical_doc: agents/skills/example.md\n    shim: .codex/personal/skills/example/SKILL.md\n",
-    );
-    fixture.write("agents/skills/example.md", "Canonical skill owner.\n");
+    fixture.add_skill_owner();
     fixture.write("documents/architecture.md", "Architecture source.\n");
     fixture.write("documents/user_guide.md", "User documentation.\n");
     fixture.write(
@@ -95,11 +101,7 @@ fn fixture() -> Fixture {
 
 fn graph_client_fixture() -> Fixture {
     let fixture = Fixture::new();
-    fixture.write(
-        "agents/skills/catalog.yaml",
-        "skill_families:\n  - id: example\n    canonical_doc: agents/skills/example.md\n    shim: .codex/personal/skills/example/SKILL.md\n",
-    );
-    fixture.write("agents/skills/example.md", "Canonical skill owner.\n");
+    fixture.add_skill_owner();
     fixture.write(
         "documents/design/parent.md",
         "<!--\n@dependency-start\ncontract design\nresponsibility Defines the parent contract.\ndownstream design feature.md specializes the parent\n@dependency-end\n-->\n# Parent\n",
@@ -122,100 +124,70 @@ fn graph_client_fixture() -> Fixture {
 #[test]
 fn tracked_source_projection_has_stable_ids_hash_context_and_review_outputs() {
     let fixture = fixture();
-    let root = &fixture.0;
+    let root = fixture.root();
     let edges = source_dependency_graph::dependency_edges(root).unwrap();
-    assert_eq!(
-        edges,
-        vec![
-            source_dependency_graph::SourceDependencyEdge {
-                source: "documents/consumer.md".into(),
-                direction: "downstream".into(),
-                kind: "implementation".into(),
-                target: "agents/skills/example.md".into(),
-                reason: "canonical skill owner".into(),
-                line: 5,
-            },
-            source_dependency_graph::SourceDependencyEdge {
-                source: "documents/consumer.md".into(),
-                direction: "downstream".into(),
-                kind: "reference".into(),
-                target: "documents/user_guide.md".into(),
-                reason: "reader documentation".into(),
-                line: 4,
-            },
-            source_dependency_graph::SourceDependencyEdge {
-                source: "documents/consumer.md".into(),
-                direction: "upstream".into(),
-                kind: "design".into(),
-                target: "documents/architecture.md".into(),
-                reason: "architecture context".into(),
-                line: 3,
-            },
-        ]
-    );
+    let expected_edges = vec![
+        expected_edge(
+            "documents/consumer.md",
+            "downstream",
+            "implementation",
+            "agents/skills/example.md",
+            "canonical skill owner",
+            5,
+        ),
+        expected_edge(
+            "documents/consumer.md",
+            "downstream",
+            "reference",
+            "documents/user_guide.md",
+            "reader documentation",
+            4,
+        ),
+        expected_edge(
+            "documents/consumer.md",
+            "upstream",
+            "design",
+            "documents/architecture.md",
+            "architecture context",
+            3,
+        ),
+    ];
+    assert_eq!(edges, expected_edges);
 
-    let expected_node_paths = [
-        "agents/skills/example.md",
-        "documents/architecture.md",
-        "documents/consumer.md",
-        "documents/user_guide.md",
-    ];
-    let expected_nodes: Vec<Value> = expected_node_paths
+    let expected_nodes: Vec<Value> = expected_edges
         .iter()
-        .map(|path| {
-            json!({
-                "id": oracle_id("node", &[json!(path)]),
-                "path": path
-            })
-        })
+        .flat_map(|edge| [edge.source.as_str(), edge.target.as_str()])
+        .collect::<std::collections::BTreeSet<_>>()
+        .into_iter()
+        .map(|path| json!({"id": oracle_id("node", &[json!(path)]), "path": path}))
         .collect();
-    let consumer = oracle_id("node", &[json!("documents/consumer.md")]);
-    let skill = oracle_id("node", &[json!("agents/skills/example.md")]);
-    let guide = oracle_id("node", &[json!("documents/user_guide.md")]);
-    let architecture = oracle_id("node", &[json!("documents/architecture.md")]);
-    let expected_facts = vec![
-        json!({
-            "id": oracle_id("dependency", &[
-                json!("documents/consumer.md"), json!("downstream"), json!("implementation"),
-                json!("agents/skills/example.md"), json!("canonical skill owner"), json!(5)
-            ]),
-            "kind": "dependency", "inferred": false, "from": consumer, "to": skill,
-            "producer": "tracked-source-manifest", "source_path": "documents/consumer.md",
-            "source_span": {"path": "documents/consumer.md", "start_line": 5, "start_column": 1, "end_line": 5, "end_column": 1},
-            "evidence_ref": "documents/consumer.md:5", "authority": "tracked-source",
-            "dependency_detail": {"direction": "downstream", "kind": "implementation", "reason": "canonical skill owner"}
-        }),
-        json!({
-            "id": oracle_id("dependency", &[
-                json!("documents/consumer.md"), json!("downstream"), json!("reference"),
-                json!("documents/user_guide.md"), json!("reader documentation"), json!(4)
-            ]),
-            "kind": "dependency", "inferred": false, "from": consumer, "to": guide,
-            "producer": "tracked-source-manifest", "source_path": "documents/consumer.md",
-            "source_span": {"path": "documents/consumer.md", "start_line": 4, "start_column": 1, "end_line": 4, "end_column": 1},
-            "evidence_ref": "documents/consumer.md:4", "authority": "tracked-source",
-            "dependency_detail": {"direction": "downstream", "kind": "reference", "reason": "reader documentation"}
-        }),
-        json!({
-            "id": oracle_id("dependency", &[
-                json!("documents/consumer.md"), json!("upstream"), json!("design"),
-                json!("documents/architecture.md"), json!("architecture context"), json!(3)
-            ]),
-            "kind": "dependency", "inferred": false, "from": consumer, "to": architecture,
-            "producer": "tracked-source-manifest", "source_path": "documents/consumer.md",
-            "source_span": {"path": "documents/consumer.md", "start_line": 3, "start_column": 1, "end_line": 3, "end_column": 1},
-            "evidence_ref": "documents/consumer.md:3", "authority": "tracked-source",
-            "dependency_detail": {"direction": "upstream", "kind": "design", "reason": "architecture context"}
-        }),
-    ];
-    let expected_fingerprint = sha256_hex(
-        &serde_json::to_vec(&Value::Array(expected_facts.clone()))
-            .expect("oracle facts are serializable"),
-    );
+    let expected_fact_ids = expected_edges
+        .iter()
+        .map(|edge| {
+            oracle_id(
+                "dependency",
+                &[
+                    json!(&edge.source),
+                    json!(&edge.direction),
+                    json!(&edge.kind),
+                    json!(&edge.target),
+                    json!(&edge.reason),
+                    json!(edge.line),
+                ],
+            )
+        })
+        .collect::<Vec<_>>();
     let projection = source_dependency_graph::build_dependency_projection(root).unwrap();
     assert_eq!(projection.nodes, expected_nodes);
-    assert_eq!(projection.facts, expected_facts);
-    assert_eq!(projection.fingerprint, expected_fingerprint);
+    assert_eq!(
+        projection
+            .facts
+            .iter()
+            .map(|fact| fact["id"].as_str().expect("dependency id is text"))
+            .collect::<Vec<_>>(),
+        expected_fact_ids.iter().map(String::as_str).collect::<Vec<_>>()
+    );
+    assert_eq!(projection.fingerprint, EXPECTED_FINGERPRINT);
     assert_eq!(projection.payload()["projection"], "tracked-source");
 
     let context =
@@ -225,33 +197,29 @@ fn tracked_source_projection_has_stable_ids_hash_context_and_review_outputs() {
     assert_eq!(context.snapshot_commit, "working-tree");
     assert_eq!(
         context.content_sha256,
-        sha256_hex(
-            fs::read(root.join("documents/consumer.md"))
-                .unwrap()
-                .as_slice()
-        )
+        sha256_hex(fs::read(root.join("documents/consumer.md")).unwrap().as_slice())
     );
-    assert_eq!(
-        context.evidence_paths,
-        vec![
-            "agents/skills/example.md".to_string(),
-            "documents/architecture.md".to_string(),
-            "documents/consumer.md".to_string(),
-            "documents/user_guide.md".to_string()
-        ]
-    );
-    assert_eq!(
-        context.parent_paths,
-        vec!["documents/architecture.md".to_string()]
-    );
-    assert_eq!(context.fingerprint, expected_fingerprint);
+    let expected_evidence = expected_edges
+        .iter()
+        .flat_map(|edge| [edge.source.clone(), edge.target.clone()])
+        .collect::<std::collections::BTreeSet<_>>()
+        .into_iter()
+        .collect::<Vec<_>>();
+    assert_eq!(context.evidence_paths, expected_evidence);
+    let expected_parents = expected_edges
+        .iter()
+        .filter(|edge| edge.direction == "upstream" && edge.kind == "design")
+        .map(|edge| edge.target.clone())
+        .collect::<std::collections::BTreeSet<_>>()
+        .into_iter()
+        .collect::<Vec<_>>();
+    assert_eq!(context.parent_paths, expected_parents);
+    assert_eq!(context.fingerprint, EXPECTED_FINGERPRINT);
     assert_eq!(context.payload()["projection"], "tracked-source");
-    assert!(
-        source_dependency_graph::build_context_projection(root, "documents/consumer.md", -1)
-            .unwrap_err()
-            .to_string()
-            .contains("context depth must be non-negative")
-    );
+    assert!(source_dependency_graph::build_context_projection(root, "documents/consumer.md", -1)
+        .unwrap_err()
+        .to_string()
+        .contains("context depth must be non-negative"));
 
     let edges_out = root.join("scratch/review/edges.tsv");
     let manifests_out = root.join("scratch/review/manifests.txt");
@@ -260,21 +228,16 @@ fn tracked_source_projection_has_stable_ids_hash_context_and_review_outputs() {
         fs::read_to_string(edges_out).unwrap(),
         "downstream\timplementation\tdocuments/consumer.md\tagents/skills/example.md\ndownstream\treference\tdocuments/consumer.md\tdocuments/user_guide.md\nupstream\tdesign\tdocuments/consumer.md\tdocuments/architecture.md\n"
     );
-    assert_eq!(
-        fs::read_to_string(manifests_out).unwrap(),
-        "documents/consumer.md\n"
-    );
+    assert_eq!(fs::read_to_string(manifests_out).unwrap(), "documents/consumer.md\n");
     assert!(!root.join(".agent-canon").exists());
 }
 
 #[test]
 fn source_selection_and_header_failures_match_the_review_contract() {
     let fixture = fixture();
-    let root = &fixture.0;
+    let root = fixture.root();
     assert!(source_dependency_graph::is_text_source("docs/README.MD"));
-    assert!(!source_dependency_graph::is_text_source(
-        "reports/review.md"
-    ));
+    assert!(!source_dependency_graph::is_text_source("reports/review.md"));
     assert!(source_dependency_graph::source_paths(root)
         .unwrap()
         .contains(&"documents/consumer.md".to_string()));
@@ -297,14 +260,23 @@ fn source_selection_and_header_failures_match_the_review_contract() {
     );
     assert_eq!(
         source_dependency_graph::parse_manifest_edges(root, "tools/component.rs").unwrap(),
-        vec![source_dependency_graph::SourceDependencyEdge {
-            source: "tools/component.rs".into(),
-            direction: "upstream".into(),
-            kind: "implementation".into(),
-            target: "lib.rs".into(),
-            reason: "support  with spaces".into(),
-            line: 2,
-        }]
+        vec![expected_edge(
+            "tools/component.rs",
+            "upstream",
+            "implementation",
+            "lib.rs",
+            "support  with spaces",
+            2,
+        )]
+    );
+    assert_eq!(
+        source_dependency_graph::resolve_source_dependency_targets(
+            root,
+            Path::new("tools/component.rs"),
+            "../lib.rs",
+        )
+        .unwrap(),
+        vec!["lib.rs"]
     );
 
     fixture.write(
@@ -327,10 +299,7 @@ fn source_selection_and_header_failures_match_the_review_contract() {
         .to_string();
     assert!(error.starts_with("path escapes repository root: "));
 
-    let after_header = format!(
-        "{}@dependency-start\n@dependency-end\n",
-        "# filler\n".repeat(80)
-    );
+    let after_header = format!("{}@dependency-start\n@dependency-end\n", "# filler\n".repeat(80));
     fixture.write("documents/after_header.md", &after_header);
     let document =
         source_dependency_graph::parse_manifest_document(root, "documents/after_header.md")
@@ -342,23 +311,19 @@ fn source_selection_and_header_failures_match_the_review_contract() {
 #[test]
 fn graph_client_dependency_query_and_context_use_source_without_runtime_state() {
     let fixture = graph_client_fixture();
-    let client = GraphClient::new(&fixture.0).unwrap();
+    let client = GraphClient::new(fixture.root()).unwrap();
 
     let response = client.query(None, "dependency", "both", 0, true).unwrap();
     assert_eq!(response.status, "fresh");
     assert_eq!(response.payload["projection"], "tracked-source");
     let facts = response.dependency_facts().unwrap();
     assert!(facts.len() >= 4);
-    assert!(!fixture.0.join(".agent-canon").exists());
 
     let context = client.context("documents/design/feature.md").unwrap();
     let identity = context.source_identity().unwrap().unwrap();
     assert_eq!(identity.source_path, "documents/design/feature.md");
     assert_eq!(identity.content_sha256.len(), 64);
-    assert_eq!(
-        context.payload["parent_paths"],
-        json!(["documents/design/parent.md"])
-    );
+    assert_eq!(context.payload["parent_paths"], json!(["documents/design/parent.md"]));
     assert_eq!(
         context.payload["evidence_paths"],
         json!([
@@ -368,7 +333,7 @@ fn graph_client_dependency_query_and_context_use_source_without_runtime_state() 
             "tools/feature.py"
         ])
     );
-    assert!(!fixture.0.join(".agent-canon").exists());
+    assert!(!fixture.root().join(".agent-canon").exists());
 }
 
 #[test]
@@ -378,11 +343,8 @@ fn graph_client_source_query_fails_closed_on_escape_and_relation_errors() {
         "tools/escape.py",
         "# @dependency-start\n# contract tool\n# responsibility Tests source containment.\n# upstream design ../../outside.md escapes the root\n# @dependency-end\n",
     );
-    let client = GraphClient::new(&fixture.0).unwrap();
-    let error = client
-        .query(None, "dependency", "both", 0, true)
-        .unwrap_err()
-        .to_string();
+    let client = GraphClient::new(fixture.root()).unwrap();
+    let error = client.query(None, "dependency", "both", 0, true).unwrap_err().to_string();
     assert!(error.contains("source dependency projection failed"));
     assert!(error.contains("escapes repository root"));
     assert!(client
@@ -394,7 +356,7 @@ fn graph_client_source_query_fails_closed_on_escape_and_relation_errors() {
 
 #[test]
 fn graph_client_generated_skill_views_resolve_to_catalog_owners() {
-    let fixture = graph_client_fixture();
+    let fixture = Fixture::new();
     fixture.write(
         "agents/skills/catalog.yaml",
         "skill_families:\n  - id: alpha\n    canonical_doc: agents/skills/alpha.md\n    shim: .codex/personal/skills/alpha/SKILL.md\n  - id: beta\n    canonical_doc: agents/skills/beta.md\n    shim: .codex/personal/skills/beta/SKILL.md\n",
@@ -405,13 +367,11 @@ fn graph_client_generated_skill_views_resolve_to_catalog_owners() {
         "tools/consumer.py",
         "# @dependency-start\n# contract tool\n# responsibility References generated skill views.\n# downstream implementation ../.codex/personal/skills/alpha/SKILL.md exact owner view\n# downstream reference ../.codex/personal/skills/*/SKILL.md all catalog owner views\n# @dependency-end\n",
     );
-    let client = GraphClient::new(&fixture.0).unwrap();
+    let client = GraphClient::new(fixture.root()).unwrap();
     let response = client.query(None, "dependency", "both", 0, true).unwrap();
     let facts = response.dependency_facts().unwrap();
-    let consumer_facts: Vec<_> = facts
-        .iter()
-        .filter(|fact| fact.source == "tools/consumer.py")
-        .collect();
+    let consumer_facts: Vec<_> =
+        facts.iter().filter(|fact| fact.source == "tools/consumer.py").collect();
     assert_eq!(consumer_facts.len(), 3);
     assert_eq!(
         consumer_facts
@@ -420,40 +380,27 @@ fn graph_client_generated_skill_views_resolve_to_catalog_owners() {
             .collect::<std::collections::BTreeSet<_>>(),
         std::collections::BTreeSet::from(["agents/skills/alpha.md", "agents/skills/beta.md"])
     );
-    let context = client
-        .context(".codex/personal/skills/alpha/SKILL.md")
-        .unwrap();
-    assert_eq!(
-        context.source_identity().unwrap().unwrap().source_path,
-        "agents/skills/alpha.md"
-    );
-    assert!(!fixture.0.join(".codex").exists());
+    let context = client.context(".codex/personal/skills/alpha/SKILL.md").unwrap();
+    assert_eq!(context.source_identity().unwrap().unwrap().source_path, "agents/skills/alpha.md");
+    assert!(!fixture.root().join(".codex").exists());
 }
 
 #[test]
 fn graph_client_rejects_unknown_and_unmatched_generated_skill_views() {
+    let fixture = Fixture::new();
+    fixture.add_skill_owner();
+    let client = GraphClient::new(fixture.root()).unwrap();
     for (target, expected) in [
-        (
-            "../.codex/personal/skills/removed/SKILL.md",
-            "unknown generated skill view",
-        ),
-        (
-            "../.codex/personal/skills/missing-*/SKILL.md",
-            "unknown generated skill view",
-        ),
+        ("../.codex/personal/skills/removed/SKILL.md", "unknown generated skill view"),
+        ("../.codex/personal/skills/missing-*/SKILL.md", "unknown generated skill view"),
     ] {
-        let fixture = graph_client_fixture();
         fixture.write(
             "tools/consumer.py",
             &format!(
                 "# @dependency-start\n# contract tool\n# responsibility References a generated view.\n# downstream implementation {target} stale generated view\n# @dependency-end\n"
             ),
         );
-        let error = GraphClient::new(&fixture.0)
-            .unwrap()
-            .query(None, "dependency", "both", 0, true)
-            .unwrap_err()
-            .to_string();
+        let error = client.query(None, "dependency", "both", 0, true).unwrap_err().to_string();
         assert!(error.contains("source dependency projection failed"));
         assert!(error.contains(expected));
     }
@@ -470,7 +417,7 @@ fn graph_client_source_query_preserves_cycle_edges_without_persisted_state() {
         "b.md",
         "<!--\n@dependency-start\ndownstream design a.md forms return edge\n@dependency-end\n-->\n",
     );
-    let client = GraphClient::new(&fixture.0).unwrap();
+    let client = GraphClient::new(fixture.root()).unwrap();
     let response = client.query(None, "dependency", "both", 0, true).unwrap();
     let edges = response
         .dependency_facts()
@@ -485,5 +432,5 @@ fn graph_client_source_query_preserves_cycle_edges_without_persisted_state() {
             ("b.md".to_string(), "a.md".to_string()),
         ])
     );
-    assert!(!fixture.0.join(".agent-canon").exists());
+    assert!(!fixture.root().join(".agent-canon").exists());
 }

@@ -31,16 +31,11 @@ impl LockedRoot {
         let path = if path.is_absolute() {
             path.to_owned()
         } else {
-            std::env::current_dir()
-                .map_err(|error| error.to_string())?
-                .join(path)
+            std::env::current_dir().map_err(|error| error.to_string())?.join(path)
         };
-        if path
-            .components()
-            .any(|part| matches!(part, Component::ParentDir))
-        {
+        if path.components().any(|part| matches!(part, Component::ParentDir)) {
             return Err(
-                "result-root must be experiments/<topic>/result without path traversal".into(),
+                "result-root must be experiments/<topic>/result without path traversal".into()
             );
         }
         let topic_dir = path
@@ -54,12 +49,10 @@ impl LockedRoot {
             .ok_or("result-root must be experiments/<topic>/result (or its absolute path)")?
             .to_owned();
         if path.file_name().is_none_or(|name| name != "result")
-            || experiments
-                .file_name()
-                .is_none_or(|name| name != "experiments")
+            || experiments.file_name().is_none_or(|name| name != "experiments")
         {
             return Err(
-                "result-root must be experiments/<topic>/result (or its absolute path)".into(),
+                "result-root must be experiments/<topic>/result (or its absolute path)".into()
             );
         }
         let topic = topic_dir
@@ -68,12 +61,7 @@ impl LockedRoot {
             .ok_or("topic must be a non-empty string")?
             .to_owned();
         validate_segment(&topic, "topic")?;
-        for ancestor in [
-            &repository,
-            &experiments.to_owned(),
-            &topic_dir.to_owned(),
-            &path,
-        ] {
+        for ancestor in [&repository, &experiments.to_owned(), &topic_dir.to_owned(), &path] {
             let canonical = resolve_non_strict(ancestor)?;
             if canonical != *ancestor
                 || fs::symlink_metadata(ancestor)
@@ -88,13 +76,7 @@ impl LockedRoot {
         let directory = open_root_nofollow(&path).map_err(|error| error.to_string())?;
         let lock = directory.open(".").map_err(|error| error.to_string())?;
         lock_directory(&lock)?;
-        Ok(Self {
-            path,
-            repository,
-            topic,
-            directory,
-            lock,
-        })
+        Ok(Self { path, repository, topic, directory, lock })
     }
 
     fn relative(&self, path: &Path) -> Result<String, String> {
@@ -102,12 +84,7 @@ impl LockedRoot {
         resolved
             .strip_prefix(&self.repository)
             .map(|path| path.to_string_lossy().replace('\\', "/"))
-            .map_err(|_| {
-                format!(
-                    "pointer path is outside repository root: {}",
-                    path.display()
-                )
-            })
+            .map_err(|_| format!("pointer path is outside repository root: {}", path.display()))
     }
 
     fn snapshot(&self, name: &str) -> Result<Option<Snapshot>, String> {
@@ -124,14 +101,11 @@ impl LockedRoot {
         }
         let mut options = OpenOptions::new();
         options.read(true).follow(FollowSymlinks::No);
-        let mut file = self
-            .directory
-            .open_with(name, &options)
-            .map_err(|error| error.to_string())?;
+        let mut file =
+            self.directory.open_with(name, &options).map_err(|error| error.to_string())?;
         let metadata = file.metadata().map_err(|error| error.to_string())?;
         let mut bytes = Vec::new();
-        file.read_to_end(&mut bytes)
-            .map_err(|error| error.to_string())?;
+        file.read_to_end(&mut bytes).map_err(|error| error.to_string())?;
         Ok(Some(Snapshot {
             inode: MetadataExt::ino(&metadata),
             size: metadata.len(),
@@ -146,25 +120,17 @@ impl LockedRoot {
 
     fn load_run(&self, path: &Path, variant: &str) -> Result<Option<Run>, String> {
         if fs::symlink_metadata(path).is_err() || path.is_symlink() || !path.is_dir() {
-            return Err(format!(
-                "result directory must be a real directory: {}",
-                path.display()
-            ));
+            return Err(format!("result directory must be a real directory: {}", path.display()));
         }
         if resolve_non_strict(path)? != path {
-            return Err(format!(
-                "result directory realpath differs: {}",
-                path.display()
-            ));
+            return Err(format!("result directory realpath differs: {}", path.display()));
         }
         let name = path
             .file_name()
             .and_then(|name| name.to_str())
             .ok_or("run_name must be a non-empty string")?;
-        let directory = self
-            .directory
-            .open_dir_nofollow(name)
-            .map_err(|error| error.to_string())?;
+        let directory =
+            self.directory.open_dir_nofollow(name).map_err(|error| error.to_string())?;
         let candidates: Vec<_> = ["run_manifest.json", "result_manifest.json"]
             .into_iter()
             .filter(|name| directory.symlink_metadata(name).is_ok())
@@ -176,9 +142,7 @@ impl LockedRoot {
             ));
         }
         let manifest = candidates[0];
-        let metadata = directory
-            .symlink_metadata(manifest)
-            .map_err(|error| error.to_string())?;
+        let metadata = directory.symlink_metadata(manifest).map_err(|error| error.to_string())?;
         if !metadata.is_file() || metadata.is_symlink() {
             return Err(format!(
                 "manifest must be a regular non-symlink file: {}",
@@ -187,17 +151,12 @@ impl LockedRoot {
         }
         let mut options = OpenOptions::new();
         options.read(true).follow(FollowSymlinks::No);
-        let mut file = directory
-            .open_with(manifest, &options)
-            .map_err(|error| error.to_string())?;
+        let mut file =
+            directory.open_with(manifest, &options).map_err(|error| error.to_string())?;
         let mut bytes = Vec::new();
-        file.read_to_end(&mut bytes)
-            .map_err(|error| error.to_string())?;
+        file.read_to_end(&mut bytes).map_err(|error| error.to_string())?;
         let payload = parse_json_bytes_unique_keys(&bytes).map_err(|_| {
-            format!(
-                "manifest is not valid JSON: {}",
-                path.join(manifest).display()
-            )
+            format!("manifest is not valid JSON: {}", path.join(manifest).display())
         })?;
         let identity = identity_from_json(&payload)?;
         if identity.topic != self.topic || identity.variant != variant {
@@ -206,21 +165,12 @@ impl LockedRoot {
         if identity.run_name != name {
             return Err("result directory name does not match manifest run identity".into());
         }
-        let value = json_field(&payload, "created_at_utc")
-            .and_then(json_text)
-            .ok_or_else(|| {
-                format!(
-                    "manifest must contain created_at_utc: {}",
-                    path.join(manifest).display()
-                )
+        let value =
+            json_field(&payload, "created_at_utc").and_then(json_text).ok_or_else(|| {
+                format!("manifest must contain created_at_utc: {}", path.join(manifest).display())
             })?;
         let created = utc_timestamp(&value)?;
-        Ok(Some(Run {
-            identity,
-            path: path.into(),
-            manifest: path.join(manifest),
-            created,
-        }))
+        Ok(Some(Run { identity, path: path.into(), manifest: path.join(manifest), created }))
     }
 
     fn select(&self, variant: &str) -> Result<Run, String> {
@@ -247,19 +197,13 @@ impl LockedRoot {
             }
             validate_segment(name, "run_name")?;
             if let Some(run) = self.load_run(&path, variant)? {
-                if selected
-                    .as_ref()
-                    .is_none_or(|current| run.key() > current.key())
-                {
+                if selected.as_ref().is_none_or(|current| run.key() > current.key()) {
                     selected = Some(run);
                 }
             }
         }
         selected.ok_or_else(|| {
-            format!(
-                "no result directories for variant {variant:?} under {}",
-                self.path.display()
-            )
+            format!("no result directories for variant {variant:?} under {}", self.path.display())
         })
     }
 
@@ -277,17 +221,10 @@ impl LockedRoot {
         object.insert("result_root".into(), json!(self.relative(&self.path)?));
         object.insert("latest_result".into(), json!(self.relative(&run.path)?));
         object.insert("latest_result_name".into(), json!(run.identity.run_name));
-        object.insert(
-            "result_manifest".into(),
-            json!(self.relative(&run.manifest)?),
-        );
+        object.insert("result_manifest".into(), json!(self.relative(&run.manifest)?));
         object.insert(
             "summary_json".into(),
-            if summary.is_file() {
-                json!(self.relative(&summary)?)
-            } else {
-                Value::Null
-            },
+            if summary.is_file() { json!(self.relative(&summary)?) } else { Value::Null },
         );
         object.insert(
             "visual_report_html".into(),
@@ -311,10 +248,7 @@ impl LockedRoot {
         let generation = self.generation(names)?;
         let (Some(json), Some(markdown)) = (&generation[0], &generation[1]) else {
             if generation[0].is_some() || generation[1].is_some() {
-                return Err(format!(
-                    "{} and {} must be published together",
-                    names[0], names[1]
-                ));
+                return Err(format!("{} and {} must be published together", names[0], names[1]));
             }
             return Ok(None);
         };
@@ -326,25 +260,16 @@ impl LockedRoot {
         }
         let identity = ExperimentIdentity::from_value(&payload)?;
         if identity.topic != self.topic || identity.variant != variant {
-            return Err(format!(
-                "{} identity does not match the selected variant",
-                names[0]
-            ));
+            return Err(format!("{} identity does not match the selected variant", names[0]));
         }
         let path = self.path.join(&identity.run_name);
         if payload["latest_result"] != self.relative(&path)?
             || payload["latest_result_name"] != identity.run_name
         {
-            return Err(format!(
-                "{} latest_result does not match its identity",
-                names[0]
-            ));
+            return Err(format!("{} latest_result does not match its identity", names[0]));
         }
         if markdown.bytes != latest_markdown(&payload)?.as_bytes() {
-            return Err(format!(
-                "{} and {} identities are inconsistent",
-                names[0], names[1]
-            ));
+            return Err(format!("{} and {} identities are inconsistent", names[0], names[1]));
         }
         let run = self
             .load_run(&path, variant)?
@@ -498,34 +423,22 @@ pub fn update(
     validate_segment(variant, "variant")?;
     if let Some(path) = result_dir {
         if result_root.is_symlink() {
-            return Err(format!(
-                "result root must not be a symlink: {}",
-                result_root.display()
-            ));
+            return Err(format!("result root must not be a symlink: {}", result_root.display()));
         }
         if path.is_symlink() {
-            return Err(format!(
-                "result directory must not be a symlink: {}",
-                path.display()
-            ));
+            return Err(format!("result directory must not be a symlink: {}", path.display()));
         }
         if resolve_non_strict(path)?.parent() != Some(resolve_non_strict(result_root)?.as_path()) {
             return Err("explicit result directory must be directly below result root".into());
         }
     }
     let root = LockedRoot::open(result_root)?;
-    let names = [
-        format!("LATEST.{variant}.json"),
-        format!("LATEST.{variant}.md"),
-    ];
+    let names = [format!("LATEST.{variant}.json"), format!("LATEST.{variant}.md")];
     let generation = root.generation(&names)?;
     let run = match result_dir {
         Some(path) => {
             if resolve_non_strict(path)? != path {
-                return Err(format!(
-                    "result directory realpath differs: {}",
-                    path.display()
-                ));
+                return Err(format!("result directory realpath differs: {}", path.display()));
             }
             root.load_run(path, variant)?
                 .ok_or("manifest identity does not match the selected result variant")?
@@ -636,9 +549,7 @@ mod tests {
                     }
                 },
                 |_| {
-                    capability
-                        .remove_file(&path.join(&names[0]))
-                        .map_err(|error| error.to_string())
+                    capability.remove_file(&path.join(&names[0])).map_err(|error| error.to_string())
                 },
             )
             .expect_err("second write fails");

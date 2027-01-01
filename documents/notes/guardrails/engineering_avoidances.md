@@ -42,7 +42,7 @@ upstream design README.md notes lifecycle index
   generic 要求を閉じない。Process 間は serializable manifest と reconstruction recipe。
   `LoadedProgram` は runtime lifetime であり compile DAG node ではない。
 - **根拠のない探索と配置:** 一般 weighted case に合わない unrestricted permutation-group
-  enumeration は継続しない。一時メモは `documents/notes/`、正本と分ける。
+  enumeration は継続しない。一時メモは会話・Issue・PRに留める。
 
 ## Source
 

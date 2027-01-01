@@ -36,7 +36,9 @@ a pin or run a source synchronization wrapper.
 
 ## Evidence and closeout
 
-Use the [source publication handoff](source-publication-parent-handoff.md) for
-branch, review and adoption evidence. Keep generated evidence and build outputs
-outside source. Read-only inspection leaves source unchanged; cleanup preserves
-unrelated Docker or Codex resources and uses exact task-owned identities.
+Record the qualified Issue/PR, source branch, merged `main` commit, and focused
+owner checks with the source change. Before parent adoption, read back the
+merged source commit and tree in the parent repository, then run its own
+selected validation. Runtime and archive results are reported only when used.
+Keep generated evidence and build outputs outside source. The parent owner
+cleans up project resources after readback.

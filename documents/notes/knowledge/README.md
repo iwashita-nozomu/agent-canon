@@ -13,7 +13,7 @@ upstream design ../README.md notes lifecycle index
 
 ## 形式
 
-同じ知見は既存の正本に統合し、出典を添えます。小さな個別実験や途中メモを新たに保存しません。
+同じ知見は既存の正本で再利用できる単位にまとめ、出典を添えます。
 
 ## Template
 
@@ -21,8 +21,9 @@ upstream design ../README.md notes lifecycle index
 
 ## 典型トピック
 
+- [実験の配置と実行](../../design/experiment-topic-template.md)
 - [path_resolution.md](./path_resolution.md)
-- [pyright_operations.md](./pyright_operations.md)
+- [Python の型検査](../../conventions/coding-conventions-python.md#型検査)
 - [coding_decision_methods.md](./coding_decision_methods.md)
 - [literature_intake.md](./literature_intake.md)
 - [git_mirroring.md](./git_mirroring.md)

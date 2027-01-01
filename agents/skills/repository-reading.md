@@ -13,7 +13,7 @@ downstream implementation ../../.codex/personal/skills/repository-reading/SKILL.
 
 ## 読む順序
 
-指定先の指示と README から目的と入口をつかみます。[同じ目的の作業](../../documents/operations/BRANCH_SCOPE.md)があれば、関連する Issue・PR・差分から最新の判断を引き継ぎます。
+対象に適用される指示を確認します。[同じ目的の作業](../../documents/operations/BRANCH_SCOPE.md)があれば、関連する Issue・PR・差分から最新の判断を引き継ぎます。
 
 公開仕様と利用例から期待する結果を読み、入力、共通実装、出力、利用側をつなぎます。経路が分かれる箇所では、依存先の保証と利用側の仮定を実装やテストで照合します。食い違いは[原因調査](dependency-analysis.md#method)で追います。
 

@@ -6,8 +6,8 @@ upstream implementation ../../tools/runtime/dispatch/agent-canon/src/template_bu
 upstream implementation ../../tools/runtime/dispatch/agent-canon/src/docs.rs `docs check-bootstrap` owns source-free consumer validation.
 upstream design ../contracts/static-seed-export.md owns seed content and consumer boundaries.
 upstream design ../contracts/static-seed-allowlist.toml owns the sole exact-path allowlist.
-downstream implementation ../../tests/agent_tools/test_export_static_seed.py exercises producer export.
-downstream implementation ../../tests/tools/test_check_bootstrap_docs.py exercises source-hidden consumer validation.
+downstream implementation ../../tools/runtime/dispatch/agent-canon/src/template_tests.rs exercises producer export.
+downstream implementation ../../tools/runtime/dispatch/agent-canon/tests/consumer_checks_native.rs exercises source-hidden consumer validation.
 @dependency-end
 -->
 
@@ -15,16 +15,21 @@ downstream implementation ../../tests/tools/test_check_bootstrap_docs.py exercis
 
 ## Export
 
-Prepare the consumer-static role projection with the existing materializer, then commit it before export; the mode changes no schema or `projection_digest` fields.
+Export a commit that already contains the desired role files. The first command below generates a consumer-specific projection when preparing such a commit.
 
 ```bash
 tools/bin/agent-canon evaluate-codex-agent-roles --root . --generate-role-views --projection consumer-static
+```
+
+Export the selected committed version to a fresh directory.
+
+```bash
 tools/bin/agent-canon template-bundle export --source-root . --source-ref HEAD \
   --profile static-seed --output /tmp/agent-canon-static-seed
 ```
 
-The output must not exist; allowlist and payload are exact bytes from one local commit, not worktree/network. Reject nonallowed, nonregular, executable, runtime/updater, network/secret content and unresolved role references before writes. Output `AGENT_CANON_STATIC_SEED=exported` or `fail`.
+The exporter checks the [permitted files and their contents](../contracts/static-seed-export.md) before writing. It reports `AGENT_CANON_STATIC_SEED=exported` or `fail`.
 
 ## Validate a Source-free Consumer
 
-Follow the [source-free check](../contracts/static-seed-export.md#source-free-consumer-validation). The focused qualification fixtures are `tests.agent_tools.test_export_static_seed` and `tests.tools.test_check_bootstrap_docs`.
+Use the [consumer check](../contracts/static-seed-export.md#source-free-consumer-validation) on the exported directory.

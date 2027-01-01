@@ -13,7 +13,7 @@ upstream design long-form-writing.md distinguishes normative requirements from e
 
 ## Procedure
 
-Identify guarantees, valid inputs and reachable failures not already established by types, existing tests or ordinary execution. Choose distinguishing cases and combine equivalent ones. Use the [fixture/API/independent-oracle contract](../../documents/conventions/coding-conventions-testing.md#3-unit-test-contract); keep the agreed numerical backend, error criterion and reference result.
+Choose a case that distinguishes the required behavior from a plausible failure. Reuse existing evidence for equivalent cases. Keep the [expected result independent of the implementation](../../documents/conventions/coding-conventions-testing.md#3-unit-test-contract).
 
 ## Implementation handoff
 

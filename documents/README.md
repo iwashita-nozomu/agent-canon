@@ -26,7 +26,7 @@ downstream design ./parent-repository/README.md parent repository structure and 
 | [design/](./design/) | 数理・API・依存・build・tooling の設計境界 |
 | [experiments/](./experiments/) | 実験テンプレート、実行入口、結果保持 |
 | [notes/](./notes/) | cross-run insight、experiment/research summary、branch/worktree/failure の補助記録 |
-| [operations/](./operations/) | branch、checklist、troubleshooting、legacy cleanup |
+| [operations/](./operations/) | branch、troubleshooting、legacy cleanup |
 | [parent-repository/](./parent-repository/) | parent repository structure と current redirect |
 | [parent-repository-audit](../agents/skills/parent-repository-audit.md) | 親 repository の責務別監査 |
 | [prose-reasoning-graph/](./prose-reasoning-graph/) | 文書推論グラフのDSLと分析 |

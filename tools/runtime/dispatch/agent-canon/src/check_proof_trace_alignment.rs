@@ -18,12 +18,8 @@ pub fn run(args: &[String]) -> i32 {
         ("--format", 3),
         ("--help", 4),
     ];
-    let mut values = [
-        ".".to_owned(),
-        String::new(),
-        "FORMAL_PROOF_TRACE".to_owned(),
-        "text".to_owned(),
-    ];
+    let mut values =
+        [".".to_owned(), String::new(), "FORMAL_PROOF_TRACE".to_owned(), "text".to_owned()];
     let mut trace_supplied = false;
     let mut index = 0;
     while index < args.len() {
@@ -32,9 +28,7 @@ pub fn run(args: &[String]) -> i32 {
         }
         let (key, inline) = args[index]
             .split_once('=')
-            .map_or((args[index].as_str(), None), |(key, value)| {
-                (key, Some(value))
-            });
+            .map_or((args[index].as_str(), None), |(key, value)| (key, Some(value)));
         let field = if key == "-h" {
             4
         } else {
@@ -85,12 +79,7 @@ pub fn run(args: &[String]) -> i32 {
     let provider = std::env::var_os("AGENT_CANON_PYTHON_PROVIDER")
         .unwrap_or_else(|| "agent-canon-python-provider".into());
     let mut command = Command::new(provider);
-    command
-        .arg("proof-trace-alignment")
-        .arg(root)
-        .arg(trace)
-        .arg(&values[2])
-        .arg(&values[3]);
+    command.arg("proof-trace-alignment").arg(root).arg(trace).arg(&values[2]).arg(&values[3]);
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;

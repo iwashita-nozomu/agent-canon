@@ -142,11 +142,7 @@ where
                     home = windows_path_join(&parent, username);
                 }
             }
-            let expanded = if suffix.is_empty() {
-                home
-            } else {
-                windows_path_join(&home, suffix)
-            };
+            let expanded = if suffix.is_empty() { home } else { windows_path_join(&home, suffix) };
             Ok(PathBuf::from(expanded.replace('/', "\\")))
         }
     }
@@ -176,9 +172,8 @@ fn tilde_path_parts(value: &str, platform: PathPlatform) -> Option<(&str, &str)>
         PathPlatform::Posix => character == '/',
         PathPlatform::Windows => matches!(character, '/' | '\\'),
     };
-    let Some((index, character)) = suffix
-        .char_indices()
-        .find(|(_, character)| separator(*character))
+    let Some((index, character)) =
+        suffix.char_indices().find(|(_, character)| separator(*character))
     else {
         return Some((suffix, ""));
     };
@@ -205,10 +200,7 @@ fn windows_current_home(
     environment: &PathExpansionEnvironment,
 ) -> Result<String, PathExpansionError> {
     if let Some(user_profile) = &environment.user_profile {
-        return user_profile
-            .to_str()
-            .map(str::to_owned)
-            .ok_or_else(unresolved_home);
+        return user_profile.to_str().map(str::to_owned).ok_or_else(unresolved_home);
     }
     let Some(home_path) = &environment.home_path else {
         return Err(unresolved_home());
@@ -271,9 +263,8 @@ fn windows_splitroot(path: &str) -> (String, String, String) {
         else {
             return (path.to_string(), String::new(), String::new());
         };
-        let Some(second_separator) = normalized[first_separator + 1..]
-            .find('\\')
-            .map(|index| first_separator + 1 + index)
+        let Some(second_separator) =
+            normalized[first_separator + 1..].find('\\').map(|index| first_separator + 1 + index)
         else {
             return (path.to_string(), String::new(), String::new());
         };
@@ -303,11 +294,7 @@ fn windows_splitroot(path: &str) -> (String, String, String) {
             path[root_end..].to_string(),
         )
     } else {
-        (
-            path[..drive_end].to_string(),
-            String::new(),
-            after_drive.to_string(),
-        )
+        (path[..drive_end].to_string(), String::new(), after_drive.to_string())
     }
 }
 
@@ -320,11 +307,8 @@ fn windows_path_split(path: &str) -> (String, String) {
         .next_back()
         .unwrap_or(0);
     let head = tail[..split_at].trim_end_matches(['\\', '/']);
-    let directory = if head.is_empty() {
-        format!("{drive}{root}")
-    } else {
-        format!("{drive}{root}{head}")
-    };
+    let directory =
+        if head.is_empty() { format!("{drive}{root}") } else { format!("{drive}{root}{head}") };
     (directory, tail[split_at..].to_string())
 }
 
@@ -339,8 +323,7 @@ pub fn native_home_lookup(request: HomeLookupRequest) -> Result<Option<PathBuf>,
             HomeLookupRequest::CurrentUser => User::from_uid(Uid::current()),
             HomeLookupRequest::NamedUser(username) => User::from_name(&username),
         };
-        user.map(|user| user.map(|user| user.dir))
-            .map_err(|error| error.to_string())
+        user.map(|user| user.map(|user| user.dir)).map_err(|error| error.to_string())
     }
     #[cfg(not(unix))]
     {

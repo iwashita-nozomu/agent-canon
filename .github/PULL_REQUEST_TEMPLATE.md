@@ -10,52 +10,14 @@ upstream design ../templates/documents/github/README.md canonical GitHub templat
 
 # AgentCanon Pull Request
 
-## PR Essence
+## 目的と変更
 
-- Problem / user request:
-- Canonical owner / responsibility unit:
-- Behavior or contract delta:
-- Evidence route:
-- Explicit non-goals:
+<!-- 関連Issueを示し、変更した範囲と理由を説明します。 -->
 
-## Change Route
+## 確認結果
 
-- canonical route (choose one): standalone AgentCanon source or template/derived parent pin/root-view:
-- changed surfaces:
-- source_commit:
-- template_pin:
-- pr_head:
-- identity relation (source_commit -> template_pin -> pr_head):
-
-## Validation
-
-- changed-surface validation:
-- validation result and evidence:
-- validation gap or not_applicable reason:
+<!-- 依頼した結果を判断できる証拠を示します。 -->
 
 ## AI Assistance
 
-<!-- AIを使った場合に、実際の内容を記載します。 -->
-
-- **Tools**
-- **Purpose**
-- **Contribution**
-- **Verification**
-- **Human decisions**
-
-## Mutation Authority
-
-- mutation authority:
-- authority evidence and actions not taken:
-
-## Alternatives / Independent Review (only when a real choice or risk exists)
-
-- real choice or risk (or `not_applicable`):
-- selected alternative and rationale:
-- independent reviewer and review scope:
-
-## Risk / Follow-up
-
-- risk:
-- follow-up owner or issue:
-- residual uncertainty:
+<!-- AIを使った場合は使用ツール、目的、支援内容、検証結果、人が決めたことを記入します。 -->

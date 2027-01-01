@@ -1,4 +1,5 @@
 # Experiment Notes
+
 <!--
 @dependency-start
 contract reference
@@ -7,7 +8,14 @@ upstream design ../README.md notes lifecycle index
 @dependency-end
 -->
 
+This directory holds topic-level synthesis across runs. The single-run report
+lives with its experiment. Keep links to the relevant reports and result
+artifacts instead of copying raw outputs or large logs.
 
-複数の正式実験から得た長期に再利用する知見の置き場です。単独 run の説明・結論は[実験報告](../../experiments/experiment-report-style.md)にまとめ、同じ内容をここに写しません。
+Use the [research workflow](../../../agents/skills/research-workflow.md) for
+question and claim decisions, the [experiment lifecycle](../../../agents/skills/experiment-lifecycle.md)
+for execution, and the [report style](../../experiments/experiment-report-style.md)
+for reader-facing results. Critical review follows
+[its owning procedure](../../experiments/experiment-critical-review.md).
 
-短い試行・部分結果・作業手順は会話と既存の記録に留めます。必要な知見だけを既存のテーマ・設計・報告に統合し、そのどれにも属さない場合に限り新規 note を作ります。[記録の選択](../../operations/notes-lifecycle.md)。
+For the shared structure see the [experiment report template](../../../templates/agents/experiment_report.md).

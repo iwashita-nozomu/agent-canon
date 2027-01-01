@@ -76,11 +76,7 @@ fn serde_number(value: &BigInt) -> Result<serde_json::Number, String> {
 /// Explicit paths remain in caller order. Sorted default-directory paths are appended without
 /// deduplication, so the same file selected both ways contributes twice, matching the Python
 /// producer.
-type AggregatedMetrics = (
-    String,
-    BTreeMap<String, RuntimeSummary>,
-    Vec<super::Finding>,
-);
+type AggregatedMetrics = (String, BTreeMap<String, RuntimeSummary>, Vec<super::Finding>);
 
 pub(super) fn aggregate(
     root: &Path,
@@ -130,7 +126,7 @@ pub(super) fn aggregate(
             };
             let agent_id = ["agent", "codex_agent", "role"]
                 .iter()
-                .filter_map(|key| object_value(&entry, key))
+                .filter_map(|key| entry.get(key))
                 .find(|value| python_truthy(value))
                 .map(python_string)
                 .unwrap_or_default();
@@ -143,9 +139,7 @@ pub(super) fn aggregate(
                 continue;
             }
 
-            let summary = summaries
-                .entry(agent_id.clone())
-                .or_insert_with(RuntimeSummary::zero);
+            let summary = summaries.entry(agent_id.clone()).or_insert_with(RuntimeSummary::zero);
             summary.calls += BigInt::from(1_u8);
             for (metric_name, keys) in [
                 ("tokens", &(["tokens", "total_tokens"])[..]),
@@ -167,20 +161,15 @@ pub(super) fn aggregate(
                     ));
                 }
             }
-            summary.parent_interventions += bool_integer(
-                object_value(&entry, "parent_intervention").is_some_and(python_truthy),
-            );
+            summary.parent_interventions +=
+                bool_integer(entry.get("parent_intervention").is_some_and(python_truthy));
             summary.format_violations +=
-                bool_integer(object_value(&entry, "format_violation").is_some_and(python_truthy));
+                bool_integer(entry.get("format_violation").is_some_and(python_truthy));
             summary.output_used +=
-                bool_integer(object_value(&entry, "output_used").is_some_and(python_truthy));
+                bool_integer(entry.get("output_used").is_some_and(python_truthy));
         }
     }
-    let status = if summaries.is_empty() {
-        "missing"
-    } else {
-        "observed"
-    };
+    let status = if summaries.is_empty() { "missing" } else { "observed" };
     Ok((status.to_owned(), summaries, findings))
 }
 
@@ -218,15 +207,6 @@ fn runtime_log_paths(
         paths.extend(default_paths);
     }
     Ok(paths)
-}
-
-fn object_value<'a>(object: &'a JsonObject, key: &str) -> Option<&'a JsonValue> {
-    object
-        .0
-        .iter()
-        .rev()
-        .find(|(candidate, _)| candidate.equals_text(key))
-        .map(|(_, value)| value)
 }
 
 fn python_truthy(value: &JsonValue) -> bool {
@@ -275,7 +255,7 @@ fn json_string_text(value: &JsonString) -> String {
 
 fn int_metric(entry: &JsonObject, keys: &[&str]) -> Result<(BigInt, Option<String>), String> {
     for key in keys {
-        let Some(value) = object_value(entry, key) else {
+        let Some(value) = entry.get(key) else {
             continue;
         };
         if matches!(value, JsonValue::Null) {
@@ -306,9 +286,9 @@ fn metric_value(value: &JsonValue, key: &str) -> Result<(BigInt, Option<String>)
             }
             match parse_python_float(&stripped) {
                 Ok(number) if number.is_nan() => Ok((BigInt::from(0_u8), Some(key.to_owned()))),
-                Ok(number) if number.is_infinite() => Err(format!(
-                    "cannot convert float infinity to integer in runtime metric {key}"
-                )),
+                Ok(number) if number.is_infinite() => {
+                    Err(format!("cannot convert float infinity to integer in runtime metric {key}"))
+                }
                 Ok(number) => Ok((finite_float_to_integer(number)?, Some(key.to_owned()))),
                 Err(()) => Ok((BigInt::from(0_u8), Some(key.to_owned()))),
             }

@@ -1,276 +1,32 @@
 <!--
 @dependency-start
 contract design
-responsibility Defines the Graph DSL Core storage contract for structured analysis.
-upstream design ../design/dependency-manifest-design.md dependency manifest graph semantics
-downstream design ../prose-reasoning-graph/README.md documents prose adapter ownership
-downstream design ../prose-reasoning-graph/dsl-spec.md prose adapter/profile over the core
+responsibility Defines a compact record vocabulary for explicitly requested graph representations.
+upstream design ../design/dependency-manifest-design.md dependency graph semantics
+downstream design ../prose-reasoning-graph/README.md prose representation route
+downstream design ../prose-reasoning-graph/dsl-spec.md prose vocabulary and Mermaid use
 @dependency-end
 -->
 
 # Graph DSL Core
 
-This document is the storage contract for graph-shaped evidence in structured
-analysis. It factors the common graph object model out of prose-specific,
-dependency-specific, code-specific, report-specific, and proof-specific
-surfaces.
-
-The core boundary is storage, joins, projections, and representation checks.
-Domain tools keep their own semantics and pass/fail authority as documented in [../prose-reasoning-graph/dsl-spec.md](../prose-reasoning-graph/dsl-spec.md),
-[../design/dependency-manifest-design.md](../design/dependency-manifest-design.md).
-
-## Reader Map
-
-Use this core contract to answer which graph storage objects are shared across
-structured-analysis adapters and which semantics remain adapter-owned. Start
-with the evidence ledger and mathematical contract, then read Core Object
-Contract, Layer Registry, and Adapter Map for implementation details. The final
-sections define representation validation and extension rules.
-
-## Evidence And Assumption Ledger
-
-- This is a conceptual representation contract for requested analysis, not an installed storage or validation service.
-- Assumption:
-  SQLite files are regenerated artifacts. Source documents, adapter contracts,
-  command outputs, and checker findings are durable authority.
-- Assumption:
-  Projection and operation families may be empty in a materialized DB. When
-  present, they are represented by projection/edit-operation tables or by
-  `projection` / `edit-operation` layer nodes.
-
-## Mathematical Contract
-
-Let an AgentCanon graph artifact be a tuple:
-
-$$
-G = (D, N, E, A, P, X, M)
-$$
-
-where adapter profiles can demand non-empty families, and:
-
-- `D` is a finite set of source documents or adapter source records.
-- `N` is a finite set of typed nodes.
-- `E` is a finite set of typed directed edges between nodes.
-- `A` is a finite set of diagnostics, checks, and authority records over
-  documents, nodes, edges, or adapter artifacts.
-- `P` is a finite set of projection views derived from subgraphs of `N` and
-  `E`.
-- `X` is a finite set of candidate operations or reviewer/tool judgements.
-- `M` is finite metadata describing graph version, adapter provenance,
-  validation profile, and source artifact paths.
-
-Each node and edge is qualified by `layer` and `kind`. The pair
-`(layer, kind)` carries local meaning; adapter documents define
-each layer's native semantics.
-
-### Necessary
-
-The object families above are necessary for AgentCanon graph storage:
-
-- `D` is needed because source authority and regenerated artifacts are
-  distinguished.
-- `N` is needed because every adapter has entities: source spans, files,
-  claims, findings, checks, functions, theorem nodes, or report sections.
-- `E` is needed because every adapter has relations: containment, support,
-  dependency, import/include, projection membership, proof consumption, or
-  finding targets.
-- `A` is needed because validation and review findings are first-class
-  evidence rather than prose side comments.
-- `P` is needed at the contract level because reader order, visualizations,
-  report sections, and macro claims are derived views, not new source truth.
-  A graph artifact that has no derived view materializes `P = empty`.
-- `X` is needed at the contract level because rewrite, repair, proof, and
-  review workflows need candidate actions without mutating source state. A
-  graph artifact with no candidate action materializes `X = empty`.
-- `M` is needed because graph artifacts are regenerated and carry version,
-  command, source, and adapter provenance.
-
-Dropping any one family forces at least one existing surface to encode its
-state ad hoc in another family: for example, dropping `P` turns derived views
-into source nodes, while dropping `A` turns checker findings into unstructured
-prose.
-
-### Sufficient
-
-The tuple is sufficient for current AgentCanon graph-shaped surfaces with a
-faithful adapter mapping such as the mappings in
-[../prose-reasoning-graph/dsl-spec.md](../prose-reasoning-graph/dsl-spec.md) and
-[../design/dependency-manifest-design.md](../design/dependency-manifest-design.md):
-
-$$
-\phi_{\mathrm{surface}} : \mathrm{SurfaceObject} \to D + N + E + A + P + X + M
-$$
-
-such that:
-
-1. Native source identity is recoverable from `D` plus `payload_json`.
-2. Native entity identity is recoverable from node `id`, `layer`, `kind`, and
-   `payload_json`.
-3. Native relation identity is recoverable from edge `id`, `layer`, `kind`,
-   endpoints, and `payload_json`.
-4. Adapter-specific authority is recoverable from diagnostics, checks, or
-   metadata rather than inferred from projection shape.
-5. Every projection records its member node/edge ids and inference basis.
-
-Under these conditions, two graph artifacts are representation-equivalent for a
-workflow profile when they have the same source records, the same layer-kind
-qualified node and edge facts, the same authority records, and projections that
-derive from the same member subgraphs. They may differ in SQLite file name,
-row order, generated ids that preserve payload source locators, or rendering
-format.
-
-This is a storage and projection equivalence. It is not a mathematical proof of
-claims, citation support, dependency validity, runtime correctness, or PR
-readiness.
+A structured graph represents relationships in a source. Use the [prose vocabulary](../prose-reasoning-graph/dsl-spec.md)
+for arguments and the [dependency vocabulary](../design/dependency-manifest-design.md) for prerequisites.
 
 ## Core Object Contract
 
-### Source Record
+A node or edge has an `id`, a `layer` and a `kind`. The layer determines the meaning of the relation.
+`payload_json` carries details specific to the source or adapter.
 
-| Field | Required | Meaning |
-| --- | --- | --- |
-| `id` | yes | Stable source record id. |
-| `path` | yes | Repo path, URI, or adapter source locator. |
-| `title` | yes | Human-readable label. |
-| `kind` | yes | Source family such as `markdown`, `code`, `artifact`, `report`, or `adapter`. |
-| `created_at` | yes | Materialization timestamp. |
-
-### Node Record
-
-| Field | Required | Meaning |
-| --- | --- | --- |
-| `id` | yes | Graph-local stable id. |
-| `document_id` | yes | Owning source record id. |
-| `layer` | yes | Layer registry entry or adapter namespace. |
-| `kind` | yes | Layer-local node kind. |
-| `label` | yes | Compact display label. |
-| `text` | yes | Source text, generated text, or adapter summary. |
-| `source_start` | yes | Character start offset, or `0` for generated/adapter nodes. |
-| `source_end` | yes | Character end offset, or `0` for generated/adapter nodes. |
-| `confidence` | yes | Confidence-like value in `[0.0, 1.0]`. |
-| `payload_json` | yes | JSON object with native locators, provenance, authority, and adapter fields. |
-
-Source-derived nodes record source locator and segmentation basis in
-`payload_json` when offsets alone are insufficient. Generated nodes record
-generation basis.
-
-### Edge Record
-
-| Field | Required | Meaning |
-| --- | --- | --- |
-| `id` | yes | Graph-local stable id. |
-| `layer` | yes | Layer for relation meaning. |
-| `kind` | yes | Layer-local relation kind. |
-| `from_node_id` | yes | Source endpoint. |
-| `to_node_id` | yes | Target endpoint. |
-| `order_kind` | yes | `hard_before`, `adjacency_preferred`, `none`, or adapter-local equivalent. |
-| `confidence` | yes | Confidence-like value in `[0.0, 1.0]`. |
-| `evidence_node_id` | no | Optional node that supports the edge. |
-| `payload_json` | yes | JSON object with native relation locator, basis, and provenance. |
-
-Edge meaning is always `layer + kind`. A dependency manifest edge, code import,
-proof-consumes edge, and prose support edge can share a storage shape while
-keeping distinct semantics.
-
-### Diagnostic Or Check Record
-
-| Field | Required | Meaning |
-| --- | --- | --- |
-| `id` | yes | Stable diagnostic or check id. |
-| `layer` | yes | Layer where the finding belongs. |
-| `target_node_id` | yes | Target node id or empty string. |
-| `target_edge_id` | yes | Target edge id or empty string. |
-| `severity` | yes | `blocker`, `warn`, or `info`. |
-| `rule` | yes | Stable rule id. |
-| `message` | yes | Human-readable finding. |
-| `suggested_action_json` | yes | JSON object with verification route, repair command, or next evidence. |
-
-### Projection View
-
-A projection view is stored either as dedicated projection tables or as
-projection-layer nodes and membership edges. In either representation it carries:
-
-- projection id;
-- profile;
-- role;
-- ordered member node/edge ids;
-- inference basis;
-- authority boundary;
-- recommended rendering form when applicable.
-
-Projection views are regenerated from source graph facts. They do not become
-additional source records.
-
-### Operation Or Judgement
-
-The operation/judgement family is part of the core contract. A graph artifact
-may materialize it as an empty set. When present, records capture a candidate
-source edit, repair step, proof step, review classification, or tool judgement.
-They carry target ids, source, status, and `payload_json`.
-
-## Layer Registry
-
-The core recognizes these durable layer names:
-
-| Layer | Owner |
+| Record | Meaning and fields |
 | --- | --- |
-| `source` | Source identity and spans. |
-| `form` | Text form: section, paragraph, sentence, EDU. |
-| `prose` | Prose adapter profile when a single umbrella layer is needed. |
-| `concept` | Derived terms and concept adjacency. |
-| `discourse` | Discourse relations. |
-| `argument` | Claims, warrants, conclusions. |
-| `evidence` | Evidence objects and support links. |
-| `presentation` | Reader order and rendering recommendations. |
-| `projection` | Derived views and export profiles. |
-| `diagnostics` | Findings and validation queue. |
-| `edit-operation` | Candidate rewrite/repair operations. |
-| `artifact` | Git-visible files, directories, and directory responsibility. |
-| `document-canon` | Document inventory and cleanup findings. |
-| `deps` | Dependency manifest graph adapter. |
-| `code` | Language import/include/source relation adapter. |
-| `report` | Report claim/evidence/finding/action trace. |
-| `algorithm` | Algorithm expansion or flow graph adapter. |
-| `proof` | Lemma/theorem/proof-status graph adapter. |
+| Source | `id`, `path`, `title`, `kind` and `created_at` identify the source. |
+| Node | `document_id`, `label`, `text`, `source_start`, `source_end`, `confidence`. Spans use character offsets. |
+| Edge | `from_node_id` and `to_node_id` define direction. `order_kind`, `confidence` and `evidence_node_id` qualify the relation. |
+| Diagnostic | `id`, `layer`, `target_node_id`, `target_edge_id`, `severity`, `rule`, `message`, `suggested_action_json`. |
+| Projection | A view of selected node and edge IDs in order, with the profile, role and basis for the selection. |
+| Operation or judgement | A proposal linked to target IDs, its source and the intended change. |
 
-Adapter experiments can start with an adapter namespace layer or payload fields until a
-layer is promoted here.
-
-## Adapter Map
-
-| Surface | Mapping |
-| --- | --- |
-| Prose Reasoning Graph | Source spans correspond to `source`/`form`; claims, evidence, discourse, presentation features, diagnostics, edit operations, and projections correspond to their matching layers in [../prose-reasoning-graph/dsl-spec.md](../prose-reasoning-graph/dsl-spec.md). |
-| Dependency manifest graph | Manifest records correspond to `deps` nodes and edges; dependency validation findings correspond to diagnostics/check records in [../design/dependency-manifest-design.md](../design/dependency-manifest-design.md). |
-| Code dependency graph | Source files and symbols correspond to `code` nodes or payload locators; imports/includes/source references correspond to `code` edges. |
-| Algorithm/proof graphs | Algorithm steps, recurrence facts, theorem nodes, proof dependencies, and proof status correspond to `algorithm` and `proof` layers while retaining checker/proof authority outside the storage core. |
-
-## Validation Contract
-
-When materializing an explicitly requested graph, validate:
-
-- required tables or exported object families are present;
-- required fields exist;
-- `payload_json` and action payloads parse as JSON objects;
-- node layers are registered or adapter-namespaced;
-- node `document_id` resolves when the graph claims a document table;
-- edge endpoints resolve to existing nodes;
-- diagnostic targets resolve when populated;
-- severity and order fields follow known values or adapter-local payload evidence;
-- projections retain member ids and inference basis when projection tables or
-  projection nodes are present.
-
-Semantic checks stay with each owner:
-
-- dependency graph validity remains with dependency manifest tools;
-- code correctness remains with language checkers/build/tests;
-- prose quality remains with prose graph diagnostics and reviewers;
-- citation and proof status remain with citation/proof workflows;
-- PR readiness remains with the workflow closeout gates.
-
-## Extension Rule
-
-Add a new layer or adapter mapping only when an existing surface cannot be
-faithfully represented by current layer-kind pairs plus `payload_json`.
-Renderer choices, CLI conveniences, and report layout preferences are
-projection profiles rather than new storage layers.
+Generated nodes can use zero offsets with their basis in `payload_json`.
+An empty target ID leaves a diagnostic unattached to that object family.
+The `deps` layer uses source declarations. Each adapter validates the evidence it represents.

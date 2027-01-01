@@ -19,10 +19,7 @@ pub fn has_retired_legacy_path_token(path: &str) -> bool {
         if part.is_empty() || part == "." {
             return false;
         }
-        let stem = Path::new(part)
-            .file_stem()
-            .and_then(|value| value.to_str())
-            .unwrap_or(part);
+        let stem = Path::new(part).file_stem().and_then(|value| value.to_str()).unwrap_or(part);
         stem.to_lowercase().contains("legacy")
     })
 }
@@ -90,8 +87,5 @@ fn walk_tools(root: &Path, current: &Path, retired: &mut Vec<String>) {
 }
 
 fn relative_posix(root: &Path, path: &Path) -> String {
-    path.strip_prefix(root)
-        .unwrap_or(path)
-        .to_string_lossy()
-        .replace('\\', "/")
+    path.strip_prefix(root).unwrap_or(path).to_string_lossy().replace('\\', "/")
 }

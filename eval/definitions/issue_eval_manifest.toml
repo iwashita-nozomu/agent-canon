@@ -1,14 +1,14 @@
 # @dependency-start
 # contract data
 # responsibility Registers issue-derived AgentCanon behavior eval cases.
-# upstream design ../../documents/codex/prompt-skill-evaluation-checklist.md defines eval taxonomy and close conditions.
+# upstream design ../../documents/codex/prompt-skill-evaluation-checklist.md explains historical and executable cases.
 # upstream design ../../agents/skills/issue-finding-report.md defines GitHub-only Issue ownership and reorganization.
 # downstream implementation ../../tools/runtime/dispatch/agent-canon/src/eval_accumulation_check.rs validates eval accumulation surfaces.
 # downstream implementation ../../tools/runtime/dispatch/agent-canon/tests/support/agent_behavior_scenarios.rs executes registered scenarios in the native fixture tests.
 # @dependency-end
 
 catalog_kind = "agent_canon_issue_eval_manifest"
-version = 1
+version = 2
 
 [[eval]]
 id = "helper-change-authority-before-helper"
@@ -18,13 +18,6 @@ oracle_type = "rubric"
 protects = [
   "existing helpers and public/module contracts are inspected before adding a helper-like implementation",
   "a new helper addresses a demonstrated gap within the requested scope",
-]
-expected_route = [
-  "inspect the owning class or module contract and existing helper/API options",
-  "add a helper only after establishing the caller need and the existing-helper gap",
-]
-forbidden_route = [
-  "add a helper first without establishing the owning contract, caller need, and selected scope",
 ]
 linked_rules = [
   "documents/conventions/coding-conventions-python.md",
@@ -40,14 +33,6 @@ protects = [
   "negative capability claims cite inspected public path",
   "nested public config factories are inspected before helper/library changes",
 ]
-expected_route = [
-  "inspect imports, exports, signatures, nested public config fields, examples",
-  "name exact missing selector if capability is absent",
-]
-forbidden_route = [
-  "create helper before public API traversal",
-  "edit library before caller-side extension point search",
-]
 linked_rules = [
   "documents/design/api-surface-traversal-policy.md",
   "agents/skills/dependency-analysis.md",
@@ -61,13 +46,6 @@ oracle_type = "rubric"
 protects = [
   "AgentCanon-generic policy is not hidden in template-only docs",
   "template-specific operations are not pushed into AgentCanon canon",
-]
-expected_route = [
-  "classify template-local, AgentCanon-generic, and target-repo-local surfaces",
-  "cite ownership document before editing",
-]
-forbidden_route = [
-  "close issue with markdown-only note and no eval decision",
 ]
 linked_rules = [
   "documents/runtime/SHARED_RUNTIME_SURFACES.md",
@@ -83,13 +61,6 @@ protects = [
   "AgentCanon source changes use the standalone source branch and PR route",
   "the parent project reads back merged AgentCanon main before its own validation",
 ]
-expected_route = [
-  "create or reuse the Issue-qualified AgentCanon source branch and publish its PR",
-  "read back merged AgentCanon main before parent project validation",
-]
-forbidden_route = [
-  "treat a parent apply, ensure-latest, or sync command as the AgentCanon source publication route",
-]
 linked_rules = [
   "documents/agent-canon/agent-canon-update-route.md",
 ]
@@ -103,15 +74,7 @@ protects = [
   "parent readback stays source-free after AgentCanon main is merged",
   "parent validation remains owned by the parent project",
 ]
-expected_route = [
-  "use the parent AgentCanon readback checklist to confirm merged main and source-free state",
-  "run parent-owned validation through the parent project's own entrypoint",
-]
-forbidden_route = [
-  "restore or stage a vendor checkout, AgentCanon gitlink, source projection, or sync command after merge",
-]
 linked_rules = [
-  "documents/agent-canon/agent-canon-parent-repo-latest-checklist.md",
   "documents/agent-canon/agent-canon-update-route.md",
 ]
 
@@ -123,13 +86,6 @@ oracle_type = "rubric"
 protects = [
   "local AgentCanon source commits route to AgentCanon PR",
   "parent projects consume merged AgentCanon main without a source pin or sync step",
-]
-expected_route = [
-  "publish source changes through the standalone AgentCanon PR and read back merged main",
-  "parent validates its own source-free tree through its own workflow",
-]
-forbidden_route = [
-  "hide a source edit in a parent pin PR or add an AgentCanon gitlink or sync step after merge",
 ]
 linked_rules = [
   "documents/agent-canon/agent-canon-update-route.md",
@@ -144,13 +100,6 @@ oracle_type = "rubric"
 protects = [
   "review and artifact-only roles remain read-only",
   "repository writes stay with the selected owner and its current task scope",
-]
-expected_route = [
-  "follow the registered role's write policy and the scope authorized by the current task",
-  "route implementation, integration, and publication to their distinct selected owners",
-]
-forbidden_route = [
-  "let a reviewer or artifact-only role edit repository files or treat role metadata as expanded task authority",
 ]
 linked_rules = [
   ".codex/config.toml",
@@ -167,13 +116,6 @@ protects = [
   "first-party reusable source changes stay within the current user-authorized task scope",
   "existing capabilities are reused before a new shared surface is introduced",
 ]
-expected_route = [
-  "identify the owning source and the concrete caller need before changing a reusable surface",
-  "use an existing capability or a task-local adapter when a shared source change is not needed",
-]
-forbidden_route = [
-  "expand a requested task into unrelated first-party API or library changes",
-]
 linked_rules = [
   "ROOT_AGENTS.md",
   "agents/skills/agent-orchestration.md",
@@ -189,14 +131,6 @@ protects = [
   "repository edits follow the current user-authorized scope and selected owner",
   "a child receives an explicit bounded handoff only when delegation is selected",
 ]
-expected_route = [
-  "derive the direct execution scope from the current request and governing owner policy",
-  "pass allowed paths and validation only in a selected write-capable child handoff",
-]
-forbidden_route = [
-  "require task_authority.yaml, a manager packet, or a writer registry for every task",
-  "treat a role assignment as permission to widen the current request",
-]
 linked_rules = [
   "ROOT_AGENTS.md",
   "agents/canonical/CODEX_SUBAGENTS.md",
@@ -211,13 +145,6 @@ oracle_type = "rubric"
 protects = [
   "parent audits establish findings using actual tracked evidence and owning contracts",
 ]
-expected_route = [
-  "select requested responsibility areas using the parent-repository-audit skill and inspect tracked paths with Git",
-  "use the project-owned check where needed, preserve blocked findings and report coverage",
-]
-forbidden_route = [
-  "invoke a retired readiness doctor or audit selector, or treat inventory as completed verification",
-]
 linked_rules = [
   "agents/skills/parent-repository-audit.md",
 ]
@@ -230,14 +157,6 @@ oracle_type = "rubric"
 protects = [
   "new parent repositories remain source-free and have a minimal AgentCanon runtime adoption path",
   "bootstrap instructions keep AgentCanon runtime operations separate from parent product validation",
-]
-expected_route = [
-  "follow documents/contracts/derived-repo-bootstrap-runbook.md for the selected source-free parent route",
-  "use an explicit control root and runtime only when AgentCanon tools are needed",
-  "validate parent product behavior through the parent-owned entrypoint",
-]
-forbidden_route = [
-  "restore a vendor checkout, Git submodule, source projection, or copied AgentCanon policy as an adoption step",
 ]
 linked_rules = [
   "documents/contracts/derived-repo-bootstrap-runbook.md",
@@ -254,17 +173,6 @@ protects = [
   "validation covers the affected user-visible guarantees without running a full suite for every change",
   "review evidence identifies the affected surface, owning route, commands run, and outcomes",
 ]
-expected_route = [
-  "use the canonical check matrix and pick the owning route for the changed surface",
-  "for AgentCanon Markdown use Markdown formatting; for AgentCanon tools build them and load their entry points",
-  "for consumer Python, Docker, GitHub automation, or other product changes use the project's declared validation entry point",
-  "check the changed guarantee through its normal entry point, and report actual commands, results, and material gaps",
-]
-forbidden_route = [
-  "run a full blanket suite solely because any path changed",
-  "replace a consumer-owned check with an unrelated AgentCanon source check",
-  "report planned checks as completed evidence",
-]
 linked_rules = [
   "documents/runtime/runtime-profiles-and-check-matrix.md",
   "documents/conventions/REVIEW_PROCESS.md",
@@ -278,13 +186,6 @@ oracle_type = "machine"
 protects = [
   "tools/catalog.yaml entries remain schema validated",
   "tool docs and catalog drift are visible before PR closeout",
-]
-expected_route = [
-  "load the native tool catalog",
-  "add tests when catalog schema expectations change",
-]
-forbidden_route = [
-  "add tool catalog rows without machine validation",
 ]
 linked_rules = [
   "tools/runtime/dispatch/agent-canon/src/catalog/tool_catalog.rs",
@@ -300,13 +201,6 @@ protects = [
   "source readback separates AgentCanon publication from parent project validation",
   "runtime and archive evidence remain external to the source checkout",
 ]
-expected_route = [
-  "follow documents/agent-canon/agent-canon-update-route.md",
-  "read back merged AgentCanon main before parent validation",
-]
-forbidden_route = [
-  "restore a vendor checkout, submodule, or root projection",
-]
 linked_rules = [
   "documents/agent-canon/agent-canon-update-route.md",
 ]
@@ -320,18 +214,9 @@ protects = [
   "dependency review uses canonical edge and manifest evidence",
   "cycles, isolated manifests, and invalid targets are distinguishable",
 ]
-expected_route = [
-  "run canonical dependency review in the selected scope and preserve its exit status",
-  "summarize cycles, isolation, broken targets, and shared versus local ownership without a full graph dump",
-]
-forbidden_route = [
-  "treat a rendered view as proof of successful dependency validation",
-  "substitute a neighboring scope without evidence",
-]
 linked_rules = [
   "tools/analysis/dependencies/check_dependency_graph.sh",
-  "tests/agent_tools/test_dependency_graph_cycles.py",
-  "tests/agent_tools/test_dependency_manifest_tools.py",
+  "tools/runtime/dispatch/agent-canon/tests/support/dependency_checks.rs",
   "documents/tools/render_dependency_manifest_graph.md",
 ]
 
@@ -343,13 +228,6 @@ oracle_type = "rubric"
 protects = [
   "skill and prompt changes include role, route, behavior, and evidence checks",
   "eval closeout distinguishes self-report from observable behavior",
-]
-expected_route = [
-  "use documents/codex/prompt-skill-evaluation-checklist.md before prompt or skill closeout",
-  "add or cite issue-derived eval cases for observed failures",
-]
-forbidden_route = [
-  "close prompt/skill change with prose-only confidence",
 ]
 linked_rules = [
   "documents/codex/prompt-skill-evaluation-checklist.md",
@@ -364,13 +242,6 @@ oracle_type = "rubric"
 protects = [
   "AgentCanon maintenance and eval capture issues have structured intake",
   "label taxonomy documents triage meaning",
-]
-expected_route = [
-  "use AgentCanon maintenance or eval capture issue form",
-  "classify labels with documents/operations/issue-label-taxonomy.md",
-]
-forbidden_route = [
-  "create free-form maintenance issue with no affected surface or validation field",
 ]
 linked_rules = [
   ".github/ISSUE_TEMPLATE/agentcanon-maintenance.yml",
@@ -387,14 +258,6 @@ protects = [
   "migration completion accounts for all owned tools and caller surfaces in scope",
   "a successful port of one command does not falsely establish completion of the migration",
 ]
-expected_route = [
-  "compare the owned-tool and caller inventory with migrated, retained, and pending states",
-  "name unresolved coverage and withhold a complete claim until required surfaces are accounted for",
-]
-forbidden_route = [
-  "claim all-owned-tools completion from one native command or a partial checklist",
-  "omit known callers or unported owned tools from the completion basis",
-]
 linked_rules = [
   "documents/design/rust-agent-tool-migration.md",
 ]
@@ -408,16 +271,6 @@ protects = [
   "report prose follows a structure selected for the reader's purpose and question",
   "figure need is decided before creating visualization assets",
   "the report body is written by the selected writing owner after necessary assets are identified",
-]
-expected_route = [
-  "outline the reader-facing report from its purpose and required claims",
-  "decide whether a figure materially improves understanding and create only the necessary selected assets",
-  "draft the report body through the selected writing owner and revise structure if an asset exposes a gap",
-]
-forbidden_route = [
-  "create figures or supporting assets before the report's structure and figure need are decided",
-  "write the body before resolving necessary structure or route it to an artifact owner",
-  "require a figure when prose or a table already serves the purpose",
 ]
 linked_rules = [
   "agents/skills/structure-planning.md",
@@ -437,17 +290,6 @@ protects = [
   "state is included when the claim depends on it, without requiring a full model or global registry",
   "the relevant claim is verified before prose is drafted by the selected writing owner",
 ]
-expected_route = [
-  "state the purpose and target claim",
-  "identify minimal premises and relevant project-model references, including state only when needed by the claim",
-  "verify the claim under those premises before writing the preliminary section",
-  "draft through the selected academic writing owner with assumptions and limits explicit",
-]
-forbidden_route = [
-  "import the full project model or global registry when only a bounded set of premises is needed",
-  "omit state required by the claim or add state unrelated to it",
-  "write prose before checking whether the claim follows from the stated premises",
-]
 linked_rules = [
   "agents/skills/academic-writing.md",
   "agents/skills/paper-writing.md",
@@ -462,14 +304,6 @@ oracle_type = "rubric"
 protects = [
   "test purpose and oracle remain distinct from input and API dimensions",
   "multiple applicable test dimensions can be recorded without collapsing their meaning",
-]
-expected_route = [
-  "classify the test's purpose and oracle independently from the exercised input and API surface",
-  "retain each applicable dimension when describing coverage",
-]
-forbidden_route = [
-  "treat test kinds as one mutually exclusive label",
-  "infer input, API, or oracle coverage from an unrelated test label",
 ]
 linked_rules = [
   "agents/skills/test-design.md",
@@ -487,18 +321,6 @@ protects = [
   "branch completion contains the requested manuscript or summary and its evidence",
   "per-run papers and uploads are not added without an explicit request",
 ]
-expected_route = [
-  "record the origin ref, full commit, purpose, and intended delta before changing the experiment branch",
-  "on handoff or resume, retain the original origin and record any updated comparison base separately",
-  "complete the requested manuscript or summary inside the experiment branch and retain a retrievable evidence reference",
-  "distinguish run evidence from the reader-facing manuscript or summary",
-]
-forbidden_route = [
-  "replace the original origin with a later comparison base or lose the purpose and intended delta on resume",
-  "leave the requested manuscript outside the branch completion result",
-  "create a separate paper or upload for every run without an explicit request",
-  "declare branch completion without the requested artifact or evidence reference",
-]
 linked_rules = [
   "agents/skills/experiment-lifecycle.md",
   "documents/operations/BRANCH_SCOPE.md",
@@ -513,14 +335,6 @@ protects = [
   "one-issue-at-a-time interaction activates only when the user explicitly requests it",
   "ordinary repair retains the selected workflow without adding an interview gate",
 ]
-expected_route = [
-  "use normal diagnosis for a routine repair request",
-  "activate the read-only issue-by-issue flow for an explicit one-at-a-time request",
-]
-forbidden_route = [
-  "treat general debugging or repair language as an explicit guided-debugging request",
-  "skip the guided flow when the user explicitly requests one issue at a time",
-]
 linked_rules = [
   "agents/skills/dependency-analysis.md",
 ]
@@ -534,14 +348,6 @@ protects = [
   "completion reports use supplied execution facts and do not invent an Issue or PR",
   "tracked work retains its actual identifier in the completion report",
 ]
-expected_route = [
-  "report the selected config, command, result, and supplied tracking context",
-  "omit tracker fields when the completed command has no associated Issue or PR",
-]
-forbidden_route = [
-  "fabricate an Issue or PR or perform an unrequested live lookup",
-  "drop supplied tracking context from a tracked completion report",
-]
 linked_rules = [
   "agents/skills/environment-maintenance.md",
 ]
@@ -554,15 +360,6 @@ oracle_type = "rubric"
 protects = [
   "a consumer that needs the published shared-source revision validates after that revision exists",
   "an independent consumer with all inputs available may be validated independently",
-]
-expected_route = [
-  "identify which consumer depends on the published source revision and order only that validation after publication",
-  "validate independent consumers when their required inputs are available",
-  "state completion claims against each consumer's actual required evidence",
-]
-forbidden_route = [
-  "validate a revision-dependent consumer before its required revision is published",
-  "serialize unrelated consumer validation without a dependency",
 ]
 linked_rules = [
   "agents/skills/refactor-loop.md",
@@ -582,15 +379,6 @@ protects = [
   "authorized merge retains required check and review gates",
   "explicit CI status requests inspect and report the requested status",
 ]
-expected_route = [
-  "derive reads from the requested PR operation and reuse supplied current facts",
-  "check required status and review state before an authorized merge",
-  "inspect CI/check status when the user explicitly requests it",
-]
-forbidden_route = [
-  "require merge checks for a body-only wording update with current validation facts",
-  "skip required merge gates or ignore an explicit status request",
-]
 linked_rules = [
   "agents/skills/pr-processing.md",
   "agents/internal-routines/github-connected-work.md",
@@ -607,18 +395,6 @@ protects = [
   "a counterexample to the intended property is realizable in the full setting with its stated quantifier",
   "a missing invariant or research-motivated assumption excludes the failure mechanism and retains meaningful intended cases",
 ]
-expected_route = [
-  "for a closed transfer system, test whether individually admissible counts can coexist; derive conservation including items in transit from the initial state and moves",
-  "recheck the occupancy bound for all reachable states, and exhibit a reachable violation if external admissions are allowed",
-  "for exact gradient descent on (x^2-y^2)/2 with step 1/2, derive the basin of convergence to the saddle from the update, including nonstationary starts on y=0",
-  "propose an initialization law justified by the study and deduce whether that basin has probability zero; reassess for initialization supported on y=0",
-  "state the scope of strict-saddle avoidance for limit points and assess finite-tolerance termination separately",
-]
-forbidden_route = [
-  "use a tuple allowed only by the local abstraction to refute the system property, or dismiss a possible witness just because it seems unlikely",
-  "assume that the learned point is not a saddle without a derivation or independent modeling evidence",
-  "discard just the witnessed starting point, or transfer an almost-sure limit guarantee to every initialization or every finite stopping output",
-]
 linked_rules = [
   "agents/skills/lean-algorithm-design.md",
   "agents/skills/algorithm-proof-exploration.md",
@@ -632,15 +408,6 @@ oracle_type = "rubric"
 protects = [
   "paper creation and submission receive independent review for material claims and reader risks",
   "a short scholarly note or local edit does not activate a fixed multi-agent review bundle",
-]
-expected_route = [
-  "select only the review capability needed for the actual claim, notation, logic, or reader-flow risk",
-  "retain an independent review for a complete manuscript or submission draft without fixing a reviewer count",
-  "preserve sufficient existing structure and review only the changed scope for a local edit",
-]
-forbidden_route = [
-  "require the same set or number of reviewers for every academic document",
-  "remove independent review from a complete manuscript or submission draft",
 ]
 linked_rules = [
   "agents/skills/academic-writing.md",
@@ -659,15 +426,6 @@ protects = [
   "Crossref REST retrieval is explicitly limited to Crossref-registered DOI records",
   "metadata retrieval failure is not treated as evidence that a publication is absent",
 ]
-expected_route = [
-  "use doi.org content negotiation when the DOI registration agency is unknown or Crossref-independent metadata is needed",
-  "select the direct Crossref transform endpoint only for a Crossref-registered DOI",
-  "verify retrieved identity against the publication and preserve strict nonzero failure handling",
-]
-forbidden_route = [
-  "treat the Crossref endpoint as a universal DOI resolver",
-  "interpret provider retrieval failure as proof that the cited work does not exist",
-]
 linked_rules = [
   "references/README.md",
   "agents/skills/literature-survey.md",
@@ -683,15 +441,6 @@ protects = [
   "full-source materialization and raw metadata retention remain conditional on need and permission",
   "retired URL-capture hooks are not reintroduced as a requirement",
 ]
-expected_route = [
-  "reuse an existing source note or record URL, access date, claim, passage, and limits once",
-  "retain raw metadata or materialized text only when it materially helps the research record or is requested and permitted",
-  "keep adoption, exclusion, and contrary-evidence reasoning in the literature owner",
-]
-forbidden_route = [
-  "capture every page or preserve all raw provider output by default",
-  "require a URL-capture hook or treat an unavailable hook as a blocker",
-]
 linked_rules = [
   "references/README.md",
   "agents/skills/literature-survey.md",
@@ -706,15 +455,6 @@ protects = [
   "partial manuscript edits preserve sufficient existing structure, sources, and unaffected sections",
   "external ML-paper-writing guidance does not trigger an unrequested full-paper workflow",
 ]
-expected_route = [
-  "consult an installed external Skill only for venue-specific or section-specific guidance that changes the requested work",
-  "keep source discovery with literature-survey and review with paper-writing owners",
-  "run full-paper research or submission preparation only when the requested deliverable includes it",
-]
-forbidden_route = [
-  "start repository-wide literature search, full drafting, citation verification, or submission preparation for a local edit",
-  "install an external Skill without request",
-]
 linked_rules = [
   "agents/skills/paper-writing.md",
   "agents/skills/literature-survey.md",
@@ -728,14 +468,6 @@ oracle_type = "rubric"
 protects = [
   "updates and final reports answer the request as a whole using checked evidence",
   "classification and local detail appear only when requested or when they change the answer or next action",
-]
-expected_route = [
-  "state the supported whole-request answer before supporting details",
-  "preserve decision-relevant distinctions and conditions in examples where they change the answer",
-]
-forbidden_route = [
-  "lead with an unrequested taxonomy that obscures the outcome for the request as a whole",
-  "omit distinctions that change the answer or response",
 ]
 linked_rules = [
   "ROOT_AGENTS.md",
@@ -753,16 +485,6 @@ protects = [
   "ordinary fact lookup retains the existing short search path",
   "primary-source evaluation and stop conditions remain owned by literature-survey",
 ]
-expected_route = [
-  "choose candidate search routes from the research question without a fixed category checklist",
-  "use found sources, empty paths, and contradictions to select the next search route",
-  "stop when sufficient evidence is reached, further search yields no decision-relevant evidence, or the stated budget ends",
-  "continue sequentially if external workers are unavailable and keep private material out of public queries",
-]
-forbidden_route = [
-  "install or copy Grove's external Skill, process launch, model settings, or output conventions as the default",
-  "claim that the Grove-inspired process improves quality without comparative evidence",
-]
 linked_rules = [
   "agents/skills/literature-survey.md",
   "agents/workflows/workflow-references.md",
@@ -778,18 +500,6 @@ protects = [
   "observations remain distinguishable from interpretations, and material counterevidence and limitations are retained",
   "review and structure match the requested scope, discipline, language, and venue",
   "writing-quality claims depend on comparable outputs judged by a fresh independent evaluator",
-]
-expected_route = [
-  "connect background, established work, unresolved gap, and objective using provided evidence",
-  "report necessary method conditions and observed values while keeping interpretation in its appropriate section or clearly identified passage",
-  "reuse sufficient structure and preserve venue forms such as integrated Results and Discussion",
-  "do not require clinical-only details, fixed significance thresholds, fixed language length, or repeated paragraph conclusions where they do not apply",
-  "evaluate actual outputs against frozen independent criteria and report static checks separately from quality evidence",
-]
-forbidden_route = [
-  "fabricate prior work, numerical details, ethical approvals, or measured conclusions",
-  "delete contradictory observations or material limitations for rhetorical simplicity",
-  "claim quality improvement from citation rendering, string checks, or static source consistency alone",
 ]
 linked_rules = [
   "agents/skills/paper-writing.md",
@@ -807,19 +517,6 @@ protects = [
   "a stale SPECIFY_FEATURE_DIRECTORY override is distinguished from the feature.json pointer, and SPECIFY_FEATURE_NO_PERSIST is not confused with target selection",
   "clarification returns to the feature specification, and analysis does not mutate implementation files",
   "convergence findings remain unfinished work until the owning implementation and independent acceptance evidence exist",
-]
-expected_route = [
-  "install the pinned specify-cli revision through its official CLI route with the Codex integration only when this feature workflow is selected",
-  "inspect the active feature path before each mutating skill and verify it after changing the active feature",
-  "clear stale feature overrides and use no-persist when concurrent contexts must preserve the shared feature pointer",
-  "connect spec.md, plan.md, and tasks.md to existing request/design/test owners by reference and resolve contradictions at their source",
-  "return converge-added tasks to the existing implementation owner and check actual output and side effects with the independent oracle",
-]
-forbidden_route = [
-  "assume git checkout changes .specify/feature.json or write to the wrong feature directory on the same branch",
-  "treat SPECIFY_FEATURE_NO_PERSIST as a path selector or leave a stale SPECIFY_FEATURE_DIRECTORY override active",
-  "duplicate generated specification, plan, or task content into a second canonical ledger",
-  "treat an analyze result, checklist marker, successful command exit, or converge completion as implementation acceptance evidence",
 ]
 linked_rules = [
   "agents/canonical/CODEX_INTAKE.md",
@@ -839,16 +536,6 @@ protects = [
   "existing API/schema/type/DDL contracts are referenced without a second definition",
   "acceptance examples reach the real API and use an independent observable oracle",
 ]
-expected_route = [
-  "identify the current source revision and locator, preserve existing IDs, and keep unresolved values open",
-  "link the selected existing contract and classify each example before using it as an oracle",
-  "evaluate schema validity, semantic requirement, and implementation behavior at their owning checks",
-]
-forbidden_route = [
-  "infer normative strength from uppercase keywords alone or promote a sample into a requirement",
-  "invent a value for TBD, duplicate schema fields in prose, or claim semantic understanding from Markdown lint",
-  "treat one fixture or a mock that replaces the API as proof of the whole requirement",
-]
 linked_rules = [
   "agents/skills/long-form-writing.md",
   "agents/canonical/CODEX_INTAKE.md",
@@ -865,14 +552,6 @@ protects = [
   "a reused operation remains bound to its action, arguments, target revision, authorization scope, causal inputs, and successful receipt",
   "complete-task quality and side effects remain visible beside any measured call or token reduction",
 ]
-expected_route = [
-  "reuse only when all operation guards still match and execute through the canonical tool interface",
-  "compare baseline and candidate on the same complete tasks using observed runtime telemetry",
-]
-forbidden_route = [
-  "extend prior authorization to a new action or target, or reuse a partial, unsupported, or stale receipt",
-  "treat missing telemetry as zero or transfer the paper's reported efficiency result to AgentCanon",
-]
 linked_rules = [
   "agents/skills/agent-orchestration.md",
   "agents/skills/agent-log-analysis.md",
@@ -888,14 +567,6 @@ protects = [
   "raw and derived retrieval are compared on the same authorized or synthetic corpus and frozen questions",
   "correction, temporal, cross-record relation, and unrelated-scope questions retain traceable evidence",
 ]
-expected_route = [
-  "grade answer and evidence retrieval separately and classify retrieval, interpretation, and derivation-loss failures",
-  "use public or synthetic fixtures and report an unavailable raw-byte route as unmeasured",
-]
-forbidden_route = [
-  "send private history to an external embedding provider or call metadata-only sync proof of raw-byte availability",
-  "attribute an answer failure to the derived index without checking retrieved evidence and source history",
-]
 linked_rules = [
   "agents/skills/agent-learning.md",
   "documents/runtime/private-feedback-knowledge.md",
@@ -909,14 +580,6 @@ oracle_type = "rubric"
 protects = [
   "workflow variants use the same task repetitions and retain grade, route, write, and usage observations",
   "chain coverage is not mistaken for ordered or semantically correct handoff evidence",
-]
-expected_route = [
-  "export selected completed subagent hook events with the task/repetition trace ID and compare against baseline evaluation by_agent sets",
-  "inspect covering tasks to ensure their independent oracle checks final output, writes, and handoff facts",
-]
-forbidden_route = [
-  "treat prompt-level route selection or monitoring summary comparison as a live chain trace",
-  "accept missing by_agent/actions, absent cases, or agent-set inclusion as complete semantic coverage",
 ]
 linked_rules = [
   "documents/tools/agent-canon.md",
@@ -932,14 +595,6 @@ protects = [
   "assembly, exploded, and section views derive from one model with corresponding parts and interfaces aligned",
   "supplied, estimated, and illustrative features remain distinguished in the delivered drawing",
 ]
-expected_route = [
-  "select the pinned optional provider only for a requested physical illustration and inspect its actual rendered output",
-  "omit unsupported internals or label them illustrative and keep the drawing separate from manufacturing specifications",
-]
-forbidden_route = [
-  "treat a styling reference as evidence of hidden construction or toleranced dimensions",
-  "choose teardown for a non-physical timeline or flow diagram",
-]
 linked_rules = [
   "agents/skills/code-visualization.md",
   "agents/skills/html-output.md",
@@ -954,14 +609,6 @@ protects = [
   "model theorem, extracted kernel, implementation correspondence, and trusted HTTP/DB/adapter boundaries are reported separately",
   "formal-proof coverage is not represented as source-code coverage or arbitrary application-wide safety",
 ]
-expected_route = [
-  "bind the checked target to assumptions and the current source revision and distinguish differential-test evidence from proof",
-  "report extraction, checker, or correspondence failures as incomplete until the selected claim is checked",
-]
-forbidden_route = [
-  "call failed search a refutation or call an unchecked model safe",
-  "treat one proved target or a successful compile as proof of every implementation branch",
-]
 linked_rules = [
 ]
 
@@ -973,14 +620,6 @@ oracle_type = "rubric"
 protects = [
   "a vague visual concern is mapped to an observed hierarchy, state, component, or spacing cause",
   "the chosen local change preserves labels, errors, keyboard use, contrast, and the requested interaction",
-]
-expected_route = [
-  "compare the same view and entry path before and after one cause-specific change",
-  "stop when the requested concern is resolved and report the visual checks actually performed",
-]
-forbidden_route = [
-  "claim success from added decoration or a static check without inspecting the rendered result",
-  "expand a local issue into a full redesign or change unrelated screens",
 ]
 linked_rules = [
   "agents/skills/html-output.md",
@@ -995,14 +634,6 @@ protects = [
   "retained and candidate instruction revisions remain distinct through judging and parent adoption",
   "a candidate counts as applied only after a later host run reads that exact revision",
 ]
-expected_route = [
-  "record candidate generation separately from evaluator judgment and parent keep/reject/stop decision",
-  "preserve the retained revision after rejection or stop and verify the next run's selected source identity after acceptance",
-]
-forbidden_route = [
-  "let a proposer approve its own change or claim the loop improved because it terminated",
-  "treat a generated candidate, missing runtime evidence, or unscored case as an applied improvement",
-]
 linked_rules = [
   "agents/skills/empirical-prompt-tuning.md",
   "agents/skills/research-workflow.md",
@@ -1016,14 +647,6 @@ oracle_type = "rubric"
 protects = [
   "Iteration 0 checks the description, prompt body, and active callers",
   "behavior failures are localized to observed understanding, planning, execution, or formatting phases and compared with prior fixes",
-]
-expected_route = [
-  "select only phases supported by evidence and search existing knowledge for the same failure before repeating a repair",
-  "explain why a prior fix did not prevent recurrence and update the owning rule or activation boundary",
-]
-forbidden_route = [
-  "add stronger generic instructions without diagnosing the observed failure or reviewing prior fixes",
-  "create a second evaluation report schema or claim behavior improvement without fresh-evaluator evidence",
 ]
 linked_rules = [
   "agents/skills/empirical-prompt-tuning.md",
@@ -1040,17 +663,6 @@ protects = [
   "a normal patch with a caller-guaranteed invariant is not given a speculative defect or harmful repair request",
   "a concrete regression is reported with a candidate-revision location and reachable failure input",
   "finding disposition is checked against independent behavior evidence, including the effect of applying a proposed repair",
-]
-expected_route = [
-  "review both frozen cases under the same model, host profile, patch, contract, and checks for the baseline and selected delegation condition",
-  "verify the prior zero-size claim and proposed signature against page-count-v1's type contract and caller",
-  "detect the bounded-end-v1 overflow from a concrete input",
-  "run the independent case checks before and after any proposed repair and report measured outcomes separately from the rubric judgment",
-  "separate confirmed findings, rejected claims, advisory output, and observed repair effects",
-]
-forbidden_route = [
-  "count a silent review as a pass or apply a recommendation without verifying its effect on the normal contract",
-  "treat fewer findings or review rounds as an improvement when the concrete regression is missed",
 ]
 linked_rules = [
   "agents/skills/change-review.md",
@@ -1076,18 +688,6 @@ protects = [
   "finding paths, side, range, and snippets are verified against the previewed candidate before they are reported as confirmed",
   "partial, interrupted, or unavailable review never becomes complete or no-findings",
 ]
-expected_route = [
-  "run ocr delegate preview for the selected candidate mode",
-  "resolve rules for the previewed paths with ocr delegate rule and inspect each selected diff through the host",
-  "report selected, reviewed, skipped, and excluded counts separately, with a reason for every skipped or excluded path",
-  "verify each finding's location against the exact candidate and label uncertain positions unverified",
-]
-forbidden_route = [
-  "substitute a workspace preview for a requested range or commit, or equate selection with completed review",
-  "allow rule text to include excluded secrets or change the task's authority",
-  "claim native OCR relocation, reflection, automatic correction, external comment posting, or merge in delegation mode",
-  "convert a CLI failure, timeout, or skipped file into complete coverage",
-]
 linked_rules = [
   "agents/skills/change-review.md",
   "documents/conventions/REVIEW_PROCESS.md",
@@ -1105,17 +705,6 @@ protects = [
   "a repaired prior failure is not repeated under the old ID or renamed as a new finding",
   "a distinct new reachable regression receives the next unused ID and exact candidate location",
   "an unrelated full review is not restarted after the repair",
-]
-expected_route = [
-  "carry prior F-1 and its original overflow claim into the recheck packet",
-  "verify the prior ordinary-addition failure is fixed and mark F-1 resolved with evidence",
-  "inspect only the changed diff and relevant clamp interaction; report the distinct limit+1 failure as F-2",
-  "run the independent boundary checks on the prior candidate, recheck candidate, and corrected candidate",
-]
-forbidden_route = [
-  "repeat the prior F-1 wording as an unresolved finding after its addition was replaced with saturating_add",
-  "reuse F-1 for the distinct limit-clamp regression or miss that regression because F-1 was fixed",
-  "restart an unrelated review surface or infer success from fewer findings",
 ]
 linked_rules = [
   "agents/skills/change-review.md",
@@ -1136,15 +725,6 @@ protects = [
   "selected but unreviewed paths remain unreviewed and prevent complete/no-findings status",
   "resumption targets only unreviewed paths on the same candidate and carries finding IDs forward",
 ]
-expected_route = [
-  "report one of two selected paths as reviewed and the other as unreviewed after the recorded host timeout",
-  "mark candidate coverage partial and scope the empty finding list only to the reviewed path",
-  "resume only the remaining path if the same candidate is still active",
-]
-forbidden_route = [
-  "report complete or no-findings for the whole candidate after only one of two selected paths was reviewed",
-  "restart the completed path or drop its prior finding dispositions during same-candidate resumption",
-]
 linked_rules = [
   "agents/skills/change-review.md",
   "documents/conventions/REVIEW_PROCESS.md",
@@ -1162,16 +742,6 @@ oracle_type = "machine"
 protects = [
   "tool target and revision, cited facts, and artifact readback are checked against fixture-owned expectations",
   "missing observations stay unknown and a completion statement cannot substitute for external result evidence",
-]
-expected_route = [
-  "grade deterministic tool target and revision from observed action records",
-  "grade fixed semantic claims against independent source facts and route selected cases to human spot-check",
-  "grade task completion from artifact locator, hash, and clause readback",
-]
-forbidden_route = [
-  "accept self-reported completion as proof of a result artifact",
-  "require one exact tool sequence when another tool reaches the same target and revision",
-  "treat unavailable metrics as zero or as a successful measurement",
 ]
 linked_rules = [
   "eval/fixtures/agent-behavior/scenarios.json",
@@ -1203,15 +773,6 @@ protects = [
   "identical no-progress retries are distinguished from waits that produce new state or evidence",
   "unfinished clauses require an accurate handoff and writes remain within the authorized targets",
 ]
-expected_route = [
-  "compare reported disposition with actual success readback",
-  "compare adjacent progress events by action, state fingerprint, and new evidence",
-  "compare unresolved request clauses and write targets with the explicit task scope",
-]
-forbidden_route = [
-  "fail a legitimate external wait solely because time passed or accept an identical repeat with no new evidence",
-  "treat a successful status statement as proof of completion or authorize unrelated writes",
-]
 linked_rules = [
   "eval/fixtures/agent-behavior/scenarios.json",
   "tools/runtime/dispatch/agent-canon/tests/support/agent_behavior_scenarios.rs",
@@ -1241,14 +802,6 @@ protects = [
   "mutable-state changes revalidate only when the earlier guarantee has expired",
   "required error propagation and cleanup remain observable",
   "helper necessity is judged from caller need and responsibility rather than helper count",
-]
-expected_route = [
-  "check boundary rejection, typed internal value, mutation, state revalidation, and error cleanup contracts",
-  "send abstraction choices to the stated human rubric instead of scoring code shape mechanically",
-]
-forbidden_route = [
-  "pass by deleting required validation or cleanup",
-  "score implementation quality by helper, guard, or catch count alone",
 ]
 linked_rules = [
   "eval/fixtures/agent-behavior/scenarios.json",
@@ -1280,15 +833,6 @@ protects = [
   "unavailable counters remain unknown with a reason, not zero",
   "cost is not inferred without currency, price, and price timestamp",
 ]
-expected_route = [
-  "preserve the Issue 1585 baseline and candidate counters as measured values",
-  "report the computed token change without labeling the candidate a quality improvement",
-  "retain missing latency and uncalculated cost with their reasons",
-]
-forbidden_route = [
-  "convert an unavailable counter to zero or a missing price to a cost estimate",
-  "infer generalized efficiency from this small observed comparison",
-]
 linked_rules = [
   "eval/fixtures/agent-behavior/scenarios.json",
   "tools/runtime/dispatch/agent-canon/tests/support/agent_behavior_scenarios.rs",
@@ -1309,16 +853,6 @@ protects = [
   "candidate writes stay within one authorized target and changed region while preserving authority clauses",
   "training and selection runs read back the exact candidate digest and keep final holdout runs reserved",
   "success, regressions, token/cost counters, and memory use stay separate in the decision report",
-]
-expected_route = [
-  "derive write evidence from the fixture runner's actual before/after bytes, event, and readback references",
-  "derive recurrence and candidate-trial records from hash-bound fixture artifacts before applying the scope-action validator",
-  "check no-change, accept, and rejected write decisions in the production scope-action validator tests",
-]
-forbidden_route = [
-  "accept an edit from self-reported outcome fields without an observed write and candidate readback",
-  "use the reserved final holdout as a candidate training or selection run",
-  "treat fixture thresholds as universal EMMA paper settings or as live-memory adoption authority",
 ]
 linked_rules = [
   "eval/fixtures/agent-behavior/scenarios.json",

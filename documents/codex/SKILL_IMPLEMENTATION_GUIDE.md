@@ -1,42 +1,34 @@
 # Skill 実装ガイド
+
 <!--
 @dependency-start
 contract reference
-responsibility Documents Skill 実装ガイド for this repository.
+responsibility Routes skill authors to the canonical registry and keeps the project-skill convention.
 upstream design README.md durable document index
 @dependency-end
 -->
 
-
-この文書は、repo で使う project skill の実装指針です。
-AgentCanon の正本は `agents/skills/` と catalog、project 固有 skill の正本はその repository の `.agents/skills/` です。
+AgentCanon skill は `agents/skills/` とその catalog が所有します。Project 固有 skill は
+各 project の `.agents/skills/<skill-name>/SKILL.md` に置きます。
 
 ## 正本
 
-- skill registry: [agents/canonical/skills.md](../../agents/canonical/skills.md)
-- human skill canon: [agents/skills/README.md](../../agents/skills/README.md)
-- machine-readable skill catalog: `agents/skills/catalog.yaml`
-- artifact placement canon: [agents/canonical/ARTIFACT_PLACEMENT.md](../../agents/canonical/ARTIFACT_PLACEMENT.md)
-- CLI entrypoint canon: [agents/canonical/CLI_ENTRYPOINTS.md](../../agents/canonical/CLI_ENTRYPOINTS.md)
-- Codex workflow canon: [agents/canonical/CODEX_WORKFLOW.md](../../agents/canonical/CODEX_WORKFLOW.md)
-- 生成先と Codex discovery の配置: [Skill Paths](../../agents/canonical/skills.md#skill-paths)
+[Skill maintenance](../../agents/skills/README.md#updating-skills) owns AgentCanon authoring and
+catalog updates. [Skill Paths](../../agents/canonical/skills.md#skill-paths) owns discovery and
+distribution.
 
 ## 方針
 
-公開スキルは [Skill source maintenance](../../agents/skills/README.md#updating-skills)、
-用途別の配置は [Skill Paths](../../agents/canonical/skills.md#skill-paths) に従います。
-恒久ルールを skill にコピーせず、判断に必要な正本へリンクします。
+再利用する判断は正本に置いて link します。恒久ルールを skill ごとに複製しません。
 
 ## 推奨 skill directory
 
-project 固有 skill は対象 repository / subtree の `.agents/skills/<skill-name>/SKILL.md`。
-必要に応じて同じ directory の `scripts/`、`references/`、`assets/` に補助資料を置きます。
+Project 固有の helper file は skill と同じ directory の `scripts/`、`references/`、`assets/` に置けます。
 
 ## 書き方
 
-frontmatter は `name` と適用条件の分かる `description`。本文には判断手順を置きます。
+Frontmatter には `name` と適用条件が分かる `description` を置きます。Task 固有の判断と手順は本文に記載します。
 
 ## 整理ルール
 
-[AgentCanon の保守手順](../../agents/skills/README.md#updating-skills) が catalog と
-配布 adapter を管理します。利用時生成や別の同期処理は追加しません。
+Catalog と配布の変更も上記の正本に従います。Project skill に独自の runtime sync route を追加しません。

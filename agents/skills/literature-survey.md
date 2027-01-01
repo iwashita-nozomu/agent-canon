@@ -14,4 +14,4 @@ upstream design prose-reasoning-graph.md claim support and source-based reasonin
 
 ## Deliverable Shape
 
-原文の主張・翻訳・推論を区別し、[原文位置](../../references/README.md#source-passages)、適用範囲、反証を示します。既存文献記録にDOI/URL、参照日、利用箇所を残し、Notionが正本なら[既存ページ](../../plugins/notion-summary/skills/notion-summary/SKILL.md)を更新します。
+主張を支える原典の位置を示し、引用・翻訳と自分の解釈を区別します。結論に影響する反証や適用条件を反映します。文献記録は既存の保存先にまとめます。

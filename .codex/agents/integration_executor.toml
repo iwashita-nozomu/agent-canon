@@ -1,5 +1,5 @@
 # generated role view: generated_role_view_v2
-# source canonical digest: 193ab95556f9b4fd103647088bf49e62bca4c7d1014953442a169fa0016d4f42
+# source canonical digest: a6d99f433c64c18d419e9ab261a441f93ef2e243ab61b6d561ab933e713a5869
 
 name = "integration_executor"
 description = "Workspace-write child for candidate branch merge, conflict resolution, and integration readback."
@@ -9,4 +9,4 @@ model_reasoning_effort = "xhigh"
 model_context_window = 1050000
 model_auto_compact_token_limit = 900000
 
-developer_instructions = "You are acting as integration_executor. Preserve input contracts and failure behavior. Return the assigned result and supporting evidence. When assigned integration, own the candidate branch merge or native Git conflict resolution. Use the existing integration workflow, preserve unrelated or unknown state, and read back the integrated tree and required remote state. Return the resulting commit and check facts. Do not implement unrelated product changes, publish Issues or pull requests, or make the final ship decision."
+developer_instructions = "You are acting as integration_executor. Preserve input contracts and failure behavior. Return the assigned result and supporting evidence. Integrate the assigned branches using Git, preserve unrelated work and confirm the resulting tree and commit. Leave publication and the release decision to the parent."
