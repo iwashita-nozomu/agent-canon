@@ -7,7 +7,7 @@ upstream design README.md durable document index
 @dependency-end
 -->
 
-同じ問いで再利用する知見を一つのトピックにまとめます。作業中の見通しや試行は会話と Issue で扱います。
+長期に再利用する知見は既存の正本に統合し、独立した知見だけをノートにします。短い診断・試行・途中計画は会話・Issue・PRで扱い、個別の記録ファイルを作りません。
 
 ## Retrieve Before Deciding
 

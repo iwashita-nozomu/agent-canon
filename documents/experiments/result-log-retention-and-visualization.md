@@ -13,7 +13,7 @@ downstream design experiment-report-style.md defines human-readable experiment r
 
 An experiment run belongs to a topic, variant and run name under
 `experiments/<topic>/result/<run-id>/`. Record the observed execution conditions in
-`experiments/<topic>/report/<run-id>.md` or the [existing report](experiment-report-style.md).
+`experiments/<topic>/report/<run-id>.md` or the [existing report](experiment-report-style.md), not both.
 Separate raw data and figures when the actual data or reader needs it.
 
 `agent-canon update-latest-result experiments/<topic>/result --variant <variant>`

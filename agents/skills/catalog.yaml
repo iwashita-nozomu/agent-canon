@@ -323,10 +323,10 @@ skill_families:
     routing:
       stage_policy: active
       reason: observed behavior can inform a reusable instruction change
-  - id: slides
-    purpose: Create editable PowerPoint slides for the intended audience.
+  - id: ppt
+    purpose: Create or revise PowerPoint slides that communicate evidence clearly.
     discovery:
-      description: "Create or revise PowerPoint decks and slide assets."
+      description: "Create or revise PowerPoint (PPT/PPTX) presentations, research slides, and slide assets."
     routing:
       stage_policy: active
       reason: an explicitly requested presentation artifact needs a canonical deck owner

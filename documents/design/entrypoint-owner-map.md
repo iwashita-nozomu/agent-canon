@@ -33,7 +33,7 @@ and the [workflow](../../agents/canonical/CODEX_WORKFLOW.md) identifies the rele
 
 ## Consumer root composition
 
-Project instructions describe the project's own behavior and environment.
+Project instructions describe the project's own behavior and environment. Follow the [file responsibilities](../rule/directory-structure.md#正本の境界); do not duplicate installed common guidance.
 The [composer](../tools/entrypoint_composer.md) can combine the portable base and project text
 into a standalone file. It preserves their bytes and publishes the result atomically
 at a new destination or a verified managed file. User files and symlinks stay intact.

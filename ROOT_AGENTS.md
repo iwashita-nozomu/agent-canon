@@ -21,7 +21,7 @@ Use local instructions and reuse verified facts.
 
 <!-- common-start -->
 - Before inspection, name only what you are checking, preserving the user's scope and uncertainty. Ground any diagnosis, choice of approach or proposed change in findings.
-- リポジトリの目的と中心となる考え方は README またはその参照先に従う。記述が欠けていればユーザーが明示した内容を記す。
+- リポジトリの恒久的な目的・中心となるアイデアは README またはその参照先に従う。未記載ならユーザーが明示した内容を記す。InitialWorkflow.md は初回の具体作業だけを記す。
 - 依頼の目的から逆算し、対象全体を扱う。手段に由来する制約は見直す。
 - Preserve user work. Explain the simplest complete design and its reason before editing. Migrate affected callers and retire obsolete paths.
 - For inconsistent state, start from independent data and derive results when read. Remove redundant updates wherever this satisfies the actual read and write workload.

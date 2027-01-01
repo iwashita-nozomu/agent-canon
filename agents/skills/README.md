@@ -54,7 +54,7 @@ OpenAI製品の案内は `$openai-docs`、画像は `$imagegen` が担当しま�
 | UI・Web | `$frontend-design`、`$webapp-testing`、ホスティングは `$sites:sites` |
 | 文書 | [構成](structure-planning.md)、[説明文](long-form-writing.md)、[報告](report-writing.md)、[論文](paper-writing.md)。明示された日本語推敲は `$yomiyasu:yomiyasu` |
 | Google 文書 | `$google-drive:google-drive` から `$google-drive:google-docs` または既存資料の `$google-drive:google-slides` へ |
-| プレゼン | [slides](slides.md)、テーマ指定は `$theme-factory` |
+| プレゼン | [ppt](ppt.md)、テーマ指定は `$theme-factory` |
 | 文献 | [原典と主張の確認](literature-survey.md)、引用をたどる探索は `$imozuru` |
 | 仕様から実装 | [Spec Kit](#spec-kit) を選択した場合は既存の仕様・計画・タスクを参照 |
 | 可視化 | [構造とフロー](code-visualization.md)、[測定結果](result-visualize.md)、Nessa は `$nessa-docs`、会話内の探索は `$visualize:visualize` |
@@ -91,7 +91,7 @@ OpenAI製品の案内は `$openai-docs`、画像は `$imagegen` が担当しま�
 ### OfficeCLI
 
 個人導入で配布する `officecli <args>` を直接使います。
-専門機能は `officecli load_skill`、コメントの読取は [slides](slides.md#powerpoint-comments) を参照します。
+専門機能は `officecli load_skill`、コメントの読取は [ppt](ppt.md#powerpoint-comments) を参照します。
 
 ## Updating Skills
 

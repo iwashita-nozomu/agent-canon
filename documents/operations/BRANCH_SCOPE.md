@@ -31,8 +31,7 @@ Issue の修正には、最新の `main` を起点とする新しいブランチ
 
 ### Experiment topic branch scope
 
-実験ブランチの起点、研究の目的、そこから変えた内容を明らかにします。
-完了時は[論文形式のレポート](../../agents/skills/report-writing.md)を実行したコードと[結果の保存先](../experiments/result-log-retention-and-visualization.md)に結び付けます。
+正式実験の起点・目的・差分を既存の README・設定で明らかにし、採用結果の[報告](../../agents/skills/report-writing.md)を実行コードと[保存先](../experiments/result-log-retention-and-visualization.md)に結び付けます。
 
 ## 片付け
 

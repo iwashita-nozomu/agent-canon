@@ -344,7 +344,7 @@ skill_dependencies:
     responsibility_group: lifecycle
     routing_candidates: [result-artifact-writeout]
     parallel_independent: [result-artifact-writeout]
-  slides:
+  ppt:
     responsibility_group: presentation
     routing_candidates: [structure-planning, code-visualization, experiment-review, report-writing]
   tokens:
