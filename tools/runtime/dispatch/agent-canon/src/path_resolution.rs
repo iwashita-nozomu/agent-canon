@@ -191,11 +191,8 @@ fn glob_paths(base: &Path, components: &[String], directory_only: bool) -> Vec<P
             continue;
         }
 
-        let has_glob_magic = |value: &str| {
-            value
-                .chars()
-                .any(|character| matches!(character, '*' | '?' | '['))
-        };
+        let has_glob_magic =
+            |value: &str| value.chars().any(|character| matches!(character, '*' | '?' | '['));
         if !has_glob_magic(pattern) {
             let mut path = current;
             let mut next_index = index;
@@ -274,11 +271,7 @@ impl ResolutionFrame {
                 }
             })
             .collect();
-        Self {
-            components,
-            next: 0,
-            resolving_symlink,
-        }
+        Self { components, next: 0, resolving_symlink }
     }
 }
 
@@ -290,18 +283,15 @@ pub fn resolve_non_strict(path: &Path) -> Result<PathBuf, String> {
     let absolute = if path.is_absolute() {
         path.to_path_buf()
     } else {
-        env::current_dir()
-            .map_err(|error| format!("current directory: {error}"))?
-            .join(path)
+        env::current_dir().map_err(|error| format!("current directory: {error}"))?.join(path)
     };
     let mut resolved = PathBuf::new();
     let mut frames = vec![ResolutionFrame::new(&absolute, None)];
     let mut active_symlinks = HashSet::new();
 
     while !frames.is_empty() {
-        let frame_finished = frames
-            .last()
-            .is_some_and(|frame| frame.next == frame.components.len());
+        let frame_finished =
+            frames.last().is_some_and(|frame| frame.next == frame.components.len());
         if frame_finished {
             let frame = frames.pop().expect("finished frame exists");
             if let Some(symlink) = frame.resolving_symlink {
@@ -333,11 +323,8 @@ pub fn resolve_non_strict(path: &Path) -> Result<PathBuf, String> {
                         let target = fs::read_link(&candidate).map_err(|error| {
                             format!("read symbolic link {}: {error}", candidate.display())
                         })?;
-                        let target = if target.is_absolute() {
-                            target
-                        } else {
-                            resolved.join(target)
-                        };
+                        let target =
+                            if target.is_absolute() { target } else { resolved.join(target) };
                         frames.push(ResolutionFrame::new(&target, Some(candidate)));
                     }
                     Ok(_) => {

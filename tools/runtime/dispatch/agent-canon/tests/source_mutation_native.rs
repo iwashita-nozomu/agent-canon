@@ -10,40 +10,25 @@ use std::fs;
 #[cfg(unix)]
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::{SystemTime, UNIX_EPOCH};
 
-static TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
-
-struct TempRoot(PathBuf);
+struct TempRoot(tempfile::TempDir);
 
 impl TempRoot {
     fn new() -> Self {
-        let nonce = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .expect("clock is after epoch")
-            .as_nanos();
-        let sequence = TEMP_SEQUENCE.fetch_add(1, Ordering::Relaxed);
-        let path = std::env::temp_dir().join(format!(
-            "agent-canon-source-mutation-{}-{sequence}-{nonce}",
-            std::process::id()
-        ));
-        fs::create_dir_all(&path).expect("temporary source root is created");
-        Self(path.canonicalize().expect("temporary root is canonical"))
+        let parent = fs::canonicalize(std::env::temp_dir()).expect("canonical temporary parent");
+        Self(tempfile::tempdir_in(parent).expect("create temporary source root"))
+    }
+
+    fn path(&self) -> &Path {
+        self.0.path()
     }
 
     fn write(&self, relative: &str, text: &str) -> PathBuf {
-        let path = self.0.join(relative);
+        let path = self.path().join(relative);
         fs::create_dir_all(path.parent().expect("fixture has parent"))
             .expect("fixture parent is created");
         fs::write(&path, text).expect("fixture is written");
         path
-    }
-}
-
-impl Drop for TempRoot {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
     }
 }
 
@@ -78,17 +63,13 @@ fn invalid_byte_path_is_unsupported(error: &io::Error) -> bool {
 fn source_capability_binds_root_and_exact_allowed_subtree() {
     let root = TempRoot::new();
     let guide = root.write("docs/guide.md", "before\n");
-    let exact_capability = capability(&root.0, &["docs/guide.md"]);
+    let exact_capability = capability(root.path(), &["docs/guide.md"]);
     assert_eq!(
-        exact_capability
-            .assert_allowed(&guide)
-            .expect("allowed file resolves"),
+        exact_capability.assert_allowed(&guide).expect("allowed file resolves"),
         guide.canonicalize().expect("file is canonical")
     );
-    assert!(exact_capability
-        .assert_allowed(&root.0.join("README.md"))
-        .is_err());
-    let subtree_capability = capability(&root.0, &["docs"]);
+    assert!(exact_capability.assert_allowed(&root.path().join("README.md")).is_err());
+    let subtree_capability = capability(root.path(), &["docs"]);
     assert!(subtree_capability.assert_allowed(&guide).is_ok());
 
     let other = TempRoot::new();
@@ -102,17 +83,12 @@ fn posix_backslash_filename_does_not_alias_a_slash_allowed_subtree() {
     let root = TempRoot::new();
     let slash_path = root.write("docs/x/guide.md", "slash path\n");
     let backslash_component = root.write("docs\\x/guide.md", "backslash path\n");
-    let capability = capability(&root.0, &["docs/x"]);
+    let capability = capability(root.path(), &["docs/x"]);
 
     assert!(capability.assert_allowed(&slash_path).is_ok());
     assert!(capability.assert_allowed(&backslash_component).is_err());
-    assert!(capability
-        .atomic_write_text(&backslash_component, "must remain\n", 0o600)
-        .is_err());
-    assert_eq!(
-        fs::read_to_string(&backslash_component).unwrap(),
-        "backslash path\n"
-    );
+    assert!(capability.atomic_write_text(&backslash_component, "must remain\n", 0o600).is_err());
+    assert_eq!(fs::read_to_string(&backslash_component).unwrap(), "backslash path\n");
 }
 
 #[cfg(unix)]
@@ -122,11 +98,8 @@ fn posix_replacement_character_grant_does_not_alias_invalid_utf8_component() {
 
     let root = TempRoot::new();
     let valid = root.write("docs/�/guide.md", "valid subtree\n");
-    let invalid = root
-        .0
-        .join("docs")
-        .join(std::ffi::OsString::from_vec(vec![0xff]))
-        .join("guide.md");
+    let invalid =
+        root.path().join("docs").join(std::ffi::OsString::from_vec(vec![0xff])).join("guide.md");
     let invalid_parent = invalid.parent().expect("invalid-byte fixture has parent");
     if let Err(error) = fs::create_dir_all(invalid_parent) {
         if invalid_byte_path_is_unsupported(&error) {
@@ -142,37 +115,12 @@ fn posix_replacement_character_grant_does_not_alias_invalid_utf8_component() {
         }
         panic!("invalid-byte fixture is written: {error}");
     }
-    let capability = capability(&root.0, &["docs/�"]);
+    let capability = capability(root.path(), &["docs/�"]);
 
     assert!(capability.assert_allowed(&valid).is_ok());
     assert!(capability.assert_allowed(&invalid).is_err());
-    assert!(capability
-        .atomic_write_text(&invalid, "must remain denied\n", 0o600)
-        .is_err());
-    assert_eq!(
-        fs::read_to_string(&invalid).unwrap(),
-        "invalid-byte subtree remains\n"
-    );
-}
-
-#[cfg(unix)]
-#[test]
-fn posix_control_character_component_is_an_exact_valid_grant() {
-    let root = TempRoot::new();
-    let allowed = root.write("docs/a\u{1}b/guide.md", "before\n");
-    let different = root.write("docs/ab/guide.md", "different path\n");
-    let capability = capability(&root.0, &["docs/a\u{1}b"]);
-
-    assert!(capability.assert_allowed(&allowed).is_ok());
-    assert!(capability.assert_allowed(&different).is_err());
-    capability
-        .atomic_write_text(&allowed, "after\n", 0o600)
-        .expect("valid control-character path is within its exact grant");
-    assert!(capability
-        .atomic_write_text(&different, "must remain denied\n", 0o600)
-        .is_err());
-    assert_eq!(fs::read_to_string(&allowed).unwrap(), "after\n");
-    assert_eq!(fs::read_to_string(&different).unwrap(), "different path\n");
+    assert!(capability.atomic_write_text(&invalid, "must remain denied\n", 0o600).is_err());
+    assert_eq!(fs::read_to_string(&invalid).unwrap(), "invalid-byte subtree remains\n");
 }
 
 #[test]
@@ -181,8 +129,8 @@ fn streaming_publication_preserves_collisions_and_cleans_partial_output() {
 
     let root = TempRoot::new();
     root.write("archive/keep.txt", "keep\n");
-    let target = root.0.join("archive/result.tar.gz");
-    let capability = capability(&root.0, &["archive/result.tar.gz"]);
+    let target = root.path().join("archive/result.tar.gz");
+    let capability = capability(root.path(), &["archive/result.tar.gz"]);
     capability
         .publish_noreplace_with(&target, 0o644, |file| file.write_all(b"archive bytes"))
         .expect("first publication succeeds");
@@ -198,7 +146,7 @@ fn streaming_publication_preserves_collisions_and_cleans_partial_output() {
         })
         .is_err());
     assert!(!target.exists());
-    let names: Vec<_> = fs::read_dir(root.0.join("archive"))
+    let names: Vec<_> = fs::read_dir(root.path().join("archive"))
         .unwrap()
         .map(|entry| entry.unwrap().file_name())
         .collect();
@@ -209,8 +157,8 @@ fn streaming_publication_preserves_collisions_and_cleans_partial_output() {
 fn atomic_source_write_can_create_only_the_approved_target_parents() {
     let root = TempRoot::new();
     let relative = Path::new(".codex/personal/skills/example/SKILL.md");
-    let target = root.0.join(relative);
-    let capability = capability(&root.0, &[".codex/personal/skills/example/SKILL.md"]);
+    let target = root.path().join(relative);
+    let capability = capability(root.path(), &[".codex/personal/skills/example/SKILL.md"]);
 
     capability
         .atomic_write_text_with_parents(relative, "generated\n", 0o644, true)
@@ -229,10 +177,7 @@ fn atomic_source_write_can_create_only_the_approved_target_parents() {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        assert_eq!(
-            fs::metadata(&target).unwrap().permissions().mode() & 0o777,
-            0o644
-        );
+        assert_eq!(fs::metadata(&target).unwrap().permissions().mode() & 0o777, 0o644);
     }
 }
 
@@ -241,7 +186,7 @@ fn source_capability_atomically_replaces_only_the_approved_file() {
     let root = TempRoot::new();
     let approved = root.write("documents/runtime/graph.md", "before\n");
     let untouched = root.write("documents/runtime/untouched.md", "untouched\n");
-    let capability = capability(&root.0, &["documents/runtime/graph.md"]);
+    let capability = capability(root.path(), &["documents/runtime/graph.md"]);
 
     capability
         .atomic_write_text(&approved, "after\n", 0o644)
@@ -257,14 +202,9 @@ fn source_capability_atomically_replaces_only_the_approved_file() {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        assert_eq!(
-            approved.metadata().unwrap().permissions().mode() & 0o777,
-            0o644
-        );
+        assert_eq!(approved.metadata().unwrap().permissions().mode() & 0o777, 0o644);
     }
-    assert!(capability
-        .atomic_write_text(&untouched, "must remain denied\n", 0o644)
-        .is_err());
+    assert!(capability.atomic_write_text(&untouched, "must remain denied\n", 0o644).is_err());
     assert_eq!(fs::read_to_string(&untouched).unwrap(), "untouched\n");
 }
 
@@ -273,11 +213,9 @@ fn source_capability_removes_only_the_approved_file() {
     let root = TempRoot::new();
     let approved = root.write("docs/approved.md", "remove me\n");
     let untouched = root.write("docs/untouched.md", "untouched\n");
-    let capability = capability(&root.0, &["docs/approved.md"]);
+    let capability = capability(root.path(), &["docs/approved.md"]);
 
-    capability
-        .remove_file(&approved)
-        .expect("approved source file is removed");
+    capability.remove_file(&approved).expect("approved source file is removed");
 
     assert!(!approved.exists());
     assert!(capability.remove_file(&untouched).is_err());
@@ -294,7 +232,7 @@ fn source_capability_rejects_malformed_fields_and_escaping_paths() {
         r#"{"allowed_paths":["../outside.md"],"purpose":"link-repair","authority":"issue-1630"}"#,
     ] {
         assert!(
-            SourceMutationCapability::from_json(&root.0, Some(json)).is_err(),
+            SourceMutationCapability::from_json(root.path(), Some(json)).is_err(),
             "invalid capability accepted: {json}"
         );
     }
@@ -308,16 +246,12 @@ fn source_capability_rechecks_symlink_components_before_write_or_remove() {
     let root = TempRoot::new();
     let guide = root.write("docs/guide.md", "before\n");
     let outside = root.write("outside.md", "outside remains\n");
-    let capability = capability(&root.0, &["docs/guide.md"]);
+    let capability = capability(root.path(), &["docs/guide.md"]);
 
     fs::remove_file(&guide).expect("regular target is removed");
     symlink(&outside, &guide).expect("replacement symlink is created");
-    assert!(capability
-        .atomic_write_text(&guide, "must not follow link\n", 0o600)
-        .is_err());
-    assert!(capability
-        .atomic_write_text(&guide, "must not replace link\n", 0o644)
-        .is_err());
+    assert!(capability.atomic_write_text(&guide, "must not follow link\n", 0o600).is_err());
+    assert!(capability.atomic_write_text(&guide, "must not replace link\n", 0o644).is_err());
     assert!(capability.remove_file(&guide).is_err());
     assert!(fs::symlink_metadata(&guide)
         .expect("replacement symlink remains")

@@ -39,7 +39,7 @@ skill_families:
       description: "Launch or resume subagents, including requested Luna handoffs."
     routing:
       stage_policy: deferred
-      reason: repo-changing implementation, patch, doc-edit, or explicit subagent execution requires write-capable handoff routing
+      reason: work calls for a handoff to another agent
   - id: change-review
     purpose: Review reachable behavior, tool findings and migration gaps against the request.
     discovery:
@@ -48,26 +48,26 @@ skill_families:
       stage_policy: active
       reason: review findings or implementation changes need findings-first review
   - id: python-review
-    purpose: Review Python diffs with pyright, pytest, ruff, type-boundary awareness, API behavior, and OOP readability evidence when a Python diff already owns it.
+    purpose: Review Python changes against caller-visible behavior and type contracts.
     discovery:
       description: "Review Python behavior, types, tests and API boundaries."
     routing:
       stage_policy: deferred
       reason: Python implementation review is in scope
   - id: cpp-review
-    purpose: Review C and C++ diffs with build evidence, header-boundary awareness, and ownership checks.
+    purpose: Review C++ interfaces, ownership and native behavior.
     discovery:
       description: "Review C/C++ changes, ABI, ownership and builds."
     routing:
       stage_policy: deferred
       reason: C or C++ changed-path evidence selects the native review route.
   - id: oop-type-design
-    purpose: Write pre-implementation OOP designs with explicit types, invariants, state transitions, ownership, composition, and API/external boundaries.
+    purpose: Define the responsibilities and public contracts of types.
     discovery:
       description: "Design types, interfaces and ownership before implementation."
     routing:
       stage_policy: active
-      reason: explicit pre-implementation OOP/type design capability owns responsibility and boundary modeling
+      reason: the design involves type or ownership boundaries
       capabilities:
         - id: oop_type_design
           owner: pre_implementation_oop_type_design
@@ -75,35 +75,35 @@ skill_families:
           activation: explicit_capability
           exclusive: true
   - id: result-artifact-writeout
-    purpose: Write tool, hook, eval, skill, and experiment results as durable raw artifacts, summaries, and manifests without accidental overwrite.
+    purpose: Save requested results safely in the format their consumer uses.
     discovery:
       description: "Save raw results and summaries for tools, reviews or evals."
     routing:
       stage_policy: active
-      reason: raw results, reports, manifests, or accumulated evidence must be written out
+      reason: the task includes saving results
   - id: result-visualize
-    purpose: Design reusable result visualizations by binding each figure to explicit calculations, coverage rules, denominators, and chart geometry.
+    purpose: Create figures that explain the recorded results and their units.
     discovery:
       description: "Design reproducible plots and figure data."
     routing:
       stage_policy: active
-      reason: result figure design, metric calculation, coverage denominator handling, or reusable visualization planning is in scope
+      reason: a result needs a visual explanation
   - id: issue-finding-report
-    purpose: Turn AgentCanon-owned defects or structured evidence into investigative Issues and cohesive responsibility boundaries.
+    purpose: Report defects and organize related Issues around their causes.
     discovery:
       description: "Record AgentCanon defects and organize related issues."
     routing:
       stage_policy: active
-      reason: a finding or related Issue set needs cause-qualified publication or responsibility reorganization
+      reason: a finding belongs in a GitHub Issue
   - id: agent-log-analysis
     purpose: Trace agent behavior to recorded evidence and locate the owner of a requested repair.
     discovery:
       description: "Analyze logs and diagnose or repair agent workflows, collection and delivery."
     routing:
       stage_policy: active
-      reason: skill/tool/workflow routing misses or selection coverage require runtime log analysis
+      reason: the diagnosis depends on execution records
   - id: agent-eval-accumulation
-    purpose: Collect or repair accumulated AgentCanon eval evidence only when selected, using registered producers, family validation, and append-only archive reports.
+    purpose: Collect and preserve registered Eval results in the existing archive.
     discovery:
       description: "Collect, repair and archive registered AgentCanon evals."
   - id: agent-canon-update
@@ -112,7 +112,7 @@ skill_families:
       description: "Update AgentCanon source, skills and distribution through a source PR."
     routing:
       stage_policy: active
-      reason: Standalone AgentCanon source, bootstrap, runtime, eval, or source PR workflow is in scope
+      reason: the task changes the AgentCanon distribution or its source
   - id: agent-canon-bootstrap
     purpose: Distribute AgentCanon instructions, skills, roles and the native CLI on the host.
     discovery:
@@ -126,7 +126,7 @@ skill_families:
       description: "Manage Git checkouts, merge branches, resolve conflicts and clean worktrees."
     routing:
       stage_policy: active
-      reason: a requested repository clone, branch reuse, origin/main merge, or reconstructibility cleanup operation is in scope
+      reason: the task involves a Git branch or worktree
   - id: dependency-module-change
     purpose: Change dependencies through standard Git and the consumer's existing dependency and pin declarations.
     discovery:
@@ -135,19 +135,19 @@ skill_families:
       stage_policy: active
       reason: dependency source, gitlink, or consumer pin changes are in scope
   - id: pr-processing
-    purpose: Process authorized GitHub Issue and PR operations; queue planning is conditional on candidate dependencies.
+    purpose: Handle authorized GitHub Issues and pull requests.
     discovery:
       description: "Process authorized GitHub issues and pull requests."
     routing:
       stage_policy: active
-      reason: pull request, merge queue, conflict repair, or issue triage processing is in scope
+      reason: the request involves a GitHub Issue or pull request
   - id: report-writing
-    purpose: Draft reader-facing reports and evidence summaries while preserving claim grounding, limitations, and next actions.
+    purpose: Explain what the evidence establishes about the reader's question.
     discovery:
       description: "Write reports, decision briefs and experiment summaries."
     routing:
       stage_policy: active
-      reason: reader-facing report, decision brief, or evidence summary is in scope
+      reason: the requested output is a report
   - id: prose-reasoning-graph
     purpose: Trace claims to their sources and explain gaps in reasoning or reader flow.
     discovery:
@@ -156,33 +156,33 @@ skill_families:
       stage_policy: deferred
       reason: inspect how a claim follows from the cited passages and assumptions
   - id: structure-planning
-    purpose: Resolve missing or unsettled structure for a requested document or artifact; reuse an adequate outline for bounded edits.
+    purpose: Organize material around the reader's question.
     discovery:
       description: "Plan an outline, ownership or validation structure."
     routing:
       stage_policy: active
-      reason: a usable outline is missing or a structural choice must be resolved before work
+      reason: the document needs a coherent outline
   - id: code-visualization
     purpose: Choose a diagram from its source and the relationship the reader needs to see.
     discovery:
       description: "Draw architecture, dependencies, algorithm flowcharts and proof overlays."
     routing:
       stage_policy: active
-      reason: Codex skill metadata selection or an explicit public skill id owns route activation; prose remains context evidence
+      reason: a diagram would clarify a relationship
   - id: html-output
-    purpose: Produce polished browser-readable HTML artifacts only when HTML is explicit, including layout gates, optional ImageGen assets, and local/external browser server publication.
+    purpose: Produce browser-readable pages when the user requests HTML.
     discovery:
       description: "Publish requested HTML pages, dashboards or previews."
     routing:
       stage_policy: active
       reason: explicit HTML or browser-readable output is in scope
   - id: test-design
-    purpose: After the owning implementation mechanism exists, classify explicit unresolved oracle, specification, regression, or failure-mode risk beyond static analysis, existing checkers, and targeted validation.
+    purpose: Design an independent test for behavior that existing evidence leaves uncertain.
     discovery:
       description: "Design tests for remaining risks after implementation."
     routing:
       stage_policy: active
-      reason: explicit unresolved oracle, specification, regression, or failure-mode risk remains after the owning implementation mechanism exists
+      reason: a test can settle a remaining question about behavior
   - id: code-decomposition
     purpose: Choose coherent boundaries for functions, types, files, and modules.
     discovery:
@@ -202,36 +202,36 @@ skill_families:
       stage_policy: active
       reason: user explicitly requests a read-only design-tree grilling interview
   - id: long-form-writing
-    purpose: Write general explanatory repository prose for README, workflow, guide, migration, and specification responsibilities from existing sources, text, and brief structure notes.
+    purpose: Write explanatory documents from the source material and the reader's needs.
     discovery:
       description: "Write README, design documents, specs and guides."
   - id: academic-writing
-    purpose: Draft academic documents with claim mapping and notation, logic, and reader-flow review selected for actual document risks.
+    purpose: Develop scholarly arguments from definitions, evidence and sources.
     discovery:
       description: "Revise scholarly arguments, notation and evidence."
     routing:
       stage_policy: active
       reason: academic or scholarly writing raises a notation, logic, evidence, or reader-flow risk owned by this skill
   - id: paper-writing
-    purpose: Draft or revise paper-style manuscripts with paper-specific section roles and citation/evidence trace; select independent review for material manuscript risks.
+    purpose: Organize a manuscript around its research contribution and supporting evidence.
     discovery:
       description: "Draft papers or theses and review citations and logic."
   - id: md-style-check
-    purpose: Check Markdown formatting, heading structure, and link hygiene; use the changed document's owner for substantive meaning and invoke structural skills only when their applicability conditions identify a genuine structural decision.
+    purpose: Use the existing Markdown formatting and link tools.
     discovery:
       description: "Format or check Markdown, math, Mermaid and links."
     routing:
       stage_policy: active
-      reason: Markdown style, links, headings, or docs lint are in scope
+      reason: the task concerns Markdown formatting or links
   - id: document-canon-cleanup
-    purpose: Find non-canonical documents and route edits to source canon instead of mirrors, generated evidence, or stale copies.
+    purpose: Consolidate repeated explanations at the source document.
     discovery:
       description: "Consolidate duplicate, stale and misplaced documentation."
     routing:
       stage_policy: active
-      reason: Document-canon cleanup, stale docs, old docs, or generated-report/document inventory cleanup is in scope
+      reason: documentation is duplicated or out of date
   - id: parent-repository-audit
-    purpose: Audit a complete parent tracked tree by canonical responsibility units and close findings through owner repair and readback.
+    purpose: Review a consuming repository against the purpose of its tracked files.
     discovery:
       description: "Audit a repository that consumes AgentCanon."
     routing:
@@ -248,43 +248,43 @@ skill_families:
     discovery:
       description: "Diagnose failures, trace dependencies and guide stepwise debugging on request."
   - id: retention
-    purpose: Plan retention, archive, externalization, or deletion of existing experiment results without owning execution or serialization.
+    purpose: Decide which existing results support future use or reproduction.
     discovery:
       description: "Decide which experiment results to keep, archive or delete."
     routing:
       stage_policy: active
-      reason: explicit retention planning for existing experiment results is in scope
+      reason: the user requests a retention decision
   - id: experiment-lifecycle
-    purpose: Run a single experiment protocol, then branch through review, rewrite, extra validation, or rerun.
+    purpose: Decide which observations answer the question and run the necessary experiments.
     discovery:
       description: "Plan, run, validate and interpret experiments."
     routing:
       stage_policy: active
-      reason: experiment run, lifecycle, artifacts, results, or rerun workflow is in scope
+      reason: the request concerns an experiment or its results
   - id: experiment-review
-    purpose: Review experiment topics for the project-owned execution entrypoint, GPU/JAX environment ownership, artifact schemas, visualization.py renderer, and README run contracts.
+    purpose: Check whether the reported result follows from the experiment as run.
     discovery:
       description: "Review experiment code, registries, figures and reports."
     routing:
       stage_policy: active
-      reason: experiment topic review, project execution, environment ownership, artifact schema, or visualization.py readiness is in scope
+      reason: the task calls for an experiment review
   - id: computational-optimization
-    purpose: Fix mathematical and validation contracts for numerical optimization, solvers, preconditioners, convergence, derivatives, KKT conditions, tolerances, and optimization benchmarks.
+    purpose: Derive mathematical results and relate numerical methods to the properties they must preserve.
     discovery:
-      description: "Verify math, losses, solvers, gradients and convergence."
+      description: "Answer mathematical questions, including whether an equality follows from the assumptions. Analyze losses, solvers and convergence."
     routing:
       stage_policy: active
-      reason: numerical optimization, solver, convergence, derivative, or KKT validation contract is in scope
+      reason: a claim or correction requires mathematical reasoning
   - id: literature-survey
     purpose: Search for primary sources, prior art, contradictory evidence, and reusable bibliography structure.
     discovery:
       description: "Search papers, prior work and conflicting evidence."
   - id: lean-algorithm-design
-    purpose: Design candidate algorithms directly in Lean before production implementation, prove or refute the mathematical design contract, and hand checked definitions to implementation.
+    purpose: Develop and verify algorithms in Lean.
     discovery:
       description: "Design and verify algorithms in Lean before implementation."
   - id: algorithm-proof-exploration
-    purpose: Compare algorithm choices under proof obligations and hand off the selected design and remaining obligations.
+    purpose: Explore algorithm designs using the properties their proofs establish.
     discovery:
       description: "Explore algorithm changes against proof obligations."
     routing:
@@ -296,7 +296,7 @@ skill_families:
       description: "Plan research, interpret results and iterate on methods using evidence."
     routing:
       stage_policy: active
-      reason: research-backed, prior-art, benchmark, or external research workflow is in scope
+      reason: the task involves a research question
   - id: environment-maintenance
     purpose: Maintain build, CI and runtime dependencies and retire unused resources safely.
     discovery:
@@ -305,38 +305,38 @@ skill_families:
       stage_policy: active
       reason: Docker, CI, dependency, or runtime environment maintenance is in scope
   - id: agent-learning
-    purpose: Route searchable problem-solving knowledge and feedback to private agent-canon-log while learning from runtime agent behavior, interaction lessons, routing misses, and task retrospectives with evidence.
+    purpose: Connect recurring problems with private knowledge or feedback in agent-canon-log.
     discovery:
       description: "Curate private feedback and recurring behavior evidence."
     routing:
       stage_policy: deferred
-      reason: user feedback or recurrence prevention should become durable agent learning
+      reason: an observed pattern informs future work
 
   - id: wiki-publication
-    purpose: Publishes AgentCanon wiki pages only through the dedicated wiki sidecar using default-branch-only pushes and source commit binding.
+    purpose: Publish selected repository content to its authorized wiki.
     discovery:
       description: "Publish repository wiki pages to the wiki sidecar."
   - id: empirical-prompt-tuning
-    purpose: Improve reusable instructions from observed outcomes; use fresh evaluation when a decision needs evidence about changed behavior.
+    purpose: Improve instructions using evidence from actual tasks.
     discovery:
       description: "Evaluate and improve instructions with observed behavior."
     routing:
       stage_policy: active
-      reason: reusable prompt or skill evaluation with frozen scenarios and iterative convergence is in scope
+      reason: observed behavior can inform a reusable instruction change
   - id: ppt
-    purpose: Create and revise PowerPoint decks with coherent evidence, native equations, and rendered review.
+    purpose: Create or revise PowerPoint slides that communicate evidence clearly.
     discovery:
       description: "Create or revise PowerPoint (PPT/PPTX) presentations, research slides, and slide assets."
     routing:
       stage_policy: active
       reason: an explicitly requested presentation artifact needs a canonical deck owner
   - id: tokens
-    purpose: Make token budgets, role footprints, and efficiency decisions from equivalent runtime evidence.
+    purpose: Assess token use and cost across equivalent workloads.
     discovery:
       description: "Analyze token use, role overhead and context reuse."
     routing:
       stage_policy: active
-      reason: token budget or efficiency is an explicit runtime decision or evidence-backed claim
+      reason: the task concerns token use or cost
   - id: repository-reading
     purpose: Understand a target or whole repository through entry points, assumptions and consumers.
     discovery:

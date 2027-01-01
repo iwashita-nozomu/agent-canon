@@ -25,7 +25,7 @@ AgentCanon bootstrap only maintains installation and its own evidence archive. I
 ## Boundary
 
 [Install and update](../../documents/runtime/bootstrap-runtime.md) prepare the tools.
-For a failed operation, use its error to locate the cause and retry after repair.
+For a failure, [trace the cause](dependency-analysis.md#method) and verify the affected capability.
 
 [Eval collection and publication](agent-eval-accumulation.md#required-flow)
 use native producers and the existing authenticated archive owner.

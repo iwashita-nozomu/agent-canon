@@ -34,11 +34,9 @@ impl fmt::Display for ProjectionError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Invalid(message) => formatter.write_str(message),
-            Self::Ambiguous { path, owners } => write!(
-                formatter,
-                "generated_projection_ambiguous:{path}:{}",
-                owners.join(",")
-            ),
+            Self::Ambiguous { path, owners } => {
+                write!(formatter, "generated_projection_ambiguous:{path}:{}", owners.join(","))
+            }
         }
     }
 }
@@ -131,10 +129,7 @@ fn private_skill_references(text: &str) -> BTreeSet<String> {
         let body = &reference[GENERATED_SKILL_PREFIX.len()..];
         let end = body.find(reference_delimiter).unwrap_or(body.len());
         let token = &body[..end];
-        if let Some(suffix) = token
-            .rfind(GENERATED_SKILL_SUFFIX)
-            .filter(|offset| *offset > 0)
-        {
+        if let Some(suffix) = token.rfind(GENERATED_SKILL_SUFFIX).filter(|offset| *offset > 0) {
             let length = GENERATED_SKILL_PREFIX.len() + suffix + GENERATED_SKILL_SUFFIX.len();
             if body.starts_with('_') {
                 result.insert(reference[..length].to_string());
@@ -155,11 +150,7 @@ fn relative_posix_path(root: &Path, path: &Path) -> Result<String, ProjectionErr
         ))
     })?;
     let text = relative.to_string_lossy();
-    Ok(if cfg!(windows) {
-        text.replace('\\', "/")
-    } else {
-        text.into_owned()
-    })
+    Ok(if cfg!(windows) { text.replace('\\', "/") } else { text.into_owned() })
 }
 
 pub(crate) fn generated_skill_projections(
@@ -211,15 +202,10 @@ mod tests {
 
     impl Fixture {
         fn new() -> Self {
-            let nanos = SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos();
+            let nanos = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
             let count = SEQUENCE.fetch_add(1, Ordering::Relaxed);
-            let root = std::env::temp_dir().join(format!(
-                "agent-canon-projections-{}-{nanos}-{count}",
-                std::process::id()
-            ));
+            let root = std::env::temp_dir()
+                .join(format!("agent-canon-projections-{}-{nanos}-{count}", std::process::id()));
             fs::create_dir_all(&root).unwrap();
             Self(root)
         }
@@ -292,14 +278,8 @@ mod tests {
         let valid = "  - id: example\n    canonical_doc: agents/skills/example.md\n    shim: .codex/personal/skills/example/SKILL.md\n";
         for (text, expected) in [
             ("not: a catalog\n".to_string(), "skill_families list"),
-            (
-                "skill_families: [false]\n".to_string(),
-                "entry 0 must be a mapping",
-            ),
-            (
-                "skill_families: [{purpose: example}]\n".to_string(),
-                "incomplete identity",
-            ),
+            ("skill_families: [false]\n".to_string(), "entry 0 must be a mapping"),
+            ("skill_families: [{purpose: example}]\n".to_string(), "incomplete identity"),
             (
                 format!(
                     "skill_families:\n{}",
@@ -307,17 +287,11 @@ mod tests {
                 ),
                 "non-canonical materializer paths",
             ),
-            (
-                format!("skill_families:\n{valid}{valid}"),
-                "duplicate generated skill projection",
-            ),
+            (format!("skill_families:\n{valid}{valid}"), "duplicate generated skill projection"),
         ] {
             fixture.write(SKILL_CATALOG_PATH, &text);
             assert!(
-                generated_skill_projections(&fixture.0)
-                    .unwrap_err()
-                    .to_string()
-                    .contains(expected),
+                generated_skill_projections(&fixture.0).unwrap_err().to_string().contains(expected),
                 "{expected}"
             );
         }

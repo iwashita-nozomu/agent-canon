@@ -16,19 +16,11 @@ downstream implementation ../../.codex/personal/skills/result-visualize/SKILL.md
 
 ## Figure Contract
 
-読者の問い、出典の実行、対象、式、単位、分母を特定します。欠測・失敗を区別し、比較可能な軸と必要なばらつきを示します。原結果との一致、ラベルの欠けと系列の重なりを確認します。
+問いに対応する量を原結果と照合し、同じ尺度で比較できる図にします。解釈に必要な単位やばらつき、欠測を見える形にします。
 
 ## Chart Families
 
-Prefer a graph for a trend, distribution or infrequent comparison. Use a table
-for exact lookup and prose for a single value.
-
-- Ordered change: line or interval plot.
-- Distribution: histogram, ECDF or quantile bands.
-- Relationship: paired scatter or difference plot, hexbin for dense samples.
-- Matrix or status over cases and time: heatmap with a distinct missing state.
-
-Use [code visualization](code-visualization.md) for structure and flow.
+Prefer figures for trends and distributions, tables for exact lookup, and prose for a single value. Use [code visualization](code-visualization.md) for structure and flow.
 
 ## Native Vega-Lite Rendering
 

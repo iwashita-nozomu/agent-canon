@@ -27,9 +27,7 @@ pub struct GraphClientError {
 
 impl GraphClientError {
     fn new(message: impl Into<String>) -> Self {
-        Self {
-            message: message.into(),
-        }
+        Self { message: message.into() }
     }
 }
 
@@ -75,9 +73,7 @@ pub struct GraphResponse {
 impl GraphResponse {
     fn from_source_projection(command: &str, payload: Value) -> Result<Self, GraphClientError> {
         if !matches!(command, "query" | "context") || !payload.is_object() {
-            return Err(GraphClientError::new(
-                "source projection response identity is invalid",
-            ));
+            return Err(GraphClientError::new("source projection response identity is invalid"));
         }
         if payload.get("exit_code").and_then(Value::as_i64) != Some(0) {
             return Err(GraphClientError::new("graph response exit status mismatch"));
@@ -153,24 +149,16 @@ impl GraphResponse {
         if self.payload.get("resolved_path").is_some_and(|resolved| {
             !resolved.is_null() && resolved != &Value::String(source_path.clone())
         }) {
-            return Err(GraphClientError::new(
-                "graph context source identity path mismatch",
-            ));
+            return Err(GraphClientError::new("graph context source identity path mismatch"));
         }
         if content_sha256.len() != 64
             || !content_sha256
                 .bytes()
                 .all(|character| character.is_ascii_digit() || (b'a'..=b'f').contains(&character))
         {
-            return Err(GraphClientError::new(
-                "graph context source identity hash is invalid",
-            ));
+            return Err(GraphClientError::new("graph context source identity hash is invalid"));
         }
-        Ok(Some(GraphSourceIdentity {
-            snapshot_commit,
-            source_path,
-            content_sha256,
-        }))
+        Ok(Some(GraphSourceIdentity { snapshot_commit, source_path, content_sha256 }))
     }
 
     /// Project explicit dependency facts using response node identities.
@@ -195,10 +183,8 @@ impl GraphResponse {
             let node = raw_node
                 .as_object()
                 .ok_or_else(|| GraphClientError::new("graph node must be an object"))?;
-            let Some(node_id) = node
-                .get("id")
-                .and_then(Value::as_str)
-                .filter(|value| !value.is_empty())
+            let Some(node_id) =
+                node.get("id").and_then(Value::as_str).filter(|value| !value.is_empty())
             else {
                 return Err(GraphClientError::new("graph node identity is incomplete"));
             };
@@ -209,13 +195,8 @@ impl GraphResponse {
                 .and_then(Value::as_str)
                 .filter(|value| !value.is_empty())
                 .ok_or_else(|| GraphClientError::new("graph node identity is incomplete"))?;
-            if paths
-                .insert(node_id.to_string(), endpoint.to_string())
-                .is_some()
-            {
-                return Err(GraphClientError::new(format!(
-                    "duplicate graph node id: {node_id}"
-                )));
+            if paths.insert(node_id.to_string(), endpoint.to_string()).is_some() {
+                return Err(GraphClientError::new(format!("duplicate graph node id: {node_id}")));
             }
         }
         let mut projected = Vec::new();
@@ -237,14 +218,10 @@ impl GraphResponse {
             let source_id = required_string(fact, "from", &fact_id)?;
             let target_id = required_string(fact, "to", &fact_id)?;
             let source = paths.get(&source_id).cloned().ok_or_else(|| {
-                GraphClientError::new(format!(
-                    "graph fact {fact_id} endpoint is absent from nodes"
-                ))
+                GraphClientError::new(format!("graph fact {fact_id} endpoint is absent from nodes"))
             })?;
             let target = paths.get(&target_id).cloned().ok_or_else(|| {
-                GraphClientError::new(format!(
-                    "graph fact {fact_id} endpoint is absent from nodes"
-                ))
+                GraphClientError::new(format!("graph fact {fact_id} endpoint is absent from nodes"))
             })?;
             let detail = required_mapping(
                 fact.get("dependency_detail"),
@@ -265,20 +242,13 @@ impl GraphResponse {
             });
         }
         projected.sort_by(|left, right| {
-            (
-                &left.source,
-                &left.target,
-                &left.direction,
-                &left.kind,
-                &left.id,
-            )
-                .cmp(&(
-                    &right.source,
-                    &right.target,
-                    &right.direction,
-                    &right.kind,
-                    &right.id,
-                ))
+            (&left.source, &left.target, &left.direction, &left.kind, &left.id).cmp(&(
+                &right.source,
+                &right.target,
+                &right.direction,
+                &right.kind,
+                &right.id,
+            ))
         });
         Ok(projected)
     }
@@ -293,9 +263,7 @@ pub struct GraphClient {
 impl GraphClient {
     /// Bind one repository root for native in-process operations.
     pub fn new(root: &Path) -> Result<Self, GraphClientError> {
-        Ok(Self {
-            root: resolve_path(root)?,
-        })
+        Ok(Self { root: resolve_path(root)? })
     }
 
     /// Read the complete source dependency projection.
@@ -308,19 +276,13 @@ impl GraphClient {
         all_nodes: bool,
     ) -> Result<GraphResponse, GraphClientError> {
         if relation != "dependency" {
-            return Err(GraphClientError::new(format!(
-                "unsupported graph relation: {relation}"
-            )));
+            return Err(GraphClientError::new(format!("unsupported graph relation: {relation}")));
         }
         if !GRAPH_DIRECTIONS.contains(&direction) {
-            return Err(GraphClientError::new(format!(
-                "unsupported graph direction: {direction}"
-            )));
+            return Err(GraphClientError::new(format!("unsupported graph direction: {direction}")));
         }
         if depth < 0 {
-            return Err(GraphClientError::new(
-                "graph query depth must be non-negative",
-            ));
+            return Err(GraphClientError::new("graph query depth must be non-negative"));
         }
         if relation == "dependency"
             && direction == "both"
@@ -361,10 +323,7 @@ impl GraphClient {
 
 /// Run one typed GraphClient operation and return its validated response as JSON.
 pub fn run(args: &[String]) -> i32 {
-    if args
-        .first()
-        .is_some_and(|argument| matches!(argument.as_str(), "-h" | "--help"))
-    {
+    if args.first().is_some_and(|argument| matches!(argument.as_str(), "-h" | "--help")) {
         println!("{}", graph_client_usage());
         return 0;
     }
@@ -477,15 +436,7 @@ impl GraphClientCli {
         if *command == "context" && path.is_none() {
             return Err("graph context requires --path".to_owned());
         }
-        Ok(Self {
-            command: command.clone(),
-            root,
-            path,
-            relation,
-            direction,
-            depth,
-            all_nodes,
-        })
+        Ok(Self { command: command.clone(), root, path, relation, direction, depth, all_nodes })
     }
 }
 
@@ -517,9 +468,7 @@ fn required_string(
     if let Some(candidate) = candidate.filter(|value| !value.is_empty()) {
         Ok(candidate.to_string())
     } else {
-        Err(GraphClientError::new(format!(
-            "{owner}.{field} must be nonempty text"
-        )))
+        Err(GraphClientError::new(format!("{owner}.{field} must be nonempty text")))
     }
 }
 
@@ -536,9 +485,7 @@ fn optional_mapping(value: Option<&Value>) -> Result<Option<Map<String, Value>>,
     match value {
         None | Some(Value::Null) => Ok(None),
         Some(Value::Object(object)) => Ok(Some(object.clone())),
-        Some(_) => Err(GraphClientError::new(
-            "graph optional mapping must be an object",
-        )),
+        Some(_) => Err(GraphClientError::new("graph optional mapping must be an object")),
     }
 }
 

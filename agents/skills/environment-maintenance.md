@@ -12,16 +12,9 @@ downstream design ./experiment-review.md experiment runtime evidence
 
 ## Method
 
-Trace each command from its project runner through manifests, build targets
-and CI. Declare dependencies once in the package manifest or image stage
-that supplies them. Preserve required pins and upstream verification.
-Keep credentials, models, data, devices and host drivers external.
-Use [installed AgentCanon tools](agent-canon-bootstrap.md#command-shape) directly.
+Declare each dependency where the project supplies it. Preserve required pins and verification. Keep credentials, data and host resources external.
 
-Verify through the normal task command. Reuse its result for the capabilities
-exercised. Use a targeted probe to distinguish causes of a failure or to
-establish a required property outside that path. Distinguish configuration,
-build and runtime evidence. Resume the original operation after repair.
+Use [installed tools](agent-canon-bootstrap.md#command-shape) and the project's ordinary command. Let its result [guide further diagnosis](task-routing.md#in-flight-skill-reads).
 
 ## Dev Container
 

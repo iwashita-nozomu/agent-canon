@@ -20,18 +20,9 @@ owns storage and retention. A preference requires user evidence.
 
 ## Operating Route
 
-Search existing topics with `agent-canon k search --query <topic>`.
-Check the locator, storage state, revision and applicable conditions.
-Use `k read <locator>` with `--show` only when the body is needed.
-Builds with private content search support `--content` and `--history`.
-For a retrieval comparison, use `k search --compare --query <text>` on one
-snapshot and check both raw and derived evidence against the underlying claims.
+Use `agent-canon k search --query <topic>` and `k read <locator>`. Request the body with `--show` when needed. Content-enabled builds support `--content` and `--history`; compare retrieval on the same source snapshot.
 
-Capture the finding once using `f add <topic> --stdin` or `k add <topic> --stdin`.
-Include its source, conditions, observation, conclusion and reuse limits.
-Use a new record with `--supersedes` or `--retracts` for corrections.
-Record actual use through `k use <topic>`. A private skill candidate requires
-the same digest applied in two distinct task scopes.
+Save findings with `f add <topic> --stdin` or `k add <topic> --stdin`. Correct them with `--supersedes` or `--retracts`. Record actual use with `k use <topic>`. A private skill candidate requires the same digest applied in two distinct task scopes.
 
 ## Derived pages
 

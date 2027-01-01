@@ -5,7 +5,7 @@ responsibility Defines AgentCanon runtime profiles and risk-based validation rou
 upstream design ../../ROOT_AGENTS.md root runtime entrypoint and closeout model
 upstream design ./SHARED_RUNTIME_SURFACES.md shared runtime surface ownership policy
 downstream design ../../agents/canonical/CODEX_WORKFLOW.md Codex execution workflow
-downstream design ../agent-canon/agent-canon-parent-repo-latest-checklist.md parent repo latest-state checklist
+downstream design ../agent-canon/agent-canon-update-route.md update scope
 downstream implementation ../../tools/validation/ci/runners/run_all_checks.sh repo check runner
 downstream implementation ../../tools/catalog.yaml structured tool catalog
 @dependency-end
@@ -13,60 +13,19 @@ downstream implementation ../../tools/catalog.yaml structured tool catalog
 
 # Runtime Profiles And Check Matrix
 
-AgentCanon ships broad shared surfaces, but not every surface is mandatory for
-every repository task. Treat root views and tools as installed capability, then
-activate only the profile required by the current change.
+## Check Matrix
 
-## Profile Classes
-
-| Profile ID | Profile | Activates | Required when |
-| --- | --- | --- | --- |
-| bootstrap | Bootstrap | `bootstrap.sh`, host distribution, source sync | Host installation or native distribution changes |
-| tool-runtime | Tool runtime | native CLI, catalog | AgentCanon tools change |
-| container | Container | project-owned configuration | Project environment changes |
-| codex-surfaces | Codex surfaces | skills, agents, hooks, owned host links | Codex distribution or owned links change |
-| eval-archive | Eval archive | eval producer, external spool, archive Git adapter | Eval collection, source-unchanged evidence, or agent-canon-log publication changes |
-| docs | Docs | README, guides, runtime contracts | User-facing AgentCanon command, owner, migration, or runtime documentation changes |
-| source | Source | policy, workflow, skills, canonical tools | AgentCanon source policy, workflow, skill, hook, or canonical tool changes |
-| project | Project | project Docker, project test runner, project GPU | A parent project execution environment changes; never for AgentCanon internal tests |
-
-Profiles may be combined, but every changed path must have one owner and one
-primary check route. Do not select `project` merely because a tool was invoked
-against a project target.
-
-
-## Risk Classes
-
-Choose the smallest independent check of the affected guarantee through its
-normal entry. These examples do not prescribe a fixed fixture or check count.
-
-| Risk | What to verify when affected |
+| Change | Check |
 | --- | --- |
-| Boundary | The authorized scope and user-owned data are preserved. |
-| Compatibility | The supported caller obtains its promised result. |
-| Lifecycle | The requested host state is reached, preserving unrelated resources. |
-| Archive | The existing archive owner verifies byte-level remote readback and no unintended duplication. |
-| Docs | The changed instructions lead to the intended destination. |
+| AgentCanon Markdown, including skills | [Markdown formatting](../design/formatting.md#markdown-execution) |
+| AgentCanon tools | Build the tools and load their entry points |
+| A consuming project | Use the project's own validation for the affected behavior |
 
-Use external task-owned paths and the owning project or native CLI.
-Keep old data intact; no routine runtime cleanup or additional preflight.
+Choose further checks from the [requested outcome](../../agents/canonical/CODEX_COMPLETION.md#6-validation).
+For example, a delivery claim depends on the [published result](runtime-log-archive.md#publication-sequence).
 
 ## Validation Failure Response
 
-Judge a failure against the current approved behavior, not against a fixed list of test files, commands, counts, or wording. Diagnose and report unresolved failures; do not weaken a current guarantee just to pass.
-When an approved deletion or replacement retires a responsibility, remove its dedicated tests, fixtures, and CI/Eval routing with the implementation. For guarantees still needed, use the smallest independent check of the surviving public behavior; do not preserve an obsolete oracle or add a compatibility wrapper only for it.
-Reuse command output and a short explanation of the problem, the changed guarantee, and any unverified part. No mandatory failure-report packet or scoring token.
-
-## Check Matrix
-
-| Changed surface | Required check |
-| --- | --- |
-| AgentCanon Markdown, including skills | Markdown formatting |
-| AgentCanon tools | Build the tools and load their entry points |
-| Project-owned Markdown documents only in a consuming repository | the project documentation owner's selected validation; no additional AgentCanon checker, runtime-catalog probe, or unselected-check receipt |
-| Consuming repository runtime, CI, or product surface | Use the consuming repository's canonical project-quality owner and `make ci` only if declared; Do not run standalone AgentCanon source checks for a consumer-only change |
-| Project execution environment | project-owned Dockerfile and `test/testrunner.sh`; project test/GPU evidence; never AgentCanon internal test knowledge |
-
-## Closeout Rule
-
-Report the commands run and their outcomes.
+[Locate the cause](../../agents/skills/dependency-analysis.md#method) in the affected operation.
+Keep the original guarantee when repairing a check. When a responsibility moves,
+[retire the obsolete path](../../agents/skills/refactor-loop.md#移行と確認) and its dedicated fixtures.

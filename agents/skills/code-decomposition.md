@@ -12,13 +12,13 @@ downstream design refactor-loop.md boundary decisions in structural refactoring
 
 ## Decide the boundary
 
-入口から利用側、状態の持ち主、依存方向をたどります。必要な処理を既存のどこに置けるか、直接利用・組み合わせ・拡張を検討します。
+公開 API が返す結果と、そのために保存する情報を分けます。保存の要否は、実際の[利用頻度と計算量](../../documents/conventions/software-engineering-principles.md#workload-and-scale-before-mechanism)から判断します。
 
-C++ では、同じ責務の宣言と呼び出し元から[名前空間と公開範囲](../../documents/conventions/coding-conventions-cpp.md#名前空間)を決めます。
+C++ の配置は[コーディング規約の「名前空間」](../../documents/conventions/coding-conventions-cpp.md#名前空間)に従います。
 
-- 同じ不変条件や状態を扱う操作は、その管理箇所に集めます。呼び出し元が一つで引数を転送するだけの関数は、呼び出し元への統合も候補です。
+- 同じ不変条件を守る操作はまとめます。引数を転送するだけの内部関数は、直接呼び出す方が明快なら統合します。
 - 変更理由が異なる規則は分け、外部プロトコルの詳細は境界の内側に置きます。まとまった演算には private 関数で名前を付けられます。
-- [統合と移行](refactor-loop.md#移行と確認)の前後で、実際の呼び出し、公開入口、依存方向と保証を照合します。
+- [統合と移行](refactor-loop.md#移行と確認)では依存方向の変化を追います。
 
 ## Sources
 

@@ -60,12 +60,7 @@ pub fn parse(value: &str) -> Option<BigInt> {
     let mut digits = digits.chars().peekable();
     while let Some(character) = digits.next() {
         if character == '_' {
-            if !previous_was_digit
-                || digits
-                    .peek()
-                    .copied()
-                    .and_then(decimal_digit_value)
-                    .is_none()
+            if !previous_was_digit || digits.peek().copied().and_then(decimal_digit_value).is_none()
             {
                 return None;
             }

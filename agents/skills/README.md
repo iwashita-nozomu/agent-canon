@@ -17,8 +17,7 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/catalog/s
 
 ## Reader Map
 
-[依頼全体の目的](agent-orchestration.md#decision-order)から[担当](#task-skill-sets)を選びます。
-専門的な判断が生じた箇所で、該当する節を参照します。
+[依頼全体の目的](agent-orchestration.md#decision-order)と残る課題から[担当](#task-skill-sets)を選び、判断の対象が変われば[参照先を更新](task-routing.md#in-flight-skill-reads)します。
 
 ## Skill Visibility Naming
 
@@ -30,8 +29,7 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/catalog/s
 ## Public Skill Surface
 
 [`catalog.yaml`](catalog.yaml) が公開名、目的、正本、検出用の入口と選択条件を、
-[`skill-dependencies.yaml`](skill-dependencies.yaml) が依存と実行順を定義します。
-[task-routing](task-routing.md) で選択結果を読みます。
+[`skill-dependencies.yaml`](skill-dependencies.yaml) が前提となる依存と関連候補を定義します。
 
 ## Official System Skill Delegation
 

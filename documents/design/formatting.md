@@ -20,10 +20,10 @@ downstream implementation ../../.vscode/settings.json editor formatting adapter
 
 | Surface | Configuration owner | Formatting operation |
 |----|----|----|
-| Editor whitespace | [`.editorconfig`](../../.editorconfig) | EditorConfig-aware editor; not a substitute for a language formatter |
+| Editor whitespace | [`.editorconfig`](../../.editorconfig) | EditorConfig-aware editor |
 | Python | [`ruff.toml`](../../ruff.toml) | `ruff format <edited Python paths...>` |
 | C, C++, CUDA | [`.clang-format`](../../.clang-format) | `clang-format -i --style=file <edited paths...>` |
-| Rust | [`rustfmt.toml`](../../rustfmt.toml) | Owning crate's existing formatting command, or `rustfmt` on edited files using its declared edition |
+| Rust | [`rustfmt.toml`](../../rustfmt.toml) | `cargo fmt` with the owning manifest |
 | Markdown | Pandoc GFM writer | [Markdown execution](#markdown-execution) |
 | VS Code integration | [Settings](../../.vscode/settings.json), [recommendations](../../.vscode/extensions.json) | Format on save for Python, C/C++/CUDA and Rust using the selected native formatter |
 

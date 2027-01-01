@@ -28,7 +28,7 @@ reports remain readable when present.
 | --- | --- | --- |
 | [Synthetic behavior fixtures](../fixtures/agent-behavior/scenarios.json) | Fixed behavioral and missing-evidence oracles with temporary reads/writes. No live model run or archive publication. | `cargo test --test agent_behavior_scenarios_native --test learning_scope_native` from the native crate. |
 | [`evaluate-codex-agent-roles`](../../tools/runtime/dispatch/agent-canon/src/codex_agent_role_eval/mod.rs) | Registered role TOMLs, generated model views, and optional bounded runtime metrics. | Selected main Actions collection calls `tools/bin/agent-canon evaluate-codex-agent-roles`. |
-| [`issue_eval_manifest.toml`](issue_eval_manifest.toml) | Issue-derived expected and forbidden routes, oracle types, and linked rules. This is a regression-case registry, not a runtime producer. | Follow the [issue-feedback route](#protocol-feedback-boundary); the role evaluator does not execute these cases. |
+| [`issue_eval_manifest.toml`](issue_eval_manifest.toml) | Issue-derived outcomes, oracle types and linked rules. This is a regression-case registry, not a runtime producer. | Follow the [issue-feedback route](#protocol-feedback-boundary); the role evaluator does not execute these cases. |
 | [`eval_result_families.toml`](eval_result_families.toml) | Filename, run-ID, and checker contracts for accumulated Markdown reports plus the optional runtime-local OAT JSONL family. | Validated by native `eval-accumulation-check`; the historical OAT family is selected explicitly, remains local, and is not a benchmark report or archive publication. |
 
 ## Evidence limits
@@ -49,7 +49,7 @@ reports remain readable when present.
   checker requires `workflow_attribution_kind` to match its owner/context lists
   and `prompt_capture_status` to match redacted excerpt, digest, character-count,
   and truncation fields. Legacy behavior-shaped rows remain migration warnings,
-  not canonical evidence. See the [workflow monitoring event fields](../../templates/agents/workflow_monitoring.md).
+  with details in the [accumulation checker](../../tools/runtime/dispatch/agent-canon/src/eval_accumulation_check.rs).
 - **Synthetic behavior scenarios:** `scenarios.json` separates request inputs,
   fixture actions, and expected verdicts for a bounded calibration suite. The native tests perform fixture reads/writes in a temporary directory and
   derive hashes and state readbacks. No synthetic result is written into Eval. It checks fixed facts, readbacks, progress
@@ -72,27 +72,8 @@ reports remain readable when present.
 
 ## Behavior Eval Closeout Gate
 
-Use the selected native evaluator directly with an external runtime root.
-Main CI runs the role producer, collects its original report and logs in an
-Actions artifact, and records the source identity. Publication is through the
-existing archive owner. Follow the [Eval accumulation Skill](../../agents/skills/agent-eval-accumulation.md).
-`eval-accumulation-check` validates accumulated report families; it does not
-prove a route was followed in a live task.
+For requested collection, follow [Eval accumulation](../../agents/skills/agent-eval-accumulation.md). A valid archive confirms storage and integrity. Live behavior is assessed from the actual task.
 
 ## Protocol Feedback Boundary
 
-Protocol observations remain distinct from the registered Eval report families.
-
-| Boundary | Record or owner |
-| --- | --- |
-| Hook/tool review | Record `hook_tool_feedback=reviewed` and `protocol_feedback_reason=...` in the applicable run evidence. |
-| Parent/subagent update | Record `parent_protocol_update=<applied|recorded|not_required>` and `subagent_protocol_update=<applied|recorded|not_required>`. |
-| Hook archive identity | Use unique `hook_run_id` values under the external archive's `hook-runs/<repo-key>/<runtime-namespace>/<hook-name>.jsonl`. |
-| Legacy result paths | `agents/evals/results/` is only a migration input for old results; new results use the external runtime spool and archive. |
-
-For a new issue-derived case, use the [Eval issue form](../../.github/ISSUE_TEMPLATE/eval-capture.yml),
-which is sourced from the [canonical template](../../templates/documents/github/issue/eval-capture.yml).
-Follow the [prompt and skill evaluation checklist](../../documents/codex/prompt-skill-evaluation-checklist.md)
-and [issue label taxonomy](../../documents/operations/issue-label-taxonomy.md), then add a reusable
-case to `issue_eval_manifest.toml`. The [manifest coverage test](../../tests/agent_tools/test_issue_eval_manifest.py)
-checks issue coverage and unique IDs; it does not execute rubric cases.
+Capture reusable observations in the [Eval issue form](../../.github/ISSUE_TEMPLATE/eval-capture.yml). The [case index](issue_eval_manifest.toml) links applicable scenarios to their issues. See [evaluation guidance](../../documents/codex/prompt-skill-evaluation-checklist.md).

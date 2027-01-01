@@ -17,7 +17,7 @@ downstream design README.md exposes the operations reader route.
 
 [Branch](BRANCH_SCOPE.md)、[実験結果保持](../experiments/result-log-retention-and-visualization.md)、[private feedback](../runtime/private-feedback-knowledge.md)、[artifact writeout](../../agents/skills/result-artifact-writeout.md) が各手順の正本です。
 
-## 操作前に固定すること
+## リポジトリと保存先
 
 既存の storage policy を使い、repo/worktree、branch、exact path、payload owner、remote、metadata と転送/削除の範囲を固定します。既存の互換 branch や指定 PR branch を勝手に改名しません。Git の commit/ref と payload の availability/transfer は別に読み戻します。
 

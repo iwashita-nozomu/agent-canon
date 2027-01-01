@@ -20,9 +20,7 @@ skill_dependencies:
     - repository-reading
   repository-reading:
     responsibility_group: intake
-    routing_candidates:
-    - dependency-analysis
-    - agent-orchestration
+    routing_candidates: [dependency-analysis, agent-orchestration]
   task-routing:
     responsibility_group: orchestration
     routing_candidates:
@@ -44,8 +42,7 @@ skill_dependencies:
     responsibility_group: intake
   codex-task-workflow:
     responsibility_group: orchestration
-    required_prerequisites:
-    - agent-orchestration
+    required_prerequisites: [agent-orchestration]
     routing_candidates:
     - task-routing
     - result-artifact-writeout
@@ -54,22 +51,16 @@ skill_dependencies:
     - code-decomposition
     - refactor-loop
     - dependency-analysis
-    parallel_independent:
-    - task-routing
-    - change-review
-    - result-artifact-writeout
+    parallel_independent: [task-routing, change-review, result-artifact-writeout]
   subagent-bootstrap:
     responsibility_group: orchestration
-    required_prerequisites:
-    - agent-orchestration
-    routing_candidates:
-    - codex-task-workflow
-    - result-artifact-writeout
-    parallel_independent:
-    - result-artifact-writeout
+    required_prerequisites: [agent-orchestration]
+    routing_candidates: [codex-task-workflow, result-artifact-writeout]
+    parallel_independent: [result-artifact-writeout]
   change-review:
     responsibility_group: review
     routing_candidates:
+    - cpp-review
     - dependency-analysis
     - refactor-loop
     - result-artifact-writeout
@@ -82,29 +73,19 @@ skill_dependencies:
     - empirical-prompt-tuning
   python-review:
     responsibility_group: review
-    routing_candidates:
-    - change-review
-    parallel_independent:
-    - oop-type-design
+    routing_candidates: [change-review]
+    parallel_independent: [oop-type-design]
   cpp-review:
     responsibility_group: review
-    routing_candidates:
-    - computational-optimization
-    parallel_independent:
-    - oop-type-design
+    routing_candidates: [computational-optimization]
+    parallel_independent: [oop-type-design]
   oop-type-design:
     responsibility_group: design
-    routing_candidates:
-    - python-review
-    - cpp-review
-    parallel_independent:
-    - python-review
-    - cpp-review
+    routing_candidates: [python-review, cpp-review]
+    parallel_independent: [python-review, cpp-review]
   result-artifact-writeout:
     responsibility_group: evidence
-    routing_candidates:
-    - change-review
-    - report-writing
+    routing_candidates: [change-review, report-writing]
     parallel_independent:
     - codex-task-workflow
     - subagent-bootstrap
@@ -167,25 +148,13 @@ skill_dependencies:
     responsibility_group: evidence
   agent-canon-update:
     responsibility_group: lifecycle
-    routing_candidates:
-    - git-workflow
-    - dependency-module-change
-    - pr-processing
-    - refactor-loop
-    parallel_independent:
-    - dependency-module-change
-    - pr-processing
-    - agent-canon-bootstrap
+    routing_candidates: [git-workflow, dependency-module-change, pr-processing, refactor-loop]
+    parallel_independent: [dependency-module-change, pr-processing, agent-canon-bootstrap]
   agent-canon-bootstrap:
     responsibility_group: runtime
-    required_prerequisites:
-    - agent-orchestration
-    routing_candidates:
-    - agent-eval-accumulation
-    - environment-maintenance
-    parallel_independent:
-    - agent-canon-update
-    - pr-processing
+    required_prerequisites: [agent-orchestration]
+    routing_candidates: [agent-eval-accumulation, environment-maintenance]
+    parallel_independent: [agent-canon-update, pr-processing]
   git-workflow:
     responsibility_group: lifecycle
     routing_candidates:
@@ -194,9 +163,7 @@ skill_dependencies:
     - pr-processing
     - change-review
     - task-routing
-    parallel_independent:
-    - task-routing
-    - pr-processing
+    parallel_independent: [task-routing, pr-processing]
   dependency-module-change:
     responsibility_group: lifecycle
     routing_candidates:
@@ -205,17 +172,10 @@ skill_dependencies:
     - dependency-analysis
     - refactor-loop
     - task-routing
-    parallel_independent:
-    - task-routing
-    - agent-canon-update
-    - dependency-analysis
+    parallel_independent: [task-routing, agent-canon-update, dependency-analysis]
   pr-processing:
     responsibility_group: lifecycle
-    routing_candidates:
-    - agent-canon-update
-    - git-workflow
-    - result-artifact-writeout
-    - change-review
+    routing_candidates: [agent-canon-update, git-workflow, result-artifact-writeout, change-review]
     parallel_independent:
     - git-workflow
     - change-review
@@ -238,20 +198,11 @@ skill_dependencies:
     - html-output
   prose-reasoning-graph:
     responsibility_group: documents
-    routing_candidates:
-    - structure-planning
-    - long-form-writing
-    - report-writing
-    parallel_independent:
-    - code-visualization
-    - md-style-check
-    - document-canon-cleanup
+    routing_candidates: [structure-planning, long-form-writing, report-writing]
+    parallel_independent: [code-visualization, md-style-check, document-canon-cleanup]
   structure-planning:
     responsibility_group: documents
-    routing_candidates:
-    - prose-reasoning-graph
-    - report-writing
-    - refactor-loop
+    routing_candidates: [prose-reasoning-graph, report-writing, refactor-loop]
     parallel_independent:
     - result-visualize
     - code-visualization
@@ -269,21 +220,13 @@ skill_dependencies:
     - html-output
     - md-style-check
     - test-design
-    parallel_independent:
-    - prose-reasoning-graph
-    - structure-planning
-    - html-output
-    - test-design
+    parallel_independent: [prose-reasoning-graph, structure-planning, html-output, test-design]
   html-output:
     responsibility_group: documents
-    parallel_independent:
-    - result-visualize
-    - report-writing
-    - code-visualization
+    parallel_independent: [result-visualize, report-writing, code-visualization]
   test-design:
     responsibility_group: design
-    routing_candidates:
-    - change-review
+    routing_candidates: [change-review]
     parallel_independent:
     - change-review
     - code-visualization
@@ -292,42 +235,32 @@ skill_dependencies:
     - algorithm-proof-exploration
   code-decomposition:
     responsibility_group: design
-    routing_candidates:
-    - refactor-loop
+    routing_candidates: [refactor-loop]
   refactor-loop:
     responsibility_group: design
-    required_prerequisites:
-    - agent-orchestration
+    required_prerequisites: [agent-orchestration]
     routing_candidates:
     - dependency-analysis
     - code-decomposition
     - change-review
     - document-canon-cleanup
     - environment-maintenance
-    parallel_independent:
-    - structure-planning
+    parallel_independent: [structure-planning]
   grilling:
     responsibility_group: workflow
-    routing_candidates:
-    - agent-orchestration
+    routing_candidates: [agent-orchestration]
   long-form-writing:
     responsibility_group: documents
-    routing_candidates:
-    - prose-reasoning-graph
-    parallel_independent:
-    - document-canon-cleanup
+    routing_candidates: [prose-reasoning-graph]
+    parallel_independent: [document-canon-cleanup]
   academic-writing:
     responsibility_group: research
   paper-writing:
     responsibility_group: research
   md-style-check:
     responsibility_group: documents
-    routing_candidates:
-    - document-canon-cleanup
-    - prose-reasoning-graph
-    parallel_independent:
-    - prose-reasoning-graph
-    - document-canon-cleanup
+    routing_candidates: [document-canon-cleanup, prose-reasoning-graph]
+    parallel_independent: [prose-reasoning-graph, document-canon-cleanup]
   parent-repository-audit:
     responsibility_group: delivery
     routing_candidates:
@@ -352,16 +285,11 @@ skill_dependencies:
     - md-style-check
   dependency-analysis:
     responsibility_group: analysis
-    routing_candidates:
-    - agent-orchestration
-    - task-routing
-    parallel_independent:
-    - dependency-module-change
+    routing_candidates: [agent-orchestration, task-routing]
+    parallel_independent: [dependency-module-change]
   retention:
     responsibility_group: experiments
-    routing_candidates:
-    - experiment-lifecycle
-    - result-artifact-writeout
+    routing_candidates: [experiment-lifecycle, result-artifact-writeout]
   experiment-lifecycle:
     responsibility_group: experiments
     routing_candidates:
@@ -379,31 +307,20 @@ skill_dependencies:
     - research-workflow
   experiment-review:
     responsibility_group: experiments
-    routing_candidates:
-    - environment-maintenance
-    parallel_independent:
-    - result-visualize
-    - experiment-lifecycle
+    routing_candidates: [environment-maintenance]
+    parallel_independent: [result-visualize, experiment-lifecycle]
   computational-optimization:
     responsibility_group: experiments
-    routing_candidates:
-    - test-design
-    - algorithm-proof-exploration
-    parallel_independent:
-    - test-design
-    - algorithm-proof-exploration
+    routing_candidates: [test-design, algorithm-proof-exploration]
+    parallel_independent: [test-design, algorithm-proof-exploration]
   literature-survey:
     responsibility_group: research
   lean-algorithm-design:
     responsibility_group: research
   algorithm-proof-exploration:
     responsibility_group: research
-    routing_candidates:
-    - computational-optimization
-    - test-design
-    parallel_independent:
-    - test-design
-    - computational-optimization
+    routing_candidates: [computational-optimization, test-design]
+    parallel_independent: [test-design, computational-optimization]
   research-workflow:
     responsibility_group: research
     routing_candidates:
@@ -412,39 +329,24 @@ skill_dependencies:
     - result-artifact-writeout
     - computational-optimization
     - experiment-review
-    parallel_independent:
-    - result-artifact-writeout
-    - experiment-lifecycle
+    parallel_independent: [result-artifact-writeout, experiment-lifecycle]
   environment-maintenance:
     responsibility_group: delivery
-    routing_candidates:
-    - experiment-lifecycle
+    routing_candidates: [experiment-lifecycle]
   empirical-prompt-tuning:
     responsibility_group: workflow
-    routing_candidates:
-    - agent-orchestration
-    - research-workflow
-    parallel_independent:
-    - change-review
-    - result-artifact-writeout
+    routing_candidates: [agent-orchestration, research-workflow]
+    parallel_independent: [change-review, result-artifact-writeout]
   agent-learning:
     responsibility_group: runtime
-    parallel_independent:
-    - task-routing
-    - agent-log-analysis
+    parallel_independent: [task-routing, agent-log-analysis]
   wiki-publication:
     responsibility_group: lifecycle
-    routing_candidates:
-    - result-artifact-writeout
-    parallel_independent:
-    - result-artifact-writeout
+    routing_candidates: [result-artifact-writeout]
+    parallel_independent: [result-artifact-writeout]
   ppt:
     responsibility_group: presentation
-    routing_candidates:
-    - structure-planning
-    - code-visualization
-    - experiment-review
-    - report-writing
+    routing_candidates: [structure-planning, code-visualization, experiment-review, report-writing]
   tokens:
     responsibility_group: orchestration
     routing_candidates:

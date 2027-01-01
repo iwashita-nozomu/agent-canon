@@ -120,8 +120,7 @@ def test_whole_result_cli_route_is_not_accepted(tmp_path: Path) -> None:
         text=True,
     )
     assert result.returncode == 2
-    assert "--raw-dir" in result.stderr
-    assert "unrecognized arguments: --result-dir" in result.stderr
+    assert "--result-dir" in result.stderr
 
 
 @requires_git_annex

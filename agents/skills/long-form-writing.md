@@ -16,12 +16,10 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/dependenc
 
 ## Procedure
 
-Use [structure planning](structure-planning.md#before-prose) to identify the reader's question, sources and section order.
+Use [structure planning](structure-planning.md#before-prose) when the argument changes. Describe the finished result once. Link operating details to the runbook and track pending work in the Issue.
 
-Describe the finished system: purpose, component responsibilities, public guarantees and rationale. State each fact once, link operating details to the runbook, and keep pending work in the Issue or conversation. Include procedures for how-to requests.
-
-Read back edits and verify [evidence](../internal-routines/verification-result-structuring.md#structure-before-writeout). Use [Markdown checks](md-style-check.md) or the requested [external service](README.md#installed-external-skill-handoffs).
+Read back the edited [claims](../internal-routines/verification-result-structuring.md#structure-before-writeout) in the delivered [Markdown](md-style-check.md) or [external document](README.md#installed-external-skill-handoffs).
 
 ## Specification input
 
-Identify revision and source location; preserve requirements, recommendations, examples and meaning carried by layout or markings. Apply [RFC 8174](https://www.rfc-editor.org/rfc/rfc8174.html) only when adopted. Ask when unresolved choices change the result. Link the defining operation, schema, type or DDL for field constraints and explain the relevant behavior and transitions.
+Preserve what the source requires and distinguish it from examples. Apply [RFC 8174](https://www.rfc-editor.org/rfc/rfc8174.html) where adopted. Link field constraints to their definition.

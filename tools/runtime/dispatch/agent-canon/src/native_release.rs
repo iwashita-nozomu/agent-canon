@@ -81,21 +81,15 @@ fn gh_runner(args: &[String]) -> CommandResult {
             stderr: "empty gh command".to_owned(),
         };
     };
-    match Command::new(program)
-        .env("GH_PROMPT_DISABLED", "1")
-        .args(&args[1..])
-        .output()
-    {
+    match Command::new(program).env("GH_PROMPT_DISABLED", "1").args(&args[1..]).output() {
         Ok(output) => CommandResult {
             returncode: output.status.code().unwrap_or(-1),
             stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
             stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
         },
-        Err(error) => CommandResult {
-            returncode: -1,
-            stdout: String::new(),
-            stderr: error.to_string(),
-        },
+        Err(error) => {
+            CommandResult { returncode: -1, stdout: String::new(), stderr: error.to_string() }
+        }
     }
 }
 
@@ -176,10 +170,7 @@ pub fn select_native_artifacts(
             let attempt = attempt_text
                 .parse::<u64>()
                 .map_err(|_| release_error("GitHub returned invalid artifact metadata"))?;
-            if selected
-                .get(target)
-                .is_none_or(|(previous, _)| attempt > *previous)
-            {
+            if selected.get(target).is_none_or(|(previous, _)| attempt > *previous) {
                 selected.insert(
                     target.clone(),
                     (
@@ -259,9 +250,7 @@ where
             result.stderr.trim()
         )));
     }
-    serde_json::from_str(body)
-        .map(Some)
-        .map_err(|_| release_error("GitHub returned invalid JSON"))
+    serde_json::from_str(body).map(Some).map_err(|_| release_error("GitHub returned invalid JSON"))
 }
 
 fn api<F>(runner: &mut F, endpoint: &str, optional: bool) -> ReleaseResult<Option<Value>>
@@ -293,11 +282,7 @@ where
             .as_array()
             .ok_or_else(|| release_error("GitHub returned invalid draft metadata"))?;
         if rows.len() == 100
-            && !seen.insert(
-                rows.iter()
-                    .map(|row| row["id"].as_u64())
-                    .collect::<Vec<_>>(),
-            )
+            && !seen.insert(rows.iter().map(|row| row["id"].as_u64()).collect::<Vec<_>>())
         {
             return Err(release_error("GitHub repeated a release page"));
         }
@@ -406,16 +391,10 @@ fn missing_assets(
         if actual.get("state").and_then(Value::as_str) != Some("uploaded")
             || actual_size != wanted_size
         {
-            return Err(release_error(format!(
-                "existing release asset differs: {name}"
-            )));
+            return Err(release_error(format!("existing release asset differs: {name}")));
         }
     }
-    Ok(expected
-        .keys()
-        .filter(|name| !by_name.contains_key(*name))
-        .cloned()
-        .collect())
+    Ok(expected.keys().filter(|name| !by_name.contains_key(*name)).cloned().collect())
 }
 
 fn validate_release(
@@ -425,14 +404,10 @@ fn validate_release(
     commit: &str,
 ) -> ReleaseResult<Vec<String>> {
     if release_str(release, "tag_name")? != tag || release_bool(release, "prerelease")? {
-        return Err(release_error(
-            "existing release does not match the stable release request",
-        ));
+        return Err(release_error("existing release does not match the stable release request"));
     }
     if release_bool(release, "draft")? && release_str(release, "target_commitish")? != commit {
-        return Err(release_error(
-            "draft is not bound to the requested source commit",
-        ));
+        return Err(release_error("draft is not bound to the requested source commit"));
     }
     missing_assets(release, expected)
 }
@@ -472,9 +447,7 @@ where
         .and_then(Value::as_str)
         .ok_or_else(|| release_error("native release identity has no version"))?;
     if request.tag != format!("v{version}") {
-        return Err(release_error(
-            "release tag must match the source release version",
-        ));
+        return Err(release_error("release tag must match the source release version"));
     }
     let commit = identity
         .get("source_commit")
@@ -485,9 +458,7 @@ where
     let mut recovered = Vec::new();
     let tagged = tag_commit(runner, &request.repo, &request.tag)?;
     if tagged.as_deref().is_some_and(|tagged| tagged != commit) {
-        return Err(release_error(
-            "release tag points to a different source commit",
-        ));
+        return Err(release_error("release tag points to a different source commit"));
     }
     let mut release = release_for_tag(runner, &request.repo, &request.tag)?;
     let mut missing = if let Some(existing) = release.as_ref() {
@@ -557,9 +528,7 @@ where
         if !release_bool(created_release, "draft")?
             || release_str(created_release, "target_commitish")? != commit
         {
-            return Err(release_error(
-                "new draft does not match the requested source",
-            ));
+            return Err(release_error("new draft does not match the requested source"));
         }
         missing = validate_release(created_release, &expected, &request.tag, commit)?;
         if created.returncode != 0 {
@@ -569,9 +538,8 @@ where
             }));
         }
     }
-    let release = release
-        .as_ref()
-        .ok_or_else(|| release_error("draft release metadata is missing"))?;
+    let release =
+        release.as_ref().ok_or_else(|| release_error("draft release metadata is missing"))?;
     let release_id = release
         .get("id")
         .and_then(Value::as_u64)
@@ -679,9 +647,7 @@ fn parse_options(
         let name = args[index].as_str();
         if flags.contains(&name) {
             if !allowed.contains(&name) || options.contains_key(name) {
-                return Err(release_error(format!(
-                    "invalid or duplicate option: {name}"
-                )));
+                return Err(release_error(format!("invalid or duplicate option: {name}")));
             }
             options.insert(name.to_owned(), vec!["true".to_owned()]);
             index += 1;
@@ -712,10 +678,7 @@ fn required<'a>(options: &'a BTreeMap<String, Vec<String>>, name: &str) -> Relea
 }
 
 fn append_github_outputs(outputs: &[(&str, String)]) -> ReleaseResult<()> {
-    if outputs
-        .iter()
-        .any(|(_, value)| value.contains('\n') || value.contains('\r'))
-    {
+    if outputs.iter().any(|(_, value)| value.contains('\n') || value.contains('\r')) {
         return Err(release_error("GitHub output value contains a newline"));
     }
     let path = std::env::var_os("GITHUB_OUTPUT")
@@ -768,11 +731,7 @@ fn prepare_plan(options: &BTreeMap<String, Vec<String>>) -> ReleaseResult<Value>
             .cloned()
             .unwrap_or_else(|| ref_name.to_owned())
     } else {
-        options
-            .get("--release-tag")
-            .and_then(|values| values.first())
-            .cloned()
-            .unwrap_or_default()
+        options.get("--release-tag").and_then(|values| values.first()).cloned().unwrap_or_default()
     };
     if !publish {
         tag.clear();
@@ -787,11 +746,7 @@ fn prepare_plan(options: &BTreeMap<String, Vec<String>>) -> ReleaseResult<Value>
     }
     let targets = rows
         .iter()
-        .map(|row| {
-            row.get("target")
-                .and_then(Value::as_str)
-                .unwrap_or_default()
-        })
+        .map(|row| row.get("target").and_then(Value::as_str).unwrap_or_default())
         .collect::<Vec<_>>();
     let matrix_json = serde_json::to_string(&matrix)
         .map_err(|_| release_error("native release matrix could not be serialized"))?;
@@ -875,9 +830,8 @@ fn print_json(value: &Value) -> ReleaseResult<()> {
 /// Native CLI for release planning, artifact selection and publication.
 pub fn run(args: &[String]) -> i32 {
     let result = (|| -> ReleaseResult<Value> {
-        let operation = args
-            .first()
-            .ok_or_else(|| release_error("native-release operation is required"))?;
+        let operation =
+            args.first().ok_or_else(|| release_error("native-release operation is required"))?;
         let rest = &args[1..];
         let (allowed, repeatable, flags): (&[&str], &[&str], &[&str]) = match operation.as_str() {
             "prepare" => (

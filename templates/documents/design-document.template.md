@@ -4,7 +4,6 @@ contract template
 responsibility Provides the canonical structure for a design document.
 upstream design ../../documents/design/README.md design-document ownership and reader route.
 upstream design ../../documents/rule/README.md repository document filename and language rules.
-upstream design ../../documents/conventions/DOCSTRING_GUIDE.md owns semantic Docstring clauses and sparse projection traces.
 downstream implementation README.md implements the approved boundary.
 @dependency-end
 -->
@@ -24,7 +23,3 @@ downstream implementation README.md implements the approved boundary.
 ## 参照
 
 <仕様、既存の実装、検証結果へのリンク。>
-
-Docstring の意味と対応は、既存の
-[Docstring Semantic Contract](../../documents/conventions/DOCSTRING_GUIDE.md#canonical-template-skeleton)
-と、該当する設計・実装への参照で示します。

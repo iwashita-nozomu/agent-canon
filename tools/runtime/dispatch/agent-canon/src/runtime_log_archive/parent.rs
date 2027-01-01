@@ -42,17 +42,12 @@ fn git_path(root: &Path, option: &str) -> Result<PathBuf, ArchiveError> {
     ] {
         command.env_remove(name);
     }
-    let output = command
-        .output()
-        .map_err(|_| invalid("cannot query Git identity"))?;
+    let output = command.output().map_err(|_| invalid("cannot query Git identity"))?;
     let text = std::str::from_utf8(&output.stdout)
         .map_err(|_| invalid("Git returned non-UTF-8 identity output"))?
         .trim();
     if !output.status.success() || text.is_empty() {
-        return Err(invalid(format!(
-            "Git identity unavailable at {}",
-            root.display()
-        )));
+        return Err(invalid(format!("Git identity unavailable at {}", root.display())));
     }
     fs::canonicalize(root.join(text)).map_err(|e| invalid(e.to_string()))
 }
@@ -73,17 +68,12 @@ impl<'a> Root<'a> {
 
     fn verify(&self) -> Result<(), ArchiveError> {
         use std::os::unix::fs::MetadataExt as StdMetadataExt;
-        let open = self
-            .dir
-            .dir_metadata()
-            .map_err(|e| invalid(e.to_string()))?;
+        let open = self.dir.dir_metadata().map_err(|e| invalid(e.to_string()))?;
         let current = fs::metadata(self.path).map_err(|e| invalid(e.to_string()))?;
         if (open.dev(), open.ino()) != (current.dev(), current.ino())
             || fs::canonicalize(self.path).map_err(|e| invalid(e.to_string()))? != self.path
         {
-            return Err(invalid(
-                "physical directory changed during archive resolution",
-            ));
+            return Err(invalid("physical directory changed during archive resolution"));
         }
         Ok(())
     }
@@ -114,9 +104,7 @@ impl<'a> Root<'a> {
             }
             let id = (metadata.dev(), metadata.ino());
             if parts.peek().is_some() {
-                dir = dir
-                    .open_dir_nofollow(name)
-                    .map_err(|e| rejected(e.to_string()))?;
+                dir = dir.open_dir_nofollow(name).map_err(|e| rejected(e.to_string()))?;
                 let opened = dir.dir_metadata().map_err(|e| rejected(e.to_string()))?;
                 if (opened.dev(), opened.ino()) != id {
                     return Err(rejected("archive directory changed while opening it"));
@@ -137,9 +125,7 @@ pub(super) fn check(parent: &Path, source: &Path, target: &Path) -> Result<(), A
         || git_path(parent, "--show-toplevel")? != parent
         || git_path(source, "--show-toplevel")? != source
     {
-        return Err(invalid(
-            "expected the parent and its source to be Git checkout roots",
-        ));
+        return Err(invalid("expected the parent and its source to be Git checkout roots"));
     }
     let active = env::var("AGENT_CANON_ACTIVE_REPOSITORY_ROOT").unwrap_or_default();
     if !active.trim().is_empty()
@@ -147,11 +133,7 @@ pub(super) fn check(parent: &Path, source: &Path, target: &Path) -> Result<(), A
     {
         return Err(invalid("active repository differs from selected parent"));
     }
-    let owner = if target.starts_with(&common) {
-        &git_dir
-    } else {
-        &root
-    };
+    let owner = if target.starts_with(&common) { &git_dir } else { &root };
     let prefix = owner.existing_prefix(target)?;
     if git_path(parent, "--git-common-dir")? != common
         || git_path(source, "--show-toplevel")? != source

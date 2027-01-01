@@ -20,26 +20,18 @@ downstream design ./pr-processing.md dependent PR queues
 
 ## Decision Order
 
-Start with the full outcome the user requested. Keep the user's constraints
-distinct from assumptions you introduced. Trace the named target through
-actual use. Test the explanation against governing sources and cases that
-could overturn it. Let the evidence determine where the change belongs.
-
-Address a shared cause once. If the proposed approach leaves part of the
-request unexplained, revisit its premises before building on it.
-
-Ask before changing agreed scope, results, guarantees or approach. Explain
-the evidence and effect of the decision. Continue independent work.
+Distinguish the requested outcome and agreed constraints from assumptions of a particular solution. Act within scope. Ask before changing agreed scope, results, guarantees or approach. Continue independent work.
 
 ## Owner-First Read Trace
 
-Use the skill that owns the outcome. Consult the [task skill sets](README.md#task-skill-sets)
-when ownership is unclear. Follow a specialist link for the question it resolves.
+Choose the skill for the decision at hand. Use the [task skill sets](README.md#task-skill-sets)
+when ownership is unclear. [Change skills](task-routing.md#in-flight-skill-reads)
+as the work reveals new questions.
 
 ## Local Capability Priority
 
-Use existing tools and running jobs in dependency order. On failure,
-[trace the cause](dependency-analysis.md#method) and resume from the last useful result.
+Reuse existing tools and running jobs. On failure, [trace the cause](dependency-analysis.md#method)
+and choose the next action that advances the requested result.
 
 ## Delegation selection
 
@@ -51,5 +43,4 @@ Return evidence and decisions that affect scope or delivery to the parent.
 
 ## Review Activation And Adjudication
 
-Use [change-review](change-review.md) to verify findings against reachable
-behavior. Add specialists for distinct questions requiring their expertise.
+Use [change review](change-review.md) for affected behavior and a specialist for a distinct open question.

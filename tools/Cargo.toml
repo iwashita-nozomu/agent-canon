@@ -1,0 +1,3 @@
+[workspace]
+members = ["runtime/dispatch/agent-canon", "runtime/python-provider", "mcp/skill-distribution"]
+resolver = "2"

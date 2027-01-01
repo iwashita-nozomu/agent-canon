@@ -13,12 +13,7 @@ mod server;
 mod source;
 mod state;
 
-use std::{
-    net::{IpAddr, SocketAddr},
-    path::PathBuf,
-    sync::Arc,
-    time::Duration,
-};
+use std::{net::SocketAddr, path::PathBuf, sync::Arc, time::Duration};
 
 use axum::{middleware, routing::get, Router};
 use rmcp::transport::streamable_http_server::{
@@ -50,21 +45,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .parse::<SocketAddr>()?;
     let configured_hosts = comma_list("AGENT_CANON_SKILL_MCP_ALLOWED_HOSTS");
     let allowed_hosts = if configured_hosts.is_empty() && bind_address.ip().is_loopback() {
-        vec![
-            "localhost".to_owned(),
-            "127.0.0.1".to_owned(),
-            "::1".to_owned(),
-        ]
+        vec!["localhost".to_owned(), "127.0.0.1".to_owned(), "::1".to_owned()]
     } else {
         configured_hosts
     };
     let allowed_origins = comma_list("AGENT_CANON_SKILL_MCP_ALLOWED_ORIGINS");
-    validate_network_config(
-        bind_address,
-        auth.is_some(),
-        &allowed_hosts,
-        &allowed_origins,
-    )?;
+    validate_network_config(bind_address, auth.is_some(), &allowed_hosts, &allowed_origins)?;
 
     let server = SkillMcpServer::new(state.clone());
     let http_config = StreamableHttpServerConfig::default()
@@ -113,10 +99,7 @@ where
     };
     let auth = Arc::new(auth);
     Ok(Router::new()
-        .route(
-            "/.well-known/oauth-protected-resource",
-            get(protected_resource_metadata),
-        )
+        .route("/.well-known/oauth-protected-resource", get(protected_resource_metadata))
         .route_service("/mcp", mcp_service)
         .layer(middleware::from_fn_with_state(auth.clone(), authenticate))
         .with_state(auth))
@@ -154,10 +137,7 @@ fn validate_network_config(
     allowed_hosts: &[String],
     allowed_origins: &[String],
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let loopback = match bind_address.ip() {
-        IpAddr::V4(address) => address.is_loopback(),
-        IpAddr::V6(address) => address.is_loopback(),
-    };
+    let loopback = bind_address.ip().is_loopback();
     if !loopback && !has_oauth {
         return Err("non-loopback MCP binding requires OAuth introspection configuration".into());
     }
@@ -192,25 +172,24 @@ fn comma_list(name: &str) -> Vec<String> {
 }
 
 fn poll_interval() -> Result<Duration, Box<dyn std::error::Error>> {
-    let seconds = std::env::var("AGENT_CANON_SKILL_MCP_POLL_SECONDS")
-        .ok()
-        .map(|value| value.parse::<u64>())
-        .transpose()?
-        .unwrap_or(DEFAULT_POLL_SECONDS);
-    if seconds == 0 {
-        return Err("AGENT_CANON_SKILL_MCP_POLL_SECONDS must be positive".into());
-    }
-    Ok(Duration::from_secs(seconds))
+    Ok(Duration::from_secs(positive_env_seconds(
+        "AGENT_CANON_SKILL_MCP_POLL_SECONDS",
+        DEFAULT_POLL_SECONDS,
+    )?))
 }
 
 fn max_stale_seconds() -> Result<u64, Box<dyn std::error::Error>> {
-    let seconds = std::env::var("AGENT_CANON_SKILL_MCP_MAX_STALE_SECONDS")
-        .ok()
-        .map(|value| value.parse::<u64>())
-        .transpose()?
-        .unwrap_or(state::DEFAULT_MAX_STALE_SECONDS);
+    positive_env_seconds(
+        "AGENT_CANON_SKILL_MCP_MAX_STALE_SECONDS",
+        state::DEFAULT_MAX_STALE_SECONDS,
+    )
+}
+
+fn positive_env_seconds(name: &str, default: u64) -> Result<u64, Box<dyn std::error::Error>> {
+    let seconds =
+        std::env::var(name).ok().map(|value| value.parse::<u64>()).transpose()?.unwrap_or(default);
     if seconds == 0 {
-        return Err("AGENT_CANON_SKILL_MCP_MAX_STALE_SECONDS must be positive".into());
+        return Err(format!("{name} must be positive").into());
     }
     Ok(seconds)
 }
