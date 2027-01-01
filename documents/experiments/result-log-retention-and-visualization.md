@@ -15,7 +15,7 @@ An experiment run belongs to a topic, variant and run name. The run directory is
 `experiments/<topic>/result/<run-id>/`. Its `raw/` directory holds working data,
 `summary/` holds compact records and snapshots, and `logs/` holds diagnostic logs.
 The [reader-facing report](experiment-report-style.md) lives at
-`experiments/<topic>/report/<run-id>.md`.
+`experiments/<topic>/report/<run-id>.md` or the project's existing report location, not both.
 
 `agent-canon update-latest-result experiments/<topic>/result --variant <variant>`
 publishes the variant's `LATEST.<variant>.json` and `LATEST.<variant>.md` together.
@@ -46,7 +46,7 @@ trace it to the affected runs and remove their outputs and archive copies at dis
 Rebuild mixed aggregates, plots and claims from valid runs. Update both latest pointers
 or remove the pair when it points to a withdrawn run.
 
-Record the cause and affected runs in the experiment note. Keep valid unfavorable results.
+Record the cause and affected runs in the existing report or Issue. Keep valid unfavorable results.
 
 ## Experiment Archive And Summary Retention
 
@@ -57,4 +57,4 @@ linking them to the recorded summary and run manifest. Git tracks its annex refe
 Confirm the payload is retrievable at the configured destination.
 
 The [experiment branch](../operations/BRANCH_SCOPE.md#experiment-topic-branch-scope)
-brings the completed `summary.md`, source revision and archive retrieval method to `main`.
+makes the adopted results, source revision and archive retrieval method accessible from the existing report on `main`.

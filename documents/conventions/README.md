@@ -39,7 +39,7 @@ downstream design ./object-oriented-design.md OOP and SOLID specialization
 
 ## 参考補助
 
-[ベンチマークと実験](../notes/knowledge/benchmark_vs_experiment.md)・[実験の配置](../design/experiment-topic-template.md)
+[ベンチマークと実験](../../agents/skills/experiment-lifecycle.md#method)・[実験の配置](../design/experiment-topic-template.md)
 
 ## 運用
 

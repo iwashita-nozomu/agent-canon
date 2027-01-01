@@ -22,7 +22,7 @@ downstream implementation ../../tests/tools/test_experiment_template_contracts.p
 
 ## Target structure
 
-実験の問いと実行入口は `experiments/<topic>/` に置きます。
+正式実験の問いと実行入口は `experiments/<topic>/` に置きます。
 [Python](../../templates/experiments/_template/) と [C++](../../templates/experiments/_cpp_template/) の各パッケージに実物があります。
 
 ## Module responsibility
