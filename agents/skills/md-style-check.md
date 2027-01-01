@@ -16,5 +16,4 @@ upstream design ../../documents/runtime/runtime-profiles-and-check-matrix.md res
 
 ## Procedure
 
-Format and validate changed files with [native Markdown tools](../../documents/design/formatting.md#markdown-execution); check headings, links, math and Mermaid in the [target renderer](../../documents/design/formatting.md#github-rendering).
-Use the project renderer for math and the hosted preview for GitHub-specific issues. Report the renderer and gaps.
+Use the [native formatter](../../documents/design/formatting.md#markdown-execution) on edited Markdown. Check rendering-sensitive changes in the [target renderer](../../documents/design/formatting.md#github-rendering).

@@ -11,7 +11,6 @@ use std::{
     fs,
     path::{Path, PathBuf},
     process::Command,
-    sync::Arc,
 };
 
 use agent_canon::{
@@ -76,9 +75,7 @@ impl SourceDocument {
     pub fn chunk(&self, offset: u64, max_bytes: u64) -> Result<DocumentChunk, String> {
         let offset = i128::from(offset);
         let max_bytes = i128::from(max_bytes);
-        self.reader
-            .chunk(None, offset, max_bytes)
-            .map_err(|error| error.to_string())
+        self.reader.chunk(None, offset, max_bytes).map_err(|error| error.to_string())
     }
 }
 
@@ -87,11 +84,11 @@ pub struct DistributionSnapshot {
     pub snapshot_revision: String,
     pub skills: Vec<SkillSource>,
     pub resources: Vec<String>,
-    documents: BTreeMap<String, Arc<SourceDocument>>,
+    documents: BTreeMap<String, SourceDocument>,
 }
 
 impl DistributionSnapshot {
-    pub fn document(&self, id: &str) -> Option<&Arc<SourceDocument>> {
+    pub fn document(&self, id: &str) -> Option<&SourceDocument> {
         self.documents.get(id)
     }
 }
@@ -141,9 +138,8 @@ pub fn load_snapshot(
     allowlist: &DistributionAllowlist,
 ) -> Result<DistributionSnapshot, String> {
     allowlist.validate()?;
-    let repository = repository
-        .canonicalize()
-        .map_err(|error| format!("source_root_invalid:{error}"))?;
+    let repository =
+        repository.canonicalize().map_err(|error| format!("source_root_invalid:{error}"))?;
     let revision = resolve_revision(&repository, source_ref)?;
     let catalog_bytes = read_git_file(
         &repository,
@@ -179,10 +175,8 @@ fn build_snapshot(
     rules: Vec<SkillRoutingRule>,
     allowlist: &DistributionAllowlist,
 ) -> Result<DistributionSnapshot, String> {
-    let rules_by_id: HashMap<&str, &SkillRoutingRule> = rules
-        .iter()
-        .map(|rule| (rule.skill.as_str(), rule))
-        .collect();
+    let rules_by_id: HashMap<&str, &SkillRoutingRule> =
+        rules.iter().map(|rule| (rule.skill.as_str(), rule)).collect();
     let mut selected = Vec::with_capacity(allowlist.skills.len());
     let mut selected_skill_paths = BTreeMap::new();
     for allowed in &allowlist.skills {
@@ -200,7 +194,7 @@ fn build_snapshot(
         selected.push((allowed, *rule));
     }
 
-    let mut documents = BTreeMap::<String, Arc<SourceDocument>>::new();
+    let mut documents = BTreeMap::<String, SourceDocument>::new();
     let mut skill_sources = Vec::with_capacity(selected.len());
     let mut path_to_id = BTreeMap::<String, String>::new();
     let mut total_bytes = 0u64;
@@ -221,32 +215,31 @@ fn build_snapshot(
             source_sha256: document.sha256.clone(),
             size: document.size,
         });
-        documents.insert(id, Arc::new(document));
+        documents.insert(id, document);
         for path in &allowed.resources {
             validate_source_path(path)?;
+            if path_to_id.contains_key(path) {
+                continue;
+            }
             let resource_id = file_resource_id(path);
             let document = read_document(repository, revision, path, &resource_id)?;
             total_bytes = total_bytes
                 .checked_add(document.size)
                 .ok_or_else(|| "snapshot_size_overflow".to_owned())?;
-            if path_to_id.contains_key(path) {
-                // A shared resource is retained once, with one stable ID.
-                total_bytes = total_bytes.saturating_sub(document.size);
-                continue;
-            }
             path_to_id.insert(path.clone(), resource_id.clone());
-            documents.insert(resource_id, Arc::new(document));
+            documents.insert(resource_id, document);
         }
     }
     if total_bytes > MAX_SNAPSHOT_BYTES {
         return Err("snapshot_size_limit_exceeded".to_owned());
     }
 
-    let resource_ids_by_path: BTreeMap<String, String> = path_to_id.clone();
+    let resource_ids_by_path = &path_to_id;
     for (allowed, rule) in &selected {
         let skill_id = skill_resource_id(&rule.skill);
         let mut closure = BTreeSet::from([skill_id.clone()]);
         let mut pending = vec![rule.canonical_doc.clone()];
+        let mut visited_paths = BTreeSet::from([rule.canonical_doc.clone()]);
         let available_paths: BTreeSet<&str> = std::iter::once(rule.canonical_doc.as_str())
             .chain(allowed.resources.iter().map(String::as_str))
             .chain(selected_skill_paths.keys().map(String::as_str))
@@ -255,9 +248,8 @@ fn build_snapshot(
             let document_id = resource_ids_by_path
                 .get(&path)
                 .ok_or_else(|| format!("reference_not_allowlisted:{}", path))?;
-            let document = documents
-                .get(document_id)
-                .ok_or_else(|| "snapshot_document_missing".to_owned())?;
+            let document =
+                documents.get(document_id).ok_or_else(|| "snapshot_document_missing".to_owned())?;
             for destination in relative_markdown_links(document.text())? {
                 let linked_path = resolve_relative_path(&path, &destination)?;
                 if !available_paths.contains(linked_path.as_str()) {
@@ -276,8 +268,7 @@ fn build_snapshot(
                         .ok_or_else(|| format!("reference_not_allowlisted:{}", linked_path))?
                 };
                 closure.insert(linked_id);
-                if linked_path != path && linked_skill.is_none() && !pending.contains(&linked_path)
-                {
+                if linked_skill.is_none() && visited_paths.insert(linked_path.clone()) {
                     pending.push(linked_path);
                 }
             }
@@ -319,12 +310,7 @@ fn resolve_revision(repository: &Path, source_ref: &str) -> Result<String, Strin
     }
     let revision_expression = format!("{source_ref}^{{commit}}");
     let output = git(repository)
-        .args([
-            "rev-parse",
-            "--verify",
-            "--end-of-options",
-            revision_expression.as_str(),
-        ])
+        .args(["rev-parse", "--verify", "--end-of-options", revision_expression.as_str()])
         .output()
         .map_err(|error| format!("git_unavailable:{error}"))?;
     if !output.status.success() {
@@ -362,11 +348,7 @@ fn read_document(
         .and_then(|name| name.to_str())
         .ok_or_else(|| "source_file_name_invalid".to_owned())?
         .to_owned();
-    let mime_type = if name.ends_with(".md") {
-        "text/markdown"
-    } else {
-        "text/plain"
-    };
+    let mime_type = if name.ends_with(".md") { "text/markdown" } else { "text/plain" };
     Ok(SourceDocument {
         id: resource_id.to_owned(),
         name,
@@ -385,10 +367,7 @@ fn read_git_file(
     blob_error: &'static str,
 ) -> Result<Vec<u8>, String> {
     validate_source_path(path)?;
-    if !matches!(
-        git_file_mode(repository, revision, path)?.as_str(),
-        "100644" | "100755"
-    ) {
+    if !matches!(git_file_mode(repository, revision, path)?.as_str(), "100644" | "100755") {
         return Err(format!("source_file_not_regular:{}", path));
     }
     let object = format!("{revision}:{path}");
@@ -472,9 +451,7 @@ fn valid_skill_id(value: &str) -> bool {
 
 fn valid_revision(value: &str) -> bool {
     matches!(value.len(), 40 | 64)
-        && value
-            .bytes()
-            .all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase())
+        && value.bytes().all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase())
 }
 
 fn validate_source_path(value: &str) -> Result<(), String> {
@@ -482,18 +459,13 @@ fn validate_source_path(value: &str) -> Result<(), String> {
         || value.starts_with('/')
         || value.contains('\\')
         || value.contains('\0')
-        || value
-            .split('/')
-            .any(|part| part.is_empty() || part == "." || part == "..")
+        || value.split('/').any(|part| part.is_empty() || part == "." || part == "..")
     {
         return Err(format!("source_path_invalid:{}", value));
     }
     let first = value.split('/').next().unwrap_or_default();
     if first.starts_with('.')
-        || matches!(
-            first,
-            "eval" | "logs" | "private" | "results" | "secrets" | "target" | "tmp"
-        )
+        || matches!(first, "eval" | "logs" | "private" | "results" | "secrets" | "target" | "tmp")
     {
         return Err(format!("source_path_not_distributable:{}", value));
     }
@@ -523,10 +495,8 @@ fn relative_markdown_links(body: &str) -> Result<Vec<String>, String> {
             | Event::Start(Tag::Image { dest_url, .. }) => destinations.push(dest_url.to_string()),
             Event::Html(fragment) | Event::InlineHtml(fragment) => {
                 for captures in html_attribute.captures_iter(&fragment) {
-                    if let Some(destination) = captures
-                        .get(1)
-                        .or_else(|| captures.get(2))
-                        .or_else(|| captures.get(3))
+                    if let Some(destination) =
+                        captures.get(1).or_else(|| captures.get(2)).or_else(|| captures.get(3))
                     {
                         destinations.push(destination.as_str().to_owned());
                     }
@@ -654,14 +624,8 @@ mod tests {
         let duplicate = DistributionAllowlist {
             version: 1,
             skills: vec![
-                super::AllowedSkill {
-                    id: "example".to_owned(),
-                    resources: vec![],
-                },
-                super::AllowedSkill {
-                    id: "example".to_owned(),
-                    resources: vec![],
-                },
+                super::AllowedSkill { id: "example".to_owned(), resources: vec![] },
+                super::AllowedSkill { id: "example".to_owned(), resources: vec![] },
             ],
         };
         assert!(duplicate.validate().is_err());
@@ -702,22 +666,13 @@ mod tests {
     #[test]
     fn snapshot_uses_pinned_source_bytes_and_explicit_reference_closure() {
         let root = fixture_repo();
-        let allowlist = DistributionAllowlist {
-            version: 1,
-            skills: vec![AllowedSkill {
-                id: "sample-skill".to_owned(),
-                resources: vec!["documents/guide.md".to_owned()],
-            }],
-        };
+        let allowlist = allowlist_for("sample-skill", &["documents/guide.md"]);
         let snapshot = load_snapshot(root.path(), "refs/heads/main", &allowlist).unwrap();
         let skill = &snapshot.skills[0];
         assert_eq!(skill.id, "sample-skill");
         assert_eq!(skill.purpose, "A small fixture skill.");
         assert_eq!(
-            snapshot
-                .document(&skill.canonical_resource_id)
-                .unwrap()
-                .text(),
+            snapshot.document(&skill.canonical_resource_id).unwrap().text(),
             "# Sample Skill\n\nSee [the guide](../../documents/guide.md).\n日本語の本文。\n"
         );
         let resource_id = skill
@@ -733,13 +688,7 @@ mod tests {
         assert!(chunk.next_offset < resource.size as usize);
         assert!(!chunk.file_eof);
 
-        let denied = DistributionAllowlist {
-            version: 1,
-            skills: vec![AllowedSkill {
-                id: "sample-skill".to_owned(),
-                resources: vec![],
-            }],
-        };
+        let denied = allowlist_for("sample-skill", &[]);
         assert!(matches!(
             load_snapshot(root.path(), "refs/heads/main", &denied),
             Err(error) if error.starts_with("reference_not_allowlisted:")
@@ -747,43 +696,37 @@ mod tests {
     }
 
     #[test]
+    fn resource_reference_cycles_are_read_once() {
+        let root = fixture_repo();
+        fs::write(
+            root.path().join("documents/guide.md"),
+            "Guide with a self-reference.\n\n[Again](guide.md)\n",
+        )
+        .unwrap();
+        run_git(root.path(), &["add", "documents/guide.md"]);
+        commit_fixture(root.path(), "add resource cycle");
+
+        let allowlist = allowlist_for("sample-skill", &["documents/guide.md"]);
+        let snapshot = load_snapshot(root.path(), "refs/heads/main", &allowlist).unwrap();
+
+        assert_eq!(snapshot.skills[0].resource_ids.len(), 2);
+        assert_eq!(snapshot.resources.len(), 2);
+    }
+
+    #[test]
     fn allowlist_change_invalidates_old_snapshot_even_when_git_commit_is_unchanged() {
         let root = fixture_repo();
         let allowlist_path = root.path().join("distribution-allowlist.json");
-        let initial_allowlist = DistributionAllowlist {
-            version: 1,
-            skills: vec![AllowedSkill {
-                id: "sample-skill".to_owned(),
-                resources: vec!["documents/guide.md".to_owned()],
-            }],
-        };
-        fs::write(
-            &allowlist_path,
-            serde_json::to_vec(&initial_allowlist).unwrap(),
-        )
-        .unwrap();
+        let initial_allowlist = allowlist_for("sample-skill", &["documents/guide.md"]);
+        fs::write(&allowlist_path, serde_json::to_vec(&initial_allowlist).unwrap()).unwrap();
         let state =
             SharedState::load(root.path(), "refs/heads/main", &allowlist_path, 3600).unwrap();
         let old = state.snapshot(None, None).unwrap();
-        let removed_resource = old
-            .resources
-            .iter()
-            .find(|id| id.starts_with("resource/"))
-            .unwrap()
-            .clone();
+        let removed_resource =
+            old.resources.iter().find(|id| id.starts_with("resource/")).unwrap().clone();
 
-        let replacement_allowlist = DistributionAllowlist {
-            version: 1,
-            skills: vec![AllowedSkill {
-                id: "other-skill".to_owned(),
-                resources: vec![],
-            }],
-        };
-        fs::write(
-            &allowlist_path,
-            serde_json::to_vec(&replacement_allowlist).unwrap(),
-        )
-        .unwrap();
+        let replacement_allowlist = allowlist_for("other-skill", &[]);
+        fs::write(&allowlist_path, serde_json::to_vec(&replacement_allowlist).unwrap()).unwrap();
         assert!(state.refresh().unwrap());
         let current = state.snapshot(None, None).unwrap();
         assert_eq!(old.revision, current.revision);
@@ -801,26 +744,12 @@ mod tests {
         )
         .unwrap();
         run_git(root.path(), &["add", "agents/skills/other-skill.md"]);
-        run_git(
-            root.path(),
-            &[
-                "-c",
-                "user.name=AgentCanon test",
-                "-c",
-                "user.email=agent-canon-test@example.invalid",
-                "commit",
-                "-m",
-                "source update",
-            ],
-        );
+        commit_fixture(root.path(), "source update");
         assert!(state.refresh().unwrap());
         let current = state.snapshot(None, None).unwrap();
         assert_ne!(previous.revision, current.revision);
         assert_eq!(
-            state
-                .snapshot(None, Some(&previous.snapshot_revision))
-                .unwrap()
-                .revision,
+            state.snapshot(None, Some(&previous.snapshot_revision)).unwrap().revision,
             previous.revision
         );
 
@@ -829,14 +758,8 @@ mod tests {
         assert!(state.refresh().is_err());
         assert!(state.status().stale);
         assert!(state.status().available);
-        assert_eq!(
-            state.snapshot(None, None).unwrap().revision,
-            active_revision
-        );
-        run_git(
-            root.path(),
-            &["update-ref", "refs/heads/main", &active_revision],
-        );
+        assert_eq!(state.snapshot(None, None).unwrap().revision, active_revision);
+        run_git(root.path(), &["update-ref", "refs/heads/main", &active_revision]);
         assert!(!state.refresh().unwrap());
         assert!(!state.status().stale);
     }
@@ -845,22 +768,13 @@ mod tests {
     async fn streamable_http_resource_read_returns_the_pinned_git_blob_bytes() {
         let root = fixture_repo();
         let allowlist_path = root.path().join("distribution-allowlist.json");
-        let allowlist = DistributionAllowlist {
-            version: 1,
-            skills: vec![AllowedSkill {
-                id: "sample-skill".to_owned(),
-                resources: vec!["documents/guide.md".to_owned()],
-            }],
-        };
+        let allowlist = allowlist_for("sample-skill", &["documents/guide.md"]);
         fs::write(&allowlist_path, serde_json::to_vec(&allowlist).unwrap()).unwrap();
         let state = Arc::new(
             SharedState::load(root.path(), "refs/heads/main", &allowlist_path, 3600).unwrap(),
         );
         let snapshot = state.snapshot(None, None).unwrap();
-        let uri = format!(
-            "agentcanon://{}/skill/sample-skill",
-            snapshot.snapshot_revision
-        );
+        let uri = format!("agentcanon://{}/skill/sample-skill", snapshot.snapshot_revision);
         let server = SkillMcpServer::new(state.clone());
         let service = StreamableHttpService::new(
             move || Ok(server.clone()),
@@ -891,14 +805,21 @@ mod tests {
         let read_text = result["result"]["contents"][0]["text"].as_str().unwrap();
         let canonical = snapshot.document("skill/sample-skill").unwrap().bytes();
         assert_eq!(read_text.as_bytes(), canonical);
-        assert_eq!(
-            result["result"]["contents"][0]["_meta"]["sourceRevision"],
-            snapshot.revision
-        );
+        assert_eq!(result["result"]["contents"][0]["_meta"]["sourceRevision"], snapshot.revision);
         assert_eq!(
             result["result"]["contents"][0]["_meta"]["snapshotRevision"],
             snapshot.snapshot_revision
         );
+    }
+
+    fn allowlist_for(skill_id: &str, resources: &[&str]) -> DistributionAllowlist {
+        DistributionAllowlist {
+            version: 1,
+            skills: vec![AllowedSkill {
+                id: skill_id.to_owned(),
+                resources: resources.iter().map(|path| (*path).to_owned()).collect(),
+            }],
+        }
     }
 
     fn fixture_repo() -> tempfile::TempDir {
@@ -920,11 +841,7 @@ mod tests {
             "# Sample Skill\n\nSee [the guide](../../documents/guide.md).\n日本語の本文。\n",
         )
         .unwrap();
-        fs::write(
-            root.path().join("documents/guide.md"),
-            "日本語の参考資料。\n",
-        )
-        .unwrap();
+        fs::write(root.path().join("documents/guide.md"), "日本語の参考資料。\n").unwrap();
         fs::write(
             root.path().join("agents/skills/other-skill.md"),
             "# Other Skill\n\nNo supporting resource.\n",
@@ -932,8 +849,13 @@ mod tests {
         .unwrap();
         run_git(root.path(), &["init", "--initial-branch=main"]);
         run_git(root.path(), &["add", "agents", "documents"]);
+        commit_fixture(root.path(), "fixture");
+        root
+    }
+
+    fn commit_fixture(root: &Path, message: &str) {
         run_git(
-            root.path(),
+            root,
             &[
                 "-c",
                 "user.name=AgentCanon test",
@@ -941,19 +863,13 @@ mod tests {
                 "user.email=agent-canon-test@example.invalid",
                 "commit",
                 "-m",
-                "fixture",
+                message,
             ],
         );
-        root
     }
 
     fn run_git(root: &Path, args: &[&str]) {
-        let output = Command::new("git")
-            .arg("-C")
-            .arg(root)
-            .args(args)
-            .output()
-            .unwrap();
+        let output = Command::new("git").arg("-C").arg(root).args(args).output().unwrap();
         assert!(
             output.status.success(),
             "git {args:?} failed: {}",

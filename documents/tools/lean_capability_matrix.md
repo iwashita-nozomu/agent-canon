@@ -27,7 +27,7 @@ axioms, or an equivalent proof escape hatch.
 [`lean-proof`](https://github.com/leanprover/skills/tree/main/skills/lean-proof)、
 環境セットアップは必要に応じて公式
 [`lean-setup`](https://github.com/leanprover/skills/tree/main/skills/lean-setup) を使います。
-[導入手順](../../README.md#lean-4の公式スキル任意)を参照してください。
+[導入手順](../../agents/skills/README.md#external-skill-installation-and-updates)を参照してください。
 
 実装由来の命題は、生成されたコードの等式または明示した
 `Problem + Config + ImplementedTrace` と結び付けます。証明候補は対象プロジェクトの

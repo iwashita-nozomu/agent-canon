@@ -25,10 +25,7 @@ pub(crate) struct Failure {
 }
 type Result<T> = std::result::Result<T, Failure>;
 fn fail(code: &'static str, detail: impl Into<String>) -> Failure {
-    Failure {
-        code,
-        detail: detail.into(),
-    }
+    Failure { code, detail: detail.into() }
 }
 fn io(error: impl std::fmt::Display) -> Failure {
     fail("storage_failed", error.to_string())
@@ -40,11 +37,7 @@ pub(crate) fn normalized_repository(value: &str) -> String {
     } else if value.starts_with("git@") {
         value = value.split_once(':').map_or(value, |(_, path)| path);
     }
-    value = value
-        .split(['?', '#'])
-        .next()
-        .unwrap_or(value)
-        .trim_matches('/');
+    value = value.split(['?', '#']).next().unwrap_or(value).trim_matches('/');
     let value = if CaseMapper::new().fold_string(value).ends_with(".git") {
         &value[..value.len() - 4]
     } else {
@@ -112,10 +105,7 @@ pub(crate) fn reference(value: &str, default: &str) -> Result<Reference> {
     let value = value.trim();
     let (repo, number) = if let Some(value) = value.strip_prefix("https://github.com/") {
         let (repo, number) = value.split_once("/issues/").ok_or_else(|| {
-            fail(
-                "github_issue_invalid",
-                "Issue identity must be a GitHub URL or owner/repo#number",
-            )
+            fail("github_issue_invalid", "Issue identity must be a GitHub URL or owner/repo#number")
         })?;
         (normalized_repository(repo), number)
     } else if let Some((repo, number)) = value.split_once('#') {
@@ -151,10 +141,7 @@ pub struct Issue {
 pub(crate) fn state(value: &str) -> Result<String> {
     let state = CaseMapper::new().fold_string(python_strip(value));
     if !["open", "closed"].contains(&state.as_str()) {
-        return Err(fail(
-            "issue_state_invalid",
-            "GitHub Issue state must be open or closed",
-        ));
+        return Err(fail("issue_state_invalid", "GitHub Issue state must be open or closed"));
     }
     Ok(state)
 }
@@ -190,12 +177,7 @@ fn read(reference: &Reference) -> Result<Issue> {
     ])?;
     let raw: Value = serde_json::from_str(&raw)
         .map_err(|_| fail("github_readback_invalid", "gh returned invalid Issue JSON"))?;
-    let field = |name| {
-        raw.get(name)
-            .and_then(Value::as_str)
-            .unwrap_or("")
-            .to_owned()
-    };
+    let field = |name| raw.get(name).and_then(Value::as_str).unwrap_or("").to_owned();
     Ok(Issue {
         repository: reference.repo.clone(),
         number: raw["number"]
@@ -204,16 +186,9 @@ fn read(reference: &Reference) -> Result<Issue> {
         title: field("title"),
         body: field("body"),
         state: state(&field("state")).map_err(|_| {
-            fail(
-                "github_readback_invalid",
-                "GitHub returned an unsupported Issue state",
-            )
+            fail("github_readback_invalid", "GitHub returned an unsupported Issue state")
         })?,
-        url: if field("url").is_empty() {
-            reference.url.clone()
-        } else {
-            field("url")
-        },
+        url: if field("url").is_empty() { reference.url.clone() } else { field("url") },
     })
 }
 fn sections(body: &str) -> BTreeMap<String, String> {
@@ -230,10 +205,7 @@ fn sections(body: &str) -> BTreeMap<String, String> {
             values.entry(current.clone()).or_default().push(line.into());
         }
     }
-    values
-        .into_iter()
-        .map(|(key, value)| (key, value.join("\n").trim().into()))
-        .collect()
+    values.into_iter().map(|(key, value)| (key, value.join("\n").trim().into())).collect()
 }
 fn receipt_path(repository: &str, number: &str) -> Result<PathBuf> {
     let repository = repo_path(repository)?;
@@ -241,10 +213,7 @@ fn receipt_path(repository: &str, number: &str) -> Result<PathBuf> {
         || number.starts_with('0')
         || !number.bytes().all(|value| value.is_ascii_digit())
     {
-        return Err(fail(
-            "issue_receipt_number_invalid",
-            "Issue number is invalid",
-        ));
+        return Err(fail("issue_receipt_number_invalid", "Issue number is invalid"));
     }
     Ok(PathBuf::from("feedback/issue-packets/published")
         .join(repository)
@@ -259,17 +228,13 @@ fn stage_receipt(
     let boundary =
         crate::runtime_boundary::RuntimeArtifactBoundary::for_source(source, Some(runtime), true)
             .map_err(io)?;
-    let spool = boundary
-        .ensure_directory(Path::new("spool/private-feedback"))
-        .map_err(io)?;
+    let spool = boundary.ensure_directory(Path::new("spool/private-feedback")).map_err(io)?;
     let directory =
         crate::runtime_boundary::RuntimeDirectory::open_nofollow(&spool, false).map_err(io)?;
     let source_commit = Some(checkout_head.to_owned())
         .filter(|value| valid_commit(value))
         .or_else(|| {
-            std::env::var("AGENT_CANON_SOURCE_COMMIT")
-                .ok()
-                .filter(|value| valid_commit(value))
+            std::env::var("AGENT_CANON_SOURCE_COMMIT").ok().filter(|value| valid_commit(value))
         })
         .or_else(|| {
             Command::new("git")
@@ -283,19 +248,13 @@ fn stage_receipt(
         })
         .filter(|value| valid_commit(value))
         .ok_or_else(|| {
-            fail(
-                "private-feedback-sync-request-invalid",
-                "checkout source commit is unavailable",
-            )
+            fail("private-feedback-sync-request-invalid", "checkout source commit is unavailable")
         })?;
     let request_path = Path::new("sync-request.json");
     let old = directory.read(request_path).map_err(io)?;
     if let Some(old) = old {
         let old: Value = serde_json::from_slice(&old).map_err(|_| {
-            fail(
-                "private-feedback-sync-request-invalid",
-                "sync request is invalid",
-            )
+            fail("private-feedback-sync-request-invalid", "sync request is invalid")
         })?;
         let required = BTreeSet::from([
             "schema",
@@ -308,7 +267,10 @@ fn stage_receipt(
             value.keys().map(String::as_str).collect::<BTreeSet<_>>() != required
         }) || old["schema"] != "agent-canon.private-feedback-sync-request.v1"
             || old["operation"] != "sync"
-            || !matches!(old["execution_plane"].as_str(), Some("agentcanon_tool_container" | "host_spool"))
+            || !matches!(
+                old["execution_plane"].as_str(),
+                Some("agentcanon_tool_container" | "host_spool")
+            )
             || !old["requested_at"].is_string()
             || !old["source_commit"].as_str().is_some_and(valid_commit)
         {
@@ -347,9 +309,7 @@ fn stage_receipt(
     }
     let bytes = format!("{}\n", serde_json::to_string_pretty(&payload).map_err(io)?);
     let result = (|| {
-        directory
-            .atomic_write_bytes(&path, bytes.as_bytes(), 0o600)
-            .map_err(io)?;
+        directory.atomic_write_bytes(&path, bytes.as_bytes(), 0o600).map_err(io)?;
         let read = directory.read(&path).map_err(io)?;
         if read.as_deref() != Some(bytes.as_bytes()) {
             return Err(fail(
@@ -363,9 +323,7 @@ fn stage_receipt(
         // Restore only our replacement: a concurrent writer retains its bytes.
         if directory.read(&path).map_err(io)?.as_deref() == Some(bytes.as_bytes()) {
             if let Some((prior, snapshot)) = prior {
-                directory
-                    .atomic_write_bytes(&path, &prior, snapshot.mode & 0o777)
-                    .map_err(io)?;
+                directory.atomic_write_bytes(&path, &prior, snapshot.mode & 0o777).map_err(io)?;
             } else {
                 directory.remove_file(&path).map_err(io)?;
             }
@@ -376,9 +334,7 @@ fn stage_receipt(
 }
 fn valid_commit(value: &str) -> bool {
     (40..=64).contains(&value.len())
-        && value
-            .bytes()
-            .all(|value| value.is_ascii_digit() || (b'a'..=b'f').contains(&value))
+        && value.bytes().all(|value| value.is_ascii_digit() || (b'a'..=b'f').contains(&value))
 }
 fn now() -> Result<String> {
     OffsetDateTime::now_utc().format(&Rfc3339).map_err(io)
@@ -390,20 +346,14 @@ fn configured_path(explicit: &str, variable: &str, code: &'static str) -> Result
         explicit.to_owned()
     };
     if python_strip(&configured).is_empty() {
-        return Err(fail(
-            code,
-            format!("{variable} or an explicit path is required"),
-        ));
+        return Err(fail(code, format!("{variable} or an explicit path is required")));
     }
     let expanded = crate::path_expansion::expand_user_path(Path::new(&configured)).map_err(io)?;
     crate::path_resolution::resolve_non_strict(&expanded).map_err(io)
 }
 fn log_root(explicit: &str) -> Result<PathBuf> {
     if explicit.is_empty()
-        && std::env::var("AGENT_CANON_LOG_ROOT")
-            .unwrap_or_default()
-            .trim()
-            .is_empty()
+        && std::env::var("AGENT_CANON_LOG_ROOT").unwrap_or_default().trim().is_empty()
     {
         if let Ok(parent) = std::env::var("AGENT_CANON_CONTROL_PARENT_ROOT") {
             if !parent.trim().is_empty() {
@@ -415,11 +365,7 @@ fn log_root(explicit: &str) -> Result<PathBuf> {
             }
         }
     }
-    configured_path(
-        explicit,
-        "AGENT_CANON_LOG_ROOT",
-        "private_log_root_required",
-    )
+    configured_path(explicit, "AGENT_CANON_LOG_ROOT", "private_log_root_required")
 }
 fn find_receipt(root: &Path, repository: &str, payload: &Value) -> Result<Option<Value>> {
     if !root.is_dir() {
@@ -432,20 +378,15 @@ fn find_receipt(root: &Path, repository: &str, payload: &Value) -> Result<Option
         if payload.get("handoff").is_none() {
             return Ok(None);
         }
-        directory
-            .files(Path::new("feedback/issue-packets/published"))
-            .map_err(io)?
+        directory.files(Path::new("feedback/issue-packets/published")).map_err(io)?
     } else {
         vec![receipt_path(repository, number)?]
     };
     let handoff = payload.get("handoff");
-    let mut responsibility = handoff
-        .and_then(|value| value["responsibility"].as_array())
-        .cloned()
-        .unwrap_or_default();
-    if let Some(fix) = handoff
-        .and_then(|value| value["fix"].as_str())
-        .filter(|value| !value.is_empty())
+    let mut responsibility =
+        handoff.and_then(|value| value["responsibility"].as_array()).cloned().unwrap_or_default();
+    if let Some(fix) =
+        handoff.and_then(|value| value["fix"].as_str()).filter(|value| !value.is_empty())
     {
         if !responsibility.contains(&json!(fix)) {
             responsibility.push(json!(fix));
@@ -455,9 +396,7 @@ fn find_receipt(root: &Path, repository: &str, payload: &Value) -> Result<Option
         .and_then(|value| value.get("occurrence_locations"))
         .cloned()
         .unwrap_or_else(|| json!([]));
-    let kind = handoff
-        .and_then(|value| value["source_finding_kind"].as_str())
-        .unwrap_or("");
+    let kind = handoff.and_then(|value| value["source_finding_kind"].as_str()).unwrap_or("");
     let mut matches = Vec::new();
     for candidate in candidates {
         let Some(bytes) = directory.read(&candidate).map_err(io)? else {
@@ -481,11 +420,7 @@ fn find_receipt(root: &Path, repository: &str, payload: &Value) -> Result<Option
         }
         matches.push(value);
     }
-    Ok(if matches.len() == 1 {
-        matches.pop()
-    } else {
-        None
-    })
+    Ok(if matches.len() == 1 { matches.pop() } else { None })
 }
 
 pub fn qualify_finding(record: &Value, authenticated_repository: &str) -> Value {
@@ -501,28 +436,18 @@ pub fn qualify_finding(record: &Value, authenticated_repository: &str) -> Value 
             .unwrap_or("")
             .to_owned()
     };
-    let boolean = |keys: &[&str]| {
-        keys.iter()
-            .find_map(|key| record.get(key).and_then(Value::as_bool))
-    };
+    let boolean =
+        |keys: &[&str]| keys.iter().find_map(|key| record.get(key).and_then(Value::as_bool));
     let repository = normalized_repository(&first(&["repository", "repo"]));
     let owner = first(&["owner", "owner_id"]);
     let fix = first(&["fix", "required_action", "action"]);
-    let status = CaseMapper::new()
-        .fold_string(&first(&["status", "resolution"]))
-        .replace('_', "-");
+    let status = CaseMapper::new().fold_string(&first(&["status", "resolution"])).replace('_', "-");
     let kind = CaseMapper::new()
-        .fold_string(&first(&[
-            "finding_kind",
-            "source_finding_kind",
-            "kind",
-            "category",
-        ]))
+        .fold_string(&first(&["finding_kind", "source_finding_kind", "kind", "category"]))
         .replace('_', "-");
     let mut occurrence = Vec::new();
-    let locations = record
-        .get("occurrence_locations")
-        .or_else(|| record.get("occurrence_location"));
+    let locations =
+        record.get("occurrence_locations").or_else(|| record.get("occurrence_location"));
     let values = match locations {
         Some(Value::Array(values)) => values.clone(),
         Some(Value::String(value)) => vec![json!(value)],
@@ -570,17 +495,11 @@ pub fn qualify_finding(record: &Value, authenticated_repository: &str) -> Value 
                 .collect::<Vec<_>>()
         })
         .unwrap_or_default();
-    let source = record
-        .get("responsibility")
-        .filter(|value| value.is_object())
-        .unwrap_or(record);
+    let source = record.get("responsibility").filter(|value| value.is_object()).unwrap_or(record);
     let mut responsibility = Vec::new();
     for key in ["owner", "decision", "mechanism", "validation", "completion"] {
-        if let Some(value) = source
-            .get(key)
-            .and_then(Value::as_str)
-            .map(str::trim)
-            .filter(|value| !value.is_empty())
+        if let Some(value) =
+            source.get(key).and_then(Value::as_str).map(str::trim).filter(|value| !value.is_empty())
         {
             if !responsibility.contains(&value.to_owned()) {
                 responsibility.push(value.to_owned());
@@ -589,24 +508,12 @@ pub fn qualify_finding(record: &Value, authenticated_repository: &str) -> Value 
     }
     let (classification, reason) = if boolean(&["actionable"]) == Some(false) {
         ("no-action", "not-actionable")
-    } else if [
-        "count",
-        "raw-count",
-        "status",
-        "one-off",
-        "selection",
-        "selection-miss",
-    ]
-    .contains(&kind.as_str())
+    } else if ["count", "raw-count", "status", "one-off", "selection", "selection-miss"]
+        .contains(&kind.as_str())
     {
         ("no-action", "non-durable-finding-kind")
-    } else if [
-        "resolved",
-        "closed",
-        "current-scope-resolved",
-        "current-scope-closed",
-    ]
-    .contains(&status.as_str())
+    } else if ["resolved", "closed", "current-scope-resolved", "current-scope-closed"]
+        .contains(&status.as_str())
         || boolean(&["current_scope_resolved", "closed_by_active_repair"]) == Some(true)
     {
         ("no-action", "current-scope-resolved")
@@ -620,12 +527,8 @@ pub fn qualify_finding(record: &Value, authenticated_repository: &str) -> Value 
         ("handoff", "owner-unresolved")
     } else if fix.is_empty() {
         ("handoff", "fix-unresolved")
-    } else if boolean(&[
-        "durable_follow_up",
-        "needs_durable_follow_up",
-        "recurrent",
-        "repeatable",
-    ]) == Some(false)
+    } else if boolean(&["durable_follow_up", "needs_durable_follow_up", "recurrent", "repeatable"])
+        == Some(false)
     {
         ("no-action", "durable-follow-up-not-established")
     } else {
@@ -640,38 +543,24 @@ fn read_private_body(path: &Path, digest: &str) -> Result<String> {
     } else {
         std::env::current_dir().map_err(io)?.join(path)
     };
-    let parent = path.parent().ok_or_else(|| {
-        fail(
-            "body_locator_missing",
-            "private body locator is unavailable",
-        )
-    })?;
+    let parent = path
+        .parent()
+        .ok_or_else(|| fail("body_locator_missing", "private body locator is unavailable"))?;
     let directory =
         crate::runtime_boundary::RuntimeDirectory::open_nofollow(parent, false).map_err(io)?;
     let bytes = directory
         .read(Path::new(path.file_name().unwrap_or_default()))
         .map_err(io)?
-        .ok_or_else(|| {
-            fail(
-                "body_locator_missing",
-                "private body locator is unavailable",
-            )
-        })?;
+        .ok_or_else(|| fail("body_locator_missing", "private body locator is unavailable"))?;
     if format!("sha256:{:x}", Sha256::digest(&bytes)) != digest {
-        return Err(fail(
-            "body_digest_mismatch",
-            "private body digest does not match packet",
-        ));
+        return Err(fail("body_digest_mismatch", "private body digest does not match packet"));
     }
     String::from_utf8(bytes).map_err(io)
 }
 
 fn packet_responsibility(payload: &Value) -> Vec<Value> {
     let handoff = &payload["handoff"];
-    let mut values = handoff["responsibility"]
-        .as_array()
-        .cloned()
-        .unwrap_or_default();
+    let mut values = handoff["responsibility"].as_array().cloned().unwrap_or_default();
     if let Some(fix) = handoff["fix"].as_str().filter(|fix| !fix.is_empty()) {
         if !values.contains(&json!(fix)) {
             values.push(json!(fix));
@@ -682,25 +571,14 @@ fn packet_responsibility(payload: &Value) -> Vec<Value> {
 
 fn cohesive_issue(record: &Issue, handoff: &Value) -> bool {
     let clauses = sections(&record.body);
-    if ![
-        "problem",
-        "required_action",
-        "done",
-        "close_condition",
-        "finding",
-    ]
-    .iter()
-    .any(|key| clauses.get(*key).is_some_and(|value| !value.is_empty()))
+    if !["problem", "required_action", "done", "close_condition", "finding"]
+        .iter()
+        .any(|key| clauses.get(*key).is_some_and(|value| !value.is_empty()))
     {
         return false;
     }
     let fold = |value: &str| CaseMapper::new().fold_string(value);
-    let boundary = fold(
-        clauses
-            .get("responsibility_boundary")
-            .map(String::as_str)
-            .unwrap_or(""),
-    );
+    let boundary = fold(clauses.get("responsibility_boundary").map(String::as_str).unwrap_or(""));
     let terms = handoff["responsibility"]
         .as_array()
         .filter(|terms| !terms.is_empty())
@@ -714,17 +592,9 @@ fn cohesive_issue(record: &Issue, handoff: &Value) -> bool {
         return false;
     }
     let fix = fold(handoff["fix"].as_str().unwrap_or(""));
-    [
-        "required_fix",
-        "required_action",
-        "required_investigation_or_fix",
-    ]
-    .iter()
-    .any(|key| {
-        clauses
-            .get(*key)
-            .is_some_and(|value| fold(value).contains(&fix))
-    })
+    ["required_fix", "required_action", "required_investigation_or_fix"]
+        .iter()
+        .any(|key| clauses.get(*key).is_some_and(|value| fold(value).contains(&fix)))
 }
 
 /// Stage receipts directly into the caller-owned private host spool.
@@ -750,20 +620,22 @@ impl HostReceiptStager {
                 "receipt staging checkout commit is unavailable",
             ));
         }
-        Ok(Self {
-            runtime: runtime.to_owned(),
-            checkout,
-            checkout_head: head,
-        })
+        Ok(Self { runtime: runtime.to_owned(), checkout, checkout_head: head })
     }
 
     fn execute(&self, payload: Option<&Value>) -> Result<()> {
         stage_receipt(&self.runtime, &self.checkout, payload, &self.checkout_head)
             .map(|_| ())
-            .map_err(|_| fail(
-                if payload.is_some() { "issue_receipt_write_failed" } else { "issue_receipt_route_unavailable" },
-                "private host receipt staging failed",
-            ))
+            .map_err(|_| {
+                fail(
+                    if payload.is_some() {
+                        "issue_receipt_write_failed"
+                    } else {
+                        "issue_receipt_route_unavailable"
+                    },
+                    "private host receipt staging failed",
+                )
+            })
     }
 }
 
@@ -808,10 +680,7 @@ fn sync_packets(log: &Path, runtime: &Path, source: &Path, requested_repo: &str)
         let payload: Value = serde_json::from_slice(&bytes)
             .map_err(|_| fail("packet_invalid", "pending packet is not valid JSON"))?;
         if payload["schema"] != PACKET || payload["status"] != "pending" {
-            return Err(fail(
-                "packet_invalid",
-                "pending packet schema/status is invalid",
-            ));
+            return Err(fail("packet_invalid", "pending packet schema/status is invalid"));
         }
         let packet_repository = payload["repository"]
             .as_str()
@@ -823,11 +692,8 @@ fn sync_packets(log: &Path, runtime: &Path, source: &Path, requested_repo: &str)
         }
     }
     let mut urls = Vec::new();
-    let stager = if packets.is_empty() {
-        None
-    } else {
-        Some(HostReceiptStager::new(runtime, source)?)
-    };
+    let stager =
+        if packets.is_empty() { None } else { Some(HostReceiptStager::new(runtime, source)?) };
     for (path, payload) in packets {
         if payload["route"] == "issue-worker" {
             if let Some(handoff) = payload.get("handoff").filter(|value| value.is_object()) {
@@ -843,33 +709,22 @@ fn sync_packets(log: &Path, runtime: &Path, source: &Path, requested_repo: &str)
                 }
             }
         }
-        let body_path = Path::new(payload["body_locator"].as_str().ok_or_else(|| {
-            fail(
-                "body_locator_missing",
-                "private body locator is unavailable",
-            )
-        })?);
+        let body_path =
+            Path::new(payload["body_locator"].as_str().ok_or_else(|| {
+                fail("body_locator_missing", "private body locator is unavailable")
+            })?);
         let body = read_private_body(body_path, payload["body_digest"].as_str().unwrap_or(""))?;
         stager
             .as_ref()
             .ok_or_else(|| {
-                fail(
-                    "issue_receipt_route_unavailable",
-                    "receipt stager is unavailable",
-                )
+                fail("issue_receipt_route_unavailable", "receipt stager is unavailable")
             })?
             .execute(None)?;
-        let existing = find_receipt(
-            &runtime.join("spool/private-feedback"),
-            &repository,
-            &payload,
-        )?
-        .or(find_receipt(log, &repository, &payload)?);
+        let existing =
+            find_receipt(&runtime.join("spool/private-feedback"), &repository, &payload)?
+                .or(find_receipt(log, &repository, &payload)?);
         if let Some(existing) = existing {
-            let record = read(&reference(
-                existing["url"].as_str().unwrap_or(""),
-                &repository,
-            )?)?;
+            let record = read(&reference(existing["url"].as_str().unwrap_or(""), &repository)?)?;
             log_directory.remove_file(&path).map_err(io)?;
             urls.push(record.url);
             continue;
@@ -914,16 +769,10 @@ fn sync_packets(log: &Path, runtime: &Path, source: &Path, requested_repo: &str)
                 "number,title,body,state,url".into(),
             ])?;
             let raw: Value = serde_json::from_str(&raw).map_err(|_| {
-                fail(
-                    "github_readback_invalid",
-                    "gh returned invalid Issue search JSON",
-                )
+                fail("github_readback_invalid", "gh returned invalid Issue search JSON")
             })?;
             let candidates = raw.as_array().ok_or_else(|| {
-                fail(
-                    "github_readback_invalid",
-                    "gh Issue search did not return a list",
-                )
+                fail("github_readback_invalid", "gh Issue search did not return a list")
             })?;
             let mut exact = Vec::new();
             for candidate in candidates {
@@ -998,10 +847,7 @@ fn sync_packets(log: &Path, runtime: &Path, source: &Path, requested_repo: &str)
             action = "reopen";
         }
         let receipt = json!({"repository":record.repository,"number":record.number,"url":record.url,"state":record.state,"action":action,"responsibility":packet_responsibility(&payload),"occurrence_locations":payload.get("handoff").and_then(|value|value.get("occurrence_locations")).cloned().unwrap_or_else(||json!([])),"source_finding_kind":payload.get("handoff").and_then(|value|value["source_finding_kind"].as_str()).or_else(||payload["source_finding_kind"].as_str()).unwrap_or(""),"timestamp":now()?});
-        stager
-            .as_ref()
-            .expect("nonempty packet queue has a stager")
-            .execute(Some(&receipt))?;
+        stager.as_ref().expect("nonempty packet queue has a stager").execute(Some(&receipt))?;
         urls.push(record.url);
         log_directory.remove_file(&path).map_err(io)?;
     }
@@ -1024,43 +870,23 @@ fn validate_receipt(value: &Value) -> Result<()> {
         "source_finding_kind",
         "timestamp",
     ]);
-    let object = value.as_object().ok_or_else(|| {
-        fail(
-            "issue_receipt_invalid",
-            "publication receipt fields are invalid",
-        )
-    })?;
+    let object = value
+        .as_object()
+        .ok_or_else(|| fail("issue_receipt_invalid", "publication receipt fields are invalid"))?;
     if object.keys().map(String::as_str).collect::<BTreeSet<_>>() != fields {
-        return Err(fail(
-            "issue_receipt_invalid",
-            "publication receipt fields are invalid",
-        ));
+        return Err(fail("issue_receipt_invalid", "publication receipt fields are invalid"));
     }
-    for key in [
-        "repository",
-        "number",
-        "url",
-        "state",
-        "action",
-        "source_finding_kind",
-        "timestamp",
-    ] {
+    for key in
+        ["repository", "number", "url", "state", "action", "source_finding_kind", "timestamp"]
+    {
         if !value[key].is_string() {
-            return Err(fail(
-                "issue_receipt_invalid",
-                "publication receipt values are invalid",
-            ));
+            return Err(fail("issue_receipt_invalid", "publication receipt values are invalid"));
         }
     }
     for key in ["responsibility", "occurrence_locations"] {
-        if value[key]
-            .as_array()
-            .is_none_or(|values| values.iter().any(|value| !value.is_string()))
+        if value[key].as_array().is_none_or(|values| values.iter().any(|value| !value.is_string()))
         {
-            return Err(fail(
-                "issue_receipt_invalid",
-                "publication receipt values are invalid",
-            ));
+            return Err(fail("issue_receipt_invalid", "publication receipt values are invalid"));
         }
     }
     if !["create", "update", "reopen", "reorganize", "noop"]
@@ -1115,18 +941,13 @@ pub fn run(args: &[String]) -> i32 {
         "--record-publication-receipt",
         "--help",
     ];
-    let options = names
-        .iter()
-        .chain(flag_names.iter())
-        .map(|name| (*name, *name))
-        .collect::<Vec<_>>();
+    let options =
+        names.iter().chain(flag_names.iter()).map(|name| (*name, *name)).collect::<Vec<_>>();
     let mut index = 0;
     while index < args.len() {
         let (raw, inline) = args[index]
             .split_once('=')
-            .map_or((args[index].as_str(), None), |(name, value)| {
-                (name, Some(value))
-            });
+            .map_or((args[index].as_str(), None), |(name, value)| (name, Some(value)));
         let name = if raw == "-h" {
             "--help"
         } else if options.iter().any(|(name, _)| *name == raw) {
@@ -1145,7 +966,7 @@ pub fn run(args: &[String]) -> i32 {
             return 0;
         }
         if [
-                "--sync-pending",
+            "--sync-pending",
             "--receipt-preflight",
             "--stage-publication-receipt",
             "--record-publication-receipt",
@@ -1172,18 +993,11 @@ pub fn run(args: &[String]) -> i32 {
             eprintln!("{USAGE}");
             return 2;
         }
-        values
-            .entry(name.into())
-            .or_default()
-            .push(value.to_owned());
+        values.entry(name.into()).or_default().push(value.to_owned());
         index += if inline.is_some() { 1 } else { 2 };
     }
     let get = |name: &str| {
-        values
-            .get(name)
-            .and_then(|values| values.last())
-            .map(String::as_str)
-            .unwrap_or("")
+        values.get(name).and_then(|values| values.last()).map(String::as_str).unwrap_or("")
     };
     let result = (|| -> Result<Value> {
         if flags.contains("--receipt-preflight")
@@ -1239,16 +1053,7 @@ pub fn run(args: &[String]) -> i32 {
                         .bytes()
                         .all(|value| value.is_ascii_digit() || (b'a'..=b'f').contains(&value))
             }) {
-                return Err(fail(
-                    "body_digest_invalid",
-                    "body digest must be sha256:<64 hex>",
-                ));
-            }
-            if get("--body-locator").is_empty() {
-                return Err(fail(
-                    "body_locator_invalid",
-                    "private body locator is required",
-                ));
+                return Err(fail("body_digest_invalid", "body digest must be sha256:<64 hex>"));
             }
             let root = log_root(get("--log-root"))?;
             let directory = crate::runtime_boundary::RuntimeDirectory::open_nofollow(&root, true)
@@ -1261,11 +1066,7 @@ pub fn run(args: &[String]) -> i32 {
                 .chars()
                 .take(80)
                 .collect::<String>();
-            let slug = if slug.is_empty() {
-                "issue".to_owned()
-            } else {
-                slug
-            };
+            let slug = if slug.is_empty() { "issue".to_owned() } else { slug };
             let path = PathBuf::from("feedback/issue-packets/pending").join(format!(
                 "{}-{}.json",
                 slug,
@@ -1281,9 +1082,7 @@ pub fn run(args: &[String]) -> i32 {
                     ));
                 }
             } else {
-                directory
-                    .write_once(&path, encoded.as_bytes())
-                    .map_err(io)?;
+                directory.write_once(&path, encoded.as_bytes()).map_err(io)?;
             }
             return Ok(
                 json!({"schema":PACKET,"status":"pending","packet":root.join(path),"repository":get("--repo"),"title":title}),
@@ -1333,10 +1132,7 @@ pub fn run(args: &[String]) -> i32 {
             i32::from(report["status"] == "fail")
         }
         Err(error) => {
-            eprintln!(
-                "{}",
-                json!({"status":"error","code":error.code,"detail":error.detail})
-            );
+            eprintln!("{}", json!({"status":"error","code":error.code,"detail":error.detail}));
             2
         }
     }

@@ -22,11 +22,10 @@ upstream design ../README.md notes lifecycle index
 
 ## 典型トピック
 
-- [experiment_directory_planning.md](./experiment_directory_planning.md)
-- [experiment_operations.md](./experiment_operations.md)
+- [実験の配置と実行](../../design/experiment-topic-template.md)
 - [benchmark_vs_experiment.md](./benchmark_vs_experiment.md)
 - [path_resolution.md](./path_resolution.md)
-- [pyright_operations.md](./pyright_operations.md)
+- [Python の型検査](../../conventions/coding-conventions-python.md#型検査)
 - [coding_decision_methods.md](./coding_decision_methods.md)
 - [literature_intake.md](./literature_intake.md)
 - [git_mirroring.md](./git_mirroring.md)

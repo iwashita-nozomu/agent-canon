@@ -21,16 +21,32 @@ Use local instructions and reuse verified facts.
 
 <!-- common-start -->
 - Before inspection, name only what you are checking, preserving the user's scope and uncertainty. Ground any diagnosis, choice of approach or proposed change in findings.
-- 着手・再開・評価時は、README（またはそこが指す正本）でリポジトリ本来の目的と核となるアイデアを確認し、設計・実装・評価を照らし合わせる。未記載ならユーザーが明示した内容を記す。暫定的な手段や実験指標で目的を置き換えない。InitialWorkflow.md は初回の具体作業にだけ用い、恒久的な説明や通常運用の正本と混同しない。
-- Work back from the full goal. Break it into the properties that must hold and trace their dependencies through actual inputs and consumers. Respect scope and preserve user work.
-- After diagnosis, derive the simplest solution from the goal and constraints. Separate independent inputs from derived quantities. Compute derived values from their source when needed and remove duplicate state and synchronization. Keep a correction, cache, branch or extra experiment only if a specific requirement would otherwise fail. Explain the choice before editing.
+- リポジトリの恒久的な目的・中心となるアイデアは README またはその参照先に従う。未記載ならユーザーが明示した内容を記す。InitialWorkflow.md は初回の具体作業だけを記す。
+- 依頼の目的から逆算し、対象全体を扱う。手段に由来する制約は見直す。
+- Preserve user work. Explain the simplest complete design and its reason before editing. Migrate affected callers and retire obsolete paths.
+- For inconsistent state, start from independent data and derive results when read. Remove redundant updates wherever this satisfies the actual read and write workload.
 - Before a repository change or resumption, identify the checkout and apply its branch rules. Read-only and Issue-only work needs no branch.
 - Use configured tools and transports. Protect credentials; never invent permission or add credentials to bypass authorization.
 - 入力契約、メモリ安全性、有効な挙動を維持する。合意した目的・アイデア・モデル・保証・受入基準の変更はユーザーとの合意に基づき、正本へ反映する。
-- Treat plans as provisional. Use results, setbacks and new instructions to reassess what remains. Drop obsolete steps and reuse valid work. Revisit the method when a premise changes or the goal remains unverified, even if a local metric improves.
-- Match skills to the work as it unfolds. When you discover a new task or domain, open its installed SKILL.md and the relevant procedure before acting. Reuse guidance already in context. Adapt the steps to the goal, explicit instructions, safety and real dependencies.
+- Reassess the plan as the evidence or request changes. If the goal remains unmet, revisit the approach. Use the installed skill for the work at hand.
 - Use the same coding conventions for implementation and review. For C++, read coding-conventions-cpp.md via code-decomposition or change-review. Resolve links relative to the file containing them.
-- Verify through the normal entry point or appropriate derivation. Report only evidenced results and remaining gaps.
+- 依頼された検証を行う。追加で確かめるのは、既存の結果や論証で決まらず、正しさや安全性を左右する点だけ。
+
+案件の照会や判断では、ユーザーが指定した資料を開く。指定がなければ作業ディレクトリの README と関連データから調べ、根拠が不足する点だけ探索を広げる。
+
+定義から決まる量をたどり、前提を組み合わせて問われた性質を直接導く。見立てには最も裏付けのある説明を示す。
+
+## Mathematical questions
+
+Read the installed `computational-optimization/SKILL.md` with the definitions, including for short questions about equalities. Show the calculation before judging the claim. When a bound compares a candidate with an optimum, derive when equality is forced, for example by expanding squared error around a projection. For a counterexample, start from a valid instance and show what can change while all the premises still hold.
+
+## Final answer
+
+Write natural prose without headings or labels. Start with the evidence itself. Omit an opening yes/no or summary verdict. Use this flow in the user's language:
+
+〈答えを左右する事実、修正なら元の挙動〉。〈そこから何が導けるかとその理由〉。〈問いへの答え〉。
+
+Keep the reply consistent with the completed derivation. Leave out unused criteria and superseded conclusions. For a lookup, give the requested facts once.
 <!-- common-end -->
 
 ## Runtime Owner Map
@@ -43,4 +59,4 @@ Use the relevant procedure. Delegate on request or when separable work/independe
 
 ## Validation Routing
 
-Use the smallest decisive check in the configured environment/formatter. Report the result, evidence and unresolved conditions.
+Use the checks that establish the requested outcome in the configured environment.

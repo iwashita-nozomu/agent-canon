@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import os
-import shutil
-import subprocess
 import tempfile
 from pathlib import Path
 from typing import Iterator
@@ -21,66 +19,6 @@ def pytest_configure(config: pytest.Config) -> None:
     root.mkdir(parents=True, exist_ok=True)
     root.chmod(0o700)
     tempfile.tempdir = str(root)
-
-
-def create_source_checkout(source: Path) -> Path:
-    """Create a writable native-Git source checkout for a test owner."""
-    repository = Path(__file__).resolve().parents[2]
-    source.mkdir()
-    for entry in repository.iterdir():
-        if entry.name in {
-            ".git",
-            ".runtime",
-            ".ruff_cache",
-            ".pytest_cache",
-            "target",
-            "__pycache__",
-        }:
-            continue
-        destination = source / entry.name
-        if entry.name == ".codex":
-            shutil.copytree(entry, destination, symlinks=True)
-        elif entry.is_dir():
-            shutil.copytree(entry, destination, symlinks=True)
-        else:
-            shutil.copy2(entry, destination)
-    subprocess.run(["git", "init", "-q", "-b", "main", str(source)], check=True)
-    for key, value in (
-        ("user.name", "AgentCanon Bootstrap Fixture"),
-        ("user.email", "agent-canon-bootstrap@example.invalid"),
-    ):
-        subprocess.run(["git", "-C", str(source), "config", key, value], check=True)
-    subprocess.run(["git", "-C", str(source), "add", "-A"], check=True)
-    subprocess.run(["git", "-C", str(source), "commit", "-qm", "fixture"], check=True)
-    subprocess.run(
-        [
-            "git",
-            "-C",
-            str(source),
-            "remote",
-            "add",
-            "origin",
-            "git@github.com:iwashita-nozomu/agent-canon.git",
-        ],
-        check=True,
-    )
-    return source
-
-
-def materialize_source_fixture(tmp_path: Path) -> Path:
-    """Build a writable source view while leaving the checkout source untouched.
-
-    Lifecycle tests intentionally exercise source-adjacent ``.runtime`` and
-    managed Codex surfaces.  A view with symlinked source directories would
-    still route those writes into the checkout, so ``.codex`` is copied while
-    immutable source directories remain linked for speed.  The fixture root
-    itself is test-owned and its ``.runtime`` is always newly created by the
-    lifecycle owner.
-    """
-    source = tmp_path / "agent-canon-source"
-    if source.exists():
-        return source
-    return create_source_checkout(source)
 
 
 @pytest.fixture(scope="session")

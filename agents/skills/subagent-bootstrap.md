@@ -16,11 +16,7 @@ downstream design ../../.codex/personal/skills/subagent-bootstrap/SKILL.md runti
 
 ## Launch and Handoff
 
-Use [delegation selection](agent-orchestration.md#delegation-selection)
-and the [configured roles](../canonical/CODEX_SUBAGENTS.md).
-Pass the [assignment](../COMMUNICATION_PROTOCOL.md#handoff-packet) through
-native collaboration. Identify the role, source, existing work and remaining
-question. Keep publication, merge and release decisions with the parent.
+Choose [when to delegate](agent-orchestration.md#delegation-selection) and a [role](../canonical/CODEX_SUBAGENTS.md). Share the [assignment](../COMMUNICATION_PROTOCOL.md#handoff-packet) through native collaboration. The parent retains publication and integration decisions.
 
 ### Luna
 
@@ -30,15 +26,8 @@ child's runtime metadata.
 
 ## Reuse and Parallel Work
 
-Continue with the same agent while its responsibility, context, authority
-and validation still fit. Send the change since the last handoff.
-Use a fresh agent for independent review or
-incompatible assignments. Give concurrent writers separate checkouts and
-disjoint paths. Serialize edits in a shared checkout.
+Reuse the agent with the relevant context. For independent review use a fresh agent. Separate concurrent writers by checkout and path.
 
 ## Subagent Return Investigation
 
-Verify the returned work against the assignment. When a child is still active,
-continue independent work and wait for completion. If it repeats an unchanged
-attempt, pass the missing evidence or change the approach. Preserve its work
-and settle write ownership before taking over.
+Check returned work against the request. If work stalls, share new evidence and settle write ownership before taking over.

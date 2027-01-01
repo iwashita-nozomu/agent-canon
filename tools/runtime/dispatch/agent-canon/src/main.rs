@@ -14,7 +14,6 @@
 // downstream implementation graph_client.rs exposes the in-process typed graph client API and native consumer CLI
 // downstream implementation source_dependency_graph.rs exports tracked-source facts and source target resolution
 // upstream implementation lib.rs exposes shared user-home path expansion
-// downstream implementation python_cli_options.rs resolves unique argparse-compatible option prefixes
 // downstream implementation semantic_responsibility.rs validates contract schemas, identities, and references
 // downstream implementation responsibility_scope.rs validates tracked-path owner coverage and planned path owners
 // downstream implementation python_cli_integer.rs shares Python-compatible CLI integer parsing
@@ -29,16 +28,14 @@ mod config;
 mod dependency_headers;
 mod dependency_manifest;
 pub mod graph_client;
-mod python_cli_options;
 mod responsibility_scope;
-mod runtime_log_archive;
 mod semantic_responsibility;
 mod skill_projection_registry;
 pub mod source_dependency_graph;
 
 use agent_canon::{
-    catalog, codex_runtime_summary, entrypoint_composer, open_ontology,
-    native_release, template_bundle,
+    catalog, codex_runtime_summary, entrypoint_composer, native_release, open_ontology,
+    runtime_log_archive, template_bundle,
 };
 use std::env;
 
@@ -81,147 +78,73 @@ Options:
   --version      Print version";
 
 fn main() {
-    let args: Vec<String> = env::args().collect();
-
-    if args.len() == 1 || (args.len() == 2 && matches!(args[1].as_str(), "-h" | "--help" | "help"))
+    let argv: Vec<_> = env::args().skip(1).collect();
+    if argv.is_empty() || (argv.len() == 1 && matches!(argv[0].as_str(), "-h" | "--help" | "help"))
     {
         println!("{HELP}");
         return;
     }
 
-    if args.len() >= 2 && (args[1] == "--version" || args[1] == "version") {
-        println!(
-            "agent-canon {}",
-            option_env!("AGENT_CANON_RELEASE_VERSION").unwrap_or(env!("CARGO_PKG_VERSION"))
-        );
-        return;
-    }
-
-    if args.len() >= 2 && args[1] == "compose-consumer-entrypoint" {
-        std::process::exit(entrypoint_composer::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == "template-bundle" {
-        std::process::exit(template_bundle::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == "native-release" {
-        std::process::exit(native_release::run(&args[2..]));
-    }
-
-
-    if args.len() >= 2 && args[1] == "runtime-log-archive-git" {
-        std::process::exit(runtime_log_archive::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == agent_canon::eval_accumulation_check::SELECTOR {
-        std::process::exit(agent_canon::eval_accumulation_check::run_cli(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == "export-codex-runtime-summary" {
-        std::process::exit(codex_runtime_summary::run(&args[2..]));
-    }
-
-
-    if args.len() >= 2 && args[1] == "issue-sync" {
-        std::process::exit(agent_canon::issue_sync::run(&args[2..]));
-    }
-    if args.len() >= 2 && args[1] == "tool-catalog" {
-        std::process::exit(catalog::tool_catalog::run(&args[2..]));
-    }
-    if args.len() >= 2 && args[1] == "save-experiment-result-annex" {
-        std::process::exit(agent_canon::annex_retention::run(&args[2..]));
-    }
-    if args.len() >= 2 && args[1] == "skill-shim-materializer" {
-        std::process::exit(catalog::skill_materialization::run(&args[2..]));
-    }
-    if args.len() >= 2 && args[1] == "update-latest-result" {
-        std::process::exit(agent_canon::latest_result::run(&args[2..]));
-    }
-    if args.len() >= 2 && args[1] == "skill-dependency-map" {
-        std::process::exit(catalog::skill_dependency_graph::run_graph_cli(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == "capability-route" {
-        std::process::exit(catalog::skill_routes::run_capability_route(&args[2..]));
-    }
-    if args.len() >= 2 && args[1] == "route" {
-        std::process::exit(catalog::skill_routes::run_task_route(&args[2..]));
-    }
-
-
-    if args.len() >= 2 && args[1] == semantic_responsibility::SELECTOR {
-        std::process::exit(semantic_responsibility::run(&args[2..]));
-    }
-
-    if args.get(1).is_some_and(|arg| arg == "formal-proof") {
-        match args.get(2).map(String::as_str) {
-            Some("ontology") => std::process::exit(open_ontology::run(&args[3..])),
-            None => std::process::exit(open_ontology::run(&[])),
-            Some("-h" | "--help" | "help") if args.len() == 3 => {
-                std::process::exit(open_ontology::run(&args[2..]))
-            }
-            _ => {
-                eprintln!("usage: agent-canon formal-proof ontology <prepare|verify|preview> [options]");
-                std::process::exit(2);
+    let args = &argv[1..];
+    let status = match argv[0].as_str() {
+        "--version" | "version" => {
+            let version =
+                option_env!("AGENT_CANON_RELEASE_VERSION").unwrap_or(env!("CARGO_PKG_VERSION"));
+            println!("agent-canon {version}");
+            return;
+        }
+        "compose-consumer-entrypoint" => entrypoint_composer::run(args),
+        "template-bundle" => template_bundle::run(args),
+        "native-release" => native_release::run(args),
+        "runtime-log-archive-git" => runtime_log_archive::run(args),
+        agent_canon::eval_accumulation_check::SELECTOR => {
+            agent_canon::eval_accumulation_check::run_cli(args)
+        }
+        "export-codex-runtime-summary" => codex_runtime_summary::run(args),
+        "issue-sync" => agent_canon::issue_sync::run(args),
+        "tool-catalog" => catalog::tool_catalog::run(args),
+        "save-experiment-result-annex" => agent_canon::annex_retention::run(args),
+        "skill-shim-materializer" => catalog::skill_materialization::run(args),
+        "update-latest-result" => agent_canon::latest_result::run(args),
+        "skill-dependency-map" => catalog::skill_dependency_graph::run_graph_cli(args),
+        "capability-route" => catalog::skill_routes::run_capability_route(args),
+        "route" => catalog::skill_routes::run_task_route(args),
+        semantic_responsibility::SELECTOR => semantic_responsibility::run(args),
+        "check-proof-trace-alignment" => agent_canon::check_proof_trace_alignment::run(args),
+        "repo-structure-contract" => agent_canon::repo_structure_contract::run(args),
+        agent_canon::codex_agent_role_eval::SELECTOR => {
+            agent_canon::codex_agent_role_eval::run(args)
+        }
+        "check-dependency-headers" => dependency_headers::run(args),
+        responsibility_scope::SELECTOR => responsibility_scope::run(args),
+        "docs" => agent_canon::docs::run(args),
+        "codex-config" => config::run(args),
+        "graph-client" => graph_client::run(args),
+        "source-dependency-graph" => source_dependency_graph::run(args),
+        agent_canon::historical_skill_usage::SELECTOR => {
+            agent_canon::historical_skill_usage::run(args)
+        }
+        "runtime-paths" => agent_canon::runtime_paths::run(args),
+        "artifact-identity" => agent_canon::artifacts::artifact_identity::run(args),
+        "knowledge" | "k" | "feedback" | "f" => agent_canon::private_feedback::run(&argv),
+        "formal-proof" => {
+            match args.first().map(String::as_str) {
+                Some("ontology") => open_ontology::run(&args[1..]),
+                None => open_ontology::run(args),
+                Some("-h" | "--help" | "help") if args.len() == 1 => open_ontology::run(args),
+                _ => {
+                    eprintln!("usage: agent-canon formal-proof ontology <prepare|verify|preview> [options]");
+                    2
+                }
             }
         }
-    }
-
-    if args.len() >= 2 && args[1] == "check-proof-trace-alignment" {
-        std::process::exit(agent_canon::check_proof_trace_alignment::run(&args[2..]));
-    }
-    if args.len() >= 2 && args[1] == "repo-structure-contract" {
-        std::process::exit(agent_canon::repo_structure_contract::run(&args[2..]));
-    }
-    if args.len() >= 2 && args[1] == agent_canon::codex_agent_role_eval::SELECTOR {
-        std::process::exit(agent_canon::codex_agent_role_eval::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == "check-dependency-headers" {
-        std::process::exit(dependency_headers::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == responsibility_scope::SELECTOR {
-        std::process::exit(responsibility_scope::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == "docs" {
-        std::process::exit(agent_canon::docs::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == "codex-config" {
-        std::process::exit(config::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && matches!(args[1].as_str(), "knowledge" | "k" | "feedback" | "f") {
-        std::process::exit(agent_canon::private_feedback::run(&args[1..]));
-    }
-
-    if args.len() >= 2 && args[1] == "graph-client" {
-        std::process::exit(graph_client::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == "source-dependency-graph" {
-        std::process::exit(source_dependency_graph::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == agent_canon::historical_skill_usage::SELECTOR {
-        std::process::exit(agent_canon::historical_skill_usage::run(&args[2..]));
-    }
-
-
-    if args.len() >= 2 && args[1] == "runtime-paths" {
-        std::process::exit(agent_canon::runtime_paths::run(&args[2..]));
-    }
-
-    if args.len() >= 2 && args[1] == "artifact-identity" {
-        std::process::exit(agent_canon::artifacts::artifact_identity::run(&args[2..]));
-    }
-
-    eprintln!("agent-canon: unknown or missing command");
-    eprintln!("Run 'agent-canon --help' for usage.");
-    std::process::exit(2);
+        _ => {
+            eprintln!("agent-canon: unknown or missing command");
+            eprintln!("Run 'agent-canon --help' for usage.");
+            2
+        }
+    };
+    std::process::exit(status);
 }
 
 #[cfg(test)]

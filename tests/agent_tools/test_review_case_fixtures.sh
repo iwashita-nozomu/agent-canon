@@ -4,7 +4,6 @@
 # responsibility Independently checks review fixture patches, caller compatibility, repair outcomes, and interruption inputs.
 # upstream implementation ../../eval/fixtures/change-review/ owns frozen review inputs and independent boundary checks.
 # upstream design ../../agents/skills/change-review.md owns finding identity, focused recheck, and partial-review semantics.
-# downstream implementation ./test_issue_eval_manifest.py checks Issue-to-fixture registration.
 # @dependency-end
 set -euo pipefail
 

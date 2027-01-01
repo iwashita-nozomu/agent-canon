@@ -7,28 +7,6 @@ upstream design README.md notes lifecycle index
 @dependency-end
 -->
 
-
-性能計測を始める前に benchmark と experiment のどちらを選ぶかを素早く判断するためのメモです。
-
-## Benchmark を選ぶとき
-
-同じマシン・同条件で、実装変更の前後差を切り分ける場合。
-
-## Experiment を選ぶとき
-
-次元・level・dtype の sweep、途中経過と timeout・OOM・worker 失敗の分類、
-可視化・集計の再生成が必要な場合。中断時は理由を残し、出力を継ぎ足さず fresh run。
-
-## この repo での置き場
-
-いずれも topic に近い `experiments/`。汎用実行基盤は外部 `experiment_runner`。
-
-## 判断の目安
-
-まず知りたい差だけを測り、追加条件が必要なら experiment に広げます。
-
-## 参照
-
-[ベンチマーク方針](../../conventions/python/20_benchmark_policy.md)、
-[配置規約](../../conventions/python/30_experiment_directory_structure.md)、
-[実験運用規約](../../conventions/coding-conventions-experiments.md)。
+同じ環境で変更の前後差を切り分けるなら、対象の近くにあるベンチマークを使います。
+条件ごとの経過や失敗が研究上の問いを左右する場合は、[実験トピック](../../design/experiment-topic-template.md)にまとめます。
+[実行の判断](../../../agents/skills/experiment-lifecycle.md#method)には既存の結果を利用します。

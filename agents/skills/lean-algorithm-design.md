@@ -12,20 +12,9 @@ downstream design ./catalog.yaml public skill catalog entry
 -->
 
 ## Workflow
-For Lean authoring, use the [official Lean skills](README.md#external-skill-installation-and-updates)
-`lean-proof` and, for project setup, `lean-setup`.
 
-State the domain, assumptions, target property and admissible failures.
-Use the project's definitions and Mathlib to prove the requested theorem.
-Model the state, transitions, invariants and stopping behavior relevant to the claim.
-
-Use [formal proof](../../documents/tools/formal_proof.md#proof-evidence-contract) for checker evidence and
-counterexample analysis. If a witness is admissible, reconsider the mechanism
-using [algorithm exploration](algorithm-proof-exploration.md). Obtain agreement
-for a change to the problem, domain or guarantee.
+Use the [official Lean skills](README.md#external-skill-installation-and-updates) and project definitions to prove the requested theorem. An admissible counterexample informs [algorithm design](algorithm-proof-exploration.md). Confirm changes to the agreed problem.
 
 ## Outputs
 
-Return the Lean definitions, checked theorem, assumptions and remaining
-obligations. For authorized implementation, map each operation to its code
-owner and establish the implementation correspondence separately.
+Deliver the definitions and [checked theorem](../../documents/tools/formal_proof.md#proof-evidence-contract). For an implementation, establish the correspondence with the code.

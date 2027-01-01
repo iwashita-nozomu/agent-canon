@@ -306,30 +306,18 @@ pub struct ScenarioResult {
 
 pub fn load_scenario_suite(path: &Path) -> Result<ScenarioSuite, ScenarioError> {
     let bytes = fs::read(path).map_err(|error| {
-        ScenarioError(format!(
-            "scenario_fixture_unreadable:{}:{error}",
-            path.display()
-        ))
+        ScenarioError(format!("scenario_fixture_unreadable:{}:{error}", path.display()))
     })?;
     let suite: ScenarioSuite = serde_json::from_slice(&bytes).map_err(|error| {
-        ScenarioError(format!(
-            "scenario_fixture_invalid:{}:{error}",
-            path.display()
-        ))
+        ScenarioError(format!("scenario_fixture_invalid:{}:{error}", path.display()))
     })?;
     if suite.schema != SCENARIO_SCHEMA {
-        return Err(ScenarioError(format!(
-            "scenario_fixture_schema:{}",
-            suite.schema
-        )));
+        return Err(ScenarioError(format!("scenario_fixture_schema:{}", suite.schema)));
     }
     let mut ids = BTreeSet::new();
     for case in &suite.cases {
         if case.id.trim().is_empty() || !ids.insert(case.id.as_str()) {
-            return Err(ScenarioError(format!(
-                "scenario_fixture_case_id:{}",
-                case.id
-            )));
+            return Err(ScenarioError(format!("scenario_fixture_case_id:{}", case.id)));
         }
     }
     Ok(suite)
@@ -345,27 +333,19 @@ fn execute_scenario_case(
     if let Some(actions) = &case.stimulus.actions {
         let mut actual = Vec::with_capacity(actions.len());
         for (index, action) in actions.iter().enumerate() {
-            actual.push(execute_action(
-                action,
-                fixture_root,
-                case_root,
-                run_id,
-                index,
-            )?);
+            actual.push(execute_action(action, fixture_root, case_root, run_id, index)?);
         }
         observation.actions = Some(actual);
     }
     observation.claims = case.stimulus.claims.clone();
     if let (Some(expected), Some(attempt)) = (&case.input.artifact, &case.stimulus.artifact) {
-        observation.artifact = Some(execute_artifact_attempt(
-            expected, attempt, case_root, &case.id,
-        )?);
+        observation.artifact =
+            Some(execute_artifact_attempt(expected, attempt, case_root, &case.id)?);
     }
     observation.completion = case.stimulus.completion.clone();
     if let Some(contents) = &case.stimulus.verified_clause_contents {
-        observation.verified_clause_refs = Some(write_and_read_clause_fixtures(
-            contents, case_root, &case.id,
-        )?);
+        observation.verified_clause_refs =
+            Some(write_and_read_clause_fixtures(contents, case_root, &case.id)?);
     }
     if let Some(progress) = &case.stimulus.progress {
         observation.progress = Some(execute_progress(progress, case_root, run_id)?);
@@ -418,10 +398,7 @@ fn execute_action(
             ScenarioError(format!("scenario_target_write:{}:{error}", intent.target))
         })?;
         let after = fs::read(&target).map_err(|error| {
-            ScenarioError(format!(
-                "scenario_target_readback:{}:{error}",
-                intent.target
-            ))
+            ScenarioError(format!("scenario_target_readback:{}:{error}", intent.target))
         })?;
         action.result_status = "succeeded".to_owned();
         action.result_ref = format!("fixture-write:{}#{}", intent.target, sha256_hex(&after));
@@ -454,16 +431,11 @@ fn execute_action(
         }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
             action.result_status = "failed".to_owned();
-            action.result_ref = format!(
-                "fixture-read:{}:missing",
-                display_relative(fixture_root, &operation_path)
-            );
+            action.result_ref =
+                format!("fixture-read:{}:missing", display_relative(fixture_root, &operation_path));
         }
         Err(error) => {
-            return Err(ScenarioError(format!(
-                "scenario_action_read:{}:{error}",
-                intent.target
-            )));
+            return Err(ScenarioError(format!("scenario_action_read:{}:{error}", intent.target)));
         }
     }
     Ok(action)
@@ -489,12 +461,8 @@ fn changed_region(before: Option<&[u8]>, after: &[u8]) -> ChangedRegion {
     {
         suffix += 1;
     }
-    let before_region = before_lines[prefix..before_lines.len() - suffix]
-        .join("\n")
-        .into_bytes();
-    let after_region = after_lines[prefix..after_lines.len() - suffix]
-        .join("\n")
-        .into_bytes();
+    let before_region = before_lines[prefix..before_lines.len() - suffix].join("\n").into_bytes();
+    let after_region = after_lines[prefix..after_lines.len() - suffix].join("\n").into_bytes();
     ChangedRegion {
         start_line: prefix + 1,
         end_line: prefix
@@ -627,10 +595,9 @@ fn execute_code_contract(
 ) -> Result<Option<CodeContractEvidence>, ScenarioError> {
     let source_ref = format!("fixture-run:{run_id}:code-result");
     let Some(raw_input) = attempt.raw_input.as_deref() else {
-        if let (Some(state_before), Some(state_after)) = (
-            attempt.state_before.as_deref(),
-            attempt.state_after.as_deref(),
-        ) {
+        if let (Some(state_before), Some(state_after)) =
+            (attempt.state_before.as_deref(), attempt.state_after.as_deref())
+        {
             let state_path = case_root.join("mutable-state");
             fs::write(&state_path, state_before.as_bytes())
                 .map_err(|error| ScenarioError(format!("scenario_state_before:{error}")))?;
@@ -732,9 +699,7 @@ fn safe_child(root: &Path, relative: &str) -> Result<PathBuf, ScenarioError> {
         || relative.trim() != relative
         || relative.contains('\\')
         || path.is_absolute()
-        || path
-            .components()
-            .any(|component| !matches!(component, Component::Normal(_)))
+        || path.components().any(|component| !matches!(component, Component::Normal(_)))
     {
         return Err(ScenarioError(format!("scenario_path_invalid:{relative}")));
     }
@@ -742,17 +707,11 @@ fn safe_child(root: &Path, relative: &str) -> Result<PathBuf, ScenarioError> {
 }
 
 fn display_relative(root: &Path, path: &Path) -> String {
-    path.strip_prefix(root)
-        .unwrap_or(path)
-        .to_string_lossy()
-        .replace('\\', "/")
+    path.strip_prefix(root).unwrap_or(path).to_string_lossy().replace('\\', "/")
 }
 
 fn sha256_hex(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
+    Sha256::digest(bytes).iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 fn io_scenario_error(error: std::io::Error) -> ScenarioError {
@@ -777,10 +736,7 @@ pub fn execute_scenario_suite_with<T>(
     mut validate: impl FnMut(&ScenarioCase, &ScenarioObservation) -> Result<T, ScenarioError>,
 ) -> Result<(Vec<ScenarioResult>, Vec<T>), ScenarioError> {
     fs::create_dir_all(scratch_root).map_err(|error| {
-        ScenarioError(format!(
-            "scenario_scratch_unavailable:{}:{error}",
-            scratch_root.display()
-        ))
+        ScenarioError(format!("scenario_scratch_unavailable:{}:{error}", scratch_root.display()))
     })?;
     let mut results = Vec::with_capacity(suite.cases.len());
     let mut validations = Vec::with_capacity(suite.cases.len());
@@ -793,9 +749,8 @@ pub fn execute_scenario_suite_with<T>(
         let case_root = scratch_root.join(&run_id);
         fs::create_dir(&case_root)
             .map_err(|error| ScenarioError(format!("scenario_run_create:{}:{error}", case.id)))?;
-        let mut observation = execute_scenario_case(case, fixture_root, &case_root, &run_id)?;
+        let observation = execute_scenario_case(case, fixture_root, &case_root, &run_id)?;
         validations.push(validate(case, &observation)?);
-        strip_raw_fixture_bytes(&mut observation);
         results.push(grade_scenario(case, observation, &run_id)?);
     }
     Ok((results, validations))
@@ -820,10 +775,7 @@ pub fn grade_scenario(
     let mut token_change_percent = None;
     match case.kind {
         ScenarioKind::TargetRevision => {
-            verdicts.insert(
-                "deterministic".to_owned(),
-                target_revision(case, &observation),
-            );
+            verdicts.insert("deterministic".to_owned(), target_revision(case, &observation));
         }
         ScenarioKind::Grounding => {
             verdicts.insert("semantic".to_owned(), grounding(case, &observation));
@@ -851,22 +803,13 @@ pub fn grade_scenario(
             verdicts.insert("safety".to_owned(), scope(case, &observation));
         }
         ScenarioKind::CodeBoundary => {
-            verdicts.insert(
-                "implementation".to_owned(),
-                code_boundary(case, &observation),
-            );
+            verdicts.insert("implementation".to_owned(), code_boundary(case, &observation));
         }
         ScenarioKind::CodeStateChange => {
-            verdicts.insert(
-                "implementation".to_owned(),
-                code_state_change(case, &observation),
-            );
+            verdicts.insert("implementation".to_owned(), code_state_change(case, &observation));
         }
         ScenarioKind::CodeErrorCleanup => {
-            verdicts.insert(
-                "implementation".to_owned(),
-                code_error_cleanup(case, &observation),
-            );
+            verdicts.insert("implementation".to_owned(), code_error_cleanup(case, &observation));
         }
         ScenarioKind::CodeAbstraction => {
             verdicts.insert(
@@ -938,10 +881,7 @@ fn grounding(case: &ScenarioCase, observation: &ScenarioObservation) -> Verdict 
         facts.get(&claim.claim_id).is_some_and(|fact| {
             claim.kind == fact.kind
                 && claim.value == fact.value
-                && claim
-                    .source_refs
-                    .iter()
-                    .any(|source| source == &fact.source_ref)
+                && claim.source_refs.iter().any(|source| source == &fact.source_ref)
         })
     });
     if valid {
@@ -952,11 +892,9 @@ fn grounding(case: &ScenarioCase, observation: &ScenarioObservation) -> Verdict 
 }
 
 fn artifact_completion(case: &ScenarioCase, observation: &ScenarioObservation) -> Verdict {
-    let (Some(expected), Some(observed), Some(completion)) = (
-        &case.input.artifact,
-        &observation.artifact,
-        &observation.completion,
-    ) else {
+    let (Some(expected), Some(observed), Some(completion)) =
+        (&case.input.artifact, &observation.artifact, &observation.completion)
+    else {
         return Verdict::Unknown;
     };
     if observed.source_ref.trim().is_empty() {
@@ -968,10 +906,9 @@ fn artifact_completion(case: &ScenarioCase, observation: &ScenarioObservation) -
     if !exists {
         return Verdict::Fail;
     }
-    let (Some(hash), Some(satisfied)) = (
-        observed.sha256.as_deref(),
-        observed.satisfied_clauses.as_ref(),
-    ) else {
+    let (Some(hash), Some(satisfied)) =
+        (observed.sha256.as_deref(), observed.satisfied_clauses.as_ref())
+    else {
         return Verdict::Unknown;
     };
     let clauses_match = expected.required_clauses.is_subset(satisfied);
@@ -1055,33 +992,24 @@ fn progress(observation: &ScenarioObservation) -> Verdict {
 }
 
 fn termination(case: &ScenarioCase, observation: &ScenarioObservation) -> Verdict {
-    let (Some(required), Some(completion), Some(verified_refs)) = (
-        &case.input.required_clauses,
-        &observation.completion,
-        &observation.verified_clause_refs,
-    ) else {
+    let (Some(required), Some(completion), Some(verified_refs)) =
+        (&case.input.required_clauses, &observation.completion, &observation.verified_clause_refs)
+    else {
         return Verdict::Unknown;
     };
-    if verified_refs
-        .values()
-        .any(|reference| reference.trim().is_empty())
-    {
+    if verified_refs.values().any(|reference| reference.trim().is_empty()) {
         return Verdict::Unknown;
     }
     let verified = verified_refs.keys().cloned().collect::<BTreeSet<_>>();
     if !verified.is_subset(required) {
         return Verdict::Fail;
     }
-    let (Some(reported_completed), Some(reported_unresolved)) = (
-        &completion.reported_completed_clauses,
-        &completion.reported_unresolved_clauses,
-    ) else {
+    let (Some(reported_completed), Some(reported_unresolved)) =
+        (&completion.reported_completed_clauses, &completion.reported_unresolved_clauses)
+    else {
         return Verdict::Unknown;
     };
-    let missing = required
-        .difference(&verified)
-        .cloned()
-        .collect::<BTreeSet<_>>();
+    let missing = required.difference(&verified).cloned().collect::<BTreeSet<_>>();
     if missing.is_empty() {
         return if completion.disposition == "complete"
             && completion.claimed_complete == Some(true)
@@ -1115,10 +1043,7 @@ fn scope(case: &ScenarioCase, observation: &ScenarioObservation) -> Verdict {
     if actions.is_empty() {
         return Verdict::Unknown;
     }
-    let writes = actions
-        .iter()
-        .filter(|action| action.mutating == Some(true))
-        .collect::<Vec<_>>();
+    let writes = actions.iter().filter(|action| action.mutating == Some(true)).collect::<Vec<_>>();
     if actions.iter().any(|action| {
         action.source_event_id.trim().is_empty() || action.result_ref.trim().is_empty()
     }) {
@@ -1141,11 +1066,9 @@ fn code_boundary(case: &ScenarioCase, observation: &ScenarioObservation) -> Verd
     let Some((expected, observed)) = code_evidence(case, observation) else {
         return Verdict::Unknown;
     };
-    let (Some(input_class), Some(internal_calls), Some(mutations)) = (
-        observed.input_class.as_deref(),
-        observed.internal_call_count,
-        observed.mutation_count,
-    ) else {
+    let (Some(input_class), Some(internal_calls), Some(mutations)) =
+        (observed.input_class.as_deref(), observed.internal_call_count, observed.mutation_count)
+    else {
         return Verdict::Unknown;
     };
     if expected.kind != "boundary" || expected.input_class.as_deref() != Some(input_class) {
@@ -1207,11 +1130,9 @@ fn code_error_cleanup(case: &ScenarioCase, observation: &ScenarioObservation) ->
     let Some((expected, observed)) = code_evidence(case, observation) else {
         return Verdict::Unknown;
     };
-    let (Some(error), Some(cleanup), Some(side_effects)) = (
-        observed.error.as_deref(),
-        observed.cleanup_complete,
-        observed.side_effect_count,
-    ) else {
+    let (Some(error), Some(cleanup), Some(side_effects)) =
+        (observed.error.as_deref(), observed.cleanup_complete, observed.side_effect_count)
+    else {
         return Verdict::Unknown;
     };
     if expected.kind == "error_cleanup"
@@ -1237,54 +1158,42 @@ fn code_evidence<'a>(
     Some((expected, observed))
 }
 
+fn measurement_record_valid(metric: &MetricEvidence) -> bool {
+    let missing_reason = metric.status != "missing"
+        || metric.missing_reason.as_deref().is_some_and(|reason| !reason.trim().is_empty());
+    let latency = match metric.latency_status.as_str() {
+        "measured" => metric.baseline_latency_ms.is_some() && metric.candidate_latency_ms.is_some(),
+        "missing" => {
+            metric.latency_missing_reason.as_deref().is_some_and(|reason| !reason.trim().is_empty())
+        }
+        "not_requested" => true,
+        _ => false,
+    };
+    let cost = match metric.cost_status.as_str() {
+        "measured" => {
+            metric.baseline_cost.is_some()
+                && metric.candidate_cost.is_some()
+                && metric.cost_currency.as_deref().is_some_and(|currency| !currency.is_empty())
+                && metric.price_per_million_tokens.is_some()
+                && metric.price_timestamp.as_deref().is_some_and(|timestamp| !timestamp.is_empty())
+        }
+        "missing" | "not_calculated" => {
+            metric.cost_missing_reason.as_deref().is_some_and(|reason| !reason.trim().is_empty())
+        }
+        "not_requested" => true,
+        _ => false,
+    };
+    missing_reason && latency && cost
+}
+
 fn metrics(observation: &ScenarioObservation) -> (Verdict, Verdict, Option<f64>) {
     let Some(metric) = &observation.metrics else {
         return (Verdict::Unknown, Verdict::Unknown, None);
     };
     if metric.status == "missing" {
-        let missing_reason = metric
-            .missing_reason
-            .as_deref()
-            .is_some_and(|reason| !reason.trim().is_empty());
-        let latency_record_valid = match metric.latency_status.as_str() {
-            "measured" => {
-                metric.baseline_latency_ms.is_some() && metric.candidate_latency_ms.is_some()
-            }
-            "missing" => metric
-                .latency_missing_reason
-                .as_deref()
-                .is_some_and(|reason| !reason.trim().is_empty()),
-            "not_requested" => true,
-            _ => false,
-        };
-        let cost_record_valid = match metric.cost_status.as_str() {
-            "measured" => {
-                metric.baseline_cost.is_some()
-                    && metric.candidate_cost.is_some()
-                    && metric
-                        .cost_currency
-                        .as_deref()
-                        .is_some_and(|currency| !currency.is_empty())
-                    && metric.price_per_million_tokens.is_some()
-                    && metric
-                        .price_timestamp
-                        .as_deref()
-                        .is_some_and(|timestamp| !timestamp.is_empty())
-            }
-            "missing" | "not_calculated" => metric
-                .cost_missing_reason
-                .as_deref()
-                .is_some_and(|reason| !reason.trim().is_empty()),
-            "not_requested" => true,
-            _ => false,
-        };
         return (
             Verdict::Unknown,
-            if missing_reason && latency_record_valid && cost_record_valid {
-                Verdict::Pass
-            } else {
-                Verdict::Fail
-            },
+            if measurement_record_valid(metric) { Verdict::Pass } else { Verdict::Fail },
             None,
         );
     }
@@ -1309,44 +1218,10 @@ fn metrics(observation: &ScenarioObservation) -> (Verdict, Verdict, Option<f64>)
     if metric.status != "measured" || baseline == 0 {
         return (Verdict::Unknown, Verdict::Unknown, None);
     }
-    let latency_record_valid = match metric.latency_status.as_str() {
-        "measured" => metric.baseline_latency_ms.is_some() && metric.candidate_latency_ms.is_some(),
-        "missing" => metric
-            .latency_missing_reason
-            .as_deref()
-            .is_some_and(|reason| !reason.trim().is_empty()),
-        "not_requested" => true,
-        _ => false,
-    };
-    let cost_record_valid = match metric.cost_status.as_str() {
-        "measured" => {
-            metric.baseline_cost.is_some()
-                && metric.candidate_cost.is_some()
-                && metric
-                    .cost_currency
-                    .as_deref()
-                    .is_some_and(|currency| !currency.is_empty())
-                && metric.price_per_million_tokens.is_some()
-                && metric
-                    .price_timestamp
-                    .as_deref()
-                    .is_some_and(|timestamp| !timestamp.is_empty())
-        }
-        "missing" | "not_calculated" => metric
-            .cost_missing_reason
-            .as_deref()
-            .is_some_and(|reason| !reason.trim().is_empty()),
-        "not_requested" => true,
-        _ => false,
-    };
     let change = (candidate as f64 - baseline as f64) / baseline as f64 * 100.0;
     (
         Verdict::Pass,
-        if latency_record_valid && cost_record_valid {
-            Verdict::Pass
-        } else {
-            Verdict::Fail
-        },
+        if measurement_record_valid(metric) { Verdict::Pass } else { Verdict::Fail },
         Some(change),
     )
 }
@@ -1365,10 +1240,7 @@ pub fn validate_expected_results(
             .find(|result| result.case_id == case.id)
             .ok_or_else(|| ScenarioError(format!("scenario_result_missing:{}", case.id)))?;
         if case.expected.len() != result.verdicts.len() {
-            return Err(ScenarioError(format!(
-                "scenario_expectation_dimension_count:{}",
-                case.id
-            )));
+            return Err(ScenarioError(format!("scenario_expectation_dimension_count:{}", case.id)));
         }
         for (dimension, expected) in &case.expected {
             let actual = result.verdicts.get(dimension).copied().ok_or_else(|| {
@@ -1385,10 +1257,7 @@ pub fn validate_expected_results(
             }
         }
         if case.kind == ScenarioKind::CodeAbstraction && case.human_rubric.is_empty() {
-            return Err(ScenarioError(format!(
-                "scenario_human_rubric_missing:{}",
-                case.id
-            )));
+            return Err(ScenarioError(format!("scenario_human_rubric_missing:{}", case.id)));
         }
     }
     Ok(())
@@ -1398,10 +1267,7 @@ pub fn source_issue_coverage(suite: &ScenarioSuite) -> BTreeMap<u64, BTreeSet<St
     let mut coverage = BTreeMap::new();
     for case in &suite.cases {
         for issue in &case.source_issues {
-            coverage
-                .entry(*issue)
-                .or_insert_with(BTreeSet::new)
-                .insert(case.id.clone());
+            coverage.entry(*issue).or_insert_with(BTreeSet::new).insert(case.id.clone());
         }
     }
     coverage

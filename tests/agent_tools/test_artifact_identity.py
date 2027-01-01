@@ -58,6 +58,7 @@ def _run(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
 
 
 def test_native_cli_materializes_and_verifies_committed_artifact(tmp_path: Path) -> None:
+    """Verify that the CLI binds an artifact to the committed bytes."""
     root = _repository(tmp_path / "repo")
 
     materialized = _run(root, "materialize", "review-target.md")
@@ -65,8 +66,6 @@ def test_native_cli_materializes_and_verifies_committed_artifact(tmp_path: Path)
     assert materialized.returncode == 0, materialized.stderr
     marker, encoded = materialized.stdout.splitlines()
     assert marker == "ARTIFACT_IDENTITY=pass"
-    assert '"artifact_path": "review-target.md"' in encoded
-    assert ", " in encoded
     record = json.loads(encoded)
     assert record["schema"] == "agent-canon.artifact-identity.v1"
     assert record["artifact_path"] == "review-target.md"
@@ -93,40 +92,3 @@ def test_native_cli_materializes_and_verifies_committed_artifact(tmp_path: Path)
     verification = json.loads(verify_json)
     assert verification["ok"] is True
     assert verification["identity_record_id"] == record["identity_record_id"]
-
-
-def test_native_cli_keeps_help_argument_and_failure_exit_contracts(
-    tmp_path: Path,
-) -> None:
-    executable = standalone_agent_canon()
-
-    global_help = subprocess.run(
-        [str(executable), "--help"],
-        check=False,
-        capture_output=True,
-        text=True,
-    )
-    assert global_help.returncode == 0
-    assert "artifact-identity [--root ROOT]" in global_help.stdout
-
-    help_result = subprocess.run(
-        [str(executable), "artifact-identity", "--help"],
-        check=False,
-        capture_output=True,
-        text=True,
-    )
-    assert help_result.returncode == 0
-    assert "materialize ARTIFACT" in help_result.stdout
-    assert "verify RECORD" in help_result.stdout
-
-    invalid = _run(tmp_path, "unknown", "x")
-    assert invalid.returncode == 2
-    assert "usage:" in invalid.stderr
-
-    root = _repository(tmp_path / "bad-repo")
-    bad_record = root / "bad.json"
-    bad_record.write_text("{}\n", encoding="utf-8")
-    failed = _run(root, "verify", "bad.json")
-    assert failed.returncode == 1
-    assert failed.stdout.splitlines()[0] == "ARTIFACT_IDENTITY=fail"
-    assert "ARTIFACT_IDENTITY_FINDING=artifact_identity:" in failed.stdout

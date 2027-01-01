@@ -14,7 +14,7 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/tests/open_on
 ## Proof evidence contract
 
 Use the project-supported checker and state the target and assumptions first.
-For Lean 4 authoring, use the installed [official Lean skills](../../README.md#lean-4の公式スキル任意).
+For Lean 4 authoring, use the installed [official Lean skills](../../agents/skills/README.md#external-skill-installation-and-updates).
 For an implementation claim, bind evidence to the public inputs, selected path,
 observable output and current source revision. An abstract claim needs no
 implementation extraction. A scaffold, compilation, graph edge or unchecked

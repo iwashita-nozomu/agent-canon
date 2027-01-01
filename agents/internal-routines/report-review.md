@@ -8,25 +8,6 @@ upstream design ../skills/report-writing.md evidence figure owner
 @dependency-end
 -->
 
+## Review
 
-## Purpose
-
-`experiments/<topic>/report/<run-id>.md` の読みやすさと証拠を確認します。`agentcanon.experiment-run-identity/v2` の topic/run_name と manifest の variant を照合し、同名 run や旧 topic-only path を混ぜません。
-
-## Use When
-
-実験報告を新規作成したとき、要約・結論を更新したとき、終了判断の前。
-
-## Core References
-
-- [documents/experiments/experiment-report-style.md](../../documents/experiments/experiment-report-style.md)
-- [documents/experiments/experiment-critical-review.md](../../documents/experiments/experiment-critical-review.md)
-- [templates/agents/experiment_report.md](../../templates/agents/experiment_report.md)
-
-## Review criteria
-
-結論を対応する実験に照らし、比較対象・指標・仮定・検証範囲と、参照した実行条件を確認します。[必要な根拠図](../skills/report-writing.md#evidence-figures)が実ファイルとして該当主張に対応していることも確認します。
-
-## Boundary
-
-比較の妥当性は [critical-review](critical-review.md)。実行は [experiment-lifecycle](../skills/experiment-lifecycle.md)、反復は [experiment-change-loop](experiment-change-loop.md)。
+[報告書](../skills/report-writing.md)の結論を、参照した実行結果と照合します。同名の実行は topic・run・variant で区別します。比較の妥当性は[実験レビュー](critical-review.md)で扱います。

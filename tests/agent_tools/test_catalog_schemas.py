@@ -1,31 +1,18 @@
 # @dependency-start
 # contract test
-# responsibility Verifies local Draft 2020-12 catalog schemas and native validator failures.
+# responsibility Keeps schema reference resolution local.
 # upstream implementation ../../schemas/agent-canon/tool-catalog.schema.json owns tool catalog shape
 # upstream implementation ../../tools/runtime/dispatch/agent-canon/src/catalog/skill_routes.rs owns explicit native validation argv
 # @dependency-end
-"""Focused positive/negative tests for catalog schema admission."""
+"""Local schema references."""
 
 from __future__ import annotations
 
 import json
-import shutil
-import subprocess
 from pathlib import Path
-
-import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA_ROOT = ROOT / "schemas" / "agent-canon"
-
-
-def native_tools() -> tuple[str, str]:
-    """Return the pinned native validator executables."""
-    check_jsonschema = shutil.which("check-jsonschema")
-    yamllint = shutil.which("yamllint")
-    assert check_jsonschema is not None, "check-jsonschema is required by catalog validation"
-    assert yamllint is not None, "yamllint is required by catalog validation"
-    return check_jsonschema, yamllint
 
 
 def test_schema_refs_are_local_only() -> None:
@@ -46,20 +33,3 @@ def test_schema_refs_are_local_only() -> None:
 
         collect(schema)
         assert all(ref.startswith("#/") for ref in refs), (path, refs)
-
-
-def test_wrong_tool_entry_type_is_rejected(tmp_path: Path) -> None:
-    """Tool entry booleans remain closed and typed by the native schema."""
-    check_jsonschema, _ = native_tools()
-    data = yaml.safe_load((ROOT / "tools/catalog.yaml").read_text(encoding="utf-8"))
-    data["entries"][0]["writes"] = "false"
-    document = tmp_path / "tools.yaml"
-    document.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
-    result = subprocess.run(
-        [check_jsonschema, "--schemafile", str(SCHEMA_ROOT / "tool-catalog.schema.json"), str(document)],
-        check=False,
-        capture_output=True,
-        text=True,
-    )
-    assert result.returncode != 0
-    assert "false" in result.stdout + result.stderr

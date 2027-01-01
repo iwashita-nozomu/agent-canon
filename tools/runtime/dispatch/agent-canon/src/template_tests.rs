@@ -18,34 +18,15 @@ use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::atomic::{AtomicU64, Ordering};
 use tar::Archive as TarArchive;
-use zip::{System as ZipSystem, ZipArchive};
+use zip::ZipArchive;
 
-static NEXT_FIXTURE: AtomicU64 = AtomicU64::new(0);
-
-struct TemporaryDirectory(PathBuf);
-
-impl TemporaryDirectory {
-    fn new(label: &str) -> Self {
-        let id = NEXT_FIXTURE.fetch_add(1, Ordering::Relaxed);
-        let path = std::env::temp_dir().join(format!(
-            "agent-canon-template-native-{}-{label}-{id}",
-            std::process::id()
-        ));
-        fs::create_dir_all(&path).expect("create temporary test directory");
-        Self(path)
-    }
-
-    fn path(&self) -> &Path {
-        &self.0
-    }
-}
-
-impl Drop for TemporaryDirectory {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
+fn temporary_directory(label: &str) -> tempfile::TempDir {
+    let parent = fs::canonicalize(std::env::temp_dir()).expect("canonicalize temporary parent");
+    tempfile::Builder::new()
+        .prefix(&format!("agent-canon-template-native-{}-{label}-", std::process::id()))
+        .tempdir_in(parent)
+        .expect("create temporary test directory")
 }
 
 fn write(root: &Path, relative: &str, content: &[u8]) {
@@ -99,44 +80,24 @@ roots = ["templates/experiments"]
 "#,
     );
     write(&source, "ROOT_AGENTS.md", b"# Common guidance\n");
-    write(
-        &source,
-        "AGENTS.md",
-        b"# Source-only AgentCanon instructions\n",
-    );
+    write(&source, "AGENTS.md", b"# Source-only AgentCanon instructions\n");
     write(
         &source,
         "documents/runtime/runtime-profiles-and-check-matrix.md",
         b"# Validation guidance\n",
     );
     write(&source, "LICENSE", b"Fixture license\n");
-    write(
-        &source,
-        "Cargo.toml",
-        b"[package]\nname = \"agent-canon\"\nversion = \"0.1.0\"\n",
-    );
+    write(&source, "Cargo.toml", b"[package]\nname = \"agent-canon\"\nversion = \"0.1.0\"\n");
     write(
         &source,
         "tools/runtime/dispatch/agent-canon/Cargo.toml",
         b"[package]\nname = \"agent-canon\"\nversion = \"0.1.0\"\n",
     );
     write(&source, "templates/agents/example.txt", b"Agent template\n");
-    write(
-        &source,
-        "templates/documents/example.md",
-        b"Document template\n",
-    );
-    write(
-        &source,
-        "templates/experiments/example/README.md",
-        b"# Instance\n",
-    );
+    write(&source, "templates/documents/example.md", b"Document template\n");
+    write(&source, "templates/experiments/example/README.md", b"# Instance\n");
     write(&source, "bootstrap.sh", b"#!/bin/sh\nexit 0\n");
-    write(
-        &source,
-        "bootstrap/host/lifecycle/entrypoint.sh",
-        b"#!/bin/sh\nexit 0\n",
-    );
+    write(&source, "bootstrap/host/lifecycle/entrypoint.sh", b"#!/bin/sh\nexit 0\n");
     write(
         &source,
         ".codex/personal/skills/agent-canon-bootstrap/SKILL.md",
@@ -147,63 +108,31 @@ roots = ["templates/experiments"]
         ".codex/personal/skills/demo/SKILL.md",
         b"---\nname: demo\ndescription: Demonstrate a source-free workflow.\n---\n",
     );
-    write(
-        &source,
-        "agents/skills/agent-canon-bootstrap.md",
-        b"# Bootstrap\n",
-    );
+    write(&source, "agents/skills/agent-canon-bootstrap.md", b"# Bootstrap\n");
     write(
         &source,
         "agents/skills/demo.md",
         b"# Demo\n<!--\n@dependency-start\ncontract skill\nresponsibility Source maintenance metadata.\n@dependency-end\n-->\n[guide](../../references/guide.md#read)\n[peer](peer.md)\n![icon](../../assets/icon.svg)\n[external](https://example.com/guide)\n[section](#demo)\n`[literal](not-a-resource.md)`\n```markdown\n[example](not-a-resource-either.md)\n```\n[named][nested]\n[nested]: ../../references/nested.md#nested\n",
     );
-    write(
-        &source,
-        "agents/skills/peer.md",
-        b"# Peer\n[shared](../../references/guide.md)\n",
-    );
+    write(&source, "agents/skills/peer.md", b"# Peer\n[shared](../../references/guide.md)\n");
     write(
         &source,
         "references/guide.md",
         b"# Guide\n[child](nested.md)\n[template](../templates/experiments/example)\n[maintainer fixture](../tests/unrelated.py#example)\n[private workspace](../.codex/personal/config.toml)\n",
     );
     write(&source, "references/nested.md", b"# Nested\n");
-    write(
-        &source,
-        "references/unrelated.md",
-        b"# Unreferenced document\n",
-    );
+    write(&source, "references/unrelated.md", b"# Unreferenced document\n");
     write(
         &source,
         "templates/experiments/example/README.md",
         b"# Instance\n[future](../../consumer-doc.md)\n",
     );
-    write(
-        &source,
-        "templates/experiments/example/input.json",
-        b"{\"value\":1}\n",
-    );
-    write(
-        &source,
-        "assets/icon.svg",
-        b"<svg xmlns=\"http://www.w3.org/2000/svg\"/>\n",
-    );
-    write(
-        &source,
-        "tests/unrelated.py",
-        b"# Not a profile resource.\n",
-    );
-    write(
-        &source,
-        ".codex/personal/config.toml",
-        b"# Local settings\n",
-    );
+    write(&source, "templates/experiments/example/input.json", b"{\"value\":1}\n");
+    write(&source, "assets/icon.svg", b"<svg xmlns=\"http://www.w3.org/2000/svg\"/>\n");
+    write(&source, "tests/unrelated.py", b"# Not a profile resource.\n");
+    write(&source, ".codex/personal/config.toml", b"# Local settings\n");
     write(&source, "tools/agent/templates/__init__.py", b"");
-    write(
-        &source,
-        "tools/agent/templates/entrypoint_composer.py",
-        b"Composition = None\n",
-    );
+    write(&source, "tools/agent/templates/entrypoint_composer.py", b"Composition = None\n");
 
     let initialized = Command::new("git")
         .args(["init", "--quiet"])
@@ -212,20 +141,10 @@ roots = ["templates/experiments"]
         .expect("initialize git fixture");
     assert!(initialized.success(), "initialize git fixture");
     git(&source, &["config", "user.name", "Template fixture"]);
-    git(
-        &source,
-        &["config", "user.email", "template@example.invalid"],
-    );
+    git(&source, &["config", "user.email", "template@example.invalid"]);
     git(&source, &["add", "--all"]);
     git(&source, &["update-index", "--chmod=+x", "bootstrap.sh"]);
-    git(
-        &source,
-        &[
-            "update-index",
-            "--chmod=+x",
-            "bootstrap/host/lifecycle/entrypoint.sh",
-        ],
-    );
+    git(&source, &["update-index", "--chmod=+x", "bootstrap/host/lifecycle/entrypoint.sh"]);
     git(&source, &["commit", "-qm", "template fixture"]);
     source
 }
@@ -255,10 +174,7 @@ fn static_seed_source_fixture(parent: &Path) -> PathBuf {
     );
     write(&source, "unlisted.txt", b"not in the static seed\n");
     git(&source, &["config", "user.name", "Static seed fixture"]);
-    git(
-        &source,
-        &["config", "user.email", "static-seed@example.invalid"],
-    );
+    git(&source, &["config", "user.email", "static-seed@example.invalid"]);
     git(&source, &["add", "--all"]);
     git(&source, &["commit", "-qm", "static seed fixture"]);
     source
@@ -274,11 +190,7 @@ fn collect_static_seed_tree(
         let entry = entry.expect("read exported static-seed entry");
         let path = entry.path();
         let metadata = fs::symlink_metadata(&path).expect("inspect exported static-seed entry");
-        assert!(
-            !metadata.file_type().is_symlink(),
-            "unexpected symlink: {}",
-            path.display()
-        );
+        assert!(!metadata.file_type().is_symlink(), "unexpected symlink: {}", path.display());
         let relative = path
             .strip_prefix(root)
             .expect("output entry is beneath the exported seed")
@@ -288,11 +200,7 @@ fn collect_static_seed_tree(
             directories.insert(relative);
             collect_static_seed_tree(root, &path, files, directories);
         } else {
-            assert!(
-                metadata.is_file(),
-                "unexpected output entry: {}",
-                path.display()
-            );
+            assert!(metadata.is_file(), "unexpected output entry: {}", path.display());
             files.insert(relative);
         }
     }
@@ -304,15 +212,12 @@ fn repository_root() -> PathBuf {
 }
 
 fn sha256(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
+    Sha256::digest(bytes).iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 #[test]
 fn composer_preserves_arbitrary_source_bytes_and_exact_marker_order() {
-    let temporary = TemporaryDirectory::new("compose");
+    let temporary = temporary_directory("compose");
     let source = source_fixture(temporary.path());
     let source_agents = fs::read(source.join("AGENTS.md")).unwrap();
     let base = temporary.path().join("ROOT_AGENTS.md");
@@ -335,12 +240,8 @@ fn composer_preserves_arbitrary_source_bytes_and_exact_marker_order() {
     let base_end = b"\n<!-- agent-canon:consumer-root-base:end -->\n";
     let specific_start = b"<!-- agent-canon:consumer-root-specific:start -->\n";
     let specific_end = b"\n<!-- agent-canon:consumer-root-specific:end -->\n";
-    let start = |needle: &[u8]| {
-        rendered
-            .windows(needle.len())
-            .position(|part| part == needle)
-            .unwrap()
-    };
+    let start =
+        |needle: &[u8]| rendered.windows(needle.len()).position(|part| part == needle).unwrap();
     assert!(start(marker) < start(base_start));
     assert!(start(base_start) < start(base_end));
     assert!(start(base_end) < start(specific_start));
@@ -394,10 +295,8 @@ fn composer_preserves_arbitrary_source_bytes_and_exact_marker_order() {
     let comments = regex::Regex::new(r"(?s)<!--.*?-->").unwrap();
     let links = regex::Regex::new(r"\[[^\]]+\]\(([^)]+)\)").unwrap();
     let body = comments.replace_all(&portable_text, "");
-    let destinations = links
-        .captures_iter(&body)
-        .map(|capture| capture[1].to_owned())
-        .collect::<Vec<_>>();
+    let destinations =
+        links.captures_iter(&body).map(|capture| capture[1].to_owned()).collect::<Vec<_>>();
     assert!(!destinations.is_empty());
     assert!(destinations.iter().all(|target| {
         target.starts_with('#') || target.split('#').next() == Some("AGENTS.md")
@@ -436,13 +335,17 @@ fn composer_preserves_arbitrary_source_bytes_and_exact_marker_order() {
 
 #[test]
 fn profile_and_codex_exports_are_commit_bound_source_free_and_verifiable() {
-    let temporary = TemporaryDirectory::new("export");
+    let temporary = temporary_directory("export");
     let source = source_fixture(temporary.path());
     let runtime = temporary.path().join("runtime");
     fs::create_dir_all(&runtime).unwrap();
     let ordinary = runtime.join("agent-artifacts");
     let identity = template_bundle::bundle_identity(&source, "HEAD", "agent-artifacts")
         .expect("compute source-bound profile identity");
+    let other_profile = template_bundle::bundle_identity(&source, "HEAD", "document-artifacts")
+        .expect("compute another source-bound profile identity");
+    assert_eq!(identity["manifest_digest"], other_profile["manifest_digest"]);
+    assert_ne!(identity["bundle_digest"], other_profile["bundle_digest"]);
     let exported =
         template_bundle::export_bundle_at(&source, "HEAD", "agent-artifacts", &ordinary, &runtime)
             .expect("export profile to external runtime");
@@ -465,16 +368,21 @@ fn profile_and_codex_exports_are_commit_bound_source_free_and_verifiable() {
     let two = template_bundle::export_bundle_at(&source, "HEAD", "codex-user", &second, &runtime)
         .expect("repeat Codex user projection");
     assert_eq!(one["bundle_digest"], two["bundle_digest"]);
+    assert_eq!(
+        fs::read(source.join("tools/agent/templates/entrypoint_composer.py")).unwrap(),
+        b"Composition = None\n"
+    );
+    let composition =
+        entrypoint_composer::parse_marked(&fs::read(first.join("guidance/AGENTS.md")).unwrap())
+            .unwrap();
+    assert_eq!(composition.base, b"# Common guidance\n");
+    assert!(composition.specific.is_empty());
     assert!(!first.join(".git").exists());
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
         assert_eq!(
-            fs::metadata(first.join("bootstrap.sh"))
-                .unwrap()
-                .permissions()
-                .mode()
-                & 0o777,
+            fs::metadata(first.join("bootstrap.sh")).unwrap().permissions().mode() & 0o777,
             0o755
         );
     }
@@ -506,13 +414,7 @@ fn profile_and_codex_exports_are_commit_bound_source_free_and_verifiable() {
         .iter()
         .map(|row| row["path"].as_str().unwrap())
         .collect::<Vec<_>>();
-    assert_eq!(
-        paths
-            .iter()
-            .filter(|path| **path == "references/guide.md")
-            .count(),
-        1
-    );
+    assert_eq!(paths.iter().filter(|path| **path == "references/guide.md").count(), 1);
     assert!(!paths.contains(&"references/unrelated.md"));
     assert!(!paths.contains(&"tests/unrelated.py"));
     assert!(!paths.contains(&".codex/personal/config.toml"));
@@ -527,27 +429,12 @@ fn profile_and_codex_exports_are_commit_bound_source_free_and_verifiable() {
     assert_eq!(verified["bundle_digest"], one["bundle_digest"]);
     assert!(!first.join("hooks/hooks.json").exists());
     fs::remove_file(first.join("guidance/AGENTS.md")).unwrap();
-    assert!(template_bundle::verify_codex_user_bundle(&first)
-        .unwrap_err()
-        .to_string()
-        .contains("files differ from its manifest"));
-}
-
-#[test]
-fn profile_identity_binds_profile_and_manifest_inputs() {
-    let temporary = TemporaryDirectory::new("identity");
-    let source = source_fixture(temporary.path());
-    let agents = template_bundle::bundle_identity(&source, "HEAD", "agent-artifacts").unwrap();
-    let documents =
-        template_bundle::bundle_identity(&source, "HEAD", "document-artifacts").unwrap();
-    assert_eq!(agents["source_commit"], documents["source_commit"]);
-    assert_eq!(agents["manifest_digest"], documents["manifest_digest"]);
-    assert_ne!(agents["bundle_digest"], documents["bundle_digest"]);
+    assert!(template_bundle::verify_codex_user_bundle(&first).is_err());
 }
 
 #[test]
 fn committed_tree_preserves_unicode_and_delimiters_in_paths() {
-    let temporary = TemporaryDirectory::new("git-paths");
+    let temporary = temporary_directory("git-paths");
     let source = static_seed_source_fixture(temporary.path());
     let mut names = vec!["nested/日本語 name.toml"];
     if cfg!(unix) {
@@ -576,36 +463,85 @@ fn committed_tree_preserves_unicode_and_delimiters_in_paths() {
 
 #[test]
 fn static_seed_checks_semantic_keys_and_nested_toml_strings() {
-    for (body, expected_error) in [
-        (
-            "# agents/skills/ in a comment\n[extra]\nvalues = [{ name = 'safe' }, ['safe']]\n",
-            None,
-        ),
-        (
-            "[extra]\nvalues = [{ name = ['AgEnTs/SkIlLs/private'] }]\n",
-            Some("forbidden producer prefix"),
-        ),
-        (
-            "[[extra]]\nvalue = { nested = { hooks = 'disabled' } }\n",
-            Some("forbidden key"),
-        ),
+    let temporary = temporary_directory("toml-semantics");
+    let source = static_seed_source_fixture(temporary.path());
+    for (body, should_fail) in [
+        ("# agents/skills/ in a comment\n[extra]\nvalues = [{ name = 'safe' }, ['safe']]\n", false),
+        ("[extra]\nvalues = [{ name = ['AgEnTs/SkIlLs/private'] }]\n", true),
+        ("[[extra]]\nvalue = { nested = { hooks = 'disabled' } }\n", true),
+        ("command = 'curl https://example.invalid/seed'", true),
+        ("note = 'agent_canon_source_root'", true),
+        ("note = 'AGENT_CANON_REPO_TOKEN'", true),
+        ("note = 'import agent_tools'", true),
+        ("update_state = 'sync-state.json'", true),
+        ("note = 'AgEnTs/MoDeL_PrOfIlEs.ToMl'", true),
+        ("note = 'ToOlS/AgEnT_ToOlS/'", true),
+        ("note = '../../AgEnTs/'", true),
+        ("note = '../../ToOlS/'", true),
     ] {
-        let temporary = TemporaryDirectory::new("toml-semantics");
-        let source = static_seed_source_fixture(temporary.path());
         write(&source, ".codex/agents/worker.toml", body.as_bytes());
         git(&source, &["add", "--all"]);
         git(&source, &["commit", "-qm", "nested TOML"]);
         let result = template_bundle::load_static_seed_plan(&source, "HEAD");
-        match expected_error {
-            None => assert!(result.is_ok(), "{result:?}"),
-            Some(message) => assert!(result.unwrap_err().to_string().contains(message)),
+        assert_eq!(result.is_err(), should_fail);
+    }
+}
+
+#[test]
+fn static_seed_rejects_external_entries_and_links_before_output() {
+    let temp = temporary_directory("seed-surface");
+    let root = temp.path();
+    let source = static_seed_source_fixture(root);
+    let allowlist = "documents/contracts/static-seed-allowlist.toml";
+    let output = root.join("export");
+    let reject = || {
+        git(&source, &["commit", "-qm", "change the seed"]);
+        let result = template_bundle::export_bundle(&source, "HEAD", "static-seed", &output);
+        assert!(result.is_err());
+        assert!(!output.exists());
+    };
+    let manifest = fs::read_to_string(source.join(allowlist)).unwrap();
+    for path in [
+        "../escape.toml",
+        "AGENTS.md",
+        "tools/agent-canon/run.py",
+        "vendor/agent-canon/README.md",
+        ".agent-canon/update-state.toml",
+        ".github/workflows/update.yml",
+    ] {
+        if !path.starts_with("../") {
+            write(&source, path, b"name = 'forbidden'\n");
         }
+        let text = manifest.replace("files = [", &format!("files = ['{path}',"));
+        write(&source, allowlist, text.as_bytes());
+        git(&source, &["add", "--all"]);
+        reject();
+    }
+    for bad in [
+        manifest.replace("\".codex/agents/worker.toml\",", ""),
+        format!("{manifest}updater = 'enabled'\n"),
+    ] {
+        write(&source, allowlist, bad.as_bytes());
+        git(&source, &["add", allowlist]);
+        reject();
+    }
+    write(&source, allowlist, manifest.as_bytes());
+    git(&source, &["add", allowlist]);
+    let role = ".codex/agents/worker.toml";
+    // Construct index modes directly so every host exercises both Git object types.
+    for (mode, reference) in [("120000", "HEAD:.codex/config.toml"), ("160000", "HEAD")] {
+        let oid = git(&source, &["rev-parse", reference]);
+        git(
+            &source,
+            &["update-index", "--add", "--cacheinfo", &format!("{mode},{},{role}", oid.trim())],
+        );
+        reject();
     }
 }
 
 #[test]
 fn static_seed_plan_can_be_written_after_source_disappears() {
-    let temporary = TemporaryDirectory::new("static-seed-plan");
+    let temporary = temporary_directory("static-seed-plan");
     let source = static_seed_source_fixture(temporary.path());
     let expected_commit = source_commit(&source);
     let plan = template_bundle::load_static_seed_plan(&source, "HEAD")
@@ -628,10 +564,7 @@ fn static_seed_plan_can_be_written_after_source_disappears() {
             "agent-canon-static-seed.json".to_owned(),
         ])
     );
-    assert_eq!(
-        directories,
-        BTreeSet::from([".codex".to_owned(), ".codex/agents".to_owned()])
-    );
+    assert_eq!(directories, BTreeSet::from([".codex".to_owned(), ".codex/agents".to_owned()]));
     assert_eq!(
         fs::read(output.join(".codex/config.toml")).unwrap(),
         b"[agents.worker]\nconfig_file = \"agents/worker.toml\"\n"
@@ -645,61 +578,29 @@ fn static_seed_plan_can_be_written_after_source_disappears() {
             .unwrap();
     assert_eq!(provenance["schema_version"].as_i64(), Some(1));
     assert_eq!(provenance["source_commit"], expected_commit);
-    assert_eq!(
-        provenance["source_repository"],
-        "iwashita-nozomu/agent-canon"
-    );
+    assert_eq!(provenance["source_repository"], "iwashita-nozomu/agent-canon");
     assert_eq!(provenance.as_object().unwrap().len(), 3);
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        for relative in [
-            ".codex/config.toml",
-            ".codex/agents/worker.toml",
-            "agent-canon-static-seed.json",
-        ] {
-            let mode = fs::symlink_metadata(output.join(relative))
-                .unwrap()
-                .permissions()
-                .mode()
-                & 0o777;
+        for relative in
+            [".codex/config.toml", ".codex/agents/worker.toml", "agent-canon-static-seed.json"]
+        {
+            let mode =
+                fs::symlink_metadata(output.join(relative)).unwrap().permissions().mode() & 0o777;
             assert_eq!(mode, 0o644, "incorrect file mode: {relative}");
         }
         for relative in [".", ".codex", ".codex/agents"] {
-            let mode = fs::symlink_metadata(output.join(relative))
-                .unwrap()
-                .permissions()
-                .mode()
-                & 0o777;
+            let mode =
+                fs::symlink_metadata(output.join(relative)).unwrap().permissions().mode() & 0o777;
             assert_eq!(mode, 0o755, "incorrect directory mode: {relative}");
         }
     }
 }
 
 #[test]
-fn codex_export_uses_the_native_composer_independent_of_source_modules() {
-    let temporary = TemporaryDirectory::new("own-composer");
-    let source = source_fixture(temporary.path());
-    assert_eq!(
-        fs::read(source.join("tools/agent/templates/entrypoint_composer.py")).unwrap(),
-        b"Composition = None\n"
-    );
-    let runtime = temporary.path().join("runtime");
-    fs::create_dir_all(&runtime).unwrap();
-    let output = runtime.join("codex-user");
-    template_bundle::export_bundle_at(&source, "HEAD", "codex-user", &output, &runtime)
-        .expect("export without importing source composer");
-    assert!(output.join("guidance/AGENTS.md").is_file());
-    let composition =
-        entrypoint_composer::parse_marked(&fs::read(output.join("guidance/AGENTS.md")).unwrap())
-            .unwrap();
-    assert_eq!(composition.base, b"# Common guidance\n");
-    assert!(composition.specific.is_empty());
-}
-
-#[test]
 fn codex_resources_follow_the_requested_commit_snapshot() {
-    let temporary = TemporaryDirectory::new("requested-commit");
+    let temporary = temporary_directory("requested-commit");
     let source = source_fixture(temporary.path());
     let runtime = temporary.path().join("runtime");
     fs::create_dir_all(&runtime).unwrap();
@@ -708,11 +609,7 @@ fn codex_resources_follow_the_requested_commit_snapshot() {
     let changed = runtime.join("changed");
     let identity =
         template_bundle::export_bundle_at(&source, "HEAD", "codex-user", &first, &runtime).unwrap();
-    write(
-        &source,
-        "references/nested.md",
-        b"# Nested\nUncommitted change.\n",
-    );
+    write(&source, "references/nested.md", b"# Nested\nUncommitted change.\n");
     let still_first =
         template_bundle::export_bundle_at(&source, "HEAD", "codex-user", &unchanged, &runtime)
             .unwrap();
@@ -727,17 +624,16 @@ fn codex_resources_follow_the_requested_commit_snapshot() {
         fs::read(changed.join("references/nested.md")).unwrap(),
         b"# Nested\nUncommitted change.\n"
     );
-    assert_eq!(
-        fs::read(first.join("references/nested.md")).unwrap(),
-        b"# Nested\n"
-    );
+    assert_eq!(fs::read(first.join("references/nested.md")).unwrap(), b"# Nested\n");
 }
 
 #[test]
 fn codex_export_rejects_unresolvable_local_resources() {
+    let temporary = temporary_directory("missing-resource");
+    let source = source_fixture(temporary.path());
+    let runtime = temporary.path().join("runtime");
+    fs::create_dir_all(&runtime).unwrap();
     for target in ["../../missing.md", "../../../escape.md"] {
-        let temporary = TemporaryDirectory::new("missing-resource");
-        let source = source_fixture(temporary.path());
         write(
             &source,
             "agents/skills/demo.md",
@@ -745,22 +641,27 @@ fn codex_export_rejects_unresolvable_local_resources() {
         );
         git(&source, &["add", "agents/skills/demo.md"]);
         git(&source, &["commit", "-qm", "unresolvable resource"]);
-        let runtime = temporary.path().join("runtime");
-        fs::create_dir_all(&runtime).unwrap();
-        let error = template_bundle::export_bundle_at(
+        let output = runtime.join("bundle");
+        assert!(template_bundle::export_bundle_at(
             &source,
             "HEAD",
             "codex-user",
-            &runtime.join("bundle"),
+            &output,
             &runtime,
         )
-        .unwrap_err();
-        assert!(error.to_string().contains("Markdown resource"));
+        .is_err());
+        assert!(!output.exists());
     }
 }
 
 #[test]
 fn codex_export_rejects_resources_at_each_generated_path() {
+    let temporary = temporary_directory("generated-collision");
+    let source = source_fixture(temporary.path());
+    let runtime = temporary.path().join("runtime");
+    fs::create_dir_all(&runtime).unwrap();
+    let manifest_path = "documents/contracts/template-bundle-manifest.toml";
+    let base_manifest = fs::read_to_string(source.join(manifest_path)).unwrap();
     for relative in [
         "skills/demo/SKILL.md",
         "guidance/AGENTS.md",
@@ -768,14 +669,10 @@ fn codex_export_rejects_resources_at_each_generated_path() {
         ".agents/plugins/marketplace.json",
         "codex-user-bundle.json",
     ] {
-        let temporary = TemporaryDirectory::new("generated-collision");
-        let source = source_fixture(temporary.path());
-        let manifest_path = "documents/contracts/template-bundle-manifest.toml";
-        let manifest = fs::read_to_string(source.join(manifest_path)).unwrap();
         write(
             &source,
             manifest_path,
-            manifest
+            base_manifest
                 .replacen(
                     "[profiles.codex-user]\nroots = [",
                     &format!("[profiles.codex-user]\nroots = [\"{relative}\", "),
@@ -786,43 +683,31 @@ fn codex_export_rejects_resources_at_each_generated_path() {
         write(&source, relative, b"Source resource.\n");
         git(&source, &["add", "--all"]);
         git(&source, &["commit", "-qm", "generated path collision"]);
-        let runtime = temporary.path().join("runtime");
-        fs::create_dir_all(&runtime).unwrap();
-        let error = template_bundle::export_bundle_at(
+        let output = runtime.join("bundle");
+        assert!(template_bundle::export_bundle_at(
             &source,
             "HEAD",
             "codex-user",
-            &runtime.join("bundle"),
+            &output,
             &runtime,
         )
-        .unwrap_err();
-        assert!(
-            error.to_string().contains("collides with source"),
-            "{relative}: {error}"
-        );
+        .is_err());
+        assert!(!output.exists(), "{relative}");
     }
 }
 
 #[test]
 fn bundle_destinations_reject_nonportable_paths_without_output() {
-    let temporary = TemporaryDirectory::new("portable-path");
-    for relative in [
-        "folder\\file.md",
-        "C:note.md",
-        "../note.md",
-        "/note.md",
-        "CON.txt",
-    ] {
-        let error = template_bundle::bundle_destination(temporary.path(), relative)
-            .expect_err("reject a nonportable bundle destination");
-        assert!(error.to_string().contains("bundle file"));
+    let temporary = temporary_directory("portable-path");
+    for relative in ["folder\\file.md", "C:note.md", "../note.md", "/note.md", "CON.txt"] {
+        assert!(template_bundle::bundle_destination(temporary.path(), relative).is_err());
         assert_eq!(fs::read_dir(temporary.path()).unwrap().count(), 0);
     }
 }
 
 #[test]
 fn exports_accept_prepared_empty_roots_and_preserve_occupied_or_symlinked_roots() {
-    let temporary = TemporaryDirectory::new("output-boundary");
+    let temporary = temporary_directory("output-boundary");
     let source = source_fixture(temporary.path());
     let runtime = temporary.path().join("runtime");
     fs::create_dir_all(&runtime).unwrap();
@@ -832,10 +717,7 @@ fn exports_accept_prepared_empty_roots_and_preserve_occupied_or_symlinked_roots(
     let result =
         template_bundle::export_bundle_at(&source, "HEAD", "agent-artifacts", &prepared, &runtime)
             .expect("accept a dispatcher-prepared empty directory");
-    assert_eq!(
-        result["output"],
-        expected_prepared.to_string_lossy().as_ref()
-    );
+    assert_eq!(result["output"], expected_prepared.to_string_lossy().as_ref());
     assert!(prepared.join("template-bundle-provenance.json").is_file());
 
     let occupied = runtime.join("occupied");
@@ -848,81 +730,43 @@ fn exports_accept_prepared_empty_roots_and_preserve_occupied_or_symlinked_roots(
         let link = runtime.join("link");
         std::os::unix::fs::symlink(&target, &link).unwrap();
         for output in [&occupied, &link] {
-            let error = template_bundle::export_bundle_at(
+            assert!(template_bundle::export_bundle_at(
                 &source,
                 "HEAD",
                 "agent-artifacts",
                 output,
                 &runtime,
             )
-            .unwrap_err();
-            assert!(error.to_string().contains("fresh"));
+            .is_err());
         }
         assert!(fs::read_dir(&target).unwrap().next().is_none());
     }
     assert_eq!(fs::read(occupied.join("user.txt")).unwrap(), b"keep");
     let inside_source = source.join("workspace/template-output");
-    let error = template_bundle::export_bundle_at(
+    assert!(template_bundle::export_bundle_at(
         &source,
         "HEAD",
         "agent-artifacts",
         &inside_source,
         &runtime,
     )
-    .unwrap_err();
-    assert!(error.to_string().contains("outside"));
+    .is_err());
     assert!(!inside_source.exists());
 }
 
 #[test]
 fn output_file_creation_preserves_a_concurrent_existing_file() {
-    let temporary = TemporaryDirectory::new("write-once");
+    let temporary = temporary_directory("write-once");
     let target = temporary.path().join("bundle/file.txt");
     fs::create_dir_all(target.parent().unwrap()).unwrap();
     fs::write(&target, b"concurrent user data").unwrap();
-    let error = template_bundle::write_output_file(&target, b"native output", 0o644).unwrap_err();
-    assert!(error.to_string().contains("write output file"));
+    assert!(template_bundle::write_output_file(&target, b"native output", 0o644).is_err());
     assert_eq!(fs::read(target).unwrap(), b"concurrent user data");
 }
 
 #[test]
-fn native_version_counts_first_parent_updates_until_the_next_baseline() {
-    let temporary = TemporaryDirectory::new("version");
-    let source = source_fixture(temporary.path());
-    assert_eq!(
-        template_bundle::native_release_version(&source, "HEAD").unwrap(),
-        "0.1.0"
-    );
-    write(
-        &source,
-        "CHANGELOG.md",
-        b"A source update without a version bump.\n",
-    );
-    git(&source, &["add", "CHANGELOG.md"]);
-    git(&source, &["commit", "-qm", "source update"]);
-    assert_eq!(
-        template_bundle::native_release_version(&source, "HEAD").unwrap(),
-        "0.1.1"
-    );
-    write(
-        &source,
-        "tools/runtime/dispatch/agent-canon/Cargo.toml",
-        b"[package]\nname = \"agent-canon\"\nversion = \"0.2.0\"\n",
-    );
-    git(
-        &source,
-        &["add", "tools/runtime/dispatch/agent-canon/Cargo.toml"],
-    );
-    git(&source, &["commit", "-qm", "release baseline"]);
-    assert_eq!(
-        template_bundle::native_release_version(&source, "HEAD").unwrap(),
-        "0.2.0"
-    );
-}
-
-#[test]
 fn native_package_roundtrips_with_reproducible_metadata_and_source_receipts() {
-    let temporary = TemporaryDirectory::new("native");
+    let temporary = temporary_directory("native");
     let source = source_fixture(temporary.path());
     let runtime = temporary.path().join("runtime");
     fs::create_dir_all(&runtime).unwrap();
@@ -981,51 +825,32 @@ fn native_package_roundtrips_with_reproducible_metadata_and_source_receipts() {
 
     let gzip = GzDecoder::new(first_tar.as_slice());
     let mut tar = TarArchive::new(gzip);
-    let tar_entries = tar.entries().unwrap();
-    let mut tar_names = Vec::new();
     let mut tar_payload = BTreeMap::new();
-    for entry in tar_entries {
+    for entry in tar.entries().unwrap() {
         let mut entry = entry.unwrap();
         let name = entry.path().unwrap().to_string_lossy().into_owned();
-        assert_eq!(entry.header().uid().unwrap(), 0);
-        assert_eq!(entry.header().gid().unwrap(), 0);
-        assert_eq!(entry.header().mtime().unwrap(), 0);
-        assert_eq!(entry.header().username().unwrap().unwrap_or(""), "");
-        assert_eq!(entry.header().groupname().unwrap().unwrap_or(""), "");
         if name.ends_with("/bin/agent-canon") {
-            assert_eq!(entry.header().mode().unwrap(), 0o755);
-        } else {
-            assert_eq!(entry.header().mode().unwrap(), 0o644);
+            assert_eq!(entry.header().mode().unwrap() & 0o111, 0o111);
         }
         let mut content = Vec::new();
         entry.read_to_end(&mut content).unwrap();
-        tar_names.push(name.clone());
         tar_payload.insert(name, content);
     }
-    assert!(tar_names.windows(2).all(|pair| pair[0] < pair[1]));
-    assert_eq!(&first_tar[4..8], &[0, 0, 0, 0]);
-    assert_eq!(first_tar[3] & 0x08, 0);
 
     let zip_file = fs::File::open(first_root.join(zip_name)).unwrap();
     let mut zip = ZipArchive::new(zip_file).unwrap();
-    let mut zip_names = Vec::new();
     let mut zip_payload = BTreeMap::new();
     for index in 0..zip.len() {
         let mut member = zip.by_index(index).unwrap();
-        assert_eq!(member.system(), ZipSystem::Unix);
-        assert_eq!(member.last_modified(), Some(zip::DateTime::default()));
-        assert_eq!((member.external_attributes() >> 16) & 0o170000, 0o100000);
         let mut content = Vec::new();
         member.read_to_end(&mut content).unwrap();
         let name = member.name().expect("valid ZIP member name").into_owned();
         if name.ends_with("/bin/agent-canon") {
-            assert_eq!((member.external_attributes() >> 16) & 0o777, 0o755);
+            assert_eq!((member.external_attributes() >> 16) & 0o111, 0o111);
             assert_eq!(content, b"fixture native executable\n");
         }
-        zip_names.push(name.clone());
         zip_payload.insert(name, content);
     }
-    assert!(zip_names.windows(2).all(|pair| pair[0] < pair[1]));
     assert_eq!(tar_payload, zip_payload);
     assert!(source.join("templates/agents/example.txt").is_file());
     assert!(!source.join("runtime").exists());

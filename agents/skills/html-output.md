@@ -15,7 +15,7 @@ downstream implementation ../../tools/runtime/dispatch/agent-canon/src/dependenc
 
 ## Activation
 
-For requested HTML or browser preview, foreground the reader's task, evidence and actions; check navigation, wrapping, contrast and controls at relevant widths.
+Design for the reader's task and the relevant screen sizes.
 
 ## Standard document rendering
 

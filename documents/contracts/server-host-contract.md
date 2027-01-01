@@ -1,101 +1,19 @@
 <!--
 @dependency-start
 contract reference
-responsibility Documents Server Host Contract for this repository.
-downstream design ../tools/html_artifact_access.md documents remote HTML artifact access commands
+responsibility Defines the host layout contract for repositories run on a server.
+downstream design ../tools/html_artifact_access.md documents remote HTML access
 @dependency-end
 -->
 
 # Server Host Contract
 
-この文書は、repo を日常運用する main server host の最小契約をまとめます。
-remote execution contract が「repo が外部 server から実行される条件」を定義するのに対し、ここでは「この repo を主に回す host 自身が満たすべき条件」を固定します。
+[Linux・WSL ホスト](linux-wsl-host-requirements.md)の開発環境では、作業領域とリポジトリの保管先を分けます。
+コンテナを使う場合のソケットと実行時状態はローカルに置きます。
+ファイルシステムの特性が影響する場合は `findmnt -T <path> -no FSTYPE,SOURCE` で保存先を確認できます。
 
-Python を使う server workflow や Docker builder は layout で選択した場合だけ host requirement になります。
+ホストに固有の値は[非公開の構成記録](../../templates/documents/server_host_inventory.template.md)と
+[実行環境の設定](../../templates/documents/server_runtime_layout.template.toml)で扱います。
+GitHub への操作は[認可済みの接続](../../agents/internal-routines/github-connected-work.md)を使います。
 
-## この文書の読み方
-
-- この文書は、main 開発 host の必須条件、推奨事項、storage/container/browser/WSL/Git
-  rules、validation、関連文書を定めます。
-- 主な順路は、対象、必須、推奨、Storage Rule、Container Runtime Rule、
-  Remote Browser Artifact Rule、WSL / Shared Mount Rule、Git Rule、Validation、Related です。
-- repo を日常運用する server host を準備または監査するときに読みます。
-- 境界: remote execution contract は外部 server から repo を実行する条件を扱います。
-
-## 対象
-
-- main 開発 host
-- nested Codex や Docker build を回す host
-- bare repo、shared workspace、mirror hook を持つ host
-
-## 必須
-
-- repository 操作に使う `git` が利用可能であること
-- bare repo root と workspace root が決まっていること
-- local state を置く Linux filesystem 側 path が決まっていること
-- `codex`, Python runtime, container builder は host layout で必要と宣言した場合に利用可能であること
-- Docker builder を選択した場合、現在の shell から daemon が利用可能であること
-- `origin` push、mirror hook、artifact root の責務分担が文書化されていること
-
-## 推奨
-
-- bare repo root を 1 か所に集約する
-- shared workspace root を 1 か所に集約する
-- Docker を使う場合は state を local Linux filesystem に置き、CIFS / 9p / network share に置かない
-- host inventory を
-  `vendor/agent-canon/templates/documents/server_host_inventory.template.md`
-  で記録する
-- path / mount / builder 前提を
-  `vendor/agent-canon/templates/documents/server_runtime_layout.template.toml`
-  で明文化する
-
-## Storage Rule
-
-- bare repo root と shared workspace root は分けます
-- network share を使う場合でも、Docker state と socket は local Linux filesystem 側に置きます
-- `/workspace/.state/` に永続化したいものがある場合、host 側でもどこへ残るかを決めます
-
-## Container Runtime Rule
-
-- native AgentCanon command は Docker を必要としません。shared tool runtime や選択した host workflow が Docker を必要とする場合だけ builder を layout に指定します
-- Docker builder を選択したら `docker version` が成功することを確認します。local socket を使う構成では現在の shell に socket access が必要です
-- Docker を使わない host では Docker CLI、daemon、socket、state root は readiness の必須条件ではありません
-- project が公開する `docker-build-check` command は、その project の test runner から実行します
-
-## Remote Browser Artifact Rule
-
-- [HTML Artifact Access](../tools/html_artifact_access.md) に従い、標準の SSH と loopback HTTP server で閲覧する。container からは承認済みの private mount または report 専用の一時領域を使う。
-
-## WSL / Shared Mount Rule
-
-- WSL2 を main host にすること自体は許容します
-- ただし、CIFS / 9p / network share と local ext4 を混同せず、どの path がどの filesystem かを inventory に残します
-- bare repo や共有 workspace を network share に置く場合、Docker state と build cache は local ext4 側に残します
-- symlink、file permission、case sensitivity、I/O 特性の差を前提にします
-
-## Git Rule
-
-- GitHub canonical remote と authentication state を記録します
-- branch の公開は `git push`、PR の操作は [GitHub 接続手順](../../agents/internal-routines/github-connected-work.md) の経路を使います。
-
-## Validation
-
-standalone / derived parent とも、対象 host の inventory と layout を基準に次を確認します。
-
-- `command -v git` を実行し、layout が要求する場合だけ Codex、指定 Python、指定 builder も `command -v` で確認します。
-- 対象 workspace と layout の各 path の実在・必要な読み書き権限を確認します。Linux / WSL では `findmnt -T <path> -no FSTYPE,SOURCE` の結果を layout の想定と比較し、Docker の state と socket をネットワーク共有に置かない条件を確認します。
-- 選択した builder のみ、現在の shell から `docker version` または `podman info` で確認します。ローカル socket を使う場合は、実際の socket へのアクセスも確認します。
-
-Container runtime は次の command で確認します。
-
-```bash
-make docker-build-check
-make docker-build-check-host-docker
-```
-
-## Related
-
-- [documents/contracts/linux-wsl-host-requirements.md](linux-wsl-host-requirements.md)
-- [documents/contracts/remote-execution-repo-contract.md](remote-execution-repo-contract.md)
-- `vendor/agent-canon/templates/documents/server_host_inventory.template.md`
-- `vendor/agent-canon/templates/documents/server_runtime_layout.template.toml`
+[リモート実行](remote-execution-repo-contract.md) と [HTML 閲覧](../tools/html_artifact_access.md)にはそれぞれの接続方法があります。

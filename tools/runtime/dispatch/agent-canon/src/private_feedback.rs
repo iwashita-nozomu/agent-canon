@@ -13,9 +13,9 @@
 use crate::private_feedback_index;
 use crate::private_feedback_records::SourceRecord;
 use crate::runtime_boundary::RuntimeDirectory;
+use crate::sha256_hex;
 use regex::Regex;
 use serde_json::{json, Value};
-use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use std::env;
 use std::io::{self, Read, Write};
@@ -140,10 +140,7 @@ fn parse(raw: &[String]) -> Result<Option<Args>> {
             index += 1;
         }
     }
-    args.family = rest
-        .first()
-        .ok_or_else(|| fail("usage", "family required"))?
-        .clone();
+    args.family = rest.first().ok_or_else(|| fail("usage", "family required"))?.clone();
     if matches!(args.family.as_str(), "-h" | "--help") {
         return Ok(None);
     }
@@ -170,10 +167,8 @@ fn parse(raw: &[String]) -> Result<Option<Args>> {
             break;
         }
     }
-    if !(matches!(
-        args.operation.as_str(),
-        "add" | "capture" | "status" | "sync"
-    ) || knowledge && matches!(args.operation.as_str(), "read" | "search" | "use" | "wiki"))
+    if !(matches!(args.operation.as_str(), "add" | "capture" | "status" | "sync")
+        || knowledge && matches!(args.operation.as_str(), "read" | "search" | "use" | "wiki"))
     {
         return Err(fail("usage", "unknown private feedback operation"));
     }
@@ -299,22 +294,13 @@ fn parse(raw: &[String]) -> Result<Option<Args>> {
         return Err(fail("usage", "unsupported private feedback argument"));
     }
     if args.structured && (!args.stdin || !args.text.is_empty()) {
-        return Err(fail(
-            "input_required",
-            "structured capture requires --stdin",
-        ));
+        return Err(fail("input_required", "structured capture requires --stdin"));
     }
     if args.history_search && !args.content_search {
-        return Err(fail(
-            "usage",
-            "--history requires the explicit --content search backend",
-        ));
+        return Err(fail("usage", "--history requires the explicit --content search backend"));
     }
     if args.content_search && args.query.trim().is_empty() {
-        return Err(fail(
-            "query_required",
-            "content search requires --query with non-empty text",
-        ));
+        return Err(fail("query_required", "content search requires --query with non-empty text"));
     }
     if args.compare_search && args.query.trim().is_empty() {
         return Err(fail(
@@ -323,10 +309,7 @@ fn parse(raw: &[String]) -> Result<Option<Args>> {
         ));
     }
     if args.compare_search && (args.content_search || args.history_search) {
-        return Err(fail(
-            "usage",
-            "--compare cannot be combined with --content or --history",
-        ));
+        return Err(fail("usage", "--compare cannot be combined with --content or --history"));
     }
     if args.operation == "wiki" && args.wiki_action == "revise" && !args.stdin {
         return Err(fail("input_required", "wiki revise requires --stdin JSON"));
@@ -338,10 +321,7 @@ fn parse(raw: &[String]) -> Result<Option<Args>> {
         ));
     }
     if args.revision.is_some() && args.as_of.is_some() {
-        return Err(fail(
-            "usage",
-            "wiki read accepts only one of --revision or --as-of",
-        ));
+        return Err(fail("usage", "wiki read accepts only one of --revision or --as-of"));
     }
     if let Some(value) = args.as_of.as_deref() {
         OffsetDateTime::parse(value, &Rfc3339)
@@ -353,10 +333,6 @@ fn parse(raw: &[String]) -> Result<Option<Args>> {
         return Err(fail("usage", "source relations require k/f add --stdin"));
     }
     Ok(Some(args))
-}
-
-fn digest(bytes: &[u8]) -> String {
-    format!("{:x}", Sha256::digest(bytes))
 }
 
 fn topic_slug(value: &str) -> Result<String> {
@@ -374,10 +350,7 @@ fn topic_slug(value: &str) -> Result<String> {
         }
     }
     if slug.is_empty() || slug.len() > 96 {
-        return Err(fail(
-            "topic_invalid",
-            "topic must be lowercase ASCII and non-empty",
-        ));
+        return Err(fail("topic_invalid", "topic must be lowercase ASCII and non-empty"));
     }
     Ok(slug)
 }
@@ -391,10 +364,7 @@ fn sensitive(body: &str) -> bool {
 
 fn body(args: &Args) -> Result<(String, &'static str)> {
     if args.stdin != args.text.is_empty() {
-        return Err(fail(
-            "input_required",
-            "provide direct prose or --stdin, exactly once",
-        ));
+        return Err(fail("input_required", "provide direct prose or --stdin, exactly once"));
     }
     let mut value = if args.stdin {
         let mut value = String::new();
@@ -429,17 +399,10 @@ fn body(args: &Args) -> Result<(String, &'static str)> {
     value.truncate(value.trim_end().len());
     value.push('\n');
     if args.operation == "capture" && value.len() > CAPTURE_LIMIT {
-        return Err(fail(
-            "capture_too_large",
-            "structured capture exceeds 16 KiB",
-        ));
+        return Err(fail("capture_too_large", "structured capture exceeds 16 KiB"));
     }
     // Public capture historically normalizes through the text-add operation.
-    let mode = if args.stdin && args.operation != "capture" {
-        "stdin"
-    } else {
-        "text"
-    };
+    let mode = if args.stdin && args.operation != "capture" { "stdin" } else { "text" };
     Ok((value, mode))
 }
 
@@ -455,9 +418,7 @@ fn source_commit() -> String {
     let configured = env::var("AGENT_CANON_SOURCE_COMMIT").unwrap_or_default();
     let configured = configured.trim();
     if (40..=64).contains(&configured.len())
-        && configured
-            .bytes()
-            .all(|value| value.is_ascii_digit() || (b'a'..=b'f').contains(&value))
+        && configured.bytes().all(|value| value.is_ascii_digit() || (b'a'..=b'f').contains(&value))
     {
         return configured.to_string();
     }
@@ -497,11 +458,7 @@ fn log_root(args: &Args) -> Result<PathBuf> {
         .log
         .clone()
         .filter(|value| !value.is_empty())
-        .or_else(|| {
-            env::var("AGENT_CANON_LOG_ROOT")
-                .ok()
-                .filter(|value| !value.trim().is_empty())
-        })
+        .or_else(|| env::var("AGENT_CANON_LOG_ROOT").ok().filter(|value| !value.trim().is_empty()))
         .or_else(|| {
             env::var("AGENT_CANON_CONTROL_PARENT_ROOT")
                 .ok()
@@ -560,23 +517,16 @@ impl Store {
             .clone()
             .filter(|value| !value.is_empty())
             .or_else(|| {
-                env::var("AGENT_CANON_RUNTIME_ROOT")
-                    .ok()
-                    .filter(|value| !value.trim().is_empty())
+                env::var("AGENT_CANON_RUNTIME_ROOT").ok().filter(|value| !value.trim().is_empty())
             })
             .ok_or_else(|| {
-                fail(
-                    "runtime_root_required",
-                    "pass --runtime-root or set AGENT_CANON_RUNTIME_ROOT",
-                )
+                fail("runtime_root_required", "pass --runtime-root or set AGENT_CANON_RUNTIME_ROOT")
             })?;
         let path = expanded_absolute(configured.trim(), "runtime_root_invalid")?;
         let runtime = RuntimeDirectory::open(&path, true).map_err(storage)?;
         #[cfg(feature = "private-content-search")]
         let runtime_root = std::fs::canonicalize(&path).map_err(storage)?;
-        let spool = runtime
-            .child(Path::new("spool/private-feedback"), true)
-            .map_err(storage)?;
+        let spool = runtime.child(Path::new("spool/private-feedback"), true).map_err(storage)?;
         spool.make_private().map_err(storage)?;
         Ok(Self {
             #[cfg(feature = "private-content-search")]
@@ -601,21 +551,18 @@ impl Store {
 
     fn sync_request(&self) -> Result<bool> {
         let existing = self.spool.read(Path::new(REQUEST)).map_err(|_| {
-            fail(
-                "sync_request_invalid",
-                "private feedback sync request is invalid",
-            )
+            fail("sync_request_invalid", "private feedback sync request is invalid")
         })?;
         if let Some(bytes) = existing {
             let request: Value = serde_json::from_slice(&bytes).map_err(|_| {
-                fail(
-                    "sync_request_invalid",
-                    "private feedback sync request is invalid",
-                )
+                fail("sync_request_invalid", "private feedback sync request is invalid")
             })?;
             if request.get("schema").and_then(Value::as_str) != Some(REQUEST_SCHEMA)
                 || request.get("operation").and_then(Value::as_str) != Some("sync")
-                || !matches!(request.get("execution_plane").and_then(Value::as_str), Some("agentcanon_tool_container" | "host_spool"))
+                || !matches!(
+                    request.get("execution_plane").and_then(Value::as_str),
+                    Some("agentcanon_tool_container" | "host_spool")
+                )
             {
                 return Err(fail(
                     "sync_request_invalid",
@@ -629,16 +576,10 @@ impl Store {
             "execution_plane": "host_spool",
             "requested_at": now()?, "source_commit": source_commit()
         });
-        let mut bytes = serde_json::to_vec(&request).map_err(|_| {
-            fail(
-                "serialization_failed",
-                "private request serialization failed",
-            )
-        })?;
+        let mut bytes = serde_json::to_vec(&request)
+            .map_err(|_| fail("serialization_failed", "private request serialization failed"))?;
         bytes.push(b'\n');
-        self.spool
-            .write_once(Path::new(REQUEST), &bytes)
-            .map_err(write_error)?;
+        self.spool.write_once(Path::new(REQUEST), &bytes).map_err(write_error)?;
         Ok(false)
     }
 }
@@ -711,17 +652,10 @@ fn frontmatter(meta: &Metadata, body: &str, supersedes: &[String], retracts: &[S
 
 fn source_relation_ref(value: &str) -> Result<(PathBuf, String, String)> {
     let (locator, content_digest) = value.split_once('=').ok_or_else(|| {
-        fail(
-            "source_reference_invalid",
-            "source reference must be locator=digest",
-        )
+        fail("source_reference_invalid", "source reference must be locator=digest")
     })?;
-    let target = read_locator(locator)?.ok_or_else(|| {
-        fail(
-            "source_reference_invalid",
-            "source reference locator is invalid",
-        )
-    })?;
+    let target = read_locator(locator)?
+        .ok_or_else(|| fail("source_reference_invalid", "source reference locator is invalid"))?;
     let canonical_locator = target.path.to_string_lossy().replace('\\', "/");
     if locator != canonical_locator {
         return Err(fail(
@@ -731,26 +665,20 @@ fn source_relation_ref(value: &str) -> Result<(PathBuf, String, String)> {
     }
     if !content_digest.starts_with("sha256:")
         || content_digest.len() != 71
-        || !content_digest[7..]
-            .bytes()
-            .all(|byte| byte.is_ascii_hexdigit())
+        || !content_digest[7..].bytes().all(|byte| byte.is_ascii_hexdigit())
     {
         return Err(fail(
             "source_reference_invalid",
             "source reference digest must be a full sha256 digest",
         ));
     }
-    Ok((
-        target.path,
-        canonical_locator,
-        content_digest.to_ascii_lowercase(),
-    ))
+    Ok((target.path, canonical_locator, content_digest.to_ascii_lowercase()))
 }
 
 fn validate_source_relation(value: &str, spool: &RuntimeDirectory, log: &Path) -> Result<String> {
     let (path, locator, content_digest) = source_relation_ref(value)?;
     let (bytes, _) = read_record_bytes(spool, log, &path)?;
-    if format!("sha256:{}", digest(&bytes)) != content_digest {
+    if format!("sha256:{}", sha256_hex(&bytes)) != content_digest {
         return Err(fail(
             "source_reference_stale",
             "source reference digest does not match the current record",
@@ -763,8 +691,7 @@ fn emit(value: &impl serde::Serialize) -> Result<()> {
     let mut out = io::stdout().lock();
     serde_json::to_writer(&mut out, value)
         .map_err(|_| fail("output_failed", "metadata output failed"))?;
-    out.write_all(b"\n")
-        .map_err(|_| fail("output_failed", "metadata output failed"))
+    out.write_all(b"\n").map_err(|_| fail("output_failed", "metadata output failed"))
 }
 
 fn add(args: &Args) -> Result<()> {
@@ -775,11 +702,7 @@ fn add(args: &Args) -> Result<()> {
     } else {
         "feedback"
     };
-    let topic = if capture {
-        "runtime-feedback".to_string()
-    } else {
-        topic_slug(&args.topic)?
-    };
+    let topic = if capture { "runtime-feedback".to_string() } else { topic_slug(&args.topic)? };
     let store = Store::open(args)?;
     let (run, task) = scope(args);
     let relation_log = if args.supersedes.is_empty() && args.retracts.is_empty() {
@@ -787,7 +710,7 @@ fn add(args: &Args) -> Result<()> {
     } else {
         Some(log_root(args)?)
     };
-    let hash = digest(body.as_bytes());
+    let hash = sha256_hex(body.as_bytes());
     let locator = if kind == "feedback" {
         format!("feedback/{topic}/{}.md", &hash[..16])
     } else {
@@ -800,11 +723,7 @@ fn add(args: &Args) -> Result<()> {
         &hash,
         (&run, &task),
         mode,
-        if kind == "feedback" {
-            "observed"
-        } else {
-            "candidate"
-        },
+        if kind == "feedback" { "observed" } else { "candidate" },
     );
     let reused = store.locked(|| {
         let supersedes = args
@@ -814,10 +733,7 @@ fn add(args: &Args) -> Result<()> {
                 relation_log
                     .as_deref()
                     .ok_or_else(|| {
-                        fail(
-                            "log_root_required",
-                            "source relation needs private log access",
-                        )
+                        fail("log_root_required", "source relation needs private log access")
                     })
                     .and_then(|log| validate_source_relation(value, &store.spool, log))
             })
@@ -831,10 +747,7 @@ fn add(args: &Args) -> Result<()> {
                 relation_log
                     .as_deref()
                     .ok_or_else(|| {
-                        fail(
-                            "log_root_required",
-                            "source relation needs private log access",
-                        )
+                        fail("log_root_required", "source relation needs private log access")
                     })
                     .and_then(|log| validate_source_relation(value, &store.spool, log))
             })
@@ -853,10 +766,7 @@ fn add(args: &Args) -> Result<()> {
     if !args.structured {
         meta.insert("status".to_string(), "spooled".to_string());
     }
-    meta.insert(
-        "sync_request".to_string(),
-        if reused { "reused" } else { "created" }.to_string(),
-    );
+    meta.insert("sync_request".to_string(), if reused { "reused" } else { "created" }.to_string());
     emit(&meta)
 }
 
@@ -908,11 +818,7 @@ fn read_locator(value: &str) -> Result<Option<ReadLocator>> {
     }
     let normalized = value.replace('\\', "/");
     let path = PathBuf::from(&normalized);
-    if path.is_absolute()
-        || path
-            .components()
-            .any(|part| !matches!(part, Component::Normal(_)))
-    {
+    if path.is_absolute() || path.components().any(|part| !matches!(part, Component::Normal(_))) {
         return Err(fail("locator_invalid", "private record locator is invalid"));
     }
     let components = path
@@ -926,15 +832,10 @@ fn read_locator(value: &str) -> Result<Option<ReadLocator>> {
         ["feedback", topic, file]
             if Path::new(file).extension().and_then(|ext| ext.to_str()) == Some("md") =>
         {
-            let stem = Path::new(file)
-                .file_stem()
-                .and_then(|name| name.to_str())
-                .unwrap_or_default();
+            let stem =
+                Path::new(file).file_stem().and_then(|name| name.to_str()).unwrap_or_default();
             if stem.len() != 16 || !stem.bytes().all(|byte| byte.is_ascii_hexdigit()) {
-                return Err(fail(
-                    "locator_invalid",
-                    "private feedback locator digest is invalid",
-                ));
+                return Err(fail("locator_invalid", "private feedback locator digest is invalid"));
             }
             ("feedback-record-metadata", *topic, true)
         }
@@ -947,17 +848,9 @@ fn read_locator(value: &str) -> Result<Option<ReadLocator>> {
     };
     let normalized_topic = topic_slug(topic)?;
     if normalized_topic != topic {
-        return Err(fail(
-            "locator_invalid",
-            "private record locator is not canonical",
-        ));
+        return Err(fail("locator_invalid", "private record locator is not canonical"));
     }
-    Ok(Some(ReadLocator {
-        path,
-        kind,
-        topic: normalized_topic,
-        feedback,
-    }))
+    Ok(Some(ReadLocator { path, kind, topic: normalized_topic, feedback }))
 }
 
 fn read_record_bytes(
@@ -973,10 +866,9 @@ fn read_record_bytes(
     };
     match (pending, archived) {
         (Some(pending), Some(archived)) if pending == archived => Ok((pending, "pending,archived")),
-        (Some(_), Some(_)) => Err(fail(
-            "content_conflict",
-            "private record locator has conflicting content",
-        )),
+        (Some(_), Some(_)) => {
+            Err(fail("content_conflict", "private record locator has conflicting content"))
+        }
         (Some(bytes), None) => Ok((bytes, "pending")),
         (None, Some(bytes)) => Ok((bytes, "archived")),
         (None, None) => Err(fail("knowledge_not_found", "private record is unavailable")),
@@ -997,10 +889,7 @@ fn source_relations_from_bytes(bytes: &[u8], key: &str) -> Result<BTreeSet<Sourc
             continue;
         };
         let (_, locator, content_digest) = source_relation_ref(value.trim())?;
-        result.insert(SourceIdentity {
-            locator,
-            content_digest,
-        });
+        result.insert(SourceIdentity { locator, content_digest });
     }
     Ok(result)
 }
@@ -1049,25 +938,18 @@ fn read(args: &Args) -> Result<()> {
                 Err(error) => return Err(storage(error)),
             };
             (
-                archived
-                    .or(store.spool.read_candidate(&relative).map_err(storage)?)
-                    .ok_or_else(|| {
-                        fail(
-                            "knowledge_not_found",
-                            "private knowledge candidate is unavailable",
-                        )
-                    })?,
+                archived.or(store.spool.read_candidate(&relative).map_err(storage)?).ok_or_else(
+                    || fail("knowledge_not_found", "private knowledge candidate is unavailable"),
+                )?,
                 "",
             )
         };
         let contents = text(bytes)?;
         let body = candidate_body(&contents)?;
-        let hash = digest(body.as_bytes());
+        let hash = sha256_hex(body.as_bytes());
         if direct_feedback {
-            let file_digest = relative
-                .file_stem()
-                .and_then(|value| value.to_str())
-                .unwrap_or_default();
+            let file_digest =
+                relative.file_stem().and_then(|value| value.to_str()).unwrap_or_default();
             if !hash.starts_with(&file_digest.to_ascii_lowercase()) {
                 return Err(fail(
                     "record_invalid",
@@ -1125,7 +1007,7 @@ fn use_knowledge(args: &Args) -> Result<()> {
             .ok_or_else(|| fail("knowledge_not_found", "private knowledge candidate is unavailable"))?;
         let contents = text(bytes)?;
         let body = candidate_body(&contents)?;
-        let hash = digest(body.as_bytes());
+        let hash = sha256_hex(body.as_bytes());
         let (run, task) = scope(args);
         let scope_id = if !task.is_empty() {
             format!("task:{task}")
@@ -1201,24 +1083,15 @@ fn status(args: &Args) -> Result<()> {
     }
     let mut meta: Metadata = [
         ("schema".to_string(), SCHEMA.to_string()),
-        (
-            "status".to_string(),
-            if count == 0 { "clean" } else { "pending" }.to_string(),
-        ),
+        ("status".to_string(), if count == 0 { "clean" } else { "pending" }.to_string()),
         ("pending".to_string(), count.to_string()),
         ("log_root".to_string(), log.to_string_lossy().into_owned()),
     ]
     .into_iter()
     .collect();
     if log.exists() {
-        meta.insert(
-            "branch".to_string(),
-            git_output(&log, &["branch", "--show-current"]),
-        );
-        meta.insert(
-            "remote".to_string(),
-            git_output(&log, &["remote", "get-url", "origin"]),
-        );
+        meta.insert("branch".to_string(), git_output(&log, &["branch", "--show-current"]));
+        meta.insert("remote".to_string(), git_output(&log, &["remote", "get-url", "origin"]));
     }
     emit(&meta)
 }
@@ -1283,15 +1156,11 @@ fn collect_source_records(store: &Store, log: &Path) -> Result<Vec<SourceRecord>
                 let Some(bytes) = root.read_candidate(&path).map_err(storage)? else {
                     continue;
                 };
-                let content_digest = format!("sha256:{}", digest(&bytes));
+                let content_digest = format!("sha256:{}", sha256_hex(&bytes));
                 let (source_revision, source_time) = if storage_location == "archived" {
                     let (revision, timestamp) = archived_source_revision(log, &locator);
                     (
-                        if revision == "unavailable" {
-                            content_digest.clone()
-                        } else {
-                            revision
-                        },
+                        if revision == "unavailable" { content_digest.clone() } else { revision },
                         timestamp,
                     )
                 } else {
@@ -1446,7 +1315,7 @@ fn search_comparison(args: &Args) -> Result<()> {
             "status": "ok",
             "mode": "comparison",
             "backend": "memvid-core@2.0.140",
-            "query_fingerprint": format!("sha256:{}", digest(args.query.trim().as_bytes())),
+            "query_fingerprint": format!("sha256:{}", sha256_hex(args.query.trim().as_bytes())),
             "baseline": {
                 "mode": "metadata_locator",
                 "result_count": baseline.len(),
@@ -1525,7 +1394,7 @@ fn metadata_search_results(store: &Store, log: &Path, query: &str) -> Result<Vec
                     continue;
                 }
                 if let Some(bytes) = root.read(&path).map_err(storage)? {
-                    results.push(json!({"locator": locator, "content_digest": format!("sha256:{}", digest(&bytes)), "status": "spooled", "storage": location}));
+                    results.push(json!({"locator": locator, "content_digest": format!("sha256:{}", sha256_hex(&bytes)), "status": "spooled", "storage": location}));
                 }
             }
         }
@@ -1588,10 +1457,7 @@ fn execute(args: &Args) -> Result<()> {
                 &json!({"schema": SCHEMA, "status": "requested", "execution_plane": "host_spool", "request": "private-feedback-sync", "request_reused": if reused { "yes" } else { "no" }}),
             )
         }
-        _ => Err(fail(
-            "operation_invalid",
-            "private feedback operation is invalid",
-        )),
+        _ => Err(fail("operation_invalid", "private feedback operation is invalid")),
     }
 }
 

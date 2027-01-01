@@ -8,42 +8,20 @@ downstream design ../design/algorithm-implementation-boundary.md algorithm bound
 @dependency-end
 -->
 
-レビューは「実行したか」ではなく、**この手順と結果で、この結論まで言えるか**
-を確かめます。実装差分は change reviewer、比較・プロトコル・結果は experiment
-reviewer、選択された読者向け表現の確認は report reviewer が担います。
-式と実装の対応は前二者が両方確認します。AI は抽出・要約を補助できますが、
-数理、引用、図、結論の最終判断は人間が保持します。
-
-## 判定軸
-
-| 観点 | 見るもの |
-| --- | --- |
-| As reported | [数理と実装の境界](../design/algorithm-implementation-boundary.md) を見て、式・単位・符号・初期/境界条件・dtype・停止条件・ベースラインが実装と同じか。 |
-| Runs | 実際の入口、依存とバージョン、再実行手順。新規 run が一回の呼出しで成立するか。 |
-| Reliable | 中間量、解析解または独立参照、対象を押さえる試験。index・shape・dtype・単位を取り違えていないか。 |
-| Reproducible | commit・branch・command・保存先・JSON/JSONL の対応。途中結果を完了や resume の正本と混同しない。 |
-| Question and comparison | 問いに答える比較か。データ、件数、失敗・除外、比較条件が追え、結論が対象範囲を越えないか。 |
-| Literature and equations | 先行研究、baseline と今回の解釈を分ける。核の式、記号の範囲、制約、近似と必要な導出を明記。 |
-| Figures | 軸・単位・スケール・凡例・集計範囲を点検する。各主要結論に図表を割り当て、重要数値は本文か表でも確認できるか。 |
+研究の問いに対して結論を変えうる点を見ます。[実装と式の対応](../design/algorithm-implementation-boundary.md)を実行結果と照合し、
+主張が成り立つ範囲を示します。
 
 ## 数値性能
 
-観測後に原因を判定。同じ問題、初期・停止、dtype、workload、cold/warm/cache、
-backend/device/compiler で比較します。総時間を compile/JIT、反復、評価/求解/matvec、
-転送/同期に分け、残差・目的/KKT、受理/step、終了、条件数、非有限値の軌跡と照合。
-軌跡許容差で条件や作業回数をそろえた扱いにしません。
-
-数値活動が違えば `computational-optimization` が先に診断し、backend 変更は後。
-一致時に成分の正の回帰を測った場合だけ `systems_cost_isolated`。内訳不足は
-`evidence_missing`、総時間だけは `unattributed_total`、非数値 C++ は `cpp-review`。
+数値上の違いはまず計算内容から説明します。実行環境に原因を求めるときは、同じ仕事をした記録の中で差が生じた箇所を示します。
+総時間から分かるのは全体の差です。
 
 ## レビュー結果
 
-結論を左右する指摘から、箇所、証拠、影響と代替説明を示します。
-[手法と実験の見直し](../../agents/internal-routines/experiment-change-loop.md)に沿って、
-有効な証拠と見直した判断を[実験レポート](experiment-report-style.md)に反映します。
+[見直した判断](../../agents/internal-routines/experiment-change-loop.md)を[実験レポート](experiment-report-style.md)に反映します。
+[誤りに依存する結果](result-log-retention-and-visualization.md#withdraw-experiment-code-and-results)は取り下げます。
 
-## 9. 参考文献
+## 参考文献
 
 ローカルの入口は次です。
 

@@ -17,7 +17,7 @@ Use [structure planning](structure-planning.md#before-prose) for the scholarly q
 
 ### Mathematical preliminary preparation
 
-Link the governing model; state the objective, minimal assumptions and proof obligations. Derive the claim, test whether counterexamples satisfy the full model, and separate proof, numerical observation and open gaps. Use [long-form writing](long-form-writing.md) for prose and [paper-writing](paper-writing.md) for manuscript structure and citations.
+State the claim and the assumptions its [derivation](computational-optimization.md#mathematical-fidelity) uses. Link the governing model. Distinguish proof from observation. Use [long-form writing](long-form-writing.md) for prose and [paper-writing](paper-writing.md) for the manuscript.
 
 ## AI Assistance
 

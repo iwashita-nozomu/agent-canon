@@ -104,10 +104,7 @@ fn strings(py: Python<'_>, value: &Bound<'_, PyAny>) -> PyResult<Vec<String>> {
 }
 
 fn compact(py: Python<'_>, value: &str) -> PyResult<String> {
-    Ok(PyString::new(py, value)
-        .call_method0("split")?
-        .extract::<Vec<String>>()?
-        .join(" "))
+    Ok(PyString::new(py, value).call_method0("split")?.extract::<Vec<String>>()?.join(" "))
 }
 
 fn copy_anchor<'py>(
@@ -258,10 +255,7 @@ fn check_anchor(
     let mut node = None;
     if let Some(symbol) = symbol {
         let parsed = ast
-            .call_method1(
-                "parse",
-                (&source, source_file.to_string_lossy().replace('\\', "/")),
-            )
+            .call_method1("parse", (&source, source_file.to_string_lossy().replace('\\', "/")))
             .and_then(|module| find_symbol(py, ast, &module, &symbol));
         match parsed {
             Ok(selected) => {
@@ -325,14 +319,7 @@ fn check_anchor(
             let maximum = kind == "branch-count-above-maximum";
             if count
                 .into_pyobject(py)?
-                .rich_compare(
-                    limit,
-                    if maximum {
-                        CompareOp::Gt
-                    } else {
-                        CompareOp::Lt
-                    },
-                )?
+                .rich_compare(limit, if maximum { CompareOp::Gt } else { CompareOp::Lt })?
                 .is_truthy()?
             {
                 findings.push(finding(
@@ -355,9 +342,7 @@ fn evaluate(
     trace_path: &str,
     symbol: &str,
 ) -> PyResult<(Value, Vec<Finding>)> {
-    let globals = py
-        .import("runpy")?
-        .call_method1("run_path", (trace_path,))?;
+    let globals = py.import("runpy")?.call_method1("run_path", (trace_path,))?;
     let trace = get(&globals, symbol)?;
     let trace = mapping(py, &trace)?.ok_or_else(|| {
         PyValueError::new_err(format!("{trace_path} does not define mapping {symbol}"))
@@ -407,12 +392,7 @@ fn evaluate(
             }
         }
         if !anchors.is_empty() && !proposition {
-            findings.push(Finding::new(
-                &key,
-                "contract",
-                "missing-proposition-text",
-                "-",
-            ));
+            findings.push(Finding::new(&key, "contract", "missing-proposition-text", "-"));
         }
         for (index, anchor) in anchors.iter().enumerate() {
             checked_anchors += 1;
@@ -440,9 +420,7 @@ pub fn run(root: PathBuf, trace_path: &str, symbol: &str, format: &str) -> i32 {
                     options.set_item("sort_keys", true)?;
                     options.set_item("ensure_ascii", true)?;
                     options.set_item("indent", 2)?;
-                    module
-                        .call_method("dumps", (value,), Some(&options))?
-                        .extract()
+                    module.call_method("dumps", (value,), Some(&options))?.extract()
                 });
                 match encoded {
                     Ok(value) => println!("{value}"),
@@ -505,22 +483,11 @@ pub fn proof_source(path: &str, qualname: &str, root: &str) -> PyResult<Value> {
                     .map(compact_unparse)
                     .collect::<PyResult<Vec<_>>>()?
                     .join(", ");
-                let suffix = if bases.is_empty() {
-                    String::new()
-                } else {
-                    format!("({bases})")
-                };
-                format!(
-                    "class {}{suffix}",
-                    node.getattr("name")?.extract::<String>()?
-                )
+                let suffix = if bases.is_empty() { String::new() } else { format!("({bases})") };
+                format!("class {}{suffix}", node.getattr("name")?.extract::<String>()?)
             }
             "FunctionDef" | "AsyncFunctionDef" => {
-                let prefix = if node_kind == "AsyncFunctionDef" {
-                    "async def"
-                } else {
-                    "def"
-                };
+                let prefix = if node_kind == "AsyncFunctionDef" { "async def" } else { "def" };
                 let name = node.getattr("name")?.extract::<String>()?;
                 let arguments = compact_unparse(&node.getattr("args")?.into_any())?;
                 let returns = node.getattr("returns")?;
@@ -550,9 +517,7 @@ pub fn proof_source(path: &str, qualname: &str, root: &str) -> PyResult<Value> {
                     compact_unparse(&value)?
                 });
             }
-            for kind in [
-                "If", "For", "AsyncFor", "While", "Try", "Match", "BoolOp", "IfExp",
-            ] {
+            for kind in ["If", "For", "AsyncFor", "While", "Try", "Match", "BoolOp", "IfExp"] {
                 if inner.is_instance(&ast.getattr(kind)?)? {
                     branch_count += 1;
                     break;
@@ -563,9 +528,8 @@ pub fn proof_source(path: &str, qualname: &str, root: &str) -> PyResult<Value> {
         let get_docstring = ast.getattr("get_docstring")?;
         let kwargs = PyDict::new(py);
         kwargs.set_item("clean", true)?;
-        let docstring = get_docstring
-            .call((node.clone(),), Some(&kwargs))?
-            .extract::<Option<String>>()?;
+        let docstring =
+            get_docstring.call((node.clone(),), Some(&kwargs))?.extract::<Option<String>>()?;
         let lineno = node.getattr("lineno")?.extract::<usize>()?;
         let end_lineno = node.getattr("end_lineno")?.extract::<Option<usize>>()?;
         let pathlib = py.import("pathlib")?.getattr("Path")?;
@@ -588,9 +552,8 @@ pub fn proof_source(path: &str, qualname: &str, root: &str) -> PyResult<Value> {
             ));
         }
         if branch_count > 0 {
-            proof_obligations.push(format!(
-                "Split proof obligations across {branch_count} AST branch node(s)."
-            ));
+            proof_obligations
+                .push(format!("Split proof obligations across {branch_count} AST branch node(s)."));
         }
         Ok(json!({
             "path": relative_path,

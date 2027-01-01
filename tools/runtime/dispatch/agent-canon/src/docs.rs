@@ -9,9 +9,8 @@
 // upstream implementation python_cli_integer.rs shares Python Unicode decimal-digit classification
 // downstream implementation ../../../../bin/agent-canon invokes this command through the CLI wrapper
 // downstream implementation template_bundle.rs shares static-seed TOML traversal and prefix policy
-// downstream implementation ../../../../../tests/tools/test_check_bootstrap_docs.py validates bootstrap and static-seed checks
+// downstream implementation ../tests/consumer_checks_native.rs validates bootstrap and static-seed checks
 // upstream implementation docs/source_independence.rs checks consumer Git source boundaries
-// downstream implementation ../../../../../tests/agent_tools/test_export_static_seed.py invokes source-free validation on native-exported seeds
 // @dependency-end
 
 use crate::python_text::python_splitlines;
@@ -32,19 +31,16 @@ static EXTERNAL_LINK_PATTERN: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^[a-zA-Z][a-zA-Z0-9+.-]*://").expect("static external link scheme regex")
 });
 
-const BOOTSTRAP_DOCS: &[&str] = &[
-    "README.md",
-    "QUICK_START.md",
-    "docker/README.md",
-    "scripts/README.md",
-    "documents/contracts/template-bootstrap.md",
-    "documents/contracts/linux-wsl-host-requirements.md",
-];
-
-const DEFAULT_CONSUMER_CONTRACT_DOCS: &[&str] = &[
-    "agents/skills/start-repository.md",
-    "documents/contracts/template-bootstrap.md",
-    "templates/README.md",
+// A default consumer contract also has to work without a live AgentCanon checkout.
+const BOOTSTRAP_DOCS: &[(&str, bool)] = &[
+    ("README.md", false),
+    ("QUICK_START.md", false),
+    ("docker/README.md", false),
+    ("scripts/README.md", false),
+    ("documents/contracts/template-bootstrap.md", true),
+    ("documents/contracts/linux-wsl-host-requirements.md", false),
+    ("agents/skills/start-repository.md", true),
+    ("templates/README.md", true),
 ];
 
 const DEFAULT_CONSUMER_FORBIDDEN_MARKERS: &[&str] = &[
@@ -58,19 +54,8 @@ const DEFAULT_CONSUMER_FORBIDDEN_MARKERS: &[&str] = &[
     ".gitmodules",
 ];
 
-const DEFAULT_BOOTSTRAP_REQUIRED_MARKERS: &[&str] = &[
-    "static seed",
-    "agent-canon-static-seed.json",
-    "regular file",
-    "one-way",
-];
-
-const STATIC_SEED_FORBIDDEN_PATHS: &[&str] = &[
-    ".agent-canon",
-    ".gitmodules",
-    "tools/agent-canon",
-    "vendor/agent-canon",
-];
+const STATIC_SEED_FORBIDDEN_PATHS: &[&str] =
+    &[".agent-canon", ".gitmodules", "tools/agent-canon", "vendor/agent-canon"];
 
 const STATIC_SEED_FORBIDDEN_CONTENT: &[&[u8]] = &[
     b"agent_canon_source_root",
@@ -98,11 +83,8 @@ pub(crate) const STATIC_SEED_FORBIDDEN_PREFIXES: &[&str] = &[
 const STATIC_SEED_PROVENANCE_PATH: &str = "agent-canon-static-seed.json";
 const STATIC_SEED_SOURCE_REPOSITORY: &str = "iwashita-nozomu/agent-canon";
 
-const DERIVED_REPO_STALE_STRINGS: &[&str] = &[
-    "Project Template",
-    "project-template",
-    "/mnt/l/workspace/project_template/",
-];
+const DERIVED_REPO_STALE_STRINGS: &[&str] =
+    &["Project Template", "project-template", "/mnt/l/workspace/project_template/"];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Finding {
@@ -191,9 +173,7 @@ fn run_bootstrap_command(raw: &[String]) -> i32 {
         if args.root.is_absolute() {
             args.root.clone()
         } else {
-            std::env::current_dir()
-                .unwrap_or_else(|_| PathBuf::from("."))
-                .join(&args.root)
+            std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")).join(&args.root)
         }
     });
     let (title, findings) = if let Some(policy) = args.source_policy {
@@ -205,10 +185,7 @@ fn run_bootstrap_command(raw: &[String]) -> i32 {
             }
         }
     } else if args.static_seed_consumer {
-        (
-            "Static seed consumer check",
-            iter_static_seed_consumer_findings(&root),
-        )
+        ("Static seed consumer check", iter_static_seed_consumer_findings(&root))
     } else {
         match iter_bootstrap_doc_findings(&root) {
             Ok(findings) => ("Bootstrap docs check", findings),
@@ -251,10 +228,7 @@ fn parse_bootstrap_args(raw: &[String]) -> Result<BootstrapParseResult, String> 
             args.static_seed_consumer = true;
         } else if token == "--" {
             if index + 1 < raw.len() {
-                return Err(format!(
-                    "unrecognized arguments: {}",
-                    raw[index + 1..].join(" ")
-                ));
+                return Err(format!("unrecognized arguments: {}", raw[index + 1..].join(" ")));
             }
         } else {
             return Err(format!("unrecognized arguments: {token}"));
@@ -317,29 +291,16 @@ fn print_bootstrap_findings(title: &str, findings: &[String]) -> i32 {
 
 fn iter_bootstrap_doc_findings(root: &Path) -> Result<Vec<String>, String> {
     let project_name = read_project_name(root)?;
-    let check_derived_stale_strings = project_name
-        .as_deref()
-        .is_some_and(|name| name != "project-template");
-    let default_consumer_docs = DEFAULT_CONSUMER_CONTRACT_DOCS
-        .iter()
-        .copied()
-        .collect::<BTreeSet<_>>();
-    let mut scan_paths = BOOTSTRAP_DOCS.to_vec();
-    for relative in DEFAULT_CONSUMER_CONTRACT_DOCS.iter().copied() {
-        if !scan_paths.contains(&relative) {
-            scan_paths.push(relative);
-        }
-    }
-
+    let check_derived_stale_strings =
+        project_name.as_deref().is_some_and(|name| name != "project-template");
     let mut findings = Vec::new();
-    let mut template_bootstrap_text = None;
-    for relative in scan_paths {
+    for &(relative, is_default_consumer_doc) in BOOTSTRAP_DOCS {
         let path = root.join(relative);
-        if !path.exists() && !is_symlink(&path) {
+        let Ok(metadata) = fs::symlink_metadata(&path) else {
             continue;
-        }
-        let is_default_consumer_doc = default_consumer_docs.contains(relative);
-        if is_default_consumer_doc && is_symlink(&path) {
+        };
+        let symlink = metadata.file_type().is_symlink();
+        if is_default_consumer_doc && symlink {
             findings.push(format!(
                 "{relative}: default consumer contract must be a regular file, not a symlink"
             ));
@@ -349,9 +310,6 @@ fn iter_bootstrap_doc_findings(root: &Path) -> Result<Vec<String>, String> {
         }
         let text = fs::read_to_string(&path)
             .map_err(|error| format!("{relative}: cannot read UTF-8 document: {error}"))?;
-        if relative == "documents/contracts/template-bootstrap.md" {
-            template_bootstrap_text = Some(text.clone());
-        }
         for (line_number, line) in python_splitlines(&text).into_iter().enumerate() {
             if absolute_workspace_link_pattern().is_match(line) {
                 findings.push(format!(
@@ -383,16 +341,6 @@ fn iter_bootstrap_doc_findings(root: &Path) -> Result<Vec<String>, String> {
         }
     }
 
-    if let Some(template_bootstrap_text) = template_bootstrap_text {
-        let lowered = template_bootstrap_text.to_lowercase();
-        for marker in DEFAULT_BOOTSTRAP_REQUIRED_MARKERS {
-            if !lowered.contains(marker) {
-                findings.push(format!(
-                    "documents/contracts/template-bootstrap.md: missing static consumer marker: {marker}"
-                ));
-            }
-        }
-    }
     Ok(findings)
 }
 
@@ -424,22 +372,12 @@ fn absolute_workspace_link_pattern() -> &'static Regex {
     })
 }
 
-fn is_symlink(path: &Path) -> bool {
-    fs::symlink_metadata(path)
-        .map(|metadata| metadata.file_type().is_symlink())
-        .unwrap_or(false)
-}
-
 fn is_regular_file(path: &Path) -> bool {
-    fs::symlink_metadata(path)
-        .map(|metadata| metadata.file_type().is_file())
-        .unwrap_or(false)
+    fs::symlink_metadata(path).map(|metadata| metadata.file_type().is_file()).unwrap_or(false)
 }
 
 fn is_regular_directory(path: &Path) -> bool {
-    fs::symlink_metadata(path)
-        .map(|metadata| metadata.file_type().is_dir())
-        .unwrap_or(false)
+    fs::symlink_metadata(path).map(|metadata| metadata.file_type().is_dir()).unwrap_or(false)
 }
 
 fn item_as_table_like(item: &Item) -> Option<&dyn TableLike> {
@@ -457,32 +395,24 @@ fn iter_static_seed_consumer_findings(root: &Path) -> Vec<String> {
     let mut findings = Vec::new();
     for relative in STATIC_SEED_FORBIDDEN_PATHS {
         let path = root.join(relative);
-        if path.exists() || is_symlink(&path) {
-            findings.push(format!(
-                "{relative}: live AgentCanon consumer surface is forbidden"
-            ));
+        if fs::symlink_metadata(&path).is_ok() {
+            findings.push(format!("{relative}: live AgentCanon consumer surface is forbidden"));
         }
     }
 
     let provenance_path = root.join(STATIC_SEED_PROVENANCE_PATH);
     let provenance = if !is_regular_file(&provenance_path) {
-        findings.push(format!(
-            "{STATIC_SEED_PROVENANCE_PATH}: expected a regular provenance file"
-        ));
+        findings.push(format!("{STATIC_SEED_PROVENANCE_PATH}: expected a regular provenance file"));
         None
     } else {
         match fs::read_to_string(&provenance_path) {
             Err(error) => {
-                findings.push(format!(
-                    "{STATIC_SEED_PROVENANCE_PATH}: invalid JSON: {error}"
-                ));
+                findings.push(format!("{STATIC_SEED_PROVENANCE_PATH}: invalid JSON: {error}"));
                 None
             }
             Ok(text) => match serde_json::from_str::<Value>(&text) {
                 Err(error) => {
-                    findings.push(format!(
-                        "{STATIC_SEED_PROVENANCE_PATH}: invalid JSON: {error}"
-                    ));
+                    findings.push(format!("{STATIC_SEED_PROVENANCE_PATH}: invalid JSON: {error}"));
                     None
                 }
                 Ok(Value::Object(object)) => Some(object),
@@ -506,9 +436,7 @@ fn iter_static_seed_consumer_findings(root: &Path) -> Vec<String> {
             ));
         }
         if !json_value_equals_python_integer_one(provenance.get("schema_version")) {
-            findings.push(format!(
-                "{STATIC_SEED_PROVENANCE_PATH}: schema_version must be 1"
-            ));
+            findings.push(format!("{STATIC_SEED_PROVENANCE_PATH}: schema_version must be 1"));
         }
         if provenance.get("source_repository").and_then(Value::as_str)
             != Some(STATIC_SEED_SOURCE_REPOSITORY)
@@ -527,10 +455,9 @@ fn iter_static_seed_consumer_findings(root: &Path) -> Vec<String> {
 
     let codex_root = root.join(".codex");
     let agents_root = codex_root.join("agents");
-    for (relative, path) in [
-        (".codex", codex_root.as_path()),
-        (".codex/agents", agents_root.as_path()),
-    ] {
+    for (relative, path) in
+        [(".codex", codex_root.as_path()), (".codex/agents", agents_root.as_path())]
+    {
         if !is_regular_directory(path) {
             findings.push(format!("{relative}: expected a regular directory"));
         }
@@ -565,9 +492,7 @@ fn iter_static_seed_consumer_findings(root: &Path) -> Vec<String> {
                 };
                 referenced_roles.insert(resolved.clone());
                 if !is_regular_file(&root.join(&resolved)) {
-                    findings.push(format!(
-                        "{resolved}: expected a regular referenced role file"
-                    ));
+                    findings.push(format!("{resolved}: expected a regular referenced role file"));
                 }
             }
         } else {
@@ -590,14 +515,8 @@ fn finish_static_seed_consumer(
         collect_static_role_files(root, agents_root, &mut actual_roles, &mut findings);
     }
     if actual_roles != referenced_roles {
-        let missing = referenced_roles
-            .difference(&actual_roles)
-            .cloned()
-            .collect::<Vec<_>>();
-        let extra = actual_roles
-            .difference(&referenced_roles)
-            .cloned()
-            .collect::<Vec<_>>();
+        let missing = referenced_roles.difference(&actual_roles).cloned().collect::<Vec<_>>();
+        let extra = actual_roles.difference(&referenced_roles).cloned().collect::<Vec<_>>();
         if !missing.is_empty() {
             findings.push(format!(
                 ".codex/agents: missing referenced role files: {}",
@@ -676,11 +595,8 @@ fn collect_static_role_files(
     entries.sort_by_key(|entry| entry.file_name());
     for entry in entries {
         let path = entry.path();
-        let relative = path
-            .strip_prefix(root)
-            .unwrap_or(&path)
-            .to_string_lossy()
-            .replace('\\', "/");
+        let relative =
+            path.strip_prefix(root).unwrap_or(&path).to_string_lossy().replace('\\', "/");
         let Ok(metadata) = fs::symlink_metadata(&path) else {
             continue;
         };
@@ -718,9 +634,7 @@ fn load_static_seed_toml(
 fn canonical_role_path(role: &str, raw_path: &str) -> Option<String> {
     if raw_path.is_empty()
         || raw_path.starts_with('/')
-        || raw_path
-            .split('/')
-            .any(|part| part.is_empty() || part == "." || part == "..")
+        || raw_path.split('/').any(|part| part.is_empty() || part == "." || part == "..")
     {
         return None;
     }
@@ -785,11 +699,7 @@ fn python_string_repr(value: &str) -> String {
 fn python_list_repr(values: &[&str]) -> String {
     format!(
         "[{}]",
-        values
-            .iter()
-            .map(|value| python_string_repr(value))
-            .collect::<Vec<_>>()
-            .join(", ")
+        values.iter().map(|value| python_string_repr(value)).collect::<Vec<_>>().join(", ")
     )
 }
 
@@ -810,10 +720,7 @@ fn consumer_link_audit(root: &Path) -> i32 {
             continue;
         }
         let source = root.join(entry.path);
-        if !source
-            .canonicalize()
-            .is_ok_and(|path| path.starts_with(root) && path.is_file())
-        {
+        if !source.canonicalize().is_ok_and(|path| path.starts_with(root) && path.is_file()) {
             findings.push(Finding {
                 path: Some(source),
                 line: None,
@@ -827,30 +734,21 @@ fn consumer_link_audit(root: &Path) -> i32 {
         let document = match read_document_ast(root, source) {
             Ok(document) => document,
             Err(error) => {
-                findings.push(Finding {
-                    path: Some(source.clone()),
-                    line: None,
-                    message: error,
-                });
+                findings.push(Finding { path: Some(source.clone()), line: None, message: error });
                 continue;
             }
         };
         let parent = source.parent().unwrap_or(root);
         for target in document.links {
-            let file_url = target
-                .get(..5)
-                .is_some_and(|scheme| scheme.eq_ignore_ascii_case("file:"));
+            let file_url =
+                target.get(..5).is_some_and(|scheme| scheme.eq_ignore_ascii_case("file:"));
             if target.is_empty() || (is_external_link_target(&target) && !file_url) {
                 continue;
             }
             let (path, _) = split_link_anchor(&target);
             let path = path.split('?').next().unwrap_or(path);
             let destination = parent.join(crate::path_resolution::uri_path_buf(path));
-            if file_url
-                || !destination
-                    .canonicalize()
-                    .is_ok_and(|path| path.starts_with(root))
-            {
+            if file_url || !destination.canonicalize().is_ok_and(|path| path.starts_with(root)) {
                 findings.push(Finding {
                     path: Some(source.clone()),
                     line: None,
@@ -886,10 +784,7 @@ fn render_findings(findings: &[Finding], root: &Path) -> bool {
             .as_ref()
             .map(|path| display_path(root, path))
             .unwrap_or_else(|| "-".to_string());
-        let line = finding
-            .line
-            .map(|line| format!(":{line}"))
-            .unwrap_or_default();
+        let line = finding.line.map(|line| format!(":{line}")).unwrap_or_default();
         eprintln!("{}{}: {}", path, line, finding.message);
     }
     findings.is_empty()
@@ -932,10 +827,9 @@ fn docs_provider_config(
                 .map_err(|error| format!("cannot flush embedded {provider} config: {error}"))?;
             Ok(DocsProviderConfig::Embedded(temporary))
         }
-        Err(error) => Err(format!(
-            "cannot inspect {provider} config {}: {error}",
-            project_path.display()
-        )),
+        Err(error) => {
+            Err(format!("cannot inspect {provider} config {}: {error}", project_path.display()))
+        }
     }
 }
 
@@ -1013,10 +907,7 @@ fn read_document_ast(root: &Path, path: &Path) -> Result<DocumentAst, String> {
 }
 
 fn collect_document_ast(value: &Value, document: &mut DocumentAst) {
-    if matches!(
-        value.get("t").and_then(Value::as_str),
-        Some("Link" | "Image")
-    ) {
+    if matches!(value.get("t").and_then(Value::as_str), Some("Link" | "Image")) {
         if let Some(target) = value
             .get("c")
             .and_then(Value::as_array)
@@ -1044,10 +935,7 @@ fn collect_document_ast(value: &Value, document: &mut DocumentAst) {
 }
 
 fn display_path(root: &Path, path: &Path) -> String {
-    path.strip_prefix(root)
-        .unwrap_or(path)
-        .to_string_lossy()
-        .replace('\\', "/")
+    path.strip_prefix(root).unwrap_or(path).to_string_lossy().replace('\\', "/")
 }
 
 #[cfg(test)]

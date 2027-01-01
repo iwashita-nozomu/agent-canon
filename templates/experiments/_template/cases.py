@@ -22,40 +22,12 @@ CaseState = Literal["success", "failed", "blocked"]
 
 @dataclass(frozen=True)
 class CaseSpec:
-    """
-    再現可能な case input 一件と、その ownership boundary を記述します.
-
-    `case_id` は run 内で一意です。`parameters` は JSON-serializable で、domain が必要とする
-    unit や shape を保持します。
-
-    Args:
-        case_id: cases.jsonl と failure evidence で使う安定した identifier。
-        parameters: 必要な unit と shape を含む domain input mapping。
-
-    Raises:
-        ValueError: identifier が空、または parameters が JSON-serializable でない場合。
-
-    Side effects:
-        構築は local state だけを検証し、resource allocation や artifact write を行いません。
-
-    Ownership:
-        instance は `cases.py` が所有し、invariant はこの model が所有します。
-    """
+    """One stable case ID and its JSON-serializable domain inputs."""
 
     case_id: str
     parameters: dict[str, object]
 
     def __post_init__(self) -> None:
-        """
-        Worker が case を受け取る前に case invariant を強制します.
-
-        Raises:
-            ValueError: identifier が空、parameters が dict でない、または JSON serialize
-                できない場合。
-
-        Side effects:
-            検証だけを行い、渡された mapping は変更しません。
-        """
         if not isinstance(self.case_id, str) or not self.case_id.strip():
             raise ValueError("case_id must not be blank")
         if not isinstance(self.parameters, dict):
@@ -68,32 +40,7 @@ class CaseSpec:
 
 @dataclass(frozen=True)
 class CaseResult:
-    """
-    一件の case execution を安定した JSON-serializable schema で表します.
-
-    invariant は `success` が `result` に observation を持ち、`failed` または `blocked` が
-    failure class、message、evidence name を持つことです。
-
-    Args:
-        case_id: 対応する CaseSpec からの安定した case identity。
-        state: execution boundary が選択する terminal case state。
-        result: JSON-compatible observation または保持した input context。
-        failure_class: 安定した failure-cause classification または not_applicable。
-        failure_message: 人間向け failure detail。success では空。
-        failure_evidence: artifact name または not_applicable。
-        started_at: RFC3339 UTC worker start time。
-        finished_at: RFC3339 UTC worker finish time。
-        duration_seconds: worker が計測した秒単位の duration。
-
-    Raises:
-        ValueError: terminal field が空、または duration が不正な場合。
-
-    Side effects:
-        frozen record は file、network、device の side effect を行いません。
-
-    Ownership:
-        record は `cases.py` が構築し、serialization は `run.py` が行います。
-    """
+    """Terminal observation or typed failure record for one case."""
 
     case_id: str
     state: CaseState
@@ -106,16 +53,6 @@ class CaseResult:
     duration_seconds: float
 
     def __post_init__(self) -> None:
-        """
-        cases.jsonl へ書く前に record schema を検証します.
-
-        Raises:
-            ValueError: identity、timestamp、failure classification、duration が record
-                invariant に違反する場合。
-
-        Side effects:
-            local validation だけを行い、record の serialize/publication は行いません。
-        """
         required_text = (
             self.case_id,
             self.failure_class,
@@ -150,15 +87,7 @@ class CaseResult:
             raise ValueError("failed or blocked case requires failure fields")
 
     def to_dict(self) -> dict[str, object]:
-        """
-        この record を line-oriented JSON artifact schema へ projection します.
-
-        Returns:
-            独立 readback に必要な全 field を含む mapping。
-
-        Side effects:
-            frozen record だけを読み、serialization と I/O は caller が所有します。
-        """
+        """Return the complete caller-visible case record."""
         return {
             "case_id": self.case_id,
             "state": self.state,
@@ -180,18 +109,7 @@ def utc_now() -> str:
 
 
 def failure_class(error: BaseException) -> str:
-    """
-    元の message を隠さず exception を分類します.
-
-    Args:
-        error: case または visualization execution で観測した exception。
-
-    Returns:
-        README と provenance reader が使う安定した failure class。
-
-    Side effects:
-        type inspection だけを行います。
-    """
+    """Map observed exceptions to stable failure classes."""
     if isinstance(error, (OSError, TimeoutError, subprocess.SubprocessError)):
         return "infrastructure_environment"
     if isinstance(error, ValueError):
@@ -200,19 +118,7 @@ def failure_class(error: BaseException) -> str:
 
 
 def registry_failure(error: BaseException, started_at: str) -> CaseResult:
-    """
-    Case registry の import または shape failure を typed record として保持します.
-
-    Args:
-        error: orchestration boundary で観測した registry error。
-        started_at: registry record の start に使う run start timestamp。
-
-    Returns:
-        明示的な evidence と classification を持つ failed `case_registry` record。
-
-    Side effects:
-        memory 上の record だけを構築します。
-    """
+    """Represent a registry import or shape error as a failed case record."""
     return CaseResult(
         case_id="case_registry",
         state="failed",
@@ -227,28 +133,7 @@ def registry_failure(error: BaseException, started_at: str) -> CaseResult:
 
 
 def run_case_worker(case: CaseSpec, run_dir_text: str) -> CaseResult:
-    """
-    実行可能な domain case worker を実行し、typed success record を返します.
-
-    Args:
-        case: case identity と JSON-serializable parameter mapping。
-        run_dir_text: topic artifact ownership 用の absolute run directory。
-
-    Returns:
-        利用者が domain logic に置換できる具体的な numeric observation。
-
-    Raises:
-        ValueError: parameters に空でない numeric values list がない場合。
-        TypeError: parameters が JSON-serializable でなくなった場合。
-
-    Side effects:
-        scaffold に domain side effect はありません。適応した worker は file、network、device、
-        mutable-state の effect を result contract に記録します。
-
-    Ownership:
-        この function が一つの domain algorithm の extension point です。run aggregation と
-        artifact publication は所有しません。
-    """
+    """Example worker returning count, sum, mean, unit, and shape observations."""
     json.dumps(case.parameters, ensure_ascii=False, sort_keys=True)
     raw_values = case.parameters.get("values", [])
     if not isinstance(raw_values, list) or not raw_values:
@@ -288,19 +173,7 @@ def run_case_worker(case: CaseSpec, run_dir_text: str) -> CaseResult:
 
 
 def execute_case(case: CaseSpec, run_dir_text: str) -> CaseResult:
-    """
-    Case 一件を実行・計測し、failure semantics を保持します.
-
-    Args:
-        case: registry が選択した検証済み case specification。
-        run_dir_text: domain worker に渡す absolute run directory。
-
-    Returns:
-        計測 duration を持つ terminal success または failed record。
-
-    Side effects:
-        replaceable worker を呼び、artifact は直接保持しません。
-    """
+    """Execute one case and convert worker exceptions into failure records."""
     started_at = utc_now()
     start_clock = time.perf_counter()
     try:

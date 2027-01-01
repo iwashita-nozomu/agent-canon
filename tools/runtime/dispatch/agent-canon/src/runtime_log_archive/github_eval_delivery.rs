@@ -2,8 +2,8 @@
 
 use super::archive_runtime_root;
 use super::{command_archive_eval, ArchiveContext, ArchiveError, CommandOptions};
-use agent_canon::log_repository_identity::{normalize_remote, source_remote};
-use agent_canon::runtime_boundary::{RuntimeArtifactBoundary, RuntimeSpoolBoundary};
+use crate::log_repository_identity::{normalize_remote, source_remote};
+use crate::runtime_boundary::{RuntimeArtifactBoundary, RuntimeSpoolBoundary};
 use cap_fs_ext::{DirExt, FollowSymlinks, OpenOptionsFollowExt};
 use cap_std::ambient_authority;
 use cap_std::fs::{Dir, OpenOptions};
@@ -82,10 +82,7 @@ fn github_json(endpoint: &str, source_root: &Path) -> Result<Value, ArchiveError
         .output()
         .map_err(|_| github_error("github_eval_transport_unavailable"))?;
     if !output.status.success() {
-        return Err(ArchiveError::new(
-            "github_eval_metadata_unavailable",
-            endpoint.to_owned(),
-        ));
+        return Err(ArchiveError::new("github_eval_metadata_unavailable", endpoint.to_owned()));
     }
     let value: Value = serde_json::from_slice(&output.stdout)
         .map_err(|_| github_error("github_eval_metadata_invalid"))?;
@@ -105,9 +102,8 @@ fn download(
     let destination = boundary
         .resolve(destination)
         .map_err(|error| ArchiveError::new("github_eval_download_unavailable", error))?;
-    let parent = destination
-        .parent()
-        .ok_or_else(|| github_error("github_eval_download_unavailable"))?;
+    let parent =
+        destination.parent().ok_or_else(|| github_error("github_eval_download_unavailable"))?;
     let relative_parent = parent
         .strip_prefix(boundary.root())
         .map_err(|_| github_error("github_eval_download_unavailable"))?;
@@ -122,15 +118,10 @@ fn download(
             .open_dir_nofollow(name)
             .map_err(|_| github_error("github_eval_download_unavailable"))?;
     }
-    let filename = destination
-        .file_name()
-        .ok_or_else(|| github_error("github_eval_download_unavailable"))?;
+    let filename =
+        destination.file_name().ok_or_else(|| github_error("github_eval_download_unavailable"))?;
     let mut options = OpenOptions::new();
-    options
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .follow(FollowSymlinks::No);
+    options.write(true).create(true).truncate(true).follow(FollowSymlinks::No);
     #[cfg(unix)]
     {
         use cap_std::fs::OpenOptionsExt;
@@ -176,44 +167,31 @@ fn download(
         result = Err(github_error("github_eval_download_unavailable"));
         let _ = child.kill();
     }
-    let status = child
-        .wait()
-        .map_err(|_| github_error("github_eval_download_failed"))?;
-    target
-        .sync_all()
-        .map_err(|_| github_error("github_eval_download_failed"))?;
+    let status = child.wait().map_err(|_| github_error("github_eval_download_failed"))?;
+    target.sync_all().map_err(|_| github_error("github_eval_download_failed"))?;
     result?;
     if !status.success() {
-        return Err(ArchiveError::new(
-            "github_eval_download_failed",
-            endpoint.to_owned(),
-        ));
+        return Err(ArchiveError::new("github_eval_download_failed", endpoint.to_owned()));
     }
     Ok(())
 }
 
 fn sha256_file(path: &Path, boundary: &RuntimeArtifactBoundary) -> Result<String, ArchiveError> {
-    let path = boundary
-        .resolve(path)
-        .map_err(|_| github_error("github_eval_artifact_read_failed"))?;
+    let path =
+        boundary.resolve(path).map_err(|_| github_error("github_eval_artifact_read_failed"))?;
     let mut file = super::open_file_nofollow(&path)
         .map_err(|_| github_error("github_eval_artifact_read_failed"))?;
     let mut digest = sha2::Sha256::new();
     let mut block = vec![0; CHUNK_BYTES];
     loop {
-        let count = file
-            .read(&mut block)
-            .map_err(|_| github_error("github_eval_artifact_read_failed"))?;
+        let count =
+            file.read(&mut block).map_err(|_| github_error("github_eval_artifact_read_failed"))?;
         if count == 0 {
             break;
         }
         sha2::Digest::update(&mut digest, &block[..count]);
     }
-    Ok(digest
-        .finalize()
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect())
+    Ok(format!("{:x}", digest.finalize()))
 }
 
 fn directory_bytes(path: &Path) -> Result<u64, ArchiveError> {
@@ -272,30 +250,18 @@ fn normalized_member_path(name: &str) -> Result<(String, Vec<String>), ArchiveEr
     {
         return Err(github_error("github_eval_artifact_path_invalid"));
     }
-    let mut parts = Vec::new();
-    for part in name.split('/') {
-        match part {
-            "" | "." => {}
-            ".." => return Err(github_error("github_eval_artifact_path_invalid")),
-            part => parts.push(part.to_owned()),
-        }
-    }
-    if parts.is_empty() {
-        return Err(github_error("github_eval_artifact_path_invalid"));
-    }
+    let parts = super::slash_path_segments(name, super::DotSegmentPolicy::Skip)
+        .ok_or_else(|| github_error("github_eval_artifact_path_invalid"))?;
     let normalized = parts.join("/");
     if normalized != "collection.json"
-        && !matches!(
-            parts.first().map(String::as_str),
-            Some("eval-results" | "producer-logs")
-        )
+        && !matches!(parts.first().copied(), Some("eval-results" | "producer-logs"))
     {
         return Err(github_error("github_eval_artifact_path_invalid"));
     }
     if normalized != "collection.json" && parts.len() < 2 && !name.ends_with('/') {
         return Err(github_error("github_eval_artifact_path_invalid"));
     }
-    Ok((normalized, parts))
+    Ok((normalized, parts.into_iter().map(str::to_owned).collect()))
 }
 
 fn extract_archive(
@@ -304,9 +270,8 @@ fn extract_archive(
     limits: EvalArtifactLimits,
     boundary: &RuntimeArtifactBoundary,
 ) -> Result<(), ArchiveError> {
-    let archive_path = boundary
-        .resolve(archive_path)
-        .map_err(|_| github_error("github_eval_zip_invalid"))?;
+    let archive_path =
+        boundary.resolve(archive_path).map_err(|_| github_error("github_eval_zip_invalid"))?;
     let metadata =
         fs::symlink_metadata(&archive_path).map_err(|_| github_error("github_eval_zip_invalid"))?;
     if metadata.file_type().is_symlink()
@@ -321,12 +286,9 @@ fn extract_archive(
     let archive = RawZipArchive::from_seekable(file, &mut buffer)
         .map_err(|_| github_error("github_eval_zip_invalid"))?;
     let directory_offset = archive.directory_offset();
-    let metadata_limit = limits.entry_bytes.min(
-        limits
-            .members
-            .saturating_add(1)
-            .saturating_mul(ZIP_MEMBER_METADATA_BYTES),
-    );
+    let metadata_limit = limits
+        .entry_bytes
+        .min(limits.members.saturating_add(1).saturating_mul(ZIP_MEMBER_METADATA_BYTES));
     if directory_offset > metadata.len() || metadata.len() - directory_offset > metadata_limit {
         return Err(github_error("github_eval_metadata_quota_exceeded"));
     }
@@ -335,18 +297,15 @@ fn extract_archive(
     let mut names = BTreeSet::new();
     let mut expanded = 0_u64;
     let mut metadata_used = 0_u64;
-    while let Some(entry) = entries
-        .next_entry()
-        .map_err(|_| github_error("github_eval_zip_invalid"))?
+    while let Some(entry) =
+        entries.next_entry().map_err(|_| github_error("github_eval_zip_invalid"))?
     {
         if members.len() as u64 >= limits.members {
             return Err(github_error("github_eval_member_quota_exceeded"));
         }
-        let header_name = decode_zip_name_untruncated(
-            entry.file_path().as_ref(),
-            entry.flags().is_utf8(),
-        )
-        .map_err(|_| github_error("github_eval_artifact_path_invalid"))?;
+        let header_name =
+            decode_zip_name_untruncated(entry.file_path().as_ref(), entry.flags().is_utf8())
+                .map_err(|_| github_error("github_eval_artifact_path_invalid"))?;
         let (name, _) = normalized_member_path(&header_name)?;
         if !names.insert(name.clone()) {
             return Err(github_error("github_eval_duplicate_member"));
@@ -363,10 +322,7 @@ fn extract_archive(
             return Err(github_error("github_eval_encrypted_member"));
         }
         let method = entry.compression_method();
-        if !matches!(
-            method,
-            CompressionMethod::STORE | CompressionMethod::DEFLATE
-        ) {
+        if !matches!(method, CompressionMethod::STORE | CompressionMethod::DEFLATE) {
             return Err(github_error("github_eval_unsupported_compression"));
         }
         let size = entry.uncompressed_size_hint();
@@ -401,9 +357,8 @@ fn extract_archive(
         .filter(|member| !member.is_directory)
         .map(|member| member.name.clone())
         .collect::<BTreeSet<_>>();
-    let destination = boundary
-        .resolve(destination)
-        .map_err(|_| github_error("github_eval_stage_invalid"))?;
+    let destination =
+        boundary.resolve(destination).map_err(|_| github_error("github_eval_stage_invalid"))?;
     let spool_before = if destination.exists() {
         let mut pending = vec![destination.clone()];
         let mut existing = BTreeSet::new();
@@ -444,10 +399,7 @@ fn extract_archive(
             .map_err(|_| github_error("github_eval_stage_invalid"))?;
         BTreeSet::new()
     };
-    let temp_path = destination
-        .parent()
-        .unwrap_or(&destination)
-        .join("entry.part");
+    let temp_path = destination.parent().unwrap_or(&destination).join("entry.part");
     let temp_bytes = match fs::symlink_metadata(&temp_path) {
         Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_file() => {
             return Err(github_error("github_eval_stage_changed"));
@@ -458,10 +410,8 @@ fn extract_archive(
     };
     let used = directory_bytes(boundary.root())?;
     let existing_bytes = directory_bytes(&destination)?;
-    let required = used
-        .saturating_sub(existing_bytes)
-        .saturating_sub(temp_bytes)
-        .saturating_add(expanded);
+    let required =
+        used.saturating_sub(existing_bytes).saturating_sub(temp_bytes).saturating_add(expanded);
     if required > limits.runtime_bytes && required > used {
         return Err(github_error("github_eval_runtime_quota_exceeded"));
     }
@@ -535,9 +485,8 @@ fn zip_member_bytes(
     member: &ZipMember,
     maximum: u64,
 ) -> Result<Vec<u8>, ArchiveError> {
-    let entry = archive
-        .get_entry(member.wayfinder)
-        .map_err(|_| github_error("github_eval_zip_invalid"))?;
+    let entry =
+        archive.get_entry(member.wayfinder).map_err(|_| github_error("github_eval_zip_invalid"))?;
     let mut local_header_buffer = vec![0; u16::MAX as usize * 2];
     let local_header = entry
         .local_header(&mut local_header_buffer)
@@ -568,9 +517,7 @@ fn zip_member_bytes(
     let mut block = vec![0; CHUNK_BYTES];
     let mut total = 0_u64;
     loop {
-        let count = reader
-            .read(&mut block)
-            .map_err(|_| github_error("github_eval_zip_invalid"))?;
+        let count = reader.read(&mut block).map_err(|_| github_error("github_eval_zip_invalid"))?;
         if count == 0 {
             break;
         }
@@ -599,31 +546,19 @@ fn collection_complete(
     )?;
     let collection: Value = serde_json::from_slice(&bytes)
         .map_err(|_| github_error("github_eval_collection_invalid"))?;
-    let tree_digest = collection
-        .get("source_tree_digest_before")
-        .and_then(Value::as_str);
+    let tree_digest = collection.get("source_tree_digest_before").and_then(Value::as_str);
     if collection.get("schema").and_then(Value::as_str) != Some("agent_canon.eval_collection.v1")
         || collection.get("run_id").and_then(Value::as_str) != Some(run_id)
         || collection.get("status").and_then(Value::as_str) != Some("collected")
-        || collection
-            .get("source_tree_unchanged")
-            .and_then(Value::as_bool)
-            != Some(true)
-        || [
-            "source_head_before",
-            "source_head_after",
-            "agent_canon_commit",
-        ]
-        .iter()
-        .any(|key| collection.get(*key).and_then(Value::as_str) != Some(head))
+        || collection.get("source_tree_unchanged").and_then(Value::as_bool) != Some(true)
+        || ["source_head_before", "source_head_after", "agent_canon_commit"]
+            .iter()
+            .any(|key| collection.get(*key).and_then(Value::as_str) != Some(head))
         || ["source_git_status_before", "source_git_status_after"]
             .iter()
             .any(|key| collection.get(*key).and_then(Value::as_str) != Some(""))
-        || tree_digest.is_none_or(|value| !is_hex(value, 64))
-        || tree_digest
-            != collection
-                .get("source_tree_digest_after")
-                .and_then(Value::as_str)
+        || tree_digest.is_none_or(|value| !super::is_lower_hex(value, 64))
+        || tree_digest != collection.get("source_tree_digest_after").and_then(Value::as_str)
     {
         return Err(github_error("github_eval_collection_source_mismatch"));
     }
@@ -631,11 +566,7 @@ fn collection_complete(
         .get("family_status")
         .and_then(Value::as_object)
         .ok_or_else(|| github_error("github_eval_collection_failed_family"))?;
-    if families.is_empty()
-        || families
-            .values()
-            .any(|value| value.as_str() != Some("pass"))
-    {
+    if families.is_empty() || families.values().any(|value| value.as_str() != Some("pass")) {
         return Err(github_error("github_eval_collection_failed_family"));
     }
     let matrix = collection
@@ -656,9 +587,7 @@ fn collection_complete(
             .ok_or_else(|| github_error("github_eval_collection_matrix_mismatch"))?;
         if row.get("exit").and_then(Value::as_i64) != Some(0)
             || row.get("status").and_then(Value::as_str) != Some("pass")
-            || observed
-                .insert(name.to_owned(), Value::String("pass".to_owned()))
-                .is_some()
+            || observed.insert(name.to_owned(), Value::String("pass".to_owned())).is_some()
         {
             return Err(github_error("github_eval_collection_matrix_mismatch"));
         }
@@ -670,10 +599,7 @@ fn collection_complete(
         .get("exported_files")
         .and_then(Value::as_object)
         .ok_or_else(|| github_error("github_eval_collection_incomplete"))?;
-    for (directory, key) in [
-        ("eval-results", "eval_results"),
-        ("producer-logs", "producer_logs"),
-    ] {
+    for (directory, key) in [("eval-results", "eval_results"), ("producer-logs", "producer_logs")] {
         let root = boundary
             .resolve(&spool.join(directory))
             .map_err(|_| github_error("github_eval_collection_incomplete"))?;
@@ -683,9 +609,8 @@ fn collection_complete(
             let entries = fs::read_dir(&directory)
                 .map_err(|_| github_error("github_eval_collection_incomplete"))?;
             for entry in entries {
-                let path = entry
-                    .map_err(|_| github_error("github_eval_collection_incomplete"))?
-                    .path();
+                let path =
+                    entry.map_err(|_| github_error("github_eval_collection_incomplete"))?.path();
                 let metadata = fs::symlink_metadata(&path)
                     .map_err(|_| github_error("github_eval_collection_incomplete"))?;
                 if metadata.file_type().is_symlink() {
@@ -703,13 +628,6 @@ fn collection_complete(
         }
     }
     Ok(())
-}
-
-fn is_hex(value: &str, length: usize) -> bool {
-    value.len() == length
-        && value
-            .bytes()
-            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
 
 pub(super) fn deliver_main_evals(
@@ -760,10 +678,7 @@ pub(super) fn deliver_main_evals(
     let workflow = github_json(
         &format!(
             "repos/{repository}/actions/workflows/{}",
-            Path::new(WORKFLOW_PATH)
-                .file_name()
-                .unwrap()
-                .to_string_lossy()
+            Path::new(WORKFLOW_PATH).file_name().unwrap().to_string_lossy()
         ),
         &context.source_root,
     )?;
@@ -787,7 +702,9 @@ pub(super) fn deliver_main_evals(
             .get("artifacts")
             .and_then(Value::as_array)
             .ok_or_else(|| github_error("github_eval_artifact_listing_invalid"))?;
-        if artifacts.len() == 100 && !seen.insert(artifacts.iter().map(|row| row["id"].as_u64()).collect::<Vec<_>>()) {
+        if artifacts.len() == 100
+            && !seen.insert(artifacts.iter().map(|row| row["id"].as_u64()).collect::<Vec<_>>())
+        {
             return Err(github_error("github_eval_repeated_page"));
         }
         for artifact in artifacts {
@@ -804,17 +721,14 @@ pub(super) fn deliver_main_evals(
                 .get("workflow_run")
                 .and_then(Value::as_object)
                 .ok_or_else(|| github_error("github_eval_artifact_listing_invalid"))?;
-            let head = summary
-                .get("head_sha")
-                .and_then(Value::as_str)
-                .unwrap_or("");
+            let head = summary.get("head_sha").and_then(Value::as_str).unwrap_or("");
             if summary.get("repository_id").and_then(Value::as_i64) != Some(repo_id)
                 || summary.get("head_repository_id").and_then(Value::as_i64) != Some(repo_id)
                 || summary.get("head_branch").and_then(Value::as_str) != Some("main")
             {
                 continue;
             }
-            if !is_hex(head, 40) {
+            if !super::is_lower_hex(head, 40) {
                 return Err(github_error("github_eval_head_invalid"));
             }
             let run_id = format!("main-{head}-{run_number}-{attempt}");
@@ -832,14 +746,13 @@ pub(super) fn deliver_main_evals(
                     continue;
                 }
             };
-            if !matches!(run.get("event").and_then(Value::as_str), Some("push" | "workflow_dispatch"))
-                || run.get("head_branch").and_then(Value::as_str) != Some("main")
+            if !matches!(
+                run.get("event").and_then(Value::as_str),
+                Some("push" | "workflow_dispatch")
+            ) || run.get("head_branch").and_then(Value::as_str) != Some("main")
                 || run.get("path").and_then(Value::as_str) != Some(WORKFLOW_PATH)
                 || run.get("workflow_id").and_then(Value::as_i64) != Some(workflow_id)
-                || run
-                    .get("repository")
-                    .and_then(|value| value.get("id"))
-                    .and_then(Value::as_i64)
+                || run.get("repository").and_then(|value| value.get("id")).and_then(Value::as_i64)
                     != Some(repo_id)
                 || run
                     .get("head_repository")
@@ -877,10 +790,7 @@ pub(super) fn deliver_main_evals(
                 }
                 Ok(false) => {}
                 Err(error) => {
-                    println!(
-                        "RUNTIME_LOG_ARCHIVE_MAIN_EVAL_PENDING={run_id}:{}",
-                        error.code
-                    );
+                    println!("RUNTIME_LOG_ARCHIVE_MAIN_EVAL_PENDING={run_id}:{}", error.code);
                     failures.push(format!("{run_id}:{}", error.code));
                 }
             }
@@ -905,10 +815,7 @@ fn stage_run_id(name: &str) -> Option<String> {
         regex::Regex::new(r"^(main-[0-9a-f]{40}-[1-9][0-9]*-[1-9][0-9]*)-[1-9][0-9]*$")
             .expect("static stage name regex")
     });
-    regex
-        .captures(name)?
-        .get(1)
-        .map(|value| value.as_str().to_owned())
+    regex.captures(name)?.get(1).map(|value| value.as_str().to_owned())
 }
 
 fn artifact_name(name: &str) -> Option<(u64, u64)> {
@@ -918,25 +825,17 @@ fn artifact_name(name: &str) -> Option<(u64, u64)> {
             .expect("static artifact name regex")
     });
     let captures = regex.captures(name)?;
-    Some((
-        captures.get(1)?.as_str().parse().ok()?,
-        captures.get(2)?.as_str().parse().ok()?,
-    ))
+    Some((captures.get(1)?.as_str().parse().ok()?, captures.get(2)?.as_str().parse().ok()?))
 }
 
 fn remove_stage_directory(
     boundary: &RuntimeArtifactBoundary,
     path: &Path,
 ) -> Result<(), ArchiveError> {
-    let path = boundary
-        .resolve(path)
-        .map_err(|_| github_error("github_eval_stage_invalid"))?;
+    let path = boundary.resolve(path).map_err(|_| github_error("github_eval_stage_invalid"))?;
     match fs::symlink_metadata(&path) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(ArchiveError::new(
-            "github_eval_stage_cleanup_failed",
-            error.to_string(),
-        )),
+        Err(error) => Err(ArchiveError::new("github_eval_stage_cleanup_failed", error.to_string())),
         Ok(metadata) if metadata.file_type().is_symlink() => {
             Err(github_error("github_eval_stage_cleanup_failed"))
         }
@@ -976,9 +875,7 @@ fn deliver_one_artifact(
         .get("digest")
         .and_then(Value::as_str)
         .filter(|value| {
-            value
-                .strip_prefix("sha256:")
-                .is_some_and(|value| is_hex(value, 64))
+            value.strip_prefix("sha256:").is_some_and(|value| super::is_lower_hex(value, 64))
         })
         .ok_or_else(|| github_error("github_eval_artifact_digest_missing"))?
         .to_owned();
@@ -1014,13 +911,8 @@ fn deliver_one_artifact(
             return Err(github_error("github_eval_artifact_expired"));
         }
         let used = directory_bytes(boundary.root())?;
-        let previous_bytes = fs::metadata(&partial)
-            .map(|metadata| metadata.len())
-            .unwrap_or(0);
-        let available = limits
-            .runtime_bytes
-            .saturating_sub(used)
-            .saturating_add(previous_bytes);
+        let previous_bytes = fs::metadata(&partial).map(|metadata| metadata.len()).unwrap_or(0);
+        let available = limits.runtime_bytes.saturating_sub(used).saturating_add(previous_bytes);
         if size > available {
             return Err(github_error("github_eval_runtime_quota_exceeded"));
         }
@@ -1046,9 +938,8 @@ fn deliver_one_artifact(
         return Err(github_error("github_eval_artifact_digest_mismatch"));
     }
     let spool_relative = stage_relative.join("spool");
-    let spool = boundary
-        .resolve(&spool_relative)
-        .map_err(|_| github_error("github_eval_stage_invalid"))?;
+    let spool =
+        boundary.resolve(&spool_relative).map_err(|_| github_error("github_eval_stage_invalid"))?;
     extract_archive(&archive_relative, &spool_relative, limits, boundary)?;
     collection_complete(&spool, run_id, head, boundary)?;
     let options = CommandOptions {
@@ -1070,37 +961,21 @@ fn deliver_one_artifact(
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        artifact_name, decode_zip_name_untruncated, normalized_member_path, stage_run_id,
-    };
+    use super::{artifact_name, decode_zip_name_untruncated, normalized_member_path, stage_run_id};
 
     #[test]
     fn zip_header_name_uses_the_declared_encoding() {
-        assert_eq!(
-            decode_zip_name_untruncated("é.txt".as_bytes(), true).unwrap(),
-            "é.txt"
-        );
-        assert_eq!(
-            decode_zip_name_untruncated(b"\x82.txt", false).unwrap(),
-            "é.txt"
-        );
+        assert_eq!(decode_zip_name_untruncated("é.txt".as_bytes(), true).unwrap(), "é.txt");
+        assert_eq!(decode_zip_name_untruncated(b"\x82.txt", false).unwrap(), "é.txt");
         assert!(decode_zip_name_untruncated(b"\x82.txt", true).is_err());
-        assert_eq!(
-            decode_zip_name_untruncated(b"prefix\0suffix", true).unwrap(),
-            "prefix\0suffix"
-        );
+        assert_eq!(decode_zip_name_untruncated(b"prefix\0suffix", true).unwrap(), "prefix\0suffix");
     }
 
     #[test]
     fn accepted_artifact_paths_are_scoped_to_collection_families() {
+        assert_eq!(normalized_member_path("collection.json").unwrap().0, "collection.json");
         assert_eq!(
-            normalized_member_path("collection.json").unwrap().0,
-            "collection.json"
-        );
-        assert_eq!(
-            normalized_member_path("eval-results/run/result.json")
-                .unwrap()
-                .0,
+            normalized_member_path("eval-results/run/result.json").unwrap().0,
             "eval-results/run/result.json"
         );
         assert_eq!(
@@ -1125,10 +1000,7 @@ mod tests {
         assert_eq!(artifact_name("agent-canon-main-eval-0-2"), None);
         assert_eq!(artifact_name("agent-canon-main-eval-123-0"), None);
         let run_id = "main-0123456789abcdef0123456789abcdef01234567-123-2";
-        assert_eq!(
-            stage_run_id(&format!("{run_id}-55")),
-            Some(run_id.to_owned())
-        );
+        assert_eq!(stage_run_id(&format!("{run_id}-55")), Some(run_id.to_owned()));
         assert_eq!(stage_run_id("arbitrary-stage-55"), None);
     }
 }

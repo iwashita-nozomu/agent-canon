@@ -15,10 +15,7 @@ downstream design agent-eval-accumulation.md repairs missing accumulated eval fa
 
 ## Workflow
 
-Identify the requested outcome, period, source revision and population.
-Start with existing summaries and inspect original events where gaps,
-failures or conflicting observations could change the answer. Compare the
-intended behavior with actions and results across all affected routes.
+Start with existing summaries. Inspect the original events needed to explain the observed result.
 
 ## Claims And Owner Boundaries
 
@@ -34,10 +31,7 @@ State material coverage gaps.
 
 ## Requested repairs
 
-Trace the original event to [selection](task-routing.md),
-[collection](agent-eval-accumulation.md) or
-[delivery](../../documents/runtime/runtime-log-archive.md). Fix the shared
-cause once and recheck the result, event and attribution at the original entry point.
+Fix the cause in [selection](task-routing.md), [collection](agent-eval-accumulation.md) or [delivery](../../documents/runtime/runtime-log-archive.md) and recheck the affected operation.
 
 ## Optional learned step diagnosis
 

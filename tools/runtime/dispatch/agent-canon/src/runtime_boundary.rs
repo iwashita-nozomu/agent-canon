@@ -58,10 +58,7 @@ fn expand_user_path(path: &Path) -> Result<PathBuf, String> {
 #[cfg(test)]
 fn test_runtime_root_for_source(source: &Path) -> Result<PathBuf, String> {
     let digest = Sha256::digest(source.to_string_lossy().as_bytes());
-    let key = digest[..8]
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect::<String>();
+    let key = digest[..8].iter().map(|byte| format!("{byte:02x}")).collect::<String>();
     let temporary = fs::canonicalize(env::temp_dir())
         .map_err(|error| format!("canonicalize test temporary root: {error}"))?;
     Ok(temporary.join(format!("agent-canon-test-runtime-{key}")))
@@ -116,10 +113,7 @@ fn canonicalize_with_missing_suffix(path: &Path) -> Result<PathBuf, String> {
                     .to_path_buf();
             }
             Err(error) => {
-                return Err(format!(
-                    "cannot resolve runtime path {}: {error}",
-                    path.display()
-                ));
+                return Err(format!("cannot resolve runtime path {}: {error}", path.display()));
             }
         }
     }
@@ -139,12 +133,8 @@ pub fn resolve_external_artifact_path(source_root: &Path, path: &Path) -> Result
     }
     reject_symlink_components(&candidate, Path::new("/"))?;
     let source_root = expand_user_path(source_root)?;
-    let source = fs::canonicalize(&source_root).map_err(|error| {
-        format!(
-            "canonicalize source root {}: {error}",
-            source_root.display()
-        )
-    })?;
+    let source = fs::canonicalize(&source_root)
+        .map_err(|error| format!("canonicalize source root {}: {error}", source_root.display()))?;
     let resolved = canonicalize_with_missing_suffix(&candidate)?;
     if resolved == source || resolved.starts_with(&source) {
         return Err(format!(
@@ -170,9 +160,8 @@ pub fn resolve_runtime_root(source_root: &Path) -> Result<PathBuf, String> {
     }
     #[cfg(not(test))]
     {
-        let requested = env::var_os(RUNTIME_ROOT_ENV)
-            .filter(|value| !value.is_empty())
-            .map(PathBuf::from);
+        let requested =
+            env::var_os(RUNTIME_ROOT_ENV).filter(|value| !value.is_empty()).map(PathBuf::from);
         resolve_runtime_root_at(source_root, requested.as_deref())
     }
 }
@@ -182,12 +171,8 @@ pub fn resolve_runtime_root_at(
     requested: Option<&Path>,
 ) -> Result<PathBuf, String> {
     let source_root = expand_user_path(source_root)?;
-    let source = fs::canonicalize(&source_root).map_err(|error| {
-        format!(
-            "canonicalize source root {}: {error}",
-            source_root.display()
-        )
-    })?;
+    let source = fs::canonicalize(&source_root)
+        .map_err(|error| format!("canonicalize source root {}: {error}", source_root.display()))?;
     // The explicit match keeps the test-only fallback lazy without creating a
     // non-test closure that Clippy correctly identifies as unnecessary.
     #[allow(clippy::manual_map)]
@@ -256,22 +241,14 @@ pub fn validate_external_target(
 ) -> Result<PathBuf, String> {
     let source_root = expand_user_path(source_root)?;
     let runtime_root = expand_user_path(runtime_root)?;
-    let source = fs::canonicalize(&source_root).map_err(|error| {
-        format!(
-            "canonicalize source root {}: {error}",
-            source_root.display()
-        )
-    })?;
+    let source = fs::canonicalize(&source_root)
+        .map_err(|error| format!("canonicalize source root {}: {error}", source_root.display()))?;
     let runtime = fs::canonicalize(&runtime_root).map_err(|error| {
-        format!(
-            "canonicalize runtime root {}: {error}",
-            runtime_root.display()
-        )
+        format!("canonicalize runtime root {}: {error}", runtime_root.display())
     })?;
     let target = absolute(target)?;
-    let parent = target
-        .parent()
-        .ok_or_else(|| format!("{label} has no parent: {}", target.display()))?;
+    let parent =
+        target.parent().ok_or_else(|| format!("{label} has no parent: {}", target.display()))?;
     let canonical_parent = canonical_existing_parent(parent)?;
     if canonical_parent == source || canonical_parent.starts_with(&source) {
         return Err(format!(
@@ -443,10 +420,7 @@ impl RuntimeDirectory {
         #[cfg(windows)]
         {
             use cap_std::fs::OpenOptionsExt;
-            options
-                .read(true)
-                .write(true)
-                .custom_flags(WINDOWS_FILE_FLAG_BACKUP_SEMANTICS);
+            options.read(true).write(true).custom_flags(WINDOWS_FILE_FLAG_BACKUP_SEMANTICS);
         }
         #[cfg(not(windows))]
         options.read(true);
@@ -467,17 +441,13 @@ impl RuntimeDirectory {
                 ),
             ));
         }
-        directory
-            .sync_all()
-            .map_err(|error| atomic_write_stage("parent_directory_flush", error))
+        directory.sync_all().map_err(|error| atomic_write_stage("parent_directory_flush", error))
     }
 
     fn parent(&self, relative: &Path, create: bool) -> std::io::Result<(Self, std::ffi::OsString)> {
         use std::path::Component;
         if relative.as_os_str().is_empty()
-            || relative
-                .components()
-                .any(|part| !matches!(part, Component::Normal(_)))
+            || relative.components().any(|part| !matches!(part, Component::Normal(_)))
         {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::InvalidInput,
@@ -485,18 +455,14 @@ impl RuntimeDirectory {
             ));
         }
         let name = relative.file_name().ok_or_else(|| {
-            std::io::Error::new(
-                std::io::ErrorKind::InvalidInput,
-                "runtime file name required",
-            )
+            std::io::Error::new(std::io::ErrorKind::InvalidInput, "runtime file name required")
         })?;
         let parent = self.child(relative.parent().unwrap_or(Path::new("")), create)?;
         Ok((parent, name.to_os_string()))
     }
 
     pub(crate) fn read(&self, relative: &Path) -> std::io::Result<Option<Vec<u8>>> {
-        self.read_stable(relative)
-            .map(|result| result.map(|(bytes, _)| bytes))
+        self.read_stable(relative).map(|result| result.map(|(bytes, _)| bytes))
     }
 
     pub(crate) fn remove_file(&self, relative: &Path) -> std::io::Result<()> {
@@ -599,10 +565,7 @@ impl RuntimeDirectory {
             return identical_private_bytes(&existing, bytes);
         }
         let mut options = cap_std::fs::OpenOptions::new();
-        options
-            .write(true)
-            .create_new(true)
-            .follow(FollowSymlinks::No);
+        options.write(true).create_new(true).follow(FollowSymlinks::No);
         #[cfg(unix)]
         {
             use cap_std::fs::OpenOptionsExt;
@@ -630,9 +593,7 @@ impl RuntimeDirectory {
             if let Some(existing) = parent.read(Path::new(&name))? {
                 return identical_private_bytes(&existing, bytes);
             }
-            parent
-                .directory
-                .rename(&temporary, &parent.directory, &name)
+            parent.directory.rename(&temporary, &parent.directory, &name)
         })();
         let cleanup = parent.directory.remove_file(&temporary);
         match (result, cleanup) {
@@ -675,10 +636,7 @@ impl RuntimeDirectory {
             Err(error) => return Err(atomic_write_stage("target_inspect", error)),
         }
         let mut options = cap_std::fs::OpenOptions::new();
-        options
-            .write(true)
-            .create_new(true)
-            .follow(FollowSymlinks::No);
+        options.write(true).create_new(true).follow(FollowSymlinks::No);
         #[cfg(unix)]
         {
             use cap_std::fs::OpenOptionsExt;
@@ -705,8 +663,7 @@ impl RuntimeDirectory {
             }
             file.write_all(bytes)
                 .map_err(|error| atomic_write_stage("temporary_file_write", error))?;
-            file.sync_all()
-                .map_err(|error| atomic_write_stage("temporary_file_sync", error))?;
+            file.sync_all().map_err(|error| atomic_write_stage("temporary_file_sync", error))?;
             drop(file);
             parent
                 .directory
@@ -729,11 +686,7 @@ impl RuntimeDirectory {
         use std::io::Write;
         let (parent, name) = self.parent(relative, true)?;
         let mut options = cap_std::fs::OpenOptions::new();
-        options
-            .read(true)
-            .append(true)
-            .create(true)
-            .follow(FollowSymlinks::No);
+        options.read(true).append(true).create(true).follow(FollowSymlinks::No);
         #[cfg(unix)]
         {
             use cap_std::fs::OpenOptionsExt;
@@ -761,11 +714,7 @@ impl RuntimeDirectory {
         use cap_fs_ext::{FollowSymlinks, OpenOptionsFollowExt};
         let (parent, name) = self.parent(relative, true)?;
         let mut options = cap_std::fs::OpenOptions::new();
-        options
-            .read(true)
-            .write(true)
-            .create(true)
-            .follow(FollowSymlinks::No);
+        options.read(true).write(true).create(true).follow(FollowSymlinks::No);
         #[cfg(unix)]
         {
             use cap_std::fs::OpenOptionsExt;
@@ -799,11 +748,7 @@ impl RuntimeDirectory {
         use std::io::Write;
         let (parent, name) = self.parent(relative, true)?;
         let mut options = cap_std::fs::OpenOptions::new();
-        options
-            .read(true)
-            .write(true)
-            .create(true)
-            .follow(FollowSymlinks::No);
+        options.read(true).write(true).create(true).follow(FollowSymlinks::No);
         #[cfg(unix)]
         {
             use cap_std::fs::OpenOptionsExt;
@@ -871,11 +816,7 @@ struct RuntimeAtomicWriteStageError {
 
 impl std::fmt::Display for RuntimeAtomicWriteStageError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(
-            formatter,
-            "atomic write stage {}: {}",
-            self.stage, self.source
-        )
+        write!(formatter, "atomic write stage {}: {}", self.stage, self.source)
     }
 }
 
@@ -904,13 +845,7 @@ impl RuntimeFileSnapshot {
         );
         #[cfg(not(unix))]
         let (device, inode, mode, mtime_ns) = (0, 0, 0, 0);
-        Self {
-            device,
-            inode,
-            mode,
-            size: metadata.len(),
-            mtime_ns,
-        }
+        Self { device, inode, mode, size: metadata.len(), mtime_ns }
     }
 }
 
@@ -998,10 +933,7 @@ impl RuntimeArtifactBoundary {
     ) -> Result<Self, String> {
         let source_root = expand_user_path(source_root)?;
         let source = fs::canonicalize(&source_root).map_err(|error| {
-            format!(
-                "source root is unavailable: {}: {error}",
-                source_root.display()
-            )
+            format!("source root is unavailable: {}: {error}", source_root.display())
         })?;
         let requested = requested
             .map(Path::to_path_buf)
@@ -1020,26 +952,17 @@ impl RuntimeArtifactBoundary {
             })?;
         let requested = expand_user_path(&requested)?;
         if !requested.is_absolute() {
-            return Err(format!(
-                "runtime root must be absolute: {}",
-                requested.display()
-            ));
+            return Err(format!("runtime root must be absolute: {}", requested.display()));
         }
         let source_runtime_spool = spool_only && requested == source.join(SOURCE_RUNTIME_DIRECTORY);
         let root = if source_runtime_spool {
             reject_symlink_components(&requested, Path::new("/"))?;
             if create {
                 RuntimeDirectory::open_nofollow(&requested, true).map_err(|error| {
-                    format!(
-                        "runtime root is unavailable: {}: {error}",
-                        requested.display()
-                    )
+                    format!("runtime root is unavailable: {}: {error}", requested.display())
                 })?;
             } else if !requested.is_dir() {
-                return Err(format!(
-                    "runtime root is unavailable: {}",
-                    requested.display()
-                ));
+                return Err(format!("runtime root is unavailable: {}", requested.display()));
             }
             requested
         } else {
@@ -1047,13 +970,7 @@ impl RuntimeArtifactBoundary {
         };
         let directory = RuntimeDirectory::open_nofollow(&root, false)
             .map_err(|error| format!("runtime root is unavailable: {}: {error}", root.display()))?;
-        Ok(Self {
-            source_root: source,
-            root,
-            directory,
-            spool_only,
-            source_runtime_spool,
-        })
+        Ok(Self { source_root: source, root, directory, spool_only, source_runtime_spool })
     }
 
     pub fn root(&self) -> &Path {
@@ -1098,29 +1015,19 @@ impl RuntimeArtifactBoundary {
             },
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
             Err(error) => {
-                return Err(format!(
-                    "cannot inspect runtime path {}: {error}",
-                    joined.display()
-                ));
+                return Err(format!("cannot inspect runtime path {}: {error}", joined.display()));
             }
         }
         Ok(joined)
     }
 
     pub fn ensure_directory(&self, path: &Path) -> Result<PathBuf, String> {
-        let target = if path == Path::new(".") {
-            self.root.clone()
-        } else {
-            self.resolve(path)?
-        };
+        let target = if path == Path::new(".") { self.root.clone() } else { self.resolve(path)? };
         let relative = target
             .strip_prefix(&self.root)
             .map_err(|_| format!("path escapes runtime root: {}", target.display()))?;
         self.directory.child(relative, true).map_err(|error| {
-            format!(
-                "cannot create runtime directory {}: {error}",
-                target.display()
-            )
+            format!("cannot create runtime directory {}: {error}", target.display())
         })?;
         Ok(target)
     }
@@ -1132,24 +1039,13 @@ impl RuntimeArtifactBoundary {
             return Err("temporary directory prefix must be one filename component".into());
         }
         let parent_path = self.ensure_directory(path)?;
-        let relative = parent_path
-            .strip_prefix(&self.root)
-            .map_err(|error| error.to_string())?;
-        let parent = self
-            .directory
-            .child(relative, false)
-            .map_err(|error| error.to_string())?;
+        let relative = parent_path.strip_prefix(&self.root).map_err(|error| error.to_string())?;
+        let parent = self.directory.child(relative, false).map_err(|error| error.to_string())?;
         let mut nonce = [0u8; 16];
         getrandom::getrandom(&mut nonce).map_err(|error| error.to_string())?;
-        let suffix = nonce
-            .iter()
-            .map(|byte| format!("{byte:02x}"))
-            .collect::<String>();
+        let suffix = nonce.iter().map(|byte| format!("{byte:02x}")).collect::<String>();
         let name = format!("{prefix}{suffix}");
-        parent
-            .directory
-            .create_dir(&name)
-            .map_err(|error| error.to_string())?;
+        parent.directory.create_dir(&name).map_err(|error| error.to_string())?;
         parent
             .child(Path::new(&name), false)
             .and_then(|directory| directory.make_private())
@@ -1160,33 +1056,21 @@ impl RuntimeArtifactBoundary {
     /// Remove one selected directory beneath the runtime through no-follow parents.
     pub fn remove_directory_tree(&self, path: &Path) -> Result<(), String> {
         let target = self.resolve(path)?;
-        let relative = target
-            .strip_prefix(&self.root)
-            .map_err(|error| error.to_string())?;
-        let (parent, name) = self
-            .directory
-            .parent(relative, false)
-            .map_err(|error| error.to_string())?;
-        let metadata = parent
-            .directory
-            .symlink_metadata(&name)
-            .map_err(|error| error.to_string())?;
+        let relative = target.strip_prefix(&self.root).map_err(|error| error.to_string())?;
+        let (parent, name) =
+            self.directory.parent(relative, false).map_err(|error| error.to_string())?;
+        let metadata =
+            parent.directory.symlink_metadata(&name).map_err(|error| error.to_string())?;
         if !metadata.is_dir() || metadata.is_symlink() {
             return Err("runtime cleanup requires a real directory".into());
         }
-        parent
-            .directory
-            .remove_dir_all(&name)
-            .map_err(|error| error.to_string())
+        parent.directory.remove_dir_all(&name).map_err(|error| error.to_string())
     }
 
     /// Copy a regular source file through read-only no-follow source handles.
     pub fn copy_source_file(&self, source: &Path, target: &Path) -> Result<PathBuf, String> {
-        let source = if source.is_absolute() {
-            source.to_path_buf()
-        } else {
-            self.source_root.join(source)
-        };
+        let source =
+            if source.is_absolute() { source.to_path_buf() } else { self.source_root.join(source) };
         let relative = source
             .strip_prefix(&self.source_root)
             .map_err(|_| "copy source escapes source root")?;
@@ -1218,14 +1102,9 @@ impl RuntimeArtifactBoundary {
         let relative = target
             .strip_prefix(&self.root)
             .map_err(|_| format!("path escapes runtime root: {}", target.display()))?;
-        self.directory
-            .write_once(relative, bytes)
-            .map_err(|error| {
-                format!(
-                    "immutable runtime publication failed: {}: {error}",
-                    target.display()
-                )
-            })?;
+        self.directory.write_once(relative, bytes).map_err(|error| {
+            format!("immutable runtime publication failed: {}: {error}", target.display())
+        })?;
         Ok(target)
     }
 
@@ -1259,11 +1138,9 @@ impl RuntimeArtifactBoundary {
         let relative = target
             .strip_prefix(&self.root)
             .map_err(|_| format!("path escapes runtime root: {}", target.display()))?;
-        self.directory
-            .atomic_write_bytes(relative, bytes, mode)
-            .map_err(|error| {
-                format!("atomic runtime write failed: {}: {error}", target.display())
-            })?;
+        self.directory.atomic_write_bytes(relative, bytes, mode).map_err(|error| {
+            format!("atomic runtime write failed: {}: {error}", target.display())
+        })?;
         Ok(target)
     }
 
@@ -1313,12 +1190,9 @@ impl RuntimeArtifactBoundary {
             .ok_or_else(|| format!("runtime target has no filename: {}", target.display()))?;
         let lock_name = format!(".{}.lock", name.to_string_lossy());
         let lock_path = relative.parent().unwrap_or(Path::new("")).join(lock_name);
-        let _lock = self
-            .directory
-            .lock_with_marker(&lock_path, seed_marker)
-            .map_err(|error| {
-                format!("external append lock failed: {}: {error}", target.display())
-            })?;
+        let _lock = self.directory.lock_with_marker(&lock_path, seed_marker).map_err(|error| {
+            format!("external append lock failed: {}: {error}", target.display())
+        })?;
         let mut merged = self
             .directory
             .read(relative)
@@ -1341,10 +1215,7 @@ impl RuntimeArtifactBoundary {
             .read(relative)
             .map_err(|error| format!("cannot read runtime artifact {}: {error}", target.display()))?
             .ok_or_else(|| format!("cannot read runtime artifact: {}", target.display()))?;
-        Ok(Sha256::digest(bytes)
-            .iter()
-            .map(|byte| format!("{byte:02x}"))
-            .collect())
+        Ok(Sha256::digest(bytes).iter().map(|byte| format!("{byte:02x}")).collect())
     }
 }
 
@@ -1380,10 +1251,7 @@ fn resolve_runtime_path(
     }
     if spool_only {
         let first = parts[0].to_string_lossy();
-        if !SOURCE_RUNTIME_ALLOWED_TOP_LEVELS
-            .iter()
-            .any(|allowed| first == *allowed)
-        {
+        if !SOURCE_RUNTIME_ALLOWED_TOP_LEVELS.iter().any(|allowed| first == *allowed) {
             return Err(format!(
                 "runtime spool path is outside bootstrap spool/control paths: {}",
                 path.display()
@@ -1404,10 +1272,7 @@ fn resolve_runtime_path(
         ));
     }
     if source_runtime_spool && !joined.starts_with(source_root) {
-        return Err(format!(
-            "source runtime path escaped source root: {}",
-            joined.display()
-        ));
+        return Err(format!("source runtime path escaped source root: {}", joined.display()));
     }
     Ok(joined)
 }
@@ -1460,10 +1325,7 @@ fn resolve_readonly_runtime_path(
     spool_only: bool,
 ) -> Result<PathBuf, String> {
     let source = fs::canonicalize(expand_user_path(source_root)?).map_err(|error| {
-        format!(
-            "source root is unavailable: {}: {error}",
-            source_root.display()
-        )
+        format!("source root is unavailable: {}: {error}", source_root.display())
     })?;
     let requested = requested
         .map(Path::to_path_buf)
@@ -1480,19 +1342,13 @@ fn resolve_readonly_runtime_path(
         })?;
     let requested = expand_user_path(&requested)?;
     if !requested.is_absolute() {
-        return Err(format!(
-            "runtime root must be absolute: {}",
-            requested.display()
-        ));
+        return Err(format!("runtime root must be absolute: {}", requested.display()));
     }
     reject_symlink_components(&requested, Path::new("/"))?;
     let root = canonicalize_with_missing_suffix(&requested)?;
     let source_runtime_spool = spool_only && root == source.join(SOURCE_RUNTIME_DIRECTORY);
     if source_runtime_spool && requested != source.join(SOURCE_RUNTIME_DIRECTORY) {
-        return Err(format!(
-            "source runtime path is not canonical: {}",
-            requested.display()
-        ));
+        return Err(format!("source runtime path is not canonical: {}", requested.display()));
     }
     if !source_runtime_spool && (root == source || root.starts_with(&source)) {
         return Err(format!(
@@ -1502,10 +1358,7 @@ fn resolve_readonly_runtime_path(
         ));
     }
     if source_runtime_spool && root.exists() && !root.is_dir() {
-        return Err(format!(
-            "source runtime root is not a directory: {}",
-            requested.display()
-        ));
+        return Err(format!("source runtime root is not a directory: {}", requested.display()));
     }
     resolve_runtime_path(&source, &root, path, spool_only, source_runtime_spool)
 }
@@ -1514,10 +1367,7 @@ fn resolve_explicit_root(source: &Path, requested: &Path, create: bool) -> Resul
     reject_symlink_components(requested, Path::new("/"))?;
     let normalized = normalize_absolute_path(requested);
     let existing_parent = canonical_existing_parent(requested).map_err(|error| {
-        format!(
-            "runtime root is unavailable: {}: {error}",
-            requested.display()
-        )
+        format!("runtime root is unavailable: {}: {error}", requested.display())
     })?;
     if existing_parent == source || existing_parent.starts_with(source) {
         return Err(format!(
@@ -1528,22 +1378,13 @@ fn resolve_explicit_root(source: &Path, requested: &Path, create: bool) -> Resul
     }
     if create {
         RuntimeDirectory::open_nofollow(&normalized, true).map_err(|error| {
-            format!(
-                "runtime root is unavailable: {}: {error}",
-                requested.display()
-            )
+            format!("runtime root is unavailable: {}: {error}", requested.display())
         })?;
     } else if !normalized.is_dir() {
-        return Err(format!(
-            "runtime root is unavailable: {}",
-            requested.display()
-        ));
+        return Err(format!("runtime root is unavailable: {}", requested.display()));
     }
     let root = fs::canonicalize(&normalized).map_err(|error| {
-        format!(
-            "runtime root is unavailable: {}: {error}",
-            requested.display()
-        )
+        format!("runtime root is unavailable: {}: {error}", requested.display())
     })?;
     if root == source || root.starts_with(source) {
         return Err(format!(
@@ -1557,16 +1398,12 @@ fn resolve_explicit_root(source: &Path, requested: &Path, create: bool) -> Resul
 
 fn inspect_runtime_path_component(path: &Path) -> Result<(), String> {
     match fs::symlink_metadata(path) {
-        Ok(metadata) if metadata.file_type().is_symlink() => Err(format!(
-            "runtime root contains symlink component {}",
-            path.display()
-        )),
+        Ok(metadata) if metadata.file_type().is_symlink() => {
+            Err(format!("runtime root contains symlink component {}", path.display()))
+        }
         Ok(_) => Ok(()),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(format!(
-            "cannot inspect runtime path {}: {error}",
-            path.display()
-        )),
+        Err(error) => Err(format!("cannot inspect runtime path {}: {error}", path.display())),
     }
 }
 
@@ -1702,29 +1539,17 @@ mod tests {
         let boundary =
             RuntimeArtifactBoundary::for_source(&nested_source, Some(&canonical_runtime), false)
                 .unwrap();
-        for path in [
-            nested_source.join("forbidden.txt"),
-            PathBuf::from("source/forbidden.txt"),
-        ] {
-            assert!(boundary
-                .atomic_write_bytes(&path, b"forbidden", 0o600)
-                .is_err());
+        for path in [nested_source.join("forbidden.txt"), PathBuf::from("source/forbidden.txt")] {
+            assert!(boundary.atomic_write_bytes(&path, b"forbidden", 0o600).is_err());
         }
         assert!(!nested_source.join("forbidden.txt").exists());
-        boundary
-            .atomic_write_bytes(Path::new("artifacts/allowed.txt"), b"allowed", 0o600)
-            .unwrap();
-        assert_eq!(
-            fs::read(canonical_runtime.join("artifacts/allowed.txt")).unwrap(),
-            b"allowed"
-        );
+        boundary.atomic_write_bytes(Path::new("artifacts/allowed.txt"), b"allowed", 0o600).unwrap();
+        assert_eq!(fs::read(canonical_runtime.join("artifacts/allowed.txt")).unwrap(), b"allowed");
         #[cfg(unix)]
         {
             std::os::unix::fs::symlink(&outside, runtime.join("escape")).unwrap();
-            assert!(
-                validate_external_target(&root, &runtime, &runtime.join("escape/db"), "db")
-                    .is_err()
-            );
+            assert!(validate_external_target(&root, &runtime, &runtime.join("escape/db"), "db")
+                .is_err());
         }
         let _ = fs::remove_dir_all(&root);
         let _ = fs::remove_dir_all(&runtime);

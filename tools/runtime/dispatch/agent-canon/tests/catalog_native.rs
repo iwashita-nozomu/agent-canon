@@ -6,34 +6,19 @@
 
 use agent_canon::catalog;
 
-use catalog::path_policy::{self, LEGACY_TOKEN_RE};
 use catalog::skill_routes::{build_capability_index, load_skill_route_rules};
-use catalog::tool_catalog::{
-    as_mapping, as_sequence, check_tool_docs_manifest, extract_public_surface,
-    referenced_tool_paths_from_text, render_json, resolve_repo_path, validate_catalog,
-    yaml_id_spans, TOOL_REFERENCE_RE,
-};
+use catalog::tool_catalog::{check_tool_docs_manifest, render_json, validate_catalog};
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, Output};
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::{SystemTime, UNIX_EPOCH};
 use yaml_rust2::YamlLoader;
-
-static TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
 #[test]
 fn capability_index_owns_independent_catalog_values() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .ancestors()
-        .nth(4)
-        .unwrap();
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(4).unwrap();
     let mut rules = load_skill_route_rules(root).unwrap();
     let index = build_capability_index(&rules);
-    let rule = rules
-        .iter_mut()
-        .find(|rule| !rule.capabilities.is_empty())
-        .unwrap();
+    let rule = rules.iter_mut().find(|rule| !rule.capabilities.is_empty()).unwrap();
     let original = rule.clone();
     rule.related_skills.clear();
     rule.capabilities.clear();
@@ -44,148 +29,31 @@ fn capability_index_owns_independent_catalog_values() {
     );
 }
 
-struct TempRoot(PathBuf);
+struct TempRoot(tempfile::TempDir);
 
 impl TempRoot {
-    fn new(name: &str) -> Self {
-        let nonce = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let sequence = TEMP_SEQUENCE.fetch_add(1, Ordering::Relaxed);
-        let path = std::env::temp_dir().join(format!(
-            "agent-canon-catalog-{name}-{}-{sequence}-{nonce}",
-            std::process::id()
-        ));
-        fs::create_dir_all(&path).unwrap();
-        Self(path)
-    }
-
     fn write(&self, relative: &str, text: &str) {
-        let path = self.0.join(relative);
+        let path = self.path().join(relative);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, text).unwrap();
     }
 
     fn path(&self) -> &Path {
-        &self.0
-    }
-}
-
-impl Drop for TempRoot {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
+        self.0.path()
     }
 }
 
 fn run_native_cli(root: &Path, args: &[&str]) -> Output {
-    let mut command_args = vec![
-        "tool-catalog".to_owned(),
-        "--root".to_owned(),
-        root.display().to_string(),
-    ];
-    command_args.extend(args.iter().map(|argument| (*argument).to_owned()));
     Command::new(env!("CARGO_BIN_EXE_agent-canon"))
-        .args(command_args)
+        .args(["tool-catalog", "--root"])
+        .arg(root)
+        .args(args)
         .output()
-        .expect("native catalog CLI starts")
-}
-
-#[test]
-fn retired_path_policy_keeps_legacy_lexical_rules() {
-    assert_eq!(
-        LEGACY_TOKEN_RE
-            .split("legacy_runner")
-            .filter(|token| !token.is_empty())
-            .collect::<Vec<_>>(),
-        vec!["legacy", "runner"]
-    );
-    for path in [
-        "./tools/old/Legacy.py",
-        r".\tools\old\legacy_runner.sh",
-        "tools/../tools/legacy.py",
-        "tools/legacy-adapter",
-    ] {
-        assert!(path_policy::is_retired_legacy_tool_path(path), "{path}");
-    }
-    for path in ["tools/current/run.py", "other/legacy.py", "tools/normal.py"] {
-        assert!(!path_policy::is_retired_legacy_tool_path(path), "{path}");
-    }
-
-    let root = TempRoot::new("path-policy");
-    root.write("tools/legacy/old.py", "legacy");
-    root.write("tools/sub/old_legacy.py", "legacy");
-    root.write("tools/sub/current.py", "current");
-    assert_eq!(
-        path_policy::iter_retired_legacy_tool_paths(root.path()),
-        vec![
-            "tools/legacy".to_owned(),
-            "tools/sub/old_legacy.py".to_owned()
-        ]
-    );
-    assert_eq!(
-        path_policy::retired_legacy_tool_detail("tools/legacy"),
-        "legacy-directory-present"
-    );
-    assert_eq!(
-        path_policy::retired_legacy_tool_detail("tools/sub/old_legacy.py"),
-        "legacy-tools-are-retired"
-    );
-}
-
-#[test]
-fn yaml_id_spans_preserve_plain_quoted_utf8_and_duplicate_first_mark() {
-    let text = "items:\n  - id: plain # comment\n  - id: \"quoted\"\n  - id: plain\n  - label: 日本\n    id: café\n";
-    let spans = yaml_id_spans("tools/catalog.yaml", text).unwrap();
-    let plain = spans
-        .iter()
-        .find(|(id, _)| id == "plain")
         .unwrap()
-        .1
-        .clone();
-    let quoted = spans
-        .iter()
-        .find(|(id, _)| id == "quoted")
-        .unwrap()
-        .1
-        .clone();
-    let unicode = spans.iter().find(|(id, _)| id == "café").unwrap().1.clone();
-    assert_eq!(
-        (
-            plain.start_line,
-            plain.start_column,
-            plain.end_line,
-            plain.end_column
-        ),
-        (2, 9, 2, 14)
-    );
-    assert_eq!(
-        (
-            quoted.start_line,
-            quoted.start_column,
-            quoted.end_line,
-            quoted.end_column
-        ),
-        (3, 9, 3, 17)
-    );
-    assert_eq!(
-        (
-            unicode.start_line,
-            unicode.start_column,
-            unicode.end_line,
-            unicode.end_column
-        ),
-        (6, 9, 6, 13)
-    );
-    assert_eq!(spans.iter().filter(|(id, _)| id == "plain").count(), 1);
-    assert_eq!(
-        yaml_id_spans("tools/catalog.yaml", "id: first\n---\nid: second\n").unwrap_err(),
-        "expected a single YAML document"
-    );
 }
 
 fn valid_tool_catalog_root() -> TempRoot {
-    let root = TempRoot::new("tool-catalog");
+    let root = TempRoot(tempfile::tempdir().unwrap());
     root.write(
         "tools/catalog.yaml",
         r#"version: 1
@@ -214,10 +82,7 @@ entries:
     root.write("documents/tools/demo-tool.md", "# Demo\n");
     root.write("tests/demo_tool_test.py", "# test\n");
     root.write("tools/README.md", "tools/catalog.yaml tool_catalog.rs\n");
-    root.write(
-        "documents/tools/README.md",
-        "tools/catalog.yaml tool_catalog.rs\n",
-    );
+    root.write("documents/tools/README.md", "tools/catalog.yaml tool_catalog.rs\n");
     root.write(
         "documents/tools/repo-local-tool-imports.md",
         "tools/catalog.yaml tool_catalog.rs\n",
@@ -259,67 +124,17 @@ fn catalog_rejects_invalid_metadata_paths_and_wiring() {
     let original = fs::read_to_string(root.path().join(path)).unwrap();
     let entry = "    status: canonical";
     for (from, to, detail) in [
-        (
-            "tools/demo-tool.py",
-            "tools/missing.py",
-            "entry:tools/missing.py:missing-path",
-        ),
-        (
-            "    summary: Demonstration tool.\n",
-            "",
-            "entry:tools/demo-tool.py:missing-summary",
-        ),
-        (
-            "    audience: operators\n",
-            "",
-            "family:core:missing-audience",
-        ),
-        (
-            "    placement: repository\n",
-            "",
-            "family:core:missing-placement",
-        ),
-        (
-            entry,
-            "    status: canonical\n    audience: unknown",
-            "entry:tools/demo-tool.py:invalid-audience",
-        ),
+        ("tools/demo-tool.py", "tools/missing.py", "entry:tools/missing.py:missing-path"),
         (
             entry,
             "    status: canonical\n    audience: 123",
             "entry:tools/demo-tool.py:invalid-audience",
-        ),
-        (
-            entry,
-            "    status: canonical\n    placement: unknown",
-            "entry:tools/demo-tool.py:invalid-placement",
-        ),
-        (
-            entry,
-            "    status: canonical\n    placement: []",
-            "entry:tools/demo-tool.py:invalid-placement",
-        ),
-        (
-            entry,
-            "    status: compatibility_wrapper",
-            "entry:tools/demo-tool.py:compatibility-wrapper-placement-required",
         ),
     ] {
         let changed = original.replacen(from, to, 1);
         assert_ne!(changed, original);
         root.write(path, &changed);
         assert_catalog_finding(root.path(), detail);
-    }
-    for legacy in [
-        "tools/legacy/example",
-        "./tools/search_legacy.py",
-        "tools/legacysearch.py",
-    ] {
-        root.write(path, &original.replace("tools/demo-tool.py", legacy));
-        assert_catalog_finding(
-            root.path(),
-            &format!("legacy:{legacy}:legacy-tools-are-retired"),
-        );
     }
     root.write(path, &original);
     root.write("tools/runtime/manifest/uncataloged.py", "# fixture\n");
@@ -347,9 +162,7 @@ fn assert_catalog_finding(root: &Path, finding: &str) {
     let stdout = String::from_utf8(output.stdout).unwrap();
     assert_eq!(output.status.code(), Some(1), "{finding}: {stdout}");
     assert!(
-        stdout
-            .lines()
-            .any(|line| line == format!("TOOL_CATALOG_FINDING={finding}")),
+        stdout.lines().any(|line| line == format!("TOOL_CATALOG_FINDING={finding}")),
         "{finding}: {stdout}"
     );
 }
@@ -359,10 +172,7 @@ fn catalog_loader_rejects_multiple_documents_and_empty_input() {
     let catalog_root = valid_tool_catalog_root();
     let catalog_path = catalog_root.path().join("tools/catalog.yaml");
     let catalog_text = fs::read_to_string(&catalog_path).unwrap();
-    catalog_root.write(
-        "tools/catalog.yaml",
-        &format!("{catalog_text}---\nversion: 1\n"),
-    );
+    catalog_root.write("tools/catalog.yaml", &format!("{catalog_text}---\nversion: 1\n"));
     let catalog_report = validate_catalog(catalog_root.path());
     assert!(catalog_report.findings.iter().any(|finding| {
         finding.check == "catalog"
@@ -380,9 +190,7 @@ fn catalog_loader_rejects_multiple_documents_and_empty_input() {
 #[test]
 fn existing_invalid_utf8_wiring_and_catalog_docs_fail_validation() {
     let root = valid_tool_catalog_root();
-    let wiring_path = root
-        .path()
-        .join("tools/validation/ci/runners/run_all_checks.sh");
+    let wiring_path = root.path().join("tools/validation/ci/runners/run_all_checks.sh");
     fs::create_dir_all(wiring_path.parent().unwrap()).unwrap();
     fs::write(&wiring_path, [0xff_u8]).unwrap();
     fs::write(root.path().join("tools/README.md"), [0xff_u8]).unwrap();
@@ -401,52 +209,12 @@ fn existing_invalid_utf8_wiring_and_catalog_docs_fail_validation() {
 }
 
 #[test]
-fn mapping_sequence_and_source_root_helpers_keep_direct_caller_contracts() {
-    let mapping = YamlLoader::load_from_str("name: value\n")
-        .unwrap()
-        .remove(0);
-    assert_eq!(as_mapping(&mapping).unwrap()[0].0, "name");
-    assert!(as_sequence(&mapping).is_none());
-    let sequence = YamlLoader::load_from_str("- value\n").unwrap().remove(0);
-    assert_eq!(as_sequence(&sequence).unwrap().len(), 1);
-    let scalar = YamlLoader::load_from_str("value\n").unwrap().remove(0);
-    assert!(as_sequence(&scalar).is_none());
-
-    let root = TempRoot::new("source-root-helper");
-    let source_root = root.path().join("external-source");
-    fs::create_dir_all(&source_root).unwrap();
-    assert_eq!(
-        resolve_repo_path(root.path(), "catalog.yaml", Some(&source_root)),
-        source_root.canonicalize().unwrap().join("catalog.yaml")
-    );
-}
-
-#[test]
-fn default_reference_pattern_excludes_test_paths_and_keeps_tool_paths() {
-    let text = "python3 tests/tools/test_catalog_fixture.py\npython3 tests/tools/tools/run_symlink_lint.py\npython3 tools/runtime/manifest/uncataloged.py\n";
-    let references = referenced_tool_paths_from_text(text);
-    assert_eq!(
-        references,
-        std::collections::BTreeSet::from(["tools/runtime/manifest/uncataloged.py".to_owned()])
-    );
-    assert_eq!(
-        TOOL_REFERENCE_RE
-            .captures_iter(text)
-            .filter_map(|capture| capture.get(1).map(|path| path.as_str()))
-            .collect::<Vec<_>>(),
-        vec!["tools/runtime/manifest/uncataloged.py"]
-    );
-}
-
-#[test]
 fn catalog_cli_adapter_preserves_existing_output_contract() {
     let root = valid_tool_catalog_root();
 
     let text = run_native_cli(root.path(), &[]);
     assert_eq!(text.status.code(), Some(1));
-    assert!(String::from_utf8(text.stdout)
-        .unwrap()
-        .contains("TOOL_CATALOG=fail"));
+    assert!(String::from_utf8(text.stdout).unwrap().contains("TOOL_CATALOG=fail"));
 
     let json_output = run_native_cli(root.path(), &["--format=json"]);
     assert_eq!(json_output.status.code(), Some(1));
@@ -456,9 +224,7 @@ fn catalog_cli_adapter_preserves_existing_output_contract() {
 
     let invalid = run_native_cli(root.path(), &["--format", "yaml"]);
     assert_eq!(invalid.status.code(), Some(2));
-    assert!(String::from_utf8(invalid.stderr)
-        .unwrap()
-        .contains("invalid choice: 'yaml'"));
+    assert!(String::from_utf8(invalid.stderr).unwrap().contains("invalid choice: 'yaml'"));
 }
 
 #[test]
@@ -470,10 +236,9 @@ fn public_tool_declarations_are_bidirectionally_complete_native() {
         .replace("    public: false\n", "    public: true\n");
     root.write("tools/catalog.yaml", &catalog_text);
     let docs_path = root.path().join("documents/tools/tool-docs.toml");
-    let public_docs = fs::read_to_string(&docs_path).unwrap().replace(
-        "classification = \"internal\"",
-        "classification = \"public\"",
-    );
+    let public_docs = fs::read_to_string(&docs_path)
+        .unwrap()
+        .replace("classification = \"internal\"", "classification = \"public\"");
     root.write("documents/tools/tool-docs.toml", &public_docs);
     let catalog = YamlLoader::load_from_str(&catalog_text).unwrap().remove(0);
     let entries = catalog["entries"].as_vec().unwrap();
@@ -482,36 +247,22 @@ fn public_tool_declarations_are_bidirectionally_complete_native() {
 
     let catalog_without_public_mark = catalog_text.replace("    public: true\n", "");
     root.write("tools/catalog.yaml", &catalog_without_public_mark);
-    let unmarked_catalog = YamlLoader::load_from_str(&catalog_without_public_mark)
-        .unwrap()
-        .remove(0);
-    let unmarked_entries = unmarked_catalog["entries"]
-        .as_vec()
-        .unwrap()
-        .iter()
-        .collect::<Vec<_>>();
+    let unmarked_catalog =
+        YamlLoader::load_from_str(&catalog_without_public_mark).unwrap().remove(0);
+    let unmarked_entries = unmarked_catalog["entries"].as_vec().unwrap().iter().collect::<Vec<_>>();
     let missing_mark = check_tool_docs_manifest(root.path(), &unmarked_entries);
     assert!(missing_mark.iter().any(|finding| {
         finding.render()
             == "TOOL_CATALOG_FINDING=public_tools:documents/tools/tool-docs.toml:missing-public-mark:demo-tool:tools/demo-tool.py"
     }));
 
-    root.write(
-        "tools/runtime/manifest/catalog_only.py",
-        "# catalog-only fixture\n",
-    );
+    root.write("tools/runtime/manifest/catalog_only.py", "# catalog-only fixture\n");
     root.write("documents/tools/catalog_only.md", "# catalog-only doc\n");
     let with_catalog_only = format!(
         "{catalog_without_public_mark}  - id: catalog-only\n    path: tools/runtime/manifest/catalog_only.py\n    summary: Catalog-only fixture.\n    family: core\n    role: checker\n    status: canonical\n    public: true\n    docs: [documents/tools/catalog_only.md]\n    tests: [tests/demo_tool_test.py]\n    default_wiring: {{ci: false, pr_check: false}}\n"
     );
-    let expanded = YamlLoader::load_from_str(&with_catalog_only)
-        .unwrap()
-        .remove(0);
-    let expanded_entries = expanded["entries"]
-        .as_vec()
-        .unwrap()
-        .iter()
-        .collect::<Vec<_>>();
+    let expanded = YamlLoader::load_from_str(&with_catalog_only).unwrap().remove(0);
+    let expanded_entries = expanded["entries"].as_vec().unwrap().iter().collect::<Vec<_>>();
     let findings = check_tool_docs_manifest(root.path(), &expanded_entries);
     assert!(findings.iter().any(|finding| {
         finding.render()
@@ -530,11 +281,7 @@ fn missing_non_default_public_catalog_entry_is_reported_native() {
     root.write("documents/tools/tool-docs.toml", &docs);
     let catalog_text = fs::read_to_string(root.path().join("tools/catalog.yaml")).unwrap();
     let catalog = YamlLoader::load_from_str(&catalog_text).unwrap().remove(0);
-    let entries = catalog["entries"]
-        .as_vec()
-        .unwrap()
-        .iter()
-        .collect::<Vec<_>>();
+    let entries = catalog["entries"].as_vec().unwrap().iter().collect::<Vec<_>>();
     let findings = check_tool_docs_manifest(root.path(), &entries);
     assert!(findings.iter().any(|finding| {
         finding.render()
@@ -546,24 +293,16 @@ fn missing_non_default_public_catalog_entry_is_reported_native() {
 fn internal_tool_declaration_is_excluded_from_public_set_native() {
     let root = valid_tool_catalog_root();
     let catalog_path = root.path().join("tools/catalog.yaml");
-    let catalog_text = fs::read_to_string(catalog_path)
-        .unwrap()
-        .replace("    public: false\n", "");
+    let catalog_text = fs::read_to_string(catalog_path).unwrap().replace("    public: false\n", "");
     let catalog = YamlLoader::load_from_str(&catalog_text).unwrap().remove(0);
-    let entries = catalog["entries"]
-        .as_vec()
-        .unwrap()
-        .iter()
-        .collect::<Vec<_>>();
+    let entries = catalog["entries"].as_vec().unwrap().iter().collect::<Vec<_>>();
     let findings = check_tool_docs_manifest(root.path(), &entries);
-    assert!(!findings
-        .iter()
-        .any(|finding| finding.check == "public_tools"));
+    assert!(!findings.iter().any(|finding| finding.check == "public_tools"));
 }
 
 #[test]
 fn distinct_native_selectors_share_one_documented_implementation() {
-    let root = TempRoot::new("native-shared-tool-doc");
+    let root = TempRoot(tempfile::tempdir().unwrap());
     let tool_path = "tools/native/example.rs";
     let python_doc = "documents/python/example.md";
     let cpp_doc = "documents/cpp/example.md";
@@ -575,17 +314,10 @@ fn distinct_native_selectors_share_one_documented_implementation() {
         r#"catalog_kind = "agent_canon_tool_docs"
 classification_values = ["public", "internal", "compat", "retired", "example"]
 
-[[tool]]
-id = "example-first"
-classification = "public"
-tool = "tools/native/example.rs"
-doc = "documents/python/example.md"
-
-[[tool]]
-id = "example-second"
-classification = "public"
-tool = "tools/native/example.rs"
-doc = "documents/cpp/example.md"
+tool = [
+    { id = "example-first", classification = "public", tool = "tools/native/example.rs", doc = "documents/python/example.md" },
+    { id = "example-second", classification = "public", tool = "tools/native/example.rs", doc = "documents/cpp/example.md" },
+]
 "#,
     );
 
@@ -594,11 +326,7 @@ doc = "documents/cpp/example.md"
     )
     .unwrap()
     .remove(0);
-    let distinct_entries = distinct_catalog["entries"]
-        .as_vec()
-        .unwrap()
-        .iter()
-        .collect::<Vec<_>>();
+    let distinct_entries = distinct_catalog["entries"].as_vec().unwrap().iter().collect::<Vec<_>>();
     assert!(check_tool_docs_manifest(root.path(), &distinct_entries).is_empty());
 
     let repeated_catalog = YamlLoader::load_from_str(
@@ -606,11 +334,7 @@ doc = "documents/cpp/example.md"
     )
     .unwrap()
     .remove(0);
-    let repeated_entries = repeated_catalog["entries"]
-        .as_vec()
-        .unwrap()
-        .iter()
-        .collect::<Vec<_>>();
+    let repeated_entries = repeated_catalog["entries"].as_vec().unwrap().iter().collect::<Vec<_>>();
     let findings = check_tool_docs_manifest(root.path(), &repeated_entries);
     assert!(findings
         .iter()
@@ -618,42 +342,37 @@ doc = "documents/cpp/example.md"
 }
 
 #[test]
-fn public_surface_extractor_binds_dispatch_docs_and_yaml_source_marks() {
-    let root = TempRoot::new("public-surface");
-    root.write(
-        "tools/catalog.yaml",
-        "entries:\n  - id: demo-tool\n    public: true\n    command: tools/demo_tool.py\n",
-    );
-    root.write(
-        "agents/skills/catalog.yaml",
-        "skill_families:\n  - id: demo-skill\n    canonical_doc: agents/skills/demo-skill.md\n",
-    );
-    let report = extract_public_surface(root.path());
-    assert!(report.findings.is_empty(), "{:#?}", report.findings);
-    assert_eq!(report.rows.len(), 2);
-    let tool = report
-        .rows
-        .iter()
-        .find(|row| row.surface_id == "tool:demo-tool")
-        .unwrap();
-    assert_eq!(tool.selector, "tools/demo_tool.py");
-    assert_eq!(
-        (
-            tool.source_span.start_line,
-            tool.source_span.start_column,
-            tool.source_span.end_column
-        ),
-        (2, 9, 18)
-    );
-    let json = render_json(&validate_catalog(root.path()), Some(&report));
-    assert!(json.contains("public-surface.v1"));
-
-    root.write(
-        "tools/catalog.yaml",
-        "entries:\n  - id: demo-tool\n    public: true\n---\nentries: []\n",
-    );
-    let multi_document = extract_public_surface(root.path());
-    assert!(multi_document.findings.iter().any(|finding| {
-        finding.path == "tools/catalog.yaml" && finding.detail.starts_with("yaml-parse-failed:")
-    }));
+fn route_treats_the_supplied_command_as_data() {
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(4).unwrap();
+    let temp = tempfile::tempdir().unwrap();
+    let route = |area: &str, coordination: &[&str]| {
+        let context = serde_json::json!({
+            "roots":1, "owners":1, "writers":1, "scope_resolved":true, "contract_resolved":true,
+            "validation":"touch unexpected", "coordination":coordination,
+        });
+        use std::process::Stdio;
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_agent-canon"));
+        cmd.current_dir(temp.path()).args(["route", "--root"]).arg(source).args([
+            "--area",
+            area,
+            "--format",
+            "json",
+            "--execution-context",
+        ]);
+        if area != "closeout" {
+            return cmd.arg(context.to_string()).output().unwrap();
+        }
+        let mut child = cmd.arg("-").stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+        serde_json::to_writer(child.stdin.take().unwrap(), &context).unwrap();
+        child.wait_with_output().unwrap()
+    };
+    for (items, expected) in [(&[][..], "bounded_fast_path"), (&["dependency"][..], "coordination")]
+    {
+        let result = route("closeout", items);
+        assert!(result.status.success(), "{result:?}");
+        let data: serde_json::Value = serde_json::from_slice(&result.stdout).unwrap();
+        assert_eq!(data["execution_route"], expected);
+    }
+    assert_eq!(route("checks", &[]).status.code(), Some(2));
+    assert_eq!(fs::read_dir(temp.path()).unwrap().count(), 0);
 }

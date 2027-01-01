@@ -130,12 +130,8 @@ pub fn log_environment_key(root: &Path) -> String {
     if !python_strip(&configured).is_empty() {
         return safe_slug(python_strip(&configured));
     }
-    for name in [
-        "DEVCONTAINER_PROJECT_NAME",
-        "COMPOSE_PROJECT_NAME",
-        "CODESPACE_NAME",
-        "HOSTNAME",
-    ] {
+    for name in ["DEVCONTAINER_PROJECT_NAME", "COMPOSE_PROJECT_NAME", "CODESPACE_NAME", "HOSTNAME"]
+    {
         if let Ok(value) = env::var(name) {
             if !python_strip(&value).is_empty() {
                 return safe_slug(python_strip(&value));
@@ -144,12 +140,7 @@ pub fn log_environment_key(root: &Path) -> String {
     }
     let canonical =
         crate::path_resolution::resolve_non_strict(root).unwrap_or_else(|_| root.into());
-    safe_slug(
-        canonical
-            .file_name()
-            .and_then(|value| value.to_str())
-            .unwrap_or("agent-canon"),
-    )
+    safe_slug(canonical.file_name().and_then(|value| value.to_str()).unwrap_or("agent-canon"))
 }
 
 /// Return a source-compatible lowercase path segment.
@@ -177,19 +168,15 @@ pub fn short_hash(value: &str) -> String {
 
 /// Return the active Codex chat/session trace identifier when one is supplied.
 pub fn codex_trace_key() -> String {
-    [
-        "CODEX_THREAD_ID",
-        "CODEX_SESSION_ID",
-        "CODEX_CONVERSATION_ID",
-    ]
-    .iter()
-    .find_map(|name| {
-        env::var(name)
-            .ok()
-            .map(|value| python_strip(&value).to_owned())
-            .filter(|value| !value.is_empty())
-    })
-    .unwrap_or_default()
+    ["CODEX_THREAD_ID", "CODEX_SESSION_ID", "CODEX_CONVERSATION_ID"]
+        .iter()
+        .find_map(|name| {
+            env::var(name)
+                .ok()
+                .map(|value| python_strip(&value).to_owned())
+                .filter(|value| !value.is_empty())
+        })
+        .unwrap_or_default()
 }
 
 /// Return Git HEAD only when the requested directory is the Git toplevel.
@@ -205,10 +192,7 @@ pub fn source_git_head(source_root: &Path) -> String {
     let (Some(discovered), Some(head), None) = (lines.next(), lines.next(), lines.next()) else {
         return String::new();
     };
-    match (
-        std::fs::canonicalize(source_root),
-        std::fs::canonicalize(discovered),
-    ) {
+    match (std::fs::canonicalize(source_root), std::fs::canonicalize(discovered)) {
         (Ok(requested), Ok(actual)) if requested == actual => head.trim().to_owned(),
         _ => String::new(),
     }
@@ -228,11 +212,7 @@ fn git_commit_key(head: &str) -> String {
 }
 
 pub fn hook_log_file_name(hook_name: &str, canon_root: &Path) -> String {
-    format!(
-        "{}-{}.jsonl",
-        safe_slug(hook_name),
-        agent_canon_git_commit_key(canon_root)
-    )
+    format!("{}-{}.jsonl", safe_slug(hook_name), agent_canon_git_commit_key(canon_root))
 }
 
 pub fn agent_report_archive_dir(
@@ -242,9 +222,7 @@ pub fn agent_report_archive_dir(
 ) -> Result<PathBuf, String> {
     let source_key = repo_log_key(active_root, &source_identity_environment())
         .map_err(|error| format!("source repository key is unavailable: {error}"))?;
-    Ok(log_archive_root(canon_root, runtime_root)?
-        .join("agent-reports")
-        .join(source_key))
+    Ok(log_archive_root(canon_root, runtime_root)?.join("agent-reports").join(source_key))
 }
 
 /// Derive the body and index from the same revision and repository as the record.
@@ -269,19 +247,14 @@ pub fn eval_results_dir(
     runtime_root: Option<&Path>,
 ) -> Result<PathBuf, String> {
     let canon_root = canonical_source_root(canon_root)?;
-    Ok(log_archive_root(&canon_root, runtime_root)?
-        .join("eval-results")
-        .join(safe_slug(family)))
+    Ok(log_archive_root(&canon_root, runtime_root)?.join("eval-results").join(safe_slug(family)))
 }
 
 /// Preserve the archive owner's declared marker-to-checkout mapping.
 pub fn canonical_source_root(root: &Path) -> Result<PathBuf, String> {
     let resolved = crate::path_resolution::resolve_non_strict(root)?;
     for (marker, depth) in [
-        (
-            "tools/runtime/dispatch/agent-canon/src/log_repository_identity.rs",
-            5,
-        ),
+        ("tools/runtime/dispatch/agent-canon/src/log_repository_identity.rs", 5),
         ("eval/definitions/README.md", 2),
         ("documents/runtime/runtime-log-archive.md", 2),
     ] {
@@ -468,10 +441,7 @@ mod source_root_tests {
         }
         fs::create_dir_all(hook_root.join("legacy-import")).unwrap();
         fs::write(hook_root.join("unscoped.jsonl"), "old").unwrap();
-        assert_eq!(
-            hook_result_search_dirs(&canon, Some(&runtime)).unwrap(),
-            current
-        );
+        assert_eq!(hook_result_search_dirs(&canon, Some(&runtime)).unwrap(), current);
         assert_eq!(
             eval_result_search_dirs(&canon, "workflow-selection", Some(&runtime)).unwrap(),
             vec![archive.join("eval-results/workflow-selection")]
@@ -485,10 +455,7 @@ mod source_root_tests {
             archive.join("agent-reports").join(&key)
         );
         let (body, index) = summary_paths(&archive, &key, "conversation-1", "");
-        assert_eq!(
-            index,
-            archive.join("codex-runtime").join(&key).join("index.jsonl")
-        );
+        assert_eq!(index, archive.join("codex-runtime").join(&key).join("index.jsonl"));
         assert_eq!(
             body,
             archive
@@ -496,10 +463,7 @@ mod source_root_tests {
                 .join(&key)
                 .join("chats/conversation-1/summary-no-git-head.jsonl")
         );
-        assert_eq!(
-            hook_log_file_name("SessionStart", &canon),
-            "sessionstart-no-git-head.jsonl"
-        );
+        assert_eq!(hook_log_file_name("SessionStart", &canon), "sessionstart-no-git-head.jsonl");
         assert_eq!(safe_slug("  Team / Project  "), "team-project");
         assert_eq!(safe_slug("---"), "unknown");
         assert_eq!(short_hash("archive"), "0eb3e36b");

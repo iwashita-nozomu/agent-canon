@@ -26,5 +26,4 @@ Reuse the Issue for the same outcome. Split independent work with different owne
 
 ## Publish and close
 
-Publish only by the authorized [PR route](pr-processing.md#publication-boundary). Record scope, cause, decision, revision, evidence and remaining work; link progress.
-Verify through a controlled example or public interface. Add deployment evidence only if requested, and read back the agreed closeout.
+Use the authorized [PR route](pr-processing.md#publication-boundary). Link the decision, its evidence and the resulting work from the Issue.

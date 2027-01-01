@@ -65,20 +65,13 @@ pub fn normalize_remote(remote: &str) -> Result<String, SourceRepositoryIdentity
         let (_, host) = user_host.rsplit_once('@').expect("scp form has a user");
         (host, path)
     } else {
-        let (_, authority_path) =
-            value
-                .split_once("://")
-                .ok_or(SourceRepositoryIdentityError::Identity(
-                    "source_remote_invalid",
-                ))?;
-        let path_start = authority_path
-            .find(['/', '?', '#'])
-            .unwrap_or(authority_path.len());
+        let (_, authority_path) = value
+            .split_once("://")
+            .ok_or(SourceRepositoryIdentityError::Identity("source_remote_invalid"))?;
+        let path_start = authority_path.find(['/', '?', '#']).unwrap_or(authority_path.len());
         let authority = &authority_path[..path_start];
         if authority.is_empty() {
-            return Err(SourceRepositoryIdentityError::Identity(
-                "source_remote_invalid",
-            ));
+            return Err(SourceRepositoryIdentityError::Identity("source_remote_invalid"));
         }
         let raw_path = &authority_path[path_start..];
         let path_end = raw_path.find(['?', '#']).unwrap_or(raw_path.len());
@@ -87,40 +80,27 @@ pub fn normalize_remote(remote: &str) -> Result<String, SourceRepositoryIdentity
         let host = if let Some(after_open) = host_port.strip_prefix('[') {
             let close = after_open
                 .find(']')
-                .ok_or(SourceRepositoryIdentityError::Identity(
-                    "source_remote_invalid",
-                ))?;
+                .ok_or(SourceRepositoryIdentityError::Identity("source_remote_invalid"))?;
             &after_open[..close]
         } else {
             host_port.split(':').next().unwrap_or(host_port)
         };
         if host.is_empty() {
-            return Err(SourceRepositoryIdentityError::Identity(
-                "source_remote_invalid",
-            ));
+            return Err(SourceRepositoryIdentityError::Identity("source_remote_invalid"));
         }
         (host, path)
     };
 
-    let mut normalized_path = path
-        .split('/')
-        .filter(|part| !part.is_empty())
-        .collect::<Vec<_>>()
-        .join("/");
+    let mut normalized_path =
+        path.split('/').filter(|part| !part.is_empty()).collect::<Vec<_>>().join("/");
     if casefold(&normalized_path).ends_with(".git") {
         normalized_path.truncate(normalized_path.len() - 4);
     }
     normalized_path = normalized_path.trim_matches('/').to_owned();
     if normalized_path.is_empty() {
-        return Err(SourceRepositoryIdentityError::Identity(
-            "source_remote_missing_repository",
-        ));
+        return Err(SourceRepositoryIdentityError::Identity("source_remote_missing_repository"));
     }
-    Ok(format!(
-        "{}/{}",
-        casefold(host).trim_end_matches('.'),
-        casefold(&normalized_path)
-    ))
+    Ok(format!("{}/{}", casefold(host).trim_end_matches('.'), casefold(&normalized_path)))
 }
 
 fn scp_remote(value: &str) -> Option<(&str, &str)> {
@@ -153,10 +133,7 @@ pub fn stable_source_repository_id(remote: &str) -> Result<String, SourceReposit
     }
     let readable = readable.trim_matches(|character| matches!(character, '-' | '.'));
     let digest = Sha256::digest(identity.as_bytes());
-    let digest = digest[..12]
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect::<String>();
+    let digest = digest[..12].iter().map(|byte| format!("{byte:02x}")).collect::<String>();
     let prefix_length = STABLE_ID_LENGTH.saturating_sub(digest.len() + 1).max(1);
     let prefix = readable
         .chars()
@@ -192,25 +169,14 @@ pub fn source_remote_from_runtime_env(
     let remote_name = runtime_environment_value(environment, SOURCE_REMOTE_NAME_ENV)
         .map(python_strip)
         .unwrap_or("origin");
-    remote_from_git_config(
-        root,
-        if remote_name.is_empty() {
-            "origin"
-        } else {
-            remote_name
-        },
-    )
+    remote_from_git_config(root, if remote_name.is_empty() { "origin" } else { remote_name })
 }
 
 /// Only these settings participate in archive identity.
 pub fn source_identity_environment() -> std::collections::BTreeMap<String, String> {
     [SOURCE_REMOTE_ENV, SOURCE_REMOTE_NAME_ENV, STABLE_ID_ENV]
         .into_iter()
-        .filter_map(|name| {
-            std::env::var(name)
-                .ok()
-                .map(|value| (name.to_owned(), value))
-        })
+        .filter_map(|name| std::env::var(name).ok().map(|value| (name.to_owned(), value)))
         .collect()
 }
 
@@ -230,21 +196,16 @@ pub fn stable_source_id_from_runtime_env(
     }
 
     let derived = stable_source_repository_id(&remote)?;
-    let override_id = runtime_environment_value(environment, STABLE_ID_ENV)
-        .map(python_strip)
-        .unwrap_or_default();
+    let override_id =
+        runtime_environment_value(environment, STABLE_ID_ENV).map(python_strip).unwrap_or_default();
     if override_id.is_empty() {
         return Ok(derived);
     }
     if !valid_stable_id(override_id) {
-        return Err(SourceRepositoryIdentityError::Identity(
-            "source_repository_id_invalid",
-        ));
+        return Err(SourceRepositoryIdentityError::Identity("source_repository_id_invalid"));
     }
     if override_id != derived {
-        return Err(SourceRepositoryIdentityError::Identity(
-            "source_repository_id_mismatch",
-        ));
+        return Err(SourceRepositoryIdentityError::Identity("source_repository_id_mismatch"));
     }
     Ok(override_id.to_owned())
 }
@@ -264,9 +225,7 @@ fn valid_stable_id(value: &str) -> bool {
     let bytes = value.as_bytes();
     !bytes.is_empty()
         && bytes.len() <= STABLE_ID_LENGTH
-        && bytes
-            .first()
-            .is_some_and(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
+        && bytes.first().is_some_and(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
         && bytes.iter().all(|byte| {
             byte.is_ascii_lowercase() || byte.is_ascii_digit() || *byte == b'.' || *byte == b'-'
         })
@@ -345,10 +304,7 @@ mod tests {
                 "ssh://git@github.com/iwashita-nozomu/agent-canon.git",
                 "github.com/iwashita-nozomu/agent-canon",
             ),
-            (
-                "https://reader:credential@example.com:8443/owner/repo.git",
-                "example.com/owner/repo",
-            ),
+            ("https://reader:credential@example.com:8443/owner/repo.git", "example.com/owner/repo"),
             (
                 "https://github.com/iwashita-nozomu/agent-canon.GIT",
                 "github.com/iwashita-nozomu/agent-canon",
@@ -371,21 +327,13 @@ mod tests {
         let remote = "https://example.com/owner/repo.git";
         let derived = stable_source_repository_id(remote).unwrap();
         let mut environment = BTreeMap::from([(SOURCE_REMOTE_ENV.to_owned(), remote.to_owned())]);
-        assert_eq!(
-            stable_source_id_from_runtime_env(None, &environment).unwrap(),
-            derived
-        );
+        assert_eq!(stable_source_id_from_runtime_env(None, &environment).unwrap(), derived);
         environment.insert(STABLE_ID_ENV.to_owned(), derived.clone());
-        assert_eq!(
-            stable_source_id_from_runtime_env(None, &environment).unwrap(),
-            derived
-        );
+        assert_eq!(stable_source_id_from_runtime_env(None, &environment).unwrap(), derived);
         environment.insert(STABLE_ID_ENV.to_owned(), "different-id".to_owned());
         assert!(matches!(
             stable_source_id_from_runtime_env(None, &environment),
-            Err(SourceRepositoryIdentityError::Identity(
-                "source_repository_id_mismatch"
-            ))
+            Err(SourceRepositoryIdentityError::Identity("source_repository_id_mismatch"))
         ));
     }
 

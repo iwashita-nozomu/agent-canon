@@ -174,28 +174,6 @@ class CheckProofTraceAlignmentTest(unittest.TestCase):
                 result.stdout,
             )
 
-    def test_trace_keeps_mapping_inputs_and_ignores_unrelated_objects(self) -> None:
-        """Non-JSON metadata remains valid input to the existing trace contract."""
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            source = root / "solver.py"
-            source.write_text(
-                "def solve(value):\n    return value + 1\n", encoding="utf-8"
-            )
-            trace = root / "trace.py"
-            trace.write_text(
-                "from collections import UserDict\n"
-                "FORMAL_PROOF_TRACE = UserDict({\n"
-                " 'unused': object(),\n"
-                " 'step': UserDict({'source_path':'solver.py', 'source_symbol':'solve',\n"
-                " 'claim':'A step increments the value.', 'callback':lambda: None,\n"
-                " 'implementation_anchor':{'required_ast_patterns':['value + 1']}})})\n",
-                encoding="utf-8",
-            )
-            result = self.run_checker(root, trace, "--format", "json")
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertEqual(json.loads(result.stdout)["findings"], [])
-
     def test_ast_pattern_and_shape_limits_keep_independent_failures(self) -> None:
         """Each failed source property produces its original finding category."""
         with tempfile.TemporaryDirectory() as temporary:

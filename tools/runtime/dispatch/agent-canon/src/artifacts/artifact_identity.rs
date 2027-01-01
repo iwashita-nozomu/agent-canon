@@ -7,8 +7,9 @@
 // @dependency-end
 
 use crate::runtime_boundary::{RuntimeDirectory, RuntimeFileSnapshot};
+use crate::sha256_hex;
 use serde_json::{json, Map, Value};
-use sha2::{Digest, Sha256};
+use sha1::Digest;
 use std::collections::BTreeSet;
 use std::fmt;
 use std::fs;
@@ -26,9 +27,7 @@ const ARTIFACT_ROLES: [&str; 6] = [
     "source_packet_artifact",
 ];
 const SOURCE_BINDING_KINDS: [&str; 2] = ["git_commit_path", "filesystem_immutable"];
-const TEXT_EXTENSIONS: [&str; 8] = [
-    ".json", ".md", ".py", ".sh", ".toml", ".yaml", ".yml", ".txt",
-];
+const TEXT_EXTENSIONS: [&str; 8] = [".json", ".md", ".py", ".sh", ".toml", ".yaml", ".yml", ".txt"];
 const IDENTITY_KEYS: [&str; 19] = [
     "schema",
     "schema_version",
@@ -60,17 +59,11 @@ pub struct ArtifactIdentityError {
 
 impl ArtifactIdentityError {
     fn new(code: &'static str) -> Self {
-        Self {
-            code,
-            detail: String::new(),
-        }
+        Self { code, detail: String::new() }
     }
 
     fn with_detail(code: &'static str, detail: impl Into<String>) -> Self {
-        Self {
-            code,
-            detail: detail.into(),
-        }
+        Self { code, detail: detail.into() }
     }
 }
 
@@ -95,9 +88,9 @@ fn git_failure(output: &std::process::Output) -> ArtifactIdentityError {
 
 fn reject_noncanonical_json(value: &Value) -> Result<()> {
     match value {
-        Value::Number(number) if number.is_f64() => Err(ArtifactIdentityError::new(
-            "artifact_identity:float_forbidden",
-        )),
+        Value::Number(number) if number.is_f64() => {
+            Err(ArtifactIdentityError::new("artifact_identity:float_forbidden"))
+        }
         Value::Array(values) => {
             for value in values {
                 reject_noncanonical_json(value)?;
@@ -221,20 +214,11 @@ fn escape_non_ascii_json(encoded: &[u8]) -> Result<Vec<u8>> {
 
 pub fn canonical_body_sha256(record: &Value, hash_field: &str) -> Result<String> {
     let Value::Object(record) = record else {
-        return Err(ArtifactIdentityError::new(
-            "artifact_identity:record_not_object",
-        ));
+        return Err(ArtifactIdentityError::new("artifact_identity:record_not_object"));
     };
     let mut body = record.clone();
     body.remove(hash_field);
     Ok(sha256_hex(&canonical_json_bytes(&Value::Object(body))?))
-}
-
-fn sha256_hex(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
 }
 
 /// Return the SHA-1 object ID Git assigns to a blob containing these exact bytes.
@@ -246,12 +230,8 @@ pub fn git_blob_oid(data: &[u8]) -> String {
 }
 
 fn run_git(workspace: &Path, args: &[&str]) -> Result<Vec<u8>> {
-    let output = Command::new("git")
-        .arg("-C")
-        .arg(workspace)
-        .args(args)
-        .output()
-        .map_err(|error| {
+    let output =
+        Command::new("git").arg("-C").arg(workspace).args(args).output().map_err(|error| {
             ArtifactIdentityError::with_detail(
                 "artifact_identity:git_read_failed",
                 error.to_string(),
@@ -265,14 +245,9 @@ fn run_git(workspace: &Path, args: &[&str]) -> Result<Vec<u8>> {
 
 fn run_git_text(workspace: &Path, args: &[&str]) -> Result<String> {
     let bytes = run_git(workspace, args)?;
-    String::from_utf8(bytes)
-        .map(|value| value.trim().to_string())
-        .map_err(|error| {
-            ArtifactIdentityError::with_detail(
-                "artifact_identity:git_read_failed",
-                error.to_string(),
-            )
-        })
+    String::from_utf8(bytes).map(|value| value.trim().to_string()).map_err(|error| {
+        ArtifactIdentityError::with_detail("artifact_identity:git_read_failed", error.to_string())
+    })
 }
 
 fn absolute_path(path: &Path, workspace: &Path) -> PathBuf {
@@ -330,11 +305,8 @@ fn resolve_path_with_missing(path: &Path, depth: usize) -> Result<PathBuf> {
                                 error.to_string(),
                             )
                         })?;
-                        let mut expanded = if target.is_absolute() {
-                            target
-                        } else {
-                            cursor.join(target)
-                        };
+                        let mut expanded =
+                            if target.is_absolute() { target } else { cursor.join(target) };
                         for remainder in components.iter().skip(index + 1) {
                             match remainder {
                                 Component::Normal(part) => expanded.push(part),
@@ -436,11 +408,7 @@ fn text_characteristics(path: &str, data: &[u8]) -> (&'static str, &'static str,
     } else {
         "LF"
     };
-    (
-        "UTF-8",
-        if bom { "present" } else { "absent" },
-        line_endings,
-    )
+    ("UTF-8", if bom { "present" } else { "absent" }, line_endings)
 }
 
 fn snapshot_value(snapshot: RuntimeFileSnapshot, size_before: u64, mtime_before: i128) -> Value {
@@ -487,10 +455,7 @@ fn git_source_binding(workspace: &Path, path: &str) -> Result<Option<(Value, Vec
         Ok(value) => value,
         Err(_) => return Ok(None),
     };
-    let Some(entry) = entries
-        .split(|byte| *byte == 0)
-        .find(|entry| !entry.is_empty())
-    else {
+    let Some(entry) = entries.split(|byte| *byte == 0).find(|entry| !entry.is_empty()) else {
         return Ok(None);
     };
     let separator = entry
@@ -499,17 +464,13 @@ fn git_source_binding(workspace: &Path, path: &str) -> Result<Option<(Value, Vec
         .ok_or_else(|| ArtifactIdentityError::new("artifact_identity:tree_path_mismatch"))?;
     let (metadata, entry_path) = (&entry[..separator], &entry[separator + 1..]);
     if entry_path != path.as_bytes() {
-        return Err(ArtifactIdentityError::new(
-            "artifact_identity:tree_path_mismatch",
-        ));
+        return Err(ArtifactIdentityError::new("artifact_identity:tree_path_mismatch"));
     }
     let metadata = std::str::from_utf8(metadata)
         .map_err(|_| ArtifactIdentityError::new("artifact_identity:tree_entry_not_blob"))?;
     let fields = metadata.split_whitespace().collect::<Vec<_>>();
     if fields.len() != 3 || fields[1] != "blob" {
-        return Err(ArtifactIdentityError::new(
-            "artifact_identity:tree_entry_not_blob",
-        ));
+        return Err(ArtifactIdentityError::new("artifact_identity:tree_entry_not_blob"));
     }
     let blob = fields[2];
     let data = run_git(workspace, &["cat-file", "blob", blob])?;
@@ -649,10 +610,8 @@ pub fn materialize_artifact_identity(workspace: &Path, artifact_path: &Path) -> 
         "sha256": digest,
         "git_blob": blob,
     });
-    let identity_record_id = format!(
-        "artifact-identity:{}",
-        sha256_hex(&canonical_json_bytes(&stable)?)
-    );
+    let identity_record_id =
+        format!("artifact-identity:{}", sha256_hex(&canonical_json_bytes(&stable)?));
     let now = OffsetDateTime::now_utc();
     let materialized_at_utc = format!(
         "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}Z",
@@ -693,9 +652,7 @@ pub fn verify_identity_record(workspace: &Path, record: &Value) -> Result<Value>
     if record.get("schema").and_then(Value::as_str) != Some(ARTIFACT_IDENTITY_SCHEMA)
         || record.get("schema_version").and_then(Value::as_u64) != Some(1)
     {
-        return Err(ArtifactIdentityError::new(
-            "artifact_identity:schema_mismatch",
-        ));
+        return Err(ArtifactIdentityError::new("artifact_identity:schema_mismatch"));
     }
     let object = record
         .as_object()
@@ -703,18 +660,14 @@ pub fn verify_identity_record(workspace: &Path, record: &Value) -> Result<Value>
     let keys = object.keys().map(String::as_str).collect::<BTreeSet<_>>();
     let expected = IDENTITY_KEYS.iter().copied().collect::<BTreeSet<_>>();
     if keys != expected {
-        return Err(ArtifactIdentityError::new(
-            "artifact_identity:key_set_mismatch",
-        ));
+        return Err(ArtifactIdentityError::new("artifact_identity:key_set_mismatch"));
     }
     let role = record
         .get("artifact_role")
         .and_then(Value::as_str)
         .ok_or_else(|| ArtifactIdentityError::new("artifact_identity:artifact_role_invalid"))?;
     if !ARTIFACT_ROLES.contains(&role) {
-        return Err(ArtifactIdentityError::new(
-            "artifact_identity:artifact_role_invalid",
-        ));
+        return Err(ArtifactIdentityError::new("artifact_identity:artifact_role_invalid"));
     }
     let source_binding = record
         .get("source_binding")
@@ -725,9 +678,7 @@ pub fn verify_identity_record(workspace: &Path, record: &Value) -> Result<Value>
         .and_then(Value::as_str)
         .is_some_and(|kind| SOURCE_BINDING_KINDS.contains(&kind))
     {
-        return Err(ArtifactIdentityError::new(
-            "artifact_identity:source_binding_invalid",
-        ));
+        return Err(ArtifactIdentityError::new("artifact_identity:source_binding_invalid"));
     }
     let artifact_path = record
         .get("artifact_path")
@@ -755,22 +706,16 @@ pub fn verify_identity_record(workspace: &Path, record: &Value) -> Result<Value>
             ));
         }
     }
-    let expected_id = format!(
-        "artifact-identity:{}",
-        sha256_hex(&canonical_json_bytes(&stable_seed(record)?)?)
-    );
+    let expected_id =
+        format!("artifact-identity:{}", sha256_hex(&canonical_json_bytes(&stable_seed(record)?)?));
     if record.get("identity_record_id").and_then(Value::as_str) != Some(expected_id.as_str()) {
         return Err(ArtifactIdentityError::new("artifact_identity:id_mismatch"));
     }
     let expected_body = canonical_body_sha256(record, "identity_record_body_sha256")?;
-    if record
-        .get("identity_record_body_sha256")
-        .and_then(Value::as_str)
+    if record.get("identity_record_body_sha256").and_then(Value::as_str)
         != Some(expected_body.as_str())
     {
-        return Err(ArtifactIdentityError::new(
-            "artifact_identity:body_hash_mismatch",
-        ));
+        return Err(ArtifactIdentityError::new("artifact_identity:body_hash_mismatch"));
     }
     Ok(json!({
         "schema": "agent-canon.artifact-identity-verification.v1",
@@ -890,15 +835,8 @@ pub fn run(args: &[String]) -> i32 {
             "invalid choice: {action:?} (choose from 'materialize', 'verify')"
         ));
     }
-    if args[index + 1..]
-        .iter()
-        .any(|argument| matches!(argument.as_str(), "-h" | "--help"))
-    {
-        let positional = if action == "materialize" {
-            "ARTIFACT"
-        } else {
-            "RECORD"
-        };
+    if args[index + 1..].iter().any(|argument| matches!(argument.as_str(), "-h" | "--help")) {
+        let positional = if action == "materialize" { "ARTIFACT" } else { "RECORD" };
         println!(
             "usage: agent-canon artifact-identity {action} [-h] {positional}\n\noptions:\n  -h, --help  show this help message and exit"
         );
@@ -907,11 +845,7 @@ pub fn run(args: &[String]) -> i32 {
     let Some(path) = args.get(index + 1) else {
         return print_cli_usage(&format!(
             "the following arguments are required: {}",
-            if action == "materialize" {
-                "artifact_path"
-            } else {
-                "identity_record_path"
-            }
+            if action == "materialize" { "artifact_path" } else { "identity_record_path" }
         ));
     };
     if args.get(index + 2).is_some() {
@@ -967,19 +901,13 @@ mod tests {
 
     #[test]
     fn computes_git_blob_oid_for_empty_bytes() {
-        assert_eq!(
-            git_blob_oid(b""),
-            "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
-        );
+        assert_eq!(git_blob_oid(b""), "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391");
     }
 
     #[test]
     fn canonical_json_matches_sorted_unicode_fixture_for_structs_and_maps() {
-        let fixture = ObjectFixture {
-            z: 1,
-            nested: NestedFixture { b: true, a: None },
-            a: "é".to_string(),
-        };
+        let fixture =
+            ObjectFixture { z: 1, nested: NestedFixture { b: true, a: None }, a: "é".to_string() };
         let expected = r#"{"a":"é","nested":{"a":null,"b":true},"z":1}"#.as_bytes();
         let bytes = canonical_json_bytes(&fixture).expect("serialize struct fixture");
         assert_eq!(bytes.as_slice(), expected);
@@ -994,10 +922,7 @@ mod tests {
             (
                 "nested",
                 Value::Object(
-                    nested
-                        .into_iter()
-                        .map(|(key, value)| (key.to_string(), value))
-                        .collect(),
+                    nested.into_iter().map(|(key, value)| (key.to_string(), value)).collect(),
                 ),
             ),
             ("a", Value::String("é".to_string())),

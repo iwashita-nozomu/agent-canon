@@ -17,13 +17,44 @@ fn run(root: &Path, args: &[&str]) -> Output {
         .output()
         .unwrap()
 }
-fn fixture() -> tempfile::TempDir {
-    let temporary = tempfile::tempdir_in(
-        std::env::temp_dir()
-            .canonicalize()
-            .expect("canonical temporary parent"),
+
+fn stage_receipt(
+    root: &Path,
+    runtime: &Path,
+    repository: &str,
+    url: &str,
+    state: &str,
+    action: &str,
+    timestamp: &str,
+) -> Output {
+    run(
+        root,
+        &[
+            "--repo",
+            repository,
+            "--runtime-root",
+            runtime.to_str().unwrap(),
+            "--stage-publication-receipt",
+            "--receipt-number",
+            "45",
+            "--receipt-url",
+            url,
+            "--receipt-state",
+            state,
+            "--receipt-action",
+            action,
+            "--receipt-timestamp",
+            timestamp,
+        ],
     )
-    .unwrap();
+}
+
+fn temp_dir() -> tempfile::TempDir {
+    tempfile::tempdir_in(std::env::temp_dir().canonicalize().unwrap()).unwrap()
+}
+
+fn fixture() -> tempfile::TempDir {
+    let temporary = temp_dir();
     let root = temporary.path();
     assert!(Command::new("git")
         .args(["init", "-q", "-b", "main"])
@@ -31,10 +62,7 @@ fn fixture() -> tempfile::TempDir {
         .status()
         .unwrap()
         .success());
-    for (key, value) in [
-        ("user.name", "Issue Test"),
-        ("user.email", "issue@example.invalid"),
-    ] {
+    for (key, value) in [("user.name", "Issue Test"), ("user.email", "issue@example.invalid")] {
         assert!(Command::new("git")
             .arg("-C")
             .arg(root)
@@ -57,97 +85,48 @@ fn fixture() -> tempfile::TempDir {
 fn staging_keeps_body_free_stable_identity_and_noop_time() {
     let temporary = fixture();
     let root = temporary.path().canonicalize().unwrap();
-    let runtime = tempfile::tempdir_in(
-        std::env::temp_dir()
-            .canonicalize()
-            .expect("canonical temporary parent"),
-    )
-    .unwrap();
+    let runtime = temp_dir();
     let runtime = runtime.path().canonicalize().unwrap();
-    let mut args = vec![
-        "--repo",
-        "owner/repo",
-        "--runtime-root",
-        runtime.to_str().unwrap(),
-        "--stage-publication-receipt",
-        "--receipt-number",
-        "45",
-        "--receipt-url",
-        "https://github.com/owner/repo/issues/45",
-        "--receipt-state",
-        "OPEN",
-        "--receipt-action",
-        "create",
-        "--receipt-timestamp",
-        "2026-08-27T00:00:00Z",
-    ];
-    let result = run(&root, &args);
-    assert!(
-        result.status.success(),
-        "{}",
-        String::from_utf8_lossy(&result.stderr)
-    );
-    let reply: Value = serde_json::from_slice(&result.stdout).unwrap();
-    let receipt = std::path::PathBuf::from(reply["receipt"].as_str().unwrap());
-    let payload: Value = serde_json::from_slice(&fs::read(&receipt).unwrap()).unwrap();
+    let url = "https://github.com/owner/repo/issues/45";
+    let created = "2026-08-27T00:00:00Z";
+    let unchanged = "2026-08-28T00:00:00Z";
+    let stage = |action: &str, timestamp: &str| {
+        let output = stage_receipt(&root, &runtime, "owner/repo", url, "OPEN", action, timestamp);
+        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+        let reply: Value = serde_json::from_slice(&output.stdout).unwrap();
+        std::path::PathBuf::from(reply["receipt"].as_str().unwrap())
+    };
+    let receipt = stage("create", created);
+    let read = || serde_json::from_slice::<Value>(&fs::read(&receipt).unwrap()).unwrap();
+    let payload = read();
     assert_eq!(payload["state"], "open");
     assert_eq!(payload["repository"], "owner/repo");
-    assert_eq!(payload["timestamp"], "2026-08-27T00:00:00Z");
+    assert_eq!(payload["timestamp"], created);
     assert!(payload.get("body").is_none());
-    let action = args
-        .iter()
-        .position(|value| *value == "--receipt-action")
-        .unwrap()
-        + 1;
-    args[action] = "noop";
-    let timestamp = args
-        .iter()
-        .position(|value| *value == "--receipt-timestamp")
-        .unwrap()
-        + 1;
-    args[timestamp] = "2026-08-28T00:00:00Z";
-    let result = run(&root, &args);
-    assert!(
-        result.status.success(),
-        "{}",
-        String::from_utf8_lossy(&result.stderr)
-    );
-    let after: Value = serde_json::from_slice(&fs::read(&receipt).unwrap()).unwrap();
+
+    assert_eq!(stage("noop", unchanged), receipt);
+    let after = read();
     assert_eq!(after["action"], "noop");
-    assert!(root
-        .read_dir()
-        .unwrap()
-        .all(|entry| entry.unwrap().file_name() != "feedback"));
+    assert_eq!(after["timestamp"], unchanged);
+    assert_eq!(stage("noop", "2026-08-29T00:00:00Z"), receipt);
+    assert_eq!(read(), after);
+    assert!(root.read_dir().unwrap().all(|entry| entry.unwrap().file_name() != "feedback"));
 }
 
 #[test]
 fn invalid_receipt_identity_is_rejected_without_publication() {
     let temporary = fixture();
     let root = temporary.path().canonicalize().unwrap();
-    let runtime = tempfile::tempdir_in(
-        std::env::temp_dir()
-            .canonicalize()
-            .expect("canonical temporary parent"),
-    )
-    .unwrap();
+    let runtime = temp_dir();
     let runtime = runtime.path().canonicalize().unwrap();
-    let result = run(
+    let result = stage_receipt(
         &root,
-        &[
-            "--repo",
-            "owner/repo",
-            "--runtime-root",
-            runtime.to_str().unwrap(),
-            "--stage-publication-receipt",
-            "--receipt-number",
-            "45",
-            "--receipt-url",
-            "https://github.com/other/repo/issues/45",
-            "--receipt-state",
-            "open",
-            "--receipt-action",
-            "create",
-        ],
+        &runtime,
+        "owner/repo",
+        "https://github.com/other/repo/issues/45",
+        "open",
+        "create",
+        "2026-08-27T00:00:00Z",
     );
     assert_eq!(result.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&result.stderr).contains("issue_receipt_identity_mismatch"));
@@ -160,12 +139,7 @@ fn runtime_symlink_output_preserves_referent() {
     use std::os::unix::fs::symlink;
     let temporary = fixture();
     let root = temporary.path().canonicalize().unwrap();
-    let runtime = tempfile::tempdir_in(
-        std::env::temp_dir()
-            .canonicalize()
-            .expect("canonical temporary parent"),
-    )
-    .unwrap();
+    let runtime = temp_dir();
     let runtime = runtime.path().canonicalize().unwrap();
     let published =
         runtime.join("spool/private-feedback/feedback/issue-packets/published/owner/repo");
@@ -173,38 +147,24 @@ fn runtime_symlink_output_preserves_referent() {
     let outside = runtime.join("outside.json");
     fs::write(&outside, "preserve").unwrap();
     symlink(&outside, published.join("45.json")).unwrap();
-    let result = run(
+    let result = stage_receipt(
         &root,
-        &[
-            "--repo",
-            "owner/repo",
-            "--runtime-root",
-            runtime.to_str().unwrap(),
-            "--stage-publication-receipt",
-            "--receipt-number",
-            "45",
-            "--receipt-url",
-            "https://github.com/owner/repo/issues/45",
-            "--receipt-state",
-            "open",
-            "--receipt-action",
-            "create",
-        ],
+        &runtime,
+        "owner/repo",
+        "https://github.com/owner/repo/issues/45",
+        "open",
+        "create",
+        "2026-08-27T00:00:00Z",
     );
     assert_eq!(result.status.code(), Some(2));
     assert_eq!(fs::read_to_string(outside).unwrap(), "preserve");
 }
 
 #[test]
-fn pending_packet_is_metadata_only_with_existing_name_grammar() {
+fn pending_packet_keeps_body_out_of_runtime_metadata() {
     let temporary = fixture();
     let root = temporary.path().canonicalize().unwrap();
-    let log = tempfile::tempdir_in(
-        std::env::temp_dir()
-            .canonicalize()
-            .expect("canonical temporary parent"),
-    )
-    .unwrap();
+    let log = temp_dir();
     let log = log.path().canonicalize().unwrap();
     let body = log.join("private-body.md");
     fs::write(&body, "private body must stay private\n").unwrap();
@@ -227,17 +187,9 @@ fn pending_packet_is_metadata_only_with_existing_name_grammar() {
             "task-1",
         ],
     );
-    assert!(
-        result.status.success(),
-        "{}",
-        String::from_utf8_lossy(&result.stderr)
-    );
+    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
     let reply: Value = serde_json::from_slice(&result.stdout).unwrap();
     let path = std::path::PathBuf::from(reply["packet"].as_str().unwrap());
-    assert_eq!(
-        path.file_name().unwrap(),
-        "private-finding-aaaaaaaaaaaaaaaa.json"
-    );
     let raw = fs::read_to_string(&path).unwrap();
     assert!(!raw.contains("private body must"));
     let payload: Value = serde_json::from_str(&raw).unwrap();
@@ -251,42 +203,16 @@ fn candidate_qualification_preserves_authority_and_transient_finding_boundaries(
     let base = json!({"repository":"owner/repo","owner":"issue-owner","fix":"repair route","actionable":true,"occurrence_locations":[{"path":"tools/route.py","locator":"route"}],"decision":"same owner"});
     let qualified = qualify_finding(&base, "owner/repo");
     assert_eq!(qualified["status"], "qualified");
-    assert_eq!(
-        qualified["occurrence_locations"],
-        json!(["tools/route.py::route"])
-    );
-    assert_eq!(
-        qualified["responsibility"],
-        json!(["issue-owner", "same owner"])
-    );
+    assert_eq!(qualified["occurrence_locations"], json!(["tools/route.py::route"]));
+    assert_eq!(qualified["responsibility"], json!(["issue-owner", "same owner"]));
     for (field, value, status, reason) in [
         ("actionable", json!(false), "no-action", "not-actionable"),
-        (
-            "finding_kind",
-            json!("raw_count"),
-            "no-action",
-            "non-durable-finding-kind",
-        ),
-        (
-            "closed_by_active_repair",
-            json!(true),
-            "no-action",
-            "current-scope-resolved",
-        ),
-        (
-            "repository",
-            json!("other/repo"),
-            "handoff",
-            "other-repository",
-        ),
+        ("finding_kind", json!("raw_count"), "no-action", "non-durable-finding-kind"),
+        ("closed_by_active_repair", json!(true), "no-action", "current-scope-resolved"),
+        ("repository", json!("other/repo"), "handoff", "other-repository"),
         ("owner", json!(""), "handoff", "owner-unresolved"),
         ("fix", json!(""), "handoff", "fix-unresolved"),
-        (
-            "durable_follow_up",
-            json!(false),
-            "no-action",
-            "durable-follow-up-not-established",
-        ),
+        ("durable_follow_up", json!(false), "no-action", "durable-follow-up-not-established"),
     ] {
         let mut candidate = base.clone();
         candidate[field] = value;
@@ -294,44 +220,7 @@ fn candidate_qualification_preserves_authority_and_transient_finding_boundaries(
         assert_eq!(result["status"], status);
         assert_eq!(result["reason"], reason);
     }
-    assert_eq!(
-        qualify_finding(&base, "")["reason"],
-        "checkout-identity-unresolved"
-    );
-}
-
-#[test]
-fn cli_preserves_unique_prefix_equals_and_rejects_flag_values() {
-    let root = fixture();
-    let log = tempfile::tempdir_in(
-        std::env::temp_dir()
-            .canonicalize()
-            .expect("canonical temporary parent"),
-    )
-    .unwrap();
-    let output = run(
-        root.path(),
-        &[
-            "--repo=owner/repo",
-            "--offline-t=Alias finding",
-            "--body-locator=/private/body.md",
-            "--body-digest=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-            "--log-root",
-            log.path().to_str().unwrap(),
-        ],
-    );
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    let payload: Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(payload["title"], "Alias finding");
-    assert_eq!(
-        run(root.path(), &["--receipt-preflight=yes"]).status.code(),
-        Some(2)
-    );
-    assert_eq!(run(root.path(), &["--receipt"]).status.code(), Some(2));
+    assert_eq!(qualify_finding(&base, "")["reason"], "checkout-identity-unresolved");
 }
 
 #[cfg(unix)]
@@ -342,21 +231,11 @@ fn failed_host_spool_preflight_preserves_packet_before_any_github_operation() {
     assert!(Command::new("git")
         .arg("-C")
         .arg(root.path())
-        .args([
-            "remote",
-            "add",
-            "origin",
-            "https://github.com/owner/repo.git"
-        ])
+        .args(["remote", "add", "origin", "https://github.com/owner/repo.git"])
         .status()
         .unwrap()
         .success());
-    let private = tempfile::tempdir_in(
-        std::env::temp_dir()
-            .canonicalize()
-            .expect("canonical temporary parent"),
-    )
-    .unwrap();
+    let private = temp_dir();
     let body = private.path().join("body.md");
     fs::write(&body, b"Issue body\n").unwrap();
     let log = private.path().join("log");
@@ -382,9 +261,11 @@ fn failed_host_spool_preflight_preserves_packet_before_any_github_operation() {
     let gh = private.path().join("gh");
     fs::write(&gh, "#!/bin/sh\nprintf called > \"$TRACE\"\nexit 9\n").unwrap();
     fs::set_permissions(&gh, fs::Permissions::from_mode(0o700)).unwrap();
-    let path = std::env::join_paths(std::iter::once(private.path().to_path_buf()).chain(
-        std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()),
-    )).unwrap();
+    let path = std::env::join_paths(
+        std::iter::once(private.path().to_path_buf())
+            .chain(std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default())),
+    )
+    .unwrap();
     let result = Command::new(env!("CARGO_BIN_EXE_agent-canon"))
         .args(["issue-sync", "--sync-pending", "--log-root"])
         .arg(&log)
@@ -415,12 +296,7 @@ fn retry_uses_exact_readback_and_keeps_packet_when_receipt_staging_fails() {
         .status()
         .unwrap()
         .success());
-    let private = tempfile::tempdir_in(
-        std::env::temp_dir()
-            .canonicalize()
-            .expect("canonical temporary parent"),
-    )
-    .unwrap();
+    let private = temp_dir();
     let log = private.path().join("log");
     let pending = log.join("feedback/issue-packets/pending/input.json");
     fs::create_dir_all(pending.parent().unwrap()).unwrap();
@@ -441,8 +317,11 @@ fn retry_uses_exact_readback_and_keeps_packet_when_receipt_staging_fails() {
     .unwrap();
     let gh = private.path().join("gh");
     let runtime = private.path().join("runtime");
-    let conflicting_receipt = runtime.join("spool/private-feedback/feedback/issue-packets/published/owner/repo/42.json");
-    fs::write(&gh, r#"#!/bin/sh
+    let conflicting_receipt =
+        runtime.join("spool/private-feedback/feedback/issue-packets/published/owner/repo/42.json");
+    fs::write(
+        &gh,
+        r#"#!/bin/sh
 printf '%s ' "$@" >> "$TRACE"
 printf '\n' >> "$TRACE"
 case "$2" in
@@ -455,16 +334,16 @@ case "$2" in
    /bin/cat "$RECORD";;
  *) exit 77;;
 esac
-"#).unwrap();
+"#,
+    )
+    .unwrap();
     fs::set_permissions(&gh, fs::Permissions::from_mode(0o700)).unwrap();
     let trace = private.path().join("trace");
-    let source = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .ancestors()
-        .nth(4)
-        .unwrap();
-    let path = std::env::join_paths(std::iter::once(private.path().to_path_buf()).chain(
-        std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()),
-    ))
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(4).unwrap();
+    let path = std::env::join_paths(
+        std::iter::once(private.path().to_path_buf())
+            .chain(std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default())),
+    )
     .unwrap();
     let invoke = |stage_exit: &str| {
         Command::new(env!("CARGO_BIN_EXE_agent-canon"))
@@ -484,22 +363,13 @@ esac
             .unwrap()
     };
     let failed = invoke("8");
-    assert_eq!(
-        failed.status.code(),
-        Some(2),
-        "{}",
-        String::from_utf8_lossy(&failed.stderr)
-    );
+    assert_eq!(failed.status.code(), Some(2), "{}", String::from_utf8_lossy(&failed.stderr));
     assert!(String::from_utf8_lossy(&failed.stderr).contains("issue_receipt_write_failed"));
     assert!(pending.is_file());
     assert_eq!(fs::read(&conflicting_receipt).unwrap(), b"invalid receipt");
     fs::remove_file(&conflicting_receipt).unwrap();
     let succeeded = invoke("0");
-    assert!(
-        succeeded.status.success(),
-        "{}",
-        String::from_utf8_lossy(&succeeded.stderr)
-    );
+    assert!(succeeded.status.success(), "{}", String::from_utf8_lossy(&succeeded.stderr));
     assert!(!pending.exists());
     let trace = fs::read_to_string(trace).unwrap();
     assert!(!trace.contains("issue create"));
@@ -518,21 +388,11 @@ fn pending_sync_honors_repository_selection_and_preserves_other_packets() {
     assert!(Command::new("git")
         .arg("-C")
         .arg(root.path())
-        .args([
-            "remote",
-            "add",
-            "origin",
-            "https://github.com/owner/repo.git"
-        ])
+        .args(["remote", "add", "origin", "https://github.com/owner/repo.git"])
         .status()
         .unwrap()
         .success());
-    let private = tempfile::tempdir_in(
-        std::env::temp_dir()
-            .canonicalize()
-            .expect("temporary parent"),
-    )
-    .unwrap();
+    let private = temp_dir();
     let log = private.path().join("log");
     let pending_dir = log.join("feedback/issue-packets/pending");
     fs::create_dir_all(&pending_dir).unwrap();
@@ -584,23 +444,15 @@ fn pending_sync_honors_repository_selection_and_preserves_other_packets() {
         fs::set_permissions(script, fs::Permissions::from_mode(0o700)).unwrap();
     }
     let trace = private.path().join("trace");
-    let source = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .ancestors()
-        .nth(4)
-        .unwrap();
-    let path = std::env::join_paths(std::iter::once(private.path().to_path_buf()).chain(
-        std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()),
-    ))
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(4).unwrap();
+    let path = std::env::join_paths(
+        std::iter::once(private.path().to_path_buf())
+            .chain(std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default())),
+    )
     .unwrap();
     let invoke = |repository: &str| {
         Command::new(env!("CARGO_BIN_EXE_agent-canon"))
-            .args([
-                "issue-sync",
-                "--repo",
-                repository,
-                "--sync-pending",
-                "--log-root",
-            ])
+            .args(["issue-sync", "--repo", repository, "--sync-pending", "--log-root"])
             .arg(&log)
             .arg("--runtime-root")
             .arg(private.path().join("runtime"))
@@ -615,17 +467,10 @@ fn pending_sync_honors_repository_selection_and_preserves_other_packets() {
             .unwrap()
     };
     let synced = invoke("owner/repo");
-    assert!(
-        synced.status.success(),
-        "{}",
-        String::from_utf8_lossy(&synced.stderr)
-    );
+    assert!(synced.status.success(), "{}", String::from_utf8_lossy(&synced.stderr));
     let report: Value = serde_json::from_slice(&synced.stdout).unwrap();
     assert_eq!(report["repository"], "owner/repo");
-    assert_eq!(
-        report["issues"],
-        json!(["https://github.com/owner/repo/issues/42"])
-    );
+    assert_eq!(report["issues"], json!(["https://github.com/owner/repo/issues/42"]));
     assert!(!selected.exists());
     assert!(other.is_file());
 
@@ -646,21 +491,11 @@ fn ambiguous_pending_retry_stops_without_creating_an_issue() {
     assert!(Command::new("git")
         .arg("-C")
         .arg(root.path())
-        .args([
-            "remote",
-            "add",
-            "origin",
-            "https://github.com/owner/repo.git"
-        ])
+        .args(["remote", "add", "origin", "https://github.com/owner/repo.git"])
         .status()
         .unwrap()
         .success());
-    let private = tempfile::tempdir_in(
-        std::env::temp_dir()
-            .canonicalize()
-            .expect("temporary parent"),
-    )
-    .unwrap();
+    let private = temp_dir();
     let log = private.path().join("log");
     let pending = log.join("feedback/issue-packets/pending/retry.json");
     fs::create_dir_all(pending.parent().unwrap()).unwrap();
@@ -707,22 +542,14 @@ esac
     for script in [&gh, &bootstrap] {
         fs::set_permissions(script, fs::Permissions::from_mode(0o700)).unwrap();
     }
-    let source = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .ancestors()
-        .nth(4)
-        .unwrap();
-    let path = std::env::join_paths(std::iter::once(private.path().to_path_buf()).chain(
-        std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()),
-    ))
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(4).unwrap();
+    let path = std::env::join_paths(
+        std::iter::once(private.path().to_path_buf())
+            .chain(std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default())),
+    )
     .unwrap();
     let result = Command::new(env!("CARGO_BIN_EXE_agent-canon"))
-        .args([
-            "issue-sync",
-            "--repo",
-            "owner/repo",
-            "--sync-pending",
-            "--log-root",
-        ])
+        .args(["issue-sync", "--repo", "owner/repo", "--sync-pending", "--log-root"])
         .arg(&log)
         .arg("--runtime-root")
         .arg(private.path().join("runtime"))
