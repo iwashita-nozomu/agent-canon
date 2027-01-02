@@ -12,41 +12,27 @@ struct Result {
   std::string raw_output;
 };
 
-// The consumer implements this function with its native decode and experiment logic.
-Result run(const Request& request);
+// The experiment defines its inputs and computation here.
+Result run(const Request &request);
 
-}  // namespace experiment
+} // namespace experiment
 
-int main(int argc, char* argv[]) {
+int main(int argc, char *argv[]) {
   experiment::Request request;
-  bool has_config = false;
-  bool has_case_id = false;
-
-  for (int index = 1; index < argc; ++index) {
-    const std::string argument = argv[index];
-    if (argument == "--config" && !has_config && index + 1 < argc) {
-      request.config_path = argv[++index];
-      if (request.config_path.empty()) {
-        std::cerr << "--config PATH is required\n";
-        return 2;
-      }
-      has_config = true;
-    } else if (argument == "--case-id" && !has_case_id && index + 1 < argc) {
-      request.case_id = argv[++index];
-      if (request.case_id.empty()) {
-        std::cerr << "--case-id ID must not be empty\n";
-        return 2;
-      }
-      has_case_id = true;
-    } else {
-      std::cerr << "usage: <topic> --config PATH [--case-id ID]\n";
+  for (int i = 1; i < argc; i += 2) {
+    const std::string option = argv[i];
+    if (i + 1 == argc || argv[i + 1][0] == '\0') {
+      std::cerr << option << " requires a value\n";
       return 2;
     }
-  }
-
-  if (!has_config) {
-    std::cerr << "--config PATH is required\n";
-    return 2;
+    if (option == "--config" && request.config_path.empty()) {
+      request.config_path = argv[i + 1];
+    } else if (option == "--case-id" && request.case_id.empty()) {
+      request.case_id = argv[i + 1];
+    } else {
+      std::cerr << "usage: " << argv[0] << " [--config PATH] [--case-id ID]\n";
+      return 2;
+    }
   }
 
   const experiment::Result result = experiment::run(request);

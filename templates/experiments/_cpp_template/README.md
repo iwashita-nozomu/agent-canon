@@ -1,11 +1,15 @@
-# <Experiment topic>
+# Experiment topic
+
+State the question this experiment answers.
 
 Implement `experiment::run(const experiment::Request&)` in `topic.cpp`.
-Select the CMake profile matching the consumer: `cmake/consumer-local.CMakeLists.txt`
-or the existing root CMake manifest's aggregate registration.
+The target uses the topic directory's name. For a local build, copy
+`cmake/consumer-local.CMakeLists.txt` to `CMakeLists.txt`. An existing root
+project can include `cmake/root-aggregate.registration.cmake` directly.
 
-The built native target accepts `--config PATH` and optional `--case-id ID`.
-The project's Make/Compose or scheduler calls the target directly. Save the
-result through the project's normal output route under `result/<run-id>/`;
-capture stdout and stderr together when a log is needed. Record the actual
-command and conditions in the report.
+The executable passes optional `--config PATH` and `--case-id ID` values to
+`run` as strings. An omitted option gives an empty string. The experiment
+determines which inputs it needs and returns its result on stdout.
+
+For a retained result, link the source revision and any inputs in the report
+alongside the build and run commands.
