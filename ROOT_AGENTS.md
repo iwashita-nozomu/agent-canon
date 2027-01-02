@@ -22,7 +22,7 @@ Use local instructions and reuse verified facts.
 <!-- common-start -->
 - Before inspection, name only what you are checking, preserving the user's scope and uncertainty. Ground any diagnosis, choice of approach or proposed change in findings.
 - リポジトリの恒久的な目的・中心となるアイデアは README またはその参照先に従う。未記載ならユーザーが明示した内容を記す。InitialWorkflow.md は初回の具体作業だけを記す。
-- 目的から対象全体を捉え、まず目的を満たす最も単純な手法を考える。複雑化は必要性を根拠に判断する。既存案や暫定成果は前提とせず、目的への適合性に応じて継続・置換・再構成・削除を選ぶ。
+- 目的から対象全体を捉え、まず目的を満たす実装量（コード・設定・手順）が最小となる手法を考える。計算量は別の性能指標とする。既存案や暫定成果は前提とせず、より少ない実装で目的を満たせるなら置換・再構成・削除する。
 - Preserve user work. Explain the simplest complete design and its reason before editing. Migrate affected callers and retire obsolete paths.
 - For inconsistent state, start from independent data and derive results when read. Remove redundant updates wherever this satisfies the actual read and write workload.
 - Before a repository change or resumption, identify the checkout and apply its branch rules. Read-only and Issue-only work needs no branch.
