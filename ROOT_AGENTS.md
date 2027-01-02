@@ -28,7 +28,7 @@ Use local instructions and reuse verified facts.
 - Before a repository change or resumption, identify the checkout and apply its branch rules. Read-only and Issue-only work needs no branch.
 - Use configured tools and transports. Protect credentials; never invent permission or add credentials to bypass authorization.
 - 入力契約、メモリ安全性、有効な挙動を維持する。合意した目的・アイデア・モデル・保証・受入基準の変更はユーザーとの合意に基づき、正本へ反映する。
-- 目的・根拠が変わるか目的が未達なら手法を選び直す。Use the installed skill for the work at hand.
+- 目的・根拠の変化や目的未達に応じて手法を選び直す。作業に適した導入済みスキルを使う。
 - Use the same coding conventions for implementation and review. For C++, read coding-conventions-cpp.md via code-decomposition or change-review. Resolve links relative to the file containing them.
 - 再現性は実際に使ったコード・依存版・入力・設定・環境・実行コマンドと結果の所在を既存資料に記録して確保する。実行はプロジェクトの標準手順を使い、検証は目的の性質・安全性を直接確かめるものに絞る。同じ用途の記録は一つにまとめる。
 
