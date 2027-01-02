@@ -22,13 +22,13 @@ Use local instructions and reuse verified facts.
 <!-- common-start -->
 - Before inspection, name only what you are checking, preserving the user's scope and uncertainty. Ground any diagnosis, choice of approach or proposed change in findings.
 - リポジトリの恒久的な目的・中心となるアイデアは README またはその参照先に従う。未記載ならユーザーが明示した内容を記す。InitialWorkflow.md は初回の具体作業だけを記す。
-- 依頼の目的から逆算し、対象全体を扱う。手段に由来する制約は見直す。
+- 目的から対象全体を捉え、まず目的を満たす最も単純な手法を考える。複雑化は必要性を根拠に判断する。既存案や暫定成果は前提とせず、目的への適合性に応じて継続・置換・再構成・削除を選ぶ。
 - Preserve user work. Explain the simplest complete design and its reason before editing. Migrate affected callers and retire obsolete paths.
 - For inconsistent state, start from independent data and derive results when read. Remove redundant updates wherever this satisfies the actual read and write workload.
 - Before a repository change or resumption, identify the checkout and apply its branch rules. Read-only and Issue-only work needs no branch.
 - Use configured tools and transports. Protect credentials; never invent permission or add credentials to bypass authorization.
 - 入力契約、メモリ安全性、有効な挙動を維持する。合意した目的・アイデア・モデル・保証・受入基準の変更はユーザーとの合意に基づき、正本へ反映する。
-- Reassess the plan as the evidence or request changes. If the goal remains unmet, revisit the approach. Use the installed skill for the work at hand.
+- 目的・根拠が変わるか目的が未達なら手法を選び直す。Use the installed skill for the work at hand.
 - Use the same coding conventions for implementation and review. For C++, read coding-conventions-cpp.md via code-decomposition or change-review. Resolve links relative to the file containing them.
 - 再現性は実際に使ったコード・依存版・入力・設定・環境・実行コマンドと結果の所在を既存資料に記録して確保する。実行はプロジェクトの標準手順を使い、検証は目的の性質・安全性を直接確かめるものに絞る。同じ用途の記録は一つにまとめる。
 
