@@ -11,9 +11,10 @@ downstream design experiment-report-style.md defines human-readable experiment r
 
 ## Storage Classes
 
-An experiment run belongs to a topic, variant and run name under
-`experiments/<topic>/result/<run-id>/`. Record the observed execution conditions in
-`experiments/<topic>/report/<run-id>.md` or the [existing report](experiment-report-style.md), not both.
+Store results under `experiments/<topic>/result/<run-id>/`.
+For a retained result, link the source revision and inputs from the
+[existing report](experiment-report-style.md) or `experiments/<topic>/report/<run-id>.md`.
+Include the command and any conditions needed to reproduce the result.
 Separate raw data and figures when the actual data or reader needs it.
 
 `agent-canon update-latest-result experiments/<topic>/result --variant <variant>`
@@ -49,7 +50,6 @@ Record the cause and affected runs in the existing report or Issue. Keep valid u
 
 ## Experiment Archive And Summary Retention
 
-Preserve the execution commit and the inputs needed to reproduce a retained run.
 The [annex archive](../operations/annex.md) at
 `experiments/<topic>/raw/<variant>/<run-id>.tar.gz` holds the raw files and a manifest
 linking them to the recorded summary and run manifest. Git tracks its annex reference.
